@@ -1,0 +1,94 @@
+// @vitest-environment jsdom
+import { useState } from 'react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
+import { markWaiting } from '../domain/cardSorting'
+import type { ReviewStepId } from '../domain/reviewFlow'
+import { waitingListText } from './spendingFormat'
+import { Spending } from './Spending'
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+const TODAY = '2026-11-29'
+const pot = (potId: string) => ({ kind: 'pot' as const, potId })
+
+function household(): BudgetDocument {
+  const document = newBudgetDocument()
+  document.household = { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }] }
+  document.workflow.setupComplete = true
+  document.budget.accounts = [{ id: 'joint', name: 'Joint', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }]
+  document.budget.pots = [{ id: 'groceries', name: 'Groceries', accountId: 'joint' }, { id: 'house', name: 'House', accountId: 'joint' }, { id: 'amex-pot', name: 'Amex', accountId: 'joint' }]
+  document.card = {
+    ...emptyCardTracker(),
+    cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', cardholders: [{ suffix: '41001', personId: 'ada' }, { suffix: '41009', personId: 'ben' }], setAside: { potId: 'amex-pot', fromCloseDate: '2026-11-24' } }],
+    imports: [{ at: '2026-11-25T19:00:00.000Z', cardId: 'amex', fileName: 'a.xlsx', statementKey: 'amex:2026-11-24', rows: 3, added: 3, skipped: 0, sortedByRules: 1, latestDate: '2026-11-24', matchesSummary: true }],
+    transactions: [
+      tx('buy', '2026-11-12', 'HUDSON HOME', 5625, { sort: { lines: [{ amountPence: 5625, destination: pot('house') }], by: 'person', at: 'x' } }),
+      tx('back', '2026-11-28', 'HUDSON HOME', -5625, { refundOf: { transactionId: 'buy' }, sort: { lines: [{ amountPence: -5625, destination: pot('house') }], by: 'rule', at: 'x' } }),
+      tx('zara', '2026-11-19', 'ZARA UK LONDON', 6800),
+      tx('boots', '2026-11-17', 'BOOTS 1182 SIDCUP', 2345),
+    ],
+  }
+  let next = markWaiting(document, 'zara', { kind: 'person', personId: 'ada' }, 'Keeping both?', new Date('2026-11-20T09:00:00Z'))
+  next = markWaiting(next, 'boots', { kind: 'person', personId: 'ada' }, undefined, new Date('2026-11-20T09:00:00Z'))
+  return next
+}
+function tx(id: string, date: string, description: string, amountPence: number, overrides: Partial<CardTransaction> = {}): CardTransaction {
+  return { id, cardId: 'amex', date, description, merchant: description, amountPence, kind: amountPence < 0 ? 'refund' : 'purchase', cardSuffix: '41001', statementKey: 'amex:2026-11-24', personId: 'ada', importedAt: '2026-11-25T19:00:00.000Z', ...overrides }
+}
+
+let latest: BudgetDocument
+function Harness({ initial, step }: { initial: BudgetDocument; step?: ReviewStepId }) {
+  const [document, setDocument] = useState(initial)
+  return <Spending document={document} setDocument={update => setDocument(current => { latest = typeof update === 'function' ? update(current) : update; return latest })} view="sort" onSelectView={() => {}} onOpenCardSettings={() => {}} today={TODAY} reviewStep={step}/>
+}
+
+it('opens on Bring in, and ticking up to date moves Bring in to done and on to Refunds', () => {
+  render(<Harness initial={household()}/>)
+  expect(screen.getByRole('heading', { name: 'Bring in what’s new' })).toBeInTheDocument()
+  expect(screen.getByText('Spending since Wed 25 Nov isn’t in North yet. Download the Excel export from Amex online and choose it here.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Bring in/, current: 'step' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Nothing new: Amex is up to date' }))
+  expect(latest.card!.upToDate!.amex).toEqual(expect.any(String))
+  expect(screen.getByRole('button', { name: /^Bring inUp to date · today, done/ })).toHaveClass('is-done')
+  fireEvent.click(screen.getByRole('button', { name: 'Next: Refunds' }))
+  expect(screen.getByRole('heading', { name: 'Refunds · 1 to check' })).toBeInTheDocument()
+})
+
+it('confirms a matched refund, and Waiting copies the list for a person', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+  const document = household()
+  // The purchase was moved before its refund came: the refund moves back out of the Amex pot.
+  document.card!.moves = [{ id: 'm0', cardId: 'amex', at: '2026-11-13T09:00:00.000Z', transactions: [{ transactionId: 'buy', lines: [{ amountPence: 5625, destination: pot('house') }] }] }]
+  render(<Harness initial={document} step="refunds"/>)
+  const pair = screen.getByRole('checkbox', { name: 'Confirm HUDSON HOME −£56.25' }).closest('li')!
+  expect(pair).toHaveTextContent('Back to House · Joint')
+  fireEvent.click(screen.getByRole('button', { name: 'Looks right · confirm 1' }))
+  expect(latest.card!.transactions.find(row => row.id === 'back')!.sort!.checkedAt).toEqual(expect.any(String))
+  // Nothing left in Refunds or Sort: on to Waiting.
+  expect(screen.getByRole('heading', { name: 'Waiting · 2 · £91.45' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Copy the list for Ada' }))
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('Amex: can you tell me what these were for?\nThu 19 Nov · ZARA UK LONDON · £68.00 · “Keeping both?”\nTue 17 Nov · BOOTS 1182 SIDCUP · £23.45'))
+  expect(await screen.findByText('Copied the list for Ada. Paste it into WhatsApp or Messages.')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Leave 2 for later · next: Set aside' }))
+  expect(screen.getByRole('heading', { name: 'Move £56.25 back out of the Amex pot' })).toBeInTheDocument()
+})
+
+it('ends on Done with what is still open, and Go through them', () => {
+  const document = household()
+  document.card!.transactions = document.card!.transactions.filter(row => row.id !== 'back')
+  document.card!.upToDate = { amex: '2026-11-29T12:00:00.000Z' }
+  document.card!.moves = [{ id: 'm1', cardId: 'amex', at: '2026-11-29T12:30:00.000Z', transactions: [{ transactionId: 'buy', lines: [{ amountPence: 5625, destination: pot('house') }] }] }]
+  document.card!.pots = { 'amex-pot': { checkedBalance: { pence: 5625, at: '2026-11-29T13:00:00.000Z' } } }
+  render(<Harness initial={document}/>)
+  const done = screen.getByRole('region', { name: 'Amex is up to date to Thu 19 Nov' })
+  expect(within(done).getByText('Still open: 2 waiting on Ada · £91.45')).toBeInTheDocument()
+  fireEvent.click(within(done).getByRole('button', { name: 'Go through them' }))
+  expect(screen.getByRole('dialog', { name: 'Go through with Ada' })).toBeInTheDocument()
+})
+
+it('writes the list for Messages: a lead line, then date, short merchant, amount and note', () => {
+  expect(waitingListText([{ date: '2026-11-20', description: 'SP DEYA BREWING COMPANY CHELTENHAM', amountPence: 5199, waiting: { on: { kind: 'discuss' }, note: 'Split?', at: 'x' } }])).toBe('Amex: can you tell me what these were for?\nFri 20 Nov · SP DEYA BREWING COMPANY CHE… · £51.99 · “Split?”')
+})

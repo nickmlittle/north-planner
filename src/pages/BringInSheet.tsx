@@ -91,9 +91,10 @@ export function BringInSheet({ document, setDocument, onClose, onSort, now = () 
       <dl className="bring-in-counts">
         <div><dt>Already here</dt><dd>{result.alreadyHere}</dd></div>
         <div><dt>New</dt><dd>{result.added}</dd></div>
-        <div><dt>Sorted by your rules</dt><dd>{result.sortedByRules}</dd></div>
+        <div><dt>Filled in by your rules</dt><dd>{result.sortedByRules}</dd></div>
         <div><dt>To sort</dt><dd>{result.toSort}</dd></div>
       </dl>
+      {result.sortedByRules > 0 && <p className="bring-in-lead">What your rules filled in already counts. Check it in Review, in Refunds and Sort.</p>}
       {state.kind === 'done' && state.changes && <BroughtInLines document={document} broughtIn={state.changes} verdict={state.verdict} month={monthOf(localDate(now()))}/>}
       <p className={`bring-in-check${result.summary.matches ? ' is-ok' : ' is-warn'}`}>{result.summary.matches ? <Check aria-hidden="true"/> : <TriangleAlert aria-hidden="true"/>}<span>{summaryText(result)}</span></p>
       {result.final && <p className="bring-in-check is-ok"><Check aria-hidden="true"/><span>This is the final export for the {shortDate(result.period.to)} statement.</span></p>}

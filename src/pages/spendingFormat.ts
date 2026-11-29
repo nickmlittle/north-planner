@@ -150,3 +150,12 @@ export function monthHeads(rows: ReadonlyArray<Pick<CardTransaction, 'id' | 'dat
   }
   return heads
 }
+
+/**
+ * "Copy the list for Ada" (audit 7, B4): plain text for WhatsApp or Messages. A lead line, then one line per row with its
+ * date, a short merchant, the amount and any note in quotes.
+ */
+export function waitingListText(rows: ReadonlyArray<Pick<CardTransaction, 'date' | 'description' | 'amountPence' | 'waiting'>>, cardName = 'Amex'): string {
+  const short = (text: string) => text.length > 28 ? `${text.slice(0, 27).trimEnd()}…` : text
+  return [`${cardName}: can you tell me what these were for?`, ...rows.map(row => [dayDate(row.date), short(row.description), signedPounds(row.amountPence), row.waiting?.note ? `“${row.waiting.note}”` : ''].filter(Boolean).join(' · '))].join('\n')
+}

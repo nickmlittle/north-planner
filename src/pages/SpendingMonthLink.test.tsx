@@ -43,10 +43,10 @@ function household(): BudgetDocument {
   return document
 }
 
-function SpendingHarness({ initial = household(), view = 'transactions', onOpenMonth = () => {}, transactionId = null }: { initial?: BudgetDocument; view?: SpendingSection; onOpenMonth?: (potId: string | null, month: string) => void; transactionId?: string | null }) {
+function SpendingHarness({ initial = household(), view = 'transactions', onOpenMonth = () => {}, transactionId = null, step = 'sort' }: { initial?: BudgetDocument; view?: SpendingSection; step?: 'sort' | 'waiting'; onOpenMonth?: (potId: string | null, month: string) => void; transactionId?: string | null }) {
   const [document, setDocument] = useState(initial)
   const [section, setSection] = useState<SpendingSection>(view)
-  return <Spending document={document} setDocument={setDocument} view={section} onSelectView={setSection} onOpenCardSettings={() => {}} onOpenMonth={onOpenMonth} transactionId={transactionId} today={TODAY}/>
+  return <Spending reviewStep={step} document={document} setDocument={setDocument} view={section} onSelectView={setSection} onOpenCardSettings={() => {}} onOpenMonth={onOpenMonth} transactionId={transactionId} today={TODAY}/>
 }
 
 describe('the freshness line (F2)', () => {
@@ -382,7 +382,7 @@ describe('Pace where you sort (F5)', () => {
     const document = tipping()
     const mark = { on: { kind: 'discuss' as const }, note: 'Ours?', at: '2026-11-14T09:00:00Z' }
     document.card!.transactions.find(row => row.id === 'big')!.waiting = mark
-    render(<SpendingHarness initial={document} view="sort"/>)
+    render(<SpendingHarness initial={document} view="sort" step="waiting"/>)
     fireEvent.click(within(screen.getByRole('region', { name: 'To discuss' })).getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Place in Groceries · Joint' }))
     expect(screen.queryByRole('region', { name: 'To discuss' })).toBeNull()

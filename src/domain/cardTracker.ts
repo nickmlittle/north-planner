@@ -26,6 +26,11 @@ export interface CardTracker {
   accounts?: Record<string, { checkedBalance?: { pence: number; at: string } }>
   /** Bills paid with rows still waiting: what the buffer (or another source) covered for them (audit 6, W3, W11). At most one per statement. */
   fronts?: Front[]
+  /**
+   * Card id → ISO: "Nothing new: Amex is up to date", ticked in the review's Bring in step (audit 7, B2). The step is done on
+   * the day of this tick or of an import. Absent until the first tick.
+   */
+  upToDate?: Record<string, string>
 }
 
 /**
@@ -451,6 +456,17 @@ export function saveCard<T extends { card?: CardTracker }>(document: T, card: Ca
   return { ...document, card: { ...tracker, cards, transactions } }
 }
 
+/** "Nothing new: Amex is up to date" (audit 7, B2): ticked records the time; unticked removes it. */
+export function setUpToDate<T extends { card?: CardTracker }>(document: T, cardId: string, at: Date | null): T {
+  const tracker = cardTracker(document)
+  const upToDate = { ...tracker.upToDate }
+  if (at) upToDate[cardId] = at.toISOString()
+  else delete upToDate[cardId]
+  const next: CardTracker = { ...tracker, upToDate }
+  if (!Object.keys(upToDate).length) delete next.upToDate
+  return { ...document, card: next }
+}
+
 /** A card can be removed until it has history: no transactions, statements, imports or set-aside moves. */
 export function cardRemovable(tracker: CardTracker, cardId: string): boolean {
   return !tracker.transactions.some(row => row.cardId === cardId) && !Object.values(tracker.statements).some(row => row.cardId === cardId)
@@ -484,8 +500,8 @@ function validWaiting(value: unknown, row: Record<string, unknown>, personIds: R
 
 export function validCardTracker(value: unknown, budget: Pick<MonthlyBudget, 'accounts' | 'pots'>, personIds: ReadonlySet<string>): value is CardTracker {
   if (!isRecord(value)) return false
-  const { cards, transactions, rules, statements, months, pots, imports, moves, gapMoves, accounts, fronts } = value
-  if (!Array.isArray(cards) || !Array.isArray(transactions) || !Array.isArray(rules) || !isRecord(statements) || !isRecord(months) || !isRecord(pots) || !Array.isArray(imports) || moves !== undefined && !Array.isArray(moves) || gapMoves !== undefined && !Array.isArray(gapMoves) || accounts !== undefined && !isRecord(accounts) || fronts !== undefined && !Array.isArray(fronts)) return false
+  const { cards, transactions, rules, statements, months, pots, imports, moves, gapMoves, accounts, fronts, upToDate } = value
+  if (!Array.isArray(cards) || !Array.isArray(transactions) || !Array.isArray(rules) || !isRecord(statements) || !isRecord(months) || !isRecord(pots) || !Array.isArray(imports) || moves !== undefined && !Array.isArray(moves) || gapMoves !== undefined && !Array.isArray(gapMoves) || accounts !== undefined && !isRecord(accounts) || fronts !== undefined && !Array.isArray(fronts) || upToDate !== undefined && !isRecord(upToDate)) return false
   const destination = (row: unknown) => validDestination(row, budget)
   if (!cards.every(isRecord) || !uniqueIds(cards as Array<{ id: unknown }>)) return false
   for (const card of cards as Array<Record<string, unknown>>) {
@@ -565,6 +581,7 @@ export function validCardTracker(value: unknown, budget: Pick<MonthlyBudget, 'ac
     if (!rows.every(row => typeof row.cardId === 'string' && cardIds.has(row.cardId) && validStatementKey(row.statementKey) && (row.statementKey as string).startsWith(`${row.cardId}:`) && typeof row.at === 'string' && destination(row.source)
       && Array.isArray(row.transactions) && row.transactions.length > 0 && row.transactions.every(item => isRecord(item) && typeof item.transactionId === 'string' && transactionIds.has(item.transactionId) && isInt(item.pence)))) return false
   }
+  if (upToDate !== undefined && !Object.entries(upToDate).every(([cardId, at]) => cardIds.has(cardId) && typeof at === 'string' && !Number.isNaN(Date.parse(at)))) return false
   if (accounts !== undefined) {
     const accountIds = new Set(budget.accounts.map(account => account.id))
     for (const [accountId, row] of Object.entries(accounts)) {

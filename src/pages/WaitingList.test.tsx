@@ -6,6 +6,7 @@ import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '..
 import { emptyCardTracker, type CardTransaction, type WaitingMark } from '../domain/cardTracker'
 import type { SpendingSection } from '../state/navigation'
 import { Spending } from './Spending'
+import type { ReviewStepId } from '../domain/reviewFlow'
 import { waitedFor, waitingReasons } from './spendingFormat'
 
 // Waiting on Spending (audit 6, waiting/3): Set aside on top, then To sort, Waiting and Expecting back (W8); opening a
@@ -39,49 +40,48 @@ function household(): BudgetDocument {
   return document
 }
 
-function Harness({ initial, onChange = () => {}, today = '2026-11-23' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; today?: string }) {
+function Harness({ initial, onChange = () => {}, today = '2026-11-23', step = 'sort' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; today?: string; step?: ReviewStepId }) {
   const [document, setDocument] = useState(initial)
   const [view, setView] = useState<SpendingSection>('sort')
-  return <Spending document={document} view={view} onSelectView={setView} onOpenCardSettings={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
+  return <Spending reviewStep={step} document={document} view={view} onSelectView={setView} onOpenCardSettings={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
-const sectionTitles = () => [...window.document.querySelectorAll('.spending-sort h2')].map(heading => heading.textContent)
+const railSteps = () => within(screen.getByRole('list', { name: 'Review steps' })).getAllByRole('button').map(button => button.textContent)
 
-describe('the To sort tab', () => {
-  it('runs Set aside, To sort, Waiting, then Expecting back, on phones and on desktop', () => {
+describe('the Review tab', () => {
+  it('runs the steps in order, with Waiting after Sort, and keeps waiting rows out of Sort', () => {
     const document = household()
-    document.card!.transactions.push(tx('asos', '2026-11-16', 'ASOS', 3000, { sort: { lines: [{ amountPence: 3000, destination: { kind: 'pot', potId: 'groceries' }, item: 'Coat', expectingBack: true }], by: 'person', at: '2026-11-16T09:00:00Z' } }))
     render(<Harness initial={document}/>)
-    expect(sectionTitles()).toEqual(['Set aside in the Amex pot£44.60 · 1 transaction sorted since the start', 'To sort1', 'Waiting4 · £150.44', 'Expecting back£30.00'])
-    cleanup()
-    desktop()
-    render(<Harness initial={document}/>)
-    expect(sectionTitles()).toEqual(['Set aside in the Amex pot', 'To sort1', 'Waiting4 · £150.44', 'Expecting back£30.00'])
+    expect(railSteps()).toEqual(['1Bring inNothing yet', 'RefundsNothing to check, done', '3Sort1 to sort', '4Waiting4 · oldest 8 days', '5Set aside£44.60 to move', '6Check the potAfter Set aside'])
+    expect(screen.getByRole('heading', { name: 'To sort · 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Waiting/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
+    expect(screen.getByRole('heading', { name: 'Waiting · 4 · £150.44' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Leave 4 for later · next: Set aside' }))
+    expect(screen.getByRole('heading', { name: 'Move £44.60 into the Amex pot' })).toBeInTheDocument()
   })
 
-  it('keeps Set aside on top with nothing to sort, and says the rest are waiting', () => {
+  it('says Sort is done when only waiting rows are left, and shows Waiting as left for later', () => {
     const document = household()
     document.card!.transactions = document.card!.transactions.filter(row => row.id !== 'tesco')
     render(<Harness initial={document}/>)
-    expect(sectionTitles()).toEqual(['Set aside in the Amex pot£44.60 · 1 transaction sorted since the start', 'To sort', 'Waiting4 · £150.44'])
-    expect(screen.getByText('Nothing left to sort')).toBeInTheDocument()
-    expect(screen.getByText('The 4 waiting are below.')).toBeInTheDocument()
-    expect(screen.queryByText('Everything is sorted')).not.toBeInTheDocument()
+    expect(screen.getByText('Everything is sorted', { selector: 'h2,h3,p,strong,span,div' })).toBeInTheDocument()
+    expect(screen.getByText('4 transactions are waiting: that’s the next step.')).toBeInTheDocument()
   })
 
   it('leaves Waiting out of the tab count', () => {
     render(<Harness initial={household()}/>)
-    expect(screen.getByRole('tab', { name: /^To sort/ })).toHaveTextContent('To sort1')
+    expect(screen.getByRole('tab', { name: /^Review/ })).toHaveTextContent('Review1')
     expect(within(screen.getByRole('list', { name: 'To sort' })).getAllByRole('listitem')).toHaveLength(1)
   })
 })
 
 describe('the Waiting section', () => {
   it('groups by reason with the cardholder first, each with its count and total; phone rows carry the note', () => {
-    render(<Harness initial={household()}/>)
+    render(<Harness step="waiting" initial={household()}/>)
     const groups = within(screen.getByRole('heading', { name: /^Waiting/ }).closest('section')!).getAllByRole('region')
     expect(groups.map(group => group.getAttribute('aria-label'))).toEqual(['Ask Ada', 'To discuss'])
-    expect(groups[0]).toHaveTextContent(/^Ask Ada3 · £112.44Go through them/)
+    expect(groups[0]).toHaveTextContent(/^Ask Ada3 · £112.44Copy the list for AdaGo through them/)
     expect(within(groups[0]!).getAllByRole('listitem').map(item => item.textContent)).toEqual([
       'ZARA UK LONDONThu 19 Nov · 4 days · “Keeping both? One may go back”£68.00',
       'BOOTS 1182 SIDCUPTue 17 Nov · 6 days · “Hers or the kids’?”£23.45',
@@ -93,13 +93,13 @@ describe('the Waiting section', () => {
 
   it('shows a table on desktop: date, merchant with its note, card, amount and days waited', () => {
     desktop()
-    render(<Harness initial={household()}/>)
+    render(<Harness step="waiting" initial={household()}/>)
     const section = screen.getByRole('heading', { name: /^Waiting/ }).closest('section')!
-    expect(section).toHaveTextContent('Not in any pot until they’re sorted')
+    expect(section).toHaveTextContent('These stay out of every pot until they’re sorted.')
     const table = within(section).getByRole('table', { name: 'Waiting, 4 transactions' })
     expect(within(table).getAllByRole('columnheader').slice(0, 6).map(cell => cell.textContent)).toEqual(['Date', 'Merchant', 'Card', 'Amount', 'Waiting', 'Open'])
     expect(within(table).getAllByRole('row').slice(1).map(row => row.textContent)).toEqual([
-      'Ask Ada3 · £112.44Go through them',
+      'Ask Ada3 · £112.44Copy the list for AdaGo through them',
       'Thu 19 NovZARA UK LONDON“Keeping both? One may go back”Ada ··41001£68.004 days',
       'Tue 17 NovBOOTS 1182 SIDCUP“Hers or the kids’?”Ada ··41001£23.456 days',
       'Sat 14 NovTHE WORKS 0412Ben ··41009£20.998 days',
@@ -119,7 +119,7 @@ describe('Go through them (waiting/5)', () => {
 
   it('opens on the group’s first row: progress, the note first, Place focused and the next row under it', () => {
     desktop()
-    render(<Harness initial={household()}/>)
+    render(<Harness step="waiting" initial={household()}/>)
     open()
     expect(sheet()).toHaveAccessibleDescription('1 of 3 · £112.44')
     expect(sheet().querySelectorAll('.sort-go-progress .is-on')).toHaveLength(1)
@@ -132,7 +132,7 @@ describe('Go through them (waiting/5)', () => {
   it('walks the group: Place, Skip and Back to To sort each move on, then it ends with what happened', () => {
     desktop()
     let saved: BudgetDocument | undefined
-    render(<Harness initial={household()} onChange={next => { saved = next }}/>)
+    render(<Harness step="waiting" initial={household()} onChange={next => { saved = next }}/>)
     open()
     fireEvent.click(within(sheet()).getByRole('button', { name: /^Place in / }))
     expect(row(saved, 'zara').sort).toBeDefined()
@@ -151,7 +151,7 @@ describe('Go through them (waiting/5)', () => {
 
   it('a new reason or note moves on and counts as still waiting', () => {
     let saved: BudgetDocument | undefined
-    render(<Harness initial={household()} onChange={next => { saved = next }}/>)
+    render(<Harness step="waiting" initial={household()} onChange={next => { saved = next }}/>)
     open()
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Change' }))
     fireEvent.click(within(within(sheet()).getByRole('group', { name: 'Waiting on' })).getByRole('button', { name: 'To discuss' }))
@@ -163,7 +163,7 @@ describe('Go through them (waiting/5)', () => {
   })
 
   it('on phones: Skip, and no note in the next line', () => {
-    render(<Harness initial={household()}/>)
+    render(<Harness step="waiting" initial={household()}/>)
     open()
     expect(sheet()).toHaveAccessibleDescription('1 of 3')
     expect(within(sheet()).getByRole('button', { name: 'Skip, still waiting' })).toHaveTextContent(/^Skip$/)
@@ -173,7 +173,7 @@ describe('Go through them (waiting/5)', () => {
   it('a row sorted elsewhere drops out; closing part way says how far it got', () => {
     const document = household()
     document.card!.transactions = document.card!.transactions.map(item => item.id === 'boots' ? { ...item, waiting: undefined, sort: { lines: [{ amountPence: 2345, destination: { kind: 'pot' as const, potId: 'groceries' } }], by: 'person' as const, at: '2026-11-20T09:00:00Z' } } : item)
-    render(<Harness initial={document}/>)
+    render(<Harness step="waiting" initial={document}/>)
     open()
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Skip, still waiting' }))
     expect(sheet()).toHaveAccessibleDescription('2 of 2')
@@ -183,7 +183,7 @@ describe('Go through them (waiting/5)', () => {
 
   it('Split hands over to the split editor: saving goes on to the next row, Cancel comes back to the same one', () => {
     let saved: BudgetDocument | undefined
-    render(<Harness initial={household()} onChange={next => { saved = next }}/>)
+    render(<Harness step="waiting" initial={household()} onChange={next => { saved = next }}/>)
     open()
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Split across pots' }))
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Split ZARA UK LONDON' })).getByRole('button', { name: 'Cancel' }))
@@ -198,7 +198,7 @@ describe('Go through them (waiting/5)', () => {
   })
 
   it('To discuss has its own title and end message', () => {
-    render(<Harness initial={household()}/>)
+    render(<Harness step="waiting" initial={household()}/>)
     fireEvent.click(screen.getByRole('button', { name: 'Go through them: To discuss' }))
     const discuss = screen.getByRole('dialog', { name: 'Go through what’s to discuss' })
     expect(discuss).toHaveAccessibleDescription('1 of 1')
@@ -210,7 +210,7 @@ describe('Go through them (waiting/5)', () => {
 describe('opening a waiting row', () => {
   it('shows the note first, and Back to To sort clears the mark', () => {
     let saved: BudgetDocument | undefined
-    render(<Harness initial={household()} onChange={next => { saved = next }}/>)
+    render(<Harness step="waiting" initial={household()} onChange={next => { saved = next }}/>)
     fireEvent.click(screen.getByRole('button', { name: /^ZARA UK LONDON/ }))
     const dialog = screen.getByRole('dialog', { name: 'Sort ZARA UK LONDON' })
     const block = within(dialog).getByRole('region', { name: 'Waiting' })
@@ -222,12 +222,12 @@ describe('opening a waiting row', () => {
     expect(saved!.card!.transactions.find(row => row.id === 'zara')!.waiting).toBeUndefined()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('ZARA UK LONDON is back in To sort.')
-    expect(screen.getByRole('tab', { name: /^To sort/ })).toHaveTextContent('To sort2')
+    expect(screen.getByRole('tab', { name: /^Review/ })).toHaveTextContent('Review2')
   })
 
   it('Change edits the reason and note, keeping when it was marked', () => {
     let saved: BudgetDocument | undefined
-    render(<Harness initial={household()} onChange={next => { saved = next }}/>)
+    render(<Harness step="waiting" initial={household()} onChange={next => { saved = next }}/>)
     fireEvent.click(screen.getByRole('button', { name: /^BOOTS 1182 SIDCUP/ }))
     const dialog = screen.getByRole('dialog', { name: 'Sort BOOTS 1182 SIDCUP' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Change' }))
@@ -245,7 +245,7 @@ describe('opening a waiting row', () => {
 
   it('choosing a pot while changing goes back to Place, and placing it clears the mark', () => {
     let saved: BudgetDocument | undefined
-    render(<Harness initial={household()} onChange={next => { saved = next }}/>)
+    render(<Harness step="waiting" initial={household()} onChange={next => { saved = next }}/>)
     fireEvent.click(screen.getByRole('button', { name: /^ZARA UK LONDON/ }))
     const dialog = screen.getByRole('dialog', { name: 'Sort ZARA UK LONDON' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Change' }))
@@ -317,7 +317,7 @@ describe('marking a row waiting on desktop (waiting/4)', () => {
     await new Promise(resolve => requestAnimationFrame(resolve))
     expect(rows()).toHaveLength(1)
     expect(rows()[0]).toHaveFocus()
-    expect(screen.getByRole('tab', { name: /^To sort/ })).toHaveTextContent('To sort1')
+    expect(screen.getByRole('tab', { name: /^Review/ })).toHaveTextContent('Review1')
   })
 
   it('W then Enter marks it for the cardholder, and Undo puts it back in To sort', () => {
@@ -408,12 +408,12 @@ describe('Not ready to sort? in the sort sheet (waiting/4)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('TESCO STORES 3180 is waiting: Ask Ada. Undo')
     fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }))
     expect(saved!.card!.transactions.find(row => row.id === 'tesco')!.waiting).toBeUndefined()
-    expect(screen.getByRole('tab', { name: /^To sort/ })).toHaveTextContent('To sort1')
+    expect(screen.getByRole('tab', { name: /^Review/ })).toHaveTextContent('Review1')
   })
 
   it('is only on rows in To sort: not on a sorted row (WP4) or one already waiting', () => {
     const document = household()
-    render(<Harness initial={document}/>)
+    render(<Harness step="waiting" initial={document}/>)
     fireEvent.click(screen.getByRole('button', { name: /^ZARA UK LONDON/ }))
     expect(within(screen.getByRole('dialog')).queryByRole('region', { name: 'Not ready to sort?' })).not.toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Close/ }))
