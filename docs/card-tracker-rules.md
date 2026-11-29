@@ -41,6 +41,7 @@ Related: [transfer calculation rules](transfer-calculation-rules.md) (ticks, Mov
 | Waiting 6: Close and Home: Before you can close, Home's waiting rows, waiting on the bill and freshness line (W10, W12, WP10) | waiting/6 | `GoThroughSheet.tsx`, `CloseMonth.tsx`, `Home.tsx`, `homeInbox.ts`, `Freshness.tsx`; `startMonthGoThrough` in `goThrough.ts`; `billParts` in `spendingFormat.ts` |
 | Waiting 7: settle up with rows waiting: the buffer covers them, and the Front is recorded (W3, W11, WP3, WP9) | waiting/7 | `src/domain/fronts.ts`; `Front`, `StatementRecord.frontSource`, `bufferSource` in `cardTracker.ts`; `cardStatements.ts`, `potBalances.ts`, `buffer.ts`, `billCover` in `setAsideCheck.ts`; `StatementsPanel.tsx` |
 | Waiting 8: paying the buffer back through the Move sheet, and Home's Pay the buffer back (W11) | waiting/8 | `frontsOwed`, `payBackLines`, `paidBackInto` in `fronts.ts`; `moveSteps`, `moveTotal`, `ToMoveRow.front` in `setAside.ts`; `potBalances.ts`, `buffer.ts`, `monthStages.ts`, `homeInbox.ts`; `MoveToPotSheet.tsx`, `setAsideMove.ts`, `Spending.tsx` |
+| Review 1: Spending's Review tab as on-page steps: Bring in, Refunds, Sort, Waiting, Set aside, Check the pot, then Done (audit 7, G1–G4, B1–B4, S-1, S-3, S-4) | review/1 | `src/domain/reviewFlow.ts`; `CardTracker.upToDate`, `setUpToDate` in `cardTracker.ts`; `ReviewFlow.tsx`, `Spending.tsx`, `WaitingList.tsx` (`onCopyList`, `embedded`), `BringInSheet.tsx`; `waitingListText` in `spendingFormat.ts` |
 
 ## The contract (decisions D1–D16, R1)
 
@@ -72,6 +73,7 @@ Types (`src/domain/cardTracker.ts`) follow plan §5.1, with these refinements:
 - `MonthRecord.summarySeenAt` records "Seen it" on the month's summary (month-health P8).
 - `MonthRecord.allInAt` records "All <Month> transactions are in", and `closedSpent` what each destination had spent at close, for "Changed since closed".
 - `PotTracking.keptBuildUpPence` records "Keep it" on a build-up flag.
+- `CardTracker.upToDate` (card id → ISO) records the review's "Nothing new: Amex is up to date" tick (audit 7, B2). Validation checks each card id exists and each time parses.
 
 Only the reference, date, collapsed description, merchant, pence, card suffix, Amex category, statement and import time are stored for each row. Card Member, address fields and Extended Details are dropped, as are the header block's name and account number.
 
@@ -127,6 +129,23 @@ It is null for an unknown import or one that added nothing. `justBroughtIn(docum
 ## To sort
 
 `transactionsToSort` is every purchase and refund with no sort that isn't waiting (`needsSort`), newest first (by date, then the order they came in). Payments are never listed. "Last brought in" is the latest `ImportRecord`'s time (`lastImport`), so a future feed that records imports updates it the same way.
+
+## Review flow (audit 7, G1–G4, B1–B4)
+
+Spending's first tab is **Review** (its id stays `sort`, so links, Home and ⌘K keep working). It runs the Amex review as steps on one page, one panel at a time: **Bring in → Refunds → Sort → Waiting → Set aside → Check the pot**, then **Done**. Sort comes before Waiting because sorting adds to it (G2). A card with no set-aside pot has the first four only.
+
+- **No stored progress (B3).** `reviewFlow(document, today)` works out every step's state from the document, so the review reads the same on every device: `done` ✓, `todo`, `left` (Waiting with rows still in it once Bring in, Refunds and Sort are done; amber) and `locked` (Set aside, below). The only thing stored is Bring in's tick.
+- **Where it opens.** The first step that isn't done, never Waiting (it can be left for later); `done` when nothing is left. Any step can be picked on the rail. "Next" goes to the next step that isn't done, Waiting included (G1), and "Skip for now" moves on with work left.
+- **1 Bring in** is done when a file was brought in today (the card's last `ImportRecord`) or "Nothing new: Amex is up to date" was ticked today (B2): `CardTracker.upToDate[cardId]` holds the tick's ISO time; unticking removes it. After an import the step shows what came in and where it goes next: refunds matched → Refunds; "Filled in by your rules · already counted · check them in Sort"; to sort, plus any from before. The Bring in sheet calls the rule count "Filled in by your rules" and says it already counts (B-1).
+- **2 Refunds** lists the card's refunds still to sort, and refunds North sorted back to their purchase (`by: 'rule'`, no `checkedAt`), each beside its purchase (`refundPurchase`) and where the money goes. Ticked ones are confirmed with "Looks right · confirm N" (`checkRuleSorts`); a refund to sort opens the sort sheet. A shop with returns still out asks "Link to an order?" (health 9b). Expecting back sits under this step.
+- **3 Sort** shows "North filled in N · check them" on top: the unchecked rule sorts that aren't refunds, with the rule that sorted each. They already count in every figure (G4); "Looks right · confirm N" checks them, and opening one changes it as before. Then To sort, minus refunds: the desktop table or the phone list.
+- **Set aside is locked while any rule sort is unchecked (G4)**, refunds included, so no money moves on a guess. The step says so and links back to Sort.
+- **4 Waiting** is the Waiting section without its own heading. A group waiting on a person has **Copy the list for <name>** (B4): plain text for WhatsApp or Messages (`waitingListText`): "Amex: can you tell me what these were for?", then one line per row with the date, the merchant (cut at 28 characters), the amount and the note in quotes. "Leave N for later" moves on.
+- **5 Set aside** is worded as an ask: "Move £X into the Amex pot" ("…back out of" when refunds outweigh spend; "Pay <source> back" when only pay-backs are left, W11). Three figures: In the Amex pot (as North has it), To move today, and After the moves. Then **one collapsed line per pot** the money comes from (refunds go back to theirs), with its direction, count and amount; opening it lists the transactions. Each line's tick sits outside the part that opens. A transaction moves only when every pot it comes from is ticked; rows paying the buffer back always go. Moved records them (`markSetAsideMoved`), with Undo; "See the moves step by step" has the banking steps; "Not all of it" opens the Move sheet.
+- **6 Check the pot** is the Amex pot's check (`SetAsideCheckLead`): done when it was checked after the last move and matched (`amexPotKnown` = checked).
+- **Done** says "Amex is up to date to <newest transaction>", what's done, and each waiting group still open with Go through them.
+- **Header (S-4).** While a closed statement isn't settled, Spending's header leads with it: "November statement closed Tue 24 Nov · £3,750.76 due Sat 19 Dec · December so far £185.80". Otherwise it shows the open statement as before.
+- **Phones (B1)** get the same panels; the rail scrolls sideways, and the line above it names the step ("Step 3 of 6 · Sort").
 
 ## Waiting (audit 6, W1–W12)
 

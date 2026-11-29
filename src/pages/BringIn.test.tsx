@@ -54,7 +54,7 @@ it('Home shows "Just brought in" between the verdict and To do, and it goes afte
 it('To sort lists earlier-month rows under their own month, only when there is more than one', async () => {
   const parsed = await readAmexExport(sample())
   const document = importAmexExport(seed(), seed().card!.cards[0]!.id, parsed, 'activity.xlsx', NOW).document
-  render(<Spending document={document} setDocument={vi.fn()} view="sort" onSelectView={() => {}} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today="2026-11-12"/>)
+  render(<Spending reviewStep="sort" document={document} setDocument={vi.fn()} view="sort" onSelectView={() => {}} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today="2026-11-12"/>)
   const list = screen.getByRole('list', { name: 'To sort' })
   const heads = [...list.querySelectorAll('.spending-month-head')].map(node => node.textContent)
   expect(heads).toEqual(['November', 'October · earlier month'])

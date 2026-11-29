@@ -13,6 +13,10 @@ type Props = {
   onOpen: (id: string) => void
   /** Go through them: a group's rows, in order. */
   onGoThrough: (group: WaitingGroup) => void
+  /** "Copy the list for Ada" on a group waiting on a person (audit 7, B4). */
+  onCopyList?: (group: WaitingGroup) => void
+  /** Inside the review's Waiting step: no section heading of its own. */
+  embedded?: boolean
   today?: string
 }
 
@@ -21,7 +25,7 @@ type Props = {
  * each group with its count, total and Go through them. Desktop shows a table (date, merchant with its note, card,
  * amount, days waited); phones a list with the note in the meta line. Waiting rows count in no pot until sorted (W1).
  */
-export function WaitingList({ document, onOpen, onGoThrough, today = localDate() }: Props) {
+export function WaitingList({ document, onOpen, onGoThrough, onCopyList, embedded = false, today = localDate() }: Props) {
   const compact = useMobilePresentation()
   const groups = transactionsWaiting(document)
   if (!groups.length) return null
@@ -30,11 +34,12 @@ export function WaitingList({ document, onOpen, onGoThrough, today = localDate()
   const reason = (group: WaitingGroup) => waitingReason(document, group.on)
   const person = (transaction: CardTransaction) => document.household.adults.find(adult => adult.id === transaction.personId)?.name
   const note = (transaction: CardTransaction) => transaction.waiting?.note ? `“${transaction.waiting.note}”` : ''
-  const goThrough = (group: WaitingGroup) => <button type="button" className="secondary-button waiting-go" aria-label={`Go through them: ${reason(group)}`} onClick={() => onGoThrough(group)}>Go through them</button>
+  const personName = (group: WaitingGroup) => group.on.kind === 'person' ? document.household.adults.find(adult => adult.id === (group.on as { personId: string }).personId)?.name : undefined
+  const copyList = (group: WaitingGroup) => onCopyList && personName(group) && <button type="button" className="text-button waiting-copy" onClick={() => onCopyList(group)}>Copy the list for {personName(group)}</button>
+  const goThrough = (group: WaitingGroup) => <>{copyList(group)}<button type="button" className="secondary-button waiting-go" aria-label={`Go through them: ${reason(group)}`} onClick={() => onGoThrough(group)}>Go through them</button></>
   const groupCount = (group: WaitingGroup) => `${group.rows.length} · ${signedPounds(group.totalPence)}`
 
-  return <Section title="Waiting" count={`${count} · ${signedPounds(total)}`} aside={compact ? undefined : 'Not in any pot until they’re sorted'}>
-    {compact ? <div className="waiting-card">{groups.map(group => <section key={group.key} className="waiting-group" aria-label={reason(group)}>
+  const body = compact ? <div className="waiting-card">{groups.map(group => <section key={group.key} className="waiting-group" aria-label={reason(group)}>
       <div className="waiting-group-head"><h3 className="waiting-group-name">{reason(group)}</h3><span className="waiting-group-count">{groupCount(group)}</span>{goThrough(group)}</div>
       <ul className="waiting-rows">{group.rows.map(transaction => {
         // The cardholder shows when they aren't the one being asked.
@@ -61,8 +66,8 @@ export function WaitingList({ document, onOpen, onGoThrough, today = localDate()
             </tr>)}
           </tbody>)}
         </table>
-      </div>}
-  </Section>
+      </div>
+  return embedded ? body : <Section title="Waiting" count={`${count} · ${signedPounds(total)}`} aside={compact ? undefined : 'Not in any pot until they’re sorted'}>{body}</Section>
 }
 
 /**
