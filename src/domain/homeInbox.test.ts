@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
-import { homeCount, homeInbox } from './homeInbox'
+import { homeCount, homeTodo, homeInbox } from './homeInbox'
 import { markWaiting } from './cardSorting'
 import { savePotKind } from './potKinds'
 import { monthSpending } from './cardSpending'
@@ -114,7 +114,10 @@ describe('homeInbox on the seed (Wed 11 Nov)', () => {
     expect(result.todo.filter(row => row.tone === 'critical')).toHaveLength(1)
     expect(titles(result.headsUp)).toEqual([expect.stringMatching(/^Groceries .*£63 ahead of pace$/)])
     expect(result.headsUp[0]).toMatchObject({ meta: 'Mostly Green Grocer £107.00 · runs out ~Fri 20 Nov', trailing: '£143.57 left', tone: 'warning' })
-    expect(homeCount(result)).toBe(8)
+    // Sort and Set aside are in the Amex review route card (audit 7), which counts as one.
+    expect(result.review?.flow.landing).toBe('bring-in')
+    expect(titles(homeTodo(result))).not.toContain('Sort 4 Amex transactions')
+    expect(homeCount(result)).toBe(7)
   })
   it('opens each row in the right place', () => {
     const target = (kind: string) => result.todo.find(row => row.kind === kind)!.target
@@ -286,7 +289,7 @@ describe('Home B (month-health PR 6, D14)', () => {
   it('has one card per Tracked pot, with its week and where it opens', () => {
     const { pots } = inbox(seed())
     expect(pots.map(pot => pot.name)).toEqual(['Groceries', 'Holidays'])
-    expect(pots[0]).toEqual({ key: 'pot:groceries', name: 'Groceries', value: '£143.57 left', status: '£63 ahead · runs out ~Fri 20 Nov', tone: 'warning', week: 'This week £35.89 · to Sun 15 Nov', target: { view: 'month', month, potId: 'groceries' } })
+    expect(pots[0]).toEqual({ key: 'pot:groceries', name: 'Groceries', value: '£143.57 left', status: '£63 ahead · runs out ~Fri 20 Nov', tone: 'warning', week: 'This week £35.89 · to Sun 15 Nov', toCheck: 3, target: { view: 'month', month, potId: 'groceries' } })
     expect(pots[1]).not.toHaveProperty('tone')
   })
   it('leaves Funded only, Saving and Carries over pots off the cards and the verdict', () => {
@@ -331,7 +334,7 @@ describe('the payday card (month-health PR 2, D10)', () => {
     expect(result.payday!.landed).toMatch(/^£7,700\.00 in all · Ada’s £4,200\.00 landed Fri 27 Nov · Ben’s £3,500\.00 lands /)
     expect(titles(result.todo)).not.toContain('Fund December')
     // The card counts as one thing to do.
-    expect(homeCount(result)).toBe(result.todo.length + result.headsUp.length + 1)
+    expect(homeCount(result)).toBe(homeTodo(result).length + result.headsUp.length + 1 + (result.review ? 1 : 0))
   })
 
   it('shows what has landed on the Fund row before the first payday', () => {

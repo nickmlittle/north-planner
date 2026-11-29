@@ -25,6 +25,8 @@ import { aheadText, capitalise, overText, paceDetail, paceStatus, reasonText } f
 import { potSum, weekFigures } from './potSum'
 import { justBroughtIn, type BroughtIn } from './bringIn'
 import { monthSummary, summaryMonth, type MonthSummary } from './monthSummary'
+import { reviewFlow, type ReviewFlow } from './reviewFlow'
+import { uncheckedRuleSorts } from './cardSorting'
 
 /**
  * Home (audit 3 PR 10, month-health PR 6, D14): a dated verdict, one card per Tracked pot, the Amex bill, Bills, Saving
@@ -94,6 +96,8 @@ export type PotCard = {
   /** "On track", "£102 ahead · runs out ~Sat 21 Nov", "£12.83 over · covered when November closes". */
   status: string
   tone?: 'warning' | 'critical'
+  /** Rule sorts nobody has checked yet that count in this pot's figure (audit 7, G4): "Includes 2 to check". */
+  toCheck?: number
   /** "This week £140.00 · to Sun 22 Nov". Current month only. */
   week?: string
   target: HomeTarget
@@ -120,7 +124,24 @@ export type HomeInbox = {
   firstRun: boolean
   /** Next month's payday card, from its first payday to the 1st. */
   payday?: PaydayCard
+  /**
+   * The Amex review route card (audit 7, H-1, G3): this month, while a review step has work. It stands in for the Sort,
+   * Waiting, Set aside, Pay back and Bring in rows, and for a Settle row whose bill can't be paid yet.
+   */
+  review?: ReviewRoute
 }
+/** A month-end stage around the Amex review (G3): only the review is live for now; the rest are drawn dashed. */
+export type RouteStage = { key: string; title: string; sub: string; state: 'now' | 'later' }
+export type ReviewRoute = {
+  flow: ReviewFlow
+  /** The To do rows the card stands in for: Sort, Waiting, Set aside, Pay back, Bring in, and a Settle row whose bill can't be paid yet. */
+  replaces: string[]
+  /** The month-end stages, in the month's last week; absent before. */
+  stages?: RouteStage[]
+}
+const REPLACED = new Set<InboxKind>(['sort', 'waiting', 'set-aside', 'pay-back', 'bring-in'])
+/** The month-end stages show from this many days before the month ends. */
+export const MONTH_END_DAYS = 7
 type Options = {
   month: string
   today?: string
@@ -184,12 +205,16 @@ export function homeInbox(document: BudgetDocument, { month, today = localDate()
   // The pot's own name ("Groceries"), without its account.
   const shortName = (destination: BudgetDestination) => nameDestination(destination).split(' · ')[0]!
   const tracked = figures?.rows.filter(row => row.kind === 'tracked' && row.destination.kind === 'pot' && ['over', 'ahead', 'on-track', 'left'].includes(row.status)) ?? []
+  // G4: a pot's figure that rests on rule sorts nobody has checked says so.
+  const unchecked = uncheckedRuleSorts(tracker).filter(row => monthOf(row.date) === month)
   const pots: PotCard[] = !figures ? [] : tracked.map(row => {
+    const toCheck = unchecked.filter(item => item.sort!.lines.some(line => sameDestination(line.destination, row.destination))).length
     const week = row.status !== 'left' && figures.when === 'current' ? weekFigures(row.leftPence, month, today) : undefined
     return {
       key: row.key, name: shortName(row.destination), value: row.leftPence < 0 ? overText(-row.leftPence) : `${pounds(row.leftPence)} left`,
       status: row.status === 'left' ? '' : paceStatus(row, figures), ...row.needsCare ? { tone: row.status === 'over' ? 'critical' as const : 'warning' as const } : {},
       ...week ? { week: `${week.label} ${pounds(week.pence)}${week.pence ? ` · to ${dayDate(week.through)}` : ' · nothing to spend'}` } : {},
+      ...toCheck ? { toCheck } : {},
       target: { view: 'month', month, ...row.destination.kind === 'pot' ? { potId: row.destination.potId } : {} },
     }
   })
@@ -439,7 +464,28 @@ export function homeInbox(document: BudgetDocument, { month, today = localDate()
   const broughtIn = card && month === monthOf(today) ? justBroughtIn(document, today) : null
   const lead = card && month === monthOf(today) ? summaryMonth(document, today) : null
   const summary = lead ? monthSummary(document, lead, today) : null
-  return { strip: { plan, ...cardFigure ? { card: cardFigure } : {} }, ...summary ? { summary } : {}, ...verdict ? { verdict } : {}, ...broughtIn ? { broughtIn } : {}, pots, ...bills ? { bills } : {}, ...saving ? { saving } : {}, todo: todo.sort(order), headsUp, comingUp, done, stage, firstRun, ...payday ? { payday } : {} }
+
+  // ——— The Amex review route card (audit 7, PR 3) ———
+  const flow = card && month === monthOf(today) && !firstRun ? reviewFlow(document, today) : null
+  let review: ReviewRoute | undefined
+  // Work beyond today's bring-in: a step to do (Waiting can wait), or the Bring in row (the last import is 3 days old).
+  const reviewWork = !!flow && (flow.steps.some(step => step.id !== 'bring-in' && step.id !== 'waiting' && step.state !== 'done') || todo.some(task => task.kind === 'bring-in'))
+  if (flow && reviewWork) {
+    const nextMonth = shiftMonth(month, 1)
+    const paidOn = comingUp.find(row => row.key.startsWith('pay:') && row.key.endsWith(`:${nextMonth}`))
+    const bill = statementKeysFor(document, flow.card.id, today)
+    const stages: RouteStage[] | undefined = daysBetween(today, lastDayOf(month)) < MONTH_END_DAYS ? [
+      { key: 'review', title: 'Amex review', sub: '', state: 'now' },
+      { key: 'close', title: `Close ${monthName(month)}`, sub: 'Covers and leftovers', state: 'later' },
+      { key: 'next', title: `Review ${monthName(nextMonth)}`, sub: 'Check the amounts', state: 'later' },
+      { key: 'payday', title: 'Payday transfers', sub: paidOn ? dayDate(paidOn.date) : 'On payday', state: 'later' },
+      { key: 'settle', title: `Settle ${flow.card.name}`, sub: bill ? `By ${dayDate(bill.dueDate)}` : 'When the bill closes', state: 'later' },
+    ] : undefined
+    // The route card stands in for these rows (`homeTodo`); a Settle row stays once its bill can be paid.
+    const replaces = todo.filter(task => REPLACED.has(task.kind) || task.kind === 'settle' && task.target.view === 'spending' && !!task.target.statementKey && !statementSummary(document, task.target.statementKey, today)?.ready).map(task => task.key)
+    review = { flow, replaces, ...stages ? { stages } : {} }
+  }
+  return { strip: { plan, ...cardFigure ? { card: cardFigure } : {} }, ...summary ? { summary } : {}, ...verdict ? { verdict } : {}, ...broughtIn ? { broughtIn } : {}, pots, ...bills ? { bills } : {}, ...saving ? { saving } : {}, todo: todo.sort(order), headsUp, comingUp, done, stage, firstRun, ...payday ? { payday } : {}, ...review ? { review } : {} }
 }
 
 /** "In 3 weeks", "In 5 days", "Tomorrow", "Today", "6 days ago". */
@@ -487,5 +533,15 @@ function closeMeta(document: BudgetDocument, month: string, today: string, nameD
   return `${over} · ${plural(plan.leftovers.length, 'pot')} with money left`
 }
 
-/** The sidebar's Home count: every To do row, heads-ups included. */
-export const homeCount = (inbox: Pick<HomeInbox, 'todo' | 'headsUp' | 'payday'>) => inbox.todo.length + inbox.headsUp.length + (inbox.payday ? 1 : 0)
+/** To do as Home lists it: without the rows the Amex review route card stands in for. */
+export const homeTodo = (inbox: Pick<HomeInbox, 'todo' | 'review'>) => inbox.review ? inbox.todo.filter(task => !inbox.review!.replaces.includes(task.key)) : inbox.todo
+
+/** The sidebar's Home count: every To do row Home lists, heads-ups included, the payday card, and the Amex review as one. */
+export const homeCount = (inbox: Pick<HomeInbox, 'todo' | 'headsUp' | 'payday' | 'review'>) => homeTodo(inbox).length + inbox.headsUp.length + (inbox.payday ? 1 : 0) + (inbox.review ? 1 : 0)
+
+/** The latest closed bill not settled yet, for "Settle Amex · By Sat 19 Dec". */
+function statementKeysFor(document: BudgetDocument, cardId: string, today: string) {
+  const tracker = cardTracker(document)
+  const keys = [...new Set([...tracker.transactions.map(row => row.statementKey), ...Object.keys(tracker.statements)])].filter(key => key.startsWith(`${cardId}:`)).sort().reverse()
+  return keys.map(key => statementSummary(document, key, today)).find(row => row && !row.open && !row.settled && row.transactions > 0) ?? null
+}

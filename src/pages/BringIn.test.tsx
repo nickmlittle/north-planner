@@ -42,7 +42,7 @@ it('Home shows "Just brought in" between the verdict and To do, and it goes afte
   expect(card).toHaveTextContent('Thu 12 Nov')
   expect(card).toHaveTextContent('to sort')
   const verdict = screen.getByRole('region', { name: 'How November is going' })
-  const todo = screen.getByRole('heading', { name: /^To do/ })
+  const todo = screen.getByRole('heading', { name: /to do/i })
   expect(verdict.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(card.compareDocumentPosition(todo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   fireEvent.click(within(card).getByRole('button', { name: /^Sort \d+ transactions?$/ }))
