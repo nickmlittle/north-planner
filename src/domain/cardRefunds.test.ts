@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardTransaction, type SplitLine } from './cardTracker'
-import { cancelOut, cancelsOut, findRefundMatch, matchRefundOnImport, payments, refundPlan, refundsOf, returnedInFull, sortRefund, spreadLines } from './cardRefunds'
+import { cancelOut, cancelsOut, findRefundMatch, pickRefundPurchase, matchRefundOnImport, refundCandidates, refundPurchase, payments, refundPlan, refundsOf, returnedInFull, sortRefund, spreadLines } from './cardRefunds'
 import { cardTracker, merchantOf } from './cardTracker'
 import { markWaiting } from './cardSorting'
 import { countedTotals, heldOut } from './expectingBack'
@@ -90,13 +90,70 @@ it('lists payments apart, newest first', () => {
 
 describe('returned in full (audit 7, R-a)', () => {
   // Brought in before the B-3 fix: the purchase's stored merchant kept the order reference's letters.
-  const amazon = (id: string, date: string, pence: number, extra: Partial<CardTransaction> = {}) => tx(id, date, 'AMZNMKTPLACECLDBX', pence, { description: 'AMZNMKTPLACE*1C8LD7BX5', ...extra })
+  const amazon = (id: string, date: string, pence: number, extra: Partial<CardTransaction> = {}) => tx(id, date, 'AMZNMKTPLACECLDBX', pence, { description: 'AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK', ...extra })
   const back = (id: string, date: string, pence: number) => tx(id, date, 'AMZNMKTPLACE', pence, { description: 'AMZNMKTPLACE AMAZON.CO.UK' })
   const TODAY = '2026-11-29'
 
   it('matches on the merchant worked out again, so old Amazon rows find their refund', () => {
     expect(merchantOf(amazon('p', '2026-11-20', 2549))).toBe('AMZNMKTPLACE')
     expect(findRefundMatch({ transactions: [amazon('p', '2026-11-20', 2549)] }, back('r', '2026-11-24', -2549))?.id).toBe('p')
+  })
+  it('works the merchant out from the description as it is stored, with its padding collapsed', () => {
+    // Brought in after the B-3 fix: the stored merchant is right, and the stored description must agree with it.
+    const fresh = tx('p', '2026-11-19', 'AMZNMKTPLACE', 4200, { description: 'AMZNMKTPLACE*K7TR2M4Q1 AMAZON.CO.UK' })
+    expect(merchantOf(fresh)).toBe('AMZNMKTPLACE')
+    expect(merchantOf(tx('prime', '2026-11-02', 'AMAZON PRIME', 799, { description: 'AMAZON PRIME*X1Y2Z3W45 AMZN.CO.UK/PM' }))).toBe('AMAZON PRIME')
+    expect(merchantOf(tx('sq', '2026-11-02', 'SQ CORNER CAFE', 450, { description: 'SQ *CORNER CAFE 0042 BRISTOL' }))).toBe('SQ CORNER CAFE')
+    const rows = [fresh, amazon('q', '2026-11-20', 2549), back('r1', '2026-11-23', -4200), back('r2', '2026-11-24', -2549)]
+    expect(findRefundMatch({ transactions: rows }, rows[2]!)?.id).toBe('p')
+    expect(findRefundMatch({ transactions: rows }, rows[3]!)?.id).toBe('q')
+  })
+  it('doesn’t guess between several bigger orders, and lists them to pick from', () => {
+    const rows = [amazon('big', '2026-11-10', 16000), amazon('bigger', '2026-11-12', 21000), amazon('small', '2026-11-04', 1500), back('r', '2026-11-19', -8000)]
+    expect(findRefundMatch({ transactions: rows }, rows[3]!)).toBeUndefined()
+    expect(refundCandidates({ transactions: rows }, rows[3]!).map(row => row.id)).toEqual(['bigger', 'big'])
+    // A bigger order another refund cancels exactly is that refund's, so it isn't offered.
+    const answeredRows = [...rows, amazon('pair', '2026-11-19', 13000), back('pair-back', '2026-11-23', -13000)]
+    expect(refundCandidates({ transactions: answeredRows }, rows[3]!).map(row => row.id)).toEqual(['bigger', 'big'])
+    expect(findRefundMatch({ transactions: answeredRows }, answeredRows[5]!)?.id).toBe('pair')
+    // Show all purchases: any merchant on the card, still big enough.
+    const all = [...rows, tx('shop', '2026-11-15', 'SHOP', 12000)]
+    expect(refundCandidates({ transactions: all }, rows[3]!, true).map(row => row.id)).toEqual(['shop', 'bigger', 'big'])
+    // One bigger order is still matched, as before.
+    expect(findRefundMatch({ transactions: [rows[0]!, rows[3]!] }, rows[3]!)?.id).toBe('big')
+  })
+  it('won’t match a purchase that’s already refunded in full', () => {
+    const rows = [amazon('p', '2026-11-20', 2549), back('r1', '2026-11-22', -2549), back('r2', '2026-11-24', -2549)]
+    rows[1] = { ...rows[1]!, refundOf: { transactionId: 'p' } }
+    expect(findRefundMatch({ transactions: rows }, rows[2]!)).toBeUndefined()
+  })
+  it('a sorted refund with no link shows no purchase', () => {
+    const rows = [amazon('p', '2026-11-20', 2549), back('r', '2026-11-24', -2549)]
+    rows[1] = { ...rows[1]!, sort: sorted([{ amountPence: -2549, destination: pot('car') }]) }
+    expect(refundPurchase({ transactions: rows }, rows[1]!)).toBeUndefined()
+  })
+  it('picking the purchase by hand: an exact one cancels out, one pot sorts back, a split is linked to finish', () => {
+    const at = new Date('2026-11-29T20:00:00Z')
+    let document = household([amazon('p', '2026-11-20', 2549), back('r', '2026-11-24', -2549)])
+    document = markWaiting(document, 'p', { kind: 'person', personId: 'ben' }, 'Amazon lookup', now)
+    // Sorted to the wrong pot before: picking the purchase replaces that.
+    document.card!.transactions[1] = { ...document.card!.transactions[1]!, sort: sorted([{ amountPence: -2549, destination: pot('treats-ada') }]) }
+    const cancelled = pickRefundPurchase(document, 'r', 'p', at)!
+    expect(cancelled.result).toBe('cancelled')
+    expect(returnedInFull(cardTracker(cancelled.document), cardTracker(cancelled.document).transactions[1]!)).toBe(true)
+    expect(cardTracker(cancelled.document).transactions[0]!.waiting).toBeUndefined()
+    // Already cancelled out: left alone.
+    expect(pickRefundPurchase(cancelled.document, 'r', 'p', at)).toBeUndefined()
+
+    const plain = household([tx('order', '2026-11-10', 'SHOP', 5000, { sort: sorted([{ amountPence: 5000, destination: pot('car') }]) }), tx('r', '2026-11-19', 'SHOP', -1200)])
+    const back1 = pickRefundPurchase(plain, 'r', 'order', at)!
+    expect(back1.result).toBe('sorted')
+    expect(cardTracker(back1.document).transactions[1]).toMatchObject({ refundOf: { transactionId: 'order' }, sort: { lines: [{ amountPence: -1200, destination: pot('car') }], by: 'person' } })
+
+    const split = pickRefundPurchase(household([costco, tx('r', '2026-11-06', 'COSTCO', -1000)]), 'r', 'costco', at)!
+    expect(split.result).toBe('linked')
+    expect(cardTracker(split.document).transactions[1]).toMatchObject({ refundOf: { transactionId: 'costco' } })
+    expect(cardTracker(split.document).transactions[1]!.sort).toBeUndefined()
   })
 
   it('cancels a Waiting purchase out: no pot, neither counts or moves, and it leaves Waiting', () => {

@@ -347,7 +347,12 @@ export function merchantKey(raw: string): string {
  * The merchant to match on: rows brought in before the B-3 fix kept an order reference's letters in `merchant`, so a
  * description with a `*` reference is worked out again. The stored value is never rewritten.
  */
-export const merchantOf = (row: Pick<CardTransaction, 'description' | 'merchant'>) => /\*\s*[A-Z0-9]*\d/i.test(row.description) ? merchantKey(row.description) : row.merchant
+export const merchantOf = (row: Pick<CardTransaction, 'description' | 'merchant'>) => {
+  // The stored description has its padding collapsed, so the town no longer splits off: the merchant is what comes
+  // before the reference ("AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK" → "AMZNMKTPLACE").
+  const head = row.description.split(/\*\s*(?=[A-Z0-9]*\d)/i)
+  return head.length > 1 ? merchantKey(head[0]!) : row.merchant
+}
 
 /** A rule's default `contains`: the first word or two of the merchant. */
 export function defaultRuleText(merchant: string): string {

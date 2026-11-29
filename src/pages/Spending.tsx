@@ -89,6 +89,8 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
   const [sheet, setSheet] = useState<'bring-in' | 'manual' | null>(() => window.history.state?.northBringIn ? 'bring-in' : window.history.state?.northAddTransaction ? 'manual' : null)
   useEffect(() => { if (window.history.state?.northBringIn || window.history.state?.northAddTransaction) { const rest = { ...window.history.state }; delete rest.northBringIn; delete rest.northAddTransaction; window.history.replaceState(rest, '') } }, [])
   const [sorting, setSorting] = useState<string | null>(null)
+  // A refund's sheet opened on "Which purchase is this a refund of?" (audit 7).
+  const [picking, setPicking] = useState(false)
   const [splitting, setSplitting] = useState<string | null>(null)
   // Go through them (W9): a waiting group, one row at a time, in GoThroughSheet.
   const [going, setGoing] = useState<GoThrough | null>(null)
@@ -167,10 +169,10 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
   </div>
   const toSettle = statementKeys(tracker).map(key => statementSummary(document, key, today)).filter(row => row && !row.open && row.ready && !row.settled).length
   const flow = reviewFlow(document, today)
-  const reviewPanel = flow && <ReviewFlow document={document} setDocument={setDocument} flow={flow} today={today} compact={compact} onBringIn={() => setSheet('bring-in')} onOpen={setSorting}
+  const reviewPanel = flow && <ReviewFlow document={document} setDocument={setDocument} flow={flow} today={today} compact={compact} onBringIn={() => setSheet('bring-in')} onOpen={(id, pick) => { setSorting(id); setPicking(!!pick) }}
     onSorted={sorted} onSplit={setSplitting} onMarked={marked} onGoThrough={group => setGoing(startGoThrough(group))} onMoveSome={() => setMoving(true)}
     onMoved={(text, id) => { setMessageText(text); setUndoId(id) }} onCheckBalances={() => setCheckingBalances(true)} onOpenStatement={onOpenStatement} onMessage={setMessage} initialStep={reviewStep}/>
-  const allPanel = <Section title="Transactions"><TransactionsTable document={document} onOpen={setSorting} onBringIn={() => setSheet('bring-in')} movedOf={movedOf} focusId={transactionId} onOpenMonth={onOpenMonth}/></Section>
+  const allPanel = <Section title="Transactions"><TransactionsTable document={document} onOpen={id => { setSorting(id); setPicking(false) }} onBringIn={() => setSheet('bring-in')} movedOf={movedOf} focusId={transactionId} onOpenMonth={onOpenMonth}/></Section>
 
   const messageLine = <p className="budget-manage-message spending-message" role="status">{message}{undoId && <> <button type="button" className="text-button" onClick={() => { setDocument(current => undoMove(current, undoId)); setMessage('Move undone. Those transactions are back on the list to move.') }}>Undo</button> · <button type="button" className="text-button" onClick={() => setCheckingBalances(true)}>Check balances</button></>}{undoWaiting && <> <button type="button" className="text-button" onClick={() => { setDocument(current => clearWaiting(current, undoWaiting.id)); setMessage(`${undoWaiting.description} is back in To sort.`) }}>Undo</button></>}{gapPot && onOpenMonth && <> <button type="button" className="text-button" onClick={() => onOpenMonth(gapPot, monthOf(today))}>Open {potTitle(document.budget.pots.find(pot => pot.id === gapPot)?.name ?? 'Amex')}</button></>}</p>
 
@@ -195,7 +197,7 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
       {view === 'sort' ? reviewPanel : view === 'transactions' ? allPanel
         : <StatementsPanel document={document} setDocument={setDocument} today={today} statementKey={statementKey} onOpenStatement={onOpenStatement} onSort={() => onSelectView('sort')} onBringIn={() => setSheet('bring-in')}/>}
     </Tabs>
-    {sortingTransaction && !going && <SortSheet document={document} setDocument={setDocument} transaction={sortingTransaction} today={today} onOpenMonth={onOpenMonth} onClose={() => setSorting(null)} onSorted={(text, tipped) => { setSorting(null); sorted(text, tipped) }} onMarked={(text, id) => { setSorting(null); marked(text, id) }} onSplit={() => { setSorting(null); setSplitting(sortingTransaction.id) }}/>}
+    {sortingTransaction && !going && <SortSheet document={document} setDocument={setDocument} transaction={sortingTransaction} pickPurchase={picking} today={today} onOpenMonth={onOpenMonth} onClose={() => setSorting(null)} onSorted={(text, tipped) => { setSorting(null); sorted(text, tipped) }} onMarked={(text, id) => { setSorting(null); marked(text, id) }} onSplit={() => { setSorting(null); setSplitting(sortingTransaction.id) }}/>}
     {/* Each row's own message shows until the go-through ends. */}
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onStep={setMessage}
       onEnd={text => { setGoing(null); if (text) setMessage(text) }}

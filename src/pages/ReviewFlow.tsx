@@ -35,7 +35,8 @@ type Props = {
   /** Bring in's "Choose the Excel file": the Bring in sheet. */
   onBringIn: () => void
   /** A row in the sort sheet. */
-  onOpen: (id: string) => void
+  /** Open a transaction's sort sheet; `pick` opens a refund's sheet on "Which purchase is this a refund of?". */
+  onOpen: (id: string, pick?: boolean) => void
   onSorted: (message: string, tipped?: Tipped) => void
   onSplit: (id: string) => void
   onMarked: (message: string, id: string) => void
@@ -189,7 +190,7 @@ function RefundsStep({ document, setDocument, flow, today, compact, onOpen, onMe
       : <span className="review-tx"><span className="review-tx-meta">No purchase matched</span></span>}
     <span className="review-pair-out">{outcome}</span>
   </li>
-  const notThis = (refund: CardTransaction) => <button type="button" className="text-button" aria-label={`Not this purchase: ${refund.description} ${signedPounds(refund.amountPence)}`} onClick={() => onOpen(refund.id)}>Not this purchase…</button>
+  const notThis = (refund: CardTransaction) => <button type="button" className="text-button" aria-label={`Not this purchase: ${refund.description} ${signedPounds(refund.amountPence)}`} onClick={() => onOpen(refund.id, true)}>Not this purchase…</button>
   // Returned in full (R-a): no pot. Money already set aside for the purchase goes back to its pots, in Set aside.
   const cancelPair = ({ refund, purchase }: { refund: CardTransaction; purchase: CardTransaction }) => {
     const back = [...moved.get(purchase.id)?.values() ?? []].filter(part => part.pence > 0)
@@ -205,7 +206,10 @@ function RefundsStep({ document, setDocument, flow, today, compact, onOpen, onMe
     const back = refund.sort && sortDestination(refund.sort)
     const plan = purchase && !checking ? refundPlan(purchase, refund) : undefined
     const outcome = checking ? <><span className="review-outcome">Back to {back ? name(back) : splitLabel(refund.sort!.lines)}</span><button type="button" className="text-button" onClick={() => onOpen(refund.id)}>Change…</button></>
-      : <><span className="review-outcome">{order ? `Link to an order? ${order.purchase.description} ${pounds(order.purchase.amountPence)} · ${dayDate(order.purchase.date)}` : purchase ? plan?.kind === 'single' ? `Back to ${name(plan.destination)}?` : 'Sort it against its purchase' : 'Which purchase is this a refund of?'}</span><button type="button" className="secondary-button" aria-label={`Sort it: ${refund.description} ${signedPounds(refund.amountPence)}`} onClick={() => onOpen(refund.id)}>Sort it</button></>
+      : <><span className="review-outcome">{order ? `Link to an order? ${order.purchase.description} ${pounds(order.purchase.amountPence)} · ${dayDate(order.purchase.date)}` : purchase ? plan?.kind === 'single' ? `Back to ${name(plan.destination)}?` : 'Sort it against its purchase' : 'Which purchase is this a refund of?'}</span>
+        {!order && !purchase ? <button type="button" className="secondary-button" aria-label={`Choose the purchase: ${refund.description} ${signedPounds(refund.amountPence)}`} onClick={() => onOpen(refund.id, true)}>Choose…</button>
+          : <button type="button" className="secondary-button" aria-label={`Sort it: ${refund.description} ${signedPounds(refund.amountPence)}`} onClick={() => onOpen(refund.id)}>Sort it</button>}
+        {!order && purchase && <button type="button" className="text-button" aria-label={`Not this purchase: ${refund.description} ${signedPounds(refund.amountPence)}`} onClick={() => onOpen(refund.id, true)}>Not this purchase…</button>}</>
     return row(refund, purchase, checking ? box(refund) : <span className="review-pair-box" aria-hidden="true"/>, outcome)
   }
   const toConfirm = toCheck.length + toCancel.length

@@ -8,7 +8,8 @@ import type { GoThrough, GoThroughStep } from '../domain/goThrough'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, collapseWhitespace, defaultRuleText, localDate, normaliseDescription, sameDestination, type CardTransaction, type WaitingOn } from '../domain/cardTracker'
 import { addRule, clearWaiting, markWaiting, sortDestination, sortTransaction, suggestions, unsortTransaction, updateRule, type SuggestionReason } from '../domain/cardSorting'
-import { refundPlan, refundPurchase, sortRefund, type RefundChoice } from '../domain/cardRefunds'
+import { cancelsOut, pickRefundPurchase, refundPlan, refundPurchase, returnedInFull, sortRefund, unlinkRefund, type RefundChoice } from '../domain/cardRefunds'
+import { RefundPicker } from './RefundPicker'
 import { formatMonth } from '../formatting/month'
 import { shortDate } from './cardLabels'
 import type { BudgetDestination } from '../domain/monthlyBudget'
@@ -40,6 +41,8 @@ type Props = {
   goThrough?: { state: GoThrough; step: GoThroughStep; onSkip: () => void }
   /** Where focus goes on close when the opener has gone (a go-through that emptied its group). */
   returnFocusTo?: () => HTMLElement | null | undefined
+  /** Open on "Which purchase is this a refund of?" (a refund's Not this purchase… or Choose, in Review). */
+  pickPurchase?: boolean
 }
 
 /** How many suggestions show before "All pots and accounts". */
@@ -49,7 +52,7 @@ const SHOWN = 6
  * Sort one transaction: choose a pot (the suggestion is chosen to start), see what placing it there would change, then
  * Place (board M2). "Always" makes a rule in place. A split refund's parts still place with one tap.
  */
-export function SortSheet({ document, setDocument, transaction, onClose, onSorted, onMarked, onSplit, now = () => new Date(), today = localDate(), onOpenMonth, goThrough, returnFocusTo }: Props) {
+export function SortSheet({ document, setDocument, transaction, onClose, onSorted, onMarked, onSplit, now = () => new Date(), today = localDate(), onOpenMonth, goThrough, returnFocusTo, pickPurchase = false }: Props) {
   const compact = useMobilePresentation()
   // Left and pace for each pot in the transaction's month, so the choice shows its consequence (link F5).
   const pace = pickerPace(document, transaction.date.slice(0, 7), today)
@@ -67,6 +70,10 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const [showAll, setShowAll] = useState(false)
   const [filter, setFilter] = useState('')
   const [picked, setPicked] = useState<BudgetDestination | undefined>()
+  // Which purchase is this a refund of? (audit 7): the picker is open, or "None of these" was chosen, so it's sorted
+  // to a pot by hand with no purchase.
+  const [picking, setPicking] = useState(pickPurchase && transaction.kind === 'refund')
+  const [unlinked, setUnlinked] = useState(false)
   // Change on a waiting row (audit 6, waiting/3), or Not ready to sort? on a row in To sort (waiting/4): the reason
   // being chosen. Choosing one swaps the footer to Mark waiting, as choosing a pot does to Place.
   const waiting = transaction.waiting
@@ -78,7 +85,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const [rowId, setRowId] = useState(transaction.id)
   if (rowId !== transaction.id) {
     setRowId(transaction.id); setAlways(false); setRuleText(defaultRuleText(transaction.merchant)); setOnlyThisCard(false); setChangeRule(false)
-    setShowAll(false); setFilter(''); setPicked(undefined); setWaitOn(null); setWaitNote(waiting?.note ?? '')
+    setShowAll(false); setFilter(''); setPicked(undefined); setWaitOn(null); setWaitNote(waiting?.note ?? ''); setPicking(false); setUnlinked(false)
   }
   const placeRef = useRef<HTMLButtonElement>(null)
   const skipRef = useRef<HTMLButtonElement>(null)
@@ -103,7 +110,8 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const reason = (value: SuggestionReason) => value === 'last-used' ? 'Used last time' : value === 'own' ? `${person ?? 'Their'}’s card` : value === 'joint' ? 'Joint' : value === 'joint-account' ? 'One-offs' : 'Buffer'
   const merchant = transaction.merchant || normaliseDescription(transaction.description)
   // A refund goes back against its purchase (§6.4): the same pot, the matching line of a split, or spread across it.
-  const purchase = transaction.kind === 'refund' ? refundPurchase(tracker, transaction) : undefined
+  const purchase = transaction.kind === 'refund' && !unlinked ? refundPurchase(tracker, transaction) : undefined
+  const pickable = transaction.kind === 'refund' && !returnedInFull(tracker, transaction)
   const plan = purchase ? refundPlan(purchase, transaction) : undefined
   const refundBack = plan?.kind === 'single' ? plan.destination : undefined
   // A return for an order with items ticked Back is linked to it instead (health 9b); the plain refund match steps aside.
@@ -114,6 +122,20 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     setDocument(latest => sortRefund(latest, transaction.id, purchase.id, choice, at))
     onSorted(`Sorted to ${label}.`)
   }
+  const pick = (purchaseId: string) => {
+    const at = now()
+    const picked = pickRefundPurchase(document, transaction.id, purchaseId, at)
+    if (!picked) return
+    setDocument(latest => pickRefundPurchase(latest, transaction.id, purchaseId, at)?.document ?? latest)
+    const bought = tracker.transactions.find(row => row.id === purchaseId)
+    if (picked.result === 'cancelled') onSorted(`Returned in full: ${transaction.description} cancels out ${bought?.description ?? 'the purchase'}${bought?.waiting ? ', which leaves Waiting' : ''}.`)
+    else if (picked.result === 'sorted') { const back = sortDestination(cardTracker(picked.document).transactions.find(row => row.id === transaction.id)?.sort); onSorted(`Sorted back to ${back ? name(back) : 'its purchase'}.`) }
+    else { setPicking(false); setUnlinked(false) }
+  }
+  // While choosing a purchase, the pots and Place step aside: linking is the one action.
+  const choosingPurchase = picking && pickable && !isReturn
+  // Placed by hand after "None of these": the refund loses its link first.
+  const plain = <D extends BudgetDocument>(latest: D) => unlinked ? unlinkRefund(latest, transaction.id) : latest
   const options = suggestions(document, transaction).filter(row => !sameDestination(row.destination, refundBack)).slice(0, refundBack ? SHOWN - 1 : SHOWN)
   // Choose, then Place (board M2): the chosen pot starts as where it is now, else the suggestion. The impact line
   // above Place says what placing it there would change.
@@ -129,13 +151,13 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     let message = `Sorted to ${name(destination)}.`
     if (always && ruleText.trim()) {
       const draft = { contains: ruleText, destination, ...(onlyThisCard ? { cardSuffix: transaction.cardSuffix } : {}) }
-      const { alsoSorted } = addRule(sortTransaction(document, transaction.id, lines, at), draft, at)
-      setDocument(latest => addRule(sortTransaction(latest, transaction.id, lines, at), draft, at).document)
+      const { alsoSorted } = addRule(sortTransaction(plain(document), transaction.id, lines, at), draft, at)
+      setDocument(latest => addRule(sortTransaction(plain(latest), transaction.id, lines, at), draft, at).document)
       message += ` New rule for “${normaliseDescription(ruleText)}”${alsoSorted ? `, which sorted ${alsoSorted} more` : ''}.`
     } else if (rule && changeRule && rule.destination) {
-      setDocument(latest => updateRule(sortTransaction(latest, transaction.id, lines, at), rule.id, { contains: rule.contains, ...(rule.cardSuffix ? { cardSuffix: rule.cardSuffix } : {}), destination }))
+      setDocument(latest => updateRule(sortTransaction(plain(latest), transaction.id, lines, at), rule.id, { contains: rule.contains, ...(rule.cardSuffix ? { cardSuffix: rule.cardSuffix } : {}), destination }))
       message += ` The rule for “${rule.contains}” now sorts to it too.`
-    } else setDocument(latest => sortTransaction(latest, transaction.id, lines, at))
+    } else setDocument(latest => sortTransaction(plain(latest), transaction.id, lines, at))
     onSorted(message, tipped)
   }
   const option = (destination: BudgetDestination, sub?: string) => {
@@ -167,7 +189,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
 
   const count = goThrough?.state.ids.length ?? 0
   const position = goThrough?.step.position ?? 0
-  return <ModalDialog title={goThrough ? goThroughTitle(document, goThrough.state.scope) : `Sort ${transaction.description}`} onClose={onClose} returnFocusTo={returnFocusTo} className={`sort-sheet${goThrough ? ' sort-go-sheet' : ''}`} footer={footer}
+  return <ModalDialog title={goThrough ? goThroughTitle(document, goThrough.state.scope) : `Sort ${transaction.description}`} onClose={onClose} returnFocusTo={returnFocusTo} className={`sort-sheet${goThrough ? ' sort-go-sheet' : ''}`} footer={choosingPurchase ? undefined : footer}
     description={goThrough && `${position} of ${count}${compact ? '' : ` · ${pounds(goThrough.state.totalPence)}`}`}>
     {goThrough && <div className={`sort-go-progress${count > 12 ? ' is-continuous' : ''}`} aria-hidden="true">
       {count > 12 ? <span className="is-on" style={{ width: `${(position / count) * 100}%` }}/> : goThrough.state.ids.map((row, index) => <span key={row} className={index < position ? 'is-on' : undefined}/>)}
@@ -185,7 +207,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
       </div>}
     </section>}
     {placedPot && onOpenMonth && <button type="button" className="text-button sort-open-month" onClick={() => onOpenMonth(placedPot.id, transaction.date.slice(0, 7))}>Open {placedPot.name} in Month<ChevronRight aria-hidden="true"/></button>}
-    {purchase ? null : rule ? <div className="sort-rule-note">
+    {purchase || choosingPurchase ? null : rule ? <div className="sort-rule-note">
       <p>Sorted by your rule “{rule.contains}”{rule.cardSuffix ? ` on ${person ?? 'this'}’s card` : ''}.</p>
       {rule.destination && <label className="spending-check"><input type="checkbox" checked={changeRule} onChange={event => setChangeRule(event.target.checked)}/>Change the rule too</label>}
     </div> : <div className="sort-always">
@@ -197,9 +219,20 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
       </div>}
     </div>}
     <ReturnLink document={document} setDocument={setDocument} refund={transaction} today={today} now={now} onLinked={message => onSorted(message)}/>
-    {purchase && !isReturn && <div className="sort-refund">
+    {picking && pickable && !isReturn && <RefundPicker document={document} refund={transaction} current={purchase} now={now} onPick={pick}
+      onNone={() => { setUnlinked(true); setPicking(false) }} onCancel={() => setPicking(false)}/>}
+    {!picking && pickable && !isReturn && !purchase && !unlinked && <div className="sort-refund">
+      <p>No purchase matched this refund for sure. Link it to the one it’s for, or put it in a pot below.</p>
+      <button type="button" className="secondary-button sort-refund-choose" onClick={() => setPicking(true)}>Which purchase is it a refund of?</button>
+    </div>}
+    {!picking && purchase && !isReturn && <div className="sort-refund">
       <p>{plan?.kind === 'split' ? `Matches the ${purchase.description} purchase on ${shortDate(purchase.date)}, which was split. Which part came back?`
         : `Matches ${purchase.description} ${pounds(purchase.amountPence)} on ${shortDate(purchase.date)}${plan?.kind === 'unsorted' ? ', which isn’t sorted yet' : ''}.`} It counts in {formatMonth(transaction.date.slice(0, 7)).split(' ')[0]}, the month it arrived.</p>
+      {!transaction.sort && cancelsOut(tracker, purchase, transaction) && <>
+        <p>It’s the whole amount, so they cancel out: no pot, and neither counts as spending.</p>
+        <button type="button" className="primary-button sort-refund-cancel" onClick={() => pick(purchase.id)}>Returned in full · cancel them out</button>
+      </>}
+      {pickable && <button type="button" className="text-button sort-refund-change" onClick={() => setPicking(true)}>Not this purchase…</button>}
       {plan?.kind === 'split' && <ul className="sort-options" aria-label="Parts of the purchase">
         {purchase.sort!.lines.map((line, index) => <li key={index}><button type="button" className="sort-option" onClick={() => placeRefund({ lineIndex: index }, name(line.destination))}>
           <span className="sort-option-text"><span className="sort-option-name">{line.item ?? line.note ?? name(line.destination)}</span>{(() => { const sub = [line.amountPence === -transaction.amountPence ? 'Exact match' : '', line.item ?? line.note ? name(line.destination) : '', isHeld(line) ? 'Expecting back' : ''].filter(Boolean).join(' · '); return sub && <span className="sort-option-sub">{sub}</span> })()}</span><span className="sort-option-amount">{pounds(line.amountPence)}</span>
@@ -207,6 +240,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
         <li><button type="button" className="sort-option" onClick={() => placeRefund({ spread: true }, 'each part of the split')}><span className="sort-option-text"><span className="sort-option-name">Spread across the split</span><span className="sort-option-sub">In proportion to each line</span></span></button></li>
       </ul>}
     </div>}
+    {!choosingPurchase && <>
     <ul className="sort-options" aria-label="Suggested pots and accounts">{refundBack && option(refundBack, 'Suggested · Where the purchase went')}{options.map((row, index) => option(row.destination, `${index === 0 && !refundBack ? 'Suggested · ' : ''}${reason(row.reason)}`))}</ul>
     <button type="button" className="text-button sort-all-toggle" aria-expanded={showAll} aria-controls={`${id}-all`} onClick={() => setShowAll(value => !value)}>{showAll ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}All pots and accounts</button>
     {showAll && <div id={`${id}-all`} className="sort-all">
@@ -220,6 +254,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
       <WaitingFields document={document} transaction={transaction} on={waitOn ?? undefined} note={waitNote} onSubmit={saveWaiting}
         onChangeOn={on => setWaitOn(current => current && sameReason(current, on) ? null : on)} onChangeNote={setWaitNote}/>
     </section>}
+    </>}
     {transaction.sort && <button type="button" className="text-button sort-unsort" onClick={() => { setDocument(latest => unsortTransaction(latest, transaction.id)); onSorted(`${transaction.description} is back in To sort.`) }}>Move back to To sort</button>}
   </ModalDialog>
 }

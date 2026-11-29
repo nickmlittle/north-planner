@@ -96,7 +96,7 @@ it('writes the list for Messages: a lead line, then date, short merchant, amount
 it('cancels a refund out against its Waiting purchase: Returned in full, and Waiting drops (R-a)', () => {
   const document = household()
   document.card!.transactions.push(
-    tx('amzn', '2026-11-20', 'AMZNMKTPLACE*1C8LD7BX5', 2549, { merchant: 'AMZNMKTPLACECLDBX', cardSuffix: '41009', personId: 'ben' }),
+    tx('amzn', '2026-11-20', 'AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK', 2549, { merchant: 'AMZNMKTPLACECLDBX', cardSuffix: '41009', personId: 'ben' }),
     tx('amzn-back', '2026-11-24', 'AMZNMKTPLACE AMAZON.CO.UK', -2549, { merchant: 'AMZNMKTPLACE', cardSuffix: '41009', personId: 'ben' }),
   )
   const waiting = markWaiting(document, 'amzn', { kind: 'person', personId: 'ben' }, 'Amazon lookup', new Date('2026-11-21T09:00:00Z'))
@@ -112,4 +112,62 @@ it('cancels a refund out against its Waiting purchase: Returned in full, and Wai
   expect(latest.card!.transactions.find(row => row.id === 'amzn-back')!.refundOf?.transactionId).toBe('amzn')
   expect(screen.getByRole('status')).toHaveTextContent('1 refund checked. 1 refund cancelled out, 1 off Waiting.')
   expect(screen.getByRole('heading', { name: 'Waiting · 2 · £91.45' })).toBeInTheDocument()
+})
+
+it('asks which purchase a refund is of when several orders could be it, and sorts it back to the one picked', () => {
+  const document = household()
+  document.card!.transactions.push(
+    tx('order-a', '2026-11-10', 'AMZNMKTPLACE*H4N9P2L61 AMAZON.CO.UK', 12000, { merchant: 'AMZNMKTPLACE', sort: { lines: [{ amountPence: 12000, destination: pot('house') }], by: 'person', at: 'x' } }),
+    tx('order-b', '2026-11-12', 'AMZNMKTPLACE*D8C3V5T07 AMAZON.CO.UK', 15000, { merchant: 'AMZNMKTPLACE', sort: { lines: [{ amountPence: 15000, destination: pot('groceries') }], by: 'person', at: 'x' } }),
+    tx('part', '2026-11-19', 'AMZNMKTPLACE AMAZON.CO.UK', -4500, { merchant: 'AMZNMKTPLACE' }),
+  )
+  render(<Harness initial={document} step="refunds"/>)
+  const row = screen.getByRole('button', { name: 'Choose the purchase: AMZNMKTPLACE AMAZON.CO.UK −£45.00' }).closest('li')!
+  expect(row).toHaveTextContent('No purchase matched')
+  fireEvent.click(within(row).getByRole('button', { name: /^Choose the purchase/ }))
+  const sheet = screen.getByRole('dialog')
+  const list = within(sheet).getByRole('list', { name: 'Purchases it could be' })
+  expect(within(list).getAllByRole('button').map(button => button.textContent)).toEqual([
+    'AMZNMKTPLACE*D8C3V5T07 AMAZON.CO.UKBought Thu 12 Nov · Groceries · Joint£150.00', 'AMZNMKTPLACE*H4N9P2L61 AMAZON.CO.UKBought Tue 10 Nov · House · Joint£120.00',
+  ])
+  fireEvent.click(within(list).getByRole('button', { name: /H4N9P2L61/ }))
+  expect(within(sheet).getByText('Goes back to House · Joint.')).toBeInTheDocument()
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Link to this purchase' }))
+  expect(latest.card!.transactions.find(item => item.id === 'part')).toMatchObject({ refundOf: { transactionId: 'order-a' }, sort: { lines: [{ amountPence: -4500, destination: pot('house') }], by: 'person' } })
+  expect(screen.getByRole('status')).toHaveTextContent('Sorted back to House · Joint.')
+})
+
+it('Not this purchase… on a pair that cancels out: None of these puts it in a pot, with no link', () => {
+  const document = household()
+  document.card!.transactions.push(
+    tx('amzn', '2026-11-20', 'AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK', 2549, { merchant: 'AMZNMKTPLACE' }),
+    tx('amzn-back', '2026-11-24', 'AMZNMKTPLACE AMAZON.CO.UK', -2549, { merchant: 'AMZNMKTPLACE' }),
+  )
+  render(<Harness initial={document} step="refunds"/>)
+  fireEvent.click(screen.getByRole('button', { name: 'Not this purchase: AMZNMKTPLACE AMAZON.CO.UK −£25.49' }))
+  const sheet = screen.getByRole('dialog')
+  expect(within(sheet).getByRole('heading', { name: 'Which purchase is this a refund of?' })).toBeInTheDocument()
+  expect(within(sheet).getByRole('button', { name: /1C8LD7BX5/ })).toHaveTextContent('Exact amount · Matched now')
+  fireEvent.click(within(sheet).getByRole('button', { name: 'None of these · put it in a pot' }))
+  expect(within(sheet).queryByRole('heading', { name: 'Which purchase is this a refund of?' })).not.toBeInTheDocument()
+  fireEvent.click(within(sheet).getByRole('button', { name: /^Groceries/ }))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Place in Groceries · Joint' }))
+  const refund = latest.card!.transactions.find(item => item.id === 'amzn-back')!
+  expect(refund.refundOf).toBeUndefined()
+  expect(refund.sort!.lines).toEqual([{ amountPence: -2549, destination: pot('groceries') }])
+})
+
+it('the sort sheet offers to cancel an exact pair out, instead of sorting the refund to a pot', () => {
+  const document = household()
+  document.card!.transactions.push(
+    tx('amzn', '2026-11-20', 'AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK', 2549, { merchant: 'AMZNMKTPLACE' }),
+    tx('amzn-back', '2026-11-24', 'AMZNMKTPLACE AMAZON.CO.UK', -2549, { merchant: 'AMZNMKTPLACE' }),
+  )
+  render(<Harness initial={markWaiting(document, 'amzn', { kind: 'person', personId: 'ada' }, undefined, new Date('2026-11-21T09:00:00Z'))} step="refunds"/>)
+  fireEvent.click(screen.getByRole('button', { name: 'Not this purchase: AMZNMKTPLACE AMAZON.CO.UK −£25.49' }))
+  const sheet = screen.getByRole('dialog')
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Returned in full · cancel them out' }))
+  expect(latest.card!.transactions.find(item => item.id === 'amzn')!.waiting).toBeUndefined()
+  expect(screen.getByRole('status')).toHaveTextContent('Returned in full: AMZNMKTPLACE AMAZON.CO.UK cancels out AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK, which leaves Waiting.')
 })
