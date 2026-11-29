@@ -4,7 +4,7 @@ import { useListNavigation } from '../state/useListNavigation'
 import { SlidersHorizontal, X } from 'lucide-react'
 import { EmptyState, FilterSheet, Kbd, ListRow, StatusChip, useMobilePresentation, type FilterGroup } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { payments } from '../domain/cardRefunds'
+import { payments, returnedInFull } from '../domain/cardRefunds'
 import { allTransactions, sortDestination } from '../domain/cardSorting'
 import { splitLabel } from '../domain/cardSplits'
 import { statementKeys } from '../domain/cardStatements'
@@ -57,7 +57,7 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
   }, [focusId])
   const all = allTransactions(tracker)
   const paid = payments(tracker)
-  const where = (transaction: CardTransaction) => { const destination = sortDestination(transaction.sort); return transaction.sort ? destination ? name(destination) : splitLabel(transaction.sort.lines) : 'To sort' }
+  const where = (transaction: CardTransaction) => { const destination = sortDestination(transaction.sort); return returnedInFull(tracker, transaction) ? 'Returned in full' : transaction.sort ? destination ? name(destination) : splitLabel(transaction.sort.lines) : 'To sort' }
   const nameOf = (transaction: CardTransaction) => transaction.sort ? transaction.sort.lines.map(line => name(line.destination)).join(' ') : 'To sort'
   const shown = filterTransactions(document, all, filters, query, nameOf, movedOf)
   const groups = groupByMonth(shown)

@@ -1,4 +1,4 @@
-import { addDays, cardTracker, type CardTracker, type CardTransaction, type SplitLine, type TransactionSort, withSort } from './cardTracker'
+import { addDays, bufferSource, cardTracker, merchantOf, monthOf, type CardTracker, type CardTransaction, type SplitLine, type TransactionSort, withSort } from './cardTracker'
 import { byNewest, splitByPercent } from './cardSorting'
 import type { BudgetDocument } from './budgetDocument'
 import type { BudgetDestination } from './monthlyBudget'
@@ -18,7 +18,7 @@ export function findRefundMatch(tracker: Pick<CardTracker, 'transactions'>, refu
   if (refund.kind !== 'refund') return undefined
   const amount = -refund.amountPence, from = addDays(refund.date, -REFUND_LOOKBACK_DAYS)
   const order = new Map(tracker.transactions.map((row, index) => [row.id, index]))
-  const candidates = tracker.transactions.filter(row => row.kind === 'purchase' && row.id !== refund.id && row.cardSuffix === refund.cardSuffix && row.merchant === refund.merchant && row.date <= refund.date && row.date >= from && row.amountPence >= amount)
+  const candidates = tracker.transactions.filter(row => row.kind === 'purchase' && row.id !== refund.id && row.cardSuffix === refund.cardSuffix && merchantOf(row) === merchantOf(refund) && row.date <= refund.date && row.date >= from && row.amountPence >= amount)
   return candidates.sort((a, b) => Number(b.amountPence === amount) - Number(a.amountPence === amount) || byNewest(a, b, order))[0]
 }
 
@@ -78,10 +78,12 @@ export function sortRefund<T extends Pick<BudgetDocument, 'card'>>(document: T, 
  * plain or exactly matching purchase sorts it straight back (shown under Sorted by rules for checking), or it's linked
  * and left to sort.
  */
-export function matchRefundOnImport(tracker: Pick<CardTracker, 'transactions'>, refund: CardTransaction, at: string): CardTransaction {
-  if (refund.kind === 'refund' && ordersWithReturns(tracker, refund, '').some(row => row.purchase.merchant === refund.merchant)) return refund
+export function matchRefundOnImport(tracker: Pick<CardTracker, 'transactions'> & Partial<Pick<CardTracker, 'statements'>>, refund: CardTransaction, at: string): CardTransaction {
+  if (refund.kind === 'refund' && ordersWithReturns(tracker, refund, '').some(row => merchantOf(row.purchase) === merchantOf(refund))) return refund
   const purchase = findRefundMatch(tracker, refund)
   if (!purchase) return refund
+  // Returned in full (audit 7, R-a): linked but left to sort, so the Refunds step offers "cancels out", ticked, to check (G4).
+  if (cancelsOut(tracker, purchase, refund)) return { ...refund, refundOf: { transactionId: purchase.id } }
   const plan = refundPlan(purchase, refund)
   const refundOf = { transactionId: purchase.id, ...(plan.kind === 'single' && plan.lineIndex !== undefined ? { lineIndex: plan.lineIndex } : {}) }
   if (plan.kind !== 'single') return { ...refund, refundOf }
@@ -95,4 +97,59 @@ export const refundsOf = (tracker: Pick<CardTracker, 'transactions'>, purchaseId
 export function payments(tracker: Pick<CardTracker, 'transactions'>): CardTransaction[] {
   const order = new Map(tracker.transactions.map((row, index) => [row.id, index]))
   return tracker.transactions.filter(row => row.kind === 'payment').sort((a, b) => byNewest(a, b, order))
+}
+
+// ——— Returned in full (audit 7, R-a) ———
+
+/**
+ * An exact refund cancels its purchase out (R-a): no pot, nothing moves, and neither counts as spending. It must be the
+ * same card ending and shop, the whole amount, after the purchase, on the same bill and in the same month (a refund in a
+ * later month is R-b, not yet built), with the bill not paid, and the purchase with no returns or refunds of its own yet.
+ * A Waiting purchase can cancel out too.
+ */
+export function cancelsOut(tracker: Pick<CardTracker, 'transactions'> & Partial<Pick<CardTracker, 'statements'>>, purchase: CardTransaction, refund: CardTransaction): boolean {
+  return purchase.kind === 'purchase' && refund.kind === 'refund' && purchase.id !== refund.id && purchase.amountPence === -refund.amountPence
+    && purchase.cardSuffix === refund.cardSuffix && merchantOf(purchase) === merchantOf(refund) && purchase.date <= refund.date
+    && purchase.statementKey === refund.statementKey && monthOf(purchase.date) === monthOf(refund.date)
+    && !tracker.statements?.[purchase.statementKey]?.ticks?.['settle:pay']
+    && !(purchase.sort?.lines ?? []).some(line => line.expectingBack)
+    && !tracker.transactions.some(row => row.id !== refund.id && row.kind === 'refund' && row.refundOf?.transactionId === purchase.id)
+}
+
+/** The purchase a refund to sort cancels out, if any: its link, or the best match. */
+export function cancelMatch(tracker: Pick<CardTracker, 'transactions'> & Partial<Pick<CardTracker, 'statements'>>, refund: CardTransaction): CardTransaction | undefined {
+  if (refund.kind !== 'refund' || refund.sort) return undefined
+  const purchase = refundPurchase(tracker, refund)
+  return purchase && cancelsOut(tracker, purchase, refund) ? purchase : undefined
+}
+
+/**
+ * "Returned in full · cancels out": the purchase's lines are all marked expecting back, and the refund is linked against
+ * every one, so the expecting-back rules cancel both on the same bill: neither is spent nor moved, ever. A purchase not
+ * sorted yet (a Waiting one) gets one line to the card's buffer, which is never counted; sorting it drops its Waiting mark.
+ * Money already moved for the purchase moves back out of the Amex pot to its pots, through Set aside.
+ */
+export function cancelOut<T extends Pick<BudgetDocument, 'card'>>(document: T, refundId: string, purchaseId: string, now: Date): T {
+  const tracker = cardTracker(document)
+  const refund = tracker.transactions.find(row => row.id === refundId), purchase = tracker.transactions.find(row => row.id === purchaseId)
+  const card = tracker.cards.find(row => row.id === purchase?.cardId)
+  if (!refund || !purchase || !card || !cancelsOut(tracker, purchase, refund)) return document
+  const at = now.toISOString()
+  const lines: SplitLine[] = (purchase.sort?.lines ?? [{ amountPence: purchase.amountPence, destination: bufferSource(card) }]).map(line => ({ ...line, expectingBack: true as const }))
+  const back: SplitLine[] = lines.map(line => ({ amountPence: -line.amountPence, destination: line.destination, expectingBack: true as const, ...line.item ? { item: line.item } : {} })).filter(line => line.amountPence !== 0)
+  return { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => {
+    if (row.id === purchaseId) return withSort(row, { ...purchase.sort, lines, by: purchase.sort?.by ?? 'person', at: purchase.sort?.at ?? at })
+    if (row.id === refundId) return { ...withSort(row, { lines: back, by: 'person', at }), refundOf: { transactionId: purchaseId, lineIndex: 0 } }
+    return row
+  }) } }
+}
+
+/** A purchase or refund in a pair that cancelled out: shown as "Returned", never as a pot. */
+export function returnedInFull(tracker: Pick<CardTracker, 'transactions'>, row: CardTransaction): boolean {
+  const purchase = row.kind === 'refund' ? tracker.transactions.find(item => item.id === row.refundOf?.transactionId) : row
+  if (!purchase || purchase.kind !== 'purchase' || !purchase.sort?.lines.every(line => line.expectingBack && !line.notComingBackAt)) return false
+  if (row.kind === 'refund' && !row.sort?.lines.every(line => line.expectingBack)) return false
+  const back = tracker.transactions.filter(item => item.kind === 'refund' && item.refundOf?.transactionId === purchase.id && item.statementKey === purchase.statementKey)
+    .flatMap(item => item.sort?.lines ?? []).filter(line => line.expectingBack).reduce((sum, line) => sum - line.amountPence, 0)
+  return back === purchase.amountPence
 }

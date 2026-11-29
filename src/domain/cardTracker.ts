@@ -334,12 +334,20 @@ export const collapseWhitespace = (value: string) => value.replace(/\s+/g, ' ').
 
 /**
  * The merchant: the raw description before its first run of 2+ spaces (Amex pads merchant and town),
- * uppercase, without digits or `*`. "B&M Retail - 10742 B&M  Dartford" → "B&M RETAIL - B&M".
+ * uppercase, without an order reference after `*`, digits or `*`. "B&M Retail - 10742 B&M  Dartford" → "B&M RETAIL - B&M";
+ * "AMZNMKTPLACE*1C8LD7BX5" → "AMZNMKTPLACE" (audit 7, B-3: the reference's letters used to stay, so refunds never matched).
+ * A reference is a run of letters and digits with a digit in it; "PAYPAL *EBAY" keeps EBAY.
  */
 export function merchantKey(raw: string): string {
   const head = raw.trim().split(/\s{2,}/)[0] ?? ''
-  return head.toUpperCase().replace(/[\d*]/g, '').replace(/\s+/g, ' ').trim()
+  return head.toUpperCase().replace(/\*\s*(?=[A-Z0-9]*\d)[A-Z0-9]+/g, '').replace(/[\d*]/g, '').replace(/\s+/g, ' ').trim()
 }
+
+/**
+ * The merchant to match on: rows brought in before the B-3 fix kept an order reference's letters in `merchant`, so a
+ * description with a `*` reference is worked out again. The stored value is never rewritten.
+ */
+export const merchantOf = (row: Pick<CardTransaction, 'description' | 'merchant'>) => /\*\s*[A-Z0-9]*\d/i.test(row.description) ? merchantKey(row.description) : row.merchant
 
 /** A rule's default `contains`: the first word or two of the merchant. */
 export function defaultRuleText(merchant: string): string {

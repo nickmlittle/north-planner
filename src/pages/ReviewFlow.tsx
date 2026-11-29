@@ -5,11 +5,11 @@ import { useStepCopy } from '../components/ui/useStepCopy'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { checkRuleSorts, sortDestination, suggestions, transactionsWaiting, type WaitingGroup } from '../domain/cardSorting'
 import { cardTracker, destinationKey, localDate, setUpToDate, type CardTransaction } from '../domain/cardTracker'
-import { refundPlan, refundPurchase } from '../domain/cardRefunds'
+import { cancelOut, refundPlan, refundPurchase } from '../domain/cardRefunds'
 import { splitLabel } from '../domain/cardSplits'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { nextStep, type ReviewFlow as Flow, type ReviewStepId } from '../domain/reviewFlow'
-import { moveSteps, potPhrase, type ToMoveRow } from '../domain/setAside'
+import { movedByTransaction, moveSteps, potPhrase, type ToMoveRow } from '../domain/setAside'
 import { setAsideCheck } from '../domain/setAsideCheck'
 import { bankOf } from './affordText'
 import { dayDate, destinationNamer, frontSourceName, shortDate } from './cardLabels'
@@ -101,7 +101,7 @@ const timeOf = (iso: string) => { const at = new Date(iso); return `${String(at.
 function stepStatus(document: BudgetDocument, flow: Flow, id: ReviewStepId, today: string): string {
   const parts = (check: number, sort: number) => [check && `${check} to check`, sort && `${sort} to sort`].filter(Boolean).join(' · ')
   if (id === 'bring-in') return flow.bringIn.importedToday ? `${flow.bringIn.last!.added} new · today` : flow.bringIn.upToDateToday ? 'Up to date · today' : flow.bringIn.last ? `Last ${dayOf(flow.bringIn.last.at)}` : 'Nothing yet'
-  if (id === 'refunds') return parts(flow.refunds.toCheck.length, flow.refunds.toSort.length) || 'Nothing to check'
+  if (id === 'refunds') return parts(flow.refunds.toCheck.length + flow.refunds.toCancel.length, flow.refunds.toSort.length) || 'Nothing to check'
   if (id === 'sort') return parts(flow.sort.toCheck.length, flow.sort.toSort.length) || 'All sorted'
   if (id === 'waiting') {
     if (!flow.waiting.length) return 'None waiting'
@@ -152,10 +152,10 @@ function BringInStep({ document, setDocument, flow, onBringIn, onNext, onStay, n
   const tick = <label className="review-tick"><input type="checkbox" checked={upToDateToday} onChange={event => { onStay(); const at = event.target.checked ? now() : null; setDocument(current => setUpToDate(current, flow.card.id, at)) }}/>Nothing new: {flow.card.name} is up to date</label>
   if (importedToday && last) {
     const rows = tracker.transactions.filter(row => row.importedAt === last.at)
-    const refunds = rows.filter(row => row.kind === 'refund' && row.sort?.by === 'rule' && !row.sort.checkedAt).length
+    const refunds = rows.filter(row => row.kind === 'refund' && (row.sort?.by === 'rule' && !row.sort.checkedAt || !row.sort && !!row.refundOf)).length
     const rules = rows.filter(row => row.kind !== 'refund' && row.sort?.by === 'rule' && !row.sort.checkedAt).length
-    const toSort = rows.filter(row => row.kind !== 'payment' && !row.sort && !row.waiting).length
-    const before = flow.sort.toSort.length + flow.refunds.toSort.length - toSort
+    const toSort = rows.filter(row => row.kind !== 'payment' && !row.sort && !row.waiting && !(row.kind === 'refund' && row.refundOf)).length
+    const before = flow.sort.toSort.length + flow.refunds.toSort.length + flow.refunds.toCancel.length - toSort
     return <Panel title="Bring in what’s new" aside={<StatusChip>{last.fileName} · brought in {timeOf(last.at)}</StatusChip>}
       foot={<Foot done next={nextName(flow, 'bring-in')} onNext={onNext} action={<button type="button" className="secondary-button review-foot-first" onClick={choose}>Bring in another file</button>}/>}>
       <p className="review-ok"><Check aria-hidden="true"/><span>{plural(last.added, 'new transaction')} to {dayDate(last.latestDate)}, on the {statementName(last.statementKey.slice(-10))}. {last.matchesSummary ? 'They match Amex’s summary.' : 'They don’t match Amex’s summary yet.'}</span></p>
@@ -185,11 +185,36 @@ function RefundsStep({ document, setDocument, flow, today, compact, onOpen, onMe
   const tracker = cardTracker(document)
   const name = destinationNamer(document)
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set())
-  const { toCheck, toSort } = flow.refunds
+  const { toCheck, toCancel, toSort } = flow.refunds
   const ticked = toCheck.filter(row => !unticked.has(row.id))
+  const cancelling = toCancel.filter(pair => !unticked.has(pair.refund.id))
   const toggle = (id: string) => setUnticked(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next })
   const where = (row: CardTransaction) => row.waiting ? <StatusChip tone="warning">Waiting · {waitingReason(document, row.waiting.on)}</StatusChip> : row.sort ? <span>{destinationOf(document, row)}</span> : <span>To sort</span>
-  const confirm = () => { setDocument(current => checkRuleSorts(current, ticked.map(row => row.id), now())); onMessage(`${plural(ticked.length, 'refund')} checked.`); if (ticked.length === toCheck.length && !toSort.length) onNext() }
+  const moved = movedByTransaction(tracker)
+  const confirm = () => {
+    const at = now()
+    setDocument(current => cancelling.reduce((next, pair) => cancelOut(next, pair.refund.id, pair.purchase.id, at), checkRuleSorts(current, ticked.map(row => row.id), at)))
+    const fromWaiting = cancelling.filter(pair => pair.purchase.waiting).length
+    onMessage([ticked.length && `${plural(ticked.length, 'refund')} checked.`, cancelling.length && `${plural(cancelling.length, 'refund')} cancelled out${fromWaiting ? `, ${fromWaiting} off Waiting` : ''}.`].filter(Boolean).join(' '))
+    if (ticked.length === toCheck.length && cancelling.length === toCancel.length && !toSort.length) onNext()
+  }
+  const box = (refund: CardTransaction) => <input type="checkbox" className="review-pair-box" checked={!unticked.has(refund.id)} onChange={() => toggle(refund.id)} aria-label={`Confirm ${refund.description} ${signedPounds(refund.amountPence)}`}/>
+  const row = (refund: CardTransaction, purchase: CardTransaction | undefined, lead: ReactNode, outcome: ReactNode) => <li key={refund.id} className={`review-pair${compact ? ' is-compact' : ''}`}>
+    {lead}
+    <span className="review-tx"><span className="review-tx-name">{refund.description}</span><span className="review-tx-meta">Refund · {dayDate(refund.date)} · {cardLabel(document, refund)}</span><span className="review-tx-amount is-credit">{signedPounds(refund.amountPence)}</span></span>
+    <span className="review-pair-link" aria-hidden="true"><ArrowLeftRight/></span>
+    {purchase ? <span className="review-tx"><span className="review-tx-name">{purchase.description}</span><span className="review-tx-meta">Bought {dayDate(purchase.date)} · {where(purchase)}</span><span className="review-tx-amount">{signedPounds(purchase.amountPence)}</span></span>
+      : <span className="review-tx"><span className="review-tx-meta">No purchase matched</span></span>}
+    <span className="review-pair-out">{outcome}</span>
+  </li>
+  const notThis = (refund: CardTransaction) => <button type="button" className="text-button" aria-label={`Not this purchase: ${refund.description} ${signedPounds(refund.amountPence)}`} onClick={() => onOpen(refund.id)}>Not this purchase…</button>
+  // Returned in full (R-a): no pot. Money already set aside for the purchase goes back to its pots, in Set aside.
+  const cancelPair = ({ refund, purchase }: { refund: CardTransaction; purchase: CardTransaction }) => {
+    const back = [...moved.get(purchase.id)?.values() ?? []].filter(part => part.pence > 0)
+    const backPence = back.reduce((sum, part) => sum + part.pence, 0)
+    const detail = purchase.waiting ? 'The purchase leaves Waiting. No pot.' : backPence ? `${pounds(backPence)} was set aside for it, so it goes back to ${back.map(part => name(part.destination)).join(' and ')} (in Set aside).` : 'Neither counts as spending. No pot.'
+    return row(refund, purchase, box(refund), <><span className="review-outcome">Returned in full · cancels out</span><span className="review-tx-meta">{detail}</span>{notThis(refund)}</>)
+  }
   const pair = (refund: CardTransaction) => {
     // A shop with returns still out (health 9b): North never guesses which order, so it asks.
     const order = !refund.sort ? ordersWithReturns(tracker, refund, today)[0] : undefined
@@ -199,21 +224,17 @@ function RefundsStep({ document, setDocument, flow, today, compact, onOpen, onMe
     const plan = purchase && !checking ? refundPlan(purchase, refund) : undefined
     const outcome = checking ? <><span className="review-outcome">Back to {back ? name(back) : splitLabel(refund.sort!.lines)}</span><button type="button" className="text-button" onClick={() => onOpen(refund.id)}>Change…</button></>
       : <><span className="review-outcome">{order ? `Link to an order? ${order.purchase.description} ${pounds(order.purchase.amountPence)} · ${dayDate(order.purchase.date)}` : purchase ? plan?.kind === 'single' ? `Back to ${name(plan.destination)}?` : 'Sort it against its purchase' : 'Which purchase is this a refund of?'}</span><button type="button" className="secondary-button" aria-label={`Sort it: ${refund.description} ${signedPounds(refund.amountPence)}`} onClick={() => onOpen(refund.id)}>Sort it</button></>
-    return <li key={refund.id} className={`review-pair${compact ? ' is-compact' : ''}`}>
-      {checking ? <input type="checkbox" className="review-pair-box" checked={!unticked.has(refund.id)} onChange={() => toggle(refund.id)} aria-label={`Confirm ${refund.description} ${signedPounds(refund.amountPence)}`}/> : <span className="review-pair-box" aria-hidden="true"/>}
-      <span className="review-tx"><span className="review-tx-name">{refund.description}</span><span className="review-tx-meta">Refund · {dayDate(refund.date)} · {cardLabel(document, refund)}</span><span className="review-tx-amount is-credit">{signedPounds(refund.amountPence)}</span></span>
-      <span className="review-pair-link" aria-hidden="true"><ArrowLeftRight/></span>
-      {purchase ? <span className="review-tx"><span className="review-tx-name">{purchase.description}</span><span className="review-tx-meta">Bought {dayDate(purchase.date)} · {where(purchase)}</span><span className="review-tx-amount">{signedPounds(purchase.amountPence)}</span></span>
-        : <span className="review-tx"><span className="review-tx-meta">No purchase matched</span></span>}
-      <span className="review-pair-out">{outcome}</span>
-    </li>
+    return row(refund, purchase, checking ? box(refund) : <span className="review-pair-box" aria-hidden="true"/>, outcome)
   }
-  const count = toCheck.length + toSort.length
-  return <Panel title={count ? `Refunds · ${toCheck.length ? `${toCheck.length} to check` : `${toSort.length} to sort`}` : 'Refunds'}
-    lead={count ? 'North matches each refund to the purchase it pays back, and the money goes back where the purchase came from. Check each one, or sort it yourself.' : 'No refunds to check.'}
-    foot={<Foot done={!count} hint={toSort.length && toCheck.length ? `${plural(toSort.length, 'refund')} still to sort` : undefined} next={nextName(flow, 'refunds')} onNext={onNext}
-      action={toCheck.length > 0 && <button type="button" className="primary-button" disabled={!ticked.length} onClick={confirm}>Looks right · confirm {ticked.length}</button>}/>}>
-    {count > 0 && <ul className="review-pairs">{[...toCheck, ...toSort].map(pair)}</ul>}
+  const toConfirm = toCheck.length + toCancel.length
+  const confirming = ticked.length + cancelling.length
+  const count = toConfirm + toSort.length
+  const waitingDrop = cancelling.filter(pair => pair.purchase.waiting).length
+  return <Panel title={count ? `Refunds · ${toConfirm ? `${toConfirm} to check` : `${toSort.length} to sort`}` : 'Refunds'}
+    lead={count ? 'North matches each refund to the purchase it pays back. A refund that matches in full cancels its purchase out: no pot, nothing to move, and it isn’t counted as spending. Check each one, or sort it yourself.' : 'No refunds to check.'}
+    foot={<Foot done={!count} hint={[waitingDrop && `Waiting drops from ${flow.waiting.length} to ${flow.waiting.length - waitingDrop} when you confirm.`, toSort.length && toConfirm && `${plural(toSort.length, 'refund')} still to sort.`].filter(Boolean).join(' ') || undefined} next={nextName(flow, 'refunds')} onNext={onNext}
+      action={toConfirm > 0 && <button type="button" className="primary-button" disabled={!confirming} onClick={confirm}>Looks right · confirm {confirming}</button>}/>}>
+    {count > 0 && <ul className="review-pairs">{[...toCheck.map(pair), ...toCancel.map(cancelPair), ...toSort.map(pair)]}</ul>}
     <ExpectingBackList document={document} setDocument={setDocument} today={today}/>
   </Panel>
 }
@@ -395,7 +416,7 @@ function DonePanel({ document, flow, today, onGoThrough }: Props) {
   const groups = transactionsWaiting(document)
   const items = [
     flow.bringIn.last && { title: flow.bringIn.importedToday ? `${plural(flow.bringIn.last.added, 'transaction')} brought in` : flow.bringIn.upToDateToday ? 'Nothing new to bring in' : `Last brought in ${dayOf(flow.bringIn.last.at)}`, detail: flow.bringIn.last.matchesSummary ? 'Matches Amex’s summary' : 'Doesn’t match Amex’s summary yet' },
-    !flow.refunds.toCheck.length && !flow.refunds.toSort.length && { title: 'Refunds checked', detail: 'None left to check' },
+    !flow.refunds.toCheck.length && !flow.refunds.toCancel.length && !flow.refunds.toSort.length && { title: 'Refunds checked', detail: 'None left to check' },
     !flow.sort.toCheck.length && !flow.sort.toSort.length && { title: checkedToday ? `Sorted, ${checkedToday} checked` : 'All sorted', detail: 'Nothing left to sort' },
     flow.setAside && !flow.setAside.rows.length && !flow.setAside.locked && { title: movedToday.length ? `Moved ${plural(movedToday.length, 'time')} today` : 'Nothing to move', detail: pot ? `Everything sorted is in ${potPhrase(pot.name)}` : '' },
     flow.checkPot?.done && pot && { title: `${potPhrase(pot.name).replace(/^the /, 'The ')} checked`, detail: 'Matches since the last move' },

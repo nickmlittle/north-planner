@@ -168,7 +168,7 @@ export function importAmexExport(document: BudgetDocument, cardId: string, parse
     if (row.kind !== 'refund') continue
     const unsorted = { ...row }
     delete unsorted.sort
-    const matched = matchRefundOnImport({ transactions: [...tracker.transactions, ...added] }, unsorted, at)
+    const matched = matchRefundOnImport({ transactions: [...tracker.transactions, ...added], statements: tracker.statements }, unsorted, at)
     if (matched.refundOf) added[index] = matched
   }
   const sortedByRules = added.filter(row => row.sort).length

@@ -1,5 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { amexPotKnown } from './billSum'
+import { cancelMatch } from './cardRefunds'
 import { lastImport, transactionsToSort, uncheckedRuleSorts, waitingRows } from './cardSorting'
 import { cardTracker, localDate, type CardAccount, type CardTransaction, type ImportRecord } from './cardTracker'
 import { toMove, type ToMoveRow } from './setAside'
@@ -33,8 +34,11 @@ export type ReviewFlow = {
     /** The newest transaction's date: "Up to date to Sat 28 Nov". */
     through?: string
   }
-  /** Refunds North sorted back to their purchase, still to check; and refunds still to sort. */
-  refunds: { toCheck: CardTransaction[]; toSort: CardTransaction[] }
+  /**
+   * Refunds North sorted back to their purchase, still to check; refunds that cancel their purchase out (R-a), to confirm;
+   * and refunds still to sort.
+   */
+  refunds: { toCheck: CardTransaction[]; toCancel: Array<{ refund: CardTransaction; purchase: CardTransaction }>; toSort: CardTransaction[] }
   /** Rule sorts still to check (refunds aside); and purchases still to sort. */
   sort: { toCheck: CardTransaction[]; toSort: CardTransaction[] }
   waiting: CardTransaction[]
@@ -64,7 +68,9 @@ export function reviewFlow(document: Pick<BudgetDocument, 'budget' | 'card' | 'h
   const through = tracker.transactions.filter(onCard).reduce<string | undefined>((max, row) => !max || row.date > max ? row.date : max, undefined)
   const unchecked = uncheckedRuleSorts(tracker).filter(onCard)
   const unsorted = transactionsToSort(tracker).filter(onCard)
-  const refunds = { toCheck: unchecked.filter(row => row.kind === 'refund'), toSort: unsorted.filter(row => row.kind === 'refund') }
+  const refundsToSort = unsorted.filter(row => row.kind === 'refund')
+  const toCancel = refundsToSort.flatMap(refund => { const purchase = cancelMatch(tracker, refund); return purchase ? [{ refund, purchase }] : [] })
+  const refunds = { toCheck: unchecked.filter(row => row.kind === 'refund'), toCancel, toSort: refundsToSort.filter(row => !toCancel.some(pair => pair.refund.id === row.id)) }
   const sort = { toCheck: unchecked.filter(row => row.kind !== 'refund'), toSort: unsorted.filter(row => row.kind !== 'refund') }
   const waiting = waitingRows(document).filter(onCard)
   const setAside = card.setAside ? { locked: unchecked.length > 0, rows: toMove(document, card.id, undefined, today) } : null
@@ -73,7 +79,7 @@ export function reviewFlow(document: Pick<BudgetDocument, 'budget' | 'card' | 'h
 
   const done: Record<ReviewStepId, boolean> = {
     'bring-in': importedToday || upToDateToday,
-    refunds: !refunds.toCheck.length && !refunds.toSort.length,
+    refunds: !refunds.toCheck.length && !refunds.toCancel.length && !refunds.toSort.length,
     sort: !sort.toCheck.length && !sort.toSort.length,
     waiting: !waiting.length,
     'set-aside': !!setAside && !setAside.locked && !setAside.rows.length,
