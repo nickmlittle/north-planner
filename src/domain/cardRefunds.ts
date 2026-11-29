@@ -10,21 +10,43 @@ import { isHeld, ordersWithReturns } from './expectingBack'
  */
 export const REFUND_LOOKBACK_DAYS = 180
 
+/** Pence already refunded against a purchase by other refunds. */
+const refundedPence = (tracker: Pick<CardTracker, 'transactions'>, purchaseId: string, except: string) => tracker.transactions
+  .filter(row => row.kind === 'refund' && row.id !== except && row.refundOf?.transactionId === purchaseId).reduce((sum, row) => sum - row.amountPence, 0)
+
+/** Another refund still to sort is for exactly this purchase's amount, at the same shop: it's that refund's purchase. */
+const answered = (tracker: Pick<CardTracker, 'transactions'>, purchase: CardTransaction, except: string) => tracker.transactions.some(row => row.kind === 'refund' && row.id !== except && !row.sort && !row.refundOf
+  && row.amountPence === -purchase.amountPence && row.cardSuffix === purchase.cardSuffix && row.date >= purchase.date && merchantOf(row) === merchantOf(purchase))
+
 /**
- * The purchase a refund most likely refunds: same card ending, same merchant, dated within 180 days before it,
- * for at least the refund's amount. An exact amount wins, then the most recent.
+ * Purchases a refund could be a refund of, best first: on the same card ending, dated within 180 days before it, with
+ * enough left unrefunded to cover it, and not the exact purchase of another refund still to sort. By default only the same merchant; `anyMerchant` lists every purchase on the card
+ * (for "Show all purchases"). An exact amount comes first, then the most recent.
  */
-export function findRefundMatch(tracker: Pick<CardTracker, 'transactions'>, refund: CardTransaction): CardTransaction | undefined {
-  if (refund.kind !== 'refund') return undefined
-  const amount = -refund.amountPence, from = addDays(refund.date, -REFUND_LOOKBACK_DAYS)
+export function refundCandidates(tracker: Pick<CardTracker, 'transactions'>, refund: CardTransaction, anyMerchant = false): CardTransaction[] {
+  if (refund.kind !== 'refund') return []
+  const amount = -refund.amountPence, from = addDays(refund.date, -REFUND_LOOKBACK_DAYS), merchant = merchantOf(refund)
   const order = new Map(tracker.transactions.map((row, index) => [row.id, index]))
-  const candidates = tracker.transactions.filter(row => row.kind === 'purchase' && row.id !== refund.id && row.cardSuffix === refund.cardSuffix && merchantOf(row) === merchantOf(refund) && row.date <= refund.date && row.date >= from && row.amountPence >= amount)
-  return candidates.sort((a, b) => Number(b.amountPence === amount) - Number(a.amountPence === amount) || byNewest(a, b, order))[0]
+  return tracker.transactions.filter(row => row.kind === 'purchase' && row.id !== refund.id && row.cardSuffix === refund.cardSuffix && (anyMerchant || merchantOf(row) === merchant)
+    && row.date <= refund.date && row.date >= from && row.amountPence - refundedPence(tracker, row.id, refund.id) >= amount
+    && (row.amountPence === amount || !answered(tracker, row, refund.id)))
+    .sort((a, b) => Number(b.amountPence === amount) - Number(a.amountPence === amount) || byNewest(a, b, order))
 }
 
-/** The purchase a refund is linked to (its `refundOf`), or the best match. */
+/**
+ * The purchase a refund refunds, when North can tell: the same card ending and merchant, within 180 days, with enough
+ * not refunded already. An exact amount wins (the most recent if there are several); otherwise only a single possible
+ * purchase. When several could be it and none is exact, North doesn't guess (audit 7): someone picks it in "Which
+ * purchase is this a refund of?".
+ */
+export function findRefundMatch(tracker: Pick<CardTracker, 'transactions'>, refund: CardTransaction): CardTransaction | undefined {
+  const candidates = refundCandidates(tracker, refund)
+  return candidates[0]?.amountPence === -refund.amountPence || candidates.length === 1 ? candidates[0] : undefined
+}
+
+/** The purchase a refund is linked to (its `refundOf`), or, while it's still to sort, the exact match. */
 export function refundPurchase(tracker: Pick<CardTracker, 'transactions'>, refund: CardTransaction): CardTransaction | undefined {
-  return refund.refundOf ? tracker.transactions.find(row => row.id === refund.refundOf!.transactionId) : findRefundMatch(tracker, refund)
+  return refund.refundOf ? tracker.transactions.find(row => row.id === refund.refundOf!.transactionId) : refund.sort ? undefined : findRefundMatch(tracker, refund)
 }
 
 export type RefundPlan =
@@ -152,4 +174,37 @@ export function returnedInFull(tracker: Pick<CardTracker, 'transactions'>, row: 
   const back = tracker.transactions.filter(item => item.kind === 'refund' && item.refundOf?.transactionId === purchase.id && item.statementKey === purchase.statementKey)
     .flatMap(item => item.sort?.lines ?? []).filter(line => line.expectingBack).reduce((sum, line) => sum - line.amountPence, 0)
   return back === purchase.amountPence
+}
+
+// ——— Which purchase is this a refund of? (audit 7) ———
+
+export type PickResult = 'cancelled' | 'sorted' | 'linked'
+
+/**
+ * Someone picks the purchase a refund is of. An exact, same-bill match cancels out (choosing it is the check); one that
+ * went to one place sorts the refund back there; a split or unsorted purchase is linked, for the sheet to finish. A refund
+ * that already cancelled out is left as it is.
+ */
+export function pickRefundPurchase<T extends Pick<BudgetDocument, 'card'>>(document: T, refundId: string, purchaseId: string, now: Date): { document: T; result: PickResult } | undefined {
+  const tracker = cardTracker(document)
+  const refund = tracker.transactions.find(row => row.id === refundId), purchase = tracker.transactions.find(row => row.id === purchaseId)
+  if (!refund || refund.kind !== 'refund' || !purchase || purchase.kind !== 'purchase' || returnedInFull(tracker, refund)) return undefined
+  const linkedRefund: CardTransaction = { ...refund, refundOf: { transactionId: purchaseId } }
+  delete linkedRefund.sort
+  const linked = { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => row.id === refundId ? linkedRefund : row) } }
+  if (cancelsOut(cardTracker(linked), purchase, linkedRefund)) return { document: cancelOut(linked, refundId, purchaseId, now), result: 'cancelled' }
+  const plan = refundPlan(purchase, refund)
+  if (plan.kind === 'single') return { document: sortRefund(linked, refundId, purchaseId, plan.lineIndex !== undefined ? { lineIndex: plan.lineIndex } : { destination: plan.destination }, now), result: 'sorted' }
+  return { document: linked, result: 'linked' }
+}
+
+/** "None of these · put it in a pot": the refund loses its link, and is sorted by hand like any other transaction. */
+export function unlinkRefund<T extends Pick<BudgetDocument, 'card'>>(document: T, refundId: string): T {
+  const tracker = cardTracker(document)
+  return { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => {
+    if (row.id !== refundId || !row.refundOf) return row
+    const next = { ...row }
+    delete next.refundOf
+    return next
+  }) } }
 }

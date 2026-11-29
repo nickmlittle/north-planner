@@ -1111,6 +1111,9 @@ button.spending-row:focus-visible{outline-offset:-2px}
 .sort-return-link{display:grid;gap:var(--space-2);padding-top:var(--space-2)}
 .sort-return-link .primary-button,.sort-return-link .secondary-button{margin:0}
 .sort-return p.sort-return-hint{color:var(--text-muted);font-size:var(--text-sm)}
+.sort-refund .text-button,.sort-refund .secondary-button,.sort-refund .primary-button{justify-self:start;margin:0;min-height:44px}
+.sort-refund-pick .text-button{display:inline-flex;align-items:center;gap:var(--space-1)}
+.sort-refund-pick-actions{display:flex;flex-wrap:wrap;gap:var(--space-3)}
 .sort-option-amount{flex:none;font-weight:var(--weight-bold);font-variant-numeric:tabular-nums}
 .sort-option-left{flex:none;margin-left:auto;color:var(--muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
 .sort-option-left.is-warning{color:var(--warning)}

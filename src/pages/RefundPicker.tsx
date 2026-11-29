@@ -1,0 +1,68 @@
+import { useId, useState } from 'react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import type { BudgetDocument } from '../domain/budgetDocument'
+import { cardTracker, merchantOf, type CardTransaction } from '../domain/cardTracker'
+import { sortDestination } from '../domain/cardSorting'
+import { pickRefundPurchase, refundCandidates } from '../domain/cardRefunds'
+import { dayDate, destinationNamer } from './cardLabels'
+import { pounds, waitingReason } from './spendingFormat'
+
+type Props = {
+  document: BudgetDocument
+  refund: CardTransaction
+  /** The purchase it's linked or matched to now, marked as such in the list. */
+  current?: CardTransaction
+  /** Link it: the parent runs `pickRefundPurchase`. */
+  onPick: (purchaseId: string) => void
+  /** None of these: sort it to a pot by hand, with no purchase. */
+  onNone: () => void
+  onCancel: () => void
+  now?: () => Date
+}
+
+/**
+ * Which purchase is this a refund of? (audit 7): the refund's sort sheet lists the purchases it could be, the same shop
+ * on the same card first (an exact amount first, then the newest), with each one's pot or Waiting reason. "Show all
+ * purchases" widens it to every purchase on the card, with a search. Choosing one says what linking it does (cancels
+ * out, goes back to a pot, or which part of a split) before **Link to this purchase**.
+ */
+export function RefundPicker({ document, refund, current, onPick, onNone, onCancel, now = () => new Date() }: Props) {
+  const id = useId()
+  const tracker = cardTracker(document)
+  const name = destinationNamer(document)
+  const [showAll, setShowAll] = useState(false)
+  const [filter, setFilter] = useState('')
+  const [chosen, setChosen] = useState<string | undefined>()
+  const query = filter.trim().toLocaleLowerCase('en-GB')
+  const rows = refundCandidates(tracker, refund, showAll).filter(row => !showAll || !query || row.description.toLocaleLowerCase('en-GB').includes(query))
+  const where = (row: CardTransaction) => row.waiting ? `Waiting · ${waitingReason(document, row.waiting.on)}` : row.sort ? (one => one ? name(one) : 'Split')(sortDestination(row.sort)) : 'To sort'
+  const outcome = (purchaseId: string) => {
+    const picked = pickRefundPurchase(document, refund.id, purchaseId, now())
+    if (!picked) return ''
+    if (picked.result === 'cancelled') return 'Returned in full · they cancel out. No pot, and neither counts as spending.'
+    if (picked.result === 'sorted') { const back = sortDestination(cardTracker(picked.document).transactions.find(row => row.id === refund.id)?.sort); return back ? `Goes back to ${name(back)}.` : '' }
+    return 'It was split: choose which part came back next.'
+  }
+
+  return <section className="sort-return sort-refund-pick" aria-labelledby={`${id}-heading`}>
+    <h3 id={`${id}-heading`}>Which purchase is this a refund of?</h3>
+    <p>{showAll ? 'Every purchase on this card in the last 180 days that’s big enough.' : `${merchantOf(refund)} purchases on this card in the last 180 days that are big enough.`}</p>
+    {showAll && <label className="spending-field">Find a purchase<input type="search" value={filter} onChange={event => setFilter(event.target.value)}/></label>}
+    {rows.length ? <ul className="sort-options" aria-label="Purchases it could be">{rows.map(row => <li key={row.id}>
+      <button type="button" className="sort-option" aria-pressed={chosen === row.id} onClick={() => setChosen(row.id)}>
+        <span className="sort-option-text"><span className="sort-option-name">{row.description}</span>
+          <span className="sort-option-sub">{[`Bought ${dayDate(row.date)}`, where(row), row.amountPence === -refund.amountPence ? 'Exact amount' : '', row.id === current?.id ? 'Matched now' : ''].filter(Boolean).join(' · ')}</span></span>
+        <span className="sort-option-amount">{pounds(row.amountPence)}</span>
+      </button>
+    </li>)}</ul> : <p className="sort-return-hint">{showAll && query ? `No purchase matches “${filter.trim()}”.` : 'No purchase it could be.'}</p>}
+    {chosen && <div className="sort-return-link" aria-live="polite">
+      <p>{outcome(chosen)}</p>
+      <button type="button" className="primary-button" onClick={() => onPick(chosen)}>Link to this purchase</button>
+    </div>}
+    <button type="button" className="text-button" aria-expanded={showAll} onClick={() => { setShowAll(value => !value); setChosen(undefined) }}>{showAll ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}{showAll ? 'Only this shop' : 'Show all purchases'}</button>
+    <div className="sort-refund-pick-actions">
+      <button type="button" className="text-button" onClick={onNone}>None of these · put it in a pot</button>
+      <button type="button" className="text-button" onClick={onCancel}>Cancel</button>
+    </div>
+  </section>
+}
