@@ -42,6 +42,7 @@ Related: [transfer calculation rules](transfer-calculation-rules.md) (ticks, Mov
 | Waiting 7: settle up with rows waiting: the buffer covers them, and the Front is recorded (W3, W11, WP3, WP9) | waiting/7 | `src/domain/fronts.ts`; `Front`, `StatementRecord.frontSource`, `bufferSource` in `cardTracker.ts`; `cardStatements.ts`, `potBalances.ts`, `buffer.ts`, `billCover` in `setAsideCheck.ts`; `StatementsPanel.tsx` |
 | Waiting 8: paying the buffer back through the Move sheet, and Home's Pay the buffer back (W11) | waiting/8 | `frontsOwed`, `payBackLines`, `paidBackInto` in `fronts.ts`; `moveSteps`, `moveTotal`, `ToMoveRow.front` in `setAside.ts`; `potBalances.ts`, `buffer.ts`, `monthStages.ts`, `homeInbox.ts`; `MoveToPotSheet.tsx`, `setAsideMove.ts`, `Spending.tsx` |
 | Review 1: Spending's Review tab as on-page steps: Bring in, Refunds, Sort, Waiting, Set aside, Check the pot, then Done (audit 7, G1–G4, B1–B4, S-1, S-3, S-4) | review/1 | `src/domain/reviewFlow.ts`; `CardTracker.upToDate`, `setUpToDate` in `cardTracker.ts`; `ReviewFlow.tsx`, `Spending.tsx`, `WaitingList.tsx` (`onCopyList`, `embedded`), `BringInSheet.tsx`; `waitingListText` in `spendingFormat.ts` |
+| Review 2: refunds match Waiting purchases, and an exact refund cancels its purchase out with no pot (audit 7, R-a, B-3) | review/2 | `merchantKey`, `merchantOf` in `cardTracker.ts`; `cancelsOut`, `cancelMatch`, `cancelOut`, `returnedInFull` in `cardRefunds.ts`; `matchRefundOnImport`; `reviewFlow.ts` (`refunds.toCancel`); `ReviewFlow.tsx`, `TransactionsTable.tsx` |
 
 ## The contract (decisions D1–D16, R1)
 
@@ -269,9 +270,24 @@ Spending's first tab is **Review** (its id stays `sort`, so links, Home and ⌘K
 
 - **Matching** (`findRefundMatch`): purchases on the same card ending with the same merchant, dated on or before the refund and no more than 180 days earlier, for at least the refund's amount. An exact amount wins, then the most recent.
 - **Where it goes back** (`refundPlan`): a purchase with one line → that pot or account; a split purchase with a line of exactly the refund's amount → that line; any other split → the user picks a line or "Spread across the split" (`spreadLines`: in proportion to the lines, pennies by largest remainder); an unsorted purchase → the usual suggestions.
-- **On import** (`matchRefundOnImport`): a clear match sorts the refund straight back with `by: 'rule'` and no `ruleId` (so it shows under Sorted by rules, tagged Refund, for checking) and sets `refundOf` (with `lineIndex` for an exact split line). An unclear match only sets `refundOf` and leaves the refund to sort.
+- **On import** (`matchRefundOnImport`): an exact match that cancels out is linked and left to confirm (see Returned in full); otherwise a clear match sorts the refund straight back with `by: 'rule'` and no `ruleId` (so it shows under Sorted by rules, tagged Refund, for checking) and sets `refundOf` (with `lineIndex` for an exact split line). An unclear match only sets `refundOf` and leaves the refund to sort.
 - **By hand** (`sortRefund`): choosing a line, spreading, or any other pot or account sorts the refund and sets `refundOf`. The refund counts in the month of its own date, and lowers its pot's share of the statement it's on.
 - Rows link both ways: "Refund of COSTCO £186.40 · 24 Oct" on the refund, "Refunded −£14.99 · 6 Nov" on the purchase (`refundsOf`).
+
+### Returned in full (audit 7, R-a)
+
+- **The merchant (B-3).** `merchantKey` drops an order reference after `*` (a run of letters and digits with a digit in it) before taking out digits: "AMZNMKTPLACE*1C8LD7BX5" → "AMZNMKTPLACE", so Amazon refunds find their purchases. "PAYPAL *EBAY" keeps EBAY. Rows brought in before the fix kept the reference's letters in `merchant`. Matching (`findRefundMatch`, `ordersWithReturns`, import) uses `merchantOf`, which works the key out again from a description with a `*` reference. Stored values are never rewritten.
+- **When a refund cancels its purchase out** (`cancelsOut`):
+  - it's the whole amount, on the same card ending and at the same shop;
+  - it's dated on or after the purchase, on the same bill and in the same month;
+  - the bill isn't paid (no Pay tick);
+  - the purchase has no Back lines and no other refunds.
+  A **Waiting** purchase qualifies (its refund used to sit in To sort with a guessed pot). A refund in a later month is R-b, which isn't built yet: it stays an ordinary refund.
+- **How it's stored** (`cancelOut`): this reuses Expecting back. Every line of the purchase is marked `expectingBack`, and the refund is linked against each one (negated lines, `expectingBack`, `refundOf`). On the same bill, linked refunds cancel held money for good (`heldOut`), so neither row counts as spending, in a pot's Left or on the bill's parts, and neither moves.
+  - A purchase that wasn't sorted gets one line to the card's buffer, which is never counted. Sorting it drops its Waiting mark.
+  - Money already moved into the Amex pot for the purchase moves back out to its pots, through Set aside.
+  - Neither row shows a pot: Transactions says "Returned in full" (`returnedInFull`).
+- **On import**, an exact match that cancels out is linked but left to sort. It isn't sorted back to the purchase's pot. The Review's Refunds step shows the pair ticked, "Returned in full · cancels out", to check (G4). "Looks right · confirm N" cancels the ticked pairs (and checks any refunds the rules sorted). "Not this purchase…" opens the sort sheet. The footer says how far Waiting drops.
 
 ## Month figures (§6.5)
 

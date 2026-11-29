@@ -92,3 +92,24 @@ it('ends on Done with what is still open, and Go through them', () => {
 it('writes the list for Messages: a lead line, then date, short merchant, amount and note', () => {
   expect(waitingListText([{ date: '2026-11-20', description: 'SP DEYA BREWING COMPANY CHELTENHAM', amountPence: 5199, waiting: { on: { kind: 'discuss' }, note: 'Split?', at: 'x' } }])).toBe('Amex: can you tell me what these were for?\nFri 20 Nov · SP DEYA BREWING COMPANY CHE… · £51.99 · “Split?”')
 })
+
+it('cancels a refund out against its Waiting purchase: Returned in full, and Waiting drops (R-a)', () => {
+  const document = household()
+  document.card!.transactions.push(
+    tx('amzn', '2026-11-20', 'AMZNMKTPLACE*1C8LD7BX5', 2549, { merchant: 'AMZNMKTPLACECLDBX', cardSuffix: '41009', personId: 'ben' }),
+    tx('amzn-back', '2026-11-24', 'AMZNMKTPLACE AMAZON.CO.UK', -2549, { merchant: 'AMZNMKTPLACE', cardSuffix: '41009', personId: 'ben' }),
+  )
+  const waiting = markWaiting(document, 'amzn', { kind: 'person', personId: 'ben' }, 'Amazon lookup', new Date('2026-11-21T09:00:00Z'))
+  render(<Harness initial={waiting} step="refunds"/>)
+  expect(screen.getByRole('heading', { name: 'Refunds · 2 to check' })).toBeInTheDocument()
+  const pair = screen.getByRole('checkbox', { name: 'Confirm AMZNMKTPLACE AMAZON.CO.UK −£25.49' }).closest('li')!
+  expect(pair).toHaveTextContent('Returned in full · cancels outThe purchase leaves Waiting. No pot.')
+  expect(pair).toHaveTextContent('Waiting · Ask Ben')
+  expect(screen.getByText('Waiting drops from 3 to 2 when you confirm.')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Looks right · confirm 2' }))
+  const purchase = latest.card!.transactions.find(row => row.id === 'amzn')!
+  expect(purchase.waiting).toBeUndefined()
+  expect(latest.card!.transactions.find(row => row.id === 'amzn-back')!.refundOf?.transactionId).toBe('amzn')
+  expect(screen.getByRole('status')).toHaveTextContent('1 refund checked. 1 refund cancelled out, 1 off Waiting.')
+  expect(screen.getByRole('heading', { name: 'Waiting · 2 · £91.45' })).toBeInTheDocument()
+})

@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, destinationKey, localDate, parseStatementKey, type CardTracker, type CardTransaction, type SplitLine, withSort } from './cardTracker'
+import { cardTracker, destinationKey, localDate, merchantOf, parseStatementKey, type CardTracker, type CardTransaction, type SplitLine, withSort } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
 
 /**
@@ -139,9 +139,9 @@ const without = (tracker: Pick<CardTracker, 'transactions'>, refundId: string) =
  * Orders a refund could be the return for (health 9b): purchases with something still expected back, dated on or before
  * it. The same shop first, then the rest, newest first within each. The refund itself never counts against them.
  */
-export function ordersWithReturns(tracker: Pick<CardTracker, 'transactions'>, refund: Pick<CardTransaction, 'id' | 'date' | 'merchant'>, today: string = localDate()): HeldPurchase[] {
+export function ordersWithReturns(tracker: Pick<CardTracker, 'transactions'>, refund: Pick<CardTransaction, 'id' | 'date' | 'merchant' | 'description'>, today: string = localDate()): HeldPurchase[] {
   return expectingBack(without(tracker, refund.id), today).filter(row => row.purchase.date <= refund.date)
-    .sort((a, b) => Number(b.purchase.merchant === refund.merchant) - Number(a.purchase.merchant === refund.merchant) || b.purchase.date.localeCompare(a.purchase.date))
+    .sort((a, b) => Number(merchantOf(b.purchase) === merchantOf(refund)) - Number(merchantOf(a.purchase) === merchantOf(refund)) || b.purchase.date.localeCompare(a.purchase.date))
 }
 
 /**
