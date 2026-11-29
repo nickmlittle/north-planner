@@ -55,6 +55,7 @@ export const reviewCard = (document: Pick<BudgetDocument, 'card'>): CardAccount 
 }
 
 export const REVIEW_ORDER: readonly ReviewStepId[] = ['bring-in', 'refunds', 'sort', 'waiting', 'set-aside', 'check-pot']
+export const REVIEW_STEP_NAMES: Record<ReviewStepId, string> = { 'bring-in': 'Bring in', refunds: 'Refunds', sort: 'Sort', waiting: 'Waiting', 'set-aside': 'Set aside', 'check-pot': 'Check the pot' }
 
 export function reviewFlow(document: Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>, today: string = localDate()): ReviewFlow | null {
   const tracker = cardTracker(document)

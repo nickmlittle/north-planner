@@ -43,6 +43,7 @@ Related: [transfer calculation rules](transfer-calculation-rules.md) (ticks, Mov
 | Waiting 8: paying the buffer back through the Move sheet, and Home's Pay the buffer back (W11) | waiting/8 | `frontsOwed`, `payBackLines`, `paidBackInto` in `fronts.ts`; `moveSteps`, `moveTotal`, `ToMoveRow.front` in `setAside.ts`; `potBalances.ts`, `buffer.ts`, `monthStages.ts`, `homeInbox.ts`; `MoveToPotSheet.tsx`, `setAsideMove.ts`, `Spending.tsx` |
 | Review 1: Spending's Review tab as on-page steps: Bring in, Refunds, Sort, Waiting, Set aside, Check the pot, then Done (audit 7, G1–G4, B1–B4, S-1, S-3, S-4) | review/1 | `src/domain/reviewFlow.ts`; `CardTracker.upToDate`, `setUpToDate` in `cardTracker.ts`; `ReviewFlow.tsx`, `Spending.tsx`, `WaitingList.tsx` (`onCopyList`, `embedded`), `BringInSheet.tsx`; `waitingListText` in `spendingFormat.ts` |
 | Review 2: refunds match Waiting purchases, and an exact refund cancels its purchase out with no pot (audit 7, R-a, B-3) | review/2 | `merchantKey`, `merchantOf` in `cardTracker.ts`; `cancelsOut`, `cancelMatch`, `cancelOut`, `returnedInFull` in `cardRefunds.ts`; `matchRefundOnImport`; `reviewFlow.ts` (`refunds.toCancel`); `ReviewFlow.tsx`, `TransactionsTable.tsx` |
+| Review 3: Home's Amex review route card with the month-end stages, "Includes N to check" on pot cards, and the To do count (audit 7, H-1, H-3, G3, G4) | review/3 | `homeInbox.ts` (`review`, `ReviewRoute`, `homeTodo`, `homeCount`, `PotCard.toCheck`); `Home.tsx` (`ReviewRouteCard`), `Home.css`; `reviewStatus.ts` (`stepStatus`); `REVIEW_STEP_NAMES` in `reviewFlow.ts` |
 
 ## The contract (decisions D1–D16, R1)
 
@@ -147,6 +148,12 @@ Spending's first tab is **Review** (its id stays `sort`, so links, Home and ⌘K
 - **Done** says "Amex is up to date to <newest transaction>", what's done, and each waiting group still open with Go through them.
 - **Header (S-4).** While a closed statement isn't settled, Spending's header leads with it: "November statement closed Tue 24 Nov · £3,750.76 due Sat 19 Dec · December so far £185.80". Otherwise it shows the open statement as before.
 - **Phones (B1)** get the same panels; the rail scrolls sideways, and the line above it names the step ("Step 3 of 6 · Sort").
+- **Home's route card (H-1, G3).** This month, Home leads with an **Amex review** card while the review has work beyond today's bring-in: a step other than Bring in and Waiting that isn't done, or Home's Bring in row (the last import is 3 days old). It lists the six steps with their status lines, says what's next, and has **Continue**, which opens Review on the first step with work.
+  - In the month's last 7 days the card is the **<Month> month-end** route. Its five stages are Amex review, Close <Month>, Review <next month>, Payday transfers (the next month's first pay date) and Settle Amex (the closed bill's due date). Only the review is live; the later stages are drawn dashed (G3).
+  - The card stands in for the Sort, Waiting, Set aside (including the pot check's extra or short), Pay back and Bring in rows, and for a Settle row whose bill isn't ready to pay yet. `homeTodo` leaves those rows out. A Settle row comes back once the bill can be paid.
+  - The To do section is then called "Also to do".
+- **"Includes N to check" (G4).** A Tracked pot's Home card counts this month's unchecked rule sorts with a line to that pot, and says "Includes N to check".
+- **The To do count (H-3).** Home's To do heading reads "3 of 8" when it shows only the top 3. The sidebar's Home count is `homeCount`: Home's listed rows and heads-ups, plus the payday card and the route card, one each.
 
 ## Waiting (audit 6, W1–W12)
 

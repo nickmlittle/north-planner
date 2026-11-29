@@ -8,7 +8,7 @@ import { cardTracker, destinationKey, localDate, setUpToDate, type CardTransacti
 import { cancelOut, refundPlan, refundPurchase } from '../domain/cardRefunds'
 import { splitLabel } from '../domain/cardSplits'
 import type { BudgetDestination } from '../domain/monthlyBudget'
-import { nextStep, type ReviewFlow as Flow, type ReviewStepId } from '../domain/reviewFlow'
+import { nextStep, REVIEW_STEP_NAMES, type ReviewFlow as Flow, type ReviewStepId } from '../domain/reviewFlow'
 import { movedByTransaction, moveSteps, potPhrase, type ToMoveRow } from '../domain/setAside'
 import { setAsideCheck } from '../domain/setAsideCheck'
 import { bankOf } from './affordText'
@@ -22,6 +22,7 @@ import { SortTable } from './SortTable'
 import type { Tipped } from './sortPace'
 import { cardLabel, dayOf, monthHeads, plural, pounds, signedPounds, statementName, waitedFor, waitingListText, waitingReason } from './spendingFormat'
 import { WaitingList } from './WaitingList'
+import { stepStatus } from './reviewStatus'
 import './PotPage.css'
 import './ReviewFlow.css'
 
@@ -53,7 +54,7 @@ type Props = {
   now?: () => Date
 }
 
-const NAMES: Record<ReviewStepId, string> = { 'bring-in': 'Bring in', refunds: 'Refunds', sort: 'Sort', waiting: 'Waiting', 'set-aside': 'Set aside', 'check-pot': 'Check the pot' }
+const NAMES = REVIEW_STEP_NAMES
 
 /**
  * Spending › Review (audit 7, G1–G4): the Amex review as steps on the page, one shown at a time, with a rail to jump to
@@ -96,25 +97,6 @@ export function ReviewFlow(props: Props) {
 }
 
 const timeOf = (iso: string) => { const at = new Date(iso); return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` }
-
-/** Each step's line on the rail: "Last Wed 25 Nov", "3 to check · 5 to sort", "£849.50 to move", "After Sort". */
-function stepStatus(document: BudgetDocument, flow: Flow, id: ReviewStepId, today: string): string {
-  const parts = (check: number, sort: number) => [check && `${check} to check`, sort && `${sort} to sort`].filter(Boolean).join(' · ')
-  if (id === 'bring-in') return flow.bringIn.importedToday ? `${flow.bringIn.last!.added} new · today` : flow.bringIn.upToDateToday ? 'Up to date · today' : flow.bringIn.last ? `Last ${dayOf(flow.bringIn.last.at)}` : 'Nothing yet'
-  if (id === 'refunds') return parts(flow.refunds.toCheck.length + flow.refunds.toCancel.length, flow.refunds.toSort.length) || 'Nothing to check'
-  if (id === 'sort') return parts(flow.sort.toCheck.length, flow.sort.toSort.length) || 'All sorted'
-  if (id === 'waiting') {
-    if (!flow.waiting.length) return 'None waiting'
-    const groups = transactionsWaiting(document)
-    return groups.length === 1 ? `${flow.waiting.length} · ${waitingReason(document, groups[0]!.on)}` : `${flow.waiting.length} · oldest ${waitedFor(flow.waiting.reduce((min, row) => row.waiting!.at < min ? row.waiting!.at : min, flow.waiting[0]!.waiting!.at), today)}`
-  }
-  if (id === 'set-aside') {
-    if (!flow.setAside || flow.setAside.locked) return 'After Sort'
-    const pence = flow.setAside.rows.reduce((sum, row) => sum + row.pence, 0)
-    return flow.setAside.rows.length ? pence < 0 ? `${pounds(-pence)} back out` : `${pounds(pence)} to move` : 'Nothing to move'
-  }
-  return flow.checkPot?.done ? 'Matches' : flow.setAside && (flow.setAside.locked || flow.setAside.rows.length) ? 'After Set aside' : 'To check'
-}
 
 /** A step's panel: heading, lead, body and the footer with Next. */
 function Panel({ title, lead, aside, children, foot }: { title: string; lead?: ReactNode; aside?: ReactNode; children?: ReactNode; foot?: ReactNode }) {

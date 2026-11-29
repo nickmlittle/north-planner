@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { resolveBudget } from '../domain/monthlyBudget'
-import { markWaiting } from '../domain/cardSorting'
+import { checkRuleSorts, markWaiting, sortTransaction } from '../domain/cardSorting'
 import { Home } from './Home'
 
 afterEach(cleanup)
@@ -25,6 +25,15 @@ function household(): BudgetDocument {
     { id: 'i', personId: 'immy', name: 'Job', type: 'employment', baseAmountPence: 100000, changes: {} },
   ]
   return document
+}
+
+/** Everything checked and sorted, and no Amex pot: the review has nothing but Waiting, so Home has no route card. */
+const reviewed = (document: BudgetDocument) => {
+  const ids = document.card!.transactions.map(row => row.id)
+  let next = checkRuleSorts(document, ids, new Date('2026-11-10T10:00:00Z'))
+  for (const row of next.card!.transactions) if (row.kind !== 'payment' && !row.sort && !row.waiting) next = sortTransaction(next, row.id, [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], new Date('2026-11-10T10:00:00Z'))
+  delete next.card!.cards[0]!.setAside
+  return next
 }
 
 const renderHome = (document: BudgetDocument, today = '2026-11-11') => {
@@ -51,9 +60,10 @@ it('leads with the month, its stage and the date, then the dated verdict, the to
   // A card per Tracked pot, then the Amex bill.
   const cards = screen.getByRole('list', { name: 'November’s pots and the bill' })
   expect([...cards.querySelectorAll('.home-card-name')].map(node => node.textContent)).toEqual(['Groceries', 'Holidays', 'Amex'])
-  expect(within(cards).getByRole('button', { name: 'Open Groceries' })).toHaveTextContent('£143.57 left£63 ahead · runs out ~Fri 20 NovThis week £35.89 · to Sun 15 Nov')
+  // G4: Groceries rests on rule sorts nobody has checked (audit 7).
+  expect(within(cards).getByRole('button', { name: 'Open Groceries, includes 3 to check' })).toHaveTextContent('£143.57 left£63 ahead · runs out ~Fri 20 NovThis week £35.89 · to Sun 15 NovIncludes 3 to check')
   expect(within(cards).getByRole('button', { name: 'Open Amex' })).toHaveTextContent('£649.23November bill so far · £312.85 in the Amex pot · closes Tue 24 Nov')
-  fireEvent.click(within(cards).getByRole('button', { name: 'Open Groceries' }))
+  fireEvent.click(within(cards).getByRole('button', { name: /^Open Groceries/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'month', month, potId: 'groceries' })
   fireEvent.click(within(cards).getByRole('button', { name: 'Open Amex' }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', section: 'sort' })
@@ -69,12 +79,13 @@ it('leads with the month, its stage and the date, then the dated verdict, the to
 it('shows the top 3 jobs, and Open shows every task, heads-ups last, and opens each', () => {
   const onOpen = renderHome(seed())
   const strip = screen.getByRole('list', { name: 'To do' })
-  expect(screen.getByRole('heading', { name: 'To do8' })).toBeInTheDocument()
+  // The Amex review route card stands in for Sort and Set aside (audit 7); H-3: the count says how many show.
+  expect(screen.getByRole('heading', { name: 'Also to do3 of 6' })).toBeInTheDocument()
   expect([...strip.querySelectorAll('.list-row-title')].map(row => row.textContent)).toEqual(['Settle the October statement', 'Close October', 'Fund November'])
   const sheet = openTodo()
   const todo = within(sheet).getByRole('list', { name: 'All to do' })
   expect([...todo.querySelectorAll('.list-row-title')].map(row => row.textContent)).toEqual([
-    'Settle the October statement', 'Close October', 'Fund November', 'Sort 4 Amex transactions', 'Set aside in the Amex pot', 'Breakdown cover renews 6 Dec', 'Bring the plan back to Available', expect.stringMatching(/ahead of pace$/),
+    'Settle the October statement', 'Close October', 'Fund November', 'Breakdown cover renews 6 Dec', 'Bring the plan back to Available', expect.stringMatching(/ahead of pace$/),
   ])
   expect(within(todo).getByText('Heads-up')).toBeInTheDocument()
   expect(within(todo).getByRole('button', { name: /Fund November/ })).toHaveTextContent('Ada 0 of 5Ben 0 of 5Either of you 0 of 4')
@@ -266,9 +277,11 @@ it('opens To sort from the verdict’s date line', () => {
 
 it('goes through a waiting group over Home, and says how it went (W12)', () => {
   const ben = { kind: 'person', personId: 'ben' } as const
+  // Reviewed but for the waiting rows, so there's no route card and Home lists them (W12).
   let document = seed()
   document = markWaiting(document, 'AT268000000000000000018', ben, 'Which bedroom?', new Date('2026-11-03T10:00:00Z'))
   document = markWaiting(document, 'AT268000000000000000024', ben, undefined, new Date('2026-11-03T10:00:00Z'))
+  document = reviewed(document)
   const onOpen = renderHome(document)
   const todo = openTodo()
   const row = within(todo).getByRole('button', { name: /^Go through 2 with Ben/ })
@@ -283,4 +296,22 @@ it('goes through a waiting group over Home, and says how it went (W12)', () => {
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByRole('status')).toHaveTextContent('Gone through 2 with Ben: 2 still waiting.')
   expect(onOpen).not.toHaveBeenCalled()
+})
+
+it('leads with the Amex review route card: the month-end stages in the last week, the steps, and Continue (audit 7)', () => {
+  const onOpen = renderHome(seed(), '2026-11-27')
+  const card = screen.getByRole('region', { name: 'November month-end' })
+  const stages = within(card).getByRole('list', { name: 'November month-end stages' })
+  expect(within(stages).getAllByRole('listitem').map(item => item.textContent)).toEqual([
+    '1 · Amex reviewStep 1 of 6 · Bring in', '2 · Close NovemberCovers and leftovers', '3 · Review DecemberCheck the amounts', expect.stringMatching(/^4 · Payday transfers/), expect.stringMatching(/^5 · Settle Amex/),
+  ])
+  expect(within(stages).getAllByRole('listitem').slice(1).every(item => item.classList.contains('is-later'))).toBe(true)
+  expect(within(card).getByRole('list', { name: 'Amex review steps' })).toHaveTextContent('Bring inLast Mon 9 Nov')
+  fireEvent.click(within(card).getByRole('button', { name: /^Continue · Bring in/ }))
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', section: 'sort' })
+  // Earlier in the month: the review alone, no stages.
+  cleanup()
+  renderHome(seed())
+  expect(screen.getByRole('region', { name: 'Amex review' })).toHaveTextContent('Step 1 of 6 · Bring in')
+  expect(screen.queryByRole('list', { name: /month-end stages/ })).not.toBeInTheDocument()
 })
