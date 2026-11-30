@@ -314,7 +314,7 @@ describe('Home B (month-health PR 6, D14)', () => {
   })
 })
 
-describe('the payday card (month-health PR 2, D10)', () => {
+describe('Start <Month> on Home (audit 8)', () => {
   /** Audit 4's household: Ada £4,200 (pay on Fri 27 Nov) and Ben £3,500 (Mon 30 Nov). */
   function audit4() {
     const document = seed()
@@ -327,37 +327,38 @@ describe('the payday card (month-health PR 2, D10)', () => {
     return Object.fromEntries(paydaySteps(plans).filter(step => !keep || keep(step.key)).map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-28T09:00:00Z' }]))
   }
 
-  it('leads Home from the first payday to the 1st, standing in for December’s Fund row', () => {
+  it('Start December leads Home from the first payday, standing in for December’s Fund row and the review card (audit 8, D12)', () => {
     const document = audit4()
     const result = inbox(document, '2026-11-27')
-    expect(result.payday).toMatchObject({ month: '2026-12', totalPence: 770000, done: 0, total: 11, changed: 0, target: { view: 'month', month: '2026-12' } })
-    expect(result.payday!.progress.map(row => `${row.name} ${row.done} of ${row.total}`)).toEqual(['Ada 0 of 4', 'Ben 0 of 3', 'Either of you 0 of 4'])
-    expect(result.payday!.landed).toMatch(/^£7,700\.00 in all · Ada’s £4,200\.00 landed Fri 27 Nov · Ben’s £3,500\.00 lands /)
-    expect(titles(result.todo)).not.toContain('Fund December')
+    expect(result.start?.start).toMatchObject({ month: '2026-12', previous: '2026-11', ready: false })
+    expect(result.start!.start.lines.payday.progress.map(row => `${row.personId} ${row.done} of ${row.total}`)).toEqual(['ada 0 of 4', 'ben 0 of 3', 'household 0 of 4'])
+    expect(result.review).toBeUndefined()
+    expect(result.start!.replaces).toContain('fund:2026-12')
+    expect(titles(homeTodo(result))).not.toContain('Fund December')
+    expect(homeTodo(result).some(task => ['sort', 'set-aside', 'bring-in', 'waiting'].includes(task.kind))).toBe(false)
     // The card counts as one thing to do.
-    expect(homeCount(result)).toBe(homeTodo(result).length + result.headsUp.length + 1 + (result.review ? 1 : 0))
+    expect(homeCount(result)).toBe(homeTodo(result).length + result.headsUp.length + 1)
   })
 
-  it('shows what has landed on the Fund row before the first payday', () => {
+  it('shows what has landed on the Fund row before the window opens', () => {
     const result = inbox(audit4(), '2026-11-20')
-    expect(result.payday).toBeUndefined()
+    expect(result.start).toBeUndefined()
     const fund = result.todo.find(task => task.key === 'fund:2026-12')!
     expect(fund.landed).toMatch(/^£7,700\.00 in all · Ada’s £4,200\.00 lands Fri 27 Nov · Ben’s £3,500\.00 lands /)
     expect(fund.progress!.map(row => row.name)).toEqual(['Ada', 'Ben', 'Either of you'])
   })
 
-  it('counts every tick, including the household’s, and keeps leading until the last one', () => {
+  it('stays on December’s own Home after the 1st, stands in for Close and Settle, and goes after the 7th', () => {
     const document = audit4()
     document.ticks = { '2026-12': decemberTicks(document, key => key !== 'household:move:bills') }
-    expect(inbox(document, '2026-11-29').payday).toMatchObject({ done: 10, total: 11 })
-    document.ticks = { '2026-12': decemberTicks(document) }
-    expect(inbox(document, '2026-11-29').payday).toBeUndefined()
-  })
-
-  it('stops leading on the 1st, when December is the month Home is on, and for any other month', () => {
-    const document = audit4()
-    expect(inbox(document, '2026-12-01', '2026-12').payday).toBeUndefined()
-    expect(inbox(document, '2026-11-27', '2026-10').payday).toBeUndefined()
+    const result = inbox(document, '2026-12-04', '2026-12')
+    expect(result.start!.start.lines.payday).toMatchObject({ doneSteps: 10, total: 11 })
+    expect(result.start!.replaces).toEqual(expect.arrayContaining(['close:2026-11', 'fund:2026-12', 'sort']))
+    expect(titles(homeTodo(result))).not.toContain('Close November')
+    expect(inbox(document, '2026-12-08', '2026-12').start).toBeUndefined()
+    expect(titles(homeTodo(inbox(document, '2026-12-08', '2026-12')))).toContain('Close November')
+    // Only this month's Home shows it.
+    expect(inbox(document, '2026-11-27', '2026-10').start).toBeUndefined()
   })
 })
 

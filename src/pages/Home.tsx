@@ -9,7 +9,7 @@ import { localDate, monthOf } from '../domain/cardTracker'
 import { markSummarySeen } from '../domain/monthSummary'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
-import { homeCount, homeInbox, homeTodo, type AppHomeTarget, type HomeInbox, type HomeTarget, type InboxKind, type InboxTask, type PaydayCard, type ReviewRoute } from '../domain/homeInbox'
+import { homeCount, homeInbox, homeTodo, type AppHomeTarget, type HomeInbox, type HomeTarget, type InboxKind, type InboxTask, type ReviewRoute } from '../domain/homeInbox'
 import { REVIEW_STEP_NAMES } from '../domain/reviewFlow'
 import { stepStatus } from './reviewStatus'
 import { plural } from './spendingFormat'
@@ -27,6 +27,7 @@ import { FreshnessLine } from './Freshness'
 import { GoThroughSheet } from './GoThroughSheet'
 import { MonthSummaryCard } from './MonthSummaryCard'
 import { RenewalSheet } from './RenewalSheet'
+import { StartMonthCard } from './StartMonthCard'
 import { WhatMoved } from './WhatMoved'
 import './Home.css'
 
@@ -61,19 +62,6 @@ function TaskRow({ task, onOpen, onSamePrice }: { task: InboxTask; onOpen: (targ
     {onSamePrice && <div className="home-task-actions"><button type="button" className="secondary-button" onClick={onSamePrice}>Same price</button></div>}</li>
 }
 
-/** D10: from next month's first payday to the 1st, its payday leads: what has landed, the household total and each person's steps. */
-function PaydayCardView({ card, onOpen }: { card: PaydayCard; onOpen: (target: HomeTarget) => void }) {
-  const month = monthName(card.month)
-  return <section className="home-payday" aria-label={`${month}’s payday`}>
-    <header><h2>{month}’s payday</h2><span className="home-payday-count">{card.done} of {card.total} steps</span></header>
-    {card.landed && <p className="home-payday-landed">{card.landed}</p>}
-    <span className="home-progress">{card.progress.map(row => <span key={row.personId} className="home-progress-person">
-      {row.name} {row.done} of {row.total}<span className="home-progress-bar" aria-hidden="true"><span style={{ width: `${row.total ? row.done / row.total * 100 : 0}%` }}/></span>
-    </span>)}{card.changed > 0 && <span>{card.changed} changed since ticked</span>}</span>
-    <button type="button" className="secondary-button" onClick={() => onOpen(card.target)}>{card.done ? `Carry on with ${month}’s steps` : `Open ${month}’s steps`}</button>
-  </section>
-}
-
 /** A card on Home (D14): a Tracked pot or the Amex bill. The whole card opens its page. */
 function HomeCard({ name, value, status, week, tone, toCheck, label, onOpen }: { name: string; value: string; status?: string; week?: string; tone?: 'warning' | 'critical'; toCheck?: number; label: string; onOpen: () => void }) {
   return <li><button type="button" className={`home-card${tone ? ` is-${tone}` : ''}`} onClick={onOpen} aria-label={label}>
@@ -85,11 +73,11 @@ function HomeCard({ name, value, status, week, tone, toCheck, label, onOpen }: {
 }
 
 /**
- * The Amex review route card (audit 7, H-1, G3): the review's steps with where you are, and Continue, which opens
- * Spending › Review on the first step with work. In the month's last week it sits in the month-end stages, the later
- * ones drawn dashed. It stands in for the separate Sort, Waiting, Set aside and Bring in rows.
+ * The Amex review route card (audit 7, H-1): the review's steps with where you are, and Continue, which opens
+ * Spending › Review on the first step with work. It stands in for the separate Sort, Waiting, Set aside and Bring in rows.
+ * During the month start, Start <Month>'s first line takes its place (audit 8, D12).
  */
-function ReviewRouteCard({ document, route, month, today, onContinue }: { document: BudgetDocument; route: ReviewRoute; month: string; today: string; onContinue: () => void }) {
+function ReviewRouteCard({ document, route, today, onContinue }: { document: BudgetDocument; route: ReviewRoute; today: string; onContinue: () => void }) {
   const { flow } = route
   const at = flow.steps.findIndex(step => step.id === flow.landing)
   const current = flow.steps[at]
@@ -115,11 +103,8 @@ function ReviewRouteCard({ document, route, month, today, onContinue }: { docume
     <p><button type="button" className="primary-button" onClick={onContinue}>Continue · {name}{count ? ` ${count}` : ''}<ArrowRight aria-hidden="true"/></button></p>
   </div>
   return <section className="home-route" aria-labelledby="home-route-heading">
-    <header className="home-route-head"><h2 id="home-route-heading">{route.stages ? `${monthName(month)} month-end` : `${flow.card.name} review`}</h2>
-      <span className="home-route-where">{route.stages ? `${route.stages.length} stages. You’re on the first.` : where}</span></header>
-    {route.stages && <ol className="home-route-stages" aria-label={`${monthName(month)} month-end stages`}>{route.stages.map((stage, index) => <li key={stage.key} className={`is-${stage.state}`} aria-current={stage.state === 'now' ? 'step' : undefined}>
-      <span className="home-route-stage-title">{index + 1} · {stage.title}</span><span className="home-route-stage-sub">{stage.state === 'now' ? where : stage.sub}</span>
-    </li>)}</ol>}
+    <header className="home-route-head"><h2 id="home-route-heading">{flow.card.name} review</h2>
+      <span className="home-route-where">{where}</span></header>
     <div className="home-route-body">{steps}{act}</div>
   </section>
 }
@@ -158,7 +143,7 @@ function TodoSheet({ inbox, onOpen, samePrice, onClose }: { inbox: HomeInbox; on
 }
 
 /**
- * Home (D14): how the month is going, then what to do. The payday card (D10) leads from the first payday to the 1st,
+ * Home (D14): how the month is going, then what to do. Start <Month> (audit 8) leads during the month start,
  * then the month summary after a close (P8, until Seen it or the 7th), the dated verdict, the top 3 jobs (Open shows them all), a card per Tracked pot and the Amex bill, and a strip
  * for Bills, Saving and Plan. Built by `homeInbox`.
  */
@@ -196,19 +181,19 @@ export function Home({ document, setDocument, month, onOpen: onOpenElsewhere, to
     <PageHeader titleText="Home" titlePrefix="Home, " title={name}
       chip={<StatusChip tone="positive" dot>{inbox.stage}</StatusChip>} context={longDate(today)}/>
     <WhatMoved/>
-    {inbox.review && <ReviewRouteCard document={document} route={inbox.review} month={month} today={today} onContinue={() => onOpen({ view: 'spending', section: 'sort' })}/>}
-    {inbox.payday && <PaydayCardView card={inbox.payday} onOpen={onOpen}/>}
+    {inbox.start && <StartMonthCard document={document} start={inbox.start.start} onOpen={onOpen}/>}
+    {inbox.review && <ReviewRouteCard document={document} route={inbox.review} today={today} onContinue={() => onOpen({ view: 'spending', section: 'sort' })}/>}
     {inbox.summary && <MonthSummaryCard document={document} summary={inbox.summary} onSeen={() => setDocument(current => markSummarySeen(current, inbox.summary!.month, new Date()))} onOpenMonth={() => onOpen({ view: 'month', month: inbox.summary!.month })} onOpenPot={potId => onOpen({ view: 'month', month: inbox.summary!.month, potId })}/>}
     {inbox.verdict && <section className="home-verdict" aria-label={`How ${name} is going`}>
       <p className="home-verdict-text">{inbox.verdict}</p>
       <FreshnessLine document={document} onSort={() => onOpen({ view: 'spending', section: 'sort' })}/>
     </section>}
     {inbox.broughtIn && <JustBroughtIn document={document} broughtIn={inbox.broughtIn} month={month} onSort={() => onOpen({ view: 'spending', section: 'sort' })}/>}
-    <Section title={inbox.review ? 'Also to do' : 'To do'} count={listed > top.length ? `${top.length} of ${listed}` : listed || undefined} aside={<>{count > 0 && <ListKeysHint keys={[['J K', 'move'], ['↵', 'open']]}/>}<button type="button" className="text-button home-open-todo" onClick={() => setSheet(true)}>Open<ChevronRight aria-hidden="true"/></button></>}>
+    <Section title={inbox.review || inbox.start ? 'Also to do' : 'To do'} count={listed > top.length ? `${top.length} of ${listed}` : listed || undefined} aside={<>{count > 0 && <ListKeysHint keys={[['J K', 'move'], ['↵', 'open']]}/>}<button type="button" className="text-button home-open-todo" onClick={() => setSheet(true)}>Open<ChevronRight aria-hidden="true"/></button></>}>
       {todoKeys.hint}
       {top.length ? <ul className="home-list" aria-label="To do" {...todoKeys.listProps}>
         {top.map(task => <TaskRow key={task.key} task={task} onOpen={onOpen} onSamePrice={samePrice(task)}/>)}
-      </ul> : inbox.review ? <p className="home-route-hint">Nothing else to do.</p> : <EmptyState title="Nothing to do">{`You’re set for ${name}.${next ? ` Next: ${next.title} ${dayDate(next.date)}.` : ''}`}</EmptyState>}
+      </ul> : inbox.review || inbox.start ? <p className="home-route-hint">Nothing else to do.</p> : <EmptyState title="Nothing to do">{`You’re set for ${name}.${next ? ` Next: ${next.title} ${dayDate(next.date)}.` : ''}`}</EmptyState>}
     </Section>
     {(pots.length > 0 || strip.card) && <ul className="home-cards" aria-label={`${name}’s pots and the bill`}>
       {pots.map(pot => <HomeCard key={pot.key} name={pot.name} value={pot.value} status={pot.status} week={pot.week} tone={pot.tone} toCheck={pot.toCheck} label={`Open ${pot.name}${pot.toCheck ? `, includes ${pot.toCheck} to check` : ''}`} onOpen={() => onOpen(pot.target)}/>)}

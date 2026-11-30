@@ -9,7 +9,8 @@ import { addDays, bufferSource, cardTracker, closeDateFor, daysBetween, firstDay
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { closeMonthPlan, homeMonths, moneyArrivesDates, type HomeMonth, type HomeTask } from './monthStages'
 import { HOUSEHOLD, orderTransferAccounts, paydayPlans } from './personTransfers'
-import { landedText, paydayArrivals, type Arrival } from './paydayCard'
+import { landedText, paydayArrivals } from './paydayCard'
+import { monthStart, type MonthStart } from './monthStart'
 import { potBalance } from './potBalances'
 import { potPhrase } from './setAside'
 import { frontsOwed } from './fronts'
@@ -35,12 +36,15 @@ import { uncheckedRuleSorts } from './cardSorting'
  * stage, settle or pace rules.
  */
 
+/** Opened from a Start <Month> line: the page shows "← Start December · 2 of 4" (a history-state flag, like northBringIn). */
+export type StartFrom = { month: string; line: number; of: number }
+
 /** Where a row opens. */
 export type HomeTarget =
-  | { view: 'plan'; reviewPersonId?: string; editItemId?: string; month?: string }
-  | { view: 'month'; month: string; potId?: string; close?: boolean }
+  | { view: 'plan'; reviewPersonId?: string; editItemId?: string; month?: string; start?: StartFrom }
+  | { view: 'month'; month: string; potId?: string; close?: boolean; checkBalances?: boolean; start?: StartFrom }
   | { view: 'spending'; section: 'sort' | 'statements'; statementKey?: string; bringIn?: boolean }
-  | { view: 'settings'; section: 'accounts' }
+  | { view: 'settings'; section: 'accounts' | 'income'; start?: StartFrom }
   /** Home's own Renewal sheet for a yearly bill's renewal on `date`. */
   | { view: 'renewal'; itemId: string; date: string }
   /** Go through them (W12), over Home: one waiting group's rows. */
@@ -68,22 +72,6 @@ export type InboxTask = {
   note?: string
   /** Under the progress: "£7,700.00 in all · Ada’s £4,200.00 landed Fri 27 Nov · Ben’s £3,500.00 lands Mon 30 Nov". */
   landed?: string
-}
-/**
- * The payday card (D10): from the day next month's first pay lands until the 1st, while its steps aren't all ticked.
- * It stands in for that month's Fund row.
- */
-export type PaydayCard = {
-  month: string
-  /** The household's pay for the month, each person's arrival, and the text that says what has landed. */
-  totalPence: number
-  arrivals: Arrival[]
-  landed: string
-  progress: NonNullable<InboxTask['progress']>
-  done: number
-  total: number
-  changed: number
-  target: HomeTarget
 }
 export type Upcoming = { key: string; date: string; title: string; meta?: string; target?: HomeTarget }
 export type StripFigure = { value: string; sub?: string; detail?: string; detailTone?: 'warning' | 'critical'; tone?: 'critical' }
@@ -122,26 +110,28 @@ export type HomeInbox = {
   /** "In progress · 19 days left". */
   stage: string
   firstRun: boolean
-  /** Next month's payday card, from its first payday to the 1st. */
-  payday?: PaydayCard
   /**
-   * The Amex review route card (audit 7, H-1, G3): this month, while a review step has work. It stands in for the Sort,
-   * Waiting, Set aside, Pay back and Bring in rows, and for a Settle row whose bill can't be paid yet.
+   * The Amex review route card (audit 7, H-1): this month, while a review step has work and the month start isn't showing.
+   * It stands in for the Sort, Waiting, Set aside, Pay back and Bring in rows, and for a Settle row whose bill can't be paid yet.
    */
   review?: ReviewRoute
+  /**
+   * Start <Month> (audit 8, D1, D12): the month-start checklist, during its window. It replaces the route card and the
+   * payday card, and stands in for the review's rows, the month's Fund row, and Close and Settle (its Later items).
+   */
+  start?: StartMonthHome
 }
-/** A month-end stage around the Amex review (G3): only the review is live for now; the rest are drawn dashed. */
-export type RouteStage = { key: string; title: string; sub: string; state: 'now' | 'later' }
 export type ReviewRoute = {
   flow: ReviewFlow
   /** The To do rows the card stands in for: Sort, Waiting, Set aside, Pay back, Bring in, and a Settle row whose bill can't be paid yet. */
   replaces: string[]
-  /** The month-end stages, in the month's last week; absent before. */
-  stages?: RouteStage[]
+}
+export type StartMonthHome = {
+  start: MonthStart
+  /** The To do rows the card stands in for. */
+  replaces: string[]
 }
 const REPLACED = new Set<InboxKind>(['sort', 'waiting', 'set-aside', 'pay-back', 'bring-in'])
-/** The month-end stages show from this many days before the month ends. */
-export const MONTH_END_DAYS = 7
 type Options = {
   month: string
   today?: string
@@ -350,18 +340,11 @@ export function homeInbox(document: BudgetDocument, { month, today = localDate()
   }
   if (!firstRun) fund(month, current)
   const next = shiftMonth(month, 1)
-  const nextFunding = fundingFor(document, next, today)
-  // From next month's first payday to the 1st its steps lead as a card instead of a Fund row (D10).
-  let payday: PaydayCard | undefined
-  const nextTotal = nextFunding.people.reduce((sum, row) => sum + row.total, 0), nextDone = nextFunding.people.reduce((sum, row) => sum + row.done, 0)
-  const firstArrival = moneyArrivesDates(document, next)[0]
-  if (month === monthOf(today) && nextTotal && nextDone < nextTotal && firstArrival && firstArrival <= today) {
-    payday = {
-      month: next, totalPence: nextFunding.transfers.availablePence, arrivals: nextFunding.arrivals, landed: landedText(nextFunding.arrivals, nextFunding.transfers.availablePence, name),
-      progress: nextFunding.people.map(row => ({ personId: row.personId, name: name(row.personId), done: row.done, total: row.total })), done: nextDone, total: nextTotal,
-      changed: nextFunding.people.reduce((sum, row) => sum + row.changed, 0), target: { view: 'month', month: next },
-    }
-  } else fund(next, nextFunding)
+  fund(next, fundingFor(document, next, today))
+  // Start <Month> (audit 8): the month-start checklist, on this month's Home while its window is open.
+  const start = month === monthOf(today) && !firstRun ? monthStart(document, today) : null
+  // On an overlap day (the card is for next month) the verdict names its month (D10).
+  const overlap = !!start && start.month !== month
 
   // ——— The verdict (§3): over first, worst first, then ahead, then the rest. On an overlap day it names its month (D10). ———
   const verdictRows = tracked.filter(row => row.needsCare).sort((a, b) => a.status === b.status ? (a.status === 'over' ? a.leftPence - b.leftPence : (b.aheadPence ?? 0) - (a.aheadPence ?? 0)) : a.status === 'over' ? -1 : 1)
@@ -369,9 +352,9 @@ export function homeInbox(document: BudgetDocument, { month, today = localDate()
   const joinNames = (names: string[]) => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]!
   const sentences = [
     ...verdictRows.map(row => `${shortName(row.destination)} ${row.status === 'over' ? overText(-row.leftPence) : `${aheadText(row.aheadPence ?? 0)} of pace`}`),
-    ...!fine.length ? [] : payday ? fine.map(row => `${shortName(row.destination)} ${pounds(row.leftPence)} left`) : [`${joinNames(fine.map(row => shortName(row.destination)))} on track`],
+    ...!fine.length ? [] : overlap ? fine.map(row => `${shortName(row.destination)} ${pounds(row.leftPence)} left`) : [`${joinNames(fine.map(row => shortName(row.destination)))} on track`],
   ]
-  const verdict = sentences.length && figures?.when !== 'future' ? `${payday ? `${monthName(month)}: ` : ''}${sentences.join('. ')}.` : undefined
+  const verdict = sentences.length && figures?.when !== 'future' ? `${overlap ? `${monthName(month)}: ` : ''}${sentences.join('. ')}.` : undefined
 
   // ——— Bills and Saving: a tile each, from the pots of those kinds (D14) ———
   // From the plan, not the spending rows: a Saving pot with nothing spent from it has no row.
@@ -465,27 +448,20 @@ export function homeInbox(document: BudgetDocument, { month, today = localDate()
   const lead = card && month === monthOf(today) ? summaryMonth(document, today) : null
   const summary = lead ? monthSummary(document, lead, today) : null
 
-  // ——— The Amex review route card (audit 7, PR 3) ———
-  const flow = card && month === monthOf(today) && !firstRun ? reviewFlow(document, today) : null
+  // ——— The Amex review route card (audit 7, PR 3): not while Start <Month> shows, whose first line is the review ———
+  const flow = card && month === monthOf(today) && !firstRun && !start ? reviewFlow(document, today) : null
   let review: ReviewRoute | undefined
   // Work beyond today's bring-in: a step to do (Waiting can wait), or the Bring in row (the last import is 3 days old).
   const reviewWork = !!flow && (flow.steps.some(step => step.id !== 'bring-in' && step.id !== 'waiting' && step.state !== 'done') || todo.some(task => task.kind === 'bring-in'))
   if (flow && reviewWork) {
-    const nextMonth = shiftMonth(month, 1)
-    const paidOn = comingUp.find(row => row.key.startsWith('pay:') && row.key.endsWith(`:${nextMonth}`))
-    const bill = statementKeysFor(document, flow.card.id, today)
-    const stages: RouteStage[] | undefined = daysBetween(today, lastDayOf(month)) < MONTH_END_DAYS ? [
-      { key: 'review', title: 'Amex review', sub: '', state: 'now' },
-      { key: 'close', title: `Close ${monthName(month)}`, sub: 'Covers and leftovers', state: 'later' },
-      { key: 'next', title: `Review ${monthName(nextMonth)}`, sub: 'Check the amounts', state: 'later' },
-      { key: 'payday', title: 'Payday transfers', sub: paidOn ? dayDate(paidOn.date) : 'On payday', state: 'later' },
-      { key: 'settle', title: `Settle ${flow.card.name}`, sub: bill ? `By ${dayDate(bill.dueDate)}` : 'When the bill closes', state: 'later' },
-    ] : undefined
     // The route card stands in for these rows (`homeTodo`); a Settle row stays once its bill can be paid.
     const replaces = todo.filter(task => REPLACED.has(task.kind) || task.kind === 'settle' && task.target.view === 'spending' && !!task.target.statementKey && !statementSummary(document, task.target.statementKey, today)?.ready).map(task => task.key)
-    review = { flow, replaces, ...stages ? { stages } : {} }
+    review = { flow, replaces }
   }
-  return { strip: { plan, ...cardFigure ? { card: cardFigure } : {} }, ...summary ? { summary } : {}, ...verdict ? { verdict } : {}, ...broughtIn ? { broughtIn } : {}, pots, ...bills ? { bills } : {}, ...saving ? { saving } : {}, todo: todo.sort(order), headsUp, comingUp, done, stage, firstRun, ...payday ? { payday } : {}, ...review ? { review } : {} }
+  // Start <Month> stands in for the review's rows (line 1), the month's Fund row (line 3), and Close and Settle (Later).
+  const startHome: StartMonthHome | undefined = start ? { start, replaces: todo.filter(task => start.lines.amex && REPLACED.has(task.kind)
+    || task.key === `fund:${start.month}` || task.key === `close:${start.previous}` || start.later.settle.some(row => task.key === `settle:${row.statementKey}`)).map(task => task.key) } : undefined
+  return { strip: { plan, ...cardFigure ? { card: cardFigure } : {} }, ...summary ? { summary } : {}, ...verdict ? { verdict } : {}, ...broughtIn ? { broughtIn } : {}, pots, ...bills ? { bills } : {}, ...saving ? { saving } : {}, todo: todo.sort(order), headsUp, comingUp, done, stage, firstRun, ...review ? { review } : {}, ...startHome ? { start: startHome } : {} }
 }
 
 /** "In 3 weeks", "In 5 days", "Tomorrow", "Today", "6 days ago". */
@@ -533,15 +509,14 @@ function closeMeta(document: BudgetDocument, month: string, today: string, nameD
   return `${over} · ${plural(plan.leftovers.length, 'pot')} with money left`
 }
 
-/** To do as Home lists it: without the rows the Amex review route card stands in for. */
-export const homeTodo = (inbox: Pick<HomeInbox, 'todo' | 'review'>) => inbox.review ? inbox.todo.filter(task => !inbox.review!.replaces.includes(task.key)) : inbox.todo
-
-/** The sidebar's Home count: every To do row Home lists, heads-ups included, the payday card, and the Amex review as one. */
-export const homeCount = (inbox: Pick<HomeInbox, 'todo' | 'headsUp' | 'payday' | 'review'>) => homeTodo(inbox).length + inbox.headsUp.length + (inbox.payday ? 1 : 0) + (inbox.review ? 1 : 0)
-
-/** The latest closed bill not settled yet, for "Settle Amex · By Sat 19 Dec". */
-function statementKeysFor(document: BudgetDocument, cardId: string, today: string) {
-  const tracker = cardTracker(document)
-  const keys = [...new Set([...tracker.transactions.map(row => row.statementKey), ...Object.keys(tracker.statements)])].filter(key => key.startsWith(`${cardId}:`)).sort().reverse()
-  return keys.map(key => statementSummary(document, key, today)).find(row => row && !row.open && !row.settled && row.transactions > 0) ?? null
+/** To do as Home lists it: without the rows the Amex review route card or Start <Month> stands in for. */
+export const homeTodo = (inbox: Pick<HomeInbox, 'todo' | 'review' | 'start'>) => {
+  const replaced = new Set([...inbox.review?.replaces ?? [], ...inbox.start?.replaces ?? []])
+  return inbox.todo.filter(task => !replaced.has(task.key))
 }
+
+/**
+ * The sidebar's Home count: every To do row Home lists, heads-ups included, and the Amex review card and Start <Month> as
+ * one each (the card only while it isn't ready: once ready it's just its Later items).
+ */
+export const homeCount = (inbox: Pick<HomeInbox, 'todo' | 'headsUp' | 'review' | 'start'>) => homeTodo(inbox).length + inbox.headsUp.length + (inbox.review ? 1 : 0) + (inbox.start && !inbox.start.start.ready ? 1 : 0)

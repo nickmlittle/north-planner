@@ -66,7 +66,7 @@ it('leads Home with how the closed month went, above the verdict, until Seen it'
   expect(summary).toHaveTextContent('Eating out £35.00 from Joint · not moved yet')
   expect(summary).toHaveTextContent('Into NovemberCar £45.00 stays in the pot')
   // It leads the page: the To do heading comes after it.
-  expect(summary.compareDocumentPosition(screen.getByRole('heading', { name: /^To do/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(summary.compareDocumentPosition(screen.getByRole('heading', { name: /to do/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   fireEvent.click(within(summary).getByRole('button', { name: 'Seen it' }))
   expect(screen.queryByRole('region', { name: 'How did October go?' })).not.toBeInTheDocument()
 })

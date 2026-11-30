@@ -3,6 +3,8 @@ import type { Session } from '@supabase/supabase-js'
 import { householdReady, type BudgetDocument } from './domain/budgetDocument'
 import type { BudgetImpact } from './domain/budgetImpact'
 import type { AppHomeTarget } from './domain/homeInbox'
+import { StartMonthBack } from './pages/StartMonthBack'
+import { startFromState } from './state/startFrom'
 import { SetupWizard } from './pages/SetupWizard'
 import { useBudgetDocument } from './state/useBudgetDocument'
 import { useCloudBudget } from './state/useCloudBudget'
@@ -83,6 +85,12 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const reviewPersonId = view === 'plan' && typeof window.history.state?.northReviewPerson === 'string' ? window.history.state.northReviewPerson as string : undefined
   /** Home's rows and figures: each names where it opens. Bring in opens Spending with its sheet up. */
   const openFromHome = (target: AppHomeTarget) => {
+    // From a Start <Month> line (audit 8): the page shows "← Start December · 2 of 4" back to Home.
+    const start = 'start' in target && target.start ? { northStartMonth: target.start } : {}
+    if (target.view === 'month' && target.checkBalances) { navigateTo({ view: 'month', month: target.month, pot: null, close: false }, { historyState: { ...start, northCheckBalances: true } }); return }
+    if (target.view === 'plan' && target.start) { navigateTo({ view: 'plan', month: target.month ?? navigation.month, planDestination: null }, { historyState: start }); return }
+    if (target.view === 'month' && target.start) { navigateTo({ view: 'month', month: target.month, pot: null, close: false }, { historyState: start }); return }
+    if (target.view === 'settings' && target.start) { navigateTo({ view: 'settings', section: target.section }, { historyState: start }); return }
     // The Renewal sheet's "Edit the item": Plan at the renewal's month, with the item's editor open.
     if (target.view === 'plan' && target.editItemId) { navigateTo({ view: 'plan', month: target.month ?? navigation.month, planDestination: null }, { historyState: { northEditItem: target.editItemId } }); return }
     if (target.view === 'plan') { if (target.reviewPersonId) reviewPersonOnPlan(target.reviewPersonId); else navigateTo({ view: 'plan' }); return }
@@ -104,8 +112,10 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
     {saveLabel === 'Save failed' && <button type="button" className="secondary-button" onClick={() => setDocument(current => ({ ...current }))}>Try again</button>}
     <button type="button" className="text-button" onClick={() => navigateTo({ view: 'settings', section: 'account' })}>Details</button>
   </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Account & sync.' : 'Your changes aren’t saved. Check your connection, then try again.'}</Notice>
+  const startFrom = view !== 'home' && setupComplete ? startFromState() : null
   return <AppLayout navigation={{ currentView: view, warning: error, saveStatus: status, email, onSignOut, onSelectView: selectView, setupComplete, counts, homeTitle: formatMonth(navigation.month) }}>
     {saveNotice}
+    {startFrom && <StartMonthBack from={startFrom} onBack={() => window.history.length > 1 ? window.history.back() : navigateTo({ view: 'home' })}/>}
     {UiGallery && new URLSearchParams(search).get('view') === 'ui-gallery'
       ? <Suspense fallback={null}><UiGallery/></Suspense>
       : !document.workflow.setupComplete
