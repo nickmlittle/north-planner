@@ -33,8 +33,10 @@ describe('reviewFlow', () => {
     const ticked = setUpToDate(document, 'amex', new Date('2026-11-29T18:00:00'))
     expect(reviewFlow(ticked, TODAY)!.bringIn.upToDateToday).toBe(true)
     expect(reviewFlow(ticked, TODAY)!.steps[0]).toEqual({ id: 'bring-in', state: 'done' })
-    // Yesterday's tick doesn't count today.
-    expect(reviewFlow(ticked, '2026-11-30')!.landing).toBe('bring-in')
+    // A tick or a bring-in counts for 3 days (audit 8, D8): one rule with Home's Bring in row.
+    expect(reviewFlow(ticked, '2026-12-01')!.bringIn).toMatchObject({ fresh: true, upToDateToday: false })
+    expect(reviewFlow(ticked, '2026-12-01')!.steps[0]!.state).toBe('done')
+    expect(reviewFlow(ticked, '2026-12-02')!.landing).toBe('bring-in')
     expect(decodeBudgetDocument(JSON.parse(JSON.stringify(ticked)))).toEqual(ticked)
     expect(setUpToDate(ticked, 'amex', null).card!.upToDate).toBeUndefined()
     document.card!.imports.push({ ...document.card!.imports[0]!, at: '2026-11-29T17:41:00' })

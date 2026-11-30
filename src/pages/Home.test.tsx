@@ -312,6 +312,7 @@ it('leads with the Amex review route card: the month-end stages in the last week
   // Earlier in the month: the review alone, no stages.
   cleanup()
   renderHome(seed())
-  expect(screen.getByRole('region', { name: 'Amex review' })).toHaveTextContent('Step 1 of 6 · Bring in')
+  // Brought in on Mon 9 Nov, within 3 days of Wed 11 Nov (audit 8, D8).
+  expect(screen.getByRole('region', { name: 'Amex review' })).toHaveTextContent('Step 2 of 6 · Refunds')
   expect(screen.queryByRole('list', { name: /month-end stages/ })).not.toBeInTheDocument()
 })

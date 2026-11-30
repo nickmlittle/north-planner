@@ -100,6 +100,23 @@ Home answers “where do we stand, and what do we do next?” in one screen. Its
 
 **Coming up** (in the To do sheet) lists the next 45 days by date: statement close dates (“£649.23 so far”, or “Tomorrow”), each salary’s payday (“Ada’s pay arrives · December’s money”), due dates of open statements, next month’s budget only when it changes, and recurring bills in the next 7 days (“Electricity · £66.39 · Direct debit · Bills”). **Done** (also in the sheet) lists finished steps struck through (“All October transactions sorted”, “November funded”, “Breakdown cover price checked”). The one-time “Transfers is now Payday…” note sits above the payday card and verdict until dismissed.
 
+### Starting the month
+
+**Status:** `month-start/1-model`, built 30 November 2026 from the [month-start build plan](month-start-build-plan.md) (audit 8, D1–D12). The model only: Home's card comes in `month-start/2-home`.
+
+Starting a month is a **checklist of four outcomes**, not a route of stages (D1). `monthStart(document, today)` in `domain/monthStart.ts` works out every line from the document, through the rules that already own it, and stores nothing (B3):
+
+1. **<Last month>'s Amex:** the Amex review (`reviewFlow`) has every step done except Waiting: nothing to sort or check, nothing to move, the Amex pot checked, and a bring-in (or the up-to-date tick) within the last 3 days (D8). Waiting rows don't count against it; only Close needs them.
+2. **<Month>'s plan:** **Looks right** was pressed for the month and its items haven't changed since (MP1). It says how many changes there are against the month before (`planChanges`: items new, changed and gone, and income), the yearly bills renewing in the month, and the balance.
+3. **Payday:** every one of the month's payday steps is ticked: each person's and Either of you's (`paydayPlans`, `personProgress`, `householdProgress`). It names anyone whose salary has no payday set (D3).
+4. **Pots match Monzo:** waits for Payday, the only line that waits for anything. Then every pot that counts was checked after the month's last payday tick and matches or is explained (`potsMatched`, D7). The pots that count are any pot ever checked, plus the Amex pot; a pot never checked shows "Not checked yet" but doesn't block (MP3). A pot reads **short** when its spare is below zero, and the Amex pot reads short or extra against what it should hold (`setAsideCheck`). **It's right: why?** stores a reason on the check (`PotCheck.reason`: spent outside the Amex, a transfer not made, or something else, with an optional note); the pot then reads **explained**.
+
+**Ready** means all four lines are done (three without a card). **One box per person, plus Either of you:** their steps done of total and their Amex questions (rows waiting on them; To discuss rows go to Either of you), ✓ when both are clear (D9). **Later**, not counted in ready (D10): Close the month before (from the 3rd day after it ends, with its overspends) and Settle each of its closed bills (by the due date).
+
+**When it shows (D2):** from 3 days before the month before ends, or the month's first payday if that's earlier, until the 7th. It goes early once all four lines and Close and Settle are done. Nothing planned for the month: no checklist.
+
+**Stored:** `BudgetDocument.planChecks[month] = { at, itemsHash }` (Looks right; a hash of the month's resolved items, ordered by id, so an edit to a later month doesn't reopen it) and `PotCheck.reason`/`note`. Both are optional and validated; older documents load unchanged.
+
 ### Month
 
 Month gathers the month's money in one place (it replaces Transfers and Spending › This month). Its header is the month title (‹ November 2026 ⌄ ›) with a stage chip: “In progress · 19 days left”, “Money arrives Fri 27 Nov” or “Funding · 3 of 18” before the month starts, “Closing · ended Sat 31 Oct”, then “To settle” and “Settled”. Its actions are Check balances (in ⋯ on phones) and ⋯: “Funding by account” (phones), “How funding is worked out” (a Sheet explaining shares, account funding and pot moves) and “Plan for this month”. There's no primary action while the month is in progress. The sections follow the month's stage: **Payday** comes first while any step is unticked or the month hasn't started. Once every step is ticked, **Pots** comes first and Payday folds to one line after it (“Payday · 18 of 18 done · last ticked Fri 30 Oct”), which expands on click. A pot's page and Close <Month> take the sections' place.

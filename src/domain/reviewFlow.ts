@@ -2,7 +2,8 @@ import type { BudgetDocument } from './budgetDocument'
 import { amexPotKnown } from './billSum'
 import { cancelMatch } from './cardRefunds'
 import { lastImport, transactionsToSort, uncheckedRuleSorts, waitingRows } from './cardSorting'
-import { cardTracker, localDate, type CardAccount, type CardTransaction, type ImportRecord } from './cardTracker'
+import { cardTracker, daysBetween, localDate, type CardAccount, type CardTransaction, type ImportRecord } from './cardTracker'
+import { BRING_IN_AFTER_DAYS } from './monthStages'
 import { toMove, type ToMoveRow } from './setAside'
 import { setAsideCheck } from './setAsideCheck'
 
@@ -31,6 +32,11 @@ export type ReviewFlow = {
     importedToday: boolean
     /** "Nothing new: Amex is up to date" was ticked today. */
     upToDateToday: boolean
+    /**
+     * Brought in, or ticked up to date, within the last 3 days (audit 8, D8): the step is done. The same rule as Home's
+     * Bring in row (`BRING_IN_AFTER_DAYS`), so a review finished yesterday stays done this morning.
+     */
+    fresh: boolean
     /** The newest transaction's date: "Up to date to Sat 28 Nov". */
     through?: string
   }
@@ -66,6 +72,8 @@ export function reviewFlow(document: Pick<BudgetDocument, 'budget' | 'card' | 'h
   const importedToday = !!last && localDate(new Date(last.at)) === today
   const tick = tracker.upToDate?.[card.id]
   const upToDateToday = !!tick && localDate(new Date(tick)) === today
+  const within = (at: string | undefined) => !!at && daysBetween(localDate(new Date(at)), today) < BRING_IN_AFTER_DAYS
+  const fresh = within(last?.at) || within(tick)
   const through = tracker.transactions.filter(onCard).reduce<string | undefined>((max, row) => !max || row.date > max ? row.date : max, undefined)
   const unchecked = uncheckedRuleSorts(tracker).filter(onCard)
   const unsorted = transactionsToSort(tracker).filter(onCard)
@@ -79,7 +87,7 @@ export function reviewFlow(document: Pick<BudgetDocument, 'budget' | 'card' | 'h
   const checkPot = check ? { done: amexPotKnown(document, card.id, today) === 'checked' } : null
 
   const done: Record<ReviewStepId, boolean> = {
-    'bring-in': importedToday || upToDateToday,
+    'bring-in': fresh,
     refunds: !refunds.toCheck.length && !refunds.toCancel.length && !refunds.toSort.length,
     sort: !sort.toCheck.length && !sort.toSort.length,
     waiting: !waiting.length,
@@ -90,7 +98,7 @@ export function reviewFlow(document: Pick<BudgetDocument, 'budget' | 'card' | 'h
   const ids = REVIEW_ORDER.filter(id => id !== 'set-aside' && id !== 'check-pot' || !!checkPot)
   const steps = ids.map(id => ({ id, state: (done[id] ? 'done' : id === 'waiting' && before ? 'left' : id === 'set-aside' && setAside?.locked ? 'locked' : 'todo') as ReviewStepState }))
   const landing = ids.find(id => id !== 'waiting' && !done[id]) ?? 'done'
-  return { card, steps, landing, bringIn: { ...last ? { last } : {}, importedToday, upToDateToday, ...through ? { through } : {} }, refunds, sort, waiting, setAside, checkPot }
+  return { card, steps, landing, bringIn: { ...last ? { last } : {}, importedToday, upToDateToday, fresh, ...through ? { through } : {} }, refunds, sort, waiting, setAside, checkPot }
 }
 
 /** The next step after this one that isn't done (steps with nothing to do are skipped, G1); `done` after the last. */
