@@ -80,3 +80,22 @@ it('shows the What’s changed switch on Plan for a month that differs, opened f
   fireEvent.click(within(switcher).getByRole('button', { name: /^All \d+ items$/ }))
   expect(screen.queryByRole('region', { name: 'What’s changed since November' })).not.toBeInTheDocument()
 })
+
+it('folds tidy-ups under the changes, and Undo puts a replaced item back as it was', () => {
+  const document = seed()
+  const items = document.budget.snapshots['2026-12']!.items
+  // Rent renamed and re-added (a new id), same account, amount and funding: a tidy-up, not New and Gone.
+  const at = items.findIndex(item => item.name === 'Rent')
+  items[at] = { ...items[at]!, id: 'rent-2', name: 'Mortgage' }
+  render(<Live initial={document}/>)
+  const card = screen.getByRole('region', { name: 'What’s changed since November' })
+  expect(within(card).getAllByRole('listitem').map(row => row.querySelector('strong')!.textContent)).toEqual(['Music streaming', 'Broadband', 'Water', 'Mortgage'])
+  expect(within(card).getByText('1 tidy-up · no change to amounts')).toBeInTheDocument()
+  const tidy = within(card).getByRole('list', { name: 'Tidy-ups' })
+  expect(tidy).toHaveTextContent('RenamedMortgage')
+  expect(tidy).toHaveTextContent('Was Rent')
+  fireEvent.click(within(tidy).getByRole('button', { name: 'Undo: put Rent back' }))
+  const december = resolveBudget(store.latest!.budget, '2026-12').items
+  expect(december.some(item => item.name === 'Mortgage')).toBe(false)
+  expect(december.find(item => item.name === 'Rent')?.id).toBe(document.budget.snapshots['2026-10']!.items.find(item => item.name === 'Rent')!.id)
+})

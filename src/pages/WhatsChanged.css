@@ -35,3 +35,8 @@
   .changed-balance p{margin-left:0;flex-basis:100%}
   .changed-arrow{display:none}
 }
+/* Desktop Plan fixes the workspace's height (the table scrolls in its own box), so What's changed scrolls in its own too. */
+.monthly-budget-page .budget-v3-workspace>.whats-changed{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+/* Tidy-ups (no change to amounts), folded under the changes. */
+.changed-tidy{margin-top:var(--space-2);border-top:1px solid var(--border)}
+.changed-tidy>summary{padding:var(--space-2) 0;color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-medium);cursor:pointer}
