@@ -34,7 +34,8 @@ export function startMonthView(document: BudgetDocument, start: MonthStart) {
   if (amex) {
     const { flow } = amex
     const waiting = amex.waiting.map(group => group.on.kind === 'discuss' ? `${group.rows.length} to discuss` : `${group.rows.length} waiting on ${name(group.on.personId)}`)
-    const waitingNote = waiting.length ? `${waiting.join(' · ')} (only Close needs them)` : ''
+    // D4: Close doesn't wait for them; they count once sorted.
+    const waitingNote = waiting.length ? `${waiting.join(' · ')} (they’ll count once sorted)` : ''
     const checked = flow.checkPot?.done && start.lines.pots.pots.find(pot => pot.setAside)?.checked?.at
     const status = amex.done
       ? [`Up to date${checked ? ` · ${flow.card.name} pot checked ${dayOfIso(checked)}` : ''}`, waitingNote]
@@ -79,8 +80,8 @@ export function startMonthView(document: BudgetDocument, start: MonthStart) {
   if (close && !close.closed) {
     const over = close.overspends.map(row => `${potName(row.potId)} ${pounds(row.overPence)} over`)
     // Its date first while late spending can still post, then what else it needs.
-    const blocker = [!close.postingsIn && !close.allIn ? `From ${dayDate(close.from)}, once late spending is in` : '', close.toSort ? `${close.toSort} to sort first` : '', close.waiting ? `${close.waiting} waiting (Close needs them)` : ''].filter(Boolean).join(' · ')
-    later.push({ key: 'close', title: `Close ${previous}`, text: [close.canClose ? 'Ready to close' : blocker || `From ${dayDate(close.from)}`, ...over.length ? [`${joinNames(over)} to cover`] : []].join(' · '),
+    const blocker = [!close.postingsIn && !close.allIn ? `From ${dayDate(close.from)}, once late spending is in` : '', close.toSort ? `${close.toSort} to sort first` : ''].filter(Boolean).join(' · ')
+    later.push({ key: 'close', title: `Close ${previous}`, text: [close.canClose ? 'Ready to close' : blocker || `From ${dayDate(close.from)}`, ...over.length ? [`${joinNames(over)} to cover`] : [], ...close.waiting ? [`${close.waiting} waiting will count once sorted`] : []].join(' · '),
       action: { label: close.canClose ? `Close ${previous}` : 'Open', target: { view: 'month', month: close.month, close: true } } })
   }
   for (const row of start.later.settle.filter(item => !item.settled)) later.push({ key: row.statementKey, title: `Settle ${amex?.flow.card.name ?? 'the card'}`,

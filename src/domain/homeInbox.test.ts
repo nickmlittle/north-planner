@@ -405,6 +405,7 @@ describe('waiting rows on Home (audit 6, W12, WP10)', () => {
     const october = document.card!.transactions.find(row => row.date.startsWith('2026-10') && row.kind === 'purchase' && row.personId === 'ada')!
     delete october.sort
     document = markWaiting(document, october.id, { kind: 'discuss' }, undefined, new Date('2026-11-01T10:00:00Z'))
-    expect(inbox(document).todo.find(row => row.kind === 'close')!.meta).toBe('1 waiting · To discuss 1')
+    // It doesn't hold Close up (audit 8, D4): it counts once sorted.
+    expect(inbox(document).todo.find(row => row.kind === 'close')!.meta).toMatch(/ · 1 waiting will count once sorted · To discuss 1$/)
   })
 })

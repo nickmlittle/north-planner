@@ -292,7 +292,7 @@ function WaitingStep({ document, flow, today, onOpen, onGoThrough, onMessage, on
   }
   const oldest = rows.reduce<string | undefined>((min, row) => !min || row.waiting!.at < min ? row.waiting!.at : min, undefined)
   return <Panel title={rows.length ? `Waiting · ${rows.length} · ${signedPounds(total)}` : 'Waiting'}
-    lead={rows.length ? 'These stay out of every pot until they’re sorted. Sort any you can answer now. The rest can wait: they don’t hold up Set aside, but the month can’t close until they’re done.' : 'Nothing is waiting.'}
+    lead={rows.length ? 'These stay out of every pot until they’re sorted. Sort any you can answer now. The rest can wait: they don’t hold up Set aside or Close, and they count in their month once they’re sorted.' : 'Nothing is waiting.'}
     aside={oldest && <StatusChip tone="warning">Oldest waited {waitedFor(oldest, today)}</StatusChip>}
     foot={rows.length ? <><span className="review-foot-hint">Leaving them is fine for today. Home keeps them on its list until they’re sorted.</span><span className="review-foot-gap"/>
       <button type="button" className="primary-button" onClick={onNext}>Leave {rows.length} for later · next: {nextName(flow, 'waiting')}<ArrowRight aria-hidden="true"/></button></>
@@ -422,7 +422,7 @@ function DonePanel({ document, flow, today, onGoThrough }: Props) {
       <ul className="review-done-list">{items.map(item => <li key={item.title}><span className="review-done-tick" aria-hidden="true"><Check/></span><span><strong>{item.title}</strong><br/><span className="review-tx-meta">{item.detail}</span></span></li>)}</ul>
       {groups.map(group => <div key={group.key} className="review-open">
         <strong>Still open: {group.rows.length} waiting{group.on.kind === 'person' ? ` on ${waitingReason(document, group.on).replace(/^Ask /, '')}` : ' to discuss'} · {signedPounds(group.totalPence)}</strong>
-        <span>The month can’t close until they’re sorted.</span>
+        <span>They’ll count in their month once they’re sorted. Close doesn’t need to wait for them.</span>
         <span className="review-foot-gap"/>
         <button type="button" className="secondary-button" onClick={() => onGoThrough(group)}>Go through them</button>
       </div>)}

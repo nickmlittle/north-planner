@@ -117,7 +117,7 @@ export type AmexLine = {
   toMove: number
   /** The Amex pot was checked after the last move and matched (the review's step 6). */
   potChecked: boolean
-  /** Waiting rows don't count against it: only Close needs them. */
+  /** Waiting rows don't count against it: they count in their month once sorted (D4). */
   waiting: WaitingGroup[]
 }
 export type PlanLine = {
@@ -196,7 +196,7 @@ export type MonthStart = MonthStartWindow & {
 function amexLine(document: BudgetDocument, today: string): AmexLine | undefined {
   const flow = reviewFlow(document, today)
   if (!flow) return undefined
-  // Everything but Waiting (D1): "3 waiting on Ada (only Close needs them)".
+  // Everything but Waiting (D1): "3 waiting on Ada (they'll count once sorted)".
   const done = flow.steps.every(step => step.id === 'waiting' || step.state === 'done')
   const rows = flow.setAside?.rows ?? []
   return {
