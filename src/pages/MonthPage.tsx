@@ -10,6 +10,8 @@ import { formatMonth } from '../formatting/month'
 import { MonthTitle, PageHeader, Section, Sheet, StatusChip, useMobilePresentation } from '../components/ui'
 import { BringInSheet } from './BringInSheet'
 import { CheckBalancesSheet } from './CheckBalancesSheet'
+import { PotsMatchSheet } from './PotsMatchSheet'
+import { monthStart } from '../domain/monthStart'
 import { CloseSections } from './CloseMonth'
 import { MonthSummaryCard } from './MonthSummaryCard'
 import { PotDetail, type OpenTransactions } from './SpendingMonth'
@@ -31,7 +33,7 @@ type Props = {
    * The Payday section (PaydaySection), which MonthlyBudget renders so Plan and Month share their state. Month owns
    * whether it shows steps or the Funding by account table, since its ⋯ switches that on phones.
    */
-  payday: ((view: { byAccount: boolean; onByAccount: (byAccount: boolean) => void }) => ReactNode) | null
+  payday: ((view: { byAccount: boolean; onByAccount: (byAccount: boolean) => void; onCheckPots?: () => void }) => ReactNode) | null
   /** "Plan for this month", from ⋯. */
   onOpenPlan?: () => void
   /** A pot's page, or Close <Month>, in place of the sections. */
@@ -124,7 +126,10 @@ export function MonthPage({ document, setDocument, month, onMonthChange, payday,
   const funding = stage.funding
   const ticked = Object.values(document.ticks?.[month] ?? {}).map(tick => tick.at).sort().at(-1)
   const folded = !!payday && funding.total > 0 && funding.done === funding.total && month <= monthOf(today) && expandedMonth !== month
-  const paydaySection = payday?.({ byAccount, onByAccount: setByAccount })
+  // Pots match Monzo (audit 8): while Start <Month>'s pot line is open, Check balances is the page-sized pot check.
+  const start = monthStart(document, today)
+  const potsMonth = start && !start.lines.pots.locked && !start.lines.pots.done ? start.month : null
+  const paydaySection = payday?.({ byAccount, onByAccount: setByAccount, ...potsMonth === month ? { onCheckPots: () => setChecking(true) } : {} })
   const pots = <PotsSection document={document} month={month} today={today} onOpenPot={onOpenPot} onOpenSpending={onSort} onOpenTransactions={onOpenTransactions}/>
   const paydayFolded = <Section title="Payday" id="month-payday" collapsed={{ summary: `${funding.done} of ${funding.total} done${ticked ? ` · last ticked ${dayOf(ticked)}` : ''}`, onExpand: () => setExpandedMonth(month) }}/>
   // A closed month's summary (PR 11): one line until opened, then the same card Home leads with.
@@ -157,7 +162,8 @@ export function MonthPage({ document, setDocument, month, onMonthChange, payday,
     {notesOpen && <Sheet title="How funding is worked out" onClose={() => setNotesOpen(false)} footer={<button type="button" className="primary-button" onClick={() => setNotesOpen(false)}>Done</button>}>
       <TransferCalculationNotes/>
     </Sheet>}
-    {checking && <CheckBalancesSheet document={document} setDocument={setDocument} onClose={() => setChecking(false)} onSaved={(text, potId) => { setChecking(false); setMessage(text); setGapPot(potId ?? null) }}/>}
+    {checking && potsMonth && <PotsMatchSheet document={document} setDocument={setDocument} month={potsMonth} today={today} onClose={() => setChecking(false)} onSaved={text => setMessage(text)}/>}
+    {checking && !potsMonth && <CheckBalancesSheet document={document} setDocument={setDocument} onClose={() => setChecking(false)} onSaved={(text, potId) => { setChecking(false); setMessage(text); setGapPot(potId ?? null) }}/>}
     {bringingIn && <BringInSheet document={document} setDocument={setDocument} onClose={() => setBringingIn(false)} onSort={() => { setBringingIn(false); onSort() }}/>}
   </div>
 }

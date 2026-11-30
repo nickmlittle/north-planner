@@ -7,7 +7,7 @@ const pounds = (pence: number) => formatGBP(pence / 100)
  * Payday's Done view: once every step is ticked, where the month's money went, by account and pot. A pot's amount is
  * what it starts the month with.
  */
-export function PaydayDone({ monthName, went, label, potName }: { monthName: string; went: PaydayWent; label: (accountId: string) => string; potName: (potId: string) => string }) {
+export function PaydayDone({ monthName, went, label, potName, onCheckPots }: { monthName: string; went: PaydayWent; label: (accountId: string) => string; potName: (potId: string) => string; onCheckPots?: () => void }) {
   return <section className="payday-done" aria-label={`Where ${monthName}’s money went`}>
     <h3>{monthName} is funded</h3>
     <p className="payday-done-lead">{pounds(went.totalPence)} went to {went.rows.length === 1 ? 'one account' : `${went.rows.length} accounts`}. Each pot starts {monthName} with its amount.</p>
@@ -18,5 +18,6 @@ export function PaydayDone({ monthName, went, label, potName }: { monthName: str
       </li>)}
       {went.unassignedPence > 0 && <li><p className="payday-done-account"><span>Unassigned</span><strong>{pounds(went.unassignedPence)}</strong></p></li>}
     </ul>
+    {onCheckPots && <p className="payday-done-next"><button type="button" className="primary-button" onClick={onCheckPots}>Next: check pots against Monzo</button></p>}
   </section>
 }

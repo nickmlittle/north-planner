@@ -102,7 +102,7 @@ Home answers “where do we stand, and what do we do next?” in one screen. Its
 
 ### Starting the month
 
-**Status:** `month-start/1-model` (the model), `month-start/2-home` (Home's card) and `month-start/3-plan-check` (What's changed and Looks right), built 30 November 2026 from the [month-start build plan](month-start-build-plan.md) (audit 8, D1–D12).
+**Status:** `month-start/1-model` (the model), `month-start/2-home` (Home's card) `month-start/3-plan-check` (What's changed and Looks right) and `month-start/4-pots` (Pots match Monzo), built 30 November 2026 from the [month-start build plan](month-start-build-plan.md) (audit 8, D1–D12).
 
 Starting a month is a **checklist of four outcomes**, not a route of stages (D1). `monthStart(document, today)` in `domain/monthStart.ts` works out every line from the document, through the rules that already own it, and stores nothing (B3):
 
@@ -133,6 +133,13 @@ The first line with work has the primary button. **Later · not part of ready** 
 - **Coming up in December:** each yearly bill renewing in the month, “Renews 6 Dec · Breakdown cover · Has the price changed?” with **Same price** (answers the renewal, with Undo) and **New price** (the Renewal sheet); and the bills due in its first 7 days as one row, “Council tax and Water · Bills due in the first week · £139.91 · Funded by payday” (renewals left out);
 - “Anything new or one-off for December?” with **Add item**;
 - the footer: **Looks right** stores `planChecks[month]` with Undo. From the card it reads **Looks right · next: payday** and goes on to Month › Payday (“← Start December · 3 of 4”), beside **Not now** (back). Once checked it says when, and “Change the plan and this asks again.”
+
+**Pots match Monzo** (`PotsMatchSheet`, board 4). While the pot line is open (payday done, not every pot matched), Month's Check balances is a page-sized sheet, “Check every pot against Monzo”, with “Payday ticked Wed 2 Dec · 1 of 3 pots checked since”. Pots are grouped by account (“Monzo Joint · 4 pots”), each with **North has** (the worked-out balance; the Amex pot's Expected), a **Monzo shows** box and a **Result**: “✓ Matches”, “✓ Checked Thu 3 Dec” (since payday), “Last checked Sat 31 Oct”, “Not checked yet”, or a gap: “£92.48 less than North has” with **Top it up** and **It's right: why?** (“Move it out” when there's more). A pot already checked since payday whose spare is below zero (or the Amex pot short or extra) shows its gap the same way.
+- **Top it up / Move it out** (MP4) shows the move to or from the buffer (“Move £92.48 from Monzo Joint's main balance (the buffer) into Bills.”) and **Moved**. Any pot but the Amex pot then records a check at North's figure; the Amex pot records its check and a gap move, as its own check does.
+- **It's right: why?** asks “Bills is £92.48 short. Why?” with Spent from it outside the Amex · A transfer I haven't made · Something else, and an optional note; **Save the reason** records the check at Monzo's figure with `reason`, so the pot reads explained and North follows Monzo from there.
+- **Save N balances** saves the pots that match (and first checks). A pot that differs isn't saved until it's topped up or explained (“1 pot differs: top it up or say why first.”). Blank pots keep their last check.
+
+Payday's Done view adds **Next: check pots against Monzo** while the pot line is open. The review's step 6 (the Amex pot's own check) is unchanged, and outside the month start Check balances is the small sheet as before.
 
 ### Month
 
