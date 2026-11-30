@@ -90,7 +90,7 @@ export function MoveToPotSheet({ document, setDocument, cardId, statementKey, on
           <span className="move-transaction-body">
             <span className="spending-row-main"><span className="spending-row-title">{row.transaction.description}</span><span className="spending-row-amount">{signedPounds(row.pence)}</span></span>
             <span className="spending-row-meta">{transactionMeta(document, row.transaction)}</span>
-            <span className="spending-row-meta">{row.changed ? <><span className="spending-tag is-changed">Changed since moved</span> {what(row)}</> : what(row)}</span>
+            <span className="spending-row-meta">{row.changed ? <><span className="spending-tag is-changed">Changed since moved</span> {what(row)}</> : row.partMoved ? <><span className="spending-tag">Part moved</span> {what(row)}</> : what(row)}</span>
             {released.has(row.transaction.id) && <span className="spending-row-meta">Includes {pounds(released.get(row.transaction.id)!)} expecting back: not refunded by the bill, so it moves now</span>}
           </span>
         </label></li>)}</ul>

@@ -9,7 +9,7 @@ import { cancelOut, refundPlan, refundPurchase } from '../domain/cardRefunds'
 import { splitLabel } from '../domain/cardSplits'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { nextStep, REVIEW_STEP_NAMES, type ReviewFlow as Flow, type ReviewStepId } from '../domain/reviewFlow'
-import { movedByTransaction, moveSteps, potPhrase, type ToMoveRow } from '../domain/setAside'
+import { fromTicked, movedByTransaction, moveSteps, potPhrase, type ToMoveRow } from '../domain/setAside'
 import { setAsideCheck } from '../domain/setAsideCheck'
 import { bankOf } from './affordText'
 import { dayDate, destinationNamer, frontSourceName, shortDate } from './cardLabels'
@@ -334,8 +334,8 @@ function SetAsideStep({ document, setDocument, flow, today, onMoveSome, onMoved,
   const rows = flow.setAside.rows
   if (!rows.length) return <Panel title={`Nothing to move into ${phrase}`} lead={`Everything sorted is already in ${phrase}.`} foot={<Foot done next={nextLabel} onNext={onNext}/>}/>
   const groups = potGroups(rows.filter(row => !row.front), pot.id)
-  // A row moves only when every pot it comes from is ticked; rows paying the buffer back (W11) always go.
-  const selected = rows.filter(row => row.front || row.lines.every(line => line.destination.kind === 'pot' && line.destination.potId === pot.id || !unticked.has(destinationKey(line.destination))))
+  // Ticked pots move; a split row moves its ticked part and keeps the rest (F4). Rows paying the buffer back (W11) always go.
+  const selected = fromTicked(rows, unticked, pot.id)
   const plan = moveSteps(document, card.id, selected)
   const total = plan?.totalPence ?? 0
   const payBack = plan?.payBackPence ?? 0
@@ -345,7 +345,7 @@ function SetAsideStep({ document, setDocument, flow, today, onMoveSome, onMoved,
   const inPot = check ? check.holdsPence ?? check.shouldHoldPence : 0
   const notes = plan ? payBackNotes(document, card, plan, selected, today) : []
   const toggle = (key: string) => setUnticked(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next })
-  const moved = () => { const { text, id } = markSetAsideMoved(document, setDocument, card.id, selected, now()); onMoved(text, id); setUnticked(new Set()) }
+  const moved = () => { const { text, id } = markSetAsideMoved(document, setDocument, card.id, selected, now(), unticked); onMoved(text, id); setUnticked(new Set()) }
   const movedPence = Math.abs(total + payBack)
   // Only pay-backs to move (W11): the step is named for them.
   const payingBack = !groups.length ? rows.find(row => row.front)?.front : undefined

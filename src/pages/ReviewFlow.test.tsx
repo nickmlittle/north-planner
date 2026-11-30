@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
@@ -45,6 +45,10 @@ function Harness({ initial, step }: { initial: BudgetDocument; step?: ReviewStep
 }
 
 it('opens on Bring in, and ticking up to date moves Bring in to done and on to Refunds', () => {
+  // The tick is stamped with the clock, so the clock has to be on TODAY too.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(`${TODAY}T12:00:00`))
+  onTestFinished(() => { vi.useRealTimers() })
   render(<Harness initial={household()}/>)
   expect(screen.getByRole('heading', { name: 'Bring in what’s new' })).toBeInTheDocument()
   expect(screen.getByText('Spending since Wed 25 Nov isn’t in North yet. Download the Excel export from Amex online and choose it here.')).toBeInTheDocument()
