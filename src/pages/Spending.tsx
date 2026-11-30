@@ -61,7 +61,7 @@ type Props = {
 export function TransactionRow({ document, transaction, where, tag, moved, action, onSelect }: { document: BudgetDocument; transaction: CardTransaction; where?: string; tag?: string; moved?: MoveState; action?: string; onSelect?: () => void }) {
   // Read as one phrase: "TESCO, £62.40, Tue 10 Nov · Ada ··41001, Groceries · Monzo Joint, rule".
   const link = transactionLink(document, transaction)
-  const movedTag = moved === 'moved' ? 'Moved' : moved === 'changed' ? 'Changed since moved' : ''
+  const movedTag = moved === 'moved' ? 'Moved' : moved === 'changed' ? 'Changed since moved' : moved === 'part-moved' ? 'Part moved' : ''
   const label = [transaction.description, signedPounds(transaction.amountPence), `${transactionMeta(document, transaction)}${transaction.kind === 'refund' ? ' · refund' : ''}`, link, where, tag?.toLowerCase(), movedTag.toLowerCase(), action].filter(Boolean).join(', ')
   const body = <>
     <span className="spending-row-main"><span className="spending-row-title">{transaction.description}</span><span className="spending-row-amount">{signedPounds(transaction.amountPence)}</span></span>

@@ -63,12 +63,12 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
   const groups = groupByMonth(shown)
   const person = (transaction: CardTransaction) => document.household.adults.find(adult => adult.id === transaction.personId)?.name ?? cardLabel(document, transaction)
   const link = (transaction: CardTransaction) => transactionLink(document, transaction)
-  /** Rule (or Refund, when a refund followed its purchase), Moved or Changed since moved, Refund. */
+  /** Rule (or Refund, when a refund followed its purchase), Moved, Part moved or Changed since moved, Refund. */
   const tagsOf = (transaction: CardTransaction): Array<{ text: string; tone?: 'warning' }> => {
     const moved = movedOf(transaction)
     return [
       ...transaction.sort?.by === 'rule' ? [{ text: transaction.refundOf && !transaction.sort.ruleId ? 'Refund' : 'Rule' }] : [],
-      ...moved === 'moved' ? [{ text: 'Moved' }] : moved === 'changed' ? [{ text: 'Changed since moved', tone: 'warning' as const }] : [],
+      ...moved === 'moved' ? [{ text: 'Moved' }] : moved === 'changed' ? [{ text: 'Changed since moved', tone: 'warning' as const }] : moved === 'part-moved' ? [{ text: 'Part moved' }] : [],
       ...transaction.kind === 'refund' && transaction.sort?.by !== 'rule' ? [{ text: 'Refund' }] : [],
     ]
   }

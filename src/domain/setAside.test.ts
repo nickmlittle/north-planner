@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
-import { moveState, moveSteps, movedByTransaction, moveTotal, potPhrase, recordMove, toMove, undoMove, usesSetAside } from './setAside'
+import { fromTicked, moveState, moveSteps, movedByTransaction, moveTotal, potPhrase, recordMove, toMove, undoMove, usesSetAside } from './setAside'
 
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
 const NOV = 'amex:2026-11-24', OCT = 'amex:2026-10-24'
@@ -146,5 +146,42 @@ describe('words', () => {
   it('says “the Amex pot”, without doubling pot', () => {
     expect(potPhrase('Amex')).toBe('the Amex pot')
     expect(potPhrase('Amex pot')).toBe('the Amex pot')
+  })
+})
+
+describe('a split row part-moved (audit 8, F4)', () => {
+  /** A bill split between Immy's Treats and Nick's Fuel: Nick has moved his share, Immy hasn't moved hers yet. */
+  function split(): BudgetDocument {
+    const document = household()
+    document.card!.transactions = [tx('2026-11-06', null, 5000, { id: 'shared', sort: { lines: [{ amountPence: 3000, destination: pot('fuel') }, { amountPence: 2000, destination: pot('immy-treats') }], by: 'person', at: 'x' } })]
+    return document
+  }
+  const immy = new Set(['pot:immy-treats'])
+
+  it('records only the lines from ticked pots and keeps the rest to move', () => {
+    const moved = recordMove(split(), 'amex', ['shared'], new Date('2026-11-10T09:00:00Z'), 'm1', immy)
+    expect(moved.card!.moves![0]!.transactions).toEqual([{ transactionId: 'shared', lines: [{ destination: pot('fuel'), amountPence: 3000 }] }])
+    expect(toMove(moved, 'amex').map(row => [row.transaction.id, row.pence, row.changed, row.partMoved])).toEqual([['shared', 2000, false, true]])
+    expect(moveState(moved.card!.transactions[0]!, movedByTransaction(moved.card!).get('shared'))).toBe('part-moved')
+  })
+
+  it('moves the rest next time, and then reads Moved', () => {
+    let document = recordMove(split(), 'amex', ['shared'], new Date('2026-11-10T09:00:00Z'), 'm1', immy)
+    document = recordMove(document, 'amex', ['shared'], new Date('2026-11-12T09:00:00Z'), 'm2')
+    expect(toMove(document, 'amex')).toEqual([])
+    expect(moveState(document.card!.transactions[0]!, movedByTransaction(document.card!).get('shared'))).toBe('moved')
+  })
+
+  it('a re-sort after moving is still Changed since moved, not Part moved', () => {
+    let document = recordMove(split(), 'amex', ['shared'], new Date('2026-11-10T09:00:00Z'), 'm1')
+    document = { ...document, card: { ...document.card!, transactions: document.card!.transactions.map(row => ({ ...row, sort: { lines: [{ amountPence: 5000, destination: pot('fuel') }], by: 'person' as const, at: 'y' } })) } }
+    expect(moveState(document.card!.transactions[0]!, movedByTransaction(document.card!).get('shared'))).toBe('changed')
+  })
+
+  it('the steps and total cover the ticked part only', () => {
+    const rows = fromTicked(toMove(split(), 'amex'), immy, 'amex-pot')
+    expect(rows.map(row => [row.transaction.id, row.pence])).toEqual([['shared', 3000]])
+    expect(moveSteps(split(), 'amex', rows)!.totalPence).toBe(3000)
+    expect(fromTicked(toMove(split(), 'amex'), new Set(['pot:fuel', 'pot:immy-treats']), 'amex-pot')).toEqual([])
   })
 })

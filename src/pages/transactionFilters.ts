@@ -16,7 +16,7 @@ export function statusesOf(transaction: CardTransaction, moved?: MoveState): Tra
   return [
     ...!transaction.sort ? ['to-sort' as const] : [],
     ...transaction.sort?.by === 'rule' ? ['rule' as const] : [],
-    ...moved === 'moved' || moved === 'changed' ? ['moved' as const] : [],
+    ...moved === 'moved' || moved === 'changed' || moved === 'part-moved' ? ['moved' as const] : [],
     ...(transaction.sort?.lines.length ?? 0) > 1 ? ['split' as const] : [],
     ...transaction.kind === 'refund' ? ['refund' as const] : [],
   ]
