@@ -1200,6 +1200,12 @@ div.spending-pot{padding-right:var(--space-4)}
 .move-transaction{display:grid;grid-template-columns:24px minmax(0,1fr);gap:var(--space-2);align-items:start;padding:var(--space-2) var(--space-3);cursor:pointer}
 .move-transaction input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--pine)}
 .move-transaction-body{display:grid;gap:2px;min-width:0}
+/* A split row's parts (audit 8 F4): a tick each, under the row's body. */
+.move-transactions .move-parts{margin:0 var(--space-3) var(--space-2) calc(var(--space-3) + var(--space-5) + var(--space-2));border:0;border-radius:0;display:grid;gap:2px}
+.move-transactions .move-parts li+li{border-top:0}
+.move-part{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:var(--space-2);align-items:center;cursor:pointer;color:var(--muted)}
+.move-part input{width:18px;height:18px;margin:0;accent-color:var(--pine)}
+.move-part-amount{font-variant-numeric:tabular-nums}
 .spending-tag.is-changed{background:var(--status-review-bg);color:var(--status-review)}
 .spending-row-where .spending-tag+.spending-tag{margin-left:var(--space-1)}
 .carry-over-sums>.is-subtotal dt,.carry-over-sums>.is-subtotal dd{color:var(--charcoal);font-weight:var(--weight-bold)}

@@ -164,24 +164,32 @@ export function moveSteps(document: Pick<BudgetDocument, 'budget' | 'card' | 'ho
   return { accounts, potId: pot.id, accountId: pot.accountId, totalPence: [...intoPot.values()].reduce((sum, row) => sum + row.pence, 0), payBack, payBackPence: payBack.reduce((sum, row) => sum + row.pence, 0) }
 }
 
+/** One part of a split row: its lines into one pot or account. A key in `fromTicked`'s `skip` that leaves just this part. */
+export const partKey = (transactionId: string, destination: BudgetDestination) => `${transactionId}|${destinationKey(destination)}`
+
+/** A row's parts that need a move of their own: its lines from pots or accounts other than the set-aside pot. */
+export const movingLines = (row: Pick<ToMoveRow, 'lines'>, setAsidePotId: string | undefined) => row.lines.filter(line => !(line.destination.kind === 'pot' && line.destination.potId === setAsidePotId))
+
 /**
  * Only the lines from ticked pots (audit 8 F4): a split row moves the part whose pots were ticked and keeps the rest for
- * next time. `skip` holds the destination keys left unticked. Lines into the set-aside pot itself need no move and always
- * go; rows paying the buffer back (W11) always go whole. Rows with nothing left are dropped.
+ * next time. `skip` holds the destination keys left unticked (the Set aside step ticks per pot), or `partKey`s for one
+ * row's part (the Move sheet ticks per transaction, and per part on a split row). Lines into the set-aside pot itself need
+ * no move and always go; rows paying the buffer back (W11) always go whole. Rows with nothing left are dropped.
  */
 export function fromTicked(rows: readonly ToMoveRow[], skip: ReadonlySet<string>, setAsidePotId: string | undefined): ToMoveRow[] {
   if (!skip.size) return [...rows]
   return rows.flatMap(row => {
     if (row.front) return [row]
-    const lines = row.lines.filter(line => line.destination.kind === 'pot' && line.destination.potId === setAsidePotId || !skip.has(destinationKey(line.destination)))
-    if (!lines.some(line => !(line.destination.kind === 'pot' && line.destination.potId === setAsidePotId))) return []
+    const intoPot = (line: MovedLine) => line.destination.kind === 'pot' && line.destination.potId === setAsidePotId
+    const lines = row.lines.filter(line => intoPot(line) || !skip.has(destinationKey(line.destination)) && !skip.has(partKey(row.transaction.id, line.destination)))
+    if (!lines.some(line => !intoPot(line))) return []
     return [{ ...row, lines, pence: lines.reduce((sum, line) => sum + line.amountPence, 0) }]
   })
 }
 
 /**
  * "Moved": record what these transactions still had to move, at `now`. Transactions with nothing to move are skipped.
- * With `skip`, lines from those unticked pots or accounts stay to move (`fromTicked`).
+ * With `skip`, lines from those unticked pots or accounts, or those unticked parts, stay to move (`fromTicked`).
  */
 export function recordMove<T extends Pick<BudgetDocument, 'card'>>(document: T, cardId: string, transactionIds: readonly string[], now: Date, id: string, skip: ReadonlySet<string> = new Set()): T {
   const tracker = cardTracker(document)
