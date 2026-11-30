@@ -115,7 +115,8 @@ describe('homeInbox on the seed (Wed 11 Nov)', () => {
     expect(titles(result.headsUp)).toEqual([expect.stringMatching(/^Groceries .*£63 ahead of pace$/)])
     expect(result.headsUp[0]).toMatchObject({ meta: 'Mostly Green Grocer £107.00 · runs out ~Fri 20 Nov', trailing: '£143.57 left', tone: 'warning' })
     // Sort and Set aside are in the Amex review route card (audit 7), which counts as one.
-    expect(result.review?.flow.landing).toBe('bring-in')
+    // Brought in on Mon 9 Nov: within 3 days, so Bring in is done (audit 8, D8).
+    expect(result.review?.flow.landing).toBe('refunds')
     expect(titles(homeTodo(result))).not.toContain('Sort 4 Amex transactions')
     expect(homeCount(result)).toBe(7)
   })

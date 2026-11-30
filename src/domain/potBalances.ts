@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, localDate, monthOf, parseStatementKey, shiftMonth, type CardTracker } from './cardTracker'
+import { cardTracker, localDate, monthOf, parseStatementKey, shiftMonth, type CardTracker, type PotCheck } from './cardTracker'
 import { monthBills, potBillTotals } from './recurringBills'
 import { SETTLE_PAY_KEY, settleIntoKey, settleOutKey, statementShares, statementTransactions } from './cardStatements'
 import { moveTotal, usesSetAside } from './setAside'
@@ -20,7 +20,7 @@ export type WaitingShare = { statementKey: string; closeDate: string; pence: num
 
 export type PotBalance = {
   potId: string
-  checked?: { pence: number; at: string }
+  checked?: PotCheck
   /** Money in (+) and out (−) since the check, by what moved it; flows with nothing in them are left out. */
   since: Array<{ flow: BalanceFlow; pence: number }>
   /** Checked + everything since; absent until the balance has been checked. */
@@ -131,10 +131,14 @@ export function potBalance(document: Pick<BudgetDocument, 'budget' | 'card' | 't
   return { potId, ...checked ? { checked, balancePence, freePence: balancePence! - waitingPence - billsDuePence } : {}, since, waiting, waitingPence, billsDuePence, setAside }
 }
 
-/** "Check against Monzo": record what's in the pot now. */
-export function checkPotBalance<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, pence: number, now: Date): T {
+/**
+ * "Check against Monzo": record what's in the pot now. `why` is "It's right: why?" (audit 8): the figure differs from North's
+ * and that's explained, so the check counts as matching.
+ */
+export function checkPotBalance<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, pence: number, now: Date, why?: Pick<PotCheck, 'reason' | 'note'>): T {
   const tracker = cardTracker(document)
-  return { ...document, card: { ...tracker, pots: { ...tracker.pots, [potId]: { ...tracker.pots[potId], checkedBalance: { pence, at: now.toISOString() } } } } }
+  const checkedBalance: PotCheck = { pence, at: now.toISOString(), ...why?.reason ? { reason: why.reason } : {}, ...why?.reason && why.note?.trim() ? { note: why.note.trim() } : {} }
+  return { ...document, card: { ...tracker, pots: { ...tracker.pots, [potId]: { ...tracker.pots[potId], checkedBalance } } } }
 }
 
 /** Check several pots at once (Check balances): pot id → pence. */

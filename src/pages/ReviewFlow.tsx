@@ -130,7 +130,7 @@ const nextName = (flow: Flow, id: ReviewStepId) => { const to = nextStep(flow, i
 function BringInStep({ document, setDocument, flow, onBringIn, onNext, onStay, now = () => new Date() }: Props & { onNext: () => void; onStay: () => void }) {
   const { last, importedToday, upToDateToday } = flow.bringIn
   const tracker = cardTracker(document)
-  const done = importedToday || upToDateToday
+  const done = flow.bringIn.fresh
   const choose = () => { onStay(); onBringIn() }
   const tick = <label className="review-tick"><input type="checkbox" checked={upToDateToday} onChange={event => { onStay(); const at = event.target.checked ? now() : null; setDocument(current => setUpToDate(current, flow.card.id, at)) }}/>Nothing new: {flow.card.name} is up to date</label>
   if (importedToday && last) {
@@ -150,6 +150,12 @@ function BringInStep({ document, setDocument, flow, onBringIn, onNext, onStay, n
       </div>
     </Panel>
   }
+  // Done within the last 3 days (D8) but not today: it's recent enough.
+  if (done && !upToDateToday) return <Panel title="Bring in what’s new" lead={`Last brought in ${dayOf([last?.at, tracker.upToDate?.[flow.card.id]].filter((at): at is string => !!at).sort().at(-1)!)}. That’s recent enough: bring in again in a few days, or after a big shop.`}
+    foot={<Foot done next={nextName(flow, 'bring-in')} onNext={onNext}/>}>
+    <p><button type="button" className="secondary-button" onClick={choose}><FileSpreadsheet aria-hidden="true"/>Bring in a newer file</button></p>
+    {tick}
+  </Panel>
   return <Panel title="Bring in what’s new" lead={last ? `Spending since ${dayOf(last.at)} isn’t in North yet. Download the Excel export from ${flow.card.name} online and choose it here.` : `Download the Excel export from ${flow.card.name} online and choose it here.`}
     foot={<Foot done={done} next={nextName(flow, 'bring-in')} onNext={onNext}/>}>
     <p><button type="button" className="primary-button" onClick={choose}><FileSpreadsheet aria-hidden="true"/>Choose the Excel file</button></p>

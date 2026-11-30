@@ -232,6 +232,16 @@ export type PacePolicy = 'steady' | 'none'
 export type PotKind = 'tracked' | 'funded-only' | 'saving' | 'carries-over'
 const POT_KIND_VALUES: readonly unknown[] = ['tracked', 'funded-only', 'saving', 'carries-over']
 
+/** Why a pot's checked balance differs from North's (audit 8, Pots match Monzo): "It's right: why?". */
+export type PotCheckReason = 'spent-outside' | 'transfer-not-made' | 'other'
+export const POT_CHECK_REASONS: readonly PotCheckReason[] = ['spent-outside', 'transfer-not-made', 'other']
+
+/**
+ * A pot's balance as last checked against the bank. `reason` (and an optional `note`) says why it was different from what
+ * North had and that it's right anyway: the check is explained, and the pot's figure follows it from then on.
+ */
+export type PotCheck = { pence: number; at: string; reason?: PotCheckReason; note?: string }
+
 export interface PotTracking {
   /** Chosen in the pot's settings; absent until then, when the default comes from where the pot is (`defaultPotKind`). */
   kind?: PotKind
@@ -241,7 +251,7 @@ export interface PotTracking {
   /** A multiple of the monthly Planned; default 2. */
   buildUpLimit?: number
   /** Carry-over pots, checked by hand against the bank. */
-  checkedBalance?: { pence: number; at: string }
+  checkedBalance?: PotCheck
   /** Built-up money moved elsewhere (D8). */
   movedOut?: Array<{ pence: number; at: string }>
   /** "Keep it": the built-up amount when the flag was dismissed; it shows again once it grows past this. */
@@ -569,7 +579,8 @@ export function validCardTracker(value: unknown, budget: Pick<MonthlyBudget, 'ac
     if (tracking.pace !== undefined && tracking.pace !== 'steady' && tracking.pace !== 'none' || tracking.carriesOver !== undefined && typeof tracking.carriesOver !== 'boolean') return false
     if (tracking.kind !== undefined && !POT_KIND_VALUES.includes(tracking.kind)) return false
     if (tracking.buildUpLimit !== undefined && !(typeof tracking.buildUpLimit === 'number' && Number.isFinite(tracking.buildUpLimit) && tracking.buildUpLimit > 0)) return false
-    if (tracking.checkedBalance !== undefined && !(isRecord(tracking.checkedBalance) && isInt(tracking.checkedBalance.pence) && typeof tracking.checkedBalance.at === 'string')) return false
+    if (tracking.checkedBalance !== undefined && !(isRecord(tracking.checkedBalance) && isInt(tracking.checkedBalance.pence) && typeof tracking.checkedBalance.at === 'string'
+      && (tracking.checkedBalance.reason === undefined || (POT_CHECK_REASONS as readonly unknown[]).includes(tracking.checkedBalance.reason)) && optionalString(tracking.checkedBalance.note))) return false
     if (tracking.movedOut !== undefined && !(Array.isArray(tracking.movedOut) && tracking.movedOut.every(row => isRecord(row) && isInt(row.pence) && row.pence > 0 && typeof row.at === 'string'))) return false
     if (tracking.keptBuildUpPence !== undefined && !isInt(tracking.keptBuildUpPence)) return false
   }
