@@ -41,7 +41,7 @@ export type StartFrom = { month: string; line: number; of: number }
 
 /** Where a row opens. */
 export type HomeTarget =
-  | { view: 'plan'; reviewPersonId?: string; editItemId?: string; month?: string; start?: StartFrom }
+  | { view: 'plan'; reviewPersonId?: string; editItemId?: string; month?: string; start?: StartFrom; whatsChanged?: boolean }
   | { view: 'month'; month: string; potId?: string; close?: boolean; checkBalances?: boolean; start?: StartFrom }
   | { view: 'spending'; section: 'sort' | 'statements'; statementKey?: string; bringIn?: boolean }
   | { view: 'settings'; section: 'accounts' | 'income'; start?: StartFrom }
@@ -431,7 +431,7 @@ export function homeInbox(document: BudgetDocument, { month, today = localDate()
   if (nextBudget.hasExplicitBudget && within(firstDayOf(next))) {
     const before = current.items
     const added = nextBudget.items.filter(item => !before.some(old => old.id === item.id))
-    comingUp.push({ key: `budget:${next}`, date: firstDayOf(next), title: `${monthName(next)} budget: ${added.length ? 'new items' : 'changes'}`, meta: added.length ? [...added.slice(0, 3).map(item => item.name), ...added.length > 3 ? [`${added.length - 3} more`] : []].join(', ') : 'Changes apply from this month', target: { view: 'plan' } })
+    comingUp.push({ key: `budget:${next}`, date: firstDayOf(next), title: `${monthName(next)} budget: ${added.length ? 'new items' : 'changes'}`, meta: added.length ? [...added.slice(0, 3).map(item => item.name), ...added.length > 3 ? [`${added.length - 3} more`] : []].join(', ') : 'Changes apply from this month', target: { view: 'plan', month: next, whatsChanged: true } })
   }
   // Bills in the next 7 days, less a renewal already asking on To do.
   const asking = new Set(renewals.filter(row => !row.answered).map(row => `${row.item.id}:${row.date}`))
