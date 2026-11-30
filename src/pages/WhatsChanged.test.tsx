@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { afterEach, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { useEffect, useState } from 'react'
+import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { planCheckState } from '../domain/planChanges'
+import { resolveBudget, type BudgetItem } from '../domain/monthlyBudget'
+import { shortAccountLabels } from './budgetLabels'
+import { MonthlyBudget } from './MonthlyBudget'
+import { planItemLabels } from './planRows'
+import { WhatsChanged } from './WhatsChanged'
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, '') })
+
+/** Ada and Ben's plan; December changes one amount, drops one item and adds one. */
+function seed(): BudgetDocument {
+  const document = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  const items = structuredClone(document.budget.snapshots['2026-10']!.items) as BudgetItem[]
+  const broadband = items.find(item => item.name === 'Broadband')!
+  broadband.amountPence += 500; broadband.entryAmountPence += 500
+  items.splice(items.findIndex(item => item.name === 'Water'), 1)
+  items.push({ ...items[0]!, id: 'music', name: 'Music streaming', entryAmountPence: 1199, amountPence: 1199, frequency: 'monthly', bill: undefined })
+  delete items.at(-1)!.bill
+  document.budget.snapshots['2026-12'] = { items }
+  return document
+}
+
+const store: { latest?: BudgetDocument } = {}
+function Live({ initial, from, onNext = vi.fn(), onEdit = vi.fn() }: { initial: BudgetDocument; from?: { month: string; line: number; of: number }; onNext?: () => void; onEdit?: (item: BudgetItem) => void }) {
+  const [document, setDocument] = useState(initial)
+  useEffect(() => { store.latest = document }, [document])
+  return <WhatsChanged document={document} setDocument={setDocument} month="2026-12" labels={planItemLabels(document, shortAccountLabels(document.budget.accounts, document.household.adults))} today="2026-11-30" from={from ?? null} onEdit={onEdit} onAdd={vi.fn()} onEditIncome={vi.fn()} onNext={onNext} onBack={vi.fn()}/>
+}
+
+it('lists what’s new, changed and gone since November, with Edit and Undo (MP2)', () => {
+  const onEdit = vi.fn()
+  render(<Live initial={seed()} onEdit={onEdit}/>)
+  const card = screen.getByRole('region', { name: 'What’s changed since November' })
+  const rows = within(card).getAllByRole('listitem').map(row => row.textContent)
+  expect(rows).toEqual([expect.stringMatching(/^NewMusic streaming.*£11\.99 a month/), expect.stringMatching(/^ChangedBroadband.*£87\.78 → £92\.78/), expect.stringMatching(/^GoneWater.*£80\.65 → —/)])
+  fireEvent.click(within(card).getByRole('button', { name: 'Edit Broadband' }))
+  expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ name: 'Broadband' }))
+  fireEvent.click(within(card).getByRole('button', { name: 'Undo: put Water back' }))
+  expect(resolveBudget(store.latest!.budget, '2026-12').items.some(item => item.name === 'Water')).toBe(true)
+  expect(within(screen.getByRole('region', { name: 'What’s changed since November' })).queryByText('Water')).not.toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Before and after' })).toHaveTextContent(/November£1,141\.87 over→December£1,\d{3}\.\d{2} over/)
+})
+
+it('asks about the month’s renewals and lists the first week’s bills', () => {
+  render(<Live initial={seed()}/>)
+  const coming = screen.getByRole('region', { name: 'Coming up in December' })
+  expect(coming).toHaveTextContent('Renews 6 DecBreakdown coverHas the price changed?')
+  expect(coming).toHaveTextContent('Bills due in the first week')
+  fireEvent.click(within(coming).getByRole('button', { name: 'Same price' }))
+  expect(store.latest!.bills?.renewals['item-11']).toBe('2026-12-06')
+  expect(screen.getByRole('region', { name: 'Coming up in December' })).toHaveTextContent('Price checked')
+})
+
+it('stores Looks right, goes on to payday from the card, and reads Changed since you checked after an edit (MP1)', () => {
+  const onNext = vi.fn()
+  render(<Live initial={seed()} from={{ month: '2026-12', line: 2, of: 4 }} onNext={onNext}/>)
+  fireEvent.click(screen.getByRole('button', { name: 'Looks right · next: payday' }))
+  expect(planCheckState(store.latest!, '2026-12').state).toBe('checked')
+  expect(onNext).toHaveBeenCalled()
+  // Undo takes the check back.
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(store.latest!.planChecks).toBeUndefined()
+})
+
+it('shows the What’s changed switch on Plan for a month that differs, opened from Start December (audit 8)', () => {
+  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  window.history.replaceState({ northStartMonth: { month: '2026-12', line: 2, of: 4 } }, '')
+  function Plan() { const [document, setDocument] = useState(seed()); return <MonthlyBudget document={document} setDocument={setDocument} view="plan" month="2026-12" today="2026-11-30"/> }
+  render(<Plan/>)
+  const switcher = screen.getByRole('group', { name: 'Plan view' })
+  expect(within(switcher).getByRole('button', { name: 'What’s changed · 3' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: 'Looks right · next: payday' })).toBeInTheDocument()
+  fireEvent.click(within(switcher).getByRole('button', { name: /^All \d+ items$/ }))
+  expect(screen.queryByRole('region', { name: 'What’s changed since November' })).not.toBeInTheDocument()
+})

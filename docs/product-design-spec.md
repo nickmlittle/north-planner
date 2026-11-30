@@ -102,7 +102,7 @@ Home answers “where do we stand, and what do we do next?” in one screen. Its
 
 ### Starting the month
 
-**Status:** `month-start/1-model` (the model) and `month-start/2-home` (Home's card), built 30 November 2026 from the [month-start build plan](month-start-build-plan.md) (audit 8, D1–D12).
+**Status:** `month-start/1-model` (the model), `month-start/2-home` (Home's card) and `month-start/3-plan-check` (What's changed and Looks right), built 30 November 2026 from the [month-start build plan](month-start-build-plan.md) (audit 8, D1–D12).
 
 Starting a month is a **checklist of four outcomes**, not a route of stages (D1). `monthStart(document, today)` in `domain/monthStart.ts` works out every line from the document, through the rules that already own it, and stores nothing (B3):
 
@@ -126,6 +126,13 @@ Starting a month is a **checklist of four outcomes**, not a route of stages (D1)
 The first line with work has the primary button. **Later · not part of ready** lists Close (“From Thu 3 Dec, once late spending is in · Groceries £18.20 over to cover”, “Ready to close” with **Close November**) and Settle (“£1,250.00 by Sat 19 Dec”, Open). Once ready, the card shrinks to its ready line (“Amex up to date · plan checked · all 24 payday steps ticked · every pot matches Monzo (Thu 3 Dec)”) and Later, and stops counting in Home's nav count. Phones get the same card, stacked, a line per person (MP5).
 
 **Back to the card.** Plan, Month and Settings opened from a line show “← Start December · 2 of 4” above the page (history state `northStartMonth`); it goes back to Home.
+
+**What's changed and Looks right** (`WhatsChanged`, board 2). Plan shows a **What's changed · 3 | All 40 items** switch for a month whose plan differs from the month before, for the month being started, and when opened from the card. It opens on What's changed from the card and from Coming up's “December budget” row (history state `northWhatsChanged`), otherwise on All items. In order:
+- the balance before → after: “November £6.00 over → December £14.00 unassigned · £7,686.00 planned of £7,700.00”;
+- **What's changed since November:** New (“£11.99 a month”), Changed (“£150.00 → £172.00”, or “Was Bills · Monzo Joint” / “Was Income ratio” when only where it goes or who funds it changed) and Gone (“£73.52 → —”), each with **Edit** (the item editor), or **Undo** for Gone, which puts November's item back into December (MP2; removal itself is unchanged). Pay that changed reads “Ben's Job £3,500.00 → £3,600.00” with Edit (Pay & income). With none: “Nothing: December runs on from November's plan.”
+- **Coming up in December:** each yearly bill renewing in the month, “Renews 6 Dec · Breakdown cover · Has the price changed?” with **Same price** (answers the renewal, with Undo) and **New price** (the Renewal sheet); and the bills due in its first 7 days as one row, “Council tax and Water · Bills due in the first week · £139.91 · Funded by payday” (renewals left out);
+- “Anything new or one-off for December?” with **Add item**;
+- the footer: **Looks right** stores `planChecks[month]` with Undo. From the card it reads **Looks right · next: payday** and goes on to Month › Payday (“← Start December · 3 of 4”), beside **Not now** (back). Once checked it says when, and “Change the plan and this asks again.”
 
 ### Month
 

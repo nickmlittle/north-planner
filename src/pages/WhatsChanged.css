@@ -1,0 +1,37 @@
+/* Plan › What's changed (audit 8, board 2). */
+.whats-changed{display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
+.plan-view-switch{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3)}
+.changed-balance{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-6);padding:var(--space-4) var(--space-5);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.changed-balance>div{display:flex;flex-direction:column;gap:2px}
+.changed-balance>div span{color:var(--text-muted);font-size:var(--text-sm)}
+.changed-balance strong{font-size:var(--text-lg);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums}
+.changed-balance strong.is-over{color:var(--critical)}
+.changed-arrow{color:var(--text-muted);font-size:var(--text-lg)}
+.changed-balance p{margin:0 0 0 auto;color:var(--text-muted);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
+.changed-card{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-4) var(--space-5);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.changed-card h2{margin:0 0 var(--space-1);font-size:var(--text-md);font-weight:var(--weight-bold)}
+.changed-none{margin:0;color:var(--text-muted)}
+.changed-rows{margin:0;padding:0;list-style:none}
+.changed-rows>li{display:grid;grid-template-columns:110px minmax(0,1fr) 200px minmax(90px,auto);gap:var(--space-3);align-items:center;padding:var(--space-2) 0;border-top:1px solid var(--border)}
+.changed-kind{color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-bold)}
+.is-added>.changed-kind{color:var(--pine)}
+.is-changed>.changed-kind,.changed-kind.is-renews{color:var(--warning)}
+.changed-what{display:flex;flex-direction:column;gap:2px;min-width:0}
+.changed-what small{color:var(--text-muted);font-size:var(--text-sm)}
+.changed-amount{font-variant-numeric:tabular-nums;text-align:right}
+.changed-rows .text-button,.changed-actions,.changed-done{justify-self:end}
+.changed-actions{display:flex;gap:var(--space-2);align-items:center;white-space:nowrap}
+.changed-done{display:inline-flex;gap:var(--space-1);align-items:center;color:var(--text-muted);font-size:var(--text-sm)}
+.changed-done svg{width:14px;height:14px}
+.changed-prompt{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);padding:var(--space-4) var(--space-5);border:1px dashed var(--line-strong);border-radius:var(--radius-lg)}
+.changed-prompt>div{display:flex;flex:1;flex-direction:column;gap:2px;min-width:220px}
+.changed-prompt span{color:var(--text-muted);font-size:var(--text-sm)}
+.changed-foot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);padding-top:var(--space-4);border-top:1px solid var(--border)}
+.changed-foot>span{flex:1;min-width:220px;color:var(--text-muted);font-size:var(--text-sm)}
+@media (max-width:767px){
+  .changed-rows>li{grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-3)}
+  .changed-kind{grid-column:1/-1}
+  .changed-amount{grid-column:1;text-align:left}
+  .changed-balance p{margin-left:0;flex-basis:100%}
+  .changed-arrow{display:none}
+}
