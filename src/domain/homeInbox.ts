@@ -498,15 +498,15 @@ function closeMeta(document: BudgetDocument, month: string, today: string, nameD
   const plan = closeMonthPlan(document, month, today)
   if (!plan) return ''
   if (plan.readiness.toSort) return `${plural(plan.readiness.toSort, 'transaction')} to sort first`
-  // "6 waiting · Ask Ada 4 · To discuss 2": what's holding it up, by reason (W10, W12).
-  if (plan.readiness.waiting) return [`${plan.readiness.waiting} waiting`, ...transactionsWaiting(document).flatMap(group => {
-    const count = group.rows.filter(row => monthOf(row.date) === month).length
-    return count ? [`${reasonName(group.on)} ${count}`] : []
-  })].join(' · ')
   if (!plan.readiness.postingsIn && !plan.readiness.allIn) return 'Waiting for late postings, or mark them all in'
   const pot = (potId: string) => nameDestination({ kind: 'pot', potId }).split(' · ')[0]
   const over = plan.overspends.length === 1 ? `${pot(plan.overspends[0]!.potId)} ${pounds(plan.overspends[0]!.overPence)} over` : plan.overspends.length ? `${plural(plan.overspends.length, 'pot')} over` : 'Nothing over'
-  return `${over} · ${plural(plan.leftovers.length, 'pot')} with money left`
+  // Waiting rows don't hold Close up (audit 8, D4): "6 waiting will count once sorted · Ask Ada 4 · To discuss 2".
+  const waiting = plan.readiness.waiting ? [`${plan.readiness.waiting} waiting will count once sorted`, ...transactionsWaiting(document).flatMap(group => {
+    const count = group.rows.filter(row => monthOf(row.date) === month).length
+    return count ? [`${reasonName(group.on)} ${count}`] : []
+  })] : []
+  return [over, `${plural(plan.leftovers.length, 'pot')} with money left`, ...waiting].join(' · ')
 }
 
 /** To do as Home lists it: without the rows the Amex review route card or Start <Month> stands in for. */

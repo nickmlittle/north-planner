@@ -102,7 +102,6 @@ export function closeBlocker(plan: ClosePlan, month: string, today: string): str
   const name = monthName(month)
   if (today <= lastDayOf(month)) return `${name} ends on ${dayDate(lastDayOf(month))}.`
   if (plan.readiness.toSort) return `Sort ${plural(plan.readiness.toSort, 'transaction')} first.`
-  if (plan.readiness.waiting) return `Close ${name} once nothing is waiting.`
   return `Waiting for late ${name} transactions to post.`
 }
 

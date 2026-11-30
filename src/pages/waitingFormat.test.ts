@@ -8,9 +8,9 @@ import { billParts, closeBlocker, statementStatus } from './spendingFormat'
 describe('Waiting in the status lines', () => {
   const plan = (toSort: number, waiting: number) => ({ readiness: { toSort, waiting, postingsIn: true, allIn: false, canClose: false } }) as unknown as ClosePlan
 
-  it('Close names what is waiting once nothing is to sort', () => {
+  it('Close names rows to sort, and never waits for rows waiting (audit 8, D4)', () => {
     expect(closeBlocker(plan(2, 3), '2026-11', '2026-12-04')).toBe('Sort 2 transactions first.')
-    expect(closeBlocker(plan(0, 3), '2026-11', '2026-12-04')).toBe('Close November once nothing is waiting.')
+    expect(closeBlocker({ readiness: { ...plan(0, 3).readiness, canClose: true } } as ClosePlan, '2026-11', '2026-12-04')).toBeNull()
   })
 
   it('a statement with rows waiting says so instead of ready', () => {

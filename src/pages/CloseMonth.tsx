@@ -71,11 +71,11 @@ export function CloseSections({ document, setDocument, month, today, onSort, onB
 
   return <div className="close-sections" id="month-close" tabIndex={-1}>
     {copiedStatus}
-    {!plan.closedAt && !readiness.canClose && today > lastDayOf(month) && <Section title={`Before you can close ${name}`}>
-      <ul className="close-list" aria-label={`Before you can close ${name}`}>
+    {!plan.closedAt && (!readiness.canClose || readiness.waiting > 0) && today > lastDayOf(month) && <Section title={`Before you close ${name}`}>
+      <ul className="close-list" aria-label={`Before you close ${name}`}>
         {readiness.toSort > 0 && <li><ListRow icon={<Inbox/>} tone="warning" title={`${plural(readiness.toSort, 'transaction')} to sort`} meta={`${name} can’t close until they’re sorted`} trailing={<button type="button" className="text-button" onClick={onSort}>Sort them</button>}/></li>}
-        {readiness.waiting > 0 && <li><ListRow icon={<Clock/>} tone="warning" title={`${readiness.waiting} waiting · ${signedPounds(waitingPence)}`}
-          meta={[...waitingGroups.map(({ group, rows }) => `${waitingReason(document, group.on)} ${rows.length}`), `${name} can’t close until they’re sorted`].join(' · ')}
+        {readiness.waiting > 0 && <li><ListRow icon={<Clock/>} title={`${readiness.waiting} waiting · ${signedPounds(waitingPence)} · ${waitingGroups.map(({ group, rows }) => `${waitingReason(document, group.on)} ${rows.length}`).join(' · ')}`}
+          meta={`You can close now. They count in ${name} once they’re sorted, and ${name} then shows “Changed since closed” with Close again.`}
           trailing={<button type="button" className="secondary-button close-go" onClick={() => setGoing(startMonthGoThrough(document, month))}>Go through them</button>}/></li>}
         {!readiness.postingsIn && !readiness.allIn && <li><ListRow icon={<Clock/>} tone="warning" title={readiness.lastImportDate ? `Last brought in ${dayOf(readiness.lastImportDate)}` : 'Nothing brought in yet'} meta={`Late ${name} transactions can take a few days to post.`}
           trailing={<span className="close-actions"><button type="button" className="text-button" onClick={onBringIn}>Bring in transactions</button><button type="button" className="text-button" onClick={() => setDocument(current => markAllIn(current, month, now()))}>All {name} transactions are in</button></span>}/></li>}

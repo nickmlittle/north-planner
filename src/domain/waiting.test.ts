@@ -5,10 +5,10 @@ import { sortRefund } from './cardRefunds'
 import { addRule, clearWaiting, markWaiting, restoreSort, sortTransaction, transactionsToSort, transactionsWaiting, waitingRows } from './cardSorting'
 import { monthSpending } from './cardSpending'
 import { settleWithoutFinal, statementSummary } from './cardStatements'
-import { emptyCardTracker, WAITING_NOTE_MAX, type CardTransaction, type WaitingMark } from './cardTracker'
+import { cardTracker, emptyCardTracker, WAITING_NOTE_MAX, type CardTransaction, type WaitingMark } from './cardTracker'
 import { linkRefund } from './expectingBack'
 import { homeInbox } from './homeInbox'
-import { closeMonthPlan, markAllIn } from './monthStages'
+import { closeMonth, closeMonthPlan } from './monthStages'
 import type { BudgetDestination } from './monthlyBudget'
 import { recordMove, toMove } from './setAside'
 
@@ -201,13 +201,20 @@ describe('Close and settle up (W10, W11, WP3)', () => {
     return document
   }
 
-  it('Close stays blocked until nothing is waiting', () => {
+  it('Close goes ahead with rows waiting (audit 8, D4), and a row sorted after it shows Changed since closed', () => {
     expect(closeMonthPlan(allSorted(), '2026-11', '2026-12-04')!.readiness).toMatchObject({ toSort: 0, waiting: 0, canClose: true })
     const waiting = markWaiting(restoreSort(allSorted(), 'pizza', undefined), 'pizza', discuss, '', now)
-    const plan = closeMonthPlan(waiting, '2026-11', '2026-12-04')!
-    expect(plan.readiness).toMatchObject({ toSort: 0, waiting: 1, canClose: false })
-    expect(closeMonthPlan(markAllIn(waiting, '2026-11', later), '2026-11', '2026-12-04')!.readiness.canClose).toBe(false)
+    expect(closeMonthPlan(waiting, '2026-11', '2026-12-04')!.readiness).toMatchObject({ toSort: 0, waiting: 1, canClose: true })
+    // Back in To sort, it still holds Close up.
     expect(closeMonthPlan(clearWaiting(waiting, 'pizza'), '2026-11', '2026-12-04')!.readiness).toMatchObject({ toSort: 1, waiting: 0, canClose: false })
+    // Closed with it waiting, then sorted: November shows the change, and closing again takes it in.
+    const closed = closeMonth(waiting, '2026-11', '2026-12-04', later)
+    expect(closeMonthPlan(closed, '2026-11', '2026-12-04')!.changedSinceClosed).toEqual([])
+    const pizza = cardTracker(closed).transactions.find(row => row.id === 'pizza')!
+    const sorted = sortTransaction(closed, 'pizza', [{ amountPence: pizza.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], later)
+    const changed = closeMonthPlan(sorted, '2026-11', '2026-12-05')!.changedSinceClosed
+    expect(changed.map(row => [row.key, row.nowPence - row.closedPence])).toEqual([['pot:groceries', pizza.amountPence]])
+    expect(closeMonthPlan(closeMonth(sorted, '2026-11', '2026-12-05', later), '2026-11', '2026-12-05')!.changedSinceClosed).toEqual([])
   })
 
   it('Home says November is all sorted only when nothing is waiting', () => {

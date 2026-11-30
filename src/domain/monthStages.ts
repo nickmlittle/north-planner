@@ -79,7 +79,7 @@ export function monthStage(document: Pick<BudgetDocument, 'budget' | 'card' | 'h
 export type CoverOption = { source: CoverSource; leftPence?: number }
 export type Overspend = { potId: string; overPence: number; cover: MonthCover; options: CoverOption[]; stepKey: string }
 export type Leftover = { potId: string; leftPence: number; plannedPence: number; builtUpPence: number; flag?: { limitPence: number; movePence: number } }
-export type CloseReadiness = { toSort: number; /** Waiting rows block Close too (W10). */ waiting: number; lastImportDate?: string; postingsIn: boolean; allIn: boolean; canClose: boolean }
+export type CloseReadiness = { toSort: number; /** Waiting rows don't block Close (audit 8, D4, reverses W10): they count once sorted, as Changed since closed. */ waiting: number; lastImportDate?: string; postingsIn: boolean; allIn: boolean; canClose: boolean }
 export type ClosePlan = {
   month: string
   figures: MonthSpending
@@ -123,7 +123,7 @@ export function closeMonthPlan(document: Pick<BudgetDocument, 'budget' | 'card' 
   const waiting = unsorted.filter(isWaiting).length, toSort = unsorted.length - waiting
   const postingsIn = !!lastImportDate && lastImportDate.slice(0, 10) >= addDays(lastDayOf(month), LATE_POSTING_DAYS)
   const allIn = !!record?.allInAt
-  const readiness: CloseReadiness = { toSort, waiting, ...lastImportDate ? { lastImportDate } : {}, postingsIn, allIn, canClose: today > lastDayOf(month) && toSort === 0 && waiting === 0 && (postingsIn || allIn) }
+  const readiness: CloseReadiness = { toSort, waiting, ...lastImportDate ? { lastImportDate } : {}, postingsIn, allIn, canClose: today > lastDayOf(month) && toSort === 0 && (postingsIn || allIn) }
   const buffer = bufferOf(card)
   const stored = record?.covers ?? []
   const overRows = monthly.filter(row => row.leftPence < 0)

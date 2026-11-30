@@ -675,7 +675,7 @@ it('closes a month inline: covers the overspend, ticks the cover, sees leftovers
   // The ended month is the close checklist: Cover overspends first, Pots after it.
   const headings = screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)
   expect(headings.indexOf('Cover overspends1')).toBeLessThan(headings.findIndex(text => text?.startsWith('Pots')))
-  expect(screen.queryByRole('heading', { name: 'Before you can close October' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Before you close October' })).not.toBeInTheDocument()
   const coverFrom = screen.getByLabelText('Covered from')
   expect(coverFrom).toHaveDisplayValue('Joint')
   expect([...(coverFrom as HTMLSelectElement).options].map(option => option.text)).toEqual(['Joint', 'Treats · Ada · £200.00 left', 'Car · Joint · £45.00 left', 'Groceries · Joint · £8.20 left', 'November’s Eating out (moves no money)'])
@@ -712,11 +712,11 @@ it('waits for late postings before closing, unless all transactions are in', () 
   const close = screen.getByRole('button', { name: 'Close October' })
   expect(close).toBeDisabled()
   expect(close).toHaveAttribute('title', 'Waiting for late October transactions to post.')
-  expect(within(screen.getByRole('list', { name: 'Before you can close October' })).getByText('Late October transactions can take a few days to post.')).toBeInTheDocument()
+  expect(within(screen.getByRole('list', { name: 'Before you close October' })).getByText('Late October transactions can take a few days to post.')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'All October transactions are in' }))
   expect(saved!.card!.months['2026-10']!.allInAt).toEqual(expect.any(String))
   expect(screen.getByRole('button', { name: 'Close October' })).toBeEnabled()
-  expect(screen.queryByRole('heading', { name: 'Before you can close October' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Before you close October' })).not.toBeInTheDocument()
 })
 
 it('shows a change after closing, and closes again', () => {
@@ -924,18 +924,17 @@ describe('the Amex pot', () => {
   })
 })
 
-it('Close lists what is waiting under Before you can close, and goes through it over Month (W10)', () => {
+it('Close lists what is waiting under Before you close, goes ahead anyway, and goes through it over Month (audit 8, D4)', () => {
   const document = closingHousehold()
   document.card!.transactions.push(tx('o4', '2026-10-20', 'JOHN LEWIS', 3800, { statementKey: 'amex:2026-10-24', waiting: { on: { kind: 'discuss' }, at: '2026-10-28T09:00:00Z' } }))
   document.card!.transactions.push(tx('o5', '2026-10-21', 'ZARA UK', 6800, { statementKey: 'amex:2026-10-24', waiting: { on: { kind: 'person', personId: 'ada' }, note: 'Keeping both?', at: '2026-10-28T09:00:00Z' } }))
   let saved: BudgetDocument | undefined
   render(<MonthHarness initial={document} today="2026-11-04" onChange={next => { saved = next }}/>)
   fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
-  expect(screen.getByRole('button', { name: 'Close October' })).toBeDisabled()
-  expect(screen.getByText('Close October once nothing is waiting.')).toBeInTheDocument()
-  const before = screen.getByRole('list', { name: 'Before you can close October' })
-  expect(before).toHaveTextContent('2 waiting · £106.00')
-  expect(before).toHaveTextContent('Ask Ada 1 · To discuss 1 · October can’t close until they’re sorted')
+  expect(screen.getByRole('button', { name: 'Close October' })).toBeEnabled()
+  const before = screen.getByRole('list', { name: 'Before you close October' })
+  expect(before).toHaveTextContent('2 waiting · £106.00 · Ask Ada 1 · To discuss 1')
+  expect(before).toHaveTextContent('You can close now. They count in October once they’re sorted, and October then shows “Changed since closed” with Close again.')
   expect(before).toHaveTextContent('All October transactions are inBrought in Wed 4 Nov · nothing to sort')
   expect(screen.getByText('The 2 waiting aren’t counted yet, so these figures may change once they’re sorted.')).toBeInTheDocument()
 
@@ -954,5 +953,5 @@ it('Close lists what is waiting under Before you can close, and goes through it 
   fireEvent.click(within(sheet()).getByRole('button', { name: 'Skip, still waiting' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByText('Gone through October’s 2 waiting: 1 sorted, 1 still waiting.')).toHaveAttribute('role', 'status')
-  expect(screen.getByRole('list', { name: 'Before you can close October' })).toHaveTextContent('1 waiting · £38.00')
+  expect(screen.getByRole('list', { name: 'Before you close October' })).toHaveTextContent('1 waiting · £38.00')
 })
