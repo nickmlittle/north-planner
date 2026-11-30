@@ -64,7 +64,7 @@ it('ticks Back on receipt items: they are saved as expecting back, and the sheet
   render(<Harness/>)
   const dialog = screen.getByRole('dialog')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Receipt items' }))
-  expect(within(dialog).getByText(/Tick/)).toHaveTextContent('Tick Back for anything you’re sending back. It stays in its pot, not spent, until the refund or the bill.')
+  expect(within(dialog).getByText(/Tick/)).toHaveTextContent('Tick Back for anything you’re sending back. It stays in its pot, not spent, until the refund or the bill is paid.')
   const items: Array<[string, string, boolean]> = [['Jeans', '69', false], ['Coat', '45', true], ['Boots', '34', true]]
   items.forEach(([name, amount, back], index) => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add an item' }))
@@ -77,7 +77,7 @@ it('ticks Back on receipt items: they are saved as expecting back, and the sheet
   expect(within(dialog).getByText('£148.00 in items · £79.00 expecting back')).toBeInTheDocument()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save 3 items' }))
   expect(saved!.card!.transactions[0]!.sort!.lines).toEqual(asosLines)
-  expect(message).toBe('ASOS: £79.00 expecting back, held in its pot until the bill.')
+  expect(message).toBe('ASOS: £79.00 expecting back, held in its pot until the refund or the bill is paid.')
 })
 
 it('has no Back tick on a refund', () => {
@@ -95,7 +95,7 @@ it('lists what is expecting back on Spending, and Not coming back turns it into 
   render(<SpendingHarness initial={household()} onChange={next => { saved = next }}/>)
   const list = screen.getByRole('list', { name: 'Expecting back' })
   expect(screen.getByRole('heading', { name: 'Expecting back£79.00' })).toBeInTheDocument()
-  expect(within(list).getByRole('listitem')).toHaveTextContent('ASOS£79.00Coat £45.00 · Boots £34.00Bought Thu 26 Nov · marked Back 4 days agoHeld in Spending · Ada until the refund or the billNot coming back')
+  expect(within(list).getByRole('listitem')).toHaveTextContent('ASOS£79.00Coat £45.00 · Boots £34.00Bought Thu 26 Nov · marked Back 4 days agoHeld in Spending · Ada until the refund or the bill is paidNot coming back')
   fireEvent.click(within(list).getByRole('button', { name: 'ASOS: not coming back' }))
   expect(saved!.card!.transactions[0]!.sort!.lines.filter(line => line.notComingBackAt)).toHaveLength(2)
   expect(screen.queryByRole('list', { name: 'Expecting back' })).not.toBeInTheDocument()
@@ -111,14 +111,14 @@ it('keeps held money out of the set-aside moves, and says it stays in the pot', 
   expect(screen.getByRole('heading', { name: 'Move £96.40 into the Amex pot' })).toBeInTheDocument()
   cleanup()
   render(<MoveToPotSheet document={household()} setDocument={() => {}} cardId="amex" onClose={() => {}} onMoved={() => {}} now={() => new Date('2026-12-01T10:00:00Z')}/>)
-  expect(screen.getByText('ASOS: £79.00 expecting back stays in Spending · Ada until the refund or the bill.')).toBeInTheDocument()
+  expect(screen.getByText('ASOS: £79.00 expecting back stays in Spending · Ada until the refund or the bill is paid.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Moved £96.40' })).toBeInTheDocument()
 })
 
-it('moves what is still held at settle up, once the bill has closed, and labels it', () => {
+it('keeps what is still held once the bill has closed, until it’s paid (audit 8, D5)', () => {
   render(<MoveToPotSheet document={household()} setDocument={() => {}} cardId="amex" onClose={() => {}} onMoved={() => {}} now={() => new Date('2026-12-28T10:00:00Z')}/>)
-  expect(screen.getByText('Includes £79.00 expecting back: not refunded by the bill, so it moves now')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Moved £175.40' })).toBeInTheDocument()
+  expect(screen.getByText(/^ASOS: £79.00 expecting back stays in .* until the refund or the bill is paid\.$/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Moved £96.40' })).toBeInTheDocument()
 })
 
 it('shows the bill’s fifth part and the list on the Amex pot page', () => {
@@ -131,7 +131,7 @@ it('shows the bill’s fifth part and the list on the Amex pot page', () => {
 it('shows what is held on a Funded only pot, beside its next move', () => {
   render(<MonthHarness initial={household()} potId="ada-spending"/>)
   expect(screen.getByText('Next move to the Amex pot: £69.00')).toBeInTheDocument()
-  expect(screen.getByText(/^£79.00 expecting back/)).toHaveTextContent('£79.00 expecting back · held here until the refund or the bill, not spent')
+  expect(screen.getByText(/^£79.00 expecting back/)).toHaveTextContent('£79.00 expecting back · held here until the refund or the bill is paid, not spent')
 })
 
 it('links a refund to its order from To sort: That’s everything back settles it, whatever came back', () => {

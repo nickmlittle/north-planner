@@ -2,6 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { bufferSource, cardTracker, isWaiting, parseStatementKey, sameDestination, type CardTracker, type CardTransaction, type Front } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
 import { movedByTransaction, toMove, usesSetAside, type ToMoveRow } from './setAside'
+import { heldPurchases } from './expectingBack'
 
 /**
  * Covering the waiting rows at settle up (audit 6, W3, W11). A bill paid from the Amex pot can be paid while rows are
@@ -67,6 +68,9 @@ export type FrontOwed = {
   unsortedPence: number
   /** Of those, how many are still waiting. */
   waiting: number
+  /** Returns on their way the Front covered (D5): still held, waiting for the refund or Not coming back, and what they owe. */
+  returns: number
+  returnsPence: number
 }
 
 /** "Pay the buffer back" (W11): what each Front is still owed, what's ready to move now, and what waits on rows still to sort. */
@@ -76,13 +80,16 @@ export function frontsOwed(document: Pick<BudgetDocument, 'card'>, today?: strin
   const paid = new Map<string, number>()
   for (const line of payBackLines(tracker)) paid.set(line.transactionId, (paid.get(line.transactionId) ?? 0) + line.amountPence)
   const byId = new Map(tracker.transactions.map(row => [row.id, row]))
+  // Returns still held on their way back (D5): their pay-back waits for the refund or Not coming back.
+  const held = new Set(heldPurchases(tracker).filter(row => row.open && row.outPence > 0).map(row => row.purchase.id))
   return tracker.fronts.map(front => {
     const setAsidePotId = tracker.cards.find(card => card.id === front.cardId)?.setAside?.potId
     const ids = new Set(front.transactions.map(row => row.transactionId))
     const moving = toMove(document, front.cardId, front.statementKey, today).filter(row => ids.has(row.transaction.id))
     const owing = front.transactions.map(row => ({ transaction: byId.get(row.transactionId), owed: row.pence - (paid.get(row.transactionId) ?? 0) }))
     const unsorted = owing.filter(row => row.transaction && !row.transaction.sort)
-    return { front, owedPence: owing.reduce((sum, row) => sum + row.owed, 0), toMove: moving,
+    const returns = owing.filter(row => held.has(row.transaction?.id ?? ''))
+    return { front, owedPence: owing.reduce((sum, row) => sum + row.owed, 0), toMove: moving, returns: returns.length, returnsPence: returns.reduce((sum, row) => sum + row.owed, 0),
       toMovePence: moving.flatMap(row => row.lines).filter(line => paysBack(front, line.destination, setAsidePotId)).reduce((sum, line) => sum + line.amountPence, 0),
       unsorted: unsorted.length, unsortedPence: unsorted.reduce((sum, row) => sum + row.owed, 0), waiting: unsorted.filter(row => isWaiting(row.transaction!)).length }
   }).filter(row => row.owedPence !== 0 || row.toMove.length > 0)
@@ -99,14 +106,18 @@ export function frontSourceFor(document: Pick<BudgetDocument, 'card'>, statement
 
 export type FrontPlan = {
   source: BudgetDestination
-  /** The waiting rows on the bill, each with what it still owes the Amex pot. Rows that owe nothing are left out. */
-  rows: Array<{ transaction: CardTransaction; pence: number }>
+  /**
+   * The waiting rows on the bill, each with what it still owes the Amex pot, then the returns still held on their way
+   * back (`held`, D5), each with what's still out. Rows that owe nothing are left out.
+   */
+  rows: Array<{ transaction: CardTransaction; pence: number; held?: true }>
   pence: number
 }
 
 /**
  * What the buffer would cover if Pay were ticked now: each waiting row on the bill, less anything it had moved before it
- * was unsorted (the same as `billSum`'s Waiting). Null unless the bill is paid from the Amex pot and something is waiting.
+ * was unsorted (the same as `billSum`'s Waiting), and each return still held on it (D5: what's still out). Null unless
+ * the bill is paid from the Amex pot and something is waiting or held.
  */
 export function frontPlan(document: Pick<BudgetDocument, 'card'>, statementKey: string): FrontPlan | null {
   const source = frontSourceFor(document, statementKey)
@@ -116,7 +127,10 @@ export function frontPlan(document: Pick<BudgetDocument, 'card'>, statementKey: 
   const rows = tracker.transactions.filter(row => row.statementKey === statementKey && row.kind !== 'payment' && !row.sort && isWaiting(row))
     .map(transaction => ({ transaction, pence: transaction.amountPence - [...moved.get(transaction.id)?.values() ?? []].reduce((sum, row) => sum + row.pence, 0) }))
     .filter(row => row.pence !== 0)
-  return rows.length ? { source, rows, pence: rows.reduce((sum, row) => sum + row.pence, 0) } : null
+  const held = heldPurchases(tracker).filter(row => row.purchase.statementKey === statementKey && row.open && row.outPence > 0)
+    .map(row => ({ transaction: row.purchase, pence: row.outPence, held: true as const }))
+  const all = [...rows, ...held]
+  return all.length ? { source, rows: all, pence: all.reduce((sum, row) => sum + row.pence, 0) } : null
 }
 
 const withFronts = <T extends Pick<BudgetDocument, 'card'>>(document: T, fronts: Front[]): T => {

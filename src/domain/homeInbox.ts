@@ -277,7 +277,9 @@ export function homeInbox(document: BudgetDocument, { month, today = localDate()
         const owner = tracker.cards.find(row => row.id === task.cardId)
         if (!owed || !owner || !task.statementKey) return
         const after = owed.owedPence - owed.toMovePence
-        const still = after > 0 ? ` · ${pounds(after)} still owed${owed.unsorted ? ` for ${owed.unsorted} ${owed.waiting === owed.unsorted ? 'waiting' : 'not sorted yet'}` : ''}` : ''
+        // What's still owed waits for rows to sort and for returns on their way back (D5).
+        const forWhat = [owed.unsorted ? `${owed.unsorted} ${owed.waiting === owed.unsorted ? 'waiting' : 'not sorted yet'}` : '', owed.returns ? `${plural(owed.returns, 'return')} on ${owed.returns === 1 ? 'its' : 'their'} way` : ''].filter(Boolean).join(' and ')
+        const still = after > 0 ? ` · ${pounds(after)} still owed${forWhat ? ` for ${forWhat}` : ''}` : ''
         todo.push({ key: task.key, kind: 'pay-back', title: `Pay ${sameDestination(owed.front.source, bufferSource(owner)) ? 'the buffer' : shortName(owed.front.source)} back`, meta: `For the ${monthName((parseStatementKey(task.statementKey)?.closeDate ?? '').slice(0, 7))} bill · ${plural(task.count ?? 0, 'transaction')} sorted${still}`, trailing: pounds(task.amountPence ?? 0), target: { view: 'spending', section: 'sort' } })
         return
       }

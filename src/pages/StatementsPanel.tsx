@@ -24,7 +24,18 @@ import { StepCaption, StepGroup, StepRow } from '../components/ui/StepRow'
 import { useStepCopy } from '../components/ui/useStepCopy'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { dayOf, plural, pounds, signedPounds, statementName, statementStatus, waitingReason } from './spendingFormat'
+import { ExpectingBackList } from './ExpectingBack'
 import './StatementsPanel.css'
+
+/** What a Front covers, by kind (D5): waiting rows, and returns still on their way back (a purchase with items ticked Back). */
+function coverParts(document: BudgetDocument, rows: ReadonlyArray<{ transactionId: string; pence: number }>) {
+  const byId = new Map(cardTracker(document).transactions.map(row => [row.id, row]))
+  const isReturn = (id: string) => !!byId.get(id)?.sort?.lines.some(line => line.expectingBack)
+  const returns = rows.filter(row => isReturn(row.transactionId)), waiting = rows.filter(row => !isReturn(row.transactionId))
+  const sum = (list: typeof rows) => list.reduce((total, row) => total + row.pence, 0)
+  const words = [waiting.length ? `${waiting.length} waiting` : '', returns.length ? `${plural(returns.length, 'return')} on ${returns.length === 1 ? 'its' : 'their'} way` : ''].filter(Boolean).join(' and ')
+  return { waiting: waiting.length, waitingPence: sum(waiting), returns: returns.length, returnsPence: sum(returns), words }
+}
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 /** A statement's state as a chip: waiting on something is a warning; open, in progress and settled are neutral. */
@@ -102,6 +113,11 @@ function StatementDetail({ document, setDocument, today, statementKey, onBack, o
   const waitingGroups = statementWaitingGroups(document, statementKey)
   const paid = !!plan && settleStepDone(plan, summary.record?.ticks, plan.pay)
   const front = frontOf(tracker, statementKey)
+  // What the buffer would cover if Pay were ticked now: waiting rows and returns still held (D5).
+  const cover = !paid && setAsidePot ? frontPlan(document, statementKey) : null
+  const covering = cover && coverParts(document, cover.rows.map(row => ({ transactionId: row.transaction.id, pence: row.pence })))
+  const covered = front && coverParts(document, front.transactions)
+  const coverName = (source: BudgetDestination) => capitalise(frontSourceName(document, card, source))
 
   return <div className="statement-detail">
     <Breadcrumb items={[{ label: 'Statements', onClick: onBack }, { label: title }]}/>
@@ -121,7 +137,12 @@ function StatementDetail({ document, setDocument, today, statementKey, onBack, o
       {canSettle && steps.length > 0 && <div className="statement-summary-progress"><p>{done} of {steps.length} done</p><Meter label={`Settle up: ${done} of ${steps.length} steps ticked`} value={done} max={steps.length}/></div>}
       {front && paid ? <dl className="statement-summary-parts">
         <div><dt>From {potPhrase(setAsidePot ? setAsidePot.name : 'Amex')}</dt><dd>{signedPounds(summary.totalPence - frontPence(front))}</dd></div>
-        <div><dt>From {frontSourceName(document, card, front.source)} for {front.transactions.length} waiting</dt><dd>{signedPounds(frontPence(front))}</dd></div>
+        {covered!.waiting > 0 && <div><dt>From {frontSourceName(document, card, front.source)} for {covered!.waiting} waiting</dt><dd>{signedPounds(covered!.waitingPence)}</dd></div>}
+        {covered!.returns > 0 && <div><dt>From {frontSourceName(document, card, front.source)} for {plural(covered!.returns, 'return')} on {covered!.returns === 1 ? 'its' : 'their'} way</dt><dd>{signedPounds(covered!.returnsPence)}</dd></div>}
+      </dl> : cover && covering && !summary.open ? <dl className="statement-summary-parts">
+        <div><dt>From {potPhrase(setAsidePot!.name)}</dt><dd>{signedPounds(summary.totalPence - cover.pence)}</dd></div>
+        {covering.waiting > 0 && <div className="is-waiting"><dt>{coverName(cover.source)} covers {covering.waiting} waiting</dt><dd>{signedPounds(covering.waitingPence)}</dd></div>}
+        {covering.returns > 0 && <div className="is-waiting"><dt>{coverName(cover.source)} covers {plural(covering.returns, 'return')} on {covering.returns === 1 ? 'its' : 'their'} way</dt><dd>{signedPounds(covering.returnsPence)}</dd></div>}
       </dl> : inPot && inPot.waiting > 0 && <dl className="statement-summary-parts">
         <div><dt>In {potPhrase(setAsidePot ? setAsidePot.name : 'Amex')}</dt><dd>{signedPounds(inPot.inPotPence)}</dd></div>
         <div className="is-waiting"><dt>Waiting · {inPot.waiting}</dt><dd>{signedPounds(inPot.waitingPence)}</dd></div>
@@ -140,6 +161,8 @@ function StatementDetail({ document, setDocument, today, statementKey, onBack, o
     </Section>
       : plan && steps.length > 0 && done === steps.length && !expanded ? <Section title="Settle up" collapsed={{ summary: `${done} of ${steps.length} done`, onExpand: () => setExpanded(true) }}/>
       : plan && <SettleSteps document={document} setDocument={setDocument} summary={summary} plan={plan} done={done} total={steps.length} payment={payment.find(row => row.matches)?.row} onMove={() => setMoving(true)} now={now} today={today}/>}
+    {setAsidePot && !summary.open && <ExpectingBackList document={document} setDocument={setDocument} today={today} statementKey={statementKey}
+      note={paid ? 'The buffer covered these at Pay. When a refund comes in, link it to its order: its pot pays the buffer back.' : 'If the refund lands before you pay, link it to its order: it cancels the purchase and the buffer covers nothing. If you pay first, the buffer covers it, and the refund pays it back when it lands, like the waiting rows.'}/>}
     {waitingGroups.length > 0 && <WaitingOnBill document={document} groups={waitingGroups} message={message}
       note={!plan?.setAside ? `The ${title} settles once, so sort them before you settle up.`
         : paid ? (front ? `Once they’re sorted, their pots pay ${frontSourceName(document, card, front.source)} back.` : undefined)
@@ -198,7 +221,7 @@ function FrontCaption({ document, setDocument, statementKey, card, billPence, pa
   const pot = document.budget.pots.find(row => row.id === card.setAside?.potId)
   const phrase = pot ? potPhrase(pot.name) : 'the pot'
   const front = frontOf(tracker, statementKey)
-  if (paid) return front ? <div className="settle-front is-paid"><p>{pounds(billPence - frontPence(front))} from {phrase} + <strong>{pounds(frontPence(front))} from {frontSourceName(document, card, front.source)}</strong> for {front.transactions.length} waiting.</p></div> : null
+  if (paid) return front ? <div className="settle-front is-paid"><p>{pounds(billPence - frontPence(front))} from {phrase} + <strong>{pounds(frontPence(front))} from {frontSourceName(document, card, front.source)}</strong> for {coverParts(document, front.transactions).words}.</p></div> : null
   const plan = frontPlan(document, statementKey)
   if (!plan) return <>{coverLine}</>
   const buffer = bufferSource(card)
@@ -214,7 +237,7 @@ function FrontCaption({ document, setDocument, statementKey, card, billPence, pa
   const sourceName = frontSourceName(document, card, plan.source)
   const elsewhere = !(plan.source.kind === 'account' && plan.source.accountId === payFrom)
   return <div className="settle-front">
-    <p>{pounds(billPence - plan.pence)} from {phrase} + <strong>{pounds(plan.pence)} from {sourceName}</strong> for {plan.rows.length} waiting.</p>
+    <p>{pounds(billPence - plan.pence)} from {phrase} + <strong>{pounds(plan.pence)} from {sourceName}</strong> for {coverParts(document, plan.rows.map(row => ({ transactionId: row.transaction.id, pence: row.pence }))).words}.</p>
     <label className="settle-front-source">Cover the waiting from
       <select value={destinationKey(plan.source)} onChange={event => { const source = parseDestinationValue(event.target.value); if (source) setDocument(current => setFrontSource(current, statementKey, source)) }}>
         <option value={destinationKey(buffer)}>{bufferLabel}</option>
@@ -222,7 +245,7 @@ function FrontCaption({ document, setDocument, statementKey, card, billPence, pa
       </select>
     </label>
     {elsewhere && <p className="settle-front-move">Move {pounds(plan.pence)} from {shortName(document, plan.source)} to {labels.get(payFrom) ?? 'the account'} before you pay.</p>}
-    <p className="settle-front-note">North keeps track. Once they’re sorted, their pots pay {sourceName} back.</p>
+    <p className="settle-front-note">North keeps track. {plan.rows.some(row => !row.held) ? `Once they’re sorted, their pots pay ${sourceName} back.` : ''}{plan.rows.some(row => row.held) ? ` A return pays it back when its refund lands, or from its pot if it’s not coming back.` : ''}</p>
     {coverLine}
   </div>
 }

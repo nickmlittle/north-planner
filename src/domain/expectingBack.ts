@@ -1,16 +1,18 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, destinationKey, localDate, merchantOf, parseStatementKey, type CardTracker, type CardTransaction, type SplitLine, withSort } from './cardTracker'
+import { cardTracker, destinationKey, localDate, merchantOf, type CardTracker, type CardTransaction, type SplitLine, withSort } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
 
 /**
  * Expecting back (month-health plan D11, P7). A receipt item ticked **Back** is a return on its way:
- * - **Held** while its bill is open: not spent, not moved to the Amex pot. It's the bill's fifth part.
+ * - **Held** until the refund is linked or its bill's Pay tick (audit 8, D5; it was until the bill closed): not spent, not
+ *   moved to the Amex pot. It's the bill's fifth part. At Pay, the buffer fronts what's still held (the Front, as for
+ *   waiting rows) and it stays held; then the refund, or Not coming back, releases it, and its pot pays the buffer back.
  * - **Linking** (`linkRefund`, health 9b): when the refund lands, you link it to the order. On the same bill the refund
  *   cancels what it covers: neither is spent nor moved, ever. **That's everything back** closes the order, so any
  *   difference (a discount code, postage) counts as spending; **More to come** leaves the rest expecting back.
- * - **Settle up:** once the bill has closed, whatever is still held has to be paid, so it counts as spending (in the
- *   purchase's month) and moves with the rest. A refund that lands later is an ordinary refund: it moves back out of
- *   the Amex pot, and it clears the purchase from the Expecting back list.
+ * - **Settle up:** a bill paid with a return still held: the buffer covers it at Pay (`frontPlan`). A refund linked
+ *   later (on a later bill) is an ordinary refund: it moves back out of the Amex pot into the purchase's pot, and the
+ *   purchase's held part, released, pays the buffer back. A bill paid before D5 without a Front: held stops at Pay.
  * - **Not coming back** / **That's everything back:** one stored mark, `notComingBackAt`: nothing more is coming back.
  *   What linked refunds cancelled stays cancelled; the rest counts as spending from then on.
  * Rules: docs/card-tracker-rules.md, "Expecting back".
@@ -33,8 +35,18 @@ const add = (totals: DestinationTotals, destination: BudgetDestination, pence: n
   totals.set(key, row)
 }
 
-/** Its bill is still open today: held money stays in its pot. */
-export const billOpen = (transaction: Pick<CardTransaction, 'statementKey'>, today: string) => today <= (parseStatementKey(transaction.statementKey)?.closeDate ?? '')
+/** What heldness reads from the tracker: the transactions, and the Pay ticks and Fronts when there are any. */
+type Tracked = Pick<CardTracker, 'transactions'> & Partial<Pick<CardTracker, 'statements' | 'fronts'>>
+
+/** The Pay tick's key (cardStatements' SETTLE_PAY_KEY; repeated here to keep the import one way). */
+const PAY_KEY = 'settle:pay'
+
+/**
+ * Held money stays in its pot (D5): until its bill's Pay tick, and after it while the Pay tick's Front covered this
+ * purchase (it waits for the refund or Not coming back). A bill paid without a Front for it: held stops at Pay.
+ */
+export const heldInPotNow = (tracker: Tracked, transaction: Pick<CardTransaction, 'id' | 'statementKey'>) =>
+  !tracker.statements?.[transaction.statementKey]?.ticks?.[PAY_KEY] || !!tracker.fronts?.some(front => front.statementKey === transaction.statementKey && front.transactions.some(row => row.transactionId === transaction.id))
 
 export type HeldPurchase = {
   purchase: CardTransaction
@@ -45,7 +57,7 @@ export type HeldPurchase = {
   backPence: number
   /** Still expected back: held − refunded. */
   outPence: number
-  /** The purchase's bill is still open: the money is held in its pot. Closed: it moved at settle up. */
+  /** Held in its pot: no Pay tick on its bill yet, or the Pay tick's Front covered it (D5). */
   open: boolean
   /** Nothing more is coming back (That's everything back, or Not coming back). */
   closed: boolean
@@ -57,7 +69,7 @@ export type HeldPurchase = {
 /** A refund's lines that refund held lines of its purchase. */
 const refundHeldLines = (refund: CardTransaction) => (refund.sort?.lines ?? []).filter(line => line.expectingBack)
 
-function heldPurchase(tracker: Pick<CardTracker, 'transactions'>, purchase: CardTransaction, today: string): HeldPurchase | null {
+function heldPurchase(tracker: Tracked, purchase: CardTransaction): HeldPurchase | null {
   if (purchase.kind !== 'purchase' || !purchase.sort) return null
   const lines = purchase.sort.lines.flatMap((line, index) => isReturn(line) ? [{ index, line }] : [])
   if (!lines.length) return null
@@ -75,23 +87,28 @@ function heldPurchase(tracker: Pick<CardTracker, 'transactions'>, purchase: Card
   })
   const heldPence = byDestination.reduce((sum, row) => sum + row.heldPence, 0), backPence = byDestination.reduce((sum, row) => sum + row.backPence, 0)
   const outPence = byDestination.reduce((sum, row) => sum + row.outPence, 0)
-  return { purchase, lines, heldPence, backPence, outPence, open: billOpen(purchase, today), closed, markedAt: purchase.sort.at, byDestination }
+  return { purchase, lines, heldPence, backPence, outPence, open: heldInPotNow(tracker, purchase), closed, markedAt: purchase.sort.at, byDestination }
 }
 
-/** Every purchase with lines ticked Back, newest first. */
-export function heldPurchases(tracker: Pick<CardTracker, 'transactions'>, today: string = localDate()): HeldPurchase[] {
-  return tracker.transactions.flatMap(row => { const held = heldPurchase(tracker, row, today); return held ? [held] : [] })
+/**
+ * Every purchase with lines ticked Back, newest first. `today` stays for callers: since D5 heldness follows the Pay tick,
+ * not the date.
+ */
+export function heldPurchases(tracker: Tracked, today: string = localDate()): HeldPurchase[] {
+  void today
+  return tracker.transactions.flatMap(row => { const held = heldPurchase(tracker, row); return held ? [held] : [] })
     .sort((a, b) => b.purchase.date.localeCompare(a.purchase.date) || a.purchase.id.localeCompare(b.purchase.id))
 }
 
 /** Still expected back: purchases with something not refunded yet (Spending › Expecting back). */
-export const expectingBack = (tracker: Pick<CardTracker, 'transactions'>, today: string = localDate()) => heldPurchases(tracker, today).filter(row => row.outPence > 0)
+export const expectingBack = (tracker: Tracked, today: string = localDate()) => heldPurchases(tracker, today).filter(row => row.outPence > 0)
 
 /**
- * What North leaves out of spending and moves today, per transaction. A purchase: all its held lines while its bill is
- * open, then only the part a refund on the same bill cancelled. That refund: the part it cancelled.
+ * What North leaves out of spending and moves today, per transaction. A purchase: all its held lines until its bill's
+ * Pay tick (and after, while the Front covers them: D5), then only the part a refund on the same bill cancelled. That
+ * refund: the part it cancelled.
  */
-export function heldOut(tracker: Pick<CardTracker, 'transactions'>, today: string = localDate()): Held {
+export function heldOut(tracker: Tracked, today: string = localDate()): Held {
   const out: Held = new Map()
   const totals = (id: string) => { const row = out.get(id) ?? new Map(); out.set(id, row); return row }
   for (const held of heldPurchases(tracker, today)) {
@@ -127,19 +144,19 @@ export const heldPence = (held: Held, transactions: readonly Pick<CardTransactio
   transactions.reduce((sum, row) => sum + [...held.get(row.id)?.values() ?? []].reduce((total, part) => total + part.pence, 0), 0)
 
 /** What's held in a pot today (purchases only): "Held £79.00 · expecting back". */
-export function heldInPot(tracker: Pick<CardTracker, 'transactions'>, potId: string, today: string = localDate()): number {
+export function heldInPot(tracker: Tracked, potId: string, today: string = localDate()): number {
   const key = `pot:${potId}`
   return heldPurchases(tracker, today).filter(row => row.open && row.outPence > 0).reduce((sum, row) => sum + (row.byDestination.find(part => destinationKey(part.destination) === key)?.outPence ?? 0), 0)
 }
 
 /** The tracker without one refund: what a purchase had out before that refund was linked (for relinking it). */
-const without = (tracker: Pick<CardTracker, 'transactions'>, refundId: string) => ({ transactions: tracker.transactions.filter(row => row.id !== refundId) })
+const without = (tracker: Tracked, refundId: string): Tracked => ({ ...tracker, transactions: tracker.transactions.filter(row => row.id !== refundId) })
 
 /**
  * Orders a refund could be the return for (health 9b): purchases with something still expected back, dated on or before
  * it. The same shop first, then the rest, newest first within each. The refund itself never counts against them.
  */
-export function ordersWithReturns(tracker: Pick<CardTracker, 'transactions'>, refund: Pick<CardTransaction, 'id' | 'date' | 'merchant' | 'description'>, today: string = localDate()): HeldPurchase[] {
+export function ordersWithReturns(tracker: Tracked, refund: Pick<CardTransaction, 'id' | 'date' | 'merchant' | 'description'>, today: string = localDate()): HeldPurchase[] {
   return expectingBack(without(tracker, refund.id), today).filter(row => row.purchase.date <= refund.date)
     .sort((a, b) => Number(merchantOf(b.purchase) === merchantOf(refund)) - Number(merchantOf(a.purchase) === merchantOf(refund)) || b.purchase.date.localeCompare(a.purchase.date))
 }
@@ -148,8 +165,8 @@ export function ordersWithReturns(tracker: Pick<CardTracker, 'transactions'>, re
  * A linked refund's lines: against the order's items still out, in line order (marked `expectingBack`, with the item's
  * name), and anything over what's out goes back to the order's biggest kept line as an ordinary refund.
  */
-export function linkLines(tracker: Pick<CardTracker, 'transactions'>, purchase: CardTransaction, refund: Pick<CardTransaction, 'id' | 'amountPence'>): SplitLine[] {
-  const held = heldPurchase(without(tracker, refund.id), purchase, '')
+export function linkLines(tracker: Tracked, purchase: CardTransaction, refund: Pick<CardTransaction, 'id' | 'amountPence'>): SplitLine[] {
+  const held = heldPurchase(without(tracker, refund.id), purchase)
   if (!held) return [{ amountPence: refund.amountPence, destination: purchase.sort?.lines[0]?.destination ?? { kind: 'account', accountId: '' } }]
   let left = -refund.amountPence
   const out = new Map(held.byDestination.map(row => [destinationKey(row.destination), row.outPence]))
@@ -194,7 +211,7 @@ export function linkRefund<T extends Pick<BudgetDocument, 'card'>>(document: T, 
 }
 
 /** The order a refund is linked to as its return: a purchase with items ticked Back, and the refund marked against them. */
-export function linkedOrder(tracker: Pick<CardTracker, 'transactions'>, refund: CardTransaction): CardTransaction | undefined {
+export function linkedOrder(tracker: Tracked, refund: CardTransaction): CardTransaction | undefined {
   if (refund.kind !== 'refund' || !refund.refundOf || !refund.sort?.lines.some(line => line.expectingBack)) return undefined
   return tracker.transactions.find(row => row.id === refund.refundOf!.transactionId)
 }
