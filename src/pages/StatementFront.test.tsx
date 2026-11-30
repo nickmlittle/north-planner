@@ -55,7 +55,7 @@ const payRow = () => screen.getByRole('button', { name: 'Pay Amex from Monzo Joi
 describe('a bill with rows waiting', () => {
   it('can be settled: the buffer covers the waiting, and the Amex pot covers its part', () => {
     open(household())
-    expect(document.querySelector('.statement-summary-parts')).toHaveTextContent('In the Amex pot£120.00Waiting · 2£80.00')
+    expect(document.querySelector('.statement-summary-parts')).toHaveTextContent('From the Amex pot£120.00The buffer covers 2 waiting£80.00')
     expect(screen.queryByRole('heading', { name: 'Before you can settle up' })).toBeNull()
     const pay = payRow()
     expect(pay).toHaveTextContent('£120.00 from the Amex pot + £80.00 from the buffer for 2 waiting.')
@@ -102,5 +102,25 @@ describe('a statement that settles once', () => {
     expect(screen.getByRole('heading', { name: 'Before you can settle up' })).toBeInTheDocument()
     expect(screen.getByText('The October statement settles once, so sort them before you settle up.')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Waiting on this bill' })).toBeInTheDocument()
+  })
+})
+
+describe('a bill with a return on its way (audit 8, D5)', () => {
+  /** Plus ASOS £53.98, ticked Back to Groceries: still held when the bill is paid. */
+  const withReturn = () => {
+    const document = household()
+    document.card!.transactions.push(tx('asos', '2026-11-05', 5398, null, { sort: { lines: [{ amountPence: 5398, destination: pot('groceries'), item: 'Coat', expectingBack: true }], by: 'person', at: 'x' } }))
+    return document
+  }
+
+  it('says the buffer covers it at Pay, alongside the waiting, and explains the two outcomes', () => {
+    open(withReturn())
+    expect(document.querySelector('.statement-summary-parts')).toHaveTextContent('From the Amex pot£120.00The buffer covers 2 waiting£80.00The buffer covers 1 return on its way£53.98')
+    expect(payRow()).toHaveTextContent('for 2 waiting and 1 return on its way.')
+    const list = screen.getByRole('list', { name: 'Expecting back' }).closest('section')!
+    expect(list).toHaveTextContent('If the refund lands before you pay, link it to its order: it cancels the purchase and the buffer covers nothing.')
+    fireEvent.click(screen.getByRole('button', { name: 'Pay Amex from Monzo Joint done' }))
+    expect(latest.card!.fronts![0]!.transactions).toEqual([{ transactionId: 'zara', pence: 5000 }, { transactionId: 'pizza', pence: 3000 }, { transactionId: 'asos', pence: 5398 }])
+    expect(screen.getByRole('list', { name: 'Expecting back' })).toHaveTextContent('the buffer covered it at Pay, and the refund pays it back')
   })
 })

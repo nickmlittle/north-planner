@@ -56,7 +56,8 @@ describe('held lines while the bill is open (D11)', () => {
   it('stay in the pot: they are not waiting to move', () => {
     const document = household(tx('pizza', '2026-11-27', 2000, { description: 'PIZZA', merchant: 'PIZZA', sort: { lines: [{ amountPence: 2000, destination: pot('going-out') }], by: 'person', at: 'x' } }))
     expect(potBalance(document, 'going-out', OPEN).waitingPence).toBe(8900)
-    expect(potBalance(document, 'going-out', CLOSED).waitingPence).toBe(16800)
+    // Still held once the bill has closed: until the refund or Pay (audit 8, D5).
+    expect(potBalance(document, 'going-out', CLOSED).waitingPence).toBe(8900)
   })
 
   it('leave the money already moved alone: ticking Back after a move sends it back out of the Amex pot', () => {
@@ -112,15 +113,15 @@ describe('refunds for held lines', () => {
 })
 
 describe('settle up', () => {
-  it('moves what is still held once the bill has closed, and counts it as spending', () => {
+  it('keeps what is still held once the bill has closed, until Pay (audit 8, D5)', () => {
     const document = household(heldRefund('back', '2026-12-05', 4700))
-    expect(moving(document, CLOSED)).toEqual([['asos', 10100]])
-    expect(spent(document, '2026-11', CLOSED)).toBe(10100)
+    expect(moving(document, CLOSED)).toEqual([['asos', 6900]])
+    expect(spent(document, '2026-11', CLOSED)).toBe(6900)
     const sum = billSum(document, DEC, CLOSED)!
-    expect(sum).toMatchObject({ expectingBackPence: 0, toMovePence: 10100, open: false })
+    expect(sum).toMatchObject({ expectingBackPence: 3200, toMovePence: 6900, open: false })
     expect(parts(sum)).toBe(sum.billPence)
-    // Still out (the item is on its way back), but the money has gone with the bill.
-    expect(expectingBack(document.card!, CLOSED)[0]).toMatchObject({ outPence: 3200, open: false })
+    // Still out and still held in its pot: at Pay the buffer covers it (heldReturns.test.ts).
+    expect(expectingBack(document.card!, CLOSED)[0]).toMatchObject({ outPence: 3200, open: true })
   })
 
   it('a refund after settle up is an ordinary refund: it moves back out of the Amex pot and clears the list', () => {

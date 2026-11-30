@@ -37,7 +37,7 @@ export function MoveToPotSheet({ document, setDocument, cardId, statementKey, on
   const pot = document.budget.pots.find(row => row.id === card?.setAside?.potId)
   const today = localDate(now())
   const rows = toMove(document, cardId, statementKey, today)
-  // Expecting back (D11): held money stays in its pot while the bill is open; once it has closed, it moves with the rest.
+  // Expecting back (D11, audit 8 D5): held money stays in its pot until the refund or Pay; at Pay the buffer covers it.
   const held = heldPurchases(cardTracker(document), today).filter(row => row.purchase.cardId === cardId && (!statementKey || row.purchase.statementKey === statementKey) && row.outPence > 0)
   const staying = held.filter(row => row.open)
   const released = new Map(held.filter(row => !row.open).map(row => [row.purchase.id, row.outPence]))
@@ -82,7 +82,7 @@ export function MoveToPotSheet({ document, setDocument, cardId, statementKey, on
       <fieldset className="move-transactions">
         <legend>What it covers</legend>
         <p className="move-hint">Untick anything you haven’t moved yet. It stays here for next time.</p>
-        {staying.map(row => <p key={row.purchase.id} className="move-hint move-held">{row.purchase.description}: {pounds(row.outPence)} expecting back stays in {row.byDestination.filter(part => part.outPence > 0).map(part => name(part.destination)).join(' and ')} until the refund or the bill.</p>)}
+        {staying.map(row => <p key={row.purchase.id} className="move-hint move-held">{row.purchase.description}: {pounds(row.outPence)} expecting back stays in {row.byDestination.filter(part => part.outPence > 0).map(part => name(part.destination)).join(' and ')} until the refund or the bill is paid.</p>)}
         {groups.map(group => <div key={group.key} className="move-group">
         {group.heading && <h3 className="move-group-eyebrow">{group.heading}</h3>}
         <ul>{group.rows.map(row => <li key={row.transaction.id}><label className="move-transaction">
