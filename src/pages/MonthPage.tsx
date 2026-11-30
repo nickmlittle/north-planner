@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { lastDayOf, localDate, monthOf } from '../domain/cardTracker'
 import { monthSpending } from '../domain/cardSpending'
@@ -62,7 +62,9 @@ const chipTone: Record<MonthStage, 'neutral' | 'positive' | 'warning'> = { upcom
  * page takes the sections' place.
  */
 export function MonthPage({ document, setDocument, month, onMonthChange, payday, onOpenPlan, onOpenPotSettings, onOpenRules, onOpenTransactions, onOpenStatement, potId = null, closing = false, onOpenPot, onSort, today = localDate() }: Props) {
-  const [checking, setChecking] = useState(false)
+  // Start <Month>'s Pots line opens Month with Check balances up (history state northCheckBalances, audit 8).
+  const [checking, setChecking] = useState(() => !!window.history.state?.northCheckBalances && !potId && !closing)
+  useEffect(() => { if (window.history.state?.northCheckBalances) { const rest = { ...window.history.state }; delete rest.northCheckBalances; window.history.replaceState(rest, '') } }, [])
   const [bringingIn, setBringingIn] = useState(false)
   const [message, setMessage] = useState('')
   // After Check balances: the Amex pot, when its check has a gap, for Open Amex pot.

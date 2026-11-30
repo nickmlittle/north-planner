@@ -234,38 +234,54 @@ it('only offers Same price for an item split by fixed amounts', () => {
   expect(within(sheet).getByRole('button', { name: 'Same price' })).toBeInTheDocument()
 })
 
-it('leads with December’s payday from the first payday: what landed, the total, each person’s steps, and opens Month', () => {
+it('leads with Start December from the first payday: four lines, a box per person, Later, and each line opens its screen (audit 8)', () => {
   const document = seed()
   for (const source of document.budget.incomeSources) { source.baseAmountPence = source.personId === 'ada' ? 420000 : 350000; source.landsInAccountId = source.personId }
   const onOpen = renderHome(document, '2026-11-27')
-  const card = screen.getByRole('region', { name: 'December’s payday' })
-  expect(within(card).getByRole('heading', { name: 'December’s payday' })).toBeInTheDocument()
-  expect(card).toHaveTextContent('0 of 11 steps')
-  expect(card).toHaveTextContent('£7,700.00 in all · Ada’s £4,200.00 landed Fri 27 Nov · Ben’s £3,500.00 lands')
-  expect(card).toHaveTextContent('Ada 0 of 4')
-  expect(card).toHaveTextContent('Ben 0 of 3')
-  expect(card).toHaveTextContent('Either of you 0 of 4')
-  // It stands in for December's Fund row.
+  const card = screen.getByRole('region', { name: 'Start December' })
+  expect(card).toHaveTextContent('Not ready yet · 4 to do')
+  const lines = within(card).getByRole('list', { name: 'Start December' })
+  expect(within(lines).getAllByRole('listitem').map(item => item.querySelector('strong')!.textContent)).toEqual(['November’s Amex', 'December’s plan', 'Payday', 'Pots match Monzo'])
+  expect(lines).toHaveTextContent('Ada 0 of 4')
+  expect(lines).toHaveTextContent('£7,700.00 in all · Ada’s £4,200.00 landed Fri 27 Nov · Ben’s £3,500.00 lands')
+  expect(within(card).getByRole('list', { name: 'Who has what to do' })).toHaveTextContent('Ada4 transfers')
+  // Gone: the payday card and the month-end stages (D12); the card stands in for December's Fund row.
+  expect(screen.queryByRole('region', { name: 'December’s payday' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: /month-end|Amex review/ })).not.toBeInTheDocument()
   openTodo()
   expect(within(screen.getByRole('list', { name: 'All to do' })).queryByRole('button', { name: /Fund December/ })).not.toBeInTheDocument()
-  fireEvent.click(within(card).getByRole('button', { name: 'Open December’s steps' }))
-  expect(onOpen).toHaveBeenCalledWith({ view: 'month', month: '2026-12' })
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
+  fireEvent.click(within(lines).getByRole('button', { name: 'Open payday' }))
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'month', month: '2026-12', start: { month: '2026-12', line: 3, of: 4 } })
+  fireEvent.click(within(lines).getByRole('button', { name: 'Check December' }))
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'plan', month: '2026-12', start: { month: '2026-12', line: 2, of: 4 } })
+  expect(within(lines).queryByRole('button', { name: 'Check balances' })).not.toBeInTheDocument()
+})
+
+it('asks for pay dates on the Payday line when a salary has none (D3)', () => {
+  const document = seed()
+  delete document.budget.incomeSources[1]!.payday
+  const onOpen = renderHome(document, '2026-11-30')
+  const lines = within(screen.getByRole('region', { name: 'Start December' })).getByRole('list', { name: 'Start December' })
+  expect(lines).toHaveTextContent('Set when your pay lands: Ben’s salary has no payday')
+  fireEvent.click(within(lines).getByRole('button', { name: 'Set pay dates' }))
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'settings', section: 'income', start: { month: '2026-12', line: 3, of: 4 } })
 })
 
 it('shows what has landed on the Fund row before the first payday', () => {
   const document = seed()
   for (const source of document.budget.incomeSources) { source.baseAmountPence = source.personId === 'ada' ? 420000 : 350000 }
   renderHome(document, '2026-11-20')
-  expect(screen.queryByRole('region', { name: 'December’s payday' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Start December' })).not.toBeInTheDocument()
   openTodo()
   expect(within(screen.getByRole('list', { name: 'All to do' })).getByRole('button', { name: /Fund December/ })).toHaveTextContent('£7,700.00 in all · Ada’s £4,200.00 lands Fri 27 Nov')
 })
 
-it('names the month in the verdict on an overlap day, under December’s payday card', () => {
+it('names the month in the verdict on an overlap day, under Start December', () => {
   const document = seed()
   for (const source of document.budget.incomeSources) { source.baseAmountPence = source.personId === 'ada' ? 420000 : 350000; source.landsInAccountId = source.personId }
   renderHome(document, '2026-11-27')
-  expect(screen.getByRole('region', { name: 'December’s payday' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Start December' })).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'How November is going' })).toHaveTextContent('November: Groceries £143.57 left. Holidays £1,586.36 left.')
 })
 
@@ -298,21 +314,15 @@ it('goes through a waiting group over Home, and says how it went (W12)', () => {
   expect(onOpen).not.toHaveBeenCalled()
 })
 
-it('leads with the Amex review route card: the month-end stages in the last week, the steps, and Continue (audit 7)', () => {
-  const onOpen = renderHome(seed(), '2026-11-27')
-  const card = screen.getByRole('region', { name: 'November month-end' })
-  const stages = within(card).getByRole('list', { name: 'November month-end stages' })
-  expect(within(stages).getAllByRole('listitem').map(item => item.textContent)).toEqual([
-    '1 · Amex reviewStep 1 of 6 · Bring in', '2 · Close NovemberCovers and leftovers', '3 · Review DecemberCheck the amounts', expect.stringMatching(/^4 · Payday transfers/), expect.stringMatching(/^5 · Settle Amex/),
-  ])
-  expect(within(stages).getAllByRole('listitem').slice(1).every(item => item.classList.contains('is-later'))).toBe(true)
+it('leads with the Amex review route card mid-month: the steps and Continue (audit 7)', () => {
+  const onOpen = renderHome(seed(), '2026-11-13')
+  const card = screen.getByRole('region', { name: 'Amex review' })
   expect(within(card).getByRole('list', { name: 'Amex review steps' })).toHaveTextContent('Bring inLast Mon 9 Nov')
+  expect(card).toHaveTextContent('Step 1 of 6 · Bring in')
   fireEvent.click(within(card).getByRole('button', { name: /^Continue · Bring in/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', section: 'sort' })
-  // Earlier in the month: the review alone, no stages.
   cleanup()
   renderHome(seed())
   // Brought in on Mon 9 Nov, within 3 days of Wed 11 Nov (audit 8, D8).
   expect(screen.getByRole('region', { name: 'Amex review' })).toHaveTextContent('Step 2 of 6 · Refunds')
-  expect(screen.queryByRole('list', { name: /month-end stages/ })).not.toBeInTheDocument()
 })
