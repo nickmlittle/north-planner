@@ -28,6 +28,8 @@ type Props = {
   /** Steps, or the Funding by account table (a toggle on desktop, Month's ⋯ on phones). */
   byAccount: boolean
   onByAccount: (byAccount: boolean) => void
+  /** Start <Month>'s next line, once every step is ticked: "Next: check pots against Monzo" (audit 8). */
+  onCheckPots?: () => void
   affectedTransfers?: BudgetImpact | null
   stepsReturn?: StepsReturn | null
   onSeeItems?: (accountId: string) => void
@@ -40,7 +42,7 @@ type Props = {
  * Month › Payday: each person's steps to fund the month, ticked off as the money moves. Desktop shows everyone side
  * by side with a Steps | By account switch; phones show one person at a time (remembered on this device) or Both.
  */
-export function PaydaySection({ document, setDocument, month, budget, mobilePresentation, byAccount, onByAccount, affectedTransfers, stepsReturn, onSeeItems, onEditIncome, onReviewPerson, onOpenPlan }: Props) {
+export function PaydaySection({ document, setDocument, month, budget, mobilePresentation, byAccount, onByAccount, onCheckPots, affectedTransfers, stepsReturn, onSeeItems, onEditIncome, onReviewPerson, onOpenPlan }: Props) {
   const { adults, transfers, instructions, unfundedItems, shortLabels, transferAccounts, personPlans } = budget
   const ticks = document.ticks?.[month]
   const [stored, setStored] = useState(readTransferPerson)
@@ -127,7 +129,7 @@ export function PaydaySection({ document, setDocument, month, budget, mobilePres
   return <Section title="Payday" id="month-payday" count={hasSteps && total ? `${done} of ${total}${mobilePresentation ? '' : ' done'}` : undefined} aside={aside}>
     <div className="payday-section" id="budget-transfers-panel">
       {copied}
-      {hasSteps && !byAccount && complete && <PaydayDone monthName={formatMonth(month).split(' ')[0]!} went={paydayWent(transferAccounts, transfers)} label={id => shortLabels.get(id) ?? 'Account'} potName={potName}/>}
+      {hasSteps && !byAccount && complete && <PaydayDone monthName={formatMonth(month).split(' ')[0]!} went={paydayWent(transferAccounts, transfers)} label={id => shortLabels.get(id) ?? 'Account'} potName={potName} onCheckPots={onCheckPots}/>}
       {hasSteps && !byAccount && start && !started && <div className="payday-start"><button type="button" className="secondary-button" onClick={begin}>Start</button><span className="payday-start-hint">Copies {pounds(copyPence(start, ticks))} for {stepName(start)}. Tick it once it’s sent and the next amount copies.</span></div>}
       {affectedTransfers && <div className="budget-affected-banner" role="status"><strong>Changed by recent edit</strong>{affectedTransfers.accounts.map(account => <p key={account.accountId}>{shortLabels.get(account.accountId) ?? 'Account'}: {pounds(account.beforePence)} → {pounds(account.afterPence)}</p>)}</div>}
       {unfundedItems.length > 0 && <div className="budget-v3-transfer-warning" role="status"><p><strong>{unfundedItems.length} {unfundedItems.length === 1 ? 'item' : 'items'} can’t be funded yet.</strong> <button type="button" onClick={onEditIncome}>Edit income</button></p><details><summary>Show items</summary><ul>{unfundedItems.map(item => <li key={item.id}>{item.name}</li>)}</ul></details></div>}
