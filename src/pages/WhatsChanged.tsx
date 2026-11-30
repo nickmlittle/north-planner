@@ -59,6 +59,13 @@ export function WhatsChanged({ document, setDocument, month, labels, today = loc
     setDocument(current => ({ ...current, budget: updateBudgetAtMonth(current.budget, month, items => items.some(row => row.id === item.id) ? items : [...items, item]) }))
     showToast(`${item.name} is back in ${monthName(month)}`)
   }
+  /** Undo a replacement (a tidy-up): November's item back in place of December's. */
+  const revert = (before: BudgetItem, item: BudgetItem) => {
+    setDocument(current => ({ ...current, budget: updateBudgetAtMonth(current.budget, month, items => items.map(row => row.id === item.id ? before : row)) }))
+    showToast(`${before.name} is back in ${monthName(month)} as it was`)
+  }
+  /** What a tidy-up changed: "Was Spending · Monzo Joint", "Was Spending". */
+  const tidyWas = (change: (typeof changes.tidyUps)[number]) => [change.fields.includes('name') ? `Was ${change.before.name}` : '', change.fields.includes('destination') ? `Was ${labels.destinationLabel(change.before)}` : ''].filter(Boolean).join(' · ') || 'Same as before'
   const looksRight = () => {
     const before = document.planChecks?.[month]
     setDocument(current => checkPlan(current, month, new Date()))
@@ -80,7 +87,7 @@ export function WhatsChanged({ document, setDocument, month, labels, today = loc
 
     <section className="changed-card" aria-labelledby="changed-heading">
       <h2 id="changed-heading">What’s changed since {monthName(previous)}</h2>
-      {changes.items.length + changes.income.length === 0 && <p className="changed-none">Nothing: {monthName(month)} runs on from {monthName(previous)}’s plan.</p>}
+      {changes.items.length + changes.income.length === 0 && <p className="changed-none">{changes.tidyUps.length ? `No changes to amounts: ${monthName(month)} runs on from ${monthName(previous)}’s plan.` : `Nothing: ${monthName(month)} runs on from ${monthName(previous)}’s plan.`}</p>}
       <ul className="changed-rows">
         {changes.items.map(change => <li key={`${change.kind}:${change.item.id}`} className={`is-${change.kind}`}>
           <span className="changed-kind">{KIND[change.kind]}</span>
@@ -98,6 +105,17 @@ export function WhatsChanged({ document, setDocument, month, labels, today = loc
           <button type="button" className="text-button" aria-label={`Edit ${name(row.personId)}’s ${row.name}`} onClick={onEditIncome}>Edit</button>
         </li>)}
       </ul>
+      {changes.tidyUps.length > 0 && <details className="changed-tidy">
+        <summary>{changes.tidyUps.length === 1 ? '1 tidy-up' : `${changes.tidyUps.length} tidy-ups`} · no change to amounts</summary>
+        <ul className="changed-rows" aria-label="Tidy-ups">{changes.tidyUps.map(change => <li key={`tidy:${change.item.id}`} className="is-tidy">
+          <span className="changed-kind">{change.fields.includes('destination') ? 'Moved' : 'Renamed'}</span>
+          <span className="changed-what"><strong>{change.item.name}</strong><small>{[labels.categoryName(change.item), labels.destinationLabel(change.item)].filter(Boolean).join(' · ')}</small></span>
+          <span className="changed-amount">{tidyWas(change)}</span>
+          {change.replaced
+            ? <button type="button" className="text-button" aria-label={`Undo: put ${change.before.name} back`} onClick={() => revert(change.before, change.item)}>Undo</button>
+            : <button type="button" className="text-button" aria-label={`Edit ${change.item.name}`} onClick={() => onEdit(change.item)}>Edit</button>}
+        </li>)}</ul>
+      </details>}
     </section>
 
     {(renewals.length > 0 || early.length > 0) && <section className="changed-card" aria-labelledby="coming-heading">

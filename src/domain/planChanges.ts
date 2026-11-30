@@ -14,18 +14,24 @@ export type PlanCheck = { at: string; itemsHash: string }
 /** Month (YYYY-MM) → its check. */
 export type PlanChecks = Record<string, PlanCheck>
 
-export type ItemChangeField = 'amount' | 'destination' | 'funding'
+export type ItemChangeField = 'amount' | 'destination' | 'funding' | 'name'
 export type PlanChange =
   | { kind: 'added'; item: BudgetItem }
   | { kind: 'removed'; item: BudgetItem }
-  | { kind: 'changed'; item: BudgetItem; before: BudgetItem; fields: ItemChangeField[] }
+  /** `replaced`: the month before's item was removed and this one added in its place (a new id), not edited. */
+  | { kind: 'changed'; item: BudgetItem; before: BudgetItem; fields: ItemChangeField[]; replaced?: true }
 export type IncomeChange = { sourceId: string; personId: string; name: string; beforePence: number; afterPence: number }
 
 export type PlanChanges = {
   from: string
   to: string
-  /** New, then changed, then gone; each in the plan's own order. */
+  /** New, then changed, then gone; each in the plan's own order. Tidy-ups aren't here. */
   items: PlanChange[]
+  /**
+   * Tidy-ups: changes that leave every amount and who pays it the same (a pot move, a rename, or an item replaced by one
+   * like it in the same account). They're listed apart and not counted as changes.
+   */
+  tidyUps: Array<Extract<PlanChange, { kind: 'changed' }>>
   income: IncomeChange[]
   /** Available − planned, before and after: + unassigned, − over. */
   balance: { beforePence: number; afterPence: number }
@@ -50,16 +56,47 @@ const balanceOf = (document: Pick<BudgetDocument, 'budget' | 'household'>, month
   return { availablePence: transfers.availablePence, plannedPence: transfers.plannedPence, balancePence: transfers.availablePence - transfers.plannedPence }
 }
 
-/** `to`'s plan against `from`'s: items added, removed and changed, income that changed, and the balance before → after. */
+const sameName = (a: BudgetItem, b: BudgetItem) => a.name.trim().toLocaleLowerCase('en-GB') === b.name.trim().toLocaleLowerCase('en-GB')
+const sameMoney = (a: BudgetItem, b: BudgetItem) => a.amountPence === b.amountPence && a.entryAmountPence === b.entryAmountPence && a.frequency === b.frequency && fundingKey(a) === fundingKey(b)
+
+/**
+ * `to`'s plan against `from`'s: items added, removed and changed, income that changed, and the balance before → after.
+ * Items match by id; then a removed item and an added one with the same name, in the same pot or an account with the same
+ * owners, are one item replaced (a new id), and only what differs counts. Changes that leave every amount and who pays
+ * it the same are tidy-ups, listed apart: a pot move, a rename, or a removed and an added item in the same account with
+ * the same amount and funding.
+ */
 export function planChanges(document: Pick<BudgetDocument, 'budget' | 'household'>, from: string, to: string): PlanChanges {
   const before = resolveBudget(document.budget, from).items, after = resolveBudget(document.budget, to).items
-  const added: PlanChange[] = after.filter(item => !before.some(old => old.id === item.id)).map(item => ({ kind: 'added', item }))
-  const changed: PlanChange[] = after.flatMap(item => {
-    const old = before.find(row => row.id === item.id)
-    const fields = old ? itemChanges(old, item) : []
-    return old && fields.length ? [{ kind: 'changed' as const, item, before: old, fields }] : []
+  const { accounts, pots } = document.budget
+  const accountOf = (item: BudgetItem) => item.destination.kind === 'account' ? item.destination.accountId : pots.find(pot => pot.id === (item.destination as { potId: string }).potId)?.accountId
+  const owners = (item: BudgetItem) => [...accounts.find(account => account.id === accountOf(item))?.ownerPersonIds ?? []].sort().join(',')
+  let addedItems = after.filter(item => !before.some(old => old.id === item.id))
+  let removedItems = before.filter(item => !after.some(row => row.id === item.id))
+  const replaced: Array<{ before: BudgetItem; item: BudgetItem }> = []
+  const pair = (match: (old: BudgetItem, item: BudgetItem) => boolean) => {
+    for (const item of [...addedItems]) {
+      const old = removedItems.find(row => match(row, item))
+      if (!old) continue
+      replaced.push({ before: old, item })
+      addedItems = addedItems.filter(row => row !== item)
+      removedItems = removedItems.filter(row => row !== old)
+    }
+  }
+  // The same item added again: same name, and the same pot or an account with the same owners.
+  pair((old, item) => sameName(old, item) && (sameDestination(old.destination, item.destination) || !!owners(old) && owners(old) === owners(item)))
+  // Then one renamed and moved: the same account, amount and funding.
+  pair((old, item) => !!accountOf(old) && accountOf(old) === accountOf(item) && sameMoney(old, item))
+  const added: PlanChange[] = addedItems.map(item => ({ kind: 'added', item }))
+  const removed: PlanChange[] = removedItems.map(item => ({ kind: 'removed', item }))
+  const changedAll: Array<Extract<PlanChange, { kind: 'changed' }>> = after.flatMap(item => {
+    const swap = replaced.find(row => row.item === item)
+    const old = swap?.before ?? before.find(row => row.id === item.id)
+    const fields = old ? [...itemChanges(old, item), ...!sameName(old, item) ? ['name' as const] : []] : []
+    return old && fields.length ? [{ kind: 'changed' as const, item, before: old, fields, ...swap ? { replaced: true as const } : {} }] : []
   })
-  const removed: PlanChange[] = before.filter(item => !after.some(row => row.id === item.id)).map(item => ({ kind: 'removed', item }))
+  const isTidy = (change: { fields: ItemChangeField[] }) => !change.fields.includes('amount') && !change.fields.includes('funding')
+  const changed = changedAll.filter(change => !isTidy(change)), tidyUps = changedAll.filter(isTidy)
   const incomeBefore = resolveIncomeSources(document.budget, from), incomeAfter = resolveIncomeSources(document.budget, to)
   const adults = new Set(document.household.adults.map(person => person.id))
   const income = [...new Set([...incomeBefore, ...incomeAfter].map(source => source.id))].flatMap(id => {
@@ -69,7 +106,7 @@ export function planChanges(document: Pick<BudgetDocument, 'budget' | 'household
     return beforePence !== afterPence && adults.has(source.personId) ? [{ sourceId: id, personId: source.personId, name: source.name, beforePence, afterPence }] : []
   })
   const was = balanceOf(document, from, before), is = balanceOf(document, to, after)
-  return { from, to, items: [...added, ...changed, ...removed], income, balance: { beforePence: was.balancePence, afterPence: is.balancePence }, plannedPence: is.plannedPence, availablePence: is.availablePence }
+  return { from, to, items: [...added, ...changed, ...removed], tidyUps, income, balance: { beforePence: was.balancePence, afterPence: is.balancePence }, plannedPence: is.plannedPence, availablePence: is.availablePence }
 }
 
 /** A short, stable hash of a month's resolved items (FNV-1a over their JSON, ordered by id): what Looks right saw. */

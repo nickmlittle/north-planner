@@ -84,3 +84,9 @@
   .pots-match-result{grid-column:1/-1}
   .pots-match-row input{width:120px}
 }
+/* Desktop pages are exactly the window's height, so the back link sits in the frame's top inset instead of adding height
+   (it pushed the page's bottom off screen). */
+@media (min-width:768px) and (min-height:481px), (min-width:981px), (min-width:768px) and (hover:hover), (min-width:768px) and (pointer:fine){
+  .planner-app-content:has(>.start-back){position:relative}
+  .start-back{position:absolute;top:2px;right:0;left:0;z-index:2;padding-top:0}
+}

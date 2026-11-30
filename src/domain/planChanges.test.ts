@@ -38,14 +38,51 @@ describe('planChanges', () => {
     expect(changes.items.map(row => [row.kind, row.item.id, row.kind === 'changed' ? row.fields : []])).toEqual([
       ['added', 'claude', []],
       ['changed', 'energy', ['amount']],
-      ['changed', 'streaming', ['destination']],
       ['changed', 'car', ['funding']],
       ['removed', 'gym', []],
     ])
     expect(changes.items.find(row => row.item.id === 'energy')).toMatchObject({ before: { amountPence: 15000 } })
+    // Moving it to another pot changes no amount: a tidy-up, not a change.
+    expect(changes.tidyUps.map(row => [row.item.id, row.fields])).toEqual([['streaming', ['destination']]])
     expect(changes.income).toEqual([{ sourceId: 'b', personId: 'ben', name: 'Job', beforePence: 350000, afterPence: 360000 }])
     expect(changes.balance).toEqual({ beforePence: 750000 - 25000, afterPence: 760000 - 25000 })
     expect(changes).toMatchObject({ plannedPence: 25000, availablePence: 760000 })
+  })
+})
+
+describe('replaced items and tidy-ups (audit 8 follow-up)', () => {
+  /** November as Ada and Ben had it; December re-added Prime, renamed Joint's Spending, and moved Ada's to a new pot. */
+  function reorganised() {
+    const document = household()
+    document.budget.accounts.push({ id: 'ada-own', name: 'Ada', ownerPersonIds: ['ada'] })
+    document.budget.pots.push({ id: 'subs', name: 'Subscriptions', accountId: 'joint' }, { id: 'spending', name: 'Spending', accountId: 'joint' }, { id: 'going-out', name: 'Going out', accountId: 'joint' },
+      { id: 'ada-spend', name: 'Spending', accountId: 'ada-own' }, { id: 'ada-going', name: 'Going out', accountId: 'ada-own' })
+    const ada = { funding: 'single' as const, singleFunderId: 'ada' }
+    document.budget.snapshots['2026-11'] = { items: [item('energy', 21000), item('prime', 900, { name: 'Amazon Prime', destination: pot('subs') }), item('spend', 40000, { name: 'Spending', destination: pot('spending') }), item('ada-out', 20000, { name: 'Going out', destination: pot('ada-spend'), ...ada })] }
+    document.budget.snapshots['2026-12'] = { items: [item('energy', 17200), item('prime-2', 900, { name: 'Amazon Prime', destination: pot('subs') }), item('going', 40000, { name: 'Going out', destination: pot('going-out') }), item('ada-out', 20000, { name: 'Going out', destination: pot('ada-going'), ...ada }), item('claude', 1800, { name: 'Claude Code' })] }
+    return document
+  }
+
+  it('counts only real changes: the same item added again isn’t one, and moves and renames are tidy-ups', () => {
+    const changes = planChanges(reorganised(), '2026-11', '2026-12')
+    expect(changes.items.map(row => [row.kind, row.item.name])).toEqual([['added', 'Claude Code'], ['changed', 'energy']])
+    expect(changes.tidyUps.map(row => [row.item.name, row.before.name, row.fields, !!row.replaced])).toEqual([
+      ['Going out', 'Spending', ['destination', 'name'], true],
+      ['Going out', 'Going out', ['destination'], false],
+    ])
+  })
+
+  it('shows an item added again at a new price as changed', () => {
+    const document = reorganised()
+    document.budget.snapshots['2026-12']!.items[1] = item('prime-2', 999, { name: 'Amazon Prime', destination: pot('subs') })
+    expect(planChanges(document, '2026-11', '2026-12').items.find(row => row.item.name === 'Amazon Prime')).toMatchObject({ kind: 'changed', fields: ['amount'], replaced: true, before: { id: 'prime' } })
+  })
+
+  it('keeps a removal and an addition apart when nothing ties them', () => {
+    const document = reorganised()
+    document.budget.snapshots['2026-12']!.items[2] = item('going', 35000, { name: 'Going out', destination: pot('going-out') })
+    const changes = planChanges(document, '2026-11', '2026-12')
+    expect(changes.items.map(row => [row.kind, row.item.name])).toEqual([['added', 'Going out'], ['added', 'Claude Code'], ['changed', 'energy'], ['removed', 'Spending']])
   })
 })
 
