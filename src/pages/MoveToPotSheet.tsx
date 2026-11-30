@@ -7,7 +7,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate, parseStatementKey } from '../domain/cardTracker'
 import { heldPurchases } from '../domain/expectingBack'
 import type { SettleStep } from '../domain/cardStatements'
-import { moveSteps, potPhrase, toMove, type ToMoveRow } from '../domain/setAside'
+import { fromTicked, movingLines, moveSteps, partKey, potPhrase, toMove, type ToMoveRow } from '../domain/setAside'
 import { billsName, markSetAsideMoved, payBackNotes } from './setAsideMove'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer, frontSourceName } from './cardLabels'
@@ -30,7 +30,8 @@ const owners = (document: BudgetDocument, ownerPersonIds: readonly string[]) => 
 
 /**
  * Move to the Amex pot: everything sorted since the last move, with the moves to make in the banking app.
- * Untick anything not moved yet, then "Moved" records the rest.
+ * Untick anything not moved yet, then "Moved" records the rest. A split row has a tick per part, so one person's share can
+ * move while the other's waits (audit 8 F4).
  */
 export function MoveToPotSheet({ document, setDocument, cardId, statementKey, onClose, onMoved, now = () => new Date() }: Props) {
   const card = cardTracker(document).cards.find(row => row.id === cardId)
@@ -42,7 +43,9 @@ export function MoveToPotSheet({ document, setDocument, cardId, statementKey, on
   const staying = held.filter(row => row.open)
   const released = new Map(held.filter(row => !row.open).map(row => [row.purchase.id, row.outPence]))
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set())
-  const selected = rows.filter(row => !unticked.has(row.transaction.id))
+  // Parts of split rows left for later (`partKey`): the row moves its ticked parts and keeps the rest (F4).
+  const [untickedParts, setUntickedParts] = useState<ReadonlySet<string>>(new Set())
+  const selected = fromTicked(rows.filter(row => !unticked.has(row.transaction.id)), untickedParts, pot?.id)
   const plan = moveSteps(document, cardId, selected)
   const name = destinationNamer(document)
   const { copy, hintSeen, status: copiedStatus } = useStepCopy()
@@ -59,8 +62,30 @@ export function MoveToPotSheet({ document, setDocument, cardId, statementKey, on
     ...rows.some(row => !row.front) ? [{ key: 'pot', heading: `Into ${phrase} · ${billsName(rows.filter(row => !row.front).map(row => row.transaction.statementKey))}`, rows: rows.filter(row => !row.front) }] : []]
 
   const what = (row: ToMoveRow) => row.lines.map(line => `${name(line.destination)} ${signedPounds(line.amountPence)}`).join(', ')
-  const toggle = (id: string) => setUnticked(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next })
-  const moved = () => { const { text, id } = markSetAsideMoved(document, setDocument, cardId, selected, now()); onMoved(text, id) }
+  // A split row: its parts from more than one pot or account. Rows paying the buffer back always go whole (W11).
+  const parts = (row: ToMoveRow) => row.front ? [] : movingLines(row, pot.id)
+  const isSplit = (row: ToMoveRow) => parts(row).length > 1
+  const partTicked = (row: ToMoveRow, key: string) => !unticked.has(row.transaction.id) && !untickedParts.has(key)
+  const rowTicked = (row: ToMoveRow) => !unticked.has(row.transaction.id) && (!isSplit(row) || parts(row).some(line => !untickedParts.has(partKey(row.transaction.id, line.destination))))
+  const rowMixed = (row: ToMoveRow) => isSplit(row) && rowTicked(row) && parts(row).some(line => untickedParts.has(partKey(row.transaction.id, line.destination)))
+  const withParts = (keys: ReadonlySet<string>, row: ToMoveRow, ticked: boolean) => { const next = new Set(keys); for (const line of parts(row)) { const key = partKey(row.transaction.id, line.destination); if (ticked) next.delete(key); else next.add(key) } return next }
+  const toggle = (row: ToMoveRow) => {
+    const id = row.transaction.id
+    const on = rowTicked(row)
+    setUnticked(current => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next })
+    if (isSplit(row)) setUntickedParts(current => withParts(current, row, !on))
+  }
+  // Ticking a part of an unticked row ticks that part only.
+  const togglePart = (row: ToMoveRow, key: string) => {
+    const id = row.transaction.id
+    if (unticked.has(id)) {
+      setUnticked(current => { const next = new Set(current); next.delete(id); return next })
+      setUntickedParts(current => { const next = withParts(current, row, false); next.delete(key); return next })
+      return
+    }
+    setUntickedParts(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next })
+  }
+  const moved = () => { const { text, id } = markSetAsideMoved(document, setDocument, cardId, selected, now(), untickedParts); onMoved(text, id) }
 
   // The actions sit in the sheet's footer, so Moved stays in view while the list scrolls (pinned on phones).
   const footer = !rows.length ? <button type="button" className="primary-button" onClick={onClose}>Done</button> : <>
@@ -81,19 +106,27 @@ export function MoveToPotSheet({ document, setDocument, cardId, statementKey, on
       {payBacks.map(line => <p key={line.key} className="move-pay-back"><strong>{line.lead}</strong> <span>{line.detail}</span></p>)}
       <fieldset className="move-transactions">
         <legend>What it covers</legend>
-        <p className="move-hint">Untick anything you haven’t moved yet. It stays here for next time.</p>
+        <p className="move-hint">Untick anything you haven’t moved yet. It stays here for next time. On a split, untick just the part that hasn’t moved.</p>
         {staying.map(row => <p key={row.purchase.id} className="move-hint move-held">{row.purchase.description}: {pounds(row.outPence)} expecting back stays in {row.byDestination.filter(part => part.outPence > 0).map(part => name(part.destination)).join(' and ')} until the refund or the bill is paid.</p>)}
         {groups.map(group => <div key={group.key} className="move-group">
         {group.heading && <h3 className="move-group-eyebrow">{group.heading}</h3>}
         <ul>{group.rows.map(row => <li key={row.transaction.id}><label className="move-transaction">
-          <input type="checkbox" checked={!unticked.has(row.transaction.id)} onChange={() => toggle(row.transaction.id)}/>
+          <input type="checkbox" checked={rowTicked(row)} ref={box => { if (box) box.indeterminate = rowMixed(row) }} onChange={() => toggle(row)}/>
           <span className="move-transaction-body">
             <span className="spending-row-main"><span className="spending-row-title">{row.transaction.description}</span><span className="spending-row-amount">{signedPounds(row.pence)}</span></span>
             <span className="spending-row-meta">{transactionMeta(document, row.transaction)}</span>
             <span className="spending-row-meta">{row.changed ? <><span className="spending-tag is-changed">Changed since moved</span> {what(row)}</> : row.partMoved ? <><span className="spending-tag">Part moved</span> {what(row)}</> : what(row)}</span>
             {released.has(row.transaction.id) && <span className="spending-row-meta">Includes {pounds(released.get(row.transaction.id)!)} expecting back: not refunded by the bill, so it moves now</span>}
           </span>
-        </label></li>)}</ul>
+        </label>
+        {isSplit(row) && <ul className="move-parts" aria-label={`${row.transaction.description}: parts`}>{parts(row).map(line => {
+          const key = partKey(row.transaction.id, line.destination)
+          return <li key={key}><label className="move-part">
+            <input type="checkbox" checked={partTicked(row, key)} onChange={() => togglePart(row, key)}/>
+            <span className="move-part-name">{name(line.destination)}</span><span className="move-part-amount">{signedPounds(line.amountPence)}</span>
+          </label></li>
+        })}</ul>}
+        </li>)}</ul>
         </div>)}
       </fieldset>
     </>}

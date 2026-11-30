@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
-import { fromTicked, moveState, moveSteps, movedByTransaction, moveTotal, potPhrase, recordMove, toMove, undoMove, usesSetAside } from './setAside'
+import { fromTicked, moveState, partKey, moveSteps, movedByTransaction, moveTotal, potPhrase, recordMove, toMove, undoMove, usesSetAside } from './setAside'
 
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
 const NOV = 'amex:2026-11-24', OCT = 'amex:2026-10-24'
@@ -183,5 +183,15 @@ describe('a split row part-moved (audit 8, F4)', () => {
     expect(rows.map(row => [row.transaction.id, row.pence])).toEqual([['shared', 3000]])
     expect(moveSteps(split(), 'amex', rows)!.totalPence).toBe(3000)
     expect(fromTicked(toMove(split(), 'amex'), new Set(['pot:fuel', 'pot:immy-treats']), 'amex-pot')).toEqual([])
+  })
+
+  it('the Move sheet leaves one row’s part, not the whole pot (partKey)', () => {
+    // Immy's Treats also holds her own book: unticking her part of the split leaves the book ticked.
+    const skip = new Set([partKey('shared', pot('immy-treats'))])
+    const rows = fromTicked(toMove(split(), 'amex').concat(toMove(household(), 'amex').filter(row => row.transaction.id === 'book')), skip, 'amex-pot')
+    expect(rows.map(row => [row.transaction.id, row.pence])).toEqual([['shared', 3000], ['book', 2500]])
+    const moved = recordMove(split(), 'amex', ['shared'], new Date('2026-11-10T09:00:00Z'), 'm1', skip)
+    expect(moved.card!.moves![0]!.transactions).toEqual([{ transactionId: 'shared', lines: [{ destination: pot('fuel'), amountPence: 3000 }] }])
+    expect(toMove(moved, 'amex').find(row => row.transaction.id === 'shared')).toMatchObject({ pence: 2000, partMoved: true })
   })
 })
