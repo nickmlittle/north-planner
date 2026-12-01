@@ -78,6 +78,17 @@ export function weekFigures(leftPence: number, month: string, today: string): We
   return { label: weekday >= 4 ? 'This weekend' : 'This week', pence: leftPence > 0 ? Math.round(leftPence * days / monthDays) : 0, through, days }
 }
 
+/**
+ * Home's guidance (audit 9, §1.4): "about £96 a week" = Left × 7 ÷ the days left in the month, counting today, to the
+ * pound. In the month's last week it's all of Left (a week can't spend more than is left). Only while there's something
+ * left and the month is still going (today within it).
+ */
+export function weeklyPace(leftPence: number, month: string, today: string): number | undefined {
+  if (leftPence <= 0 || monthOf(today) !== month) return undefined
+  const daysLeft = daysInMonth(month) - Number(today.slice(8)) + 1
+  return Math.round(leftPence * Math.min(7, daysLeft) / daysLeft / 100) * 100
+}
+
 /** A purchase this size or bigger counts as a shop (P4). */
 export const SHOP_MIN_PENCE = 3000
 /** How many shops a typical shop needs (P4). */

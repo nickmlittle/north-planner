@@ -48,14 +48,28 @@ export function affordCheck(document: Pick<BudgetDocument, 'budget' | 'card' | '
   const toSortPence = unsorted.reduce((sum, item) => sum + item.amountPence, 0)
   const toSort: { toSort?: ToSort } = unsorted.length ? { toSort: { count: unsorted.length, pence: toSortPence, leftIfSortedPence: leftAfterPence - toSortPence } } : {}
   if (leftAfterPence < 0) {
-    const otherOverPence = figures.rows.filter(item => item.kind === 'tracked' && item.key !== row.key && item.leftPence < 0).reduce((sum, item) => sum - item.leftPence, 0)
-    const buffer = bufferAnswer(document, -leftAfterPence, otherOverPence, today)
+    const buffer = bufferAnswer(document, -leftAfterPence, otherOverOf(figures.rows, row.key), today)
     return { kind: 'over', overPence: -leftAfterPence, ...toSort, ...buffer ? { buffer } : {}, ...lap }
   }
   if (row.expectedPence === undefined) return { kind: 'within', leftAfterPence, daysLeft: figures.daysLeft, ...toSort, ...lap }
   const ahead = row.spentPence + row.takenPence + pence - row.expectedPence
   const behind = ahead >= Math.max(PACE_AHEAD_MIN_PENCE, row.plannedPence * PACE_AHEAD_SHARE)
   return { kind: 'within', leftAfterPence, daysLeft: figures.daysLeft, pace: behind ? 'ahead' : 'on-pace', ...behind ? { aheadPence: Math.round(ahead / 100) * 100 } : {}, ...toSort, ...lap }
+}
+
+/** What the month's other Tracked pots that are over will take from the buffer first. */
+const otherOverOf = (rows: ReturnType<typeof monthSpending>['rows'], key: string) => rows.filter(item => item.kind === 'tracked' && item.key !== key && item.leftPence < 0).reduce((sum, item) => sum - item.leftPence, 0)
+
+/**
+ * Whether the buffer covers a Tracked pot that's over in `month` when the month closes (Home's Spending, audit 9 §1.4),
+ * by the same rule as Can we afford's over answer: the buffer's checked balance less the other over pots. Undefined
+ * when the pot isn't over or there's no card buffer; `covers` is absent until the buffer has been checked.
+ */
+export function bufferCovers(document: Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>, month: string, potId: string, today: string): BufferAnswer | undefined {
+  const rows = monthSpending(document, month, today).rows
+  const row = rows.find(item => item.key === `pot:${potId}`)
+  if (!row || row.leftPence >= 0) return undefined
+  return bufferAnswer(document, -row.leftPence, otherOverOf(rows, row.key), today)
 }
 
 function bufferAnswer(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, overPence: number, otherOverPence: number, today: string): BufferAnswer | undefined {
