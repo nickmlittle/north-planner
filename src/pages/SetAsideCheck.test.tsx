@@ -143,7 +143,7 @@ describe('Month’s Amex row', () => {
     expect(screen.getByRole('button', { name: /^Amex: £115\.00 in the pot\. £5.80 extra$/ })).toBeInTheDocument()
     cleanup()
     render(<MonthPage document={household()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} payday={null} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>)
-    expect(screen.getByRole('button', { name: /^Amex: £109\.20 in the pot\. November bill so far · £60.00 to move$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Amex: £109\.20 in the pot\. = November bill so far £109\.20$/ })).toBeInTheDocument()
   })
 })
 

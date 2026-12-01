@@ -890,7 +890,7 @@ describe('the Amex pot', () => {
     expect(saved!.card!.pots.groceries!.checkedBalance!.pence).toBe(45000)
     expect(screen.getByRole('status')).toHaveTextContent('1 balance checked.')
     // The Amex pot: what's in it, and the November bill's sum (D1).
-    expect(screen.getByRole('button', { name: 'Amex: £44.60 in the pot. November bill so far · £58.20 to move · £18.00 to sort' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Amex: £44.60 in the pot. = November bill so far £44.60' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^Amex:/ }))
     expect(screen.getByRole('heading', { level: 1, name: 'Amex pot' })).toBeInTheDocument()
     expect(screen.getByText(/^Pays the Amex from the \w+ statement$/)).toBeInTheDocument()

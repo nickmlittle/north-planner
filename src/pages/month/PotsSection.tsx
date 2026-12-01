@@ -4,7 +4,7 @@ import { EmptyState, Meter, Section, useMobilePresentation } from '../../compone
 import type { BudgetDocument } from '../../domain/budgetDocument'
 import { monthSpending, needsALook, type DestinationSpending, type MonthSpending } from '../../domain/cardSpending'
 import { cardTracker, closeDateFor, destinationKey, shiftMonth, statementKey, type PotKind } from '../../domain/cardTracker'
-import { billSum, type BillSum } from '../../domain/billSum'
+import { billSum, potBills, type BillSum } from '../../domain/billSum'
 import { resolveBudget, type BudgetDestination } from '../../domain/monthlyBudget'
 import { potBalance } from '../../domain/potBalances'
 import { POT_KIND_LABELS, potKind } from '../../domain/potKinds'
@@ -109,7 +109,11 @@ export function PotsSection({ document, month, today, onOpenPot, onOpenSpending,
     // Checking the Amex pot: extra or short takes over the status, since it's what needs doing.
     const check = setAsideCheck(document, setAsideCard.id, today)
     const gap = check?.state === 'extra' ? `${pounds(check.gapPence!)} extra` : check?.state === 'short' ? `${pounds(-check.gapPence!)} short` : ''
-    return { key: `set-aside:${setAsidePot.id}`, potId: setAsidePot.id, name: setAsidePot.name, spent: '—', planned: '—', left: '—', ...check ? { figure: `${signedPounds(check.holdsPence ?? check.shouldHoldPence)} in the pot` } : {}, status: gap || (bill ? billStatus(bill) : 'Nothing to move'), inBank: balance === undefined ? '—' : signedPounds(balance), ...gap ? { tone: 'warning' as const } : {} }
+    // What's in it, by bill (audit 9, §1.5): "= November bill £1,020.00 + December bill so far £180.75", when the parts add up.
+    const held = check ? check.holdsPence ?? check.shouldHoldPence : undefined
+    const holding = potBills(document, setAsideCard.id, today).filter(row => row.inPotPence !== 0)
+    const split = holding.length && held === holding.reduce((sum, row) => sum + row.inPotPence, 0) ? `= ${holding.map(row => `${billName(row.closeDate, row.open)} ${pounds(row.inPotPence)}`).join(' + ')}` : ''
+    return { key: `set-aside:${setAsidePot.id}`, potId: setAsidePot.id, name: setAsidePot.name, spent: '—', planned: '—', left: '—', ...check ? { figure: `${signedPounds(held!)} in the pot` } : {}, status: gap || split || (bill ? billStatus(bill) : 'Nothing to move'), inBank: balance === undefined ? '—' : signedPounds(balance), ...gap ? { tone: 'warning' as const } : {} }
   }
   // One group per kind (D3), each ordered Joint first, then each person's pots. The Amex pot and an account's one-offs sit apart.
   const kindOf = (potId: string): PotKind => potKind(document, potId) ?? 'tracked'

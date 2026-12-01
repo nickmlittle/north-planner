@@ -1,16 +1,13 @@
-/* Home (audit 9): the status, then (until PRs 4–5) pot cards and the Bills, Saving and Plan strip; the Coming up sheet. Tokens only (styles.tokens.test.ts). */
+/* Home (audit 9): the status, Spending and the Plan, Payday and Amex rows; the Coming up sheet. Tokens only (styles.tokens.test.ts). */
 .home-page{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:calc(var(--space-4) + var(--space-1))}
 /* Desktop: one centred column (§1.2). */
 .home-page>*{box-sizing:border-box;width:100%;max-width:880px;justify-self:center}
 .home-coming-up{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;font-weight:var(--weight-medium)}
 .home-coming-up svg{width:16px;height:16px}
-/* Rows take their content's height. In the fixed-height desktop frame a taller page scrolls; without this the strip
-   (overflow hidden, so no minimum height) was squeezed and its tiles clipped. */
+/* Rows take their content's height. In the fixed-height desktop frame a taller page scrolls; without this a card
+   with overflow hidden (the rows) has no minimum height and is squeezed. */
 .home-page{grid-auto-rows:max-content}
 .home-page>.page-header{margin:0}
-.home-page .stat-strip{background:var(--card)}
-.home-tile-sub{color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
-.home-tile-warning{color:var(--warning);font-weight:var(--weight-medium)}
 .home-list{margin:0;padding:0;list-style:none;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--card);overflow:hidden}
 .home-list>li+li>.list-row{border-top:1px solid var(--border)}
 /* Coming up: a date column in place of the icon. */
@@ -19,35 +16,13 @@
 .home-coming .list-row-icon{width:auto;height:auto;background:none;color:var(--text);place-items:start}
 .home-date{display:grid;font-size:var(--text-sm);font-weight:var(--weight-medium);line-height:1.2;font-variant-numeric:tabular-nums}
 .home-date>span{color:var(--text-muted);font-weight:var(--weight-regular)}
-/* The Amex bill's card (until PR 5's rows replace it). */
-.home-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--space-3);margin:0;padding:0;list-style:none}
-.home-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-3);align-items:baseline;width:100%;height:100%;padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-left:3px solid var(--border);border-radius:var(--radius-lg);background:var(--card);color:var(--text);font:inherit;text-align:left;cursor:pointer}
-.home-card:hover{background:var(--surface-sunken)}
-.home-card.is-warning{border-left-color:var(--warning)}
-.home-card.is-critical{border-left-color:var(--critical)}
-.home-card-name{font-weight:var(--weight-bold)}
-.home-card-value{font-size:var(--text-lg);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;text-align:right}
-.home-card.is-critical .home-card-value{color:var(--critical)}
-.home-card-status,.home-card-week{grid-column:1/-1;color:var(--text-muted);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
-.home-card.is-warning .home-card-status{color:var(--warning);font-weight:var(--weight-medium)}
-.home-card.is-critical .home-card-status{color:var(--critical);font-weight:var(--weight-medium)}
 .home-sheet{display:grid;gap:var(--space-5)}
 @media(min-width:768px){
   .planner-app-content .home-page.page-frame{overflow-y:auto}
 }
 @media(max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse){
-  /* The strip as three rows: label and figure, the detail below; the whole row opens (its Open link, stretched). */
-  /* The label keeps its width; a long figure ("Nothing planned for November yet") wraps instead of overlapping it (F17). */
-  .home-page .stat-tile{position:relative;grid-template-columns:auto minmax(0,1fr);column-gap:var(--space-3);align-items:baseline}
-  .home-page .stat-tile-label{grid-column:1;color:var(--text);font-size:var(--text-md)}
-  .home-page .stat-tile-value{grid-column:2;grid-row:1;min-width:0;font-size:var(--text-lg);text-align:right;overflow-wrap:break-word}
-  .home-page .stat-tile-detail{grid-column:1/-1}
-  .home-page .stat-tile-open{position:absolute;inset:0;min-height:0;margin:0;color:transparent;overflow:hidden}
-  .home-page .stat-tile-open svg{display:none}
-  .home-tile-sub{display:none}
   /* Coming up on the pine band, under the date. */
   .page-header-mobile .home-coming-up{min-height:44px;padding:0;color:var(--cream);font-size:var(--text-sm)}
   .page-header-mobile .page-header-context>span{flex:1}
 }
-.home-card-check{display:block;margin-top:var(--space-1)}
 

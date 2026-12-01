@@ -82,12 +82,13 @@ it('leads with the month and the date, then the household’s status and its tas
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', section: 'statements', statementKey: 'amex:2026-10-24' })
   fireEvent.click(within(rows[4]!).getByRole('button', { name: /Close October/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'month', month: '2026-10', close: true })
-  // Spending, then (until PR 5) the bill's card and Bills and Plan.
+  // Spending.
   const spending = screen.getByRole('region', { name: 'Spending · November' })
   expect([...spending.querySelectorAll('.home-pot-name')].map(node => node.textContent)).toEqual(['Groceries', 'Holidays'])
-  expect(screen.getByRole('list', { name: 'November’s bill' })).toHaveTextContent('Amex')
-  const strip = screen.getByRole('region', { name: 'November at a glance' })
-  expect([...strip.querySelectorAll('.stat-tile-label')].map(node => node.textContent)).toEqual(['Bills', 'Plan'])
+  // Then the rows: Plan, Payday and Amex (the bill card and the tiles are gone).
+  const homeRows = within(screen.getByRole('list', { name: 'Plan, Payday and Amex' })).getAllByRole('button')
+  expect(homeRows.map(row => row.querySelector('.home-row-name')!.textContent)).toEqual(['Plan', 'Payday', 'Amex'])
+  expect(screen.queryByRole('region', { name: /at a glance$/ })).toBeNull()
 })
 
 it('puts the first task’s action as the primary button and the rest as secondary buttons on desktop', () => {
@@ -296,4 +297,35 @@ it('turns early: once December’s payday is all ticked on 30 Nov, Home is Decem
   const holidays = within(spending).getAllByRole('listitem').find(row => row.textContent!.startsWith('Holidays'))!
   expect(holidays).toHaveTextContent(/^Holidays£1,586\.36for December, from Tue 1 Dec · \+ £1,586\.36 left from November$/)
   expect(within(holidays).getByRole('img')).toHaveAccessibleName('Nothing spent yet')
+})
+
+it('shows the Plan, Payday and Amex rows, each with its state and sum, opening its screen (desktop)', () => {
+  desktop()
+  const onOpen = renderHome(seed(), '2026-11-10')
+  const rows = within(screen.getByRole('list', { name: 'Plan, Payday and Amex' })).getAllByRole('button')
+  const [plan, payday, amex] = rows as [HTMLElement, HTMLElement, HTMLElement]
+  // November isn't funded, so its plan being over shows in red (§1.5).
+  expect(plan).toHaveClass('is-warn')
+  expect(plan.querySelector('.home-row-figure')).toHaveTextContent('£1,141.87 over')
+  expect(payday).toHaveClass('is-wait')
+  expect(payday).toHaveTextContent(/November · 0 of \d+ steps/)
+  expect(payday).toHaveTextContent('Ada’s pay landed Wed 28 Oct · Ben’s landed Wed 28 Oct')
+  // Every part of the bill shows, and they add up: £312.85 + £140.59 + £195.79 = £649.23.
+  expect(amex).toHaveTextContent('November bill so far · closes Tue 24 Nov')
+  expect(amex).toHaveTextContent('£649.23 = £312.85 in the Amex pot + £140.59 to move + £195.79 to sort')
+  fireEvent.click(amex)
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', section: 'sort' })
+  fireEvent.click(plan)
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'plan', month: '2026-11' })
+  fireEvent.click(payday)
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'month', month: '2026-11' })
+})
+
+it('keeps each row to one line on phones', () => {
+  renderHome(seed(), '2026-11-10')
+  const [plan, payday, amex] = within(screen.getByRole('list', { name: 'Plan, Payday and Amex' })).getAllByRole('button') as [HTMLElement, HTMLElement, HTMLElement]
+  // The short line keeps the point: the plan's over figure, the steps, the bill so far.
+  expect(plan).toHaveTextContent(/^PlanNovember · £1,141\.87 overNeeds doing$/)
+  expect(payday).toHaveTextContent(/^PaydayNovember · 0 of \d+ stepsUnder way$/)
+  expect(amex).toHaveTextContent(/^AmexNovember so far £649\.23Under way$/)
 })

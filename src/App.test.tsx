@@ -281,7 +281,7 @@ it('opens on Home, and an old budget link without a view opens Plan', async () =
   const first = render(<App />)
   const nav = () => within(screen.getByRole('navigation', { name: 'Mobile navigation' }))
   expect(nav().getByRole('button', { name: /^Home(, \d+ to do)?$/ })).toHaveAttribute('aria-current', 'page')
-  expect(await screen.findByRole('region', { name: /at a glance$/ })).toBeInTheDocument()
+  expect(await screen.findByRole('list', { name: 'Plan, Payday and Amex' })).toBeInTheDocument()
   expect(document.title).toBe('Home · North')
   fireEvent.click(nav().getByRole('button', { name: 'Month' }))
   expect(window.location.search).toContain('view=month')
@@ -485,7 +485,7 @@ it('shows the step list for an old destination detail link', async () => {
   expect(window.location.search).not.toContain('transferAccount')
 })
 
-it('counts Home’s tasks in the nav, opens a task’s screen, and opens Plan from the strip', async () => {
+it('counts Home’s tasks in the nav, opens a task’s screen, and opens Plan from its row', async () => {
   const saved = newBudgetDocument()
   const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
   saved.household = { name: 'Home', adults: [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Bea' }] }
@@ -505,7 +505,7 @@ it('counts Home’s tasks in the nav, opens a task’s screen, and opens Plan fr
   window.history.back()
   await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: /^Home(, \d+ to do)?$/ })).toHaveAttribute('aria-current', 'page'))
   expect(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: /^Home, \d+ to do$/ })).toBeInTheDocument()
-  fireEvent.click(within(await screen.findByRole('region', { name: /at a glance$/ })).getByRole('button', { name: 'Open Plan' }))
+  fireEvent.click(within(await screen.findByRole('list', { name: 'Plan, Payday and Amex' })).getByRole('button', { name: /^Plan/ }))
   expect(window.location.search).toContain('view=plan')
 })
 
