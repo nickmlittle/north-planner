@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import type { StartFrom } from '../domain/homeInbox'
 import { formatMonth } from '../formatting/month'
-import './StartMonthCard.css'
+import './StartMonthBack.css'
 
 /** "← Start December · 2 of 4": back to Home's checklist (audit 8). */
 export function StartMonthBack({ from, onBack }: { from: StartFrom; onBack: () => void }) {

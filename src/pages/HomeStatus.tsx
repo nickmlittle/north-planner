@@ -1,0 +1,62 @@
+import { Check, ChevronRight } from 'lucide-react'
+import { useMobilePresentation } from '../components/ui'
+import type { HomeTarget } from '../domain/homeInbox'
+import type { HouseholdState, HouseholdTask, Owner } from '../domain/householdState'
+import './HomeStatus.css'
+
+type Props = {
+  state: Pick<HouseholdState, 'status' | 'tasks'>
+  /** The device's person (`north.transferPerson`), or `both` on a shared device: no "You" then (§2.6). */
+  person: string
+  nameOf: (personId: string) => string
+  onOpen: (target: HomeTarget) => void
+  /** A renewal's Same price, answered in place with Undo (§1.3). */
+  onSamePrice: (task: HouseholdTask) => void
+}
+
+/** The owner chip: You (filled pine) on your own device, else the name or Either of you. */
+export function OwnerChip({ owner, person, nameOf }: { owner: Owner; person: string; nameOf: (personId: string) => string }) {
+  const you = owner.kind === 'person' && owner.personId === person
+  const text = owner.kind === 'either' ? 'Either of you' : you ? 'You' : nameOf(owner.personId)
+  return <span className={`owner-chip${you ? ' is-you' : ''}`}>{text}</span>
+}
+
+/**
+ * Home's status (audit 9, §1.3): the household's one answer, "We're up to date" (with Next) or "N things to do" with
+ * how urgent it is, then the tasks, each with an owner chip. The first task's action is Home's only primary button. On
+ * phones the first task stacks with a full-width button and the rest are rows that open their task.
+ */
+export function HomeStatus({ state, person, nameOf, onOpen, onSamePrice }: Props) {
+  const mobile = useMobilePresentation()
+  const { status, tasks } = state
+  const title = status.upToDate ? 'We’re up to date' : tasks.length === 1 ? '1 thing to do' : `${tasks.length} things to do`
+  const act = (task: HouseholdTask) => task.kind === 'renewal' ? onSamePrice(task) : onOpen(task.target)
+  return <section className={`home-status${status.upToDate ? ' is-up-to-date' : ''}`} aria-labelledby="home-status-title">
+    <header className="home-status-head">
+      {status.upToDate && <span className="home-status-check" aria-hidden="true"><Check/></span>}
+      <h2 id="home-status-title" className="home-status-title">{title}</h2>
+      {status.urgency && <span className={`home-status-urgency is-${status.urgency.tone}`}>{status.urgency.text}</span>}
+    </header>
+    {status.upToDate && status.next && <p className="home-status-next">{status.next}</p>}
+    {tasks.length > 0 && <ul className="home-tasks" aria-label="Things to do">
+      {tasks.map((task, index) => {
+        const first = index === 0
+        const chip = <OwnerChip owner={task.owner} person={person} nameOf={nameOf}/>
+        // Phones: after the first, each task is one row that opens it (a renewal opens its sheet).
+        if (mobile && !first) return <li key={task.key} className="home-task is-row">
+          <button type="button" className="home-task-open" onClick={() => onOpen(task.target)}>
+            <span className="home-task-text"><span className="home-task-title">{chip}<strong>{task.title}</strong></span><span className="home-task-meta">{task.meta}</span></span>
+            <ChevronRight aria-hidden="true" className="home-task-chevron"/>
+          </button>
+        </li>
+        return <li key={task.key} className={`home-task${first ? ' is-first' : ''}`}>
+          <span className="home-task-text"><span className="home-task-title">{chip}<strong>{task.title}</strong></span><span className="home-task-meta">{task.meta}</span></span>
+          <span className="home-task-actions">
+            <button type="button" className={first ? 'primary-button' : 'secondary-button'} onClick={() => act(task)} {...task.title.startsWith(task.action) ? {} : { 'aria-label': `${task.action}: ${task.title}` }}>{task.action}</button>
+            {task.kind === 'renewal' && <button type="button" className="text-button" onClick={() => onOpen(task.target)}>New price</button>}
+          </span>
+        </li>
+      })}
+    </ul>}
+  </section>
+}

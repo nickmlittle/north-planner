@@ -154,7 +154,7 @@ export function WhatsChanged({ document, setDocument, month, labels, today = loc
     </section>
 
     <footer className="changed-foot">
-      <span>{check.state === 'checked' ? `Looks right · checked ${dayDate(localDate(new Date(check.at!)))}. Change the plan and this asks again.` : check.state === 'changed' ? `Changed since you checked on ${dayDate(localDate(new Date(check.at!)))}.` : `Looks right is saved for ${monthName(month)}. Change the plan after and Start ${monthName(month)} asks again.`}</span>
+      <span>{check.state === 'checked' ? `Looks right · checked ${dayDate(localDate(new Date(check.at!)))}. Change the plan and this asks again.` : check.state === 'changed' ? `Changed since you checked on ${dayDate(localDate(new Date(check.at!)))}.` : `Looks right is saved for ${monthName(month)}. Change the plan after and Home asks again.`}</span>
       {from && onBack && <button type="button" className="text-button" onClick={onBack}>Not now</button>}
       {check.state !== 'checked' || from ? <button type="button" className="primary-button" onClick={check.state === 'checked' ? onNext : looksRight}>{check.state === 'checked' ? 'Next: payday' : from ? 'Looks right · next: payday' : 'Looks right'}</button> : null}
     </footer>

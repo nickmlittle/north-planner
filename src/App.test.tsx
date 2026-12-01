@@ -19,7 +19,7 @@ async function completeSetup() {
   fireEvent.change(screen.getByLabelText('Adult 1 name'), { target: { value: 'Alex' } })
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
   fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
-  await screen.findByRole('heading', { name: /^To do/ })
+  await screen.findByRole('region', { name: /things? to do$|up to date$/ })
 }
 const planHeading = () => screen.findByRole('heading', { level: 1, name: /^Plan, / })
 const monthHeading = () => screen.findByRole('heading', { level: 1, name: /^Month, / })
@@ -240,7 +240,7 @@ it('walks setup one step at a time: Household, Adults, then Pay', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent('Enter the bank and account type')
   fireEvent.change(within(screen.getByRole('group', { name: 'Ada’s pay account' })).getByLabelText('Bank / provider'), { target: { value: 'Starling' } })
   fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }))
-  await screen.findByRole('heading', { name: /^To do/ })
+  await screen.findByRole('region', { name: /things? to do$|up to date$/ })
   expect(window.location.search).toContain('view=home')
   const saved = JSON.parse(localStorage.getItem(budgetStorageKey)!)
   const [ada, ben] = saved.household.adults
@@ -264,7 +264,7 @@ it('resumes setup at the first unfinished step and saves no income when pay is s
   render(<App />)
   expect(screen.getByRole('heading', { name: 'Monthly pay' })).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
-  await screen.findByRole('heading', { name: /^To do/ })
+  await screen.findByRole('region', { name: /things? to do$|up to date$/ })
   expect(JSON.parse(localStorage.getItem(budgetStorageKey)!).budget.incomeSources).toEqual([])
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: 'Plan' }))
   await planHeading()
@@ -485,7 +485,7 @@ it('shows the step list for an old destination detail link', async () => {
   expect(window.location.search).not.toContain('transferAccount')
 })
 
-it('lists whoever is over in Home’s To do, reviews their items on Plan, and counts Home’s tasks in the nav', async () => {
+it('counts Home’s tasks in the nav, opens a task’s screen, and opens Plan from the strip', async () => {
   const saved = newBudgetDocument()
   const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
   saved.household = { name: 'Home', adults: [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Bea' }] }
@@ -496,12 +496,12 @@ it('lists whoever is over in Home’s To do, reviews their items on Plan, and co
   saved.budget.snapshots[month] = { items: [{ id: 'gym', name: 'Gym', categoryId: 'bills', destination: { kind: 'account', accountId: 'bea' }, entryAmountPence: 14000, amountPence: 14000, frequency: 'monthly', funding: 'single', singleFunderId: 'b' }] }
   localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
   render(<App />)
-  const todo = await screen.findByRole('list', { name: 'To do' })
-  const over = within(todo).getByRole('button', { name: /Bring the plan back to Available/ })
-  expect(over).toHaveTextContent('Bea £40.00 over')
-  fireEvent.click(over)
-  expect(window.location.search).toContain('view=plan')
-  expect(await screen.findByRole('button', { name: 'Remove filter: Bea’s accounts' })).toBeInTheDocument()
+  const tasks = await screen.findByRole('list', { name: 'Things to do' })
+  // Bea funds her own account: her send is her task (audit 9). The plan being over is the Plan row's, not a task.
+  const send = within(tasks).getByText(`Send ${new Date().toLocaleDateString('en-GB', { month: 'long' })}’s money`).closest('li')!
+  expect(screen.queryByText(/Bring the plan back/)).toBeNull()
+  fireEvent.click(within(send).getByRole('button'))
+  expect(window.location.search).toContain('view=month')
   window.history.back()
   await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: /^Home(, \d+ to do)?$/ })).toHaveAttribute('aria-current', 'page'))
   expect(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: /^Home, \d+ to do$/ })).toBeInTheDocument()

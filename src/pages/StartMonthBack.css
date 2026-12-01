@@ -1,0 +1,12 @@
+/* The back link above a page opened from Start <Month> (audit 8). PR 7 of the Home plan replaces it with "← Home". */
+/* "← Start December · 2 of 4", above a page opened from the card. */
+.start-back{box-sizing:border-box;width:min(var(--page-content-max),100%);margin-inline:auto;padding:var(--space-3) var(--page-gutter-right) 0 var(--page-gutter-left)}
+.start-back .text-button{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;padding:0;font-size:var(--text-sm)}
+.start-back svg{width:14px;height:14px}
+@media (max-width:767px){.start-back{position:relative;z-index:1;padding:var(--space-2) var(--space-4) 0}.start-back .text-button{color:var(--white)}}
+/* Desktop pages are exactly the window's height, so the back link sits in the frame's top inset instead of adding height
+   (it pushed the page's bottom off screen). */
+@media (min-width:768px) and (min-height:481px), (min-width:981px), (min-width:768px) and (hover:hover), (min-width:768px) and (pointer:fine){
+  .planner-app-content:has(>.start-back){position:relative}
+  .start-back{position:absolute;top:2px;right:0;left:0;z-index:2;padding-top:0}
+}
