@@ -5,9 +5,8 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate, shiftMonth } from '../domain/cardTracker'
 import type { StartFrom } from '../domain/homeInbox'
 import { resolveBudget, updateBudgetAtMonth, type BudgetItem } from '../domain/monthlyBudget'
-import { planRenewals } from '../domain/monthStart'
-import { checkPlan, planChanges, planCheckState, restorePlanCheck, type PlanChange } from '../domain/planChanges'
-import { answerRenewal, monthBills, undoRenewalAnswer } from '../domain/recurringBills'
+import { checkPlan, planChanges, planCheckState, undoCheckPlan, type PlanChange } from '../domain/planChanges'
+import { answerRenewal, monthBills, planRenewals, undoRenewalAnswer } from '../domain/recurringBills'
 import { dayDate } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
 import type { PlanItemLabels } from './planRows'
@@ -64,12 +63,22 @@ export function WhatsChanged({ document, setDocument, month, labels, today = loc
     setDocument(current => ({ ...current, budget: updateBudgetAtMonth(current.budget, month, items => items.map(row => row.id === item.id ? before : row)) }))
     showToast(`${before.name} is back in ${monthName(month)} as it was`)
   }
-  /** What a tidy-up changed: "Was Spending · Monzo Joint", "Was Spending". */
-  const tidyWas = (change: (typeof changes.tidyUps)[number]) => [change.fields.includes('name') ? `Was ${change.before.name}` : '', change.fields.includes('destination') ? `Was ${labels.destinationLabel(change.before)}` : ''].filter(Boolean).join(' · ') || 'Same as before'
+  /**
+   * What a tidy-up changed, with one "Was": "Was Spending · Monzo Joint" (a pot move, or a rename and a move when the old
+   * name was the old pot's), "Was Spending" (a rename), "Was Treats · Spending · Monzo Joint" (a rename and a move).
+   */
+  const tidyWas = (change: (typeof changes.tidyUps)[number]) => {
+    const where = change.fields.includes('destination') ? labels.destinationLabel(change.before) : ''
+    const named = change.fields.includes('name') && !(where === change.before.name || where.startsWith(`${change.before.name} · `)) ? change.before.name : ''
+    const parts = [named, where].filter(Boolean)
+    return parts.length ? `Was ${parts.join(' · ')}` : 'Same as before'
+  }
   const looksRight = () => {
-    const before = document.planChecks?.[month]
+    const undo = undoCheckPlan(document, month)
+    const answered = renewals.filter(row => !row.answered)
     setDocument(current => checkPlan(current, month, new Date()))
-    showToast(`${monthName(month)}’s plan checked`, { label: 'Undo', onClick: () => setDocument(current => restorePlanCheck(current, month, before)) })
+    const same = answered.length === 1 ? ` · ${answered[0]!.name}: same price` : answered.length ? ` · ${answered.length} renewals: same price` : ''
+    showToast(`${monthName(month)}’s plan checked${same}`, { label: 'Undo', onClick: () => setDocument(undo) })
     if (from) onNext?.()
   }
   const samePrice = (itemId: string, date: string, itemName: string) => {

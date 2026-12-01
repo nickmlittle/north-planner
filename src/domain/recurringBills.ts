@@ -268,3 +268,15 @@ export function undoRenewalAnswer(before: BudgetDocument, itemId: string, date: 
     return { ...current, bills: { renewals }, budget: { ...current.budget, snapshots } }
   }
 }
+
+/** A yearly bill renewing in a month, and whether it's been answered. */
+export type PlanRenewal = { itemId: string; name: string; date: string; answered: boolean }
+
+/** The yearly bills in `month`'s plan that renew in that month (What's changed's Coming up, Looks right). */
+export function planRenewals(document: Pick<BudgetDocument, 'budget' | 'bills'>, month: string): PlanRenewal[] {
+  return resolveBudget(document.budget, month).items.flatMap(item => {
+    if (!item.bill || item.frequency !== 'annually' || item.bill.month === undefined) return []
+    const date = nextRenewal(item.bill, `${month}-01`)
+    return date.slice(0, 7) === month ? [{ itemId: item.id, name: item.name, date, answered: renewalAnswered(document.bills?.renewals[item.id], date) }] : []
+  }).sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, 'en-GB'))
+}

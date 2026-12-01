@@ -64,9 +64,13 @@ it('stores Looks right, goes on to payday from the card, and reads Changed since
   fireEvent.click(screen.getByRole('button', { name: 'Looks right · next: payday' }))
   expect(planCheckState(store.latest!, '2026-12').state).toBe('checked')
   expect(onNext).toHaveBeenCalled()
-  // Undo takes the check back.
+  // It answered December's renewal too (audit 9, D4), so Breakdown cover isn't asked again.
+  expect(store.latest!.bills?.renewals['item-11']).toBe('2026-12-06')
+  expect(screen.getByText('December’s plan checked · Breakdown cover: same price')).toBeInTheDocument()
+  // Undo takes the check and the answer back.
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
   expect(store.latest!.planChecks).toBeUndefined()
+  expect(store.latest!.bills?.renewals['item-11']).toBeUndefined()
 })
 
 it('shows the What’s changed switch on Plan for a month that differs, opened from Start December (audit 8)', () => {
@@ -98,4 +102,19 @@ it('folds tidy-ups under the changes, and Undo puts a replaced item back as it w
   const december = resolveBudget(store.latest!.budget, '2026-12').items
   expect(december.some(item => item.name === 'Mortgage')).toBe(false)
   expect(december.find(item => item.name === 'Rent')?.id).toBe(document.budget.snapshots['2026-10']!.items.find(item => item.name === 'Rent')!.id)
+})
+
+it('says “Was” once for a tidy-up that renamed and moved an item (audit 9, §2.7)', () => {
+  const document = seed()
+  const items = document.budget.snapshots['2026-12']!.items
+  // Groceries renamed Food and moved from the Groceries pot to Bills: one "Was", not "Was Groceries · Was Groceries · …".
+  const groceries = items.findIndex(item => item.name === 'Groceries')
+  items[groceries] = { ...items[groceries]!, name: 'Food', destination: { kind: 'pot', potId: 'bills' } }
+  // Subscriptions renamed Apps and moved from Ada's Spending to Bills: both the old name and the old pot.
+  const subscriptions = items.findIndex(item => item.name === 'Subscriptions')
+  items[subscriptions] = { ...items[subscriptions]!, name: 'Apps', destination: { kind: 'pot', potId: 'bills' } }
+  render(<Live initial={document}/>)
+  const tidy = within(screen.getByRole('region', { name: 'What’s changed since November' })).getByRole('list', { name: 'Tidy-ups' })
+  const was = within(tidy).getAllByRole('listitem').map(row => [row.querySelector('strong')!.textContent, row.querySelector('.changed-amount')!.textContent])
+  expect(was).toEqual([['Food', expect.stringMatching(/^Was Groceries · [^·]+$/)], ['Apps', expect.stringMatching(/^Was Subscriptions · Spending · [^·]+$/)]])
 })
