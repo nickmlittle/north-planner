@@ -31,6 +31,10 @@
   .home-task.is-first .home-task-actions{justify-content:stretch}
   .home-task.is-first .home-task-actions .primary-button{flex:1;min-height:44px}
   .home-task.is-first .home-task-actions .text-button{min-height:44px}
+  /* Your own payday step: Copy and Sent it, side by side, 44px, wherever it ranks. */
+  .home-task.is-own{grid-template-columns:minmax(0,1fr);gap:var(--space-3)}
+  .home-task.is-own .home-task-actions{justify-content:stretch;flex-wrap:nowrap}
+  .home-task.is-own .home-task-actions button{flex:1;min-height:44px}
   /* The rest are rows that open their task, with a chevron. */
   .home-task.is-row{display:block;padding:0}
   .home-task-open{display:grid;grid-template-columns:minmax(0,1fr) 16px;gap:var(--space-3);align-items:center;width:100%;min-height:52px;padding:var(--space-2) 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}

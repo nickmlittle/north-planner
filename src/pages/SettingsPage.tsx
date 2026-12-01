@@ -1,3 +1,4 @@
+import { OnThisDevice } from './settings/OnThisDevice'
 import type { Dispatch, MouseEvent, ReactNode, SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker } from '../domain/cardTracker'
@@ -88,7 +89,7 @@ export function SettingsPage({ document, setDocument, month, onMonthChange = () 
     if (key === 'categories') return <Categories document={document} setDocument={setDocument} month={month} notify={show}/>
     if (key === 'cards') return <CardSettings document={document} setDocument={setDocument} notify={show}/>
     if (key === 'rules') return <RulesPanel document={document} setDocument={setDocument} notify={show}/>
-    return <div className="settings-account"><AccountStatusPanel status={!onSignOut && status === 'Saved' ? 'Saved on this device' : status} warning={warning} email={email} onSignOut={onSignOut}/></div>
+    return <div className="settings-account"><AccountStatusPanel status={!onSignOut && status === 'Saved' ? 'Saved on this device' : status} warning={warning} email={email} onSignOut={onSignOut}/><OnThisDevice document={document}/></div>
   }
   const follow = (key: SettingsSection | null) => (event: MouseEvent) => { event.preventDefault(); onSelectSection(key) }
 

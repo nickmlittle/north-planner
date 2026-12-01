@@ -329,3 +329,44 @@ it('keeps each row to one line on phones', () => {
   expect(payday).toHaveTextContent(/^PaydayNovember · 0 of \d+ stepsUnder way$/)
   expect(amex).toHaveTextContent(/^AmexNovember so far £649\.23Under way$/)
 })
+
+/** Fri 27 Nov: November's payday is done and Ada's December pay landed today; Ben's lands Mon 30 Nov. */
+const adasPayday = () => tickMonth(seed(), '2026-11')
+
+it('on Ada’s device: You, her own next step inline with Copy and Sent it; Sent it then Undo restores the tick exactly (audit 9, D3)', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  let latest: BudgetDocument | undefined
+  const initial = adasPayday()
+  render(<Live initial={initial} today="2026-11-27" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+  const rows = within(tasks()).getAllByRole('listitem')
+  const mine = rows.find(row => row.querySelector('.owner-chip')!.textContent === 'You')!
+  expect(mine).toHaveClass('is-own')
+  expect(mine.querySelector('.owner-chip')).toHaveClass('is-you')
+  expect(mine.querySelector('strong')).toHaveTextContent(/^Send to .+ · £[\d,.]+$/)
+  expect(mine).toHaveTextContent(/1 of \d December steps · then /)
+  expect(within(mine).getByRole('button', { name: /^Copy £[\d,.]+$/ })).toBeInTheDocument()
+  // Nobody else's chip says You; the other person's task carries their name.
+  expect(rows.filter(row => row.querySelector('.owner-chip')!.textContent === 'You')).toHaveLength(1)
+  fireEvent.click(within(mine).getByRole('button', { name: /^Sent it/ }))
+  const ticked = Object.keys(latest!.ticks!['2026-12'] ?? {})
+  expect(ticked).toHaveLength(1)
+  expect(screen.getByText(/: ticked\. £[\d,.]+ copied for /)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(latest!.ticks!['2026-12'] ?? {}).toEqual(initial.ticks?.['2026-12'] ?? {})
+})
+
+it('on Ben’s device Ada’s sends carry her name and stay a link to Payday; on a shared device nobody is You', () => {
+  window.localStorage.setItem('north.transferPerson', 'ben')
+  const onOpen = renderHome(adasPayday(), '2026-11-27')
+  const ada = within(tasks()).getAllByRole('listitem').find(row => row.querySelector('.owner-chip')!.textContent === 'Ada')!
+  expect(ada.querySelector('strong')).toHaveTextContent('Send December’s money')
+  expect(ada).not.toHaveClass('is-own')
+  expect(document.querySelector('.owner-chip.is-you')).toBeNull()
+  fireEvent.click(within(ada).getByRole('button'))
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'month', month: '2026-12' })
+  cleanup()
+  window.localStorage.setItem('north.transferPerson', 'both')
+  renderHome(adasPayday(), '2026-11-27')
+  expect(document.querySelector('.owner-chip.is-you')).toBeNull()
+  expect(within(tasks()).getByText('Send December’s money')).toBeInTheDocument()
+})

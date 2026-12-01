@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../../domain/budgetDocument'
 import type { BudgetImpact } from '../../domain/budgetImpact'
 import { paydayWent } from '../../domain/paydayCard'
@@ -8,7 +8,7 @@ import { EmptyState, Section, Segmented, useStepCopy } from '../../components/ui
 import { useToast } from '../../components/ui/useToast'
 import { formatMonth } from '../../formatting/month'
 import { formatGBP } from '../../formatting/money'
-import { readTransferPerson, rememberTransferPerson, resolveTransferPerson } from '../../state/transferPerson'
+import { rememberTransferPerson, resolveTransferPerson, useStoredTransferPerson } from '../../state/transferPerson'
 import type { StepsReturn } from '../../state/navigation'
 import type { MonthBudget } from '../budget/useMonthBudget'
 import { AccountFundingNote } from '../TransferCalculationNotes'
@@ -45,10 +45,11 @@ type Props = {
 export function PaydaySection({ document, setDocument, month, budget, mobilePresentation, byAccount, onByAccount, onCheckPots, affectedTransfers, stepsReturn, onSeeItems, onEditIncome, onReviewPerson, onOpenPlan }: Props) {
   const { adults, transfers, instructions, unfundedItems, shortLabels, transferAccounts, personPlans } = budget
   const ticks = document.ticks?.[month]
-  const [stored, setStored] = useState(readTransferPerson)
+  // The device's person, shared with Settings › On this device and Home (audit 9, D3).
+  const stored = useStoredTransferPerson()
   // Phones default to Both until someone picks; desktop always shows everyone.
   const selection = mobilePresentation ? resolveTransferPerson(stored, adults.map(person => person.id)) ?? 'both' : 'both'
-  const choose = (value: string) => { rememberTransferPerson(value); setStored(value) }
+  const choose = rememberTransferPerson
   const { copy, hintSeen, status: copied } = useStepCopy()
   const { show: showToast, toast } = useToast()
   const progress = new Map(personPlans.people.map(plan => [plan.personId, personProgress(plan, ticks)]))
