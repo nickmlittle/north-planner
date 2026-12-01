@@ -95,6 +95,8 @@ export type HomeRow = {
   title: string
   /** The row's state, then its sums: one line each. */
   lines: string[]
+  /** Phones: the one short line that keeps the point ("November · £1,141.87 over", "£140.59 to move · due tomorrow"). */
+  short: string
   /** A figure in red: "£12.00 over". */
   figure?: { text: string; tone: 'critical' }
   target: HomeTarget
@@ -601,19 +603,20 @@ function planRow(document: BudgetDocument, now: string, today: string): HomeRow 
   const window = monthStartWindows(document, today).find(row => resolveBudget(document.budget, row.month).items.length > 0)
   const month = window?.month ?? now
   const target: HomeTarget = { view: 'plan', month }
-  if (!resolveBudget(document.budget, month).items.length) return { state: 'warn', title: 'Plan', lines: [`Nothing planned for ${monthName(month)} yet`], target }
+  if (!resolveBudget(document.budget, month).items.length) return { state: 'warn', title: 'Plan', lines: [`Nothing planned for ${monthName(month)} yet`], short: `Nothing planned for ${monthName(month)}`, target }
   const check = planCheckState(document, month)
   const changes = planChanges(document, shiftMonth(month, -1), month)
   const balance = changes.balance.afterPence
   const over = balance < 0 && !monthFunded(document, month)
   const figure = over ? { figure: { text: `${pounds(-balance)} over`, tone: 'critical' as const } } : {}
-  if (check.state === 'checked') return { state: over ? 'warn' : 'ok', title: 'Plan', lines: [`${monthName(month)} checked ${dayDate(localDate(new Date(check.at!)))}`, ...over ? [] : [balanceText(balance)]], ...figure, target }
+  const overShort = `${monthName(month)} · ${pounds(-balance)} over`
+  if (check.state === 'checked') return { state: over ? 'warn' : 'ok', title: 'Plan', lines: [`${monthName(month)} checked ${dayDate(localDate(new Date(check.at!)))}`, ...over ? [] : [balanceText(balance)]], short: over ? overShort : `${monthName(month)} checked`, ...figure, target }
   if (window) {
     const count = changes.items.length + changes.income.length
     const text = check.state === 'changed' ? 'Changed since you checked' : `${monthName(month)} · ${count ? `${plural(count, 'change')} since ${monthName(shiftMonth(month, -1))}` : 'no changes'} · not checked yet`
-    return { state: 'warn', title: 'Plan', lines: [text, ...over ? [] : [balanceText(balance)]], ...figure, target: { ...target, whatsChanged: true } }
+    return { state: 'warn', title: 'Plan', lines: [text, ...over ? [] : [balanceText(balance)]], short: check.state === 'changed' ? 'Changed since you checked' : `${monthName(month)} · not checked yet`, ...figure, target: { ...target, whatsChanged: true } }
   }
-  return { state: over ? 'warn' : 'ok', title: 'Plan', lines: [`${monthName(month)} · ${over ? 'not funded yet' : balanceText(balance)}`], ...figure, target }
+  return { state: over ? 'warn' : 'ok', title: 'Plan', lines: [`${monthName(month)} · ${over ? 'not funded yet' : balanceText(balance)}`], short: over ? overShort : `${monthName(month)} · ${balanceText(balance)}`, ...figure, target }
 }
 
 function paydayRow(document: BudgetDocument, now: string, today: string, name: (personId: string) => string): HomeRow {
@@ -623,15 +626,15 @@ function paydayRow(document: BudgetDocument, now: string, today: string, name: (
   const month = next > now && nextStarted ? next : now
   const target: HomeTarget = { view: 'month', month }
   const missing = missingPayday(document)
-  if (missing.length) return { state: 'warn', title: 'Payday', lines: [`Set when your pay lands: ${missing.map(personId => `${name(personId)}’s salary has no payday`).join(' · ')}`], target: { view: 'settings', section: 'income' } }
+  if (missing.length) return { state: 'warn', title: 'Payday', lines: [`Set when your pay lands: ${missing.map(personId => `${name(personId)}’s salary has no payday`).join(' · ')}`], short: 'Set when your pay lands', target: { view: 'settings', section: 'income' } }
   const { plans, transfers } = monthPaydayPlans(document, month)
   const ticks = document.ticks?.[month]
   const progress = [...plans.people.map(plan => ({ personId: plan.personId, ...personProgress(plan, ticks) })), { personId: HOUSEHOLD, ...householdProgress(plans, ticks) }].filter(row => row.total > 0)
   const total = sum(progress, row => row.total), done = sum(progress, row => row.done)
-  if (!total) return { state: 'wait', title: 'Payday', lines: [`${monthName(month)} · no payday steps`], target }
+  if (!total) return { state: 'wait', title: 'Payday', lines: [`${monthName(month)} · no payday steps`], short: `${monthName(month)} · no payday steps`, target }
   if (done === total) {
     const last = Object.values(ticks ?? {}).map(tick => tick.at).sort().at(-1)
-    return { state: 'ok', title: 'Payday', lines: [`${monthName(month)} funded`, `All ${plural(total, 'step')} ticked${last ? ` ${dayDate(localDate(new Date(last)))}` : ''}`], target }
+    return { state: 'ok', title: 'Payday', lines: [`${monthName(month)} funded`, `All ${plural(total, 'step')} ticked${last ? ` ${dayDate(localDate(new Date(last)))}` : ''}`], short: `${monthName(month)} funded`, target }
   }
   const arrivals = paydayArrivals(document, transfers, month, today)
   const landed = arrivals.map((row, index) => {
@@ -639,7 +642,7 @@ function paydayRow(document: BudgetDocument, now: string, today: string, name: (
     return row.landed ? `${who} landed ${row.date === today ? 'today' : dayDate(row.date)}` : `${who} lands ${dayDate(row.date)}`
   }).join(' · ')
   const counts = done === 0 ? `${monthName(month)} · 0 of ${plural(total, 'step')}` : `${monthName(month)} · ${progress.map(row => `${name(row.personId)} ${row.done} of ${row.total}`).join(' · ')}`
-  return { state: 'wait', title: 'Payday', lines: [counts, ...landed ? [landed] : []], target }
+  return { state: 'wait', title: 'Payday', lines: [counts, ...landed ? [landed] : []], short: `${monthName(month)} · ${done} of ${plural(total, 'step')}`, target }
 }
 
 function amexRow(document: BudgetDocument, today: string, amexPot: string): HomeRow {
@@ -649,6 +652,7 @@ function amexRow(document: BudgetDocument, today: string, amexPot: string): Home
   const tracker = cardTracker(document)
   const lines: string[] = []
   let state: RowState = 'wait'
+  let short = ''
   let target: HomeTarget = { view: 'spending', section: 'sort' }
   const openKey = statementKey(card.id, closeDateFor(today, card.closeDay))
   const openBill = bill && !bill.open ? billSum(document, openKey, today) : null
@@ -660,16 +664,18 @@ function amexRow(document: BudgetDocument, today: string, amexPot: string): Home
     const notIn = bill.toMovePence + bill.toSortPence
     const dueText = due ? `due ${dueWhen(due, today)}` : ''
     target = { view: 'spending', section: 'statements', statementKey: bill.statementKey }
-    if (covered) { state = 'ok'; lines.push([`${nameOf(bill.statementKey)} covered`, dueText].filter(Boolean).join(' · ')) }
+    if (covered) { state = 'ok'; lines.push([`${nameOf(bill.statementKey)} covered`, dueText].filter(Boolean).join(' · ')); short = `${nameOf(bill.statementKey)} covered` }
     else {
       const soon = !!due && daysBetween(today, due) <= TASK_DUE_DAYS
       state = soon ? 'warn' : 'wait'
       lines.push([nameOf(bill.statementKey), `${pounds(notIn)} not in ${potName} yet`, dueText].filter(Boolean).join(' · '))
+      short = [`${pounds(notIn)} to move`, dueText].filter(Boolean).join(' · ')
     }
     lines.push(billSentence(bill, potName))
   } else if (bill) {
     lines.push(`${nameOf(bill.statementKey)} so far · closes ${dayDate(bill.closeDate)}`)
     lines.push(billSentence(bill, potName))
+    short = `${monthName(bill.closeDate.slice(0, 7))} so far ${pounds(bill.billPence)}`
   }
   if (openBill) lines.push(`${monthName(openKey.slice(-10, -3))} so far ${billSentence(openBill, potName)} · closes ${dayDate(openBill.closeDate)}`)
   // A bill paid in the last 7 days.
@@ -677,5 +683,5 @@ function amexRow(document: BudgetDocument, today: string, amexPot: string): Home
     .filter(row => daysBetween(row.at, today) <= PAID_LINE_DAYS && row.at <= today).sort((a, b) => b.at.localeCompare(a.at))[0]
   if (paid) lines.push(`${nameOf(paid.key)} paid ${dayDate(paid.at)}`)
   if (!lines.length) lines.push('Nothing on the card yet')
-  return { state, title: card.name, lines, target }
+  return { state, title: card.name, lines, short: short || lines[0]!, target }
 }
