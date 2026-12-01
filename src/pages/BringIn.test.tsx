@@ -33,22 +33,17 @@ it('the Bring in result says where the rows went, which are an earlier month’s
   expect(within(dialog).getByText('November bill so far')).toBeInTheDocument()
 })
 
-it('Home shows "Just brought in" between the verdict and To do, and it goes after three days', async () => {
+it('Home asks to review what a bring-in brought, from its first step (audit 9: Just brought in is retired)', async () => {
   const parsed = await readAmexExport(sample())
   const document = importAmexExport(seed(), seed().card!.cards[0]!.id, parsed, 'activity.xlsx', NOW).document
   const onOpen = vi.fn()
-  const { rerender } = render(<Home document={document} setDocument={vi.fn()} month="2026-11" today="2026-11-12" onOpen={onOpen}/>)
-  const card = screen.getByRole('region', { name: 'Just brought in' })
-  expect(card).toHaveTextContent('Thu 12 Nov')
-  expect(card).toHaveTextContent('to sort')
-  const verdict = screen.getByRole('region', { name: 'How November is going' })
-  const todo = screen.getByRole('heading', { name: /to do/i })
-  expect(verdict.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  expect(card.compareDocumentPosition(todo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  fireEvent.click(within(card).getByRole('button', { name: /^Sort \d+ transactions?$/ }))
-  expect(onOpen).toHaveBeenCalledWith({ view: 'spending', section: 'sort' })
-  rerender(<Home document={document} setDocument={vi.fn()} month="2026-11" today="2026-11-15" onOpen={onOpen}/>)
+  render(<Home document={document} setDocument={vi.fn()} month="2026-11" today="2026-11-12" onOpen={onOpen}/>)
   expect(screen.queryByRole('region', { name: 'Just brought in' })).not.toBeInTheDocument()
+  // The review lands on its first step with work: here the refunds it brought.
+  const row = within(screen.getByRole('list', { name: 'Things to do' })).getByText('Check 2 refunds').closest('li')!
+  expect(row).toHaveTextContent(/to sort/)
+  fireEvent.click(within(row).getByRole('button'))
+  expect(onOpen).toHaveBeenCalledWith({ view: 'spending', section: 'sort' })
 })
 
 it('To sort lists earlier-month rows under their own month, only when there is more than one', async () => {

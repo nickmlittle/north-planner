@@ -1,15 +1,19 @@
 import { useMemo } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { transactionsToSort } from '../domain/cardSorting'
-import { cardTracker, monthOf, localDate } from '../domain/cardTracker'
-import { homeCount, homeInbox } from '../domain/homeInbox'
+import { cardTracker, localDate } from '../domain/cardTracker'
+import { homeBadge, householdState } from '../domain/householdState'
 
-/** The numbers beside the nav's destinations. Home: its To do rows (heads-ups included). Spending: transactions to sort. */
+/**
+ * The numbers beside the nav's destinations. Home: `homeBadge` (audit 9, D9), the tasks for this device's person and
+ * Either of you that are undated or due within 3 days; a shared device (`both`, until PR 6) counts them all. Spending:
+ * transactions to sort.
+ */
 export type NavCounts = { home?: number; spending?: number }
 
 export function navCounts(document: BudgetDocument, today = localDate()): NavCounts {
   const toSort = transactionsToSort(cardTracker(document)).length
-  const home = document.workflow.setupComplete ? homeCount(homeInbox(document, { month: monthOf(today), today })) : 0
+  const home = document.workflow.setupComplete ? homeBadge(householdState(document, today, 'both'), 'both', today) : 0
   return { ...home ? { home } : {}, ...toSort ? { spending: toSort } : {} }
 }
 

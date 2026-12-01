@@ -32,6 +32,9 @@ const retired: Array<[RegExp, string]> = [
   [/edit budget item/i, 'Edit item'],
   // Figure first, no second-person headlines (audit 3 D11).
   [/you['’]re both (over|up to date)/i, 'the figure: "£1,141.87 over", "Payday · 18 of 18 done"'],
+  // Home's status (audit 9) is the one first-person-plural headline: “We’re up to date”. Start <Month> and Also to do are retired.
+  [/\balso to do\b/i, 'the status: “3 things to do”'],
+  [/\bstart \$\{/i, 'the status and the Plan, Payday and Amex rows (Start <Month> is retired)'],
   [/needs care|need care/i, '"ahead of pace" / "over"'],
   [/who['’]s moving money/i, 'nothing: the person switch says whose steps'],
   [/all from salary/i, 'nothing: the basis shows only when it isn’t all salary'],

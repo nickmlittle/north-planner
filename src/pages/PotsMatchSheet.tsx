@@ -10,7 +10,7 @@ import { formatMonth } from '../formatting/month'
 import { accountOwnerGroups, shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { dayOf, plural, pounds } from './spendingFormat'
-import './StartMonthCard.css'
+import './PotsMatchSheet.css'
 
 const REASON_TEXT: Record<PotCheckReason, string> = { 'spent-outside': 'Spent from it outside the Amex', 'transfer-not-made': 'A transfer I haven’t made', other: 'Something else' }
 

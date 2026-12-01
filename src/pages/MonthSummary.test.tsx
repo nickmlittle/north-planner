@@ -53,7 +53,7 @@ function LiveMonth({ initial, today }: { initial: BudgetDocument; today: string 
   return <MonthPage document={document} setDocument={setDocument} month="2026-10" onMonthChange={() => {}} payday={null} onOpenPot={() => {}} onSort={() => {}} today={today}/>
 }
 
-it('leads Home with how the closed month went, above the verdict, until Seen it', () => {
+it('shows how the closed month went on Home, under the status, until Seen it', () => {
   render(<LiveHome initial={closed()} today="2026-11-04"/>)
   const summary = screen.getByRole('region', { name: 'How did October go?' })
   expect(within(summary).getByRole('heading', { level: 2 })).toHaveTextContent('How did October go?')
@@ -65,8 +65,8 @@ it('leads Home with how the closed month went, above the verdict, until Seen it'
   expect(summary).toHaveTextContent('Covers£35.00 from the buffer')
   expect(summary).toHaveTextContent('Eating out £35.00 from Joint · not moved yet')
   expect(summary).toHaveTextContent('Into NovemberCar £45.00 stays in the pot')
-  // It leads the page: the To do heading comes after it.
-  expect(summary.compareDocumentPosition(screen.getByRole('heading', { name: /to do/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  // Until the Home plan's PR 4 moves it to Month, it sits under the status (audit 9).
+  expect(screen.getByRole('region', { name: /things? to do$|up to date$/ }).compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   fireEvent.click(within(summary).getByRole('button', { name: 'Seen it' }))
   expect(screen.queryByRole('region', { name: 'How did October go?' })).not.toBeInTheDocument()
 })
