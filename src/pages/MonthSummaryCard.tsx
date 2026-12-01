@@ -17,7 +17,7 @@ const against = (pence: number, lastPence: number | undefined, last: string) => 
  * month before, Bills, Saving, the covers, what carries into the next month and the bill that's open now. On Home it
  * leads until Seen it; on Month it sits above the close sections, without the button.
  */
-export function MonthSummaryCard({ document, summary, onSeen, onOpenMonth, onOpenPot }: { document: BudgetDocument; summary: MonthSummary; onSeen?: () => void; onOpenMonth?: () => void; onOpenPot?: (potId: string) => void }) {
+export function MonthSummaryCard({ document, summary, onOpenPot }: { document: BudgetDocument; summary: MonthSummary; onOpenPot?: (potId: string) => void }) {
   const name = monthName(summary.month), nextName = monthName(shiftMonth(summary.month, 1)), lastName = monthName(shiftMonth(summary.month, -1))
   const destination = destinationNamer(document)
   const card = cardTracker(document).cards.find(row => row.setAside)
@@ -45,9 +45,5 @@ export function MonthSummaryCard({ document, summary, onSeen, onOpenMonth, onOpe
       </ul></dd></div>
       {bill && <div><dt>{billName(bill.closeDate, bill.open)}</dt><dd>{pounds(bill.billPence)}{amexPot ? ` = ${billParts(bill, potPhrase(amexPot.name))}` : ''}</dd></div>}
     </dl>
-    {(onSeen || onOpenMonth) && <div className="month-summary-actions">
-      {onSeen && <button type="button" className="primary-button" onClick={onSeen}>Seen it</button>}
-      {onOpenMonth && <button type="button" className="secondary-button" onClick={onOpenMonth}>Open {name}</button>}
-    </div>}
   </section>
 }

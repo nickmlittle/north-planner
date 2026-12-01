@@ -113,13 +113,3 @@ export function importChanges(document: BudgetDocument, at: string, today: strin
   }
 }
 
-/** How long "Just brought in" stays on Home: the day of the import and the two after. */
-export const JUST_BROUGHT_IN_DAYS = 2
-
-/** The latest import's changes, while it's recent and still the latest. */
-export function justBroughtIn(document: BudgetDocument, today: string = localDate()): BroughtIn | null {
-  const latest = importRecords(document).at(-1)
-  if (!latest) return null
-  const age = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${localDate(new Date(latest.at))}T00:00:00Z`)) / 86_400_000
-  return age >= 0 && age <= JUST_BROUGHT_IN_DAYS ? importChanges(document, latest.at, today) : null
-}

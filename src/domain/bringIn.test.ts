@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { importAmexExport, type AmexExport, type AmexRow } from './amexImport'
-import { importChanges, justBroughtIn, withoutImport } from './bringIn'
+import { importChanges, withoutImport } from './bringIn'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
@@ -92,14 +92,3 @@ describe('importChanges', () => {
   })
 })
 
-describe('justBroughtIn', () => {
-  const document = bringIn(household(), [row('2026-11-18', 'TESCO STORES', 6420, 'a1')])
-  it('shows for the day of the import and the two after, then goes', () => {
-    expect(justBroughtIn(document, '2026-11-20')).not.toBeNull()
-    expect(justBroughtIn(document, '2026-11-22')).not.toBeNull()
-    expect(justBroughtIn(document, '2026-11-23')).toBeNull()
-  })
-  it('is for the latest import only', () => {
-    expect(justBroughtIn(household(), TODAY)).toBeNull()
-  })
-})

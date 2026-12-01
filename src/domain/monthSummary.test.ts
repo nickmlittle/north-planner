@@ -3,7 +3,7 @@ import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './
 import { monthSpending, needsALook } from './cardSpending'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import { closeMonth, markAllIn, setCover, setCoverTick } from './monthStages'
-import { markSummarySeen, monthSummary, summaryMonth } from './monthSummary'
+import { monthSummary } from './monthSummary'
 import type { BudgetDestination } from './monthlyBudget'
 
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
@@ -88,29 +88,11 @@ describe('monthSummary', () => {
   })
 })
 
-describe('when the summary leads Home (P8)', () => {
-  it('leads from close until Seen it, or the 7th of the next month', () => {
+describe('a stored summarySeenAt (Home no longer reads it, audit 9)', () => {
+  it('still survives a save and load, so older documents keep loading', () => {
     const document = closed()
-    expect(summaryMonth(household(), '2026-11-04')).toBeNull()
-    expect(summaryMonth(document, '2026-11-04')).toBe('2026-10')
-    expect(summaryMonth(document, '2026-11-07')).toBe('2026-10')
-    expect(summaryMonth(document, '2026-11-08')).toBeNull()
-    const seen = markSummarySeen(document, '2026-10', now)
-    expect(summaryMonth(seen, '2026-11-04')).toBeNull()
-    expect(monthSummary(seen, '2026-10', '2026-11-04')!.seen).toBe(true)
-  })
-
-  it('names the latest closed month that is unseen, and wraps over the year end', () => {
-    const document = closed()
-    const december = { ...document, card: { ...document.card!, months: { ...document.card!.months, '2026-12': { closedAt: 'x' } } } }
-    expect(summaryMonth(december, '2027-01-03')).toBe('2026-12')
-    expect(summaryMonth(markSummarySeen(december, '2026-12', now), '2027-01-03')).toBeNull()
-    expect(summaryMonth(december, '2027-01-08')).toBeNull()
-  })
-
-  it('survives a save and load', () => {
-    const seen = markSummarySeen(closed(), '2026-10', now)
-    expect(decodeBudgetDocument(JSON.parse(JSON.stringify(seen)))?.card?.months['2026-10']?.summarySeenAt).toBe(now.toISOString())
+    document.card!.months['2026-10'] = { ...document.card!.months['2026-10'], summarySeenAt: now.toISOString() }
+    expect(decodeBudgetDocument(JSON.parse(JSON.stringify(document)))?.card?.months['2026-10']?.summarySeenAt).toBe(now.toISOString())
   })
 })
 

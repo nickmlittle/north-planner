@@ -1,7 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
 import type { budgetTransfers } from './budgetTransfers'
-import { dayDate } from '../formatting/date'
-import { formatGBP } from '../formatting/money'
 import { moneyArrives } from './workingDays'
 import type { TransferAccount } from './personTransfers'
 
@@ -37,13 +35,3 @@ export function paydayWent(accounts: readonly TransferAccount[], transfers: Pick
   return { totalPence: transfers.availablePence, rows, unassignedPence: Math.max(transfers.availablePence - transfers.plannedPence, 0) }
 }
 
-/**
- * "£7,700.00 in all · Ada’s £4,200.00 landed Fri 27 Nov · Ben’s £3,500.00 lands Mon 30 Nov": what has landed and what
- * hasn't, for Home's fund row and payday card. One person's pay reads without their name.
- */
-export function landedText(arrivals: readonly Arrival[], totalPence: number, nameOf: (personId: string) => string): string {
-  if (!arrivals.length) return ''
-  const pounds = (pence: number) => formatGBP(pence / 100)
-  const each = arrivals.map(row => `${arrivals.length > 1 ? `${nameOf(row.personId)}’s ` : ''}${pounds(row.pence)} ${row.landed ? 'landed' : 'lands'} ${dayDate(row.date)}`)
-  return [...arrivals.length > 1 ? [`${pounds(totalPence)} in all`] : [], ...each].join(' · ')
-}

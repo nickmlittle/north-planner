@@ -70,10 +70,10 @@ These change how steps are grouped, copied and shown, never what they move.
 - **One pass (D9).** `nextStep(steps, ticks, { after, personId })` is the first step that still needs doing, in order, that isn't done and isn't waiting. A tick at another amount still needs doing (the difference). **Start** copies the first one; each tick copies the next in the same person's run (`personId`), so you stay in one app. The one just ticked is left out with `after`. A waiting step is skipped, so a run can end early. Copying an amount still never ticks a step.
 - **Undo.** Every tick and untick toasts with Undo, which puts the tick back exactly as it was (`restoreStepTick`: the saved tick, or none).
 - **Waiting is said, not enforced.** `waitingSteps(steps, step, ticks)` gives the unticked steps a step waits on, with whose they are and their amounts. The step says "Waiting for Ada’s £294.64" until they are ticked. It never blocks the tick: someone may have moved the money before ticking.
-- **What has landed (D10).** `paydayArrivals` gives each person's pay for a month and the day it arrives (the working day before their payday in the month before, the latest if they have several), and whether it has landed by today. Home's Fund row and payday card show it with the household total.
+- **What has landed (D10).** `paydayArrivals` gives each person's pay for a month and the day it arrives (the working day before their payday in the month before, the latest if they have several), and whether it has landed by today. Home's Payday row says it (“Ben's pay landed today · Ada's lands Wed 30 Dec”), and a person's sends become their task on Home once their pay has landed (audit 9).
 - **Where it went.** `paydayWent` adds up the Done view: the household total (Available), each account that gets money with its pots, and what is unassigned.
 
-`paydayPlans(document, month, accounts, instructions)` in `src/domain/personTransfers.ts` is the one entry point for Month, Home and the month's stage. `paydaySteps(plans)` in `transferTicks.ts` lists every step with what it `waitsFor`, and `waitingOn(step, ticks)` gives what is still unticked.
+`paydayPlans(document, month, accounts, instructions)` in `src/domain/personTransfers.ts` is the one entry point for Month, Home (`householdState`) and the month's stage. `paydaySteps(plans)` in `transferTicks.ts` lists every step with what it `waitsFor`, and `waitingOn(step, ticks)` gives what is still unticked.
 
 ## Totals, precision and incomplete data
 

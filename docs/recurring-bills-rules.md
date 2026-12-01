@@ -12,7 +12,7 @@ Related: [card tracker rules](card-tracker-rules.md) (Spent, Left, pace, pot bal
 | Spent, Due, pace and pot balances, Due on Month › Pots | 2 | `monthBills`, `potBillTotals` in `src/domain/recurringBills.ts`; `monthSpending` in `cardSpending.ts`; `potFlows`, `potBalance` in `potBalances.ts`; `src/pages/month/PotsSection.tsx` |
 | The pot page: This month, Bills this month, Yearly bills set aside here | 3 | `nextRenewal`, `yearlyBillsFor` in `recurringBills.ts`; `src/pages/PotBills.tsx`, `SpendingMonth.tsx`, `billLabels.ts` |
 | Plan › Dates, “Bills by date” in ⌘K, All dates in Plan | 4 | `planDates`, `reminderFrom` in `recurringBills.ts`; `src/pages/PlanDates.tsx`, `PlanPage.tsx`, `PlanToolbar.tsx`, `src/state/planGroups.ts`, `commands.ts` |
-| Renewal reminders on Home, bills in Coming up, the Renewal sheet | 5 | `renewalsInView`, `answerRenewal`, `billsAhead` in `recurringBills.ts`; `document.bills`; `homeInbox.ts`; `src/pages/RenewalSheet.tsx`, `Home.tsx` |
+| Renewal reminders on Home, bills in Coming up, the Renewal sheet | 5 | `renewalsInView`, `answerRenewal`, `billsAhead` in `recurringBills.ts`; `document.bills`; `householdState.ts`, `comingUp.ts`; `src/pages/RenewalSheet.tsx`, `Home.tsx` |
 
 ## The contract
 
@@ -20,7 +20,7 @@ Related: [card tracker rules](card-tracker-rules.md) (Spent, Left, pace, pot bal
 2. **Paid by** is **Direct debit** or **Card** (B1). Card asks which card: each card North tracks (Amex), or **Another card**, which covers a Monzo virtual or debit card (B2).
 3. **Assumed or seen** (B3). A direct debit, or a payment on another card, is assumed paid on its day at the planned amount. A bill on a tracked card is never assumed: its charge comes in through Bring in and Sort, and its date is only for Due and reminders.
 4. **Dates** (B4). A monthly bill has a day: 1st–28th, or **Last day**. A yearly bill has a day and a month, and that date is its **renewal date**. There are no 29th–31st days, and weekends and bank holidays are ignored.
-5. **Renewal reminders** (B6) default to **4 weeks** before, set per item: 2, 4, 6 or 8 weeks, or off. They show on Home's To do (§ Renewals).
+5. **Renewal reminders** (B6) default to **4 weeks** before, set per item: 2, 4, 6 or 8 weeks, or off. They show on Home's status as tasks (§ Renewals).
 6. **Bills to an account** are listed by date but add nothing to Spending figures or balances (P2).
 7. **Yearly bills need a pot that carries over** (P3). The editor warns when the pot doesn't; saving is still allowed.
 8. **Left keeps its meaning** (P1): Planned − Spent − Taken. Due is shown as a part of it: “£256.54 left · £172.00 of it due”.
@@ -96,12 +96,12 @@ A third grouping on Plan's switch, **Category | Destination | Dates**, remembere
 ## Renewals
 
 **When Home asks.** Each yearly bill in this month's plan with its reminder on (`renewalsInView`):
-- From its reminder (2, 4, 6 or 8 weeks before the renewal) until the renewal day, To do shows **“Breakdown cover renews 6 Dec”**, meta “In 3 weeks · £1,395.60 a year · Card · Amex”. The time reads “In 5 days”, “Tomorrow” or “Today” as it nears.
-- If the day passes unanswered, the row stays for **4 weeks** (`RENEWAL_LATE_DAYS`) as **“Breakdown cover renewed 6 Dec”**, in amber, “4 days ago”. After that North stops asking, so a bill given a date long after its renewal doesn't ask about last year.
+- From its reminder (2, 4, 6 or 8 weeks before the renewal) until the renewal day, Home has the task **“Has Breakdown cover's price changed?”**, meta “Renews 6 Dec · £1,395.60 a year · Card · Amex” (audit 9). It's due on the renewal day, so it joins the status within 7 days of it and is Next before that (“Next: check Breakdown cover's price by Sun 6 Dec”).
+- If the day passes unanswered, the task stays for **4 weeks** (`RENEWAL_LATE_DAYS`), overdue, with “Renewed 6 Dec” in its meta. After that North stops asking, so a bill given a date long after its renewal doesn't ask about last year.
 - A reminder set to Don't remind me never asks.
-- The task is keyed `renewal:<item>:<date>` and sits after the card tasks, by its date.
+- The task is keyed `renewal:<item>:<date>`, owned by Either of you, and ranks by its due date (Home's rank, product-design-spec).
 
-**Answering.** The row has **Same price** under it, and opens the **Renewal sheet** (board 2):
+**Answering.** The task's action is **Same price** (answered in place, with Undo), and **New price** opens the **Renewal sheet** (board 2):
 - The sheet's title is “Breakdown cover renews” (or “renewed”), with “6 December 2026 · Card · Amex · Bills” under it.
 - **Planned now**: “£1,395.60 a year · £116.30 a month”.
 - **New price** (the yearly price, filled with the planned one) and **Next renewal** (a day and month, filled with its current date), with the date that gives under it: “6 December 2027”.
@@ -119,9 +119,9 @@ A third grouping on Plan's switch, **Category | Destination | Dates**, remembere
 - Save new price also edits the item **from the renewal's month**, by snapshot rules (until the plan's next change, as the scope line says): the yearly price, the monthly set-aside (price ÷ 12) and the renewal day and month. The renewal's own month then counts the new price as paid.
 - Once answered, the row moves to Done as “Breakdown cover price checked”, which reopens the sheet.
 
-## Home › Coming up
+## Home › Coming up (its own sheet from the header since audit 9)
 
-Recurring bills in the next **7 days** (`billsAhead`, `BILLS_AHEAD_DAYS`), today included and across a month end, join Coming up: “Electricity · £66.39”, meta “Direct debit · Bills”. Bills to an account show too. A pot's bill opens that pot's page for the bill's month. A yearly bill whose renewal is asking on To do isn't repeated here.
+Recurring bills in the next **7 days** (`billsAhead`, `BILLS_AHEAD_DAYS`), today included and across a month end, join Coming up: “Electricity · £66.39”, meta “Direct debit · Bills”. Bills to an account show too. A pot's bill opens that pot's page for the bill's month. A yearly bill whose renewal Home is asking about isn't repeated here.
 
 ## Pot balances
 

@@ -4,9 +4,8 @@ import { billSum, homeBill, potCard, type BillSum } from './billSum'
 import { monthSpending, type DestinationSpending } from './cardSpending'
 import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
-import { addDays, cardTracker, closeDateFor, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, shiftMonth, statementKey } from './cardTracker'
+import { addDays, bufferSource, cardTracker, closeDateFor, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, sameDestination, shiftMonth, statementKey, type WaitingOn } from './cardTracker'
 import { frontsOwed } from './fronts'
-import type { HomeTarget } from './homeInbox'
 import { closeMonthPlan, LATE_POSTING_DAYS, moneyArrivesDates, monthPaydayPlans } from './monthStages'
 import { monthStartWindows, potsMatched } from './monthStart'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
@@ -29,6 +28,21 @@ import { formatMonth } from '../formatting/month'
  * `paydayPlans`, `closeMonthPlan`, `planCheckState`, `renewalsInView`…). It never recomputes stage, settle, pace or
  * payday rules. Home, the nav badge and the Bring in result read it.
  */
+
+/** Where a task or row opens. Home opens the Renewal sheet and the go-through itself; the app opens the rest. */
+export type HomeTarget =
+  | { view: 'plan'; reviewPersonId?: string; editItemId?: string; month?: string; whatsChanged?: boolean }
+  /** `summary`: Month at a closed month with its summary open (Spending's "How November went ›"). */
+  | { view: 'month'; month: string; potId?: string; close?: boolean; checkBalances?: boolean; summary?: boolean }
+  | { view: 'spending'; section: 'sort' | 'statements'; statementKey?: string; bringIn?: boolean }
+  | { view: 'settings'; section: 'accounts' | 'income' }
+  /** Home's own Renewal sheet for a yearly bill's renewal on `date`. */
+  | { view: 'renewal'; itemId: string; date: string }
+  /** Go through them (W12), over Home: one waiting group's rows. */
+  | { view: 'go-through'; on: WaitingOn }
+
+/** Where Home sends a task it doesn't open itself (it opens the Renewal sheet and the go-through). */
+export type AppHomeTarget = Exclude<HomeTarget, { view: 'renewal' } | { view: 'go-through' }>
 
 export type Owner = { kind: 'person'; personId: string } | { kind: 'either' }
 export type TaskKind = 'plan' | 'review' | 'bring-in' | 'questions' | 'discuss' | 'final-export' | 'pay-bill' | 'pay-back'
@@ -241,7 +255,9 @@ export function householdState(document: BudgetDocument, today: string = localDa
   }
   if (card) for (const owed of frontsOwed(document, today)) if (owed.front.cardId === card.id && owed.toMove.length) {
     const billName = `${monthName(owed.front.statementKey.slice(-10, -3))} bill`
-    add({ key: `pay-back:${owed.front.statementKey}`, kind: 'pay-back', owner: EITHER, title: 'Pay the buffer back', action: 'Pay it back', meta: `${pounds(owed.toMovePence)} · for the ${billName}`, target: { view: 'spending', section: 'sort' } })
+    // The buffer covered them at Pay, unless the bill chose another pot to cover them from: that's who gets paid back.
+    const source = sameDestination(owed.front.source, bufferSource(card)) ? 'the buffer' : shortName(owed.front.source)
+    add({ key: `pay-back:${owed.front.statementKey}`, kind: 'pay-back', owner: EITHER, title: `Pay ${source} back`, action: 'Pay it back', meta: `${pounds(owed.toMovePence)} · for the ${billName}`, target: { view: 'spending', section: 'sort' } })
   }
   if (card?.setAside && gap?.gapPence) {
     add({ key: `gap:${card.id}`, kind: 'amex-gap', owner: EITHER, action: 'Open',
@@ -408,7 +424,8 @@ function reviewTask(flow: ReviewFlow, document: BudgetDocument, today: string, a
   const work = flow.steps.some(step => step.id !== 'bring-in' && step.id !== 'waiting' && step.state !== 'done')
   if (!work) return undefined
   const base = { key: 'review', kind: 'review' as const, owner: EITHER, target: { view: 'spending' as const, section: 'sort' as const } }
-  const landing = flow.landing
+  // Bring in is its own task, and Waiting is the questions: land on the first step with work after them.
+  const landing = flow.steps.find(step => step.id !== 'bring-in' && step.id !== 'waiting' && step.state !== 'done')?.id
   if (landing === 'refunds') {
     const count = flow.refunds.toCheck.length + flow.refunds.toCancel.length + flow.refunds.toSort.length
     return { ...base, title: `Check ${plural(count, 'refund')}`, action: 'Review', meta: [flow.refunds.toSort.length + flow.refunds.toCancel.length ? `${flow.refunds.toSort.length + flow.refunds.toCancel.length} to sort` : '', flow.refunds.toCheck.length ? `${flow.refunds.toCheck.length} to check` : ''].filter(Boolean).join(', ') }

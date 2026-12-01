@@ -3,7 +3,6 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import { useToast } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate, shiftMonth } from '../domain/cardTracker'
-import type { StartFrom } from '../domain/homeInbox'
 import { resolveBudget, updateBudgetAtMonth, type BudgetItem } from '../domain/monthlyBudget'
 import { checkPlan, planChanges, planCheckState, undoCheckPlan, type PlanChange } from '../domain/planChanges'
 import { answerRenewal, monthBills, planRenewals, undoRenewalAnswer } from '../domain/recurringBills'
@@ -26,13 +25,11 @@ type Props = {
   month: string
   labels: PlanItemLabels
   today?: string
-  /** Opened from Start <Month>: Looks right goes on to Payday, and Not now goes back. */
-  from?: StartFrom | null
+  /** Opened from a Home task (audit 9): Looks right then goes back to Home, so the status shows the next task, and Not now goes back. */
+  fromHome?: boolean
   onEdit: (item: BudgetItem) => void
   onAdd: () => void
   onEditIncome: () => void
-  /** Looks right from the card: on to Month › Payday. */
-  onNext?: () => void
   onBack?: () => void
 }
 
@@ -40,7 +37,7 @@ type Props = {
  * Plan's What's changed (audit 8, D6, board 2): the month against the month before, the renewals and the bills in its
  * first week, a prompt for anything new, and **Looks right**, which stores `planChecks[month]` (MP1).
  */
-export function WhatsChanged({ document, setDocument, month, labels, today = localDate(), from, onEdit, onAdd, onEditIncome, onNext, onBack }: Props) {
+export function WhatsChanged({ document, setDocument, month, labels, today = localDate(), fromHome = false, onEdit, onAdd, onEditIncome, onBack }: Props) {
   const previous = shiftMonth(month, -1)
   const changes = planChanges(document, previous, month)
   const check = planCheckState(document, month)
@@ -79,7 +76,7 @@ export function WhatsChanged({ document, setDocument, month, labels, today = loc
     setDocument(current => checkPlan(current, month, new Date()))
     const same = answered.length === 1 ? ` · ${answered[0]!.name}: same price` : answered.length ? ` · ${answered.length} renewals: same price` : ''
     showToast(`${monthName(month)}’s plan checked${same}`, { label: 'Undo', onClick: () => setDocument(undo) })
-    if (from) onNext?.()
+    if (fromHome) onBack?.()
   }
   const samePrice = (itemId: string, date: string, itemName: string) => {
     setDocument(current => answerRenewal(current, itemId, date))
@@ -155,8 +152,8 @@ export function WhatsChanged({ document, setDocument, month, labels, today = loc
 
     <footer className="changed-foot">
       <span>{check.state === 'checked' ? `Looks right · checked ${dayDate(localDate(new Date(check.at!)))}. Change the plan and this asks again.` : check.state === 'changed' ? `Changed since you checked on ${dayDate(localDate(new Date(check.at!)))}.` : `Looks right is saved for ${monthName(month)}. Change the plan after and Home asks again.`}</span>
-      {from && onBack && <button type="button" className="text-button" onClick={onBack}>Not now</button>}
-      {check.state !== 'checked' || from ? <button type="button" className="primary-button" onClick={check.state === 'checked' ? onNext : looksRight}>{check.state === 'checked' ? 'Next: payday' : from ? 'Looks right · next: payday' : 'Looks right'}</button> : null}
+      {fromHome && onBack && check.state !== 'checked' && <button type="button" className="text-button" onClick={onBack}>Not now</button>}
+      {check.state !== 'checked' && <button type="button" className="primary-button" onClick={looksRight}>Looks right</button>}
     </footer>
     {toast}
     {renewal && <RenewalSheet document={document} setDocument={setDocument} itemId={renewal.itemId} date={renewal.date} today={today} onClose={() => setRenewal(undefined)}

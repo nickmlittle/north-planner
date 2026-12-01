@@ -7,7 +7,7 @@ import { monthSpending } from './cardSpending'
 import { settleWithoutFinal, statementSummary } from './cardStatements'
 import { cardTracker, emptyCardTracker, WAITING_NOTE_MAX, type CardTransaction, type WaitingMark } from './cardTracker'
 import { linkRefund } from './expectingBack'
-import { homeInbox } from './homeInbox'
+import { householdState } from './householdState'
 import { closeMonth, closeMonthPlan } from './monthStages'
 import type { BudgetDestination } from './monthlyBudget'
 import { recordMove, toMove } from './setAside'
@@ -217,10 +217,10 @@ describe('Close and settle up (W10, W11, WP3)', () => {
     expect(closeMonthPlan(closeMonth(sorted, '2026-11', '2026-12-05', later), '2026-11', '2026-12-05')!.changedSinceClosed).toEqual([])
   })
 
-  it('Home says November is all sorted only when nothing is waiting', () => {
-    const done = (document: BudgetDocument) => homeInbox(document, { month: '2026-12', today: '2026-12-04' }).done.some(item => item.title === 'All November transactions sorted')
-    expect(done(allSorted())).toBe(true)
-    expect(done(markWaiting(restoreSort(allSorted(), 'pizza', undefined), 'pizza', discuss, '', now))).toBe(false)
+  it('Home’s Close November says what’s still waiting will count once sorted (audit 8, D4)', () => {
+    const close = (document: BudgetDocument) => householdState(document, '2026-12-04').tasks.find(task => task.kind === 'close' && task.key === 'close:2026-11')
+    expect(close(allSorted())?.meta).not.toMatch(/waiting/)
+    expect(close(markWaiting(restoreSort(allSorted(), 'pizza', undefined), 'pizza', discuss, '', now))?.meta).toMatch(/1 waiting will count once sorted/)
   })
 
   it('a bill paid from the Amex pot is ready to settle with rows waiting: the buffer covers them (W11)', () => {

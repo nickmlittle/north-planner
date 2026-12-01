@@ -1,7 +1,6 @@
 import { ChevronRight, CircleAlert, CircleCheck } from 'lucide-react'
 import { useMobilePresentation } from '../components/ui'
-import type { HomeTarget } from '../domain/homeInbox'
-import type { HomeRow, HouseholdState } from '../domain/householdState'
+import type { HomeRow, HomeTarget, HouseholdState } from '../domain/householdState'
 import './HomeRows.css'
 
 const STATE_WORDS: Record<HomeRow['state'], string> = { ok: 'Done', warn: 'Needs doing', wait: 'Under way' }

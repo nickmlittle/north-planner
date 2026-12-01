@@ -6,7 +6,8 @@ import { AmexImportError, importAmexExport, readAmexExport, type ImportResult } 
 import { importChanges, type BroughtIn } from '../domain/bringIn'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate, monthOf, saveCard, type CardAccount } from '../domain/cardTracker'
-import { homeInbox } from '../domain/homeInbox'
+import { nowMonth } from '../domain/householdState'
+import { verdict as monthVerdict } from '../domain/verdict'
 import { BroughtInLines } from './BroughtInLines'
 import { destinationNamer, ordinal, shortDate } from './cardLabels'
 import { plural, pounds } from './spendingFormat'
@@ -57,7 +58,8 @@ export function BringInSheet({ document, setDocument, onClose, onSort, now = () 
       setDocument(current => importAmexExport(current, card.id, parsed, file.name, at).document)
       // What it did to the month, worked out on the document with the import in it.
       const today = localDate(at)
-      const verdict = homeInbox(brought, { month: monthOf(today), today, nameDestination: destinationNamer(brought) }).verdict
+      // Home turned early (the next month funded): the line names the month it's about, which is still this one.
+      const verdict = monthVerdict(brought, monthOf(today), today, destinationNamer(brought), nowMonth(brought, today) !== monthOf(today))
       setState({ kind: 'done', fileName: file.name, result, changes: importChanges(brought, at.toISOString(), today), ...verdict ? { verdict } : {} })
     } catch (error) {
       setState({ kind: 'error', message: error instanceof AmexImportError ? error.message : 'North couldn’t read that file. Download the Excel version of your transactions and try again.' })
