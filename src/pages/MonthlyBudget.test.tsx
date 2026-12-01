@@ -6,7 +6,7 @@ import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument
 import { MonthlyBudget } from './MonthlyBudget'
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
-afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();window.sessionStorage.clear();window.localStorage.clear()})
+afterEach(()=>{cleanup();vi.useRealTimers();vi.restoreAllMocks();vi.unstubAllGlobals();window.sessionStorage.clear();window.localStorage.clear()})
 
 /** Phones keep Owner and Category in the Filter sheet: open it, choose, close. */
 function filterBy(label: 'Owner' | 'Category', value: string) {
@@ -176,7 +176,7 @@ it('confirms removal from the selected budget month and returns focus to the row
   fireEvent.click(within(screen.getByRole('dialog',{name:'Remove Apple TV?'})).getByRole('button',{name:'Remove item'}))
   expect(screen.queryByText('Apple TV')).not.toBeInTheDocument()
 })
-it('shows explicit budget and income change markers in the month picker',()=>{render(<Harness/>);addItem('Bill');fireEvent.click(screen.getByRole('button',{name:'November 2026'}));const picker=screen.getByRole('dialog',{name:'Choose budget month'});expect(picker).toBeVisible();const current=within(picker).getByRole('button',{current:true});expect(current).toHaveAccessibleName(/^November 2026/);expect(current).toHaveClass('is-selected');expect(within(picker).getByRole('button',{name:/November 2026.*budget updated/})).toBe(current);fireEvent.keyDown(picker,{key:'Escape'});expect(screen.queryByRole('dialog',{name:'Choose budget month'})).not.toBeInTheDocument()})
+it('shows explicit budget and income change markers in the month picker',()=>{vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date('2026-11-15T12:00:00Z'));render(<Harness/>);addItem('Bill');fireEvent.click(screen.getByRole('button',{name:'November 2026'}));const picker=screen.getByRole('dialog',{name:'Choose budget month'});expect(picker).toBeVisible();const current=within(picker).getByRole('button',{current:true});expect(current).toHaveAccessibleName(/^November 2026/);expect(current).toHaveClass('is-selected');expect(within(picker).getByRole('button',{name:/November 2026.*budget updated/})).toBe(current);fireEvent.keyDown(picker,{key:'Escape'});expect(screen.queryByRole('dialog',{name:'Choose budget month'})).not.toBeInTheDocument()})
 it('saves a quick amount only after explicit confirmation',()=>{render(<Harness/>);addItem('Phone', '10', '', 'proportional');fireEvent.click(screen.getByRole('button',{name:'Edit amount for Phone'}));let form=screen.getByRole('form',{name:'Quick edit amount for Phone'}),input=screen.getByRole('textbox',{name:'Monthly amount for Phone'});expect(input).toHaveValue('10.00');fireEvent.change(input,{target:{value:'15'}});
   // Moving to Save keeps the edit; leaving the row without Enter cancels it.
   fireEvent.blur(input,{relatedTarget:within(form).getByRole('button',{name:'Save'})});expect(screen.queryByRole('button',{name:'Edit amount for Phone'})).not.toBeInTheDocument()

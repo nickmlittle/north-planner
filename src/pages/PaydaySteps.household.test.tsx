@@ -10,7 +10,7 @@ import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocum
 import { MonthlyBudget } from './MonthlyBudget'
 const writeText = vi.fn(async (text: string) => { void text })
 beforeEach(() => { writeText.mockClear(); Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true }) })
-afterEach(() => { cleanup(); window.localStorage.clear(); window.sessionStorage.clear() })
+afterEach(() => { cleanup(); vi.useRealTimers(); window.localStorage.clear(); window.sessionStorage.clear() })
 
 /** Audit 4's household: pay lands in each person's own account, and Dining out has a joint Going out pot. */
 function household() {
@@ -118,6 +118,9 @@ it('skips a waiting step when it copies the next, and a tick unlocks the step th
 })
 
 it('shows where the money went once every step is ticked', () => {
+  // Before December starts, so Payday stays open once it's all ticked (a started month folds it to one line).
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-28T12:00:00Z'))
   render(<Harness initial={household()} month="2026-12"/>)
   expect(screen.queryByRole('region', { name: 'Where December’s money went' })).not.toBeInTheDocument()
   for (let tries = 0; tries < 12; tries++) fireEvent.click(screen.getAllByRole('button', { name: / done$/, pressed: false })[0]!)
