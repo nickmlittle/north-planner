@@ -43,7 +43,8 @@ export type StartFrom = { month: string; line: number; of: number }
 /** Where a row opens. */
 export type HomeTarget =
   | { view: 'plan'; reviewPersonId?: string; editItemId?: string; month?: string; start?: StartFrom; whatsChanged?: boolean }
-  | { view: 'month'; month: string; potId?: string; close?: boolean; checkBalances?: boolean; start?: StartFrom }
+  /** `summary`: Month at a closed month with its summary open (Home's "How November went ›"). */
+  | { view: 'month'; month: string; potId?: string; close?: boolean; checkBalances?: boolean; summary?: boolean; start?: StartFrom }
   | { view: 'spending'; section: 'sort' | 'statements'; statementKey?: string; bringIn?: boolean }
   | { view: 'settings'; section: 'accounts' | 'income'; start?: StartFrom }
   /** Home's own Renewal sheet for a yearly bill's renewal on `date`. */

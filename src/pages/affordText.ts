@@ -1,6 +1,6 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { type AffordAnswer } from '../domain/afford'
-import { cardTracker, monthOf } from '../domain/cardTracker'
+import { monthOf } from '../domain/cardTracker'
 import { monthSpending } from '../domain/cardSpending'
 import { potKind } from '../domain/potKinds'
 import { formatGBPWhole } from '../formatting/money'
@@ -53,5 +53,3 @@ export function askable(document: BudgetDocument, today: string) {
     .sort((a, b) => (a.kind === 'tracked' ? 0 : 1) - (b.kind === 'tracked' ? 0 : 1) || a.name.localeCompare(b.name, 'en-GB'))
 }
 
-/** Whether Home should offer "Can we afford…": there's something to ask about, and the card is set up for a month. */
-export const canAskAfford = (document: BudgetDocument, today: string) => cardTracker(document).cards.length > 0 && askable(document, today).length > 0

@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { checkBuffer } from '../domain/buffer'
+import { AffordSheet } from './AffordSheet'
 import { Home } from './Home'
 import { MonthPage } from './MonthPage'
 
@@ -15,13 +16,13 @@ afterEach(cleanup)
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const joint = { kind: 'account' as const, accountId: 'joint' }
 const answer = () => window.document.getElementById('pot-try-answer')!.textContent
-const home = (document: BudgetDocument, today = '2026-11-11') => render(<Home document={document} setDocument={vi.fn()} month="2026-11" today={today} onOpen={vi.fn()}/>)
+/** Can we afford… lives on the pot page (audit 9: Home's button is gone); the sheet itself still asks which pot. */
+const sheet = (document: BudgetDocument, today = '2026-11-11') => render(<AffordSheet document={document} today={today} onClose={vi.fn()}/>)
 
-it('Home opens Can we afford… with a pot and an amount, and answers without saving', () => {
+it('Can we afford… asks for a pot and an amount, and answers without saving', () => {
   const document = seed()
   const before = JSON.stringify(document)
-  home(document)
-  fireEvent.click(screen.getByRole('button', { name: 'Can we afford…' }))
+  sheet(document)
   const dialog = screen.getByRole('dialog', { name: 'Can we afford…' })
   const pots = within(dialog).getByLabelText('Which pot')
   expect([...(pots as HTMLSelectElement).options].map(option => option.text)).toContain('Groceries')
@@ -33,8 +34,7 @@ it('Home opens Can we afford… with a pot and an amount, and answers without sa
 
 it('says the buffer covers an over pot, with its balance and when it was checked', () => {
   const document = checkBuffer(seed(), joint, 50000, new Date('2026-11-09T10:00:00Z'))
-  home(document)
-  fireEvent.click(screen.getByRole('button', { name: 'Can we afford…' }))
+  sheet(document)
   fireEvent.change(screen.getByLabelText('Which pot'), { target: { value: 'groceries' } })
   fireEvent.change(screen.getByLabelText('Before you spend it'), { target: { value: '300' } })
   expect(answer()).toMatch(/^£[\d,.]+ over\..+, the buffer, covers it when November closes \(£500\.00, checked Mon 9 Nov/)
@@ -42,8 +42,7 @@ it('says the buffer covers an over pot, with its balance and when it was checked
 
 it('says how short the buffer is when it can’t cover it', () => {
   const document = checkBuffer(seed(), joint, 1000, new Date('2026-11-09T10:00:00Z'))
-  home(document)
-  fireEvent.click(screen.getByRole('button', { name: 'Can we afford…' }))
+  sheet(document)
   fireEvent.change(screen.getByLabelText('Which pot'), { target: { value: 'groceries' } })
   fireEvent.change(screen.getByLabelText('Before you spend it'), { target: { value: '300' } })
   expect(answer()).toMatch(/the buffer, is £[\d,.]+ short of covering it \(£10\.00, checked Mon 9 Nov\)/)
@@ -51,15 +50,14 @@ it('says how short the buffer is when it can’t cover it', () => {
 
 it('names the month on an overlap day, once the next month’s pay has landed', () => {
   const document = seed()
-  home(document, '2026-11-28')
-  fireEvent.click(screen.getByRole('button', { name: 'Can we afford…' }))
+  sheet(document, '2026-11-28')
   fireEvent.change(screen.getByLabelText('Which pot'), { target: { value: 'groceries' } })
   fireEvent.change(screen.getByLabelText('Before you spend it'), { target: { value: '5' } })
   expect(answer()).toMatch(/This counts in November\. December’s Groceries \(£[\d,.]+\) starts on Tue 1 Dec\.$/)
 })
 
-it('is not offered on Home for another month than this one', () => {
-  render(<Home document={seed()} setDocument={vi.fn()} month="2026-10" today="2026-11-11" onOpen={vi.fn()}/>)
+it('is no longer on Home: it stays on each pot’s page (audit 9)', () => {
+  render(<Home document={seed()} setDocument={vi.fn()} month="2026-11" today="2026-11-11" onOpen={vi.fn()}/>)
   expect(screen.queryByRole('button', { name: 'Can we afford…' })).not.toBeInTheDocument()
 })
 

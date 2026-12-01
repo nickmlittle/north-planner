@@ -75,7 +75,8 @@ export function MonthPage({ document, setDocument, month, onMonthChange, payday,
   const [notesOpen, setNotesOpen] = useState(false)
   // A finished payday folds after Pots; opening it keeps it open for this month.
   const [expandedMonth, setExpandedMonth] = useState<string | null>(null)
-  const [summaryFor, setSummaryFor] = useState<string | null>(null)
+  // Home's "How November went ›" opens Month with the closed month's summary open (history state northMonthSummary).
+  const [summaryFor, setSummaryFor] = useState<string | null>(() => window.history.state?.northMonthSummary ? month : null)
   const mobile = useMobilePresentation()
   // Opening a pot or Close <Month> starts at the top; coming back lands on the pots. The page scrolls the window on
   // phones and its own frame on desktop.
