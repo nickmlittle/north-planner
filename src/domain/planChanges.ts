@@ -2,6 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
 import { resolveBudget, resolveIncomeSources, type BudgetItem, type MonthlyBudget } from './monthlyBudget'
 import { sameDestination } from './cardTracker'
+import { planRenewals } from './recurringBills'
 
 /**
  * What changed in a month's plan since the month before (audit 8, D6, F3), and "Looks right" (MP1). Both months come from
@@ -130,9 +131,14 @@ export function planCheckState(document: Pick<BudgetDocument, 'budget' | 'planCh
   return { state: check.itemsHash === itemsHash(document.budget, month) ? 'checked' : 'changed', at: check.at }
 }
 
-/** "Looks right": store when, and what the month's items were. */
-export function checkPlan<T extends Pick<BudgetDocument, 'budget' | 'planChecks'>>(document: T, month: string, now: Date): T {
-  return { ...document, planChecks: { ...document.planChecks, [month]: { at: now.toISOString(), itemsHash: itemsHash(document.budget, month) } } }
+/**
+ * "Looks right": store when, and what the month's items were. It also answers each of the month's unanswered renewals
+ * as Same price (audit 9, D4), so a renewal is never asked again after the plan was checked.
+ */
+export function checkPlan<T extends Pick<BudgetDocument, 'budget' | 'planChecks' | 'bills'>>(document: T, month: string, now: Date): T {
+  const unanswered = planRenewals(document, month).filter(row => !row.answered)
+  const bills = unanswered.length ? { bills: { renewals: { ...document.bills?.renewals, ...Object.fromEntries(unanswered.map(row => [row.itemId, row.date])) } } } : {}
+  return { ...document, ...bills, planChecks: { ...document.planChecks, [month]: { at: now.toISOString(), itemsHash: itemsHash(document.budget, month) } } }
 }
 
 /** Undo "Looks right": the month's check as it was before (or none). */
@@ -143,6 +149,26 @@ export function restorePlanCheck<T extends Pick<BudgetDocument, 'planChecks'>>(d
   const next = { ...document, planChecks } as T & { planChecks?: PlanChecks }
   if (!Object.keys(planChecks).length) delete next.planChecks
   return next
+}
+
+/**
+ * Undo for "Looks right", from the document before it: puts back the month's check and the answers of the renewals it
+ * answered (each as it was, or none), and leaves everything else as it now is.
+ */
+export function undoCheckPlan<T extends Pick<BudgetDocument, 'budget' | 'planChecks' | 'bills'>>(before: T, month: string): (current: T) => T {
+  const check = before.planChecks?.[month]
+  const answered = planRenewals(before, month).filter(row => !row.answered).map(row => row.itemId)
+  return current => {
+    const restored = restorePlanCheck(current, month, check)
+    if (!answered.length || !current.bills) return restored
+    const renewals = { ...current.bills.renewals }
+    for (const itemId of answered) {
+      const was = before.bills?.renewals[itemId]
+      if (was) renewals[itemId] = was
+      else delete renewals[itemId]
+    }
+    return { ...restored, bills: { ...current.bills, renewals } }
+  }
 }
 
 export function validPlanChecks(value: unknown): value is PlanChecks {

@@ -19,6 +19,8 @@
 .changed-what{display:flex;flex-direction:column;gap:2px;min-width:0}
 .changed-what small{color:var(--text-muted);font-size:var(--text-sm)}
 .changed-amount{font-variant-numeric:tabular-nums;text-align:right}
+/* A tidy-up's "Was Groceries · Monzo Joint" is words, not a figure: let it take the room it needs on one line. */
+@media (min-width:768px){.changed-rows>li.is-tidy{grid-template-columns:110px minmax(0,1fr) minmax(200px,max-content) minmax(90px,auto)}}
 .changed-rows .text-button,.changed-actions,.changed-done{justify-self:end}
 .changed-actions{display:flex;gap:var(--space-2);align-items:center;white-space:nowrap}
 .changed-done{display:inline-flex;gap:var(--space-1);align-items:center;color:var(--text-muted);font-size:var(--text-sm)}
@@ -29,6 +31,9 @@
 .changed-foot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);padding-top:var(--space-4);border-top:1px solid var(--border)}
 .changed-foot>span{flex:1;min-width:220px;color:var(--text-muted);font-size:var(--text-sm)}
 @media (max-width:767px){
+  /* "What’s changed · 2" in full (the segmented label caps at 30vw), and 44px tap targets. */
+  .plan-view-switch .segmented-label{max-width:none}
+  .plan-view-switch .segmented-option{min-height:44px}
   .changed-rows>li{grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-3)}
   .changed-kind{grid-column:1/-1}
   .changed-amount{grid-column:1;text-align:left}

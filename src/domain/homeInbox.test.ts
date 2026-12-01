@@ -214,11 +214,23 @@ describe('homeInbox task kinds', () => {
     expect(result.todo.map(row => [row.title, row.target])).toEqual([['Plan November', { view: 'plan' }]])
   })
 
-  it('mentions next month’s budget only when it changes', () => {
+  it('mentions next month’s plan only when it changes, counted as What’s changed counts it', () => {
     const document = seed()
-    expect(inbox(document, '2026-11-20').comingUp.some(row => row.title.startsWith('December budget'))).toBe(false)
-    document.budget.snapshots['2026-12'] = { items: [...resolveBudget(document.budget, month).items, { ...resolveBudget(document.budget, month).items[0]!, id: 'new-item', name: 'Gym' }] }
-    expect(inbox(document, '2026-11-20').comingUp.find(row => row.title === 'December budget: new items')).toMatchObject({ date: '2026-12-01', meta: 'Gym' })
+    expect(inbox(document, '2026-11-20').comingUp.some(row => row.title.startsWith('December plan'))).toBe(false)
+    const items = resolveBudget(document.budget, month).items
+    document.budget.snapshots['2026-12'] = { items: [...items, { ...items[0]!, id: 'new-item', name: 'Gym' }] }
+    expect(inbox(document, '2026-11-20').comingUp.find(row => row.key === 'budget:2026-12')).toMatchObject({ title: 'December plan: 1 change', date: '2026-12-01', meta: 'Gym' })
+  })
+
+  it('doesn’t count an item added again (same name and pot, a new id) as a change (audit 9, §2.7)', () => {
+    const document = seed()
+    const items = resolveBudget(document.budget, month).items
+    // December replaces the first item with a copy under a new id, and nothing else changes.
+    document.budget.snapshots['2026-12'] = { items: [{ ...items[0]!, id: 'replaced-item' }, ...items.slice(1)] }
+    expect(inbox(document, '2026-11-20').comingUp.some(row => row.key === 'budget:2026-12')).toBe(false)
+    // At a new price it's one change, not a new item and a gone one.
+    document.budget.snapshots['2026-12'] = { items: [{ ...items[0]!, id: 'replaced-item', amountPence: items[0]!.amountPence + 500, entryAmountPence: items[0]!.entryAmountPence + 500 }, ...items.slice(1)] }
+    expect(inbox(document, '2026-11-20').comingUp.find(row => row.key === 'budget:2026-12')).toMatchObject({ title: 'December plan: 1 change', meta: items[0]!.name })
   })
 })
 

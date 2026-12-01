@@ -11,6 +11,7 @@ import { closeMonthPlan, homeMonths, moneyArrivesDates, type HomeMonth, type Hom
 import { HOUSEHOLD, orderTransferAccounts, paydayPlans } from './personTransfers'
 import { landedText, paydayArrivals } from './paydayCard'
 import { monthStart, type MonthStart } from './monthStart'
+import { planChanges } from './planChanges'
 import { potBalance } from './potBalances'
 import { potPhrase } from './setAside'
 import { frontsOwed } from './fronts'
@@ -429,11 +430,12 @@ export function homeInbox(document: BudgetDocument, { month, today = localDate()
       comingUp.push({ key: `pay:${source.personId}:${forMonth}`, date, title: `${name(source.personId)}’s pay arrives`, meta: `${monthName(forMonth)}’s money`, target: { view: 'month', month: forMonth } })
     }
   }
-  const nextBudget = resolveBudget(document.budget, next)
-  if (nextBudget.hasExplicitBudget && within(firstDayOf(next))) {
-    const before = current.items
-    const added = nextBudget.items.filter(item => !before.some(old => old.id === item.id))
-    comingUp.push({ key: `budget:${next}`, date: firstDayOf(next), title: `${monthName(next)} budget: ${added.length ? 'new items' : 'changes'}`, meta: added.length ? [...added.slice(0, 3).map(item => item.name), ...added.length > 3 ? [`${added.length - 3} more`] : []].join(', ') : 'Changes apply from this month', target: { view: 'plan', month: next, whatsChanged: true } })
+  // Next month's plan, counted as What's changed counts it (audit 9, §2.7): replaced items pair up and tidy-ups fold away.
+  if (resolveBudget(document.budget, next).hasExplicitBudget && within(firstDayOf(next))) {
+    const changes = planChanges(document, shiftMonth(next, -1), next)
+    const names = [...changes.items.map(change => change.item.name), ...changes.income.map(row => `${name(row.personId)}’s ${row.name}`)]
+    if (names.length) comingUp.push({ key: `budget:${next}`, date: firstDayOf(next), title: `${monthName(next)} plan: ${plural(names.length, 'change')}`,
+      meta: [...names.slice(0, 3), ...names.length > 3 ? [`${names.length - 3} more`] : []].join(', '), target: { view: 'plan', month: next, whatsChanged: true } })
   }
   // Bills in the next 7 days, less a renewal already asking on To do.
   const asking = new Set(renewals.filter(row => !row.answered).map(row => `${row.item.id}:${row.date}`))

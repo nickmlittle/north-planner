@@ -145,17 +145,10 @@ it('starts a first run with Plan November and no claim that the plan fits', () =
   expect(onOpen).toHaveBeenCalledWith({ view: 'plan' })
 })
 
-it('says once where Transfers and Household went, until dismissed on this device', () => {
+it('no longer shows the one-time “Transfers is now Payday” note (audit 9)', () => {
   window.localStorage.removeItem('north.whatMoved')
-  const { unmount } = render(<Home document={household()} setDocument={vi.fn()} month={month} today="2026-11-11" onOpen={vi.fn()}/>)
-  const note = screen.getByRole('note')
-  expect(note).toHaveTextContent('Transfers is now Payday, on Month. Household is in Settings.')
-  fireEvent.click(within(note).getByRole('button', { name: 'Dismiss' }))
-  expect(screen.queryByRole('note')).toBeNull()
-  unmount()
   render(<Home document={household()} setDocument={vi.fn()} month={month} today="2026-11-11" onOpen={vi.fn()}/>)
-  expect(screen.queryByRole('note')).toBeNull()
-  window.localStorage.removeItem('north.whatMoved')
+  expect(document.body).not.toHaveTextContent('Transfers is now Payday')
 })
 
 /** Home with a live document, so answering a renewal shows on screen. */

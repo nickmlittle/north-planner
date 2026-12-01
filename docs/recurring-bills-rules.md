@@ -111,6 +111,8 @@ A third grouping on Plan's switch, **Category | Destination | Dates**, remembere
 - **Same price** and **Save new price** close the sheet with a toast and **Undo**: “Breakdown cover: same price”, “Home insurance saved from January”.
 - An item split by fixed amounts can't be repriced here: the sheet says “… is split by fixed amounts, so change its price in the item editor.” and offers only Same price.
 
+**Looks right answers them too** (audit 9, D4). Looks right on a month’s plan (What’s changed) answers each of that month’s unanswered renewals as Same price (`checkPlan`, through `planRenewals`), so Home never asks again about a renewal the plan check already covered. Its Undo (`undoCheckPlan`) puts each answer back as it was, with the check.
+
 **What an answer saves** (`answerRenewal`):
 - `document.bills.renewals[itemId]` = the renewal's date. It's optional on the document, like `card`, so older documents load unchanged.
 - One answer covers its year: a renewal within six months of the answered date counts as answered, so moving the date while answering doesn't ask again.

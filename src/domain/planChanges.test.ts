@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { checkPlan, itemsHash, planChanges, planCheckState, restorePlanCheck } from './planChanges'
+import { checkPlan, itemsHash, planChanges, planCheckState, restorePlanCheck, undoCheckPlan } from './planChanges'
+import { planRenewals } from './recurringBills'
 import type { BudgetItem } from './monthlyBudget'
 
 const pot = (potId: string) => ({ kind: 'pot' as const, potId })
@@ -99,6 +100,25 @@ describe('Looks right (MP1)', () => {
     const edited = { ...checked, budget: { ...checked.budget, snapshots: { ...checked.budget.snapshots, '2026-12': { items: [item('energy', 15100)] } } } }
     expect(planCheckState(edited, '2026-12').state).toBe('changed')
     expect(restorePlanCheck(checked, '2026-12', undefined)).not.toHaveProperty('planChecks')
+  })
+
+  it('answers the month’s unanswered renewals as Same price, and Undo puts both back (audit 9, D4)', () => {
+    const document = household()
+    const yearly = (id: string, name: string, month: number, day: number) => item(id, 10000, { name, entryAmountPence: 120000, frequency: 'annually', bill: { day, month, paidBy: 'direct-debit' } })
+    document.budget.snapshots['2026-11']!.items.push(yearly('breakdown', 'Breakdown cover', 12, 6), yearly('tv', 'TV licence', 12, 20), yearly('home', 'Home insurance', 1, 14))
+    // TV licence was answered already, at an earlier date; Home insurance renews in January, so December's check leaves it.
+    document.bills = { renewals: { tv: '2026-12-18' } }
+    expect(planRenewals(document, '2026-12').map(row => [row.name, row.answered])).toEqual([['Breakdown cover', false], ['TV licence', true]])
+    const checked = checkPlan(document, '2026-12', new Date('2026-11-30T09:00:00.000Z'))
+    expect(checked.bills).toEqual({ renewals: { tv: '2026-12-18', breakdown: '2026-12-06' } })
+    expect(planRenewals(checked, '2026-12').every(row => row.answered)).toBe(true)
+    // Undo, after something else changed: the check and Breakdown cover's answer go; TV licence's stays as it was.
+    const later = { ...checked, bills: { renewals: { ...checked.bills!.renewals, home: '2027-01-14' } } }
+    const undone = undoCheckPlan(document, '2026-12')(later)
+    expect(undone.planChecks).toBeUndefined()
+    expect(undone.bills).toEqual({ renewals: { tv: '2026-12-18', home: '2027-01-14' } })
+    // A month with no renewals leaves bills alone.
+    expect(checkPlan(household(), '2026-12', new Date('2026-11-30T09:00:00.000Z'))).not.toHaveProperty('bills')
   })
 
   it('is validated, and an older document without it still loads', () => {

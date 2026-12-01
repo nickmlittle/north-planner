@@ -1,14 +1,14 @@
 import type { BudgetDocument } from './budgetDocument'
 import { statementSummary } from './cardStatements'
 import { transactionsWaiting, type WaitingGroup } from './cardSorting'
-import { addDays, cardTracker, firstDayOf, lastDayOf, localDate, monthOf, shiftMonth, type PotCheck } from './cardTracker'
+import { addDays, cardTracker, lastDayOf, localDate, monthOf, shiftMonth, type PotCheck } from './cardTracker'
 import { closeMonthPlan, LATE_POSTING_DAYS, moneyArrivesDates, monthPaydayPlans, monthStage } from './monthStages'
 import { paydayArrivals, type Arrival } from './paydayCard'
 import { resolveBudget } from './monthlyBudget'
 import { HOUSEHOLD } from './personTransfers'
 import { planChanges, planCheckState, type PlanCheckState } from './planChanges'
 import { potBalance } from './potBalances'
-import { nextRenewal, renewalAnswered } from './recurringBills'
+import { planRenewals, type PlanRenewal } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
 import { setAsideCheck } from './setAsideCheck'
 import { householdProgress, paydaySteps, personProgress, waitingOn } from './transferTicks'
@@ -127,7 +127,7 @@ export type PlanLine = {
   /** Items added, changed or gone since the month before, and income that changed. */
   changes: number
   /** Yearly bills renewing in the month, and whether the price was checked. */
-  renewals: Array<{ itemId: string; name: string; date: string; answered: boolean }>
+  renewals: PlanRenewal[]
   /** Available − planned: + unassigned, − over. */
   balancePence: number
 }
@@ -214,13 +214,6 @@ function planLine(document: BudgetDocument, month: string): PlanLine {
 }
 
 /** Yearly bills in the month's plan that renew in the month (D6): "House insurance renews 20 Dec". */
-export function planRenewals(document: Pick<BudgetDocument, 'budget' | 'bills'>, month: string): PlanLine['renewals'] {
-  return resolveBudget(document.budget, month).items.flatMap(item => {
-    if (!item.bill || item.frequency !== 'annually' || item.bill.month === undefined) return []
-    const date = nextRenewal(item.bill, firstDayOf(month))
-    return monthOf(date) === month ? [{ itemId: item.id, name: item.name, date, answered: renewalAnswered(document.bills?.renewals[item.id], date) }] : []
-  }).sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, 'en-GB'))
-}
 
 function paydayLine(document: BudgetDocument, month: string, today: string) {
   const { plans, transfers } = monthPaydayPlans(document, month)

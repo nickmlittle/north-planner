@@ -28,7 +28,6 @@ import { GoThroughSheet } from './GoThroughSheet'
 import { MonthSummaryCard } from './MonthSummaryCard'
 import { RenewalSheet } from './RenewalSheet'
 import { StartMonthCard } from './StartMonthCard'
-import { WhatMoved } from './WhatMoved'
 import './Home.css'
 
 type Props = {
@@ -180,7 +179,6 @@ export function Home({ document, setDocument, month, onOpen: onOpenElsewhere, to
   return <div className="page-frame home-page">
     <PageHeader titleText="Home" titlePrefix="Home, " title={name}
       chip={<StatusChip tone="positive" dot>{inbox.stage}</StatusChip>} context={longDate(today)}/>
-    <WhatMoved/>
     {inbox.start && <StartMonthCard document={document} start={inbox.start.start} onOpen={onOpen}/>}
     {inbox.review && <ReviewRouteCard document={document} route={inbox.review} today={today} onContinue={() => onOpen({ view: 'spending', section: 'sort' })}/>}
     {inbox.summary && <MonthSummaryCard document={document} summary={inbox.summary} onSeen={() => setDocument(current => markSummarySeen(current, inbox.summary!.month, new Date()))} onOpenMonth={() => onOpen({ view: 'month', month: inbox.summary!.month })} onOpenPot={potId => onOpen({ view: 'month', month: inbox.summary!.month, potId })}/>}
