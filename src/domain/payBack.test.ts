@@ -5,7 +5,7 @@ import { setSettleTick, settleWithoutFinal, statementSummary } from './cardState
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import { bufferBalance, checkBuffer } from './buffer'
 import { frontsOwed, setFrontSource } from './fronts'
-import { homeInbox } from './homeInbox'
+import { householdState } from './householdState'
 import type { BudgetDestination } from './monthlyBudget'
 import { checkPotBalance, potBalance, setAsideStatements } from './potBalances'
 import { moveSteps, moveTotal, recordMove, toMove, undoMove } from './setAside'
@@ -160,17 +160,17 @@ describe('balances after paying back', () => {
 })
 
 describe('Home', () => {
-  const todo = (document: BudgetDocument) => homeInbox(document, { month: '2026-12', today: '2026-12-20', nameDestination: () => 'Pot' }).todo
-  it('Set aside leaves the pay-back out, and Pay the buffer back follows it', () => {
-    const rows = todo(sortZara(paid())).filter(row => row.kind === 'set-aside' || row.kind === 'pay-back')
-    expect(rows.map(row => [row.title, row.meta, row.trailing])).toEqual([
-      ['Set aside in the Amex pot', '1 transaction sorted since the last move', '£45.10'],
-      ['Pay the buffer back', 'For the November bill · 1 transaction sorted · £30.00 still owed for 1 waiting', '£50.00'],
+  const tasks = (document: BudgetDocument) => householdState(document, '2026-12-20', 'both', { nameDestination: () => 'Pot' }).tasks
+  it('the move into the Amex pot leaves the pay-back out, and Pay the buffer back is its own task', () => {
+    const rows = tasks(sortZara(paid())).filter(row => row.kind === 'review' || row.kind === 'pay-back')
+    expect(rows.map(row => [row.title, row.meta])).toEqual([
+      ['Move £45.10 into the Amex pot', '1 transaction sorted since the last move'],
+      ['Pay the buffer back', '£50.00 · for the November bill'],
     ])
   })
 
   it('names a source pot, and goes once it’s paid back', () => {
-    expect(todo(sortZara(paid(setFrontSource(household(), NOV, pot('buffer-pot'))))).find(row => row.kind === 'pay-back')!.title).toBe('Pay Pot back')
-    expect(todo(recordMove(sortZara(paid()), 'amex', ['zara'], at('2026-12-20', 10), 'm2')).some(row => row.kind === 'pay-back')).toBe(false)
+    expect(tasks(sortZara(paid(setFrontSource(household(), NOV, pot('buffer-pot'))))).find(row => row.kind === 'pay-back')!.title).toBe('Pay Pot back')
+    expect(tasks(recordMove(sortZara(paid()), 'amex', ['zara'], at('2026-12-20', 10), 'm2')).some(row => row.kind === 'pay-back')).toBe(false)
   })
 })

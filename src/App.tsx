@@ -2,9 +2,8 @@ import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type Dispatc
 import type { Session } from '@supabase/supabase-js'
 import { householdReady, type BudgetDocument } from './domain/budgetDocument'
 import type { BudgetImpact } from './domain/budgetImpact'
-import type { AppHomeTarget } from './domain/homeInbox'
-import { StartMonthBack } from './pages/StartMonthBack'
-import { startFromState } from './state/startFrom'
+import type { AppHomeTarget } from './domain/householdState'
+import { HomeBack } from './pages/HomeBack'
 import { SetupWizard } from './pages/SetupWizard'
 import { useBudgetDocument } from './state/useBudgetDocument'
 import { useCloudBudget } from './state/useCloudBudget'
@@ -83,22 +82,21 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   /** "Review Immy's items" from Home: Plan, filtered to that person's accounts once it opens. */
   const reviewPersonOnPlan = (personId: string) => navigateTo({ view: 'plan', month: navigation.month }, { historyState: { northReviewPerson: personId } })
   const reviewPersonId = view === 'plan' && typeof window.history.state?.northReviewPerson === 'string' ? window.history.state.northReviewPerson as string : undefined
-  /** Home's rows and figures: each names where it opens. Bring in opens Spending with its sheet up. */
+  /**
+   * Home's tasks and rows: each names where it opens. Every page opened from Home carries `northFromHome` in its
+   * history state, so it shows "← Home" (audit 9); Bring in opens Spending with its sheet up.
+   */
   const openFromHome = (target: AppHomeTarget) => {
-    // From a Start <Month> line (audit 8): the page shows "← Start December · 2 of 4" back to Home.
-    const start = 'start' in target && target.start ? { northStartMonth: target.start } : {}
-    if (target.view === 'month' && target.summary) { navigateTo({ view: 'month', month: target.month, pot: null, close: false }, { historyState: { northMonthSummary: true } }); return }
-    if (target.view === 'month' && target.checkBalances) { navigateTo({ view: 'month', month: target.month, pot: null, close: false }, { historyState: { ...start, northCheckBalances: true } }); return }
-    if (target.view === 'plan' && target.whatsChanged) { navigateTo({ view: 'plan', month: target.month ?? navigation.month, planDestination: null }, { historyState: { northWhatsChanged: true } }); return }
-    if (target.view === 'plan' && target.start) { navigateTo({ view: 'plan', month: target.month ?? navigation.month, planDestination: null }, { historyState: start }); return }
-    if (target.view === 'month' && target.start) { navigateTo({ view: 'month', month: target.month, pot: null, close: false }, { historyState: start }); return }
-    if (target.view === 'settings' && target.start) { navigateTo({ view: 'settings', section: target.section }, { historyState: start }); return }
+    const home = (extra: Record<string, unknown> = {}) => ({ historyState: { northFromHome: true, ...extra } })
+    if (target.view === 'month' && target.summary) { navigateTo({ view: 'month', month: target.month, pot: null, close: false }, home({ northMonthSummary: true })); return }
+    if (target.view === 'month' && target.checkBalances) { navigateTo({ view: 'month', month: target.month, pot: null, close: false }, home({ northCheckBalances: true })); return }
+    if (target.view === 'plan' && target.whatsChanged) { navigateTo({ view: 'plan', month: target.month ?? navigation.month, planDestination: null }, home({ northWhatsChanged: true })); return }
     // The Renewal sheet's "Edit the item": Plan at the renewal's month, with the item's editor open.
-    if (target.view === 'plan' && target.editItemId) { navigateTo({ view: 'plan', month: target.month ?? navigation.month, planDestination: null }, { historyState: { northEditItem: target.editItemId } }); return }
-    if (target.view === 'plan') { if (target.reviewPersonId) reviewPersonOnPlan(target.reviewPersonId); else navigateTo({ view: 'plan' }); return }
-    if (target.view === 'month') { navigateTo({ view: 'month', month: target.month, pot: target.potId ?? null, close: !!target.close }); return }
-    if (target.view === 'settings') { navigateTo({ view: 'settings', section: target.section }); return }
-    navigateTo({ view: 'spending', section: target.section, statement: target.statementKey ?? null }, target.bringIn ? { historyState: { northBringIn: true } } : {})
+    if (target.view === 'plan' && target.editItemId) { navigateTo({ view: 'plan', month: target.month ?? navigation.month, planDestination: null }, home({ northEditItem: target.editItemId })); return }
+    if (target.view === 'plan') { if (target.reviewPersonId) reviewPersonOnPlan(target.reviewPersonId); else navigateTo({ view: 'plan', ...target.month ? { month: target.month } : {}, planDestination: null }, home()); return }
+    if (target.view === 'month') { navigateTo({ view: 'month', month: target.month, pot: target.potId ?? null, close: !!target.close }, home()); return }
+    if (target.view === 'settings') { navigateTo({ view: 'settings', section: target.section }, home()); return }
+    navigateTo({ view: 'spending', section: target.section, statement: target.statementKey ?? null }, home(target.bringIn ? { northBringIn: true } : {}))
   }
   /**
    * Spending ↔ Month (link plan F1). Month → Spending: Transactions with one row in view, or filtered to a pot or
@@ -114,10 +112,11 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
     {saveLabel === 'Save failed' && <button type="button" className="secondary-button" onClick={() => setDocument(current => ({ ...current }))}>Try again</button>}
     <button type="button" className="text-button" onClick={() => navigateTo({ view: 'settings', section: 'account' })}>Details</button>
   </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Account & sync.' : 'Your changes aren’t saved. Check your connection, then try again.'}</Notice>
-  const startFrom = view !== 'home' && setupComplete ? startFromState() : null
+  // Opened from a Home task or row: "← Home" above the page (audit 9).
+  const fromHome = view !== 'home' && setupComplete && !!window.history.state?.northFromHome
   return <AppLayout navigation={{ currentView: view, warning: error, saveStatus: status, email, onSignOut, onSelectView: selectView, setupComplete, counts, homeTitle: formatMonth(navigation.month) }}>
     {saveNotice}
-    {startFrom && <StartMonthBack from={startFrom} onBack={() => window.history.length > 1 ? window.history.back() : navigateTo({ view: 'home' })}/>}
+    {fromHome && <HomeBack onBack={() => window.history.length > 1 ? window.history.back() : navigateTo({ view: 'home' })}/>}
     {UiGallery && new URLSearchParams(search).get('view') === 'ui-gallery'
       ? <Suspense fallback={null}><UiGallery/></Suspense>
       : !document.workflow.setupComplete

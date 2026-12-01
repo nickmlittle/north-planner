@@ -13,8 +13,6 @@ import { formatGBP } from '../formatting/money'
  * (D3, D4); Bills and Saving get their own lines.
  */
 
-/** The summary leads Home until "Seen it", or until this day of the month after the one it covers. */
-export const SUMMARY_UNTIL_DAY = 7
 
 export type SummaryPot = {
   potId: string
@@ -54,18 +52,7 @@ export type MonthSummary = {
 
 const pounds = (pence: number) => formatGBP(pence / 100)
 
-/** The closed month whose summary leads Home today: the latest closed month not yet seen, until the 7th of the month after. */
-export function summaryMonth(document: Pick<BudgetDocument, 'card'>, today: string): string | null {
-  const { months } = cardTracker(document)
-  const open = Object.entries(months).filter(([month, record]) => record.closedAt && !record.summarySeenAt && today <= `${shiftMonth(month, 1)}-${String(SUMMARY_UNTIL_DAY).padStart(2, '0')}`).map(([month]) => month).sort()
-  return open.at(-1) ?? null
-}
 
-/** "Seen it": the summary stops leading Home. */
-export function markSummarySeen<T extends Pick<BudgetDocument, 'card'>>(document: T, month: string, now: Date): T {
-  const tracker = cardTracker(document)
-  return { ...document, card: { ...tracker, months: { ...tracker.months, [month]: { ...tracker.months[month], summarySeenAt: now.toISOString() } } } }
-}
 
 /** Null until the month has been closed. */
 export function monthSummary(document: BudgetDocument, month: string, today: string): MonthSummary | null {

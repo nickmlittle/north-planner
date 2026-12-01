@@ -1,8 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
-import { statementSummary } from './cardStatements'
 import { transactionsWaiting, type WaitingGroup } from './cardSorting'
 import { addDays, cardTracker, lastDayOf, localDate, monthOf, shiftMonth, type PotCheck } from './cardTracker'
-import { closeMonthPlan, LATE_POSTING_DAYS, moneyArrivesDates, monthPaydayPlans, monthStage } from './monthStages'
+import { moneyArrivesDates, monthPaydayPlans } from './monthStages'
 import { paydayArrivals, type Arrival } from './paydayCard'
 import { resolveBudget } from './monthlyBudget'
 import { HOUSEHOLD } from './personTransfers'
@@ -11,7 +10,7 @@ import { potBalance } from './potBalances'
 import { planRenewals, type PlanRenewal } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
 import { setAsideCheck } from './setAsideCheck'
-import { householdProgress, paydaySteps, personProgress, waitingOn } from './transferTicks'
+import { householdProgress, personProgress } from './transferTicks'
 
 /**
  * Starting the month (audit 8, D1–D12): one checklist of four outcomes on Home, **Start <Month>**. Nothing about progress is
@@ -152,45 +151,14 @@ export type PotsLine = PotsMatched & {
   /** The latest check of any pot that counts. */
   lastCheckedAt?: string
 }
-/** One small box per person, plus Either of you: what's left for them. */
-export type PersonBox = {
-  personId: string
-  total: number
-  done: number
-  changed: number
-  /** Amex rows waiting on them. For Either of you: the rows To discuss. */
-  questions: number
-  /** Either of you only: some joint moves still wait for someone's transfer. */
-  waitsForSends?: boolean
-  /** Every step ticked and nothing to answer: "Ada ✓". */
-  complete: boolean
-}
-export type CloseLater = {
-  month: string
-  closed: boolean
-  closedAt?: string
-  canClose: boolean
-  /** When late postings are trusted to be in: the 3rd day after the month ends. */
-  from: string
-  postingsIn: boolean
-  allIn: boolean
-  toSort: number
-  waiting: number
-  overspends: Array<{ potId: string; overPence: number }>
-}
-export type SettleLater = { statementKey: string; closeDate: string; dueDate: string; totalPence: number; ready: boolean; settled: boolean }
-
 export type MonthStart = MonthStartWindow & {
-  /** The month before: its Amex, its Close. */
+  /** The month before: its Amex. */
   previous: string
   /** The four lines; Amex only with a card. */
   lines: { amex?: AmexLine; plan: PlanLine; payday: PaydayLine; pots: PotsLine }
   /** Lines not done. */
   toDo: number
   ready: boolean
-  people: PersonBox[]
-  /** Not counted in ready (D10): Close the month before and Settle its bill, with their dates. */
-  later: { close?: CloseLater; settle: SettleLater[] }
 }
 
 function amexLine(document: BudgetDocument, today: string): AmexLine | undefined {
@@ -225,29 +193,8 @@ function paydayLine(document: BudgetDocument, month: string, today: string) {
   const total = progress.reduce((sum, row) => sum + row.total, 0), doneSteps = progress.reduce((sum, row) => sum + row.done, 0)
   const adults = new Set(document.household.adults.map(person => person.id))
   const missingPayday = [...new Set(document.budget.incomeSources.filter(source => source.type === 'employment' && adults.has(source.personId) && !source.payday).map(source => source.personId))]
-  // Either of you's moves still waiting on someone's transfer into their account (P6).
-  const waitsForSends = paydaySteps(plans).some(step => step.personId === HOUSEHOLD && waitingOn(step, ticks).length > 0)
   const line: PaydayLine = { done: total > 0 && doneSteps === total, doneSteps, total, changed: progress.reduce((sum, row) => sum + row.changed, 0), progress, arrivals: paydayArrivals(document, transfers, month, today), availablePence: transfers.availablePence, missingPayday }
-  return { line, waitsForSends }
-}
-
-function closeLater(document: BudgetDocument, month: string, today: string): CloseLater | undefined {
-  const plan = closeMonthPlan(document, month, today)
-  if (!plan) return undefined
-  const { readiness } = plan
-  return {
-    month, closed: !!plan.closedAt, ...plan.closedAt ? { closedAt: plan.closedAt } : {}, canClose: readiness.canClose, from: addDays(lastDayOf(month), LATE_POSTING_DAYS),
-    postingsIn: readiness.postingsIn, allIn: readiness.allIn, toSort: readiness.toSort, waiting: readiness.waiting, overspends: plan.overspends.map(row => ({ potId: row.potId, overPence: row.overPence })),
-  }
-}
-
-/** The month before's closed bills (its spending on a statement that has closed): Settle by their due dates. */
-function settleLater(document: BudgetDocument, month: string, today: string): SettleLater[] {
-  if (!cardTracker(document).cards.length) return []
-  return monthStage(document, month, today).statements.flatMap(key => {
-    const summary = statementSummary(document, key, today)
-    return summary && !summary.open && summary.transactions > 0 ? [{ statementKey: key, closeDate: summary.closeDate, dueDate: summary.dueDate, totalPence: summary.totalPence, ready: summary.ready, settled: summary.settled }] : []
-  })
+  return line
 }
 
 function build(document: BudgetDocument, window: MonthStartWindow, today: string): MonthStart {
@@ -255,39 +202,26 @@ function build(document: BudgetDocument, window: MonthStartWindow, today: string
   const previous = shiftMonth(month, -1)
   const amex = amexLine(document, today)
   const plan = planLine(document, month)
-  const { line: payday, waitsForSends } = paydayLine(document, month, today)
+  const payday = paydayLine(document, month, today)
   const matched = potsMatched(document, month, today)
   const lastCheckedAt = matched.pots.flatMap(pot => pot.checked ? [pot.checked.at] : []).sort().at(-1)
   const pots: PotsLine = { ...matched, done: payday.done && matched.allMatch, locked: !payday.done, ...lastCheckedAt ? { lastCheckedAt } : {} }
   const lines = { ...amex ? { amex } : {}, plan, payday, pots }
   const toDo = [amex, plan, payday, pots].filter(line => line && !line.done).length
-  const asked = (personId: string) => amex?.waiting.filter(group => group.on.kind === 'person' && group.on.personId === personId).reduce((sum, group) => sum + group.rows.length, 0) ?? 0
-  const discuss = amex?.waiting.filter(group => group.on.kind === 'discuss').reduce((sum, group) => sum + group.rows.length, 0) ?? 0
-  const people: PersonBox[] = [
-    ...document.household.adults.map(person => {
-      const row = payday.progress.find(item => item.personId === person.id) ?? { done: 0, total: 0, changed: 0 }
-      const questions = asked(person.id)
-      return { personId: person.id, total: row.total, done: row.done, changed: row.changed, questions, complete: row.done === row.total && !questions }
-    }),
-    ...payday.progress.filter(row => row.personId === HOUSEHOLD).map(row => ({ personId: HOUSEHOLD, total: row.total, done: row.done, changed: row.changed, questions: discuss, waitsForSends, complete: row.done === row.total && !discuss })),
-  ]
-  const close = amex ? closeLater(document, previous, today) : undefined
-  return { ...window, previous, lines, toDo, ready: toDo === 0, people, later: { ...close ? { close } : {}, settle: settleLater(document, previous, today) } }
+  return { ...window, previous, lines, toDo, ready: toDo === 0 }
 }
 
-/** Everything's done: the four lines, and Close and Settle too. The card goes (D2). */
-const finished = (start: MonthStart) => start.ready && (!start.later.close || start.later.close.closed) && start.later.settle.every(row => row.settled)
 
 /**
- * The Start <Month> checklist for `today`, or null outside the window, before anything is planned, or once everything,
- * Close and Settle included, is done (D2).
+ * The month-start checklist for `today` (Home's status reads its lines as tasks since audit 9; Month's Pots match
+ * Monzo reads its pot line), or null outside the window, before anything is planned, or once all four lines are done.
  */
 export function monthStart(document: BudgetDocument, today: string = localDate()): MonthStart | null {
   for (const window of monthStartWindows(document, today)) {
     // Nothing planned yet: Home asks for a plan first.
     if (!resolveBudget(document.budget, window.month).items.length) continue
     const start = build(document, window, today)
-    if (!finished(start)) return start
+    if (!start.ready) return start
   }
   return null
 }

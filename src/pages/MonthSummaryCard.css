@@ -12,6 +12,5 @@
 .month-summary-lines ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--space-1)}
 .month-summary-total{font-weight:var(--weight-medium)}
 .month-summary-lines .text-button{padding:0;min-height:0;font:inherit;font-weight:var(--weight-medium)}
-.month-summary-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 @media (min-width:641px){.month-summary-lines>div{grid-template-columns:150px minmax(0,1fr);gap:var(--space-3)}}
 .month-page>.month-summary{margin-bottom:var(--space-4)}

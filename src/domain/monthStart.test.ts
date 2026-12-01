@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, setUpToDate, type CardTransaction } from './cardTracker'
 import { markWaiting } from './cardSorting'
-import { closeMonth } from './monthStages'
 import { monthStart, monthStartWindow, potsMatched } from './monthStart'
 import { HOUSEHOLD } from './personTransfers'
 import { checkPlan } from './planChanges'
@@ -78,21 +77,15 @@ describe('the month-start window (D2)', () => {
     expect(monthStart(document, '2026-12-08')).toBeNull()
   })
 
-  it('goes once all four lines, Close and Settle are done', () => {
+  it('goes once all four lines are done', () => {
     let document = reviewed()
     document = checkPlan(document, '2026-12', new Date('2026-11-30T09:00:00.000Z'))
     document = paid(document)
+    const before = monthStart(document, '2026-11-30')!
+    expect(before.toDo).toBe(1)
     document = checkPotBalance(document, 'amex-pot', 0, new Date('2026-11-30T13:00:00.000Z'))
-    const start = monthStart(document, '2026-11-30')!
-    expect(start.ready).toBe(true)
-    expect(start.toDo).toBe(0)
-    // November can't close before it ends: the card stays, shrunk to its ready line and Later.
-    expect(start.later.close).toMatchObject({ month: '2026-11', closed: false, canClose: false, from: '2026-12-03' })
-    // Brought in again on Thu 3 Dec, once November's late spending is in; then November closes.
-    const broughtIn = { ...document, card: { ...document.card!, imports: [...document.card!.imports, { ...document.card!.imports[0]!, at: '2026-12-03T09:00:00.000Z' }] } }
-    expect(monthStart(broughtIn, '2026-12-04')!.later.close).toMatchObject({ canClose: true, closed: false })
-    const closed = closeMonth(broughtIn, '2026-11', '2026-12-04', new Date('2026-12-04T09:00:00.000Z'))
-    expect(monthStart(closed, '2026-12-04')).toBeNull()
+    // Close and Settle are Home's tasks now (audit 9), so they don't hold the checklist open.
+    expect(monthStart(document, '2026-11-30')).toBeNull()
   })
 
   it('waits for a plan', () => {
@@ -163,32 +156,29 @@ describe('line 3: payday, and the people', () => {
     expect(start.lines.payday).toMatchObject({ done: false, doneSteps: 0, missingPayday: [] })
     expect(start.lines.payday.progress.map(row => row.personId)).toEqual(['ada', 'ben', HOUSEHOLD])
     expect(start.lines.payday.arrivals.map(row => [row.personId, row.date, row.landed])).toEqual([['ada', '2026-11-27', true], ['ben', '2026-11-30', true]])
-    expect(start.people.find(row => row.personId === HOUSEHOLD)).toMatchObject({ done: 0, waitsForSends: true, complete: false })
     document = paid(document)
     start = monthStart(document, '2026-11-30')!
     expect(start.lines.payday).toMatchObject({ done: true })
-    expect(start.people.every(row => row.complete)).toBe(true)
-    expect(start.people.find(row => row.personId === HOUSEHOLD)).toMatchObject({ waitsForSends: false })
   })
 
   it('leaves out steps for pay already where it lands, and transfers netted to nothing', () => {
     const document = household()
-    const before = monthStart(document, '2026-11-30')!.people
+    const total = (doc: typeof document, personId: string) => monthStart(doc, '2026-11-30')!.lines.payday.progress.find(row => row.personId === personId)!.total
+    const adaBefore = total(document, 'ada'), benBefore = total(document, 'ben')
     // Ada's Fun pot is in her own account, where her pay lands: a move, but no transfer ("Already in").
     const ada = monthPaydayPlans(document, '2026-12').plans.people.find(plan => plan.personId === 'ada')!
     expect(ada.rows.find(row => row.accountId === 'ada')).toMatchObject({ alreadyThere: true })
-    expect(before.find(row => row.personId === 'ada')!.total).toBe(paydaySteps(monthPaydayPlans(document, '2026-12').plans).filter(step => step.personId === 'ada').length)
+    expect(adaBefore).toBe(paydaySteps(monthPaydayPlans(document, '2026-12').plans).filter(step => step.personId === 'ada').length)
     // Each funds an item in the other's account: one net transfer, so the side that owes less has no transfer step.
     document.budget.snapshots['2026-11']!.items.push(item('to-ben', 5000, account('ben'), { funding: 'single', singleFunderId: 'ada' }), item('to-ada', 2000, account('ada'), { funding: 'single', singleFunderId: 'ben' }))
     const plans = monthPaydayPlans(document, '2026-12').plans
     const ben = plans.people.find(plan => plan.personId === 'ben')!
     expect(ben.rows.find(row => row.accountId === 'ada')?.net).toMatchObject({ sendPence: 0 })
-    const people = monthStart(document, '2026-11-30')!.people
-    expect(people.find(row => row.personId === 'ada')!.total).toBe(before.find(row => row.personId === 'ada')!.total + 1)
-    expect(people.find(row => row.personId === 'ben')!.total).toBe(before.find(row => row.personId === 'ben')!.total)
+    expect(total(document, 'ada')).toBe(adaBefore + 1)
+    expect(total(document, 'ben')).toBe(benBefore)
   })
 
-  it('names the people a salary has no payday for (D3), and counts Amex questions per person', () => {
+  it('names the people a salary has no payday for (D3)', () => {
     let document = reviewed()
     delete document.budget.incomeSources[1]!.payday
     document.card!.transactions = [tx('zara', '2026-11-20', 6800), tx('pizza', '2026-11-21', 2000)]
@@ -197,7 +187,6 @@ describe('line 3: payday, and the people', () => {
     document = paid(document)
     const start = monthStart(document, '2026-11-30')!
     expect(start.lines.payday.missingPayday).toEqual(['ben'])
-    expect(start.people.map(row => [row.personId, row.questions, row.complete])).toEqual([['ada', 0, true], ['ben', 1, false], [HOUSEHOLD, 1, false]])
   })
 })
 
@@ -242,13 +231,3 @@ describe('line 4: pots match Monzo (D7)', () => {
   })
 })
 
-describe('Later (D10)', () => {
-  it('dates Close from the late postings and lists the month’s closed bills to settle', () => {
-    const document = reviewed()
-    document.card!.transactions = [tx('tesco', '2026-11-10', 70000, { sort: { lines: [{ amountPence: 70000, destination: pot('groceries') }], by: 'person', at: '2026-11-11T09:00:00.000Z' } }), tx('late', '2026-11-28', 1000, { sort: { lines: [{ amountPence: 1000, destination: pot('groceries') }], by: 'person', at: '2026-11-29T09:00:00.000Z' } })]
-    const start = monthStart(document, '2026-11-30')!
-    expect(start.later.close).toMatchObject({ month: '2026-11', from: '2026-12-03', canClose: false, overspends: [{ potId: 'groceries', overPence: 11000 }] })
-    // The open December statement isn't one to settle yet.
-    expect(start.later.settle).toEqual([{ statementKey: 'amex:2026-11-24', closeDate: '2026-11-24', dueDate: '2026-12-19', totalPence: 70000, ready: false, settled: false }])
-  })
-})

@@ -485,7 +485,7 @@ it('shows the step list for an old destination detail link', async () => {
   expect(window.location.search).not.toContain('transferAccount')
 })
 
-it('counts Home’s tasks in the nav, opens a task’s screen, and opens Plan from its row', async () => {
+it('counts Home’s tasks in the nav, opens a task’s screen with “← Home” back, and opens Plan from its row', async () => {
   const saved = newBudgetDocument()
   const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
   saved.household = { name: 'Home', adults: [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Bea' }] }
@@ -502,7 +502,8 @@ it('counts Home’s tasks in the nav, opens a task’s screen, and opens Plan fr
   expect(screen.queryByText(/Bring the plan back/)).toBeNull()
   fireEvent.click(within(send).getByRole('button'))
   expect(window.location.search).toContain('view=month')
-  window.history.back()
+  // Opened from Home: "← Home" above the page goes back (audit 9).
+  fireEvent.click(await screen.findByRole('button', { name: 'Home' }))
   await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: /^Home(, \d+ to do)?$/ })).toHaveAttribute('aria-current', 'page'))
   expect(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: /^Home, \d+ to do$/ })).toBeInTheDocument()
   fireEvent.click(within(await screen.findByRole('list', { name: 'Plan, Payday and Amex' })).getByRole('button', { name: /^Plan/ }))

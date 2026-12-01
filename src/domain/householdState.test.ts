@@ -269,6 +269,11 @@ describe('each task (§2.3): available, due and owner', () => {
     doc = quiet()
     doc.card!.transactions.push(tx('2026-12-09', 'TESCO', -2000, 'ada', 'groceries', { kind: 'refund' }))
     expect(task(state(doc, '2026-12-10'), 'review')?.title).toBe('Move £20.00 back out of the Amex pot')
+    // Bring in going stale doesn't hide the move: Bring in is its own task.
+    doc = quiet()
+    doc.card!.transactions.push(tx('2026-12-09', 'TESCO', 2000, 'ada', 'groceries'))
+    expect(kinds(state(doc, '2026-12-12').tasks)).toEqual(expect.arrayContaining(['review', 'bring-in']))
+    expect(task(state(doc, '2026-12-12'), 'review')?.title).toBe('Move £20.00 into the Amex pot')
     // Nothing to do beyond Bring in and Waiting: no review task.
     expect(task(state(quiet(), '2026-12-08'), 'review')).toBeUndefined()
   })

@@ -7,8 +7,8 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
-import { homeInbox, type AppHomeTarget, type HomeTarget, type Upcoming } from '../domain/homeInbox'
-import { householdState, type HouseholdTask } from '../domain/householdState'
+import { comingUp as comingUpRows, type Upcoming } from '../domain/comingUp'
+import { householdState, type AppHomeTarget, type HomeTarget, type HouseholdTask } from '../domain/householdState'
 import { resolveBudget } from '../domain/monthlyBudget'
 import { answerRenewal, undoRenewalAnswer } from '../domain/recurringBills'
 import { weekday } from '../formatting/date'
@@ -31,8 +31,8 @@ type Props = {
   document: BudgetDocument
   /** Answering a renewal (Same price, Save new price) edits the document. */
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
-  /** The month Home summarises: this month, unless a link says otherwise. */
-  month: string
+  /** The app's selected month. Home shows the now month instead (audit 9, §2.2), so it's only here for the app's links. */
+  month?: string
   /** Every row and figure opens somewhere: Plan, Month (a pot, Close), Spending (a statement, To sort) or Settings. */
   onOpen: (target: AppHomeTarget) => void
   /** Today; tests pass a fixed one. */
@@ -58,7 +58,7 @@ function ComingUpSheet({ comingUp, onOpen, onClose }: { comingUp: Upcoming[]; on
  * Home (audit 9): the household's status and its tasks, then Spending, then the Plan, Payday and Amex rows, all from
  * `householdState`. Coming up is its own sheet from the header.
  */
-export function Home({ document, setDocument, month, onOpen: onOpenElsewhere, today = localDate() }: Props) {
+export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = localDate() }: Props) {
   const [renewal, setRenewal] = useState<{ itemId: string; date: string }>()
   // Go through them (W12): a waiting group's rows over Home, so it ends back here.
   const [going, setGoing] = useState<GoThrough | null>(null)
@@ -110,8 +110,7 @@ export function Home({ document, setDocument, month, onOpen: onOpenElsewhere, to
   // Whose Home this is (D3): this device's person, from Payday's switch or Settings › On this device; unset is Both.
   const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   const state = householdState(document, today, person, naming)
-  const inbox = homeInbox(document, { month, today, ...naming })
-  const { comingUp } = inbox
+  const comingUp = comingUpRows(document, today, naming.nameDestination)
   // The now month (§2.2): the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
   const name = monthName(state.month)
   const mobile = useMobilePresentation()

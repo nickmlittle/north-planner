@@ -28,10 +28,10 @@ function seed(): BudgetDocument {
 }
 
 const store: { latest?: BudgetDocument } = {}
-function Live({ initial, from, onNext = vi.fn(), onEdit = vi.fn() }: { initial: BudgetDocument; from?: { month: string; line: number; of: number }; onNext?: () => void; onEdit?: (item: BudgetItem) => void }) {
+function Live({ initial, fromHome = false, onBack = vi.fn(), onEdit = vi.fn() }: { initial: BudgetDocument; fromHome?: boolean; onBack?: () => void; onEdit?: (item: BudgetItem) => void }) {
   const [document, setDocument] = useState(initial)
   useEffect(() => { store.latest = document }, [document])
-  return <WhatsChanged document={document} setDocument={setDocument} month="2026-12" labels={planItemLabels(document, shortAccountLabels(document.budget.accounts, document.household.adults))} today="2026-11-30" from={from ?? null} onEdit={onEdit} onAdd={vi.fn()} onEditIncome={vi.fn()} onNext={onNext} onBack={vi.fn()}/>
+  return <WhatsChanged document={document} setDocument={setDocument} month="2026-12" labels={planItemLabels(document, shortAccountLabels(document.budget.accounts, document.household.adults))} today="2026-11-30" fromHome={fromHome} onEdit={onEdit} onAdd={vi.fn()} onEditIncome={vi.fn()} onBack={onBack}/>
 }
 
 it('lists what’s new, changed and gone since November, with Edit and Undo (MP2)', () => {
@@ -58,12 +58,13 @@ it('asks about the month’s renewals and lists the first week’s bills', () =>
   expect(screen.getByRole('region', { name: 'Coming up in December' })).toHaveTextContent('Price checked')
 })
 
-it('stores Looks right, goes on to payday from the card, and reads Changed since you checked after an edit (MP1)', () => {
-  const onNext = vi.fn()
-  render(<Live initial={seed()} from={{ month: '2026-12', line: 2, of: 4 }} onNext={onNext}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'Looks right · next: payday' }))
+it('stores Looks right and, opened from Home, goes back to Home (audit 9) (MP1)', () => {
+  const onBack = vi.fn()
+  render(<Live initial={seed()} fromHome onBack={onBack}/>)
+  expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Looks right' }))
   expect(planCheckState(store.latest!, '2026-12').state).toBe('checked')
-  expect(onNext).toHaveBeenCalled()
+  expect(onBack).toHaveBeenCalled()
   // It answered December's renewal too (audit 9, D4), so Breakdown cover isn't asked again.
   expect(store.latest!.bills?.renewals['item-11']).toBe('2026-12-06')
   expect(screen.getByText('December’s plan checked · Breakdown cover: same price')).toBeInTheDocument()
@@ -73,14 +74,15 @@ it('stores Looks right, goes on to payday from the card, and reads Changed since
   expect(store.latest!.bills?.renewals['item-11']).toBeUndefined()
 })
 
-it('shows the What’s changed switch on Plan for a month that differs, opened from Start December (audit 8)', () => {
+it('shows the What’s changed switch on Plan for a month that differs, opened on it from Home (audit 9)', () => {
   vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
-  window.history.replaceState({ northStartMonth: { month: '2026-12', line: 2, of: 4 } }, '')
+  window.history.replaceState({ northFromHome: true, northWhatsChanged: true }, '')
   function Plan() { const [document, setDocument] = useState(seed()); return <MonthlyBudget document={document} setDocument={setDocument} view="plan" month="2026-12" today="2026-11-30"/> }
   render(<Plan/>)
   const switcher = screen.getByRole('group', { name: 'Plan view' })
   expect(within(switcher).getByRole('button', { name: 'What’s changed · 3' })).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.getByRole('button', { name: 'Looks right · next: payday' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Looks right' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument()
   fireEvent.click(within(switcher).getByRole('button', { name: /^All \d+ items$/ }))
   expect(screen.queryByRole('region', { name: 'What’s changed since November' })).not.toBeInTheDocument()
 })

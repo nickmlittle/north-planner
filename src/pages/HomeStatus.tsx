@@ -1,7 +1,6 @@
 import { Check, ChevronRight } from 'lucide-react'
 import { useMobilePresentation } from '../components/ui'
-import type { HomeTarget } from '../domain/homeInbox'
-import type { HouseholdState, HouseholdTask, Owner } from '../domain/householdState'
+import type { HomeTarget, HouseholdState, HouseholdTask, Owner } from '../domain/householdState'
 import { pounds } from './spendingFormat'
 import './HomeStatus.css'
 
