@@ -169,3 +169,12 @@ it('sets where a salary lands, from the person’s own and joint accounts, and s
   fireEvent.click(screen.getByRole('button', { name: 'Save income' }))
   expect(saved!.budget.incomeSources[0]!.landsInAccountId).toBeUndefined()
 })
+
+it('says whose this device is under Account & sync, Both of us until chosen (audit 9, D3)', () => {
+  render(<Harness initial={household()} start="account"/>)
+  const device = screen.getByRole('group', { name: 'On this device' })
+  expect(within(device).getAllByRole('button').map(button => [button.textContent, button.getAttribute('aria-pressed')])).toEqual([['Ada', 'false'], ['Ben', 'false'], ['Both of us', 'true']])
+  fireEvent.click(within(device).getByRole('button', { name: 'Ben' }))
+  expect(window.localStorage.getItem('north.transferPerson')).toBe('ben')
+  expect(within(device).getByRole('button', { name: 'Ben' })).toHaveAttribute('aria-pressed', 'true')
+})

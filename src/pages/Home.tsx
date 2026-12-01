@@ -18,6 +18,11 @@ import { destinationNamer } from './cardLabels'
 import { GoThroughSheet } from './GoThroughSheet'
 import { RenewalSheet } from './RenewalSheet'
 import { HomeRows } from './HomeRows'
+import { pounds } from './spendingFormat'
+import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { monthPaydayPlans } from '../domain/monthStages'
+import { nextStep, paydaySteps, restoreStepTick, setStepTick, stepStatus } from '../domain/transferTicks'
+import { useStepCopy } from '../components/ui'
 import { HomeSpending } from './HomeSpending'
 import { HomeStatus } from './HomeStatus'
 import './Home.css'
@@ -72,10 +77,38 @@ export function Home({ document, setDocument, month, onOpen: onOpenElsewhere, to
     answered(`${resolveBudget(document.budget, date.slice(0, 7)).items.find(item => item.id === itemId)?.name ?? 'Renewal'}: same price`, undoRenewalAnswer(document, itemId, date))
   }
   const [comingUpOpen, setComingUpOpen] = useState(false)
+  const { copy } = useStepCopy()
+  /** On your own device, your next payday step (§1.3): what to copy (the difference, if it changed since ticked). */
+  const stepPence = (month: string, key: string, amountPence: number, ticks = document.ticks?.[month]) => {
+    const status = stepStatus(ticks, key, amountPence)
+    return status.state === 'changed' ? status.differencePence : amountPence
+  }
+  const copyStep = (task: HouseholdTask) => {
+    if (!task.step) return
+    const pence = stepPence(task.step.month, task.step.key, task.step.amountPence)
+    void copy(pence, false)
+    showToast(`${pounds(pence)} copied`)
+  }
+  /** Sent it: ticks the step and copies the next one in your run, with Undo (the same functions as Payday). */
+  const sentStep = (task: HouseholdTask) => {
+    if (!task.step) return
+    const { month: stepMonth, key, amountPence, personId } = task.step
+    const before = document.ticks?.[stepMonth]?.[key]
+    setDocument(current => setStepTick(current, stepMonth, key, amountPence))
+    const undo = { label: 'Undo', onClick: () => setDocument(current => restoreStepTick(current, stepMonth, key, before)) }
+    const after = { ...document.ticks?.[stepMonth], [key]: { amountPence, at: '' } }
+    const next = nextStep(paydaySteps(monthPaydayPlans(document, stepMonth).plans), after, { after: key, personId })
+    const done = task.title.split(' · ')[0]
+    if (!next) { showToast(`${done}: ticked`, undo); return }
+    const nextPence = stepPence(stepMonth, next.key, next.amountPence, after)
+    void copy(nextPence, false)
+    const nextName = next.kind === 'fund' ? `Send to ${naming.nameAccount(next.accountId)}` : `Move to ${naming.nameDestination({ kind: 'pot', potId: next.potId! }).split(' · ')[0]}`
+    showToast(`${done}: ticked. ${pounds(nextPence)} copied for ${nextName}`, undo)
+  }
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => names.get(id) ?? 'Account' }
-  // Whose Home this is comes in PR 6 (north.transferPerson); until then a shared device: every chip is a name.
-  const person = 'both'
+  // Whose Home this is (D3): this device's person, from Payday's switch or Settings › On this device; unset is Both.
+  const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   const state = householdState(document, today, person, naming)
   const inbox = homeInbox(document, { month, today, ...naming })
   const { comingUp } = inbox
@@ -87,7 +120,7 @@ export function Home({ document, setDocument, month, onOpen: onOpenElsewhere, to
   return <div className="page-frame home-page">
     {/* Coming up: at the right on desktop; on phones under the date, clear of the header's search and account. */}
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} context={mobile ? <><span>{longDate(today)}</span>{comingUpButton}</> : longDate(today)} {...mobile ? {} : { actions: comingUpButton }}/>
-    <HomeStatus state={state} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice}/>
+    <HomeStatus state={state} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice} onCopyStep={copyStep} onSentStep={sentStep}/>
     {state.spending && <HomeSpending spending={state.spending} onOpenPot={potId => onOpen({ view: 'month', month: state.spending!.month, potId })} onOpenWent={went => onOpen({ view: 'month', month: went, summary: true })}/>}
     <HomeRows rows={state.rows} onOpen={onOpen}/>
     {toast}

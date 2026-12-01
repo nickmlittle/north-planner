@@ -2,6 +2,7 @@ import { Check, ChevronRight } from 'lucide-react'
 import { useMobilePresentation } from '../components/ui'
 import type { HomeTarget } from '../domain/homeInbox'
 import type { HouseholdState, HouseholdTask, Owner } from '../domain/householdState'
+import { pounds } from './spendingFormat'
 import './HomeStatus.css'
 
 type Props = {
@@ -12,6 +13,9 @@ type Props = {
   onOpen: (target: HomeTarget) => void
   /** A renewal's Same price, answered in place with Undo (§1.3). */
   onSamePrice: (task: HouseholdTask) => void
+  /** Your own next payday step, on your device: Copy its amount, and Sent it (tick, copy the next, Undo). */
+  onCopyStep?: (task: HouseholdTask) => void
+  onSentStep?: (task: HouseholdTask) => void
 }
 
 /** The owner chip: You (filled pine) on your own device, else the name or Either of you. */
@@ -26,10 +30,12 @@ export function OwnerChip({ owner, person, nameOf }: { owner: Owner; person: str
  * how urgent it is, then the tasks, each with an owner chip. The first task's action is Home's only primary button. On
  * phones the first task stacks with a full-width button and the rest are rows that open their task.
  */
-export function HomeStatus({ state, person, nameOf, onOpen, onSamePrice }: Props) {
+export function HomeStatus({ state, person, nameOf, onOpen, onSamePrice, onCopyStep, onSentStep }: Props) {
   const mobile = useMobilePresentation()
   const { status, tasks } = state
   const title = status.upToDate ? 'We’re up to date' : tasks.length === 1 ? '1 thing to do' : `${tasks.length} things to do`
+  // Your own payday step, on your device: it shows the step itself with Copy and Sent it.
+  const own = (task: HouseholdTask) => task.kind === 'send' && !!task.step && task.owner.kind === 'person' && task.owner.personId === person && !!onSentStep
   const act = (task: HouseholdTask) => task.kind === 'renewal' ? onSamePrice(task) : onOpen(task.target)
   return <section className={`home-status${status.upToDate ? ' is-up-to-date' : ''}`} aria-labelledby="home-status-title">
     <header className="home-status-head">
@@ -43,18 +49,21 @@ export function HomeStatus({ state, person, nameOf, onOpen, onSamePrice }: Props
         const first = index === 0
         const chip = <OwnerChip owner={task.owner} person={person} nameOf={nameOf}/>
         // Phones: after the first, each task is one row that opens it (a renewal opens its sheet).
-        if (mobile && !first) return <li key={task.key} className="home-task is-row">
+        if (mobile && !first && !own(task)) return <li key={task.key} className="home-task is-row">
           <button type="button" className="home-task-open" onClick={() => onOpen(task.target)}>
             <span className="home-task-text"><span className="home-task-title">{chip}<strong>{task.title}</strong></span><span className="home-task-meta">{task.meta}</span></span>
             <ChevronRight aria-hidden="true" className="home-task-chevron"/>
           </button>
         </li>
-        return <li key={task.key} className={`home-task${first ? ' is-first' : ''}`}>
+        return <li key={task.key} className={`home-task${first ? ' is-first' : ''}${own(task) ? ' is-own' : ''}`}>
           <span className="home-task-text"><span className="home-task-title">{chip}<strong>{task.title}</strong></span><span className="home-task-meta">{task.meta}</span></span>
-          <span className="home-task-actions">
+          {own(task) ? <span className="home-task-actions">
+            <button type="button" className={first ? 'primary-button' : 'secondary-button'} onClick={() => onCopyStep?.(task)}>Copy {pounds(task.step!.amountPence)}</button>
+            <button type="button" className="secondary-button" onClick={() => onSentStep?.(task)} aria-label={`Sent it: ${task.title}`}>Sent it</button>
+          </span> : <span className="home-task-actions">
             <button type="button" className={first ? 'primary-button' : 'secondary-button'} onClick={() => act(task)} {...task.title.startsWith(task.action) ? {} : { 'aria-label': `${task.action}: ${task.title}` }}>{task.action}</button>
             {task.kind === 'renewal' && <button type="button" className="text-button" onClick={() => onOpen(task.target)}>New price</button>}
-          </span>
+          </span>}
         </li>
       })}
     </ul>}
