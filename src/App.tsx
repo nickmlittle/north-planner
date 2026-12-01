@@ -87,6 +87,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const openFromHome = (target: AppHomeTarget) => {
     // From a Start <Month> line (audit 8): the page shows "← Start December · 2 of 4" back to Home.
     const start = 'start' in target && target.start ? { northStartMonth: target.start } : {}
+    if (target.view === 'month' && target.summary) { navigateTo({ view: 'month', month: target.month, pot: null, close: false }, { historyState: { northMonthSummary: true } }); return }
     if (target.view === 'month' && target.checkBalances) { navigateTo({ view: 'month', month: target.month, pot: null, close: false }, { historyState: { ...start, northCheckBalances: true } }); return }
     if (target.view === 'plan' && target.whatsChanged) { navigateTo({ view: 'plan', month: target.month ?? navigation.month, planDestination: null }, { historyState: { northWhatsChanged: true } }); return }
     if (target.view === 'plan' && target.start) { navigateTo({ view: 'plan', month: target.month ?? navigation.month, planDestination: null }, { historyState: start }); return }

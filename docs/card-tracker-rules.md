@@ -392,18 +392,21 @@ Payday progress (`paydayProgress`) counts the month's Transfers steps and ticks 
 - **Bills** (Carries over): "£40.00 of £150.00 went out". **Saving**: put by, and what was spent from those pots. Neither is judged.
 - **Covers**: each overspend with its source and whether its step is ticked ("moved" or "not moved yet"); a next-month cover "moves no money". "From the buffer" totals the covers taken from the card's buffer (`bufferOf`).
 - **Into <Next month>**: each pot's leftover and its built-up total, and any next-month cover ("December starts £35.00 short"). Then the bill Home shows now (`homeBill`), as parts.
-- **Leads Home** (`summaryMonth`): the latest closed month with no `summarySeenAt`, until the 7th of the month after it (`SUMMARY_UNTIL_DAY`). **Seen it** (`markSummarySeen`) ends it earlier. It sits above the verdict, shows on the current month's Home only, and isn't counted in Home's nav count.
-- **On Month**, a closed month keeps the summary as one collapsed line that opens in place (no Seen it).
+- **No longer leads Home** (audit 9, D6). For 7 days after Close, Home's Spending heading has **How November went ›**, which opens Month at November with the summary open (history state `northMonthSummary`). `summaryMonth`, `summarySeenAt` and Seen it are no longer read by Home.
+- **On Month**, a closed month keeps the summary as one collapsed line that opens in place (no Seen it); opened from Home's link it starts open.
 - **Needs a look after close**: `needsALook` drops an over pot of a closed month once its cover step is ticked at the overspend's amount, or the cover is taken from next month. A tick for another amount, or none, keeps it.
 
 ## Home month cards (§7.1)
 
-`homeMonths(document, today)` gives Home one card per month that isn't finished, only once a card is set up:
+**Retired as cards** (audit 9). `homeMonths(document, today)` still works out each unfinished month's tasks (bring in once the last import is 3 or more days old, `BRING_IN_AFTER_DAYS`; the final export of a closed statement; Close and Settle for each past month not settled; next month's payday once a step is ticked, and early pay, `EARLY_PAY_DAYS`), but Home reads them through `householdState`'s tasks: see [product-design-spec](product-design-spec.md#home).
 
-- **Current month**: its stage and funding, Sorted to, how many pots need care and a row for each (ahead: "runs out around …" when it would; over: "Covered when <Month> closes"), and tasks: bring in once the last import is 3 or more days old (`BRING_IN_AFTER_DAYS`), "Statement closes tomorrow" the day before a close, and "Bring in the final <Month> statement" for each closed statement that isn't complete or settled.
-- **Each past month not settled** (closing or to settle): All transactions in and sorted (done when nothing is to sort and the late postings are in, or "All … are in" was pressed), Close <Month> (done once closed), and Settle the <Month> statement for each statement holding its transactions (done once settled).
-- **Next month**: when its money arrives, from each adult's salary payday; once any of its payday steps is ticked, "Finish <Month>'s Transfers" (done when all are). If a step was ticked more than 3 days (`EARLY_PAY_DAYS`) before the earliest payday, its money has arrived early: it is still that month's money (D1).
-- **The last settled month** shows as one line, with the latest settle-up time of its statements, until the month after it is settled too.
+**Home's Spending** (the Home plan's PR 4, §1.4) takes the place of the verdict and the pot cards:
+- **The heading** is "Spending · <now month>", with the freshness caption at the right: "Amex brought in today · up to date to Mon 7 Dec" (the last import or up-to-date tick, then the newest transaction). Once Bring in is a task (3 days), it turns amber: "Only up to Tue 8 Dec · may be behind".
+- **One block per Tracked pot** of the now month, in plan order (the `monthSpending` rows with `kind === 'tracked'`, as the verdict used): the name and "£109.60 left" (or "£12.83 over" in red); a bar of spent against planned (spent here is Planned − Left, so the bar, the figure and "£310.40 of £420.00 spent" add up), with a marker at today's share of the month; and the guidance line, coloured as the bar: "On track · about £96 a week", "Ahead of pace · about £48 a week keeps it on plan", "Over · the buffer covers it when December closes" (or "…is £20.00 short of covering it", or "…isn't checked yet", by `bufferCovers`, the rule Can we afford uses). Stale, the bar is grey and the line reads "Looked on track on Tue 8 Dec", by that day's pace.
+- **About £X a week** (`weeklyPace`) = Left × 7 ÷ days left, counting today, to the pound; in the month's last week it's all of Left.
+- **The overlap** (Home turned early: the next month's payday all ticked, before its 1st): each pot shows the new month's plan, "£420.00", with "for December, from Tue 1 Dec · + £18.20 left from November" and an empty bar; with nothing waiting to move, the two add up to In the pot.
+- **Never a task**: a pot ahead or over is Spending's. The one exception is an over pot the checked buffer can't cover, which is an Either of you task.
+- No Tracked pots, or a first run: no Spending.
 
 ## Paydays and working days (§5.2)
 

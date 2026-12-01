@@ -53,43 +53,41 @@ function LiveMonth({ initial, today }: { initial: BudgetDocument; today: string 
   return <MonthPage document={document} setDocument={setDocument} month="2026-10" onMonthChange={() => {}} payday={null} onOpenPot={() => {}} onSort={() => {}} today={today}/>
 }
 
-it('shows how the closed month went on Home, under the status, until Seen it', () => {
-  render(<LiveHome initial={closed()} today="2026-11-04"/>)
+it('links from Home’s Spending to how the closed month went for 7 days after Close (audit 9, D6)', () => {
+  const onOpen = vi.fn()
+  render(<LiveHome initial={closed()} today="2026-11-04" onOpen={onOpen}/>)
+  // The summary no longer leads Home.
+  expect(screen.queryByRole('region', { name: 'How did October go?' })).not.toBeInTheDocument()
+  const spending = screen.getByRole('region', { name: 'Spending · November' })
+  fireEvent.click(within(spending).getByRole('button', { name: 'How October went' }))
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'month', month: '2026-10', summary: true })
+  cleanup()
+  render(<LiveHome initial={closed()} today="2026-11-11"/>)
+  expect(screen.getByRole('button', { name: 'How October went' })).toBeInTheDocument()
+  cleanup()
+  render(<LiveHome initial={closed()} today="2026-11-12"/>)
+  expect(screen.queryByRole('button', { name: 'How October went' })).not.toBeInTheDocument()
+  cleanup()
+  render(<LiveHome initial={household()} today="2026-11-04"/>)
+  expect(screen.queryByRole('button', { name: 'How October went' })).not.toBeInTheDocument()
+})
+
+it('opens Month with the closed month’s summary when Home’s link sends it there', () => {
+  window.history.replaceState({ northMonthSummary: true }, '')
+  const onOpenPot = vi.fn()
+  function Month() { const [document, setDocument] = useState(closed()); return <MonthPage document={document} setDocument={setDocument} month="2026-10" onMonthChange={() => {}} payday={null} onOpenPot={onOpenPot} onSort={() => {}} today="2026-11-04"/> }
+  render(<Month/>)
   const summary = screen.getByRole('region', { name: 'How did October go?' })
-  expect(within(summary).getByRole('heading', { level: 2 })).toHaveTextContent('How did October go?')
   expect(summary).toHaveTextContent('Eating out £35.00 over. Groceries £8.20 left. Car £45.00 left.')
   expect(summary).toHaveTextContent('Tracked pots£731.80 of £750.00 · £141.80 more than September')
   expect(summary).toHaveTextContent('Groceries £511.80 of £520.00 · £41.80 more than September')
   expect(summary).toHaveTextContent('Bills£40.00 of £150.00 went out')
   expect(summary).toHaveTextContent('Saving£200.00 put by')
   expect(summary).toHaveTextContent('Covers£35.00 from the buffer')
-  expect(summary).toHaveTextContent('Eating out £35.00 from Joint · not moved yet')
   expect(summary).toHaveTextContent('Into NovemberCar £45.00 stays in the pot')
-  // Until the Home plan's PR 4 moves it to Month, it sits under the status (audit 9).
-  expect(screen.getByRole('region', { name: /things? to do$|up to date$/ }).compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  fireEvent.click(within(summary).getByRole('button', { name: 'Seen it' }))
-  expect(screen.queryByRole('region', { name: 'How did October go?' })).not.toBeInTheDocument()
-})
-
-it('opens the closed month or one of its pots from the summary', () => {
-  const onOpen = vi.fn()
-  render(<LiveHome initial={closed()} today="2026-11-04" onOpen={onOpen}/>)
-  const summary = screen.getByRole('region', { name: 'How did October go?' })
-  fireEvent.click(within(summary).getByRole('button', { name: 'Open October' }))
-  expect(onOpen).toHaveBeenLastCalledWith({ view: 'month', month: '2026-10' })
   fireEvent.click(within(summary).getByRole('button', { name: 'Groceries' }))
-  expect(onOpen).toHaveBeenLastCalledWith({ view: 'month', month: '2026-10', potId: 'groceries' })
-})
-
-it('stops leading Home after the 7th, and before the month is closed', () => {
-  const { unmount } = render(<LiveHome initial={closed()} today="2026-11-07"/>)
-  expect(screen.getByRole('region', { name: 'How did October go?' })).toBeInTheDocument()
-  unmount()
-  render(<LiveHome initial={closed()} today="2026-11-08"/>)
-  expect(screen.queryByRole('region', { name: 'How did October go?' })).not.toBeInTheDocument()
-  cleanup()
-  render(<LiveHome initial={household()} today="2026-11-04"/>)
-  expect(screen.queryByRole('region', { name: 'How did October go?' })).not.toBeInTheDocument()
+  expect(onOpenPot).toHaveBeenLastCalledWith('groceries')
+  window.history.replaceState(null, '')
 })
 
 it('keeps the summary on the closed month as one line that opens, and Needs a look goes once the cover is ticked', () => {

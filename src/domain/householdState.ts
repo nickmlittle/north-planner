@@ -546,6 +546,8 @@ function spendingFor(document: BudgetDocument, month: string, today: string, tur
     : { text: [lastWord ? `${flow.card.name} brought in ${lastWord}` : `${flow.card.name} not brought in yet`, through ? `up to date to ${dayDate(through)}` : ''].filter(Boolean).join(' · '), stale: false }
   const days = daysInMonth(month)
   const previous = turnedEarly ? monthSpending(document, shiftMonth(month, -1), today) : undefined
+  let past: ReturnType<typeof monthSpending> | undefined
+  const pastFigures = (day: string) => (past ??= monthSpending(document, month, day))
   const pots: SpendingPot[] = tracked.map(row => {
     const potId = (row.destination as { potId: string }).potId
     const name = shortName(row.destination)
@@ -556,14 +558,16 @@ function spendingFor(document: BudgetDocument, month: string, today: string, tur
         guidance: [`for ${monthName(month)}, from ${dayDate(firstDayOf(month))}`, carried > 0 ? `+ ${pounds(carried)} left from ${from}` : carried < 0 ? `${from} ${pounds(-carried)} over` : ''].filter(Boolean).join(' · '),
         ...carried > 0 ? { carriedFromPence: carried } : {} }
     }
-    return spendingPot(document, row, potId, name, month, today, days, stale, through)
+    // Stale: say how it looked on the day it was last known to be right, by that day's pace.
+    const then = stale && through && monthOf(through) === month ? pastFigures(through)?.rows.find(item => item.key === row.key) : undefined
+    return spendingPot(document, row, potId, name, month, today, days, stale, through, then?.status)
   })
   const closed = cardTracker(document).months[shiftMonth(month, -1)]?.closedAt
   const went = closed && daysBetween(localDate(new Date(closed)), today) <= WENT_DAYS ? { month: shiftMonth(month, -1), text: `How ${monthName(shiftMonth(month, -1))} went` } : undefined
   return { month, fresh, pots, ...went ? { went } : {} }
 }
 
-function spendingPot(document: BudgetDocument, row: DestinationSpending, potId: string, name: string, month: string, today: string, days: number, stale: boolean, through: string | undefined): SpendingPot {
+function spendingPot(document: BudgetDocument, row: DestinationSpending, potId: string, name: string, month: string, today: string, days: number, stale: boolean, through: string | undefined, statusThen?: DestinationSpending['status']): SpendingPot {
   const spentPence = row.plannedPence - row.leftPence
   const base = { potId, name, spentPence, plannedPence: row.plannedPence }
   if (row.leftPence < 0) {
@@ -575,7 +579,7 @@ function spendingPot(document: BudgetDocument, row: DestinationSpending, potId: 
   const weeklyPence = weeklyPace(row.leftPence, month, today)
   const weekly = weeklyPence !== undefined ? `about ${pounds(weeklyPence).replace(/\.00$/, '')} a week` : ''
   const ahead = row.status === 'ahead'
-  const guidance = stale && through ? `Looked ${ahead ? 'ahead of pace' : 'on track'} on ${dayDate(through)}`
+  const guidance = stale && through ? `Looked ${(statusThen ?? row.status) === 'ahead' ? 'ahead of pace' : 'on track'} on ${dayDate(through)}`
     : ahead ? ['Ahead of pace', weekly ? `${weekly} keeps it on plan` : ''].filter(Boolean).join(' · ')
     : row.status === 'on-track' ? ['On track', weekly].filter(Boolean).join(' · ') : capitalFirst(weekly) || `${pounds(row.leftPence)} left`
   return { ...base, figure: { pence: row.leftPence, kind: 'left' }, markerShare: share(month, today, days, stale, through), tone: stale ? 'stale' : ahead ? 'ahead' : 'on-track', guidance, ...weeklyPence !== undefined ? { weeklyPence } : {}, ...stale && through ? { through } : {} }
