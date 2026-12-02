@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
 import { monthSpending, needsALook } from '../domain/cardSpending'
-import type { SpendingSection } from '../state/navigation'
+import type { SpendingTab as SpendingSection } from './Spending'
 import { FreshnessLine } from './Freshness'
 import { freshness } from './spendingFormat'
 import { MonthPage } from './MonthPage'

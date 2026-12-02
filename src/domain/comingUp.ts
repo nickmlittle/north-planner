@@ -48,7 +48,7 @@ export function comingUp(document: BudgetDocument, today: string, nameDestinatio
     for (const forMonth of [monthOf(today), shiftMonth(monthOf(today), 1), shiftMonth(monthOf(today), 2)]) {
       const date = moneyArrives(forMonth, source.payday)
       if (!within(date) || rows.some(row => row.key === `pay:${source.personId}:${forMonth}`)) continue
-      rows.push({ key: `pay:${source.personId}:${forMonth}`, date, title: `${name(source.personId)}’s pay arrives`, meta: `${monthName(forMonth)}’s money`, target: { view: 'month', month: forMonth } })
+      rows.push({ key: `pay:${source.personId}:${forMonth}`, date, title: `${name(source.personId)}’s pay arrives`, meta: `${monthName(forMonth)}’s money`, target: { view: 'payday', month: forMonth } })
     }
   }
   // Next month's plan, counted as What's changed counts it (audit 9, §2.7): replaced items pair up and tidy-ups fold away.

@@ -60,7 +60,7 @@ it('links from Home’s Spending to how the closed month went for 7 days after C
   expect(screen.queryByRole('region', { name: 'How did October go?' })).not.toBeInTheDocument()
   const spending = screen.getByRole('region', { name: 'Spending · November' })
   fireEvent.click(within(spending).getByRole('button', { name: 'How October went' }))
-  expect(onOpen).toHaveBeenLastCalledWith({ view: 'month', month: '2026-10', summary: true })
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', month: '2026-10', summary: true })
   cleanup()
   render(<LiveHome initial={closed()} today="2026-11-11"/>)
   expect(screen.getByRole('button', { name: 'How October went' })).toBeInTheDocument()

@@ -21,8 +21,10 @@ async function completeSetup() {
   fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
   await screen.findByRole('region', { name: /things? to do$|up to date$/ })
 }
-const planHeading = () => screen.findByRole('heading', { level: 1, name: /^Plan, / })
-const monthHeading = () => screen.findByRole('heading', { level: 1, name: /^Month, / })
+// A lazy page's first load can take a moment in jsdom.
+const planHeading = () => screen.findByRole('heading', { level: 1, name: /^Plan, / }, { timeout: 5000 })
+const spendingHeading = () => screen.findByRole('heading', { level: 1, name: /^Spending, / }, { timeout: 5000 })
+const paydayHeading = () => screen.findByRole('heading', { level: 1, name: /^Payday, / }, { timeout: 5000 })
 
 function expectNoBudgetNavigation() {
   expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument()
@@ -47,7 +49,7 @@ function savedMixedTransferDocument() {
   return saved
 }
 
-it('previews an edit and routes its saved account change to the same month on Month', async () => {
+it('previews an edit and routes its saved account change to the same month’s Payday', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
   window.history.replaceState(null, '', '/?view=plan&month=2026-02')
   render(<App />)
@@ -61,7 +63,7 @@ it('previews an edit and routes its saved account change to the same month on Mo
   expect(impact.compareDocumentPosition(within(form).getByRole('button', { name: 'Save item' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   fireEvent.click(within(form).getByRole('button', { name: 'Save item' }))
   fireEvent.click(screen.getByRole('button', { name: 'View affected Payday steps' }))
-  expect(window.location.search).toContain('view=month')
+  expect(window.location.search).toContain('flow=payday')
   expect(window.location.search).toContain('month=2026-02')
   expect(window.history.state.northAffectedTransfers.accounts).toMatchObject([{ accountId: 'account-1', beforePence: 10000, afterPence: 10100 }])
   expect(within(screen.getByRole('region', { name: 'Steps by person' })).getAllByText('Changed by recent edit').length).toBeGreaterThan(0)
@@ -80,7 +82,7 @@ it('starts with household setup and saves only the new budget key', async () => 
   expect(localStorage.getItem('north.household.v2')).toBe('{"old":"data"}')
 })
 
-it('keeps the sidebar controls and routes between Settings, Plan and Month', async () => {
+it('keeps the sidebar controls and routes between Settings, Spending and Plan', async () => {
   render(<App />)
   await completeSetup()
   fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
@@ -93,10 +95,10 @@ it('keeps the sidebar controls and routes between Settings, Plan and Month', asy
   expect(within(screen.getByRole('list', { name: 'Settings sections' })).getByRole('button', { name: /^Household/ })).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Continue to Plan' })).not.toBeInTheDocument()
   expect(window.location.search).toContain('view=settings')
-  fireEvent.click(within(nav).getByRole('button', { name: 'Month' }))
-  expect(await monthHeading()).toBeVisible()
-  expect(window.location.search).toContain('view=month')
-  expect(within(nav).getByRole('button', { name: 'Month' })).toHaveAttribute('aria-current', 'page')
+  fireEvent.click(within(nav).getByRole('button', { name: /^Spending/ }))
+  expect(await spendingHeading()).toBeVisible()
+  expect(window.location.search).toContain('view=spending')
+  expect(within(nav).getByRole('button', { name: /^Spending/ })).toHaveAttribute('aria-current', 'page')
   fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
   expect(window.location.search).toContain('view=plan')
   expect(within(nav).getByRole('button', { name: 'Plan' })).toHaveAttribute('aria-current', 'page')
@@ -108,7 +110,7 @@ it('keeps the selected mobile destination and month in the URL and browser histo
   render(<App />)
   await completeSetup()
   const nav = screen.getByRole('navigation', { name: 'Mobile navigation' })
-  const month = within(nav).getByRole('button', { name: 'Month' })
+  const spending = within(nav).getByRole('button', { name: /^Spending/ })
   const plan = within(nav).getByRole('button', { name: 'Plan' })
   expect(within(nav).getByRole('button', { name: /^Home(, \d+ to do)?$/ })).toHaveAttribute('aria-current', 'page')
   fireEvent.click(plan)
@@ -120,17 +122,20 @@ it('keeps the selected mobile destination and month in the URL and browser histo
   fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
   const selectedMonth = new URLSearchParams(window.location.search).get('month')
   expect(selectedMonth).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/)
-  fireEvent.click(month)
-  expect(window.location.search).toContain('view=month')
-  expect(new URLSearchParams(window.location.search).get('month')).toBe(selectedMonth)
-  expect(month).toHaveAttribute('aria-current', 'page')
+  // Another tab opens at Home's month, not the month last viewed on Plan (sections plan PR 3).
+  fireEvent.click(spending)
+  expect(window.location.search).toBe('?view=spending')
+  expect(spending).toHaveAttribute('aria-current', 'page')
+  window.history.back()
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get('month')).toBe(selectedMonth))
+  window.history.forward()
+  await waitFor(() => expect(window.location.search).toBe('?view=spending'))
   fireEvent.click(screen.getByRole('button', { name: 'Account and settings' }))
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Account and settings' })).getByRole('button', { name: 'Settings' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
-  fireEvent.click(month)
-  expect(await monthHeading()).toBeVisible()
-  expect(month).toHaveAttribute('aria-current', 'page')
-  expect(new URLSearchParams(window.location.search).get('month')).toBe(selectedMonth)
+  fireEvent.click(spending)
+  expect(await spendingHeading()).toBeVisible()
+  expect(spending).toHaveAttribute('aria-current', 'page')
 })
 
 it('opens the mobile account and save status sheet and closes it with Escape', async () => {
@@ -160,7 +165,7 @@ it('maps removed page URLs to the retained screens', async () => {
   expect(screen.queryByText('Amex statement')).not.toBeInTheDocument()
 })
 
-it('opens old Transfers links on Month, and keeps Plan’s search across trips to Month', async () => {
+it('opens old Transfers links on the Payday flow, and keeps Plan’s search across trips to Spending', async () => {
   const saved = newBudgetDocument()
   saved.household = { name: 'Alex household', adults: [{ id: 'alex', name: 'Alex' }] }
   saved.workflow.setupComplete = true
@@ -171,18 +176,17 @@ it('opens old Transfers links on Month, and keeps Plan’s search across trips t
   localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
   render(<App />)
-  await monthHeading()
-  expect(window.location.search).toBe('?view=month&month=2026-02')
+  await paydayHeading()
+  expect(window.location.search).toBe('?view=flow&month=2026-02&flow=payday')
   const nav = screen.getByRole('navigation', { name: 'Mobile navigation' })
-  expect(within(nav).getByRole('button', { name: 'Month' })).toHaveAttribute('aria-current', 'page')
   expect(screen.getByRole('button', { name: 'February 2026' })).toBeInTheDocument()
   fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
+  await planHeading()
   fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Groceries' } })
-  fireEvent.click(within(nav).getByRole('button', { name: 'Month' }))
-  await monthHeading()
+  fireEvent.click(within(nav).getByRole('button', { name: /^Spending/ }))
+  await spendingHeading()
   fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
   expect(screen.getByPlaceholderText('Search items')).toHaveValue('Groceries')
-  expect(screen.getByRole('button', { name: 'February 2026' })).toBeInTheDocument()
 })
 
 it('gates direct budget URLs until household setup is complete', () => {
@@ -283,8 +287,8 @@ it('opens on Home, and an old budget link without a view opens Plan', async () =
   expect(nav().getByRole('button', { name: /^Home(, \d+ to do)?$/ })).toHaveAttribute('aria-current', 'page')
   expect(await screen.findByRole('list', { name: 'Plan, Payday and Amex' })).toBeInTheDocument()
   expect(document.title).toBe('Home · North')
-  fireEvent.click(nav().getByRole('button', { name: 'Month' }))
-  expect(window.location.search).toContain('view=month')
+  fireEvent.click(nav().getByRole('button', { name: /^Spending/ }))
+  expect(window.location.search).toContain('view=spending')
   first.unmount()
   window.history.replaceState(null, '', '/')
   render(<App />)
@@ -305,7 +309,7 @@ it('stays quiet when saved and removes the mobile drawer', async () => {
   expect(document.querySelector('.mobile-sidebar-scrim')).toBeNull()
 })
 
-it('follows old Household, Rules and This month links to Settings and Month through browser navigation', async () => {
+it('follows old Household, Rules and This month links to Settings and Spending through browser navigation', async () => {
   render(<App />)
   await completeSetup()
   window.history.replaceState(null, '', '/?view=household')
@@ -318,9 +322,9 @@ it('follows old Household, Rules and This month links to Settings and Month thro
   await waitFor(() => expect(window.location.search).toBe('?view=settings&section=rules'))
   window.history.replaceState(null, '', '/?view=spending&spendingView=month&month=2026-10')
   fireEvent(window, new PopStateEvent('popstate'))
-  expect(await monthHeading()).toHaveTextContent('Month, October 2026')
-  await waitFor(() => expect(window.location.search).toBe('?view=month&month=2026-10'))
-  expect(document.title).toBe('Month · October 2026 · North')
+  expect(await spendingHeading()).toHaveTextContent('Spending, October 2026')
+  await waitFor(() => expect(window.location.search).toBe('?view=spending&month=2026-10'))
+  expect(document.title).toBe('Spending · October 2026 · North')
   window.history.replaceState(null, '', '/?view=budget&budgetView=plan')
   fireEvent(window, new PopStateEvent('popstate'))
   expect(await planHeading()).toBeVisible()
@@ -362,8 +366,8 @@ it('opens an account’s items in Plan from its step and comes back to that step
   const banner = await screen.findByRole('region', { name: 'Plan destination filter' })
   expect(banner).toHaveTextContent('Monzo Alex')
   expect(document.querySelector('.plan-toolbar-count')).toHaveTextContent('1 item · ')
-  fireEvent.click(within(banner).getByRole('button', { name: 'Back to Month' }))
-  await waitFor(() => expect(window.location.search).toContain('view=month'))
+  fireEvent.click(within(banner).getByRole('button', { name: 'Back to Payday' }))
+  await waitFor(() => expect(window.location.search).toContain('flow=payday'))
   await waitFor(() => expect(within(screen.getByRole('region', { name: 'Alex steps' })).getByRole('button', { name: /^See 1 item/ })).toHaveFocus())
   window.history.forward()
   expect(await screen.findByRole('region', { name: 'Plan destination filter' })).toBeInTheDocument()
@@ -430,7 +434,7 @@ it('keeps a direct Plan destination URL understandable when its pot is unavailab
   expect(window.location.search).not.toContain('planDestination')
 })
 
-it('keeps a scoped empty Plan state after removal and returns to an empty Month', async () => {
+it('keeps a scoped empty Plan state after removal and returns to an empty Payday', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
   render(<App />)
@@ -444,7 +448,7 @@ it('keeps a scoped empty Plan state after removal and returns to an empty Month'
   expect(document.querySelector('.plan-toolbar-count')).toHaveTextContent('0 items')
   expect(screen.getByText(/No items go to/)).toBeVisible()
   window.history.back()
-  await waitFor(() => expect(window.location.search).toContain('view=month'))
+  await waitFor(() => expect(window.location.search).toContain('flow=payday'))
   expect(screen.getByText(/Nothing to fund yet/)).toBeVisible()
   window.history.forward()
   await waitFor(() => expect(window.location.search).toContain('view=plan'))
@@ -452,18 +456,18 @@ it('keeps a scoped empty Plan state after removal and returns to an empty Month'
   expect(document.querySelector('.plan-toolbar-count')).toHaveTextContent('0 items')
 })
 
-it('offers View Month for a direct filtered link in the selected month', async () => {
+it('offers View Payday for a direct filtered link in the selected month', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=plan&month=2026-02&planDestination=pot%3Abills-pot')
   render(<App />)
   const banner = await screen.findByRole('region', { name: 'Plan destination filter' })
-  fireEvent.click(within(banner).getByRole('button', { name: 'View Month' }))
-  expect(window.location.search).toContain('view=month')
+  fireEvent.click(within(banner).getByRole('button', { name: 'View Payday' }))
+  expect(window.location.search).toContain('flow=payday')
   expect(window.location.search).toContain('month=2026-02')
   expect(await screen.findByRole('region', { name: 'Steps by person' })).toBeInTheDocument()
 })
 
-it('has no matrix on phone Month', async () => {
+it('has no matrix on the phone’s Payday', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
   render(<App />)
@@ -501,7 +505,9 @@ it('counts Home’s tasks in the nav, opens a task’s screen with “← Home�
   const send = within(tasks).getByText(`Send ${new Date().toLocaleDateString('en-GB', { month: 'long' })}’s money`).closest('li')!
   expect(screen.queryByText(/Bring the plan back/)).toBeNull()
   fireEvent.click(within(send).getByRole('button'))
-  expect(window.location.search).toContain('view=month')
+  // It lands on Bea's Payday (sections plan §2.6).
+  expect(window.location.search).toContain('flow=payday')
+  expect(window.location.search).toContain('person=b')
   // Opened from Home: "← Home" above the page goes back (audit 9).
   fireEvent.click(await screen.findByRole('button', { name: 'Home' }))
   await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: /^Home(, \d+ to do)?$/ })).toHaveAttribute('aria-current', 'page'))
@@ -535,19 +541,22 @@ it('is drivable from the keyboard: skip link, G then a key, / and N on Plan, [ ]
   // N adds an item; with its dialog open, letters don't fire.
   press('n')
   const editor = await screen.findByRole('form', { name: /Add/ })
-  press('g'); press('m')
+  press('g'); press('s')
   expect(window.location.search).toContain('view=plan')
   fireEvent.click(within(editor.closest('[role="dialog"]') ?? editor).getAllByRole('button', { name: /Close|Cancel/ })[0]!)
   await waitFor(() => expect(screen.queryByRole('form', { name: /Add/ })).not.toBeInTheDocument())
-  // G then M opens Month; G then , opens Settings.
-  press('g'); press('m')
-  expect(await monthHeading()).toBeVisible()
+  // G then S opens Spending; G then R opens Sort; G then , opens Settings. G M is gone with Month.
+  press('g'); press('s')
+  expect(await spendingHeading()).toBeVisible()
+  press('g'); press('r')
+  await waitFor(() => expect(window.location.search).toContain('flow=sort'))
   press('g'); press(',')
   expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   // ? lists what this page offers.
   press('?', { shiftKey: true })
   const sheet = screen.getByRole('dialog', { name: 'Keyboard shortcuts' })
-  expect(within(sheet).getByRole('region', { name: 'Go to' })).toHaveTextContent('Month')
+  expect(within(sheet).getByRole('region', { name: 'Go to' })).toHaveTextContent('Sort')
+  expect(within(sheet).getByRole('region', { name: 'Go to' })).not.toHaveTextContent('Month')
   expect(within(sheet).getByRole('region', { name: 'General' })).toHaveTextContent('Keyboard shortcuts')
   expect(within(sheet).queryByText('Add item')).not.toBeInTheDocument()
 })
@@ -556,9 +565,9 @@ it('brings in and adds transactions from the keyboard on Spending', async () => 
   const saved = savedTransferDocument()
   saved.card = { ...emptyCardTracker(), cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'account-1', cardholders: [] }] }
   localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
-  window.history.replaceState(null, '', '/?view=spending')
+  window.history.replaceState(null, '', '/?view=flow&flow=sort')
   render(<App />)
-  await screen.findByRole('button', { name: 'Bring in transactions' })
+  await screen.findByRole('button', { name: 'Bring in transactions' }, { timeout: 5000 })
   fireEvent.keyDown(document.body, { key: 'i' })
   expect(await screen.findByRole('dialog', { name: /Bring in/ })).toBeInTheDocument()
   fireEvent.keyDown(screen.getByRole('dialog', { name: /Bring in/ }), { key: 'Escape' })
@@ -599,17 +608,18 @@ it('takes the current screen’s tab back to its top level, and opens Home on to
   window.history.replaceState(null, '', '/?view=month&month=2026-11&pot=groceries')
   render(<App />)
   const nav = () => within(screen.getByRole('navigation', { name: 'Mobile navigation' }))
-  expect(await screen.findByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument()
-  // Month's own tab, on a pot's page: back to the month's pots, still November.
-  fireEvent.click(nav().getByRole('button', { name: 'Month' }))
-  expect(window.location.search).toBe('?view=month&month=2026-11')
+  expect(await screen.findByRole('navigation', { name: 'Breadcrumb' }, { timeout: 5000 })).toBeInTheDocument()
+  // The old Month link lands on Spending › Groceries; Spending's own tab, on a pot's page, goes back to its pots, still November.
+  expect(window.location.search).toBe('?view=spending&month=2026-11&pot=groceries')
+  fireEvent.click(nav().getByRole('button', { name: /^Spending/ }))
+  expect(window.location.search).toBe('?view=spending&month=2026-11')
   await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument())
   // Home doesn't follow the month last viewed.
   fireEvent.click(nav().getByRole('button', { name: /^Home(, \d+ to do)?$/ }))
   expect(window.location.search).toBe('?view=home')
-  // Spending's own tab, on a statement: back to Statements.
+  // Spending's own tab, on a bill under Spending › Amex: back to Spending's own page.
   window.history.pushState(null, '', '/?view=spending&section=statements&statement=amex%3A2026-10-24')
   window.dispatchEvent(new PopStateEvent('popstate'))
   fireEvent.click(await waitFor(() => nav().getByRole('button', { name: /^Spending/ })))
-  expect(window.location.search).toBe('?view=spending&section=statements')
+  expect(window.location.search).toBe('?view=spending')
 })

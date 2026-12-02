@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
-import { CalendarDays, ChevronRight, CreditCard, House, List, PanelLeftClose, PanelLeftOpen, Search, Settings2, UserRound } from 'lucide-react'
+import { ChevronRight, CreditCard, House, List, PanelLeftClose, PanelLeftOpen, Search, Settings2, UserRound } from 'lucide-react'
 import { openCommandPalette } from '../state/commands'
 import { AccountStatusPanel } from './AccountStatusPanel'
 import { Sheet } from './ui/Sheet'
 import { saveStatusLabel, statusMark } from './saveStatus'
-import type { PlannerView } from '../state/navigation'
+import type { NavDestination } from '../state/navigation'
 import type { NavCounts } from '../state/navCounts'
 import { isMac, useShortcut } from '../state/shortcuts'
 import { MOBILE_QUERY, SIDEBAR_WIDE_QUERY } from '../breakpoints'
@@ -15,12 +15,15 @@ const MOBILE_BAR_ROW = 48
 const SIDEBAR_KEY = 'north.sidebar'
 
 export interface PlannerHeaderProps {
-  currentView: PlannerView
+  /** The nav item that's current: a flow highlights the section it belongs to. */
+  currentView: Exclude<NavDestination, 'sort'>
+  /** The page brings its own h1 (PageHeader); otherwise the phone header's title is the section's name. */
+  ownHeading?: boolean
   warning?: string
   saveStatus?: string
   email?: string
   onSignOut?: () => void
-  onSelectView: (view: PlannerView) => void
+  onSelectView: (view: NavDestination) => void
   setupComplete: boolean
   /** Home's title on phones: the month it summarises ("November 2026"), under "This month". */
   homeTitle?: string
@@ -52,7 +55,7 @@ function AccountSheet({ status, warning, email, onSignOut, onOpenSettings, onClo
   </Sheet>
 }
 
-export function PlannerHeader({ currentView, warning = '', saveStatus = 'Saved', email, onSignOut, onSelectView, setupComplete, homeTitle, counts = {} }: PlannerHeaderProps) {
+export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = '', saveStatus = 'Saved', email, onSignOut, onSelectView, setupComplete, homeTitle, counts = {} }: PlannerHeaderProps) {
   const [accountOpen, setAccountOpen] = useState(false)
   const [warningOpen, setWarningOpen] = useState(false)
   const [utilityOpen, setUtilityOpen] = useState(false)
@@ -97,17 +100,17 @@ export function PlannerHeader({ currentView, warning = '', saveStatus = 'Saved',
   // Saved is the quiet default: only show a status when there is something to know.
   const statusIcon = status === 'Saved' ? null : <span aria-hidden="true">{statusMark(status)}</span>
   const selected = currentView
-  const ownHeading = selected === 'home' || selected === 'month' || selected === 'settings'
-  const pageTitle = selected === 'home' ? homeTitle ?? 'Home' : selected === 'month' ? 'Month' : selected === 'plan' ? 'Plan' : selected === 'spending' ? 'Spending' : 'Settings'
+  const ownHeading = pageHeading ?? (selected === 'home' || selected === 'settings')
+  const pageTitle = selected === 'home' ? homeTitle ?? 'Home' : selected === 'plan' ? 'Plan' : selected === 'spending' ? 'Spending' : 'Settings'
+  // Home · Spending · Plan (sections plan §1.2, C1).
   const destinations = [
     { id: 'home', label: 'Home', Icon: House, count: counts.home, countLabel: 'to do', hint: 'G H' },
-    { id: 'month', label: 'Month', Icon: CalendarDays, hint: 'G M' },
-    { id: 'plan', label: 'Plan', Icon: List, hint: 'G P' },
     { id: 'spending', label: 'Spending', Icon: CreditCard, count: counts.spending, countLabel: 'to sort', hint: 'G S' },
+    { id: 'plan', label: 'Plan', Icon: List, hint: 'G P' },
   ] as const
   /** "Spending, 4 to sort": the count is part of the name, since the collapsed rail shows only icons. */
   const accessibleName = (destination: typeof destinations[number]) => 'count' in destination && destination.count ? `${destination.label}, ${destination.count} ${destination.countLabel}` : destination.label
-  const sidebarLink = (id: PlannerView, label: string, name: string, icon: ReactNode, hint: string, count?: number) => <button key={id} type="button" className="sidebar-link" aria-current={selected === id ? 'page' : undefined} aria-label={name} title={name} onClick={() => onSelectView(id)}>
+  const sidebarLink = (id: Exclude<NavDestination, 'sort'>, label: string, name: string, icon: ReactNode, hint: string, count?: number) => <button key={id} type="button" className="sidebar-link" aria-current={selected === id ? 'page' : undefined} aria-label={name} title={name} onClick={() => onSelectView(id)}>
     <span className="sidebar-icon" aria-hidden="true">{icon}{!!count && <span className="sidebar-dot"/>}</span>
     <span className="sidebar-label" aria-hidden={!desktopExpanded}><AnimatedSidebarText text={label} /></span>
     {count ? <span className="sidebar-count" aria-hidden="true">{count}</span> : <span className="sidebar-shortcut shortcut-hint" aria-hidden="true">{hint}</span>}

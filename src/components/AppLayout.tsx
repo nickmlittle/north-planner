@@ -4,7 +4,7 @@ import { Kbd } from './ui/Kbd'
 import { ShortcutsSheet } from './ui/ShortcutsSheet'
 import { useFieldAboveKeyboard } from './ui/keyboard'
 import { usePendingSequence, useShortcut } from '../state/shortcuts'
-import type { PlannerView } from '../state/navigation'
+import type { NavDestination } from '../state/navigation'
 
 /** To sort's own table keys (SortTable), listed on Spending until PR 18 moves them onto the registry. */
 const SORT_TABLE_KEYS = [
@@ -15,10 +15,10 @@ const SORT_TABLE_KEYS = [
   { keys: 's', description: 'Split it', group: 'Lists' as const },
 ]
 
-/** The go-to keys: G, then the destination's letter (plan §2.3). */
-const GO_TO: Array<[string, PlannerView, string]> = [['g h', 'home', 'Home'], ['g m', 'month', 'Month'], ['g p', 'plan', 'Plan'], ['g s', 'spending', 'Spending'], ['g ,', 'settings', 'Settings']]
+/** The go-to keys: G, then the destination's letter (plan §2.3). G M is gone with Month; G R opens Sort (sections plan §1.3). */
+const GO_TO: Array<[string, NavDestination, string]> = [['g h', 'home', 'Home'], ['g s', 'spending', 'Spending'], ['g p', 'plan', 'Plan'], ['g r', 'sort', 'Sort'], ['g ,', 'settings', 'Settings']]
 
-function GoTo({ keys, view, label, onSelectView }: { keys: string; view: PlannerView; label: string; onSelectView: (view: PlannerView) => void }) {
+function GoTo({ keys, view, label, onSelectView }: { keys: string; view: NavDestination; label: string; onSelectView: (view: NavDestination) => void }) {
   useShortcut({ keys, description: label, group: 'Go to', run: () => onSelectView(view) })
   return null
 }

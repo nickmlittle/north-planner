@@ -39,6 +39,10 @@ type Props = {
   /** A pot's page, or Close <Month>, in place of the sections. */
   potId?: string | null
   closing?: boolean
+  /** The Payday flow (sections plan PR 3): the month's payday steps alone, unchanged until PR 14. */
+  only?: 'payday'
+  /** The Check pots flow: the check opens over the month (unchanged until PR 11). */
+  checking?: boolean
   onOpenPot: (potId: string | null) => void
   /** Unused since Close <Month> went inline (audit 3 PR 12); `closing` (close=1) now focuses it. */
   onOpenClose?: (open: boolean) => void
@@ -63,9 +67,9 @@ const chipTone: Record<MonthStage, 'neutral' | 'positive' | 'warning'> = { upcom
  * (while steps are left), then Pots. Ended: Close <Month> inline, with its button as the header's primary. A pot's
  * page takes the sections' place.
  */
-export function MonthPage({ document, setDocument, month, onMonthChange, payday, onOpenPlan, onOpenPotSettings, onOpenRules, onOpenTransactions, onOpenStatement, potId = null, closing = false, onOpenPot, onSort, today = localDate() }: Props) {
+export function MonthPage({ document, setDocument, month, onMonthChange, payday, onOpenPlan, onOpenPotSettings, onOpenRules, onOpenTransactions, onOpenStatement, potId = null, closing = false, only, checking: checkFlow = false, onOpenPot, onSort, today = localDate() }: Props) {
   // Start <Month>'s Pots line opens Month with Check balances up (history state northCheckBalances, audit 8).
-  const [checking, setChecking] = useState(() => !!window.history.state?.northCheckBalances && !potId && !closing)
+  const [checking, setChecking] = useState(() => (checkFlow || !!window.history.state?.northCheckBalances) && !potId && !closing)
   useEffect(() => { if (window.history.state?.northCheckBalances) { const rest = { ...window.history.state }; delete rest.northCheckBalances; window.history.replaceState(rest, '') } }, [])
   const [bringingIn, setBringingIn] = useState(false)
   const [message, setMessage] = useState('')
@@ -107,7 +111,8 @@ export function MonthPage({ document, setDocument, month, onMonthChange, payday,
   const changed = closePlan && stage.closedAt ? closePlan.changedSinceClosed : []
   const destination = destinationNamer(document)
   // Phones: how far pace can see (F2) sits under the month in the pine header; desktop has it beside Pots.
-  const header = <PageHeader titleText="Month" monthLabel={label}
+  // Month is retired (sections plan PR 3): its content is Spending, the Close flow or the Payday flow for now.
+  const header = <PageHeader titleText={only === 'payday' ? 'Payday' : closing ? `Close ${name}` : 'Spending'} monthLabel={label}
     title={<MonthTitle month={month} onChange={onMonthChange} budgetMarkers={budgetDateMarkers(document.budget)} incomeMarkers={incomeDateMarkers(document.budget)}/>}
     chip={<StatusChip tone={chipTone[stage.stage]} dot={stage.stage === 'in-progress'}>{chipText}</StatusChip>}
     context={mobile && month <= monthOf(today) ? <FreshnessLine document={document} onSort={onSort}/> : undefined}
@@ -147,7 +152,7 @@ export function MonthPage({ document, setDocument, month, onMonthChange, payday,
     {message && <p className="budget-manage-message month-message" role="status">{message}{gapPot && <> <button type="button" className="text-button" onClick={() => { setGapPot(null); onOpenPot(gapPot) }}>Open {potTitle(document.budget.pots.find(pot => pot.id === gapPot)?.name ?? 'Amex')}</button></>}</p>}
     {blocker && <p className="month-close-blocker">{blocker}</p>}
     {changed.length > 0 && <p className="month-changed">Changed since closed: {changed.map(row => `${destination(row.destination)} ${pounds(row.closedPence)} → ${pounds(row.nowPence)}`).join(', ')}.</p>}
-    {closeSections ? <>
+    {only === 'payday' ? paydaySection : closeSections ? <>
         {summarySection}
         {closeSections}
         {pots}
