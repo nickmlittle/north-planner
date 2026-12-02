@@ -102,7 +102,7 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
   else if(!items.some(row=>row.id===planFocusItem.current)){searchRef.current?.focus({preventScroll:true});planFocusItem.current=null}
  })
  const showPlanFilters=items.length>=PLAN_FILTER_MIN_ITEMS||searchMode||ownerFilter!=='All'||categoryFilter!=='All'
- const destination=planDestination?{label:planDestinationLabel,onClear:onClearPlanDestination,onBack:onReturnToTransfers,backLabel:hasTransfersOrigin?'Back to Month':'View Month'}:undefined
+ const destination=planDestination?{label:planDestinationLabel,onClear:onClearPlanDestination,onBack:onReturnToTransfers,backLabel:hasTransfersOrigin?'Back to Payday':'View Payday'}:undefined
  const renderToolbar=items.length||planDestination?({count,keys,expand}:{count:string;keys?:ReactNode;expand?:{anyOpen:boolean;toggle:()=>void}})=><PlanToolbar query={query} onQueryChange={updateSearch} onSearchStart={captureBrowseScroll} inputRef={searchRef} showFilters={showPlanFilters} owner={ownerFilter} onOwnerChange={setOwnerFilter} ownerOrder={ownerOrder} category={categoryFilter} onCategoryChange={setCategoryFilter} categories={document.budget.categories} grouping={searchMode?undefined:{value:grouping,onChange:chooseGrouping}} count={count} keys={keys} expand={expand} destination={destination} destinationRef={planDestinationHeading} compact={mobilePresentation} onAdd={mobilePresentation&&!scopedPlan?()=>start():undefined}/>:undefined
  const datesCount=(()=>{const n=matchingItems.filter(item=>item.bill).length;return `${n} ${n===1?'bill':'bills'}`})()
  const firstRun=!Object.keys(document.budget.snapshots).length&&document.budget.importedBaseline===undefined

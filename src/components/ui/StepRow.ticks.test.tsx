@@ -9,7 +9,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../../domain/budgetDocument'
 import { MonthlyBudget } from '../../pages/MonthlyBudget'
 import { Spending } from '../../pages/Spending'
-import type { SpendingSection } from '../../state/navigation'
+import type { SpendingTab as SpendingSection } from '../../pages/Spending'
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear(); window.sessionStorage.clear() })
 
 const fixture = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(__dirname, '../../../docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!

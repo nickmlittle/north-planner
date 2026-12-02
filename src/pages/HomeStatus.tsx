@@ -9,7 +9,8 @@ type Props = {
   /** The device's person (`north.transferPerson`), or `both` on a shared device: no "You" then (§2.6). */
   person: string
   nameOf: (personId: string) => string
-  onOpen: (target: HomeTarget) => void
+  /** Opens a task's target; the task comes along so the app can land on the step it names (sections plan §2.6). */
+  onOpen: (target: HomeTarget, task?: HouseholdTask) => void
   /** A renewal's Same price, answered in place with Undo (§1.3). */
   onSamePrice: (task: HouseholdTask) => void
   /** Your own next payday step, on your device: Copy its amount, and Sent it (tick, copy the next, Undo). */
@@ -35,7 +36,7 @@ export function HomeStatus({ state, person, nameOf, onOpen, onSamePrice, onCopyS
   const title = status.upToDate ? 'We’re up to date' : tasks.length === 1 ? '1 thing to do' : `${tasks.length} things to do`
   // Your own payday step, on your device: it shows the step itself with Copy and Sent it.
   const own = (task: HouseholdTask) => task.kind === 'send' && !!task.step && task.owner.kind === 'person' && task.owner.personId === person && !!onSentStep
-  const act = (task: HouseholdTask) => task.kind === 'renewal' ? onSamePrice(task) : onOpen(task.target)
+  const act = (task: HouseholdTask) => task.kind === 'renewal' ? onSamePrice(task) : onOpen(task.target, task)
   return <section className={`home-status${status.upToDate ? ' is-up-to-date' : ''}`} aria-labelledby="home-status-title">
     <header className="home-status-head">
       {status.upToDate && <span className="home-status-check" aria-hidden="true"><Check/></span>}
@@ -49,7 +50,7 @@ export function HomeStatus({ state, person, nameOf, onOpen, onSamePrice, onCopyS
         const chip = <OwnerChip owner={task.owner} person={person} nameOf={nameOf}/>
         // Phones: after the first, each task is one row that opens it (a renewal opens its sheet).
         if (mobile && !first && !own(task)) return <li key={task.key} className="home-task is-row">
-          <button type="button" className="home-task-open" onClick={() => onOpen(task.target)}>
+          <button type="button" className="home-task-open" onClick={() => onOpen(task.target, task)}>
             <span className="home-task-text"><span className="home-task-title">{chip}<strong>{task.title}</strong></span><span className="home-task-meta">{task.meta}</span></span>
             <ChevronRight aria-hidden="true" className="home-task-chevron"/>
           </button>
@@ -61,7 +62,7 @@ export function HomeStatus({ state, person, nameOf, onOpen, onSamePrice, onCopyS
             <button type="button" className="secondary-button" onClick={() => onSentStep?.(task)} aria-label={`Sent it: ${task.title}`}>Sent it</button>
           </span> : <span className="home-task-actions">
             <button type="button" className={first ? 'primary-button' : 'secondary-button'} onClick={() => act(task)} {...task.title.startsWith(task.action) ? {} : { 'aria-label': `${task.action}: ${task.title}` }}>{task.action}</button>
-            {task.kind === 'renewal' && <button type="button" className="text-button" onClick={() => onOpen(task.target)}>New price</button>}
+            {task.kind === 'renewal' && <button type="button" className="text-button" onClick={() => onOpen(task.target, task)}>New price</button>}
           </span>}
         </li>
       })}

@@ -9,7 +9,8 @@ import { formatMonth } from '../formatting/month'
 import { clearWaiting, transactionsToSort } from '../domain/cardSorting'
 import { statementKeys, statementSummary } from '../domain/cardStatements'
 import { potBalance } from '../domain/potBalances'
-import type { SpendingSection } from '../state/navigation'
+/** Spending's tabs: Review (the Sort flow), Transactions and Statements (Spending › Amex). */
+export type SpendingTab = 'sort' | 'transactions' | 'statements'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { BringInSheet } from './BringInSheet'
 import { dayDate, destinationNamer } from './cardLabels'
@@ -36,8 +37,8 @@ const monthName = (date: string) => formatMonth(date.slice(0, 7)).split(' ')[0]
 type Props = {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
-  view: SpendingSection
-  onSelectView: (view: SpendingSection) => void
+  view: SpendingTab
+  onSelectView: (view: SpendingTab) => void
   /** Settings › Cards, to add the card. */
   onOpenCardSettings: () => void
   /** Settings › Sorting rules. */
@@ -186,7 +187,7 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
       <button type="button" className="primary-button spending-bring-in" aria-label={compact ? 'Bring in transactions' : undefined} title="Bring in transactions (I)" onClick={() => setSheet('bring-in')}><FileSpreadsheet aria-hidden="true"/>{!compact && 'Bring in'}</button>
     </>}/>
     {!compact && messageLine}
-    <Tabs label="Spending" current={view} onSelect={id => onSelectView(id as SpendingSection)} tabs={[
+    <Tabs label="Spending" current={view} onSelect={id => onSelectView(id as SpendingTab)} tabs={[
       { id: 'sort', label: 'Review', ...toSort.length ? { count: toSort.length } : {} },
       { id: 'transactions', label: 'Transactions' },
       { id: 'statements', label: 'Statements', ...toSettle ? { badge: <StatusChip tone="warning">{toSettle} to settle</StatusChip> } : {} },

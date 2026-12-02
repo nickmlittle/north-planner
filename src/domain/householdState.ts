@@ -37,6 +37,8 @@ export type HomeTarget =
   | { view: 'month'; month: string; potId?: string; close?: boolean; checkBalances?: boolean; summary?: boolean }
   | { view: 'spending'; section: 'sort' | 'statements'; statementKey?: string; bringIn?: boolean }
   | { view: 'settings'; section: 'accounts' | 'income' }
+  /** The Payday flow for a month (sections plan §1.5). */
+  | { view: 'payday'; month: string; person?: string }
   /** Home's own Renewal sheet for a yearly bill's renewal on `date`. */
   | { view: 'renewal'; itemId: string; date: string }
   /** Go through them (W12), over Home: one waiting group's rows. */
@@ -195,6 +197,11 @@ export function billSentence(bill: Pick<BillSum, 'open' | 'billPence' | 'inPotPe
   if (!shown.length) return bill.billPence === 0 ? 'nothing yet' : pounds(bill.billPence)
   if (shown.length === 1 && shown[0]![1] === `in ${potName}` && shown[0]![0] === bill.billPence) return `${pounds(bill.billPence)}, all in ${potName}`
   return `${pounds(bill.billPence)} = ${shown.map(([pence, label], index) => `${index && pence < 0 ? '− ' : index ? '+ ' : ''}${pounds(index ? Math.abs(pence) : pence)} ${label}`).join(' ')}`
+}
+
+/** The month Home's Plan row shows, which Plan opens at: the month starting (its window), else now. */
+export function planRowMonth(document: BudgetDocument, today: string, now = nowMonth(document, today)): string {
+  return monthStartWindows(document, today).find(row => resolveBudget(document.budget, row.month).items.length > 0)?.month ?? now
 }
 
 // ——— The badge (§2.6) ———
@@ -361,10 +368,20 @@ export function householdState(document: BudgetDocument, today: string = localDa
     payday: paydayRow(document, month, today, name),
     ...card?.setAside ? { amex: amexRow(document, today, amexPot) } : {},
   }
-  const amex = amexState(document, today, tasks)
-  const planMonth = monthStartWindows(document, today).find(row => resolveBudget(document.budget, row.month).items.length > 0)?.month ?? month
-  return { month, turnedEarly, tasks, upcoming, status, ...spending ? { spending } : {}, rows,
-    pots: potLines(document, month, today), ...amex ? { amex } : {}, payday: paydayState(document, today, person), plan: planState(document, planMonth, today) }
+  // The sections' model is worked out when a section first reads it, so Home and the nav badge don't pay for it.
+  const state = { month, turnedEarly, tasks, upcoming, status, ...spending ? { spending } : {}, rows } as HouseholdState
+  return Object.defineProperties(state, {
+    pots: lazy(() => potLines(document, month, today)),
+    amex: lazy(() => amexState(document, today, tasks)),
+    payday: lazy(() => paydayState(document, today, person)),
+    plan: lazy(() => planState(document, planRowMonth(document, today, month), today)),
+  })
+}
+
+/** A property worked out on first read, then kept. */
+function lazy<T>(make: () => T): PropertyDescriptor {
+  let value: { v: T } | undefined
+  return { enumerable: false, get: () => (value ??= { v: make() }).v }
 }
 
 // ——— Tasks ———
@@ -516,7 +533,7 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
   const lands = (personId: string): Arrival | undefined => arrivals.find(row => row.personId === personId)
   const open = (step: (typeof steps)[number]) => stepStatus(ticks, step.key, step.amountPence).state !== 'done'
   const waitedOn = new Set(steps.filter(step => open(step) && waitingOn(step, ticks).length).flatMap(step => waitingOn(step, ticks)))
-  const target: HomeTarget = { view: 'month', month }
+  const target: HomeTarget = { view: 'payday', month }
   for (const plan of plans.people) {
     const mine = steps.filter(step => step.personId === plan.personId)
     const left = mine.filter(open)
@@ -651,7 +668,7 @@ function paydayRow(document: BudgetDocument, now: string, today: string, name: (
   const { transfers: nextTransfers } = monthPaydayPlans(document, next)
   const nextStarted = paydayArrivals(document, nextTransfers, next, today).some(row => row.landed) || Object.keys(document.ticks?.[next] ?? {}).length > 0
   const month = next > now && nextStarted ? next : now
-  const target: HomeTarget = { view: 'month', month }
+  const target: HomeTarget = { view: 'payday', month }
   const missing = missingPayday(document)
   if (missing.length) return { state: 'warn', title: 'Payday', lines: [`Set when your pay lands: ${missing.map(personId => `${name(personId)}’s salary has no payday`).join(' · ')}`], short: 'Set when your pay lands', target: { view: 'settings', section: 'income' } }
   const { plans, transfers } = monthPaydayPlans(document, month)

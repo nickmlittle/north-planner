@@ -43,7 +43,7 @@ it('Home asks to review what a bring-in brought, from its first step (audit 9: J
   const row = within(screen.getByRole('list', { name: 'Things to do' })).getByText('Check 2 refunds').closest('li')!
   expect(row).toHaveTextContent(/to sort/)
   fireEvent.click(within(row).getByRole('button'))
-  expect(onOpen).toHaveBeenCalledWith({ view: 'spending', section: 'sort' })
+  expect(onOpen).toHaveBeenCalledWith({ view: 'review', step: 'sort' })
 })
 
 it('To sort lists earlier-month rows under their own month, only when there is more than one', async () => {

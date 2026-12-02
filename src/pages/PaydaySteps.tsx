@@ -54,7 +54,7 @@ export function PaydaySteps({ plans, selection, labels, itemCounts, adults, potN
   const chosen = selection !== 'both' ? selection : null
   const shown = plans.people.filter(plan => plan.rows.length > 0 && (!chosen || plan.personId === chosen))
   const others = (people: PersonAmount[]) => list(people.map(row => `${pounds(row.amountPence)} from ${name(row.personId)}`))
-  /** "26 items ›": Plan filtered to the account, with Back to Month returning here. */
+  /** "26 items ›": Plan filtered to the account, with Back to Payday returning here. */
   const seeItems = (accountId: string) => {
     if (!onSeeItems) return null
     const count = itemCounts.get(accountId) ?? 0

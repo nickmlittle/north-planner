@@ -30,8 +30,8 @@ export function CommandPalette({ document, month, today }: { document: BudgetDoc
     const go = (found: Shortcut | undefined, fallback: () => void) => { if (found) found.run(); else fallback() }
     if (action === 'add-item') go(shortcut('n', 'Add item'), () => navigateTo({ view: 'plan', month }, { historyState: { northAddItem: true } }))
     else if (action === 'bills-by-date') { showPlanGrouping('dates'); navigateTo({ view: 'plan', month }) }
-    else if (action === 'bring-in') go(shortcut('i'), () => navigateTo({ view: 'spending', section: 'sort' }, { historyState: { northBringIn: true } }))
-    else if (action === 'add-transaction') go(shortcut('n', 'Add a transaction'), () => navigateTo({ view: 'spending', section: 'sort' }, { historyState: { northAddTransaction: true } }))
+    else if (action === 'bring-in') go(shortcut('i'), () => navigateTo({ view: 'flow', flow: 'sort' }, { historyState: { northBringIn: true } }))
+    else if (action === 'add-transaction') go(shortcut('n', 'Add a transaction'), () => navigateTo({ view: 'flow', flow: 'sort' }, { historyState: { northAddTransaction: true } }))
     else if (action === 'previous-month') go(shortcut('['), () => navigateTo({ month: shiftMonth(month, -1) }))
     else if (action === 'next-month') go(shortcut(']'), () => navigateTo({ month: shiftMonth(month, 1) }))
     else shortcut('?')?.run()

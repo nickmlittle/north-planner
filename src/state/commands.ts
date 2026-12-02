@@ -39,11 +39,11 @@ export function buildCommands(document: BudgetDocument, month: string, today: st
 
   const screens: Command[] = [
     { id: 'go:home', group: 'Go to', title: 'Home', keys: 'g h', target: go({ view: 'home' }) },
-    { id: 'go:month', group: 'Go to', title: 'Month', meta: monthName, keys: 'g m', target: go({ view: 'month', month }) },
+    { id: 'go:spending', group: 'Go to', title: 'Spending', keys: 'g s', target: go({ view: 'spending', section: null }) },
     { id: 'go:plan', group: 'Go to', title: 'Plan', meta: monthName, keys: 'g p', target: go({ view: 'plan', month }) },
-    { id: 'go:spending', group: 'Go to', title: 'Spending', keys: 'g s', target: go({ view: 'spending', section: 'sort' }) },
-    { id: 'go:transactions', group: 'Go to', title: 'Transactions', meta: 'Spending', target: go({ view: 'spending', section: 'transactions' }) },
-    { id: 'go:statements', group: 'Go to', title: 'Statements', meta: 'Spending', target: go({ view: 'spending', section: 'statements' }) },
+    { id: 'go:sort', group: 'Go to', title: 'Sort', meta: card, keys: 'g r', target: go({ view: 'flow', flow: 'sort' }) },
+    { id: 'go:transactions', group: 'Go to', title: 'Transactions', meta: 'Spending › Amex', target: go({ view: 'spending', section: 'transactions' }) },
+    { id: 'go:statements', group: 'Go to', title: 'Bills', meta: 'Spending › Amex', target: go({ view: 'spending', section: 'statements' }) },
     { id: 'go:settings', group: 'Go to', title: 'Settings', keys: 'g ,', target: go({ view: 'settings', section: null }) },
     ...SETTINGS.map(([section, label]): Command => ({ id: `go:settings:${section}`, group: 'Go to', title: `Settings · ${label}`, target: go({ view: 'settings', section }) })),
   ]
@@ -65,7 +65,7 @@ export function buildCommands(document: BudgetDocument, month: string, today: st
   }))
   const pots: Command[] = document.budget.pots.map(pot => ({
     id: `pot:${pot.id}`, group: 'Pots', title: `${pot.name} pot`, meta: accountLabels.get(pot.accountId) ?? 'Account',
-    target: go({ view: 'month', month, pot: pot.id, close: false }),
+    target: go({ view: 'spending', section: null, month, pot: pot.id }),
   }))
   const statements: Command[] = statementKeys(tracker).flatMap(key => {
     const summary = statementSummary(document, key, today)
@@ -75,7 +75,7 @@ export function buildCommands(document: BudgetDocument, month: string, today: st
   const current = today.slice(0, 7)
   const months: Command[] = Array.from({ length: 9 }, (_, index) => shiftMonth(current, index - 6)).reverse().map(value => ({
     id: `month:${value}`, group: 'Months', title: formatMonth(value), meta: value === current ? 'This month' : value < current ? 'Earlier' : 'Ahead',
-    target: go({ view: 'month', month: value, pot: null, close: false }),
+    target: go({ view: 'spending', section: null, month: value, pot: null }),
   }))
   const transactions: Command[] = allTransactions(tracker).map(row => ({
     id: `transaction:${row.id}`, group: 'Transactions', title: row.description, meta: `${signedPounds(row.amountPence)} · ${dayDate(row.date)}`,

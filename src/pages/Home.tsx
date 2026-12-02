@@ -8,7 +8,9 @@ import { localDate } from '../domain/cardTracker'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
 import { comingUp as comingUpRows, type Upcoming } from '../domain/comingUp'
-import { householdState, type AppHomeTarget, type HomeTarget, type HouseholdTask } from '../domain/householdState'
+import { householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
+import { fromHomeTarget, sectionTarget } from '../domain/sectionsModel'
+import type { AppTarget } from '../state/targets'
 import { resolveBudget } from '../domain/monthlyBudget'
 import { answerRenewal, undoRenewalAnswer } from '../domain/recurringBills'
 import { weekday } from '../formatting/date'
@@ -34,7 +36,7 @@ type Props = {
   /** The app's selected month. Home shows the now month instead (audit 9, §2.2), so it's only here for the app's links. */
   month?: string
   /** Every row and figure opens somewhere: Plan, Month (a pot, Close), Spending (a statement, To sort) or Settings. */
-  onOpen: (target: AppHomeTarget) => void
+  onOpen: (target: AppTarget) => void
   /** Today; tests pass a fixed one. */
   today?: string
 }
@@ -63,10 +65,11 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // Go through them (W12): a waiting group's rows over Home, so it ends back here.
   const [going, setGoing] = useState<GoThrough | null>(null)
   const { show: showToast, toast } = useToast()
-  const onOpen = (target: HomeTarget) => {
+  const onOpen = (target: HomeTarget, task?: HouseholdTask) => {
     if (target.view === 'renewal') setRenewal({ itemId: target.itemId, date: target.date })
     else if (target.view === 'go-through') { const group = transactionsWaiting(document).find(row => row.key === waitingKey(target.on)); if (group) setGoing(startGoThrough(group)) }
-    else onOpenElsewhere(target)
+    // A task lands on the step it names (sections plan §2.6, K12); a row or Coming up's line on its own place.
+    else onOpenElsewhere((task ? sectionTarget(task, state.month) : fromHomeTarget(target, state.month)) as AppTarget)
   }
   const answered = (text: string, undo: (current: BudgetDocument) => BudgetDocument) => showToast(text, { label: 'Undo', onClick: () => setDocument(undo) })
   /** A renewal's Same price, in place: answers it without opening the sheet, with Undo. */
@@ -127,6 +130,6 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}
     {renewal && <RenewalSheet document={document} setDocument={setDocument} itemId={renewal.itemId} date={renewal.date} today={today} onClose={() => setRenewal(undefined)}
       onAnswered={(text, undo) => { setRenewal(undefined); answered(text, undo) }}
-      onEditItem={(itemId, itemMonth) => { setRenewal(undefined); onOpenElsewhere({ view: 'plan', editItemId: itemId, month: itemMonth }) }}/>}
+      onEditItem={(itemId, itemMonth) => { setRenewal(undefined); onOpenElsewhere({ view: 'plan', editItemId: itemId, month: itemMonth ?? state.month }) }}/>}
   </div>
 }

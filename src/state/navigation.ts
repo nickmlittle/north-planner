@@ -1,13 +1,21 @@
-/** The app's destinations: four in the nav, plus Settings at the sidebar foot (audit 3, plan §2.1). */
-export type PlannerView = 'home' | 'month' | 'plan' | 'spending' | 'settings'
-/** Spending's tabs. */
-export type SpendingSection = 'sort' | 'transactions' | 'statements'
+/**
+ * The app's destinations (sections plan §1.2, C1): Home · Spending · Plan in the nav, Settings at the sidebar foot, and
+ * `flow`, the work opened from Home's tasks and rows (Sort, Close, Payday, Check pots). Month is retired: its links
+ * redirect (§5 PR 3).
+ */
+export type PlannerView = 'home' | 'spending' | 'plan' | 'settings' | 'flow'
+/** The nav's destinations, plus Sort (G R), which the go-to keys reach. */
+export type NavDestination = 'home' | 'spending' | 'plan' | 'settings' | 'sort'
+/** Work as a flow (K3): one page in two states, the work and then its record. */
+export type Flow = 'sort' | 'close' | 'payday' | 'check'
+/** Spending › Amex's tabs (today's Spending: the bills and the transactions). Spending's own page has none. */
+export type SpendingSection = 'amex' | 'transactions' | 'statements'
 /** Settings' areas; `section` scrolls to one. */
 export type SettingsSection = 'household' | 'income' | 'accounts' | 'categories' | 'cards' | 'rules' | 'account'
 export type PlanDestination = { kind: 'account' | 'direct' | 'pot'; id: string }
-/** Where "See items" in the payday steps was opened from, so Back to Month lands on the same account. */
+/** Where "See items" in the payday steps was opened from, so Back to Payday lands on the same account. */
 export type StepsReturn = { key: string; month: string; accountId: string }
-// Origins created in this page load; a reloaded or shared Plan link has none, so it offers View Month instead of Back.
+// Origins created in this page load; a reloaded or shared Plan link has none, so it offers View Payday instead of Back.
 const liveTransfersOrigins = new Set<string>()
 export function markStepsOrigin(origin: StepsReturn) {
   window.history.replaceState({ ...window.history.state, northStepsReturn: origin }, '')
@@ -26,14 +34,17 @@ export function hasLiveTransfersOrigin(destination: PlanDestination | null): boo
 }
 
 /**
- * Where the app is. `section`: Spending's tab or a Settings area. `pot` and `close`: a pot's page or Close <Month>,
- * on Month. `statement`: a statement's page, on Spending. `transaction`: the row Spending › Transactions brings into
- * view (a pot page's transaction). `planDestination`: Plan filtered to one destination.
+ * Where the app is. `section`: Spending › Amex's tab or a Settings area (none on Spending's own page). `pot`: a pot's
+ * page on Spending. `statement`: a bill's page under Spending › Amex. `transaction`: the row Spending › Amex's
+ * transactions bring into view. `flow` and `person`: the work open (Sort, Close, Payday, Check pots), and whose.
+ * `monthGiven`: the link names a month; without one, Spending and Plan open at Home's month. `planDestination`: Plan
+ * filtered to one destination.
  */
-export type NavigationState = { view: PlannerView; month: string; section: SpendingSection | SettingsSection | null; pot: string | null; statement: string | null; transaction: string | null; close: boolean; planDestination: PlanDestination | null }
-const spendingSections: readonly SpendingSection[] = ['sort', 'transactions', 'statements']
+export type NavigationState = { view: PlannerView; month: string; monthGiven: boolean; section: SpendingSection | SettingsSection | null; pot: string | null; statement: string | null; transaction: string | null; flow: Flow | null; person: string | null; planDestination: PlanDestination | null }
+const spendingSections: readonly SpendingSection[] = ['amex', 'transactions', 'statements']
 const settingsSections: readonly SettingsSection[] = ['household', 'income', 'accounts', 'categories', 'cards', 'rules', 'account']
-const views: readonly PlannerView[] = ['home', 'month', 'plan', 'spending', 'settings']
+const flows: readonly Flow[] = ['sort', 'close', 'payday', 'check']
+const views: readonly string[] = ['home', 'month', 'plan', 'spending', 'settings', 'flow']
 
 function parsePlanDestination(raw: string | null): PlanDestination | null {
   if (!raw) return null
@@ -54,30 +65,48 @@ export function validMonth(value: string | null): value is string {
 }
 
 /** The parameters only links from before the new navigation use; `navigateTo` rewrites them away. */
-const LEGACY_PARAMS = ['budgetView', 'spendingView', 'spendingPot', 'spendingStatement', 'spendingClose', 'transferAccount', 'settings']
-export const hasLegacyParams = (search: string) => { const params = new URLSearchParams(search); return LEGACY_PARAMS.some(key => params.has(key)) || params.get('view') === 'budget' || params.get('view') === 'household' }
+const LEGACY_PARAMS = ['budgetView', 'spendingView', 'spendingPot', 'spendingStatement', 'spendingClose', 'transferAccount', 'settings', 'close']
+export const hasLegacyParams = (search: string) => {
+  const params = new URLSearchParams(search)
+  return LEGACY_PARAMS.some(key => params.has(key)) || ['budget', 'household', 'month'].includes(params.get('view') ?? '') || params.get('view') === 'spending' && params.get('section') === 'sort'
+}
+
+type Location = Omit<NavigationState, 'month' | 'monthGiven'>
+const none: Omit<Location, 'view'> = { section: null, pot: null, statement: null, transaction: null, flow: null, person: null, planDestination: null }
+
+/**
+ * Month's old links (§5 PR 3): the month goes to Spending (an earlier month is Spending › <Month>), `pot=` to Spending ›
+ * pot, `close=1` to the Close flow, and the payday steps (Transfers) to the Payday flow.
+ */
+const monthLink = (pot: string | null, close: boolean): Location => close && !pot ? { ...none, view: 'flow', flow: 'close' } : { ...none, view: 'spending', pot }
 
 /** A link's screen and its details, from today's params or any older form (plan §2.1's redirect table). */
-function parseLocation(params: URLSearchParams): Omit<NavigationState, 'month'> {
-  const none = { section: null, pot: null, statement: null, transaction: null, close: false, planDestination: null }
+function parseLocation(params: URLSearchParams): Location {
   const view = params.get('view')
   const spendingView = params.get('spendingView')
   if (view === 'household') return { ...none, view: 'settings', section: 'household' }
-  // Spending's old sections: This month moved to Month, Rules to Settings, All transactions became Transactions.
+  // Spending's old sections: This month moved to Month (now Spending), Rules to Settings, All transactions became Transactions.
   if (spendingView !== null && (view === 'spending' || view === null)) {
-    if (spendingView === 'month') return { ...none, view: 'month', pot: params.get('spendingPot') || null, close: params.get('spendingClose') === '1' }
+    if (spendingView === 'month') return monthLink(params.get('spendingPot') || null, params.get('spendingClose') === '1')
     if (spendingView === 'rules') return { ...none, view: 'settings', section: 'rules' }
     if (spendingView === 'statements') return { ...none, view: 'spending', section: 'statements', statement: params.get('spendingStatement') || null }
-    return { ...none, view: 'spending', section: spendingView === 'all' ? 'transactions' : 'sort' }
+    if (spendingView === 'all') return { ...none, view: 'spending', section: 'transactions' }
+    return { ...none, view: 'flow', flow: 'sort' }
   }
-  // Plan and Transfers were one "budget" screen; Transfers is Month's payday steps now.
-  if (view === 'budget' || params.has('budgetView') && !views.includes(view as PlannerView)) return params.get('budgetView') === 'transfers' ? { ...none, view: 'month' } : { ...none, view: 'plan', planDestination: parsePlanDestination(params.get('planDestination')) }
+  // Plan and Transfers were one "budget" screen; Transfers became Month's payday steps, and now the Payday flow.
+  if (view === 'budget' || params.has('budgetView') && !views.includes(view ?? '')) return params.get('budgetView') === 'transfers' ? { ...none, view: 'flow', flow: 'payday' } : { ...none, view: 'plan', planDestination: parsePlanDestination(params.get('planDestination')) }
   const section = params.get('section')
-  if (view === 'month') return { ...none, view, pot: params.get('pot') || null, close: params.get('close') === '1' }
+  if (view === 'month') return monthLink(params.get('pot') || null, params.get('close') === '1')
   if (view === 'plan') return { ...none, view, planDestination: parsePlanDestination(params.get('planDestination')) }
   if (view === 'spending') {
-    const tab = spendingSections.includes(section as SpendingSection) ? section as SpendingSection : 'sort'
-    return { ...none, view, section: tab, statement: tab === 'statements' ? params.get('statement') || null : null, transaction: tab === 'transactions' ? params.get('transaction') || null : null }
+    // Spending's old To sort is the Sort flow (G R).
+    if (section === 'sort') return { ...none, view: 'flow', flow: 'sort' }
+    const tab = spendingSections.includes(section as SpendingSection) ? section as SpendingSection : null
+    return { ...none, view, section: tab, pot: tab ? null : params.get('pot') || null, statement: tab === 'statements' ? params.get('statement') || null : null, transaction: tab === 'transactions' ? params.get('transaction') || null : null }
+  }
+  if (view === 'flow') {
+    const flow = params.get('flow')
+    return flows.includes(flow as Flow) ? { ...none, view, flow: flow as Flow, person: params.get('person') || null } : { ...none, view: 'home' }
   }
   if (view === 'settings') return { ...none, view, section: settingsSections.includes(section as SettingsSection) ? section as SettingsSection : null }
   // Opening the app lands on Home.
@@ -86,35 +115,38 @@ function parseLocation(params: URLSearchParams): Omit<NavigationState, 'month'> 
 
 export function parseNavigation(search: string): NavigationState {
   const params = new URLSearchParams(search)
-  return { ...parseLocation(params), month: validMonth(params.get('month')) ? params.get('month')! : currentMonth() }
+  const monthGiven = validMonth(params.get('month'))
+  return { ...parseLocation(params), month: monthGiven ? params.get('month')! : currentMonth(), monthGiven }
 }
 
-/** Spending's tab, for a state on Spending. */
-export const spendingSection = (state: NavigationState): SpendingSection => spendingSections.includes(state.section as SpendingSection) ? state.section as SpendingSection : 'sort'
+/** Spending › Amex's tab: the bills (`amex`, today's Statements), Statements or Transactions. */
+export const spendingSection = (state: NavigationState): Exclude<SpendingSection, 'amex'> => state.section === 'transactions' ? 'transactions' : 'statements'
 
 /**
- * Go somewhere. Changing `view` starts that screen fresh (no tab, pot, statement or filter carried over) unless
- * `next` sets them. Only today's params are written, so an old link is rewritten the first time it's followed.
+ * Go somewhere. Changing `view` (or `flow`) starts that screen fresh (no tab, pot, statement, filter or month carried
+ * over) unless `next` sets them, so Spending and Plan open at Home's month. Only today's params are written, so an old
+ * link is rewritten the first time it's followed.
  */
 export function navigateTo(next: Partial<NavigationState>, { replace = false, historyState = null }: { replace?: boolean; historyState?: unknown } = {}) {
   const current = parseNavigation(window.location.search)
-  const fresh = next.view !== undefined && next.view !== current.view
-  const state: NavigationState = { ...current, ...fresh ? { section: null, pot: null, statement: null, transaction: null, close: false, planDestination: null } : {}, ...next }
+  const fresh = next.view !== undefined && next.view !== current.view || next.flow !== undefined && next.flow !== current.flow
+  const state: NavigationState = { ...current, ...fresh ? { ...none, monthGiven: false } : {}, ...next }
   const url = new URL(window.location.href)
-  // Home is always today's month unless asked for another: it doesn't follow the month last viewed on Month or Plan.
-  const keepMonth = next.month !== undefined || url.searchParams.has('month') && state.view !== 'home'
-  for (const key of [...LEGACY_PARAMS, 'view', 'month', 'section', 'pot', 'statement', 'transaction', 'close', 'planDestination']) url.searchParams.delete(key)
+  const keepMonth = next.month !== undefined || state.monthGiven && !fresh
+  for (const key of [...LEGACY_PARAMS, 'view', 'month', 'section', 'pot', 'statement', 'transaction', 'flow', 'person', 'planDestination']) url.searchParams.delete(key)
   url.searchParams.set('view', state.view)
   if (keepMonth) url.searchParams.set('month', state.month)
-  if (state.view === 'spending') {
-    const tab = spendingSection(state)
-    url.searchParams.set('section', tab)
-    if (tab === 'statements' && state.statement) url.searchParams.set('statement', state.statement)
-    if (tab === 'transactions' && state.transaction) url.searchParams.set('transaction', state.transaction)
+  if (state.view === 'spending' && state.section && spendingSections.includes(state.section as SpendingSection)) {
+    url.searchParams.set('section', state.section)
+    if (state.section === 'statements' && state.statement) url.searchParams.set('statement', state.statement)
+    if (state.section === 'transactions' && state.transaction) url.searchParams.set('transaction', state.transaction)
+  }
+  if (state.view === 'spending' && !state.section && state.pot) url.searchParams.set('pot', state.pot)
+  if (state.view === 'flow' && state.flow) {
+    url.searchParams.set('flow', state.flow)
+    if (state.person) url.searchParams.set('person', state.person)
   }
   if (state.view === 'settings' && state.section && settingsSections.includes(state.section as SettingsSection)) url.searchParams.set('section', state.section)
-  if (state.view === 'month' && state.pot) url.searchParams.set('pot', state.pot)
-  if (state.view === 'month' && state.close && !state.pot) url.searchParams.set('close', '1')
   if (state.view === 'plan' && state.planDestination) url.searchParams.set('planDestination', `${state.planDestination.kind}:${state.planDestination.id}`)
   const target = `${url.pathname}${url.search}${url.hash}`
   // The same place with history state still moves (⌘K to an item while already on Plan); without, it's a no-op.
@@ -133,7 +165,7 @@ export function transactionFilterFromState(): string[] {
   return Array.isArray(value) ? value.filter((key): key is string => typeof key === 'string') : []
 }
 
-/** An old link, rewritten in place to today's params; history state (Back to Month, the review person) is kept. */
+/** An old link, rewritten in place to today's params; history state (Back to Payday, the review person) is kept. */
 export function rewriteLegacyLink() {
   if (hasLegacyParams(window.location.search)) navigateTo({}, { replace: true, historyState: window.history.state })
 }

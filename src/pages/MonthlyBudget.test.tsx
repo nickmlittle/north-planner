@@ -361,11 +361,11 @@ it('falls back to Both when the remembered person has left, and has no switch fo
   expect(screen.getByRole('region',{name:'Steps by person'}).querySelector('.payday-person-sub')).toHaveTextContent('£40.00 from')
 })
 
-it('gives Month and Plan one h1 each, naming the screen and the month they share',()=>{
+it('gives Spending (Month’s content) and Plan one h1 each, naming the screen and the month they share',()=>{
   const initial=seededDocument()
   const {rerender}=render(<SeededHarness initial={initial} view="month"/>)
   const month=document.querySelector('.budget-v3-month>button:nth-child(2)')!.textContent!
-  expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual([`Month, ${month}`])
+  expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual([`Spending, ${month}`])
   expect(screen.getByRole('heading',{level:2,name:'Payday'})).toBeInTheDocument()
   expect(screen.getByRole('heading',{level:2,name:'Pots'})).toBeInTheDocument()
   rerender(<SeededHarness initial={initial} view="plan"/>)

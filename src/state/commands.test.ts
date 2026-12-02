@@ -16,7 +16,7 @@ describe('command palette sources', () => {
   it('has every screen and Settings section, the month’s items, pots, statements, months, transactions and actions', () => {
     const all = commands()
     const count = (group: Command['group']) => all.filter(command => command.group === group).length
-    expect(all.filter(command => command.group === 'Go to').map(command => command.title).slice(0, 7)).toEqual(['Home', 'Month', 'Plan', 'Spending', 'Transactions', 'Statements', 'Settings'])
+    expect(all.filter(command => command.group === 'Go to').map(command => command.title).slice(0, 7)).toEqual(['Home', 'Spending', 'Plan', 'Sort', 'Transactions', 'Bills', 'Settings'])
     expect(all.some(command => command.title === 'Settings · Sorting rules')).toBe(true)
     expect(count('Items')).toBe(40)
     expect(count('Months')).toBe(9)

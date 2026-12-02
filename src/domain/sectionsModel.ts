@@ -15,7 +15,7 @@ import { moneyIn, potSum, weeklyPace } from './potSum'
 import { potKind } from './potKinds'
 import { nextPayLands } from './recurringBills'
 import { paydaySteps, stepStatus, type StepTick } from './transferTicks'
-import type { HouseholdTask } from './householdState'
+import type { HomeTarget, HouseholdTask } from './householdState'
 
 /**
  * The sections' model (docs/sections-build-plan.md §2): pots, the Amex's bills in play, payday's one live month, the plan's
@@ -322,12 +322,14 @@ export type SectionTarget =
   | { view: 'bill'; key: string; step?: 'pay' }
   | { view: 'move' }
   | { view: 'questions'; person: string }
-  | { view: 'spending'; pot?: string; month?: string; section?: 'amex' }
+  /** `summary`: an earlier month's "How <Month> went", open. `section: 'amex'`: Spending › Amex. */
+  | { view: 'spending'; pot?: string; month?: string; section?: 'amex'; summary?: boolean }
   | { view: 'trends'; pot?: string }
   | { flow: 'check'; person?: string; pot?: string }
   | { flow: 'close'; month: string }
   | { flow: 'payday'; month: string; person?: string }
-  | { view: 'plan'; month: string; tryIt?: { want?: number } }
+  /** `whatsChanged`, `editItemId`, `reviewPersonId`: what Plan opens with, until PRs 16–17 replace them. */
+  | { view: 'plan'; month: string; tryIt?: { want?: number }; whatsChanged?: boolean; editItemId?: string; reviewPersonId?: string }
   | { view: 'settings'; section: string }
   /** Home's own sheets: a renewal's, and talking Amex rows through. */
   | { view: 'renewal'; itemId: string; date: string }
@@ -347,7 +349,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'pay-back': return { view: 'bill', key: task.key.replace(/^pay-back:/, '') }
     case 'amex-gap': return { view: 'move' }
     case 'buffer-short': return { view: 'spending', pot: target.view === 'month' ? target.potId : undefined }
-    case 'plan': case 'check-plan': return { view: 'plan', month: target.view === 'plan' ? target.month ?? month : month }
+    case 'plan': case 'check-plan': return fromHomeTarget(target, month) as SectionTarget
     case 'set-pay-dates': return { view: 'settings', section: 'income' }
     case 'send': { const [, sendMonth, person] = task.key.split(':'); return { flow: 'payday', month: sendMonth!, person: person! } }
     case 'joint-moves': return { flow: 'payday', month: task.key.split(':')[1]! }
@@ -363,4 +365,24 @@ export function paydayCounts(state: Pick<PaydayState, 'people' | 'joint'>) {
   const total = sum(state.people, row => row.steps.length) + state.joint.steps.length
   const done = sum(state.people, row => row.done) + state.joint.done
   return { total, done }
+}
+
+/**
+ * A Home target from before §2.6 (the rows, Coming up, Spending's pots), as the step it names (K12). Home opens the
+ * renewal and go-through sheets itself, so those come back as they are.
+ */
+export function fromHomeTarget(target: HomeTarget, month: string): SectionTarget | HomeTarget {
+  switch (target.view) {
+    case 'plan': return { view: 'plan', month: target.month ?? month, ...target.whatsChanged ? { whatsChanged: true } : {}, ...target.editItemId ? { editItemId: target.editItemId } : {}, ...target.reviewPersonId ? { reviewPersonId: target.reviewPersonId } : {} }
+    case 'month':
+      if (target.close) return { flow: 'close', month: target.month }
+      if (target.checkBalances) return { flow: 'check' }
+      return { view: 'spending', month: target.month, ...target.potId ? { pot: target.potId } : {}, ...target.summary ? { summary: true } : {} }
+    case 'spending':
+      if (target.section === 'statements') return target.statementKey ? { view: 'bill', key: target.statementKey } : { view: 'spending', section: 'amex' }
+      return { view: 'review', step: 'placed', ...target.bringIn ? { bringIn: true } : {} }
+    case 'settings': return { view: 'settings', section: target.section }
+    case 'payday': return { flow: 'payday', month: target.month, ...target.person ? { person: target.person } : {} }
+    default: return target
+  }
 }
