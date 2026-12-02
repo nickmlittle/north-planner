@@ -15,6 +15,7 @@ import { planChanges, planCheckState } from './planChanges'
 import { weeklyPace } from './potSum'
 import { planRenewals, renewalsInView } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
+import { amexState, paydayState, planState, potLines, type AmexState, type PaydayState, type PlanState, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 import { householdProgress, nextStep, paydaySteps, personProgress, stepStatus, waitingOn } from './transferTicks'
 import { dayDate, shortDate } from '../formatting/date'
@@ -128,6 +129,11 @@ export type HouseholdState = {
   status: HouseholdStatus
   spending?: HouseholdSpending
   rows: { plan: HomeRow; payday: HomeRow; amex?: HomeRow }
+  /** The sections' model (docs/sections-build-plan.md §2): read by Spending, Payday and Plan, never recomputed there (K1). */
+  pots: PotLine[]
+  amex?: AmexState
+  payday: PaydayState
+  plan: PlanState
 }
 
 /** A dated task joins the status this many days before it's due (S2). */
@@ -355,7 +361,10 @@ export function householdState(document: BudgetDocument, today: string = localDa
     payday: paydayRow(document, month, today, name),
     ...card?.setAside ? { amex: amexRow(document, today, amexPot) } : {},
   }
-  return { month, turnedEarly, tasks, upcoming, status, ...spending ? { spending } : {}, rows }
+  const amex = amexState(document, today, tasks)
+  const planMonth = monthStartWindows(document, today).find(row => resolveBudget(document.budget, row.month).items.length > 0)?.month ?? month
+  return { month, turnedEarly, tasks, upcoming, status, ...spending ? { spending } : {}, rows,
+    pots: potLines(document, month, today), ...amex ? { amex } : {}, payday: paydayState(document, today, person), plan: planState(document, planMonth, today) }
 }
 
 // ——— Tasks ———
