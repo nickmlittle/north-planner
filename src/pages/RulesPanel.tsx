@@ -5,7 +5,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, destinationKey, parseDestinationValue, type SortRule } from '../domain/cardTracker'
 import { deleteRule, moveRule, ruleUses, updateRule } from '../domain/cardSorting'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
-import { destinationGroups, destinationNamer } from './cardLabels'
+import { sortDestinationGroups, destinationNamer } from './cardLabels'
 import { plural } from './spendingFormat'
 
 type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; notify?: (message: string) => void }
@@ -72,7 +72,7 @@ export function RulesPanel({ document, setDocument, notify = () => {} }: Props) 
           <option value="">Any card</option>{holders.map(row => <option key={row.suffix} value={row.suffix}>Only {person(row.suffix) ?? 'card'} ··{row.suffix}</option>)}
         </select></label>
         <label className="spending-field">Sort to<select value={editing.destination} onChange={event => setEditing({ ...editing, destination: event.target.value })}>
-          {destinationGroups(document).map(group => <optgroup key={group.key} label={group.label}>{group.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>)}
+          {sortDestinationGroups(document).map(group => <optgroup key={group.key} label={group.label}>{group.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>)}
         </select></label>
         {editing.error && <p className="input-error" role="alert">{editing.error}</p>}
       </form>

@@ -120,6 +120,16 @@ export function clearWaiting<T extends Pick<BudgetDocument, 'card'>>(document: T
 /** The latest import, for "Last brought in Mon 9 Nov". */
 export const lastImport = (tracker: Pick<CardTracker, 'imports'>, cardId?: string) => [...tracker.imports].reverse().find(row => !cardId || row.cardId === cardId)
 
+// ——— Where a row can be sorted ———
+
+/** Each card's Amex pot: the pot its bill is paid from. It holds money for the bill, so nothing is ever sorted to it. */
+export function amexPotIds(document: Pick<BudgetDocument, 'card'>): Set<string> {
+  return new Set(cardTracker(document).cards.flatMap(card => card.setAside ? [card.setAside.potId] : []))
+}
+
+/** A destination a transaction can be sorted to: anything but the Amex pot (sections plan §2.7, rule 1). */
+export const sortable = (destination: BudgetDestination, amex: ReadonlySet<string>) => !(destination.kind === 'pot' && amex.has(destination.potId))
+
 // ——— Suggestions (§6.3) ———
 
 export type SuggestionReason = 'last-used' | 'own' | 'joint' | 'joint-account' | 'buffer'
@@ -134,7 +144,8 @@ export function suggestions(document: Pick<BudgetDocument, 'budget' | 'card'>, t
   const tracker = cardTracker(document)
   const card = tracker.cards.find(row => row.id === transaction.cardId)
   const found: Suggestion[] = []
-  const add = (destination: BudgetDestination, reason: SuggestionReason) => { if (!found.some(row => sameDestination(row.destination, destination))) found.push({ destination, reason }) }
+  const amex = amexPotIds(document)
+  const add = (destination: BudgetDestination, reason: SuggestionReason) => { if (sortable(destination, amex) && !found.some(row => sameDestination(row.destination, destination))) found.push({ destination, reason }) }
   const order = new Map(tracker.transactions.map((row, index) => [row.id, index]))
   const previous = tracker.transactions.filter(row => row.id !== transaction.id && row.merchant === transaction.merchant && row.sort).sort((a, b) => byNewest(a, b, order))[0]
   for (const line of previous?.sort?.lines ?? []) add(line.destination, 'last-used')

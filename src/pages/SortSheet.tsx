@@ -13,7 +13,7 @@ import { RefundPicker } from './RefundPicker'
 import { formatMonth } from '../formatting/month'
 import { shortDate } from './cardLabels'
 import type { BudgetDestination } from '../domain/monthlyBudget'
-import { destinationGroups, destinationNamer } from './cardLabels'
+import { sortDestinationGroups, destinationNamer } from './cardLabels'
 import { goThroughTitle, pounds, sameReason, signedPounds, transactionMeta, waitedFor, waitingReason } from './spendingFormat'
 import { WaitingFields } from './WaitingList'
 import { pickerPace, placeImpact, type Tipped } from './sortPace'
@@ -168,7 +168,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
       {selected && !waitOn && <Check aria-hidden="true"/>}
     </button></li>
   }
-  const groups = destinationGroups(document).map(group => ({ ...group, options: group.options.filter(row => !filter.trim() || row.label.toLocaleLowerCase('en-GB').includes(filter.trim().toLocaleLowerCase('en-GB'))) })).filter(group => group.options.length)
+  const groups = sortDestinationGroups(document).map(group => ({ ...group, options: group.options.filter(row => !filter.trim() || row.label.toLocaleLowerCase('en-GB').includes(filter.trim().toLocaleLowerCase('en-GB'))) })).filter(group => group.options.length)
 
   const impactLine = impact?.text && <p className={`sort-impact${impact.tone ? ` is-${impact.tone}` : ''}`} id={`${id}-impact`}>{impact.text}</p>
   const placeButton = <button ref={placeRef} type="button" className="primary-button sort-place" disabled={!chosen || unchanged} aria-describedby={impact?.text ? `${id}-impact` : undefined} onClick={() => { if (chosen) place(chosen) }} data-autofocus={goThrough ? true : undefined}>

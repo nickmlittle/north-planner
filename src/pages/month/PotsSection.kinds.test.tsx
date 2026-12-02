@@ -35,7 +35,7 @@ it('counts Tracked pots only in the Pots header, not Bills or a person’s own p
   render(<PotsSection document={document} month="2026-11" today={TODAY} onOpenPot={() => {}}/>)
   const tracked = within(screen.getByRole('region', { name: 'Tracked' })).getAllByRole('button').length
   expect(tracked).toBeGreaterThan(0)
-  expect(screen.getByRole('heading', { level: 2, name: /^Pots£[\d,.]+ spent of £[\d,.]+$/ })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 2, name: /^PotsTracked pots · £[\d,.]+ spent of £[\d,.]+$/ })).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Funded only' })!.textContent).not.toContain('Groceries')
 })
 

@@ -1,5 +1,6 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { bufferSource, destinationKey, sameDestination, type CardAccount } from '../domain/cardTracker'
+import { amexPotIds, sortable } from '../domain/cardSorting'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { accountOwnerGroups, destinationLabel, shortAccountLabels } from './budgetLabels'
 
@@ -42,6 +43,12 @@ export function destinationGroups(document: Labelled): DestinationGroup[] {
       return destinations.map(destination => ({ value: destinationKey(destination), label: name(destination), destination }))
     }),
   }))
+}
+
+/** The destinations a transaction can be sorted to: every pot and account but the Amex pot (sections plan §2.7, rule 1). */
+export function sortDestinationGroups(document: Labelled & Pick<BudgetDocument, 'card'>): DestinationGroup[] {
+  const amex = amexPotIds(document)
+  return destinationGroups(document).map(group => ({ ...group, options: group.options.filter(option => sortable(option.destination, amex)) })).filter(group => group.options.length)
 }
 
 const ordinals = ['th', 'st', 'nd', 'rd']

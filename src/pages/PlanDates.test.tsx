@@ -60,7 +60,7 @@ describe('Plan › Dates', () => {
     expect(screen.getByText('£462.51 a month')).toBeInTheDocument()
     const yearly = screen.getByRole('table', { name: 'Once a year, by renewal' })
     expect(within(yearly).getAllByRole('row').slice(1).map(row => [...row.children].map(cell => cell.textContent))).toEqual([
-      ['6 Dec', 'Breakdown coverBills · Monzo Joint', 'Card · Amex', 'Showing on Home', '£1,395.60£116.30 a month'],
+      ['6 Dec', 'Breakdown coverBills · Monzo Joint', 'Card · Amex', 'Asked on Home', '£1,395.60£116.30 a month'],
       ['12 Jan', 'Home insuranceBills · Monzo Joint', 'Direct debit', 'From 15 Dec', '£1,224.48£102.04 a month'],
       ['3 Mar', 'Car insuranceBills · Monzo Joint', 'Direct debit', 'From 20 Jan', '£1,310.04£109.17 a month'],
       ['1 Apr', 'TV licenceBills · Monzo Joint', 'Direct debit', 'From 18 Mar', '£1,481.16£123.43 a month'],
@@ -69,6 +69,18 @@ describe('Plan › Dates', () => {
     // Each row opens the item editor.
     fireEvent.click(within(yearly).getByRole('button', { name: 'Car insurance' }))
     expect(within(screen.getByRole('dialog', { name: 'Edit item' })).getByLabelText('Renews on')).toHaveValue('3')
+  })
+
+  it('says Checked with the day and the price once a renewal is answered, not Asked on Home (§2.7 rule 8)', () => {
+    desktop()
+    const document = seed()
+    const id = resolveBudget(document.budget, '2026-11').items.find(item => item.name === 'Breakdown cover')!.id
+    document.bills = { renewals: { [id]: '2026-12-06' }, answers: { [id]: { at: '2026-11-12T10:00:00.000Z', same: true } } }
+    render(<Harness initial={document}/>)
+    fireEvent.click(screen.getByRole('button', { name: 'Dates' }))
+    const yearly = screen.getByRole('table', { name: 'Once a year, by renewal' })
+    expect(within(yearly).getAllByRole('row')[1]).toHaveTextContent('Checked Thu 12 Nov · same price')
+    expect(within(yearly).queryByText('Asked on Home')).not.toBeInTheDocument()
   })
 
   it('prompts for yearly items with no date, and Add dates opens the first', () => {

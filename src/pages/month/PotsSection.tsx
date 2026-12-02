@@ -133,7 +133,8 @@ export function PotsSection({ document, month, today, onOpenPot, onOpenSpending,
   const checked = checks.length ? `Checked against ${bank} ${dayOf(checks[0]!)}` : 'Not checked yet'
   // How far pace can see (F2), before the balance check; not for a month that hasn't started.
   const aside = figures.when === 'future' ? checked : <><FreshnessLine document={document} onSort={onOpenSpending}/>{tracker.cards.length > 0 && ' · '}{checked}</>
-  const count = figures.plannedPence ? `${pounds(figures.spentPence)} spent of ${pounds(figures.plannedPence)}` : figures.spentPence ? `${pounds(figures.spentPence)} spent · nothing planned` : undefined
+  // The sum covers the Tracked pots only, so it says so (sections plan §2.7, rule 5).
+  const count = figures.plannedPence ? `Tracked pots · ${pounds(figures.spentPence)} spent of ${pounds(figures.plannedPence)}` : figures.spentPence ? `Tracked pots · ${pounds(figures.spentPence)} spent · nothing planned` : undefined
   const opens = (row: PotRow) => !!row.potId || !!(row.accountKey && onOpenTransactions)
   const open = (row: PotRow) => { if (row.potId) onOpenPot(row.potId); else if (row.accountKey) onOpenTransactions?.({ destinationKey: row.accountKey }) }
   const label = (row: PotRow) => `${row.name}${row.kind ? ` · ${row.kind}` : ''}`

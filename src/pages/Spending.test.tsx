@@ -475,7 +475,7 @@ function monthHousehold(): BudgetDocument {
 
 it('shows planned vs spent for each pot this month, grouped by kind, with pace', () => {
   render(<MonthHarness initial={monthHousehold()}/>)
-  expect(screen.getByRole('heading', { level: 2, name: 'Pots£615.11 spent of £870.00' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 2, name: 'PotsTracked pots · £615.11 spent of £870.00' })).toBeInTheDocument()
   // Phones: pots over or ahead of pace lead in Needs a look, over first, and leave their groups (decision L5).
   const look = within(screen.getByRole('region', { name: 'Needs a look' })).getAllByRole('button')
   expect(look.map(button => button.getAttribute('aria-label'))).toEqual([
@@ -712,7 +712,9 @@ it('waits for late postings before closing, unless all transactions are in', () 
   const close = screen.getByRole('button', { name: 'Close October' })
   expect(close).toBeDisabled()
   expect(close).toHaveAttribute('title', 'Waiting for late October transactions to post.')
-  expect(within(screen.getByRole('list', { name: 'Before you close October' })).getByText('Late October transactions can take a few days to post.')).toBeInTheDocument()
+  expect(within(screen.getByRole('list', { name: 'Before you close October' })).getByText('Late October transactions can take a few days to post · last brought in Mon 2 Nov')).toBeInTheDocument()
+  // One sentence for the late-posting state: never "You can close now" under a disabled Close.
+  expect(screen.queryByText(/You can close now/)).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'All October transactions are in' }))
   expect(saved!.card!.months['2026-10']!.allInAt).toEqual(expect.any(String))
   expect(screen.getByRole('button', { name: 'Close October' })).toBeEnabled()

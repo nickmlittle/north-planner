@@ -121,6 +121,12 @@ function waitingLabel(document: BudgetDocument, statementKey: string, closeDate:
   return usesSetAside(card, statementKey) ? `Waiting to move · ${billName(closeDate)}` : `Waiting to settle · ${statementName(closeDate)}`
 }
 
+/** Last month's money still in the pot, named (§2.7, rule 2): "November's money left · stays when November closes". */
+function lastMonthText(month: string, pence: number) {
+  const name = formatMonth(shiftMonth(month, -1)).split(' ')[0]
+  return pence > 0 ? `${name}’s money left · stays when ${name} closes` : `${name}’s over · covered when ${name} closes`
+}
+
 /** In the pot, worked out: last checked, every move since. A carry-over pot goes on to Spare: less what's waiting and bills due. */
 function BalanceSums({ document, balance, bank, spare = false }: { document: BudgetDocument; balance: PotBalance; bank: string; spare?: boolean }) {
   // Money in the pot that isn't spare: card spend waiting to move, and bills still to come out this month.
@@ -130,7 +136,7 @@ function BalanceSums({ document, balance, bank, spare = false }: { document: Bud
     {balance.since.map(row => <div key={row.flow}><dt>{flowLabel(row.flow, document, balance.setAside, row.pence)} since</dt><dd>{row.pence > 0 ? '+' : ''}{signedPounds(row.pence)}</dd></div>)}
     {balance.balancePence !== undefined && balance.since.length > 0 && <div className={held ? 'is-subtotal' : 'is-total'}><dt>In the pot</dt><dd>{signedPounds(balance.balancePence)}</dd></div>}
     {held && balance.waiting.map(row => <div key={row.statementKey}><dt>{waitingLabel(document, row.statementKey, row.closeDate)}</dt><dd>{signedPounds(-row.pence)}</dd></div>)}
-    {held && balance.billsDuePence > 0 && <div><dt>Bills still due this month</dt><dd>{signedPounds(-balance.billsDuePence)}</dd></div>}
+    {held && balance.billsDuePence > 0 && <div><dt>Bills due before payday</dt><dd>{signedPounds(-balance.billsDuePence)}</dd></div>}
     {held && balance.freePence !== undefined && <div className="is-total"><dt>Spare</dt><dd>{signedPounds(balance.freePence)}</dd></div>}
   </dl>
 }
@@ -152,6 +158,7 @@ function PotSumSection({ document, potId, month, today, onCheck }: { document: B
     <dl className="carry-over-sums pot-sum" aria-label={`${document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'}: in the pot`}>
       {tracked && <div><dt>Left this month</dt><dd>{signedPounds(sum.leftPence!)}</dd></div>}
       {sum.waiting.map(row => <div key={row.statementKey}><dt>{waitingLabel(document, row.statementKey, row.closeDate)}</dt><dd>{signedPounds(row.pence)}</dd></div>)}
+      {tracked && !!sum.lastMonthLeftPence && <div><dt>{lastMonthText(month, sum.lastMonthLeftPence)}</dt><dd>{signedPounds(sum.lastMonthLeftPence)}</dd></div>}
       {tracked && sum.carriedOverPence !== 0 && <div><dt>Carried over</dt><dd>{signedPounds(sum.carriedOverPence!)}</dd></div>}
       {!!sum.notExplainedPence && <div className="is-different"><dt>Not explained</dt><dd>{signedPounds(sum.notExplainedPence)}</dd></div>}
       <div className="is-total"><dt>In the pot</dt><dd>{sum.inPotPence === undefined ? '—' : signedPounds(sum.inPotPence)}</dd></div>

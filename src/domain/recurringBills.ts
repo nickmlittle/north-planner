@@ -1,5 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
-import { addDays, daysBetween, daysInMonth } from './cardTracker'
+import { addDays, daysBetween, daysInMonth, monthOf, shiftMonth } from './cardTracker'
+import { moneyArrives } from './workingDays'
 import { DEFAULT_REMIND_WEEKS, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, type BillDay, type BillPaidBy, type BudgetDestination, type BudgetItem, type RecurringBill } from './monthlyBudget'
 
 /**
@@ -67,6 +68,31 @@ export function monthBills(document: Pick<BudgetDocument, 'budget' | 'card'>, mo
     })
   }
   return bills.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, 'en-GB'))
+}
+
+/**
+ * When the next payday's money lands (sections plan §2.1): the first pay date after today, for any month's money. Absent
+ * when nobody's pay has a date.
+ */
+export function nextPayLands(document: Pick<BudgetDocument, 'budget'>, today: string): string | undefined {
+  const sources = document.budget.incomeSources.filter(source => source.type === 'employment' && source.payday)
+  const dates = [0, 1, 2].flatMap(step => sources.map(source => moneyArrives(shiftMonth(monthOf(today), step), source.payday!)))
+  return dates.filter(date => date > today).sort()[0]
+}
+
+/**
+ * A pot's bills still to leave it before the next payday's money lands (Spare, sections plan §2.1 and §2.7 rule 3): every
+ * untracked bill after today and before that day, so after a payday it includes the next month's early bills. With no
+ * pay dates, it's the rest of this month's.
+ */
+export function billsBeforePayday(document: Pick<BudgetDocument, 'budget' | 'card'>, potId: string, today: string): { pence: number; payday?: string } {
+  const payday = nextPayLands(document, today)
+  const months = [monthOf(today)]
+  while (payday && months.at(-1)! < monthOf(payday)) months.push(shiftMonth(months.at(-1)!, 1))
+  const pence = months.flatMap(month => monthBills(document, month, today))
+    .filter(bill => bill.state === 'due' && !bill.tracked && bill.destination.kind === 'pot' && bill.destination.potId === potId && (!payday || bill.date < payday))
+    .reduce((total, bill) => total + bill.amountPence, 0)
+  return { pence, ...payday ? { payday } : {} }
 }
 
 /** One pot's bills in a month, as Spending counts them. Bills to an account aren't counted (P2). */
@@ -141,20 +167,26 @@ export function reminderFrom(renews: string, bill: Pick<RecurringBill, 'remindWe
 }
 
 export type DatedItem = { item: BudgetItem; bill: RecurringBill; tracked: boolean }
-export type RenewingItem = DatedItem & { renews: string; remindFrom?: string }
+/**
+ * A yearly bill's next renewal on Plan › Dates. `answer`: the renewal has been answered (sections plan §2.7, rule 8), with
+ * when and whether the price stayed the same, if North knows.
+ */
+export type RenewingItem = DatedItem & { renews: string; remindFrom?: string; answered?: boolean; answer?: RenewalAnswer }
 
 /**
  * Plan › Dates (board 5): the month's recurring bills by day, the yearly ones by their next renewal, and the yearly
  * items with no date (nearly every yearly item is a renewal).
  */
-export function planDates(document: Pick<BudgetDocument, 'card'>, items: readonly BudgetItem[], today: string): { monthly: DatedItem[]; yearly: RenewingItem[]; undated: BudgetItem[] } {
+export function planDates(document: Pick<BudgetDocument, 'card' | 'bills'>, items: readonly BudgetItem[], today: string): { monthly: DatedItem[]; yearly: RenewingItem[]; undated: BudgetItem[] } {
   const dayOrder = (day: BillDay) => day === 'last' ? 29 : day
   const monthly = items.filter(item => item.bill && item.frequency === 'monthly').map(item => ({ item, bill: item.bill!, tracked: billTracked(item.bill!, document) }))
     .sort((a, b) => dayOrder(a.bill.day) - dayOrder(b.bill.day) || a.item.name.localeCompare(b.item.name, 'en-GB'))
   const yearly = items.filter(item => item.bill && item.frequency === 'annually').map(item => {
     const renews = nextRenewal(item.bill!, today)
     const remindFrom = reminderFrom(renews, item.bill!)
-    return { item, bill: item.bill!, tracked: billTracked(item.bill!, document), renews, ...remindFrom ? { remindFrom } : {} }
+    const answered = renewalAnswered(document.bills?.renewals[item.id], renews)
+    const answer = answered ? document.bills?.answers?.[item.id] : undefined
+    return { item, bill: item.bill!, tracked: billTracked(item.bill!, document), renews, ...remindFrom ? { remindFrom } : {}, ...answered ? { answered } : {}, ...answer ? { answer } : {} }
   }).sort((a, b) => a.renews.localeCompare(b.renews) || a.item.name.localeCompare(b.item.name, 'en-GB'))
   const undated = items.filter(item => !item.bill && item.frequency === 'annually').sort((a, b) => a.name.localeCompare(b.name, 'en-GB'))
   return { monthly, yearly, undated }
@@ -164,12 +196,17 @@ export function planDates(document: Pick<BudgetDocument, 'card'>, items: readonl
 
 /** Who's answered which renewal: item id → the renewal date (YYYY-MM-DD) answered with Same price or Save new price. */
 export type BillRenewals = Record<string, string>
-export type BillsState = { renewals: BillRenewals }
+/** When a renewal was answered, and whether the price stayed the same: Plan › Dates says "Checked Wed 2 Dec · same price". */
+export type RenewalAnswer = { at: string; same: boolean }
+/** `answers` is optional and additive: older documents (and answers given before it) simply don't have it. */
+export type BillsState = { renewals: BillRenewals; answers?: Record<string, RenewalAnswer> }
 
 export function validBillsState(value: unknown): value is BillsState {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const renewals = (value as { renewals?: unknown }).renewals
   if (!renewals || typeof renewals !== 'object' || Array.isArray(renewals)) return false
+  const answers = (value as { answers?: unknown }).answers
+  if (answers !== undefined && (!answers || typeof answers !== 'object' || Array.isArray(answers) || !Object.values(answers).every(row => !!row && typeof row === 'object' && typeof (row as RenewalAnswer).at === 'string' && typeof (row as RenewalAnswer).same === 'boolean'))) return false
   return Object.entries(renewals).every(([id, date]) => !!id && typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date))
 }
 
@@ -228,13 +265,12 @@ export type RenewalChange = { entryAmountPence: number; day: BillDay; month: num
  * Answer a renewal (recurring-bills-rules › Renewals): Same price records it; with a change, Save new price also edits
  * the item from the renewal's month, by snapshot rules. Unchanged when the item isn't a yearly bill that month.
  */
-export function answerRenewal(document: BudgetDocument, itemId: string, date: string, change?: RenewalChange): BudgetDocument {
+export function answerRenewal(document: BudgetDocument, itemId: string, date: string, change?: RenewalChange, now: Date = new Date()): BudgetDocument {
   const month = date.slice(0, 7)
   const item = resolveBudget(document.budget, month).items.find(row => row.id === itemId)
   if (!item?.bill || item.frequency !== 'annually') return document
-  const answered: BudgetDocument = { ...document, bills: { renewals: { ...document.bills?.renewals, [itemId]: date } } }
-  if (!change) return answered
-  const same = change.entryAmountPence === item.entryAmountPence && change.day === item.bill.day && change.month === item.bill.month
+  const same = !change || change.entryAmountPence === item.entryAmountPence && change.day === item.bill.day && change.month === item.bill.month
+  const answered: BudgetDocument = { ...document, bills: { renewals: { ...document.bills?.renewals, [itemId]: date }, answers: { ...document.bills?.answers, [itemId]: { at: now.toISOString(), same } } } }
   if (same) return answered
   return { ...answered, budget: updateBudgetAtMonth(document.budget, month, items => items.map(row => row.id === itemId && row.bill
     ? { ...row, entryAmountPence: change.entryAmountPence, amountPence: monthlyContributionPence(change.entryAmountPence, 'annually'), bill: { ...row.bill, day: change.day, month: change.month } }
@@ -257,15 +293,19 @@ export function renewalAfter(date: string, day: BillDay, month: number): string 
 export function undoRenewalAnswer(before: BudgetDocument, itemId: string, date: string): (current: BudgetDocument) => BudgetDocument {
   const month = date.slice(0, 7)
   const answered = before.bills?.renewals[itemId]
+  const answer = before.bills?.answers?.[itemId]
   const snapshot = before.budget.snapshots[month]
   return current => {
     const renewals = { ...current.bills?.renewals }
     if (answered) renewals[itemId] = answered
     else delete renewals[itemId]
+    const answers = { ...current.bills?.answers }
+    if (answer) answers[itemId] = answer
+    else delete answers[itemId]
     const snapshots = { ...current.budget.snapshots }
     if (snapshot) snapshots[month] = snapshot
     else delete snapshots[month]
-    return { ...current, bills: { renewals }, budget: { ...current.budget, snapshots } }
+    return { ...current, bills: { renewals, ...Object.keys(answers).length ? { answers } : {} }, budget: { ...current.budget, snapshots } }
   }
 }
 

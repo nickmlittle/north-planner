@@ -4,6 +4,7 @@ import { monthSpending, monthTransactions } from './cardSpending'
 import { builtUp } from './monthStages'
 import { potBalance, type WaitingShare } from './potBalances'
 import { potKind } from './potKinds'
+import { beforePlan } from './monthlyBudget'
 
 /**
  * One sum per pot (month-health plan D2, D13, P1): In the pot = Left this month + Waiting to move + Carried over.
@@ -11,7 +12,8 @@ import { potKind } from './potKinds'
  * - Waiting to move: card spend on the pot that hasn't moved out of it yet (to the Amex pot, or at settle up).
  * - Carried over: closed months' leftovers still in the pot (`builtUp`). Shown, never part of Left (D13).
  * - In the pot: the balance worked out from the last check (`potBalance`); unknown before the first check.
- * - Not explained: In the pot − the three parts, once checked (P1). It never hides inside another line.
+ * - Last month's Left: the month before's Left, until that month closes (sections plan §2.7, rule 2).
+ * - Not explained: In the pot − the parts, once checked (P1). It never hides inside another line.
  * Carries over pots show Spare instead: In the pot − waiting to move − bills still due (what "free" was).
  * Rules: docs/card-tracker-rules.md, "Bill and pot sums".
  */
@@ -33,7 +35,12 @@ export type PotSum = {
   checkedAt?: string
   /** Checked, and nothing has moved since: the figure is the bank's, not worked out. */
   fresh: boolean
-  /** Tracked pots, this month, once checked: In the pot − (Left + Waiting + Carried over). 0 when it adds up. */
+  /**
+   * Tracked pots, this month: the month before's Left while that month isn't closed yet (negative is over). It's still in
+   * the pot, named, never "Not explained" (sections plan §2.7, rule 2). Absent when it's closed or before the plan.
+   */
+  lastMonthLeftPence?: number
+  /** Tracked pots, this month, once checked: In the pot − (Left + last month's Left + Waiting + Carried over). 0 when it adds up. */
   notExplainedPence?: number
   /** Carries over pots, once checked: In the pot − waiting to move − bills still due. */
   sparePence?: number
@@ -56,9 +63,13 @@ export function potSum(document: Pick<BudgetDocument, 'budget' | 'card' | 'house
   const row = monthSpending(document, month, today).rows.find(item => item.key === `pot:${potId}`)
   const leftPence = row?.leftPence ?? 0
   const carriedOverPence = builtUp(tracker, potId, month)
+  // Last month's money is in the pot until that month closes: named, so it's never Not explained.
+  const previous = shiftMonth(month, -1)
+  const open = !tracker.months[previous]?.closedAt && !beforePlan(document.budget, previous)
+  const lastMonthLeftPence = open ? monthSpending(document, previous, today).rows.find(item => item.key === `pot:${potId}`)?.leftPence ?? 0 : 0
   // Not explained only means something for this month: the balance is today's.
-  const notExplained = base.inPotPence !== undefined && month === monthOf(today) ? { notExplainedPence: base.inPotPence - leftPence - base.waitingPence - carriedOverPence } : {}
-  return { ...base, leftPence, carriedOverPence, ...notExplained }
+  const notExplained = base.inPotPence !== undefined && month === monthOf(today) ? { notExplainedPence: base.inPotPence - leftPence - lastMonthLeftPence - base.waitingPence - carriedOverPence } : {}
+  return { ...base, leftPence, carriedOverPence, ...lastMonthLeftPence ? { lastMonthLeftPence } : {}, ...notExplained }
 }
 
 /** The week's allowance (P3): "This week" Monday to Thursday, "This weekend" Friday to Sunday. */
@@ -112,14 +123,14 @@ export function carriedOverByMonth(document: Pick<BudgetDocument, 'card'>, potId
   return { months, movedOut, totalPence: builtUp(tracker, potId, month) }
 }
 
-/** One of the last 3 months on a pot's page: planned, spent and what was left (negative is over). */
-export type RecentMonth = { month: string; plannedPence: number; spentPence: number; leftPence: number }
+/** One of the last 3 months on a pot's page: planned, spent and what was left (negative is over). `beforePlan`: spend only. */
+export type RecentMonth = { month: string; plannedPence: number; spentPence: number; leftPence: number; beforePlan?: boolean }
 
 /** The 3 months before `month`, for a Tracked pot. A month with nothing spent and no close record is left out: its plan alone says nothing. */
 export function recentMonths(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, potId: string, month: string, today: string, count = 3): RecentMonth[] {
   return Array.from({ length: count }, (_, index) => shiftMonth(month, -(index + 1))).flatMap(key => {
     const row = monthSpending(document, key, today).rows.find(item => item.key === `pot:${potId}`)
-    return row && (row.spentPence !== 0 || !!cardTracker(document).months[key]) ? [{ month: key, plannedPence: row.plannedPence, spentPence: row.spentPence, leftPence: row.leftPence }] : []
+    return row && (row.spentPence !== 0 || !!cardTracker(document).months[key]) ? [{ month: key, plannedPence: row.plannedPence, spentPence: row.spentPence, leftPence: row.leftPence, ...beforePlan(document.budget, key) ? { beforePlan: true } : {} }] : []
   })
 }
 

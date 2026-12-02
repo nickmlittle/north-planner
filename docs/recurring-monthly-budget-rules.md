@@ -35,6 +35,11 @@ Changing an item's destination or funding rule follows the budget snapshot range
 
 Removing a budget date affects the same range as editing it. Explain what replaces it: the previous snapshot, imported baseline, or no budget. Preserve every later saved snapshot.
 
+### Before the plan, and Spare (sections plan §2.7)
+
+- **The plan starts** in the first month with a saved plan that has items (`planStartMonth` in `monthlyBudget.ts`). With an imported baseline every month is planned, so there's no start. A month before it is **before the plan** (`beforePlan`): its pots show what was spent, "£84.20 spent · before the plan", never "£84.20 over" against £0.00.
+- **Spare** on a carry-over pot (Bills) is its balance less the spend waiting to move and **the bills due before the next payday's money lands**, not before the month's end. After a payday that includes the next month's early bills. Rules: [card-tracker-rules](card-tracker-rules.md#bill-and-pot-sums).
+
 ## Worked examples
 
 1. **Recurring edit:** November has £100 rent and March has an independently saved £100 rent plus a holiday item. Set December rent to £120. November remains £100; December–February become £120; March remains £100 plus its holiday item.

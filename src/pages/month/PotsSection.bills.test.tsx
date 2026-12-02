@@ -27,6 +27,6 @@ it('shows the bills paid and still due in how a pot’s balance is worked out', 
   render(<PotDetail document={seed()} setDocument={() => {}} potId="bills" month="2026-11" today={TODAY} onBack={() => {}}/>)
   const sums = [...window.document.body.querySelectorAll('.carry-over-sums > div')].map(row => row.textContent)
   expect(sums).toContain('Bills paid since−£234.82')
-  expect(sums).toContain('Bills still due this month−£154.17')
+  expect(sums).toContain('Bills due before payday−£154.17')
   expect(sums.some(row => row?.startsWith('Spare'))).toBe(true)
 })

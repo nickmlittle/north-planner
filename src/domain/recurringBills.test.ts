@@ -320,8 +320,8 @@ describe('renewals', () => {
   it('Same price records the answer and leaves the plan alone', () => {
     const document = seed()
     const id = named(document, 'Home insurance').id
-    const after = answerRenewal(document, id, '2027-01-12')
-    expect(after.bills).toEqual({ renewals: { [id]: '2027-01-12' } })
+    const after = answerRenewal(document, id, '2027-01-12', undefined, new Date('2026-12-02T10:00:00Z'))
+    expect(after.bills).toEqual({ renewals: { [id]: '2027-01-12' }, answers: { [id]: { at: '2026-12-02T10:00:00.000Z', same: true } } })
     expect(after.budget).toBe(document.budget)
     expect(answerRenewal(document, id, '2027-01-12', { entryAmountPence: named(document, 'Home insurance').entryAmountPence, day: 12, month: 1 }).budget).toBe(document.budget)
     expect(decodeBudgetDocument(JSON.parse(JSON.stringify(after)))).not.toBeNull()
