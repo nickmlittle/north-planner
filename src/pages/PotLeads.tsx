@@ -77,8 +77,13 @@ export function LastMonths({ document, potId, month, today }: { document: Budget
   return <Section title="Last 3 months">
     <ul className="pot-list pot-months">{months.map(row => <li key={row.month}>
       <span className="pot-month-name">{formatMonth(row.month)}</span>
-      <span className="pot-month-meta">{pounds(row.spentPence)} of {pounds(row.plannedPence)}</span>
-      <span className={row.leftPence < 0 ? 'pot-month-left is-over' : 'pot-month-left'}>{row.leftPence < 0 ? `${pounds(-row.leftPence)} over` : `${pounds(row.leftPence)} left`}</span>
+      {row.beforePlan ? <>
+        <span className="pot-month-meta">{pounds(row.spentPence)} spent</span>
+        <span className="pot-month-left">before the plan</span>
+      </> : <>
+        <span className="pot-month-meta">{pounds(row.spentPence)} of {pounds(row.plannedPence)}</span>
+        <span className={row.leftPence < 0 ? 'pot-month-left is-over' : 'pot-month-left'}>{row.leftPence < 0 ? `${pounds(-row.leftPence)} over` : `${pounds(row.leftPence)} left`}</span>
+      </>}
     </li>)}</ul>
   </Section>
 }

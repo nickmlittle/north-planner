@@ -48,6 +48,9 @@ const retired: Array<[RegExp, string]> = [
   [/(£[\d,.]+|\}) set aside\b|\bin (monzo|the bank|\$\{\w+\}) now\b/i, '“In the Amex pot” (“Set aside in the Amex pot” is the action)'],
   [/still to move/i, '“To move”'],
   [/should hold/i, '“Expected”, inside Check balances only'],
+  // Sections plan §2.7 and K9: a reminder says what Home actually does, and payday says what each account "got".
+  [/showing on home/i, '“Asked on Home” while the task is open, “Checked <day> · same price” after'],
+  [/each pot starts|starts (with|\$\{\w+\} with) its amount/i, '“<Account> got £X”'],
 ]
 
 describe('on-screen vocabulary', () => {

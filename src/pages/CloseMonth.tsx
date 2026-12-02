@@ -75,9 +75,9 @@ export function CloseSections({ document, setDocument, month, today, onSort, onB
       <ul className="close-list" aria-label={`Before you close ${name}`}>
         {readiness.toSort > 0 && <li><ListRow icon={<Inbox/>} tone="warning" title={`${plural(readiness.toSort, 'transaction')} to sort`} meta={`${name} can’t close until they’re sorted`} trailing={<button type="button" className="text-button" onClick={onSort}>Sort them</button>}/></li>}
         {readiness.waiting > 0 && <li><ListRow icon={<Clock/>} title={`${readiness.waiting} waiting · ${signedPounds(waitingPence)} · ${waitingGroups.map(({ group, rows }) => `${waitingReason(document, group.on)} ${rows.length}`).join(' · ')}`}
-          meta={`You can close now. They count in ${name} once they’re sorted, and ${name} then shows “Changed since closed” with Close again.`}
+          meta={readiness.canClose ? `You can close now. They count in ${name} once they’re sorted, and ${name} then shows “Changed since closed” with Close again.` : `They count in ${name} once they’re sorted.`}
           trailing={<button type="button" className="secondary-button close-go" onClick={() => setGoing(startMonthGoThrough(document, month))}>Go through them</button>}/></li>}
-        {!readiness.postingsIn && !readiness.allIn && <li><ListRow icon={<Clock/>} tone="warning" title={readiness.lastImportDate ? `Last brought in ${dayOf(readiness.lastImportDate)}` : 'Nothing brought in yet'} meta={`Late ${name} transactions can take a few days to post.`}
+        {!readiness.postingsIn && !readiness.allIn && <li><ListRow icon={<Clock/>} tone="warning" title={`Late ${name} transactions can take a few days to post · ${readiness.lastImportDate ? `last brought in ${dayOf(readiness.lastImportDate)}` : 'nothing brought in yet'}`}
           trailing={<span className="close-actions"><button type="button" className="text-button" onClick={onBringIn}>Bring in transactions</button><button type="button" className="text-button" onClick={() => setDocument(current => markAllIn(current, month, now()))}>All {name} transactions are in</button></span>}/></li>}
         {allIn && <li><ListRow icon={<Check/>} tone="done" title={`All ${name} transactions are in`} meta={allInMeta || undefined}/></li>}
       </ul>

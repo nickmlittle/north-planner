@@ -520,10 +520,11 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
     const next = nextStep(steps, ticks, { personId: plan.personId })
     const label = (step: (typeof steps)[number]) => step.kind === 'fund' ? `Send to ${nameAccount(step.accountId)}` : `Move to ${potNamed(step.potId!)}`
     const done = mine.length - left.length
-    const after = next ? left.filter(step => step.key !== next.key).slice(0, 2) : []
+    // Every remaining step is named, the send to the other person too (sections plan §2.7, rule 7).
+    const after = next ? left.filter(step => step.key !== next.key) : []
     const title = own && next ? `${label(next)} · ${pounds(next.amountPence)}` : `Send ${monthName(month)}’s money`
     const meta = own && next
-      ? [`${done + 1} of ${plural(mine.length, `${monthName(month)} step`)}`, after.length ? `then ${after.map(step => `${step.kind === 'fund' ? nameAccount(step.accountId) : `your ${potNamed(step.potId!)}`} ${pounds(step.amountPence)}`).join(' and ')}` : ''].filter(Boolean).join(' · ')
+      ? [`${done + 1} of ${plural(mine.length, `${monthName(month)} step`)}`, after.length ? `then ${after.length} more: ${after.map(step => `${step.kind === 'fund' ? nameAccount(step.accountId) : `your ${potNamed(step.potId!)}`} ${pounds(step.amountPence)}`).join(' · ')}` : ''].filter(Boolean).join(' · ')
       : `${plural(left.length, 'step')} · ${pounds(sum(left, step => step.amountPence))}`
     const task = {
       key: `send:${month}:${plan.personId}`, kind: 'send' as const, owner: personOwner(plan.personId), title, meta, action: 'Open payday', target,

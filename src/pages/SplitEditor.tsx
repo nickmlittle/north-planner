@@ -5,7 +5,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { byFundingShare, discountPence, fundingShares, halfEach, receiptLines, shareLabel, splitLabel, totalsByDestination } from '../domain/cardSplits'
 import { suggestions, sortTransaction } from '../domain/cardSorting'
 import { cardTracker, destinationKey, monthOf, parseDestinationValue, parsePence, type CardTransaction, type SplitLine } from '../domain/cardTracker'
-import { destinationGroups, destinationNamer } from './cardLabels'
+import { sortDestinationGroups, destinationNamer } from './cardLabels'
 import { pounds, signedPounds, transactionMeta } from './spendingFormat'
 
 type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; transaction: CardTransaction; onClose: () => void; onSaved: (message: string) => void; now?: () => Date }
@@ -40,7 +40,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
   const [discountValue, setDiscountValue] = useState(saved ? saved.percent !== undefined ? String(saved.percent) : typed(saved.pence) : '')
   const [rest, setRest] = useState(() => destinationKey(existing.find(line => !line.item)?.destination ?? existing[0]?.destination ?? first ?? { kind: 'account', accountId: '' }))
   const shares = document.household.adults.length > 1 ? fundingShares(document, monthOf(transaction.date)) : null
-  const groups = destinationGroups(document)
+  const groups = sortDestinationGroups(document)
 
   const fromLines = (next: SplitLine[]) => setLines(next.map(line => ({ key: nextKey++, destination: destinationKey(line.destination), amount: typed(line.amountPence), note: '' })))
   // What would be saved, or why not.

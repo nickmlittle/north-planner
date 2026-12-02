@@ -29,7 +29,7 @@ it('shows a Tracked pot’s sum, and asks for a check before it has In the pot (
 it('shows what doesn’t add up as Not explained, and the bank’s figure as checked (P1)', () => {
   const document = seed()
   const sum = potSum(document, 'groceries', '2026-11', TODAY)
-  const parts = sum.leftPence! + sum.waitingPence + (sum.carriedOverPence ?? 0)
+  const parts = sum.leftPence! + (sum.lastMonthLeftPence ?? 0) + sum.waitingPence + (sum.carriedOverPence ?? 0)
   // Checked today at £10 more than the parts: £10.00 not explained, and nothing has moved since.
   document.card!.pots.groceries = { ...document.card!.pots.groceries, checkedBalance: { pence: parts + 1000, at: new Date(`${TODAY}T23:00:00`).toISOString() } }
   render(<PotDetail document={document} setDocument={() => {}} potId="groceries" month="2026-11" today={TODAY} onBack={() => {}}/>)

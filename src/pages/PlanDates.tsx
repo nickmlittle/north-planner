@@ -1,12 +1,12 @@
 import { Bell, BellOff } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { cardTracker } from '../domain/cardTracker'
+import { cardTracker, localDate } from '../domain/cardTracker'
 import { planDates, type DatedItem, type RenewingItem } from '../domain/recurringBills'
 import type { BudgetItem } from '../domain/monthlyBudget'
 import { EmptyState, ListRow, Section, useMobilePresentation } from '../components/ui'
 import { formatMonth } from '../formatting/month'
 import { paidByLabel } from './billLabels'
-import { ordinal, shortDate } from './cardLabels'
+import { dayDate, ordinal, shortDate } from './cardLabels'
 import type { planItemLabels } from './planRows'
 import { pounds } from './spendingFormat'
 import './PlanDates.css'
@@ -24,16 +24,22 @@ type Props = {
 const dayLabel = (row: DatedItem) => row.bill.day === 'last' ? 'Last day' : ordinal(row.bill.day)
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
-/** A yearly bill's reminder: "Showing on Home" once it's due to remind, "From 15 Dec" before, or "Off". */
+/**
+ * A yearly bill's reminder, told truthfully (sections plan §2.7, rule 8): "Asked on Home" only while Home's task is open,
+ * "Checked Wed 2 Dec · same price" once it's answered, "From 15 Dec" before, or "Off".
+ */
 function reminder(row: RenewingItem, today: string): { text: string; on: boolean; now: boolean } {
+  if (row.answered) return { text: answeredText(row), on: true, now: false }
   if (!row.remindFrom) return { text: 'Off', on: false, now: false }
-  return row.remindFrom <= today ? { text: 'Showing on Home', on: true, now: true } : { text: `From ${shortDate(row.remindFrom)}`, on: true, now: false }
+  return row.remindFrom <= today ? { text: 'Asked on Home', on: true, now: true } : { text: `From ${shortDate(row.remindFrom)}`, on: true, now: false }
 }
 
-/** The reminder in a phone row's meta: "On Home now", "Reminds from 15 Dec" or "No reminder". */
+const answeredText = (row: RenewingItem) => !row.answer ? 'Checked' : `Checked ${dayDate(localDate(new Date(row.answer.at)))} · ${row.answer.same ? 'same price' : 'new price'}`
+
+/** The reminder in a phone row's meta: "Asked on Home", "Reminds from 15 Dec", "Checked Wed 2 Dec · same price" or "No reminder". */
 function phoneReminder(row: RenewingItem, today: string) {
   const state = reminder(row, today)
-  return !state.on ? 'No reminder' : state.now ? 'On Home now' : `Reminds ${state.text.replace('From', 'from')}`
+  return !state.on ? 'No reminder' : state.now || row.answered ? state.text : `Reminds ${state.text.replace('From', 'from')}`
 }
 
 /**

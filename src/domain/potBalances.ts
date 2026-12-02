@@ -1,6 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { cardTracker, localDate, monthOf, parseStatementKey, shiftMonth, type CardTracker, type PotCheck } from './cardTracker'
-import { monthBills, potBillTotals } from './recurringBills'
+import { billsBeforePayday, monthBills } from './recurringBills'
 import { SETTLE_PAY_KEY, settleIntoKey, settleOutKey, statementShares, statementTransactions } from './cardStatements'
 import { moveTotal, usesSetAside } from './setAside'
 import { heldOut } from './expectingBack'
@@ -10,7 +10,7 @@ import { frontOf, frontPence, frontedRows, paidBackBy, paidBackInto } from './fr
  * Every pot's balance, worked out (§6.6, extended for the Amex pot): the balance last checked against the bank,
  * plus every move North knows about since. Card spend doesn't touch a pot until its money moves (to the Amex
  * pot, or at settle up), so what's free is the balance less the spend still waiting to move. Bills North assumes
- * are paid leave the pot on their day; the ones still due this month aren't free either (recurring-bills-rules).
+ * are paid leave the pot on their day; the ones still due before the next payday aren't free either (recurring-bills-rules).
  * Rules: docs/card-tracker-rules.md.
  */
 
@@ -28,7 +28,7 @@ export type PotBalance = {
   /** Card spend on the pot that hasn't moved out of it yet (to the Amex pot or at settle up), per statement. */
   waiting: WaitingShare[]
   waitingPence: number
-  /** This month's bills still to leave the pot itself (due, not on a tracked card). */
+  /** Bills still to leave the pot itself before the next payday's money lands (due, not on a tracked card). */
   billsDuePence: number
   /** Balance − waiting − bills due. */
   freePence?: number
@@ -126,7 +126,8 @@ export function potBalance(document: Pick<BudgetDocument, 'budget' | 'card' | 't
   const since = FLOW_ORDER.filter(flow => totals.get(flow)).map(flow => ({ flow, pence: totals.get(flow)! }))
   const waiting = setAside ? [] : waitingShares(tracker, potId, today)
   const waitingPence = waiting.reduce((sum, row) => sum + row.pence, 0)
-  const billsDuePence = potBillTotals(monthBills(document, monthOf(today), today), potId).assumedDuePence
+  // Spare runs to the next payday, not the month's end (sections plan §2.7, rule 3).
+  const billsDuePence = billsBeforePayday(document, potId, today).pence
   const balancePence = checked ? checked.pence + since.reduce((sum, row) => sum + row.pence, 0) : undefined
   return { potId, ...checked ? { checked, balancePence, freePence: balancePence! - waitingPence - billsDuePence } : {}, since, waiting, waitingPence, billsDuePence, setAside }
 }

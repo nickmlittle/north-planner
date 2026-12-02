@@ -7,7 +7,7 @@ import { refundPlan, refundPurchase, sortRefund } from '../domain/cardRefunds'
 import { ordersWithReturns } from '../domain/expectingBack'
 import { addRule, markWaiting, suggestions, sortTransaction } from '../domain/cardSorting'
 import { cardTracker, defaultRuleText, destinationKey, localDate, monthOf, parseDestinationValue, type CardTransaction, type WaitingOn } from '../domain/cardTracker'
-import { dayDate, destinationGroups, destinationNamer, shortDate } from './cardLabels'
+import { dayDate, sortDestinationGroups, destinationNamer, shortDate } from './cardLabels'
 import { cardLabel, signedPounds, waitingReason } from './spendingFormat'
 import { WaitMenu } from './WaitMenu'
 import { pickerPace, placeImpact, type Tipped } from './sortPace'
@@ -41,7 +41,7 @@ type Props = {
  */
 export function SortTable({ document, setDocument, transactions, onSorted, onSplit, onMarked, onOpen, footerAside, heads, now = () => new Date(), today = localDate() }: Props) {
   const name = destinationNamer(document)
-  const groups = destinationGroups(document)
+  const groups = sortDestinationGroups(document)
   const tracker = cardTracker(document)
   const [choices, setChoices] = useState<Record<string, string>>({})
   const [always, setAlways] = useState<Record<string, boolean>>({})

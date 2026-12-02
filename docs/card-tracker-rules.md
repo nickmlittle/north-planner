@@ -229,6 +229,7 @@ Spending's first tab is **Review** (its id stays `sort`, so links, Home and ⌘K
 ## Sorting and suggestions (§6.3)
 
 - **Suggestions** (`suggestions`), in order and without repeats: every destination the same merchant went to last time (the most recent sorted transaction with that `merchant`; each line of a split), the cardholder's own pots (pots in accounts owned by that person alone, A–Z), joint pots (accounts with more than one owner, A–Z), the joint account (the card's pay-from account's main balance), then the buffer if it's set to somewhere else. A card ending with no person gets no personal pots. The sheet shows the first six; "All pots and accounts" lists the rest.
+- **The Amex pot is never a sort destination** (sections plan §2.7, rule 1). It holds money for the bill, so `suggestions` skips it (even when the merchant last went there), and every sort list (the sort sheet, the desktop sort table's select, the split editor, a rule's destination) uses `sortDestinationGroups`, which leaves it out. Spending's filters still list it.
 - **Sorting by hand** (`sortTransaction`) stores the lines with `by: 'person'`. The lines must add up to the transaction, and payments are never sorted. "Move back to To sort" removes the sort.
 - **Always** (`addRule`) adds a rule at the end of the list with the edited text (uppercased) and, optionally, the card ending, and sorts every transaction still to sort that it matches (`by: 'rule'`). The tapped transaction itself is sorted by hand.
 - **Changing a rule's sort**: when the sort sheet re-sorts a rule-sorted transaction with "Change the rule too", the rule's destination changes (`updateRule`) and the transaction becomes a sort by hand. Other transactions the rule sorted keep their sort.
@@ -507,10 +508,13 @@ Bill = In the Amex pot + To move + To sort + Expecting back + Waiting
 **The pot** (`potSum(document, potId, month, today)`, `src/domain/potSum.ts`):
 
 ```
-In the pot = Left this month + Waiting to move + Carried over   (Tracked pots)
-Not explained = In the pot − (Left + Waiting + Carried over)    (once checked, this month only)
-Spare = In the pot − waiting to move − bills still due          (Carries over pots)
+In the pot = Left this month + Last month's Left + Waiting to move + Carried over   (Tracked pots)
+Not explained = In the pot − (Left + Last month's Left + Waiting + Carried over)  (once checked, this month only)
+Spare = In the pot − waiting to move − bills due before payday                     (Carries over pots)
 ```
+
+- **Last month's Left** (sections plan §2.7, rule 2): the month before's Left while that month isn't closed, named on the pot page as "November's money left · stays when November closes" (or "November's over · covered when November closes"). It's never Not explained. Once November closes it becomes part of Carried over. A month before the plan has none.
+- **Bills due before payday** (rule 3): the untracked bills still to leave the pot after today and before the next payday's money lands (`billsBeforePayday`, `nextPayLands` in `recurringBills.ts`: the first pay date after today). After a payday it takes in the next month's early bills. With no pay dates it's the rest of this month's.
 
 - **Left this month** is Month's Left. **Waiting to move** is `waitingShares`: card spend on the pot not yet moved out (per bill: "Waiting to move · November bill"; "Waiting to settle · October statement" for a statement that settles once). **Carried over** is `builtUp` without this month (P1). It's shown, never part of Left (D13).
 - **In the pot** is `potBalance`: the last check plus every flow since. Before the first check there's none: the pot shows Left and Waiting, "Not checked against Monzo yet" and **Check against Monzo** (§7).
