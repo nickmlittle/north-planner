@@ -120,7 +120,8 @@ export function parseNavigation(search: string): NavigationState {
 }
 
 /** Spending › Amex's tab: the bills (`amex`, today's Statements), Statements or Transactions. */
-export const spendingSection = (state: NavigationState): Exclude<SpendingSection, 'amex'> => state.section === 'transactions' ? 'transactions' : 'statements'
+/** Spending › Amex (`amex` or `transactions`) is the record and its ledger; `statements` is Paid bills and a bill's page. */
+export const spendingSection = (state: NavigationState): Exclude<SpendingSection, 'amex'> => state.section === 'statements' ? 'statements' : 'transactions'
 
 /**
  * Go somewhere. Changing `view` (or `flow`) starts that screen fresh (no tab, pot, statement, filter or month carried

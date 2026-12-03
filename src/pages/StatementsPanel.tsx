@@ -18,7 +18,7 @@ import { useListNavigation } from '../state/useListNavigation'
 import { StepCaption, StepGroup, StepRow } from '../components/ui/StepRow'
 import { useStepCopy } from '../components/ui/useStepCopy'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
-import { plural, pounds, signedPounds, statementName, statementStatus, waitingReason } from './spendingFormat'
+import { billName, plural, pounds, signedPounds, statementStatus, waitingReason } from './spendingFormat'
 import { ExpectingBackList } from './ExpectingBack'
 import { PayBill } from './PayBill'
 import './StatementsPanel.css'
@@ -33,40 +33,45 @@ type Props = {
   today: string
   statementKey: string | null
   onOpenStatement: (key: string | null) => void
+  /** Back to Spending › Amex (the record), from a bill still in play. */
+  onOpenRecord?: () => void
   onSort: () => void
   onBringIn: () => void
   now?: () => Date
 }
 
-/** Statements: each one's total and state, newest first; a statement's page leads with settling it up (board 5). */
-export function StatementsPanel({ document, setDocument, today, statementKey, onOpenStatement, onSort, onBringIn, now = () => new Date() }: Props) {
+/**
+ * Paid bills (sections plan §1.3): each paid bill's total, newest first. The bills still in play are on Spending › Amex.
+ * A bill's page leads with paying it, and is its record afterwards.
+ */
+export function StatementsPanel({ document, setDocument, today, statementKey, onOpenStatement, onOpenRecord = () => onOpenStatement(null), onSort, onBringIn, now = () => new Date() }: Props) {
   const tracker = cardTracker(document)
   // Back from a statement lands on its row.
   const opened = useRef<string | null>(null)
   const list = useRef<HTMLUListElement>(null)
-  const statementKeysNav = useListNavigation({ label: 'Statements', keys: { enter: 'Open the statement' } })
+  const statementKeysNav = useListNavigation({ label: 'Paid bills', keys: { enter: 'Open the bill' } })
   useEffect(() => {
     if (statementKey) { opened.current = statementKey; return }
     if (!opened.current) return
     list.current?.querySelector<HTMLElement>(`[data-statement="${CSS.escape(opened.current)}"] button`)?.focus()
     opened.current = null
   }, [statementKey])
-  if (statementKey && statementSummary(document, statementKey, today)) return <StatementDetail document={document} setDocument={setDocument} today={today} statementKey={statementKey} onBack={() => onOpenStatement(null)} onSort={onSort} onBringIn={onBringIn} now={now}/>
-  const summaries = statementKeys(tracker).map(key => statementSummary(document, key, today)).filter((row): row is StatementSummary => !!row)
-  return <Section title="Statements" count={summaries.length || undefined}>
-    {!summaries.length ? <EmptyState title="No statements yet" action={<button type="button" className="secondary-button" onClick={onBringIn}>Bring in</button>}>Bring in transactions and each statement shows here.</EmptyState>
-      : <div {...statementKeysNav.listProps}>{statementKeysNav.hint}<ul ref={list} className="statements-list" aria-label="Statements">{summaries.map(summary => <li key={summary.key} data-statement={summary.key}>
-        <ListRow listRow title={statementName(summary.closeDate)} meta={`${shortDate(summary.from)} – ${shortDate(summary.closeDate)} · due ${dayDate(summary.dueDate)}`}
+  if (statementKey && statementSummary(document, statementKey, today)) return <StatementDetail document={document} setDocument={setDocument} today={today} statementKey={statementKey} onBack={() => onOpenStatement(null)} onBackToRecord={onOpenRecord} onSort={onSort} onBringIn={onBringIn} now={now}/>
+  const summaries = statementKeys(tracker).map(key => statementSummary(document, key, today)).filter((row): row is StatementSummary => !!row && row.settled)
+  return <><Breadcrumb items={[{ label: tracker.cards[0]?.name ?? 'Card', onClick: onOpenRecord }, { label: 'Paid bills' }]}/><Section title="Paid bills" count={summaries.length || undefined}>
+    {!summaries.length ? <EmptyState title="No paid bills yet" action={<button type="button" className="secondary-button" onClick={onOpenRecord}>Back to {tracker.cards[0]?.name ?? 'the card'}</button>}>Each bill shows here once it’s paid. The bills still to pay are on {tracker.cards[0]?.name ?? 'the card'}’s page.</EmptyState>
+      : <div {...statementKeysNav.listProps}>{statementKeysNav.hint}<ul ref={list} className="statements-list" aria-label="Paid bills">{summaries.map(summary => <li key={summary.key} data-statement={summary.key}>
+        <ListRow listRow title={billName(summary.closeDate)} meta={`${shortDate(summary.from)} – ${shortDate(summary.closeDate)} · due ${dayDate(summary.dueDate)}`}
           trailing={signedPounds(summary.totalPence)} trailingMeta={<StatusChip tone={chipTone(summary)}>{statementStatus(summary).text}</StatusChip>} onOpen={() => onOpenStatement(summary.key)}/>
       </li>)}</ul></div>}
-  </Section>
+  </Section></>
 }
 
 /**
  * A statement's page: the amount and due date with its checks, then either what it's waiting for or the Settle up
  * steps themselves (ticked like payday), with the months and shares folded underneath.
  */
-function StatementDetail({ document, setDocument, today, statementKey, onBack, onSort, onBringIn, now }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; today: string; statementKey: string; onBack: () => void; onSort: () => void; onBringIn: () => void; now: () => Date }) {
+function StatementDetail({ document, setDocument, today, statementKey, onBack, onBackToRecord, onSort, onBringIn, now }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; today: string; statementKey: string; onBack: () => void; onBackToRecord: () => void; onSort: () => void; onBringIn: () => void; now: () => Date }) {
   const [moving, setMoving] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [going, setGoing] = useState<GoThrough | null>(null)
@@ -79,7 +84,7 @@ function StatementDetail({ document, setDocument, today, statementKey, onBack, o
   const name = destinationNamer(document)
   const shares = statementShares(tracker, statementKey)
   const matchingPayment = paymentMatchingPay(summary, plan)
-  const title = statementName(summary.closeDate)
+  const title = billName(summary.closeDate)
   const status = statementStatus(summary)
   // Paid from the Amex pot: shares are still shown by account, gathered where the pot is.
   const shareAccounts = plan?.setAside ? shareSteps(document, shares.values(), plan.payFromAccountId) : plan?.accounts ?? []
@@ -102,7 +107,8 @@ function StatementDetail({ document, setDocument, today, statementKey, onBack, o
   const payDue = !!setAsidePot && !!plan && canSettle
 
   return <div className="statement-detail">
-    <Breadcrumb items={[{ label: 'Statements', onClick: onBack }, { label: title }]}/>
+    {/* A paid bill came from Paid bills; a bill in play from Spending › Amex. */}
+    <Breadcrumb items={[summary.settled ? { label: 'Paid bills', onClick: onBack } : { label: card.name, onClick: onBackToRecord }, { label: title }]}/>
     <div className="statement-head">
       <div className="statement-head-title"><h2 id="spending-statement-title">{title}</h2><StatusChip tone={chipTone(summary)}>{status.text}</StatusChip></div>
       <p className="statement-head-context">{shortDate(summary.from)} – {shortDate(summary.closeDate)} · due {dayDate(summary.dueDate)}</p>

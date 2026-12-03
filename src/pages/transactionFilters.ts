@@ -2,6 +2,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { destinationsOf } from '../domain/cardSorting'
 import { destinationKey, monthOf, type CardTransaction } from '../domain/cardTracker'
 import type { MoveState } from '../domain/setAside'
+import { monthBills, type MonthBill } from '../domain/recurringBills'
 
 /** Spending › Transactions: what the filters can pick, and the search. Pure, so it's tested on its own. */
 export type TransactionStatus = 'to-sort' | 'rule' | 'moved' | 'split' | 'refund'
@@ -46,4 +47,25 @@ export function groupByMonth(rows: readonly CardTransaction[]): Array<{ month: s
   const groups = new Map<string, CardTransaction[]>()
   for (const row of rows) groups.set(monthOf(row.date), [...groups.get(monthOf(row.date)) ?? [], row])
   return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([month, list]) => ({ month, rows: list, totalPence: list.reduce((sum, row) => sum + row.amountPence, 0) }))
+}
+
+/** The ledger's scope (sections plan §1.3): every account's spending, or the card's rows only. */
+export type LedgerScope = 'all' | 'amex'
+
+/** A ledger line: a card row, or a bill on its day (All accounts only). */
+export type LedgerEntry = { kind: 'card'; date: string; row: CardTransaction } | { kind: 'bill'; date: string; bill: MonthBill }
+
+/**
+ * The bills that went out of an account on their day in these months: not on a tracked card (those come in as card
+ * rows), and only once their day has come. They sit beside the card's rows under All accounts.
+ */
+export function ledgerBills(document: Pick<BudgetDocument, 'budget' | 'card'>, months: readonly string[], today: string): LedgerEntry[] {
+  return months.flatMap(month => monthBills(document, month, today).filter(bill => !bill.tracked && bill.state === 'paid').map(bill => ({ kind: 'bill' as const, date: bill.date, bill })))
+}
+
+/** A month's entries by day, newest day first, each day keeping its entries' order (card rows, then bills). */
+export function groupByDay(entries: readonly LedgerEntry[]): Array<{ date: string; entries: LedgerEntry[] }> {
+  const days = new Map<string, LedgerEntry[]>()
+  for (const entry of entries) days.set(entry.date, [...days.get(entry.date) ?? [], entry])
+  return [...days.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([date, list]) => ({ date, entries: [...list.filter(entry => entry.kind === 'card'), ...list.filter(entry => entry.kind === 'bill')] }))
 }

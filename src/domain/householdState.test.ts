@@ -100,9 +100,9 @@ describe('§3 worked examples', () => {
     expect(result.rows.plan).toMatchObject({ state: 'ok', lines: ['December checked Mon 30 Nov', expect.stringMatching(/ (unassigned|over)$|^Balanced$/)] })
     expect(result.rows.payday).toMatchObject({ state: 'ok', lines: ['December funded', expect.stringMatching(/^All \d+ steps ticked Mon 30 Nov$/)] })
     expect(result.rows.amex?.state).toBe('ok')
-    expect(result.rows.amex?.lines[0]).toBe('November bill covered · due Sat 19 Dec')
-    expect(result.rows.amex?.lines[1]).toMatch(/^£[\d,.]+, all in the Amex pot$/)
-    expect(result.rows.amex?.lines[2]).toMatch(/^December so far £[\d,.]+, all in the Amex pot · closes Thu 24 Dec$/)
+    // C5: one status line, then one row per bill in play.
+    expect(result.rows.amex?.lines).toEqual(['Nothing to do', expect.stringMatching(/^November · £[\d,.]+ in the pot$/), expect.stringMatching(/^December · £[\d,.]+ in the pot$/)])
+    expect(result.rows.amex?.short).toBe('Nothing to do')
     // After Close, "How November went" for a week.
     expect(result.spending?.went).toEqual({ month: '2026-11', text: 'How November went' })
     expect(state(quiet(), '2026-12-11').spending?.went).toBeUndefined()
@@ -196,7 +196,7 @@ describe('§3 worked examples', () => {
     const groceries = result.spending!.pots.find(pot => pot.name === 'Groceries')!
     expect(groceries).toMatchObject({ figure: { kind: 'over' }, tone: 'over', guidance: 'Over · the buffer covers it when December closes' })
     expect(groceries.spentPence - groceries.plannedPence).toBe(groceries.figure.pence)
-    expect(result.rows.amex).toMatchObject({ state: 'warn', lines: [expect.stringMatching(/^November bill · £140\.59 not in the Amex pot yet · due tomorrow$/), expect.stringMatching(/^£[\d,.]+ = £[\d,.]+ in the Amex pot \+ £140\.59 to move$/), expect.stringMatching(/^December so far/)] })
+    expect(result.rows.amex).toMatchObject({ state: 'warn', lines: ['Move £140.59 into the Amex pot', expect.stringMatching(/^November · £[\d,.]+ in the pot · £140\.59 to move$/), expect.stringMatching(/^December · £[\d,.]+ in the pot$/)] })
   })
 
   it('4 · over is a task only when the checked buffer can’t cover it', () => {
@@ -313,8 +313,8 @@ describe('each task (§2.3): available, due and owner', () => {
     paid.card!.statements['amex:2026-11-24'] = { ...paid.card!.statements['amex:2026-11-24']!, ticks: { [SETTLE_PAY_KEY]: { amountPence: billSum(paid, 'amex:2026-11-24', '2026-12-18')!.billPence, at: '2026-12-18T09:00:00.000Z' } } }
     const after = state(paid, '2026-12-18')
     expect(task(after, 'pay-bill')).toBeUndefined()
-    expect(after.rows.amex?.lines.at(-1)).toBe('November bill paid Fri 18 Dec')
-    expect(state(paid, '2026-12-26').rows.amex?.lines.at(-1)).not.toMatch(/paid/)
+    expect(after.rows.amex?.lines.slice(1)).toEqual(['November · paid Fri 18 Dec', expect.stringMatching(/^December · £[\d,.]+ in the pot$/)])
+    expect(state(paid, '2026-12-26').rows.amex?.lines.join(' ')).not.toMatch(/paid/)
   })
 
   it('no pay-back: rows the Amex pot floated at Pay just move in once sorted (F1)', () => {
