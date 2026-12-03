@@ -4,11 +4,11 @@ import { clearWaiting, markWaiting, restoreSort, sortTransaction } from './cardS
 import { setSettleTick, settleSteps, settleWithoutFinal, statementSummary } from './cardStatements'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import { bufferBalance, checkBuffer } from './buffer'
-import { frontOf, frontPlan, frontSourceFor, setFrontSource } from './fronts'
+import { frontOf, frontPlan, frontSourceFor, recordFront } from './fronts'
 import type { BudgetDestination } from './monthlyBudget'
 import { checkPotBalance, potBalance } from './potBalances'
 import { recordMove } from './setAside'
-import { billCover, setAsideCheck, shouldHold } from './setAsideCheck'
+import { setAsideCheck, shouldHold } from './setAsideCheck'
 
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
 const joint: BudgetDestination = { kind: 'account', accountId: 'joint' }
@@ -49,7 +49,11 @@ function household(): BudgetDocument {
   next = markWaiting(next, 'pizza', discuss, undefined, at('2026-11-21'))
   return settleWithoutFinal(next, NOV, at('2026-11-30'))
 }
-const pay = (document: BudgetDocument, when = at('2026-12-18')) => setSettleTick(document, NOV, 'settle:pay', 20000, when)
+/** Pay as it was before the float (sections F1): the tick, and the Front it recorded. Documents may still hold one. */
+const pay = (document: BudgetDocument, when = at('2026-12-18')) => recordFront(setSettleTick(document, NOV, 'settle:pay', 20000, when), NOV, when)
+/** A cover source chosen before the float, as stored. */
+const setFrontSource = (document: BudgetDocument, key: string, source: BudgetDestination): BudgetDocument =>
+  ({ ...document, card: { ...document.card!, statements: { ...document.card!.statements, [key]: { ...document.card!.statements[key]!, frontSource: source } } } })
 
 describe('what the buffer would cover (W3, W11)', () => {
   it('is every waiting row on the bill, from the buffer by default', () => {
@@ -74,19 +78,20 @@ describe('what the buffer would cover (W3, W11)', () => {
     expect(frontSourceFor(october, OCT)).toBeUndefined()
   })
 
-  it('can come from another pot or account, never the Amex pot; choosing the buffer clears the choice', () => {
-    let document = setFrontSource(household(), NOV, pot('buffer-pot'))
-    expect(frontSourceFor(document, NOV)).toEqual(pot('buffer-pot'))
-    expect(document.card!.statements[NOV]!.frontSource).toEqual(pot('buffer-pot'))
-    expect(setFrontSource(document, NOV, pot('amex-pot'))).toBe(document)
-    document = setFrontSource(document, NOV, joint)
-    expect(document.card!.statements[NOV]!.frontSource).toBeUndefined()
-    expect(frontSourceFor(document, NOV)).toEqual(joint)
+  it('reads a source chosen before the float, never the Amex pot', () => {
+    expect(frontSourceFor(setFrontSource(household(), NOV, pot('buffer-pot')), NOV)).toEqual(pot('buffer-pot'))
+    expect(frontSourceFor(setFrontSource(household(), NOV, pot('amex-pot')), NOV)).toEqual(joint)
   })
 })
 
 describe('ticking Pay with rows waiting', () => {
-  it('is allowed, records the Front and settles the bill (W11)', () => {
+  it('records no Front now: the Amex pot floats them (sections F1)', () => {
+    const document = setSettleTick(household(), NOV, 'settle:pay', 20000, at('2026-12-18'))
+    expect(document.card!.fronts).toBeUndefined()
+    expect(statementSummary(document, NOV, '2026-12-18')).toMatchObject({ waiting: 2, ready: true, settled: true })
+  })
+
+  it('a Front recorded before the float still reads and settles the bill (W11)', () => {
     const document = pay(household())
     expect(frontOf(document.card!, NOV)).toEqual({ id: `front:${NOV}`, cardId: 'amex', statementKey: NOV, at: at('2026-12-18').toISOString(), source: joint,
       transactions: [{ transactionId: 'zara', pence: 5000 }, { transactionId: 'pizza', pence: 3000 }] })
@@ -99,18 +104,10 @@ describe('ticking Pay with rows waiting', () => {
     expect(frontOf(pay(setFrontSource(household(), NOV, pot('buffer-pot'))).card!, NOV)!.source).toEqual(pot('buffer-pot'))
   })
 
-  it('unticking removes the Front (WP9), and ticking again records it afresh', () => {
-    let document = pay(household())
-    document = setSettleTick(document, NOV, 'settle:pay', null, at('2026-12-18', 10))
+  it('unticking removes a Front from before the float (WP9)', () => {
+    const document = setSettleTick(pay(household()), NOV, 'settle:pay', null, at('2026-12-18', 10))
     expect(document.card!.fronts).toBeUndefined()
     expect(document.card!.statements[NOV]!.settledAt).toBeUndefined()
-    document = sortTransaction(document, 'pizza', [{ amountPence: 3000, destination: pot('going-out') }], at('2026-12-18', 11))
-    document = pay(document, at('2026-12-18', 12))
-    expect(frontOf(document.card!, NOV)!.transactions).toEqual([{ transactionId: 'zara', pence: 5000 }])
-  })
-
-  it('writes no Front when nothing is waiting', () => {
-    expect(pay(clearWaiting(clearWaiting(household(), 'zara'), 'pizza')).card!.fronts).toBeUndefined()
   })
 
   it('leaves fronted rows out of the move step once they are sorted, so the bill stays settled', () => {
@@ -143,11 +140,6 @@ describe('balances', () => {
     let document = checkPotBalance(household(), 'buffer-pot', 30000, at('2026-12-10'))
     document = pay(setFrontSource(document, NOV, pot('buffer-pot')))
     expect(potBalance(document, 'buffer-pot', '2026-12-18')).toMatchObject({ balancePence: 22000, since: [{ flow: 'front', pence: -8000 }] })
-  })
-
-  it('before Pay, the Amex pot only has to cover the bill less what’s waiting', () => {
-    const document = checkPotBalance(household(), 'amex-pot', 12000, at('2026-11-20', 10))
-    expect(billCover(document, NOV, '2026-12-18')).toEqual({ billPence: 20000, waitingPence: 8000, availablePence: 12000, coverPence: 0 })
   })
 })
 

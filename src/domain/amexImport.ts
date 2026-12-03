@@ -5,6 +5,7 @@ import {
 } from './cardTracker'
 import { lastTimeSort, matchRule, ruleSort, sameAsLastTime } from './cardSorting'
 import { matchRefundOnImport } from './cardRefunds'
+import { tickPaidFromPayments } from './cardStatements'
 import { excelSerialDate, readXlsx, XlsxError, type XlsxCell, type XlsxSheets } from './xlsx'
 
 /** The Amex Excel export (plan §4): two sheets, a 6-row header, then a 13-column table. */
@@ -183,11 +184,10 @@ export function importAmexExport(document: BudgetDocument, cardId: string, parse
   const statement = { ...previous, cardId: card.id, closeDate: parsed.period.to, amexSummary: { ...parsed.summary, at }, ...(final ? { finalImportAt: at } : {}) }
   const unknownSuffixes = [...new Set(parsed.rows.map(row => row.suffix).filter(suffix => suffix && !personForSuffix(card, suffix)))]
   const periodEndDay = Number(parsed.period.to.slice(8))
+  const imported: BudgetDocument = { ...document, card: { ...tracker, transactions: [...tracker.transactions, ...added], statements: { ...tracker.statements, [key]: statement }, imports: [...tracker.imports, record].slice(-MAX_IMPORTS) } }
   return {
-    document: {
-      ...document,
-      card: { ...tracker, transactions: [...tracker.transactions, ...added], statements: { ...tracker.statements, [key]: statement }, imports: [...tracker.imports, record].slice(-MAX_IMPORTS) },
-    },
+    // A payment row ticks its bill's Pay itself.
+    document: tickPaidFromPayments(imported, added.filter(row => row.kind === 'payment'), now),
     result: {
       statementKey: key, period: parsed.period, rows: parsed.rows.length, alreadyHere, added: added.length, sortedByRules,
       toSort: added.filter(row => row.kind !== 'payment' && !row.sort).length, payments: added.filter(row => row.kind === 'payment').length,

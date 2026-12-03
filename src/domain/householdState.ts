@@ -4,8 +4,7 @@ import { billSum, homeBill, potCard, type BillSum } from './billSum'
 import { monthSpending, type DestinationSpending } from './cardSpending'
 import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
-import { addDays, bufferSource, cardTracker, closeDateFor, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, sameDestination, shiftMonth, statementKey, type WaitingOn } from './cardTracker'
-import { frontsOwed } from './fronts'
+import { addDays, cardTracker, closeDateFor, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, shiftMonth, statementKey, type WaitingOn } from './cardTracker'
 import { closeMonthPlan, LATE_POSTING_DAYS, moneyArrivesDates, monthPaydayPlans } from './monthStages'
 import { monthStartWindows, potsMatched } from './monthStart'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
@@ -48,7 +47,7 @@ export type HomeTarget =
 export type AppHomeTarget = Exclude<HomeTarget, { view: 'renewal' } | { view: 'go-through' }>
 
 export type Owner = { kind: 'person'; personId: string } | { kind: 'either' }
-export type TaskKind = 'plan' | 'review' | 'bring-in' | 'questions' | 'discuss' | 'final-export' | 'pay-bill' | 'pay-back'
+export type TaskKind = 'plan' | 'review' | 'bring-in' | 'questions' | 'discuss' | 'final-export' | 'pay-bill'
   | 'amex-gap' | 'buffer-short' | 'check-plan' | 'set-pay-dates' | 'send' | 'joint-moves' | 'check-pots' | 'close'
   | 'renewal' | 'review-accounts'
 
@@ -186,12 +185,12 @@ export function nowMonth(document: Pick<BudgetDocument, 'budget' | 'household' |
 /**
  * One bill as one sum, naming only the parts that aren't £0: "£1,250.00 = £1,020.00 in the Amex pot + £180.00 to move +
  * £50.00 waiting", or "£1,250.00, all in the Amex pot". Once the bill has closed with nothing to move or sort, what's
- * waiting or expected back is what the buffer covers at Pay. The parts always add up to the bill.
+ * waiting or expected back is what the Amex pot floats at Pay (F1). The parts always add up to the bill.
  */
 export function billSentence(bill: Pick<BillSum, 'open' | 'billPence' | 'inPotPence' | 'toMovePence' | 'toSortPence' | 'waitingPence' | 'expectingBackPence'>, potName = 'the Amex pot'): string {
   const fronted = !bill.open && bill.toMovePence === 0 && bill.toSortPence === 0
   const parts: Array<[number, string]> = fronted
-    ? [[bill.inPotPence, `in ${potName}`], [bill.waitingPence + bill.expectingBackPence, 'the buffer covers at Pay']]
+    ? [[bill.inPotPence, `in ${potName}`], [bill.waitingPence + bill.expectingBackPence, `${potName} floats`]]
     : [[bill.inPotPence, `in ${potName}`], [bill.toMovePence, 'to move'], [bill.toSortPence, 'to sort'], [bill.waitingPence, 'waiting'], [bill.expectingBackPence, 'expecting back']]
   const shown = parts.filter(([pence]) => pence !== 0)
   if (!shown.length) return bill.billPence === 0 ? 'nothing yet' : pounds(bill.billPence)
@@ -268,12 +267,6 @@ export function householdState(document: BudgetDocument, today: string = localDa
       meta: `For the ${billName} · due ${dayDate(bill.dueDate)}`, due: bill.dueDate, target: { view: 'spending', section: 'sort' } })
     if (bill.ready || soon) add({ key: `pay:${key}`, kind: 'pay-bill', owner: EITHER, title: `Pay the ${billName}`, action: 'Open',
       meta: [first, `due ${dueWhen(bill.dueDate, today)}${bill.dueDate === addDays(today, 1) ? `, ${dayDate(bill.dueDate)}` : ''}`].join(' · '), due: bill.dueDate, target })
-  }
-  if (card) for (const owed of frontsOwed(document, today)) if (owed.front.cardId === card.id && owed.toMove.length) {
-    const billName = `${monthName(owed.front.statementKey.slice(-10, -3))} bill`
-    // The buffer covered them at Pay, unless the bill chose another pot to cover them from: that's who gets paid back.
-    const source = sameDestination(owed.front.source, bufferSource(card)) ? 'the buffer' : shortName(owed.front.source)
-    add({ key: `pay-back:${owed.front.statementKey}`, kind: 'pay-back', owner: EITHER, title: `Pay ${source} back`, action: 'Pay it back', meta: `${pounds(owed.toMovePence)} · for the ${billName}`, target: { view: 'spending', section: 'sort' } })
   }
   if (card?.setAside && gap?.gapPence) {
     add({ key: `gap:${card.id}`, kind: 'amex-gap', owner: EITHER, action: 'Open',
@@ -390,7 +383,7 @@ function lazy<T>(make: () => T): PropertyDescriptor {
 // ——— Tasks ———
 
 /** The table's order (§2.3): the last tie-break. */
-const TABLE: readonly TaskKind[] = ['plan', 'review', 'bring-in', 'questions', 'discuss', 'final-export', 'pay-bill', 'pay-back', 'amex-gap', 'buffer-short', 'check-plan', 'set-pay-dates', 'send', 'joint-moves', 'check-pots', 'close', 'renewal', 'review-accounts']
+const TABLE: readonly TaskKind[] = ['plan', 'review', 'bring-in', 'questions', 'discuss', 'final-export', 'pay-bill', 'amex-gap', 'buffer-short', 'check-plan', 'set-pay-dates', 'send', 'joint-moves', 'check-pots', 'close', 'renewal', 'review-accounts']
 
 const upcomingDate = (task: HouseholdTask) => task.availableFrom && (!task.due || task.availableFrom > task.due) ? task.availableFrom : task.due ?? task.availableFrom ?? '9999-12-31'
 

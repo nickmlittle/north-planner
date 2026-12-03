@@ -73,7 +73,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
     const next: SplitLine[] = result.lines
     setDocument(latest => sortTransaction(latest, transaction.id, next, at, mode === 'items' ? itemResult.discount : undefined))
     const held = mode === 'items' && canHold ? next.filter(line => line.expectingBack && !line.notComingBackAt).reduce((sum, line) => sum + line.amountPence, 0) : 0
-    onSaved(held ? `${transaction.description}: ${pounds(held)} expecting back, held in its pot until the refund or the bill is paid.` : next.length > 1 ? `${transaction.description}: ${splitLabel(next).replace('Split · ', 'split across ')}.` : `Sorted to ${name(next[0]!.destination)}.`)
+    onSaved(held ? `${transaction.description}: ${pounds(held)} expecting back, held in its pot until the refund (or Not coming back).` : next.length > 1 ? `${transaction.description}: ${splitLabel(next).replace('Split · ', 'split across ')}.` : `Sorted to ${name(next[0]!.destination)}.`)
   }
 
   const select = (value: string, onChange: (value: string) => void, label: string) => <label className="spending-field split-destination">{label}<select value={value} onChange={event => onChange(event.target.value)}>
@@ -135,7 +135,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
     <p className={`split-left${ready ? ' is-ok' : ''}`} aria-live="polite" id={`${id}-left`}>{mode === 'amount'
       ? `Left to place ${result.left < 0 ? `−${pounds(-result.left)}` : pounds(result.left)}`
       : result.left < 0 ? `The items come to ${pounds(-result.left)} more than ${pounds(total)}` : `${itemResult.off > 0 ? `${pounds(itemsTotal)} of items − ${pounds(itemResult.off)} discount = ${pounds(itemsTotal - itemResult.off)}` : `${pounds(total - result.left)} in items`}${backPence > 0 ? ` · ${pounds(backPence)} expecting back` : ''}`}</p>
-    {mode === 'items' && canHold && <p className="split-back-hint">Tick <strong>Back</strong> for anything you’re sending back. It stays in its pot, not spent, until the refund or the bill is paid.</p>}
+    {mode === 'items' && canHold && <p className="split-back-hint">Tick <strong>Back</strong> for anything you’re sending back. It stays in its pot, not spent, until the refund (or Not coming back).</p>}
     {totals.length > 1 && <section className="split-totals" aria-labelledby={`${id}-totals`}>
       <h3 id={`${id}-totals`}>By pot</h3>
       <ul>{totals.map(row => <li key={destinationKey(row.destination)}><span>{name(row.destination)}</span><span>{signedPounds(row.amountPence)}</span></li>)}</ul>

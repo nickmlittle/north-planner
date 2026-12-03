@@ -1,14 +1,15 @@
 import type { BudgetDocument } from './budgetDocument'
 import { bufferSource, cardTracker, localDate, parseStatementKey, type CardAccount, type CardTracker, type GapMove, type SetAsideMove } from './cardTracker'
-import { SETTLE_PAY_KEY, settleIntoKey, shareSteps, statementTransactions, type SettleStep } from './cardStatements'
+import { SETTLE_PAY_KEY, settleIntoKey, shareSteps, type SettleStep } from './cardStatements'
 import type { BudgetDestination } from './monthlyBudget'
 import { potBalance } from './potBalances'
 import { toMove, usesSetAside } from './setAside'
-import { frontPlan } from './fronts'
+import { floatOutstanding, unpaidTopUps } from './payFloat'
 
 /**
  * Checking the Amex pot: what the card's set-aside pot should hold against what it holds.
- * - Should hold = what has moved in for the statements paid from the pot that aren't paid yet (no Pay tick). It is
+ * - Should hold = what has moved in for the statements paid from the pot that aren't paid yet (no Pay tick), plus top-ups
+ *   made for them at Pay, less what paid bills still owe the pot (the float, `floatOutstanding`). It is
  *   worked out from the moves alone, never from a balance check, so extra money can't hide in a checked balance.
  * - Holds = the pot's balance (`potBalance`): the last check plus every move and payment since.
  * Moves and payments shift both together, so the gap only opens with something North doesn't know about: a transfer
@@ -61,7 +62,15 @@ function unpaidMoved(tracker: CardTracker, card: CardAccount): Array<[string, nu
 export function shouldHold(document: Pick<BudgetDocument, 'card'>, cardId: string): number {
   const tracker = cardTracker(document)
   const card = tracker.cards.find(row => row.id === cardId)
-  return card?.setAside ? unpaidMoved(tracker, card).reduce((sum, [, pence]) => sum + pence, 0) : 0
+  return card?.setAside ? heldFor(document, tracker, card) : 0
+}
+
+/**
+ * Should hold, with the float (sections F1): moved in for unpaid bills, plus top-ups made for them at Pay, less what
+ * paid bills still owe the pot (what it floated for them).
+ */
+function heldFor(document: Pick<BudgetDocument, 'card'>, tracker: CardTracker, card: CardAccount): number {
+  return unpaidMoved(tracker, card).reduce((sum, [, pence]) => sum + pence, 0) + unpaidTopUps(document, card.id) - floatOutstanding(document, card.id)
 }
 
 /** The Amex pot's check: Should hold against Holds, and what helps explain a gap. Null without a set-aside pot. */
@@ -72,7 +81,7 @@ export function setAsideCheck(document: Pick<BudgetDocument, 'budget' | 'card' |
   const potId = card.setAside.potId
   const balance = potBalance(document, potId, today)
   const unpaidRows = unpaidMoved(tracker, card)
-  const shouldHoldPence = unpaidRows.reduce((sum, [, pence]) => sum + pence, 0)
+  const shouldHoldPence = heldFor(document, tracker, card)
   const holdsPence = balance.balancePence
   const gapPence = holdsPence === undefined ? undefined : holdsPence - shouldHoldPence
   const state: SetAsideState = gapPence === undefined ? 'unchecked' : gapPence === 0 ? 'matches' : gapPence > 0 ? 'extra' : 'short'
@@ -137,32 +146,4 @@ export function undoGapMove<T extends Pick<BudgetDocument, 'card'>>(document: T,
   const next: CardTracker = { ...tracker, gapMoves }
   if (!gapMoves.length) delete next.gapMoves
   return { ...document, card: next }
-}
-
-export type BillCover = {
-  /** The statement's purchases and refunds. */
-  billPence: number
-  /** What the buffer will cover for rows still waiting (audit 6, W11): the Amex pot doesn't pay that part. */
-  waitingPence: number
-  /** Holds, less what has moved in for the card's other unpaid statements. */
-  availablePence: number
-  /** Available − (bill − waiting): to spare when positive, short when negative. */
-  coverPence: number
-}
-
-/**
- * Does the Amex pot cover this statement's bill, less what the buffer covers for rows waiting? Money moved in for other
- * unpaid statements (the next one, say) doesn't count towards it. Null unless the statement is paid from the pot, isn't paid yet, and the pot is checked.
- */
-export function billCover(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, statementKey: string, today: string = localDate()): BillCover | null {
-  const tracker = cardTracker(document)
-  const card = tracker.cards.find(row => row.id === parseStatementKey(statementKey)?.cardId)
-  if (!card?.setAside || !usesSetAside(card, statementKey) || !unpaid(tracker, statementKey)) return null
-  const holds = potBalance(document, card.setAside.potId, today).balancePence
-  if (holds === undefined) return null
-  const others = unpaidMoved(tracker, card).filter(([key]) => key !== statementKey).reduce((sum, [, pence]) => sum + pence, 0)
-  const billPence = statementTransactions(tracker, statementKey).filter(row => row.kind !== 'payment').reduce((sum, row) => sum + row.amountPence, 0)
-  const availablePence = holds - others
-  const waitingPence = frontPlan(document, statementKey)?.pence ?? 0
-  return { billPence, waitingPence, availablePence, coverPence: availablePence - (billPence - waitingPence) }
 }

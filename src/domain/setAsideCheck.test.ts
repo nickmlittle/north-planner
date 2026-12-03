@@ -5,7 +5,7 @@ import { setSettleTick } from './cardStatements'
 import type { BudgetDestination } from './monthlyBudget'
 import { checkPotBalance, checkPotBalances, potBalance } from './potBalances'
 import { recordMove } from './setAside'
-import { billCover, gapDestination, gapSteps, RECENT_MOVES, recordGapMove, setAsideCheck, shouldHold, undoGapMove } from './setAsideCheck'
+import { gapDestination, gapSteps, RECENT_MOVES, recordGapMove, setAsideCheck, shouldHold, undoGapMove } from './setAsideCheck'
 
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
 const NOV = 'amex:2026-11-24', DEC = 'amex:2026-12-24', OCT = 'amex:2026-10-24'
@@ -55,9 +55,12 @@ describe('should hold', () => {
     expect(shouldHold(document, 'amex')).toBe(8420 + 2500 - 1200)
     document = recordMove(document, 'amex', ['xmas'], at('2026-12-01'), 'm2')
     expect(shouldHold(document, 'amex')).toBe(9720 + 4000)
-    // Paying November takes its money out of what the pot should hold; December's stays.
+    // Paying November takes its money out of what the pot should hold; December's stays, less what November still
+    // owed the pot (Fuel and the unsorted £9.99): the pot floated that from December's money (sections F1).
     document = setSettleTick(document, NOV, 'settle:pay', 16719, at('2026-12-10'))
-    expect(shouldHold(document, 'amex')).toBe(4000)
+    expect(shouldHold(document, 'amex')).toBe(4000 - 6999)
+    document = recordMove(document, 'amex', ['fuel'], at('2026-12-11'), 'm3')
+    expect(shouldHold(document, 'amex')).toBe(4000 - 999)
   })
 
   it('is 0 without a set-aside pot', () => {
@@ -92,11 +95,11 @@ describe('checking the Amex pot', () => {
     expect(setAsideCheck(document, 'amex', '2026-12-11')).toMatchObject({ shouldHoldPence: 0, holdsPence: 500, gapPence: 500 })
   })
 
-  it('reads short after paying more than was moved in (an unsorted purchase on the bill)', () => {
+  it('paying more than was moved in floats the rest: not short, and it matches once it moves in (sections F1)', () => {
     let document = checkPotBalance(household(), 'amex-pot', 0, at('2026-11-01'))
     document = recordMove(document, 'amex', NOV_SORTED, at('2026-11-10'), 'm1')
     document = setSettleTick(document, NOV, 'settle:pay', 16719, at('2026-12-10'))
-    expect(setAsideCheck(document, 'amex', '2026-12-11')).toMatchObject({ shouldHoldPence: 0, holdsPence: -999, gapPence: -999, state: 'short' })
+    expect(setAsideCheck(document, 'amex', '2026-12-11')).toMatchObject({ shouldHoldPence: -999, holdsPence: -999, gapPence: 0, state: 'matches' })
   })
 
   it('a purchase sorted to the Amex pot itself is paid from what is in it', () => {
@@ -190,19 +193,6 @@ describe('the banking steps', () => {
 
   it('has none for £0', () => {
     expect(gapSteps(household(), 'amex', 0)).toBeNull()
-  })
-})
-
-describe('does the pot cover the bill?', () => {
-  it('needs a check, and leaves out money moved in for the next statement', () => {
-    let document = recordMove(household(), 'amex', [...NOV_SORTED, 'xmas'], at('2026-11-30'), 'm1')
-    expect(billCover(document, NOV, '2026-12-01')).toBeNull()
-    document = checkPotBalance(document, 'amex-pot', 15720 + 4000 + 580, at('2026-12-01'))
-    // £5.80 extra, but the unsorted £9.99 was never moved in: £4.19 short.
-    expect(billCover(document, NOV, '2026-12-01')).toEqual({ billPence: 16719, waitingPence: 0, availablePence: 16300, coverPence: -419 })
-    expect(billCover(document, OCT, '2026-12-01')).toBeNull()
-    document = setSettleTick(document, NOV, 'settle:pay', 16719, at('2026-12-10'))
-    expect(billCover(document, NOV, '2026-12-10')).toBeNull()
   })
 })
 

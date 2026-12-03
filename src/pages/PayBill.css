@@ -1,0 +1,40 @@
+/* Pay, with the Amex pot as the float (sections §1.3): the answer, the sum, the check, Pay, what it leaves. */
+.pay-bill{display:grid;gap:var(--space-4);margin-block:var(--space-4)}
+.pay-answer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);background:var(--surface-subtle)}
+.pay-answer p{margin:0;font-size:var(--text-lg);font-weight:var(--weight-bold)}
+.pay-answer.is-covered{background:var(--surface-subtle)}
+.pay-answer.is-warning{background:var(--warning-bg)}
+.pay-answer.is-short{background:var(--warning-bg)}
+.pay-sum{display:grid;gap:var(--space-1);margin:0}
+.pay-sum > div{display:flex;justify-content:space-between;gap:var(--space-3)}
+.pay-sum dt{color:var(--text-muted)}
+.pay-sum dd{margin:0;font-variant-numeric:tabular-nums}
+.pay-sum .is-total{padding-top:var(--space-1);border-top:1px solid var(--border);font-weight:var(--weight-bold)}
+.pay-sum .is-total dt{color:inherit}
+.pay-sum .pay-parts dd{flex:1}
+.pay-sum .pay-parts ul{display:grid;gap:2px;margin:0;padding:0 0 0 var(--space-4);list-style:none;font-size:var(--text-sm);color:var(--text-muted)}
+.pay-sum .pay-parts li{display:flex;justify-content:space-between;gap:var(--space-3)}
+.pay-check{display:grid;gap:var(--space-2);padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md)}
+.pay-check h3{margin:0;font-size:var(--text-md)}
+.pay-expects,.pay-check-result p{margin:0}
+.pay-check-result{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.pay-check-result.is-covered{margin:0;color:var(--positive)}
+.pay-check-form{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.pay-check-field{display:inline-flex;align-items:center;gap:var(--space-1)}
+.pay-check-field input{width:9rem;max-width:100%}
+.pay-check-error{flex-basis:100%;color:var(--warning);font-size:var(--text-sm)}
+.pay-check-error:empty{display:none}
+.pay-step{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);background:var(--surface-subtle)}
+.pay-step .step-copied{grid-column:1 / -1;margin:0}
+.pay-step .step-copied:empty{display:none}
+.pay-step-name{margin:0;font-weight:var(--weight-bold)}
+.pay-step-amount{display:inline-flex;align-items:center;gap:var(--space-1);min-height:44px;padding:0 var(--space-2);border:0;background:none;color:inherit;font:inherit;font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;cursor:pointer}
+.pay-step-amount svg{width:16px;height:16px}
+.pay-step-note{grid-column:1 / -1;margin:0;color:var(--text-muted);font-size:var(--text-sm)}
+.pay-leaves,.pay-record,.pay-note,.pay-undo{margin:0}
+.pay-record{font-size:var(--text-lg);font-weight:var(--weight-bold)}
+.pay-note{color:var(--text-muted)}
+@media (max-width:640px){
+  .pay-step{grid-template-columns:1fr auto}
+  .pay-step-name{grid-column:1 / -1}
+}

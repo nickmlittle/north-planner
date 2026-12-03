@@ -203,22 +203,23 @@ describe('settling up from the Amex pot', () => {
   const settle = (document: BudgetDocument) => {
     const Harness = () => { const [current, setCurrent] = useState(document); return <Spending sortSection="to-sort" document={current} setDocument={setCurrent} view="statements" onSelectView={() => {}} onOpenCardSettings={() => {}} statementKey={NOV} onOpenStatement={() => {}} today="2026-11-30"/> }
     render(<Harness/>)
-    return screen.getByRole('button', { name: 'Pay Amex from Monzo Joint done' }).closest('li')!
+    return window.document.querySelector<HTMLElement>('.pay-check')!
   }
 
-  it('says whether the pot covers the bill before Pay', () => {
-    expect(settle(ready(17500))).toHaveTextContent('The Amex pot covers the £169.20 bill · £5.80 to spare.')
+  it('checks the Amex pot once, at Pay: ✓ Matches, or the gap', () => {
+    expect(settle(ready(16920))).toHaveTextContent('✓ Matches · checked Fri 27 Nov')
     cleanup()
-    expect(settle(ready(16920))).toHaveTextContent('The Amex pot covers the £169.20 bill.')
+    expect(settle(ready(17500))).toHaveTextContent(/£5\.80 more in Monzo · move it to /)
     cleanup()
-    expect(settle(ready(16000))).toHaveTextContent('£9.20 short of the bill: top up the Amex pot before you pay.')
+    expect(settle(ready(16000))).toHaveTextContent(/£9\.20 less in Monzo · top it up from /)
     cleanup()
-    expect(settle(ready())).toHaveTextContent('Check the Amex pot against Monzo to see if it covers the bill.')
+    expect(within(settle(ready())).getByLabelText('Monzo shows')).toBeInTheDocument()
   })
 
-  it('says nothing once Pay is ticked', () => {
-    const pay = settle(ready(17500))
-    fireEvent.click(within(pay).getByRole('button', { name: 'Pay Amex from Monzo Joint done' }))
-    expect(screen.queryByText(/covers the £169.20 bill/)).toBeNull()
+  it('is the record once Pay is ticked', () => {
+    settle(ready(16920))
+    fireEvent.click(screen.getByRole('button', { name: 'Paid it' }))
+    expect(window.document.querySelector('.pay-check')).toBeNull()
+    expect(screen.getByText(/^Paid .* · £169\.20 from the Amex pot$/)).toBeInTheDocument()
   })
 })

@@ -317,17 +317,16 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(state(paid, '2026-12-26').rows.amex?.lines.at(-1)).not.toMatch(/paid/)
   })
 
-  it('pay-back: rows the buffer covered at Pay, sorted since', () => {
+  it('no pay-back: rows the Amex pot floated at Pay just move in once sorted (F1)', () => {
     let doc = quiet()
     const late = tx('2026-11-20', 'ZARA', 6800, 'ada')
     doc.card!.transactions.push(late)
     doc = markWaiting(doc, late.id, { kind: 'person', personId: 'ada' }, undefined, at('2026-11-21T09:00:00.000Z'))
     doc = setSettleTick(doc, 'amex:2026-11-24', SETTLE_PAY_KEY, billSum(doc, 'amex:2026-11-24', '2026-12-18')!.billPence, at('2026-12-18T09:00:00.000Z'))
-    expect(task(state(doc, '2026-12-18'), 'pay-back')).toBeUndefined()
     const row = doc.card!.transactions.find(item => item.id === late.id)!
     row.sort = { lines: [{ amountPence: 6800, destination: { kind: 'pot', potId: 'ada-spend' } }], by: 'person', at: '2026-12-19T09:00:00.000Z' }
     delete row.waiting
-    expect(task(state(doc, '2026-12-19'), 'pay-back')).toMatchObject({ owner: { kind: 'either' }, title: 'Pay the buffer back', meta: '£68.00 · for the November bill', target: { view: 'spending', section: 'sort' } })
+    expect(state(doc, '2026-12-19').tasks.some(row => /buffer back/.test(row.title))).toBe(false)
   })
 
   it('amex-gap: the Amex pot checked extra or short', () => {

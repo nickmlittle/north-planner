@@ -5,9 +5,11 @@ import { movedByTransaction, toMove, usesSetAside, type ToMoveRow } from './setA
 import { heldPurchases } from './expectingBack'
 
 /**
- * Covering the waiting rows at settle up (audit 6, W3, W11). A bill paid from the Amex pot can be paid while rows are
- * still waiting: the Amex pot pays what's in it, and the buffer (or another source) fronts the rest. The Pay tick records
- * a Front: each waiting row and what it still owed the Amex pot. Unticking Pay removes it (WP9).
+ * Fronts, from before the float (audit 6, W3, W11). A bill paid from the Amex pot used to be paid with the buffer (or
+ * another source) fronting its waiting rows, and the Pay tick recorded a Front: each waiting row and what it still owed
+ * the Amex pot. Since sections F1 the Amex pot floats them and Pay records no Front (`payFloat.ts`), but a document may
+ * still hold one: its rows still pay its source back when they move, and unticking Pay removes it (WP9).
+ * `frontPlan` and `recordFront` describe and build one the way Pay did, for those documents' tests.
  * Rules: docs/card-tracker-rules.md, "Settle up with rows waiting".
  */
 
@@ -155,16 +157,4 @@ export function recordFront<T extends Pick<BudgetDocument, 'card'>>(document: T,
 export function removeFront<T extends Pick<BudgetDocument, 'card'>>(document: T, statementKey: string): T {
   const tracker = cardTracker(document)
   return tracker.fronts?.some(row => row.statementKey === statementKey) ? withFronts(document, tracker.fronts.filter(row => row.statementKey !== statementKey)) : document
-}
-
-/** Choose where the waiting is covered from, before Pay. The buffer is the default, so choosing it clears the choice. */
-export function setFrontSource<T extends Pick<BudgetDocument, 'card'>>(document: T, statementKey: string, source: BudgetDestination): T {
-  const tracker = cardTracker(document)
-  const parsed = parseStatementKey(statementKey)
-  const card = tracker.cards.find(row => row.id === parsed?.cardId)
-  if (!parsed || !card?.setAside || source.kind === 'pot' && source.potId === card.setAside.potId) return document
-  const record = { ...tracker.statements[statementKey] ?? { cardId: parsed.cardId, closeDate: parsed.closeDate } }
-  if (sameDestination(source, bufferSource(card))) delete record.frontSource
-  else record.frontSource = source
-  return { ...document, card: { ...tracker, statements: { ...tracker.statements, [statementKey]: record } } }
 }

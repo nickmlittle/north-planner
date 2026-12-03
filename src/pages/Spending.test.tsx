@@ -907,16 +907,14 @@ describe('the Amex pot', () => {
     document.card!.statements['amex:2026-11-24'] = { cardId: 'amex', closeDate: '2026-11-24', settleWithoutFinalAt: '2026-11-26T09:00:00Z' }
     render(<Harness initial={document} startView="statements" today="2026-11-30"/>)
     fireEvent.click(screen.getByRole('button', { name: /^November statement/ }))
-    // Ready: the steps are inline, starting with the Amex pot.
-    expect(screen.getByText('Move the rest to the Amex pot')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Pay Amex from Joint done' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Settle up0 of 2 done' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Move them' }))
+    // Ready: Pay with the float. Anything still to move comes first.
+    expect(screen.getByText('£102.80 to move first')).toBeInTheDocument()
+    fireEvent.click(within(window.document.querySelector<HTMLElement>('.pay-answer')!).getByRole('button', { name: 'Move it' }))
     const dialog = screen.getByRole('dialog', { name: 'Move to the Amex pot' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Moved £102.80' }))
-    expect(screen.getByText('Everything is in the Amex pot')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Pay Amex from Joint done' }))
-    expect(screen.getByRole('button', { name: /^Settle up2 of 2 done/ })).toBeInTheDocument()
+    expect(screen.getByText(/^Covered · /)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Paid it' }))
+    expect(screen.getByText(/^Paid .* from the Amex pot/)).toBeInTheDocument()
   })
 
   it('shows nothing to move without a set-aside pot', () => {

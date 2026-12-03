@@ -202,7 +202,6 @@ describe('§2.6 targets name the step (K12)', () => {
     [task('discuss', { key: 'discuss:x' }), { view: 'talk-through', key: 'x' }],
     [task('final-export', { target: bill }), { view: 'bill', key: 'amex:2026-11-24' }],
     [task('pay-bill', { target: bill }), { view: 'bill', key: 'amex:2026-11-24', step: 'pay' }],
-    [task('pay-back', { key: 'pay-back:amex:2026-11-24' }), { view: 'bill', key: 'amex:2026-11-24' }],
     [task('amex-gap'), { view: 'move' }],
     [task('buffer-short', { target: { view: 'month', month: '2026-12', potId: 'groceries' } }), { view: 'spending', pot: 'groceries' }],
     [task('plan', { target: { view: 'plan', month: '2027-01' } }), { view: 'plan', month: '2027-01' }],
@@ -221,7 +220,7 @@ describe('§2.6 targets name the step (K12)', () => {
   })
 
   it('covers every task kind', () => {
-    const kinds: TaskKind[] = ['plan', 'review', 'bring-in', 'questions', 'discuss', 'final-export', 'pay-bill', 'pay-back', 'amex-gap', 'buffer-short', 'check-plan', 'set-pay-dates', 'send', 'joint-moves', 'check-pots', 'close', 'renewal', 'review-accounts']
+    const kinds: TaskKind[] = ['plan', 'review', 'bring-in', 'questions', 'discuss', 'final-export', 'pay-bill', 'amex-gap', 'buffer-short', 'check-plan', 'set-pay-dates', 'send', 'joint-moves', 'check-pots', 'close', 'renewal', 'review-accounts']
     expect(new Set(table.map(([row]) => row.kind))).toEqual(new Set(kinds))
   })
 })

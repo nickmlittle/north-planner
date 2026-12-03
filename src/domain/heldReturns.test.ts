@@ -5,7 +5,7 @@ import { SETTLE_PAY_KEY, setSettleTick } from './cardStatements'
 import { spentByDestination, monthTransactions } from './cardSpending'
 import { cardTracker, emptyCardTracker, type CardTransaction } from './cardTracker'
 import { heldOut, linkRefund, notComingBack } from './expectingBack'
-import { frontOf, frontPlan, frontsOwed } from './fronts'
+import { frontOf, frontPlan } from './fronts'
 import type { BudgetDestination } from './monthlyBudget'
 import { potBalance } from './potBalances'
 import { recordMove, toMove } from './setAside'
@@ -65,38 +65,32 @@ describe('returns held until the bill is paid (D5)', () => {
     expect(toMove(document, 'amex', undefined, '2026-12-03').map(row => [row.transaction.id, row.pence])).toEqual([['asos-back', -5398], ['asos', 5398]])
   })
 
-  it('Pay comes first: the Front covers the return, it stays held, and the refund releases it to pay the buffer back', () => {
+  it('Pay comes first: the Amex pot floats the return, it stays held, and the refund releases it (sections F1)', () => {
     let document = pay(household())
-    const front = frontOf(cardTracker(document), NOV)!
-    expect(front.transactions).toEqual([{ transactionId: 'asos', pence: 5398 }])
+    expect(document.card!.fronts).toBeUndefined()
     // Still held in Treats: nothing to move while it's on its way back.
     expect(heldIn(document, 'asos')).toBe(5398)
     expect(toMove(document, 'amex', undefined, '2026-12-20')).toEqual([])
-    expect(frontsOwed(document, '2026-12-20')).toMatchObject([{ owedPence: 5398, toMove: [], returns: 1, returnsPence: 5398 }])
-    // The refund lands on December's bill and is linked: Treats gets it back from the Amex pot and pays the buffer back.
+    // The refund lands on December's bill and is linked: the purchase moves in and the refund out, netting to nothing.
     document = linkRefund(refund(document, DEC, '2026-12-22'), 'asos-back', 'asos', true, at('2026-12-23'))
     expect(heldIn(document, 'asos')).toBe(0)
-    const rows = toMove(document, 'amex', undefined, '2026-12-23')
-    expect(rows.map(row => [row.transaction.id, row.pence, !!row.front])).toEqual([['asos-back', -5398, false], ['asos', 5398, true]])
-    expect(frontsOwed(document, '2026-12-23')).toMatchObject([{ owedPence: 5398, toMovePence: 5398, returns: 0 }])
+    expect(toMove(document, 'amex', undefined, '2026-12-23').map(row => [row.transaction.id, row.pence])).toEqual([['asos-back', -5398], ['asos', 5398]])
     document = recordMove(document, 'amex', ['asos-back', 'asos'], at('2026-12-23', 12), 'move-2')
-    expect(frontsOwed(document, '2026-12-23')).toEqual([])
-    // Treats is back where it started: −£53.98 to the buffer, +£53.98 from the Amex pot.
+    // Treats is back where it started.
     expect(potBalance(document, 'treats', '2026-12-23').since).toEqual([])
   })
 
-  it('Not coming back after Pay: the purchase counts in its pot, which pays the buffer back', () => {
-    let document = notComingBack(pay(household()), 'asos', at('2026-12-21'))
+  it('Not coming back after Pay: the purchase counts in its pot, and moves into the Amex pot like any other', () => {
+    const document = notComingBack(pay(household()), 'asos', at('2026-12-21'))
     expect(heldIn(document, 'asos')).toBe(0)
     expect(spentByDestination(monthTransactions(cardTracker(document), '2026-11'), heldOut(cardTracker(document))).get('pot:treats')?.pence).toBe(5398)
-    expect(frontsOwed(document, '2026-12-21')).toMatchObject([{ owedPence: 5398, toMovePence: 5398, returns: 0 }])
-    document = recordMove(document, 'amex', ['asos'], at('2026-12-21', 12), 'move-2')
-    expect(frontsOwed(document, '2026-12-21')).toEqual([])
+    expect(toMove(document, 'amex', undefined, '2026-12-21').map(row => [row.transaction.id, row.pence])).toEqual([['asos', 5398]])
   })
 
-  it('a bill paid before D5 without a Front: held stops at Pay, as it did at close', () => {
+  it('a bill paid with a Front from before the float: held after Pay only if the Front covered it', () => {
     const document = household()
-    const paid = { ...document, card: { ...document.card!, statements: { [NOV]: { cardId: 'amex', closeDate: '2026-11-24', ticks: { [SETTLE_PAY_KEY]: { amountPence: 17398, at: '2026-12-18T19:00:00.000Z' } } } } } }
+    const front = { id: 'front:x', cardId: 'amex', statementKey: NOV, at: '2026-12-18T19:00:00.000Z', source: { kind: 'account' as const, accountId: 'joint' }, transactions: [{ transactionId: 'other', pence: 100 }] }
+    const paid = { ...document, card: { ...document.card!, fronts: [front], statements: { [NOV]: { cardId: 'amex', closeDate: '2026-11-24', ticks: { [SETTLE_PAY_KEY]: { amountPence: 17398, at: '2026-12-18T19:00:00.000Z' } } } } } }
     expect(heldIn(paid, 'asos')).toBe(0)
   })
 })

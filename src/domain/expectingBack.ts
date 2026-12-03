@@ -4,15 +4,15 @@ import type { BudgetDestination } from './monthlyBudget'
 
 /**
  * Expecting back (month-health plan D11, P7). A receipt item ticked **Back** is a return on its way:
- * - **Held** until the refund is linked or its bill's Pay tick (audit 8, D5; it was until the bill closed): not spent, not
- *   moved to the Amex pot. It's the bill's fifth part. At Pay, the buffer fronts what's still held (the Front, as for
- *   waiting rows) and it stays held; then the refund, or Not coming back, releases it, and its pot pays the buffer back.
+ * - **Held** until the refund is linked or Not coming back (audit 8, D5): not spent, not moved to the Amex pot. It's the
+ *   bill's fifth part. At Pay the Amex pot floats it (sections F1) and it stays held; then the refund, or Not coming
+ *   back, releases it.
  * - **Linking** (`linkRefund`, health 9b): when the refund lands, you link it to the order. On the same bill the refund
  *   cancels what it covers: neither is spent nor moved, ever. **That's everything back** closes the order, so any
  *   difference (a discount code, postage) counts as spending; **More to come** leaves the rest expecting back.
- * - **Settle up:** a bill paid with a return still held: the buffer covers it at Pay (`frontPlan`). A refund linked
- *   later (on a later bill) is an ordinary refund: it moves back out of the Amex pot into the purchase's pot, and the
- *   purchase's held part, released, pays the buffer back. A bill paid before D5 without a Front: held stops at Pay.
+ * - **Settle up:** a bill paid with a return still held: the Amex pot floats it at Pay. A refund linked later (on a later
+ *   bill) is an ordinary refund: it moves back out of the Amex pot into the purchase's pot, and the purchase's held part,
+ *   released, moves in, so the two net to nothing.
  * - **Not coming back** / **That's everything back:** one stored mark, `notComingBackAt`: nothing more is coming back.
  *   What linked refunds cancelled stays cancelled; the rest counts as spending from then on.
  * Rules: docs/card-tracker-rules.md, "Expecting back".
@@ -42,11 +42,14 @@ type Tracked = Pick<CardTracker, 'transactions'> & Partial<Pick<CardTracker, 'st
 const PAY_KEY = 'settle:pay'
 
 /**
- * Held money stays in its pot (D5): until its bill's Pay tick, and after it while the Pay tick's Front covered this
- * purchase (it waits for the refund or Not coming back). A bill paid without a Front for it: held stops at Pay.
+ * Held money stays in its pot (D5) until the refund or Not coming back, through Pay: the Amex pot floats it (sections F1).
+ * A bill paid with a Front from before the float: held after Pay only if the Front covered it.
  */
-export const heldInPotNow = (tracker: Tracked, transaction: Pick<CardTransaction, 'id' | 'statementKey'>) =>
-  !tracker.statements?.[transaction.statementKey]?.ticks?.[PAY_KEY] || !!tracker.fronts?.some(front => front.statementKey === transaction.statementKey && front.transactions.some(row => row.transactionId === transaction.id))
+export const heldInPotNow = (tracker: Tracked, transaction: Pick<CardTransaction, 'id' | 'statementKey'>) => {
+  const fronts = tracker.fronts?.filter(front => front.statementKey === transaction.statementKey) ?? []
+  // Paid with the float (no Front): still held until the refund or Not coming back. A Front from before: held if it covered it.
+  return !tracker.statements?.[transaction.statementKey]?.ticks?.[PAY_KEY] || !fronts.length || fronts.some(front => front.transactions.some(row => row.transactionId === transaction.id))
+}
 
 export type HeldPurchase = {
   purchase: CardTransaction
