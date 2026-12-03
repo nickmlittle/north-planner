@@ -160,6 +160,22 @@ describe('bringing it in', () => {
     expect(document.card!.transactions).toHaveLength(15)
   })
 
+  it('places a purchase with no rule the same as last time, for Placed for you to review (C6)', async () => {
+    const older = exportWith([row('03/11/2026', 'CORNER CAFE  BRISTOL', '-41001', 12.5, 'R1')])
+    const first = await importAmexWorkbook(household(), 'amex', older, 'a.xlsx', midPeriod)
+    expect(first.document.card!.transactions[0]!.sort).toBeUndefined()
+    const placed = { ...first.document, card: { ...first.document.card!, transactions: first.document.card!.transactions.map(item => ({ ...item, sort: { lines: [{ amountPence: item.amountPence, destination: { kind: 'pot' as const, potId: 'eating' } }], by: 'person' as const, at: 'x' } })) } }
+    const newer = exportWith([row('07/11/2026', 'CORNER CAFE  BRISTOL', '-41001', 8.2, 'R4'), row('07/11/2026', 'CORNER CAFE  BRISTOL', '-41009', 6.4, 'R5'), row('06/11/2026', 'FUEL STOP  READING', '-41009', 55.55, 'R3')])
+    const { document, result } = await importAmexWorkbook(placed, 'amex', newer, 'b.xlsx', midPeriod)
+    const cafe = document.card!.transactions.find(item => item.id === 'R4')!
+    expect(cafe.sort).toEqual({ lines: [{ amountPence: 820, destination: { kind: 'pot', potId: 'eating' } }], by: 'rule', at: midPeriod.toISOString() })
+    expect(document.card!.transactions.find(item => item.id === 'R3')!.sort).toBeUndefined()
+    // Ben's card: Ada's café pot isn't his last time.
+    expect(document.card!.transactions.find(item => item.id === 'R5')!.sort).toBeUndefined()
+    expect(result).toMatchObject({ added: 3, toSort: 2 })
+    expect(decodeBudgetDocument(JSON.parse(JSON.stringify(document)))).toEqual(document)
+  })
+
   it('sorts new purchases and refunds by the rules, but never payments', async () => {
     const start = household()
     start.card!.rules = [

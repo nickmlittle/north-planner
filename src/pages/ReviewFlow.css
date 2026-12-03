@@ -1,109 +1,32 @@
-/* Spending › Review (audit 7): the step rail and one panel at a time. Tokens only (styles.tokens.test.ts). */
-.review{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4)}
-.review-where{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-1) var(--space-4);color:var(--text-muted);font-size:var(--text-md)}
-.review-where strong{color:var(--text)}
-.review-rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:var(--space-2);margin:0;padding:0;list-style:none}
-.review-step{display:flex;align-items:flex-start;gap:var(--space-2);width:100%;height:100%;min-height:56px;padding:var(--space-2) var(--space-3);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer}
-.review-step:hover{border-color:var(--line-strong)}
-.review-step.is-now{border:2px solid var(--pine);padding:calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);background:var(--white)}
-.review-step-n{display:grid;flex:none;place-items:center;width:24px;height:24px;border:1.5px solid var(--line-strong);border-radius:50%;color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-bold);box-sizing:border-box}
-.review-step-n svg{width:14px;height:14px}
-.review-step.is-now .review-step-n{border:2px solid var(--pine);color:var(--pine)}
-.review-step.is-done .review-step-n{border-color:var(--pine);background:var(--pine);color:var(--white)}
-.review-step.is-left .review-step-n{border-color:var(--warning);background:var(--warning-bg);color:var(--warning)}
-.review-step.is-left .review-step-status{color:var(--warning)}
-.review-step.is-locked{color:var(--text-muted)}
-.review-step-text{display:flex;flex-direction:column;min-width:0}
-.review-step-name{font-size:var(--text-sm);font-weight:var(--weight-medium)}
-.review-step-status{overflow:hidden;color:var(--text-muted);font-size:var(--text-sm);text-overflow:ellipsis;white-space:nowrap}
-.review-panel{border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--shadow-card)}
-.review-panel-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-4);padding:var(--space-5) var(--space-5) var(--space-4)}
-.review-panel-title{margin:0;color:var(--pine);font-size:var(--text-xl);font-weight:var(--weight-medium)}
-.review-panel-lead{max-width:680px;margin:var(--space-1) 0 0;color:var(--text-muted)}
-.review-panel-body{display:flex;flex-direction:column;gap:var(--space-3);padding:0 var(--space-5) var(--space-5)}
-.review-panel-body>p{margin:0}
-.review-panel-foot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-5);border-top:1px solid var(--border);border-radius:0 0 var(--radius-lg) var(--radius-lg);background:var(--surface-sunken)}
-.review-panel-foot svg{width:16px;height:16px}
-.review-foot-hint{color:var(--text-muted);font-size:var(--text-sm)}
-.review-foot-gap{flex:1 1 auto}
-.review-foot-first{order:-1}
-.review-ok{display:flex;align-items:center;gap:var(--space-2)}
-.review-ok svg{flex:none;width:16px;height:16px;color:var(--pine)}
-.review-note{color:var(--warning)}
-.review-tick{display:flex;align-items:center;gap:var(--space-2);min-height:44px}
-.review-tick input{width:20px;height:20px;margin:0}
-.review-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--space-2)}
-.review-count{display:flex;flex-direction:column;gap:2px;padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-field)}
-.review-count.is-warn{border-color:var(--warning);background:var(--warning-bg)}
-.review-count-value{color:var(--pine);font-size:var(--text-2xl);font-weight:var(--weight-medium);font-variant-numeric:tabular-nums}
-.review-count.is-warn .review-count-value{color:var(--warning)}
-.review-count-label{font-weight:var(--weight-medium)}
-.review-count-hint{color:var(--text-muted);font-size:var(--text-sm)}
-/* Refunds: refund ⇄ purchase → where it goes. */
-.review-pairs{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
-.review-pair{display:grid;grid-template-columns:28px minmax(0,1fr) 32px minmax(0,1fr) minmax(0,1.15fr);gap:var(--space-3);align-items:center;padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-field)}
-.review-pair.is-compact{grid-template-columns:28px minmax(0,1fr)}
-.review-pair.is-compact .review-pair-link{display:none}
-.review-pair.is-compact>:not(.review-pair-box){grid-column:2}
-.review-pair-box{width:20px;height:20px;margin:0}
-.review-pair-link{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--soft-fern);color:var(--pine)}
-.review-pair-link svg{width:16px;height:16px}
-.review-tx{display:flex;flex-direction:column;gap:1px;min-width:0}
-.review-tx-name{overflow:hidden;font-weight:var(--weight-medium);text-overflow:ellipsis;white-space:nowrap}
-.review-tx-meta{color:var(--text-muted);font-size:var(--text-sm)}
-.review-tx-amount{font-weight:var(--weight-medium);font-variant-numeric:tabular-nums}
-.review-tx-amount.is-credit{color:var(--positive)}
-.review-pair-out{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1)}
-.review-outcome{color:var(--pine);font-weight:var(--weight-medium)}
-/* Sort: North filled in (to check) on top, then To sort. */
-.review-group{display:grid;gap:0;overflow:hidden;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-field)}
-.review-group.is-check{border-color:var(--warning);background:var(--warning-bg)}
-.review-group-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-4)}
-.review-group-title{margin:0;font-size:var(--text-lg);font-weight:var(--weight-medium)}
-.review-group-hint{color:var(--text-muted);font-size:var(--text-sm)}
-.review-group-action{margin-left:auto}
-.review-group .sort-table-wrap,.review-group .spending-sort-list{border-width:1px 0 0;border-radius:0}
-.review-col-pot{width:28%}
-.review-col-why{width:180px}
-.review-why{color:var(--text-muted);font-size:var(--text-sm)}
-/* Waiting: Copy the list sits beside Go through them. */
+/* Sort (sections plan §1.3): Placed for you, To sort, Questions, To move. Tokens only (styles.tokens.test.ts). */
+.sort-flow{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4)}
+.sort-flow-gap{flex:1 1 auto}
+.sort-fold{overflow:hidden;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--shadow-card)}
+.sort-fold-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-4)}
+.sort-fold-title{margin:0;font-size:var(--text-lg);font-weight:var(--weight-medium)}
+.sort-fold-title button{display:inline-flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0;border:0;background:none;color:var(--pine);font:inherit;cursor:pointer}
+.sort-fold-title svg{width:18px;height:18px}
+.sort-fold-hint{color:var(--text-muted);font-size:var(--text-sm)}
+.sort-fold-action{margin-left:auto}
+.sort-fold-body .sort-table-wrap,.sort-fold-body .spending-sort-list{border-width:1px 0 0;border-radius:0}
+.sort-placed-col-pot{width:28%}
+.sort-placed-col-why{width:180px}
+.sort-placed-why{color:var(--text-muted);font-size:var(--text-sm)}
+.sort-placed-select{width:100%;min-height:36px}
+.sort-placed-note{color:var(--text-muted);font-size:var(--text-sm)}
+.sort-placed-list{display:grid;margin:0;padding:0;border-top:1px solid var(--border);list-style:none}
+.sort-placed-item{display:grid;gap:var(--space-1);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--border)}
+.sort-placed-item:last-child{border-bottom:0}
+.sort-placed-main{display:flex;justify-content:space-between;gap:var(--space-3);font-weight:var(--weight-medium)}
+.sort-placed-name{min-width:0;padding:0;color:var(--text);font-weight:var(--weight-medium);text-align:left;white-space:normal;overflow-wrap:break-word}
+.sort-placed-meta{color:var(--text-muted);font-size:var(--text-sm)}
+.sort-placed-pot .sort-placed-select{min-height:44px}
+.sort-flow-done,.sort-line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3)}
+.sort-flow-done{padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--soft-fern)}
+.sort-flow-done strong{color:var(--pine)}
+.sort-line-section{display:grid;gap:var(--space-2)}
+.sort-line-title{margin:0;color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
+.sort-lines{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
+.sort-line{padding:var(--space-2) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-field)}
+/* Waiting's Copy the list (Spending's Waiting list) sits beside Go through them. */
 .waiting-copy{min-height:32px;font-size:var(--text-sm)}
-/* Set aside: one collapsed line per pot; the tick stays outside so ticking never opens it. */
-.review-sums{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:var(--space-2);margin:0}
-.review-sums>div{padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-field)}
-.review-sums dt{color:var(--text-muted);font-size:var(--text-sm)}
-.review-sums dd{margin:0;color:var(--pine);font-size:var(--text-xl);font-weight:var(--weight-medium);font-variant-numeric:tabular-nums}
-.review-sums dd.review-sum-hint{color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-regular)}
-.review-moves{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
-.review-move{display:grid;grid-template-columns:28px minmax(0,1fr);gap:var(--space-2);align-items:start;padding:var(--space-2) var(--space-3);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-field)}
-.review-move.is-back{border-style:dashed}
-.review-move-box{width:20px;height:20px;margin:var(--space-2) 0 0}
-.review-move-details>summary{display:grid;grid-template-columns:minmax(0,1fr) auto auto 20px;gap:var(--space-3);align-items:center;min-height:40px;cursor:pointer;list-style:none}
-.review-move-details>summary::-webkit-details-marker{display:none}
-.review-move-pot{display:flex;flex-direction:column;min-width:0}
-.review-move-name{font-weight:var(--weight-medium)}
-.review-move-dir,.review-move-count{color:var(--text-muted);font-size:var(--text-sm)}
-.review-move-amount{font-weight:var(--weight-medium);font-variant-numeric:tabular-nums;text-align:right}
-.review-move-chevron{width:16px;height:16px;transition:transform .15s}
-.review-move-details[open] .review-move-chevron{transform:rotate(180deg)}
-.review-move-items{display:grid;gap:var(--space-1);margin:var(--space-2) 0 var(--space-1);padding:var(--space-2) 0 0;border-top:1px solid var(--border);list-style:none;font-size:var(--text-sm)}
-.review-move-items li{display:flex;justify-content:space-between;gap:var(--space-3)}
-.review-move-items li>span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
-.review-see-steps{display:inline-flex;align-items:center;gap:var(--space-1);justify-self:start;font-size:var(--text-sm)}
-.review-see-steps svg{width:14px;height:14px}
-/* Done. */
-.review-done-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--space-3);margin:0;padding:0;list-style:none}
-.review-done-list li{display:flex;gap:var(--space-2)}
-.review-done-tick{display:grid;flex:none;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--pine);color:var(--white)}
-.review-done-tick svg{width:14px;height:14px}
-.review-open{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-4);border:1px solid var(--warning);border-radius:var(--radius-md);background:var(--warning-bg)}
-/* Narrow windows and phones (B1): the content just has to work. The rail scrolls sideways and refund pairs stack. */
-@media (max-width:1099px){
-  .review-rail{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:var(--space-1)}
-  .review-rail>li{flex:0 0 132px;scroll-snap-align:start}
-  .review-panel-head,.review-panel-body{padding-inline:var(--space-4)}
-  .review-panel-foot{padding-inline:var(--space-4)}
-  .review-pair{grid-template-columns:28px minmax(0,1fr)}
-  .review-pair-link{display:none}
-  .review-pair>:not(.review-pair-box){grid-column:2}
-}

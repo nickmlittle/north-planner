@@ -48,8 +48,12 @@ it('Home asks to review what a bring-in brought, from its first step (audit 9: J
 
 it('To sort lists earlier-month rows under their own month, only when there is more than one', async () => {
   const parsed = await readAmexExport(sample())
-  const document = importAmexExport(seed(), seed().card!.cards[0]!.id, parsed, 'activity.xlsx', NOW).document
-  render(<Spending reviewStep="sort" document={document} setDocument={vi.fn()} view="sort" onSelectView={() => {}} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today="2026-11-12"/>)
+  // No history and no rules, so nothing is placed for you and October's rows are left to sort.
+  const start = seed()
+  start.card!.transactions = []
+  start.card!.rules = []
+  const document = importAmexExport(start, start.card!.cards[0]!.id, parsed, 'activity.xlsx', NOW).document
+  render(<Spending sortSection="to-sort" document={document} setDocument={vi.fn()} view="sort" onSelectView={() => {}} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today="2026-11-12"/>)
   const list = screen.getByRole('list', { name: 'To sort' })
   const heads = [...list.querySelectorAll('.spending-month-head')].map(node => node.textContent)
   expect(heads).toEqual(['November', 'October · earlier month'])

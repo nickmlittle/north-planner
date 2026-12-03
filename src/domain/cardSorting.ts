@@ -45,6 +45,26 @@ export function singleSort(destination: BudgetDestination, amountPence: number, 
   return { lines: [{ amountPence, destination }], by: 'person', at }
 }
 
+/**
+ * "Same as last time" (sections plan §1.3, C6): a purchase with no rule goes where this merchant's last sorted purchase
+ * went on the same cardholder's card (so Ben's café never lands in Ada's own pot), when that was one pot or account that
+ * still exists and isn't the Amex pot. It's an automatic placement, so it
+ * waits in Placed for you like a rule's: `by: 'rule'` with no `ruleId` and no `refundOf`.
+ */
+export function sameAsLastTime(document: Pick<BudgetDocument, 'budget' | 'card'>, transaction: Pick<CardTransaction, 'id' | 'kind' | 'merchant' | 'personId'>): BudgetDestination | undefined {
+  if (transaction.kind !== 'purchase') return undefined
+  const tracker = cardTracker(document)
+  const order = new Map(tracker.transactions.map((row, index) => [row.id, index]))
+  const previous = tracker.transactions.filter(row => row.id !== transaction.id && row.kind === 'purchase' && row.merchant === transaction.merchant && row.personId === transaction.personId && row.sort).sort((a, b) => byNewest(a, b, order))[0]
+  const destination = previous?.sort?.lines.length === 1 ? previous.sort.lines[0]!.destination : undefined
+  if (!destination || !sortable(destination, amexPotIds(document))) return undefined
+  const exists = destination.kind === 'pot' ? document.budget.pots.some(pot => pot.id === destination.potId) : document.budget.accounts.some(account => account.id === destination.accountId)
+  return exists ? destination : undefined
+}
+
+/** The sort "same as last time" gives: one line, placed automatically. */
+export const lastTimeSort = (destination: BudgetDestination, amountPence: number, at: string): TransactionSort => ({ lines: [{ amountPence, destination }], by: 'rule', at })
+
 /** Newest first: by date, then the order they came in. */
 export function byNewest(a: CardTransaction, b: CardTransaction, order: ReadonlyMap<string, number>): number {
   return b.date.localeCompare(a.date) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)

@@ -1,28 +1,19 @@
-import { Fragment, useId, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { ArrowRight, ArrowLeftRight, Check, ChevronDown, ChevronRight, FileSpreadsheet } from 'lucide-react'
-import { EmptyState, ListRow, StatusChip } from '../components/ui'
-import { useStepCopy } from '../components/ui/useStepCopy'
+import { Fragment, useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { EmptyState, ListRow } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { checkRuleSorts, sortDestination, suggestions, transactionsWaiting, type WaitingGroup } from '../domain/cardSorting'
-import { cardTracker, destinationKey, localDate, setUpToDate, type CardTransaction } from '../domain/cardTracker'
-import { cancelOut, refundPlan, refundPurchase } from '../domain/cardRefunds'
+import { checkRuleSorts, sortTransaction, suggestions, type WaitingGroup } from '../domain/cardSorting'
+import { cardTracker, destinationKey, parseDestinationValue, type CardTransaction } from '../domain/cardTracker'
+import { cancelOut, sortRefund } from '../domain/cardRefunds'
 import { splitLabel } from '../domain/cardSplits'
-import type { BudgetDestination } from '../domain/monthlyBudget'
-import { nextStep, REVIEW_STEP_NAMES, type ReviewFlow as Flow, type ReviewStepId } from '../domain/reviewFlow'
-import { fromTicked, movedByTransaction, moveSteps, potPhrase, type ToMoveRow } from '../domain/setAside'
-import { setAsideCheck } from '../domain/setAsideCheck'
-import { bankOf } from './affordText'
-import { dayDate, destinationNamer, frontSourceName, shortDate } from './cardLabels'
+import type { Placed, PlacedWhy, SortFlow as Flow, SortSection } from '../domain/reviewFlow'
+import { potPhrase } from '../domain/setAside'
+import { dayDate, destinationNamer, sortDestinationGroups } from './cardLabels'
 import { ExpectingBackList } from './ExpectingBack'
-import { ordersWithReturns } from '../domain/expectingBack'
-import { SetAsideSteps } from './MoveToPotSheet'
-import { SetAsideCheckLead } from './SetAsideCheckLead'
-import { markSetAsideMoved, payBackNotes } from './setAsideMove'
 import { SortTable } from './SortTable'
 import type { Tipped } from './sortPace'
-import { cardLabel, dayOf, monthHeads, plural, pounds, signedPounds, statementName, waitedFor, waitingListText, waitingReason } from './spendingFormat'
-import { WaitingList } from './WaitingList'
-import { stepStatus } from './reviewStatus'
+import { toMoveText } from './sortHeadline'
+import { cardLabel, dayOf, monthHeads, plural, pounds, signedPounds, waitingListText, waitingReason } from './spendingFormat'
 import './PotPage.css'
 import './ReviewFlow.css'
 
@@ -32,401 +23,180 @@ type Props = {
   flow: Flow
   today: string
   compact: boolean
-  /** Bring in's "Choose the Excel file": the Bring in sheet. */
-  onBringIn: () => void
-  /** A row in the sort sheet. */
   /** Open a transaction's sort sheet; `pick` opens a refund's sheet on "Which purchase is this a refund of?". */
   onOpen: (id: string, pick?: boolean) => void
   onSorted: (message: string, tipped?: Tipped) => void
   onSplit: (id: string) => void
   onMarked: (message: string, id: string) => void
   onGoThrough: (group: WaitingGroup) => void
-  /** "Not all of it": the Move sheet. */
-  onMoveSome: () => void
-  /** After Moved: the message and the move's id, for Undo. */
-  onMoved: (text: string, moveId: string) => void
-  /** Check the pot's "Check against Monzo": Check balances. */
-  onCheckBalances: () => void
-  onOpenStatement?: (key: string) => void
+  /** To move's "Move it": the move sheet. */
+  onMove: () => void
+  /** All sorted's Done: back to where Sort was opened from. */
+  onDone?: () => void
   /** The page's status line. */
   onMessage: (text: string) => void
-  /** The step to open on instead of the first with work. */
-  initialStep?: ReviewStepId | 'done'
+  /** The section to open on (Home's task names it); else Placed for you while there's any, then To sort. */
+  initialSection?: SortSection
   now?: () => Date
 }
 
-const NAMES = REVIEW_STEP_NAMES
+const whyText = (why: PlacedWhy) => why.kind === 'rule' ? `Rule ${why.contains}` : why.kind === 'last-time' ? 'Same as last time' : why.kind === 'exact' ? 'Exact match' : 'Returned in full'
 
 /**
- * Spending › Review (audit 7, G1–G4): the Amex review as steps on the page, one shown at a time, with a rail to jump to
- * any of them. The page opens on the first step with work; "Next" goes in order, Waiting included. Nothing is stored
- * about progress (B3): each step's ✓ comes from the data.
+ * Sort (sections plan §1.3): the flow after a bring-in. Four sections in a guided order: Placed for you, To sort,
+ * Questions and To move. Placed for you opens first; Looks right folds it and opens To sort. Any section can be opened
+ * early, and Questions and To move never block. Nothing about progress is stored: it all comes from the data.
  */
-export function ReviewFlow(props: Props) {
-  const { document, flow, today, compact } = props
-  const [picked, setPicked] = useState<ReviewStepId | 'done' | null>(props.initialStep ?? null)
-  const current = picked ?? flow.landing
-  const shown = current === 'done' || flow.steps.some(step => step.id === current) ? current : flow.landing
-  const go = (id: ReviewStepId | 'done') => { setPicked(id); window.scrollTo?.({ top: 0 }) }
-  const next = (id: ReviewStepId) => go(nextStep(flow, id))
-  const index = shown === 'done' ? flow.steps.length : flow.steps.findIndex(step => step.id === shown) + 1
-  const { bringIn } = flow
-  const fresh = [bringIn.through && <>Up to date to <strong>{dayDate(bringIn.through)}</strong></>,
-    bringIn.last && (bringIn.importedToday ? `brought in today, ${timeOf(bringIn.last.at)}` : `last brought in ${dayOf(bringIn.last.at)}`)].filter(Boolean)
-
-  return <div className="review">
-    <div className="review-where">
-      <span>{fresh.map((part, at) => <span key={at}>{at > 0 && ' · '}{part}</span>)}</span>
-      <span>{shown === 'done' ? 'Review done' : `Step ${index} of ${flow.steps.length}${compact ? ` · ${NAMES[shown]}` : ''}`}</span>
-    </div>
-    <ol className="review-rail" aria-label="Review steps">{flow.steps.map((step, at) => {
-      const now = step.id === shown
-      return <li key={step.id}><button type="button" className={`review-step is-${step.state}${now ? ' is-now' : ''}`} aria-current={now ? 'step' : undefined} onClick={() => go(step.id)}>
-        <span className="review-step-n" aria-hidden="true">{step.state === 'done' ? <Check/> : at + 1}</span>
-        <span className="review-step-text"><span className="review-step-name">{NAMES[step.id]}</span><span className="review-step-status">{stepStatus(document, flow, step.id, today)}</span></span>
-        {step.state === 'done' && <span className="visually-hidden">, done</span>}
-      </button></li>
-    })}</ol>
-    {shown === 'bring-in' ? <BringInStep {...props} onNext={() => next('bring-in')} onStay={() => setPicked('bring-in')}/>
-      : shown === 'refunds' ? <RefundsStep {...props} onNext={() => next('refunds')}/>
-      : shown === 'sort' ? <SortStep {...props} onNext={() => next('sort')}/>
-      : shown === 'waiting' ? <WaitingStep {...props} onNext={() => next('waiting')}/>
-      : shown === 'set-aside' ? <SetAsideStep {...props} onNext={() => next('set-aside')} onSort={() => go('sort')}/>
-      : shown === 'check-pot' ? <CheckPotStep {...props} onNext={() => go('done')}/>
-      : <DonePanel {...props}/>}
+export function SortFlow(props: Props) {
+  const { flow, initialSection } = props
+  const [open, setOpen] = useState<'placed' | 'to-sort'>(initialSection === 'placed' || initialSection === 'to-sort' ? initialSection : flow.opens)
+  const shown = open === 'placed' && !flow.placed.length ? 'to-sort' : open
+  const questionsRef = useRef<HTMLElement>(null)
+  const moveRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const target = initialSection === 'questions' ? questionsRef.current : initialSection === 'move' ? moveRef.current : null
+    target?.scrollIntoView?.({ block: 'start' })
+  }, [initialSection])
+  return <div className="sort-flow">
+    {flow.placed.length > 0 && <PlacedSection {...props} expanded={shown === 'placed'} onToggle={() => setOpen(shown === 'placed' ? 'to-sort' : 'placed')} onConfirmed={() => setOpen('to-sort')}/>}
+    {flow.toSort.length > 0 && <ToSortSection {...props} expanded={shown === 'to-sort'} onToggle={() => setOpen(shown === 'to-sort' ? 'placed' : 'to-sort')}/>}
+    {flow.allSorted && !cardTracker(props.document).transactions.some(row => row.cardId === flow.card.id) ? <EmptyState title="Nothing to sort">Bring in the Excel export from {flow.card.name} to start.</EmptyState>
+      : flow.allSorted && <div className="sort-flow-done">
+      <strong>All sorted</strong>{toMoveText(flow) && <span>{toMoveText(flow)}</span>}
+      <span className="sort-flow-gap"/>
+      {props.onDone && <button type="button" className="primary-button" onClick={props.onDone}>Done</button>}
+    </div>}
+    {flow.questions.length > 0 && <Questions {...props} sectionRef={questionsRef}/>}
+    {flow.toMovePence !== null && flow.toMovePence !== 0 && <ToMove {...props} sectionRef={moveRef}/>}
+    {/* What's expecting back keeps its Not coming back here until PR 7 makes it an answer (F2). */}
+    <ExpectingBackList document={props.document} setDocument={props.setDocument} today={props.today}/>
   </div>
 }
 
-const timeOf = (iso: string) => { const at = new Date(iso); return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` }
-
-/** A step's panel: heading, lead, body and the footer with Next. */
-function Panel({ title, lead, aside, children, foot }: { title: string; lead?: ReactNode; aside?: ReactNode; children?: ReactNode; foot?: ReactNode }) {
+/** A section: its heading is the toggle, with the count; the body shows while it's open. */
+function Fold({ title, hint, expanded, onToggle, action, children }: { title: string; hint?: string; expanded: boolean; onToggle: () => void; action?: ReactNode; children: ReactNode }) {
   const id = useId()
-  return <section className="review-panel" aria-labelledby={id}>
-    <div className="review-panel-head">
-      <div><h2 id={id} className="review-panel-title">{title}</h2>{lead && <p className="review-panel-lead">{lead}</p>}</div>
-      {aside}
+  return <section className={`sort-fold${expanded ? ' is-open' : ''}`} aria-labelledby={id}>
+    <div className="sort-fold-head">
+      <h2 className="sort-fold-title"><button type="button" id={id} aria-expanded={expanded} aria-controls={`${id}-body`} onClick={onToggle}>
+        {expanded ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}{title}</button></h2>
+      {hint && <span className="sort-fold-hint">{hint}</span>}
+      {expanded && action}
     </div>
-    {children && <div className="review-panel-body">{children}</div>}
-    {foot && <div className="review-panel-foot">{foot}</div>}
+    {expanded && <div className="sort-fold-body" id={`${id}-body`}>{children}</div>}
   </section>
 }
 
-/** The footer: a hint on the left, then Skip (work left) or Next (done), and any primary action. */
-function Foot({ hint, done, next, onNext, action }: { hint?: ReactNode; done: boolean; next: string; onNext: () => void; action?: ReactNode }) {
-  return <>
-    {hint && <span className="review-foot-hint">{hint}</span>}
-    <span className="review-foot-gap"/>
-    {done ? <button type="button" className="primary-button" onClick={onNext}>Next: {next}<ArrowRight aria-hidden="true"/></button>
-      : <button type="button" className="secondary-button" onClick={onNext}>Skip for now</button>}
-    {action}
-  </>
-}
+// ——— 1 Placed for you ———
 
-const nextName = (flow: Flow, id: ReviewStepId) => { const to = nextStep(flow, id); return to === 'done' ? 'Finish' : NAMES[to] }
-
-// ——— 1 Bring in ———
-
-function BringInStep({ document, setDocument, flow, onBringIn, onNext, onStay, now = () => new Date() }: Props & { onNext: () => void; onStay: () => void }) {
-  const { last, importedToday, upToDateToday } = flow.bringIn
-  const tracker = cardTracker(document)
-  const done = flow.bringIn.fresh
-  const choose = () => { onStay(); onBringIn() }
-  const tick = <label className="review-tick"><input type="checkbox" checked={upToDateToday} onChange={event => { onStay(); const at = event.target.checked ? now() : null; setDocument(current => setUpToDate(current, flow.card.id, at)) }}/>Nothing new: {flow.card.name} is up to date</label>
-  if (importedToday && last) {
-    const rows = tracker.transactions.filter(row => row.importedAt === last.at)
-    const refunds = rows.filter(row => row.kind === 'refund' && (row.sort?.by === 'rule' && !row.sort.checkedAt || !row.sort && !!row.refundOf)).length
-    const rules = rows.filter(row => row.kind !== 'refund' && row.sort?.by === 'rule' && !row.sort.checkedAt).length
-    const toSort = rows.filter(row => row.kind !== 'payment' && !row.sort && !row.waiting && !(row.kind === 'refund' && row.refundOf)).length
-    const before = flow.sort.toSort.length + flow.refunds.toSort.length + flow.refunds.toCancel.length - toSort
-    return <Panel title="Bring in what’s new" aside={<StatusChip>{last.fileName} · brought in {timeOf(last.at)}</StatusChip>}
-      foot={<Foot done next={nextName(flow, 'bring-in')} onNext={onNext} action={<button type="button" className="secondary-button review-foot-first" onClick={choose}>Bring in another file</button>}/>}>
-      <p className="review-ok"><Check aria-hidden="true"/><span>{plural(last.added, 'new transaction')} to {dayDate(last.latestDate)}, on the {statementName(last.statementKey.slice(-10))}. {last.matchesSummary ? 'They match Amex’s summary.' : 'They don’t match Amex’s summary yet.'}</span></p>
-      <div className="review-counts">
-        <Count value={last.added} label="New" hint={`${last.skipped} already here`}/>
-        <Count value={refunds} label="Refunds matched" hint="Check them next, in Refunds"/>
-        <Count value={rules} label="Filled in by your rules" hint="Already counted · check them in Sort" warn={rules > 0}/>
-        <Count value={toSort} label="To sort" hint={before > 0 ? `Plus ${before} from before, in Sort` : 'In Sort'}/>
-      </div>
-    </Panel>
-  }
-  // Done within the last 3 days (D8) but not today: it's recent enough.
-  if (done && !upToDateToday) return <Panel title="Bring in what’s new" lead={`Last brought in ${dayOf([last?.at, tracker.upToDate?.[flow.card.id]].filter((at): at is string => !!at).sort().at(-1)!)}. That’s recent enough: bring in again in a few days, or after a big shop.`}
-    foot={<Foot done next={nextName(flow, 'bring-in')} onNext={onNext}/>}>
-    <p><button type="button" className="secondary-button" onClick={choose}><FileSpreadsheet aria-hidden="true"/>Bring in a newer file</button></p>
-    {tick}
-  </Panel>
-  return <Panel title="Bring in what’s new" lead={last ? `Spending since ${dayOf(last.at)} isn’t in North yet. Download the Excel export from ${flow.card.name} online and choose it here.` : `Download the Excel export from ${flow.card.name} online and choose it here.`}
-    foot={<Foot done={done} next={nextName(flow, 'bring-in')} onNext={onNext}/>}>
-    <p><button type="button" className="primary-button" onClick={choose}><FileSpreadsheet aria-hidden="true"/>Choose the Excel file</button></p>
-    {tick}
-    {upToDateToday && <p className="review-ok"><Check aria-hidden="true"/><span>Up to date today. Bring in again in a few days, or after a big shop.</span></p>}
-  </Panel>
-}
-
-function Count({ value, label, hint, warn = false }: { value: number; label: string; hint: string; warn?: boolean }) {
-  return <div className={`review-count${warn ? ' is-warn' : ''}`}><span className="review-count-value">{value}</span><span className="review-count-label">{label}</span><span className="review-count-hint">{hint}</span></div>
-}
-
-// ——— 2 Refunds ———
-
-function RefundsStep({ document, setDocument, flow, today, compact, onOpen, onMessage, onNext, now = () => new Date() }: Props & { onNext: () => void }) {
-  const tracker = cardTracker(document)
+function PlacedSection({ document, setDocument, flow, compact, onOpen, onMessage, expanded, onToggle, onConfirmed, now = () => new Date() }: Props & { expanded: boolean; onToggle: () => void; onConfirmed: () => void }) {
   const name = destinationNamer(document)
-  const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set())
-  const { toCheck, toCancel, toSort } = flow.refunds
-  const ticked = toCheck.filter(row => !unticked.has(row.id))
-  const cancelling = toCancel.filter(pair => !unticked.has(pair.refund.id))
-  const toggle = (id: string) => setUnticked(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next })
-  const where = (row: CardTransaction) => row.waiting ? <StatusChip tone="warning">Waiting · {waitingReason(document, row.waiting.on)}</StatusChip> : row.sort ? <span>{destinationOf(document, row)}</span> : <span>To sort</span>
-  const moved = movedByTransaction(tracker)
+  const groups = sortDestinationGroups(document)
+  const rows = flow.placed
   const confirm = () => {
     const at = now()
-    setDocument(current => cancelling.reduce((next, pair) => cancelOut(next, pair.refund.id, pair.purchase.id, at), checkRuleSorts(current, ticked.map(row => row.id), at)))
-    const fromWaiting = cancelling.filter(pair => pair.purchase.waiting).length
-    onMessage([ticked.length && `${plural(ticked.length, 'refund')} checked.`, cancelling.length && `${plural(cancelling.length, 'refund')} cancelled out${fromWaiting ? `, ${fromWaiting} off Waiting` : ''}.`].filter(Boolean).join(' '))
-    if (ticked.length === toCheck.length && cancelling.length === toCancel.length && !toSort.length) onNext()
+    const checks = rows.filter(row => row.why.kind !== 'cancels').map(row => row.transaction.id)
+    const cancels = rows.filter(row => row.why.kind === 'cancels' && row.purchase)
+    setDocument(current => cancels.reduce((next, row) => cancelOut(next, row.transaction.id, row.purchase!.id, at), checkRuleSorts(current, checks, at)))
+    onMessage(`${plural(rows.length, 'placement')} confirmed.`)
+    onConfirmed()
   }
-  const box = (refund: CardTransaction) => <input type="checkbox" className="review-pair-box" checked={!unticked.has(refund.id)} onChange={() => toggle(refund.id)} aria-label={`Confirm ${refund.description} ${signedPounds(refund.amountPence)}`}/>
-  const row = (refund: CardTransaction, purchase: CardTransaction | undefined, lead: ReactNode, outcome: ReactNode) => <li key={refund.id} className={`review-pair${compact ? ' is-compact' : ''}`}>
-    {lead}
-    <span className="review-tx"><span className="review-tx-name">{refund.description}</span><span className="review-tx-meta">Refund · {dayDate(refund.date)} · {cardLabel(document, refund)}</span><span className="review-tx-amount is-credit">{signedPounds(refund.amountPence)}</span></span>
-    <span className="review-pair-link" aria-hidden="true"><ArrowLeftRight/></span>
-    {purchase ? <span className="review-tx"><span className="review-tx-name">{purchase.description}</span><span className="review-tx-meta">Bought {dayDate(purchase.date)} · {where(purchase)}</span><span className="review-tx-amount">{signedPounds(purchase.amountPence)}</span></span>
-      : <span className="review-tx"><span className="review-tx-meta">No purchase matched</span></span>}
-    <span className="review-pair-out">{outcome}</span>
-  </li>
-  const notThis = (refund: CardTransaction) => <button type="button" className="text-button" aria-label={`Not this purchase: ${refund.description} ${signedPounds(refund.amountPence)}`} onClick={() => onOpen(refund.id, true)}>Not this purchase…</button>
-  // Returned in full (R-a): no pot. Money already set aside for the purchase goes back to its pots, in Set aside.
-  const cancelPair = ({ refund, purchase }: { refund: CardTransaction; purchase: CardTransaction }) => {
-    const back = [...moved.get(purchase.id)?.values() ?? []].filter(part => part.pence > 0)
-    const backPence = back.reduce((sum, part) => sum + part.pence, 0)
-    const detail = purchase.waiting ? 'The purchase leaves Waiting. No pot.' : backPence ? `${pounds(backPence)} was set aside for it, so it goes back to ${back.map(part => name(part.destination)).join(' and ')} (in Set aside).` : 'Neither counts as spending. No pot.'
-    return row(refund, purchase, box(refund), <><span className="review-outcome">Returned in full · cancels out</span><span className="review-tx-meta">{detail}</span>{notThis(refund)}</>)
+  /** A new pot for one placement: it's now placed by a person, so it leaves Placed for you. */
+  const change = (row: Placed, value: string) => {
+    const destination = parseDestinationValue(value)
+    if (!destination) return
+    const at = now()
+    const { transaction, purchase } = row
+    if (transaction.refundOf && purchase) setDocument(current => sortRefund(current, transaction.id, purchase.id, { destination }, at))
+    else setDocument(current => sortTransaction(current, transaction.id, [{ amountPence: transaction.amountPence, destination }], at))
+    onMessage(`${transaction.description} moved to ${name(destination)}.`)
   }
-  const pair = (refund: CardTransaction) => {
-    // A shop with returns still out (health 9b): North never guesses which order, so it asks.
-    const order = !refund.sort ? ordersWithReturns(tracker, refund, today)[0] : undefined
-    const purchase = order?.purchase ?? refundPurchase(tracker, refund)
-    const checking = toCheck.includes(refund)
-    const back = refund.sort && sortDestination(refund.sort)
-    const plan = purchase && !checking ? refundPlan(purchase, refund) : undefined
-    const outcome = checking ? <><span className="review-outcome">Back to {back ? name(back) : splitLabel(refund.sort!.lines)}</span><button type="button" className="text-button" onClick={() => onOpen(refund.id)}>Change…</button></>
-      : <><span className="review-outcome">{order ? `Link to an order? ${order.purchase.description} ${pounds(order.purchase.amountPence)} · ${dayDate(order.purchase.date)}` : purchase ? plan?.kind === 'single' ? `Back to ${name(plan.destination)}?` : 'Sort it against its purchase' : 'Which purchase is this a refund of?'}</span>
-        {!order && !purchase ? <button type="button" className="secondary-button" aria-label={`Choose the purchase: ${refund.description} ${signedPounds(refund.amountPence)}`} onClick={() => onOpen(refund.id, true)}>Choose…</button>
-          : <button type="button" className="secondary-button" aria-label={`Sort it: ${refund.description} ${signedPounds(refund.amountPence)}`} onClick={() => onOpen(refund.id)}>Sort it</button>}
-        {!order && purchase && <button type="button" className="text-button" aria-label={`Not this purchase: ${refund.description} ${signedPounds(refund.amountPence)}`} onClick={() => onOpen(refund.id, true)}>Not this purchase…</button>}</>
-    return row(refund, purchase, checking ? box(refund) : <span className="review-pair-box" aria-hidden="true"/>, outcome)
+  const current = (row: Placed) => row.transaction.sort?.lines.length === 1 ? row.transaction.sort.lines[0]!.destination : undefined
+  const pot = (row: Placed) => {
+    const { transaction } = row
+    if (row.why.kind === 'cancels') return <span className="sort-placed-note">Cancels out {row.purchase?.description} · no pot <button type="button" className="text-button" aria-label={`Not this purchase: ${transaction.description} ${signedPounds(transaction.amountPence)}`} onClick={() => onOpen(transaction.id, true)}>Not this purchase…</button></span>
+    const destination = current(row)
+    if (!destination) return <span className="sort-placed-note">{transaction.sort ? splitLabel(transaction.sort.lines) : 'To sort'} <button type="button" className="text-button" onClick={() => onOpen(transaction.id)}>Change…</button></span>
+    const selected = destinationKey(destination)
+    const known = groups.some(group => group.options.some(option => option.value === selected))
+    return <><label className="visually-hidden" htmlFor={`placed-${transaction.id}`}>Pot for {transaction.description}</label>
+      <select id={`placed-${transaction.id}`} className="sort-placed-select" value={selected} onChange={event => change(row, event.target.value)}>
+        {!known && <option value={selected}>{name(destination)}</option>}
+        {groups.map(group => <optgroup key={group.key} label={group.label}>{group.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>)}
+      </select></>
   }
-  const toConfirm = toCheck.length + toCancel.length
-  const confirming = ticked.length + cancelling.length
-  const count = toConfirm + toSort.length
-  const waitingDrop = cancelling.filter(pair => pair.purchase.waiting).length
-  return <Panel title={count ? `Refunds · ${toConfirm ? `${toConfirm} to check` : `${toSort.length} to sort`}` : 'Refunds'}
-    lead={count ? 'North matches each refund to the purchase it pays back. A refund that matches in full cancels its purchase out: no pot, nothing to move, and it isn’t counted as spending. Check each one, or sort it yourself.' : 'No refunds to check.'}
-    foot={<Foot done={!count} hint={[waitingDrop && `Waiting drops from ${flow.waiting.length} to ${flow.waiting.length - waitingDrop} when you confirm.`, toSort.length && toConfirm && `${plural(toSort.length, 'refund')} still to sort.`].filter(Boolean).join(' ') || undefined} next={nextName(flow, 'refunds')} onNext={onNext}
-      action={toConfirm > 0 && <button type="button" className="primary-button" disabled={!confirming} onClick={confirm}>Looks right · confirm {confirming}</button>}/>}>
-    {count > 0 && <ul className="review-pairs">{[...toCheck.map(pair), ...toCancel.map(cancelPair), ...toSort.map(pair)]}</ul>}
-    <ExpectingBackList document={document} setDocument={setDocument} today={today}/>
-  </Panel>
+  /** The merchant opens its sort sheet: a rule's row can change the rule there too. */
+  const merchant = (row: Placed) => <button type="button" className="text-button sort-placed-name" aria-label={[row.transaction.description, signedPounds(row.transaction.amountPence), dayDate(row.transaction.date), current(row) ? name(current(row)!) : '', whyText(row.why)].filter(Boolean).join(', ')}
+    onClick={() => onOpen(row.transaction.id, row.why.kind === 'cancels')}>{row.transaction.description}</button>
+  const amount = (row: CardTransaction) => <span className={row.amountPence < 0 ? 'spending-credit' : undefined}>{signedPounds(row.amountPence)}</span>
+  return <Fold title={`Placed for you · ${rows.length}`} hint="They already count. Change any pot that’s wrong." expanded={expanded} onToggle={onToggle}
+    action={<button type="button" className="primary-button sort-fold-action" onClick={confirm}>Looks right · {rows.length}</button>}>
+    {compact ? <ul className="sort-placed-list" aria-label="Placed for you">{rows.map(row => <li key={row.transaction.id} className="sort-placed-item">
+      <span className="sort-placed-main">{merchant(row)}{amount(row.transaction)}</span>
+      <span className="sort-placed-meta">{dayDate(row.transaction.date)} · {whyText(row.why)}</span>
+      <span className="sort-placed-pot">{pot(row)}</span>
+    </li>)}</ul>
+      : <div className="sort-table-wrap"><table className="sort-table sort-placed-table" aria-label={`Placed for you, ${plural(rows.length, 'transaction')}`}>
+        <colgroup><col className="sort-col-date"/><col/><col className="sort-col-card"/><col className="sort-col-amount"/><col className="sort-placed-col-pot"/><col className="sort-placed-col-why"/></colgroup>
+        <thead><tr><th scope="col">Date</th><th scope="col">Merchant</th><th scope="col">Card</th><th scope="col" className="is-amount">Amount</th><th scope="col">Pot or account</th><th scope="col">Why</th></tr></thead>
+        <tbody>{rows.map(row => <tr key={row.transaction.id} data-transaction={row.transaction.id}>
+          <td>{dayDate(row.transaction.date)}</td><td>{merchant(row)}</td><td>{cardLabel(document, row.transaction)}</td>
+          <td className={`is-amount${row.transaction.amountPence < 0 ? ' is-credit' : ''}`}>{signedPounds(row.transaction.amountPence)}</td>
+          <td>{pot(row)}</td><td className="sort-placed-why">{whyText(row.why)}</td>
+        </tr>)}</tbody>
+      </table></div>}
+  </Fold>
 }
 
-const destinationOf = (document: BudgetDocument, row: CardTransaction) => { const one = sortDestination(row.sort); return one ? destinationNamer(document)(one) : row.sort ? splitLabel(row.sort.lines) : 'To sort' }
+// ——— 2 To sort ———
 
-// ——— 3 Sort ———
-
-function SortStep({ document, setDocument, flow, today, compact, onOpen, onSorted, onSplit, onMarked, onMessage, onNext, now = () => new Date() }: Props & { onNext: () => void }) {
-  const tracker = cardTracker(document)
-  const { toCheck, toSort } = flow.sort
-  const heads = monthHeads(toSort, today)
-  const why = (row: CardTransaction) => { const rule = tracker.rules.find(item => item.id === row.sort?.ruleId); return rule ? `Rule “${rule.contains}”` : 'Your rules' }
-  const confirm = () => { setDocument(current => checkRuleSorts(current, toCheck.map(row => row.id), now())); onMessage(`${plural(toCheck.length, 'rule sort')} checked.`) }
-  const people = document.household.adults.map(adult => `Ask ${adult.name}`)
-  const reasons = [...people, 'To discuss'].join(', ').replace(/, ([^,]*)$/, ' or $1')
-  const done = !toCheck.length && !toSort.length
-  const suggested = (row: CardTransaction) => { const top = suggestions(document, row)[0]?.destination; return top ? `Suggested: ${destinationNamer(document)(top)}` : '' }
-  const hint = [toCheck.length && `confirm ${toCheck.length}`, toSort.length && `sort or mark waiting ${toSort.length}`].filter(Boolean).join(' · ')
-  return <Panel title={done ? 'Sort' : `Sort · ${toCheck.length + toSort.length}`}
-    lead={done ? undefined : `Give each transaction a pot. If you can’t yet, ${compact ? 'mark it waiting' : 'press W to mark it waiting'} (${reasons}) and come back to it in the next step.`}
-    foot={<Foot done={done} hint={hint && `To finish: ${hint}`} next={`${nextName(flow, 'sort')}${nextStep(flow, 'sort') === 'waiting' && flow.waiting.length ? ` (${flow.waiting.length})` : ''}`} onNext={onNext}/>}>
-    {toCheck.length > 0 && <div className="review-group is-check">
-      <div className="review-group-head">
-        <h3 className="review-group-title">North filled in {toCheck.length} · check them</h3>
-        <span className="review-group-hint">Your rules sorted these. They already count in your balances.</span>
-        <button type="button" className="primary-button review-group-action" onClick={confirm}>Looks right · confirm {toCheck.length}</button>
-      </div>
-      {compact ? <ul className="spending-sort-list" aria-label="North filled in">{toCheck.map(row => <li key={row.id}><ListRow title={row.description}
-        meta={[dayDate(row.date), destinationOf(document, row)].join(' · ')} label={[row.description, signedPounds(row.amountPence), dayDate(row.date), destinationOf(document, row), why(row)].join(', ')}
-        trailing={<span className={row.amountPence < 0 ? 'spending-credit' : undefined}>{signedPounds(row.amountPence)}</span>} onOpen={() => onOpen(row.id)}/></li>)}</ul>
-        : <div className="sort-table-wrap"><table className="sort-table review-check-table" aria-label={`North filled in, ${plural(toCheck.length, 'transaction')}`}>
-          <colgroup><col className="sort-col-date"/><col/><col className="sort-col-card"/><col className="sort-col-amount"/><col className="review-col-pot"/><col className="review-col-why"/><col className="waiting-col-open"/></colgroup>
-          <thead><tr><th scope="col">Date</th><th scope="col">Merchant</th><th scope="col">Card</th><th scope="col" className="is-amount">Amount</th><th scope="col">Pot or account</th><th scope="col">Why</th><th scope="col"><span className="visually-hidden">Change</span></th></tr></thead>
-          <tbody>{toCheck.map(row => <tr key={row.id} className="sort-table-row" data-transaction={row.id} onClick={() => onOpen(row.id)}>
-            <td>{dayDate(row.date)}</td><td><span className="sort-table-merchant">{row.description}</span></td><td>{cardLabel(document, row)}</td>
-            <td className={`is-amount${row.amountPence < 0 ? ' is-credit' : ''}`}>{signedPounds(row.amountPence)}</td><td>{destinationOf(document, row)}</td><td className="review-why">{why(row)}</td>
-            <td><button type="button" className="icon-button" aria-label={`Change ${row.description}`} onClick={event => { event.stopPropagation(); onOpen(row.id) }}><ChevronRight aria-hidden="true"/></button></td>
-          </tr>)}</tbody>
-        </table></div>}
-    </div>}
-    {toSort.length > 0 && <div className="review-group">
-      <div className="review-group-head"><h3 className="review-group-title">To sort · {toSort.length}</h3><span className="review-group-hint">Suggested pots don’t count until you place them.</span></div>
-      {compact ? <ul className="spending-sort-list" aria-label="To sort">{toSort.map(row => <Fragment key={row.id}>{heads.has(row.id) && <li className="spending-month-head" aria-hidden="true">{heads.get(row.id)!.name}{heads.get(row.id)!.earlier && <span> · earlier month</span>}</li>}<li><ListRow title={row.description}
-        meta={[dayDate(row.date), document.household.adults.find(person => person.id === row.personId)?.name ?? cardLabel(document, row), suggested(row)].filter(Boolean).join(' · ')}
-        label={[row.description, signedPounds(row.amountPence), `${dayDate(row.date)} · ${cardLabel(document, row)}`, suggested(row)].filter(Boolean).join(', ')}
-        trailing={<span className={row.amountPence < 0 ? 'spending-credit' : undefined}>{signedPounds(row.amountPence)}</span>} onOpen={() => onOpen(row.id)}/></li></Fragment>)}</ul>
-        : <SortTable document={document} setDocument={setDocument} transactions={toSort} heads={heads} today={today} onSorted={onSorted} onSplit={onSplit} onMarked={onMarked} onOpen={onOpen}/>}
-    </div>}
-    {done && !tracker.transactions.some(row => row.cardId === flow.card.id) ? <EmptyState title="Nothing to sort">Bring in the Excel export from {flow.card.name} to start.</EmptyState>
-      : done && <EmptyState title="Everything is sorted">{flow.waiting.length ? `${plural(flow.waiting.length, 'transaction')} ${flow.waiting.length === 1 ? 'is' : 'are'} waiting: that’s the next step.` : undefined}</EmptyState>}
-  </Panel>
+function ToSortSection({ document, setDocument, flow, today, compact, onOpen, onSorted, onSplit, onMarked, expanded, onToggle }: Props & { expanded: boolean; onToggle: () => void }) {
+  const rows = flow.toSort
+  const heads = monthHeads(rows, today)
+  const name = destinationNamer(document)
+  const suggested = (row: CardTransaction) => { const top = row.kind === 'refund' ? undefined : suggestions(document, row)[0]?.destination; return top ? `Suggested: ${name(top)}` : '' }
+  return <Fold title={`To sort · ${rows.length}`} hint={compact ? 'Tap one to give it a pot, or ask about it.' : 'The suggested pot is chosen: ↵ places it.'} expanded={expanded} onToggle={onToggle}>
+    {compact ? <ul className="spending-sort-list" aria-label="To sort">{rows.map(row => <Fragment key={row.id}>{heads.has(row.id) && <li className="spending-month-head" aria-hidden="true">{heads.get(row.id)!.name}{heads.get(row.id)!.earlier && <span> · earlier month</span>}</li>}<li><ListRow title={row.description}
+      meta={[dayDate(row.date), document.household.adults.find(person => person.id === row.personId)?.name ?? cardLabel(document, row), row.kind === 'refund' ? 'refund' : '', suggested(row)].filter(Boolean).join(' · ')}
+      label={[row.description, signedPounds(row.amountPence), `${dayDate(row.date)} · ${cardLabel(document, row)}`].join(', ')}
+      trailing={<span className={row.amountPence < 0 ? 'spending-credit' : undefined}>{signedPounds(row.amountPence)}</span>} onOpen={() => onOpen(row.id)}/></li></Fragment>)}</ul>
+      : <SortTable document={document} setDocument={setDocument} transactions={rows} heads={heads} today={today} onSorted={onSorted} onSplit={onSplit} onMarked={onMarked} onOpen={onOpen}/>}
+  </Fold>
 }
 
-// ——— 4 Waiting ———
+// ——— 3 Questions ———
 
-function WaitingStep({ document, flow, today, onOpen, onGoThrough, onMessage, onNext }: Props & { onNext: () => void }) {
-  const rows = flow.waiting
-  const total = rows.reduce((sum, row) => sum + row.amountPence, 0)
-  const copyList = async (group: WaitingGroup) => {
-    const person = waitingReason(document, group.on).replace(/^Ask /, '')
+function Questions({ document, flow, onGoThrough, onMessage, sectionRef }: Props & { sectionRef: RefObject<HTMLElement | null> }) {
+  const copy = async (group: WaitingGroup, person: string) => {
     try { await navigator.clipboard.writeText(waitingListText(group.rows, flow.card.name)); onMessage(`Copied the list for ${person}. Paste it into WhatsApp or Messages.`) } catch { onMessage('Couldn’t copy the list.') }
   }
-  const oldest = rows.reduce<string | undefined>((min, row) => !min || row.waiting!.at < min ? row.waiting!.at : min, undefined)
-  return <Panel title={rows.length ? `Waiting · ${rows.length} · ${signedPounds(total)}` : 'Waiting'}
-    lead={rows.length ? 'These stay out of every pot until they’re sorted. Sort any you can answer now. The rest can wait: they don’t hold up Set aside or Close, and they count in their month once they’re sorted.' : 'Nothing is waiting.'}
-    aside={oldest && <StatusChip tone="warning">Oldest waited {waitedFor(oldest, today)}</StatusChip>}
-    foot={rows.length ? <><span className="review-foot-hint">Leaving them is fine for today. Home keeps them on its list until they’re sorted.</span><span className="review-foot-gap"/>
-      <button type="button" className="primary-button" onClick={onNext}>Leave {rows.length} for later · next: {nextName(flow, 'waiting')}<ArrowRight aria-hidden="true"/></button></>
-      : <Foot done next={nextName(flow, 'waiting')} onNext={onNext}/>}>
-    {rows.length > 0 && <WaitingList document={document} today={today} onOpen={onOpen} onGoThrough={onGoThrough} onCopyList={group => void copyList(group)} embedded/>}
-  </Panel>
+  return <section ref={sectionRef} className="sort-line-section" aria-labelledby="sort-questions">
+    <h2 id="sort-questions" className="sort-line-title">Questions</h2>
+    <ul className="sort-lines">{flow.questions.map(group => {
+      const person = group.on.kind === 'person' ? waitingReason(document, group.on).replace(/^Ask /, '') : null
+      const since = group.rows.reduce((min, row) => !min || row.waiting!.at < min ? row.waiting!.at : min, '')
+      return <li key={group.key} className="sort-line">
+        <span>{[person ?? 'To discuss', String(group.rows.length), pounds(group.totalPence), since && `since ${dayOf(since)}`].filter(Boolean).join(' · ')}</span>
+        <span className="sort-flow-gap"/>
+        {person && <button type="button" className="secondary-button" onClick={() => void copy(group, person)}>Copy the list</button>}
+        <button type="button" className="secondary-button" aria-label={`Go through them: ${waitingReason(document, group.on)}`} onClick={() => onGoThrough(group)}>Go through them</button>
+      </li>
+    })}</ul>
+  </section>
 }
 
-// ——— 5 Set aside ———
+// ——— 4 To move ———
 
-type PotGroup = { key: string; destination: BudgetDestination; pence: number; items: Array<{ transaction: CardTransaction; pence: number }> }
-
-/** What moves, one group per pot or account it comes from (refunds go back to theirs), biggest first. */
-function potGroups(rows: readonly ToMoveRow[], setAsidePotId: string): PotGroup[] {
-  const groups = new Map<string, PotGroup>()
-  for (const row of rows) for (const line of row.lines) {
-    if (line.destination.kind === 'pot' && line.destination.potId === setAsidePotId) continue
-    const key = destinationKey(line.destination)
-    const group = groups.get(key) ?? { key, destination: line.destination, pence: 0, items: [] }
-    group.pence += line.amountPence
-    const item = group.items.find(row2 => row2.transaction.id === row.transaction.id)
-    if (item) item.pence += line.amountPence
-    else group.items.push({ transaction: row.transaction, pence: line.amountPence })
-    groups.set(key, group)
-  }
-  return [...groups.values()].filter(group => group.pence !== 0).sort((a, b) => Number(a.pence < 0) - Number(b.pence < 0) || Math.abs(b.pence) - Math.abs(a.pence))
-}
-
-function SetAsideStep({ document, setDocument, flow, today, onMoveSome, onMoved, onNext, onSort, now = () => new Date() }: Props & { onNext: () => void; onSort: () => void }) {
-  const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set())
-  const [showSteps, setShowSteps] = useState(false)
-  const { copy, status: copiedStatus } = useStepCopy()
-  const name = destinationNamer(document)
-  const card = flow.card
-  const pot = document.budget.pots.find(row => row.id === card.setAside?.potId)
-  if (!flow.setAside || !pot) return null
-  const phrase = potPhrase(pot.name)
-  const nextLabel = nextName(flow, 'set-aside')
-  const waitingPence = flow.waiting.reduce((sum, row) => sum + row.amountPence, 0)
-  if (flow.setAside.locked) {
-    const unchecked = flow.sort.toCheck.length + flow.refunds.toCheck.length
-    return <Panel title="Set aside comes after Sort" lead={`Your rules filled in ${plural(unchecked, 'transaction')} that nobody has checked yet. Check them first, so no money moves on a guess.`}
-      foot={<Foot done={false} next={nextLabel} onNext={onNext} action={<button type="button" className="primary-button" onClick={onSort}>Go to Sort</button>}/>}/>
-  }
-  const rows = flow.setAside.rows
-  if (!rows.length) return <Panel title={`Nothing to move into ${phrase}`} lead={`Everything sorted is already in ${phrase}.`} foot={<Foot done next={nextLabel} onNext={onNext}/>}/>
-  const groups = potGroups(rows.filter(row => !row.front), pot.id)
-  // Ticked pots move; a split row moves its ticked part and keeps the rest (F4). Rows paying the buffer back (W11) always go.
-  const selected = fromTicked(rows, unticked, pot.id)
-  const plan = moveSteps(document, card.id, selected)
-  const total = plan?.totalPence ?? 0
-  const payBack = plan?.payBackPence ?? 0
-  const into = groups.filter(group => group.pence > 0 && !unticked.has(group.key)).reduce((sum, group) => sum + group.pence, 0)
-  const out = groups.filter(group => group.pence < 0 && !unticked.has(group.key)).reduce((sum, group) => sum - group.pence, 0)
-  const check = setAsideCheck(document, card.id, today)
-  const inPot = check ? check.holdsPence ?? check.shouldHoldPence : 0
-  const notes = plan ? payBackNotes(document, card, plan, selected, today) : []
-  const toggle = (key: string) => setUnticked(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next })
-  const moved = () => { const { text, id } = markSetAsideMoved(document, setDocument, card.id, selected, now(), unticked); onMoved(text, id); setUnticked(new Set()) }
-  const movedPence = Math.abs(total + payBack)
-  // Only pay-backs to move (W11): the step is named for them.
-  const payingBack = !groups.length ? rows.find(row => row.front)?.front : undefined
-  return <Panel title={payingBack ? `Pay ${frontSourceName(document, card, payingBack.source)} back · ${pounds(payBack)}` : !total && !payBack ? `Nothing to move into ${phrase}` : total < 0 ? `Move ${pounds(-total)} back out of ${phrase}` : `Move ${pounds(total)} into ${phrase}`}
-    lead={`These are the moves to make in ${bankOf(document, pot.id)}, one per pot, so ${phrase} can pay the bill. Make them, then press Moved. Untick any you don’t make today.`}
-    foot={<><span className="review-foot-hint">{flow.waiting.length ? `${plural(flow.waiting.length, 'waiting row')} (${signedPounds(waitingPence)}) aren’t in these moves yet.` : ''}</span><span className="review-foot-gap"/>
-      <button type="button" className="secondary-button" onClick={onMoveSome}>Not all of it</button>
-      <button type="button" className="secondary-button" onClick={onNext}>Skip for now</button>
-      <button type="button" className="primary-button" disabled={!selected.length} onClick={moved}>{!selected.length ? 'Tick what you moved' : movedPence ? `Moved ${pounds(movedPence)}` : 'Mark them moved'}</button></>}>
-    <dl className="review-sums">
-      <div><dt>In {phrase}</dt><dd>{signedPounds(inPot)}</dd><dd className="review-sum-hint">As North has it</dd></div>
-      <div><dt>To move today</dt><dd>{signedPounds(total)}</dd><dd className="review-sum-hint">{[into && `${pounds(into)} in`, out && `${pounds(out)} back out`].filter(Boolean).join(' · ') || 'Nothing ticked'}</dd></div>
-      <div><dt>After the moves</dt><dd>{signedPounds(inPot + total)}</dd><dd className="review-sum-hint">You’ll check it next</dd></div>
-    </dl>
-    <ul className="review-moves">{groups.map(group => <li key={group.key} className={`review-move${group.pence < 0 ? ' is-back' : ''}`}>
-      <input type="checkbox" className="review-move-box" checked={!unticked.has(group.key)} onChange={() => toggle(group.key)} aria-label={`Moved ${group.pence < 0 ? 'back to' : 'from'} ${name(group.destination)}`}/>
-      <details className="review-move-details">
-        <summary><span className="review-move-pot"><span className="review-move-name">{name(group.destination)}</span><span className="review-move-dir">{group.pence < 0 ? `out of ${phrase}, back to the pot` : `into ${phrase}`}</span></span>
-          <span className="review-move-count">{plural(group.items.length, group.pence < 0 ? 'refund' : 'transaction')}</span><span className="review-move-amount">{signedPounds(group.pence)}</span><ChevronDown aria-hidden="true" className="review-move-chevron"/></summary>
-        <ul className="review-move-items">{group.items.map(item => <li key={item.transaction.id}><span>{dayDate(item.transaction.date)} · {item.transaction.description}</span><span>{signedPounds(item.pence)}</span></li>)}</ul>
-      </details>
-    </li>)}</ul>
-    {notes.map(line => <p key={line.key} className="set-aside-band-note"><strong>{line.lead}.</strong> {line.detail}</p>)}
-    <button type="button" className="text-button review-see-steps" aria-expanded={showSteps} onClick={() => setShowSteps(value => !value)}>{showSteps ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}See the moves step by step</button>
-    {showSteps && <div className="set-aside-band-moves">{copiedStatus}<div className="set-aside-steps"><SetAsideSteps document={document} cardId={card.id} rows={selected} onCopy={pence => void copy(pence)}/></div></div>}
-  </Panel>
-}
-
-// ——— 6 Check the pot ———
-
-function CheckPotStep({ document, setDocument, flow, today, onCheckBalances, onOpenStatement, onNext }: Props & { onNext: () => void }) {
-  const potId = flow.card.setAside?.potId
-  const pot = document.budget.pots.find(row => row.id === potId)
-  if (!pot) return null
-  const bank = bankOf(document, pot.id)
-  const phrase = potPhrase(pot.name)
-  const done = !!flow.checkPot?.done
-  return <Panel title={`Check ${phrase} against ${bank}`} lead={`Open ${bank} and look at ${phrase}. If it matches, everything sorted so far is paid for.`}
-    foot={<><span className="review-foot-hint">{done ? 'Checked since the last move.' : 'Saves the balance with today’s date.'}</span><span className="review-foot-gap"/>
-      {done ? <button type="button" className="primary-button" onClick={onNext}>Finish the review<ArrowRight aria-hidden="true"/></button> : <button type="button" className="secondary-button" onClick={onNext}>Skip for now</button>}</>}>
-    {flow.setAside && flow.setAside.rows.length > 0 && !flow.setAside.locked && <p className="review-note">{plural(flow.setAside.rows.length, 'transaction')} still to move. Check after Set aside, or the pot won’t match yet.</p>}
-    <SetAsideCheckLead document={document} setDocument={setDocument} cardId={flow.card.id} today={today} bank={bank} onCheck={onCheckBalances} onOpenStatement={onOpenStatement}/>
-  </Panel>
-}
-
-// ——— Done ———
-
-function DonePanel({ document, flow, today, onGoThrough }: Props) {
-  const tracker = cardTracker(document)
+function ToMove({ document, flow, onMove, sectionRef }: Props & { sectionRef: RefObject<HTMLElement | null> }) {
   const pot = document.budget.pots.find(row => row.id === flow.card.setAside?.potId)
-  const movedToday = (tracker.moves ?? []).filter(move => move.cardId === flow.card.id && localDate(new Date(move.at)) === today)
-  const checkedToday = tracker.transactions.filter(row => row.cardId === flow.card.id && row.sort?.checkedAt && localDate(new Date(row.sort.checkedAt)) === today).length
-  const left = flow.steps.filter(step => step.state !== 'done' && step.id !== 'waiting')
-  const groups = transactionsWaiting(document)
-  const items = [
-    flow.bringIn.last && { title: flow.bringIn.importedToday ? `${plural(flow.bringIn.last.added, 'transaction')} brought in` : flow.bringIn.upToDateToday ? 'Nothing new to bring in' : `Last brought in ${dayOf(flow.bringIn.last.at)}`, detail: flow.bringIn.last.matchesSummary ? 'Matches Amex’s summary' : 'Doesn’t match Amex’s summary yet' },
-    !flow.refunds.toCheck.length && !flow.refunds.toCancel.length && !flow.refunds.toSort.length && { title: 'Refunds checked', detail: 'None left to check' },
-    !flow.sort.toCheck.length && !flow.sort.toSort.length && { title: checkedToday ? `Sorted, ${checkedToday} checked` : 'All sorted', detail: 'Nothing left to sort' },
-    flow.setAside && !flow.setAside.rows.length && !flow.setAside.locked && { title: movedToday.length ? `Moved ${plural(movedToday.length, 'time')} today` : 'Nothing to move', detail: pot ? `Everything sorted is in ${potPhrase(pot.name)}` : '' },
-    flow.checkPot?.done && pot && { title: `${potPhrase(pot.name).replace(/^the /, 'The ')} checked`, detail: 'Matches since the last move' },
-  ].filter(Boolean) as Array<{ title: string; detail: string }>
-  return <section className="review-panel review-done" aria-labelledby="review-done-title">
-    <div className="review-panel-head"><div>
-      <h2 id="review-done-title" className="review-panel-title">{left.length ? 'Nearly there' : `${flow.card.name} is up to date${flow.bringIn.through ? ` to ${dayDate(flow.bringIn.through)}` : ''}`}</h2>
-      <p className="review-panel-lead">{left.length ? `Still to do: ${left.map(step => NAMES[step.id]).join(', ')}.` : pot ? `Everything sorted is paid for in ${potPhrase(pot.name)}. Bring in again in a few days, or after a big shop.` : 'Bring in again in a few days, or after a big shop.'}</p>
-    </div></div>
-    <div className="review-panel-body">
-      <ul className="review-done-list">{items.map(item => <li key={item.title}><span className="review-done-tick" aria-hidden="true"><Check/></span><span><strong>{item.title}</strong><br/><span className="review-tx-meta">{item.detail}</span></span></li>)}</ul>
-      {groups.map(group => <div key={group.key} className="review-open">
-        <strong>Still open: {group.rows.length} waiting{group.on.kind === 'person' ? ` on ${waitingReason(document, group.on).replace(/^Ask /, '')}` : ' to discuss'} · {signedPounds(group.totalPence)}</strong>
-        <span>They’ll count in their month once they’re sorted. Close doesn’t need to wait for them.</span>
-        <span className="review-foot-gap"/>
-        <button type="button" className="secondary-button" onClick={() => onGoThrough(group)}>Go through them</button>
-      </div>)}
-      {flow.bringIn.last && <p className="review-tx-meta">Brought in to {shortDate(flow.bringIn.last.latestDate)}.</p>}
+  const pence = flow.toMovePence ?? 0
+  const phrase = potPhrase(pot?.name ?? 'Amex')
+  return <section ref={sectionRef} className="sort-line-section" aria-labelledby="sort-move">
+    <h2 id="sort-move" className="sort-line-title">To move</h2>
+    <div className="sort-line">
+      <span>{pence > 0 ? `${pounds(pence)} is sorted and not in ${phrase} yet · whenever suits` : `${pounds(-pence)} can come back out of ${phrase} · whenever suits`}</span>
+      <span className="sort-flow-gap"/>
+      <button type="button" className="secondary-button" onClick={onMove}>Move it</button>
     </div>
   </section>
 }

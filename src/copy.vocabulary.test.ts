@@ -51,6 +51,8 @@ const retired: Array<[RegExp, string]> = [
   // Sections plan §2.7 and K9: a reminder says what Home actually does, and payday says what each account "got".
   [/showing on home/i, '“Asked on Home” while the task is open, “Checked <day> · same price” after'],
   [/each pot starts|starts (with|\$\{\w+\} with) its amount/i, '“<Account> got £X”'],
+  // Sort is a guided flow (sections plan §1.3): no rail, one Looks right, and nothing locks the move (C2).
+  [/\bstep \$\{\w+\} of\b|looks right · confirm|comes after sort|north filled in/i, '“Placed for you · N” and “Looks right · N”'],
 ]
 
 describe('on-screen vocabulary', () => {
