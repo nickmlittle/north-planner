@@ -4,7 +4,7 @@ import { stepStatus, type StepTick } from './transferTicks'
 import { toMove, usesSetAside } from './setAside'
 import type { BudgetDestination } from './monthlyBudget'
 import { countedTotals, type Held } from './expectingBack'
-import { frontOf, recordFront, removeFront } from './fronts'
+import { frontOf, removeFront } from './fronts'
 
 /** Settle-up step keys (§6.8), shared by settling up and a carry-over pot's Free (§6.6). */
 export const settleOutKey = (potId: string) => `settle:out:${potId}`
@@ -77,8 +77,6 @@ export type SettlePlan = {
   setAside?: { potId: string; toMovePence: number; toMove: number }
 }
 
-export const SETTLE_MOVE_KEY = 'settle:move'
-
 /** Σ split lines of a statement's transactions, by destination, less anything held as expecting back (D11). */
 export function statementShares(tracker: Pick<CardTracker, 'transactions'>, key: string, held?: Held): Map<string, { destination: BudgetDestination; pence: number }> {
   const shares = new Map<string, { destination: BudgetDestination; pence: number }>()
@@ -150,14 +148,16 @@ export function settleSteps(document: Pick<BudgetDocument, 'budget' | 'card' | '
   return { accounts, pay: { key: SETTLE_PAY_KEY, kind: 'pay', accountId: card.payFromAccountId, amountPence: totalPence }, totalPence, payFromAccountId: card.payFromAccountId }
 }
 
-/** Every step, in order, the pay step last. Paid from the Amex pot: "Move the rest to the pot", then pay. */
+/**
+ * Every step, in order, the pay step last. Paid from the Amex pot, Pay is the only step: the pot floats what isn't in
+ * it yet (sections F1), so a row moved in after Pay never unsettles the bill.
+ */
 export const allSettleSteps = (plan: SettlePlan): SettleStep[] => [
-  ...plan.setAside ? [{ key: SETTLE_MOVE_KEY, kind: 'move' as const, accountId: plan.payFromAccountId, potId: plan.setAside.potId, amountPence: plan.setAside.toMovePence }] : [],
   ...plan.accounts.flatMap(account => account.steps), ...plan.totalPence > 0 ? [plan.pay] : []]
 
-/** A step is done when ticked at its amount; the move into the Amex pot is done once nothing on the statement is left to move. */
-export const settleStepDone = (plan: SettlePlan, ticks: Readonly<Record<string, StepTick>> | undefined, step: SettleStep) =>
-  step.kind === 'move' ? plan.setAside?.toMove === 0 : stepStatus(ticks, step.key, step.amountPence).state === 'done'
+/** A step is done when ticked at its amount. */
+export const settleStepDone = (_plan: SettlePlan, ticks: Readonly<Record<string, StepTick>> | undefined, step: SettleStep) =>
+  stepStatus(ticks, step.key, step.amountPence).state === 'done'
 
 /** A statement's state (§6.7): open, complete, ready to settle, settled, and its figures. */
 export function statementSummary(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, key: string, today: string): StatementSummary | null {
@@ -206,11 +206,11 @@ const withStatement = <T extends Pick<BudgetDocument, 'card'>>(document: T, key:
 
 /**
  * Tick a settle-up step at its amount (or untick it). When every step is done the statement is settled
- * (`settledAt`); unticking or a later change clears it. Ticking Pay on a bill paid from the Amex pot records what the
- * buffer covers for rows still waiting (a Front), and unticking it removes that (WP9).
+ * (`settledAt`); unticking or a later change clears it. Ticking Pay on a bill paid from the Amex pot records no Front:
+ * the pot floats what's still waiting (sections F1). Unticking Pay removes a Front recorded before the float (WP9).
  */
 export function setSettleTick<T extends Pick<BudgetDocument, 'budget' | 'card' | 'household'>>(document: T, key: string, stepKey: string, amountPence: number | null, now: Date): T {
-  const fronted = stepKey !== SETTLE_PAY_KEY ? document : amountPence === null ? removeFront(document, key) : recordFront(document, key, now)
+  const fronted = stepKey === SETTLE_PAY_KEY && amountPence === null ? removeFront(document, key) : document
   const ticked = withStatement(fronted, key, record => {
     const ticks: Record<string, StepTick> = { ...record.ticks }
     if (amountPence === null) delete ticks[stepKey]
@@ -249,6 +249,28 @@ export function refreshSettled<T extends Pick<BudgetDocument, 'budget' | 'card' 
 export const settleWithoutFinal = <T extends Pick<BudgetDocument, 'card'>>(document: T, key: string, now: Date): T => withStatement(document, key, record => ({ ...record, settleWithoutFinalAt: now.toISOString() }))
 
 /** A payment row matching an open Pay step: offer to tick it, never automatically (§4.5). */
+/**
+ * A payment row brought in ticks Paid itself (sections §1.3): for each payment, the oldest bill paid from the Amex pot
+ * that closed before it, has no Pay tick, and comes to the same amount. The tick is dated the payment's day.
+ */
+export function tickPaidFromPayments<T extends Pick<BudgetDocument, 'budget' | 'card' | 'household'>>(document: T, payments: readonly CardTransaction[], now: Date): T {
+  let next = document
+  for (const payment of payments) {
+    if (payment.kind !== 'payment' || payment.amountPence >= 0) continue
+    const tracker = cardTracker(next)
+    const key = statementKeys(tracker).reverse().find(candidate => {
+      const parsed = parseStatementKey(candidate)
+      if (!parsed || parsed.cardId !== payment.cardId || parsed.closeDate >= payment.date || tracker.statements[candidate]?.ticks?.[SETTLE_PAY_KEY]) return false
+      const plan = settleSteps(next, candidate)
+      return !!plan?.setAside && plan.pay.amountPence === -payment.amountPence
+    })
+    if (!key) continue
+    const paidOn = new Date(`${payment.date}T12:00:00`)
+    next = setSettleTick(next, key, SETTLE_PAY_KEY, -payment.amountPence, paidOn < now ? paidOn : now)
+  }
+  return next
+}
+
 export function paymentMatchingPay(summary: StatementSummary, plan: SettlePlan | null): CardTransaction | undefined {
   if (!plan || stepStatus(summary.record?.ticks, plan.pay.key, plan.pay.amountPence).state === 'done') return undefined
   return summary.payments.find(row => -row.amountPence === plan.pay.amountPence)

@@ -6,6 +6,7 @@ import { monthSpending } from './cardSpending'
 import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
 import { addDays, cardTracker, daysBetween, localDate, monthOf, shiftMonth } from './cardTracker'
 import { monthPaydayPlans } from './monthStages'
+import { floatOutstanding, floatTopUp } from './payFloat'
 import { resolveBudget } from './monthlyBudget'
 import { paydayArrivals } from './paydayCard'
 import { HOUSEHOLD } from './personTransfers'
@@ -124,7 +125,7 @@ export type AmexState = {
   move?: { statementKey: string; pence: number; due: string; inStatus: boolean }
 }
 
-const AMEX_TASKS = new Set<HouseholdTask['kind']>(['review', 'bring-in', 'questions', 'discuss', 'final-export', 'pay-bill', 'pay-back', 'amex-gap'])
+const AMEX_TASKS = new Set<HouseholdTask['kind']>(['review', 'bring-in', 'questions', 'discuss', 'final-export', 'pay-bill', 'amex-gap'])
 
 const billMonth = (bill: Pick<BillSum, 'closeDate'>) => bill.closeDate.slice(0, 7)
 
@@ -133,8 +134,10 @@ export function payCover(document: BudgetDocument, statementKey: string, today: 
   const bill = billSum(document, statementKey, today)
   if (!bill) return null
   const card = potCard(document)
-  const others = card ? sum(potBills(document, card.id, today).filter(row => row.statementKey !== statementKey), row => row.inPotPence) : 0
-  return coverWith(bill, others, bufferBalance(document, today)?.balancePence)
+  if (!card) return null
+  // The pot's other money: what's in it for the other bills, less what paid bills still owe it (their float).
+  const others = sum(potBills(document, card.id, today).filter(row => row.statementKey !== statementKey), row => row.inPotPence) - floatOutstanding(document, card.id)
+  return coverWith({ ...bill, inPotPence: bill.inPotPence + floatTopUp(cardTracker(document), statementKey) }, others, bufferBalance(document, today)?.balancePence)
 }
 
 /**
@@ -346,7 +349,6 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'discuss': return { view: 'talk-through', key: task.key.replace(/^discuss:/, '') }
     case 'final-export': return { view: 'bill', key: statementKey ?? '' }
     case 'pay-bill': return { view: 'bill', key: statementKey ?? '', step: 'pay' }
-    case 'pay-back': return { view: 'bill', key: task.key.replace(/^pay-back:/, '') }
     case 'amex-gap': return { view: 'move' }
     case 'buffer-short': return { view: 'spending', pot: target.view === 'month' ? target.potId : undefined }
     case 'plan': case 'check-plan': return fromHomeTarget(target, month) as SectionTarget

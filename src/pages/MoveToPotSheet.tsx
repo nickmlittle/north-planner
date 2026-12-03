@@ -82,7 +82,7 @@ export function MoveToPotSheet({ document, setDocument, cardId, statementKey, on
         </li>
       })}</ul>
       {payBacks.map(line => <p key={line.key} className="move-pay-back"><strong>{line.lead}</strong> <span>{line.detail}</span></p>)}
-      {staying.map(row => <p key={row.purchase.id} className="move-hint move-held">{row.purchase.description}: {pounds(row.outPence)} expecting back stays in {row.byDestination.filter(part => part.outPence > 0).map(part => name(part.destination)).join(' and ')} until the refund or the bill is paid.</p>)}
+      {staying.map(row => <p key={row.purchase.id} className="move-hint move-held">{row.purchase.description}: {pounds(row.outPence)} expecting back stays in {row.byDestination.filter(part => part.outPence > 0).map(part => name(part.destination)).join(' and ')} until the refund (or Not coming back).</p>)}
       <p className="move-hint">Untick a pot you haven’t moved from yet. Its share stays to move.</p>
     </>}
   </ModalDialog>

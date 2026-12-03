@@ -18,9 +18,9 @@ export function WeekLines({ week, shop, onTry }: { week?: WeekFigures; shop?: { 
   </>
 }
 
-/** Held in the pot (D11): items ticked Back, not spent and not moved until the refund or the bill is paid. Nothing when none. */
+/** Held in the pot (D11): items ticked Back, not spent and not moved until the refund (or Not coming back). Nothing when none. */
 export function HeldLine({ pence }: { pence: number }) {
-  return pence > 0 ? <p className="pot-lead-held">{pounds(pence)} expecting back<small> · held here until the refund or the bill is paid, not spent</small></p> : null
+  return pence > 0 ? <p className="pot-lead-held">{pounds(pence)} expecting back<small> · held here until the refund (or Not coming back), not spent</small></p> : null
 }
 
 /**
