@@ -136,7 +136,7 @@ It is null for an unknown import or one that added nothing. The Bring in sheet s
 
 ## Sort (sections plan §1.3, C2, C6; was the Review flow, audit 7)
 
-**Sort** is a flow route (`?view=flow&flow=sort`, `G R`), not a tab: the flow after a bring-in. Spending › Amex has two tabs (Transactions, Statements) and a **Sort · N** button while there's work. The Bring in sheet's "Sort N transactions" lands here. The six-step rail, "Step N of 6", the Bring in step, the Check the pot step, the Done card, the two "Looks right · confirm N" buttons, the G4 lock on Set aside and Spending's "so far" chips are gone.
+**Sort** is a flow route (`?view=flow&flow=sort`, `G R`), not a tab: the flow after a bring-in. Spending › Amex is the card's record (no tabs, PR 8) with a **Sort · N** button while there's work. The Bring in sheet's "Sort N transactions" lands here. The six-step rail, "Step N of 6", the Bring in step, the Check the pot step, the Done card, the two "Looks right · confirm N" buttons, the G4 lock on Set aside and Spending's "so far" chips are gone.
 
 - **The header is the task's sentence** (`sortHeadline`): "Today's 15 from Amex · 11 to check · 4 to sort" after a bring-in today, else "Amex · 11 to check · 4 to sort", and "All sorted · £186.40 to move whenever it suits" once nothing is left.
 - **No stored progress.** `sortFlow(document, today)` works it all out from the document: `placed`, `toSort`, `questions`, `toMovePence`, `allSorted`, and where it `opens`.
@@ -434,6 +434,14 @@ On desktop, To sort is a table. Each row's "Pot or account" starts at its first 
 ## Payments
 
 Payments to Amex (`payments`) are never sorted or counted as spending. They're listed apart under All transactions, and on their statement as "Amex shows a payment of £X on 8 Nov". When one equals an open Pay step, the statement says so (`paymentMatchingPay`). For a bill paid from the Amex pot, a payment row brought in **ticks Paid itself** (`tickPaidFromPayments`, sections PR 6): the oldest bill that closed before the payment, has no Pay tick and comes to the same amount, ticked on the payment's day. A bill that settles once is never ticked automatically.
+
+## Spending › Amex, the record (sections plan §1.3, C5, PR 8)
+
+- **The status line and the bills in play** come from `householdState.amex` (`amexState`), the same on Home's Amex row and at the top of Spending › Amex (K1). The status is "Nothing to do" or the most urgent Amex task's title (`amexStatusLine`). Each bill in play is one row (`billRowText`): "November · £1,250.00 in the pot", "December · £349.90 in the pot · £62.40 to move", and for 7 days after its Pay tick "November · paid Fri 18 Dec". "In the pot" is the bill's share (`potBills`). A closed bill from before the Amex pot that's still to pay settles once, so it reads "October · £646.88 to pay · due Wed 18 Nov" (`beforePot`). Home's row keeps its icon rules (audit 9 §1.5) and opens Spending › Amex, or the closed bill's page.
+- **Paid bills** replaces the Statements tab: only settled bills, newest first. A bill in play is opened from its row.
+- **The ledger** is every card row but payments, by month then by day. **All accounts** (the default) adds each recurring bill that isn't on a tracked card, on its day, once that day has come (`ledgerBills`); a search or filter shows card rows only. **Amex only** is the card's rows.
+- **The palette** (K11, `potPalette.ts`): `#2A7F4F`, `#3B76B5`, `#C8643A`, `#9C4D8E`, `#C38A1F` go to the tracked pots in the plan's order, then to the other pots; the Amex pot never takes one. Everything else (later pots, accounts, rows to sort) is `#A59D8C`. An avatar's tint is the colour at 14% (`…24`); its text stays in the text colour.
+- **Moved / to move** is the row's `moveState` for a bill paid from the Amex pot: moved, to move, part moved, or changed since moved.
 
 ## Statements (§6.7)
 

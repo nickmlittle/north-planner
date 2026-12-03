@@ -3,7 +3,7 @@ import { budgetTransfers } from './budgetTransfers'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
 import { bufferBalance } from './buffer'
 import { monthSpending } from './cardSpending'
-import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
+import { SETTLE_PAY_KEY, statementKeys, statementSummary } from './cardStatements'
 import { addDays, cardTracker, daysBetween, localDate, monthOf, shiftMonth } from './cardTracker'
 import { monthPaydayPlans } from './monthStages'
 import { floatOutstanding, floatTopUp } from './payFloat'
@@ -14,9 +14,13 @@ import { planChanges } from './planChanges'
 import { potBalance } from './potBalances'
 import { moneyIn, potSum, weeklyPace } from './potSum'
 import { potKind } from './potKinds'
+import { usesSetAside } from './setAside'
 import { nextPayLands } from './recurringBills'
 import { paydaySteps, stepStatus, type StepTick } from './transferTicks'
 import type { HomeTarget, HouseholdTask } from './householdState'
+import { dayDate } from '../formatting/date'
+import { formatGBP } from '../formatting/money'
+import { formatMonth } from '../formatting/month'
 
 /**
  * The sections' model (docs/sections-build-plan.md §2): pots, the Amex's bills in play, payday's one live month, the plan's
@@ -107,7 +111,8 @@ export function potLines(document: BudgetDocument, month: string, today: string)
 // ——— §2.2 The Amex ———
 
 /** One bill in play (C5): "November · £1,250.00 in the pot", "December · £349.90 in the pot · £62.40 to move". */
-export type AmexBillRow = { key: string; month: string; open: boolean; billPence: number; inPot: number; toMove: number; due?: string; paid?: string }
+/** `beforePot`: a bill from before the Amex pot, paid once from the pay-from account, so it has no pot share. */
+export type AmexBillRow = { key: string; month: string; open: boolean; billPence: number; inPot: number; toMove: number; due?: string; paid?: string; beforePot?: boolean }
 
 /**
  * Covered, with the Amex pot as the float (F1): the bill less what's in the pot for it and what's still to move is its
@@ -160,6 +165,12 @@ export function amexState(document: BudgetDocument, today: string, tasks: readon
     const due = !bill.open ? statementSummary(document, bill.statementKey, today)?.dueDate : undefined
     return { key: bill.statementKey, month: billMonth(bill), open: bill.open, billPence: bill.billPence, inPot: bill.inPotPence, toMove: bill.toMovePence, ...due ? { due } : {} }
   })
+  // A closed bill from before the Amex pot, still to pay, is in play too (it settles once).
+  const older = statementKeys(tracker).filter(key => key.startsWith(`${card.id}:`) && !usesSetAside(card, key)).sort().flatMap(key => {
+    const summary = statementSummary(document, key, today)
+    return summary && !summary.open && !summary.settled && summary.transactions > 0 ? [{ key, month: billMonth(summary), open: false, billPence: summary.totalPence, inPot: 0, toMove: 0, due: summary.dueDate, beforePot: true }] : []
+  })
+  bills.unshift(...older)
   // A bill paid in the last 7 days stays as its record line.
   for (const [key, record] of Object.entries(tracker.statements)) {
     const at = record.ticks?.[SETTLE_PAY_KEY]?.at
@@ -173,6 +184,20 @@ export function amexState(document: BudgetDocument, today: string, tasks: readon
   const move = closed ? { statementKey: closed.key, pence: closed.toMove, due: closed.due!, inStatus: daysBetween(today, closed.due!) <= DUE_DAYS } : undefined
   const task = tasks.find(row => AMEX_TASKS.has(row.kind))
   return { cardName: card.name, status: task ? task.title : 'nothing to do', bills, ...move ? { move } : {} }
+}
+
+/** The Amex's status line (C5): "Nothing to do", or the most urgent Amex task's title. The same on Home and Spending › Amex (K1). */
+export const amexStatusLine = (state: Pick<AmexState, 'status'>) => state.status.charAt(0).toUpperCase() + state.status.slice(1)
+
+/**
+ * A bill in play as one row (C5), word for word on Home and Spending › Amex: "November · £1,250.00 in the pot",
+ * "December · £349.90 in the pot · £62.40 to move", or a bill paid this week, "November · paid Fri 18 Dec".
+ */
+export function billRowText(row: AmexBillRow): string {
+  const month = formatMonth(row.month).split(' ')[0]!
+  if (row.paid) return `${month} · paid ${dayDate(row.paid)}`
+  if (row.beforePot) return `${month} · ${formatGBP(row.billPence / 100)} to pay · due ${dayDate(row.due!)}`
+  return [month, `${formatGBP(row.inPot / 100)} in the pot`, ...row.toMove > 0 ? [`${formatGBP(row.toMove / 100)} to move`] : []].join(' · ')
 }
 
 // ——— §2.3 Payday ———

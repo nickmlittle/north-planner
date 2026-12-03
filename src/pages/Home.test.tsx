@@ -312,11 +312,11 @@ it('shows the Plan, Payday and Amex rows, each with its state and sum, opening i
   expect(payday).toHaveClass('is-wait')
   expect(payday).toHaveTextContent(/November · 0 of \d+ steps/)
   expect(payday).toHaveTextContent('Ada’s pay landed Wed 28 Oct · Ben’s landed Wed 28 Oct')
-  // Every part of the bill shows, and they add up: £312.85 + £140.59 + £195.79 = £649.23.
-  expect(amex).toHaveTextContent('November bill so far · closes Tue 24 Nov')
-  expect(amex).toHaveTextContent('£649.23 = £312.85 in the Amex pot + £140.59 to move + £195.79 to sort')
+  // C5: the status line, then one row per bill in play.
+  expect(amex.querySelector('.home-row-first')).toHaveTextContent('Check 1 refund')
+  expect([...amex.querySelectorAll('.home-row-line')].map(line => line.textContent)).toEqual(['October · £646.88 to pay · due Wed 18 Nov', 'November · £312.85 in the pot · £140.59 to move'])
   fireEvent.click(amex)
-  expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'placed' })
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', section: 'amex' })
   fireEvent.click(plan)
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'plan', month: '2026-11' })
   fireEvent.click(payday)
@@ -326,10 +326,10 @@ it('shows the Plan, Payday and Amex rows, each with its state and sum, opening i
 it('keeps each row to one line on phones', () => {
   renderHome(seed(), '2026-11-10')
   const [plan, payday, amex] = within(screen.getByRole('list', { name: 'Plan, Payday and Amex' })).getAllByRole('button') as [HTMLElement, HTMLElement, HTMLElement]
-  // The short line keeps the point: the plan's over figure, the steps, the bill so far.
+  // The short line keeps the point: the plan's over figure, the steps, the Amex's status.
   expect(plan).toHaveTextContent(/^PlanNovember · £1,141\.87 overNeeds doing$/)
   expect(payday).toHaveTextContent(/^PaydayNovember · 0 of \d+ stepsUnder way$/)
-  expect(amex).toHaveTextContent(/^AmexNovember so far £649\.23Under way$/)
+  expect(amex).toHaveTextContent(/^AmexCheck 1 refundUnder way$/)
 })
 
 /** Fri 27 Nov: November's payday is done and Ada's December pay landed today; Ben's lands Mon 30 Nov. */

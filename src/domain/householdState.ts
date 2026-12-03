@@ -1,10 +1,10 @@
 import type { BudgetDocument } from './budgetDocument'
 import { bufferCovers } from './afford'
-import { billSum, homeBill, potCard, type BillSum } from './billSum'
+import { billSum, homeBill, type BillSum } from './billSum'
 import { monthSpending, type DestinationSpending } from './cardSpending'
-import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
+import { statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
-import { addDays, cardTracker, closeDateFor, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, shiftMonth, statementKey, type WaitingOn } from './cardTracker'
+import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, shiftMonth, type WaitingOn } from './cardTracker'
 import { closeMonthPlan, LATE_POSTING_DAYS, moneyArrivesDates, monthPaydayPlans } from './monthStages'
 import { monthStartWindows, potsMatched } from './monthStart'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
@@ -14,7 +14,7 @@ import { planChanges, planCheckState } from './planChanges'
 import { weeklyPace } from './potSum'
 import { planRenewals, renewalsInView } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
-import { amexState, paydayState, planState, potLines, type AmexState, type PaydayState, type PlanState, type PotLine } from './sectionsModel'
+import { amexState, amexStatusLine, billRowText, paydayState, planState, potLines, type AmexState, type PaydayState, type PlanState, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 import { householdProgress, nextStep, paydaySteps, personProgress, stepStatus, waitingOn } from './transferTicks'
 import { dayDate, shortDate } from '../formatting/date'
@@ -143,8 +143,6 @@ export const TASK_DUE_DAYS = 7
 export const URGENT_DAYS = 3
 /** "How <Month> went ›" shows this many days after Close (D6). */
 export const WENT_DAYS = 7
-/** A paid bill stays on the Amex row this many days after its Pay tick. */
-export const PAID_LINE_DAYS = 7
 
 type Options = {
   /** "Groceries · Monzo Joint": pages name destinations; the domain falls back to the pot's or account's name. */
@@ -359,16 +357,18 @@ export function householdState(document: BudgetDocument, today: string = localDa
   if (urgency) status.urgency = urgency
   if (!tasks.length && upcoming[0]) status.next = `Next: ${upcoming[0].next}`
 
+  let amexMemo: { v: AmexState | undefined } | undefined
+  const amex = () => (amexMemo ??= { v: amexState(document, today, tasks) }).v
   const rows = {
     plan: planRow(document, month, today),
     payday: paydayRow(document, month, today, name),
-    ...card?.setAside ? { amex: amexRow(document, today, amexPot) } : {},
+    ...card?.setAside && amex() ? { amex: amexRow(document, today, amex()!) } : {},
   }
   // The sections' model is worked out when a section first reads it, so Home and the nav badge don't pay for it.
   const state = { month, turnedEarly, tasks, upcoming, status, ...spending ? { spending } : {}, rows } as HouseholdState
   return Object.defineProperties(state, {
     pots: lazy(() => potLines(document, month, today)),
-    amex: lazy(() => amexState(document, today, tasks)),
+    amex: lazy(amex),
     payday: lazy(() => paydayState(document, today, person)),
     plan: lazy(() => planState(document, planRowMonth(document, today, month), today)),
   })
@@ -677,43 +677,18 @@ function paydayRow(document: BudgetDocument, now: string, today: string, name: (
   return { state: 'wait', title: 'Payday', lines: [counts, ...landed ? [landed] : []], short: `${monthName(month)} · ${done} of ${plural(total, 'step')}`, target }
 }
 
-function amexRow(document: BudgetDocument, today: string, amexPot: string): HomeRow {
-  const card = potCard(document)!
-  const potName = amexPot
+function amexRow(document: BudgetDocument, today: string, amex: AmexState): HomeRow {
   const bill = homeBill(document, today)
-  const tracker = cardTracker(document)
-  const lines: string[] = []
   let state: RowState = 'wait'
-  let short = ''
-  let target: HomeTarget = { view: 'spending', section: 'sort' }
-  const openKey = statementKey(card.id, closeDateFor(today, card.closeDay))
-  const openBill = bill && !bill.open ? billSum(document, openKey, today) : null
-  const nameOf = (key: string) => `${monthName(key.slice(-10, -3))} bill`
+  // The row opens the record (K3): Spending › Amex, or the closed bill's page.
+  let target: HomeTarget = { view: 'spending', section: 'statements' }
   if (bill && !bill.open) {
-    const summary = statementSummary(document, bill.statementKey, today)
-    const due = summary?.dueDate
-    const covered = bill.toMovePence === 0 && bill.toSortPence === 0
-    const notIn = bill.toMovePence + bill.toSortPence
-    const dueText = due ? `due ${dueWhen(due, today)}` : ''
+    const due = statementSummary(document, bill.statementKey, today)?.dueDate
     target = { view: 'spending', section: 'statements', statementKey: bill.statementKey }
-    if (covered) { state = 'ok'; lines.push([`${nameOf(bill.statementKey)} covered`, dueText].filter(Boolean).join(' · ')); short = `${nameOf(bill.statementKey)} covered` }
-    else {
-      const soon = !!due && daysBetween(today, due) <= TASK_DUE_DAYS
-      state = soon ? 'warn' : 'wait'
-      lines.push([nameOf(bill.statementKey), `${pounds(notIn)} not in ${potName} yet`, dueText].filter(Boolean).join(' · '))
-      short = [`${pounds(notIn)} to move`, dueText].filter(Boolean).join(' · ')
-    }
-    lines.push(billSentence(bill, potName))
-  } else if (bill) {
-    lines.push(`${nameOf(bill.statementKey)} so far · closes ${dayDate(bill.closeDate)}`)
-    lines.push(billSentence(bill, potName))
-    short = `${monthName(bill.closeDate.slice(0, 7))} so far ${pounds(bill.billPence)}`
+    if (bill.toMovePence === 0 && bill.toSortPence === 0) state = 'ok'
+    else state = !!due && daysBetween(today, due) <= TASK_DUE_DAYS ? 'warn' : 'wait'
   }
-  if (openBill) lines.push(`${monthName(openKey.slice(-10, -3))} so far ${billSentence(openBill, potName)} · closes ${dayDate(openBill.closeDate)}`)
-  // A bill paid in the last 7 days.
-  const paid = Object.entries(tracker.statements).filter(([, record]) => record.cardId === card.id && record.ticks?.[SETTLE_PAY_KEY]).map(([key, record]) => ({ key, at: localDate(new Date(record.ticks![SETTLE_PAY_KEY]!.at)) }))
-    .filter(row => daysBetween(row.at, today) <= PAID_LINE_DAYS && row.at <= today).sort((a, b) => b.at.localeCompare(a.at))[0]
-  if (paid) lines.push(`${nameOf(paid.key)} paid ${dayDate(paid.at)}`)
-  if (!lines.length) lines.push('Nothing on the card yet')
-  return { state, title: card.name, lines, short: short || lines[0]!, target }
+  // C5: one status line, then one row per bill in play, word for word on Spending › Amex (K1).
+  const status = amexStatusLine(amex)
+  return { state, title: amex.cardName, lines: [status, ...amex.bills.map(billRowText)], short: status, target }
 }

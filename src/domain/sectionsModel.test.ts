@@ -11,8 +11,9 @@ import { monthPaydayPlans } from './monthStages'
 import { potBalance } from './potBalances'
 import { moneyIn } from './potSum'
 import { savePotKind } from './potKinds'
-import { amexState, coverWith, makeFitTask, paydayCounts, paydayState, planState, potLines, sectionTarget, stepsBehind, type SectionTarget } from './sectionsModel'
+import { amexState, amexStatusLine, billRowText, coverWith, makeFitTask, paydayCounts, paydayState, planState, potLines, sectionTarget, stepsBehind, type SectionTarget } from './sectionsModel'
 import { paydaySteps } from './transferTicks'
+import { colourOf, OTHER_COLOUR, POT_PALETTE, potColours, tintOf } from './potPalette'
 
 /** The sections' model (docs/sections-build-plan.md §2), on Ada and Ben's baseline with example figures. */
 
@@ -68,14 +69,15 @@ describe('§2.2 the Amex', () => {
     const doc = base()
     const amex = amexState(doc, '2026-12-10', [])!
     expect(amex.status).toBe('nothing to do')
-    expect(amex.bills.map(row => [row.month, row.open])).toEqual([['2026-11', false], ['2026-12', true]])
-    for (const row of amex.bills) {
+    // October is from before the Amex pot and still to pay: it settles once, so it has no pot share.
+    expect(amex.bills.map(row => [row.month, row.open, !!row.beforePot])).toEqual([['2026-10', false, true], ['2026-11', false, false], ['2026-12', true, false]])
+    for (const row of amex.bills.filter(bill => !bill.beforePot)) {
       const bill = billSum(doc, row.key, '2026-12-10')!
       expect(row).toMatchObject({ billPence: bill.billPence, inPot: bill.inPotPence, toMove: bill.toMovePence })
       // Every bill row sums (property): its parts add up to the bill.
       expect(bill.inPotPence + bill.toMovePence + bill.toSortPence + bill.waitingPence + bill.expectingBackPence).toBe(bill.billPence)
     }
-    expect(amex.bills[0]!.due).toBe('2026-12-19')
+    expect(amex.bills[1]!.due).toBe('2026-12-19')
   })
 
   it('takes its status from the most urgent Amex task', () => {
@@ -93,7 +95,7 @@ describe('§2.2 the Amex', () => {
   it('makes To move a task only for a closed bill, in the status 7 days before it’s due (C4)', () => {
     const doc = base()
     // The open bill's To move is a figure, never a task.
-    expect(amexState(doc, '2026-11-11', [])!.bills[0]!.toMove).toBeGreaterThan(0)
+    expect(amexState(doc, '2026-11-11', [])!.bills.find(row => !row.beforePot)!.toMove).toBeGreaterThan(0)
     expect(amexState(doc, '2026-11-11', [])!.move).toBeUndefined()
     expect(amexState(doc, '2026-12-10', [])!.move).toMatchObject({ statementKey: 'amex:2026-11-24', due: '2026-12-19', inStatus: false })
     expect(amexState(doc, '2026-12-12', [])!.move).toMatchObject({ inStatus: true })
@@ -109,6 +111,38 @@ describe('§2.2 the Amex', () => {
     expect(coverWith(bill, 0, 606)).toMatchObject({ covered: false, floatPence: 0, bufferPence: 606, shortPence: 8394 })
     // Still to move isn't covered, whatever the float.
     expect(coverWith({ ...bill, toMovePence: 2250 }, 99999, 99999)).toMatchObject({ covered: false, toMovePence: 2250, floatPence: 6750 })
+  })
+
+  it('words each bill in play as one row (C5), the same on Home and Spending › Amex', () => {
+    expect(billRowText({ key: 'amex:2026-11-24', month: '2026-11', open: false, billPence: 125000, inPot: 125000, toMove: 0, due: '2026-12-19' })).toBe('November · £1,250.00 in the pot')
+    expect(billRowText({ key: 'amex:2026-12-24', month: '2026-12', open: true, billPence: 41230, inPot: 34990, toMove: 6240 })).toBe('December · £349.90 in the pot · £62.40 to move')
+    expect(billRowText({ key: 'amex:2026-11-24', month: '2026-11', open: false, billPence: 125000, inPot: 125000, toMove: 0, paid: '2026-12-18' })).toBe('November · paid Fri 18 Dec')
+    // A bill from before the Amex pot settles once: its total, to pay.
+    expect(billRowText({ key: 'amex:2026-10-24', month: '2026-10', open: false, billPence: 4000, inPot: 0, toMove: 0, due: '2026-11-18', beforePot: true })).toBe('October · £40.00 to pay · due Wed 18 Nov')
+    expect(amexStatusLine({ status: 'nothing to do' })).toBe('Nothing to do')
+    expect(amexStatusLine({ status: 'Pay the November bill' })).toBe('Pay the November bill')
+    // Per state: the bills in play, oldest first, a bill paid this week first of all.
+    const doc = base()
+    expect(amexState(doc, '2026-12-10', [])!.bills.map(billRowText)).toEqual(['October · £646.88 to pay · due Wed 18 Nov', expect.stringMatching(/^November · £[\d,.]+ in the pot/), expect.stringMatching(/^December · £[\d,.]+ in the pot/)])
+    doc.card!.statements['amex:2026-11-24'] = { ...doc.card!.statements['amex:2026-11-24']!, cardId: 'amex', ticks: { [SETTLE_PAY_KEY]: { amountPence: billSum(doc, 'amex:2026-11-24', '2026-12-18')!.billPence, at: '2026-12-18T09:00:00.000Z' } } }
+    expect(amexState(doc, '2026-12-20', [])!.bills.map(billRowText)[0]).toBe('November · paid Fri 18 Dec')
+  })
+})
+
+describe('K11 the pot palette', () => {
+  it('gives the tracked pots the palette in the plan’s order, then the other pots, never the Amex pot', () => {
+    const doc = base()
+    const colours = potColours(doc)
+    expect(colours.has('amex-pot')).toBe(false)
+    // Tracked first (Groceries, Holidays, Emergency), then Bills and the two Spending pots.
+    expect([...colours.keys()]).toEqual(['groceries', 'holidays', 'emergency', 'bills', 'ada-spend', 'ben-spend'])
+    expect([...colours.values()].slice(0, 5)).toEqual([...POT_PALETTE])
+    expect([...colours.values()].slice(5).every(colour => colour === OTHER_COLOUR)).toBe(true)
+    // A pot made tracked moves ahead of the others.
+    expect([...potColours(savePotKind(doc, 'ada-spend', 'tracked')).keys()].slice(0, 4)).toEqual(['groceries', 'holidays', 'emergency', 'ada-spend'])
+    expect(colourOf(colours, { kind: 'account', accountId: 'joint' })).toBe(OTHER_COLOUR)
+    expect(colourOf(colours, undefined)).toBe(OTHER_COLOUR)
+    expect(tintOf('#2A7F4F')).toBe('#2A7F4F24')
   })
 })
 

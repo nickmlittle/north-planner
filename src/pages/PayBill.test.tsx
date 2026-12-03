@@ -136,6 +136,6 @@ describe('what’s waiting on a bill', () => {
   it('a statement that settles once still waits for every row to be sorted (WP3)', () => {
     open(markWaiting(settleWithoutFinal(household(), OCT, new Date('2026-11-30T09:00:00Z')), 'oct', { kind: 'discuss' }, undefined, new Date('2026-11-21T09:00:00Z')), OCT)
     expect(screen.getByRole('heading', { name: 'Before you can settle up' })).toBeInTheDocument()
-    expect(screen.getByText('The October statement settles once, so sort them before you settle up.')).toBeInTheDocument()
+    expect(screen.getByText('The October bill settles once, so sort them before you settle up.')).toBeInTheDocument()
   })
 })

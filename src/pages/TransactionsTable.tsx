@@ -2,18 +2,20 @@ import { isHeld } from '../domain/expectingBack'
 import { useEffect, useState } from 'react'
 import { useListNavigation } from '../state/useListNavigation'
 import { SlidersHorizontal, X } from 'lucide-react'
-import { EmptyState, FilterSheet, Kbd, ListRow, StatusChip, useMobilePresentation, type FilterGroup } from '../components/ui'
+import { EmptyState, FilterSheet, Kbd, ListRow, Segmented, StatusChip, useMobilePresentation, type FilterGroup } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { payments, returnedInFull } from '../domain/cardRefunds'
 import { allTransactions, sortDestination } from '../domain/cardSorting'
 import { splitLabel } from '../domain/cardSplits'
 import { statementKeys } from '../domain/cardStatements'
-import { cardTracker, monthOf, parseStatementKey, type CardTransaction } from '../domain/cardTracker'
+import { cardTracker, localDate, monthOf, parseStatementKey, type CardTransaction } from '../domain/cardTracker'
+import type { MonthBill } from '../domain/recurringBills'
+import { colourOf, potColours, tintOf } from '../domain/potPalette'
 import type { MoveState } from '../domain/setAside'
 import { formatMonth } from '../formatting/month'
 import { dayDate, destinationGroups, destinationNamer } from './cardLabels'
-import { cardLabel, plural, signedPounds, statementName, transactionLink, transactionMeta } from './spendingFormat'
-import { activeCount, filterTransactions, groupByMonth, NO_FILTERS, STATUS_LABELS, type TransactionFilters, type TransactionStatus } from './transactionFilters'
+import { cardLabel, plural, signedPounds, billName, transactionLink, transactionMeta } from './spendingFormat'
+import { activeCount, filterTransactions, groupByDay, groupByMonth, ledgerBills, NO_FILTERS, STATUS_LABELS, type LedgerEntry, type LedgerScope, type TransactionFilters, type TransactionStatus } from './transactionFilters'
 import { transactionFilterFromState } from '../state/navigation'
 import './TransactionsTable.css'
 
@@ -27,13 +29,24 @@ type Props = {
   focusId?: string | null
   /** A pot's page on Month, for the transaction's month (F1). */
   onOpenMonth?: (potId: string, month: string) => void
+  /** Today: which bills have gone out. Tests pass a fixed one. */
+  today?: string
+}
+
+const MOVED_WORDS: Record<MoveState, string> = { 'not-moved': 'to move', moved: 'moved', 'part-moved': 'part moved', changed: 'changed since moved' }
+
+/** The merchant's initial on its pot's colour at 14% (K11). */
+function Avatar({ name, colour }: { name: string; colour: string }) {
+  return <span className="ledger-avatar" aria-hidden="true" style={{ background: tintOf(colour), boxShadow: `inset 0 0 0 1.5px ${colour}` }}>{name.replace(/[^A-Za-z0-9]/g, '').charAt(0).toUpperCase() || '·'}</span>
 }
 
 /**
- * Spending › Transactions: every purchase and refund, findable in seconds. Search (/) and one Filter menu (pot or
- * account, person, statement, status) over a table grouped by month on desktop, a list on phones. Any row re-sorts.
+ * Spending › Amex's ledger (sections plan §1.3): full width, by month and then by day, each row an avatar in its pot's
+ * colour (K11), the merchant, pot · who (and rule), the amount, and *moved* / *to move*. All accounts adds the bills that
+ * went out of an account on their day; Amex only is the card's rows. Search (/) and one Filter menu narrow it. It scrolls
+ * (K4), and any card row re-sorts.
  */
-export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusId = null, onOpenMonth }: Props) {
+export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusId = null, onOpenMonth, today = localDate() }: Props) {
   const mobile = useMobilePresentation()
   const tracker = cardTracker(document)
   const name = destinationNamer(document)
@@ -45,6 +58,7 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
   // Month's "See in Spending" arrives filtered to that pot or account (history state northTransactionFilter).
   const [filters, setFilters] = useState<TransactionFilters>(() => { const destinations = transactionFilterFromState(); return destinations.length ? { ...NO_FILTERS, destinations } : NO_FILTERS })
   const [filtering, setFiltering] = useState(false)
+  const [scope, setScope] = useState<LedgerScope>('all')
   const rowKeys = useListNavigation({ label: 'Transactions', keys: { enter: 'Open the sort sheet' } })
   // A pot page's transaction arrives in view, focused and marked, so it's easy to find among the month's rows. After
   // useListNavigation's effect, which makes the rows focusable.
@@ -60,7 +74,18 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
   const where = (transaction: CardTransaction) => { const destination = sortDestination(transaction.sort); return returnedInFull(tracker, transaction) ? 'Returned in full' : transaction.sort ? destination ? name(destination) : splitLabel(transaction.sort.lines) : 'To sort' }
   const nameOf = (transaction: CardTransaction) => transaction.sort ? transaction.sort.lines.map(line => name(line.destination)).join(' ') : 'To sort'
   const shown = filterTransactions(document, all, filters, query, nameOf, movedOf)
-  const groups = groupByMonth(shown)
+  const colours = potColours(document)
+  const filtered = activeCount(filters) > 0 || !!query.trim()
+  // Bills on their day join under All accounts, for the months the card rows cover, while nothing narrows the list.
+  const billEntries = scope === 'all' && !filtered ? ledgerBills(document, [...new Set([monthOf(today), ...shown.map(row => monthOf(row.date))])].filter(month => month <= monthOf(today)), today) : []
+  const groups = groupByMonth(shown).map(group => ({ ...group, entries: [] as LedgerEntry[] }))
+  for (const entry of [...shown.map(row => ({ kind: 'card' as const, date: row.date, row })), ...billEntries]) {
+    const month = monthOf(entry.date)
+    let group = groups.find(row => row.month === month)
+    if (!group) { group = { month, rows: [], totalPence: 0, entries: [] }; groups.push(group) }
+    group.entries.push(entry)
+  }
+  groups.sort((a, b) => b.month.localeCompare(a.month))
   const person = (transaction: CardTransaction) => document.household.adults.find(adult => adult.id === transaction.personId)?.name ?? cardLabel(document, transaction)
   const link = (transaction: CardTransaction) => transactionLink(document, transaction)
   /** Rule (or Refund, when a refund followed its purchase), Moved, Part moved or Changed since moved, Refund. */
@@ -72,7 +97,6 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
       ...transaction.kind === 'refund' && transaction.sort?.by !== 'rule' ? [{ text: 'Refund' }] : [],
     ]
   }
-  const tags = (transaction: CardTransaction) => tagsOf(transaction).map(tag => <StatusChip key={tag.text} tone={tag.tone}>{tag.text}</StatusChip>)
   /** Read as one phrase: "TESCO, £62.40, Tue 10 Nov · Ada ··41001, Groceries · Monzo Joint, rule". */
   const label = (transaction: CardTransaction) => [transaction.description, signedPounds(transaction.amountPence), transactionMeta(document, transaction), link(transaction), where(transaction), ...tagsOf(transaction).map(tag => tag.text.toLowerCase())].filter(Boolean).join(', ')
   const splitLines = (transaction: CardTransaction) => transaction.sort && transaction.sort.lines.length > 1 ? transaction.sort.lines : []
@@ -91,12 +115,11 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
   const filterGroups: FilterGroup[] = [
     { key: 'destinations', label: 'Pot or account', options: destinationGroups(document).flatMap(group => group.options.map(option => ({ value: option.value, label: option.label, group: group.label }))) },
     { key: 'people', label: 'Person', options: document.household.adults.map(adult => ({ value: adult.id, label: adult.name })) },
-    { key: 'statements', label: 'Statement', options: statementKeys(tracker).map(key => ({ value: key, label: statementName(parseStatementKey(key)?.closeDate ?? '') })) },
+    { key: 'statements', label: 'Bill', options: statementKeys(tracker).map(key => ({ value: key, label: billName(parseStatementKey(key)?.closeDate ?? '') })) },
     { key: 'statuses', label: 'Status', options: (Object.keys(STATUS_LABELS) as TransactionStatus[]).map(status => ({ value: status, label: STATUS_LABELS[status] })) },
   ]
   const optionLabel = (key: string, value: string) => filterGroups.find(group => group.key === key)?.options.find(option => option.value === value)?.label ?? value
   const chips = (Object.keys(NO_FILTERS) as Array<keyof TransactionFilters>).flatMap(key => (filters[key] as string[]).map(value => ({ key, value })))
-  const filtered = activeCount(filters) > 0 || !!query.trim()
   const clear = () => { setFilters(NO_FILTERS); setQuery('') }
   const total = shown.reduce((sum, row) => sum + row.amountPence, 0)
 
@@ -120,40 +143,58 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
     <ul>{paid.map(row => <li key={row.id}><span>{row.description}<small>{transactionMeta(document, row)}</small></span><span>{signedPounds(row.amountPence)}</span></li>)}</ul>
   </details></section>
 
-  if (mobile) return <div className="transactions" {...rowKeys.listProps}>{rowKeys.hint}
-    {toolbar}{chipRow}{empty}
+  // Each card row: pot · who (and rule, refund), and the Amex pot's word for it.
+  const colourFor = (transaction: CardTransaction) => colourOf(colours, sortDestination(transaction.sort) ?? transaction.sort?.lines[0]?.destination)
+  // Who, unless the pot already names them ("Treats · Ada", "Spending · Nationwide Ben").
+  const named = (transaction: CardTransaction) => where(transaction).split(/[\s·]+/).at(-1) === person(transaction)
+  const extra = (transaction: CardTransaction) => `${person(transaction) && !named(transaction) ? ` · ${person(transaction)}` : ''}${transaction.sort?.by === 'rule' ? ' · rule' : ''}${transaction.kind === 'refund' ? ' · refund' : ''}`
+  const moved = (transaction: CardTransaction) => { const state = movedOf(transaction); return state ? <span className={`ledger-moved is-${state}`}>{MOVED_WORDS[state]}</span> : null }
+  const billSub = (bill: MonthBill) => `${name(bill.destination)} · bill`
+  const scopeSwitch = <Segmented label="Which spending" value={scope} onChange={value => setScope(value as LedgerScope)} options={[{ value: 'all', label: 'All accounts' }, { value: 'amex', label: `${tracker.cards[0]?.name ?? 'Card'} only` }]}/>
+
+  if (mobile) return <div className="transactions ledger" {...rowKeys.listProps}>{rowKeys.hint}
+    {scopeSwitch}{toolbar}{chipRow}{empty}
     {groups.map(group => <section key={group.month} className="transactions-month" aria-label={formatMonth(group.month)}>
       <h3 className="transactions-month-title">{formatMonth(group.month)}</h3>
-      <ul className="transactions-list">{group.rows.map(row => <li key={row.id} data-transaction={row.id} className={arrivedClass(row).trim() || undefined}><ListRow title={row.description} label={label(row)} listRow
-        meta={<>{dayDate(row.date)} · {person(row)} · {where(row)}{link(row) && <span className="transactions-link">{link(row)}</span>}</>} trailing={signedPounds(row.amountPence)} trailingMeta={tags(row).length ? <span className="transactions-tags">{tags(row)}</span> : undefined} onOpen={() => onOpen(row.id)}/>
-        {splitLines(row).length > 0 && <ul className="transactions-split" aria-label={`${row.description} split`}>{splitLines(row).map((line, index) => <li key={index}><span>{lineName(line)}</span><span>{signedPounds(line.amountPence)}</span></li>)}</ul>}
-      </li>)}</ul>
+      {groupByDay(group.entries).map(day => <div key={day.date} className="ledger-day-group">
+        <h4 className="ledger-day">{dayDate(day.date)}</h4>
+        <ul className="transactions-list" aria-label={dayDate(day.date)}>{day.entries.map(entry => entry.kind === 'bill'
+          ? <li key={`bill:${entry.bill.itemId}`} className="ledger-bill"><ListRow icon={<Avatar name={entry.bill.name} colour={colourOf(colours, entry.bill.destination)}/>} title={entry.bill.name} meta={billSub(entry.bill)} trailing={signedPounds(entry.bill.amountPence)}/></li>
+          : <li key={entry.row.id} data-transaction={entry.row.id} className={arrivedClass(entry.row).trim() || undefined}><ListRow icon={<Avatar name={entry.row.description} colour={colourFor(entry.row)}/>} title={entry.row.description} label={label(entry.row)} listRow
+            meta={<>{where(entry.row)}{extra(entry.row)}{link(entry.row) && <span className="transactions-link">{link(entry.row)}</span>}</>} trailing={signedPounds(entry.row.amountPence)} trailingMeta={moved(entry.row) ?? undefined} onOpen={() => onOpen(entry.row.id)}/>
+            {splitLines(entry.row).length > 0 && <ul className="transactions-split" aria-label={`${entry.row.description} split`}>{splitLines(entry.row).map((line, index) => <li key={index}><span>{lineName(line)}</span><span>{signedPounds(line.amountPence)}</span></li>)}</ul>}
+          </li>)}</ul>
+      </div>)}
     </section>)}
     {paymentsBand}{sheet}
   </div>
 
   // Desktop rows: J/K and ↑/↓ move (useListNavigation), Enter (or a click) opens the sort sheet.
-  return <div className="transactions">
-    {toolbar}{chipRow}{empty}
+  return <div className="transactions ledger">
+    {scopeSwitch}{toolbar}{chipRow}{empty}
     {groups.length > 0 && <div className="transactions-table-wrap" {...rowKeys.listProps}>{rowKeys.hint}<table className="transactions-table" aria-label="Transactions">
-      <colgroup><col className="tx-col-date"/><col/><col className="tx-col-card"/><col className="tx-col-amount"/><col className="tx-col-pot"/><col className="tx-col-tags"/></colgroup>
-      <thead><tr><th scope="col">Date</th><th scope="col">Merchant</th><th scope="col">Card</th><th scope="col" className="is-num">Amount</th><th scope="col">Pot or account</th><th scope="col">Tags</th></tr></thead>
+      <colgroup><col/><col className="tx-col-pot"/><col className="tx-col-amount"/><col className="tx-col-moved"/></colgroup>
+      <thead><tr><th scope="col">Merchant</th><th scope="col">Pot · who</th><th scope="col" className="is-num">Amount</th><th scope="col"><span className="visually-hidden">Amex pot</span></th></tr></thead>
       {groups.map(group => <tbody key={group.month}>
-        <tr className="transactions-band"><th scope="rowgroup" colSpan={6}>{formatMonth(group.month)} <span>· {plural(group.rows.length, 'transaction')} · {signedPounds(group.totalPence)}</span></th></tr>
-        {group.rows.flatMap(row => {
+        <tr className="transactions-band"><th scope="rowgroup" colSpan={4}>{formatMonth(group.month)} <span>· {plural(group.rows.length, 'transaction')} · {signedPounds(group.totalPence)}</span></th></tr>
+        {groupByDay(group.entries).flatMap(day => [<tr key={day.date} className="ledger-day-row"><td colSpan={4}>{dayDate(day.date)}</td></tr>, ...day.entries.flatMap(entry => {
+          if (entry.kind === 'bill') return [<tr key={`bill:${entry.bill.itemId}`} className="ledger-bill">
+            <td><span className="ledger-merchant"><Avatar name={entry.bill.name} colour={colourOf(colours, entry.bill.destination)}/><span className="transactions-merchant">{entry.bill.name}</span></span></td>
+            <td>{billSub(entry.bill)}</td>
+            <td className="is-num">{signedPounds(entry.bill.amountPence)}</td><td/>
+          </tr>]
+          const row = entry.row
           const lines = splitLines(row)
           return [<tr key={row.id} data-list-row data-list-open data-transaction={row.id} aria-keyshortcuts="J K Enter" className={`transactions-row${arrivedClass(row)}`} aria-label={label(row)}
             onClick={() => onOpen(row.id)}>
-            <td>{dayDate(row.date)}</td>
-            <td><span className="transactions-merchant">{row.description}</span>{link(row) && <span className="transactions-link">{link(row)}</span>}</td>
-            <td>{cardLabel(document, row)}</td>
+            <td><span className="ledger-merchant"><Avatar name={row.description} colour={colourFor(row)}/><span><span className="transactions-merchant">{row.description}</span>{link(row) && <span className="transactions-link">{link(row)}</span>}</span></span></td>
+            <td>{pot(row)}{row.sort && extra(row)}</td>
             <td className={`is-num${row.amountPence < 0 ? ' is-credit' : ''}`}>{signedPounds(row.amountPence)}</td>
-            <td>{pot(row)}</td>
-            <td><span className="transactions-tags">{tags(row)}</span></td>
+            <td>{moved(row)}</td>
           </tr>, ...lines.map((line, lineIndex) => <tr key={`${row.id}:${lineIndex}`} className="transactions-line" aria-hidden="true">
-            <td/><td colSpan={2}>{lineName(line)}</td><td className="is-num">{signedPounds(line.amountPence)}</td><td colSpan={2}/>
+            <td>{lineName(line)}</td><td/><td className="is-num">{signedPounds(line.amountPence)}</td><td/>
           </tr>)]
-        })}
+        })])}
       </tbody>)}
     </table></div>}
     {paymentsBand}{sheet}

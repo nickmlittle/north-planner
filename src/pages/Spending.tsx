@@ -1,26 +1,24 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { FileSpreadsheet } from 'lucide-react'
-import { EmptyState, PageHeader, Section, StatusChip, Tabs, useMobilePresentation, useToast } from '../components/ui'
+import { EmptyState, PageHeader, useMobilePresentation, useToast } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { cardTracker, closeDateFor, localDate, type CardTransaction } from '../domain/cardTracker'
-import { formatMonth } from '../formatting/month'
+import { cardTracker, localDate, type CardTransaction } from '../domain/cardTracker'
 import { clearWaiting, transactionsToSort } from '../domain/cardSorting'
-import { statementKeys, statementSummary } from '../domain/cardStatements'
-import { potBalance } from '../domain/potBalances'
-/** Spending › Amex's tabs (Transactions, Statements), and the Sort flow (`sort`). */
+/** Spending › Amex (`transactions`: the record and its ledger), Paid bills and a bill's page (`statements`), and the Sort flow (`sort`). */
 export type SpendingTab = 'sort' | 'transactions' | 'statements'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { BringInSheet } from './BringInSheet'
-import { dayDate, destinationNamer } from './cardLabels'
+import { destinationNamer } from './cardLabels'
 import { ManualEntrySheet } from './ManualEntrySheet'
 import { SortSheet } from './SortSheet'
 import { SplitEditor } from './SplitEditor'
 import { StatementsPanel } from './StatementsPanel'
+import { AmexLead } from './AmexLead'
 import type { Tipped } from './sortPace'
 import { TransactionsTable } from './TransactionsTable'
-import { pounds, signedPounds, statementName, transactionLink, transactionMeta } from './spendingFormat'
+import { signedPounds, transactionLink, transactionMeta } from './spendingFormat'
 import './Spending.css'
-import { movedByTransaction, moveState, potPhrase, undoMove, usesSetAside, type MoveState } from '../domain/setAside'
+import { movedByTransaction, moveState, undoMove, usesSetAside, type MoveState } from '../domain/setAside'
 import { MoveToPotSheet } from './MoveToPotSheet'
 import { heldOut, isHeld } from '../domain/expectingBack'
 import { useShortcut } from '../state/shortcuts'
@@ -33,7 +31,6 @@ import { sortHeadline } from './sortHeadline'
 /** Home's `northStep` names a Sort section: placed, sort (To sort), questions, move. */
 const stepSection = (step: unknown): SortSection | undefined => step === 'placed' ? 'placed' : step === 'sort' ? 'to-sort' : step === 'questions' ? 'questions' : step === 'move' ? 'move' : undefined
 
-const monthName = (date: string) => formatMonth(date.slice(0, 7)).split(' ')[0]
 
 type Props = {
   document: BudgetDocument
@@ -129,7 +126,6 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
   const splittingTransaction = tracker.transactions.find(row => row.id === splitting)
   // The set-aside pot (the Amex pot): what's sorted but not moved into it yet, and each row's state.
   const setAsideCard = tracker.cards.find(card => card.setAside)
-  const setAsidePot = document.budget.pots.find(pot => pot.id === setAsideCard?.setAside?.potId)
   const moves = movedByTransaction(tracker)
   const held = heldOut(tracker, today)
   const movedOf = (transaction: CardTransaction): MoveState | undefined => {
@@ -143,18 +139,10 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
   </div>
 
   const card = tracker.cards[0]!
-  const openClose = closeDateFor(today, card.closeDay)
-  const openStatement = statementSummary(document, `${card.id}:${openClose}`, today)
-  const potPence = setAsidePot ? potBalance(document, setAsidePot.id, today).balancePence : undefined
-  // S-4 (audit 7): lead with the latest closed bill still to settle, while there is one; else the open statement.
-  const closedBill = statementKeys(tracker).filter(key => key.startsWith(`${card.id}:`)).map(key => statementSummary(document, key, today)).find(row => row && !row.open && !row.settled && row.transactions > 0)
-  const context = closedBill ? [`${statementName(closedBill.closeDate)} closed ${dayDate(closedBill.closeDate)}`, `${signedPounds(closedBill.totalPence)} due ${dayDate(closedBill.dueDate)}`, `${monthName(openClose)} so far ${signedPounds(openStatement?.totalPence ?? 0)}`].join(' · ')
-    : [`${statementName(openClose)} ${pounds(openStatement?.totalPence ?? 0)}`, `closes ${dayDate(openClose)}`, setAsidePot && potPence !== undefined ? `${signedPounds(potPence)} in ${potPhrase(setAsidePot.name)}` : ''].filter(Boolean).join(' · ')
-  const toSettle = statementKeys(tracker).map(key => statementSummary(document, key, today)).filter(row => row && !row.open && row.ready && !row.settled).length
   const flow = sortFlow(document, today)
   const sortPanel = flow && <SortFlow document={document} setDocument={setDocument} flow={flow} today={today} compact={compact} onOpen={(id, pick) => { setSorting(id); setPicking(!!pick) }}
     onSorted={sorted} onSplit={setSplitting} onMarked={marked} onGoThrough={group => setGoing(startGoThrough(group))} onMove={() => setMoving(true)} onDone={onDone} onMessage={setMessage} initialSection={section}/>
-  const allPanel = <Section title="Transactions"><TransactionsTable document={document} onOpen={id => { setSorting(id); setPicking(false) }} onBringIn={() => setSheet('bring-in')} movedOf={movedOf} focusId={transactionId} onOpenMonth={onOpenMonth}/></Section>
+  const allPanel = <TransactionsTable document={document} onOpen={id => { setSorting(id); setPicking(false) }} onBringIn={() => setSheet('bring-in')} movedOf={movedOf} focusId={transactionId} onOpenMonth={onOpenMonth} today={today}/>
 
   const messageLine = <p className="budget-manage-message spending-message" role="status">{message}{undoWaiting && <> <button type="button" className="text-button" onClick={() => { setDocument(current => clearWaiting(current, undoWaiting.id)); setMessage(`${undoWaiting.description} is back in To sort.`) }}>Undo</button></>}</p>
   // Moved (C4): the message and Undo in a toast. No check follows a move: the Amex pot is checked once, at Pay.
@@ -178,21 +166,17 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
       {messageLine}
       {sortPanel}
     </> : <>
-      <PageHeader title={tracker.cards.length > 1 ? 'Spending' : card.name} titleText="Spending" context={context} actions={<>
+      {/* Spending › Amex (C5): Home's Amex row word for word, then the ledger. Paid bills is its own page. */}
+      <PageHeader title={card.name} titleText="Spending" actions={<>
         {options}
         {toSort.length + toCheck > 0 && <button type="button" className="secondary-button" onClick={() => onSelectView('sort')}>Sort · {toSort.length + toCheck}</button>}
         {bringIn}
       </>}/>
-      {!compact && messageLine}
-      <Tabs label="Spending" current={view} onSelect={id => onSelectView(id as SpendingTab)} tabs={[
-        { id: 'transactions', label: 'Transactions' },
-        { id: 'statements', label: 'Statements', ...toSettle ? { badge: <StatusChip tone="warning">{toSettle} to settle</StatusChip> } : {} },
-      ]}>
-        {/* Under the tabs, so phones keep the tab bar on the pine band under the header. */}
-        {compact && messageLine}
-        {view === 'transactions' ? allPanel
-          : <StatementsPanel document={document} setDocument={setDocument} today={today} statementKey={statementKey} onOpenStatement={onOpenStatement} onSort={() => onSelectView('sort')} onBringIn={() => setSheet('bring-in')}/>}
-      </Tabs>
+      {messageLine}
+      {view === 'transactions' ? <>
+        <AmexLead document={document} today={today} onOpenBill={key => onOpenStatement(key)} onOpenPaidBills={() => onSelectView('statements')} onOpenPot={onOpenMonth}/>
+        {allPanel}
+      </> : <StatementsPanel document={document} setDocument={setDocument} today={today} statementKey={statementKey} onOpenStatement={onOpenStatement} onOpenRecord={() => onSelectView('transactions')} onSort={() => onSelectView('sort')} onBringIn={() => setSheet('bring-in')}/>}
     </>}
     {sortingTransaction && !going && <SortSheet document={document} setDocument={setDocument} transaction={sortingTransaction} pickPurchase={picking} today={today} onOpenMonth={onOpenMonth} onClose={() => setSorting(null)} onSorted={(text, tipped) => { setSorting(null); sorted(text, tipped) }} onMarked={(text, id) => { setSorting(null); marked(text, id) }} onSplit={() => { setSorting(null); setSplitting(sortingTransaction.id) }}/>}
     {/* Each row's own message shows until the go-through ends. */}

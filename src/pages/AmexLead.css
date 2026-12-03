@@ -1,0 +1,15 @@
+/* Spending › Amex's lead (C5): Home's Amex row, word for word. Tokens only (styles.tokens.test.ts). */
+.amex-lead{display:grid;gap:var(--space-2);margin:0 0 var(--space-4)}
+.amex-lead-status{margin:0;font-size:var(--text-lg);font-weight:var(--weight-bold)}
+.amex-lead-status.is-warn{color:var(--warning)}
+.amex-lead-bills{margin:0;padding:0;list-style:none;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);overflow:hidden}
+.amex-lead-bills>li+li{border-top:1px solid var(--border)}
+.amex-lead-bill{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);width:100%;min-height:44px;padding:var(--space-2) var(--space-4);border:0;background:none;color:var(--text);font:inherit;font-variant-numeric:tabular-nums;text-align:left;cursor:pointer}
+.amex-lead-bill:hover{background:var(--surface-sunken)}
+.amex-lead-bill:focus-visible{outline-offset:-3px}
+.amex-lead-bill svg{flex:none;width:16px;height:16px;color:var(--text-muted)}
+.amex-lead-links{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);margin:0}
+@media (max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse){
+  /* The status sits on the pine band that runs on under the app header. */
+  .amex-lead-status,.amex-lead-status.is-warn{color:var(--cream)}
+}
