@@ -127,7 +127,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     <HomeRows rows={state.rows} onOpen={onOpen}/>
     {toast}
     {comingUpOpen && <ComingUpSheet comingUp={comingUp} onClose={() => setComingUpOpen(false)} onOpen={target => { setComingUpOpen(false); onOpen(target) }}/>}
-    {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}
+    {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}
+      answering={going.scope.kind === 'group' && going.scope.on.kind === 'person' && going.scope.on.personId === person}/>}
     {renewal && <RenewalSheet document={document} setDocument={setDocument} itemId={renewal.itemId} date={renewal.date} today={today} onClose={() => setRenewal(undefined)}
       onAnswered={(text, undo) => { setRenewal(undefined); answered(text, undo) }}
       onEditItem={(itemId, itemMonth) => { setRenewal(undefined); onOpenElsewhere({ view: 'plan', editItemId: itemId, month: itemMonth ?? state.month }) }}/>}

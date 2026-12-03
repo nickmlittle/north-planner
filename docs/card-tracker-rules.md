@@ -252,10 +252,23 @@ It is null for an unknown import or one that added nothing. The Bring in sheet s
 - `totalsByDestination` adds the lines up per pot or account ("By pot"); `splitLabel` gives "Split · 4 pots", or "Split · 3 ways" when an account is one of them.
 - **Split rules** (D13): `SortRule.split` holds percentages that add up to 100, and `ruleLines` turns them into lines with `splitByPercent`. There's no UI to make one yet.
 
+### Your Amex questions (sections plan §1.3, PR 7)
+
+The cardholder answers their own questions on their own device. Home's "Answer 2 Amex questions" task, opened on the device whose person the rows ask (Settings › On this device), opens **Your Amex questions** (`AnswerSheet.tsx`, `GoThroughSheet`'s `answering`). It's the same go-through queue (W9, WP8), titled "Your Amex questions · 1 of 2". Each row shows the merchant, the amount, "Tue 3 Nov · your card ··41001" and the note. The answers are buttons:
+
+- **Mine** places it in the first suggestion (never the Amex pot), named under the button ("Into Spending · Starling Ada").
+- **Mine · some is going back** places the whole purchase there, held as expecting back with no amount (`someGoingBackLines`; see Expecting back).
+- **Not mine** offers a pot or account to choose (never the Amex pot), or **Talk it through**, which marks it To discuss and keeps the note.
+- **Split it** opens the split editor.
+- **Skip for now** leaves it waiting.
+
+With no suggestion, Mine and its "some is going back" twin are disabled and the third button reads "Choose the pot". None of the sorter's tools appear: Change, Back to To sort, Always and the rule fields stay on the sorter's sheet. On any other device (Ben's desk, a shared device) the same group opens the sorter's "Go through with Ada", as before.
+
 ## Expecting back (month-health plan D11, P7)
 
 **Status:** month-health PR 9 (`health/9-expecting-back`), built 16 November 2026. `src/domain/expectingBack.ts`.
 
+- **Some is going back (sections F2, PR 7):** a purchase answered "Mine · some is going back" is one line, the whole amount, ticked Back with no item (`someGoingBack`). No amount is asked for: the whole purchase is held, floated at Pay, and the list reads "Some is going back · the net shows once the refund is linked". Linking the refund shows "£148.00 bought · £45.00 came back · £103.00 net". That's everything back counts the net in its pot ("Linked to ASOS · 26 Nov. £103.00 net in Spending · Ada."), and the linked refund reads "The return for ASOS · 26 Nov · £103.00 net".
 - **Marking:** Receipt items has a **Back** tick per item, on purchases only (not refunds, not By amount, not Everything else). A ticked item's line stores `expectingBack: true`. Saving says "ASOS: £79.00 expecting back, held in its pot until the refund (or Not coming back)."
 - **Held** (`heldOut(tracker, today)`, per transaction and destination): until the refund is linked or the purchase's bill has its **Pay tick** (audit 8, D5; it was until the close date), and after Pay while that Pay tick's Front covers it (`heldInPotNow`), all its held lines are left out of spending (`spentByDestination`, so Left, pace, the verdict, the chart and Close) and out of moves (`pendingLines`, so `toMove`, the Set aside block, the Move sheet, `waitingShares`). The money stays in its pot, so a Tracked pot's sum still adds up: held money is part of Left, not Waiting.
 - **Refunds:** a refund linked to the purchase (`refundOf`) whose lines carry `expectingBack` refunds held money. **On the same bill** it cancels it: the cancelled part of the purchase and the refund are left out of spending and moves for good, so nothing moves even after the bill closes. A partial refund leaves the rest held (£79.00 held, £47.00 refunded: £32.00 still expecting back).
