@@ -55,22 +55,21 @@ function open(document: BudgetDocument) {
   latest = document
   const Harness = () => {
     const [current, setCurrent] = useState(document)
-    return <Spending reviewStep="set-aside" document={current} setDocument={update => setCurrent(value => { latest = typeof update === 'function' ? update(value) : update; return latest })} view="sort" onSelectView={() => {}} onOpenCardSettings={() => {}} today="2026-12-20"/>
+    return <Spending sortSection="move" document={current} setDocument={update => setCurrent(value => { latest = typeof update === 'function' ? update(value) : update; return latest })} view="sort" onSelectView={() => {}} onOpenCardSettings={() => {}} today="2026-12-20"/>
   }
   render(<Harness/>)
 }
 const message = () => window.document.querySelector('.spending-message')
 
 describe('paying the buffer back (W11)', () => {
-  const steps = (panel: HTMLElement) => [...panel.querySelectorAll('.set-aside-steps li')].map(item => item.textContent)
 
-  it('the Set aside step says what pays the buffer back, and Moved does both', () => {
+  it('To move opens the Move sheet, which says what pays the buffer back, and Moved does both', () => {
     open(paid())
-    const panel = screen.getByRole('region', { name: 'Move £45.10 into the Amex pot' })
-    expect(panel).toHaveTextContent('£50.00 stays in Monzo Joint’s main balance. It pays the buffer back for the November bill. £30.00 is still owed, for the 1 still waiting.')
-    fireEvent.click(within(panel).getByRole('button', { name: 'See the moves step by step' }))
-    expect(steps(panel)).toEqual(['Out of Going out£50.00', 'Out of Groceries£45.10', 'Into Amex£45.10Only December’s'])
-    fireEvent.click(within(panel).getByRole('button', { name: 'Moved £95.10' }))
+    expect(screen.getByRole('region', { name: 'To move' })).toHaveTextContent('£45.10 is sorted and not in the Amex pot yet · whenever suits')
+    fireEvent.click(screen.getByRole('button', { name: 'Move it' }))
+    const dialog = screen.getByRole('dialog', { name: 'Move to the Amex pot' })
+    expect(within(dialog).getByText('£50.00 stays in Monzo Joint’s main balance').closest('p')).toHaveTextContent('It pays the buffer back for the November bill. £30.00 is still owed, for the 1 still waiting.')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Moved £95.10' }))
     expect(message()).toHaveTextContent('Moved £45.10 to the Amex pot and £50.00 back to the buffer. Undo')
     expect(frontsOwed(latest, '2026-12-20')[0]).toMatchObject({ owedPence: 3000, toMove: [] })
     expect(decodeBudgetDocument(latest)).not.toBeNull()
@@ -81,9 +80,8 @@ describe('paying the buffer back (W11)', () => {
 
   it('the Move sheet splits what it covers, and can pay the buffer back alone', () => {
     open(paid())
-    fireEvent.click(screen.getByRole('button', { name: 'Not all of it' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move it' }))
     const dialog = screen.getByRole('dialog', { name: 'Move to the Amex pot' })
-    expect(within(dialog).getByText('£50.00 stays in Monzo Joint’s main balance').closest('p')).toHaveTextContent('It pays the buffer back for the November bill. £30.00 is still owed, for the 1 still waiting.')
     expect(within(dialog).getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual(['Monzo Joint', 'Pays the buffer back · November bill', 'Into the Amex pot · December bill'])
     expect(within(dialog).getByRole('button', { name: 'Moved £95.10' })).toBeEnabled()
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /SAINSBURYS/ }))
@@ -91,16 +89,12 @@ describe('paying the buffer back (W11)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Moved £50.00' }))
     expect(message()).toHaveTextContent('Moved £50.00 back to the buffer. Undo')
     expect(latest.card!.moves!.at(-1)!.transactions.map(row => row.transactionId)).toEqual(['zara'])
-    // Only December's left: no pay-back line.
-    const panel = screen.getByRole('region', { name: 'Move £45.10 into the Amex pot' })
-    expect(panel).not.toHaveTextContent('buffer')
+    // Only December's left in To move.
+    expect(screen.getByRole('region', { name: 'To move' })).toHaveTextContent('£45.10 is sorted')
   })
 
-  it('with only pay-backs to move, the step is named for them; a source pot gets Into <pot>', () => {
+  it('with only pay-backs left, Sort has nothing to move: paying the buffer back is the bill’s (until PR 6 retires it)', () => {
     open(recordMove(paid(setFrontSource(household(), NOV, pot('buffer-pot'))), 'amex', ['sainsburys'], at('2026-12-19'), 'm2'))
-    const panel = screen.getByRole('region', { name: 'Pay Buffer back · £50.00' })
-    expect(panel).toHaveTextContent('£50.00 goes into Buffer. It pays Buffer back for the November bill.')
-    fireEvent.click(within(panel).getByRole('button', { name: 'See the moves step by step' }))
-    expect(steps(panel)).toEqual(['Out of Going out£50.00', 'Into Buffer£50.00'])
+    expect(screen.queryByRole('region', { name: 'To move' })).not.toBeInTheDocument()
   })
 })

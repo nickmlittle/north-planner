@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, setUpToDate, type CardTransaction } from './cardTracker'
-import { checkRuleSorts, markWaiting, sortTransaction } from './cardSorting'
-import { nextStep, reviewFlow } from './reviewFlow'
+import { checkRuleSorts, lastTimeSort, markWaiting, sameAsLastTime, sortTransaction } from './cardSorting'
+import { cancelOut } from './cardRefunds'
+import { reviewFlow, sortFlow } from './reviewFlow'
 import { recordMove } from './setAside'
 
 const pot = (potId: string) => ({ kind: 'pot' as const, potId })
@@ -43,7 +44,7 @@ describe('reviewFlow', () => {
     expect(reviewFlow(document, TODAY)!.bringIn.importedToday).toBe(true)
   })
 
-  it('splits refunds from Sort, and locks Set aside while rule sorts are unchecked (G4)', () => {
+  it('splits refunds from Sort, and never locks Set aside behind unchecked placements (C2)', () => {
     const document = setUpToDate(household(), 'amex', new Date('2026-11-29T12:00:00'))
     document.card!.transactions = [
       tx('tesco', '2026-11-27', 6717, ruleSorted(6717)),
@@ -58,10 +59,11 @@ describe('reviewFlow', () => {
     expect(flow.sort.toCheck.map(row => row.id)).toEqual(['tesco'])
     expect(flow.sort.toSort.map(row => row.id)).toEqual(['theatre'])
     expect(flow.landing).toBe('refunds')
-    expect(flow.steps.map(step => step.state)).toEqual(['done', 'todo', 'todo', 'done', 'locked', 'todo'])
+    expect(flow.steps.map(step => step.state)).toEqual(['done', 'todo', 'todo', 'done', 'todo', 'todo'])
+    // Placements already count, so what they put in pots is to move before anyone confirms them.
+    expect(flow.setAside!.rows.map(row => row.transaction.id)).toContain('tesco')
     const checked = checkRuleSorts(document, ['tesco', 'hudson'], new Date('2026-11-29T18:00:00Z'))
     flow = reviewFlow(checked, TODAY)!
-    expect(flow.setAside!.locked).toBe(false)
     expect(flow.steps.find(step => step.id === 'set-aside')!.state).toBe('todo')
   })
 
@@ -76,10 +78,6 @@ describe('reviewFlow', () => {
     expect(flow.steps.find(step => step.id === 'waiting')!.state).toBe('left')
     // Sorted but not moved: Set aside is next, not Waiting.
     expect(flow.landing).toBe('set-aside')
-    expect(nextStep(flow, 'sort')).toBe('waiting')
-    // Steps with nothing to do are skipped (G1).
-    expect(nextStep(flow, 'bring-in')).toBe('waiting')
-    expect(nextStep(flow, 'check-pot')).toBe('done')
     document = recordMove(document, 'amex', ['boots'], new Date('2026-11-29T13:00:00Z'), 'm1')
     flow = reviewFlow(document, TODAY)!
     expect(flow.landing).toBe('check-pot')
@@ -99,5 +97,77 @@ describe('reviewFlow', () => {
     expect(decodeBudgetDocument(JSON.parse(JSON.stringify(document)))).toBeNull()
     document.card!.upToDate = { amex: 'soon' }
     expect(decodeBudgetDocument(JSON.parse(JSON.stringify(document)))).toBeNull()
+  })
+})
+
+describe('sortFlow (sections plan §1.3)', () => {
+  const placedDocument = () => {
+    const document = setUpToDate(household(), 'amex', new Date('2026-11-29T12:00:00'))
+    document.card!.rules = [{ id: 'r', contains: 'TESCO', destination: pot('groceries'), createdAt: '2026-11-01T00:00:00Z' }]
+    document.card!.transactions = [
+      tx('tesco', '2026-11-27', 6717, ruleSorted(6717)),
+      tx('buy', '2026-11-12', 5625, { sort: { lines: [{ amountPence: 5625, destination: pot('groceries') }], by: 'person', at: 'x' } }),
+      tx('hudson', '2026-11-28', -5625, { refundOf: { transactionId: 'buy' }, sort: { lines: [{ amountPence: -5625, destination: pot('groceries') }], by: 'rule', at: 'x' } }),
+      tx('pret', '2026-11-26', 640, { sort: lastTimeSort(pot('groceries'), 640, 'x') }),
+      tx('theatre', '2026-11-26', 10900),
+      tx('asos', '2026-11-27', -3998),
+    ]
+    return document
+  }
+
+  it('puts every automatic placement in Placed for you, with why: a rule, same as last time, an exact refund match', () => {
+    const flow = sortFlow(placedDocument(), TODAY)!
+    expect(flow.placed.map(row => [row.transaction.id, row.why.kind])).toEqual([['hudson', 'exact'], ['tesco', 'rule'], ['pret', 'last-time']])
+    expect(flow.placed[0]!.purchase?.id).toBe('buy')
+    expect(flow.placed[1]!.why).toEqual({ kind: 'rule', contains: 'TESCO' })
+    // Unmatched refunds sit in To sort with the purchases.
+    expect(flow.toSort.map(row => row.id)).toEqual(['asos', 'theatre'])
+    expect(flow.opens).toBe('placed')
+    expect(flow.allSorted).toBe(false)
+  })
+
+  it('opens on To sort once Looks right confirms Placed for you, and Questions and To move never block', () => {
+    let document = checkRuleSorts(placedDocument(), ['tesco', 'hudson', 'pret'], new Date('2026-11-29T18:00:00Z'))
+    document = markWaiting(document, 'theatre', { kind: 'person', personId: 'ada' }, undefined, new Date('2026-11-29T18:00:00Z'))
+    let flow = sortFlow(document, TODAY)!
+    expect(flow.placed).toEqual([])
+    expect(flow.opens).toBe('to-sort')
+    expect(flow.questions.map(group => group.rows.map(row => row.id))).toEqual([['theatre']])
+    expect(flow.toMovePence).toBeGreaterThan(0)
+    document = sortTransaction(document, 'asos', [{ amountPence: -3998, destination: pot('groceries') }], new Date('2026-11-29T18:00:00Z'))
+    flow = sortFlow(document, TODAY)!
+    // A question and money to move are left, and it's still all sorted.
+    expect(flow.allSorted).toBe(true)
+    expect(flow.questions).toHaveLength(1)
+  })
+
+  it('lists a refund that cancels its purchase out in Placed for you until it is confirmed', () => {
+    const document = setUpToDate(household(), 'amex', new Date('2026-11-29T12:00:00'))
+    document.card!.transactions = [tx('coat', '2026-11-26', 4000), tx('coatback', '2026-11-27', -4000, { merchant: 'COAT', refundOf: { transactionId: 'coat' } })]
+    document.card!.transactions[0]!.merchant = 'COAT'
+    let flow = sortFlow(document, TODAY)!
+    expect(flow.placed.map(row => [row.transaction.id, row.why.kind, row.purchase?.id])).toEqual([['coatback', 'cancels', 'coat']])
+    flow = sortFlow(cancelOut(document, 'coatback', 'coat', new Date('2026-11-29T18:00:00Z')), TODAY)!
+    expect(flow.placed).toEqual([])
+  })
+})
+
+describe('sameAsLastTime (C6)', () => {
+  it('places a purchase where the merchant last went, never in the Amex pot or a pot that has gone', () => {
+    const document = household()
+    document.budget.pots.push({ id: 'treats', name: 'Treats', accountId: 'joint' })
+    document.card!.transactions = [
+      tx('pret-1', '2026-11-01', 500, { merchant: 'PRET', sort: { lines: [{ amountPence: 500, destination: pot('groceries') }], by: 'person', at: 'x' } }),
+      tx('pret-2', '2026-11-10', 450, { merchant: 'PRET', sort: { lines: [{ amountPence: 450, destination: pot('treats') }], by: 'person', at: 'x' } }),
+    ]
+    const next = tx('pret-3', '2026-11-20', 600, { merchant: 'PRET' })
+    expect(sameAsLastTime(document, next)).toEqual(pot('treats'))
+    expect(sameAsLastTime(document, { ...next, kind: 'refund' })).toBeUndefined()
+    // Only the same cardholder's last purchase counts.
+    expect(sameAsLastTime(document, { ...next, personId: 'ben' })).toBeUndefined()
+    document.budget.pots = document.budget.pots.filter(row => row.id !== 'treats')
+    expect(sameAsLastTime(document, next)).toBeUndefined()
+    document.card!.transactions[1]!.sort!.lines[0]!.destination = pot('amex-pot')
+    expect(sameAsLastTime(document, next)).toBeUndefined()
   })
 })

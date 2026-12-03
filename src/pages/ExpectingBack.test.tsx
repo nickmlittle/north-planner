@@ -7,6 +7,7 @@ import { emptyCardTracker, type CardTransaction, type SplitLine } from '../domai
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { MonthPage } from './MonthPage'
 import { MoveToPotSheet } from './MoveToPotSheet'
+import type { SortSection } from '../domain/reviewFlow'
 import { Spending } from './Spending'
 import { SplitEditor } from './SplitEditor'
 
@@ -43,9 +44,9 @@ function household(held = true): BudgetDocument {
   return document
 }
 
-function SpendingHarness({ initial, onChange = () => {}, view = 'sort', step = 'refunds' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; view?: 'sort' | 'transactions'; step?: 'refunds' | 'set-aside' }) {
+function SpendingHarness({ initial, onChange = () => {}, view = 'sort', step = 'placed' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; view?: 'sort' | 'transactions'; step?: SortSection }) {
   const [document, setDocument] = useState(initial)
-  return <Spending reviewStep={step} document={document} view={view} onSelectView={() => {}} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today={TODAY} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
+  return <Spending sortSection={step} document={document} view={view} onSelectView={() => {}} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today={TODAY} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
 function MonthHarness({ initial, potId }: { initial: BudgetDocument; potId: string }) {
@@ -106,9 +107,9 @@ it('lists what is expecting back on Spending, and Not coming back turns it into 
 })
 
 it('keeps held money out of the set-aside moves, and says it stays in the pot', () => {
-  render(<SpendingHarness step="set-aside" initial={household()}/>)
+  render(<SpendingHarness step="move" initial={household()}/>)
   // £69.00 kept + £27.40 pizza: the £79.00 held stays in Ada's Spending.
-  expect(screen.getByRole('heading', { name: 'Move £96.40 into the Amex pot' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'To move' })).toHaveTextContent('£96.40 is sorted and not in the Amex pot yet')
   cleanup()
   render(<MoveToPotSheet document={household()} setDocument={() => {}} cardId="amex" onClose={() => {}} onMoved={() => {}} now={() => new Date('2026-12-01T10:00:00Z')}/>)
   expect(screen.getByText('ASOS: £79.00 expecting back stays in Spending · Ada until the refund or the bill is paid.')).toBeInTheDocument()
@@ -138,10 +139,8 @@ it('links a refund to its order from To sort: That’s everything back settles i
   let saved: BudgetDocument | undefined
   const document = household()
   document.card!.transactions.push(tx('refund', '2026-11-30', 'ASOS', -7505))
-  render(<SpendingHarness initial={document} onChange={next => { saved = next }}/>)
-  const row = screen.getByRole('button', { name: 'Sort it: ASOS −£75.05' })
-  expect(row.closest('li')).toHaveTextContent('Link to an order? ASOS £148.00 · Thu 26 Nov')
-  fireEvent.click(row)
+  render(<SpendingHarness step="to-sort" initial={document} onChange={next => { saved = next }}/>)
+  fireEvent.click(within(screen.getByRole('list', { name: 'To sort' })).getByRole('button', { name: /^ASOS, −£75.05/ }))
   const dialog = screen.getByRole('dialog')
   expect(within(dialog).getByRole('heading', { name: 'Is this a return?' })).toBeInTheDocument()
   expect(within(dialog).queryByText(/^Matches/)).not.toBeInTheDocument()

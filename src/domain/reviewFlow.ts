@@ -1,8 +1,8 @@
 import type { BudgetDocument } from './budgetDocument'
 import { amexPotKnown } from './billSum'
 import { cancelMatch } from './cardRefunds'
-import { lastImport, transactionsToSort, uncheckedRuleSorts, waitingRows } from './cardSorting'
-import { cardTracker, daysBetween, localDate, type CardAccount, type CardTransaction, type ImportRecord } from './cardTracker'
+import { byNewest, lastImport, transactionsToSort, transactionsWaiting, uncheckedRuleSorts, waitingRows, type WaitingGroup } from './cardSorting'
+import { cardTracker, daysBetween, localDate, type CardAccount, type CardTracker, type CardTransaction, type ImportRecord } from './cardTracker'
 import { BRING_IN_AFTER_DAYS } from './monthStages'
 import { toMove, type ToMoveRow } from './setAside'
 import { setAsideCheck } from './setAsideCheck'
@@ -15,11 +15,8 @@ import { setAsideCheck } from './setAsideCheck'
 
 export type ReviewStepId = 'bring-in' | 'refunds' | 'sort' | 'waiting' | 'set-aside' | 'check-pot'
 
-/**
- * done ✓; todo, work to do; left, Waiting with rows still in it once the steps before it are done (amber); locked, Set
- * aside while North's rule sorts are unchecked (G4).
- */
-export type ReviewStepState = 'done' | 'todo' | 'left' | 'locked'
+/** done ✓; todo, work to do; left, Waiting with rows still in it once the steps before it are done (amber). */
+export type ReviewStepState = 'done' | 'todo' | 'left'
 
 export type ReviewFlow = {
   card: CardAccount
@@ -48,8 +45,8 @@ export type ReviewFlow = {
   /** Rule sorts still to check (refunds aside); and purchases still to sort. */
   sort: { toCheck: CardTransaction[]; toSort: CardTransaction[] }
   waiting: CardTransaction[]
-  /** Null when the card doesn't set money aside in a pot. */
-  setAside: { locked: boolean; rows: ToMoveRow[] } | null
+  /** Null when the card doesn't set money aside in a pot. Nothing locks it (C2): placements already count. */
+  setAside: { rows: ToMoveRow[] } | null
   /** The Amex pot was checked after the last move, and it matched. Null without a set-aside pot. */
   checkPot: { done: boolean } | null
 }
@@ -61,7 +58,6 @@ export const reviewCard = (document: Pick<BudgetDocument, 'card'>): CardAccount 
 }
 
 export const REVIEW_ORDER: readonly ReviewStepId[] = ['bring-in', 'refunds', 'sort', 'waiting', 'set-aside', 'check-pot']
-export const REVIEW_STEP_NAMES: Record<ReviewStepId, string> = { 'bring-in': 'Bring in', refunds: 'Refunds', sort: 'Sort', waiting: 'Waiting', 'set-aside': 'Set aside', 'check-pot': 'Check the pot' }
 
 export function reviewFlow(document: Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>, today: string = localDate()): ReviewFlow | null {
   const tracker = cardTracker(document)
@@ -82,7 +78,7 @@ export function reviewFlow(document: Pick<BudgetDocument, 'budget' | 'card' | 'h
   const refunds = { toCheck: unchecked.filter(row => row.kind === 'refund'), toCancel, toSort: refundsToSort.filter(row => !toCancel.some(pair => pair.refund.id === row.id)) }
   const sort = { toCheck: unchecked.filter(row => row.kind !== 'refund'), toSort: unsorted.filter(row => row.kind !== 'refund') }
   const waiting = waitingRows(document).filter(onCard)
-  const setAside = card.setAside ? { locked: unchecked.length > 0, rows: toMove(document, card.id, undefined, today) } : null
+  const setAside = card.setAside ? { rows: toMove(document, card.id, undefined, today) } : null
   const check = card.setAside ? setAsideCheck(document, card.id, today) : null
   const checkPot = check ? { done: amexPotKnown(document, card.id, today) === 'checked' } : null
 
@@ -91,18 +87,61 @@ export function reviewFlow(document: Pick<BudgetDocument, 'budget' | 'card' | 'h
     refunds: !refunds.toCheck.length && !refunds.toCancel.length && !refunds.toSort.length,
     sort: !sort.toCheck.length && !sort.toSort.length,
     waiting: !waiting.length,
-    'set-aside': !!setAside && !setAside.locked && !setAside.rows.length,
+    'set-aside': !!setAside && !setAside.rows.length,
     'check-pot': !!checkPot?.done,
   }
   const before = done['bring-in'] && done.refunds && done.sort
   const ids = REVIEW_ORDER.filter(id => id !== 'set-aside' && id !== 'check-pot' || !!checkPot)
-  const steps = ids.map(id => ({ id, state: (done[id] ? 'done' : id === 'waiting' && before ? 'left' : id === 'set-aside' && setAside?.locked ? 'locked' : 'todo') as ReviewStepState }))
+  const steps = ids.map(id => ({ id, state: (done[id] ? 'done' : id === 'waiting' && before ? 'left' : 'todo') as ReviewStepState }))
   const landing = ids.find(id => id !== 'waiting' && !done[id]) ?? 'done'
   return { card, steps, landing, bringIn: { ...last ? { last } : {}, importedToday, upToDateToday, fresh, ...through ? { through } : {} }, refunds, sort, waiting, setAside, checkPot }
 }
 
-/** The next step after this one that isn't done (steps with nothing to do are skipped, G1); `done` after the last. */
-export function nextStep(flow: Pick<ReviewFlow, 'steps'>, id: ReviewStepId): ReviewStepId | 'done' {
-  const at = flow.steps.findIndex(step => step.id === id)
-  return flow.steps.slice(at + 1).find(step => step.state !== 'done')?.id ?? 'done'
+// ——— Sort (sections plan §1.3) ———
+
+/** Why North placed a row: a rule, the merchant's last pot, an exact refund match, or a refund that cancels its purchase. */
+export type PlacedWhy = { kind: 'rule'; contains: string } | { kind: 'last-time' } | { kind: 'exact' } | { kind: 'cancels' }
+export type Placed = { transaction: CardTransaction; why: PlacedWhy; purchase?: CardTransaction }
+export type SortSection = 'placed' | 'to-sort' | 'questions' | 'move'
+
+export type SortFlow = {
+  card: CardAccount
+  /** Rows brought in today, when a file was. */
+  added?: number
+  /** Every automatic placement nobody has looked at (C6). They already count: Looks right is a review, not a lock. */
+  placed: Placed[]
+  /** The rows that need a person, newest first. Unmatched refunds sit here too. */
+  toSort: CardTransaction[]
+  /** One line per person, then To discuss. They never block. */
+  questions: WaitingGroup[]
+  /** Sorted and not in the Amex pot yet: a figure, not a step (C4). Null without an Amex pot. */
+  toMovePence: number | null
+  allSorted: boolean
+  /** Where the flow opens: Placed for you while there's any, then To sort. */
+  opens: 'placed' | 'to-sort'
+}
+
+export function placedWhy(tracker: Pick<CardTracker, 'rules'>, row: CardTransaction): PlacedWhy {
+  const rule = row.sort?.ruleId ? tracker.rules.find(item => item.id === row.sort!.ruleId) : undefined
+  if (rule) return { kind: 'rule', contains: rule.contains }
+  return row.refundOf ? { kind: 'exact' } : { kind: 'last-time' }
+}
+
+export function sortFlow(document: Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>, today: string = localDate()): SortFlow | null {
+  const flow = reviewFlow(document, today)
+  if (!flow) return null
+  const tracker = cardTracker(document)
+  const order = new Map(tracker.transactions.map((row, index) => [row.id, index]))
+  const checks = [...flow.refunds.toCheck, ...flow.sort.toCheck].sort((a, b) => byNewest(a, b, order))
+  const placed: Placed[] = [
+    ...checks.map(transaction => { const purchase = transaction.refundOf ? tracker.transactions.find(row => row.id === transaction.refundOf!.transactionId) : undefined; return { transaction, why: placedWhy(tracker, transaction), ...purchase ? { purchase } : {} } }),
+    ...flow.refunds.toCancel.map(pair => ({ transaction: pair.refund, why: { kind: 'cancels' } as const, purchase: pair.purchase })),
+  ]
+  const toSort = [...flow.sort.toSort, ...flow.refunds.toSort].sort((a, b) => byNewest(a, b, order))
+  const questions = transactionsWaiting(document).filter(group => group.rows.some(row => row.cardId === flow.card.id))
+  const toMovePence = flow.setAside ? flow.setAside.rows.filter(row => !row.front).reduce((sum, row) => sum + row.pence, 0) : null
+  return {
+    card: flow.card, ...flow.bringIn.importedToday && flow.bringIn.last ? { added: flow.bringIn.last.added } : {},
+    placed, toSort, questions, toMovePence, allSorted: !placed.length && !toSort.length, opens: placed.length ? 'placed' : 'to-sort',
+  }
 }

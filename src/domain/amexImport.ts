@@ -3,7 +3,7 @@ import {
   cardTracker, collapseWhitespace, localDate, MAX_IMPORTS, merchantKey, normaliseDescription, normaliseSuffix, parsePence, penceFromAmount, personForSuffix, statementFor, statementKey, validIsoDate,
   type AmexSummary, type CardTransaction, type ImportRecord, type TransactionKind,
 } from './cardTracker'
-import { matchRule, ruleSort } from './cardSorting'
+import { lastTimeSort, matchRule, ruleSort, sameAsLastTime } from './cardSorting'
 import { matchRefundOnImport } from './cardRefunds'
 import { excelSerialDate, readXlsx, XlsxError, type XlsxCell, type XlsxSheets } from './xlsx'
 
@@ -159,7 +159,10 @@ export function importAmexExport(document: BudgetDocument, cardId: string, parse
       ...(personId ? { personId } : {}), ...(row.category ? { amexCategory: row.category } : {}),
     }
     const rule = kind === 'payment' ? undefined : matchRule(tracker.rules, transaction)
+    // No rule: the merchant's last pot, judged against what was here before this file.
+    const lastTime = rule ? undefined : sameAsLastTime(document, transaction)
     if (rule) transaction.sort = ruleSort(rule, transaction.amountPence, at)
+    else if (lastTime) transaction.sort = lastTimeSort(lastTime, transaction.amountPence, at)
     added.push(transaction)
   }
   // Refunds first try a refund match (§6.4), against everything including this file's purchases
@@ -219,6 +222,8 @@ export function addManualTransaction(document: BudgetDocument, entry: ManualEntr
     ...(personId ? { personId } : {}),
   }
   const rule = matchRule(tracker.rules, transaction)
+  const lastTime = rule ? undefined : sameAsLastTime(document, transaction)
   if (rule) transaction.sort = ruleSort(rule, transaction.amountPence, at)
+  else if (lastTime) transaction.sort = lastTimeSort(lastTime, transaction.amountPence, at)
   return { ...document, card: { ...tracker, transactions: [...tracker.transactions, transaction] } }
 }

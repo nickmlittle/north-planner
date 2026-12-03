@@ -137,7 +137,8 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
       ? <Suspense fallback={loading()}><Home document={document} setDocument={setDocument} month={navigation.month} onOpen={openFromHome}/></Suspense>
       : view === 'plan' ? budgetPage('plan')
       : monthContent ? budgetPage('month')
-      : <Suspense fallback={loading()}><Spending document={document} setDocument={setDocument} view={flow === 'sort' ? 'sort' : spendingSection(navigation)} onSelectView={openSpendingTab} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })} onOpenMonth={(pot, month) => openPot(pot, month)} transactionId={navigation.transaction} statementKey={navigation.statement} onOpenStatement={openStatement}/></Suspense>}
+      : <Suspense fallback={loading()}><Spending document={document} setDocument={setDocument} view={flow === 'sort' ? 'sort' : spendingSection(navigation)} onSelectView={openSpendingTab} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })} onOpenMonth={(pot, month) => openPot(pot, month)} transactionId={navigation.transaction} statementKey={navigation.statement} onOpenStatement={openStatement}
+        onDone={() => window.history.length > 1 ? window.history.back() : navigateTo({ view: 'spending' })}/></Suspense>}
     {setupComplete && <CommandPalette document={document} month={navigation.month} today={today}/>}
   </AppLayout>
 }

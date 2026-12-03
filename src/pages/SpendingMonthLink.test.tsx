@@ -9,6 +9,7 @@ import type { SpendingTab as SpendingSection } from './Spending'
 import { FreshnessLine } from './Freshness'
 import { freshness } from './spendingFormat'
 import { MonthPage } from './MonthPage'
+import type { SortSection } from '../domain/reviewFlow'
 import { Spending } from './Spending'
 import { PotDetail } from './SpendingMonth'
 
@@ -43,10 +44,10 @@ function household(): BudgetDocument {
   return document
 }
 
-function SpendingHarness({ initial = household(), view = 'transactions', onOpenMonth = () => {}, transactionId = null, step = 'sort' }: { initial?: BudgetDocument; view?: SpendingSection; step?: 'sort' | 'waiting'; onOpenMonth?: (potId: string | null, month: string) => void; transactionId?: string | null }) {
+function SpendingHarness({ initial = household(), view = 'transactions', onOpenMonth = () => {}, transactionId = null, step = 'to-sort' }: { initial?: BudgetDocument; view?: SpendingSection; step?: SortSection; onOpenMonth?: (potId: string | null, month: string) => void; transactionId?: string | null }) {
   const [document, setDocument] = useState(initial)
   const [section, setSection] = useState<SpendingSection>(view)
-  return <Spending reviewStep={step} document={document} setDocument={setDocument} view={section} onSelectView={setSection} onOpenCardSettings={() => {}} onOpenMonth={onOpenMonth} transactionId={transactionId} today={TODAY}/>
+  return <Spending sortSection={step} document={document} setDocument={setDocument} view={section} onSelectView={setSection} onOpenCardSettings={() => {}} onOpenMonth={onOpenMonth} transactionId={transactionId} today={TODAY}/>
 }
 
 describe('the freshness line (F2)', () => {
@@ -321,20 +322,11 @@ describe('Needs a look (F3)', () => {
     expect(screen.queryByRole('region', { name: 'Needs a look' })).toBeNull()
   })
 
-  it('shows November so far in Spending’s header, opening the pot, or Month for pots that share a name', () => {
-    const onOpenMonth = vi.fn()
-    render(<SpendingHarness initial={lookHousehold()} view="sort" onOpenMonth={onOpenMonth}/>)
-    const chips = within(screen.getByRole('list', { name: 'November so far' })).getAllByRole('button')
-    expect(chips.map(chip => chip.textContent)).toEqual(['Treats · 2 over', 'Holidays £120 ahead', 'Groceries £102 ahead'])
-    expect(chips[0]).toHaveClass('is-critical')
-    fireEvent.click(chips[2]!)
-    expect(onOpenMonth).toHaveBeenLastCalledWith('groceries', '2026-11')
-    fireEvent.click(chips[0]!)
-    expect(onOpenMonth).toHaveBeenLastCalledWith(null, '2026-11')
-  })
-
-  it('has no so-far chips when nothing needs a look', () => {
-    render(<SpendingHarness view="sort"/>)
+  it('has no "so far" chips on Spending: Sort and Spending › Amex leave pace to the pots (sections plan §1.3)', () => {
+    render(<SpendingHarness initial={lookHousehold()} view="sort"/>)
+    expect(screen.queryByRole('list', { name: 'November so far' })).toBeNull()
+    cleanup()
+    render(<SpendingHarness initial={lookHousehold()} view="transactions"/>)
     expect(screen.queryByRole('list', { name: 'November so far' })).toBeNull()
   })
 })
@@ -382,12 +374,10 @@ describe('Pace where you sort (F5)', () => {
     const document = tipping()
     const mark = { on: { kind: 'discuss' as const }, note: 'Ours?', at: '2026-11-14T09:00:00Z' }
     document.card!.transactions.find(row => row.id === 'big')!.waiting = mark
-    render(<SpendingHarness initial={document} view="sort" step="waiting"/>)
-    fireEvent.click(within(screen.getByRole('region', { name: 'To discuss' })).getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
+    render(<SpendingHarness initial={document} view="transactions"/>)
+    fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Place in Groceries · Joint' }))
-    expect(screen.queryByRole('region', { name: 'To discuss' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(within(screen.getByRole('region', { name: 'To discuss' })).getByRole('button', { name: /^TESCO STORES, £60\.00.*“Ours\?”/ })).toBeInTheDocument()
     expect(screen.getByText('TESCO STORES is back in Waiting.')).toBeInTheDocument()
   })
 
