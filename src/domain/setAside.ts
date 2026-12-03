@@ -170,6 +170,31 @@ export const partKey = (transactionId: string, destination: BudgetDestination) =
 /** A row's parts that need a move of their own: its lines from pots or accounts other than the set-aside pot. */
 export const movingLines = (row: Pick<ToMoveRow, 'lines'>, setAsidePotId: string | undefined) => row.lines.filter(line => !(line.destination.kind === 'pot' && line.destination.potId === setAsidePotId))
 
+/** One source pot's move into the Amex pot (sections plan §1.3, C4): its total, the rows it covers, and whether it's a bank transfer. */
+export type PotMove = { key: string; destination: BudgetDestination; pence: number; items: Array<{ transaction: CardTransaction; pence: number }>; transfer: boolean }
+
+/**
+ * The move sheet's lines: one per pot or account the money comes from (refunds go back to theirs). Pots in the Amex
+ * pot's own account come first (a move between pots); others are a bank transfer. Biggest first, money back last.
+ * Rows paying the buffer back (W11) aren't pots' moves: they're left out.
+ */
+export function movesByPot(document: Pick<BudgetDocument, 'budget'>, rows: readonly ToMoveRow[], setAsidePotId: string): PotMove[] {
+  const accountOf = (destination: BudgetDestination) => destination.kind === 'account' ? destination.accountId : document.budget.pots.find(pot => pot.id === destination.potId)?.accountId
+  const home = document.budget.pots.find(pot => pot.id === setAsidePotId)?.accountId
+  const moves = new Map<string, PotMove>()
+  for (const row of rows) if (!row.front) for (const line of movingLines(row, setAsidePotId)) {
+    const key = destinationKey(line.destination)
+    const move = moves.get(key) ?? { key, destination: line.destination, pence: 0, items: [], transfer: accountOf(line.destination) !== home }
+    move.pence += line.amountPence
+    const item = move.items.find(entry => entry.transaction.id === row.transaction.id)
+    if (item) item.pence += line.amountPence
+    else move.items.push({ transaction: row.transaction, pence: line.amountPence })
+    moves.set(key, move)
+  }
+  return [...moves.values()].filter(move => move.pence !== 0)
+    .sort((a, b) => Number(a.pence < 0) - Number(b.pence < 0) || Number(a.transfer) - Number(b.transfer) || Math.abs(b.pence) - Math.abs(a.pence))
+}
+
 /**
  * Only the lines from ticked pots (audit 8 F4): a split row moves the part whose pots were ticked and keeps the rest for
  * next time. `skip` holds the destination keys left unticked (the Set aside step ticks per pot), or `partKey`s for one

@@ -161,10 +161,9 @@ describe('balances after paying back', () => {
 
 describe('Home', () => {
   const tasks = (document: BudgetDocument) => householdState(document, '2026-12-20', 'both', { nameDestination: () => 'Pot' }).tasks
-  it('the move into the Amex pot leaves the pay-back out, and Pay the buffer back is its own task', () => {
+  it('Pay the buffer back is its own task; the open bill’s move is never one (C4)', () => {
     const rows = tasks(sortZara(paid())).filter(row => row.kind === 'review' || row.kind === 'pay-back')
     expect(rows.map(row => [row.title, row.meta])).toEqual([
-      ['Move £45.10 into the Amex pot', '1 transaction sorted since the last move'],
       ['Pay the buffer back', '£50.00 · for the November bill'],
     ])
   })

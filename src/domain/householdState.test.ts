@@ -253,27 +253,25 @@ describe('§3 worked examples', () => {
 const formatPounds = (pence: number) => `£${(pence / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 describe('each task (§2.3): available, due and owner', () => {
-  it('review: by its landing step, Either of you, undated unless a closed bill is due within 7 days', () => {
+  it('review: what Sort has to check or sort, Either of you; the move only for a closed bill, joining 7 days before it’s due', () => {
     let doc = quiet()
     doc.card!.transactions.push(tx('2026-12-10', 'ASOS', 3000, 'ada', undefined, { kind: 'refund', amountPence: -3000 }))
     expect(task(state(doc, '2026-12-10'), 'review')).toMatchObject({ title: 'Check 1 refund', meta: '1 to sort', owner: { kind: 'either' }, action: 'Review' })
     doc = quiet()
     doc.card!.transactions.push(tx('2026-12-09', 'TESCO', 2000, 'ada'), tx('2026-12-09', 'LIDL', 1500, 'ben'))
     expect(task(state(doc, '2026-12-10'), 'review')).toMatchObject({ title: 'Review 2 Amex transactions', meta: '2 to sort' })
+    // The open bill's To move is never a task (C4): it's a figure in Sort.
     doc = quiet()
     doc.card!.transactions.push(tx('2026-12-09', 'TESCO', 2000, 'ada', 'groceries'))
-    const move = task(state(doc, '2026-12-10'), 'review')
-    expect(move).toMatchObject({ title: 'Move £20.00 into the Amex pot', action: 'Move it', meta: '1 transaction sorted since the last move' })
-    expect(move?.due).toBeUndefined()
-    // A refund's money goes back out.
+    expect(task(state(doc, '2026-12-10'), 'review')).toBeUndefined()
+    // A closed bill's To move is, dated by the bill's due date: it joins the status 7 days before (C4).
     doc = quiet()
-    doc.card!.transactions.push(tx('2026-12-09', 'TESCO', -2000, 'ada', 'groceries', { kind: 'refund' }))
-    expect(task(state(doc, '2026-12-10'), 'review')?.title).toBe('Move £20.00 back out of the Amex pot')
-    // Bring in going stale doesn't hide the move: Bring in is its own task.
-    doc = quiet()
-    doc.card!.transactions.push(tx('2026-12-09', 'TESCO', 2000, 'ada', 'groceries'))
-    expect(kinds(state(doc, '2026-12-12').tasks)).toEqual(expect.arrayContaining(['review', 'bring-in']))
-    expect(task(state(doc, '2026-12-12'), 'review')?.title).toBe('Move £20.00 into the Amex pot')
+    doc.card!.transactions.push(tx('2026-11-20', 'TESCO', 2000, 'ada', 'groceries'))
+    const early = state(doc, '2026-12-10')
+    const move = task(early, 'review')
+    expect(move).toMatchObject({ title: 'Move £20.00 into the Amex pot', action: 'Move it', meta: 'For the November bill · due Sat 19 Dec', due: '2026-12-19' })
+    expect(early.tasks.some(row => row.key === move!.key)).toBe(false)
+    expect(state(doc, '2026-12-12').tasks.find(row => row.key === move!.key)).toBeDefined()
     // Nothing to do beyond Bring in and Waiting: no review task.
     expect(task(state(quiet(), '2026-12-08'), 'review')).toBeUndefined()
   })

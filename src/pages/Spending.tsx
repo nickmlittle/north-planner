@@ -2,7 +2,7 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { FileSpreadsheet } from 'lucide-react'
 import { EmptyState, PageHeader, Section, StatusChip, Tabs, useMobilePresentation, useToast } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { cardTracker, closeDateFor, localDate, monthOf, type CardTransaction } from '../domain/cardTracker'
+import { cardTracker, closeDateFor, localDate, type CardTransaction } from '../domain/cardTracker'
 import { formatMonth } from '../formatting/month'
 import { clearWaiting, transactionsToSort } from '../domain/cardSorting'
 import { statementKeys, statementSummary } from '../domain/cardStatements'
@@ -20,9 +20,8 @@ import type { Tipped } from './sortPace'
 import { TransactionsTable } from './TransactionsTable'
 import { pounds, signedPounds, statementName, transactionLink, transactionMeta } from './spendingFormat'
 import './Spending.css'
-import { movedByTransaction, moveState, potPhrase, potTitle, undoMove, usesSetAside, type MoveState } from '../domain/setAside'
+import { movedByTransaction, moveState, potPhrase, undoMove, usesSetAside, type MoveState } from '../domain/setAside'
 import { MoveToPotSheet } from './MoveToPotSheet'
-import { CheckBalancesSheet } from './CheckBalancesSheet'
 import { heldOut, isHeld } from '../domain/expectingBack'
 import { useShortcut } from '../state/shortcuts'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
@@ -100,16 +99,12 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
   // Go through them (W9): a waiting group, one row at a time, in GoThroughSheet.
   const [going, setGoing] = useState<GoThrough | null>(null)
   const [message, setMessageText] = useState('')
-  const [undoId, setUndoId] = useState<string | null>(null)
   // After marking a row waiting (W7): the row, for Undo, which puts it back in To sort.
   const [undoWaiting, setUndoWaiting] = useState<{ id: string; description: string } | null>(null)
-  // After Check balances: the Amex pot, when its check has a gap, for Open Amex pot.
-  const [gapPot, setGapPot] = useState<string | null>(null)
   const [moving, setMoving] = useState(false)
-  const [checkingBalances, setCheckingBalances] = useState(false)
   // Home's task names the Sort section it lands on (history state northStep, sections plan §2.6).
   const [section] = useState<SortSection | undefined>(() => sortSection ?? stepSection(window.history.state?.northStep))
-  const setMessage = (text: string) => { setMessageText(text); setUndoId(null); setGapPot(null); setUndoWaiting(null) }
+  const setMessage = (text: string) => { setMessageText(text); setUndoWaiting(null) }
   // A placing that tips a pot into ahead or over gets a toast: Open the pot in Month, or Undo (link F5).
   const { show: showToast, toast } = useToast()
   // Mounted from the first tip on, so the page keeps one status line until then.
@@ -161,7 +156,13 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
     onSorted={sorted} onSplit={setSplitting} onMarked={marked} onGoThrough={group => setGoing(startGoThrough(group))} onMove={() => setMoving(true)} onDone={onDone} onMessage={setMessage} initialSection={section}/>
   const allPanel = <Section title="Transactions"><TransactionsTable document={document} onOpen={id => { setSorting(id); setPicking(false) }} onBringIn={() => setSheet('bring-in')} movedOf={movedOf} focusId={transactionId} onOpenMonth={onOpenMonth}/></Section>
 
-  const messageLine = <p className="budget-manage-message spending-message" role="status">{message}{undoId && <> <button type="button" className="text-button" onClick={() => { setDocument(current => undoMove(current, undoId)); setMessage('Move undone. Those transactions are back on the list to move.') }}>Undo</button> · <button type="button" className="text-button" onClick={() => setCheckingBalances(true)}>Check balances</button></>}{undoWaiting && <> <button type="button" className="text-button" onClick={() => { setDocument(current => clearWaiting(current, undoWaiting.id)); setMessage(`${undoWaiting.description} is back in To sort.`) }}>Undo</button></>}{gapPot && onOpenMonth && <> <button type="button" className="text-button" onClick={() => onOpenMonth(gapPot, monthOf(today))}>Open {potTitle(document.budget.pots.find(pot => pot.id === gapPot)?.name ?? 'Amex')}</button></>}</p>
+  const messageLine = <p className="budget-manage-message spending-message" role="status">{message}{undoWaiting && <> <button type="button" className="text-button" onClick={() => { setDocument(current => clearWaiting(current, undoWaiting.id)); setMessage(`${undoWaiting.description} is back in To sort.`) }}>Undo</button></>}</p>
+  // Moved (C4): the message and Undo in a toast. No check follows a move: the Amex pot is checked once, at Pay.
+  const moved = (text: string, id: string) => {
+    setMessage(text)
+    setTipShown(true)
+    showToast(text, [{ label: 'Undo', onClick: () => { setDocument(current => undoMove(current, id)); setMessage('Move undone. Those transactions are back to move.') } }])
+  }
 
   const options = <BudgetOptionsMenu label="More Spending options" options={[
     { label: 'Add a transaction (N)', onSelect: () => setSheet('manual') },
@@ -201,8 +202,7 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
     {splittingTransaction && <SplitEditor document={document} setDocument={setDocument} transaction={splittingTransaction} onClose={() => setSplitting(null)}
       onSaved={text => { setSplitting(null); setMessage(text) }}/>}
     {sheet === 'bring-in' && <BringInSheet document={document} setDocument={setDocument} onClose={() => setSheet(null)} onSort={() => { setSheet(null); onSelectView('sort') }}/>}
-    {moving && setAsideCard && <MoveToPotSheet document={document} setDocument={setDocument} cardId={setAsideCard.id} onClose={() => setMoving(false)} onMoved={(text, id) => { setMoving(false); setMessageText(text); setUndoId(id) }}/>}
-    {checkingBalances && <CheckBalancesSheet document={document} setDocument={setDocument} onClose={() => setCheckingBalances(false)} onSaved={(text, potId) => { setCheckingBalances(false); setMessage(text); setGapPot(potId ?? null) }}/>}
+    {moving && setAsideCard && <MoveToPotSheet document={document} setDocument={setDocument} cardId={setAsideCard.id} onClose={() => setMoving(false)} onMoved={(text, id) => { setMoving(false); moved(text, id) }}/>}
     {tipShown && toast}
     {sheet === 'manual' && <ManualEntrySheet document={document} setDocument={setDocument} onClose={() => setSheet(null)} onAdded={description => { setSheet(null); setMessage(`Added ${description}.`) }}/>}
   </div>

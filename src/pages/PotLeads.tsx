@@ -23,20 +23,28 @@ export function HeldLine({ pence }: { pence: number }) {
   return pence > 0 ? <p className="pot-lead-held">{pounds(pence)} expecting back<small> · held here until the refund or the bill is paid, not spent</small></p> : null
 }
 
+/**
+ * The pot's balance with the Amex's share named (sections plan §1.3, C4): the move is deferred, so the pot holds it until
+ * then. "£170.70 in Monzo · £22.50 of it the Amex's, to move". Nothing when nothing's to move.
+ */
+export function AmexShareLine({ document, potId, today, bank }: { document: BudgetDocument; potId: string; today: string; bank: string }) {
+  const balance = potBalance(document, potId, today)
+  if (balance.waitingPence <= 0) return null
+  return <p className="pot-amex-share">{balance.balancePence !== undefined ? <>{pounds(balance.balancePence)} in {bank} · {pounds(balance.waitingPence)} of it the Amex’s, to move</> : <>{pounds(balance.waitingPence)} here is the Amex’s, to move</>}</p>
+}
+
 /** Can we afford… from a pot page (PR 8): one row that opens the sheet with this pot chosen. */
 export function AffordRow({ onOpen }: { onOpen: () => void }) {
   return <p className="pot-afford"><button type="button" className="text-button" onClick={onOpen}>Can we afford…</button><small> an amount before you spend it</small></p>
 }
 
-/** A Funded only pot's lead (D3): what payday moved in and what went on the Amex, with the next move. No Left, no pace. */
+/** A Funded only pot's lead (D3): what payday moved in and what went on the Amex. The Amex's share is AmexShareLine's. No Left, no pace. */
 export function FundedLead({ document, potId, month, today, bank, onCheck }: { document: BudgetDocument; potId: string; month: string; today: string; bank: string; onCheck: () => void }) {
   const money = moneyIn(document, potId, month, today)
-  const balance = potBalance(document, potId, today)
   return <section className="pot-lead" aria-labelledby="pot-lead-label">
     <p className="pot-lead-label" id="pot-lead-label">{money.movedInPence !== undefined ? 'Moved in on payday' : 'To move in on payday'}</p>
     <p className="pot-lead-value">{pounds(money.movedInPence ?? money.plannedPence)}</p>
     <p className="pot-lead-status">{pounds(money.onCardPence)} on the Amex</p>
-    {balance.waitingPence !== 0 && <p className="pot-lead-pace">Next move to the Amex pot: {pounds(balance.waitingPence)}</p>}
     <HeldLine pence={heldInPot(cardTracker(document), potId, today)}/>
     <p className="pot-lead-bills">North only sees the Amex part of what’s spent. What’s in it now? <button type="button" className="text-button" onClick={onCheck}>Check {bank}</button></p>
   </section>
