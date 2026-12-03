@@ -1,0 +1,14 @@
+/* Your Amex questions (sections §1.3): one row, answered with buttons. */
+.answer-row{display:grid;grid-template-columns:1fr auto;gap:var(--space-1) var(--space-3);margin-bottom:var(--space-4)}
+.answer-row p{margin:0}
+.answer-merchant{font-size:var(--text-lg);font-weight:var(--weight-bold);overflow-wrap:break-word;min-width:0}
+.answer-amount{font-size:var(--text-lg);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums}
+.answer-meta,.answer-note{grid-column:1 / -1;color:var(--text-muted)}
+.answer-note{font-style:italic}
+.answer-buttons{display:grid;gap:var(--space-2)}
+.answer-buttons button{display:grid;justify-content:stretch;justify-items:start;align-content:center;gap:2px;width:100%;min-height:52px;padding-inline:var(--space-4);text-align:left}
+.answer-buttons small{color:inherit;font-weight:var(--weight-regular);opacity:.85}
+.answer-choose{display:grid;gap:var(--space-3)}
+.answer-choose select{width:100%}
+.answer-choose-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.answer-skip{margin:var(--space-3) 0 0}

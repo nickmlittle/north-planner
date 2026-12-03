@@ -172,3 +172,20 @@ it('relinks a refund sorted before the Back ticks, from Transactions, and More t
   expect(within(again).getByRole('region', { name: 'Return for an order' })).toHaveTextContent('The return for ASOS · 26 Nov: Coat.')
   expect(within(again).getByRole('button', { name: 'Change' })).toBeInTheDocument()
 })
+
+it('Mine · some is going back has no amount: the list says so, and linking the refund shows the net (sections F2)', () => {
+  let saved: BudgetDocument | undefined
+  const document = household()
+  // Answered "Mine · some is going back": the whole order in Ada's Spending, held, no item named.
+  document.card!.transactions[0]!.sort = { lines: [{ amountPence: 14800, destination: pot('ada-spending'), expectingBack: true }], by: 'person', at: '2026-11-27T12:00:00Z' }
+  document.card!.transactions.push(tx('refund', '2026-11-30', 'ASOS', -4500))
+  render(<SpendingHarness step="to-sort" initial={document} onChange={next => { saved = next }}/>)
+  expect(screen.getByRole('list', { name: 'Expecting back' })).toHaveTextContent('Some is going back · the net shows once the refund is linked')
+  fireEvent.click(within(screen.getByRole('list', { name: 'To sort' })).getByRole('button', { name: /^ASOS, −£45.00/ }))
+  const dialog = screen.getByRole('dialog')
+  fireEvent.click(within(within(dialog).getByRole('list', { name: 'Orders with returns out' })).getByRole('button', { name: /^ASOSSome going back · bought Thu 26 Nov/ }))
+  expect(within(dialog).getByText('£148.00 bought · £45.00 came back · £103.00 net')).toBeInTheDocument()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'That’s everything back' }))
+  expect(saved!.card!.transactions.find(row => row.id === 'refund')!.refundOf?.transactionId).toBe('asos')
+  expect(screen.getByText('Linked to ASOS · 26 Nov. £103.00 net in Spending · Ada.')).toBeInTheDocument()
+})

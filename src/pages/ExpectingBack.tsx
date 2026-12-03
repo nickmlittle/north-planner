@@ -2,7 +2,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import { Section, useToast } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, daysBetween, localDate, parseStatementKey } from '../domain/cardTracker'
-import { comingBackAgain, expectingBack, notComingBack, type HeldPurchase } from '../domain/expectingBack'
+import { comingBackAgain, expectingBack, notComingBack, someGoingBack, type HeldPurchase } from '../domain/expectingBack'
 import { frontOf } from '../domain/fronts'
 import { dayDate, destinationNamer } from './cardLabels'
 import { billName, pounds } from './spendingFormat'
@@ -42,7 +42,7 @@ export function ExpectingBackList({ document, setDocument, today = localDate(), 
       <p className="expecting-hint">{note ?? 'When the refund comes in, open it and link it to its order.'}</p>
       <ul className="expecting-list" aria-label="Expecting back">{rows.map(row => <li key={row.purchase.id} className="expecting-row">
         <p className="expecting-main"><span className="expecting-title">{row.purchase.description}</span><span className="expecting-amount">{pounds(row.outPence)}</span></p>
-        <p className="expecting-items">{row.lines.map(({ line }) => `${line.item ?? 'Item'} ${pounds(line.amountPence)}`).join(' · ')}{row.backPence > 0 && ` · ${pounds(row.backPence)} refunded`}</p>
+        <p className="expecting-items">{someGoingBack(row.purchase) ? 'Some is going back · the net shows once the refund is linked' : row.lines.map(({ line }) => `${line.item ?? 'Item'} ${pounds(line.amountPence)}`).join(' · ')}{row.backPence > 0 && ` · ${pounds(row.backPence)} refunded`}</p>
         <p className="expecting-meta">Bought {dayDate(row.purchase.date)} · marked Back {ago(row.markedAt)}</p>
         <p className="expecting-meta">{heldWhere(document, row)}</p>
         <button type="button" className="text-button expecting-action" aria-label={`${row.purchase.description}: not coming back`} onClick={() => giveUp(row)}>Not coming back</button>
