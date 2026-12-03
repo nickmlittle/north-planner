@@ -70,7 +70,7 @@ describe('paying the buffer back (W11)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Move to the Amex pot' })
     expect(within(dialog).getByText('£50.00 stays in Monzo Joint’s main balance').closest('p')).toHaveTextContent('It pays the buffer back for the November bill. £30.00 is still owed, for the 1 still waiting.')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Moved £95.10' }))
-    expect(message()).toHaveTextContent('Moved £45.10 to the Amex pot and £50.00 back to the buffer. Undo')
+    expect(message()).toHaveTextContent('Moved £45.10 to the Amex pot and £50.00 back to the buffer.')
     expect(frontsOwed(latest, '2026-12-20')[0]).toMatchObject({ owedPence: 3000, toMove: [] })
     expect(decodeBudgetDocument(latest)).not.toBeNull()
     // Undo takes back the pay-back too.
@@ -78,18 +78,16 @@ describe('paying the buffer back (W11)', () => {
     expect(frontsOwed(latest, '2026-12-20')[0]).toMatchObject({ owedPence: 8000, toMovePence: 5000 })
   })
 
-  it('the Move sheet splits what it covers, and can pay the buffer back alone', () => {
+  it('the Move sheet has one line per pot, and unticking it leaves the buffer pay-back alone', () => {
     open(paid())
     fireEvent.click(screen.getByRole('button', { name: 'Move it' }))
     const dialog = screen.getByRole('dialog', { name: 'Move to the Amex pot' })
-    expect(within(dialog).getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual(['Monzo Joint', 'Pays the buffer back · November bill', 'Into the Amex pot · December bill'])
     expect(within(dialog).getByRole('button', { name: 'Moved £95.10' })).toBeEnabled()
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /SAINSBURYS/ }))
-    expect(within(within(dialog).getByRole('region', { name: 'Moves to make' })).getAllByRole('listitem').map(item => item.textContent)).toEqual(['Out of Going out£50.00'])
+    // Untick Groceries (SAINSBURYS): only the pay-back goes, which always moves whole (W11).
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /^Groceries/ }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Moved £50.00' }))
-    expect(message()).toHaveTextContent('Moved £50.00 back to the buffer. Undo')
+    expect(message()).toHaveTextContent('Moved £50.00 back to the buffer.')
     expect(latest.card!.moves!.at(-1)!.transactions.map(row => row.transactionId)).toEqual(['zara'])
-    // Only December's left in To move.
     expect(screen.getByRole('region', { name: 'To move' })).toHaveTextContent('£45.10 is sorted')
   })
 

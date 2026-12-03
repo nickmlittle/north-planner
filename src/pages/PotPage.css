@@ -103,3 +103,5 @@
 .pot-month-meta{grid-column:1;color:var(--text-muted);font-size:var(--text-sm)}
 .pot-month-left{grid-column:2;grid-row:1 / span 2;align-self:center;text-align:right}
 .pot-month-left.is-over{color:var(--critical)}
+/* The Amex share in a pot (sections plan §1.3, C4): the move is deferred, so the pot says what part of it is the Amex's. */
+.pot-amex-share{margin:0;color:var(--text-muted);font-size:var(--text-md);font-variant-numeric:tabular-nums}

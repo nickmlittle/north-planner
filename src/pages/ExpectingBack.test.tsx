@@ -129,9 +129,9 @@ it('shows the bill’s fifth part and the list on the Amex pot page', () => {
   expect(screen.getByRole('list', { name: 'Expecting back' })).toHaveTextContent('ASOS£79.00')
 })
 
-it('shows what is held on a Funded only pot, beside its next move', () => {
+it('shows what is held on a Funded only pot, beside the Amex’s share still in it', () => {
   render(<MonthHarness initial={household()} potId="ada-spending"/>)
-  expect(screen.getByText('Next move to the Amex pot: £69.00')).toBeInTheDocument()
+  expect(screen.getByText(/£69.00 (of it|here is) the Amex’s, to move/)).toBeInTheDocument()
   expect(screen.getByText(/^£79.00 expecting back/)).toHaveTextContent('£79.00 expecting back · held here until the refund or the bill is paid, not spent')
 })
 

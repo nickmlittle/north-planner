@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
-import { fromTicked, moveState, partKey, moveSteps, movedByTransaction, moveTotal, potPhrase, recordMove, toMove, undoMove, usesSetAside } from './setAside'
+import { fromTicked, moveState, partKey, moveSteps, movedByTransaction, movesByPot, moveTotal, potPhrase, recordMove, toMove, undoMove, usesSetAside } from './setAside'
 
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
 const NOV = 'amex:2026-11-24', OCT = 'amex:2026-10-24'
@@ -193,5 +193,27 @@ describe('a split row part-moved (audit 8, F4)', () => {
     const moved = recordMove(split(), 'amex', ['shared'], new Date('2026-11-10T09:00:00Z'), 'm1', skip)
     expect(moved.card!.moves![0]!.transactions).toEqual([{ transactionId: 'shared', lines: [{ destination: pot('fuel'), amountPence: 3000 }] }])
     expect(toMove(moved, 'amex').find(row => row.transaction.id === 'shared')).toMatchObject({ pence: 2000, partMoved: true })
+  })
+})
+
+describe('movesByPot (sections plan §1.3, C4)', () => {
+  it('has one line per source pot: the Amex pot’s own account first, others as bank transfers, money back last', () => {
+    const document = household()
+    const moves = movesByPot(document, toMove(document, 'amex', undefined, '2026-11-10'), 'amex-pot')
+    expect(moves.map(move => [move.key, move.pence, move.transfer, move.items.map(item => item.transaction.id)])).toEqual([
+      ['pot:groceries', 8420, false, ['tesco']],
+      ['account:joint', 1500, false, ['lamp']],
+      ['pot:fuel', 6000, true, ['fuel']],
+      ['pot:immy-treats', 2500, true, ['book']],
+      ['pot:eating', -1200, false, ['refund']],
+    ])
+  })
+
+  it('unticking a pot keeps its share to move (fromTicked by pot), and Undo puts it all back', () => {
+    const document = household()
+    const rows = toMove(document, 'amex', undefined, '2026-11-10')
+    const moved = recordMove(document, 'amex', fromTicked(rows, new Set(['pot:fuel']), 'amex-pot').map(row => row.transaction.id), new Date('2026-11-10T09:00:00Z'), 'm1')
+    expect(toMove(moved, 'amex', undefined, '2026-11-10').map(row => row.transaction.id)).toEqual(['fuel'])
+    expect(toMove(undoMove(moved, 'm1'), 'amex', undefined, '2026-11-10')).toHaveLength(rows.length)
   })
 })

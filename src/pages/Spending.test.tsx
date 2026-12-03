@@ -837,7 +837,9 @@ describe('the Amex pot', () => {
     const dialog = screen.getByRole('dialog', { name: 'Move to the Amex pot' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Moved £102.80' }))
     expect(saved!.card!.moves![0]!.transactions.map(row => row.transactionId).sort()).toEqual(['fuel', 'grocer'])
-    expect(window.document.querySelector('.spending-message')).toHaveTextContent('Moved £102.80 to the Amex pot. Undo')
+    // Undo is a toast; no check follows a move (C4).
+    expect(window.document.querySelector('.spending-message')).toHaveTextContent('Moved £102.80 to the Amex pot.')
+    expect(screen.queryByRole('button', { name: 'Check balances' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'To move' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(saved!.card!.moves).toBeUndefined()
@@ -850,6 +852,15 @@ describe('the Amex pot', () => {
     expect(screen.getByRole('heading', { name: 'Placed for you · 1' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'To move' })).toHaveTextContent('£102.80 is sorted')
     expect(screen.queryByText(/comes after Sort/)).not.toBeInTheDocument()
+  })
+
+  it('a pot page names the Amex’s share still in it: the move is deferred (C4)', () => {
+    const document = withPot()
+    document.card!.pots = { groceries: { checkedBalance: { pence: 50000, at: '2026-11-01T00:00:00.000Z' } } }
+    render(<MonthHarness initial={document}/>)
+    fireEvent.click(screen.getByRole('button', { name: /^Groceries/ }))
+    expect(window.document.querySelector('.pot-amex-share')!.textContent).toBe('£500.00 in Monzo · £54.59 of it the Amex’s, to move')
+    // £44.60 of November's GREEN GROCER, and £9.99 of October's, from before the Amex pot, still to settle.
   })
 
   it('tags moved transactions in All transactions, and a re-sort as changed since moved', () => {

@@ -243,7 +243,7 @@ export function householdState(document: BudgetDocument, today: string = localDa
   const closedBills = card ? unpaidClosedBills(document, card.id, today) : []
   const urgentBill = closedBills.find(bill => bill.fromPot && !bill.covered && daysBetween(today, bill.dueDate) <= TASK_DUE_DAYS)
   if (flow) {
-    const review = reviewTask(flow, document, today, amexPot, gap?.gapPence ? true : false)
+    const review = reviewTask(flow)
     if (review) add({ ...review, ...urgentBill && review.kind === 'review' ? { due: urgentBill.dueDate } : {} })
     if (bringInTask) {
       const when = lastBroughtIn(document, flow.card.id)
@@ -263,6 +263,9 @@ export function householdState(document: BudgetDocument, today: string = localDa
     const soon = daysBetween(today, bill.dueDate) <= TASK_DUE_DAYS
     const first = bill.toMovePence > 0 ? `${pounds(bill.toMovePence)} to move first` : bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : bill.fromPot ? `${pounds(bill.billPence)} from ${amexPot}` : pounds(bill.billPence)
     // Pay joins once the bill is ready to pay; it enters the status within 7 days of its due date (S2).
+    // The move is deferred (C4): a task only for a closed bill paid from the pot, joining the status 7 days before it's due.
+    if (bill.fromPot && bill.toMovePence > 0) add({ key: `move:${key}`, kind: 'review', owner: EITHER, title: `Move ${pounds(bill.toMovePence)} into ${amexPot}`, action: 'Move it',
+      meta: `For the ${billName} · due ${dayDate(bill.dueDate)}`, due: bill.dueDate, target: { view: 'spending', section: 'sort' } })
     if (bill.ready || soon) add({ key: `pay:${key}`, kind: 'pay-bill', owner: EITHER, title: `Pay the ${billName}`, action: 'Open',
       meta: [first, `due ${dueWhen(bill.dueDate, today)}${bill.dueDate === addDays(today, 1) ? `, ${dayDate(bill.dueDate)}` : ''}`].join(' · '), due: bill.dueDate, target })
   }
@@ -445,8 +448,11 @@ function lastBroughtIn(document: Pick<BudgetDocument, 'card'>, cardId: string): 
   return at ? localDate(new Date(at)) : undefined
 }
 
-/** The review's landing step as one task (§2.3, review). Pay-backs and the pot's gap are their own tasks. */
-function reviewTask(flow: ReviewFlow, document: BudgetDocument, today: string, amexPot: string, gapTask: boolean): Omit<HouseholdTask, 'next'> | undefined {
+/**
+ * Sort's work as one task (§2.3, review): placements to check and rows to sort. The move into the Amex pot is never a
+ * review task (C4): it's a task only for a closed bill (below). There's no check after a move.
+ */
+function reviewTask(flow: ReviewFlow): Omit<HouseholdTask, 'next'> | undefined {
   const work = flow.steps.some(step => step.id !== 'bring-in' && step.id !== 'waiting' && step.state !== 'done')
   if (!work) return undefined
   const base = { key: 'review', kind: 'review' as const, owner: EITHER, target: { view: 'spending' as const, section: 'sort' as const } }
@@ -461,17 +467,6 @@ function reviewTask(flow: ReviewFlow, document: BudgetDocument, today: string, a
     const counts = [toSort ? `${toSort} to sort` : '', toCheck ? `${toCheck} to check` : ''].filter(Boolean).join(', ')
     const added = flow.bringIn.importedToday ? flow.bringIn.last?.added ?? 0 : 0
     return { ...base, title: flow.bringIn.importedToday ? 'Review today’s transactions' : `Review ${plural(toSort + toCheck, `${flow.card.name} transaction`)}`, action: 'Review', meta: [added ? `${added} new` : '', counts].filter(Boolean).join(' · ') }
-  }
-  if (landing === 'set-aside') {
-    const rows = (flow.setAside?.rows ?? []).filter(row => !row.front)
-    if (!rows.length) return undefined
-    const pence = sum(rows, row => row.pence)
-    return { ...base, title: pence < 0 ? `Move ${pounds(-pence)} back out of ${amexPot}` : `Move ${pounds(pence)} into ${amexPot}`, action: 'Move it', meta: `${plural(rows.length, 'transaction')} sorted since the last move` }
-  }
-  if (landing === 'check-pot') {
-    if (gapTask) return undefined
-    const check = flow.card.setAside ? setAsideCheck(document, flow.card.id, today) : null
-    return { ...base, title: `Check ${amexPot}`, action: 'Check it', meta: check?.checkedAt ? `Last checked ${dayDate(localDate(new Date(check.checkedAt)))} · moved since` : 'Not checked against Monzo yet' }
   }
   return undefined
 }

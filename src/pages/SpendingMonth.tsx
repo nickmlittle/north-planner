@@ -21,7 +21,7 @@ import { FreshnessLine } from './Freshness'
 import { SetAsideCheckLead } from './SetAsideCheckLead'
 import { bankOf } from './affordText'
 import { AffordSheet } from './AffordSheet'
-import { AffordRow, CarriedOverList, FundedLead, HeldLine, LastMonths, SavingLead, WeekLines } from './PotLeads'
+import { AffordRow, AmexShareLine, CarriedOverList, FundedLead, HeldLine, LastMonths, SavingLead, WeekLines } from './PotLeads'
 import { merchantBreakdown, type MerchantRow } from '../domain/merchants'
 import { addRule, ruleSuggestions, rulesFor, type RuleSuggestion } from '../domain/cardSorting'
 import { ExpectingBackList } from './ExpectingBack'
@@ -321,6 +321,7 @@ export function PotDetail({ document, setDocument, potId, month, today = localDa
 
   return <div className="pot-detail">
     <PotHeader title={pot.name} context={context} bank={bank} month={month} onBack={onBack} onCheck={() => setChecking(true)} onOpenSettings={onOpenSettings} onSeeInSpending={seeInSpending}/>
+    {figures.when === 'current' && <AmexShareLine document={document} potId={potId} today={today} bank={bank}/>}
     {carriesOver ? <><CarryOver document={document} potId={potId} today={today}/>{row && bills.length > 0 && <PotMonthFigures document={document} row={row}/>}</>
       : kind === 'funded-only' || kind === 'saving' ? <>
         {kind === 'saving' ? <SavingLead document={document} potId={potId} month={month} today={today}/> : <FundedLead document={document} potId={potId} month={month} today={today} bank={bank} onCheck={() => setChecking(true)}/>}
