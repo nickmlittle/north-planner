@@ -8,8 +8,8 @@ export type PlannerView = 'home' | 'spending' | 'plan' | 'settings' | 'flow'
 export type NavDestination = 'home' | 'spending' | 'plan' | 'settings' | 'sort'
 /** Work as a flow (K3): one page in two states, the work and then its record. */
 export type Flow = 'sort' | 'close' | 'payday' | 'check'
-/** Spending › Amex's tabs (today's Spending: the bills and the transactions). Spending's own page has none. */
-export type SpendingSection = 'amex' | 'transactions' | 'statements'
+/** Spending › Amex's tabs (today's Spending: the bills and the transactions), and Trends. Spending's own page has none. */
+export type SpendingSection = 'amex' | 'transactions' | 'statements' | 'trends'
 /** Settings' areas; `section` scrolls to one. */
 export type SettingsSection = 'household' | 'income' | 'accounts' | 'categories' | 'cards' | 'rules' | 'account'
 export type PlanDestination = { kind: 'account' | 'direct' | 'pot'; id: string }
@@ -41,7 +41,7 @@ export function hasLiveTransfersOrigin(destination: PlanDestination | null): boo
  * filtered to one destination.
  */
 export type NavigationState = { view: PlannerView; month: string; monthGiven: boolean; section: SpendingSection | SettingsSection | null; pot: string | null; statement: string | null; transaction: string | null; flow: Flow | null; person: string | null; planDestination: PlanDestination | null }
-const spendingSections: readonly SpendingSection[] = ['amex', 'transactions', 'statements']
+const spendingSections: readonly SpendingSection[] = ['amex', 'transactions', 'statements', 'trends']
 const settingsSections: readonly SettingsSection[] = ['household', 'income', 'accounts', 'categories', 'cards', 'rules', 'account']
 const flows: readonly Flow[] = ['sort', 'close', 'payday', 'check']
 const views: readonly string[] = ['home', 'month', 'plan', 'spending', 'settings', 'flow']
@@ -102,7 +102,7 @@ function parseLocation(params: URLSearchParams): Location {
     // Spending's old To sort is the Sort flow (G R).
     if (section === 'sort') return { ...none, view: 'flow', flow: 'sort' }
     const tab = spendingSections.includes(section as SpendingSection) ? section as SpendingSection : null
-    return { ...none, view, section: tab, pot: tab ? null : params.get('pot') || null, statement: tab === 'statements' ? params.get('statement') || null : null, transaction: tab === 'transactions' ? params.get('transaction') || null : null }
+    return { ...none, view, section: tab, pot: !tab || tab === 'trends' ? params.get('pot') || null : null, statement: tab === 'statements' ? params.get('statement') || null : null, transaction: tab === 'transactions' ? params.get('transaction') || null : null }
   }
   if (view === 'flow') {
     const flow = params.get('flow')
@@ -121,7 +121,7 @@ export function parseNavigation(search: string): NavigationState {
 
 /** Spending › Amex's tab: the bills (`amex`, today's Statements), Statements or Transactions. */
 /** Spending › Amex (`amex` or `transactions`) is the record and its ledger; `statements` is Paid bills and a bill's page. */
-export const spendingSection = (state: NavigationState): Exclude<SpendingSection, 'amex'> => state.section === 'statements' ? 'statements' : 'transactions'
+export const spendingSection = (state: NavigationState): Exclude<SpendingSection, 'amex' | 'trends'> => state.section === 'statements' ? 'statements' : 'transactions'
 
 /**
  * Go somewhere. Changing `view` (or `flow`) starts that screen fresh (no tab, pot, statement, filter or month carried
@@ -142,7 +142,7 @@ export function navigateTo(next: Partial<NavigationState>, { replace = false, hi
     if (state.section === 'statements' && state.statement) url.searchParams.set('statement', state.statement)
     if (state.section === 'transactions' && state.transaction) url.searchParams.set('transaction', state.transaction)
   }
-  if (state.view === 'spending' && !state.section && state.pot) url.searchParams.set('pot', state.pot)
+  if (state.view === 'spending' && (!state.section || state.section === 'trends') && state.pot) url.searchParams.set('pot', state.pot)
   if (state.view === 'flow' && state.flow) {
     url.searchParams.set('flow', state.flow)
     if (state.person) url.searchParams.set('person', state.person)

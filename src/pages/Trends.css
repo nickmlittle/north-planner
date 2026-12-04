@@ -1,0 +1,54 @@
+/* Trends (sections plan §1.4, PR 13): a stacked bar per month in the pot palette (K11), a legend, and a table. */
+.trends-page{display:grid;gap:var(--space-4);align-content:start}
+.trends-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3)}
+.trends-chip{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--control-h);margin:0;padding:0 var(--space-3);border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--surface-selected);color:var(--text);font:inherit;font-size:var(--text-sm);cursor:pointer}
+.trends-chip svg{width:14px;height:14px}
+.trends-none{margin:0;color:var(--text-muted)}
+
+.trends-chart{display:grid;gap:var(--space-4);padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.trends-readout{display:grid;gap:var(--space-1);min-height:88px}
+.trends-readout-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-3);margin:0;font-weight:var(--weight-medium);font-variant-numeric:tabular-nums}
+.trends-readout-head small{color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-regular)}
+.trends-readout-head strong{font-size:var(--text-lg)}
+.trends-readout-parts{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);margin:0;padding:0;list-style:none;color:var(--text-muted);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
+.trends-readout-parts li,.trends-legend li{display:inline-flex;align-items:center;gap:var(--space-1)}
+.trends-readout-parts span{color:var(--text)}
+.trends-readout i,.trends-legend i,.trends-table i{display:inline-block;flex:none;width:10px;height:10px;border-radius:var(--radius-sm)}
+.trends-open{justify-self:start;display:inline-flex;align-items:center;min-height:44px;font-size:var(--text-md);font-weight:var(--weight-medium)}
+
+.trends-plot{display:flex;align-items:stretch;gap:var(--space-2);height:220px;margin:0;padding:0;border-bottom:1px solid var(--border)}
+.trends-column{flex:1 1 0;min-width:0;display:grid;grid-template-rows:1fr auto;gap:var(--space-1)}
+.trends-bar{display:flex;align-items:flex-end;justify-content:center;min-width:44px;margin:0;padding:0;border:0;border-radius:var(--radius-sm);background:none;cursor:pointer}
+.trends-bar:hover,.trends-bar.is-picked{background:var(--surface-sunken)}
+.trends-bar:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.trends-stack{display:flex;flex-direction:column-reverse;gap:2px;width:min(36px,70%);min-height:2px}
+.trends-segment{display:block;flex-basis:0;min-height:2px;border-radius:var(--radius-sm)}
+.trends-bar.is-current .trends-stack{opacity:.45}
+.trends-month{padding-bottom:var(--space-1);color:var(--text-muted);font-size:var(--text-sm);text-align:center}
+
+.trends-legend{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);margin:0;padding:0;list-style:none;font-size:var(--text-sm)}
+
+.trends-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.trends-table{width:100%;border-collapse:collapse;font-size:var(--text-md);font-variant-numeric:tabular-nums}
+.trends-table th,.trends-table td{padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+.trends-table tbody tr:last-child>*{border-bottom:0}
+.trends-table thead th{color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
+.trends-table thead th i{margin-right:var(--space-1)}
+.trends-table th:first-child{text-align:left}
+.trends-table tbody th{font-weight:var(--weight-medium)}
+.trends-table tbody th .text-button{min-height:44px;font-weight:var(--weight-medium)}
+.trends-table tbody th small{display:block;color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-regular)}
+.trends-table td.is-total{font-weight:var(--weight-bold)}
+.trends-rows{margin:0;padding:0;list-style:none;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.trends-rows>li+li{border-top:1px solid var(--border)}
+
+@media (max-width:767px){
+  .trends-chart{padding:var(--space-3)}
+  .trends-plot{height:180px}
+  /* The way back sits on the pine band (the header moves into the app header). */
+  .trends-page>nav .breadcrumb,.trends-page>nav .breadcrumb li,.trends-page>nav .breadcrumb-link,.trends-page>nav .breadcrumb [aria-current=page]{color:var(--cream)}
+}
+@media (min-width:768px){
+  /* The desktop shell is a fixed frame: the page scrolls itself. */
+  .planner-app-content .trends-page.page-frame{height:100%;overflow-y:auto}
+}

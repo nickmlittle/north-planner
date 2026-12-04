@@ -145,7 +145,7 @@ function PotSumFold({ document, potId, month, today }: { document: BudgetDocumen
 /** Spending › Transactions from a pot page: one transaction in view, or every transaction on this pot. */
 export type OpenTransactions = (target: { transactionId?: string; destinationKey?: string }) => void
 
-type DetailProps = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; potId: string; month: string; today: string; /** Home's answer (K1): the now month's pot lines and Spending pots. Without it the page reads its own. */ state?: HouseholdState; onBack: () => void; onOpenSettings?: () => void; onOpenTransactions?: OpenTransactions; onSort?: () => void; onOpenRules?: () => void; onOpenStatement?: (statementKey: string) => void; /** Check ›: the Check pots flow, scoped to this pot (sections plan §1.4). */ onCheck?: () => void }
+type DetailProps = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; potId: string; month: string; today: string; /** Home's answer (K1): the now month's pot lines and Spending pots. Without it the page reads its own. */ state?: HouseholdState; onBack: () => void; onOpenSettings?: () => void; onOpenTransactions?: OpenTransactions; onSort?: () => void; onOpenRules?: () => void; onOpenStatement?: (statementKey: string) => void; /** Check ›: the Check pots flow, scoped to this pot (sections plan §1.4). */ onCheck?: () => void; /** Trends ›: Trends on this pot (§1.4 Months). */ onOpenTrends?: () => void }
 
 /** The pot page's header: "Month › Groceries", its kind, and ⋯ › See in Spending, Pot settings. */
 function PotHeader({ title, context, onBack, month, onOpenSettings, onSeeInSpending }: { title: string; context: ReactNode; onBack: () => void; month: string; onOpenSettings?: () => void; onSeeInSpending?: () => void }) {
@@ -259,7 +259,7 @@ function RulesLink({ document, setDocument, destination, potName, onOpenRules }:
  * its money with the gap named, its rows, its months, when it was checked, and its rules as a link. Every kind has
  * the same order; a part a kind doesn't have is left out.
  */
-export function PotDetail({ document, setDocument, potId, month, today = localDate(), state, onBack, onOpenSettings, onOpenTransactions, onSort, onOpenRules, onOpenStatement, onCheck }: DetailProps) {
+export function PotDetail({ document, setDocument, potId, month, today = localDate(), state, onBack, onOpenSettings, onOpenTransactions, onSort, onOpenRules, onOpenStatement, onCheck, onOpenTrends }: DetailProps) {
   const pot = document.budget.pots.find(row => row.id === potId)
   const [afford, setAfford] = useState(false)
   // A brand picked in Where it went: the transactions list shows only its rows.
@@ -328,7 +328,7 @@ export function PotDetail({ document, setDocument, potId, month, today = localDa
           {...onOpenTransactions ? { onOpen: () => onOpenTransactions({ transactionId: transaction.id }), label: `${transaction.description}, ${signedPounds(lineAmount(transaction))}, ${transactionMeta(document, transaction)}, open in Spending` } : {}}/>
       </li>)}</ul> : <p className="pot-none">No transactions in {monthName(month)}.</p>}
     </Section>}
-    {line && <PotMonths document={document} line={line} month={month} today={today}/>}
+    {line && <PotMonths document={document} line={line} month={month} today={today} {...onOpenTrends ? { onOpenTrends } : {}}/>}
     {line && <CheckedLine line={line} bank={bank} {...ownerName ? { owner: ownerName } : {}} {...onCheck ? { onCheck } : {}}/>}
     <RulesLink document={document} setDocument={setDocument} destination={destination} potName={pot.name} {...onOpenRules ? { onOpenRules } : {}}/>
     {afford && <AffordSheet document={document} today={today} potId={potId} onClose={() => setAfford(false)}/>}

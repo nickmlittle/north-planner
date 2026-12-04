@@ -104,9 +104,9 @@ export function MonthPage({ document, setDocument, month, onMonthChange, payday,
   const exception = !closePlan || !onOpenTarget ? null
     : closePlan.closedAt ? closePlan.changedSinceClosed.length ? `Changed since closed · ${changedText(document, closePlan)} · Close again` : null
     : closeTask ? `${closeTask.title}${closeTask.meta ? ` · ${closeTask.meta}` : ''}` : `Close ${name}`
-  // Spending's header (§1.4): "Spending · December", the date, ‹ November. No stage chip and no sum. An earlier month
-  // steps forward too, up to the now month; on phones the two are chevrons, so the header keeps its ⋯.
-  const compactNav = mobile && month < state.month
+  // Spending's header (§1.4): "Spending · December", the date, ‹ November, Trends ›. No stage chip and no sum. An earlier month
+  // steps forward too, up to the now month; on phones the months are chevrons, so the header keeps Trends › and its ⋯.
+  const compactNav = mobile
   const monthButton = (to: string, back: boolean) => <button type="button" className="secondary-button spending-page-header-nav" onClick={() => onMonthChange(to)} aria-label={`${formatMonth(to).split(' ')[0]} (${back ? 'previous' : 'next'} month)`}>
     {back && <ChevronLeft aria-hidden="true"/>}{!compactNav && formatMonth(to).split(' ')[0]}{!back && <ChevronRight aria-hidden="true"/>}
   </button>
@@ -115,6 +115,7 @@ export function MonthPage({ document, setDocument, month, onMonthChange, payday,
     actions={<>
       {monthButton(shiftMonth(month, -1), true)}
       {month < state.month && monthButton(shiftMonth(month, 1), false)}
+      {onOpenTarget && <button type="button" className="secondary-button spending-page-header-nav" onClick={() => onOpenTarget({ view: 'trends' })}>Trends<ChevronRight aria-hidden="true"/></button>}
       <BudgetOptionsMenu label="More Spending options" options={[
         ...onOpenTarget && !earlier ? [{ label: 'Check pots', onSelect: () => checkPots() }] : [],
         ...onOpenPlan ? [{ label: 'Plan for this month', onSelect: onOpenPlan }] : [],
@@ -138,7 +139,7 @@ export function MonthPage({ document, setDocument, month, onMonthChange, payday,
   const body = <SpendingBody document={document} month={month} today={today} state={state} person={person} onOpenPot={onOpenPot} onOpenWent={went => onMonthChange(went)}
     onOpenTarget={onOpenTarget} onOpenBill={onOpenStatement} onOpenPaidBills={onOpenPaidBills} onOpenTransaction={transactionId => onOpenTransactions?.({ transactionId })} onBringIn={() => setBringingIn(true)}>{happened}</SpendingBody>
   if (potId) return <div ref={frame} className="page-frame monthly-budget-page month-page is-pot">
-    <PotDetail document={document} setDocument={setDocument} potId={potId} month={month} today={today} state={state} onBack={() => onOpenPot(null)} onOpenSettings={onOpenPotSettings} onOpenTransactions={onOpenTransactions} onSort={onSort} onOpenRules={onOpenRules} onOpenStatement={onOpenStatement} {...onOpenTarget ? { onCheck: () => checkPots(potId) } : {}}/>
+    <PotDetail document={document} setDocument={setDocument} potId={potId} month={month} today={today} state={state} onBack={() => onOpenPot(null)} onOpenSettings={onOpenPotSettings} onOpenTransactions={onOpenTransactions} onSort={onSort} onOpenRules={onOpenRules} onOpenStatement={onOpenStatement} {...onOpenTarget ? { onCheck: () => checkPots(potId), onOpenTrends: () => onOpenTarget({ view: 'trends', pot: potId }) } : {}}/>
   </div>
   if (closing) return <div ref={frame} className="page-frame monthly-budget-page month-page close-page">
     <CloseFlow document={document} setDocument={setDocument} month={month} today={today} person={person} onSort={onSort} {...onOpenTarget ? { onOpenMonth: () => onOpenTarget({ view: 'spending', month }) } : {}}/>

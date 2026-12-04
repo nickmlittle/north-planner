@@ -16,7 +16,7 @@ const table: Array<[AppTarget, string, Record<string, unknown>]> = [
   [{ view: 'spending', pot: 'groceries', month: '2026-12' }, '?view=spending&month=2026-12&pot=groceries', {}],
   [{ view: 'spending', month: '2026-11', summary: true }, '?view=spending&month=2026-11', { northMonthSummary: true }],
   [{ view: 'spending', section: 'amex' }, '?view=spending&section=amex', {}],
-  [{ view: 'trends', pot: 'groceries' }, '?view=spending&pot=groceries', {}],
+  [{ view: 'trends', pot: 'groceries' }, '?view=spending&section=trends&pot=groceries', {}],
   [{ flow: 'check' }, '?view=flow&flow=check', {}],
   [{ flow: 'close', month: '2026-11' }, '?view=flow&month=2026-11&flow=close', {}],
   [{ flow: 'payday', month: '2027-01', person: 'ben' }, '?view=flow&month=2027-01&flow=payday&person=ben', {}],
