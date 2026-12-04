@@ -133,16 +133,16 @@ export function potBalance(document: Pick<BudgetDocument, 'budget' | 'card' | 't
 }
 
 /**
- * "Check against Monzo": record what's in the pot now. `why` is "It's right: why?" (audit 8): the figure differs from North's
- * and that's explained, so the check counts as matching.
+ * Record what's in the pot now (Check pots). `why` is Explain (audit 8, sections plan §1.4): the figure differs from North's
+ * and that's explained, so the check counts as matching; `by` is who checked.
  */
-export function checkPotBalance<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, pence: number, now: Date, why?: Pick<PotCheck, 'reason' | 'note'>): T {
+export function checkPotBalance<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, pence: number, now: Date, why?: Pick<PotCheck, 'reason' | 'note' | 'by'>): T {
   const tracker = cardTracker(document)
-  const checkedBalance: PotCheck = { pence, at: now.toISOString(), ...why?.reason ? { reason: why.reason } : {}, ...why?.reason && why.note?.trim() ? { note: why.note.trim() } : {} }
+  const checkedBalance: PotCheck = { pence, at: now.toISOString(), ...why?.reason ? { reason: why.reason } : {}, ...why?.reason && why.note?.trim() ? { note: why.note.trim() } : {}, ...why?.by ? { by: why.by } : {} }
   return { ...document, card: { ...tracker, pots: { ...tracker.pots, [potId]: { ...tracker.pots[potId], checkedBalance } } } }
 }
 
-/** Check several pots at once (Check balances): pot id → pence. */
+/** Check several pots at once: pot id → pence. */
 export function checkPotBalances<T extends Pick<BudgetDocument, 'card'>>(document: T, balances: ReadonlyMap<string, number>, now: Date): T {
   let next = document
   for (const [potId, pence] of balances) next = checkPotBalance(next, potId, pence, now)

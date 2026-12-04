@@ -6,7 +6,8 @@ import { statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
 import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, shiftMonth, type WaitingOn } from './cardTracker'
 import { closeMonthPlan, LATE_POSTING_DAYS, moneyArrivesDates, monthPaydayPlans } from './monthStages'
-import { monthStartWindows, potsMatched } from './monthStart'
+import { monthStartWindows } from './monthStart'
+import { checksFor, potChecks } from './potChecks'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { paydayArrivals, type Arrival } from './paydayCard'
 import { HOUSEHOLD } from './personTransfers'
@@ -300,12 +301,14 @@ export function householdState(document: BudgetDocument, today: string = localDa
   const fundedMonth = [...paydayMonths].reverse().find(row => monthFunded(document, row))
   if (fundedMonth) {
     const startWindow = monthStartWindows(document, today).some(row => row.month === fundedMonth) || fundedMonth === shiftMonth(calendar, 1)
-    const matched = potsMatched(document, fundedMonth, today)
-    if (startWindow && !matched.allMatch && matched.pots.length) {
-      const since = matched.pots.filter(pot => pot.sincePayday).length
-      const off = matched.pots.filter(pot => pot.state === 'short' || pot.state === 'extra').map(pot => `${potNamed(pot.potId)} looks off`)
-      add({ key: `check-pots:${fundedMonth}`, kind: 'check-pots', owner: EITHER, title: 'Check pots against Monzo', action: 'Check balances',
-        meta: [`${since} of ${matched.pots.length} checked since payday`, ...off].join(' · '), target: { view: 'month', month: fundedMonth, checkBalances: true } })
+    // Each person checks their own pots (C8): one task each, with the joint account in its checker's.
+    const checks = startWindow ? potChecks(document, potLines(document, fundedMonth, today), today) : null
+    for (const adult of checks ? document.household.adults : []) {
+      const rows = checksFor(checks!, adult.id).flatMap(account => account.rows)
+      const done = rows.filter(row => row.since).length
+      if (!rows.length || done === rows.length) continue
+      add({ key: `check-pots:${fundedMonth}:${adult.id}`, kind: 'check-pots', owner: personOwner(adult.id), title: `Check ${possessive(adult.id)} pots`, action: 'Check pots',
+        meta: `${done} of ${rows.length} since payday`, target: { view: 'month', month: fundedMonth, checkBalances: true } })
     }
   }
 

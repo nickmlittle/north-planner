@@ -38,7 +38,7 @@ function lastMonthText(month: string, pence: number) {
  * named part by part. Only a gap North can't name says "Not explained · Check ›". Carry pots add how many bills are
  * paid; a Funded only pot shows its balance only once it's been checked. `children` is the fold that shows the sums.
  */
-export function ItsMoney({ line, month, bank, bills, toMovePence = 0, onCheck, children }: { line: PotLine; month: string; bank: string; bills: readonly MonthBill[]; /** The Amex's share still in the pot, for a pot not checked yet (C4). */ toMovePence?: number; onCheck: () => void; children?: ReactNode }) {
+export function ItsMoney({ line, month, bank, bills, toMovePence = 0, onCheck, children }: { line: PotLine; month: string; bank: string; bills: readonly MonthBill[]; /** The Amex's share still in the pot, for a pot not checked yet (C4). */ toMovePence?: number; /** Check ›: the Check pots flow, scoped to this pot. */ onCheck?: () => void; children?: ReactNode }) {
   const monzo = line.monzo
   if (line.kind === 'funded' && !monzo && toMovePence <= 0) return null
   const parts = monzo?.parts
@@ -51,7 +51,7 @@ export function ItsMoney({ line, month, bank, bills, toMovePence = 0, onCheck, c
     {line.kind === 'tracked' && parts && <>
       {!!parts.lastMonthLeft && <p className="pot-gap">{lastMonthText(month, parts.lastMonthLeft)}</p>}
       {!!parts.carriedOver && <p className="pot-gap">{pounds(parts.carriedOver)} carried over from earlier months</p>}
-      {!!parts.notExplained && <p className="pot-gap is-different">{signedPounds(parts.notExplained)} not explained · <Go label="Check" onClick={onCheck} aria={`Check ${bank}`}/></p>}
+      {!!parts.notExplained && <p className="pot-gap is-different">{signedPounds(parts.notExplained)} not explained{onCheck && <> · <Go label="Check" onClick={onCheck} aria={`Check ${bank}`}/></>}</p>}
     </>}
     {children}
   </Section>
@@ -128,11 +128,11 @@ export function PotMonths({ document, line, month, today }: { document: BudgetDo
  * Checked (§1.4, K10): "Matched Monzo · Tue 1 Dec · Check ›". "Checked" means since payday, so an older check says so;
  * a pot nobody's checked since payday names whose it is to check (C8).
  */
-export function CheckedLine({ line, bank, owner, onCheck }: { line: PotLine; bank: string; owner?: string; onCheck: () => void }) {
+export function CheckedLine({ line, bank, owner, onCheck }: { line: PotLine; bank: string; owner?: string; onCheck?: () => void }) {
   const check = line.lastCheck
   // Matched: no reason was needed and nothing's left unexplained. A reason given at the check is "explained".
   const matched = check?.matched && !line.monzo?.parts.notExplained
   const text = check && line.checkedSincePayday ? `${matched ? 'Matched' : 'Checked'} ${bank} · ${dayOf(check.at)}${check.matched ? '' : ' · explained'}`
     : [check ? `Not checked since payday · last ${dayOf(check.at)}` : 'Not checked', owner ? `${owner}’s to check` : ''].filter(Boolean).join(' · ')
-  return <p className="pot-checked">{text} · <Go label="Check" onClick={onCheck} aria={`Check ${bank}`}/></p>
+  return <p className="pot-checked">{text}{onCheck && <> · <Go label="Check" onClick={onCheck} aria={`Check ${bank}`}/></>}</p>
 }

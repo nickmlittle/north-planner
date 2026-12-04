@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
+import { checkPotBalance } from '../domain/potBalances'
 import type { SpendingTab as SpendingSection } from './Spending'
 import { BringInSheet } from './BringInSheet'
 import { MonthPage } from './MonthPage'
@@ -537,8 +538,7 @@ it('shows what’s spare in a carry-over pot, how it’s worked out, and checks 
     tx('b1', '2026-10-10', 'STREAMFLIX', 8600, { statementKey: 'amex:2026-10-24', sort: { lines: [{ amountPence: 8600, destination: { kind: 'pot', potId: 'bills' } }], by: 'person', at: 'x' } }),
     tx('b2', '2026-11-05', 'STREAMFLIX', 1999, { sort: { lines: [{ amountPence: 1999, destination: { kind: 'pot', potId: 'bills' } }], by: 'person', at: 'x' } }),
   )
-  let saved: BudgetDocument | undefined
-  render(<MonthHarness initial={document} onChange={next => { saved = next }}/>)
+  render(<MonthHarness initial={document}/>)
   expect(within(screen.getByRole('list', { name: 'Bills and savings' })).getByRole('button', { name: /^Bills: .*not checked yet$/i })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /^Bills:/ }))
   expect(within(screen.getByRole('region', { name: 'Bills: the answer' })).getByText(/not checked yet$/i)).toBeInTheDocument()
@@ -546,11 +546,10 @@ it('shows what’s spare in a carry-over pot, how it’s worked out, and checks 
   expect(sums()).toEqual(['Not checked yet—', 'Waiting to settle · October statement−£86.00', 'Waiting to settle · November statement−£19.99'])
   // The yearly item it saves for has no renewal date yet.
   expect(screen.getByRole('list', { name: 'Yearly bills set aside here' })).toHaveTextContent('Car insuranceNo renewal date£51.00 a month£612.00 a year')
-  fireEvent.click(screen.getByRole('button', { name: 'Check Monzo' }))
-  const dialog = screen.getByRole('dialog', { name: 'Check against Monzo' })
-  fireEvent.change(within(dialog).getByLabelText('What’s in Bills now?'), { target: { value: '1,240' } })
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save balance' }))
-  expect(saved!.card!.pots.bills!.checkedBalance).toEqual({ pence: 124000, at: expect.any(String) })
+  // Check › is Check pots, scoped to the pot (PR 11). Once Monzo's £1,240.00 is checked, spare follows.
+  cleanup()
+  render(<MonthHarness initial={checkPotBalance(document, 'bills', 124000, new Date('2026-11-12T09:00:00Z'))}/>)
+  fireEvent.click(screen.getByRole('button', { name: /^Bills:/ }))
   expect(sums()[0]).toMatch(/^In Monzo · checked .+£1,240.00$/)
   expect(sums()).toContain('Spare£1,134.01')
   expect(within(screen.getByRole('region', { name: 'Bills: the answer' })).getByText(/^£1,134\.01 spare/)).toBeInTheDocument()
@@ -858,25 +857,12 @@ describe('the Amex pot', () => {
     expect(screen.getByRole('button', { name: /^OLD SHOP/ })).not.toHaveAccessibleName(/moved/)
   })
 
-  it('works out each pot’s balance, checks them all at once, and shows the Amex pot', () => {
+  it('shows the Amex pot from the Amex on Spending’s page', () => {
     const document = withPot()
     document.card!.pots = { groceries: { checkedBalance: { pence: 50000, at: '2026-11-01T00:00:00.000Z' } } }
     document.card!.moves = [{ id: 'm1', cardId: 'amex', at: '2026-11-05T09:00:00.000Z', transactions: [{ transactionId: 'grocer', lines: [{ amountPence: 4460, destination: { kind: 'pot', potId: 'groceries' } }] }] }]
-    let saved: BudgetDocument | undefined
-    render(<MonthHarness initial={document} onChange={next => { saved = next }}/>)
+    render(<MonthHarness initial={document}/>)
     expect(screen.getByRole('button', { name: /^(Open )?Groceries\b/ })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'More Spending options' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Check balances' }))
-    const dialog = screen.getByRole('dialog', { name: 'Check balances' })
-    const groceries = within(dialog).getByLabelText(/^Groceries/)
-    expect(groceries).toHaveAccessibleName(/North: £455.40 · checked/)
-    fireEvent.change(groceries, { target: { value: '455.40' } })
-    expect(within(dialog).getByText('Matches')).toBeInTheDocument()
-    fireEvent.change(groceries, { target: { value: '450' } })
-    expect(within(dialog).getByText('£5.40 less than North worked out')).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save 1 balance' }))
-    expect(saved!.card!.pots.groceries!.checkedBalance!.pence).toBe(45000)
-    expect(screen.getByRole('status')).toHaveTextContent('1 balance checked.')
     // The Amex pot: a link from the Amex on Spending's page.
     fireEvent.click(screen.getByRole('button', { name: /^The .* pot$/ }))
     expect(screen.getByRole('heading', { level: 1, name: 'Amex pot' })).toBeInTheDocument()

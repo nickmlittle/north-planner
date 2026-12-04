@@ -38,7 +38,7 @@ function bufferLine(document: BudgetDocument, answer: Extract<AffordAnswer, { ki
   const buffer = answer.buffer
   if (!buffer) return `Covered when ${monthName(month)} closes.`
   const name = destinationNamer(document)(buffer.destination)
-  if (buffer.balancePence === undefined) return `${name}, the buffer, isn’t checked yet, so North can’t say if it covers this. Check balances adds it.`
+  if (buffer.balancePence === undefined) return `${name}, the buffer, isn’t checked yet, so North can’t say if it covers this. Check pots adds it.`
   const held = `${pounds(buffer.balancePence)}, checked ${dayOf(buffer.checkedAt!)}`
   const others = buffer.otherOverPence > 0 ? `, less ${pounds(buffer.otherOverPence)} for other pots that are over` : ''
   if (buffer.covers) return `${name}, the buffer, covers it when ${monthName(month)} closes (${held}${others}).`

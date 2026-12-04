@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { checkBuffer } from '../domain/buffer'
 import { AffordSheet } from './AffordSheet'
 import { Home } from './Home'
-import { MonthPage } from './MonthPage'
 
 afterEach(cleanup)
 
@@ -63,22 +61,3 @@ it('is no longer on Home: it stays on each pot’s page (audit 9)', () => {
   expect(screen.queryByRole('button', { name: 'Can we afford…' })).not.toBeInTheDocument()
 })
 
-function MonthHarness({ initial, onChange }: { initial: BudgetDocument; onChange: (document: BudgetDocument) => void }) {
-  const [document, setDocument] = useState(initial)
-  return <MonthPage document={document} month="2026-11" onMonthChange={() => {}} payday={null} onOpenPot={() => {}} onSort={() => {}} today="2026-11-11"
-    setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
-}
-
-it('Check balances has a row for a buffer that is an account’s main balance, and saves it as that account’s check (P9)', () => {
-  let saved: BudgetDocument | undefined
-  render(<MonthHarness initial={seed()} onChange={next => { saved = next }}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'More Spending options' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Check balances' }))
-  const dialog = screen.getByRole('dialog', { name: 'Check balances' })
-  const row = within(dialog).getByLabelText(/main balance/)
-  expect(row).toHaveAccessibleName(/Not checked yet$/)
-  fireEvent.change(row, { target: { value: '500' } })
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save 1 balance' }))
-  expect(saved!.card!.accounts!.joint!.checkedBalance!.pence).toBe(50000)
-  expect(saved!.card!.pots).not.toHaveProperty('account:joint')
-})

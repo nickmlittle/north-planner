@@ -66,6 +66,12 @@ export function lastPayLanded(document: Pick<BudgetDocument, 'budget'>, today: s
   return last
 }
 
+/** "Checked since payday" (K10): on or after the day the last pay landed, or this month when no pay date is set. */
+export function checkedSince(at: string, payday: string | undefined, today: string): boolean {
+  const day = localDate(new Date(at))
+  return payday ? day >= payday : monthOf(day) === monthOf(today)
+}
+
 /** Every pot but the Amex pot, in the plan's order, as one line each (§2.1). */
 export function potLines(document: BudgetDocument, month: string, today: string): PotLine[] {
   const tracker = cardTracker(document)
@@ -82,7 +88,7 @@ export function potLines(document: BudgetDocument, month: string, today: string)
     const base = {
       potId: pot.id, kind: lineKind, owner: owners.length === 1 ? owners[0]! : 'joint',
       ...checked ? { lastCheck: { at: checked.at, matched: !checked.reason } } : {},
-      checkedSincePayday: !!checked && !!payday && localDate(new Date(checked.at)) >= payday,
+      checkedSincePayday: !!checked && checkedSince(checked.at, payday, today),
     }
     const row = figures.rows.find(item => item.key === `pot:${pot.id}`)
     if (lineKind === 'tracked') {
@@ -380,7 +386,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'set-pay-dates': return { view: 'settings', section: 'income' }
     case 'send': { const [, sendMonth, person] = task.key.split(':'); return { flow: 'payday', month: sendMonth!, person: person! } }
     case 'joint-moves': return { flow: 'payday', month: task.key.split(':')[1]! }
-    case 'check-pots': return { flow: 'check' }
+    case 'check-pots': return { flow: 'check', ...task.owner.kind === 'person' ? { person: task.owner.personId } : {} }
     case 'close': return { flow: 'close', month: task.key.split(':')[1]! }
     case 'renewal': return target.view === 'renewal' ? target : { view: 'plan', month }
     case 'review-accounts': return { view: 'settings', section: 'accounts' }

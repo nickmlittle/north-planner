@@ -1,0 +1,58 @@
+/* Check pots (sections plan §1.4): one flow, per account, since payday. */
+.check-pots-page{display:grid;gap:var(--space-4);align-content:start}
+.check-pots-scope,.check-pots-none,.check-pots-others{margin:0;color:var(--text-muted);font-size:var(--text-md)}
+.check-pots-others{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)}
+.check-pots-record{display:grid;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--card)}
+.check-pots-record p{margin:0}
+.check-pots-record-line{display:flex;gap:var(--space-2);align-items:baseline;color:var(--text);font-size:var(--text-md);font-variant-numeric:tabular-nums}
+.check-pots-record-line svg,.check-ok svg,.check-account-done svg{flex:none;width:14px;height:14px;color:var(--pine)}
+.check-account{display:grid;gap:var(--space-2);padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--card)}
+.check-account-head{display:flex;margin:0;padding:0;border:0;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-2)}
+.check-account-head h2{margin:0;font-size:var(--text-lg)}
+.check-account-head span{color:var(--text-muted);font-size:var(--text-sm)}
+.check-account-done{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);margin:0}
+.check-account-done span{display:inline-flex;align-items:center;gap:var(--space-1);color:var(--text-muted)}
+.check-account-done .text-button{margin-left:auto}
+.check-table-head,.check-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px) 150px minmax(0,320px);gap:var(--space-3);align-items:center}
+.check-table-head{padding:var(--space-2) 0;color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-bold)}
+.check-table-head>span:nth-child(2),.check-north{text-align:right;font-variant-numeric:tabular-nums}
+.check-row{padding:var(--space-2) 0;border-top:1px solid var(--line)}
+.check-row.is-gap{background:var(--warning-bg)}
+.check-name{font-weight:var(--weight-medium)}
+.check-north{display:grid}
+.check-north small{color:var(--text-muted);font-size:var(--text-sm)}
+.check-input input{box-sizing:border-box;width:140px;min-height:var(--control-h);padding:0 var(--space-2);border:1px solid var(--border-field);border-radius:var(--radius-sm);background:var(--card);font:var(--weight-medium) var(--text-md) var(--font-family);text-align:right;font-variant-numeric:tabular-nums}
+.check-input input[aria-invalid=true]{border-color:var(--status-error)}
+.check-ok{display:inline-flex;align-items:center;gap:var(--space-1);color:var(--pine);font-weight:var(--weight-medium)}
+.check-todo{color:var(--text-muted);font-size:var(--text-sm)}
+.check-bad{color:var(--status-error);font-size:var(--text-sm)}
+.check-gap{display:grid;gap:var(--space-1)}
+.check-gap strong{color:var(--warning)}
+.check-actions{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-3);align-items:center}
+.check-actions .text-button{min-height:var(--control-h);padding:0}
+.check-panel{display:grid;grid-column:1/-1;gap:var(--space-2);margin:var(--space-1) 0 var(--space-2);padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)}
+.check-panel p{margin:0}
+.check-reasons{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.check-reason{min-height:var(--control-h);padding:0 var(--space-3);border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--card);color:var(--text);font:inherit;cursor:pointer}
+.check-reason[aria-pressed=true]{border-color:var(--pine);background:var(--surface-band);font-weight:var(--weight-medium)}
+.check-note{display:grid;gap:var(--space-1);max-width:420px;font-size:var(--text-sm)}
+.check-note input{min-height:var(--control-h);padding:0 var(--space-2);border:1px solid var(--border-field);border-radius:var(--radius-sm);font:inherit}
+.check-hint{color:var(--text-muted);font-size:var(--text-sm)}
+.check-account-foot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin:0;padding-top:var(--space-3);border-top:1px solid var(--border)}
+.check-account-foot span{color:var(--text-muted);font-size:var(--text-sm)}
+@media (max-width:767px){
+  .check-account{padding:var(--space-3)}
+  .check-table-head{display:none}
+  .check-table-head+.check-row{border-top:0}
+  .check-row{grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-3)}
+  .check-north{grid-column:1;text-align:left;color:var(--text-muted);font-size:var(--text-sm)}
+  .check-input{grid-row:1/span 2;grid-column:2}
+  .check-result{grid-column:1/-1}
+  .check-input input{width:120px}
+  .check-account-foot .primary-button{width:100%}
+  .check-input input,.check-reason,.check-note input,.check-actions .text-button,.check-account-done .text-button,.check-pots-others .text-button,.check-pots-scope .text-button{min-height:var(--control-h-touch)}
+}
+@media (min-width:768px){
+  /* The desktop shell is a fixed frame: the page scrolls itself. */
+  .planner-app-content .check-pots-page.page-frame{height:100%;overflow-y:auto}
+}
