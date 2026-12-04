@@ -659,7 +659,11 @@ function paydayRow(document: BudgetDocument, now: string, today: string, name: (
   const next = shiftMonth(monthOf(today), 1)
   const { transfers: nextTransfers } = monthPaydayPlans(document, next)
   const nextStarted = paydayArrivals(document, nextTransfers, next, today).some(row => row.landed) || Object.keys(document.ticks?.[next] ?? {}).length > 0
-  const month = next > now && nextStarted ? next : now
+  return paydayRowFor(document, next > now && nextStarted ? next : now, today, name)
+}
+
+/** Home's Payday row for a month: the Payday flow opens with it, word for word (K1). */
+export function paydayRowFor(document: BudgetDocument, month: string, today: string, name = (personId: string) => personId === HOUSEHOLD ? 'Either of you' : document.household.adults.find(row => row.id === personId)?.name ?? 'Someone'): HomeRow {
   const target: HomeTarget = { view: 'payday', month }
   const missing = missingPayday(document)
   if (missing.length) return { state: 'warn', title: 'Payday', lines: [`Set when your pay lands: ${missing.map(personId => `${name(personId)}’s salary has no payday`).join(' · ')}`], short: 'Set when your pay lands', target: { view: 'settings', section: 'income' } }

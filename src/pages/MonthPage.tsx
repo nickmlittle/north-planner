@@ -1,15 +1,13 @@
-import { useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate, monthOf, shiftMonth } from '../domain/cardTracker'
 import { householdState } from '../domain/householdState'
 import { closeMonthPlan } from '../domain/monthStages'
 import { monthHappened, monthSummary } from '../domain/monthSummary'
-import { budgetDateMarkers, incomeDateMarkers } from '../domain/monthlyBudget'
 import { formatMonth } from '../formatting/month'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { MonthTitle, PageHeader, Sheet, useMobilePresentation } from '../components/ui'
+import { PageHeader, useMobilePresentation } from '../components/ui'
 import { BringInSheet } from './BringInSheet'
-import { monthStart } from '../domain/monthStart'
 import { CloseFlow } from './CloseMonth'
 import { changedText } from './closeText'
 import { MonthHappenedSection, MonthWent } from './MonthSummaryCard'
@@ -20,7 +18,6 @@ import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
-import { TransferCalculationNotes } from './TransferCalculationNotes'
 import './MonthPage.css'
 
 type Props = {
@@ -28,18 +25,11 @@ type Props = {
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
   month: string
   onMonthChange: (month: string) => void
-  /**
-   * The Payday section (PaydaySection), which MonthlyBudget renders so Plan and Month share their state. Month owns
-   * whether it shows steps or the Funding by account table, since its ⋯ switches that on phones.
-   */
-  payday: ((view: { byAccount: boolean; onByAccount: (byAccount: boolean) => void; onCheckPots?: () => void }) => ReactNode) | null
   /** "Plan for this month", from ⋯. */
   onOpenPlan?: () => void
   /** A pot's page, or the Close <Month> flow, in place of the sections. */
   potId?: string | null
   closing?: boolean
-  /** The Payday flow (sections plan PR 3): the month's payday steps alone, unchanged until PR 14. */
-  only?: 'payday'
   /** A pot's page, for a month (the ledger's pot links name theirs). */
   onOpenPot: (potId: string | null, month?: string) => void
   /** Unused: the Close flow and Spending › <Month> open each other through `onOpenTarget`. */
@@ -67,15 +57,13 @@ const longDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateStr
 
 /**
  * Spending's page (sections plan §1.4, `SpendingBody`), Spending › <Month> for an earlier month (How it went, its one
- * exception line, how each pot ended, What happened and its ledger), a pot's page, the Close flow (`CloseFlow`), and
- * for now the Payday flow.
+ * exception line, how each pot ended, What happened and its ledger), a pot's page, and the Close flow (`CloseFlow`).
+ * The Payday flow is its own page (`PaydayFlow`, PR 14).
  */
-export function MonthPage({ document, setDocument, month, onMonthChange, payday, onOpenPlan, onOpenPotSettings, onOpenRules, onOpenTransactions, onOpenStatement, onOpenTarget, onOpenPaidBills, potId = null, closing = false, only, onOpenPot, onSort, today = localDate() }: Props) {
+export function MonthPage({ document, setDocument, month, onMonthChange, onOpenPlan, onOpenPotSettings, onOpenRules, onOpenTransactions, onOpenStatement, onOpenTarget, onOpenPaidBills, potId = null, closing = false, onOpenPot, onSort, today = localDate() }: Props) {
   // Check pots is its own flow (sections plan PR 11): the Spending menu, the payday's done card and a pot's Check › open it.
   const checkPots = (pot?: string) => onOpenTarget?.({ flow: 'check', ...pot ? { pot } : {} })
   const [bringingIn, setBringingIn] = useState(false)
-  const [byAccount, setByAccount] = useState(false)
-  const [notesOpen, setNotesOpen] = useState(false)
   const mobile = useMobilePresentation()
   // Opening a pot or Close <Month> starts at the top; coming back lands on the pots. The page scrolls the window on
   // phones and its own frame on desktop.
@@ -94,7 +82,6 @@ export function MonthPage({ document, setDocument, month, onMonthChange, payday,
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   const state = householdState(document, today, person, { nameDestination: destination, nameAccount: id => names.get(id) ?? 'Account' })
-  const spendingPage = !only && !closing
   // Spending › <Month> (§1.4): an earlier month leads with How it went, then its one exception line.
   const earlier = month < monthOf(today)
   const closePlan = earlier ? closeMonthPlan(document, month, today) : null
@@ -110,7 +97,7 @@ export function MonthPage({ document, setDocument, month, onMonthChange, payday,
   const monthButton = (to: string, back: boolean) => <button type="button" className="secondary-button spending-page-header-nav" onClick={() => onMonthChange(to)} aria-label={`${formatMonth(to).split(' ')[0]} (${back ? 'previous' : 'next'} month)`}>
     {back && <ChevronLeft aria-hidden="true"/>}{!compactNav && formatMonth(to).split(' ')[0]}{!back && <ChevronRight aria-hidden="true"/>}
   </button>
-  const header = spendingPage ? <PageHeader title={`Spending · ${name}`} titleText={`Spending · ${name}`}
+  const header = <PageHeader title={`Spending · ${name}`} titleText={`Spending · ${name}`}
     context={month === state.month ? longDate(today) : undefined}
     actions={<>
       {monthButton(shiftMonth(month, -1), true)}
@@ -121,18 +108,6 @@ export function MonthPage({ document, setDocument, month, onMonthChange, payday,
         ...onOpenPlan ? [{ label: 'Plan for this month', onSelect: onOpenPlan }] : [],
       ]}/>
     </>}/>
-    // The Payday flow keeps Month's header for now (PR 14), without the stage chip.
-    : <PageHeader titleText="Payday" monthLabel={label}
-    title={<MonthTitle month={month} onChange={onMonthChange} budgetMarkers={budgetDateMarkers(document.budget)} incomeMarkers={incomeDateMarkers(document.budget)}/>}
-    actions={<BudgetOptionsMenu label="More Month options" options={[
-      ...mobile && payday ? [{ label: byAccount ? 'Payday steps' : 'Funding by account', onSelect: () => setByAccount(value => !value) }] : [],
-      { label: 'How funding is worked out', onSelect: () => setNotesOpen(true) },
-      ...onOpenPlan ? [{ label: 'Plan for this month', onSelect: onOpenPlan }] : [],
-    ]}/>}/>
-  // Pots match Monzo (audit 8): while Start <Month>'s pot line is open, the payday's done card leads to Check pots.
-  const start = monthStart(document, today)
-  const potsMonth = start && !start.lines.pots.locked && !start.lines.pots.done ? start.month : null
-  const paydaySection = payday?.({ byAccount, onByAccount: setByAccount, ...potsMonth === month && onOpenTarget ? { onCheckPots: () => checkPots() } : {} })
   const card = cardTracker(document).cards[0]
   const happened = earlier && card ? <MonthHappenedSection document={document} month={month} summary={summary} happened={monthHappened(document, month, today)}
     {...onOpenTarget ? { onOpenClose: openClose, onOpenPayday: () => onOpenTarget({ flow: 'payday', month }) } : {}} {...onOpenStatement ? { onOpenBill: onOpenStatement } : {}}/> : null
@@ -146,15 +121,9 @@ export function MonthPage({ document, setDocument, month, onMonthChange, payday,
   </div>
   return <div ref={frame} className="page-frame monthly-budget-page budget-view-transfers month-page">
     {header}
-    {only === 'payday' ? paydaySection
-      : <>
-        {summary && <MonthWent document={document} summary={summary}/>}
-        {exception && <p className="spending-page-exception"><button type="button" className="text-button" onClick={openClose}>{exception}<ChevronRight aria-hidden="true"/></button></p>}
-        {body}
-      </>}
-    {notesOpen && <Sheet title="How funding is worked out" onClose={() => setNotesOpen(false)} footer={<button type="button" className="primary-button" onClick={() => setNotesOpen(false)}>Done</button>}>
-      <TransferCalculationNotes/>
-    </Sheet>}
+    {summary && <MonthWent document={document} summary={summary}/>}
+    {exception && <p className="spending-page-exception"><button type="button" className="text-button" onClick={openClose}>{exception}<ChevronRight aria-hidden="true"/></button></p>}
+    {body}
     {bringingIn && <BringInSheet document={document} setDocument={setDocument} onClose={() => setBringingIn(false)} onSort={() => { setBringingIn(false); onSort() }}/>}
   </div>
 }

@@ -169,7 +169,9 @@ export function stepSources(plan: PersonTransferPlan): SourceGroup[] {
   }
   // Pay already in the account isn't something to send: it follows the transfers, before the moves.
   for (const each of groups.values()) each.funds.sort((a, b) => Number(a.alreadyThere) - Number(b.alreadyThere))
-  return [...groups.values()]
+  // The sends come first (sections plan §1.5): an account you only move within follows every account you send from.
+  const sends = (each: SourceGroup) => each.funds.some(isFundStep)
+  return [...groups.values()].sort((a, b) => Number(sends(b)) - Number(sends(a)))
 }
 
 /** The tick-key actor for a household move: either of you makes it. */

@@ -16,7 +16,7 @@ import { moneyIn, potSum, weeklyPace } from './potSum'
 import { potKind } from './potKinds'
 import { usesSetAside } from './setAside'
 import { nextPayLands } from './recurringBills'
-import { paydaySteps, stepStatus, type StepTick } from './transferTicks'
+import { paydaySteps, stepStatus, waitingOn, type StepTick } from './transferTicks'
 import type { HomeTarget, HouseholdTask } from './householdState'
 import { dayDate } from '../formatting/date'
 import { formatGBP } from '../formatting/money'
@@ -220,7 +220,10 @@ export type PaydayStepLine = {
   changedFrom?: number
   /** A netted send, explained once: the person's own amount and the other's. */
   netting?: { ownPence: number; otherPence: number; personId: string }
+  /** Who ticked it and when: the tick's own `by`, or the person whose step it is. A joint move's tick names whoever made it. */
   ticked?: { by?: string; at: string; confirmedLater?: boolean }
+  /** Steps it waits for (another person's sends) that aren't ticked yet (P6). Said, never enforced. */
+  waitingOn?: string[]
 }
 export type PaydayPerson = { person: string; payLanded?: string; steps: PaydayStepLine[]; done: number }
 export type PaydayState = {
@@ -238,17 +241,17 @@ function paydayLines(document: BudgetDocument, month: string) {
   const ticks = document.ticks?.[month]
   const steps = paydaySteps(plans)
   const netOf = new Map<string, { row: (typeof plans.people)[number]['rows'][number]; personId: string }>(plans.people.flatMap(plan => plan.rows.filter(row => row.net).map(row => [`${plan.personId}:fund:${row.accountId}`, { row, personId: plan.personId }] as const)))
-  const fromOf = new Map<string, string | null>(plans.people.flatMap(plan => plan.rows.map(row => [`${plan.personId}:fund:${row.accountId}`, row.fromAccountId] as const)))
   const line = (step: (typeof steps)[number]): PaydayStepLine & { personId: string; waitsFor: readonly string[] } => {
     const status = stepStatus(ticks, step.key, step.amountPence)
     const tick: StepTick | undefined = ticks?.[step.key]
     const net = netOf.get(step.key)
     return {
       id: step.key, personId: step.personId, waitsFor: step.waitsFor, kind: step.kind === 'fund' ? 'send' : 'move', amount: step.amountPence,
-      from: step.kind === 'fund' ? fromOf.get(step.key) ?? '' : step.accountId, to: step.kind === 'fund' ? step.accountId : step.potId!,
+      from: step.kind === 'fund' ? step.from ?? '' : step.accountId, to: step.kind === 'fund' ? step.accountId : step.potId!,
       ...status.state === 'changed' && status.tickedPence !== undefined ? { changedFrom: status.tickedPence } : {},
       ...net?.row.net ? { netting: { ownPence: net.row.fundingPence, otherPence: net.row.net.otherPence, personId: net.row.net.personId } } : {},
-      ...tick ? { ticked: { ...step.personId !== HOUSEHOLD ? { by: step.personId } : {}, at: tick.at } } : {},
+      ...tick ? { ticked: { ...tick.by ? { by: tick.by } : step.personId !== HOUSEHOLD ? { by: step.personId } : {}, at: tick.at } } : {},
+      ...waitingOn(step, ticks).length ? { waitingOn: waitingOn(step, ticks) } : {},
     }
   }
   return { plans, ticks, lines: steps.map(line) }
@@ -256,8 +259,8 @@ function paydayLines(document: BudgetDocument, month: string) {
 
 const open = (step: PaydayStepLine) => !step.ticked || step.changedFrom !== undefined
 
-/** One month's payday as people and the joint moves; counts are the same on every device. */
-function paydayMonth(document: BudgetDocument, month: string, today: string): Omit<PaydayState, 'olderUnticked'> {
+/** One month's payday as people and the joint moves; counts are the same on every device. The Payday flow reads it for its month. */
+export function paydayMonth(document: BudgetDocument, month: string, today: string): Omit<PaydayState, 'olderUnticked'> {
   const { lines } = paydayLines(document, month)
   const { transfers } = monthPaydayPlans(document, month)
   const arrivals = paydayArrivals(document, transfers, month, today)

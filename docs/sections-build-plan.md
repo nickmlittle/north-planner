@@ -707,4 +707,5 @@ Decided while planning (defaults, so build to these):
 
 Work a PR left for a later one. The PR that does it removes the line. Add a line here whenever a PR defers something, naming the PR that picks it up.
 
-- **PR 14** · Payday's **Next: check pots against Monzo** still shows on `monthStart`'s pots line (`potsMatched`: since the month's last payday tick, only pots ever checked); read `potChecks` instead, so it shows until the device person's pots are checked since payday (left by PR 11, the done card is rebuilt in PR 14).
+- **PR 15** · At a desk with no device person, Payday opens on the first person with steps left and lists the others as lines with **Show <name>'s steps**; replace that with **Who's sending? Ben · Ada** (remembered, with "Not you?") (left by PR 14, "Who's sending?" is PR 15's).
+- **PR 16** · `pages/TransferTable.tsx` is unused since Payday's By account went; build Plan's Destination grouping with person columns from it, or delete it (left by PR 14, By account moves to Plan in PR 16).

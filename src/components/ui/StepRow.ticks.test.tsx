@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../../domain/budgetDocument'
-import { MonthlyBudget } from '../../pages/MonthlyBudget'
+import { PaydayFlow } from '../../pages/PaydayFlow'
 import { Spending } from '../../pages/Spending'
 import type { SpendingTab as SpendingSection } from '../../pages/Spending'
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear(); window.sessionStorage.clear() })
@@ -22,10 +22,12 @@ function tickMonth(month: string, start: (document: BudgetDocument) => BudgetDoc
   function Harness() {
     const [document, setDocument] = useState(() => start(fixture()))
     saved = document
-    return <MonthlyBudget document={document} setDocument={setDocument} view="month" only="payday" month={month}/>
+    return <PaydayFlow document={document} setDocument={setDocument} month={month} onMonthChange={() => {}} today="2026-11-20"/>
   }
   render(<Harness/>)
+  // The flow shows one person's steps and the joint moves; each other person's open from their line.
   tickEverything()
+  for (const other of screen.queryAllByRole('button', { name: /^Show .*’s steps$/ })) { fireEvent.click(other); tickEverything() }
   return Object.keys(saved!.ticks?.[month] ?? {}).sort()
 }
 

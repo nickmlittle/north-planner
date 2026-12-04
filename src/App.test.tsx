@@ -24,7 +24,7 @@ async function completeSetup() {
 // A lazy page's first load can take a moment in jsdom.
 const planHeading = () => screen.findByRole('heading', { level: 1, name: /^Plan, / }, { timeout: 5000 })
 const spendingHeading = () => screen.findByRole('heading', { level: 1, name: /^Spending · / }, { timeout: 5000 })
-const paydayHeading = () => screen.findByRole('heading', { level: 1, name: /^Payday, / }, { timeout: 5000 })
+const paydayHeading = () => screen.findByRole('heading', { level: 1, name: /^Payday · / }, { timeout: 5000 })
 
 function expectNoBudgetNavigation() {
   expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument()
@@ -66,7 +66,7 @@ it('previews an edit and routes its saved account change to the same month’s P
   expect(window.location.search).toContain('flow=payday')
   expect(window.location.search).toContain('month=2026-02')
   expect(window.history.state.northAffectedTransfers.accounts).toMatchObject([{ accountId: 'account-1', beforePence: 10000, afterPence: 10100 }])
-  expect(within(screen.getByRole('region', { name: 'Steps by person' })).getAllByText('Changed by recent edit').length).toBeGreaterThan(0)
+  expect((await screen.findAllByText('Changed by recent edit')).length).toBeGreaterThan(0)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
@@ -179,7 +179,7 @@ it('opens old Transfers links on the Payday flow, and keeps Plan’s search acro
   await paydayHeading()
   expect(window.location.search).toBe('?view=flow&month=2026-02&flow=payday')
   const nav = screen.getByRole('navigation', { name: 'Mobile navigation' })
-  expect(screen.getByRole('button', { name: 'February 2026' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: 'Payday · February' })).toBeInTheDocument()
   fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
   await planHeading()
   fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Groceries' } })
@@ -355,7 +355,7 @@ it('opens an account’s items in Plan from its step and comes back to that step
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
   render(<App />)
   const alex = await screen.findByRole('region', { name: 'Alex steps' })
-  expect(within(alex).getAllByRole('listitem').map(step => step.textContent)).toEqual(['Send to Monzo Alex£50.00'])
+  expect(within(alex).getAllByRole('listitem').map(step => step.textContent)).toEqual(['Send to Monzo Alex£50.001 item'])
   const seeItems = within(alex).getByRole('button', { name: 'See 1 item for Monzo Alex' })
   const originalLength = window.history.length
   fireEvent.click(seeItems)
@@ -464,14 +464,14 @@ it('offers View Payday for a direct filtered link in the selected month', async 
   fireEvent.click(within(banner).getByRole('button', { name: 'View Payday' }))
   expect(window.location.search).toContain('flow=payday')
   expect(window.location.search).toContain('month=2026-02')
-  expect(await screen.findByRole('region', { name: 'Steps by person' })).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: 'Alex steps' })).toBeInTheDocument()
 })
 
 it('has no matrix on the phone’s Payday', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
   render(<App />)
-  expect(await screen.findByRole('region', { name: 'Steps by person' })).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: 'Alex steps' })).toBeInTheDocument()
   expect(screen.queryByRole('group', { name: 'Transfers view' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Matrix' })).not.toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Transfer matrix' })).not.toBeInTheDocument()
@@ -481,8 +481,10 @@ it('shows the step list for an old destination detail link', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02&transferAccount=account-1')
   render(<App />)
-  expect(await screen.findByRole('region', { name: 'Steps by person' })).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: 'Alex steps' })).toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  // Sam's steps open from Sam's line (K8).
+  fireEvent.click(screen.getByRole('button', { name: 'Show Sam’s steps' }))
   expect(screen.getByRole('region', { name: 'Sam steps' })).toHaveTextContent('Send to Monzo Alex£50.00')
   // The retired parameter goes on the next navigation.
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: 'Plan' }))

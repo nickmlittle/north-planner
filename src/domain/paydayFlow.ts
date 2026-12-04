@@ -1,0 +1,74 @@
+import type { BudgetDocument } from './budgetDocument'
+import { shiftMonth } from './cardTracker'
+import { planChanges, type PlanChanges } from './planChanges'
+import { paydayMonth, type PaydayPerson, type PaydayStepLine } from './sectionsModel'
+
+/**
+ * The Payday flow (sections plan §1.5, PR 14): one person's sitting, read from the §2.3 model (`paydayMonth`). Pure. It
+ * groups a person's steps by the account the money leaves, picks the next step, and adds up the sitting and the record.
+ * Rules: docs/transfer-calculation-rules.md, "Reading the steps".
+ */
+
+export type PaydayMonthState = ReturnType<typeof paydayMonth>
+
+/** A step still to do: not ticked, or ticked at another amount (the difference is still to send). */
+export const stepOpen = (step: PaydayStepLine) => !step.ticked || step.changedFrom !== undefined
+
+/**
+ * One account's run of steps: "From Nationwide Ben · 4 sends", then "In Monzo Ben · 5 moves". A send with no known
+ * source (no "Pay lands in") is grouped under the account it funds, with its moves.
+ */
+export type StepGroup = { key: string; accountId: string; source: 'from' | 'in' | 'to'; steps: PaydayStepLine[]; sends: number; moves: number }
+
+export function stepGroups(steps: readonly PaydayStepLine[]): StepGroup[] {
+  const groups = new Map<string, StepGroup>()
+  for (const step of steps) {
+    const key = step.kind === 'send' ? step.from || step.to : step.from
+    const group = groups.get(key) ?? groups.set(key, { key, accountId: key, source: 'in', steps: [], sends: 0, moves: 0 }).get(key)!
+    group.steps.push(step)
+    if (step.kind === 'send') { group.sends++; if (step.from) group.source = 'from'; else if (group.source !== 'from') group.source = 'to' }
+    else group.moves++
+  }
+  return [...groups.values()]
+}
+
+/** The next step to make: the first still open that isn't waiting for someone else's money (D9, P6). */
+export const nextStepOf = (steps: readonly PaydayStepLine[], after?: string) => steps.find(step => step.id !== after && stepOpen(step) && !step.waitingOn?.length)
+
+/** What to copy for a step: its amount, or only the difference when it changed since it was ticked. */
+export const copyPenceOf = (step: PaydayStepLine) => step.changedFrom !== undefined ? Math.abs(step.amount - step.changedFrom) : step.amount
+
+/** The newest tick among some steps (ISO). */
+export const lastTickAt = (steps: readonly PaydayStepLine[]) => steps.flatMap(step => step.ticked ? [step.ticked.at] : []).sort().at(-1)
+
+/** A person's sends against their pay: "£4,382.63 of your £4,500.00 pay · £117.37 stays in Nationwide Ben". */
+export function paySitting(person: PaydayPerson, payPence: number): { sent: number; pay: number; stays: number; from?: string } | undefined {
+  const sends = person.steps.filter(step => step.kind === 'send')
+  if (!sends.length || payPence <= 0) return undefined
+  const sent = sends.reduce((total, step) => total + step.amount, 0)
+  const from = sends.find(step => step.from)?.from
+  return { sent, pay: payPence, stays: payPence - sent, ...from ? { from } : {} }
+}
+
+/** What changes from the month before (K5, rows): the plan's items and pay, and the steps whose amount moved. */
+export type PaydayChanges = { plan: PlanChanges; steps: Array<{ step: PaydayStepLine; from: number; to: number }>; of: number }
+
+/** The changes a person's sitting shows: the plan's, and their own steps' and the joint moves' (`of` counts those steps). */
+export function paydayChanges(document: BudgetDocument, state: PaydayMonthState, person: string | undefined): PaydayChanges {
+  const mine = [...state.people.find(row => row.person === person)?.steps ?? [], ...state.joint.steps]
+  const steps = state.changed.flatMap(change => { const step = mine.find(row => row.id === change.stepId); return step ? [{ step, from: change.from, to: change.to }] : [] })
+  return { plan: planChanges(document, shiftMonth(state.month, -1), state.month), steps, of: mine.length }
+}
+
+/** Every step in the month is ticked at today's amount (and there are some). */
+export function monthFundedState(state: PaydayMonthState): boolean {
+  const all = [...state.people.flatMap(row => row.steps), ...state.joint.steps]
+  return all.length > 0 && all.every(step => !stepOpen(step))
+}
+
+/** The record's one line: "January funded · Thu 24 Dec · all 26". The figure is the accounts' (`paydayWent`). */
+export function fundedSummary(state: PaydayMonthState): { count: number; at?: string } {
+  const all = [...state.people.flatMap(row => row.steps), ...state.joint.steps]
+  const at = lastTickAt(all)
+  return { count: all.length, ...at ? { at } : {} }
+}
