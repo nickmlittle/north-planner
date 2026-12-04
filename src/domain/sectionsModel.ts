@@ -7,7 +7,7 @@ import { SETTLE_PAY_KEY, statementKeys, statementSummary } from './cardStatement
 import { addDays, cardTracker, daysBetween, localDate, monthOf, shiftMonth } from './cardTracker'
 import { monthPaydayPlans } from './monthStages'
 import { floatOutstanding, floatTopUp } from './payFloat'
-import { resolveBudget } from './monthlyBudget'
+import { resolveBudget, updateIncomeAtMonth } from './monthlyBudget'
 import { paydayArrivals } from './paydayCard'
 import { HOUSEHOLD } from './personTransfers'
 import { planChanges } from './planChanges'
@@ -352,18 +352,72 @@ export type PlanState = {
   anythingNewDue: boolean
 }
 
-/** The plan's answer for a month (§2.4): whether it fits the household's pay, and each person's spare or over. */
-export function planState(document: BudgetDocument, month: string, today: string): PlanState {
+/** Each person's pay against their side of a month's plan: the answer's figures, with no dates. */
+export type PlanFit = Pick<PlanState, 'month' | 'fits' | 'spare' | 'over' | 'perPerson'>
+
+export function planFit(document: Pick<BudgetDocument, 'budget' | 'household'>, month: string): PlanFit {
   const items = resolveBudget(document.budget, month).items
   const transfers = budgetTransfers(document.budget, document.household.adults.map(adult => adult.id), month, items)
   const perPerson = transfers.people.map(row => ({ person: row.personId, pay: row.availablePence, planned: row.plannedPence, spare: row.availablePence - row.plannedPence }))
   const spare = sum(perPerson, row => row.spare)
+  return { month, fits: spare >= 0, spare: Math.max(spare, 0), over: Math.max(-spare, 0), perPerson }
+}
+
+/** The plan's answer for a month (§2.4): whether it fits the household's pay, and each person's spare or over. */
+export function planState(document: BudgetDocument, month: string, today: string): PlanState {
+  const fit = planFit(document, month)
   const changes = planChanges(document, shiftMonth(month, -1), month)
   const { transfers: forPay } = monthPaydayPlans(document, month)
   const lands = paydayArrivals(document, forPay, month, today).map(row => row.date).sort()[0]
   return {
-    month, fits: spare >= 0, spare: Math.max(spare, 0), over: Math.max(-spare, 0), perPerson, changesSince: changes.items.length + changes.income.length,
+    ...fit, changesSince: changes.items.length + changes.income.length,
     ...lands ? { nextPayLands: lands } : {}, anythingNewDue: !!lands && today < lands && daysBetween(today, lands) <= DUE_DAYS,
+  }
+}
+
+/**
+ * The answer in words (§1.6 row 2), as Home's Plan row says it: "January fits · £16.00 to spare" with "Ben £9.11 · Ada
+ * £6.89 to spare", or "January is £118.00 more than your pay" with "Ben £67.21 over · Ada £50.79 over". `first` is this
+ * device's person, named first (K8).
+ */
+export function planAnswer(plan: PlanFit, name: (personId: string) => string, first?: string): { headline: string; people: string } {
+  const month = formatMonth(plan.month).split(' ')[0]!
+  const pounds = (pence: number) => formatGBP(pence / 100)
+  const headline = plan.fits ? `${month} fits · ${pounds(plan.spare)} to spare` : `${month} is ${pounds(plan.over)} more than your pay`
+  if (plan.perPerson.length < 2) return { headline, people: '' }
+  const rows = [...plan.perPerson].sort((a, b) => Number(b.person === first) - Number(a.person === first))
+  const allSpare = rows.every(row => row.spare >= 0)
+  const people = rows.map((row, index) => row.spare < 0 ? `${name(row.person)} ${pounds(-row.spare)} over`
+    : `${name(row.person)} ${pounds(row.spare)}${!allSpare || index === rows.length - 1 ? ' to spare' : ''}`).join(' · ')
+  return { headline, people }
+}
+
+/** How a change to one income source lands on a month (§1.6 row 5): each person's fit before and after, and the joint items' re-split. */
+export type IncomeImpact = {
+  before: PlanFit
+  after: PlanFit
+  /** Items split by income: their total, and each person's share (a fraction) and pence before and after. */
+  joint: { totalPence: number; people: Array<{ person: string; beforeShare: number; afterShare: number; beforePence: number; afterPence: number }> }
+}
+
+export function incomeImpact(document: Pick<BudgetDocument, 'budget' | 'household'>, month: string, sourceId: string, amountPence: number): IncomeImpact {
+  const after = { ...document, budget: updateIncomeAtMonth(document.budget, month, sourceId, amountPence) }
+  const ids = document.household.adults.map(adult => adult.id)
+  const items = resolveBudget(document.budget, month).items
+  const joint = items.filter(item => item.funding === 'proportional')
+  const split = (budget: BudgetDocument['budget']) => {
+    const transfers = budgetTransfers(budget, ids, month, resolveBudget(budget, month).items)
+    const employment = sum(transfers.people, row => row.employmentPence)
+    const rows = transfers.accounts.flatMap(account => account.items).filter(item => joint.some(row => row.id === item.id))
+    return new Map(transfers.people.map(row => [row.personId, {
+      share: employment ? row.employmentPence / employment : 0,
+      pence: sum(rows, item => item.byPerson.find(person => person.personId === row.personId)?.amountPence ?? 0),
+    }]))
+  }
+  const was = split(document.budget), now = split(after.budget)
+  return {
+    before: planFit(document, month), after: planFit(after, month),
+    joint: { totalPence: sum(joint, item => item.amountPence), people: ids.map(person => ({ person, beforeShare: was.get(person)?.share ?? 0, afterShare: now.get(person)?.share ?? 0, beforePence: was.get(person)?.pence ?? 0, afterPence: now.get(person)?.pence ?? 0 })) },
   }
 }
 
@@ -388,7 +442,7 @@ export type SectionTarget =
   | { flow: 'close'; month: string }
   | { flow: 'payday'; month: string; person?: string }
   /** `whatsChanged`, `editItemId`, `reviewPersonId`: what Plan opens with, until PRs 16–17 replace them. */
-  | { view: 'plan'; month: string; tryIt?: { want?: number }; whatsChanged?: boolean; editItemId?: string; reviewPersonId?: string }
+  | { view: 'plan'; month: string; tryIt?: { want?: number }; whatsChanged?: boolean; editItemId?: string; reviewPersonId?: string; income?: boolean }
   | { view: 'settings'; section: string }
   /** Home's own sheets: a renewal's, and talking Amex rows through. */
   | { view: 'renewal'; itemId: string; date: string }
@@ -408,7 +462,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'amex-gap': return { view: 'move' }
     case 'buffer-short': return { view: 'spending', pot: target.view === 'month' ? target.potId : undefined }
     case 'plan': case 'check-plan': return fromHomeTarget(target, month) as SectionTarget
-    case 'set-pay-dates': return { view: 'settings', section: 'income' }
+    case 'set-pay-dates': return { view: 'plan', month, income: true }
     case 'send': { const [, sendMonth, person] = task.key.split(':'); return { flow: 'payday', month: sendMonth!, person: person! } }
     case 'joint-moves': return { flow: 'payday', month: task.key.split(':')[1]! }
     case 'did-these-go': { const [, wentMonth, person] = task.key.split(':'); return { flow: 'payday', month: wentMonth!, ...person !== HOUSEHOLD ? { person: person! } : {} } }
@@ -432,7 +486,7 @@ export function paydayCounts(state: Pick<PaydayState, 'people' | 'joint'>) {
  */
 export function fromHomeTarget(target: HomeTarget, month: string): SectionTarget | HomeTarget {
   switch (target.view) {
-    case 'plan': return { view: 'plan', month: target.month ?? month, ...target.whatsChanged ? { whatsChanged: true } : {}, ...target.editItemId ? { editItemId: target.editItemId } : {}, ...target.reviewPersonId ? { reviewPersonId: target.reviewPersonId } : {} }
+    case 'plan': return { view: 'plan', month: target.month ?? month, ...target.income ? { income: true } : {}, ...target.whatsChanged ? { whatsChanged: true } : {}, ...target.editItemId ? { editItemId: target.editItemId } : {}, ...target.reviewPersonId ? { reviewPersonId: target.reviewPersonId } : {} }
     case 'month':
       if (target.close) return { flow: 'close', month: target.month }
       if (target.checkBalances) return { flow: 'check' }

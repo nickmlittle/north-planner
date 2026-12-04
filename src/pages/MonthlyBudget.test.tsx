@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { MonthlyBudget } from './MonthlyBudget'
@@ -58,9 +58,8 @@ it('prompts for the first item, and for income only while there is none',()=>{
   render(<Harness/>)
   const prompt=document.querySelector<HTMLElement>('.budget-first-run')!
   expect(within(prompt).getByText('No income yet, so there’s nothing to split.')).toBeVisible()
-  openSettings.mockClear()
   fireEvent.click(within(prompt).getByRole('button',{name:'Add income'}))
-  expect(openSettings).toHaveBeenCalledWith('income')
+  fireEvent.click(within(screen.getByRole('dialog',{name:/^Income, /})).getByRole('button',{name:'Done'}))
   fireEvent.click(within(prompt).getByRole('button',{name:'Add your first budget item'}))
   expect(screen.getByRole('dialog',{name:'Add item'})).toBeVisible()
   cleanup()
@@ -81,7 +80,7 @@ it('keeps mobile Plan headings and funding context in a semantic two-column tabl
 })
 it('shows annual entry frequency and the monthly equivalent',()=>{render(<Harness/>);fireEvent.click(screen.getAllByRole('button',{name:'Add item'})[0]!);const dialog=screen.getByRole('dialog',{name:'Add item'});fireEvent.change(within(dialog).getByLabelText('Amount'),{target:{value:'720'}});fireEvent.change(within(dialog).getByLabelText('Every'),{target:{value:'annually'}});expect(within(dialog).getByText(/Monthly equivalent:/)).toHaveTextContent('£60.00')})
 it('searches destination details in flat results with owner and category context',()=>{render(<Harness/>);addItem();fireEvent.change(screen.getByPlaceholderText('Search items'),{target:{value:'Monzo'}});expect(screen.getByRole('button',{name:'Apple TV'})).toBeVisible();expect(document.querySelector('.budget-v3-result-context')).toHaveTextContent('Nick · Subscriptions');expect(screen.getByText('1 item · £8.99')).toBeVisible();expect(document.querySelector('.plan-group')).not.toBeInTheDocument()})
-it('filters by owner and expands or collapses category groups',()=>{render(<Harness/>);addItem();expect(screen.getByText('Apple TV')).toBeVisible();fireEvent.click(screen.getByRole('button',{name:/Subscriptions/}));expect(screen.queryByText('Apple TV')).not.toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:/Subscriptions/}));filterBy('Owner','Immy');expect(screen.queryByText('Apple TV')).not.toBeInTheDocument();expect(screen.getByText(/No items match/)).toBeVisible()})
+it('filters by owner and expands or collapses category groups',()=>{render(<Harness/>);addItem();expect(screen.getByText('Apple TV')).toBeVisible();fireEvent.click(screen.getByRole('button',{name:/^Subscriptions,/}));expect(screen.queryByText('Apple TV')).not.toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:/^Subscriptions,/}));filterBy('Owner','Immy');expect(screen.queryByText('Apple TV')).not.toBeInTheDocument();expect(screen.getByText(/No items match/)).toBeVisible()})
 it('starts groups closed and keeps the open ones across filters, months and remounts',()=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.snapshots[month]={items:[{id:'hierarchy-item',name:'Groceries',categoryId:'bills',destination:{kind:'pot',potId:'p1'},entryAmountPence:12000,amountPence:12000,frequency:'monthly',funding:'equal'}]}
@@ -129,7 +128,7 @@ it('restores browsing scroll and keeps changed filters after clearing search',()
   expect(filterValue('Owner')).toBe('Nick')
   expect(scrollTo).toHaveBeenCalledWith(0,420)
 })
-it('shows the balance and people and transfers summary',()=>{render(<Harness/>);addItem('Deficit item','10');expect(screen.getByRole('region',{name:'Plan summary'}).querySelector('.allocation-meter-balance')).toHaveTextContent('£10.00 over');expect(screen.queryByText('Monthly plan by person')).not.toBeInTheDocument()})
+it('shows the balance and people and transfers summary',()=>{render(<Harness/>);addItem('Deficit item','10');expect(screen.getByRole('region',{name:'Plan’s answer'})).toHaveTextContent(/is £10\.00 more than your pay/);expect(screen.queryByText('Monthly plan by person')).not.toBeInTheDocument()})
 it('omits the page subtitle and places the page heading before the month selector',()=>{render(<Harness/>);const heading=screen.getByRole('heading',{level:1,name:/^Plan, /}),month=screen.getByRole('button',{name:/November|December|January|February|March|April|May|June|July|August|September|October/});expect(screen.queryByText('Plan the items you want to fund and where the money goes.')).not.toBeInTheDocument();expect(heading.compareDocumentPosition(month)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()})
 it('removes an item from inside its editor after the same confirm, and keeps the edit open on cancel',()=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
@@ -659,7 +658,7 @@ it('keeps an open group heading in view, operable, as boundaries cross and resul
   billsTop=140
   fireEvent.scroll(wrap)
   await waitFor(()=>expect(sticky).not.toBeInTheDocument())
-  expect(within(bills!).getByRole('button')).toHaveFocus()
+  expect(within(bills!).getByRole('button',{name:/^Bills,/})).toHaveFocus()
   // A closed group is one row: its heading does not stick.
   billsTop=40;otherTop=120
   fireEvent.scroll(wrap)
@@ -672,24 +671,20 @@ it('keeps an open group heading in view, operable, as boundaries cross and resul
 })
 
 it.each([
-  {income:2000,text:'£10.00 unassigned'},
-  {income:1000,text:'Balanced'},
-  {income:0,text:'£10.00 over'},
-])('leads the mobile Plan summary with $text',({income,text})=>{
+  {income:2000,text:'fits · £10.00 to spare'},
+  {income:1000,text:'fits · £0.00 to spare'},
+  {income:0,text:'is £10.00 more than your pay'},
+])('leads Plan with its answer: $text (§1.6 row 2)',({income,text})=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.incomeSources=[{id:'job',personId:'nick',name:'Job',type:'employment',baseAmountPence:income,changes:{}}]
   initial.budget.snapshots[month]={items:[{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:1000,amountPence:1000,frequency:'monthly',funding:'single',singleFunderId:'nick'}]}
   render(<SeededHarness initial={initial}/>)
-  const summary=screen.getByRole('region',{name:'Plan summary'})
-  expect(summary.querySelector('.allocation-meter-balance')).toHaveTextContent(text)
-  expect(summary).toHaveTextContent(`£10.00 of £${(income/100).toFixed(2)}`)
-  expect(within(summary).getByRole('meter',{name:`Nick: £10.00 planned of £${(income/100).toFixed(2)} available`})).toBeInTheDocument()
-  // Phones keep the card short: no share and no basis; the pencil still edits income.
-  expect(summary).not.toHaveTextContent('% planned')
-  expect(summary).not.toHaveTextContent('salary')
-  openSettings.mockClear()
-  fireEvent.click(within(summary).getByRole('button',{name:'Edit income'}))
-  expect(openSettings).toHaveBeenCalledWith('income')
+  const answer=screen.getByRole('region',{name:'Plan’s answer'})
+  expect(answer.querySelector('.plan-answer-headline')).toHaveTextContent(text)
+  // Red only when over.
+  expect(answer.classList.contains('is-over')).toBe(income===0)
+  fireEvent.click(within(screen.getByRole('region',{name:'Income'})).getByRole('button',{name:'Edit income'}))
+  expect(screen.getByRole('dialog',{name:/^Income, /})).toBeInTheDocument()
 })
 
 it('shows mobile items under category groups and filters them by owner',()=>{
@@ -743,10 +738,12 @@ it('sends Plan options’ income and accounts entries to Settings',()=>{
   expect(within(dialog).queryByRole('button',{name:/^(Go back to|Clear) the/})).not.toBeInTheDocument()
   fireEvent.click(within(dialog).getByRole('button',{name:'Edit income'}))
   expect(screen.queryByRole('dialog',{name:'Plan options'})).not.toBeInTheDocument()
-  expect(openSettings).toHaveBeenLastCalledWith('income')
+  // Income is on Plan now (C3): its sheet opens here, not Settings.
+  fireEvent.click(within(screen.getByRole('dialog',{name:/^Income, /})).getByRole('button',{name:'Done'}))
+  expect(openSettings).not.toHaveBeenCalledWith('income')
   fireEvent.click(trigger)
   dialog=screen.getByRole('dialog',{name:'Plan options'})
-  fireEvent.click(within(dialog).getByRole('button',{name:'Accounts, pots & categories'}))
+  fireEvent.click(within(dialog).getByRole('button',{name:'Accounts & pots'}))
   expect(openSettings).toHaveBeenLastCalledWith('accounts')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
@@ -906,30 +903,19 @@ it('does not create a new budget boundary when an inherited amount is left uncha
   expect(Object.keys(savedBudget().snapshots)).toEqual(['2026-11', '2027-03'])
 })
 
-it.each([
-  {sources:[{id:'gift',personId:'nick',name:'Gift',type:'additional' as const,baseAmountPence:5000,changes:{}}],text:'none from salary'},
-  {sources:[{id:'job',personId:'nick',name:'Job',type:'employment' as const,baseAmountPence:5000,changes:{}},{id:'gift',personId:'immy',name:'Gift',type:'additional' as const,baseAmountPence:1000,changes:{}}],text:'£50.00 salary + £10.00 other'},
-])('explains where available money comes from: $text',({sources,text})=>{
-  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
-  const initial=seededDocument()
-  initial.budget.incomeSources=sources
-  render(<SeededHarness initial={initial}/>)
-  expect(document.querySelector('.allocation-meter-basis')).toHaveTextContent(text)
-})
-
 it('keeps the budget actions in the ⋯ menu, and Month gets neither the meter, the ⋯ nor Add item', () => {
   const { unmount } = render(<SeededHarness initial={seededDocument()}/>)
   const toolbar = document.querySelector<HTMLElement>('.budget-page-titlebar .budget-desktop-toolbar')!
   expect(within(toolbar).getByRole('button', { name: 'Add item' })).toBeInTheDocument()
   expect(within(toolbar).queryByRole('menuitem')).not.toBeInTheDocument()
   fireEvent.click(within(toolbar).getByRole('button', { name: 'More budget options' }))
-  expect(within(toolbar).getByRole('menu').textContent).toBe('Edit incomeAccounts, pots & categories')
+  expect(within(toolbar).getByRole('menu').textContent).toBe('Edit incomeAccounts & pots')
   fireEvent.keyDown(within(toolbar).getByRole('menu'), { key: 'Escape' })
   expect(within(toolbar).queryByRole('menu')).not.toBeInTheDocument()
   expect(within(toolbar).getByRole('button', { name: 'More budget options' })).toHaveFocus()
   fireEvent.click(within(toolbar).getByRole('button', { name: 'More budget options' }))
   openSettings.mockClear()
-  fireEvent.click(within(toolbar).getByRole('menuitem', { name: 'Accounts, pots & categories' }))
+  fireEvent.click(within(toolbar).getByRole('menuitem', { name: 'Accounts & pots' }))
   expect(openSettings).toHaveBeenCalledWith('accounts')
   expect(screen.getByRole('region', { name: 'Plan summary' })).toBeInTheDocument()
   unmount()
@@ -948,13 +934,11 @@ it('puts the budget actions in Plan’s ⋯ sheet on phones; save status and the
   expect(trigger.textContent).toBe('')
   fireEvent.click(trigger)
   const sheet = screen.getByRole('dialog', { name: 'Plan options' })
-  expect(within(sheet).getAllByRole('button').map(button => button.textContent).filter(Boolean)).toEqual(['Edit income', 'Accounts, pots & categories'])
+  expect(within(sheet).getAllByRole('button').map(button => button.textContent).filter(Boolean)).toEqual(['Edit income', 'Accounts & pots'])
   expect(within(sheet).queryByText('Saving…')).not.toBeInTheDocument()
 })
 
-it('moves the month and ⋯ into the app header on phones, and docks a slim meter once the card scrolls away', () => {
-  let report: ((entries: Partial<IntersectionObserverEntry>[]) => void) | undefined
-  vi.stubGlobal('IntersectionObserver', class { constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) { report = callback } observe() {} disconnect() {} })
+it('moves the month and ⋯ into the app header on phones', () => {
   const slot = document.createElement('div')
   slot.id = 'mobile-header-page-slot'
   document.body.append(slot)
@@ -963,27 +947,27 @@ it('moves the month and ⋯ into the app header on phones, and docks a slim mete
     expect(within(slot).getByRole('button', { name: 'Previous month' })).toBeInTheDocument()
     expect(within(slot).getByRole('button', { name: 'Plan options' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Previous month' })).toHaveLength(1)
-    expect(document.querySelector('.allocation-meter-mini')).toBeNull()
-    act(() => report?.([{ isIntersecting: false, boundingClientRect: { bottom: -10 } as DOMRect }]))
-    const mini = document.querySelector('.allocation-meter-mini')!
-    expect(mini).toHaveAttribute('aria-hidden', 'true')
-    expect(mini.querySelector('.allocation-meter-mini-balance')).toHaveTextContent(/^£[\d,.]+ (left|over)$|^Balanced$|^\w+ £[\d,.]+ over$/)
-    act(() => report?.([{ isIntersecting: true, boundingClientRect: { bottom: 200 } as DOMRect }]))
-    expect(document.querySelector('.allocation-meter-mini')).toBeNull()
   } finally { slot.remove() }
 })
 
-it('leads with whoever is over and reviews their items',()=>{
+it('says each person’s spare or over, and opens your own items on a phone, never another person’s (§1.6)',()=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
-  initial.budget.incomeSources=[{id:'nick-job',personId:'nick',name:'Job',type:'employment',baseAmountPence:300000,changes:{}},{id:'other-job',personId:initial.household.adults[1]!.id,name:'Job',type:'employment',baseAmountPence:100000,changes:{}}]
+  const other=initial.household.adults[1]!
+  initial.budget.incomeSources=[{id:'nick-job',personId:'nick',name:'Job',type:'employment',baseAmountPence:300000,changes:{}},{id:'other-job',personId:other.id,name:'Job',type:'employment',baseAmountPence:100000,changes:{}}]
   initial.budget.snapshots[month]={items:[{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:150000,amountPence:150000,frequency:'monthly',funding:'single',singleFunderId:'nick'},{id:'treat',name:'Treats',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:400000,amountPence:400000,frequency:'monthly',funding:'single',singleFunderId:'nick'}]}
+  localStorage.setItem('north.transferPerson',other.id)
+  const view=render(<SeededHarness initial={initial}/>)
+  let answer=screen.getByRole('region',{name:'Plan’s answer'})
+  expect(answer).toHaveTextContent(`is £1,500.00 more than your pay${other.name} £1,000.00 to spare · Nick £2,500.00 over`)
+  // On the other person's phone: no "Nick's items".
+  expect(within(answer).queryByRole('button',{name:/items/})).not.toBeInTheDocument()
+  view.unmount()
+  localStorage.setItem('north.transferPerson','nick')
   render(<SeededHarness initial={initial}/>)
-  const summary=screen.getByRole('region',{name:'Plan summary'})
-  // Figure first: the household balance leads, and Nick's own row says he's over.
-  expect(summary.querySelector('.allocation-meter-balance')).toHaveTextContent('£1,500.00 over')
-  expect(within(summary).getAllByRole('listitem')[0]).toHaveTextContent('Nick£2,500.00 over')
-  fireEvent.click(within(summary).getByRole('button',{name:'Review Nick’s items'}))
+  answer=screen.getByRole('region',{name:'Plan’s answer'})
+  fireEvent.click(within(answer).getByRole('button',{name:'Your items'}))
   expect(screen.getByRole('button',{name:/^Remove filter: /})).toBeInTheDocument()
+  localStorage.removeItem('north.transferPerson')
 })
 
 

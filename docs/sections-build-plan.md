@@ -707,4 +707,3 @@ Decided while planning (defaults, so build to these):
 
 Work a PR left for a later one. The PR that does it removes the line. Add a line here whenever a PR defers something, naming the PR that picks it up.
 
-- **PR 16** · `pages/TransferTable.tsx` is unused since Payday's By account went; build Plan's Destination grouping with person columns from it, or delete it (left by PR 14, By account moves to Plan in PR 16).

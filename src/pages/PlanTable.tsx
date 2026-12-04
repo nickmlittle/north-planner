@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { ChevronDown, ChevronRight, Ellipsis, Lock, Pencil } from 'lucide-react'
+import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { budgetImpact, type BudgetImpact } from '../domain/budgetImpact'
 import { moneyPence } from '../domain/budgetItemDrafts'
@@ -62,10 +63,16 @@ type Props = {
   onQuickEditOpen: () => void
   onAmountSaved: (itemName: string, impact: BudgetImpact | null) => void
   focusFallback: () => void
+  /** By Destination on a desktop: a column per person (Ben · Ada · Total), from each item's split (`itemPeopleAmounts`). */
+  people?: ReadonlyArray<{ personId: string; name: string }>
+  itemPeople?: ReadonlyMap<string, readonly number[]>
+  /** A category group's ⋯: rename it, or add a category (C3: Categories live in Plan). */
+  onRenameCategory?: (categoryId: string) => void
+  onAddCategory?: () => void
 }
 
-/** The Plan's items in one card: collapsible groups with their share of the plan, a Total row, the row menu and the quick amount edit. */
-export function PlanTable({ document, setDocument, month, editScopeLabel, groups, labels, query, planDestination, view, mobilePresentation, scoped, openGroups, onOpenGroupsChange, groupsOpenByDefault, grouping, renderToolbar, planTotalPence, filterKey, editorOpen, empty, onEdit, onRemove, onDuplicate, onQuickEditOpen, onAmountSaved, focusFallback }: Props) {
+/** The Plan's items in one card: collapsible groups with their share of the plan (or, by Destination, each person's part), the row menu and the quick amount edit. No Total row (§1.6): the answer above says it. */
+export function PlanTable({ document, setDocument, month, editScopeLabel, groups, labels, query, planDestination, view, mobilePresentation, scoped, openGroups, onOpenGroupsChange, groupsOpenByDefault, grouping, renderToolbar, planTotalPence, filterKey, editorOpen, empty, onEdit, onRemove, onDuplicate, onQuickEditOpen, onAmountSaved, focusFallback, people = [], itemPeople, onRenameCategory, onAddCategory }: Props) {
   const listKeys = useListNavigation({ label: 'Budget items', keys: { enter: 'Edit the item', e: 'Edit the amount in place', d: 'Duplicate', delete: 'Remove (asks first)' } })
   const [destinationClosed, setDestinationClosed] = useState<Record<string, boolean>>({})
   const [inlineId, setInlineId] = useState<string | null>(null), [inlineValue, setInlineValue] = useState(''), [formError, setFormError] = useState('')
@@ -83,8 +90,19 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, groups
   const desktop = !mobilePresentation
   const singleScope = scoped && groups.length === 1
   const banded = !searchMode && !singleScope
+  // By Destination, each person's part of every row (§1.6 row 6): desktop columns, a phone band's meta line.
+  const byPerson = grouping === 'destination' && banded && people.length > 1 && !!itemPeople
+  const personCols = byPerson && desktop
+  const peopleOf = (items: readonly BudgetItem[]) => people.map((_, index) => items.reduce((total, item) => total + (itemPeople?.get(item.id)?.[index] ?? 0), 0))
+  const personCells = (items: readonly BudgetItem[], Cell: 'td' | 'div' = 'td') => peopleOf(items).map((pence, index) => <Cell key={people[index]!.personId} className="plan-person-cell">{pounds(pence)}</Cell>)
   // Phones: Item and Amount only. The whole row opens the editor, which holds Duplicate and Remove.
-  const colSpan = desktop ? 4 : 2
+  const colSpan = desktop ? personCols ? people.length + 3 : 4 : 2
+  const categoryMenu = (group: PlanGroup) => {
+    if (grouping !== 'category' || !banded || (!onRenameCategory && !onAddCategory)) return null
+    const id = group.key.replace(/^category:/, '')
+    const options = [...id && onRenameCategory ? [{ label: `Rename ${group.name}`, onSelect: () => onRenameCategory(id) }] : [], ...onAddCategory ? [{ label: 'Add a category', onSelect: onAddCategory }] : []]
+    return <BudgetOptionsMenu row label={`More actions for ${group.name}`} options={options}/>
+  }
 
   const destinationGroupKey = (key: string) => `${month}:${planDestination?.kind}:${planDestination?.id}:${key}`
   const isOpen = (key: string) => !banded || (planDestination ? !destinationClosed[destinationGroupKey(key)] : openGroups[key] ?? groupsOpenByDefault)
@@ -133,16 +151,18 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, groups
       {desktop
         ? <span className="plan-group-line"><Icon aria-hidden="true" focusable="false"/><span className="plan-group-name">{group.name}</span><span className="plan-group-count">{itemCount(group.items.length)}</span></span>
         : <><span className="plan-group-line"><Icon aria-hidden="true" focusable="false"/><span className="plan-group-name">{group.name}</span><span className="plan-group-total">{pounds(total)}</span></span>
-          <span className="plan-group-meta"><span className="plan-group-count">{itemCount(group.items.length)}</span><ShareBar share={share}/><span className="plan-group-share">{percent(share)}</span></span></>}
+          <span className="plan-group-meta"><span className="plan-group-count">{itemCount(group.items.length)}</span>{byPerson
+            ? <span className="plan-group-people">{peopleOf(group.items).map((pence, index) => `${people[index]!.name} ${pounds(pence)}`).join(' · ')}</span>
+            : <><ShareBar share={share}/><span className="plan-group-share">{percent(share)}</span></>}</span></>}
     </GroupedTableDisclosure>
   }
   /** Desktop bands line their share and total up with the item columns. */
   const groupFigures = (group: PlanGroup, Cell: 'td' | 'div') => {
     const total = sumOf(group.items), share = shareOf(total)
     return <>
-      <Cell className="plan-share-cell"><span className="plan-share"><ShareBar share={share}/><span>{percent(share)}</span></span></Cell>
+      {personCols ? personCells(group.items, Cell) : <Cell className="plan-share-cell"><span className="plan-share"><ShareBar share={share}/><span>{percent(share)}</span></span></Cell>}
       <Cell className="plan-amount-cell plan-group-total">{pounds(total)}</Cell>
-      <Cell className="plan-actions-cell"/>
+      <Cell className="plan-actions-cell">{categoryMenu(group)}</Cell>
     </>
   }
   const tableGroups: GroupedTableGroup[] = banded ? groups.map(group => ({ key: group.key, level: 0 })) : []
@@ -161,7 +181,7 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, groups
     const total = sumOf(subgroup.items)
     return <tr key={subgroup.key} className="plan-subgroup">
       <th scope="rowgroup" colSpan={1}><span className="plan-subgroup-name">{subgroup.name}</span></th>
-      {desktop && <td className="plan-share-cell"><span className="plan-share">{percent(shareOf(total))}</span></td>}
+      {personCols ? personCells(subgroup.items) : desktop && <td className="plan-share-cell"><span className="plan-share">{percent(shareOf(total))}</span></td>}
       <td className="plan-amount-cell">{pounds(total)}</td>
       {desktop && <td className="plan-actions-cell"/>}
     </tr>
@@ -198,7 +218,7 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, groups
           : <><span className="visually-hidden">Destination: </span>{labels.destinationLabel(item)}</>}</span>
         {searchMode && <span className="budget-v3-result-context">{labels.ownerGroup(item)} · {category}</span>}
       </th>
-      {desktop && <td className="plan-share-cell">{!searchMode && <span className="plan-share">{percent(shareOf(item.amountPence))}</span>}</td>}
+      {personCols ? personCells([item]) : desktop && <td className="plan-share-cell">{!searchMode && <span className="plan-share">{percent(shareOf(item.amountPence))}</span>}</td>}
       <td className="plan-amount-cell">{editing
         ? <span className="plan-inline-field"><span aria-hidden="true">£</span><input id={`inline-amount-${item.id}`} form={`inline-form-${item.id}`} aria-label={`Monthly amount for ${item.name}`} aria-describedby={`inline-scope-${item.id}${formError ? ` inline-error-${item.id}` : ''}`} className="budget-v3-inline-amount" autoFocus onFocus={event => event.currentTarget.select()} inputMode="decimal" value={inlineValue}
             onChange={event => { setInlineValue(event.target.value); setFormError('') }}
@@ -237,19 +257,25 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, groups
   if (empty) return <>{toolbar}{empty}</>
   return <>{toolbar}<section className="plan-card" aria-label="Budget items" {...listKeys.listProps}>{listKeys.hint}
     <GroupedTable
-      wrapClassName={`budget-v3-table-wrap${desktop ? ' is-flat' : ''}`} className="budget-v3-table"
+      wrapClassName={`budget-v3-table-wrap${desktop ? ' is-flat' : ''}${personCols ? ' is-people' : ''}`} className="budget-v3-table"
       regionLabel="Plan table" caption={searchMode ? 'Matching budget items' : `Budget items by ${grouping}`}
-      columns={desktop ? [
+      columns={personCols ? [
+        { key: 'item', label: 'Item' }, ...people.map(person => ({ key: `person:${person.personId}`, label: person.name })),
+        { key: 'amount', label: 'Total' }, { key: 'actions', label: 'Actions', hiddenLabel: true },
+      ] : desktop ? [
         { key: 'item', label: 'Item' }, { key: 'share', label: 'Share of plan' },
         { key: 'amount', label: 'Monthly' }, { key: 'actions', label: 'Actions', hiddenLabel: true },
       ] : [
         { key: 'item', label: 'Item' }, { key: 'amount', label: 'Amount' },
       ]}
-      groups={tableGroups} renderStickyGroup={renderStickyGroup} focusFallback={focusFallback}
-      footer={!searchMode && shown.length ? <tr className="plan-total"><th scope="row">Total <span className="plan-total-count">{itemCount(shown.length)}</span></th>{desktop && <td className="plan-share-cell"/>}<td className="plan-amount-cell">{pounds(sumOf(shown))}</td>{desktop && <td className="plan-actions-cell"/>}</tr> : undefined}>
+      groups={tableGroups} renderStickyGroup={renderStickyGroup} focusFallback={focusFallback}>
       {groups.map(group => <Fragment key={group.key}>
-        {banded && <GroupedTableBandRow group={{ key: group.key, level: 0 }} colSpan={desktop ? 1 : colSpan} className={`plan-group${isOpen(group.key) ? ' is-open' : ''}`} dataGroup={grouping}
-          cells={desktop ? groupFigures(group, 'td') : undefined} onClick={() => toggleGroup(group)}>{groupButton(group)}</GroupedTableBandRow>}
+        {banded && (() => {
+          // Phones: a category's ⋯ sits beside its heading, in the same cell.
+          const menu = !desktop && categoryMenu(group)
+          return <GroupedTableBandRow group={{ key: group.key, level: 0 }} colSpan={desktop ? 1 : colSpan} className={`plan-group${isOpen(group.key) ? ' is-open' : ''}`} dataGroup={grouping}
+            cells={desktop ? groupFigures(group, 'td') : undefined} onClick={() => toggleGroup(group)}>{menu ? <span className="plan-group-head">{groupButton(group)}{menu}</span> : groupButton(group)}</GroupedTableBandRow>
+        })()}
         {isOpen(group.key) && (banded && group.subgroups.length
           ? group.subgroups.map(subgroup => <Fragment key={subgroup.key}>{subgroupRow(subgroup)}{subgroup.items.map(item => itemRows(item, true))}</Fragment>)
           : group.items.map(item => itemRows(item)))}

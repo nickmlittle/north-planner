@@ -1,0 +1,18 @@
+/* Plan › Income (§1.6 row 5): one line with Edit, and what an edit does before it's saved. */
+.plan-income{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-3);min-width:0}
+.plan-income-line{flex:1 1 320px;min-width:0;margin:0;color:var(--text-muted);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
+.plan-income-line strong{margin-right:var(--space-1);color:var(--text);font-weight:var(--weight-bold)}
+.plan-income-edit{min-height:44px}
+.plan-income-impact{display:grid;gap:var(--space-1);padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-subtle);font-variant-numeric:tabular-nums}
+.plan-income-impact p,.plan-income-impact ul{margin:0}
+.plan-income-impact ul{display:grid;gap:var(--space-1);padding:0;list-style:none}
+.plan-income-impact span{color:var(--text-muted)}
+.plan-income-impact .is-over{color:var(--status-error)}
+.plan-income-resplit{color:var(--text-muted);font-size:var(--text-sm)}
+/* The sheet's list of sources (Settings' list styling, which lived under .settings-page). */
+.plan-income-sheet .settings-list{margin:0;padding:0;list-style:none;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--card)}
+.plan-income-sheet .settings-list>li+li .list-row{border-top:1px solid var(--border)}
+.plan-income-sheet .settings-list>li:first-child .list-row{border-radius:var(--radius-lg) var(--radius-lg) 0 0}
+.plan-income-sheet .settings-list>li:last-child .list-row{border-radius:0 0 var(--radius-lg) var(--radius-lg)}
+.plan-income-sheet .settings-list>li:only-child .list-row{border-radius:var(--radius-lg)}
+.plan-income-sheet .settings-income{display:grid;gap:var(--space-3);padding-top:var(--space-3)}

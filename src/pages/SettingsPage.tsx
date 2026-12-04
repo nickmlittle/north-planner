@@ -11,16 +11,13 @@ import { HouseholdFields } from './HouseholdSetup'
 import { RulesPanel } from './RulesPanel'
 import { plural } from './spendingFormat'
 import { AccountsAndPots } from './settings/AccountsAndPots'
-import { Categories } from './settings/Categories'
-import { PayAndIncome } from './settings/PayAndIncome'
 import './SettingsPage.css'
 
 type Props = {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
-  /** For Pay & income and Categories: the month whose income and items show. */
-  month: string
-  onMonthChange?: (month: string) => void
+  /** Pay & income and Categories moved to Plan (C3): their sections link there while that's new. `income` opens Plan's Income. */
+  onOpenPlan?: (income: boolean) => void
   /** The section showing; none is the list on phones and Household on desktop. */
   section?: SettingsSection | null
   /** Pushes `section` (null: back to the list on phones). */
@@ -55,7 +52,7 @@ function sectionHref(section: SettingsSection) {
  * Settings: everything that sets the budget up, in one place. Desktop: a section nav on the left and one section
  * on the right. Phones: a list of sections, each its own page with a breadcrumb back. Editors open in a Sheet.
  */
-export function SettingsPage({ document, setDocument, month, onMonthChange = () => {}, section = null, onSelectSection = () => {}, setupComplete, status, warning, email, onSignOut }: Props) {
+export function SettingsPage({ document, setDocument, onOpenPlan = () => {}, section = null, onSelectSection = () => {}, setupComplete, status, warning, email, onSignOut }: Props) {
   const mobile = useMobilePresentation()
   const { show, toast } = useToast()
   const indexKeys = useListNavigation({ label: 'Settings', keys: { enter: 'Open the section' } })
@@ -84,9 +81,9 @@ export function SettingsPage({ document, setDocument, month, onMonthChange = () 
 
   const body = (key: SettingsSection): ReactNode => {
     if (key === 'household') return <HouseholdFields document={document} setDocument={setDocument} notify={show}/>
-    if (key === 'income') return <PayAndIncome document={document} setDocument={setDocument} month={month} onMonthChange={onMonthChange} notify={show}/>
+    if (key === 'income') return <div className="settings-moved"><p className="settings-lead">Pay and income are now on Plan, under the answer, where an edit shows what it does to each person.</p><button type="button" className="secondary-button" onClick={() => onOpenPlan(true)}>Open Income on Plan</button></div>
     if (key === 'accounts') return <AccountsAndPots document={document} setDocument={setDocument} notify={show}/>
-    if (key === 'categories') return <Categories document={document} setDocument={setDocument} month={month} notify={show}/>
+    if (key === 'categories') return <div className="settings-moved"><p className="settings-lead">Categories are now on Plan: rename one or add one from a category group’s ⋯.</p><button type="button" className="secondary-button" onClick={() => onOpenPlan(false)}>Open Plan</button></div>
     if (key === 'cards') return <CardSettings document={document} setDocument={setDocument} notify={show}/>
     if (key === 'rules') return <RulesPanel document={document} setDocument={setDocument} notify={show}/>
     return <div className="settings-account"><AccountStatusPanel status={!onSignOut && status === 'Saved' ? 'Saved on this device' : status} warning={warning} email={email} onSignOut={onSignOut}/><OnThisDevice document={document}/></div>

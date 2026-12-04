@@ -40,15 +40,6 @@
 /* What changes from last month: rows (K5), the difference right-aligned. */
 .payday-changes-line{padding-block:var(--space-3);color:var(--text-muted)}
 .payday-changes-head{margin:0;padding:var(--space-2) var(--space-4);border-top:1px solid var(--border);background:var(--surface-header);font-size:var(--text-sm);font-weight:var(--weight-bold)}
-.payday-change-rows{margin:0;padding:0;list-style:none}
-.payday-change-rows li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(80px,auto);gap:var(--space-3);align-items:baseline;padding:var(--space-2) var(--space-4);border-top:1px solid var(--border);font-variant-numeric:tabular-nums}
-.payday-change-name{min-width:0;overflow-wrap:anywhere}
-.payday-change-amounts{color:var(--text-muted);font-size:var(--text-sm)}
-.payday-change-diff{font-weight:var(--weight-medium);text-align:right}
-@media(max-width:640px){
-  .payday-change-rows li{grid-template-columns:minmax(0,1fr) auto}
-  .payday-change-amounts{grid-column:1;grid-row:2}
-}
 /* Needs a look: an account whose steps are withheld. */
 .payday-review .step-list>li.payday-review-account{display:grid;gap:var(--space-1);padding:var(--space-3) var(--space-4);border-top:1px solid var(--border)}
 .payday-review-account p{margin:0}

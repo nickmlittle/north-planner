@@ -27,7 +27,7 @@ export function targetLocation(target: AppTarget): TargetLocation {
       if (target.section === 'amex') return { to: { view: 'spending', section: 'amex' }, state }
       return { to: { view: 'spending', section: null, pot: target.pot ?? null, ...target.month ? { month: target.month } : {} }, state: { ...state, ...target.summary ? { northMonthSummary: true } : {} } }
     case 'trends': return { to: { view: 'spending', section: 'trends', pot: target.pot ?? null }, state }
-    case 'plan': return { to: { view: 'plan', month: target.month, planDestination: null }, state: { ...state, ...target.whatsChanged ? { northWhatsChanged: true } : {}, ...target.editItemId ? { northEditItem: target.editItemId } : {}, ...target.reviewPersonId ? { northReviewPerson: target.reviewPersonId } : {} } }
+    case 'plan': return { to: { view: 'plan', month: target.month, planDestination: null }, state: { ...state, ...target.income ? { northEditIncome: true } : {}, ...target.whatsChanged ? { northWhatsChanged: true } : {}, ...target.editItemId ? { northEditItem: target.editItemId } : {}, ...target.reviewPersonId ? { northReviewPerson: target.reviewPersonId } : {} } }
     case 'settings': return { to: { view: 'settings', section: target.section as SettingsSection }, state }
   }
 }

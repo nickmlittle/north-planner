@@ -173,8 +173,8 @@ h1:focus, .error-summary:focus { outline: none }
 /* Touch (audit 5, F14): small controls get a transparent hit area of at least 44×44 around them, so nothing looks
    different. :where() keeps an existing position rule in charge; an element already 44 or more keeps its own box. */
 @media (pointer:coarse) {
-  :where(.text-button, button.step-amount, .segmented-option, .budget-v3-item-name, .budget-v3-amount, .plan-toolbar-chip, .budget-v3-transfer-account button, .secondary-button, .toast-action, .plan-toolbar-clear-search, summary, label:has(> input:is([type=checkbox], [type=radio]))) { position: relative }
-  :where(.text-button, button.step-amount, .segmented-option, .budget-v3-item-name, .budget-v3-amount, .plan-toolbar-chip, .budget-v3-transfer-account button, .secondary-button, .toast-action, .plan-toolbar-clear-search, summary, label:has(> input:is([type=checkbox], [type=radio])))::after { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)) }
+  :where(.text-button, button.step-amount, .segmented-option, .budget-v3-item-name, .budget-v3-amount, .plan-toolbar-chip, .secondary-button, .toast-action, .plan-toolbar-clear-search, summary, label:has(> input:is([type=checkbox], [type=radio]))) { position: relative }
+  :where(.text-button, button.step-amount, .segmented-option, .budget-v3-item-name, .budget-v3-amount, .plan-toolbar-chip, .secondary-button, .toast-action, .plan-toolbar-clear-search, summary, label:has(> input:is([type=checkbox], [type=radio])))::after { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)) }
   /* A select can't carry a pseudo element: the Close page's "covered from" takes the touch height. */
   .step-row select.close-cover-from { min-height: var(--control-h-touch) }
 }
@@ -405,21 +405,11 @@ main[tabindex="-1"]:focus{outline:none}
   .mobile-app-header.is-collapsed .budget-v3-month>button .budget-v3-month-caret{width:16px;height:16px}
   .monthly-budget-page .budget-page-titlebar .budget-v3-date-context{min-height:0}
   /* The slim meter docks above the bottom nav, so the table's sticky headings keep the top. */
-  .allocation-meter-mini{position:fixed;z-index:70;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom,0px));box-sizing:border-box;display:flex;align-items:center;gap:var(--space-3);height:44px;padding:0 max(var(--page-gutter-right),env(safe-area-inset-right,0px)) 0 max(var(--page-gutter-left),env(safe-area-inset-left,0px));border-top:1px solid var(--line);background:var(--card);color:var(--pine);font-size:var(--text-md);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;box-shadow:var(--shadow-pop)}
-  .allocation-meter-mini.is-deficit{color:var(--status-error)}
-  .allocation-meter-mini.is-balanced{color:var(--charcoal)}
-  .allocation-meter-mini-balance{flex:none;white-space:nowrap}
-  .allocation-meter-mini-track{display:flex;flex:1;height:5px;border-radius:var(--radius-pill);background:var(--soft-fern);overflow:hidden}
-  .allocation-meter-mini-people{display:grid;gap:2px;width:120px;margin-left:auto}
-  .allocation-meter-mini-person{display:flex;align-items:center;gap:var(--space-2);color:var(--muted);font-size:var(--text-sm);font-weight:var(--weight-bold);line-height:1.1}
-  .planner-app-content:has(.allocation-meter-mini){padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
-  .planner-app-shell:has(.allocation-meter-mini) .budget-v3-inline-row form{scroll-margin-bottom:calc(116px + env(safe-area-inset-bottom,0px))}
-  .planner-app-shell:has([aria-modal=true]) .allocation-meter-mini{display:none}
 
   .page-frame>.page-frame-heading{display:none}
   .planner-app-shell:has([aria-modal=true]) .mobile-bottom-nav{display:none}
   /* Keyboard up (keyboard.ts): iOS leaves fixed bars at the layout bottom, mid-screen over the page. */
-  html[data-keyboard] .mobile-bottom-nav,html[data-keyboard] .allocation-meter-mini{display:none}
+  html[data-keyboard] .mobile-bottom-nav{display:none}
 }
 .mobile-utility-settings{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:48px;margin:var(--space-2) 0 0;padding:0 var(--space-3);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--text);font:var(--weight-medium) var(--text-md) var(--font-family);text-align:left;cursor:pointer}
 .mobile-utility-settings span{flex:1}
@@ -543,23 +533,6 @@ main[tabindex="-1"]:focus{outline:none}
 .budget-v3-income-details summary{width:max-content;max-width:100%;color:var(--pine);cursor:pointer}
 .budget-v3-income-details dl{margin-top:var(--space-2)}
 .budget-v3-transfer-warning{margin:var(--space-2) 0;border-left:3px solid var(--status-error);background:var(--status-error-bg);color:var(--charcoal);line-height:1.45}
-.budget-v3-transfer-table-wrap{width:100%;overflow-x:auto}
-.budget-v3-transfer-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:var(--text-sm);font-variant-numeric:tabular-nums}
-.budget-v3-transfer-table th,.budget-v3-transfer-table td{padding:var(--space-2) var(--space-1);border-bottom:1px solid var(--line);text-align:right;overflow-wrap:anywhere}
-.budget-v3-transfer-table th:first-child,.budget-v3-transfer-table td:first-child{text-align:left;width:40%}
-.budget-v3-transfer-table thead th{color:var(--muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
-.budget-v3-transfer-table thead th:not(:first-child){width:auto}
-.budget-v3-transfer-account{background:var(--surface-band);color:var(--pine);font-weight:var(--weight-bold)}
-.budget-v3-transfer-account th{font-size:var(--text-sm)}
-.budget-v3-transfer-account th>span{display:block}
-.budget-v3-transfer-account button{display:flex;align-items:center;gap:var(--space-1);width:100%;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.budget-v3-transfer-account button svg{width:14px;height:14px;flex:none}
-.budget-v3-transfer-account button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.budget-v3-transfer-child{color:var(--muted)}
-.budget-v3-transfer-child th{padding-left:var(--space-4);font-weight:var(--weight-regular)}
-.budget-v3-transfer-child td{font-weight:var(--weight-regular)}
-.budget-v3-transfer-table tfoot th,.budget-v3-transfer-table tfoot td{border-top:2px solid var(--pine);border-bottom:0;color:var(--pine);font-weight:var(--weight-bold)}
-.budget-v3-transfer-account.is-incomplete>td:last-child,.budget-v3-transfer-table tfoot tr.is-incomplete td:last-child{color:var(--status-error)}
 .budget-v3-panel{display:grid;align-content:start;gap:var(--space-3);width:min(460px,100%);height:100%;box-sizing:border-box;overflow:auto;padding:var(--space-5);background:var(--card);box-shadow:-10px 0 35px var(--shadow-edge)}
 .budget-v3-panel h2{margin:0;color:var(--pine);font-size:var(--text-xl)}.budget-v3-panel>label,.budget-v3-panel fieldset label{display:grid;gap:var(--space-1);color:var(--charcoal);font-size:var(--text-sm);font-weight:var(--weight-medium)}.budget-v3-panel fieldset{display:grid;gap:var(--space-2);margin:0;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-md)}.budget-v3-panel legend{padding:0 var(--space-1);color:var(--muted);font-size:var(--text-sm)}.budget-v3-panel select[multiple]{min-height:86px}.budget-v3-actions{display:flex;justify-content:flex-end;gap:var(--space-2);margin-top:auto;padding-top:var(--space-4)}
 .budget-manage-message{margin:0;padding:var(--space-2) var(--space-3);border-radius:var(--radius-md);background:var(--surface-band);color:var(--pine);font-size:var(--text-sm)}
@@ -592,7 +565,6 @@ main[tabindex="-1"]:focus{outline:none}
 .budget-affected-banner{margin:0 0 var(--space-3);padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface-band);font-size:var(--text-sm)}
 .budget-affected-banner p{margin:var(--space-1) 0 0}
 .budget-affected-label{display:block;color:var(--pine);font-size:var(--text-sm);font-weight:var(--weight-medium)}
-.budget-v3-transfer-account.is-affected{background:var(--surface-band)}
 
 /* Shared page frame contract: persistent context above one bounded content region. */
 .page-frame-controls{width:100%;min-width:0;flex:0 0 auto;margin:0 0 var(--space-3)}
@@ -794,15 +766,6 @@ main[tabindex="-1"]:focus{outline:none}
 .budget-month-actions .budget-remove-action{color:var(--status-error);text-align:left;justify-self:start}
 @media(max-width:767px), (min-width:768px) and (max-width:980px) and (max-height:480px) and (orientation:landscape) and (hover:none) and (pointer:coarse){
   .planner-app-shell,.planner-app-content,.page-frame{height:auto;min-height:0;overflow:visible}
-  /* Funding by account: amounts never wrap or run together; the name column takes what is left and truncates or
-     wraps, and below that the table scrolls in its wrap, which is positioned so hidden headings scroll with it (F7). */
-  .budget-v3-transfer-table-wrap{position:relative}
-  .budget-v3-transfer-table{table-layout:auto}
-  .budget-v3-transfer-table th:first-child,.budget-v3-transfer-table td:first-child{width:auto;min-width:80px}
-  .budget-v3-transfer-table th{white-space:normal}
-  .budget-v3-transfer-table thead th{overflow-wrap:normal}
-  .budget-v3-transfer-table :is(tbody,tfoot) td{width:1%;white-space:nowrap}
-  .budget-v3-transfer-account button{width:0;min-width:100%}
   /* The page behind is pine (F18), so a short page such as setup still fills the screen with cream. */
   .planner-app-shell{min-height:100dvh}
   .planner-app-content{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
@@ -889,6 +852,16 @@ main[tabindex="-1"]:focus{outline:none}
 .plan-card .budget-v3-table-wrap.is-flat thead th:nth-child(2){width:220px;text-align:left}
 .plan-card .budget-v3-table-wrap.is-flat thead th:nth-child(3){width:150px;text-align:right}
 .plan-card .budget-v3-table-wrap.is-flat thead th:nth-child(4){width:56px}
+/* By Destination: a column per person, then Total (§1.6 row 6). */
+.plan-card .budget-v3-table-wrap.is-people thead th:not(:first-child){width:130px;text-align:right}
+.plan-card .budget-v3-table-wrap.is-people thead th:last-child{width:56px}
+.plan-card .budget-v3-table .plan-person-cell{text-align:right;font-variant-numeric:tabular-nums}
+.plan-group .plan-person-cell,.plan-sticky-band .plan-person-cell{font-weight:var(--weight-bold)}
+.plan-group-people{flex:1 1 auto;min-width:0;color:var(--muted);font-size:var(--text-sm);font-weight:var(--weight-medium);font-variant-numeric:tabular-nums;text-align:right}
+/* A phone category band: its heading, then its ⋯. */
+.plan-group-head{display:flex;align-items:center;gap:var(--space-2)}
+.plan-group-head>button{flex:1 1 auto;min-width:0}
+.plan-group-head .budget-options-menu{flex:none}
 .plan-card .budget-v3-table td.plan-share-cell{text-align:left}
 .plan-card .budget-v3-table .plan-amount-cell{text-align:right;font-variant-numeric:tabular-nums}
 .plan-card .budget-v3-table .plan-actions-cell{text-align:right}
@@ -922,8 +895,6 @@ main[tabindex="-1"]:focus{outline:none}
 .plan-subgroup .plan-share{color:var(--link);font-weight:var(--weight-bold)}
 .plan-subgroup-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .budget-v3-table .budget-v3-item.is-nested>th:first-child{padding-left:calc(var(--space-6) + var(--space-5))}
-.plan-total>th,.plan-total>td{border-top:2px solid var(--pine);border-bottom:0;color:var(--pine);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums}
-.plan-total-count{margin-left:var(--space-1);color:var(--muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
 @media(max-width:767px), (min-width:768px) and (max-width:980px) and (max-height:480px) and (orientation:landscape) and (hover:none) and (pointer:coarse){
   .plan-card{padding:0}
   .monthly-budget-page .plan-card .budget-v3-table thead{position:static}
@@ -942,7 +913,6 @@ main[tabindex="-1"]:focus{outline:none}
   .plan-sticky-band{padding:var(--space-2) var(--space-4);box-shadow:var(--shadow-card)}
   .budget-v3-table .budget-v3-item>th:first-child{padding-left:var(--space-6)}
   .budget-v3-item-meta{white-space:normal;overflow-wrap:anywhere}
-  .plan-total>th,.plan-total>td{padding:var(--space-3) var(--space-4)}
   .plan-subgroup>td.plan-amount-cell{padding-right:var(--space-4)}
   .budget-v3-table .plan-subgroup>th:first-child{padding-left:var(--space-6)}
   .budget-v3-table .budget-v3-item.is-nested>th:first-child{padding-left:calc(var(--space-6) + var(--space-4))}

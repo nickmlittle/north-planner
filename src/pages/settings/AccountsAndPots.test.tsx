@@ -9,7 +9,7 @@ import { potSettings } from '../../domain/cardSpending'
 import { accountOptionLabels, accountOwnerGroups } from '../budgetLabels'
 import { useBudgetDocument, budgetStorageKey } from '../../state/useBudgetDocument'
 import { AccountsAndPots } from './AccountsAndPots'
-import { Categories } from './Categories'
+import { CategorySheet } from '../PlanCategory'
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks() })
 
@@ -205,25 +205,23 @@ it('shows an empty state with no accounts', () => {
   expect(screen.getByRole('button', { name: 'Add pot' })).toBeDisabled()
 })
 
-it('renames and adds categories, rejecting duplicates; labels keep stable suffixes', () => {
+it('renames and adds categories from Plan’s sheet, rejecting duplicates; labels keep stable suffixes', () => {
   const initial = seed()
-  initial.budget.snapshots = { '2026-11': { items: [{ id: 'bill', name: 'Bill', categoryId: 'financing', entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly', destination: { kind: 'pot', potId: 'bills' }, funding: 'equal' }] } }
   let current = initial
-  function Harness() {
+  function Harness({ rename }: { rename?: boolean }) {
     const [document, setDocument] = useState(initial)
-    return <Categories document={document} month="2026-11" notify={() => {}} setDocument={update => setDocument(old => { current = typeof update === 'function' ? update(old) : update; return current })}/>
+    const [open, setOpen] = useState(true)
+    return open ? <CategorySheet document={document} category={rename ? document.budget.categories[0] : undefined} notify={() => {}} onClose={() => setOpen(false)} setDocument={update => setDocument(old => { current = typeof update === 'function' ? update(old) : update; return current })}/> : null
   }
-  render(<Harness/>)
-  expect(within(screen.getByRole('list', { name: 'Categories' })).getByText('1 item in November')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Add category' }))
+  const view = render(<Harness/>)
   change(screen.getByRole('form', { name: 'Add category' }), 'Category name', ' financing ')
   submit('Add category')
   expect(screen.getByRole('alert')).toHaveTextContent('already exists')
   change(screen.getByRole('form', { name: 'Add category' }), 'Category name', 'Food')
   submit('Add category')
   expect(current.budget.categories.map(row => row.name)).toEqual(['Financing', 'Food'])
-  fireEvent.click(screen.getByRole('button', { name: 'More actions for Financing' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }))
+  view.unmount()
+  render(<Harness rename/>)
   change(screen.getByRole('form', { name: 'Rename category' }), 'Category name', 'Bills')
   submit('Save category')
   expect(current.budget.categories[0]).toEqual({ id: 'financing', name: 'Bills' })

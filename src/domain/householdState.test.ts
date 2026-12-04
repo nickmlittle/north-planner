@@ -349,7 +349,7 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(task(state(doc, '2026-12-24'), 'check-plan')).toMatchObject({ owner: { kind: 'either' }, meta: expect.stringMatching(/^No changes since December · /), due: '2026-12-24' })
     expect(task(state(checkPlan(doc, '2027-01', at('2026-12-24T09:00:00.000Z')), '2026-12-24'), 'check-plan')).toBeUndefined()
     delete doc.budget.incomeSources[1]!.payday
-    expect(task(state(doc, '2026-12-28'), 'set-pay-dates')).toMatchObject({ owner: { kind: 'either' }, title: 'Set when your pay lands', meta: 'Ben’s salary has no payday', target: { view: 'settings', section: 'income' } })
+    expect(task(state(doc, '2026-12-28'), 'set-pay-dates')).toMatchObject({ owner: { kind: 'either' }, title: 'Set when your pay lands', meta: 'Ben’s salary has no payday', target: { view: 'plan', income: true } })
     expect(task(state(doc, '2026-12-10'), 'set-pay-dates')).toBeUndefined()
   })
 

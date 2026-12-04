@@ -74,3 +74,12 @@ export function budgetTransfers(budget: MonthlyBudget, personIds: string[], mont
     people: people.map(person => ({ personId: person.id, employmentPence: person.employment, additionalPence: person.additional, availablePence: person.available, plannedPence: plannedByPerson.get(person.id) ?? 0, remainingPence: person.available - (plannedByPerson.get(person.id) ?? 0), accounts: [...(byPerson.get(person.id) ?? [])].map(([accountId, amountPence]) => ({ accountId, amountPence })), pots: [...(potByPerson.get(person.id) ?? [])].map(([potId, amountPence]) => ({ potId, amountPence })) })),
   }
 }
+
+/**
+ * Each item's split between the people, in `budgetTransfers`' person order: By Destination's Ben · Ada · Total columns
+ * (§1.6 row 6, Payday's old By account). Every column adds up to what that person sends, and with their spare to their pay.
+ */
+export function itemPeopleAmounts(transfers: { people: ReadonlyArray<{ personId: string }>; accounts: ReadonlyArray<{ items: ReadonlyArray<{ id: string; byPerson: ReadonlyArray<{ personId: string; amountPence: number }> }> }> }): Map<string, number[]> {
+  const ids = transfers.people.map(person => person.personId)
+  return new Map(transfers.accounts.flatMap(account => account.items).map(item => [item.id, ids.map(id => item.byPerson.find(row => row.personId === id)?.amountPence ?? 0)]))
+}

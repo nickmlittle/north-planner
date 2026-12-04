@@ -1,0 +1,12 @@
+/* Plan's answer (§1.6): Home's Plan row word for word. Red only on an over, and only here. */
+.plan-answer{display:grid;gap:0;min-width:0}
+.plan-answer p{margin:0}
+.plan-answer-headline{color:var(--pine);font-size:var(--text-xl);font-weight:var(--weight-bold);line-height:1.25}
+.plan-answer.is-over .plan-answer-headline{color:var(--status-error)}
+.plan-answer-people{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-3);color:var(--text-muted);font-variant-numeric:tabular-nums}
+.plan-answer-link{display:inline-flex;align-items:center;gap:var(--space-1);min-height:44px;padding:0;font-weight:var(--weight-medium)}
+.plan-answer-link svg{flex:none;width:16px;height:16px}
+.plan-answer-changes{display:flex}
+/* The page's top: the answer, then Income, on one card. */
+.plan-summary{display:grid;gap:var(--space-1);min-width:0;padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--card)}
+.plan-summary .plan-income{padding-top:var(--space-2);border-top:1px solid var(--border)}
