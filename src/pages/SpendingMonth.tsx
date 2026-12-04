@@ -4,7 +4,7 @@ import { cumulativeByDay, destinationTransactions, monthSpending, type Destinati
 import { monthBills } from '../domain/recurringBills'
 import { checkPotBalance, potBalance, type BalanceFlow, type PotBalance } from '../domain/potBalances'
 import { potPhrase, usesSetAside } from '../domain/setAside'
-import { cardTracker, daysBetween, localDate, parsePence, parseStatementKey, shiftMonth, type CardTransaction } from '../domain/cardTracker'
+import { cardTracker, localDate, monthOf, parsePence, parseStatementKey, shiftMonth, type CardTransaction } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { Breadcrumb, ListRow, PageHeader, Section, Sheet, useMobilePresentation } from '../components/ui'
 import { formatGBPWhole } from '../formatting/money'
@@ -13,15 +13,19 @@ import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { dayDate, shortDate } from './cardLabels'
 import { billName, billParts, dayOf, plural, pounds, signedPounds, statementName, transactionMeta } from './spendingFormat'
 import { potBills } from '../domain/billSum'
-import { potSum, typicalShop, weekFigures } from '../domain/potSum'
+import { potSum } from '../domain/potSum'
 import { potKind, POT_KIND_LABELS } from '../domain/potKinds'
-import { BillsThisMonth, PotMonthFigures, YearlyBillsSetAside } from './PotBills'
+import { BillsThisMonth, YearlyBillsSetAside } from './PotBills'
 import { spentParts } from './billLabels'
 import { FreshnessLine } from './Freshness'
 import { SetAsideCheckLead } from './SetAsideCheckLead'
 import { bankOf } from './affordText'
 import { AffordSheet } from './AffordSheet'
-import { AffordRow, AmexShareLine, CarriedOverList, FundedLead, HeldLine, LastMonths, SavingLead, WeekLines } from './PotLeads'
+import { AffordRow, CarriedOverList, CheckedLine, HeldLine, InsAndOuts, ItsMoney, PotMonths } from './PotLeads'
+import { potLines } from '../domain/sectionsModel'
+import type { HouseholdState } from '../domain/householdState'
+import { figureText, potLineText } from './spendingPageRows'
+import { ChevronRight } from 'lucide-react'
 import { merchantBreakdown, type MerchantRow } from '../domain/merchants'
 import { addRule, ruleSuggestions, rulesFor, type RuleSuggestion } from '../domain/cardSorting'
 import { ExpectingBackList } from './ExpectingBack'
@@ -30,15 +34,6 @@ import './PotPage.css'
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 const whole = (pence: number) => formatGBPWhole(Math.round(pence / 100))
-
-/** The status line for a pot without the pace chart: what's left or over, and anything taken by last month. */
-function statusText(row: DestinationSpending, month: MonthSpending): string {
-  const taken = row.takenPence ? ` · ${pounds(row.takenPence)} taken by ${monthName(shiftMonth(month.month, -1))}` : ''
-  if (row.status === 'over') return `${pounds(-row.leftPence)} over${month.when === 'current' ? ` · covered when ${monthName(month.month)} closes` : ''}${taken}`
-  if (row.status === 'ahead') return `${whole(row.aheadPence!)} ahead of pace · ${pounds(row.leftPence)} left${taken}`
-  if (row.status === 'on-track') return `On track · ${pounds(row.leftPence)} left${taken}`
-  return `${pounds(row.leftPence)} left${taken}`
-}
 
 /** "on November statement" when a transaction's statement belongs to another month. */
 function statementNote(transaction: CardTransaction, month: string) {
@@ -141,59 +136,39 @@ function BalanceSums({ document, balance, bank, spare = false }: { document: Bud
   </dl>
 }
 
-/** "Checked against Monzo Sat 31 Oct", or "Worked out from Monzo on Sat 31 Oct" once anything has moved since. */
-const knownText = (bank: string, checkedAt: string | undefined, fresh: boolean) => !checkedAt ? `Not checked against ${bank} yet` : fresh ? `Checked against ${bank} ${dayOf(checkedAt)}` : `Worked out from ${bank} on ${dayOf(checkedAt)}`
-
 /**
- * In the pot (D2, P1): a Tracked pot's sum, Left this month + Waiting to move + Carried over = In the pot, with Not
- * explained when the bank's figure differs. Other kinds show In the pot and what's waiting. Before the first check
- * there's no In the pot, just the parts North knows and Check against Monzo.
+ * How it adds up (D2, P1), folded under Its money: a Tracked pot's Left this month + Waiting to move + last month's
+ * money left + Carried over (+ Not explained) = In the pot, and every move since the last check.
  */
-function PotSumSection({ document, potId, month, today, onCheck }: { document: BudgetDocument; potId: string; month: string; today: string; onCheck: () => void }) {
+function PotSumFold({ document, potId, month, today }: { document: BudgetDocument; potId: string; month: string; today: string }) {
   const bank = bankOf(document, potId)
   const sum = potSum(document, potId, month, today)
   const balance = potBalance(document, potId, today)
-  const tracked = sum.leftPence !== undefined
-  return <Section title="In the pot" count={sum.inPotPence === undefined ? undefined : signedPounds(sum.inPotPence)}>
+  return <details className="pot-balance-how"><summary>How it adds up</summary>
     <dl className="carry-over-sums pot-sum" aria-label={`${document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'}: in the pot`}>
-      {tracked && <div><dt>Left this month</dt><dd>{signedPounds(sum.leftPence!)}</dd></div>}
+      <div><dt>Left this month</dt><dd>{signedPounds(sum.leftPence ?? 0)}</dd></div>
       {sum.waiting.map(row => <div key={row.statementKey}><dt>{waitingLabel(document, row.statementKey, row.closeDate)}</dt><dd>{signedPounds(row.pence)}</dd></div>)}
-      {tracked && !!sum.lastMonthLeftPence && <div><dt>{lastMonthText(month, sum.lastMonthLeftPence)}</dt><dd>{signedPounds(sum.lastMonthLeftPence)}</dd></div>}
-      {tracked && sum.carriedOverPence !== 0 && <div><dt>Carried over</dt><dd>{signedPounds(sum.carriedOverPence!)}</dd></div>}
+      {!!sum.lastMonthLeftPence && <div><dt>{lastMonthText(month, sum.lastMonthLeftPence)}</dt><dd>{signedPounds(sum.lastMonthLeftPence)}</dd></div>}
+      {sum.carriedOverPence !== 0 && sum.carriedOverPence !== undefined && <div><dt>Carried over</dt><dd>{signedPounds(sum.carriedOverPence)}</dd></div>}
       {!!sum.notExplainedPence && <div className="is-different"><dt>Not explained</dt><dd>{signedPounds(sum.notExplainedPence)}</dd></div>}
       <div className="is-total"><dt>In the pot</dt><dd>{sum.inPotPence === undefined ? '—' : signedPounds(sum.inPotPence)}</dd></div>
     </dl>
-    <p className="pot-balance-line">{knownText(bank, sum.checkedAt, sum.fresh)}</p>
-    {(sum.inPotPence === undefined || !!sum.notExplainedPence) && <p className="pot-balance-line"><button type="button" className="text-button" onClick={onCheck}>Check against {bank}</button></p>}
-    {balance.since.length > 0 && <details className="pot-balance-how"><summary>How In the pot is worked out</summary><BalanceSums document={document} balance={balance} bank={bank}/></details>}
-  </Section>
-}
-
-/** A carry-over pot: what's spare, with how it's worked out. */
-function CarryOver({ document, potId, today }: { document: BudgetDocument; potId: string; today: string }) {
-  const bank = bankOf(document, potId)
-  const balance = potBalance(document, potId, today)
-  return <>
-    <section className="pot-lead" aria-labelledby={`pot-spare-${potId}`}>
-      <p className="pot-lead-label" id={`pot-spare-${potId}`}>Spare</p>
-      <p className="pot-lead-value">{balance.freePence === undefined ? '—' : signedPounds(balance.freePence)}</p>
-      <BalanceSums document={document} balance={balance} bank={bank} spare/>
-    </section>
-  </>
+    {balance.since.length > 0 && <BalanceSums document={document} balance={balance} bank={bank}/>}
+  </details>
 }
 
 /** Spending › Transactions from a pot page: one transaction in view, or every transaction on this pot. */
 export type OpenTransactions = (target: { transactionId?: string; destinationKey?: string }) => void
 
-type DetailProps = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; potId: string; month: string; today: string; onBack: () => void; onOpenSettings?: () => void; onOpenTransactions?: OpenTransactions; onSort?: () => void; onOpenRules?: () => void; onOpenStatement?: (statementKey: string) => void }
+type DetailProps = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; potId: string; month: string; today: string; /** Home's answer (K1): the now month's pot lines and Spending pots. Without it the page reads its own. */ state?: HouseholdState; onBack: () => void; onOpenSettings?: () => void; onOpenTransactions?: OpenTransactions; onSort?: () => void; onOpenRules?: () => void; onOpenStatement?: (statementKey: string) => void }
 
 /** The pot page's header: "Month › Groceries", its kind, Check against Monzo and ⋯ › See in Spending, Pot settings. */
-function PotHeader({ title, context, bank, onBack, month, onCheck, onOpenSettings, onSeeInSpending }: { title: string; context: ReactNode; bank: string; onBack: () => void; month: string; onCheck: () => void; onOpenSettings?: () => void; onSeeInSpending?: () => void }) {
+function PotHeader({ title, context, bank, onBack, month, onCheck, onOpenSettings, onSeeInSpending }: { title: string; context: ReactNode; bank: string; onBack: () => void; month: string; onCheck?: () => void; onOpenSettings?: () => void; onSeeInSpending?: () => void }) {
   // Phones move the header into the app header, which has no breadcrumb; the way back sits on the pine band instead.
   const mobile = useMobilePresentation()
   return <>{mobile && <Breadcrumb items={[{ label: 'Month', onClick: onBack }, { label: title }]}/>}<PageHeader titleText={title} title={title} monthLabel={formatMonth(month)} context={context} breadcrumb={mobile ? undefined : [{ label: 'Month', onClick: onBack }, { label: title }]}
     actions={<>
-      <button type="button" className="secondary-button" onClick={onCheck}>Check against {bank}</button>
+      {onCheck && <button type="button" className="secondary-button" onClick={onCheck}>Check against {bank}</button>}
       {(onOpenSettings || onSeeInSpending) && <BudgetOptionsMenu label={`More ${title} options`} options={[
         ...onSeeInSpending ? [{ label: 'See in Spending', onSelect: onSeeInSpending }] : [],
         ...onOpenSettings ? [{ label: 'Pot settings', onSelect: onOpenSettings }] : [],
@@ -245,20 +220,15 @@ function WhereItWent({ rows, selected, onSelect }: { rows: MerchantRow[]; select
 }
 
 /**
- * Sorts itself here (Spending ↔ Month link F6): the rules that send transactions to this pot, each opening Settings ›
- * Sorting rules, and a "Make rule" for a merchant sorted here by hand twice or more (decision L7). Nothing to show, no
- * section.
+ * Rules (§1.4), as a link: "2 rules sort here · Settings ›" opens Settings › Sorting rules. A merchant sorted here by
+ * hand twice or more still gets its "Make rule" (decision L7) under it. Nothing to show, no line.
  */
-function SortsItselfHere({ document, setDocument, destination, potName, onOpenRules }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; destination: BudgetDestination; potName: string; onOpenRules?: () => void }) {
+function RulesLink({ document, setDocument, destination, potName, onOpenRules }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; destination: BudgetDestination; potName: string; onOpenRules?: () => void }) {
   const [message, setMessage] = useState('')
   const tracker = cardTracker(document)
   const rules = rulesFor(tracker, destination)
   const suggested = ruleSuggestions(tracker, destination)
-  if (!rules.length && !suggested.length) return null
-  const holder = (suffix: string) => {
-    const personId = tracker.cards.flatMap(card => card.cardholders).find(row => row.suffix === suffix)?.personId
-    return document.household.adults.find(person => person.id === personId)?.name
-  }
+  if (!rules.length && !suggested.length && !message) return null
   const make = (suggestion: RuleSuggestion) => {
     const at = new Date()
     const draft = { contains: suggestion.contains, destination }
@@ -266,26 +236,25 @@ function SortsItselfHere({ document, setDocument, destination, potName, onOpenRu
     setDocument(current => addRule(current, draft, at).document)
     setMessage(`Rule added.${alsoSorted ? ` It also sorted ${alsoSorted} more.` : ''}`)
   }
-  return <Section title="Sorts itself here" aside={onOpenRules && <button type="button" className="text-button" onClick={onOpenRules}>Sorting rules</button>}>
-    <ul className="pot-list" aria-label="Sorts itself here">
-      {rules.map(rule => { const person = rule.cardSuffix ? holder(rule.cardSuffix) : undefined; return <li key={rule.id}><ListRow title={rule.contains} meta={`Your rule${rule.cardSuffix ? ` · only on ${person ? `${person}’s` : 'one'} card` : ''}`}
-        {...onOpenRules ? { onOpen: onOpenRules, label: `${rule.contains}, your rule, open Sorting rules` } : {}}/></li> })}
+  return <div className="pot-rules">
+    <p className="pot-rules-line">{rules.length ? `${plural(rules.length, 'rule')} sort${rules.length === 1 ? 's' : ''} here` : 'No rules sort here'}{onOpenRules && <> · <button type="button" className="text-button pot-go" onClick={onOpenRules} aria-label="Sorting rules in Settings">Settings<ChevronRight aria-hidden="true"/></button></>}</p>
+    {suggested.length > 0 && <ul className="pot-list" aria-label="Rules to make">
       {suggested.map(suggestion => <li key={suggestion.contains}><ListRow title={suggestion.merchant} meta={`Sorted here ${suggestion.count} times · a rule for “${suggestion.contains}”`}
         trailing={<button type="button" className="secondary-button pot-make-rule" aria-label={`Make rule: “${suggestion.contains}” to ${potName}`} onClick={() => make(suggestion)}>Make rule</button>}/></li>)}
-    </ul>
+    </ul>}
     <p className="pot-rules-message" role="status">{message}</p>
-  </Section>
+  </div>
 }
 
 /**
- * A pot's page (Month › Groceries): what's left this month and how fast, with the pace chart and one run-out line;
- * the balance in one line with the sums folded; then its transactions.
+ * A pot's page (sections plan §1.4): Home's line for the pot word for word (K1, K6), Can we afford… on a Tracked pot,
+ * its money with the gap named, its rows, its months, when it was checked, and its rules as a link. Every kind has
+ * the same order; a part a kind doesn't have is left out.
  */
-export function PotDetail({ document, setDocument, potId, month, today = localDate(), onBack, onOpenSettings, onOpenTransactions, onSort, onOpenRules, onOpenStatement }: DetailProps) {
+export function PotDetail({ document, setDocument, potId, month, today = localDate(), state, onBack, onOpenSettings, onOpenTransactions, onSort, onOpenRules, onOpenStatement }: DetailProps) {
   const pot = document.budget.pots.find(row => row.id === potId)
   const [checking, setChecking] = useState(false)
-  // Can we afford…: open with this pot, and an amount when a typical shop's Try it brought one.
-  const [afford, setAfford] = useState<{ amount: string }>()
+  const [afford, setAfford] = useState(false)
   // A brand picked in Where it went: the transactions list shows only its rows.
   const [brand, setBrand] = useState<string | null>(null)
   const figures = monthSpending(document, month, today)
@@ -299,66 +268,63 @@ export function PotDetail({ document, setDocument, potId, month, today = localDa
   const bills = monthBills(document, month, today).filter(bill => bill.destination.kind === 'pot' && bill.destination.potId === potId)
   const owners = document.budget.accounts.find(account => account.id === pot?.accountId)?.ownerPersonIds ?? []
   const ownerLabel = owners.length > 1 ? 'Joint' : document.household.adults.find(person => person.id === owners[0])?.name ?? 'Pot'
+  // K1: the now month reads Home's answer; any other month reads its own pot lines.
+  const now = state && state.month === month ? state : undefined
+  const line = (now ? now.pots : potLines(document, month, today)).find(item => item.potId === potId)
+  const homePot = now?.spending?.month === month ? now.spending.pots.find(item => item.potId === potId) : undefined
   if (!pot) return <p className="pot-none">That pot no longer exists. <button type="button" className="text-button" onClick={onBack}>Back to Spending</button></p>
   if (cardTracker(document).cards.some(card => card.setAside?.potId === potId)) return <SetAsidePot document={document} setDocument={setDocument} potId={potId} month={month} today={today} onBack={onBack} onOpenSettings={onOpenSettings} onOpenStatement={onOpenStatement}/>
   const bank = bankOf(document, potId)
-  const carriesOver = row?.carriesOver || !row && !!document.card?.pots[potId]?.carriesOver
+  const balance = potBalance(document, potId, today)
   const kind = potKind(document, potId)
-  const week = row && kind === 'tracked' && figures.when === 'current' ? weekFigures(row.leftPence, month, today) : undefined
-  const shop = row && kind === 'tracked' ? typicalShop(document, potId, today) : undefined
-  const tryable = figures.when === 'current' && (kind === 'funded-only' || kind === 'tracked' && !!row)
+  const tracked = line?.kind === 'tracked'
+  const tryable = figures.when === 'current' && tracked && !!row
   const steady = row?.pace === 'steady' && !row.carriesOver && row.plannedPence > 0
-  const daysLeft = figures.daysLeft
-  const allowance = row && figures.when === 'current' && row.leftPence > 0 && daysLeft > 0 ? row.leftPence / daysLeft : undefined
-  const average = row && figures.day > 0 ? (row.spentPence + row.takenPence) / figures.day : undefined
   const chartLabel = row ? `${pot.name} spending ${figures.when === 'current' ? 'so far' : `in ${monthName(month)}`} against the plan: ${pounds(row.spentPence)} spent${figures.when === 'current' ? ` by day ${figures.day}` : ''}${row.expectedPence !== undefined ? `, against ${pounds(row.expectedPence)} at the planned pace` : ''}, of ${pounds(row.plannedPence)} planned.${row.runsOut && row.status === 'ahead' ? ` Runs out around ${dayDate(row.runsOut)}.` : ''}` : ''
   const lineAmount = (transaction: CardTransaction) => transaction.sort!.lines.filter(line => line.destination.kind === 'pot' && line.destination.potId === potId).reduce((sum, line) => sum + line.amountPence, 0)
   // Items ticked Back on a purchase here (D11): named in its row, so the row's amount isn't read as all spent.
   const heldNote = (transaction: CardTransaction) => { const pence = transaction.kind === 'purchase' ? transaction.sort!.lines.filter(line => isHeld(line) && line.destination.kind === 'pot' && line.destination.potId === potId).reduce((sum, line) => sum + line.amountPence, 0) : 0; return pence ? ` · ${pounds(pence)} expecting back` : '' }
-  const context = `${ownerLabel} · ${carriesOver ? 'carries over' : kind ? POT_KIND_LABELS[kind] : 'monthly'} · ${formatMonth(month)}${figures.when === 'current' ? ` · day ${figures.day} of ${figures.daysInMonth}` : ''}`
+  const context = `${ownerLabel} · ${line?.kind === 'carry' ? 'carries over' : kind ? POT_KIND_LABELS[kind] : 'monthly'} · ${formatMonth(month)}${figures.when === 'current' ? ` · day ${figures.day} of ${figures.daysInMonth}` : ''}`
   // Month → Spending (F1): the pot's transactions, filtered; or one of them, in view.
   const seeInSpending = onOpenTransactions && (() => onOpenTransactions({ destinationKey: `pot:${potId}` }))
+  const ownerName = line && line.owner !== 'joint' ? document.household.adults.find(person => person.id === line.owner)?.name : undefined
+  const answer = line ? potLineText(line, month, month < monthOf(today)) : `Nothing planned or spent in ${monthName(month)}`
+  const showRows = transactions.length > 0 || tracked || line?.kind === 'funded'
 
   return <div className="pot-detail">
-    <PotHeader title={pot.name} context={context} bank={bank} month={month} onBack={onBack} onCheck={() => setChecking(true)} onOpenSettings={onOpenSettings} onSeeInSpending={seeInSpending}/>
-    {figures.when === 'current' && <AmexShareLine document={document} potId={potId} today={today} bank={bank}/>}
-    {carriesOver ? <><CarryOver document={document} potId={potId} today={today}/>{row && bills.length > 0 && <PotMonthFigures document={document} row={row}/>}</>
-      : kind === 'funded-only' || kind === 'saving' ? <>
-        {kind === 'saving' ? <SavingLead document={document} potId={potId} month={month} today={today}/> : <FundedLead document={document} potId={potId} month={month} today={today} bank={bank} onCheck={() => setChecking(true)}/>}
-        {tryable && <AffordRow onOpen={() => setAfford({ amount: '' })}/>}
-        {bills.length > 0 && <BillsThisMonth document={document} bills={bills} month={month} today={today}/>}
-        <PotSumSection document={document} potId={potId} month={month} today={today} onCheck={() => setChecking(true)}/>
-      </>
-      : !row ? <><p className="pot-none">Nothing planned or spent in {monthName(month)}.</p><PotSumSection document={document} potId={potId} month={month} today={today} onCheck={() => setChecking(true)}/></> : <>
-      <section className="pot-lead" aria-labelledby="pot-lead-label">
-        <p className="pot-lead-label" id="pot-lead-label">{row.leftPence < 0 ? 'Over this month' : 'Left this month'}</p>
-        <p className="pot-lead-value">{pounds(Math.abs(row.leftPence))}{row.leftPence >= 0 && figures.when === 'current' && <small> for {daysLeft} {daysLeft === 1 ? 'day' : 'days'}</small>}</p>
-        {steady && allowance !== undefined && average !== undefined && <p className="pot-lead-pace">About {whole(allowance)} a day · you’ve averaged {whole(average)}</p>}
-        {!(steady && figures.when === 'current' && row.leftPence >= 0) && <p className={`pot-lead-status is-${row.status}`}>{statusText(row, figures)}</p>}
-        <WeekLines {...week ? { week } : {}} {...shop ? { shop } : {}} onTry={pence => setAfford({ amount: (pence / 100).toFixed(2) })}/>
-        {figures.when === 'current' && <HeldLine pence={heldInPot(cardTracker(document), potId, today)}/>}
-        {bills.length > 0 && <p className="pot-lead-bills">{[row.duePence ? `${pounds(row.duePence)} of it due` : '', spentParts(document, row)].filter(Boolean).join(' · ')}</p>}
-        {steady && figures.when !== 'future' && <PaceChart document={document} month={month} row={row} figures={figures} label={chartLabel}/>}
-        {row.status === 'ahead' && row.runsOut && <p className="pot-runout">At this rate it runs out around {dayDate(row.runsOut)}, {daysBetween(row.runsOut, `${month}-${String(figures.daysInMonth).padStart(2, '0')}`)} days before the month ends.</p>}
-        {figures.when !== 'future' && <p className="pot-freshness"><FreshnessLine document={document} onSort={onSort}/></p>}
-      </section>
-      {tryable && <AffordRow onOpen={() => setAfford({ amount: '' })}/>}
-      {bills.length > 0 && <BillsThisMonth document={document} bills={bills} month={month} today={today}/>}
-      <PotSumSection document={document} potId={potId} month={month} today={today} onCheck={() => setChecking(true)}/>
-      <CarriedOverList document={document} potId={potId} month={month}/>
-      <LastMonths document={document} potId={potId} month={month} today={today}/>
-    </>}
-    {carriesOver && bills.length > 0 && <BillsThisMonth document={document} bills={bills} month={month} today={today}/>}
+    <PotHeader title={pot.name} context={context} bank={bank} month={month} onBack={onBack} onOpenSettings={onOpenSettings} onSeeInSpending={seeInSpending}/>
+    <section className="pot-lead" aria-label={`${pot.name}: the answer`}>
+      {homePot ? <>
+        <p className={`pot-lead-value${homePot.figure.kind === 'over' ? ' is-over' : ''}`}>{figureText(homePot)}</p>
+        <p className={`pot-lead-status is-${homePot.tone}`}>{homePot.guidance}</p>
+        {homePot.figure.kind !== 'overlap' && <p className="pot-lead-bills">{pounds(homePot.spentPence)} of {pounds(homePot.plannedPence)} spent</p>}
+      </> : <p className={`pot-lead-answer${tracked && (line!.answer.left ?? 0) < 0 ? ' is-over' : ''}`}>{answer}</p>}
+      {figures.when === 'current' && <HeldLine pence={heldInPot(cardTracker(document), potId, today)}/>}
+      {tracked && row && bills.length > 0 && <p className="pot-lead-bills">{[row.duePence ? `${pounds(row.duePence)} of it due` : '', spentParts(document, row)].filter(Boolean).join(' · ')}</p>}
+      {tracked && row && steady && figures.when !== 'future' && <PaceChart document={document} month={month} row={row} figures={figures} label={chartLabel}/>}
+      {tracked && figures.when !== 'future' && <p className="pot-freshness"><FreshnessLine document={document} onSort={onSort}/></p>}
+    </section>
+    {tryable && <AffordRow onOpen={() => setAfford(true)}/>}
+    {line && <ItsMoney line={line} month={month} bank={bank} bills={bills} toMovePence={balance.waitingPence} onCheck={() => setChecking(true)}>
+      {tracked ? <PotSumFold document={document} potId={potId} month={month} today={today}/>
+        : line.kind === 'carry' ? <details className="pot-balance-how"><summary>How spare is worked out</summary><BalanceSums document={document} balance={balance} bank={bank} spare/></details>
+        : balance.checked && balance.since.length > 0 && <details className="pot-balance-how"><summary>How it adds up</summary><BalanceSums document={document} balance={balance} bank={bank}/></details>}
+    </ItsMoney>}
+    {tracked && <CarriedOverList document={document} potId={potId} month={month}/>}
+    {line?.kind === 'saveup' && <InsAndOuts document={document} potId={potId} month={month} today={today}/>}
+    {bills.length > 0 && <BillsThisMonth document={document} bills={bills} month={month} today={today}/>}
     <YearlyBillsSetAside document={document} potId={potId} month={month} today={today}/>
     {merchants.length > 0 && <WhereItWent rows={merchants} selected={picked ? picked.brand : null} onSelect={setBrand}/>}
-    <Section title="Transactions" count={picked ? `${picked.brand} only` : undefined} aside={seeInSpending && transactions.length > 0 && <button type="button" className="text-button" onClick={seeInSpending}>See in Spending</button>}>
+    {showRows && <Section title={line?.kind === 'funded' ? 'On the Amex' : 'Transactions'} count={picked ? `${picked.brand} only` : undefined} aside={seeInSpending && transactions.length > 0 && <button type="button" className="text-button" onClick={seeInSpending}>See in Spending</button>}>
       {transactions.length ? <ul className="pot-list" aria-label="Transactions">{shownTransactions.map(transaction => <li key={transaction.id}>
         <ListRow title={transaction.description} meta={`${transactionMeta(document, transaction)}${statementNote(transaction, month)}${lineAmount(transaction) !== transaction.amountPence ? ` · part of ${signedPounds(transaction.amountPence)}` : ''}${heldNote(transaction)}`} trailing={<span className={lineAmount(transaction) < 0 ? 'pot-credit' : undefined}>{signedPounds(lineAmount(transaction))}</span>}
           {...onOpenTransactions ? { onOpen: () => onOpenTransactions({ transactionId: transaction.id }), label: `${transaction.description}, ${signedPounds(lineAmount(transaction))}, ${transactionMeta(document, transaction)}, open in Spending` } : {}}/>
       </li>)}</ul> : <p className="pot-none">No transactions in {monthName(month)}.</p>}
-    </Section>
-    <SortsItselfHere document={document} setDocument={setDocument} destination={destination} potName={pot.name} {...onOpenRules ? { onOpenRules } : {}}/>
+    </Section>}
+    {line && <PotMonths document={document} line={line} month={month} today={today}/>}
+    {line && <CheckedLine line={line} bank={bank} {...ownerName ? { owner: ownerName } : {}} onCheck={() => setChecking(true)}/>}
+    <RulesLink document={document} setDocument={setDocument} destination={destination} potName={pot.name} {...onOpenRules ? { onOpenRules } : {}}/>
     {checking && <CheckBalance potName={pot.name} bank={bank} onClose={() => setChecking(false)} onSave={pence => { setDocument(current => checkPotBalance(current, potId, pence, new Date())); setChecking(false) }}/>}
-    {afford && <AffordSheet document={document} today={today} potId={potId} amount={afford.amount} onClose={() => setAfford(undefined)}/>}
+    {afford && <AffordSheet document={document} today={today} potId={potId} onClose={() => setAfford(false)}/>}
   </div>
 }

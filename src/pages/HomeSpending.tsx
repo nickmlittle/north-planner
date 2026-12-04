@@ -5,13 +5,12 @@ import type { HouseholdSpending, SpendingPot } from '../domain/householdState'
 import { dayDate } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
 import { pounds } from './spendingFormat'
+import { figureText } from './spendingPageRows'
 import './HomeSpending.css'
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 const percent = (share: number) => Math.round(Math.max(0, share) * 100)
 
-/** The pot's figure: "£109.60 left", "£12.83 over", or on the overlap the new month's plan, "£420.00". */
-const figureText = (pot: SpendingPot) => pot.figure.kind === 'over' ? `${pounds(pot.figure.pence)} over` : pot.figure.kind === 'overlap' ? pounds(pot.figure.pence) : `${pounds(pot.figure.pence)} left`
 
 /** "74% spent, 52% of the month gone": the bar in words. */
 function barLabel(pot: SpendingPot) {

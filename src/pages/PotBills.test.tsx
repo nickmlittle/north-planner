@@ -49,12 +49,11 @@ describe('renewals and labels', () => {
 describe('the pot page with bills (phone)', () => {
   const open = (document: BudgetDocument, potId = 'bills', month = '2026-11', today = TODAY) => render(<PotDetail document={document} setDocument={() => {}} potId={potId} month={month} today={today} onBack={() => {}}/>)
 
-  it('shows the month’s figures with Due under Left, and what Spent is made of', () => {
+  it('has no Planned / Spent / Left block: the page leads with what’s spare (sections plan §1.4)', () => {
     open(seed())
-    const strip = screen.getByRole('region', { name: 'Planned, spent and left this month' })
-    // Planned: the ten Bills items. Spent: £19.99 from the Amex, and council tax, water and the phone on their days.
-    expect(within(strip).getByText('Spent').parentElement).toHaveTextContent('Spent£254.81£234.82 direct debits and cards, on their day · £19.99 sorted from Amex')
-    expect(within(strip).getByText('Left').parentElement).toHaveTextContent(/£154\.17 of it due$/)
+    expect(screen.queryByRole('region', { name: 'Planned, spent and left this month' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/of it due$/)).not.toBeInTheDocument()
+    expect(screen.getByText(/spare after £[\d,.]+ due before payday$/)).toBeInTheDocument()
   })
 
   it('lists the bills by date with a Today line, Amex bills muted', () => {

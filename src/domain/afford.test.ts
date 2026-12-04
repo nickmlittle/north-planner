@@ -37,7 +37,8 @@ describe('affordCheck', () => {
   it('says yes with what would be left, and records nothing', () => {
     const document = household()
     const before = JSON.stringify(document)
-    expect(affordCheck(document, 'groceries', 5000, TODAY)).toEqual({ kind: 'within', leftAfterPence: 15000, daysLeft: 8, pace: 'on-pace' })
+    // K6's one figure: £150.00 left over the 9 days to 30 Nov (counting today) is about £117 a week.
+    expect(affordCheck(document, 'groceries', 5000, TODAY)).toEqual({ kind: 'within', leftAfterPence: 15000, daysLeft: 8, weeklyPence: 11700, pace: 'on-pace' })
     expect(JSON.stringify(document)).toBe(before)
   })
 

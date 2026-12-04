@@ -28,7 +28,9 @@ it('Can we afford… asks for a pot and an amount, and answers without saving', 
   expect([...(pots as HTMLSelectElement).options].map(option => option.text)).toContain('Groceries')
   fireEvent.change(pots, { target: { value: 'groceries' } })
   fireEvent.change(within(dialog).getByLabelText('Before you spend it'), { target: { value: '10' } })
-  expect(answer()).toMatch(/^Yes\. £[\d,.]+ left for the last 19 days\./)
+  // K6: the one forward figure, nothing beside it.
+  expect(answer()).toMatch(/^£[\d,.]+ left · about £\d+ a week/)
+  expect(answer()).not.toMatch(/a day|This week|on pace/)
   expect(JSON.stringify(document)).toBe(before)
 })
 
