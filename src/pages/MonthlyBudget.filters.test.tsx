@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
@@ -102,7 +103,8 @@ it('opens desktop groups by default with each share of the plan, collapses and r
   const bills = document.querySelector('tr[data-budget-group="category"]')!
   expect(bills.querySelector('.plan-share')).toHaveTextContent('60.0%')
   expect(bills.querySelector('.plan-group-total')).toHaveTextContent('£3.00')
-  expect(card.querySelector('tfoot')).toHaveTextContent('Total 5 items£5.00')
+  // No Total row (§1.6): the answer says it.
+  expect(card.querySelector('tfoot')).toBeNull()
   expect(itemNames()).toEqual(['Rent', 'Gas', 'Phone', 'Cinema', 'Books'])
   fireEvent.click(screen.getByRole('button', { name: /^Fun,/ }))
   expect(itemNames()).toEqual(['Rent', 'Gas', 'Phone'])
@@ -189,6 +191,11 @@ it('switches between Category and Destination bands, remembers the choice, and k
   expect(screen.getByRole('table', { name: 'Budget items by destination' })).toBeInTheDocument()
   expect(bandNames('destination')).toHaveLength(2)
   expect(itemNames()).toEqual(['Rent', 'Gas', 'Cinema', 'Phone', 'Books'])
+  // Each person's part of every row, then the Total (Payday's old By account, §1.6 row 6).
+  const card = screen.getByRole('region', { name: 'Budget items' })
+  expect(within(card).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Item', 'Ada', 'Ben', 'Total', 'Actions'])
+  const joint = document.querySelector('tr[data-budget-group="destination"]')!
+  expect([...joint.querySelectorAll('td')].map(cell => cell.textContent)).toEqual(['£1.50', '£1.50', '£3.00', ''])
   // Destination bands name the account, so each item's line names its category instead.
   expect(document.querySelector('.budget-v3-item-meta')).toHaveTextContent('Category: Bills')
   fireEvent.click(document.querySelector<HTMLButtonElement>('tr[data-budget-group="destination"] th button')!)
@@ -218,4 +225,22 @@ it('splits an open category by whose account each item goes to, with subtotals a
   // Searching lists matches directly, without the second level.
   fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Rent' } })
   expect(document.querySelector('.plan-subgroup')).toBeNull()
+})
+
+it('renames a category, or adds one, from a group’s ⋯ (C3)', () => {
+  desktop()
+  let saved: BudgetDocument | undefined
+  function Live() { const [document, setDocument] = useState(household()); saved = document; return <MonthlyBudget document={document} setDocument={setDocument} month="2026-11" view="plan"/> }
+  render(<Live/>)
+  fireEvent.click(screen.getByRole('button', { name: 'More actions for Fun' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Rename Fun' }))
+  const dialog = screen.getByRole('dialog', { name: 'Rename Fun' })
+  fireEvent.change(within(dialog).getByLabelText('Category name'), { target: { value: 'Going out' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save category' }))
+  expect(bandNames('category')).toEqual(['Bills', 'Going out'])
+  fireEvent.click(screen.getByRole('button', { name: 'More actions for Bills' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Add a category' }))
+  fireEvent.change(within(screen.getByRole('dialog', { name: 'Add a category' })).getByLabelText('Category name'), { target: { value: 'Holidays' } })
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Add a category' })).getByRole('button', { name: 'Add category' }))
+  expect(saved!.budget.categories.map(row => row.name)).toEqual(['Bills', 'Going out', 'Holidays'])
 })

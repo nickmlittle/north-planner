@@ -1,8 +1,14 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { BudgetItem } from '../domain/monthlyBudget'
+import type { PlanChanges } from '../domain/planChanges'
 import { accountTypeLabel } from '../domain/accountTypes'
 import type { PlanDestination } from '../state/navigation'
-import { destinationLabel } from './budgetLabels'
+import { destinationLabel, shortAccountLabels } from './budgetLabels'
+import { resolveIncomeSources } from '../domain/monthlyBudget'
+import { formatGBP } from '../formatting/money'
+import { ordinal } from './cardLabels'
+
+const pounds = (pence: number) => formatGBP(pence / 100)
 
 /** A second level inside a group: whose account (by Category), or Direct / a pot (by Destination). */
 export type PlanSubgroup = { name: string; key: string; items: BudgetItem[] }
@@ -146,4 +152,32 @@ export function groupPlanItems(items: BudgetItem[], filters: PlanFilterValues, l
   if (grouping === 'category') return { groups: [...groups.values()], matching }
   const rank = (group: PlanGroup) => { const account = labels.accountFor(group.items[0]!)?.id; const index = account ? accountOrder.indexOf(account) : -1; return index < 0 ? Infinity : index }
   return { groups: [...groups.values()].sort((a, b) => rank(a) - rank(b)), matching }
+}
+
+
+/** One change (K5): the name, old → new ("new" or "gone" when there's no amount), and the difference right-aligned. */
+export type ChangeRow = { key: string; name: string; from?: number; to?: number }
+
+/** The plan's changes since the month before as rows: items, then income ("Ben’s Salary"). */
+export function planChangeRows(changes: Pick<PlanChanges, 'items' | 'income'>, name: (personId: string) => string): ChangeRow[] {
+  return [
+    ...changes.items.map(change => ({ key: `${change.kind}:${change.item.id}`, name: change.item.name,
+      from: change.kind === 'added' ? undefined : (change.kind === 'changed' ? change.before : change.item).amountPence,
+      to: change.kind === 'removed' ? undefined : change.item.amountPence })),
+    ...changes.income.map(row => ({ key: `income:${row.sourceId}`, name: `${name(row.personId)}’s ${row.name}`, from: row.beforePence, to: row.afterPence })),
+  ]
+}
+
+/** "£7,900.00 a month · Ben £4,500.00 (salary on the 30th → Nationwide Ben) · Ada £3,400.00 (on the 28th → Starling Ada)". */
+export function incomeLine(document: BudgetDocument, month: string): string {
+  const sources = resolveIncomeSources(document.budget, month)
+  const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
+  const total = sources.reduce((sum, row) => sum + row.amountPence, 0)
+  const people = document.household.adults.filter(adult => sources.some(row => row.personId === adult.id)).map((adult, index) => {
+    const mine = sources.filter(row => row.personId === adult.id)
+    const salary = mine.find(row => row.type === 'employment' && row.payday)
+    const where = salary ? `${index === 0 ? 'salary ' : ''}on the ${ordinal(salary.payday!.day)}${salary.landsInAccountId && labels.get(salary.landsInAccountId) ? ` → ${labels.get(salary.landsInAccountId)}` : ''}` : ''
+    return `${adult.name} ${pounds(mine.reduce((sum, row) => sum + row.amountPence, 0))}${where ? ` (${where})` : ''}`
+  })
+  return [`${pounds(total)} a month`, ...people].join(' · ')
 }

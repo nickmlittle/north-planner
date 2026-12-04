@@ -7,7 +7,6 @@ import { PageFrameRegions } from '../components/PageFrame'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ImpactPreview } from '../components/ImpactPreview'
 import { EmptyState, useToast } from '../components/ui'
-import { AllocationMeter, AllocationMeterMini } from '../components/AllocationMeter'
 import { PLAN_FILTER_MIN_ITEMS } from './planListConfig'
 import { BudgetItemEditor } from './BudgetItemEditor'
 import { PlanToolbar } from './PlanToolbar'
@@ -26,46 +25,51 @@ import { shiftMonth } from '../domain/cardTracker'
 import { monthStartWindow } from '../domain/monthStart'
 import { planChanges } from '../domain/planChanges'
 import { WhatsChanged } from './WhatsChanged'
+import { PlanAnswer } from './PlanAnswer'
+import { PlanIncome } from './PlanIncome'
+import { CategorySheet } from './PlanCategory'
+import { itemPeopleAmounts } from '../domain/budgetTransfers'
+import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import type { BudgetCategory } from '../domain/monthlyBudget'
 
 /** What the shared title bar can ask of Plan. */
-export type PlanPageHandle = { addItem: () => void }
+export type PlanPageHandle = { addItem: () => void; editIncome: () => void }
 
-type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onReturnToTransfers?: () => void; hasTransfersOrigin?: boolean; onViewAffectedTransfers?: (impact: BudgetImpact) => void; onEditIncome: () => void; today?: string }
+type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onReturnToTransfers?: () => void; hasTransfersOrigin?: boolean; onViewAffectedTransfers?: (impact: BudgetImpact) => void; today?: string }
 
-/** Plan: the meter, search and filters, the grouped items, and adding and editing them. Rendered inside MonthlyBudget's frame. */
-export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onReturnToTransfers,hasTransfersOrigin,onViewAffectedTransfers,onEditIncome:openIncome,today=localDate()}:Props) {
- const {resolved,items,adults,incomes,editScopeLabel,labels,shortLabels,total,transferAccounts,available,basisDetail,ownerOrder,meterPeople}=budget
+/** Plan (§1.6): the answer, the changes line, Income, then search and filters, the grouped items, and adding and editing them. Rendered inside MonthlyBudget's frame. */
+export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onReturnToTransfers,hasTransfersOrigin,onViewAffectedTransfers,today=localDate()}:Props) {
+ const {resolved,items,adults,incomes,editScopeLabel,labels,shortLabels,total,transferAccounts,ownerOrder,transfers}=budget
+ const person=devicePerson(useStoredTransferPerson(),adults.map(adult=>adult.id))
+ // Income in Plan (C3): its sheet opens from the line, the title bar's options, or a link that arrives with northEditIncome.
+ const [incomeOpen,setIncomeOpen]=useState(()=>!!window.history.state?.northEditIncome)
+ const openIncome=()=>setIncomeOpen(true)
+ const [categorySheet,setCategorySheet]=useState<{category?:BudgetCategory}|null>(null)
+ const itemPeople=itemPeopleAmounts(transfers)
+ const people=transfers.people.map(row=>({personId:row.personId,name:adults.find(adult=>adult.id===row.personId)?.name??'Person'}))
  const {query,updateSearch,captureBrowseScroll,ownerFilter,setOwnerFilter,categoryFilter,setCategoryFilter,openGroups,setOpenGroups,groupsOpenByDefault,grouping,chooseGrouping,destinationItems,reviewPerson}=planView
  // ⌘K's "Add item" from another screen arrives with the editor open (history state northAddItem), and Home's
  // Renewal sheet's "Edit the item" with that item's editor open (northEditItem).
  const [arrivingItem]=useState(()=>{const id=window.history.state?.northEditItem;return typeof id==='string'?items.find(row=>row.id===id):undefined})
  const [editor,setEditor]=useState(()=>!!window.history.state?.northAddItem||!!arrivingItem),[editingItem,setEditingItem]=useState<BudgetItem|undefined>(arrivingItem),[editorTemplate,setEditorTemplate]=useState<BudgetItem>(),[editorSession,setEditorSession]=useState(0)
  const {show:showToast,toast}=useToast()
- // What's changed (audit 8, D6): for a month that differs from the one before, or the month being started. Home's tasks
- // and Coming up open it (history state northWhatsChanged); opened from Home (northFromHome), Looks right goes back.
- const [fromHome]=useState(()=>!!window.history.state?.northFromHome&&!!window.history.state?.northWhatsChanged)
+ // What's changed's check view (audit 8, D6) only for Home's "Check <Month>'s plan" task (history state northWhatsChanged),
+ // until PR 17 retires it; otherwise the answer's "N changes since <Month> ›" opens the change rows.
+ const [checking]=useState(()=>!!window.history.state?.northWhatsChanged)
+ const [fromHome]=useState(()=>!!window.history.state?.northFromHome&&checking)
  const changeCount=(()=>{const changes=planChanges(document,shiftMonth(month,-1),month);return changes.items.length+changes.income.length})()
- const showChanges=changeCount>0||monthStartWindow(document,today)?.month===month||fromHome
- const [planMode,setPlanMode]=useState<'changes'|'all'>(()=>window.history.state?.northWhatsChanged?'changes':'all')
+ const showChanges=checking&&(changeCount>0||monthStartWindow(document,today)?.month===month||fromHome)
+ const [planMode,setPlanMode]=useState<'changes'|'all'>(()=>checking?'changes':'all')
  const planFocusItem=useRef<string|null>(planItemId??null)
- useEffect(()=>{const state=window.history.state;if(state?.northAddItem||state?.northEditItem){const rest={...state};delete rest.northAddItem;delete rest.northEditItem;window.history.replaceState(rest,'')}},[])
+ useEffect(()=>{const state=window.history.state;if(state?.northAddItem||state?.northEditItem||state?.northEditIncome){const rest={...state};delete rest.northAddItem;delete rest.northEditItem;delete rest.northEditIncome;window.history.replaceState(rest,'')}},[])
  // A later jump to an item (⌘K while on Plan) focuses it too.
  useLayoutEffect(()=>{if(planItemId)planFocusItem.current=planItemId},[planItemId])
  const planDestinationHeading=useRef<HTMLDivElement>(null),previousPlanDestination=useRef<string|null>(null)
- // Once the meter card scrolls away on a phone, a slim copy docks above the bottom nav.
- const meterRef=useRef<HTMLDivElement>(null),[meterOffscreen,setMeterOffscreen]=useState(false)
- useEffect(()=>{
-  const meter=meterRef.current
-  if(!meter||!mobilePresentation||typeof IntersectionObserver==='undefined')return
-  const observer=new IntersectionObserver(([entry])=>setMeterOffscreen(!!entry&&!entry.isIntersecting&&entry.boundingClientRect.bottom<=0))
-  observer.observe(meter)
-  return()=>{observer.disconnect();setMeterOffscreen(false)}
- },[mobilePresentation])
  const [confirm,setConfirm]=useState<{title:string;body:ReactNode;confirmLabel:string;onConfirm:()=>void;returnFocusTo:()=>HTMLElement|null|undefined}|null>(null)
  const planDestinationLabel=destinationFilterLabel(document,planDestination,shortLabels)
  const start=(item?:BudgetItem,template?:BudgetItem)=>{setEditingItem(item);setEditorTemplate(template);setEditorSession(session=>session+1);setEditor(true)}
  const duplicate=(item:BudgetItem)=>start(undefined,item)
- useImperativeHandle(ref,()=>({addItem:()=>start()}))
+ useImperativeHandle(ref,()=>({addItem:()=>start(),editIncome:openIncome}))
  useShortcut({keys:'n',description:'Add item',group:'This page',run:()=>start()})
  /** "Groceries saved", with View affected Payday steps when the change moves money. */
  const saved=(text:string,impact:BudgetImpact|null)=>showToast(text,impact&&onViewAffectedTransfers?{label:'View affected Payday steps',onClick:()=>onViewAffectedTransfers(impact)}:undefined)
@@ -113,17 +117,21 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
   :!matchingItems.length?planDestination&&!destinationItems.length?<EmptyState title={`No items go to ${planDestinationLabel} for ${monthLabel(month)}`}/>
    :<EmptyState title={searchMode?`No items match “${query.trim()}”`:'No items match these filters'} action={<button type="button" className="secondary-button" onClick={clearAll}>Clear filters</button>}>{searchMode?'Within the current filters.':'Within this destination and the Owner and Category filters.'}</EmptyState>:null
  return <>
- <PageFrameRegions contentWidth="wide" summary={<div ref={meterRef}><AllocationMeter label="Plan summary" compact={mobilePresentation} availablePence={available} plannedPence={total} people={meterPeople} basis={basisDetail} onEditIncome={openIncome} onReview={reviewPerson}/></div>}>
+ <PageFrameRegions contentWidth="wide" summary={<div className="plan-summary" role="region" aria-label="Plan summary">
+  <PlanAnswer document={document} month={month} person={person} mobile={mobilePresentation} onItems={reviewPerson}/>
+  <PlanIncome document={document} setDocument={setDocument} month={month} notify={text=>showToast(text)} open={incomeOpen} onOpenChange={setIncomeOpen}/>
+ </div>}>
  <section className="budget-v3-workspace" id="budget-plan-panel" aria-label="Budget planning">
  {showChanges&&!planDestination&&items.length>0&&<div className="plan-view-switch"><Segmented label="Plan view" value={planMode} onChange={value=>setPlanMode(value as 'changes'|'all')} options={[{value:'changes',label:`What’s changed · ${changeCount}`},{value:'all',label:`All ${items.length} items`}]}/></div>}
  {showChanges&&!planDestination&&items.length>0&&planMode==='changes'?<WhatsChanged document={document} setDocument={setDocument} month={month} labels={labels} today={today} fromHome={fromHome} onEdit={item=>start(item)} onAdd={()=>start()} onEditIncome={openIncome} onBack={()=>window.history.back()}/>:<>{planItemId&&!items.some(item=>item.id===planItemId)&&<p role="status">That budget item is no longer available for {monthLabel(month)}.</p>}
  {grouping==='dates'&&!searchMode&&items.length>0?<>{renderToolbar?.({count:datesCount})}<PlanDates document={document} month={month} items={matchingItems} labels={labels} today={today} onEdit={item=>start(item)}/></>:<PlanTable document={document} setDocument={setDocument} month={month} editScopeLabel={editScopeLabel} groups={planGroups} labels={labels} query={query} planDestination={planDestination} view="plan" mobilePresentation={mobilePresentation} scoped={scopedPlan} openGroups={openGroups} onOpenGroupsChange={setOpenGroups} groupsOpenByDefault={groupsOpenByDefault} grouping={grouping} renderToolbar={renderToolbar} planTotalPence={total} filterKey={`${ownerFilter}\u0000${categoryFilter}\u0000${grouping}`} editorOpen={editor} empty={planEmpty}
-  onEdit={(item,amountPence)=>start(amountPence===undefined?item:{...item,entryAmountPence:amountPence,amountPence})} onRemove={removeItem} onDuplicate={duplicate} onQuickEditOpen={()=>{}} onAmountSaved={(name,impact)=>saved(`${name} saved`,impact)} focusFallback={()=>searchRef.current?.focus({preventScroll:true})}/>}
+  onEdit={(item,amountPence)=>start(amountPence===undefined?item:{...item,entryAmountPence:amountPence,amountPence})} onRemove={removeItem} onDuplicate={duplicate} onQuickEditOpen={()=>{}} onAmountSaved={(name,impact)=>saved(`${name} saved`,impact)} focusFallback={()=>searchRef.current?.focus({preventScroll:true})}
+  people={people} itemPeople={itemPeople} onRenameCategory={id=>{const category=document.budget.categories.find(row=>row.id===id);if(category)setCategorySheet({category})}} onAddCategory={()=>setCategorySheet({})}/>}
  </>}
  {toast}</section>
  </PageFrameRegions>
  {confirm&&<ConfirmDialog title={confirm.title} confirmLabel={confirm.confirmLabel} danger returnFocusTo={confirm.returnFocusTo} onCancel={()=>setConfirm(null)} onConfirm={()=>{confirm.onConfirm();setConfirm(null)}}>{confirm.body}</ConfirmDialog>}
- {mobilePresentation&&meterOffscreen&&<AllocationMeterMini availablePence={available} plannedPence={total} people={meterPeople}/>}
+ {categorySheet&&<CategorySheet document={document} setDocument={setDocument} category={categorySheet.category} notify={text=>showToast(text)} onClose={()=>setCategorySheet(null)}/>}
  {editor&&<BudgetItemEditor key={editorSession} document={document} month={month} item={editingItem} template={editorTemplate} onDuplicate={editingItem&&(()=>duplicate(editingItem))} onSave={saveBatch} onClose={()=>setEditor(false)} onRemove={editingItem&&(()=>{const id=editingItem.id;setEditor(false);setDocument(current=>({...current,budget:updateBudgetAtMonth(current.budget,month,old=>old.filter(i=>i.id!==id))}))})}/>}
  </>
 }

@@ -32,11 +32,11 @@ import { formatMonth } from '../formatting/month'
 
 /** Where a task or row opens. Home opens the Renewal sheet and the go-through itself; the app opens the rest. */
 export type HomeTarget =
-  | { view: 'plan'; reviewPersonId?: string; editItemId?: string; month?: string; whatsChanged?: boolean }
+  | { view: 'plan'; reviewPersonId?: string; editItemId?: string; month?: string; whatsChanged?: boolean; income?: boolean }
   /** `summary`: Month at a closed month with its summary open (Spending's "How November went ›"). */
   | { view: 'month'; month: string; potId?: string; close?: boolean; checkBalances?: boolean; summary?: boolean }
   | { view: 'spending'; section: 'sort' | 'statements'; statementKey?: string; bringIn?: boolean }
-  | { view: 'settings'; section: 'accounts' | 'income' }
+  | { view: 'settings'; section: 'accounts' }
   /** The Payday flow for a month (sections plan §1.5). */
   | { view: 'payday'; month: string; person?: string }
   /** Home's own Renewal sheet for a yearly bill's renewal on `date`. */
@@ -293,7 +293,7 @@ export function householdState(document: BudgetDocument, today: string = localDa
     }
     const missing = missingPayday(document)
     if (missing.length) add({ key: 'set-pay-dates', kind: 'set-pay-dates', owner: EITHER, title: 'Set when your pay lands', action: 'Set pay dates',
-      meta: missing.map(personId => `${name(personId)}’s salary has no payday`).join(' · '), target: { view: 'settings', section: 'income' } })
+      meta: missing.map(personId => `${name(personId)}’s salary has no payday`).join(' · '), target: { view: 'plan', income: true } })
   }
 
   // ——— Payday: each person's sends, then the joint moves, then checking pots ———
@@ -684,7 +684,7 @@ function paydayRow(document: BudgetDocument, now: string, today: string, name: (
 export function paydayRowFor(document: BudgetDocument, month: string, today: string, name = (personId: string) => personId === HOUSEHOLD ? 'Either of you' : document.household.adults.find(row => row.id === personId)?.name ?? 'Someone'): HomeRow {
   const target: HomeTarget = { view: 'payday', month }
   const missing = missingPayday(document)
-  if (missing.length) return { state: 'warn', title: 'Payday', lines: [`Set when your pay lands: ${missing.map(personId => `${name(personId)}’s salary has no payday`).join(' · ')}`], short: 'Set when your pay lands', target: { view: 'settings', section: 'income' } }
+  if (missing.length) return { state: 'warn', title: 'Payday', lines: [`Set when your pay lands: ${missing.map(personId => `${name(personId)}’s salary has no payday`).join(' · ')}`], short: 'Set when your pay lands', target: { view: 'plan', income: true } }
   const { plans, transfers } = monthPaydayPlans(document, month)
   const ticks = document.ticks?.[month]
   const progress = [...plans.people.map(plan => ({ personId: plan.personId, ...personProgress(plan, ticks) })), { personId: HOUSEHOLD, ...householdProgress(plans, ticks) }].filter(row => row.total > 0)

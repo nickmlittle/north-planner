@@ -11,9 +11,12 @@ import { monthPaydayPlans } from './monthStages'
 import { potBalance } from './potBalances'
 import { moneyIn } from './potSum'
 import { savePotKind } from './potKinds'
-import { amexState, amexStatusLine, billRowText, coverWith, makeFitTask, paydayCounts, paydayMonths, paydayState, planState, potLines, sectionTarget, stepsBehind, type SectionTarget } from './sectionsModel'
+import { amexState, amexStatusLine, billRowText, coverWith, incomeImpact, makeFitTask, planAnswer, planFit, paydayCounts, paydayMonths, paydayState, planState, potLines, sectionTarget, stepsBehind, type SectionTarget } from './sectionsModel'
 import { confirmStepsLater, paydaySteps, restoreStepTicks, validTransferTicks } from './transferTicks'
 import { colourOf, OTHER_COLOUR, POT_PALETTE, potColours, tintOf } from './potPalette'
+import { budgetTransfers, itemPeopleAmounts } from './budgetTransfers'
+import { resolveBudget } from './monthlyBudget'
+import { planExample } from '../test/planExample'
 
 /** The sections' model (docs/sections-build-plan.md §2), on Ada and Ben's baseline with example figures. */
 
@@ -259,6 +262,49 @@ describe('§2.4 plan', () => {
     expect(planState(base(), '2027-01', '2026-12-02').anythingNewDue).toBe(false)
   })
 
+  it('answers per person, in Home’s Plan row’s words, your own first (§1.6 row 2, §3 example 8)', () => {
+    const doc = planExample()
+    const name = (id: string) => doc.household.adults.find(adult => adult.id === id)!.name
+    const fit = planFit(doc, '2027-01')
+    expect(fit.perPerson.map(row => row.spare)).toEqual([911, 689])
+    expect(planAnswer(fit, name)).toEqual({ headline: 'January fits · £16.00 to spare', people: 'Ben £9.11 · Ada £6.89 to spare' })
+    expect(planAnswer(fit, name, 'ada').people).toBe('Ada £6.89 · Ben £9.11 to spare')
+    // January adds Groceries +£30.00, Gym £36.00 and Photo album £68.00: £118.00 more than your pay, each person over by their share.
+    const january = doc.budget.snapshots['2027-01']!.items
+    const groceries = january.find(row => row.id === 'groceries')!
+    Object.assign(groceries, { entryAmountPence: 314500, amountPence: 314500 })
+    january.push({ ...groceries, id: 'gym', name: 'Gym', entryAmountPence: 3600, amountPence: 3600 }, { ...groceries, id: 'album', name: 'Photo album', entryAmountPence: 6800, amountPence: 6800 })
+    const over = planFit(doc, '2027-01')
+    // The penny split by item puts Ben at £67.22 where §3's illustrative figure says £67.21.
+    expect(planAnswer(over, name)).toEqual({ headline: 'January is £118.00 more than your pay', people: 'Ben £67.22 over · Ada £50.78 over' })
+    expect(planAnswer({ ...over, perPerson: [{ ...over.perPerson[0]!, spare: -500 }, { ...over.perPerson[1]!, spare: 300 }] }, name).people).toBe('Ben £5.00 over · Ada £3.00 to spare')
+  })
+
+  it('re-splits the joint items on an income change, and shows each person’s spare after (§3 example 10)', () => {
+    const doc = planExample()
+    const impact = incomeImpact(doc, '2027-02', 'ben-pay', 465000)
+    expect(impact.before).toMatchObject({ fits: true, spare: 1600 })
+    expect(impact.after).toMatchObject({ fits: true, spare: 16600 })
+    expect(impact.after.perPerson.map(row => [row.person, row.spare])).toEqual([['ben', 10915], ['ada', 5685]])
+    expect(impact.joint.totalPence).toBe(623000)
+    const ben = impact.joint.people.find(row => row.person === 'ben')!
+    expect([ben.beforeShare.toFixed(4), ben.afterShare.toFixed(4), ben.afterPence - ben.beforePence]).toEqual(['0.5696', '0.5776', 4996])
+    // The change is from February on: January stays as it was.
+    expect(planFit(doc, '2027-01').spare).toBe(1600)
+  })
+
+  it('has the Destination columns add up to what each person sends, and with their spare to their pay (§1.6 row 6)', () => {
+    for (const [doc, month] of [[planExample(), '2027-01'], [base(), '2026-12'], [base(), '2027-01']] as const) {
+      const transfers = budgetTransfers(doc.budget, doc.household.adults.map(adult => adult.id), month, resolveBudget(doc.budget, month).items)
+      const columns = itemPeopleAmounts(transfers)
+      planFit(doc, month).perPerson.forEach((row, index) => {
+        const sent = [...columns.values()].reduce((total, amounts) => total + amounts[index]!, 0)
+        expect(sent).toBe(row.planned)
+        expect(sent + row.spare).toBe(row.pay)
+      })
+    }
+  })
+
   it('is on householdState, for the month Home’s Plan row shows', () => {
     const state = householdState(base(), '2026-11-11', 'ben')
     expect(state.plan.month).toBe('2026-11')
@@ -283,7 +329,7 @@ describe('§2.6 targets name the step (K12)', () => {
     [task('buffer-short', { target: { view: 'month', month: '2026-12', potId: 'groceries' } }), { view: 'spending', pot: 'groceries' }],
     [task('plan', { target: { view: 'plan', month: '2027-01' } }), { view: 'plan', month: '2027-01' }],
     [task('check-plan', { target: { view: 'plan', month: '2027-01' } }), { view: 'plan', month: '2027-01' }],
-    [task('set-pay-dates'), { view: 'settings', section: 'income' }],
+    [task('set-pay-dates'), { view: 'plan', month: '2026-12', income: true }],
     [task('send', { key: 'send:2027-01:ben' }), { flow: 'payday', month: '2027-01', person: 'ben' }],
     [task('joint-moves', { key: 'joint:2027-01' }), { flow: 'payday', month: '2027-01' }],
     [task('check-pots'), { flow: 'check' }],

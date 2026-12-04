@@ -38,8 +38,8 @@ export function MonthlyBudget({document,setDocument,view:sharedView,month:shared
  const monthOptionsRef=useRef<HTMLButtonElement>(null)
  const [confirm,setConfirm]=useState<{title:string;body:ReactNode;confirmLabel:string;onConfirm:()=>void;returnFocusTo:()=>HTMLElement|null|undefined}|null>(null)
  const {revertLabel,revertReplacement,editScopeLabel,snapshotsWithoutMonth}=budget
- // Income, accounts, pots and categories are edited in Settings; Back returns here.
- const openIncome=()=>onOpenSettings('income')
+ // Income is edited on Plan (C3); accounts and pots in Settings, where Back returns here.
+ const openIncome=()=>plan.current?.editIncome()
  const openAccounts=()=>onOpenSettings('accounts')
  const removeDate=()=>{
   if(!revertLabel)return
@@ -48,14 +48,14 @@ export function MonthlyBudget({document,setDocument,view:sharedView,month:shared
  }
  const scopedPlan=mobilePresentation&&view==='plan'&&!!planDestination
  const header=<BudgetPageHeader document={document} month={month} onMonthChange={setMonth} carriedOverNote={budget.carriedOverNote} revertLabel={revertLabel} onRevert={removeDate} mobilePresentation={mobilePresentation} optionsRef={monthOptionsRef} onOpenOptions={()=>setOptionsOpen(true)}
-  options={[{label:'Edit income',onSelect:openIncome},{label:'Accounts, pots & categories',onSelect:openAccounts}]} onAddItem={()=>plan.current?.addItem()}/>
+  options={[{label:'Edit income',onSelect:openIncome},{label:'Accounts & pots',onSelect:openAccounts}]} onAddItem={()=>plan.current?.addItem()}/>
  const page=view==='month'
   ?<MonthPage document={document} setDocument={setDocument} month={month} onMonthChange={setMonth} onOpenPlan={onOpenPlan} onOpenPotSettings={()=>onOpenSettings('accounts')} onOpenRules={()=>onOpenSettings('rules')} potId={potId} closing={closing} onOpenPot={onOpenPot} onOpenTarget={onOpenTarget} onOpenPaidBills={onOpenPaidBills} onOpenClose={onOpenClose} onSort={onOpenSort} onOpenTransactions={onOpenTransactions} onOpenStatement={onOpenStatement} today={today}/>
-  :<PageFrame afterHeading={header} title={`Plan, ${monthLabel(month)}`} headingClass="route-heading visually-hidden" className={`monthly-budget-page budget-view-plan${scopedPlan?' scoped-plan':''}`} contentWidth="wide" regions={<PlanPage ref={plan} today={today} document={document} setDocument={setDocument} month={month} budget={budget} planView={planView} mobilePresentation={mobilePresentation} scoped={scopedPlan} planDestination={planDestination} planItemId={planItemId} onClearPlanDestination={onClearPlanDestination} onReturnToTransfers={onReturnToTransfers} hasTransfersOrigin={hasTransfersOrigin} onViewAffectedTransfers={onViewAffectedTransfers} onEditIncome={openIncome}/>}/>
+  :<PageFrame afterHeading={header} title={`Plan, ${monthLabel(month)}`} headingClass="route-heading visually-hidden" className={`monthly-budget-page budget-view-plan${scopedPlan?' scoped-plan':''}`} contentWidth="wide" regions={<PlanPage ref={plan} today={today} document={document} setDocument={setDocument} month={month} budget={budget} planView={planView} mobilePresentation={mobilePresentation} scoped={scopedPlan} planDestination={planDestination} planItemId={planItemId} onClearPlanDestination={onClearPlanDestination} onReturnToTransfers={onReturnToTransfers} hasTransfersOrigin={hasTransfersOrigin} onViewAffectedTransfers={onViewAffectedTransfers}/>}/>
  return <>{page}
  {confirm&&<ConfirmDialog title={confirm.title} confirmLabel={confirm.confirmLabel} danger returnFocusTo={confirm.returnFocusTo} onCancel={()=>setConfirm(null)} onConfirm={()=>{confirm.onConfirm();setConfirm(null)}}>{confirm.body}</ConfirmDialog>}
  {optionsOpen&&<BudgetInfoDialog title="Plan options" onClose={()=>setOptionsOpen(false)}>
-  <div className="budget-month-actions"><button type="button" className="secondary-button" onClick={()=>{setOptionsOpen(false);openIncome()}}>Edit income</button><button type="button" className="secondary-button" onClick={()=>{setOptionsOpen(false);openAccounts()}}>Accounts, pots &amp; categories</button>{revertLabel&&<button type="button" className="text-button budget-remove-action" onClick={()=>{removeDate();setOptionsOpen(false)}}>{revertLabel}</button>}</div>
+  <div className="budget-month-actions"><button type="button" className="secondary-button" onClick={()=>{setOptionsOpen(false);openIncome()}}>Edit income</button><button type="button" className="secondary-button" onClick={()=>{setOptionsOpen(false);openAccounts()}}>Accounts &amp; pots</button>{revertLabel&&<button type="button" className="text-button budget-remove-action" onClick={()=>{removeDate();setOptionsOpen(false)}}>{revertLabel}</button>}</div>
  </BudgetInfoDialog>}
  </>
 }

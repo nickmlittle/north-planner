@@ -20,6 +20,8 @@ import type { StepsReturn } from '../state/navigation'
 import type { AppTarget } from '../state/targets'
 import { useMonthBudget } from './budget/useMonthBudget'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
+import { ChangeRows } from './ChangeRows'
+import { planChangeRows } from './planRows'
 import { copyText } from './copyHint'
 import { dayOf, plural, pounds } from './spendingFormat'
 import { TransferCalculationNotes } from './TransferCalculationNotes'
@@ -327,26 +329,15 @@ type Names = { name: (personId: string) => string; label: (accountId: string) =>
 /** What changes from last month, as rows (K5): the plan, then the transfers. During the sitting, one line. */
 function Changes({ changes, sitting, month, names }: { changes: PaydayChanges; sitting: boolean; month: string; names: Names }) {
   const previous = monthName(shiftMonth(month, -1))
-  const planRows = [
-    ...changes.plan.items.map(change => ({ key: `${change.kind}:${change.item.id}`, name: change.item.name,
-      from: change.kind === 'added' ? undefined : (change.kind === 'changed' ? change.before : change.item).amountPence,
-      to: change.kind === 'removed' ? undefined : change.item.amountPence })),
-    ...changes.plan.income.map(row => ({ key: `income:${row.sourceId}`, name: `${names.name(row.personId)}’s ${row.name}`, from: row.beforePence, to: row.afterPence })),
-  ]
+  const planRows = planChangeRows(changes.plan, names.name)
   if (!planRows.length && !changes.steps.length) return null
   if (sitting) return changes.steps.length ? <p className="payday-changes-line">{changes.steps.length} of these {changes.of} transfers changed</p> : null
-  const diff = (from: number | undefined, to: number | undefined) => { const pence = (to ?? 0) - (from ?? 0); return pence === 0 ? '' : `${pence > 0 ? '+' : '−'}${pounds(Math.abs(pence))}` }
-  const rowOf = (key: string, label: string, from: number | undefined, to: number | undefined) => <li key={key}>
-    <span className="payday-change-name">{label}</span>
-    <span className="payday-change-amounts">{from === undefined ? 'new' : pounds(from)} → {to === undefined ? 'gone' : pounds(to)}</span>
-    <span className="payday-change-diff">{diff(from, to)}</span>
-  </li>
   return <section className="payday-card payday-changes" aria-label={`What changes from ${previous}`}>
     <h2 className="payday-card-title">What changes from {previous}</h2>
     {planRows.length > 0 && <><h3 className="payday-changes-head">In the plan</h3>
-      <ul className="payday-change-rows">{planRows.map(row => rowOf(row.key, row.name, row.from, row.to))}</ul></>}
+      <ChangeRows rows={planRows}/></>}
     {changes.steps.length > 0 && <><h3 className="payday-changes-head">In the transfers · {changes.steps.length} of {changes.of}</h3>
-      <ul className="payday-change-rows">{changes.steps.map(row => rowOf(row.step.id, names.stepName(row.step), row.from, row.to))}</ul></>}
+      <ChangeRows rows={changes.steps.map(row => ({ key: row.step.id, name: names.stepName(row.step), from: row.from, to: row.to }))}/></>}
   </section>
 }
 
