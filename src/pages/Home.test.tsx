@@ -69,19 +69,20 @@ it('leads with the month and the date, then the household’s status and its tas
   expect(screen.queryByRole('region', { name: 'How November is going' })).toBeNull()
   expect(screen.queryByRole('heading', { name: /^(Also )?to do/i })).toBeNull()
   const region = status()
-  expect(within(region).getByRole('heading', { level: 2 })).toHaveTextContent('5 things to do')
-  expect(region).toHaveTextContent('2 overdue')
+  expect(within(region).getByRole('heading', { level: 2 })).toHaveTextContent('6 things to do')
   // Each task has its owner chip; the first stacks with Home's only primary button (phones).
   const rows = within(tasks()).getAllByRole('listitem')
-  expect(rows.map(row => row.querySelector('.owner-chip')!.textContent)).toEqual(['Ada', 'Ben', 'Either of you', 'Either of you', 'Either of you'])
-  expect(rows.map(row => row.querySelector('strong')!.textContent)).toEqual(['Send November’s money', 'Send November’s money', 'Pay the October bill', 'Check 1 refund', 'Close October'])
+  expect(rows.map(row => row.querySelector('.owner-chip')!.textContent)).toEqual(['Either of you', 'Either of you', 'Either of you', 'Either of you', 'Ada', 'Ben'])
+  // November's pay landed over a week ago with nothing ticked: asked once, never sent again (C10).
+  expect(rows.map(row => row.querySelector('strong')!.textContent)).toEqual(['Pay the October bill', 'Check 1 refund', 'Did these go?', 'Close October', 'Did these go?', 'Did these go?'])
+  expect(rows[4]).toHaveTextContent('5 of Ada’s November steps aren’t ticked')
   expect(document.querySelectorAll('.home-page .primary-button')).toHaveLength(1)
-  fireEvent.click(within(rows[0]!).getByRole('button', { name: 'Open payday: Send November’s money' }))
-  // Each task lands on the step it names (sections plan §2.6): Ada's sends open her Payday.
+  fireEvent.click(within(rows[4]!).getByRole('button', { name: /^Show them/ }))
+  // Each task lands on the step it names (sections plan §2.6): Ada's open steps open her Payday.
   expect(onOpen).toHaveBeenLastCalledWith({ flow: 'payday', month: '2026-11', person: 'ada' })
-  fireEvent.click(within(rows[2]!).getByRole('button', { name: /Pay the October bill/ }))
+  fireEvent.click(within(rows[0]!).getByRole('button', { name: /Pay the October bill/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'bill', key: 'amex:2026-10-24', step: 'pay' })
-  fireEvent.click(within(rows[4]!).getByRole('button', { name: /Close October/ }))
+  fireEvent.click(within(rows[3]!).getByRole('button', { name: /Close October/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ flow: 'close', month: '2026-10' })
   // Spending.
   const spending = screen.getByRole('region', { name: 'Spending · November' })
@@ -97,9 +98,10 @@ it('puts the first task’s action as the primary button and the rest as seconda
   const onOpen = renderHome(seed())
   const buttons = within(tasks()).getAllByRole('button')
   expect(buttons.map(button => [button.textContent, button.className])).toEqual([
-    ['Open payday', 'primary-button'], ['Open payday', 'secondary-button'], ['Open', 'secondary-button'], ['Review', 'secondary-button'], ['Close October', 'secondary-button'],
+    ['Open', 'primary-button'], ['Review', 'secondary-button'], ['All went', 'secondary-button'], ['Show them', 'text-button'], ['Close October', 'secondary-button'],
+    ['All went', 'secondary-button'], ['Show them', 'text-button'], ['All went', 'secondary-button'], ['Show them', 'text-button'],
   ])
-  fireEvent.click(buttons[3]!)
+  fireEvent.click(buttons[1]!)
   // An unmatched refund waits in To sort.
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'sort' })
 })
@@ -244,7 +246,8 @@ it('asks for a bring-in once the last one is 3 days old, opening Bring in', () =
   const onOpen = renderHome(seed(), '2026-11-13')
   const row = within(tasks()).getByText('Bring in Amex transactions').closest('li')!
   expect(row).toHaveTextContent('Last brought in Mon 9 Nov, 4 days ago')
-  expect(status()).not.toHaveTextContent('Spending may be behind')
+  // Nothing is due within 3 days (November's sends are asked about, not overdue), so the status says why.
+  expect(status()).toHaveTextContent('Spending may be behind')
   fireEvent.click(within(row).getByRole('button'))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'placed', bringIn: true })
 })
@@ -275,7 +278,7 @@ it('greys Spending out once Bring in is a task, and says when it last looked rig
   const groceries = within(spending).getAllByRole('listitem')[0]!
   expect(groceries).toHaveClass('is-stale')
   expect(groceries).toHaveTextContent('Looked ahead of pace on Sun 8 Nov')
-  expect(status()).toHaveTextContent('2 overdue')
+  expect(status()).toHaveTextContent('1 due tomorrow')
 })
 
 it('shows a pot over in red with what the buffer does, and never as a task', () => {
@@ -371,4 +374,21 @@ it('on Ben’s device Ada’s sends carry her name and stay a link to Payday; on
   renderHome(adasPayday(), '2026-11-27')
   expect(document.querySelector('.owner-chip.is-you')).toBeNull()
   expect(within(tasks()).getByText('Send December’s money')).toBeInTheDocument()
+})
+
+it('answers “Did these go?” in place, ticking them as confirmed later, with Undo (C10)', () => {
+  let latest: BudgetDocument | undefined
+  render(<Live initial={seed()} today="2026-11-11" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+  const row = () => within(tasks()).queryAllByRole('listitem').find(item => item.textContent!.includes('of Ada’s November steps'))
+  // On phones it keeps both answers: it's a question, not a place to open.
+  expect(within(row()!).getByRole('button', { name: /^Show them/ })).toBeInTheDocument()
+  fireEvent.click(within(row()!).getByRole('button', { name: /^All went/ }))
+  const later = Object.values(latest!.ticks!['2026-11']!)
+  expect(later).toHaveLength(5)
+  expect(later.every(tick => tick.confirmedLater && tick.by === 'ada')).toBe(true)
+  expect(screen.getByRole('status')).toHaveTextContent('5 steps confirmed for November')
+  expect(row()).toBeUndefined()
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(latest!.ticks?.['2026-11']).toBeUndefined()
+  expect(row()).toBeDefined()
 })

@@ -75,5 +75,5 @@ it('sums the record from every step, and lists plan changes from the month befor
   const all = Object.fromEntries([...state.people.flatMap(row => row.steps), ...state.joint.steps].map(row => [row.id, { amountPence: row.amount, at: '2026-11-28T09:41:00.000Z' }]))
   const funded = paydayMonth({ ...document, ticks: { '2026-12': all } }, '2026-12', TODAY)
   expect(monthFundedState(funded)).toBe(true)
-  expect(fundedSummary(funded)).toEqual({ count: 11, at: '2026-11-28T09:41:00.000Z' })
+  expect(fundedSummary(funded)).toEqual({ count: 11, at: '2026-11-28T09:41:00.000Z', confirmedLater: 0 })
 })

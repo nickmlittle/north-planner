@@ -27,7 +27,15 @@
 .payday-see-items svg{width:14px;height:14px;flex:none}
 /* The other person, one line (K8). */
 .payday-other{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-1) var(--space-3);margin:0;padding:var(--space-2) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--text-muted);font-variant-numeric:tabular-nums}
-.payday-other .text-button{min-height:44px;padding:0}
+/* Did these go? (C10): the question and its answer on one card line. */
+.payday-behind{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding-block:var(--space-2);color:var(--text)}
+.payday-behind button{min-height:44px}
+/* Who's sending? at a desk with no device person (K8). */
+.payday-who-choices{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:0 var(--space-4)}
+.payday-who-choices button{min-width:96px;min-height:44px}
+.payday-who-note{margin:0;padding:var(--space-2) var(--space-4) var(--space-3);color:var(--text-muted);font-size:var(--text-sm)}
+.payday-sender{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);margin:0;padding:0 var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--text-muted)}
+.payday-sender .text-button{min-height:44px;padding:0}
 .payday-pay{margin:0;color:var(--text-muted);font-variant-numeric:tabular-nums}
 /* What changes from last month: rows (K5), the difference right-aligned. */
 .payday-changes-line{padding-block:var(--space-3);color:var(--text-muted)}
@@ -51,6 +59,7 @@
 .payday-record-line{display:flex;gap:var(--space-2);align-items:baseline;font-size:var(--text-md);font-variant-numeric:tabular-nums}
 .payday-record-line svg{flex:none;width:14px;height:14px;color:var(--pine)}
 .payday-record-next button{min-height:44px}
+.payday-record-later{color:var(--text-muted);font-size:var(--text-sm)}
 .payday-went-list{margin:0;padding:0;list-style:none}
 .payday-went-list li{display:grid;gap:2px;padding:var(--space-2) var(--space-4);border-top:1px solid var(--border)}
 .payday-went-list p{margin:0}

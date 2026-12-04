@@ -25,9 +25,15 @@ function tickMonth(month: string, start: (document: BudgetDocument) => BudgetDoc
     return <PaydayFlow document={document} setDocument={setDocument} month={month} onMonthChange={() => {}} today="2026-11-20"/>
   }
   render(<Harness/>)
-  // The flow shows one person's steps and the joint moves; each other person's open from their line.
-  tickEverything()
-  for (const other of screen.queryAllByRole('button', { name: /^Show .*’s steps$/ })) { fireEvent.click(other); tickEverything() }
+  // A desk with no device person asks who's sending; each sitting shows that person's steps and the joint moves.
+  for (const person of ['Ada', 'Ben']) {
+    const choice = screen.queryByRole('button', { name: person })
+    if (!choice) break
+    fireEvent.click(choice)
+    tickEverything()
+    const notYou = screen.queryByRole('button', { name: 'Not you?' })
+    if (notYou) fireEvent.click(notYou)
+  }
   return Object.keys(saved!.ticks?.[month] ?? {}).sort()
 }
 

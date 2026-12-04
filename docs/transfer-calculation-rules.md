@@ -98,13 +98,14 @@ Invalid document references or an invalid calendar-month argument fail explicitl
 
 Agreed with Nick on 10 November 2026 (Immy's feedback). People tick each payday step once they have made it; when everything is ticked the household is up to date for the month.
 
-- **Per month, per step.** A tick belongs to one month and one step: a person funding an account (`person:fund:account`), a person's pot move (`person:move:pot`) or, on the household layout, a joint pot move either of you makes (`household:move:pot`). It stores the amount it was ticked at, when, and who ticked it (`by`: this device's person, or the person whose steps are shown; optional, so older ticks stay valid). A joint move's record names who made it. Ticks live in the budget document (`ticks`), so they sync like the rest of the budget.
+- **Per month, per step.** A tick belongs to one month and one step: a person funding an account (`person:fund:account`), a person's pot move (`person:move:pot`) or, on the household layout, a joint pot move either of you makes (`household:move:pot`). It stores the amount it was ticked at, when, and who ticked it (`by`: this device's person, the person chosen at a shared desk (“Who's sending?”), or the person whose steps are shown; optional, so older ticks stay valid). A tick from Home's **Did these go?** is marked `confirmedLater` (sections plan C10). A joint move's record names who made it. Ticks live in the budget document (`ticks`), so they sync like the rest of the budget.
 - **Shared by the household for now.** Any signed-in device can tick any person's step. Once shared login links an account to an adult, ticks become per person.
 - **Done** means ticked at today's amount. **Changed** means ticked at a different amount: the step stays ticked, shows the difference (more to send, or less needed) and is not counted as done until it is ticked again, which records the new amount.
 - **Steps that disappear** (an item removed, an account no longer funded) lose their tick silently. Withheld steps (needs review) can't be ticked.
 - **Up to date** means every step for every person, and every household step, is done.
 - **Ticks never change the plan** or any amount. They are a record of what people did, not a payment ledger; the app doesn't verify them against a bank. Copying an amount never ticks a step.
 - **A new month starts with nothing ticked.** Past months keep their ticks.
+- **One live month** (sections plan C10). A person's steps still open 7 days after their pay landed, or once their next month's pay has landed (whichever is first), are behind us; the joint moves are behind 7 days after the last pay landed, or once anyone's next pay has. Behind-us steps are never offered as sends again: for the month just before the live one, Home asks once, “Did these go?”, and the answer ticks them at their amounts as *confirmed later* (`confirmStepsLater`). A month further back is never asked about.
 
 ## Agreed worked examples
 
