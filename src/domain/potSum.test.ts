@@ -4,7 +4,7 @@ import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
 import { checkPotBalance } from './potBalances'
 import { savePotKind } from './potKinds'
-import { carriedOverByMonth, moneyIn, potSum, recentMonths, typicalShop, weekFigures } from './potSum'
+import { carriedOverByMonth, moneyIn, potSum, recentMonths, typicalShop, balanceByMonth } from './potSum'
 import { recordMove } from './setAside'
 
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
@@ -87,26 +87,16 @@ describe('the pot sum (D2)', () => {
 })
 
 describe('the pot page figures (health/5)', () => {
-  const monday = '2026-11-16'
-  it('spreads Left over the days left to Sunday: This week to Thursday, This weekend from Friday (P3)', () => {
-    // Nov 16 is a Monday: 15 days left including today, 7 of them to Sunday.
-    expect(weekFigures(30000, '2026-11', '2026-11-16')).toEqual({ label: 'This week', pence: 14000, through: '2026-11-22', days: 7 })
-    expect(weekFigures(30000, '2026-11', '2026-11-19')).toMatchObject({ label: 'This week', days: 4, pence: Math.round(30000 * 4 / 12) })
-    expect(weekFigures(30000, '2026-11', '2026-11-20')).toMatchObject({ label: 'This weekend', days: 3, pence: Math.round(30000 * 3 / 11) })
-    expect(weekFigures(30000, '2026-11', '2026-11-22')).toMatchObject({ label: 'This weekend', days: 1 })
-  })
-
-  it('makes it all of Left when the month ends first, and £0.00 over a pot (P3)', () => {
-    // 30 Nov is a Monday and the last day; 31 Oct 2026 is a Saturday and the last day.
-    expect(weekFigures(9000, '2026-11', '2026-11-30')).toMatchObject({ label: 'This week', pence: 9000, days: 1 })
-    expect(weekFigures(9000, '2026-10', '2026-10-31')).toMatchObject({ label: 'This weekend', pence: 9000, through: '2026-10-31', days: 1 })
-    expect(weekFigures(-1200, '2026-11', monday)!.pence).toBe(0)
-    expect(weekFigures(0, '2026-11', monday)!.pence).toBe(0)
-  })
-
-  it('has no weekly figure for a month that is not the current one', () => {
-    expect(weekFigures(30000, '2026-10', monday)).toBeUndefined()
-    expect(weekFigures(30000, '2026-12', monday)).toBeUndefined()
+  it('works a Save-up pot\'s balance back by month from its check (§1.4)', () => {
+    const document = household()
+    // Checked £50.00 on 31 Oct, then £520.00 moved in on 1 Nov and £80.00 moved to the Amex pot on 5 Nov.
+    expect(balanceByMonth(document, 'groceries', '2026-12', '2026-12-02', 2)).toEqual([{ month: '2026-11', pence: 49000 }, { month: '2026-10', pence: 5000 }])
+    // A later check works back: the moves between a month's end and the check come off.
+    const later = checkPotBalance(document, 'groceries', 60000, at('2026-11-20'))
+    expect(balanceByMonth(later, 'groceries', '2026-12', '2026-12-02', 2)).toEqual([{ month: '2026-11', pence: 60000 }, { month: '2026-10', pence: 60000 - 52000 + 8000 }])
+    // Nothing until it's checked.
+    document.card!.pots.groceries = {}
+    expect(balanceByMonth(document, 'groceries', '2026-12', '2026-12-02')).toEqual([])
   })
 
   it('works out a typical shop from £30+ purchases in the last 3 months, once there are 3 (P4)', () => {

@@ -1,8 +1,8 @@
 import type { BudgetDocument } from './budgetDocument'
-import { addDays, cardTracker, daysBetween, needsSort, daysInMonth, lastDayOf, localDate, monthOf, shiftMonth, type PotKind } from './cardTracker'
+import { addDays, cardTracker, needsSort, daysInMonth, lastDayOf, localDate, monthOf, shiftMonth, type PotKind } from './cardTracker'
 import { monthSpending, monthTransactions } from './cardSpending'
 import { builtUp } from './monthStages'
-import { potBalance, type WaitingShare } from './potBalances'
+import { potBalance, potFlows, startOfDay, type WaitingShare } from './potBalances'
 import { potKind } from './potKinds'
 import { beforePlan } from './monthlyBudget'
 
@@ -73,22 +73,6 @@ export function potSum(document: Pick<BudgetDocument, 'budget' | 'card' | 'house
 }
 
 /** The week's allowance (P3): "This week" Monday to Thursday, "This weekend" Friday to Sunday. */
-export type WeekFigures = { label: 'This week' | 'This weekend'; pence: number; /** The Sunday it runs to, or the month's last day. */ through: string; days: number }
-
-/**
- * What a Tracked pot can spend by Sunday night and still be on pace (P3): Left spread over the days left, for the days
- * to Sunday. From Monday to Thursday that's "This week", from Friday "This weekend". The month ending before Sunday
- * makes it all of Left; a pot that's over has £0.00. Only the current month has one.
- */
-export function weekFigures(leftPence: number, month: string, today: string): WeekFigures | undefined {
-  if (month !== monthOf(today)) return undefined
-  const weekday = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7
-  const through = [addDays(today, 6 - weekday), lastDayOf(month)].sort()[0]!
-  const days = daysBetween(today, through) + 1
-  const monthDays = daysInMonth(month) - Number(today.slice(8)) + 1
-  return { label: weekday >= 4 ? 'This weekend' : 'This week', pence: leftPence > 0 ? Math.round(leftPence * days / monthDays) : 0, through, days }
-}
-
 /**
  * Home's guidance (audit 9, §1.4): "about £96 a week" = Left × 7 ÷ the days left in the month, counting today, to the
  * pound. In the month's last week it's all of Left (a week can't spend more than is left). Only while there's something
@@ -131,6 +115,26 @@ export function recentMonths(document: Pick<BudgetDocument, 'budget' | 'card' | 
   return Array.from({ length: count }, (_, index) => shiftMonth(month, -(index + 1))).flatMap(key => {
     const row = monthSpending(document, key, today).rows.find(item => item.key === `pot:${potId}`)
     return row && (row.spentPence !== 0 || !!cardTracker(document).months[key]) ? [{ month: key, plannedPence: row.plannedPence, spentPence: row.spentPence, leftPence: row.leftPence, ...beforePlan(document.budget, key) ? { beforePlan: true } : {} }] : []
+  })
+}
+
+/**
+ * A Save-up pot's balance at the end of each of the `count` months before `month` (sections plan §1.4, "balance by
+ * month"), worked back from the last check: checked + the moves between the check and the month's end. Nothing until
+ * the pot has been checked. Newest first.
+ */
+export function balanceByMonth(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, potId: string, month: string, today: string, count = 6): Array<{ month: string; pence: number }> {
+  const checked = cardTracker(document).pots[potId]?.checkedBalance
+  if (!checked) return []
+  const months = Array.from({ length: count }, (_, index) => shiftMonth(month, -(index + 1))).filter(key => key <= monthOf(today))
+  if (!months.length) return []
+  const flows = potFlows(document, potId, today, [...months].sort()[0]!)
+  return months.map(key => {
+    const end = startOfDay(addDays(lastDayOf(key), 1))
+    const pence = end >= checked.at
+      ? checked.pence + flows.filter(row => row.at > checked.at && row.at < end).reduce((sum, row) => sum + row.pence, 0)
+      : checked.pence - flows.filter(row => row.at >= end && row.at <= checked.at).reduce((sum, row) => sum + row.pence, 0)
+    return { month: key, pence }
   })
 }
 

@@ -366,19 +366,19 @@ describe('Sorts itself here (F6)', () => {
     // Waiting in To sort: the new rule sorts it too.
     document.card!.transactions.push(tx('express', '2026-11-14', 'TESCO EXPRESS', 450))
     render(<PotHarness initial={document}/>)
-    const section = screen.getByRole('list', { name: 'Sorts itself here' })
+    expect(screen.getByText('No rules sort here')).toBeInTheDocument()
+    const section = screen.getByRole('list', { name: 'Rules to make' })
     expect(within(section).getByText('TESCO STORES')).toBeInTheDocument()
     expect(within(section).getByText('Sorted here 2 times · a rule for “TESCO”')).toBeInTheDocument()
     fireEvent.click(within(section).getByRole('button', { name: 'Make rule: “TESCO” to Groceries' }))
     expect(screen.getByText('Rule added. It also sorted 1 more.')).toBeInTheDocument()
-    expect(within(screen.getByRole('list', { name: 'Sorts itself here' })).getByText('TESCO')).toBeInTheDocument()
-    expect(screen.getByText('Your rule')).toBeInTheDocument()
+    expect(screen.getByText('1 rule sorts here')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Make rule/ })).toBeNull()
     // The waiting Tesco now counts on the pot.
     expect(within(screen.getByRole('list', { name: 'Transactions' })).getByText('TESCO EXPRESS')).toBeInTheDocument()
   })
 
-  it('lists the pot’s rules, opening Sorting rules, with a card-only rule saying whose card', () => {
+  it('says how many rules sort here, as a link to Settings › Sorting rules (§1.4)', () => {
     const onOpenRules = vi.fn()
     const document = household()
     document.card!.rules = [
@@ -387,19 +387,16 @@ describe('Sorts itself here (F6)', () => {
       { id: 'amazon', contains: 'AMAZON', destination: { kind: 'account', accountId: 'joint' }, createdAt: 'x' },
     ]
     render(<PotHarness initial={document} onOpenRules={onOpenRules}/>)
-    const rows = within(screen.getByRole('list', { name: 'Sorts itself here' })).getAllByRole('button')
-    expect(rows.map(row => row.getAttribute('aria-label'))).toEqual(['LIDL, your rule, open Sorting rules', 'TESCO, your rule, open Sorting rules'])
-    expect(screen.getByText('Your rule · only on Ada’s card')).toBeInTheDocument()
-    fireEvent.click(rows[1]!)
-    fireEvent.click(screen.getByRole('button', { name: 'Sorting rules' }))
-    expect(onOpenRules).toHaveBeenCalledTimes(2)
+    expect(screen.getByText(/^2 rules sort here/)).toHaveTextContent('2 rules sort here · Settings')
+    fireEvent.click(screen.getByRole('button', { name: 'Sorting rules in Settings' }))
+    expect(onOpenRules).toHaveBeenCalledTimes(1)
   })
 
   it('has no section with no rules and nothing sorted here twice', () => {
     const document = household()
     document.card!.transactions = document.card!.transactions.filter(row => row.id !== 'tesco-2')
     render(<PotHarness initial={document}/>)
-    expect(screen.queryByRole('list', { name: 'Sorts itself here' })).toBeNull()
+    expect(screen.queryByText(/sorts? here/)).toBeNull()
   })
 })
 

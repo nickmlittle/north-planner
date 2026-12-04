@@ -501,18 +501,18 @@ it('leads Spending’s page with Home’s Tracked pots and puts the rest in thei
   expect(screen.getByRole('button', { name: 'Open Eating out' })).toBeInTheDocument()
 })
 
-it('opens a steady pot: what’s left a day, the pace chart, when it runs out, and its transactions', () => {
+it('opens a steady pot: Home’s line, the pace chart and its transactions, with no daily figure (K1, K6)', () => {
   render(<MonthHarness initial={monthHousehold()}/>)
   fireEvent.click(screen.getByRole('button', { name: 'Open Groceries' }))
   expect(screen.getByRole('heading', { level: 1, name: 'Groceries' })).toBeInTheDocument()
   expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: 'Month' })).toBeInTheDocument()
   expect(screen.getByText('Joint · Tracked · November 2026 · day 12 of 30')).toBeInTheDocument()
-  expect(screen.getByText('for 18 days').parentElement).toHaveTextContent('£181.39 for 18 days')
-  expect(screen.getByText('About £10 a day · you’ve averaged £28')).toBeInTheDocument()
+  const lead = screen.getByRole('region', { name: 'Groceries: the answer' })
+  expect(within(lead).getByText('£181.39 left')).toBeInTheDocument()
+  // Home's guidance word for word: the card was last brought in on 26 Nov, so it says how it looked then.
+  expect(within(lead).getByText('Looked on track on Thu 26 Nov')).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'Groceries spending so far against the plan: £338.61 spent by day 12, against £208.00 at the planned pace, of £520.00 planned. Runs out around Thu 19 Nov.' })).toBeInTheDocument()
-  // One run-out message, under the chart.
-  expect(screen.getAllByText(/runs out/i)).toHaveLength(1)
-  expect(screen.getByText('At this rate it runs out around Thu 19 Nov, 11 days before the month ends.')).toBeInTheDocument()
+  expect(screen.queryByText(/a day|for 18 days|At this rate/)).not.toBeInTheDocument()
   const rows = within(screen.getByRole('list', { name: 'Transactions' })).getAllByRole('listitem')
   expect(rows[0]).toHaveTextContent('GREEN GROCERThu 26 Nov · Ada ··41001 · on December statement£0.01')
   expect(rows).toHaveLength(7)
@@ -541,18 +541,19 @@ it('shows what’s spare in a carry-over pot, how it’s worked out, and checks 
   render(<MonthHarness initial={document} onChange={next => { saved = next }}/>)
   expect(within(screen.getByRole('list', { name: 'Bills and savings' })).getByRole('button', { name: /^Bills: .*not checked yet$/i })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /^Bills:/ }))
-  expect(screen.getByText('Spare').parentElement).toHaveTextContent('Spare—')
+  expect(within(screen.getByRole('region', { name: 'Bills: the answer' })).getByText(/not checked yet$/i)).toBeInTheDocument()
   const sums = () => [...window.document.body.querySelectorAll('.carry-over-sums > div')].map(row => row.textContent)
   expect(sums()).toEqual(['Not checked yet—', 'Waiting to settle · October statement−£86.00', 'Waiting to settle · November statement−£19.99'])
   // The yearly item it saves for has no renewal date yet.
   expect(screen.getByRole('list', { name: 'Yearly bills set aside here' })).toHaveTextContent('Car insuranceNo renewal date£51.00 a month£612.00 a year')
-  fireEvent.click(screen.getByRole('button', { name: 'Check against Monzo' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Check Monzo' }))
   const dialog = screen.getByRole('dialog', { name: 'Check against Monzo' })
   fireEvent.change(within(dialog).getByLabelText('What’s in Bills now?'), { target: { value: '1,240' } })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save balance' }))
   expect(saved!.card!.pots.bills!.checkedBalance).toEqual({ pence: 124000, at: expect.any(String) })
   expect(sums()[0]).toMatch(/^In Monzo · checked .+£1,240.00$/)
   expect(sums()).toContain('Spare£1,134.01')
+  expect(within(screen.getByRole('region', { name: 'Bills: the answer' })).getByText(/^£1,134\.01 spare/)).toBeInTheDocument()
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: 'Month' }))
   expect(screen.getByRole('button', { name: /^Bills: £1,134\.01 spare/ })).toBeInTheDocument()
 })
@@ -843,7 +844,7 @@ describe('the Amex pot', () => {
     document.card!.pots = { groceries: { checkedBalance: { pence: 50000, at: '2026-11-01T00:00:00.000Z' } } }
     render(<MonthHarness initial={document}/>)
     fireEvent.click(screen.getByRole('button', { name: /^Groceries/ }))
-    expect(window.document.querySelector('.pot-amex-share')!.textContent).toBe('£500.00 in Monzo · £54.59 of it the Amex’s, to move')
+    expect(window.document.querySelector('.pot-money')!.textContent).toBe('£500.00 in Monzo · £54.59 of it the Amex’s, to move')
     // £44.60 of November's GREEN GROCER, and £9.99 of October's, from before the Amex pot, still to settle.
   })
 

@@ -579,14 +579,14 @@ function spendingFor(document: BudgetDocument, month: string, today: string, tur
     ? { text: through ? `Only up to ${dayDate(through)} · may be behind` : `${flow.card.name} not brought in yet`, stale: true }
     : { text: [lastWord ? `${flow.card.name} brought in ${lastWord}` : `${flow.card.name} not brought in yet`, through ? `up to date to ${dayDate(through)}` : ''].filter(Boolean).join(' · '), stale: false }
   const days = daysInMonth(month)
-  const previous = turnedEarly ? monthSpending(document, shiftMonth(month, -1), today) : undefined
+  const previous = monthSpending(document, shiftMonth(month, -1), today)
   let past: ReturnType<typeof monthSpending> | undefined
   const pastFigures = (day: string) => (past ??= monthSpending(document, month, day))
   const pots: SpendingPot[] = tracked.map(row => {
     const potId = (row.destination as { potId: string }).potId
     const name = shortName(row.destination)
     if (turnedEarly) {
-      const carried = previous?.rows.find(item => item.key === row.key)?.leftPence ?? 0
+      const carried = previous.rows.find(item => item.key === row.key)?.leftPence ?? 0
       const from = monthName(shiftMonth(month, -1))
       return { potId, name, figure: { pence: row.plannedPence, kind: 'overlap', }, spentPence: 0, plannedPence: row.plannedPence, markerShare: 0, tone: 'on-track',
         guidance: [`for ${monthName(month)}, from ${dayDate(firstDayOf(month))}`, carried > 0 ? `+ ${pounds(carried)} left from ${from}` : carried < 0 ? `${from} ${pounds(-carried)} over` : ''].filter(Boolean).join(' · '),
@@ -594,14 +594,16 @@ function spendingFor(document: BudgetDocument, month: string, today: string, tur
     }
     // Stale: say how it looked on the day it was last known to be right, by that day's pace.
     const then = stale && through && monthOf(through) === month ? pastFigures(through)?.rows.find(item => item.key === row.key) : undefined
-    return spendingPot(document, row, potId, name, month, today, days, stale, through, then?.status)
+    // K6, C9: the weekly figure only for a pot with spending this month or last.
+    const spent = row.spentPence !== 0 || (previous.rows.find(item => item.key === row.key)?.spentPence ?? 0) !== 0
+    return spendingPot(document, row, potId, name, month, today, days, stale, through, then?.status, spent)
   })
   const closed = cardTracker(document).months[shiftMonth(month, -1)]?.closedAt
   const went = closed && daysBetween(localDate(new Date(closed)), today) <= WENT_DAYS ? { month: shiftMonth(month, -1), text: `How ${monthName(shiftMonth(month, -1))} went` } : undefined
   return { month, fresh, pots, ...went ? { went } : {} }
 }
 
-function spendingPot(document: BudgetDocument, row: DestinationSpending, potId: string, name: string, month: string, today: string, days: number, stale: boolean, through: string | undefined, statusThen?: DestinationSpending['status']): SpendingPot {
+function spendingPot(document: BudgetDocument, row: DestinationSpending, potId: string, name: string, month: string, today: string, days: number, stale: boolean, through: string | undefined, statusThen?: DestinationSpending['status'], spent = true): SpendingPot {
   const spentPence = row.plannedPence - row.leftPence
   const base = { potId, name, spentPence, plannedPence: row.plannedPence }
   if (row.leftPence < 0) {
@@ -610,7 +612,8 @@ function spendingPot(document: BudgetDocument, row: DestinationSpending, potId: 
     const covered = !buffer ? `Over · covered ${closes}` : buffer.covers === false ? `Over · the buffer is ${pounds(buffer.shortPence ?? 0)} short of covering it` : buffer.covers ? `Over · the buffer covers it ${closes}` : 'Over · the buffer isn’t checked yet'
     return { ...base, figure: { pence: -row.leftPence, kind: 'over' }, markerShare: share(month, today, days, stale, through), tone: 'over', guidance: covered, ...stale && through ? { through } : {} }
   }
-  const weeklyPence = weeklyPace(row.leftPence, month, today)
+  const weeklyPence = spent ? weeklyPace(row.leftPence, month, today) : undefined
+  if (!spent && !stale) return { ...base, figure: { pence: row.leftPence, kind: 'left' }, markerShare: share(month, today, days, stale, through), tone: 'on-track', guidance: 'Nothing spent yet' }
   const weekly = weeklyPence !== undefined ? `about ${pounds(weeklyPence).replace(/\.00$/, '')} a week` : ''
   const ahead = row.status === 'ahead'
   const guidance = stale && through ? `Looked ${(statusThen ?? row.status) === 'ahead' ? 'ahead of pace' : 'on track'} on ${dayDate(through)}`

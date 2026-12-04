@@ -25,9 +25,9 @@ export function affordLines(document: BudgetDocument, answer: AffordAnswer, bank
   if (answer.kind === 'funded-only') return { tone: 'check', lines: [`Check ${bank}: North only sees what goes on the Amex.`, ...answer.goesOnAmex ? ['If it goes on the Amex, it moves to the Amex pot at your next move.'] : [], ...overlap ? [overlap] : []] }
   const sorted = answer.toSort && `${answer.toSort.leftIfSortedPence < 0 ? `${pounds(-answer.toSort.leftIfSortedPence)} over` : `${pounds(answer.toSort.leftIfSortedPence)} left`} if the ${plural(answer.toSort.count, 'row')} to sort (${pounds(answer.toSort.pence)}) went here too.`
   if (answer.kind === 'over') return { tone: 'over', lines: [`${pounds(answer.overPence)} over.`, bufferLine(document, answer, month), ...sorted ? [sorted] : [], ...overlap ? [overlap] : []] }
+  // K6: one forward figure, Home's "about £X a week", and nothing beside it.
   return { tone: 'yes', lines: [
-    `Yes. ${pounds(answer.leftAfterPence)} left${answer.daysLeft > 0 ? ` for the last ${plural(answer.daysLeft, 'day')}` : ''}.`,
-    ...answer.pace === 'ahead' ? [`About ${whole(answer.aheadPence!)} ahead of pace.`] : answer.pace === 'on-pace' ? ['Still on pace.'] : [],
+    [`${pounds(answer.leftAfterPence)} left`, answer.weeklyPence !== undefined ? `about ${whole(answer.weeklyPence)} a week` : ''].filter(Boolean).join(' · '),
     ...sorted ? [sorted] : [],
     ...overlap ? [overlap] : [],
   ] }

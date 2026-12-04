@@ -22,8 +22,10 @@ it('shows a Tracked pot’s sum, and asks for a check before it has In the pot (
   expect(sumRows()[0]).toMatch(/^Left this month/)
   expect(sumRows().at(-1)).toBe('In the pot—')
   expect(sumRows().some(row => row?.startsWith('Waiting to move · November bill'))).toBe(sum.waitingPence !== 0)
-  expect(screen.getByText(/^Not checked against Monzo yet/)).toBeInTheDocument()
-  expect(screen.getAllByRole('button', { name: 'Check against Monzo' }).length).toBeGreaterThan(1)
+  // Its money says what Monzo should show, and Checked says it isn't checked, with Check.
+  expect(screen.getByText(/^£[\d,.]+ should be in Monzo/)).toBeInTheDocument()
+  expect(screen.getByText(/^Not checked ·/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Check Monzo' })).toBeInTheDocument()
 })
 
 it('shows what doesn’t add up as Not explained, and the bank’s figure as checked (P1)', () => {
@@ -35,5 +37,7 @@ it('shows what doesn’t add up as Not explained, and the bank’s figure as che
   render(<PotDetail document={document} setDocument={() => {}} potId="groceries" month="2026-11" today={TODAY} onBack={() => {}}/>)
   expect(sumRows()).toContain('Not explained£10.00')
   expect(sumRows().at(-1)).toMatch(/^In the pot£/)
-  expect(screen.getByText(/^Checked against Monzo Wed 11 Nov/)).toBeInTheDocument()
+  // Checked, but not "Matched": £10.00 is left that North can't name.
+  expect(screen.getByText(/^Checked Monzo · Wed 11 Nov ·/)).toBeInTheDocument()
+  expect(screen.getByText(/not explained/)).toBeInTheDocument()
 })

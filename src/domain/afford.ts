@@ -5,6 +5,7 @@ import { moneyArrivesDates } from './monthStages'
 import type { BudgetDestination } from './monthlyBudget'
 import { monthSpending, monthTransactions, PACE_AHEAD_MIN_PENCE, PACE_AHEAD_SHARE } from './cardSpending'
 import { potKind } from './potKinds'
+import { weeklyPace } from './potSum'
 
 /**
  * "Can we afford…" (month-health plan §4, `affordCheck`): an amount against a pot, answered before anything is bought.
@@ -15,7 +16,7 @@ import { potKind } from './potKinds'
  * which month's money it is and when the next month's starts (the month line).
  */
 export type AffordAnswer =
-  | { kind: 'within'; leftAfterPence: number; daysLeft: number; /** Steady pots: still on pace, or this far ahead of it (to the pound). */ pace?: 'on-pace' | 'ahead'; aheadPence?: number; toSort?: ToSort; overlap?: Overlap }
+  | { kind: 'within'; leftAfterPence: number; daysLeft: number; /** K6: the one forward figure, "about £30 a week" after it (absent on the month's last day, or with nothing left). */ weeklyPence?: number; /** Steady pots: still on pace, or this far ahead of it (to the pound). */ pace?: 'on-pace' | 'ahead'; aheadPence?: number; toSort?: ToSort; overlap?: Overlap }
   | { kind: 'over'; overPence: number; toSort?: ToSort; buffer?: BufferAnswer; overlap?: Overlap }
   | { kind: 'funded-only'; goesOnAmex: boolean; overlap?: Overlap }
   | { kind: 'not-offered' }
@@ -51,10 +52,12 @@ export function affordCheck(document: Pick<BudgetDocument, 'budget' | 'card' | '
     const buffer = bufferAnswer(document, -leftAfterPence, otherOverOf(figures.rows, row.key), today)
     return { kind: 'over', overPence: -leftAfterPence, ...toSort, ...buffer ? { buffer } : {}, ...lap }
   }
-  if (row.expectedPence === undefined) return { kind: 'within', leftAfterPence, daysLeft: figures.daysLeft, ...toSort, ...lap }
+  const weeklyPence = weeklyPace(leftAfterPence, month, today)
+  const weekly = weeklyPence !== undefined ? { weeklyPence } : {}
+  if (row.expectedPence === undefined) return { kind: 'within', leftAfterPence, daysLeft: figures.daysLeft, ...weekly, ...toSort, ...lap }
   const ahead = row.spentPence + row.takenPence + pence - row.expectedPence
   const behind = ahead >= Math.max(PACE_AHEAD_MIN_PENCE, row.plannedPence * PACE_AHEAD_SHARE)
-  return { kind: 'within', leftAfterPence, daysLeft: figures.daysLeft, pace: behind ? 'ahead' : 'on-pace', ...behind ? { aheadPence: Math.round(ahead / 100) * 100 } : {}, ...toSort, ...lap }
+  return { kind: 'within', leftAfterPence, daysLeft: figures.daysLeft, ...weekly, pace: behind ? 'ahead' : 'on-pace', ...behind ? { aheadPence: Math.round(ahead / 100) * 100 } : {}, ...toSort, ...lap }
 }
 
 /** What the month's other Tracked pots that are over will take from the buffer first. */

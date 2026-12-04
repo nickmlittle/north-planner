@@ -1,26 +1,14 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
-import type { DestinationSpending } from '../domain/cardSpending'
 import { ChevronRight } from 'lucide-react'
 import { cardTracker } from '../domain/cardTracker'
 import { navigateTo } from '../state/navigation'
 import { showPlanGrouping } from '../state/planGroups'
 import { yearlyBillsFor, type MonthBill } from '../domain/recurringBills'
-import { Section, StatStrip, StatTile, useMobilePresentation } from '../components/ui'
+import { Section, useMobilePresentation } from '../components/ui'
 import { formatMonth } from '../formatting/month'
-import { billStatus, paidByLabel, spentParts } from './billLabels'
+import { billStatus, paidByLabel } from './billLabels'
 import { dayDate, shortDate } from './cardLabels'
 import { pounds } from './spendingFormat'
-
-/** A carry-over pot with bills: Planned · Spent · Left for the month, with Due under Left (P1). */
-export function PotMonthFigures({ document, row }: { document: BudgetDocument; row: DestinationSpending }) {
-  return <Section title="This month">
-    <StatStrip label="Planned, spent and left this month">
-      <StatTile label="Planned" value={pounds(row.plannedPence)}/>
-      <StatTile label="Spent" value={pounds(row.spentPence)} detail={spentParts(document, row) || undefined}/>
-      <StatTile label={row.leftPence < 0 ? 'Over' : 'Left'} value={pounds(Math.abs(row.leftPence))} tone={row.leftPence < 0 ? 'critical' : 'neutral'} detail={row.duePence ? `${pounds(row.duePence)} of it due` : undefined}/>
-    </StatStrip>
-  </Section>
-}
 
 type Line = { kind: 'bill'; bill: MonthBill } | { kind: 'today' }
 
