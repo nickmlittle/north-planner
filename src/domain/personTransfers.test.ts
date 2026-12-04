@@ -124,9 +124,9 @@ it('makes December’s payday 12 steps: Ada 4 with one net transfer, Ben 3, and 
   const plans = payday(audit4())
   expect(plans.layout).toBe('household')
   expect(steps(plans)).toEqual([
-    ['ada:fund:joint', 222322, []], ['ada:fund:saving', 51898, []], ['ada:move:ada-spend', 113542, []],
-    // Ada's £810.74 to Ben and Ben's £516.10 to Ada become one £294.64 transfer (D7).
-    ['ada:fund:ben', 29464, []],
+    ['ada:fund:joint', 222322, []], ['ada:fund:saving', 51898, []],
+    // Ada's £810.74 to Ben and Ben's £516.10 to Ada become one £294.64 transfer (D7). Her sends come before her move (§1.5).
+    ['ada:fund:ben', 29464, []], ['ada:move:ada-spend', 113542, []],
     ['ben:fund:joint', 179627, []], ['ben:fund:saving', 71848, []],
     // Ben's Spending includes Ada's money, so it waits for her net transfer (P6).
     ['ben:move:ben-spend', 124950, ['ada:fund:ben']],

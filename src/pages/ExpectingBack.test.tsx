@@ -51,7 +51,7 @@ function SpendingHarness({ initial, onChange = () => {}, view = 'sort', step = '
 
 function MonthHarness({ initial, potId }: { initial: BudgetDocument; potId: string }) {
   const [document, setDocument] = useState(initial)
-  return <MonthPage document={document} month="2026-12" onMonthChange={() => {}} payday={null} potId={potId} onOpenPot={() => {}} closing={false} onOpenClose={() => {}} onSort={() => {}} today={TODAY} setDocument={setDocument}/>
+  return <MonthPage document={document} month="2026-12" onMonthChange={() => {}} potId={potId} onOpenPot={() => {}} closing={false} onOpenClose={() => {}} onSort={() => {}} today={TODAY} setDocument={setDocument}/>
 }
 
 it('ticks Back on receipt items: they are saved as expecting back, and the sheet says what is held', () => {

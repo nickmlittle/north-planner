@@ -50,7 +50,7 @@ function LiveHome({ initial, today, onOpen = vi.fn() }: { initial: BudgetDocumen
 }
 function LiveMonth({ initial, today }: { initial: BudgetDocument; today: string }) {
   const [document, setDocument] = useState(initial)
-  return <MonthPage document={document} setDocument={setDocument} month="2026-10" onMonthChange={() => {}} payday={null} onOpenPot={() => {}} onSort={() => {}} today={today}/>
+  return <MonthPage document={document} setDocument={setDocument} month="2026-10" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={today}/>
 }
 
 it('links from Home’s Spending to how the closed month went for 7 days after Close (audit 9, D6)', () => {
@@ -74,7 +74,7 @@ it('links from Home’s Spending to how the closed month went for 7 days after C
 
 it('Spending › October leads with How October went, then how each pot ended, What happened and the ledger (§1.4)', () => {
   const onOpenPot = vi.fn()
-  function Month() { const [document, setDocument] = useState(closed()); return <MonthPage document={document} setDocument={setDocument} month="2026-10" onMonthChange={() => {}} payday={null} onOpenPot={onOpenPot} onSort={() => {}} onOpenTarget={() => {}} today="2026-11-04"/> }
+  function Month() { const [document, setDocument] = useState(closed()); return <MonthPage document={document} setDocument={setDocument} month="2026-10" onMonthChange={() => {}} onOpenPot={onOpenPot} onSort={() => {}} onOpenTarget={() => {}} today="2026-11-04"/> }
   render(<Month/>)
   expect(screen.getByRole('region', { name: 'How October went' })).toHaveTextContent('Eating out £35.00 over, covered from Joint. Car £45.00 left, stayed in Car. Groceries £8.20 left, stayed in Groceries. Closed Wed 4 Nov.')
   // How each pot ended, from October's figures: Bills went out, Holidays got its money in October.

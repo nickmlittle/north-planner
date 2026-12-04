@@ -97,7 +97,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     if (!task.step) return
     const { month: stepMonth, key, amountPence, personId } = task.step
     const before = document.ticks?.[stepMonth]?.[key]
-    setDocument(current => setStepTick(current, stepMonth, key, amountPence))
+    setDocument(current => setStepTick(current, stepMonth, key, amountPence, new Date(), personId))
     const undo = { label: 'Undo', onClick: () => setDocument(current => restoreStepTick(current, stepMonth, key, before)) }
     const after = { ...document.ticks?.[stepMonth], [key]: { amountPence, at: '' } }
     const next = nextStep(paydaySteps(monthPaydayPlans(document, stepMonth).plans), after, { after: key, personId })

@@ -1,12 +1,12 @@
 import type { BudgetDocument } from './budgetDocument'
-import { HOUSEHOLD, isFundStep, sendPence, type HouseholdRow, type PersonTransferPlan, type PersonTransferPlans } from './personTransfers'
+import { HOUSEHOLD, isFundStep, sendPence, stepSources, type HouseholdRow, type PersonTransferPlan, type PersonTransferPlans } from './personTransfers'
 
 /**
  * Payday tick-off (transfer-calculation-rules, "Ticking off steps"). A tick belongs to one month and one step,
  * and records the amount it was ticked at, so a later change to the plan shows as a difference rather than silently
  * reading as done. Ticks never change the plan, and the app doesn't verify them against a bank.
  */
-export type StepTick = { amountPence: number; at: string }
+export type StepTick = { amountPence: number; at: string; /** Who ticked it (sections plan §2.3): the device's person, or the person whose step it is. */ by?: string }
 /** Month (YYYY-MM) → step key → tick. */
 export type TransferTicks = Record<string, Record<string, StepTick>>
 
@@ -31,10 +31,10 @@ export function stepStatus(ticks: Readonly<Record<string, StepTick>> | undefined
 }
 
 /** Tick a step at its current amount (also how a changed step is accepted), or untick it. */
-export function setStepTick(document: BudgetDocument, month: string, key: string, amountPence: number | null, now = new Date()): BudgetDocument {
+export function setStepTick(document: BudgetDocument, month: string, key: string, amountPence: number | null, now = new Date(), by?: string): BudgetDocument {
   const monthTicks = { ...document.ticks?.[month] }
   if (amountPence === null) delete monthTicks[key]
-  else monthTicks[key] = { amountPence, at: now.toISOString() }
+  else monthTicks[key] = { amountPence, at: now.toISOString(), ...by ? { by } : {} }
   const ticks = { ...document.ticks }
   if (Object.keys(monthTicks).length) ticks[month] = monthTicks
   else delete ticks[month]
@@ -45,18 +45,22 @@ export function setStepTick(document: BudgetDocument, month: string, key: string
 
 /** Put a step's tick back as it was (undo): the saved tick, or none. */
 export function restoreStepTick(document: BudgetDocument, month: string, key: string, tick: StepTick | undefined): BudgetDocument {
-  return setStepTick(document, month, key, tick ? tick.amountPence : null, tick ? new Date(tick.at) : undefined)
+  return setStepTick(document, month, key, tick ? tick.amountPence : null, tick ? new Date(tick.at) : undefined, tick?.by)
 }
 
-export type PaydayStep = { key: string; kind: 'fund' | 'move'; accountId: string; potId?: string; amountPence: number }
+/** `from`: the account a send leaves, when the pay's landing account is known. */
+export type PaydayStep = { key: string; kind: 'fund' | 'move'; accountId: string; potId?: string; amountPence: number; from?: string }
 
-/** Every step in a person's payday plan, in order, with its key and amount. A netted transfer is its net amount (D7). */
+/**
+ * Every step in a person's payday plan, with its key and amount, in the order they're made (sections plan §1.5, D8): by the
+ * account the money leaves (`stepSources`), the sends first. A netted transfer is its net amount (D7).
+ */
 export function planSteps(plan: PersonTransferPlan): PaydayStep[] {
-  return plan.rows.flatMap(row => [
+  return stepSources(plan).flatMap(group => [
     // Funding already where the pay lands isn't a step (a tick left from before is ignored, not deleted), nor is a
     // transfer netted down to nothing.
-    ...isFundStep(row) ? [{ key: fundStepKey(plan.personId, row.accountId), kind: 'fund' as const, accountId: row.accountId, amountPence: sendPence(row) }] : [],
-    ...row.potMoves.map(move => ({ key: moveStepKey(plan.personId, move.potId), kind: 'move' as const, accountId: row.accountId, potId: move.potId, amountPence: move.amountPence })),
+    ...group.funds.filter(isFundStep).map(row => ({ key: fundStepKey(plan.personId, row.accountId), kind: 'fund' as const, accountId: row.accountId, amountPence: sendPence(row), ...row.fromAccountId ? { from: row.fromAccountId } : {} })),
+    ...group.moves.map(({ row, move }) => ({ key: moveStepKey(plan.personId, move.potId), kind: 'move' as const, accountId: row.accountId, potId: move.potId, amountPence: move.amountPence })),
   ])
 }
 
@@ -128,6 +132,6 @@ export function validTransferTicks(value: unknown): value is TransferTicks {
   return Object.entries(value).every(([month, steps]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && !!steps && typeof steps === 'object' && !Array.isArray(steps)
     && Object.entries(steps as Record<string, unknown>).every(([key, tick]) => {
       const row = tick as StepTick
-      return /^[^:]+:(fund|move):.+$/.test(key) && !!row && typeof row === 'object' && Number.isSafeInteger(row.amountPence) && row.amountPence >= 0 && typeof row.at === 'string'
+      return /^[^:]+:(fund|move):.+$/.test(key) && !!row && typeof row === 'object' && Number.isSafeInteger(row.amountPence) && row.amountPence >= 0 && typeof row.at === 'string' && (row.by === undefined || typeof row.by === 'string')
     }))
 }

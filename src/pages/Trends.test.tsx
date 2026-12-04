@@ -60,11 +60,11 @@ describe('Trends (sections plan §1.4, PR 13)', () => {
 describe('the ways into Trends', () => {
   it('Spending’s header has Trends ›, and a pot page’s Months opens Trends on that pot', () => {
     const onOpenTarget = vi.fn()
-    const view = render(<MonthPage document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} payday={null} onOpenPot={() => {}} onSort={() => {}} onOpenTarget={onOpenTarget} today={TODAY}/>)
+    const view = render(<MonthPage document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} onOpenTarget={onOpenTarget} today={TODAY}/>)
     fireEvent.click(screen.getByRole('button', { name: 'Trends' }))
     expect(onOpenTarget).toHaveBeenCalledWith({ view: 'trends' })
     view.unmount()
-    render(<MonthPage document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} payday={null} potId="groceries" onOpenPot={() => {}} onSort={() => {}} onOpenTarget={onOpenTarget} today={TODAY}/>)
+    render(<MonthPage document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} potId="groceries" onOpenPot={() => {}} onSort={() => {}} onOpenTarget={onOpenTarget} today={TODAY}/>)
     fireEvent.click(screen.getByRole('button', { name: 'Trends for this pot' }))
     expect(onOpenTarget).toHaveBeenCalledWith({ view: 'trends', pot: 'groceries' })
   })

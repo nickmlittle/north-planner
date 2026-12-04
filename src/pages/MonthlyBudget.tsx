@@ -10,15 +10,14 @@ import { MonthPage } from './MonthPage'
 import type { OpenTransactions } from './SpendingMonth'
 import { BudgetInfoDialog } from './MobileBudgetViews'
 import { PlanPage, type PlanPageHandle } from './PlanPage'
-import { PaydaySection } from './month/PaydaySection'
 import { BudgetPageHeader } from './budget/BudgetPageHeader'
 import { useMonthBudget } from './budget/useMonthBudget'
 import { usePlanView } from './budget/usePlanView'
-import type { PlanDestination, SettingsSection, StepsReturn } from '../state/navigation'
+import type { PlanDestination, SettingsSection } from '../state/navigation'
 import { MOBILE_QUERY } from '../breakpoints'
 import type { AppTarget } from '../state/targets'
 
-type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; saveStatus?: string; accountBacked?: boolean; view?: 'month' | 'plan'; month?: string; potId?: string | null; closing?: boolean; only?: 'payday'; onOpenPot?: (potId: string | null, month?: string) => void; onOpenTarget?: (target: AppTarget) => void; onOpenPaidBills?: () => void; onOpenClose?: (open: boolean) => void; onOpenSort?: () => void; onOpenTransactions?: OpenTransactions; onOpenStatement?: (statementKey: string) => void; today?: string; onMonthChange?: (month: string) => void; onSeeTransferItems?: (accountId: string) => void; planDestination?: PlanDestination | null; onClearPlanDestination?: () => void; onReturnToTransfers?: () => void; onOpenPlan?: () => void; reviewPersonId?: string; onViewAffectedTransfers?: (impact: BudgetImpact) => void; affectedTransfers?: BudgetImpact | null; hasTransfersOrigin?: boolean; stepsReturn?: StepsReturn | null; planItemId?: string; onOpenSettings?: (section: SettingsSection) => void }
+type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; saveStatus?: string; accountBacked?: boolean; view?: 'month' | 'plan'; month?: string; potId?: string | null; closing?: boolean; onOpenPot?: (potId: string | null, month?: string) => void; onOpenTarget?: (target: AppTarget) => void; onOpenPaidBills?: () => void; onOpenClose?: (open: boolean) => void; onOpenSort?: () => void; onOpenTransactions?: OpenTransactions; onOpenStatement?: (statementKey: string) => void; today?: string; onMonthChange?: (month: string) => void; planDestination?: PlanDestination | null; onClearPlanDestination?: () => void; onReturnToTransfers?: () => void; onOpenPlan?: () => void; reviewPersonId?: string; onViewAffectedTransfers?: (impact: BudgetImpact) => void; hasTransfersOrigin?: boolean; planItemId?: string; onOpenSettings?: (section: SettingsSection) => void }
 const subscribeMobile = (callback: () => void) => { const media = window.matchMedia?.(MOBILE_QUERY); media?.addEventListener('change', callback); return () => media?.removeEventListener('change', callback) }
 const getMobile = () => !window.matchMedia || window.matchMedia(MOBILE_QUERY).matches
 
@@ -26,7 +25,7 @@ const getMobile = () => !window.matchMedia || window.matchMedia(MOBILE_QUERY).ma
  * The budget for one month, as Plan or Month. Plan's browsing state (search, filters, open groups) and the dialogs
  * both screens open live here, so a trip from Plan to Month and back keeps them; only the active screen renders.
  */
-export function MonthlyBudget({document,setDocument,view:sharedView,month:sharedMonth,onMonthChange,onSeeTransferItems,planDestination,onClearPlanDestination,onReturnToTransfers,onOpenPlan,reviewPersonId,onViewAffectedTransfers,affectedTransfers,hasTransfersOrigin,stepsReturn,planItemId,potId,closing,only,onOpenPot=()=>{},onOpenTarget,onOpenPaidBills,onOpenClose=()=>{},onOpenSort=()=>{},onOpenTransactions,onOpenStatement,onOpenSettings=()=>{},today}:Props) {
+export function MonthlyBudget({document,setDocument,view:sharedView,month:sharedMonth,onMonthChange,planDestination,onClearPlanDestination,onReturnToTransfers,onOpenPlan,reviewPersonId,onViewAffectedTransfers,hasTransfersOrigin,planItemId,potId,closing,onOpenPot=()=>{},onOpenTarget,onOpenPaidBills,onOpenClose=()=>{},onOpenSort=()=>{},onOpenTransactions,onOpenStatement,onOpenSettings=()=>{},today}:Props) {
  const mobilePresentation=useSyncExternalStore(subscribeMobile,getMobile,()=>false)
  const [localMonth,setLocalMonth]=useState(()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})
  const month=sharedMonth??localMonth
@@ -50,9 +49,8 @@ export function MonthlyBudget({document,setDocument,view:sharedView,month:shared
  const scopedPlan=mobilePresentation&&view==='plan'&&!!planDestination
  const header=<BudgetPageHeader document={document} month={month} onMonthChange={setMonth} carriedOverNote={budget.carriedOverNote} revertLabel={revertLabel} onRevert={removeDate} mobilePresentation={mobilePresentation} optionsRef={monthOptionsRef} onOpenOptions={()=>setOptionsOpen(true)}
   options={[{label:'Edit income',onSelect:openIncome},{label:'Accounts, pots & categories',onSelect:openAccounts}]} onAddItem={()=>plan.current?.addItem()}/>
- const payday=({byAccount,onByAccount,onCheckPots}:{byAccount:boolean;onByAccount:(value:boolean)=>void;onCheckPots?:()=>void})=><PaydaySection onCheckPots={onCheckPots} document={document} setDocument={setDocument} month={month} budget={budget} mobilePresentation={mobilePresentation} byAccount={byAccount} onByAccount={onByAccount} affectedTransfers={affectedTransfers} stepsReturn={stepsReturn} onSeeItems={onSeeTransferItems} onEditIncome={openIncome} onReviewPerson={personId=>{planView.reviewPerson(personId);onOpenPlan?.()}} onOpenPlan={onOpenPlan}/>
  const page=view==='month'
-  ?<MonthPage document={document} setDocument={setDocument} month={month} onMonthChange={setMonth} payday={payday} onOpenPlan={onOpenPlan} onOpenPotSettings={()=>onOpenSettings('accounts')} onOpenRules={()=>onOpenSettings('rules')} potId={potId} closing={closing} only={only} onOpenPot={onOpenPot} onOpenTarget={onOpenTarget} onOpenPaidBills={onOpenPaidBills} onOpenClose={onOpenClose} onSort={onOpenSort} onOpenTransactions={onOpenTransactions} onOpenStatement={onOpenStatement} today={today}/>
+  ?<MonthPage document={document} setDocument={setDocument} month={month} onMonthChange={setMonth} onOpenPlan={onOpenPlan} onOpenPotSettings={()=>onOpenSettings('accounts')} onOpenRules={()=>onOpenSettings('rules')} potId={potId} closing={closing} onOpenPot={onOpenPot} onOpenTarget={onOpenTarget} onOpenPaidBills={onOpenPaidBills} onOpenClose={onOpenClose} onSort={onOpenSort} onOpenTransactions={onOpenTransactions} onOpenStatement={onOpenStatement} today={today}/>
   :<PageFrame afterHeading={header} title={`Plan, ${monthLabel(month)}`} headingClass="route-heading visually-hidden" className={`monthly-budget-page budget-view-plan${scopedPlan?' scoped-plan':''}`} contentWidth="wide" regions={<PlanPage ref={plan} today={today} document={document} setDocument={setDocument} month={month} budget={budget} planView={planView} mobilePresentation={mobilePresentation} scoped={scopedPlan} planDestination={planDestination} planItemId={planItemId} onClearPlanDestination={onClearPlanDestination} onReturnToTransfers={onReturnToTransfers} hasTransfersOrigin={hasTransfersOrigin} onViewAffectedTransfers={onViewAffectedTransfers} onEditIncome={openIncome}/>}/>
  return <>{page}
  {confirm&&<ConfirmDialog title={confirm.title} confirmLabel={confirm.confirmLabel} danger returnFocusTo={confirm.returnFocusTo} onCancel={()=>setConfirm(null)} onConfirm={()=>{confirm.onConfirm();setConfirm(null)}}>{confirm.body}</ConfirmDialog>}

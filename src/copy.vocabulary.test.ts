@@ -53,6 +53,8 @@ const retired: Array<[RegExp, string]> = [
   [/each pot starts|starts (with|\$\{\w+\} with) its amount/i, '“<Account> got £X”'],
   // Sort is a guided flow (sections plan §1.3): no rail, one Looks right, and nothing locks the move (C2).
   [/\bstep \$\{\w+\} of\b|looks right · confirm|comes after sort|north filled in/i, '“Placed for you · N” and “Looks right · N”'],
+  // Payday is one person's sitting (sections plan §1.5, PR 14): no caveat under the steps, and no stage chip.
+  [/planned amounts, not payments|money arrives/i, 'nothing: the steps are what you send, and Home’s row says when pay lands'],
 ]
 
 describe('on-screen vocabulary', () => {
