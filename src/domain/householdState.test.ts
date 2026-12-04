@@ -15,6 +15,8 @@ import { checkPotBalance, potBalance } from './potBalances'
 import { weeklyPace } from './potSum'
 import { answerRenewal } from './recurringBills'
 import { recordMove, toMove } from './setAside'
+import { checkMatching, checksFor, potChecks } from './potChecks'
+import { potLines, sectionTarget } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 import { paydaySteps } from './transferTicks'
 
@@ -374,12 +376,22 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(result.tasks.some(row => row.kind === 'send' || row.kind === 'joint-moves')).toBe(false)
   })
 
-  it('check-pots: after payday, until every pot that counts was checked since', () => {
+  it('check-pots: after payday, one task each, until each person’s pots are checked since (C8, K10)', () => {
     let doc = tickMonth(quiet(), '2027-01', '2026-12-29T11:00:00.000Z')
-    expect(task(state(doc, '2026-12-30'), 'check-pots')).toMatchObject({ owner: { kind: 'either' }, meta: expect.stringMatching(/^0 of \d+ checked since payday/), target: { view: 'month', month: '2027-01', checkBalances: true } })
-    for (const potId of ['bills', 'groceries']) doc = checkPotBalance(doc, potId, Math.max(potBalance(doc, potId, '2026-12-30').balancePence ?? 0, 0) + 100000, at('2026-12-30T09:00:00.000Z'))
-    doc = checkPotBalance(doc, 'amex-pot', setAsideCheck(doc, 'amex', '2026-12-30')!.shouldHoldPence, at('2026-12-30T09:00:00.000Z'))
-    expect(task(state(doc, '2026-12-30'), 'check-pots')).toBeUndefined()
+    const tasks = (d: BudgetDocument) => [...state(d, '2026-12-30', 'ada').tasks, ...state(d, '2026-12-30', 'ada').upcoming].filter(row => row.kind === 'check-pots')
+    // Ada's pay is the larger, so the joint accounts are hers to check; Ben's task is his own pot.
+    expect(tasks(doc).map(row => [row.owner, row.title, row.meta])).toEqual([
+      [{ kind: 'person', personId: 'ada' }, 'Check your pots', expect.stringMatching(/^0 of \d+ since payday$/)],
+      [{ kind: 'person', personId: 'ben' }, 'Check Ben’s pots', '0 of 1 since payday'],
+    ])
+    expect(sectionTarget(tasks(doc)[1]!, '2027-01')).toEqual({ flow: 'check', person: 'ben' })
+    doc = checkPotBalance(doc, 'ben-spend', 5000, at('2026-12-30T09:00:00.000Z'))
+    expect(tasks(doc).map(row => row.owner)).toEqual([{ kind: 'person', personId: 'ada' }])
+    // The Amex pot isn't in it: Ada's goes once her pots and the joint main balance are checked.
+    for (const account of checksFor(potChecks(doc, potLines(doc, '2027-01', '2026-12-30'), '2026-12-30'), 'ada')) {
+      doc = checkMatching(doc, account.rows, new Map(account.rows.filter(row => row.north === undefined).map(row => [row.key, 100000])), at('2026-12-30T09:10:00.000Z'), 'ada')
+    }
+    expect(tasks(doc)).toEqual([])
   })
 
   it('close: from the 3rd day after the month ends (Next before that), Either of you', () => {

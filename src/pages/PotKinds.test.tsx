@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument } from '../domain/budgetDocument'
 import { householdState } from '../domain/householdState'
@@ -10,13 +10,14 @@ import { savePotKind } from '../domain/potKinds'
 import { potLines } from '../domain/sectionsModel'
 import { PotDetail } from './SpendingMonth'
 
-afterEach(cleanup)
+const onCheck = vi.fn()
+afterEach(() => { cleanup(); onCheck.mockClear() })
 
 // jsdom has no matchMedia, so this is the phone layout.
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const TODAY = '2026-11-11'
 type Doc = ReturnType<typeof seed>
-const page = (document: Doc, potId: string, today = TODAY, withState = false) => render(<PotDetail document={document} setDocument={() => {}} potId={potId} month="2026-11" today={today} onBack={() => {}} {...withState ? { state: householdState(document, today) } : {}}/>)
+const page = (document: Doc, potId: string, today = TODAY, withState = false) => render(<PotDetail document={document} setDocument={() => {}} potId={potId} month="2026-11" today={today} onBack={() => {}} onCheck={onCheck} {...withState ? { state: householdState(document, today) } : {}}/>)
 const openAfford = () => fireEvent.click(screen.getByRole('button', { name: 'Can we afford…' }))
 const tryAmount = (value: string) => fireEvent.change(screen.getByLabelText('Before you spend it'), { target: { value } })
 const answer = () => window.document.getElementById('pot-try-answer')!.textContent
@@ -53,7 +54,7 @@ it('Can we afford… answers with the one figure, or over, and saves nothing', (
   tryAmount('10')
   expect(answer()).toMatch(/^£[\d,.]+ left · about £\d+ a week/)
   tryAmount('5000')
-  expect(answer()).toMatch(/^£[\d,.]+ over\..+, the buffer, isn’t checked yet, so North can’t say if it covers this\. Check balances adds it\./)
+  expect(answer()).toMatch(/^£[\d,.]+ over\..+, the buffer, isn’t checked yet, so North can’t say if it covers this\. Check pots adds it\./)
   tryAmount('abc')
   expect(answer()).toBe('Enter an amount, like 42.50.')
   expect(JSON.stringify(document)).toBe(before)
@@ -138,9 +139,10 @@ it('has no Carried over or Months with nothing to show', () => {
   expect(screen.queryByRole('heading', { name: 'Months' })).not.toBeInTheDocument()
 })
 
-it('says when the pot was checked, and Check opens the check (K10)', () => {
+it('says when the pot was checked, and Check opens Check pots for this pot (K10)', () => {
   page(checkPotBalance(seed(), 'groceries', 84000, new Date('2026-11-02T09:00:00Z')), 'groceries')
   const checked = screen.getByText(/^(Matched|Checked) Monzo · Mon 2 Nov/)
   fireEvent.click(within(checked).getByRole('button', { name: 'Check Monzo' }))
-  expect(screen.getByRole('dialog', { name: 'Check against Monzo' })).toBeInTheDocument()
+  expect(onCheck).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })

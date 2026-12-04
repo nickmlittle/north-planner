@@ -17,7 +17,7 @@ const sumRows = () => [...screen.getByLabelText('Groceries: in the pot').querySe
 it('shows a Tracked pot’s sum, and asks for a check before it has In the pot (D2)', () => {
   const document = seed()
   delete document.card!.pots.groceries?.checkedBalance
-  render(<PotDetail document={document} setDocument={() => {}} potId="groceries" month="2026-11" today={TODAY} onBack={() => {}}/>)
+  render(<PotDetail document={document} setDocument={() => {}} potId="groceries" month="2026-11" today={TODAY} onBack={() => {}} onCheck={() => {}}/>)
   const sum = potSum(document, 'groceries', '2026-11', TODAY)
   expect(sumRows()[0]).toMatch(/^Left this month/)
   expect(sumRows().at(-1)).toBe('In the pot—')
@@ -34,7 +34,7 @@ it('shows what doesn’t add up as Not explained, and the bank’s figure as che
   const parts = sum.leftPence! + (sum.lastMonthLeftPence ?? 0) + sum.waitingPence + (sum.carriedOverPence ?? 0)
   // Checked today at £10 more than the parts: £10.00 not explained, and nothing has moved since.
   document.card!.pots.groceries = { ...document.card!.pots.groceries, checkedBalance: { pence: parts + 1000, at: new Date(`${TODAY}T23:00:00`).toISOString() } }
-  render(<PotDetail document={document} setDocument={() => {}} potId="groceries" month="2026-11" today={TODAY} onBack={() => {}}/>)
+  render(<PotDetail document={document} setDocument={() => {}} potId="groceries" month="2026-11" today={TODAY} onBack={() => {}} onCheck={() => {}}/>)
   expect(sumRows()).toContain('Not explained£10.00')
   expect(sumRows().at(-1)).toMatch(/^In the pot£/)
   // Checked, but not "Matched": £10.00 is left that North can't name.

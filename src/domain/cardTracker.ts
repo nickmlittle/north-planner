@@ -240,7 +240,7 @@ export const POT_CHECK_REASONS: readonly PotCheckReason[] = ['spent-outside', 't
  * A pot's balance as last checked against the bank. `reason` (and an optional `note`) says why it was different from what
  * North had and that it's right anyway: the check is explained, and the pot's figure follows it from then on.
  */
-export type PotCheck = { pence: number; at: string; reason?: PotCheckReason; note?: string }
+export type PotCheck = { pence: number; at: string; reason?: PotCheckReason; note?: string; /** Who checked it (Check pots' record, C8). */ by?: string }
 
 export interface PotTracking {
   /** Chosen in the pot's settings; absent until then, when the default comes from where the pot is (`defaultPotKind`). */
@@ -580,7 +580,7 @@ export function validCardTracker(value: unknown, budget: Pick<MonthlyBudget, 'ac
     if (tracking.kind !== undefined && !POT_KIND_VALUES.includes(tracking.kind)) return false
     if (tracking.buildUpLimit !== undefined && !(typeof tracking.buildUpLimit === 'number' && Number.isFinite(tracking.buildUpLimit) && tracking.buildUpLimit > 0)) return false
     if (tracking.checkedBalance !== undefined && !(isRecord(tracking.checkedBalance) && isInt(tracking.checkedBalance.pence) && typeof tracking.checkedBalance.at === 'string'
-      && (tracking.checkedBalance.reason === undefined || (POT_CHECK_REASONS as readonly unknown[]).includes(tracking.checkedBalance.reason)) && optionalString(tracking.checkedBalance.note))) return false
+      && (tracking.checkedBalance.reason === undefined || (POT_CHECK_REASONS as readonly unknown[]).includes(tracking.checkedBalance.reason)) && optionalString(tracking.checkedBalance.note) && optionalString(tracking.checkedBalance.by))) return false
     if (tracking.movedOut !== undefined && !(Array.isArray(tracking.movedOut) && tracking.movedOut.every(row => isRecord(row) && isInt(row.pence) && row.pence > 0 && typeof row.at === 'string'))) return false
     if (tracking.keptBuildUpPence !== undefined && !isInt(tracking.keptBuildUpPence)) return false
   }

@@ -266,7 +266,7 @@ function seededDocument() {
 /** `view="month"` is the Payday flow; `spending` makes it Spending's page (sections plan PR 9). */
 function SeededHarness({ initial, view = 'plan', onSeeTransferItems, spending = false }: { initial: BudgetDocument; view?: 'month' | 'plan'; onSeeTransferItems?: (accountId: string) => void; spending?: boolean }) {
   const [document, setDocument] = useState(initial)
-  return <><MonthlyBudget document={document} setDocument={setDocument} view={view} only={view==='month'&&!spending?'payday':undefined} onSeeTransferItems={onSeeTransferItems} onOpenSettings={openSettings}/><output data-testid="saved-budget">{JSON.stringify(document.budget)}</output></>
+  return <><MonthlyBudget document={document} setDocument={setDocument} view={view} only={view==='month'&&!spending?'payday':undefined} onSeeTransferItems={onSeeTransferItems} onOpenSettings={openSettings} onOpenTarget={() => {}}/><output data-testid="saved-budget">{JSON.stringify(document.budget)}</output></>
 }
 /** Each numbered payday step as read: number, action, amount, captions. */
 const stepTexts = (region: HTMLElement) => within(region).getAllByRole('listitem').map(step => step.textContent)
@@ -1203,7 +1203,7 @@ it('keeps the budget actions in the ⋯ menu, and Month gets neither the meter, 
   expect(screen.queryByRole('button', { name: 'Add item' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'More budget options' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'More Spending options' }))
-  expect(screen.getByRole('menuitem', { name: 'Check balances' })).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: 'Check pots' })).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Plan summary' })).not.toBeInTheDocument()
 })
 
