@@ -1,3 +1,4 @@
+import type { DestinationSpending } from '../domain/cardSpending'
 import type { HouseholdState, HouseholdTask, SpendingPot } from '../domain/householdState'
 import type { PotLine } from '../domain/sectionsModel'
 import { formatMonth } from '../formatting/month'
@@ -32,6 +33,21 @@ export function potLineText(line: PotLine, month: string, ended = false): string
     return parts.filter(Boolean).join(' · ') || `Nothing in ${monthName(month)}`
   }
   return [`${pounds(answer.inThisMonth ?? 0)} in`, answer.onCard ? `${pounds(answer.onCard)} on the Amex` : ''].filter(Boolean).join(' · ')
+}
+
+/**
+ * How a pot ended an earlier month (Spending › <Month>, §1.4), from that month's figures, never today's balances:
+ * "£474.10 of £450.00 · £24.10 over", "£414.00 of £450.00 went out", "+£400.00 in November", "£280.00 in · £12.99 on the Amex".
+ */
+export function endedLineText(line: PotLine, row: DestinationSpending | undefined, month: string): string {
+  if (line.kind === 'tracked') {
+    if (!row) return 'Nothing spent'
+    const left = row.leftPence
+    return `${pounds(row.spentPence + row.takenPence)} of ${pounds(row.plannedPence)} · ${left < 0 ? `${pounds(-left)} over` : `${pounds(left)} left`}`
+  }
+  if (line.kind === 'carry') return row && (row.spentPence || row.plannedPence) ? `${pounds(row.spentPence)} of ${pounds(row.plannedPence)} went out` : 'Nothing went out'
+  if (line.kind === 'saveup') return line.answer.inThisMonth ? `+${pounds(line.answer.inThisMonth)} in ${monthName(month)}` : `Nothing in ${monthName(month)}`
+  return potLineText(line, month, true)
 }
 
 /** Funded only pots by owner (K8): yours first, then joint, then the other person's. A shared desk keeps the adults' order. */

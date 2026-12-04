@@ -31,6 +31,8 @@ type Props = {
   onOpenMonth?: (potId: string, month: string) => void
   /** Today: which bills have gone out. Tests pass a fixed one. */
   today?: string
+  /** One month's ledger (Spending › <Month>): only its rows, bills and payments. */
+  month?: string
 }
 
 const MOVED_WORDS: Record<MoveState, string> = { 'not-moved': 'to move', moved: 'moved', 'part-moved': 'part moved', changed: 'changed since moved' }
@@ -46,7 +48,7 @@ function Avatar({ name, colour }: { name: string; colour: string }) {
  * went out of an account on their day; Amex only is the card's rows. Search (/) and one Filter menu narrow it. It scrolls
  * (K4), and any card row re-sorts.
  */
-export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusId = null, onOpenMonth, today = localDate() }: Props) {
+export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusId = null, onOpenMonth, today = localDate(), month }: Props) {
   const mobile = useMobilePresentation()
   const tracker = cardTracker(document)
   const name = destinationNamer(document)
@@ -69,20 +71,21 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
     row?.scrollIntoView?.({ block: 'center' })
     row?.focus({ preventScroll: true })
   }, [focusId])
-  const all = allTransactions(tracker)
-  const paid = payments(tracker)
+  const inMonth = (row: CardTransaction) => !month || monthOf(row.date) === month
+  const all = allTransactions(tracker).filter(inMonth)
+  const paid = payments(tracker).filter(inMonth)
   const where = (transaction: CardTransaction) => { const destination = sortDestination(transaction.sort); return returnedInFull(tracker, transaction) ? 'Returned in full' : transaction.sort ? destination ? name(destination) : splitLabel(transaction.sort.lines) : 'To sort' }
   const nameOf = (transaction: CardTransaction) => transaction.sort ? transaction.sort.lines.map(line => name(line.destination)).join(' ') : 'To sort'
   const shown = filterTransactions(document, all, filters, query, nameOf, movedOf)
   const colours = potColours(document)
   const filtered = activeCount(filters) > 0 || !!query.trim()
   // Bills on their day join under All accounts, for the months the card rows cover, while nothing narrows the list.
-  const billEntries = scope === 'all' && !filtered ? ledgerBills(document, [...new Set([monthOf(today), ...shown.map(row => monthOf(row.date))])].filter(month => month <= monthOf(today)), today) : []
+  const billEntries = scope === 'all' && !filtered ? ledgerBills(document, month ? [month] : [...new Set([monthOf(today), ...shown.map(row => monthOf(row.date))])].filter(key => key <= monthOf(today)), today) : []
   const groups = groupByMonth(shown).map(group => ({ ...group, entries: [] as LedgerEntry[] }))
   for (const entry of [...shown.map(row => ({ kind: 'card' as const, date: row.date, row })), ...billEntries]) {
-    const month = monthOf(entry.date)
-    let group = groups.find(row => row.month === month)
-    if (!group) { group = { month, rows: [], totalPence: 0, entries: [] }; groups.push(group) }
+    const key = monthOf(entry.date)
+    let group = groups.find(row => row.month === key)
+    if (!group) { group = { month: key, rows: [], totalPence: 0, entries: [] }; groups.push(group) }
     group.entries.push(entry)
   }
   groups.sort((a, b) => b.month.localeCompare(a.month))
@@ -136,6 +139,7 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
   </li>)}</ul>
   const sheet = filtering && <FilterSheet groups={filterGroups} selected={filters as unknown as Record<string, string[]>} onChange={(key, values) => setFilters({ ...filters, [key]: values })} onClear={() => setFilters(NO_FILTERS)} onClose={() => setFiltering(false)}/>
 
+  if (month && !all.length && !paid.length) return <p className="transactions-none">Nothing on {tracker.cards[0]?.name ?? 'the card'} in {formatMonth(month)}.</p>
   if (!all.length && !paid.length) return <EmptyState title="Nothing brought in yet" action={<button type="button" className="secondary-button" onClick={onBringIn}>Bring in</button>}>Bring in the Excel export from {tracker.cards[0]?.name ?? 'the card'} to see every transaction here.</EmptyState>
   const empty = !shown.length && <EmptyState title={query.trim() ? `No transactions match “${query.trim()}”${activeCount(filters) ? ' with these filters' : ''}` : 'No transactions match these filters'} action={<button type="button" className="secondary-button" onClick={clear}>Clear filters</button>}/>
   const paymentsBand = paid.length > 0 && <section aria-label={`Payments to ${tracker.cards[0]!.name}`}><details className="transactions-payments">

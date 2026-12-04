@@ -1,14 +1,17 @@
+import type { ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { ListRow, Section } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
+import { monthSpending } from '../domain/cardSpending'
 import { cardTracker, monthOf } from '../domain/cardTracker'
 import type { HouseholdState } from '../domain/householdState'
 import { potLines, sectionTarget, type PotLine } from '../domain/sectionsModel'
+import { formatMonth } from '../formatting/month'
 import type { AppTarget } from '../state/targets'
 import { AmexLead } from './AmexLead'
 import { destinationNamer } from './cardLabels'
 import { HomeSpending } from './HomeSpending'
-import { exceptionTask, potGroups, potLineText } from './spendingPageRows'
+import { endedLineText, exceptionTask, potGroups, potLineText } from './spendingPageRows'
 import { TransactionsTable } from './TransactionsTable'
 import { ledgerMovedOf } from './transactionFilters'
 import './SpendingPage.css'
@@ -31,21 +34,26 @@ type Props = {
   onOpenPaidBills?: () => void
   onOpenTransaction?: (transactionId: string) => void
   onBringIn: () => void
+  /** An earlier month's What happened, between its pots and its ledger. */
+  children?: ReactNode
 }
 
 /**
  * Spending's page (sections plan §1.4): Home's Spending section word for word, at most one exception line, Bills and
  * savings, your pots then the other person's, then the Amex and its ledger. Every pot shows, a quiet one as a short row.
- * An earlier month reads its own pot lines, with no exception line and no live Amex figures.
+ * An earlier month (Spending › <Month>) shows how each pot ended, from that month's figures, then What happened
+ * (`children`) and the month's ledger, with no exception line and no live Amex figures.
  */
-export function SpendingBody({ document, month, today, state, person, onOpenPot, onOpenWent, onOpenTarget, onOpenBill, onOpenPaidBills, onOpenTransaction, onBringIn }: Props) {
+export function SpendingBody({ document, month, today, state, person, onOpenPot, onOpenWent, onOpenTarget, onOpenBill, onOpenPaidBills, onOpenTransaction, onBringIn, children }: Props) {
   const now = month === state.month
   const ended = month < monthOf(today)
   const lines = now ? state.pots : potLines(document, month, today)
+  const figures = ended ? monthSpending(document, month, today) : undefined
   const name = destinationNamer(document)
   const potName = (line: PotLine) => line.owner === 'joint' ? document.budget.pots.find(pot => pot.id === line.potId)?.name ?? 'Pot' : name({ kind: 'pot', potId: line.potId })
+  const text = (line: PotLine) => figures ? endedLineText(line, figures.rows.find(item => item.key === `pot:${line.potId}`), month) : potLineText(line, month, ended)
   const row = (line: PotLine, title = potName(line)) => <li key={line.potId}>
-    <ListRow title={title} meta={potLineText(line, month, ended)} tone={line.kind === 'tracked' && (line.answer.left ?? 0) < 0 ? 'critical' : 'neutral'} onOpen={() => onOpenPot(line.potId, month)} label={`${title}: ${potLineText(line, month, ended)}`}/>
+    <ListRow title={title} meta={text(line)} tone={line.kind === 'tracked' && (line.answer.left ?? 0) < 0 ? 'critical' : 'neutral'} onOpen={() => onOpenPot(line.potId, month)} label={`${title}: ${text(line)}`}/>
   </li>
   const spending = now && state.spending?.month === month ? state.spending : undefined
   const shown = new Set(spending?.pots.map(pot => pot.potId))
@@ -66,6 +74,10 @@ export function SpendingBody({ document, month, today, state, person, onOpenPot,
     {groups.map(group => <Section key={group.key} title={group.title}>
       <ul className="spending-page-rows" aria-label={group.title}>{group.lines.map(line => row(line, document.budget.pots.find(pot => pot.id === line.potId)?.name ?? 'Pot'))}</ul>
     </Section>)}
+    {children}
+    {ended && card && <Section title={`${formatMonth(month).split(' ')[0]}’s transactions`}>
+      <TransactionsTable document={document} month={month} onOpen={id => onOpenTransaction?.(id)} onBringIn={onBringIn} movedOf={ledgerMovedOf(document, today)} onOpenMonth={onOpenPot} today={today}/>
+    </Section>}
     {now && card && <Section title={card.name}>
       <AmexLead document={document} today={today} onOpenBill={key => onOpenBill?.(key)} onOpenPaidBills={() => onOpenPaidBills?.()} onOpenPot={onOpenPot}/>
       <TransactionsTable document={document} onOpen={id => onOpenTransaction?.(id)} onBringIn={onBringIn} movedOf={ledgerMovedOf(document, today)} onOpenMonth={onOpenPot} today={today}/>

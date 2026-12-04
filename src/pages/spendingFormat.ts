@@ -1,12 +1,11 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { cardTracker, daysBetween, isWaiting, lastDayOf, localDate, type CardTransaction, type WaitingOn } from '../domain/cardTracker'
+import { cardTracker, daysBetween, isWaiting, localDate, type CardTransaction, type WaitingOn } from '../domain/cardTracker'
 import { refundsOf } from '../domain/cardRefunds'
 import { transactionsToSort } from '../domain/cardSorting'
 import { formatGBP } from '../formatting/money'
 import { dayDate, shortDate } from './cardLabels'
 import type { StatementSummary } from '../domain/cardStatements'
 import { formatMonth } from '../formatting/month'
-import type { ClosePlan } from '../domain/monthStages'
 import type { BillSum } from '../domain/billSum'
 import type { GoThroughScope } from '../domain/goThrough'
 
@@ -84,15 +83,6 @@ export function statementStatus(summary: StatementSummary): { text: string; tone
   if (!summary.complete) return { text: 'Needs the final export', tone: 'todo' }
   if (summary.done) return { text: `${summary.done} of ${summary.steps} done`, tone: 'ready' }
   return { text: `Ready to settle · due ${dayDate(summary.dueDate)}`, tone: 'ready' }
-}
-
-/** Why Close <Month> can't be pressed yet, for the button's title and the line beside it; null when it can. */
-export function closeBlocker(plan: ClosePlan, month: string, today: string): string | null {
-  if (plan.readiness.canClose) return null
-  const name = monthName(month)
-  if (today <= lastDayOf(month)) return `${name} ends on ${dayDate(lastDayOf(month))}.`
-  if (plan.readiness.toSort) return `Sort ${plural(plan.readiness.toSort, 'transaction')} first.`
-  return `Waiting for late ${name} transactions to post.`
 }
 
 /** Refunds and their purchases point at each other: "Refund of COSTCO £186.40 · 24 Oct", "Refunded −£14.99 · 6 Nov". */

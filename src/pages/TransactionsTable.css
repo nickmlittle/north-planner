@@ -61,3 +61,4 @@
 .ledger-bill .transactions-merchant{color:var(--text)}
 .transactions-line td:first-child{padding-left:var(--space-7)}
 .ledger .list-row-icon{background:none}
+.transactions-none{margin:0;color:var(--text-muted)}

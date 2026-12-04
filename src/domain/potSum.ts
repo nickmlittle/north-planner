@@ -1,6 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { addDays, cardTracker, needsSort, daysInMonth, lastDayOf, localDate, monthOf, shiftMonth, type PotKind } from './cardTracker'
-import { monthSpending, monthTransactions } from './cardSpending'
+import { monthSpending, monthTransactions, plannedByDestination } from './cardSpending'
 import { builtUp } from './monthStages'
 import { potBalance, potFlows, startOfDay, type WaitingShare } from './potBalances'
 import { potKind } from './potKinds'
@@ -144,5 +144,6 @@ export type MoneyIn = { plannedPence: number; movedInPence?: number; /** Card sp
 export function moneyIn(document: Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>, potId: string, month: string, today: string): MoneyIn {
   const row = monthSpending(document, month, today).rows.find(item => item.key === `pot:${potId}`)
   const ticked = Object.entries(document.ticks?.[month] ?? {}).filter(([key]) => key.endsWith(`:move:${potId}`))
-  return { plannedPence: row?.plannedPence ?? 0, ...ticked.length ? { movedInPence: ticked.reduce((sum, [, tick]) => sum + tick.amountPence, 0) } : {}, onCardPence: (row?.spentPence ?? 0) - (row?.billsPaidPence ?? 0) }
+  // A pot with nothing spent from it has no spending row: its plan still says what goes in.
+  return { plannedPence: row?.plannedPence ?? plannedByDestination(document, month).get(`pot:${potId}`)?.pence ?? 0, ...ticked.length ? { movedInPence: ticked.reduce((sum, [, tick]) => sum + tick.amountPence, 0) } : {}, onCardPence: (row?.spentPence ?? 0) - (row?.billsPaidPence ?? 0) }
 }

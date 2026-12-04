@@ -5,7 +5,7 @@ import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { amexPotIds, suggestions } from './cardSorting'
 import { monthSpending } from './cardSpending'
 import { householdState } from './householdState'
-import { closeMonth, markAllIn, monthPaydayPlans } from './monthStages'
+import { closeMonth, monthPaydayPlans } from './monthStages'
 import { beforePlan, planStartMonth, resolveBudget } from './monthlyBudget'
 import { checkPotBalance, potBalance } from './potBalances'
 import { potSum, recentMonths } from './potSum'
@@ -45,7 +45,6 @@ describe('§2.7 rule 2 · last month’s money left is named, not Not explained'
 
   it('stops naming it once that month closes: it’s carried over then', () => {
     let doc = base()
-    doc = markAllIn(doc, '2026-10', new Date('2026-11-04T08:00:00.000Z'))
     doc = closeMonth(doc, '2026-10', '2026-11-04', new Date('2026-11-04T08:30:00.000Z'))
     expect(potSum(doc, 'groceries', '2026-11', '2026-11-11').lastMonthLeftPence).toBeUndefined()
   })

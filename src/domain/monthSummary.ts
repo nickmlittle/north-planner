@@ -2,7 +2,8 @@ import type { BudgetDocument } from './budgetDocument'
 import { type BillSum, homeBill } from './billSum'
 import { monthSpending, plannedByDestination } from './cardSpending'
 import { bufferOf, cardTracker, destinationKey, shiftMonth, type CoverSource } from './cardTracker'
-import { closeMonthPlan, coverStepStatus } from './monthStages'
+import { statementSummary } from './cardStatements'
+import { closeMonthPlan, coverStepStatus, monthStatementKeys, paydayProgress, type Funding } from './monthStages'
 import type { BudgetDestination } from './monthlyBudget'
 import { potKind } from './potKinds'
 import { formatGBP } from '../formatting/money'
@@ -29,6 +30,8 @@ export type SummaryLeftover = { potId: string; name: string; leftPence: number; 
 export type MonthSummary = {
   month: string
   closedAt: string
+  /** Who closed it, when recorded: "Closed Mon 4 Jan by Ada". */
+  closedBy?: string
   seen: boolean
   /** "Groceries £77.03 over. Going out £103.87 left." Absent when no pot is Tracked. */
   verdict?: string
@@ -83,7 +86,7 @@ export function monthSummary(document: BudgetDocument, month: string, today: str
   const card = tracker.cards[0]
   const buffer = card && bufferOf(card)
   return {
-    month, closedAt: record.closedAt, seen: !!record.summarySeenAt,
+    month, closedAt: record.closedAt, ...record.closedBy ? { closedBy: record.closedBy } : {}, seen: !!record.summarySeenAt,
     ...sentences.length ? { verdict: `${sentences.join('. ')}.` } : {},
     tracked, trackedPlannedPence: tracked.reduce((sum, row) => sum + row.plannedPence, 0), trackedSpentPence: tracked.reduce((sum, row) => sum + row.spentPence, 0),
     ...lastTotal > 0 ? { lastMonthSpentPence: lastTotal } : {},
@@ -94,4 +97,26 @@ export function monthSummary(document: BudgetDocument, month: string, today: str
     leftovers: plan.leftovers.map(row => ({ potId: row.potId, name: potName(row.potId), leftPence: row.leftPence, builtUpPence: row.builtUpPence })),
     bill: homeBill(document, today),
   }
+}
+
+/** A bill holding the month's rows, for Spending › <Month>'s What happened: "November bill · £1,250.00 · paid Fri 18 Dec". */
+export type HappenedBill = { key: string; closeDate: string; open: boolean; totalPence: number; dueDate: string; settled: boolean; settledAt?: string }
+
+/**
+ * What happened in a month (Spending › <Month>, sections plan §1.4), besides Close's moves: its payday steps, the pots
+ * checked in it (each pot keeps only its last check, so an older month's later checks replace them), and its bills.
+ */
+export type MonthHappened = { payday?: Funding; checked?: { count: number; lastAt: string }; bills: HappenedBill[] }
+
+export function monthHappened(document: BudgetDocument, month: string, today: string): MonthHappened {
+  const tracker = cardTracker(document)
+  const funding = paydayProgress(document, month)
+  const checks = Object.values(tracker.pots).map(row => row.checkedBalance?.at).filter((at): at is string => !!at && at.slice(0, 7) === month).sort()
+  const bills = monthStatementKeys(tracker, month).flatMap((key): HappenedBill[] => {
+    const summary = statementSummary(document, key, today)
+    if (!summary) return []
+    const settledAt = tracker.statements[key]?.settledAt
+    return [{ key, closeDate: summary.closeDate, open: summary.open, totalPence: summary.totalPence, dueDate: summary.dueDate, settled: summary.settled, ...settledAt ? { settledAt } : {} }]
+  })
+  return { ...funding.total ? { payday: funding } : {}, ...checks.length ? { checked: { count: checks.length, lastAt: checks.at(-1)! } } : {}, bills }
 }

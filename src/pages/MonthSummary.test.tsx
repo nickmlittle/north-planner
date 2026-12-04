@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
-import { closeMonth, markAllIn } from '../domain/monthStages'
+import { closeMonth, setCoverTick } from '../domain/monthStages'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { Home } from './Home'
 import { MonthPage } from './MonthPage'
@@ -42,7 +42,7 @@ function household(): BudgetDocument {
   }
   return document
 }
-const closed = (document = household()) => closeMonth(markAllIn(document, '2026-10', now), '2026-10', '2026-11-04', now)
+const closed = (document = household()) => closeMonth(document, '2026-10', '2026-11-04', now)
 
 function LiveHome({ initial, today, onOpen = vi.fn() }: { initial: BudgetDocument; today: string; onOpen?: (target: unknown) => void }) {
   const [document, setDocument] = useState(initial)
@@ -72,33 +72,28 @@ it('links from Home’s Spending to how the closed month went for 7 days after C
   expect(screen.queryByRole('button', { name: 'How October went' })).not.toBeInTheDocument()
 })
 
-it('opens Month with the closed month’s summary when Home’s link sends it there', () => {
-  window.history.replaceState({ northMonthSummary: true }, '')
+it('Spending › October leads with How October went, then how each pot ended, What happened and the ledger (§1.4)', () => {
   const onOpenPot = vi.fn()
-  function Month() { const [document, setDocument] = useState(closed()); return <MonthPage document={document} setDocument={setDocument} month="2026-10" onMonthChange={() => {}} payday={null} onOpenPot={onOpenPot} onSort={() => {}} today="2026-11-04"/> }
+  function Month() { const [document, setDocument] = useState(closed()); return <MonthPage document={document} setDocument={setDocument} month="2026-10" onMonthChange={() => {}} payday={null} onOpenPot={onOpenPot} onSort={() => {}} onOpenTarget={() => {}} today="2026-11-04"/> }
   render(<Month/>)
-  const summary = screen.getByRole('region', { name: 'How did October go?' })
-  expect(summary).toHaveTextContent('Eating out £35.00 over. Groceries £8.20 left. Car £45.00 left.')
-  expect(summary).toHaveTextContent('Tracked pots£731.80 of £750.00 · £141.80 more than September')
-  expect(summary).toHaveTextContent('Groceries £511.80 of £520.00 · £41.80 more than September')
-  expect(summary).toHaveTextContent('Bills£40.00 of £150.00 went out')
-  expect(summary).toHaveTextContent('Saving£200.00 put by')
-  expect(summary).toHaveTextContent('Covers£35.00 from the buffer')
-  expect(summary).toHaveTextContent('Into NovemberCar £45.00 stays in the pot')
-  fireEvent.click(within(summary).getByRole('button', { name: 'Groceries' }))
-  expect(onOpenPot).toHaveBeenLastCalledWith('groceries')
-  window.history.replaceState(null, '')
+  expect(screen.getByRole('region', { name: 'How October went' })).toHaveTextContent('Eating out £35.00 over, covered from Joint. Car £45.00 left, stayed in Car. Groceries £8.20 left, stayed in Groceries. Closed Wed 4 Nov.')
+  // How each pot ended, from October's figures: Bills went out, Holidays got its money in October.
+  expect(screen.getByRole('button', { name: 'Eating out: £185.00 of £150.00 · £35.00 over' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Bills: £40.00 of £150.00 went out' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Holidays: +£200.00 in October' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^Groceries: / }))
+  expect(onOpenPot).toHaveBeenLastCalledWith('groceries', '2026-10')
+  const happened = screen.getByRole('region', { name: 'What happened' })
+  expect(happened).toHaveTextContent('Eating out · £35.00 coveredfrom Joint · not moved yet')
+  expect(happened).toHaveTextContent('Car · £45.00 leftstayed in Car')
+  expect(happened).toHaveTextContent('Payday0 of 7 sentOctober bill · £731.80due Wed 18 NovNovember bill so far · £40.00closes Tue 24 Nov')
+  expect(screen.getByRole('region', { name: 'October’s transactions' })).toBeInTheDocument()
+  // No Start, no live Amex and no checks.
+  expect(screen.queryByRole('button', { name: /Check pots/ })).not.toBeInTheDocument()
 })
 
-it('keeps the summary on the closed month as one line that opens, and the cover reads moved once ticked', () => {
-  render(<LiveMonth initial={closed()} today="2026-11-04"/>)
-  const line = screen.getByRole('button', { name: /How did October go\?/ })
-  expect(line).toHaveTextContent('Eating out £35.00 over. Groceries £8.20 left. Car £45.00 left.')
-  fireEvent.click(line)
-  expect(screen.getByRole('region', { name: 'How did October go?' })).toHaveTextContent('Eating out £35.00 from Joint · not moved yet')
-  expect(within(screen.getByRole('region', { name: 'How did October go?' })).queryByRole('button', { name: 'Seen it' })).not.toBeInTheDocument()
-  // Tick the cover step: it reads "moved" in the summary.
-  fireEvent.click(screen.getByRole('button', { name: /October closed/ }))
-  fireEvent.click(screen.getByRole('button', { name: /Move from Joint into Eating out.* done/ }))
-  expect(screen.getByRole('region', { name: 'How did October go?' })).toHaveTextContent('Eating out £35.00 from Joint · moved')
+it('the cover reads moved on Spending › October once it is ticked in Close', () => {
+  const ticked = setCoverTick(closed(), '2026-10', 'eating', 3500, now)
+  render(<LiveMonth initial={ticked} today="2026-11-04"/>)
+  expect(screen.getByRole('region', { name: 'What happened' })).toHaveTextContent('from Joint · moved')
 })

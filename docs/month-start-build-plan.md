@@ -128,6 +128,7 @@ Branches are `month-start/<n>-<slug>`. Each PR merges before the next starts. Re
 - Close is enabled while rows wait. "Before you can close" becomes "Before you close". The waiting row becomes a note with Go through them (board 7).
 - Home, Later and the Review Done panel say "only Close needs them" / "will count once sorted" instead of "can't close".
 - Tests for re-close after a waiting row is sorted.
+- **D4 extended to late rows** (sections plan C7, PR 12): Close is available from the 1st, with no wait for late postings and no "All <Month> transactions are in". A row that posts after the close is treated like a waiting row sorted after it: it counts once sorted, and the month shows "Changed since closed · +£18.20 in Groceries · Close again". Only rows to sort still hold Close up. The Close flow's Still waiting is one line for information ("1 waiting · £36.00 · counts in November once it's sorted"), without Go through them.
 
 ### 4.6 Returns held until the bill is paid (`month-start/6-held-returns`, D5)
 - Changes to `heldOut`, `frontPlan` and `recordFront` (held lines on the Front), plus refund-link pay-back.
