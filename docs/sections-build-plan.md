@@ -9,6 +9,7 @@
 - §1–§3 are the design, the model and worked examples.
 - §4 maps it to today's code.
 - §5 is the PR series, and §7 the decisions already taken.
+- §9 is work a PR left for a later one. Read it before starting a PR.
 
 ---
 
@@ -21,7 +22,8 @@
 2. **Build.**
    - Domain first, with unit tests for every rule in §2 this PR touches. Then the UI, with component tests (jsdom renders the phone layout, because it has no `matchMedia`).
    - Update the docs listed in the PR's entry in the same PR.
-   - Stay in scope. Note anything deferred in the PR body.
+   - First do every line in §9 addressed to this PR, and remove those lines.
+   - Stay in scope. Note anything deferred in the PR body, and add a line to §9 naming the PR that will pick it up.
 3. **Check locally:** `npx eslint src scripts && npx vitest run --exclude 'docs/**' && npm run build`.
    - Untracked audit tools under `docs/` break the bare `npm run check` locally. CI runs `npm run check` on a clean checkout.
 4. **Verify the desktop in Chrome** (§6.1) and **the phone in Device Hub** (§6.2), for every state in the PR's Verify line.
@@ -698,3 +700,11 @@ Decided while planning (defaults, so build to these):
 - **A bank feed for checks and payday ticks.**
 - **Per-person sign-in.** "On this device" stays a preference.
 - **Phone-first redesigns beyond the phone layouts in §1.** Each PR keeps the phone tidy and usable.
+
+---
+
+## 9. Carried forward
+
+Work a PR left for a later one. The PR that does it removes the line. Add a line here whenever a PR defers something, naming the PR that picks it up.
+
+- **PR 9** · Move the Expecting back list out of the end of Sort (left by PR 7 for PR 8, which missed it).
