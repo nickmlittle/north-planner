@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import { setSettleTick, settleSteps, allSettleSteps, settleWithoutFinal } from './cardStatements'
-import { builtUp, closeMonth, closeMonthPlan, coverStepStatus, keepBuiltUp, markAllIn, monthStage, moveBuiltUp, paydayProgress, setCover, setCoverTick } from './monthStages'
+import { builtUp, closeMonth, closeMonthPlan, coverStepStatus, keepBuiltUp, monthStage, moveBuiltUp, paydayProgress, setCover, setCoverTick } from './monthStages'
 import { buildTransferInstructions } from './transferInstructions'
 import { budgetTransfers } from './budgetTransfers'
 import { orderTransferAccounts, paydayPlans } from './personTransfers'
@@ -55,7 +55,7 @@ describe('month stages', () => {
     expect(monthStage(tickPayday(document, '2026-12'), '2026-12', '2026-11-28').stage).toBe('funded')
     expect(monthStage(document, '2026-11', '2026-11-12').stage).toBe('in-progress')
     expect(monthStage(document, '2026-10', '2026-11-04')).toMatchObject({ stage: 'closing', statements: ['amex:2026-10-24', 'amex:2026-11-24'] })
-    document = closeMonth(markAllIn(document, '2026-10', now), '2026-10', '2026-11-04', now)
+    document = closeMonth(document, '2026-10', '2026-11-04', now)
     expect(monthStage(document, '2026-10', '2026-11-04')).toMatchObject({ stage: 'to-settle', unsettled: ['amex:2026-10-24', 'amex:2026-11-24'] })
     for (const key of ['amex:2026-10-24', 'amex:2026-11-24']) {
       document = settleWithoutFinal(document, key, now)
@@ -66,13 +66,11 @@ describe('month stages', () => {
 })
 
 describe('closing a month', () => {
-  it('waits for every transaction to be sorted and the last postings, unless all are said to be in', () => {
+  it('closes from the 1st (C7): no late-posting wait, only rows to sort hold it up', () => {
     const document = household()
-    document.card!.imports[0]!.at = '2026-11-02T08:00:00.000Z'
-    expect(closeMonthPlan(document, '2026-10', '2026-11-02')!.readiness).toMatchObject({ toSort: 0, postingsIn: false, canClose: false })
-    expect(closeMonthPlan(markAllIn(document, '2026-10', now), '2026-10', '2026-11-02')!.readiness).toMatchObject({ allIn: true, canClose: true })
-    document.card!.imports[0]!.at = '2026-11-03T08:00:00.000Z'
-    expect(closeMonthPlan(document, '2026-10', '2026-11-04')!.readiness.canClose).toBe(true)
+    document.card!.imports[0]!.at = '2026-10-31T08:00:00.000Z'
+    expect(closeMonthPlan(document, '2026-10', '2026-10-31')!.readiness).toMatchObject({ toSort: 0, canClose: false })
+    expect(closeMonthPlan(document, '2026-10', '2026-11-01')!.readiness).toEqual({ toSort: 0, waiting: 0, canClose: true })
     document.card!.transactions.push(tx('2026-10-30', null, 100))
     expect(closeMonthPlan(document, '2026-10', '2026-11-04')!.readiness).toMatchObject({ toSort: 1, canClose: false })
     expect(closeMonthPlan(document, '2026-11', '2026-11-20')!.readiness.canClose).toBe(false)
@@ -112,6 +110,25 @@ describe('closing a month', () => {
     expect(closeMonthPlan(document, '2026-10', '2026-11-06')!.changedSinceClosed).toEqual([{ key: 'pot:groceries', destination: pot('groceries'), closedPence: 51180, nowPence: 51680 }])
     document = closeMonth(document, '2026-10', '2026-11-06', now)
     expect(document.card!.months['2026-10']!.leftovers).toEqual({ groceries: 320, car: 4500 })
+    expect(decodeBudgetDocument(JSON.parse(JSON.stringify(document)))).toEqual(document)
+  })
+
+  it('a late row reopens a closed month as changed (C7, D4 extended): it counts once sorted, and Close again settles it', () => {
+    let document = closeMonth(household(), '2026-10', '2026-11-01', now, 'ada')
+    expect(document.card!.months['2026-10']).toMatchObject({ closedBy: 'ada' })
+    // A Tesco row dated 31 Oct posts on 6 Nov. Unsorted, it changes nothing yet; sorted, Groceries shows the difference.
+    document.card!.transactions.push(tx('2026-10-31', null, 1820))
+    expect(closeMonthPlan(document, '2026-10', '2026-11-06')!.changedSinceClosed).toEqual([])
+    document.card!.transactions[document.card!.transactions.length - 1]!.sort = { lines: [{ amountPence: 1820, destination: pot('groceries') }], by: 'person', at: 'x' }
+    const changed = closeMonthPlan(document, '2026-10', '2026-11-06')!.changedSinceClosed
+    expect(changed).toEqual([{ key: 'pot:groceries', destination: pot('groceries'), closedPence: 51180, nowPence: 53000 }])
+    // Money left stays in its pot: Groceries' £8.20 was its leftover; the late row turns it into a £10.00 cover.
+    expect(builtUp(document.card!, 'groceries')).toBe(820)
+    document = closeMonth(document, '2026-10', '2026-11-06', now)
+    expect(document.card!.months['2026-10']!.closedBy).toBeUndefined()
+    expect(document.card!.months['2026-10']!.covers!.map(row => [row.potId, row.amountPence])).toEqual([['eating', 3500], ['groceries', 1000]])
+    expect(builtUp(document.card!, 'groceries')).toBe(0)
+    expect(closeMonthPlan(document, '2026-10', '2026-11-06')!.changedSinceClosed).toEqual([])
     expect(decodeBudgetDocument(JSON.parse(JSON.stringify(document)))).toEqual(document)
   })
 
@@ -220,7 +237,7 @@ describe('Home month cards', () => {
     const { homeMonths } = await load()
     let document = household()
     document.card!.transactions = document.card!.transactions.filter(row => row.statementKey === 'amex:2026-10-24')
-    document = closeMonth(markAllIn(document, '2026-10', now), '2026-10', '2026-11-04', now)
+    document = closeMonth(document, '2026-10', '2026-11-04', now)
     document = settleWithoutFinal(document, 'amex:2026-10-24', now)
     for (const step of allSettleSteps(settleSteps(document, 'amex:2026-10-24')!)) document = setSettleTick(document, 'amex:2026-10-24', step.key, step.amountPence, new Date('2026-11-23T09:00:00Z'))
     const cards = homeMonths(document, '2026-11-25')

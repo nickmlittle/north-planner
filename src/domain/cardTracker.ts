@@ -213,7 +213,9 @@ export interface MonthCover { potId: string; amountPence: number; source: CoverS
 
 export interface MonthRecord {
   closedAt?: string
-  /** ISO: "All <Month> transactions are in", closing before the 3-day wait. */
+  /** Who closed it (the device's person), for "Closed Mon 4 Jan by Ada". */
+  closedBy?: string
+  /** Retired with the late-posting gate (sections plan PR 12): kept so older documents still load, never read. */
   allInAt?: string
   covers?: MonthCover[]
   /** `cover:<potId>`. */
@@ -569,7 +571,7 @@ export function validCardTracker(value: unknown, budget: Pick<MonthlyBudget, 'ac
   }
   const potIds = new Set(budget.pots.map(pot => pot.id))
   for (const [key, month] of Object.entries(months)) {
-    if (!validMonthKey(key) || !isRecord(month) || !optionalString(month.closedAt) || !optionalString(month.allInAt) || !optionalString(month.summarySeenAt) || !validTicks(month.coverTicks)) return false
+    if (!validMonthKey(key) || !isRecord(month) || !optionalString(month.closedAt) || !optionalString(month.allInAt) || !optionalString(month.closedBy) || !optionalString(month.summarySeenAt) || !validTicks(month.coverTicks)) return false
     if (month.covers !== undefined && !(Array.isArray(month.covers) && month.covers.every(cover => isRecord(cover) && typeof cover.potId === 'string' && potIds.has(cover.potId) && isInt(cover.amountPence) && cover.amountPence > 0 && (isRecord(cover.source) && cover.source.kind === 'next-month' || destination(cover.source))))) return false
     if (month.leftovers !== undefined && !(isRecord(month.leftovers) && Object.entries(month.leftovers).every(([potId, pence]) => potIds.has(potId) && isInt(pence)))) return false
     if (month.closedSpent !== undefined && !(isRecord(month.closedSpent) && Object.values(month.closedSpent).every(isInt))) return false

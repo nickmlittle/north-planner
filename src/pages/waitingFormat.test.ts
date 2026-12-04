@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { StatementSummary } from '../domain/cardStatements'
-import type { ClosePlan } from '../domain/monthStages'
 import type { BillSum } from '../domain/billSum'
-import { billParts, closeBlocker, statementStatus } from './spendingFormat'
+import { billParts, statementStatus } from './spendingFormat'
 
-// Waiting (audit 6, W10, WP2): Close's header and the statement chip say why they're held in one line.
+// Waiting (audit 6, W10, WP2): the statement chip says why it's held in one line. Close's reasons are the Close flow's (sections PR 12).
 describe('Waiting in the status lines', () => {
-  const plan = (toSort: number, waiting: number) => ({ readiness: { toSort, waiting, postingsIn: true, allIn: false, canClose: false } }) as unknown as ClosePlan
-
-  it('Close names rows to sort, and never waits for rows waiting (audit 8, D4)', () => {
-    expect(closeBlocker(plan(2, 3), '2026-11', '2026-12-04')).toBe('Sort 2 transactions first.')
-    expect(closeBlocker({ readiness: { ...plan(0, 3).readiness, canClose: true } } as ClosePlan, '2026-11', '2026-12-04')).toBeNull()
-  })
-
   it('a statement with rows waiting says so instead of ready', () => {
     const summary = { settled: false, open: false, complete: true, toSort: 0, waiting: 2, done: 0, steps: 4, closeDate: '2026-11-24', dueDate: '2026-12-19' } as unknown as StatementSummary
     expect(statementStatus(summary)).toEqual({ text: '2 waiting', tone: 'todo' })

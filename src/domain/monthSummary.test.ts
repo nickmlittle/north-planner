@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
-import { closeMonth, markAllIn, setCover, setCoverTick } from './monthStages'
-import { monthSummary } from './monthSummary'
+import { closeMonth, setCover, setCoverTick } from './monthStages'
+import { monthHappened, monthSummary } from './monthSummary'
 import type { BudgetDestination } from './monthlyBudget'
 
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
@@ -36,7 +36,7 @@ function household(): BudgetDocument {
   }
   return document
 }
-const closed = (document = household()) => closeMonth(markAllIn(document, '2026-10', now), '2026-10', '2026-11-04', now)
+const closed = (document = household()) => closeMonth(document, '2026-10', '2026-11-04', now)
 
 describe('monthSummary', () => {
   it('is empty until the month is closed', () => {
@@ -84,6 +84,22 @@ describe('monthSummary', () => {
     expect(summary.leftovers.map(row => [row.name, row.leftPence])).toEqual([['Car', 4500], ['Groceries', 820]])
     // No pot pays the Amex bill here, so there is none to show.
     expect(summary.bill).toBeNull()
+  })
+})
+
+describe('monthHappened (Spending › <Month>)', () => {
+  it('names the payday, the pots checked in the month and its bills', () => {
+    const document = closed()
+    document.card!.pots.groceries = { checkedBalance: { pence: 1000, at: '2026-10-29T09:00:00.000Z' } }
+    document.card!.pots.car = { checkedBalance: { pence: 1000, at: '2026-11-02T09:00:00.000Z' } }
+    const happened = monthHappened(document, '2026-10', '2026-11-04')
+    expect(happened.checked).toEqual({ count: 1, lastAt: '2026-10-29T09:00:00.000Z' })
+    expect(happened.bills.map(row => [row.key, row.open, row.settled])).toEqual([['amex:2026-10-24', false, false], ['amex:2026-11-24', true, false]])
+  })
+
+  it('records who closed it', () => {
+    expect(monthSummary(closeMonth(household(), '2026-10', '2026-11-04', now, 'ada'), '2026-10', '2026-11-04')!.closedBy).toBe('ada')
+    expect(monthSummary(closed(), '2026-10', '2026-11-04')!.closedBy).toBeUndefined()
   })
 })
 

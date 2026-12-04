@@ -1,7 +1,7 @@
 /* Spending's page (sections plan §1.4): Home's section, one exception line, Bills and savings, the pots by person, the Amex. Tokens only. */
 .spending-page-body{display:grid;gap:var(--space-5);min-width:0}
 .month-page .spending-page-body>.ui-section,.month-page .spending-page-body>.ui-section+.ui-section{margin-top:0}
-.month-page .ui-section+.spending-page-body,.month-page .close-sections+.spending-page-body{margin-top:var(--space-6)}
+.month-page .ui-section+.spending-page-body{margin-top:var(--space-6)}
 .spending-page-body .ui-section-head{margin-bottom:var(--space-2)}
 .spending-page-rows{margin:0;padding:0;list-style:none;overflow:hidden;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
 .spending-page-rows>li+li>.list-row{border-top:1px solid var(--border)}

@@ -8,7 +8,7 @@ import { allSettleSteps, SETTLE_PAY_KEY, setSettleTick, settleSteps } from './ca
 import { checkRuleSorts, markWaiting } from './cardSorting'
 import { bufferOf, type CardTransaction } from './cardTracker'
 import { billSentence, homeBadge, householdState, monthFunded, nowMonth, type HouseholdState, type HouseholdTask } from './householdState'
-import { closeMonth, markAllIn, monthPaydayPlans } from './monthStages'
+import { closeMonth, monthPaydayPlans } from './monthStages'
 import type { BudgetItem } from './monthlyBudget'
 import { checkPlan } from './planChanges'
 import { checkPotBalance, potBalance } from './potBalances'
@@ -61,11 +61,9 @@ function quiet(): BudgetDocument {
   doc = tickMonth(doc, '2026-11', '2026-10-28T09:00:00.000Z')
   doc = tickMonth(doc, '2026-12', '2026-11-30T19:00:00.000Z')
   doc = checkPlan(doc, '2026-12', at('2026-11-30T18:00:00.000Z'))
-  doc = markAllIn(doc, '2026-10', at('2026-11-04T08:00:00.000Z'))
   doc = closeMonth(doc, '2026-10', '2026-11-04', at('2026-11-04T08:30:00.000Z'))
   doc.card!.statements['amex:2026-11-24'] = { ...doc.card!.statements['amex:2026-11-24']!, finalImportAt: '2026-12-03T08:00:00.000Z' }
   doc = moveAndCheck(doc, '2026-12-03T08:10:00.000Z')
-  doc = markAllIn(doc, '2026-11', at('2026-12-03T08:20:00.000Z'))
   doc = closeMonth(doc, '2026-11', '2026-12-03', at('2026-12-03T08:30:00.000Z'))
   doc.card!.transactions.push(tx('2026-12-02', 'TESCO', 2420, 'ben', 'groceries'), tx('2026-12-05', 'SAINSBURYS', 1815, 'ada', 'groceries'), tx('2026-12-07', 'LIDL', 1605, 'ada', 'groceries'))
   doc = imported(doc, '2026-12-08T07:30:00.000Z', '2026-12-07', 3)
@@ -394,16 +392,13 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(tasks(doc)).toEqual([])
   })
 
-  it('close: from the 3rd day after the month ends (Next before that), Either of you', () => {
+  it('close: from the 1st (C7), with no wait for late postings, Either of you', () => {
     let doc = tickMonth(base(), '2026-11', '2026-10-28T09:00:00.000Z')
     for (const row of doc.card!.transactions) if (!row.sort && row.kind !== 'payment') row.sort = { lines: [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: '2026-11-10T09:00:00.000Z' }
-    doc = markAllIn(doc, '2026-10', at('2026-11-04T08:00:00.000Z'))
     doc = closeMonth(doc, '2026-10', '2026-11-04', at('2026-11-04T08:30:00.000Z'))
-    doc = imported(doc, '2026-12-01T07:30:00.000Z', '2026-11-30', 0)
-    const before = [...state(doc, '2026-12-01').tasks, ...state(doc, '2026-12-01').upcoming].find(row => row.kind === 'close')
-    expect(before).toMatchObject({ availableFrom: '2026-12-03', next: 'close November on Thu 3 Dec' })
-    doc = imported(doc, '2026-12-03T07:30:00.000Z', '2026-11-30', 0)
-    expect(state(doc, '2026-12-03').tasks.find(row => row.kind === 'close')).toMatchObject({ owner: { kind: 'either' }, title: 'Close November', action: 'Close November', target: { view: 'month', month: '2026-11', close: true } })
+    doc = imported(doc, '2026-11-30T07:30:00.000Z', '2026-11-30', 0)
+    expect([...state(doc, '2026-11-30').tasks, ...state(doc, '2026-11-30').upcoming].find(row => row.kind === 'close')).toBeUndefined()
+    expect(state(doc, '2026-12-01').tasks.find(row => row.kind === 'close')).toMatchObject({ owner: { kind: 'either' }, title: 'Close November', action: 'Close November', target: { view: 'month', month: '2026-11', close: true } })
   })
 
   it('renewal: in its reminder window until answered (Looks right answers it); due on the renewal day', () => {

@@ -4,8 +4,8 @@ import { billSum, homeBill, type BillSum } from './billSum'
 import { monthSpending, type DestinationSpending } from './cardSpending'
 import { statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
-import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, shiftMonth, type WaitingOn } from './cardTracker'
-import { closeMonthPlan, LATE_POSTING_DAYS, moneyArrivesDates, monthPaydayPlans } from './monthStages'
+import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, localDate, monthOf, shiftMonth, type WaitingOn } from './cardTracker'
+import { closeMonthPlan, moneyArrivesDates, monthPaydayPlans } from './monthStages'
 import { monthStartWindows } from './monthStart'
 import { checksFor, potChecks } from './potChecks'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
@@ -312,16 +312,14 @@ export function householdState(document: BudgetDocument, today: string = localDa
     }
   }
 
-  // ——— Close: from the 3rd day after a month ends, once late spending is in ———
+  // ——— Close: from the 1st (C7), so it's never a Next. A row that posts later shows Changed since closed ———
   if (card) for (const closing of closableMonths(document, today)) {
     const plan = closeMonthPlan(document, closing, today)
     if (!plan || plan.closedAt) continue
-    const from = addDays(lastDayOf(closing), LATE_POSTING_DAYS)
     const over = plan.overspends.length === 1 ? `${potNamed(plan.overspends[0]!.potId)} ${pounds(plan.overspends[0]!.overPence)} over to cover` : plan.overspends.length ? `${plural(plan.overspends.length, 'pot')} over to cover` : 'Nothing over'
     const waiting = plan.readiness.waiting ? `${plan.readiness.waiting} waiting will count once sorted` : ''
     const task = { key: `close:${closing}`, kind: 'close' as const, owner: EITHER, title: `Close ${monthName(closing)}`, action: `Close ${monthName(closing)}`, meta: [over, waiting].filter(Boolean).join(' · '), target: { view: 'month' as const, month: closing, close: true } }
     if (plan.readiness.canClose) add(task)
-    else if (today < from) add({ ...task, availableFrom: from })
   }
 
   // ——— Renewals: in their reminder window, unanswered ———

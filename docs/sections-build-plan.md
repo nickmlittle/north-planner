@@ -708,6 +708,5 @@ Decided while planning (defaults, so build to these):
 Work a PR left for a later one. The PR that does it removes the line. Add a line here whenever a PR defers something, naming the PR that picks it up.
 
 - **PR 13** · Add **Trends ›** to Spending's header (left by PR 9, Trends doesn't exist until PR 13).
-- **PR 12** · An earlier month's Spending page still shows the pot lines with today's balances for Bills and savings and the person's pots; make it Spending › <Month> with how each pot ended (left by PR 9, the record is PR 12's).
 - **PR 13** · Add **Trends ›** to a pot page's Months, opening Trends on that pot (left by PR 10, Trends doesn't exist until PR 13).
 - **PR 14** · Payday's **Next: check pots against Monzo** still shows on `monthStart`'s pots line (`potsMatched`: since the month's last payday tick, only pots ever checked); read `potChecks` instead, so it shows until the device person's pots are checked since payday (left by PR 11, the done card is rebuilt in PR 14).

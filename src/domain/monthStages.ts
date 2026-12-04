@@ -13,9 +13,6 @@ import { orderTransferAccounts, paydayPlans } from './personTransfers'
 import { buildTransferInstructions, type TransferInstructions } from './transferInstructions'
 import { householdProgress, personProgress, stepStatus, type StepTick } from './transferTicks'
 
-/** Days after a month ends before its last postings are trusted to be in (§6.10). */
-export const LATE_POSTING_DAYS = 3
-
 // ——— Funding: the month's payday steps (Transfers) ———
 
 export type Funding = { total: number; done: number; changed: number }
@@ -78,7 +75,11 @@ export function monthStage(document: Pick<BudgetDocument, 'budget' | 'card' | 'h
 export type CoverOption = { source: CoverSource; leftPence?: number }
 export type Overspend = { potId: string; overPence: number; cover: MonthCover; options: CoverOption[]; stepKey: string }
 export type Leftover = { potId: string; leftPence: number; plannedPence: number; builtUpPence: number; flag?: { limitPence: number; movePence: number } }
-export type CloseReadiness = { toSort: number; /** Waiting rows don't block Close (audit 8, D4, reverses W10): they count once sorted, as Changed since closed. */ waiting: number; lastImportDate?: string; postingsIn: boolean; allIn: boolean; canClose: boolean }
+/**
+ * Close is available from the 1st (sections plan C7): there's no late-posting wait. Rows to sort hold it up; rows waiting
+ * don't (audit 8, D4, reverses W10). A row that posts or is sorted after Close counts then, as Changed since closed.
+ */
+export type CloseReadiness = { toSort: number; waiting: number; canClose: boolean }
 export type ClosePlan = {
   month: string
   figures: MonthSpending
@@ -117,12 +118,9 @@ export function closeMonthPlan(document: Pick<BudgetDocument, 'budget' | 'card' 
   // Close covers and leftovers are for Tracked pots only: Funded only and Saving pots have no Left (D3).
   const monthly = figures.rows.filter(row => row.destination.kind === 'pot' && row.kind === 'tracked' && row.plannedPence > 0)
   const potId = (row: { destination: BudgetDestination }) => (row.destination as { potId: string }).potId
-  const lastImportDate = [...tracker.imports].reverse()[0]?.at
   const unsorted = monthTransactions(tracker, month).filter(row => row.kind !== 'payment' && !row.sort)
   const waiting = unsorted.filter(isWaiting).length, toSort = unsorted.length - waiting
-  const postingsIn = !!lastImportDate && lastImportDate.slice(0, 10) >= addDays(lastDayOf(month), LATE_POSTING_DAYS)
-  const allIn = !!record?.allInAt
-  const readiness: CloseReadiness = { toSort, waiting, ...lastImportDate ? { lastImportDate } : {}, postingsIn, allIn, canClose: today > lastDayOf(month) && toSort === 0 && (postingsIn || allIn) }
+  const readiness: CloseReadiness = { toSort, waiting, canClose: today > lastDayOf(month) && toSort === 0 }
   const buffer = bufferOf(card)
   const stored = record?.covers ?? []
   const overRows = monthly.filter(row => row.leftPence < 0)
@@ -190,24 +188,27 @@ export function setCoverTick<T extends Pick<BudgetDocument, 'card'>>(document: T
 
 export const coverStepStatus = (record: MonthRecord | undefined, overspend: Overspend) => stepStatus(record?.coverTicks, overspend.stepKey, overspend.cover.amountPence)
 
-/** "All <Month> transactions are in": close before the 3-day wait. */
-export const markAllIn = <T extends Pick<BudgetDocument, 'card'>>(document: T, month: string, now: Date): T => withMonth(document, month, record => ({ ...record, allInAt: now.toISOString() }))
-
 /**
  * The household's one Close button (D11): records each overspend's cover, each monthly pot's leftover, and what
- * each destination had spent (so a later re-sort shows "Changed since closed"). Closing again updates them.
+ * each destination had spent (so a later row shows "Changed since closed"), and who closed it (`by`, the device's
+ * person). Closing again updates them.
  */
-export function closeMonth<T extends Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>>(document: T, month: string, today: string, now: Date): T {
+export function closeMonth<T extends Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>>(document: T, month: string, today: string, now: Date, by?: string): T {
   const plan = closeMonthPlan(document, month, today)
   if (!plan) return document
   const spent = spentByDestination(monthTransactions(cardTracker(document), month), heldOut(cardTracker(document), today))
-  return withMonth(document, month, record => ({
-    ...record,
-    closedAt: now.toISOString(),
-    covers: plan.overspends.map(row => row.cover),
-    leftovers: Object.fromEntries(plan.leftovers.map(row => [row.potId, row.leftPence])),
-    closedSpent: Object.fromEntries([...spent].map(([key, row]) => [key, row.pence])),
-  }))
+  return withMonth(document, month, record => {
+    const next: MonthRecord = {
+      ...record,
+      closedAt: now.toISOString(),
+      covers: plan.overspends.map(row => row.cover),
+      leftovers: Object.fromEntries(plan.leftovers.map(row => [row.potId, row.leftPence])),
+      closedSpent: Object.fromEntries([...spent].map(([key, row]) => [key, row.pence])),
+    }
+    if (by) next.closedBy = by
+    else delete next.closedBy
+    return next
+  })
 }
 
 /** "Move £X…": built-up money moved elsewhere in the bank (D8). */
@@ -270,7 +271,7 @@ export function homeMonths(document: Pick<BudgetDocument, 'budget' | 'card' | 'h
   for (const status of past.filter(row => row.stage !== 'settled')) {
     const plan = closeMonthPlan(document, status.month, today)!
     const tasks: HomeTask[] = [
-      { key: `sorted:${status.month}`, kind: 'sorted', month: status.month, done: plan.readiness.toSort === 0 && plan.readiness.waiting === 0 && (plan.readiness.postingsIn || plan.readiness.allIn) },
+      { key: `sorted:${status.month}`, kind: 'sorted', month: status.month, done: plan.readiness.toSort === 0 && plan.readiness.waiting === 0 },
       { key: `close:${status.month}`, kind: 'close', month: status.month, done: !!status.closedAt },
       ...status.statements.map(key => { const summary = statementSummary(document, key, today)!; return { key: `settle:${key}`, kind: 'settle' as const, month: status.month, statementKey: key, amountPence: summary.totalPence, dueDate: summary.dueDate, done: summary.settled } }),
     ]
