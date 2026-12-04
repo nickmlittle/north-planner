@@ -18,6 +18,8 @@ it('parses each destination and its details', () => {
   expect(parseNavigation('?view=spending&section=amex')).toMatchObject({ view: 'spending', section: 'amex' })
   expect(parseNavigation('?view=spending&section=statements&statement=amex%3A2026-11-24')).toMatchObject({ section: 'statements', statement: 'amex:2026-11-24' })
   expect(parseNavigation('?view=spending&section=transactions&statement=amex%3A2026-11-24').statement).toBeNull()
+  expect(parseNavigation('?view=spending&section=trends&pot=groceries')).toMatchObject({ view: 'spending', section: 'trends', pot: 'groceries' })
+  expect(parseNavigation('?view=spending&section=transactions&pot=groceries').pot).toBeNull()
   expect(parseNavigation('?view=settings')).toMatchObject({ view: 'settings', section: null })
   expect(parseNavigation('?view=settings&section=cards')).toMatchObject({ view: 'settings', section: 'cards' })
   expect(parseNavigation('?view=spending&month=2026-13')).toMatchObject({ month: currentMonth(), monthGiven: false })

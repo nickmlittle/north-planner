@@ -43,6 +43,7 @@ export function buildCommands(document: BudgetDocument, month: string, today: st
     { id: 'go:plan', group: 'Go to', title: 'Plan', meta: monthName, keys: 'g p', target: go({ view: 'plan', month }) },
     { id: 'go:sort', group: 'Go to', title: 'Sort', meta: card, keys: 'g r', target: go({ view: 'flow', flow: 'sort' }) },
     { id: 'go:transactions', group: 'Go to', title: 'Amex', meta: 'Spending › Amex · bills and transactions', target: go({ view: 'spending', section: 'transactions' }) },
+    { id: 'go:trends', group: 'Go to', title: 'Trends', meta: 'Spending · spend by pot each month', target: go({ view: 'spending', section: 'trends' }) },
     { id: 'go:statements', group: 'Go to', title: 'Paid bills', meta: 'Spending › Amex', target: go({ view: 'spending', section: 'statements' }) },
     { id: 'go:settings', group: 'Go to', title: 'Settings', keys: 'g ,', target: go({ view: 'settings', section: null }) },
     ...SETTINGS.map(([section, label]): Command => ({ id: `go:settings:${section}`, group: 'Go to', title: `Settings · ${label}`, target: go({ view: 'settings', section }) })),

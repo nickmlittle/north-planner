@@ -86,14 +86,16 @@ export function CarriedOverList({ document, potId, month }: { document: BudgetDo
 /**
  * Months (§1.4): a Tracked pot's month bars (spent of planned, then left or over; months before the plan show their
  * spend and "before the plan", never over), what a carry pot paid each month, and a Save-up pot's balance at each
- * month's end. Funded only pots have none. Newest first; absent when there's nothing to show.
+ * month's end. Funded only pots have none. Newest first; absent when there's nothing to show. Trends › opens Trends
+ * on the pot (spend by month, further back).
  */
-export function PotMonths({ document, line, month, today }: { document: BudgetDocument; line: PotLine; month: string; today: string }) {
+export function PotMonths({ document, line, month, today, onOpenTrends }: { document: BudgetDocument; line: PotLine; month: string; today: string; /** Trends ›: Trends on this pot. */ onOpenTrends?: () => void }) {
+  const aside = onOpenTrends && <Go label="Trends" onClick={onOpenTrends} aria="Trends for this pot"/>
   if (line.kind === 'funded') return null
   if (line.kind === 'saveup') {
     const balances = balanceByMonth(document, line.potId, month, today, POT_MONTHS)
     if (!balances.length) return null
-    return <Section title="Months">
+    return <Section title="Months" aside={aside}>
       <ul className="pot-list pot-months" aria-label="Balance by month">{balances.map(row => <li key={row.month}>
         <span className="pot-month-name">{formatMonth(row.month)}</span>
         <span className="pot-month-meta">at the month’s end</span>
@@ -103,14 +105,14 @@ export function PotMonths({ document, line, month, today }: { document: BudgetDo
   }
   const months = recentMonths(document, line.potId, month, today, POT_MONTHS)
   if (!months.length) return null
-  if (line.kind === 'carry') return <Section title="Months">
+  if (line.kind === 'carry') return <Section title="Months" aside={aside}>
     <ul className="pot-list pot-months" aria-label="Paid each month">{months.map(row => <li key={row.month}>
       <span className="pot-month-name">{formatMonth(row.month)}</span>
       <span className="pot-month-meta">paid</span>
       <span className="pot-month-left">{pounds(row.spentPence)}</span>
     </li>)}</ul>
   </Section>
-  return <Section title="Months">
+  return <Section title="Months" aside={aside}>
     <ul className="pot-list pot-months" aria-label="Spent by month">{months.map(row => {
       const fill = row.plannedPence > 0 ? Math.min(1, Math.max(0, row.spentPence) / row.plannedPence) : 0
       return <li key={row.month}>
