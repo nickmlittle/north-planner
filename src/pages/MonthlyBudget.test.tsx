@@ -27,7 +27,7 @@ const desktop=()=>vi.stubGlobal('matchMedia',vi.fn().mockReturnValue({matches:fa
 const expandAll = () => { const direct = screen.queryByRole('button', { name: 'Expand all' }); if (direct) { fireEvent.click(direct); return } fireEvent.click(screen.getByRole('button', { name: /^Filter/ })); fireEvent.click(within(screen.getByRole('dialog', { name: 'Filter' })).getByRole('button', { name: 'Expand all' })) }
 /** Income, accounts, pots and categories are edited in Settings; the budget only asks to go there. */
 const openSettings=vi.fn()
-function Harness({ view }: { view?: 'plan' | 'month' } = {}){const [document,setDocument]=useState<BudgetDocument>(()=>{const d=newBudgetDocument();d.household={name:'Home',adults:[{id:'nick',name:'Nick'},{id:'immy',name:'Immy'}]};return d});return <MonthlyBudget document={document} setDocument={setDocument} view={view} onOpenSettings={openSettings}/>}
+function Harness({ view }: { view?: 'plan' | 'month' } = {}){const [document,setDocument]=useState<BudgetDocument>(()=>{const d=newBudgetDocument();d.household={name:'Home',adults:[{id:'nick',name:'Nick'},{id:'immy',name:'Immy'}]};return d});return <MonthlyBudget document={document} setDocument={setDocument} view={view} only={view==='month'?'payday':undefined} onOpenSettings={openSettings}/>}
 /** Goes to › Other… (or Add an account… on a first run), then a new account for the owner. */
 function openOtherDestination(form: HTMLElement) {
   const other = within(form).queryByRole('button',{name:/^(Other…|Add an account…)$/})
@@ -263,9 +263,10 @@ function seededDocument() {
   d.budget.pots = [{ id: 'p1', name: 'Spending', accountId: 'a1' }]
   return d
 }
-function SeededHarness({ initial, view = 'plan', onSeeTransferItems }: { initial: BudgetDocument; view?: 'month' | 'plan'; onSeeTransferItems?: (accountId: string) => void }) {
+/** `view="month"` is the Payday flow; `spending` makes it Spending's page (sections plan PR 9). */
+function SeededHarness({ initial, view = 'plan', onSeeTransferItems, spending = false }: { initial: BudgetDocument; view?: 'month' | 'plan'; onSeeTransferItems?: (accountId: string) => void; spending?: boolean }) {
   const [document, setDocument] = useState(initial)
-  return <><MonthlyBudget document={document} setDocument={setDocument} view={view} onSeeTransferItems={onSeeTransferItems} onOpenSettings={openSettings}/><output data-testid="saved-budget">{JSON.stringify(document.budget)}</output></>
+  return <><MonthlyBudget document={document} setDocument={setDocument} view={view} only={view==='month'&&!spending?'payday':undefined} onSeeTransferItems={onSeeTransferItems} onOpenSettings={openSettings}/><output data-testid="saved-budget">{JSON.stringify(document.budget)}</output></>
 }
 /** Each numbered payday step as read: number, action, amount, captions. */
 const stepTexts = (region: HTMLElement) => within(region).getAllByRole('listitem').map(step => step.textContent)
@@ -365,9 +366,12 @@ it('gives Spending (Month’s content) and Plan one h1 each, naming the screen a
   const initial=seededDocument()
   const {rerender}=render(<SeededHarness initial={initial} view="month"/>)
   const month=document.querySelector('.budget-v3-month>button:nth-child(2)')!.textContent!
-  expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual([`Spending, ${month}`])
+  expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual([`Payday, ${month}`])
   expect(screen.getByRole('heading',{level:2,name:'Payday'})).toBeInTheDocument()
-  expect(screen.getByRole('heading',{level:2,name:'Pots'})).toBeInTheDocument()
+  // Spending's page names its month in the title: "Spending · December", with no Pots table (PR 9).
+  rerender(<SeededHarness initial={initial} view="month" spending/>)
+  expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual([`Spending · ${month.split(' ')[0]}`])
+  expect(screen.queryByRole('heading',{level:2,name:'Pots'})).not.toBeInTheDocument()
   rerender(<SeededHarness initial={initial} view="plan"/>)
   expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual([`Plan, ${month}`])
   expect(document.querySelector('.budget-v3-date-selector')).toBeVisible()
@@ -1010,7 +1014,7 @@ function monthRulesDocument() {
 }
 function MonthRulesHarness({ initial = monthRulesDocument(), month = '2026-12', view = 'plan' }: { initial?: BudgetDocument; month?: string; view?: 'plan' | 'month' }) {
   const [document, setDocument] = useState(initial)
-  return <><MonthlyBudget document={document} setDocument={setDocument} month={month} view={view}/><output data-testid="saved-budget">{JSON.stringify(document.budget)}</output></>
+  return <><MonthlyBudget document={document} setDocument={setDocument} month={month} view={view} only={view==='month'?'payday':undefined}/><output data-testid="saved-budget">{JSON.stringify(document.budget)}</output></>
 }
 
 it.each(['plan', 'month'] as const)('identifies inherited months and hides going back in %s', view => {
@@ -1194,11 +1198,11 @@ it('keeps the budget actions in the ⋯ menu, and Month gets neither the meter, 
   expect(openSettings).toHaveBeenCalledWith('accounts')
   expect(screen.getByRole('region', { name: 'Plan summary' })).toBeInTheDocument()
   unmount()
-  render(<SeededHarness initial={seededDocument()} view="month"/>)
+  render(<SeededHarness initial={seededDocument()} view="month" spending/>)
   expect(document.querySelector('.budget-page-titlebar')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Add item' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'More budget options' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'More Month options' }))
+  fireEvent.click(screen.getByRole('button', { name: 'More Spending options' }))
   expect(screen.getByRole('menuitem', { name: 'Check balances' })).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Plan summary' })).not.toBeInTheDocument()
 })
@@ -1315,13 +1319,9 @@ it('shows everyone’s steps side by side on desktop, with progress, account ban
   for(const tick of ticks.slice(0,-1))fireEvent.click(tick)
   expect(within(nick).getByRole('heading',{level:3})).toHaveTextContent('Nick2 of 2')
   expect(screen.getByRole('heading',{name:'Payday3 of 4 done'})).toBeInTheDocument()
-  // The last tick folds Payday to one line after Pots; no banner.
+  // The Payday flow keeps its steps once the last is ticked; no banner.
   fireEvent.click(ticks.at(-1)!)
-  const folded=screen.getByRole('button',{name:/^Payday4 of 4 done · last ticked \w{3} \d+ \w{3}$/})
-  expect(folded).toHaveAttribute('aria-expanded','false')
-  expect(screen.queryByRole('region',{name:'Steps by person'})).not.toBeInTheDocument()
   expect(screen.queryByText(/up to date/)).toBeNull()
-  fireEvent.click(folded)
   expect(screen.getByRole('heading',{name:'Payday4 of 4 done'})).toBeInTheDocument()
   const view=screen.getByRole('group',{name:'Payday view'})
   fireEvent.click(within(view).getByRole('button',{name:'By account'}))

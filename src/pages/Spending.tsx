@@ -16,11 +16,13 @@ import { StatementsPanel } from './StatementsPanel'
 import { AmexLead } from './AmexLead'
 import type { Tipped } from './sortPace'
 import { TransactionsTable } from './TransactionsTable'
+import { ledgerMovedOf } from './transactionFilters'
+import { ExpectingBackList } from './ExpectingBack'
 import { signedPounds, transactionLink, transactionMeta } from './spendingFormat'
 import './Spending.css'
-import { movedByTransaction, moveState, undoMove, usesSetAside, type MoveState } from '../domain/setAside'
+import { undoMove, type MoveState } from '../domain/setAside'
 import { MoveToPotSheet } from './MoveToPotSheet'
-import { heldOut, isHeld } from '../domain/expectingBack'
+import { isHeld } from '../domain/expectingBack'
 import { useShortcut } from '../state/shortcuts'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
 import { GoThroughSheet } from './GoThroughSheet'
@@ -126,12 +128,7 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
   const splittingTransaction = tracker.transactions.find(row => row.id === splitting)
   // The set-aside pot (the Amex pot): what's sorted but not moved into it yet, and each row's state.
   const setAsideCard = tracker.cards.find(card => card.setAside)
-  const moves = movedByTransaction(tracker)
-  const held = heldOut(tracker, today)
-  const movedOf = (transaction: CardTransaction): MoveState | undefined => {
-    const card = tracker.cards.find(row => row.id === transaction.cardId)
-    return transaction.kind !== 'payment' && usesSetAside(card, transaction.statementKey) ? moveState(transaction, moves.get(transaction.id), held.get(transaction.id)) : undefined
-  }
+  const movedOf = ledgerMovedOf(document, today)
 
   if (!hasCard) return <div className="page-frame spending-page">
     <PageHeader title="Spending" titleText="Spending"/>
@@ -175,6 +172,8 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
       {messageLine}
       {view === 'transactions' ? <>
         <AmexLead document={document} today={today} onOpenBill={key => onOpenStatement(key)} onOpenPaidBills={() => onSelectView('statements')} onOpenPot={onOpenMonth}/>
+        {/* Expecting back lives with the record, out of Sort's end (sections plan §9, PR 9). */}
+        <ExpectingBackList document={document} setDocument={setDocument} today={today}/>
         {allPanel}
       </> : <StatementsPanel document={document} setDocument={setDocument} today={today} statementKey={statementKey} onOpenStatement={onOpenStatement} onOpenRecord={() => onSelectView('transactions')} onSort={() => onSelectView('sort')} onBringIn={() => setSheet('bring-in')}/>}
     </>}

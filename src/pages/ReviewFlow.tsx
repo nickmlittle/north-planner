@@ -9,7 +9,6 @@ import { splitLabel } from '../domain/cardSplits'
 import type { Placed, PlacedWhy, SortFlow as Flow, SortSection } from '../domain/reviewFlow'
 import { potPhrase } from '../domain/setAside'
 import { dayDate, destinationNamer, sortDestinationGroups } from './cardLabels'
-import { ExpectingBackList } from './ExpectingBack'
 import { SortTable } from './SortTable'
 import type { Tipped } from './sortPace'
 import { toMoveText } from './sortHeadline'
@@ -68,8 +67,6 @@ export function SortFlow(props: Props) {
     </div>}
     {flow.questions.length > 0 && <Questions {...props} sectionRef={questionsRef}/>}
     {flow.toMovePence !== null && flow.toMovePence !== 0 && <ToMove {...props} sectionRef={moveRef}/>}
-    {/* What's expecting back keeps its Not coming back here until PR 7 makes it an answer (F2). */}
-    <ExpectingBackList document={props.document} setDocument={props.setDocument} today={props.today}/>
   </div>
 }
 

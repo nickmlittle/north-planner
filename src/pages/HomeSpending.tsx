@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useMobilePresentation } from '../components/ui'
 import type { HouseholdSpending, SpendingPot } from '../domain/householdState'
@@ -24,9 +25,12 @@ function barLabel(pot: SpendingPot) {
  * its name and figure, a bar of spent against planned with a marker at today's share of the month, and a guidance line
  * coloured as the bar. Each opens the pot's page. Built by `householdState`; it never makes a task.
  */
-export function HomeSpending({ spending, onOpenPot, onOpenWent }: { spending: HouseholdSpending; onOpenPot: (potId: string) => void; onOpenWent: (month: string) => void }) {
+export function HomeSpending({ spending, onOpenPot, onOpenWent, title = `Spending · ${monthName(spending.month)}`, children }: { spending: HouseholdSpending; onOpenPot: (potId: string) => void; onOpenWent: (month: string) => void
+  /** Spending's page reads the same section under its own heading (sections plan §1.4, K1). */
+  title?: string
+  /** Spending's page: its other Tracked pots, as short rows under these. */
+  children?: ReactNode }) {
   const mobile = useMobilePresentation()
-  const title = `Spending · ${monthName(spending.month)}`
   return <section className="home-spending" aria-labelledby="home-spending-title">
     <header className="home-spending-head">
       <h2 id="home-spending-title">{title}</h2>
@@ -49,5 +53,6 @@ export function HomeSpending({ spending, onOpenPot, onOpenWent }: { spending: Ho
         </li>
       })}
     </ul>
+    {children}
   </section>
 }

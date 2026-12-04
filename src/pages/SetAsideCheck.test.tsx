@@ -137,16 +137,6 @@ describe('the Amex pot’s check', () => {
   })
 })
 
-describe('Month’s Amex row', () => {
-  it('says extra or short in place of what’s left to move', () => {
-    render(<MonthPage document={household(11500)} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} payday={null} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>)
-    expect(screen.getByRole('button', { name: /^Amex: £115\.00 in the pot\. £5.80 extra$/ })).toBeInTheDocument()
-    cleanup()
-    render(<MonthPage document={household()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} payday={null} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>)
-    expect(screen.getByRole('button', { name: /^Amex: £109\.20 in the pot\. = November bill so far £109\.20$/ })).toBeInTheDocument()
-  })
-})
-
 describe('Check balances, for the Amex pot', () => {
   function MonthHarness({ initial, onChange = () => {}, onOpenPot = () => {} }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; onOpenPot?: (potId: string | null) => void }) {
     const [document, setDocument] = useState(initial)
@@ -154,7 +144,7 @@ describe('Check balances, for the Amex pot', () => {
       setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
   }
   const open = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'More Month options' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More Spending options' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Check balances' }))
     return screen.getByRole('dialog', { name: 'Check balances' })
   }

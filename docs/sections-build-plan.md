@@ -707,4 +707,5 @@ Decided while planning (defaults, so build to these):
 
 Work a PR left for a later one. The PR that does it removes the line. Add a line here whenever a PR defers something, naming the PR that picks it up.
 
-- **PR 9** · Move the Expecting back list out of the end of Sort (left by PR 7 for PR 8, which missed it).
+- **PR 13** · Add **Trends ›** to Spending's header (left by PR 9, Trends doesn't exist until PR 13).
+- **PR 12** · An earlier month's Spending page still shows the pot lines with today's balances for Bills and savings and the person's pots; make it Spending › <Month> with how each pot ended (left by PR 9, the record is PR 12's).

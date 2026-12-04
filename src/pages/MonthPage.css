@@ -31,7 +31,7 @@
 .close-flag-actions>*+*{margin-left:var(--space-2)}
 .close-flag{margin:var(--space-2) 0 0;color:var(--text-muted);font-size:var(--text-sm)}
 @media(min-width:768px){
-  /* One scrolling page: the header, Payday, then Pots (Plan keeps its own fixed header and scrolling table). */
+  /* One scrolling page: Spending's sections, or a flow (Plan keeps its own fixed header and scrolling table). */
   .planner-app-content .month-page.monthly-budget-page.page-frame{display:block;overflow-y:auto}
   /* The phone's payday summary (whose funding, the person switch) has its own place on desktop. */
 }
@@ -40,6 +40,14 @@
   .month-page>.month-close-blocker{margin:0 0 var(--space-3);color:var(--on-pine-muted);text-align:left}
   .month-page>.ui-section:first-child .ui-section-count,.month-page>.close-sections:first-child>.ui-section:first-of-type .ui-section-count{color:var(--on-pine-muted);white-space:nowrap}
   .month-page>.ui-section:first-child .ui-section-title,.month-page>.close-sections:first-child>.ui-section:first-of-type .ui-section-title{color:var(--cream)}
+  /* A folded section is a card, so its title keeps the text colour. */
+  .month-page>.ui-section.is-collapsed:first-child .ui-section-title{color:var(--text)}
   /* A pot page's way back: the breadcrumb, on the pine band (the header moves into the app header). */
   .month-page .pot-detail>nav .breadcrumb,.month-page .pot-detail>nav .breadcrumb li,.month-page .pot-detail>nav .breadcrumb-link{color:var(--cream)}
+}
+/* 768–1099px: styles.css lets Plan's page grow and the document scroll, but the document is overflow:hidden there, so a
+   long Spending page couldn't scroll. Spending keeps the desktop frame and scrolls itself. */
+@media(min-width:768px) and (min-height:481px){
+  .planner-app-shell:has(.month-page),.planner-app-content:has(.month-page){height:100dvh;min-height:0;overflow:hidden}
+  .planner-app-content .month-page.monthly-budget-page.page-frame{height:100%;min-height:0}
 }

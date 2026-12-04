@@ -97,6 +97,13 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
     const { to, state } = targetLocation(target)
     navigateTo(to, { historyState: state })
   }
+  /** Spending's exception line: the same place as Home's task, without "← Home". */
+  const openTarget = (target: AppTarget) => {
+    const { to, state } = targetLocation(target)
+    const rest = { ...state }
+    delete rest.northFromHome
+    navigateTo(to, { historyState: rest })
+  }
   /**
    * Spending ↔ Month (link plan F1). A pot page → Spending › Amex's transactions, with one row in view or filtered to a
    * pot or account. A transaction → its pot's page for the transaction's month. Both push history, so Back returns.
@@ -123,7 +130,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const ownHeading = view === 'home' || view === 'settings' || monthContent && !navigation.pot
   const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' ? 'home' : 'spending') : view
   const budgetPage = (pageView: 'month' | 'plan') => <Suspense fallback={loading()}><MonthlyBudget reviewPersonId={reviewPersonId} document={document} setDocument={setDocument} saveStatus={status} accountBacked={!!onSignOut} view={pageView} month={navigation.month} onMonthChange={month => navigateTo({ month, pot: null })} onSeeTransferItems={seeTransferItems} planDestination={navigation.planDestination} onClearPlanDestination={clearPlanDestination} onViewAffectedTransfers={viewAffectedTransfers} affectedTransfers={affectedTransfers} stepsReturn={flow === 'payday' ? stepsReturnFromState() : null} onReturnToTransfers={returnToMonth} onOpenPlan={() => navigateTo({ view: 'plan', month: navigation.month })} hasTransfersOrigin={hasLiveTransfersOrigin(navigation.planDestination)} planItemId={pageView === 'plan' && typeof window.history.state?.northPlanItem === 'string' ? window.history.state.northPlanItem : undefined}
-    potId={spendingPage ? navigation.pot : null} closing={flow === 'close'} only={flow === 'payday' ? 'payday' : undefined} checking={flow === 'check'} onOpenPot={pot => openPot(pot)} onOpenClose={() => navigateTo({ view: 'flow', flow: 'close', month: navigation.month })} onOpenSort={openSort} onOpenTransactions={openTransactions} onOpenStatement={openStatement} onOpenSettings={section => navigateTo({ view: 'settings', section, month: navigation.month })}/></Suspense>
+    potId={spendingPage ? navigation.pot : null} closing={flow === 'close'} only={flow === 'payday' ? 'payday' : undefined} checking={flow === 'check'} onOpenPot={(pot, month) => openPot(pot, month)} onOpenTarget={openTarget} onOpenPaidBills={() => openSpendingTab('statements')} onOpenClose={() => navigateTo({ view: 'flow', flow: 'close', month: navigation.month })} onOpenSort={openSort} onOpenTransactions={openTransactions} onOpenStatement={openStatement} onOpenSettings={section => navigateTo({ view: 'settings', section, month: navigation.month })}/></Suspense>
   return <AppLayout navigation={{ currentView: current, ownHeading, warning: error, saveStatus: status, email, onSignOut, onSelectView: selectView, setupComplete, counts, homeTitle: formatMonth(navigation.month) }}>
     {saveNotice}
     {fromHome && <HomeBack onBack={() => window.history.length > 1 ? window.history.back() : navigateTo({ view: 'home' })}/>}

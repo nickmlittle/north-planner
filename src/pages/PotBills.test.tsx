@@ -104,3 +104,12 @@ describe('the pot page with bills (phone)', () => {
     expect(screen.queryByText('Bills this month')).not.toBeInTheDocument()
   })
 })
+
+// From Month's pots tests, which went with the pots table (sections plan PR 9).
+it('shows the bills paid and still due in how a pot’s balance is worked out', () => {
+  render(<PotDetail document={seed()} setDocument={() => {}} potId="bills" month="2026-11" today="2026-11-11" onBack={() => {}}/>)
+  const sums = [...window.document.body.querySelectorAll('.carry-over-sums > div')].map(row => row.textContent)
+  expect(sums).toContain('Bills paid since−£234.82')
+  expect(sums).toContain('Bills due before payday−£154.17')
+  expect(sums.some(row => row?.startsWith('Spare'))).toBe(true)
+})
