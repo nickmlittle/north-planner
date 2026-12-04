@@ -36,6 +36,8 @@ button.step-amount{display:inline-flex;align-items:center;justify-content:center
 .step-row.is-pay button.step-amount{background:var(--surface)}
 @media(hover:hover){button.step-amount:hover{background:var(--surface-band-hover)}}
 button.step-amount:active{background:var(--share-track)}
+/* Phones: the copy button is a 44px target (PR 15's iPhone 17 Pro Max check). */
+@media (max-width:767px){button.step-amount{min-height:44px}}
 .step-row.is-done button.step-amount{background:transparent;color:var(--text-muted)}
 .step-row.is-changed button.step-amount{background:var(--warning-bg);color:var(--warning)}
 .step-changed{margin:0;color:var(--warning);font-size:var(--text-sm);font-weight:var(--weight-bold);line-height:1.4}

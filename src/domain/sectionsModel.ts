@@ -233,7 +233,7 @@ export type PaydayState = {
   /** Steps whose amount differs from the month before's. */
   changed: Array<{ stepId: string; from: number; to: number }>
   /** C10: an older month's steps still open 7 days after the pay landed, or once the next month's pay has landed. */
-  olderUnticked?: { month: string; person: string; steps: PaydayStepLine[] }
+  olderUnticked?: OlderUnticked
 }
 
 function paydayLines(document: BudgetDocument, month: string) {
@@ -250,7 +250,7 @@ function paydayLines(document: BudgetDocument, month: string) {
       from: step.kind === 'fund' ? step.from ?? '' : step.accountId, to: step.kind === 'fund' ? step.accountId : step.potId!,
       ...status.state === 'changed' && status.tickedPence !== undefined ? { changedFrom: status.tickedPence } : {},
       ...net?.row.net ? { netting: { ownPence: net.row.fundingPence, otherPence: net.row.net.otherPence, personId: net.row.net.personId } } : {},
-      ...tick ? { ticked: { ...tick.by ? { by: tick.by } : step.personId !== HOUSEHOLD ? { by: step.personId } : {}, at: tick.at } } : {},
+      ...tick ? { ticked: { ...tick.by ? { by: tick.by } : step.personId !== HOUSEHOLD ? { by: step.personId } : {}, at: tick.at, ...tick.confirmedLater ? { confirmedLater: true } : {} } } : {},
       ...waitingOn(step, ticks).length ? { waitingOn: waitingOn(step, ticks) } : {},
     }
   }
@@ -291,24 +291,46 @@ export function stepsBehind(payLanded: string | undefined, nextPayLanded: string
   return daysBetween(payLanded, today) >= OLDER_UNTICKED_DAYS || !!nextPayLanded && nextPayLanded <= today
 }
 
+/** A month's open steps that are behind us (C10): one person's, or the joint moves (`person` is `household`). */
+export type OlderUnticked = { month: string; person: string; steps: PaydayStepLine[] }
+
 /**
- * Payday's one live month (C10, §2.3): the earliest month that isn't funded and isn't behind us. A month is behind a person
- * once their steps have been open 7 days after their pay landed, or the next month's pay has landed for them; those steps
- * become `olderUnticked` (asked once, never sends).
+ * Payday's one live month and what's behind it (C10, §2.3). The live month is the earliest that isn't funded and isn't
+ * behind us. A person's open steps are behind 7 days after their pay landed, or once their next month's pay has landed;
+ * the joint moves, 7 days after the last pay landed, or once anyone's next month's pay has landed. What's behind in the
+ * month before the live one is asked about once ("Did these go?"), and never becomes a send.
  */
-export function paydayState(document: BudgetDocument, today: string, person = 'both'): PaydayState {
+export function paydayMonths(document: BudgetDocument, today: string): { live: Omit<PaydayState, 'olderUnticked'>; older: OlderUnticked[] } {
   const calendar = monthOf(today)
-  const months = [shiftMonth(calendar, -1), calendar, shiftMonth(calendar, 1)].map(month => paydayMonth(document, month, today))
+  const memo = new Map<string, Omit<PaydayState, 'olderUnticked'>>()
+  const of = (month: string) => memo.get(month) ?? memo.set(month, paydayMonth(document, month, today)).get(month)!
+  const months = [shiftMonth(calendar, -1), calendar, shiftMonth(calendar, 1)].map(of)
   const behind = (state: Omit<PaydayState, 'olderUnticked'>, row: PaydayPerson) => {
-    if (!row.steps.some(open)) return false
-    const next = paydayMonth(document, shiftMonth(state.month, 1), today).people.find(item => item.person === row.person)
-    return stepsBehind(row.payLanded, next?.payLanded, today)
+    const next = of(shiftMonth(state.month, 1)).people.find(item => item.person === row.person)
+    return stepsBehind(row.payLanded, next?.payLanded && next.payLanded <= today ? next.payLanded : undefined, today)
   }
-  const live = months.find(state => !funded(state) && state.people.some(row => row.steps.length) && !state.people.filter(row => row.steps.some(open)).every(row => behind(state, row)))
+  const jointBehind = (state: Omit<PaydayState, 'olderUnticked'>) => {
+    const landed = state.people.map(row => row.payLanded)
+    const last = landed.length && landed.every(Boolean) ? (landed as string[]).sort().at(-1) : undefined
+    const next = of(shiftMonth(state.month, 1)).people.map(row => row.payLanded).filter((date): date is string => !!date && date <= today).sort()[0]
+    return stepsBehind(last, next, today) || !last && !!next
+  }
+  // Every part of a month with open steps, and whether it's behind us.
+  const parts = (state: Omit<PaydayState, 'olderUnticked'>) => [
+    ...state.people.filter(row => row.steps.some(open)).map(row => ({ person: row.person, steps: row.steps.filter(open), behind: behind(state, row) })),
+    ...state.joint.steps.some(open) ? [{ person: HOUSEHOLD, steps: state.joint.steps.filter(open), behind: jointBehind(state) }] : [],
+  ]
+  const live = months.find(state => !funded(state) && state.people.some(row => row.steps.length) && !parts(state).every(part => part.behind))
     ?? months.find(state => !funded(state) && state.month >= calendar) ?? months[2]!
-  const older = months.filter(state => state.month < live.month && !funded(state)).flatMap(state => state.people.filter(row => behind(state, row)).map(row => ({ month: state.month, person: row.person, steps: row.steps.filter(open) })))
-  // The month just behind us is the one to ask about: newest first.
-  older.sort((a, b) => b.month.localeCompare(a.month))
+  // Asked once: only the month just before the live one. A month further back is never asked about again.
+  const older = months.filter(state => state.month === shiftMonth(live.month, -1) && !funded(state))
+    .flatMap(state => parts(state).filter(part => part.behind).map(({ person, steps }) => ({ month: state.month, person, steps })))
+  return { live, older }
+}
+
+/** Payday's live month for a person (C10, §2.3), with their older open steps (or the first, on a shared device). */
+export function paydayState(document: BudgetDocument, today: string, person = 'both'): PaydayState {
+  const { live, older } = paydayMonths(document, today)
   const olderUnticked = older.find(row => row.person === person) ?? (person === 'both' ? older[0] : undefined)
   return { ...live, ...olderUnticked ? { olderUnticked } : {} }
 }
@@ -389,6 +411,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'set-pay-dates': return { view: 'settings', section: 'income' }
     case 'send': { const [, sendMonth, person] = task.key.split(':'); return { flow: 'payday', month: sendMonth!, person: person! } }
     case 'joint-moves': return { flow: 'payday', month: task.key.split(':')[1]! }
+    case 'did-these-go': { const [, wentMonth, person] = task.key.split(':'); return { flow: 'payday', month: wentMonth!, ...person !== HOUSEHOLD ? { person: person! } : {} } }
     case 'check-pots': return { flow: 'check', ...task.owner.kind === 'person' ? { person: task.owner.personId } : {} }
     case 'close': return { flow: 'close', month: task.key.split(':')[1]! }
     case 'renewal': return target.view === 'renewal' ? target : { view: 'plan', month }

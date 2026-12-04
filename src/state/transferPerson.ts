@@ -39,3 +39,24 @@ const subscribe = (callback: () => void) => {
 export function useStoredTransferPerson(): string | null {
   return useSyncExternalStore(subscribe, readTransferPerson, () => null)
 }
+
+const PAYDAY_SENDER_KEY = 'north.paydaySender'
+
+/**
+ * Who's sending at a shared desk (sections plan §1.5, K8): asked by Payday on a device with no person, then remembered on
+ * this computer until "Not you?". It never sets the device's person (Home stays shared).
+ */
+export function readPaydaySender(): string | null {
+  try { return window.localStorage.getItem(PAYDAY_SENDER_KEY) } catch { return null }
+}
+
+/** Remember (or, with null, forget) who's sending at this desk. */
+export function rememberPaydaySender(value: string | null) {
+  try { if (value) window.localStorage.setItem(PAYDAY_SENDER_KEY, value); else window.localStorage.removeItem(PAYDAY_SENDER_KEY) } catch { /* Per-device convenience only. */ }
+  try { window.dispatchEvent(new Event(CHANGE_EVENT)) } catch { /* No window (tests without one). */ }
+}
+
+/** The desk's remembered sender, kept live. */
+export function usePaydaySender(): string | null {
+  return useSyncExternalStore(subscribe, readPaydaySender, () => null)
+}

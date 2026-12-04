@@ -16,6 +16,8 @@ type Props = {
   /** Your own next payday step, on your device: Copy its amount, and Sent it (tick, copy the next, Undo). */
   onCopyStep?: (task: HouseholdTask) => void
   onSentStep?: (task: HouseholdTask) => void
+  /** "Did these go?" answered in place (C10): Both went ticks them as confirmed later, with Undo. */
+  onConfirmWent?: (task: HouseholdTask) => void
 }
 
 /** The owner chip: You (filled pine) on your own device, else the name or Either of you. */
@@ -30,13 +32,15 @@ export function OwnerChip({ owner, person, nameOf }: { owner: Owner; person: str
  * how urgent it is, then the tasks, each with an owner chip. The first task's action is Home's only primary button. On
  * phones the first task stacks with a full-width button and the rest are rows that open their task.
  */
-export function HomeStatus({ state, person, nameOf, onOpen, onSamePrice, onCopyStep, onSentStep }: Props) {
+export function HomeStatus({ state, person, nameOf, onOpen, onSamePrice, onCopyStep, onSentStep, onConfirmWent }: Props) {
   const mobile = useMobilePresentation()
   const { status, tasks } = state
   const title = status.upToDate ? 'We’re up to date' : tasks.length === 1 ? '1 thing to do' : `${tasks.length} things to do`
   // Your own payday step, on your device: it shows the step itself with Copy and Sent it.
   const own = (task: HouseholdTask) => task.kind === 'send' && !!task.step && task.owner.kind === 'person' && task.owner.personId === person && !!onSentStep
-  const act = (task: HouseholdTask) => task.kind === 'renewal' ? onSamePrice(task) : onOpen(task.target, task)
+  // "Did these go?" keeps both answers on phones too: it's a question, not a place to open.
+  const answers = (task: HouseholdTask) => task.kind === 'did-these-go' && !!task.went && !!onConfirmWent
+  const act = (task: HouseholdTask) => task.kind === 'renewal' ? onSamePrice(task) : answers(task) ? onConfirmWent!(task) : onOpen(task.target, task)
   return <section className={`home-status${status.upToDate ? ' is-up-to-date' : ''}`} aria-labelledby="home-status-title">
     <header className="home-status-head">
       {status.upToDate && <span className="home-status-check" aria-hidden="true"><Check/></span>}
@@ -49,13 +53,13 @@ export function HomeStatus({ state, person, nameOf, onOpen, onSamePrice, onCopyS
         const first = index === 0
         const chip = <OwnerChip owner={task.owner} person={person} nameOf={nameOf}/>
         // Phones: after the first, each task is one row that opens it (a renewal opens its sheet).
-        if (mobile && !first && !own(task)) return <li key={task.key} className="home-task is-row">
+        if (mobile && !first && !own(task) && !answers(task)) return <li key={task.key} className="home-task is-row">
           <button type="button" className="home-task-open" onClick={() => onOpen(task.target, task)}>
             <span className="home-task-text"><span className="home-task-title">{chip}<strong>{task.title}</strong></span><span className="home-task-meta">{task.meta}</span></span>
             <ChevronRight aria-hidden="true" className="home-task-chevron"/>
           </button>
         </li>
-        return <li key={task.key} className={`home-task${first ? ' is-first' : ''}${own(task) ? ' is-own' : ''}`}>
+        return <li key={task.key} className={`home-task${first ? ' is-first' : ''}${own(task) ? ' is-own' : ''}${answers(task) ? ' is-answer' : ''}`}>
           <span className="home-task-text"><span className="home-task-title">{chip}<strong>{task.title}</strong></span><span className="home-task-meta">{task.meta}</span></span>
           {own(task) ? <span className="home-task-actions">
             <button type="button" className={first ? 'primary-button' : 'secondary-button'} onClick={() => onCopyStep?.(task)}>Copy {pounds(task.step!.amountPence)}</button>
@@ -63,6 +67,7 @@ export function HomeStatus({ state, person, nameOf, onOpen, onSamePrice, onCopyS
           </span> : <span className="home-task-actions">
             <button type="button" className={first ? 'primary-button' : 'secondary-button'} onClick={() => act(task)} {...task.title.startsWith(task.action) ? {} : { 'aria-label': `${task.action}: ${task.title}` }}>{task.action}</button>
             {task.kind === 'renewal' && <button type="button" className="text-button" onClick={() => onOpen(task.target, task)}>New price</button>}
+            {answers(task) && <button type="button" className="text-button" onClick={() => onOpen(task.target, task)} aria-label={`Show them: ${task.meta.split(' · ')[0]}`}>Show them</button>}
           </span>}
         </li>
       })}

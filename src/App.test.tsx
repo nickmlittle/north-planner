@@ -351,6 +351,8 @@ it('keeps budget ownership aligned after an adult name is edited', () => {
 })
 
 it('opens an account’s items in Plan from its step and comes back to that step with Back and Forward', async () => {
+  // A desk with no device person: Payday asks who's sending, and remembers it (K8).
+  localStorage.setItem('north.paydaySender', 'alex')
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
   render(<App />)
@@ -411,6 +413,8 @@ it('distinguishes direct-account items and can clear the contextual Plan filter'
 })
 
 it('shows both direct and pot items when a step opens its account in Plan', async () => {
+  // A desk with no device person: Payday asks who's sending, and remembers it (K8).
+  localStorage.setItem('north.paydaySender', 'alex')
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
   render(<App />)
@@ -435,6 +439,8 @@ it('keeps a direct Plan destination URL understandable when its pot is unavailab
 })
 
 it('keeps a scoped empty Plan state after removal and returns to an empty Payday', async () => {
+  // A desk with no device person: Payday asks who's sending, and remembers it (K8).
+  localStorage.setItem('north.paydaySender', 'alex')
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
   render(<App />)
@@ -457,6 +463,8 @@ it('keeps a scoped empty Plan state after removal and returns to an empty Payday
 })
 
 it('offers View Payday for a direct filtered link in the selected month', async () => {
+  // A desk with no device person: Payday asks who's sending, and remembers it (K8).
+  localStorage.setItem('north.paydaySender', 'alex')
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=plan&month=2026-02&planDestination=pot%3Abills-pot')
   render(<App />)
@@ -468,6 +476,8 @@ it('offers View Payday for a direct filtered link in the selected month', async 
 })
 
 it('has no matrix on the phone’s Payday', async () => {
+  // A desk with no device person: Payday asks who's sending, and remembers it (K8).
+  localStorage.setItem('north.paydaySender', 'alex')
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
   render(<App />)
@@ -478,13 +488,16 @@ it('has no matrix on the phone’s Payday', async () => {
 })
 
 it('shows the step list for an old destination detail link', async () => {
+  // A desk with no device person: Payday asks who's sending, and remembers it (K8).
+  localStorage.setItem('north.paydaySender', 'alex')
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02&transferAccount=account-1')
   render(<App />)
   expect(await screen.findByRole('region', { name: 'Alex steps' })).toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  // Sam's steps open from Sam's line (K8).
-  fireEvent.click(screen.getByRole('button', { name: 'Show Sam’s steps' }))
+  // At a desk, Not you? asks who's sending again (K8).
+  fireEvent.click(screen.getByRole('button', { name: 'Not you?' }))
+  fireEvent.click(within(screen.getByRole('region', { name: 'Who’s sending?' })).getByRole('button', { name: 'Sam' }))
   expect(screen.getByRole('region', { name: 'Sam steps' })).toHaveTextContent('Send to Monzo Alex£50.00')
   // The retired parameter goes on the next navigation.
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: 'Plan' }))

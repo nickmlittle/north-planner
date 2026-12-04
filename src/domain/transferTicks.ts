@@ -6,7 +6,14 @@ import { HOUSEHOLD, isFundStep, sendPence, stepSources, type HouseholdRow, type 
  * and records the amount it was ticked at, so a later change to the plan shows as a difference rather than silently
  * reading as done. Ticks never change the plan, and the app doesn't verify them against a bank.
  */
-export type StepTick = { amountPence: number; at: string; /** Who ticked it (sections plan §2.3): the device's person, or the person whose step it is. */ by?: string }
+export type StepTick = {
+  amountPence: number
+  at: string
+  /** Who ticked it (sections plan §2.3): the device's person, the person chosen at a shared desk, or the person whose step it is. */
+  by?: string
+  /** Ticked from Home's "Did these go?" (C10): the step went, but nobody ticked it at the time. */
+  confirmedLater?: true
+}
 /** Month (YYYY-MM) → step key → tick. */
 export type TransferTicks = Record<string, Record<string, StepTick>>
 
@@ -45,7 +52,23 @@ export function setStepTick(document: BudgetDocument, month: string, key: string
 
 /** Put a step's tick back as it was (undo): the saved tick, or none. */
 export function restoreStepTick(document: BudgetDocument, month: string, key: string, tick: StepTick | undefined): BudgetDocument {
-  return setStepTick(document, month, key, tick ? tick.amountPence : null, tick ? new Date(tick.at) : undefined, tick?.by)
+  const next = setStepTick(document, month, key, tick ? tick.amountPence : null, tick ? new Date(tick.at) : undefined, tick?.by)
+  return tick?.confirmedLater ? { ...next, ticks: { ...next.ticks, [month]: { ...next.ticks![month], [key]: { ...next.ticks![month]![key]!, confirmedLater: true } } } } : next
+}
+
+/**
+ * "Did these go?" answered (C10): every step ticked at its amount, marked *confirmed later*, by whoever answered. Steps
+ * already ticked keep their tick.
+ */
+export function confirmStepsLater(document: BudgetDocument, month: string, steps: ReadonlyArray<{ key: string; amountPence: number }>, by: string | undefined, now = new Date()): BudgetDocument {
+  const monthTicks = { ...document.ticks?.[month] }
+  for (const step of steps) if (!monthTicks[step.key] || monthTicks[step.key]!.amountPence !== step.amountPence) monthTicks[step.key] = { amountPence: step.amountPence, at: now.toISOString(), ...by ? { by } : {}, confirmedLater: true }
+  return { ...document, ticks: { ...document.ticks, [month]: monthTicks } }
+}
+
+/** Undo "Did these go?": each step's tick put back as it was. */
+export function restoreStepTicks(document: BudgetDocument, month: string, before: Readonly<Record<string, StepTick>> | undefined, keys: readonly string[]): BudgetDocument {
+  return keys.reduce((current, key) => restoreStepTick(current, month, key, before?.[key]), document)
 }
 
 /** `from`: the account a send leaves, when the pay's landing account is known. */
@@ -132,6 +155,6 @@ export function validTransferTicks(value: unknown): value is TransferTicks {
   return Object.entries(value).every(([month, steps]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && !!steps && typeof steps === 'object' && !Array.isArray(steps)
     && Object.entries(steps as Record<string, unknown>).every(([key, tick]) => {
       const row = tick as StepTick
-      return /^[^:]+:(fund|move):.+$/.test(key) && !!row && typeof row === 'object' && Number.isSafeInteger(row.amountPence) && row.amountPence >= 0 && typeof row.at === 'string' && (row.by === undefined || typeof row.by === 'string')
+      return /^[^:]+:(fund|move):.+$/.test(key) && !!row && typeof row === 'object' && Number.isSafeInteger(row.amountPence) && row.amountPence >= 0 && typeof row.at === 'string' && (row.by === undefined || typeof row.by === 'string') && (row.confirmedLater === undefined || row.confirmedLater === true)
     }))
 }

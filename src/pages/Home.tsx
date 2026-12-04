@@ -23,7 +23,7 @@ import { HomeRows } from './HomeRows'
 import { pounds } from './spendingFormat'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { monthPaydayPlans } from '../domain/monthStages'
-import { nextStep, paydaySteps, restoreStepTick, setStepTick, stepStatus } from '../domain/transferTicks'
+import { confirmStepsLater, nextStep, paydaySteps, restoreStepTick, restoreStepTicks, setStepTick, stepStatus } from '../domain/transferTicks'
 import { useStepCopy } from '../components/ui'
 import { HomeSpending } from './HomeSpending'
 import { HomeStatus } from './HomeStatus'
@@ -105,8 +105,17 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     if (!next) { showToast(`${done}: ticked`, undo); return }
     const nextPence = stepPence(stepMonth, next.key, next.amountPence, after)
     void copy(nextPence, false)
-    const nextName = next.kind === 'fund' ? `Send to ${naming.nameAccount(next.accountId)}` : `Move to ${naming.nameDestination({ kind: 'pot', potId: next.potId! }).split(' · ')[0]}`
+    const nextName = next.kind === 'fund' ? `Send to ${naming.nameAccount(next.accountId)}` : `Move to your ${naming.nameDestination({ kind: 'pot', potId: next.potId! }).split(' · ')[0]}`
     showToast(`${done}: ticked. ${pounds(nextPence)} copied for ${nextName}`, undo)
+  }
+  /** "Did these go?" (C10): Both went ticks every open step as confirmed later, by this device's person (or the owner). */
+  const confirmWent = (task: HouseholdTask) => {
+    if (!task.went) return
+    const { month: wentMonth, steps } = task.went
+    const before = document.ticks?.[wentMonth]
+    const by = person !== 'both' ? person : task.owner.kind === 'person' ? task.owner.personId : undefined
+    setDocument(current => confirmStepsLater(current, wentMonth, steps, by))
+    showToast(`${steps.length === 1 ? '1 step' : `${steps.length} steps`} confirmed for ${monthName(wentMonth)}`, { label: 'Undo', onClick: () => setDocument(current => restoreStepTicks(current, wentMonth, before, steps.map(step => step.key))) })
   }
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => names.get(id) ?? 'Account' }
@@ -122,7 +131,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   return <div className="page-frame home-page">
     {/* Coming up: at the right on desktop; on phones under the date, clear of the header's search and account. */}
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} context={mobile ? <><span>{longDate(today)}</span>{comingUpButton}</> : longDate(today)} {...mobile ? {} : { actions: comingUpButton }}/>
-    <HomeStatus state={state} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice} onCopyStep={copyStep} onSentStep={sentStep}/>
+    <HomeStatus state={state} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice} onCopyStep={copyStep} onSentStep={sentStep} onConfirmWent={confirmWent}/>
     {state.spending && <HomeSpending spending={state.spending} onOpenPot={potId => onOpen({ view: 'month', month: state.spending!.month, potId })} onOpenWent={went => onOpen({ view: 'month', month: went, summary: true })}/>}
     <HomeRows rows={state.rows} onOpen={onOpen}/>
     {toast}

@@ -6,15 +6,16 @@ import { localDate, shiftMonth } from '../domain/cardTracker'
 import { householdState, paydayRowFor } from '../domain/householdState'
 import { paydayArrivals, paydayWent } from '../domain/paydayCard'
 import { copyPenceOf, fundedSummary, lastTickAt, monthFundedState, nextStepOf, paydayChanges, paySitting, stepGroups, stepOpen, type PaydayChanges, type StepGroup as Group } from '../domain/paydayFlow'
-import { paydayMonth, planState, type PaydayStepLine } from '../domain/sectionsModel'
-import { restoreStepTick, setStepTick } from '../domain/transferTicks'
+import { paydayMonth, paydayMonths, planState, type PaydayStepLine } from '../domain/sectionsModel'
+import { HOUSEHOLD } from '../domain/personTransfers'
+import { confirmStepsLater, restoreStepTick, restoreStepTicks, setStepTick } from '../domain/transferTicks'
 import type { NeedsReviewReason } from '../domain/personTransfers'
 import { EmptyState, Kbd, PageHeader, Sheet, useMobilePresentation, useStepCopy } from '../components/ui'
 import { StepGroup, StepRow } from '../components/ui/StepRow'
 import { useToast } from '../components/ui/useToast'
 import { dayDate } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { devicePerson, rememberPaydaySender, usePaydaySender, useStoredTransferPerson } from '../state/transferPerson'
 import type { StepsReturn } from '../state/navigation'
 import type { AppTarget } from '../state/targets'
 import { useMonthBudget } from './budget/useMonthBudget'
@@ -67,31 +68,41 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const { adults, shortLabels, transfers, unfundedItems, instructions, personPlans, transferAccounts } = budget
   const ids = adults.map(adult => adult.id)
   const device = devicePerson(useStoredTransferPerson(), ids)
-  const deviceId = device === 'both' ? undefined : device
+  // A desk with no device person asks "Who's sending?" and remembers it on this computer (K8); "Not you?" asks again.
+  const desk = device === 'both' && ids.length > 1
+  const storedSender = usePaydaySender()
+  const sender = desk && storedSender && ids.includes(storedSender) ? storedSender : undefined
+  /** Whoever is at this device: its person, or the desk's sender. Their steps are "your", and their ticks are theirs. */
+  const deviceId = device === 'both' ? sender : device
   const state = paydayMonth(document, month, today)
   const ticks = document.ticks?.[month]
   const name = (personId: string) => adults.find(adult => adult.id === personId)?.name ?? 'Person'
   const label = (accountId: string) => shortLabels.get(accountId) ?? 'Account'
   const potName = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'
-  // Whose sitting this is: Home's task names them, else this device's person, else the first with steps still to do.
+  // Whose sitting this is: at a desk, who's sending; else Home's task names them, else this device's person.
   const withSteps = state.people.filter(row => row.steps.length)
-  const firstOpen = withSteps.find(row => row.steps.some(stepOpen))?.person ?? withSteps[0]?.person
-  const [chosen, setChosen] = useState<string | null>(null)
-  const viewer = [chosen, routePerson, deviceId].find(id => id && ids.includes(id)) ?? firstOpen ?? ids[0]
+  const viewer = desk ? sender : [routePerson, deviceId].find(id => id && ids.includes(id)) ?? ids[0]
   const mine = state.people.find(row => row.person === viewer)
   const you = !!viewer && viewer === deviceId
+  // One live month (C10): steps behind us are asked about ("Did these go?"), never offered as the next send.
+  const behind = paydayMonths(document, today).older.filter(row => row.month === month && (row.person === viewer || row.person === HOUSEHOLD))
+  const behindIds = new Set(behind.flatMap(row => row.steps.map(step => step.id)))
   const { copy, status: copied } = useStepCopy()
   const { show: showToast, toast } = useToast()
   const [notesOpen, setNotesOpen] = useState(false)
 
-  const stepName = (step: PaydayStepLine) => step.kind === 'move' ? `Move to ${potName(step.to)}` : `Send to ${step.netting ? name(step.netting.personId) : label(step.to)}`
+  const ownerOf = (step: PaydayStepLine) => step.id.split(':')[0]!
+  /** "Send" only for sends: a move inside your own account is "Move to your Spending" (§1.5, K9). */
+  const potOf = (step: PaydayStepLine) => ownerOf(step) === HOUSEHOLD ? potName(step.to) : `${ownerOf(step) === deviceId ? 'your' : `${name(ownerOf(step))}’s`} ${potName(step.to)}`
+  const stepName = (step: PaydayStepLine) => step.kind === 'move' ? `Move to ${potOf(step)}` : `Send to ${step.netting ? name(step.netting.personId) : label(step.to)}`
   const ownSteps = mine?.steps ?? []
-  const run = [...ownSteps, ...state.joint.ready ? state.joint.steps : []]
+  // Nobody's run until someone is sending: Start never copies someone else's step.
+  const run = viewer ? [...ownSteps, ...state.joint.ready ? state.joint.steps : []].filter(step => !behindIds.has(step.id)) : []
   const next = nextStepOf(run)
   /** Sent it: ticks the step (recording who), copies the next in your run, and toasts with Undo. */
   const tick = (step: PaydayStepLine, amountPence: number | null) => {
     const before = ticks?.[step.id]
-    const by = deviceId ?? viewer
+    const by = deviceId ?? viewer ?? undefined
     setDocument(current => setStepTick(current, month, step.id, amountPence, new Date(), by))
     const undo = { label: 'Undo', onClick: () => setDocument(current => restoreStepTick(current, month, step.id, before)) }
     if (amountPence === null) { showToast(`${stepName(step)} unticked`, undo); return }
@@ -154,7 +165,17 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
 
   // ——— At most one exception line (C11) ———
   const plan = planState(document, month, today)
-  const exception = plan.over > 0 && onOpenTarget ? <p className="payday-exception"><button type="button" className="text-button" onClick={() => onOpenTarget({ view: 'plan', month })}>{monthName(month)}’s plan is {pounds(plan.over)} more than your pay · Plan<ChevronRight aria-hidden="true"/></button></p> : null
+  const behindCount = behind.reduce((total, row) => total + row.steps.length, 0)
+  /** "Did these go?" on the page itself: the same answer as Home's, for every step behind us here. */
+  const confirmBehind = () => {
+    const steps = behind.flatMap(row => row.steps.map(step => ({ key: step.id, amountPence: step.amount })))
+    const before = ticks
+    setDocument(current => confirmStepsLater(current, month, steps, deviceId ?? viewer ?? undefined))
+    showToast(`${plural(steps.length, `${monthName(month)} step`)} confirmed`, { label: 'Undo', onClick: () => setDocument(current => restoreStepTicks(current, month, before, steps.map(step => step.key))) })
+  }
+  const exception = behindCount > 0 ? <p className="payday-exception payday-behind"><span>Did these go? · {plural(behindCount, `${monthName(month)} step`)} {behindCount === 1 ? 'isn’t' : 'aren’t'} ticked</span>
+    <button type="button" className="secondary-button" onClick={confirmBehind}>{behindCount === 1 ? 'It went' : behindCount === 2 ? 'Both went' : 'All went'}</button></p>
+    : plan.over > 0 && onOpenTarget ? <p className="payday-exception"><button type="button" className="text-button" onClick={() => onOpenTarget({ view: 'plan', month })}>{monthName(month)}’s plan is {pounds(plan.over)} more than your pay · Plan<ChevronRight aria-hidden="true"/></button></p> : null
 
   const hasSteps = transferAccounts.length > 0
   const funded = monthFundedState(state)
@@ -166,7 +187,6 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const affected = affectedTransfers?.month === month ? affectedTransfers.accounts.map(account => account.accountId) : []
 
   /** "£310.00 = your £350.00 to Ada, less Ada's £40.00 to you", once, on the netted send (§1.5). */
-  const ownerOf = (step: PaydayStepLine) => step.id.split(':')[0]!
   const nettingText = (step: PaydayStepLine) => {
     if (!step.netting) return undefined
     const owner = ownerOf(step), own = owner === deviceId, other = name(step.netting.personId)
@@ -180,6 +200,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const tickedText = (step: PaydayStepLine, joint: boolean) => {
     if (!step.ticked) return undefined
     const when = whenOf(step.ticked.at, today)
+    if (step.ticked.confirmedLater) return `Confirmed later · ${step.ticked.by ? `${name(step.ticked.by)} · ` : ''}${when}`
     if (joint) return `${step.ticked.by ? name(step.ticked.by) : 'Ticked'} · ${when}`
     return `${step.kind === 'send' ? 'Sent' : 'Moved'} ${when}${step.ticked.by && step.ticked.by !== ownerOf(step) ? ` · ticked by ${name(step.ticked.by)}` : ''}`
   }
@@ -198,7 +219,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   /** The next step, large, its amount already copied: Sent it ticks it and copies the one after (§1.5). */
   const nextCard = next && <section className="payday-next" aria-label="Next step">
     <p className="payday-next-what">
-      {next.kind === 'send' ? 'Send' : 'Move'} <strong className="payday-next-amount">{pounds(copyPenceOf(next))}</strong>{next.changedFrom !== undefined && next.amount > next.changedFrom ? ' more' : ''} to {next.kind === 'send' ? next.netting ? name(next.netting.personId) : label(next.to) : potName(next.to)}
+      {next.kind === 'send' ? 'Send' : 'Move'} <strong className="payday-next-amount">{pounds(copyPenceOf(next))}</strong>{next.changedFrom !== undefined && next.amount > next.changedFrom ? ' more' : ''} to {next.kind === 'send' ? next.netting ? name(next.netting.personId) : label(next.to) : potOf(next)}
     </p>
     <p className="payday-next-meta">{[next.kind === 'send' ? next.from ? `from ${label(next.from)}` : '' : `in ${label(next.from)}`, state.joint.steps.includes(next) ? 'Either of you' : '', changedFrom.has(next.id) ? `changed · was ${pounds(changedFrom.get(next.id)!)}` : '', copiedId === next.id ? 'copied' : ''].filter(Boolean).join(' · ')}</p>
     {nettingText(next) && <p className="payday-next-meta">{nettingText(next)}</p>}
@@ -215,10 +236,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     const at = person.done === person.steps.length ? lastTickAt(person.steps) : undefined
     const arrival = arrivals.find(item => item.personId === personId)
     const pay = at ? dayOf(at) : arrival ? `pay ${arrival.landed ? 'landed' : 'lands'} ${dayDate(arrival.date)}` : ''
-    return <p key={personId} className="payday-other">
-      <span>{[name(personId), `${person.done} of ${person.steps.length}`, pay].filter(Boolean).join(' · ')}</span>
-      <button type="button" className="text-button" onClick={() => setChosen(personId)}>Show {name(personId)}’s steps</button>
-    </p>
+    return <p key={personId} className="payday-other">{[name(personId), `${person.done} of ${person.steps.length}`, pay].filter(Boolean).join(' · ')}</p>
   }
   const others = withSteps.filter(row => row.person !== viewer).map(row => row.person)
 
@@ -261,10 +279,23 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const home = funded ? householdState(document, today, device) : null
   const checkTask = home && [...home.tasks, ...home.upcoming].find(task => task.kind === 'check-pots' && (!deviceId || task.owner.kind === 'person' && task.owner.personId === deviceId))
 
+  /** At a desk with no device person: who's sending, before anything person-specific (K8). Start copies nothing until then. */
+  const whoCard = <section className="payday-card payday-who" aria-labelledby="payday-who-title">
+    <h2 id="payday-who-title" className="payday-card-title">Who’s sending?</h2>
+    <div className="payday-who-choices">{withSteps.map(row => <button key={row.person} type="button" className="secondary-button" onClick={() => rememberPaydaySender(row.person)}>{name(row.person)}</button>)}</div>
+    <p className="payday-who-note">Remembered on this computer</p>
+  </section>
+  const senderLine = desk && viewer && <p className="payday-sender">{name(viewer)} is sending<button type="button" className="text-button" onClick={() => rememberPaydaySender(null)}>Not you?</button></p>
+
   const body = !hasSteps ? <EmptyState title="Nothing to fund yet" action={onOpenTarget && <button type="button" className="secondary-button" onClick={() => onOpenTarget({ view: 'plan', month })}>Open Plan</button>}>Add items on the Plan and each person’s payday steps appear here.</EmptyState>
     : funded ? <Record month={month} state={state} changes={changes} names={{ name, label, potName, stepName }} went={paydayWent(transferAccounts, transfers)} stepRow={stepRow}
       next={checkTask && onOpenTarget ? () => onOpenTarget({ flow: 'check', ...checkTask.owner.kind === 'person' ? { person: checkTask.owner.personId } : {} }) : undefined}/>
+    : desk && !viewer ? <>
+      {whoCard}
+      {withSteps.map(row => otherLine(row.person))}
+    </>
     : <>
+      {senderLine}
       <Changes changes={changes} sitting={sitting} month={month} names={{ name, label, potName, stepName }}/>
       <section className="payday-card payday-mine" aria-label={viewer ? `${name(viewer)} steps` : 'Your steps'}>
         <h2 className="payday-card-title">{you ? 'Your steps' : `${viewer ? name(viewer) : 'Your'}’s steps`}<span>{mine ? `${mine.done} of ${mine.steps.length}` : ''}</span></h2>
@@ -330,6 +361,7 @@ function Record({ month, state, changes, names, went, stepRow, next }: {
   return <>
     <section className="payday-card payday-record" aria-label={`${monthName(month)} funded`}>
       <p className="payday-record-line"><Check aria-hidden="true"/>{[`${monthName(month)} funded`, summary.at ? dayOf(summary.at) : '', `all ${summary.count}`, `${pounds(total)} to ${plural(went.rows.length, 'account')}`].filter(Boolean).join(' · ')}</p>
+      {summary.confirmedLater > 0 && <p className="payday-record-later">{plural(summary.confirmedLater, 'step')} confirmed later</p>}
       {next && <p className="payday-record-next"><button type="button" className="primary-button" onClick={next}>Next: check pots against Monzo</button></p>}
     </section>
     <section className="payday-card" aria-label="Who sent what">
