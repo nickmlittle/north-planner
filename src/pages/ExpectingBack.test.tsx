@@ -91,9 +91,13 @@ it('has no Back tick on a refund', () => {
   expect(screen.queryByRole('checkbox', { name: 'Back' })).not.toBeInTheDocument()
 })
 
-it('lists what is expecting back on Spending, and Not coming back turns it into spending, with Undo', () => {
+it('lists what is expecting back on Spending › Amex, and Not coming back turns it into spending, with Undo', () => {
   let saved: BudgetDocument | undefined
-  render(<SpendingHarness initial={household()} onChange={next => { saved = next }}/>)
+  // It's no longer at the end of Sort (sections plan PR 9): it lives with the record.
+  const { unmount } = render(<SpendingHarness initial={household()}/>)
+  expect(screen.queryByRole('list', { name: 'Expecting back' })).not.toBeInTheDocument()
+  unmount()
+  render(<SpendingHarness view="transactions" initial={household()} onChange={next => { saved = next }}/>)
   const list = screen.getByRole('list', { name: 'Expecting back' })
   expect(screen.getByRole('heading', { name: 'Expecting back£79.00' })).toBeInTheDocument()
   expect(within(list).getByRole('listitem')).toHaveTextContent('ASOS£79.00Coat £45.00 · Boots £34.00Bought Thu 26 Nov · marked Back 4 days agoHeld in Spending · Ada until the refund (or Not coming back)Not coming back')
@@ -179,8 +183,10 @@ it('Mine · some is going back has no amount: the list says so, and linking the 
   // Answered "Mine · some is going back": the whole order in Ada's Spending, held, no item named.
   document.card!.transactions[0]!.sort = { lines: [{ amountPence: 14800, destination: pot('ada-spending'), expectingBack: true }], by: 'person', at: '2026-11-27T12:00:00Z' }
   document.card!.transactions.push(tx('refund', '2026-11-30', 'ASOS', -4500))
-  render(<SpendingHarness step="to-sort" initial={document} onChange={next => { saved = next }}/>)
+  const { unmount } = render(<SpendingHarness view="transactions" initial={document}/>)
   expect(screen.getByRole('list', { name: 'Expecting back' })).toHaveTextContent('Some is going back · the net shows once the refund is linked')
+  unmount()
+  render(<SpendingHarness step="to-sort" initial={document} onChange={next => { saved = next }}/>)
   fireEvent.click(within(screen.getByRole('list', { name: 'To sort' })).getByRole('button', { name: /^ASOS, −£45.00/ }))
   const dialog = screen.getByRole('dialog')
   fireEvent.click(within(within(dialog).getByRole('list', { name: 'Orders with returns out' })).getByRole('button', { name: /^ASOSSome going back · bought Thu 26 Nov/ }))

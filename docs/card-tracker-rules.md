@@ -341,18 +341,18 @@ With no suggestion, Mine and its "some is going back" twin are disabled and the 
 
 `PotTracking.kind` is `tracked`, `funded-only`, `saving` or `carries-over`, kept in `card.pots[potId]` and validated like its neighbours. Rules and defaults live in `src/domain/potKinds.ts`.
 
-| Kind | What North does | Month › Pots shows |
+| Kind | What North does | Spending's page shows (sections plan PR 9) |
 | --- | --- | --- |
-| **Tracked** (Groceries, Going out) | Left this month, pace, covers and leftovers at Close, build-up flag | Left, pace, the meter |
-| **Funded only** (Ada's and Ben's Spending) | Moves the money in on payday and stops there. No Left, no pace, no leftovers or build-up, not counted in Spending this month | "£1,135.42 moved in", then "£115.30 on the Amex" |
-| **Saving** (Holidays, Emergency) | No Left or pace, nothing to cover or carry. (Built up is a later PR) | "£1,586.36 put by" and what was spent from it |
-| **Carries over** (Bills) | What's left stays in the pot; Spare (below) | Spare, and what's due |
+| **Tracked** (Groceries, Going out) | Left this month, pace, covers and leftovers at Close, build-up flag | Home's Spending section: Left, the bar, “about £X a week”; with nothing spent, a short row “£60.00 left · nothing spent yet” |
+| **Funded only** (Ada's and Ben's Spending) | Moves the money in on payday and stops there. No Left, no pace, no leftovers or build-up, not counted in Spending this month | Under Your pots or the other person's: “£280.00 in · £12.99 on the Amex” |
+| **Saving** (Holidays, Emergency) | No Left or pace, nothing to cover or carry. (Built up is a later PR) | Bills and savings: “£1,180.00 · +£400.00 in December” |
+| **Carries over** (Bills) | What's left stays in the pot; Spare (below) | Bills and savings: “£348.40 spare after £414.00 due before payday” |
 
 - **Default** (`defaultPotKind`, P2), when nobody has chosen: a pot with the older `carriesOver` flag is Carries over; a savings pot or a pot in a savings, ISA or pension account is Saving; a spending pot in one person's account is Funded only; anything else is Tracked. A savings pot kept in a current account (Holidays in Monzo Joint) is set to Saving by hand.
 - **Chosen** (`savePotKind`): stored only when someone picks one in Settings › Accounts & pots; until then a pot follows where it is (move it to a joint account and it becomes Tracked). It sets `pace` and `carriesOver` to match, so older readers agree. `savePotSettings` with `carriesOver` moves a chosen kind with it.
-- **The Amex pot has no kind** (`potKind` returns nothing for a card's set-aside pot); it has its own group in Month › Pots and no choice in settings.
+- **The Amex pot has no kind** (`potKind` returns nothing for a card's set-aside pot); Spending's page links to it from the Amex (“The Amex pot”) and it has no choice in settings.
 - **Close** (`closeMonthPlan`) covers overspends, lists leftovers and flags build-ups for Tracked pots only.
-- A Funded only pot's rows are named with their account ("Spending · Ada") since Ada's and Ben's pots sit in one group.
+- A Funded only pot's row is named by the pot (“Spending”) under its owner's heading (“Your pots”, “Ben's pots”); a person's Carries over or Saving pot is named with its account (“Spending · Ada”).
 
 ## Carry-over pots (D9, §6.6)
 
@@ -406,8 +406,8 @@ Payday progress (`paydayProgress`) counts the month's Transfers steps and ticks 
 - **Covers**: each overspend with its source and whether its step is ticked ("moved" or "not moved yet"); a next-month cover "moves no money". "From the buffer" totals the covers taken from the card's buffer (`bufferOf`).
 - **Into <Next month>**: each pot's leftover and its built-up total, and any next-month cover ("December starts £35.00 short"). Then the bill Home shows now (`homeBill`), as parts.
 - **No longer leads Home** (audit 9, D6). For 7 days after Close, Home's Spending heading has **How November went ›**, which opens Month at November with the summary open (history state `northMonthSummary`). `summaryMonth`, `summarySeenAt` and Seen it are no longer read by Home.
-- **On Month**, a closed month keeps the summary as one collapsed line that opens in place (no Seen it); opened from Home's link it starts open.
-- **Needs a look after close**: `needsALook` drops an over pot of a closed month once its cover step is ticked at the overspend's amount, or the cover is taken from next month. A tick for another amount, or none, keeps it.
+- **On Spending's earlier month** (‹ November), a closed month keeps the summary as one collapsed line that opens in place (no Seen it); opened from Home's link it starts open.
+- **Needs a look after close** went with Needs a look (sections plan PR 9).
 
 ## Home month cards (§7.1)
 
@@ -420,6 +420,8 @@ Payday progress (`paydayProgress`) counts the month's Transfers steps and ticks 
 - **The overlap** (Home turned early: the next month's payday all ticked, before its 1st): each pot shows the new month's plan, "£420.00", with "for December, from Tue 1 Dec · + £18.20 left from November" and an empty bar; with nothing waiting to move, the two add up to In the pot.
 - **Never a task**: a pot ahead or over is Spending's. The one exception is an over pot the checked buffer can't cover, which is an Either of you task.
 - No Tracked pots, or a first run: no Spending.
+
+**Spending's page reads the same answer** (sections plan PR 9): it leads with Home's Spending section word for word (`householdState.spending`), adds every other pot from `householdState.pots` as a line, and shows Home's Close or Check pots task as its one exception line. It never recomputes pace or freshness.
 
 ## Paydays and working days (§5.2)
 
@@ -595,7 +597,7 @@ Spare = In the pot − waiting to move − bills due before payday              
 - **Freshness** (`link/1`, `freshness` in `spendingFormat.ts`): wherever pace shows, say how far the card is sorted. "Amex sorted to Fri 13 Nov · 3 to sort ›" (the newest purchase or refund brought in, payments left out, and the To sort count, linking to To sort), "… · all sorted" with nothing waiting, and "Amex not brought in yet" before any bring-in. With more than one card it says "Cards". It shows beside Pots on desktop Month (before "Checked against Monzo"), under the month in the pine header on phones, and under the pace chart on a pot page. A month that hasn't started has none.
 - **Where it went** (`link/2`, `src/domain/merchants.ts`): a pot page shows its card spend by brand (`brandOf`), biggest first: up to five bars, then **Other** for the rest (six brands show all six). Only each transaction's lines on the pot count, so splits and refunds add up to the pot's card spend (`merchantBreakdown`). A brand is a known chain's name by prefix (Tesco, Sainsbury's, Lidl, Aldi, Asda, M&S, Waitrose, Morrisons, Co-op, B&M, IKEA, Amazon, Uber, Uber Eats, Deliveroo, Just Eat). Otherwise it's the merchant up to " - " or the first word that describes the shop (STORE, STORES, EXPRESS, RETAIL, LTD, ONLINE…), title-cased: "TESCO STORE 3180 SIDCUP" and "TESCO STORES" → "Tesco", "GREEN GROCER" → "Green Grocer". Each bar reads "Tesco · 4 transactions £303.38"; tapping one shows only its transactions below ("Transactions · Tesco only"), and tapping it again or **Show all** shows them all. A pot with no card spend has no Where it went.
 - **By today** (`link/2`): this month's pace chart marks the plan's figure for today on the planned-pace line, labelled "£210 by today", so the gap to the Spent dot reads as ahead or behind. The label sits on the side away from the Spent line.
-- **Needs a look** (`link/3`, `needsALook` and `lookReason` in `cardSpending.ts`): the month's pots that are over or ahead of pace, over first, then the bigger gap. Each has a reason: "Mostly Tesco £303.38" when one brand (`merchantBreakdown`) is at least half of Spent (`MOSTLY_SHARE`, decision L4), else "Biggest: AIRBNB £380.00", its biggest transaction on the pot; none with no card spend on it. Desktop Month shows a strip of cards above the Pots table, with name and owner, the headline, a meter, the reason and the run-out or cover line; the table still lists every pot. Phone Month shows a "Needs a look" section above the groups, and those pots leave their groups (decision L5). A pot's Due stays on its card ("£30.00 of it due"). Home's pace heads-up keeps its title and gains the reason as its second line: "Mostly Tesco £303.38 · runs out ~Sat 21 Nov".
+- **Needs a look** (`link/3`) is gone (sections plan PR 9): `needsALook` and `lookReason` were removed with Month's pots table. Spending's page reads Home's Tracked pots instead (K1).
 - **November so far** (`link/3`): Spending shows this month's Needs a look pots as chips under its tabs, "Groceries £102 ahead", opening the pot's page. Pots that share a name share a chip, "Treats · 2 over" (or "· 2 ahead", "· 2 to look at"), which opens Month.
 - **Pace words** (`link/3`, `src/formatting/paceLabels.ts`): "£102 ahead" (whole pounds), "£203.82 over", "runs out ~Sat 21 Nov", "covered when November closes" and the reason line come from one place, used by Month's Pace column, Needs a look, Home's heads-up and the so-far chips.
 - **Pace in the picker** (`link/4`, `pickerPace` in `src/pages/sortPace.ts`): each pot in the sort sheet and the desktop To sort select carries its Left and pace for the transaction's month, as Month works them out (assumed bills included): "£130.00 left · £110 ahead" (toned), "£150.00 over", "£130.00 left", "nothing planned" for a pot with no plan that month (decision L3), and "£80.00 free" for a carry-over pot once its balance is checked. On desktop it follows the pot's name in each option's text, "Groceries · Monzo Joint · £130.00 left" (decision L6). Accounts have none.

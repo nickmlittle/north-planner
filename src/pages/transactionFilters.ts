@@ -1,7 +1,8 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { destinationsOf } from '../domain/cardSorting'
-import { destinationKey, monthOf, type CardTransaction } from '../domain/cardTracker'
-import type { MoveState } from '../domain/setAside'
+import { cardTracker, destinationKey, monthOf, type CardTransaction } from '../domain/cardTracker'
+import { movedByTransaction, moveState, usesSetAside, type MoveState } from '../domain/setAside'
+import { heldOut } from '../domain/expectingBack'
 import { monthBills, type MonthBill } from '../domain/recurringBills'
 
 /** Spending › Transactions: what the filters can pick, and the search. Pure, so it's tested on its own. */
@@ -68,4 +69,15 @@ export function groupByDay(entries: readonly LedgerEntry[]): Array<{ date: strin
   const days = new Map<string, LedgerEntry[]>()
   for (const entry of entries) days.set(entry.date, [...days.get(entry.date) ?? [], entry])
   return [...days.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([date, list]) => ({ date, entries: [...list.filter(entry => entry.kind === 'card'), ...list.filter(entry => entry.kind === 'bill')] }))
+}
+
+/** Each card row's move state into the Amex pot (moved, part moved, to move…), for the ledger's *moved* / *to move*. */
+export function ledgerMovedOf(document: BudgetDocument, today: string): (transaction: CardTransaction) => MoveState | undefined {
+  const tracker = cardTracker(document)
+  const moves = movedByTransaction(tracker)
+  const held = heldOut(tracker, today)
+  return transaction => {
+    const card = tracker.cards.find(row => row.id === transaction.cardId)
+    return transaction.kind !== 'payment' && usesSetAside(card, transaction.statementKey) ? moveState(transaction, moves.get(transaction.id), held.get(transaction.id)) : undefined
+  }
 }

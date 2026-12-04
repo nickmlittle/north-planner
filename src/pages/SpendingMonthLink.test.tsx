@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
-import { monthSpending, needsALook } from '../domain/cardSpending'
 import type { SpendingTab as SpendingSection } from './Spending'
 import { FreshnessLine } from './Freshness'
 import { freshness } from './spendingFormat'
@@ -92,20 +91,12 @@ describe('the freshness line (F2)', () => {
     expect(container.textContent).toBe('Amex not brought in yet')
   })
 
-  it('shows on Month: beside Pots on desktop, under the month on phones, and not for a month still to come', () => {
-    const onSort = vi.fn()
-    const month = (value: string) => <MonthPage document={household()} setDocument={() => {}} month={value} onMonthChange={() => {}} payday={null} onOpenPot={() => {}} onSort={onSort} today={TODAY}/>
+  it('leads Spending’s page as Home’s freshness line (K7), and not on an earlier month', () => {
+    const month = (value: string) => <MonthPage document={household()} setDocument={() => {}} month={value} onMonthChange={() => {}} payday={null} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>
     const { rerender } = render(month('2026-11'))
-    expect(screen.getByText(/^Amex sorted to Fri 13 Nov/).closest('.page-header-context')).not.toBeNull()
-    rerender(month('2026-12'))
-    expect(screen.queryByText(/^Amex sorted to/)).toBeNull()
-    cleanup()
-    desktop()
-    render(month('2026-11'))
-    const aside = screen.getByText(/^Amex sorted to Fri 13 Nov/).closest('.ui-section-aside')!
-    expect(aside).toHaveTextContent('Amex sorted to Fri 13 Nov · 1 to sort · Not checked yet')
-    fireEvent.click(within(aside as HTMLElement).getByRole('button', { name: '1 to sort' }))
-    expect(onSort).toHaveBeenCalled()
+    expect(window.document.querySelector('.home-fresh')).toHaveTextContent(/\bSat 14 Nov\b/)
+    rerender(month('2026-10'))
+    expect(window.document.querySelector('.home-fresh')).toBeNull()
   })
 
   it('shows under the pace chart on a pot page', () => {
@@ -134,19 +125,11 @@ describe('Month → Spending (F1)', () => {
     expect(screen.queryByRole('button', { name: 'See in Spending' })).toBeNull()
   })
 
-  it('opens an account’s one-offs in Spending, on phones and desktop', () => {
+  it('opens a row of Spending’s ledger on Spending › Amex', () => {
     const onOpenTransactions = vi.fn()
-    const month = <MonthPage document={household()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} payday={null} onOpenPot={() => {}} onSort={() => {}} onOpenTransactions={onOpenTransactions} today={TODAY}/>
-    render(month)
-    fireEvent.click(screen.getByRole('button', { name: 'See Joint one-offs in Spending' }))
-    expect(onOpenTransactions).toHaveBeenLastCalledWith({ destinationKey: 'account:joint' })
-    cleanup()
-    desktop()
-    render(month)
-    const row = screen.getByRole('button', { name: 'See Joint one-offs in Spending' }).closest('tr')!
-    expect(row).toHaveClass('is-link')
-    fireEvent.click(row.querySelector('td')!)
-    expect(onOpenTransactions).toHaveBeenCalledTimes(2)
+    render(<MonthPage document={household()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} payday={null} onOpenPot={() => {}} onSort={() => {}} onOpenTransactions={onOpenTransactions} today={TODAY}/>)
+    fireEvent.click(screen.getAllByRole('button', { name: /^TESCO STORES, £72\.76/ })[0]!)
+    expect(onOpenTransactions).toHaveBeenLastCalledWith({ transactionId: 'tesco-2' })
   })
 })
 
@@ -254,7 +237,7 @@ describe('Where it went (F4)', () => {
   })
 })
 
-/** PR 3: Needs a look (F3) on Month, Home and Spending's header, with one pace wording. */
+/** Needs a look (F3) went with Month's pots table (sections plan PR 9). */
 describe('Needs a look (F3)', () => {
   /** Groceries ahead and mostly Tesco; Holidays ahead with no brand at half; two Treats pots over. */
   function lookHousehold(): BudgetDocument {
@@ -279,47 +262,12 @@ describe('Needs a look (F3)', () => {
   }
   const month = (props: { onOpenPot?: (potId: string | null) => void } = {}) => <MonthPage document={lookHousehold()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} payday={null} onOpenPot={props.onOpenPot ?? (() => {})} onSort={() => {}} today={TODAY}/>
 
-  it('puts over first, then the bigger gap, each with its reason: mostly one brand, else the biggest transaction', () => {
-    const document = lookHousehold()
-    const rows = needsALook(document, monthSpending(document, '2026-11', TODAY))
-    expect(rows.map(({ row, reason }) => [row.key, row.status, reason])).toEqual([
-      ['pot:treats-ada', 'over', { kind: 'mostly', name: 'Book Nook', pence: 15000 }],
-      ['pot:treats-ben', 'over', { kind: 'mostly', name: 'Game Shop', pence: 15000 }],
-      ['pot:holidays', 'ahead', { kind: 'biggest', name: 'AIRBNB', pence: 18000 }],
-      ['pot:groceries', 'ahead', { kind: 'mostly', name: 'Tesco', pence: 30338 }],
-    ])
-  })
-
-  it('leads phone Month with Needs a look, and those pots leave their groups', () => {
-    const onOpenPot = vi.fn()
-    render(month({ onOpenPot }))
-    const cards = within(screen.getByRole('region', { name: 'Needs a look' })).getAllByRole('button')
-    expect(cards.map(card => card.getAttribute('aria-label'))).toEqual([
-      'Treats · Ada: £50.00 over. Mostly Book Nook £150.00. Covered when November closes',
-      'Treats · Ben: £50.00 over. Mostly Game Shop £150.00. Covered when November closes',
-      'Holidays · Joint: £120 ahead. Biggest: AIRBNB £180.00. Runs out ~Sat 21 Nov',
-      'Groceries · Joint: £102 ahead. Mostly Tesco £303.38. Runs out ~Sat 21 Nov',
-    ])
-    expect(screen.getByRole('heading', { level: 3, name: 'Needs a look 4' })).toBeInTheDocument()
-    expect([...window.document.querySelectorAll('.pots-card-title')].map(heading => heading.textContent)).toEqual(['Accounts'])
-    fireEvent.click(cards[3]!)
-    expect(onOpenPot).toHaveBeenCalledWith('groceries')
-  })
-
-  it('puts a strip of cards above the desktop table, which keeps every pot', () => {
-    desktop()
+  it('has no Needs a look, stage chip or pots table on Spending’s page (sections plan PR 9)', () => {
     render(month())
-    const strip = screen.getByRole('region', { name: 'Needs a look' })
-    expect(within(strip).getAllByRole('button')).toHaveLength(4)
-    expect(within(strip).getByRole('button', { name: /^Groceries · Joint/ })).toHaveTextContent('Groceries · Joint£102 aheadMostly Tesco £303.38Runs out ~Sat 21 Nov')
-    const table = screen.getByRole('table')
-    expect(within(table).getByRole('button', { name: /^Groceries:/ }).closest('tr')).toHaveTextContent('£102 ahead · runs out ~Sat 21 Nov')
-    expect(within(table).getAllByRole('button', { name: /^Treats · (Ada|Ben):/ })).toHaveLength(2)
-  })
-
-  it('has no Needs a look when every pot is on track', () => {
-    render(<MonthPage document={household()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} payday={null} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>)
     expect(screen.queryByRole('region', { name: 'Needs a look' })).toBeNull()
+    expect(screen.queryByRole('table', { name: /^Pots in/ })).toBeNull()
+    expect(screen.queryByText(/^In progress · /)).toBeNull()
+    expect(screen.queryByText(/more pots? with nothing spent/)).toBeNull()
   })
 
   it('has no "so far" chips on Spending: Sort and Spending › Amex leave pace to the pots (sections plan §1.3)', () => {

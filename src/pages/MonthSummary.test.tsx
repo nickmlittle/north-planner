@@ -90,17 +90,15 @@ it('opens Month with the closed month’s summary when Home’s link sends it th
   window.history.replaceState(null, '')
 })
 
-it('keeps the summary on the closed month as one line that opens, and Needs a look goes once the cover is ticked', () => {
+it('keeps the summary on the closed month as one line that opens, and the cover reads moved once ticked', () => {
   render(<LiveMonth initial={closed()} today="2026-11-04"/>)
   const line = screen.getByRole('button', { name: /How did October go\?/ })
   expect(line).toHaveTextContent('Eating out £35.00 over. Groceries £8.20 left. Car £45.00 left.')
-  expect(screen.getByRole('region', { name: 'Needs a look' })).toHaveTextContent('Eating out')
   fireEvent.click(line)
   expect(screen.getByRole('region', { name: 'How did October go?' })).toHaveTextContent('Eating out £35.00 from Joint · not moved yet')
   expect(within(screen.getByRole('region', { name: 'How did October go?' })).queryByRole('button', { name: 'Seen it' })).not.toBeInTheDocument()
-  // Tick the cover step: it leaves Needs a look and reads "moved" in the summary.
+  // Tick the cover step: it reads "moved" in the summary.
   fireEvent.click(screen.getByRole('button', { name: /October closed/ }))
   fireEvent.click(screen.getByRole('button', { name: /Move from Joint into Eating out.* done/ }))
-  expect(screen.queryByRole('region', { name: 'Needs a look' })).not.toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'How did October go?' })).toHaveTextContent('Eating out £35.00 from Joint · moved')
 })

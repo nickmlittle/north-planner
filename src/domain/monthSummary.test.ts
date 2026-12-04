@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { monthSpending, needsALook } from './cardSpending'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import { closeMonth, markAllIn, setCover, setCoverTick } from './monthStages'
 import { monthSummary } from './monthSummary'
@@ -93,19 +92,5 @@ describe('a stored summarySeenAt (Home no longer reads it, audit 9)', () => {
     const document = closed()
     document.card!.months['2026-10'] = { ...document.card!.months['2026-10'], summarySeenAt: now.toISOString() }
     expect(decodeBudgetDocument(JSON.parse(JSON.stringify(document)))?.card?.months['2026-10']?.summarySeenAt).toBe(now.toISOString())
-  })
-})
-
-describe('Needs a look after close', () => {
-  const look = (document: BudgetDocument) => needsALook(document, monthSpending(document, '2026-10', '2026-11-04')).map(row => row.row.key)
-  it('drops an overspend once its cover is ticked, or taken from next month', () => {
-    const document = closed()
-    expect(look(document)).toContain('pot:eating')
-    expect(look(setCoverTick(document, '2026-10', 'eating', 3500, now))).not.toContain('pot:eating')
-    expect(look(setCover(document, '2026-10', { potId: 'eating', amountPence: 3500, source: { kind: 'next-month' } }))).not.toContain('pot:eating')
-  })
-  it('keeps it when the tick is for another amount, and before the month closes', () => {
-    expect(look(setCoverTick(closed(), '2026-10', 'eating', 3000, now))).toContain('pot:eating')
-    expect(look(household())).toContain('pot:eating')
   })
 })

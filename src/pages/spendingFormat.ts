@@ -6,8 +6,7 @@ import { formatGBP } from '../formatting/money'
 import { dayDate, shortDate } from './cardLabels'
 import type { StatementSummary } from '../domain/cardStatements'
 import { formatMonth } from '../formatting/month'
-import type { MonthSpending } from '../domain/cardSpending'
-import type { ClosePlan, MonthStatus } from '../domain/monthStages'
+import type { ClosePlan } from '../domain/monthStages'
 import type { BillSum } from '../domain/billSum'
 import type { GoThroughScope } from '../domain/goThrough'
 
@@ -85,15 +84,6 @@ export function statementStatus(summary: StatementSummary): { text: string; tone
   if (!summary.complete) return { text: 'Needs the final export', tone: 'todo' }
   if (summary.done) return { text: `${summary.done} of ${summary.steps} done`, tone: 'ready' }
   return { text: `Ready to settle · due ${dayDate(summary.dueDate)}`, tone: 'ready' }
-}
-
-/** "In progress · 18 days left", "Closing", "To settle", "Settled". */
-export function stageLabel(stage: MonthStatus, figures: MonthSpending): string {
-  if (stage.stage === 'in-progress') return `In progress · ${figures.daysLeft} ${figures.daysLeft === 1 ? 'day' : 'days'} left`
-  if (stage.stage === 'closing') return 'Closing'
-  if (stage.stage === 'to-settle') return `To settle${stage.closedAt ? ` · closed ${dayOf(stage.closedAt)}` : ''}`
-  if (stage.stage === 'settled') return 'Settled'
-  return stage.stage === 'funded' ? 'Funded' : stage.stage === 'funding' ? `Funding · ${stage.funding.done} of ${stage.funding.total}` : 'Not started'
 }
 
 /** Why Close <Month> can't be pressed yet, for the button's title and the line beside it; null when it can. */

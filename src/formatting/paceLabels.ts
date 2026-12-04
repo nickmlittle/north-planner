@@ -1,4 +1,4 @@
-import type { DestinationSpending, LookReason, MonthSpending, PlacedPace } from '../domain/cardSpending'
+import type { DestinationSpending, MonthSpending, PlacedPace } from '../domain/cardSpending'
 import { dayDate } from './date'
 import { formatGBP, formatGBPWhole } from './money'
 import { formatMonth } from './month'
@@ -34,13 +34,6 @@ export function paceDetail(row: Pick<DestinationSpending, 'status' | 'runsOut'>,
   if (row.status === 'ahead' && row.runsOut) return runsOutText(row.runsOut)
   return ''
 }
-
-/** "£102 ahead · runs out ~Sat 21 Nov", "£203.82 over · covered when November closes", "On track". */
-export const paceStatus = (row: Pick<DestinationSpending, 'status' | 'leftPence' | 'aheadPence' | 'runsOut'>, figures: Pick<MonthSpending, 'month' | 'when'>) =>
-  [paceHeadline(row), paceDetail(row, figures)].filter(Boolean).join(' · ')
-
-/** Why a pot needs a look: "Mostly Tesco £303.38", or "Biggest: AIRBNB £380.00". */
-export const reasonText = (reason: LookReason) => reason.kind === 'mostly' ? `Mostly ${reason.name} ${pounds(reason.pence)}` : `Biggest: ${reason.name} ${pounds(reason.pence)}`
 
 /** Sentence case for the start of a line: "Runs out ~Sat 21 Nov". */
 export const capitalise = (text: string) => text ? `${text[0]!.toUpperCase()}${text.slice(1)}` : text

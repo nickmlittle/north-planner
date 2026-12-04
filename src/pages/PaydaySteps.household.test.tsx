@@ -24,7 +24,7 @@ function household() {
 function Harness({ initial, month, onSave }: { initial: BudgetDocument; month: string; onSave?: (document: BudgetDocument) => void }) {
   const [document, setDocument] = useState(initial)
   useEffect(() => onSave?.(document), [document, onSave])
-  return <MonthlyBudget document={document} setDocument={setDocument} view="month" month={month}/>
+  return <MonthlyBudget document={document} setDocument={setDocument} view="month" only="payday" month={month}/>
 }
 const steps = () => screen.getByRole('region', { name: 'Steps by person' })
 const rows = (region: HTMLElement) => within(region).getAllByRole('listitem').map(row => row.textContent)

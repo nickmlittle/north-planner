@@ -22,7 +22,7 @@ function tickMonth(month: string, start: (document: BudgetDocument) => BudgetDoc
   function Harness() {
     const [document, setDocument] = useState(() => start(fixture()))
     saved = document
-    return <MonthlyBudget document={document} setDocument={setDocument} view="month" month={month}/>
+    return <MonthlyBudget document={document} setDocument={setDocument} view="month" only="payday" month={month}/>
   }
   render(<Harness/>)
   tickEverything()

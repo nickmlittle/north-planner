@@ -70,7 +70,7 @@ function MonthHarness({ initial, onChange }: { initial: BudgetDocument; onChange
 it('Check balances has a row for a buffer that is an account’s main balance, and saves it as that account’s check (P9)', () => {
   let saved: BudgetDocument | undefined
   render(<MonthHarness initial={seed()} onChange={next => { saved = next }}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'More Month options' }))
+  fireEvent.click(screen.getByRole('button', { name: 'More Spending options' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Check balances' }))
   const dialog = screen.getByRole('dialog', { name: 'Check balances' })
   const row = within(dialog).getByLabelText(/main balance/)

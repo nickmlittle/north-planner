@@ -23,7 +23,7 @@ async function completeSetup() {
 }
 // A lazy page's first load can take a moment in jsdom.
 const planHeading = () => screen.findByRole('heading', { level: 1, name: /^Plan, / }, { timeout: 5000 })
-const spendingHeading = () => screen.findByRole('heading', { level: 1, name: /^Spending, / }, { timeout: 5000 })
+const spendingHeading = () => screen.findByRole('heading', { level: 1, name: /^Spending · / }, { timeout: 5000 })
 const paydayHeading = () => screen.findByRole('heading', { level: 1, name: /^Payday, / }, { timeout: 5000 })
 
 function expectNoBudgetNavigation() {
@@ -322,7 +322,7 @@ it('follows old Household, Rules and This month links to Settings and Spending t
   await waitFor(() => expect(window.location.search).toBe('?view=settings&section=rules'))
   window.history.replaceState(null, '', '/?view=spending&spendingView=month&month=2026-10')
   fireEvent(window, new PopStateEvent('popstate'))
-  expect(await spendingHeading()).toHaveTextContent('Spending, October 2026')
+  expect(await spendingHeading()).toHaveTextContent('Spending · October')
   await waitFor(() => expect(window.location.search).toBe('?view=spending&month=2026-10'))
   expect(document.title).toBe('Spending · October 2026 · North')
   window.history.replaceState(null, '', '/?view=budget&budgetView=plan')
