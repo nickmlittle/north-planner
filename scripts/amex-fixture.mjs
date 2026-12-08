@@ -1,5 +1,5 @@
 /* global Buffer, URL, console */
-// Writes a synthetic Amex Excel export with the real layout and quirks (card-tracker-build-plan §4):
+// Writes a synthetic Amex Excel export with the real layout and quirks (docs/card-tracker-rules.md, "Bringing in the Excel export"):
 // both sheets, the 6-row header with the period in B1, text dates, float amounts, a newline inside
 // Extended Details, a payment, a refund, a row dated the day before the period, two card endings and
 // a summary that matches. Also writes a variant whose summary doesn't match.

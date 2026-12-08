@@ -23,7 +23,7 @@ import { formatGBP } from '../formatting/money'
 import { formatMonth } from '../formatting/month'
 
 /**
- * The sections' model (docs/sections-build-plan.md §2): pots, the Amex's bills in play, payday's one live month, the plan's
+ * The sections' model: pots, the Amex's bills in play, payday's one live month, the plan's
  * answer and the targets that name a step. Pure, it stores nothing, and `householdState` carries it so every section reads
  * the same answer Home gives (K1).
  */

@@ -20,7 +20,7 @@ import { setAsideCheck } from './setAsideCheck'
 import { paydaySteps } from './transferTicks'
 
 /**
- * Home's model (docs/home-build-plan.md §2–§3), on Ada and Ben's baseline with example figures. `quiet()` is §3's first
+ * Home's model (docs/product-design-spec.md, Home), on Ada and Ben's baseline with example figures. `quiet()` is §3's first
  * example: Tue 8 Dec, December funded, October and November closed, November's bill all in the Amex pot.
  */
 

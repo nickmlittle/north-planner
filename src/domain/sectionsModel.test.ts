@@ -18,7 +18,7 @@ import { budgetTransfers, itemPeopleAmounts } from './budgetTransfers'
 import { resolveBudget } from './monthlyBudget'
 import { planExample } from '../test/planExample'
 
-/** The sections' model (docs/sections-build-plan.md §2), on Ada and Ben's baseline with example figures. */
+/** The sections' model, on Ada and Ben's baseline with example figures. */
 
 const base = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const tickMonth = (doc: BudgetDocument, month: string, iso: string, keep: (step: { personId: string }) => boolean = () => true): BudgetDocument => {

@@ -78,7 +78,7 @@ describe('on-screen vocabulary', () => {
     expect(hits).toEqual([])
   })
 
-  // Waiting (audit 6, waiting-build-plan §3): on its own it means the new state, and nothing else. Close's old "Waiting"
+  // Waiting: on its own it means the new state, and nothing else. Close's old "Waiting"
   // section went (sections plan PR 12: "1 waiting · £36.00 · counts in November once it's sorted"); the older uses keep a
   // longer phrase ("Waiting to move").
   it('keeps a bare “Waiting” title or label for the Waiting state', () => {

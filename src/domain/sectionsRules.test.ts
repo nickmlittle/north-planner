@@ -12,7 +12,7 @@ import { potSum, recentMonths } from './potSum'
 import { answerRenewal, billsBeforePayday, monthBills, nextPayLands, planDates } from './recurringBills'
 import { paydaySteps } from './transferTicks'
 
-/** The rules North got wrong that survive the redesign (docs/sections-build-plan.md §2.7), on Ada and Ben's baseline. */
+/** The rules North got wrong that survive the redesign, on Ada and Ben's baseline. */
 
 const base = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 
