@@ -46,9 +46,6 @@ export type BroughtIn = {
   bill: BillSum | null
 }
 
-/** The import records that exist, newest last, by `at`. */
-export const importRecords = (document: Pick<BudgetDocument, 'card'>) => cardTracker(document).imports
-
 /** The document as it was before an import: without the rows it added. */
 export function withoutImport<T extends Pick<BudgetDocument, 'card'>>(document: T, at: string): T {
   const tracker = cardTracker(document)

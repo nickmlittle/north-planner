@@ -20,7 +20,7 @@ export const POT_KIND_HINTS: Record<PotKind, string> = {
 const SAVINGS_ACCOUNTS = new Set(['savings-account', 'cash-isa', 'stocks-shares-isa', 'pension'])
 
 /** A savings pot, or any pot in a savings account. */
-export function isSavingsPot(document: Pick<BudgetDocument, 'budget'>, potId: string): boolean {
+function isSavingsPot(document: Pick<BudgetDocument, 'budget'>, potId: string): boolean {
   const pot = document.budget.pots.find(row => row.id === potId)
   const account = pot && document.budget.accounts.find(row => row.id === pot.accountId)
   return pot?.kind === 'savings' || !!account?.accountTypeId && SAVINGS_ACCOUNTS.has(account.accountTypeId)

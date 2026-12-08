@@ -6,7 +6,7 @@ import { toMove } from './setAside'
 import { heldOut } from './expectingBack'
 import { setAsideCheck } from './setAsideCheck'
 import { potBalance } from './potBalances'
-import { addDays, bufferOf, cardTracker, closeDateFor, daysBetween, destinationKey, isWaiting, lastDayOf, localDate, monthOf, sameDestination, shiftMonth, statementKey, type CardTracker, type CoverSource, type MonthCover, type MonthRecord } from './cardTracker'
+import { addDays, bufferOf, cardTracker, closeDateFor, daysBetween, destinationKey, isWaiting, lastDayOf, localDate, monthOf, shiftMonth, statementKey, type CardTracker, type CoverSource, type MonthCover, type MonthRecord } from './cardTracker'
 import { moneyArrives } from './workingDays'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { orderTransferAccounts, paydayPlans } from './personTransfers'
@@ -224,12 +224,6 @@ export function keepBuiltUp<T extends Pick<BudgetDocument, 'card'>>(document: T,
   return { ...document, card: { ...tracker, pots: { ...tracker.pots, [potId]: { ...tracker.pots[potId], keptBuildUpPence: builtUpPence } } } }
 }
 
-/** Where a cover comes from, for its step: an account's main balance, or another pot. */
-export const coverFromAccount = (source: CoverSource): source is Extract<BudgetDestination, { kind: 'account' }> => source.kind === 'account'
-export const isNextMonth = (source: CoverSource): source is { kind: 'next-month' } => source.kind === 'next-month'
-export const sameSource = (a: CoverSource, b: CoverSource) => a.kind === 'next-month' ? b.kind === 'next-month' : b.kind !== 'next-month' && sameDestination(a, b)
-export const previousMonth = (month: string) => shiftMonth(month, -1)
-
 // ——— Home: one card per month that isn't finished (§7.1) ———
 
 export type HomeTask = { key: string; done: boolean; kind: 'sorted' | 'close' | 'settle' | 'bring-in' | 'final-export' | 'transfers' | 'closes-soon' | 'move' | 'gap'; statementKey?: string; amountPence?: number; count?: number; cardId?: string; dueDate?: string; month: string }
@@ -310,4 +304,4 @@ export function homeMonths(document: Pick<BudgetDocument, 'budget' | 'card' | 'h
 /** Home asks for a bring-in once the last one is this many days old. */
 export const BRING_IN_AFTER_DAYS = 3
 /** A payday step ticked this many days before the earliest payday is early pay ("January's money has arrived early"). */
-export const EARLY_PAY_DAYS = 3
+const EARLY_PAY_DAYS = 3

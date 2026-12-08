@@ -38,7 +38,7 @@ export type PlanChanges = {
 const fundingKey = (item: BudgetItem) => JSON.stringify([item.funding, item.singleFunderId ?? null, Object.entries(item.customShares ?? {}).sort(), [...item.contributions ?? []].sort((a, b) => a.personId.localeCompare(b.personId)).map(row => [row.personId, row.amountPence])])
 
 /** What differs between two versions of an item: its monthly amount, where it goes, and who funds it. */
-export function itemChanges(before: BudgetItem, after: BudgetItem): ItemChangeField[] {
+function itemChanges(before: BudgetItem, after: BudgetItem): ItemChangeField[] {
   return [
     ...before.amountPence !== after.amountPence || before.entryAmountPence !== after.entryAmountPence || before.frequency !== after.frequency ? ['amount' as const] : [],
     ...!sameDestination(before.destination, after.destination) ? ['destination' as const] : [],

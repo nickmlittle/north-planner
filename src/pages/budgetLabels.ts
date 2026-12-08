@@ -35,7 +35,7 @@ export function accountLabel(account: BudgetAccount, adults: Adult[]): string {
   return `${accountOwnerLabel(account, adults)} · ${accountDetailsLabel(account)}`
 }
 
-export function accountDetailsLabel(account: BudgetAccount): string {
+function accountDetailsLabel(account: BudgetAccount): string {
   const type = accountTypeLabel(account.accountTypeId)
   const nickname = type && account.name.trim().toLocaleLowerCase() === type.toLocaleLowerCase() ? '' : account.name
   return [account.provider?.trim() || 'Needs bank / provider', type, nickname].filter(Boolean).join(' · ')

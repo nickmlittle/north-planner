@@ -11,7 +11,7 @@
 .pot-lead-status.is-ahead{color:var(--warning)}
 .pot-lead-answer{color:var(--text);font-size:var(--text-xl);font-weight:var(--weight-bold);line-height:1.3;font-variant-numeric:tabular-nums}
 .pot-lead .carry-over-sums{margin-top:var(--space-2)}
-.pot-balance-line{margin:0;font-size:var(--text-md);font-variant-numeric:tabular-nums}
+
 /* In the pot (D2): the sum comes first, then the line that says if it's checked; Not explained is toned (P1). */
 .pot-sum{margin-bottom:var(--space-2)!important}
 .carry-over-sums>.is-different dt,.carry-over-sums>.is-different dd{color:var(--warning);font-weight:var(--weight-bold)}

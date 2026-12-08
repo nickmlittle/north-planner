@@ -19,7 +19,7 @@ import { formatMonth } from '../formatting/month'
 export type Upcoming = { key: string; date: string; title: string; meta?: string; target?: HomeTarget }
 
 /** How far ahead Coming up looks. */
-export const COMING_UP_DAYS = 45
+const COMING_UP_DAYS = 45
 
 const pounds = (pence: number) => formatGBP(pence / 100)
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!

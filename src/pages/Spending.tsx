@@ -2,13 +2,12 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { FileSpreadsheet } from 'lucide-react'
 import { EmptyState, PageHeader, useMobilePresentation, useToast } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { cardTracker, localDate, type CardTransaction } from '../domain/cardTracker'
+import { cardTracker, localDate } from '../domain/cardTracker'
 import { clearWaiting, transactionsToSort } from '../domain/cardSorting'
 /** Spending › Amex (`transactions`: the record and its ledger), Paid bills and a bill's page (`statements`), and the Sort flow (`sort`). */
 export type SpendingTab = 'sort' | 'transactions' | 'statements'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { BringInSheet } from './BringInSheet'
-import { destinationNamer } from './cardLabels'
 import { ManualEntrySheet } from './ManualEntrySheet'
 import { SortSheet } from './SortSheet'
 import { SplitEditor } from './SplitEditor'
@@ -18,11 +17,9 @@ import type { Tipped } from './sortPace'
 import { TransactionsTable } from './TransactionsTable'
 import { ledgerMovedOf } from './transactionFilters'
 import { ExpectingBackList } from './ExpectingBack'
-import { signedPounds, transactionLink, transactionMeta } from './spendingFormat'
 import './Spending.css'
-import { undoMove, type MoveState } from '../domain/setAside'
+import { undoMove } from '../domain/setAside'
 import { MoveToPotSheet } from './MoveToPotSheet'
-import { isHeld } from '../domain/expectingBack'
 import { useShortcut } from '../state/shortcuts'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
 import { GoThroughSheet } from './GoThroughSheet'
@@ -32,7 +29,6 @@ import { sortHeadline } from './sortHeadline'
 
 /** Home's `northStep` names a Sort section: placed, sort (To sort), questions, move. */
 const stepSection = (step: unknown): SortSection | undefined => step === 'placed' ? 'placed' : step === 'sort' ? 'to-sort' : step === 'questions' ? 'questions' : step === 'move' ? 'move' : undefined
-
 
 type Props = {
   document: BudgetDocument
@@ -56,28 +52,6 @@ type Props = {
   onDone?: () => void
   /** Today, for pace; tests pass a fixed one. */
   today?: string
-}
-
-
-
-/** One transaction: what, when, whose card, how much, and where it went. A button when it can be sorted. */
-export function TransactionRow({ document, transaction, where, tag, moved, action, onSelect }: { document: BudgetDocument; transaction: CardTransaction; where?: string; tag?: string; moved?: MoveState; action?: string; onSelect?: () => void }) {
-  // Read as one phrase: "TESCO, £62.40, Tue 10 Nov · Ada ··41001, Groceries · Monzo Joint, rule".
-  const link = transactionLink(document, transaction)
-  const movedTag = moved === 'moved' ? 'Moved' : moved === 'changed' ? 'Changed since moved' : moved === 'part-moved' ? 'Part moved' : ''
-  const label = [transaction.description, signedPounds(transaction.amountPence), `${transactionMeta(document, transaction)}${transaction.kind === 'refund' ? ' · refund' : ''}`, link, where, tag?.toLowerCase(), movedTag.toLowerCase(), action].filter(Boolean).join(', ')
-  const body = <>
-    <span className="spending-row-main"><span className="spending-row-title">{transaction.description}</span><span className="spending-row-amount">{signedPounds(transaction.amountPence)}</span></span>
-    <span className="spending-row-meta"><span>{transactionMeta(document, transaction)}{transaction.kind === 'refund' ? ' · refund' : ''}</span>
-      {link && <span className="spending-row-link">{link}</span>}
-      {(where || action) && <span className="spending-row-where">{where}{tag && <span className="spending-tag">{tag}</span>}{movedTag && <span className={`spending-tag is-${moved}`}>{movedTag}</span>}{action && <span className="spending-row-action">{action}</span>}</span>}</span>
-  </>
-  const className = `spending-row${transaction.amountPence < 0 ? ' is-credit' : ''}`
-  const row = onSelect ? <button type="button" className={className} data-transaction={transaction.id} aria-label={label} onClick={onSelect}>{body}</button> : <div className={className}>{body}</div>
-  const lines = transaction.sort && transaction.sort.lines.length > 1 ? transaction.sort.lines : null
-  if (!lines) return row
-  const name = destinationNamer(document)
-  return <>{row}<ul className="spending-row-lines" aria-label={`${transaction.description} split`}>{lines.map((line, index) => <li key={index}><span>{name(line.destination)}{line.item ? ` · ${line.item}` : ''}{line.note ? ` · ${line.note}` : ''}{transaction.kind === 'purchase' && isHeld(line) && <span className="split-held"> · expecting back</span>}</span><span>{signedPounds(line.amountPence)}</span></li>)}</ul></>
 }
 
 /**

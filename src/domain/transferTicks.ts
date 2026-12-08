@@ -24,7 +24,7 @@ export type TransferTicks = Record<string, Record<string, StepTick>>
  */
 export const fundStepKey = (personId: string, accountId: string) => `${personId}:fund:${accountId}`
 export const moveStepKey = (personId: string, potId: string) => `${personId}:move:${potId}`
-export const householdMoveKey = (potId: string) => moveStepKey(HOUSEHOLD, potId)
+const householdMoveKey = (potId: string) => moveStepKey(HOUSEHOLD, potId)
 
 export type StepState = 'todo' | 'done' | 'changed'
 export type StepStatus = { state: StepState; tickedPence?: number; differencePence: number }
@@ -88,7 +88,7 @@ export function planSteps(plan: PersonTransferPlan): PaydayStep[] {
 }
 
 /** The household's joint pot moves (D6), in order. */
-export function householdSteps(rows: readonly HouseholdRow[]): PaydayStep[] {
+function householdSteps(rows: readonly HouseholdRow[]): PaydayStep[] {
   return rows.flatMap(row => row.moves.map(move => ({ key: householdMoveKey(move.potId), kind: 'move' as const, accountId: row.accountId, potId: move.potId, amountPence: move.amountPence })))
 }
 
@@ -98,7 +98,7 @@ export function householdSteps(rows: readonly HouseholdRow[]): PaydayStep[] {
  * someone else's money, for their transfer into that account (after netting, so a transfer netted away is nothing to
  * wait for). Transfers wait for nothing. Keys, in plan order.
  */
-export function stepWaitsFor(plans: PersonTransferPlans, step: PaydayStep & { personId: string }): string[] {
+function stepWaitsFor(plans: PersonTransferPlans, step: PaydayStep & { personId: string }): string[] {
   if (step.kind !== 'move') return []
   const from = step.personId === HOUSEHOLD ? null
     : new Set(plans.people.find(plan => plan.personId === step.personId)?.rows.find(row => row.accountId === step.accountId)?.potMoves.find(move => move.potId === step.potId)?.fromOthers.map(row => row.personId) ?? [])

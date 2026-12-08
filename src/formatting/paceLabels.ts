@@ -17,19 +17,19 @@ export const aheadText = (pence: number) => `${formatGBPWhole(Math.round(pence /
 /** "£203.82 over": to the penny, because it's money already spent. */
 export const overText = (pence: number) => `${pounds(pence)} over`
 /** "runs out ~Sat 21 Nov". */
-export const runsOutText = (date: string) => `runs out ~${dayDate(date)}`
+const runsOutText = (date: string) => `runs out ~${dayDate(date)}`
 /** "covered when November closes": a current month's overspend is covered at Close (§6.10). */
-export const coveredText = (month: string) => `covered when ${monthName(month)} closes`
+const coveredText = (month: string) => `covered when ${monthName(month)} closes`
 
 /** The headline for a pot over or ahead of pace: "£203.82 over", "£102 ahead"; else "On track". */
-export function paceHeadline(row: Pick<DestinationSpending, 'status' | 'leftPence' | 'aheadPence'>): string {
+function paceHeadline(row: Pick<DestinationSpending, 'status' | 'leftPence' | 'aheadPence'>): string {
   if (row.status === 'over') return overText(-row.leftPence)
   if (row.status === 'ahead') return aheadText(row.aheadPence ?? 0)
   return 'On track'
 }
 
 /** What follows the headline: "runs out ~Sat 21 Nov", or "covered when November closes" this month. */
-export function paceDetail(row: Pick<DestinationSpending, 'status' | 'runsOut'>, figures: Pick<MonthSpending, 'month' | 'when'>): string {
+function paceDetail(row: Pick<DestinationSpending, 'status' | 'runsOut'>, figures: Pick<MonthSpending, 'month' | 'when'>): string {
   if (row.status === 'over') return figures.when === 'current' ? coveredText(figures.month) : ''
   if (row.status === 'ahead' && row.runsOut) return runsOutText(row.runsOut)
   return ''

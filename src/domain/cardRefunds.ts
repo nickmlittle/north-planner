@@ -8,7 +8,7 @@ import { isHeld, ordersWithReturns } from './expectingBack'
  * Refunds (D5, §6.4): a refund goes back to the pot of the purchase it refunds, in the month it arrives,
  * and lowers that pot's share of the next statement.
  */
-export const REFUND_LOOKBACK_DAYS = 180
+const REFUND_LOOKBACK_DAYS = 180
 
 /** Pence already refunded against a purchase by other refunds. */
 const refundedPence = (tracker: Pick<CardTracker, 'transactions'>, purchaseId: string, except: string) => tracker.transactions

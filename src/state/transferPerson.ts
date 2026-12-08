@@ -10,7 +10,7 @@ const CHANGE_EVENT = 'north-transfer-person'
  */
 
 /** Whose transfers this device shows: an adult id or 'both'. Null when never chosen. */
-export function readTransferPerson(): string | null {
+function readTransferPerson(): string | null {
   try { return window.localStorage.getItem(TRANSFER_PERSON_KEY) } catch { return null }
 }
 
@@ -20,7 +20,7 @@ export function rememberTransferPerson(value: string) {
 }
 
 /** The effective choice for a household: one adult needs no choice; a removed adult means ask again. */
-export function resolveTransferPerson(stored: string | null, adultIds: readonly string[]): string | 'both' | null {
+function resolveTransferPerson(stored: string | null, adultIds: readonly string[]): string | 'both' | null {
   if (adultIds.length === 1) return adultIds[0]!
   if (stored === 'both' && adultIds.length > 1) return 'both'
   return stored && adultIds.includes(stored) ? stored : null
@@ -46,7 +46,7 @@ const PAYDAY_SENDER_KEY = 'north.paydaySender'
  * Who's sending at a shared desk (sections plan §1.5, K8): asked by Payday on a device with no person, then remembered on
  * this computer until "Not you?". It never sets the device's person (Home stays shared).
  */
-export function readPaydaySender(): string | null {
+function readPaydaySender(): string | null {
   try { return window.localStorage.getItem(PAYDAY_SENDER_KEY) } catch { return null }
 }
 

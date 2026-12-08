@@ -139,11 +139,11 @@ export type HouseholdState = {
 }
 
 /** A dated task joins the status this many days before it's due (S2). */
-export const TASK_DUE_DAYS = 7
+const TASK_DUE_DAYS = 7
 /** Due this soon (or overdue) is urgent: amber, ranked up, and in the badge (D9). */
-export const URGENT_DAYS = 3
+const URGENT_DAYS = 3
 /** "How <Month> went ›" shows this many days after Close (D6). */
-export const WENT_DAYS = 7
+const WENT_DAYS = 7
 
 type Options = {
   /** "Groceries · Monzo Joint": pages name destinations; the domain falls back to the pot's or account's name. */

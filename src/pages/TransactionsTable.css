@@ -28,7 +28,7 @@
 .transactions-merchant{display:block;font-weight:var(--weight-medium)}
 .transactions-link{display:block;color:var(--text-muted);font-size:var(--text-sm)}
 .transactions-line td{padding-block:var(--space-1);color:var(--text-muted);font-size:var(--text-sm)}
-.transactions-tags{display:inline-flex;flex-wrap:wrap;gap:var(--space-1)}
+
 .transactions-table tbody:last-child tr:last-child>*{border-bottom:0}
 .transactions-payments{border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
 .transactions-payments summary{display:flex;justify-content:space-between;gap:var(--space-3);min-height:44px;align-items:center;padding:0 var(--space-4);font-weight:var(--weight-medium);cursor:pointer}

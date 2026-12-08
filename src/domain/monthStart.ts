@@ -19,14 +19,14 @@ import { householdProgress, personProgress } from './transferTicks'
  */
 
 /** The card shows from this many days before the month before ends (or the first payday, if that's earlier). */
-export const MONTH_START_LEAD_DAYS = 3
+const MONTH_START_LEAD_DAYS = 3
 /** …until the month's 7th, at the latest. */
-export const MONTH_START_LAST_DAY = 7
+const MONTH_START_LAST_DAY = 7
 
 export type MonthStartWindow = { month: string; from: string; until: string }
 
 /** The month-start window for `month`: from 3 days before the month before ends, or its first payday if earlier, to its 7th. */
-export function windowFor(document: Pick<BudgetDocument, 'budget' | 'household'>, month: string): MonthStartWindow {
+function windowFor(document: Pick<BudgetDocument, 'budget' | 'household'>, month: string): MonthStartWindow {
   const lead = addDays(lastDayOf(shiftMonth(month, -1)), -MONTH_START_LEAD_DAYS)
   const payday = moneyArrivesDates(document, month)[0]
   return { month, from: payday && payday < lead ? payday : lead, until: `${month}-${String(MONTH_START_LAST_DAY).padStart(2, '0')}` }

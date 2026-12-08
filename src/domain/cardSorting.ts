@@ -27,7 +27,7 @@ export function splitByPercent(amountPence: number, percents: readonly number[])
 }
 
 /** The lines a rule gives a transaction: one line, or its split by percent. */
-export function ruleLines(rule: SortRule, amountPence: number): SplitLine[] {
+function ruleLines(rule: SortRule, amountPence: number): SplitLine[] {
   if (rule.split?.length) {
     const shares = splitByPercent(amountPence, rule.split.map(part => part.percent))
     const lines = rule.split.map((part, index) => ({ amountPence: shares[index]!, destination: part.destination })).filter(line => line.amountPence !== 0)
@@ -38,11 +38,6 @@ export function ruleLines(rule: SortRule, amountPence: number): SplitLine[] {
 
 export function ruleSort(rule: SortRule, amountPence: number, at: string): TransactionSort {
   return { lines: ruleLines(rule, amountPence), by: 'rule', ruleId: rule.id, at }
-}
-
-/** A simple sort: the whole transaction to one pot or account. */
-export function singleSort(destination: BudgetDestination, amountPence: number, at: string): TransactionSort {
-  return { lines: [{ amountPence, destination }], by: 'person', at }
 }
 
 /**
@@ -288,7 +283,7 @@ export function rulesFor(tracker: Pick<CardTracker, 'rules'>, destination: Budge
 }
 
 /** How many hand sorts of one merchant into a pot earn a "Make rule" (decision L7). */
-export const SUGGEST_AFTER = 2
+const SUGGEST_AFTER = 2
 
 export type RuleSuggestion = {
   /** The rule it would make: `defaultRuleText` of the merchant ("TESCO"). */

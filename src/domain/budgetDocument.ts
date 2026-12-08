@@ -2,7 +2,7 @@ import { validTransferTicks, type TransferTicks } from './transferTicks'
 import { validCardTracker, type CardTracker } from './cardTracker'
 import { validBillsState, type BillsState } from './recurringBills'
 import { validScenarios, type Scenario } from './scenarios'
-import { defaultMonthlyBudget, validDestination, validMonthlyBudget, type BudgetDestination, type BudgetItem, type BudgetSnapshot, type IncomePolicyValue, type MonthlyBudget } from './monthlyBudget'
+import { defaultMonthlyBudget, validDestination, validMonthlyBudget, type BudgetItem, type BudgetSnapshot, type IncomePolicyValue, type MonthlyBudget } from './monthlyBudget'
 
 export interface BudgetPerson { id: string; name: string }
 export interface BudgetDocument {
@@ -214,8 +214,3 @@ function allItems(budget: MonthlyBudget) {
   return [...(budget.importedBaseline ?? []), ...Object.values(budget.snapshots).flatMap(snapshot => snapshot.items)]
 }
 
-export function validateAndMapDestination(destination: BudgetDestination, budget: MonthlyBudget) {
-  if (destination.kind === 'account') return budget.accounts.find(account => account.id === destination.accountId)
-  const pot = budget.pots.find(row => row.id === destination.potId)
-  return pot ? budget.accounts.find(account => account.id === pot.accountId) : undefined
-}
