@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { BudgetDocument } from './budgetDocument'
+import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
+import { resolveBudget, type BudgetItem } from './monthlyBudget'
+import { planChanges } from './planChanges'
 import { planFit } from './sectionsModel'
-import { fitEdit, fitOptions, flexiblePots, goalEdit, goalSeek, simulateCuts, splitByShare } from './tryIt'
+import { applyPlanEdit, fitEdit, fitOptions, flexiblePots, goalEdit, goalSeek, simulateCuts, splitByShare, undoPlanEdit } from './tryIt'
 import { januaryOver, tryItExample } from '../test/tryItExample'
 
 const doc = tryItExample()
@@ -103,4 +105,49 @@ it('splits by share, to the penny', () => {
   expect(splitByShare(5900, [40000, 19000])).toEqual([4000, 1900])
   expect(splitByShare(101, [1, 1, 1])).toEqual([34, 34, 33])
   expect(splitByShare(100, [0, 0])).toEqual([0, 0])
+})
+
+describe('apply and undo', () => {
+  const wedding = () => simulateCuts(doc, [{ potId: 'going-out', pence: 10000 }, { potId: 'ada-treats', pence: 5000 }], 6, '2027-02', { newPot: { name: 'Wedding', accountId: 'joint' } })
+
+  it('writes the cuts and the pot for the months asked, then gives the old plan back', () => {
+    const next = applyPlanEdit(doc, wedding().edit)
+    expect(spares(next, '2027-02')).toEqual([911, 689])
+    expect(resolveBudget(next.budget, '2027-08').items).toEqual(doc.budget.snapshots['2026-12']!.items)
+    expect(next.budget.pots.map(pot => pot.name)).toContain('Wedding')
+    expect(decodeBudgetDocument(next)).not.toBeNull()
+  })
+
+  it('cuts a month already saved inside the range too', () => {
+    const saved = { ...doc, budget: { ...doc.budget, snapshots: { ...doc.budget.snapshots, '2027-03': { items: doc.budget.snapshots['2026-12']!.items } } } }
+    const next = applyPlanEdit(saved, wedding().edit)
+    const goingOut = (month: string) => resolveBudget(next.budget, month).items.find(item => item.id === 'going-out')!.amountPence
+    expect([goingOut('2027-03'), goingOut('2027-08')]).toEqual([30000, 40000])
+  })
+
+  it('leaves a yearly and a fixed-amounts item loadable', () => {
+    const yearly: BudgetItem = { id: 'trips', name: 'Trips', categoryId: 'home', entryAmountPence: 480000, amountPence: 40000, frequency: 'annually', funding: 'equal', destination: { kind: 'pot', potId: 'holidays' } }
+    const fixed: BudgetItem = { id: 'rail', name: 'Rail', categoryId: 'home', entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly', funding: 'fixed', contributions: [{ personId: 'ben', amountPence: 3333 }, { personId: 'ada', amountPence: 6667 }], destination: { kind: 'pot', potId: 'holidays' } }
+    const items = [...doc.budget.snapshots['2026-12']!.items.filter(item => item.id !== 'holidays'), yearly, fixed]
+    const source = { ...doc, budget: { ...doc.budget, snapshots: { '2026-12': { items } } } }
+    const next = applyPlanEdit(source, simulateCuts(source, [{ potId: 'holidays', pence: 5000 }], 6, '2027-02', { potId: 'car' }).edit)
+    expect(decodeBudgetDocument(next)).not.toBeNull()
+    const planned = resolveBudget(next.budget, '2027-02').items.filter(item => item.id === 'trips' || item.id === 'rail')
+    expect(planned.reduce((sum, item) => sum + item.amountPence, 0)).toBe(45000)
+  })
+
+  it('undoes only the apply, keeping an edit made elsewhere since', () => {
+    const applied = applyPlanEdit(doc, wedding().edit)
+    const renamed = { ...applied, budget: { ...applied.budget, categories: applied.budget.categories.map(category => category.id === 'own' ? { ...category, name: 'Ours' } : category) } }
+    const undone = undoPlanEdit(renamed, doc, applied)
+    expect(undone.budget.snapshots).toEqual(doc.budget.snapshots)
+    expect(undone.budget.pots).toEqual(doc.budget.pots)
+    expect(undone.budget.categories.map(category => category.name)).toEqual(['Home', 'Ours'])
+  })
+
+  it('is an ordinary plan change that payday flags', () => {
+    const goal = { amount: 300000, potId: 'car', by: '2027-08', from: '2027-01', has: 80000, pots: ['going-out', 'ben-treats'] }
+    const changes = planChanges(applyPlanEdit(doc, goalEdit(doc, goal, 'cuts').edit), '2026-12', '2027-01')
+    expect(changes.items.map(change => [change.kind, change.item.name])).toEqual([['added', 'Car deposit top-up'], ['changed', 'Going out'], ['changed', 'Treats']])
+  })
 })

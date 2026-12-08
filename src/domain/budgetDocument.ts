@@ -1,6 +1,7 @@
 import { validTransferTicks, type TransferTicks } from './transferTicks'
 import { validCardTracker, type CardTracker } from './cardTracker'
 import { validBillsState, type BillsState } from './recurringBills'
+import { validScenarios, type Scenario } from './scenarios'
 import { defaultMonthlyBudget, validDestination, validMonthlyBudget, type BudgetDestination, type BudgetItem, type BudgetSnapshot, type IncomePolicyValue, type MonthlyBudget } from './monthlyBudget'
 
 export interface BudgetPerson { id: string; name: string }
@@ -15,6 +16,8 @@ export interface BudgetDocument {
   card?: CardTracker
   /** Recurring bills' renewals answered on Home. Optional like `card`: older documents stay valid. */
   bills?: BillsState
+  /** Try it's saved scenarios. Optional like `bills`; nothing but Try it reads them. */
+  scenarios?: Scenario[]
 }
 
 interface V2Line { id: string; category?: string; categoryId?: string; ownerName?: string; name: string; entryAmountPence: number; frequency: 'monthly' | 'annually'; amountPence: number; potId: string; funding: 'proportional' | 'equal' | 'custom' | 'single'; singleFunderId?: string; customShares?: Record<string, number> }
@@ -54,6 +57,7 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
   if (value.ticks !== undefined && !validTransferTicks(value.ticks)) return null
   if (value.card !== undefined && !validCardTracker(value.card, budget, people)) return null
   if (value.bills !== undefined && !validBillsState(value.bills)) return null
+  if (value.scenarios !== undefined && !validScenarios(value.scenarios)) return null
   // The monthly "Looks right" retired (sections PR 17, C12): a document that stored checks still loads, without them.
   if ('planChecks' in value) {
     const rest = { ...value } as Record<string, unknown>

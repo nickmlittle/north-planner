@@ -86,7 +86,7 @@ function cutItem(item: BudgetItem, pence: number): BudgetItem {
 }
 
 /** The edit written into the plan: ordinary month snapshots, so payday and the change rows pick it up. */
-function applyPlanEdit(document: BudgetDocument, edit: PlanEdit): BudgetDocument {
+export function applyPlanEdit(document: BudgetDocument, edit: PlanEdit): BudgetDocument {
   const { pot, category, item } = edit.add ?? {}
   const budget = {
     ...document.budget,
@@ -101,6 +101,31 @@ function applyPlanEdit(document: BudgetDocument, edit: PlanEdit): BudgetDocument
     return item && !kept.some(row => row.id === item.id) ? [...kept, item] : kept
   }
   return { ...document, budget: changeBudgetThrough(budget, edit.from, edit.until, change) }
+}
+
+/**
+ * Takes one apply back: only the months it wrote are restored, and a pot or category it added goes unless something
+ * else uses it by now. Edits made elsewhere since stay.
+ */
+export function undoPlanEdit(current: BudgetDocument, before: BudgetDocument, applied: BudgetDocument): BudgetDocument {
+  const snapshots = { ...current.budget.snapshots }
+  for (const [month, snapshot] of Object.entries(applied.budget.snapshots)) {
+    const old = before.budget.snapshots[month]
+    if (snapshot === old) continue
+    if (old) snapshots[month] = old
+    else delete snapshots[month]
+  }
+  const items = [...Object.values(snapshots).flatMap(snapshot => snapshot.items), ...current.budget.importedBaseline ?? []]
+  const added = <T extends { id: string }>(rows: T[], was: T[], now: T[]) => rows.filter(row => was.some(old => old.id === row.id) || !now.some(next => next.id === row.id))
+  const pots = added(current.budget.pots, before.budget.pots, applied.budget.pots)
+  const categories = added(current.budget.categories, before.budget.categories, applied.budget.categories)
+  const usedPots = new Set(items.flatMap(item => item.destination.kind === 'pot' ? [item.destination.potId] : []))
+  const usedCategories = new Set(items.map(item => item.categoryId))
+  return { ...current, budget: {
+    ...current.budget, snapshots,
+    pots: current.budget.pots.filter(pot => pots.includes(pot) || usedPots.has(pot.id)),
+    categories: current.budget.categories.filter(category => categories.includes(category) || usedCategories.has(category.id)),
+  } }
 }
 
 /** What each person's planned money drops by in `from` once the edit is in. */
