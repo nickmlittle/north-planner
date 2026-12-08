@@ -1,0 +1,55 @@
+/* Plan › Try it (sections plan §1.6): the form and its answer, with the saved ones beside it on desktop. */
+.tryit-page{display:grid;gap:var(--space-4);align-content:start}
+.tryit-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4);align-items:start}
+@media(min-width:960px){.tryit-columns{grid-template-columns:minmax(0,1fr) 280px}}
+.tryit-main{display:grid;gap:var(--space-3);justify-items:start;min-width:0}
+.tryit-form{display:grid;gap:var(--space-4);justify-self:stretch;min-width:0;padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--card)}
+.tryit-form p{margin:0}
+.tryit-form fieldset{min-width:0;margin:0;padding:0;border:0}
+.tryit-form legend{margin-bottom:var(--space-2);padding:0;font-weight:var(--weight-medium)}
+.tryit-form input:not([type=radio],[type=checkbox]),.tryit-form select{box-sizing:border-box;min-width:0;max-width:100%;min-height:var(--control-h);margin:0;font-size:var(--text-md)}
+.tryit-sentence{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3)}
+.tryit-sentence label{display:inline-flex;align-items:center;gap:var(--space-2);min-width:0}
+.tryit-sentence input{width:11ch}
+.tryit-sentence input[aria-label="New pot name"]{width:18ch}
+.tryit-cuts{display:grid;gap:var(--space-2);justify-items:start}
+.tryit-cut{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.tryit-cut input{width:9ch}
+.tryit-cut small{color:var(--text-muted);font-size:var(--text-sm)}
+.tryit-answer{display:grid;gap:var(--space-1);font-variant-numeric:tabular-nums}
+.tryit-headline{color:var(--pine);font-size:var(--text-xl);font-weight:var(--weight-bold);line-height:1.25}
+.tryit-ways{display:grid;gap:var(--space-2)}
+.tryit-way{display:flex;align-items:flex-start;gap:var(--space-3);min-height:44px;padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)}
+.tryit-way input[type=radio]{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--accent)}
+.tryit-way>span{display:grid;gap:2px;justify-items:start;min-width:0}
+.tryit-way small{color:var(--text-muted);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
+.tryit-way.is-later{justify-content:space-between;flex-wrap:wrap}
+.tryit-way>.tryit-way-end{justify-items:end}
+.tryit-way .text-button{min-height:44px;padding:0}
+.tryit-pots{display:flex;flex-wrap:wrap;gap:0 var(--space-4)}
+.tryit-pots label{display:inline-flex;align-items:center;gap:var(--space-2);min-height:44px}
+.tryit-effect{display:grid;gap:var(--space-2);padding-top:var(--space-3);border-top:1px solid var(--border)}
+.tryit-effect-fit{font-weight:var(--weight-medium)}
+.tryit-note{margin:0;color:var(--text-muted);font-size:var(--text-sm)}
+.tryit-actions{display:flex;flex-wrap:wrap;gap:var(--space-3)}
+.tryit-saved{display:grid;gap:var(--space-2);min-width:0;padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--card)}
+.tryit-saved h2{margin:0;font-size:var(--text-lg)}
+.tryit-saved ul{display:grid;margin:0;padding:0;list-style:none}
+.tryit-saved li{display:flex;align-items:center;gap:var(--space-2);border-bottom:1px solid var(--border)}
+.tryit-open{flex:1;display:grid;gap:2px;min-width:0;min-height:44px;margin:0;padding:var(--space-2) 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.tryit-open:disabled{cursor:default}
+.tryit-open small{color:var(--text-muted);font-size:var(--text-sm)}
+.tryit-open .tryit-gone{color:var(--warning)}
+.tryit-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:var(--radius-md);background:none;color:var(--text-muted);cursor:pointer}
+.tryit-icon svg{width:18px;height:18px}
+.tryit-save label{display:grid;gap:var(--space-1);padding:var(--space-3) 0}
+@media(max-width:767px){
+  /* The way back sits on the pine band under the app header. */
+  .tryit-page>nav .breadcrumb,.tryit-page>nav .breadcrumb li,.tryit-page>nav .breadcrumb-link,.tryit-page>nav .breadcrumb [aria-current=page]{color:var(--cream)}
+  .tryit-page>nav .breadcrumb-link{min-height:44px}
+  .tryit-sentence{display:grid;justify-items:stretch}
+  .tryit-sentence label{display:grid;grid-template-columns:64px minmax(0,1fr)}
+  .tryit-sentence input,.tryit-sentence input[aria-label="New pot name"],.tryit-sentence select{width:100%}
+  .tryit-cut>select:first-child{flex:1 1 100%}
+  .tryit-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+}
