@@ -1,0 +1,22 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "North Planner (dev)",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--port", "5173", "--strictPort"],
+      "cwd": ".",
+      "port": 5173,
+      "autoPort": false
+    },
+    {
+      "name": "North Planner (local storage, no sign-in)",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--port", "5174", "--strictPort", "--mode", "localonly"],
+      "cwd": ".",
+      "port": 5174,
+      "autoPort": false,
+      "autoVerify": false
+    }
+  ]
+}
