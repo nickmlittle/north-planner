@@ -163,7 +163,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
       : !document.workflow.setupComplete
       ? <SetupWizard document={document} setDocument={setDocument} month={navigation.month} onFinish={() => navigateTo({ view: 'home' })} />
       : view === 'settings'
-      ? <Suspense fallback={loading()}><SettingsPage document={document} setDocument={setDocument} section={setupComplete ? navigation.section as SettingsSection | null : 'household'} onSelectSection={section => navigateTo({ view: 'settings', section })} onOpenPlan={income => navigateTo({ view: 'plan', month: navigation.month, planDestination: null }, income ? { historyState: { northEditIncome: true } } : {})} setupComplete={setupComplete} status={status} warning={error} email={email} onSignOut={onSignOut}/></Suspense>
+      ? <Suspense fallback={loading()}><SettingsPage document={document} setDocument={setDocument} section={setupComplete ? navigation.section as SettingsSection | null : 'household'} onSelectSection={section => navigateTo({ view: 'settings', section })} setupComplete={setupComplete} status={status} warning={error} email={email} onSignOut={onSignOut}/></Suspense>
       : view === 'home'
       ? <Suspense fallback={loading()}><Home document={document} setDocument={setDocument} month={navigation.month} onOpen={openFromHome}/></Suspense>
       : tryItPage ? <Suspense fallback={loading()}><TryIt key={navigation.month} document={document} setDocument={setDocument} month={navigation.month} today={today} person={person} want={typeof window.history.state?.northTryItWant === 'number' ? window.history.state.northTryItWant : undefined} onBack={() => navigateTo({ section: null, month: navigation.month })}/></Suspense>

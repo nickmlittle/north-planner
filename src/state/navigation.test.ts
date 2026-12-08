@@ -56,6 +56,8 @@ it.each([
   ['?spendingView=rules', { view: 'settings', section: 'rules' }],
   ['?view=spending&spendingView=nope', { view: 'flow', flow: 'sort' }],
   ['?view=household', { view: 'settings', section: 'household' }],
+  ['?view=settings&section=income&month=2026-11', { view: 'plan', month: '2026-11' }],
+  ['?view=settings&section=categories', { view: 'plan' }],
 ])('maps the old link %s to where it lives now', (search, expected) => {
   expect(parseNavigation(search)).toMatchObject(expected)
   expect(hasLegacyParams(search)).toBe(true)
@@ -83,6 +85,15 @@ it('rewrites an old link in place, keeping its history state and unrelated param
   window.history.replaceState(null, '', '/?view=plan&month=2026-11')
   rewriteLegacyLink()
   expect(window.location.search).toBe('?view=plan&month=2026-11')
+  // Pay & income moved to Plan (D9): the old link opens Plan with Income up.
+  window.history.replaceState(null, '', '/?view=settings&section=income&month=2026-11')
+  rewriteLegacyLink()
+  expect(window.location.search).toBe('?view=plan&month=2026-11')
+  expect(window.history.state).toMatchObject({ northEditIncome: true })
+  window.history.replaceState(null, '', '/?view=settings&section=categories&month=2026-11')
+  rewriteLegacyLink()
+  expect(window.location.search).toBe('?view=plan&month=2026-11')
+  expect(window.history.state?.northEditIncome).toBeUndefined()
 })
 
 it('starts a new screen fresh, at Home’s month, and keeps details on the same screen', () => {

@@ -16,8 +16,6 @@ import './SettingsPage.css'
 type Props = {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
-  /** Pay & income and Categories moved to Plan (C3): their sections link there while that's new. `income` opens Plan's Income. */
-  onOpenPlan?: (income: boolean) => void
   /** The section showing; none is the list on phones and Household on desktop. */
   section?: SettingsSection | null
   /** Pushes `section` (null: back to the list on phones). */
@@ -33,9 +31,7 @@ type Props = {
 /** The sections, in order. */
 const SETTINGS_SECTIONS: ReadonlyArray<{ key: SettingsSection; label: string }> = [
   { key: 'household', label: 'Household' },
-  { key: 'income', label: 'Pay & income' },
   { key: 'accounts', label: 'Accounts & pots' },
-  { key: 'categories', label: 'Categories' },
   { key: 'cards', label: 'Cards' },
   { key: 'rules', label: 'Sorting rules' },
   { key: 'account', label: 'Account & sync' },
@@ -52,7 +48,7 @@ function sectionHref(section: SettingsSection) {
  * Settings: everything that sets the budget up, in one place. Desktop: a section nav on the left and one section
  * on the right. Phones: a list of sections, each its own page with a breadcrumb back. Editors open in a Sheet.
  */
-export function SettingsPage({ document, setDocument, onOpenPlan = () => {}, section = null, onSelectSection = () => {}, setupComplete, status, warning, email, onSignOut }: Props) {
+export function SettingsPage({ document, setDocument, section = null, onSelectSection = () => {}, setupComplete, status, warning, email, onSignOut }: Props) {
   const mobile = useMobilePresentation()
   const { show, toast } = useToast()
   const indexKeys = useListNavigation({ label: 'Settings', keys: { enter: 'Open the section' } })
@@ -63,17 +59,13 @@ export function SettingsPage({ document, setDocument, onOpenPlan = () => {}, sec
 
   /** Desktop nav counts ("4 · 7") and phone list summaries ("Ada, Ben"). */
   const counts: Partial<Record<SettingsSection, string>> = {
-    income: budget.incomeSources.length ? String(budget.incomeSources.length) : '',
     accounts: budget.accounts.length ? `${budget.accounts.length} · ${budget.pots.length}` : '',
-    categories: budget.categories.length ? String(budget.categories.length) : '',
     cards: tracker.cards.length ? String(tracker.cards.length) : '',
     rules: tracker.rules.length ? String(tracker.rules.length) : '',
   }
   const summaries: Record<SettingsSection, string> = {
     household: household.adults.map(person => person.name.trim()).filter(Boolean).join(', ') || household.name,
-    income: budget.incomeSources.length ? plural(budget.incomeSources.length, 'income source') : 'None yet',
     accounts: `${plural(budget.accounts.length, 'account')} · ${plural(budget.pots.length, 'pot')}`,
-    categories: plural(budget.categories.length, 'category', 'categories'),
     cards: tracker.cards.length ? plural(tracker.cards.length, 'card') : 'None yet',
     rules: tracker.rules.length ? plural(tracker.rules.length, 'rule') : 'None yet',
     account: email ?? (onSignOut ? status : 'Saved on this device'),
@@ -81,9 +73,7 @@ export function SettingsPage({ document, setDocument, onOpenPlan = () => {}, sec
 
   const body = (key: SettingsSection): ReactNode => {
     if (key === 'household') return <HouseholdFields document={document} setDocument={setDocument} notify={show}/>
-    if (key === 'income') return <div className="settings-moved"><p className="settings-lead">Pay and income are now on Plan, under the answer, where an edit shows what it does to each person.</p><button type="button" className="secondary-button" onClick={() => onOpenPlan(true)}>Open Income on Plan</button></div>
     if (key === 'accounts') return <AccountsAndPots document={document} setDocument={setDocument} notify={show}/>
-    if (key === 'categories') return <div className="settings-moved"><p className="settings-lead">Categories are now on Plan: rename one or add one from a category group’s ⋯.</p><button type="button" className="secondary-button" onClick={() => onOpenPlan(false)}>Open Plan</button></div>
     if (key === 'cards') return <CardSettings document={document} setDocument={setDocument} notify={show}/>
     if (key === 'rules') return <RulesPanel document={document} setDocument={setDocument} notify={show}/>
     return <div className="settings-account"><AccountStatusPanel status={!onSignOut && status === 'Saved' ? 'Saved on this device' : status} warning={warning} email={email} onSignOut={onSignOut}/><OnThisDevice document={document}/></div>
