@@ -455,7 +455,7 @@ it('keeps a scoped empty Plan state after removal and returns to an empty Payday
   expect(screen.getByText(/No items go to/)).toBeVisible()
   window.history.back()
   await waitFor(() => expect(window.location.search).toContain('flow=payday'))
-  expect(screen.getByText(/Nothing to fund yet/)).toBeVisible()
+  expect(screen.getByText(/Nothing to send yet/)).toBeVisible()
   window.history.forward()
   await waitFor(() => expect(window.location.search).toContain('view=plan'))
   await waitFor(() => expect(screen.getByRole('region', { name: 'Plan destination filter' })).toHaveFocus())

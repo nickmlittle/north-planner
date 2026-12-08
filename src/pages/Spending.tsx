@@ -131,7 +131,7 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
 
   if (!hasCard) return <div className="page-frame spending-page">
     <PageHeader title="Spending" titleText="Spending"/>
-    <EmptyState title="Add your card first" action={<button type="button" className="primary-button" onClick={onOpenCardSettings}>Set up a card</button>}>Set up the Amex in Settings: when its statement closes and when it’s due. Then bring in its transactions here.</EmptyState>
+    <EmptyState title="Add your card first" action={<button type="button" className="primary-button" onClick={onOpenCardSettings}>Set up a card</button>}>Set up the Amex in Settings: when its bill closes and when it’s due. Then bring in its transactions here.</EmptyState>
   </div>
 
   const card = tracker.cards[0]!

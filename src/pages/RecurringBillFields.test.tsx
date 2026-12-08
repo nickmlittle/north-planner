@@ -65,7 +65,7 @@ it('a card: the tracked card first, or Another card, which North assumes like a 
   expect(within(card).getAllByRole('option').map(option => option.textContent)).toEqual(['Amex (tracked in Spending)', 'Another card'])
   expect(card).toHaveValue('amex')
   fireEvent.change(within(dialog).getByLabelText('Comes out on'), { target: { value: '2' } })
-  expect(note(dialog)).toBe('You’ll sort the charge from the Amex statement as usual. The date only shows it as Due until then.')
+  expect(note(dialog)).toBe('You’ll sort the charge from the Amex bill as usual. The date only shows it as Due until then.')
   save()
   expect(saved()?.bill).toEqual({ paidBy: 'card', cardId: 'amex', day: 2 })
   fireEvent.change(card, { target: { value: '' } })
@@ -104,9 +104,9 @@ it('a yearly bill: renewal day and month, the reminder, and its line', () => {
 
 it('a yearly bill on a tracked card is for Due and the reminder only', () => {
   const { dialog } = edit('Breakdown cover')
-  expect(note(dialog)).toBe('You’ll sort the charge from the Amex statement as usual. The date is for the Due list and your reminder.')
+  expect(note(dialog)).toBe('You’ll sort the charge from the Amex bill as usual. The date is for the Due list and your reminder.')
   fireEvent.change(within(dialog).getByLabelText('Remind me'), { target: { value: '0' } })
-  expect(note(dialog)).toBe('You’ll sort the charge from the Amex statement as usual. The date is for the Due list.')
+  expect(note(dialog)).toBe('You’ll sort the charge from the Amex bill as usual. The date is for the Due list.')
 })
 
 it('switching frequency: yearly to monthly keeps the day, monthly to yearly asks for the month', () => {

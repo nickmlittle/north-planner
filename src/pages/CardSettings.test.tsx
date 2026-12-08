@@ -43,7 +43,7 @@ it('requires the closing day and the days until due, then saves the card', () =>
   expect(screen.getByRole('dialog', { name: 'Add a card' })).toBeInTheDocument()
   const form = screen.getByRole('form', { name: 'Add a card' })
   expect(within(form).getByLabelText('Name')).toHaveValue('Amex')
-  expect(within(form).getByLabelText('Statement closes on day')).toHaveValue('')
+  expect(within(form).getByLabelText('Bill closes on day')).toHaveValue('')
   expect(within(form).getByLabelText('Days until payment is due')).toHaveValue('')
   // The joint account is the default to pay from, and its main balance the default buffer.
   expect(within(form).getByLabelText('Paid from')).toHaveValue('joint')
@@ -51,12 +51,12 @@ it('requires the closing day and the days until due, then saves the card', () =>
 
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save card' }))
   expect(saved).toBeUndefined()
-  expect(within(form).getByLabelText('Statement closes on day')).toHaveAccessibleDescription('Enter a day from 1 to 28.')
+  expect(within(form).getByLabelText('Bill closes on day')).toHaveAccessibleDescription('Enter a day from 1 to 28.')
   expect(within(form).getByLabelText('Days until payment is due')).toHaveAccessibleDescription('Enter a number of days from 1 to 60.')
 
-  fireEvent.change(within(form).getByLabelText('Statement closes on day'), { target: { value: '24' } })
+  fireEvent.change(within(form).getByLabelText('Bill closes on day'), { target: { value: '24' } })
   fireEvent.change(within(form).getByLabelText('Days until payment is due'), { target: { value: '25' } })
-  expect(within(form).getByText('Statements run from the 25th to the 24th. The 24 Nov statement is due 19 Dec.')).toBeInTheDocument()
+  expect(within(form).getByText('Bills run from the 25th to the 24th. The 24 Nov bill is due 19 Dec.')).toBeInTheDocument()
   fireEvent.change(within(form).getByLabelText('Buffer for overspends'), { target: { value: 'pot:buffer' } })
   fireEvent.click(within(form).getByRole('button', { name: 'Add a card ending' }))
   fireEvent.change(within(form).getByLabelText('Card ending'), { target: { value: '-41001' } })
@@ -79,7 +79,7 @@ it('edits an existing card', () => {
   fireEvent.click(screen.getByRole('button', { name: 'More actions for Amex' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
   const form = screen.getByRole('form', { name: 'Edit Amex' })
-  expect(within(form).getByLabelText('Statement closes on day')).toHaveValue('24')
+  expect(within(form).getByLabelText('Bill closes on day')).toHaveValue('24')
   fireEvent.change(within(form).getByLabelText('Days until payment is due'), { target: { value: '21' } })
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save card' }))
   expect(saved?.card?.cards[0]).toMatchObject({ id: 'amex', dueDaysAfterClose: 21 })
@@ -105,7 +105,7 @@ it('sets money aside in a pot from a chosen statement, and paying from it shows 
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save card' }))
   expect(saved!.card!.cards[0]!.setAside).toEqual({ potId: 'amex-pot', fromCloseDate: from.options[1]!.value })
   expect(decodeBudgetDocument(saved)).not.toBeNull()
-  expect(screen.getByText(/paid from the Amex pot from the \w+ statement/)).toBeInTheDocument()
+  expect(screen.getByText(/paid from the Amex pot from the \w+ bill/)).toBeInTheDocument()
 })
 
 it('removes a card with no history, and offers only Edit once it has statements', () => {

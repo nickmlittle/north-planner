@@ -8,7 +8,7 @@ import { formatMonth } from '../formatting/month'
 import { shortAccountLabels } from '../pages/budgetLabels'
 import { dayDate } from '../pages/cardLabels'
 import { planItemLabels } from '../pages/planRows'
-import { signedPounds, statementName, statementStatus } from '../pages/spendingFormat'
+import { signedPounds, billName, statementStatus } from '../pages/spendingFormat'
 import type { NavigationState, SettingsSection } from './navigation'
 
 /**
@@ -73,7 +73,7 @@ export function buildCommands(document: BudgetDocument, month: string, today: st
   const statements: Command[] = statementKeys(tracker).flatMap(key => {
     const summary = statementSummary(document, key, today)
     if (!summary) return []
-    return [{ id: `statement:${key}`, group: 'Statements', title: statementName(parseStatementKey(key)?.closeDate ?? summary.closeDate), meta: `${signedPounds(summary.totalPence)} · ${statementStatus(summary).text}`, target: go({ view: 'spending', section: 'statements', statement: key }) } satisfies Command]
+    return [{ id: `statement:${key}`, group: 'Statements', title: billName(parseStatementKey(key)?.closeDate ?? summary.closeDate), meta: `${signedPounds(summary.totalPence)} · ${statementStatus(summary).text}`, target: go({ view: 'spending', section: 'statements', statement: key }) } satisfies Command]
   })
   const current = today.slice(0, 7)
   const months: Command[] = Array.from({ length: 9 }, (_, index) => shiftMonth(current, index - 6)).reverse().map(value => ({

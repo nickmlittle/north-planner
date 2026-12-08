@@ -179,7 +179,7 @@ it('keeps warnings actionable, withholds an account that needs a look, and has a
   document.budget.categories = [{ id: 'bills', name: 'Bills' }]
   document.budget.accounts = [{ id: 'a1', name: 'Current account', provider: 'Monzo', accountTypeId: 'current-account', ownerPersonIds: ['nick'] }]
   const empty = render(<Harness initial={document} month="2026-12"/>)
-  expect(screen.getByText('Nothing to fund yet')).toBeVisible()
+  expect(screen.getByText('Nothing to send yet')).toBeVisible()
   empty.unmount()
   document.budget.snapshots['2026-12'] = { items: [{ id: 'unresolved', name: 'Unfunded', categoryId: 'bills', destination: { kind: 'account', accountId: 'a1' }, entryAmountPence: 1000, amountPence: 1000, frequency: 'monthly', funding: 'proportional' }] }
   render(<Harness initial={document}/>)

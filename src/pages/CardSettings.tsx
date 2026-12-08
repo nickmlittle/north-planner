@@ -9,19 +9,19 @@ import { billsOnCard } from '../domain/recurringBills'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationGroups, ordinal, shortDate } from './cardLabels'
-import { statementName } from './spendingFormat'
+import { billName } from './spendingFormat'
 
 type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; today?: string; notify?: (message: string) => void }
 
-/** A worked example for the entered days, so a typo shows before saving: "Statements run from the 25th to the 24th." */
+/** A worked example for the entered days, so a typo shows before saving: "Bills run from the 25th to the 24th." */
 function previewFor(draft: CardDraft) {
   const closeDay = Number(draft.closeDay), dueDays = Number(draft.dueDays)
   const validClose = /^\d+$/.test(draft.closeDay.trim()) && closeDay >= 1 && closeDay <= 28
   const validDue = /^\d+$/.test(draft.dueDays.trim()) && dueDays >= 1 && dueDays <= 60
   if (!validClose) return ''
   const example = `2026-11-${String(closeDay).padStart(2, '0')}`
-  const runs = `Statements run from the ${ordinal(closeDay === 28 ? 1 : closeDay + 1)} to the ${ordinal(closeDay)}.`
-  return validDue ? `${runs} The ${shortDate(example)} statement is due ${shortDate(addDays(example, dueDays))}.` : runs
+  const runs = `Bills run from the ${ordinal(closeDay === 28 ? 1 : closeDay + 1)} to the ${ordinal(closeDay)}.`
+  return validDue ? `${runs} The ${shortDate(example)} bill is due ${shortDate(addDays(example, dueDays))}.` : runs
 }
 
 /** The statements a set-aside pot can start from: the two before the open one, the open one and the next. */
@@ -31,7 +31,7 @@ function statementChoices(closeDayText: string, today: string): Array<{ closeDat
   const open = closeDateFor(today, closeDay)
   return [-2, -1, 0, 1].map(by => {
     const closeDate = `${shiftMonth(open.slice(0, 7), by)}-${String(closeDay).padStart(2, '0')}`
-    return { closeDate, label: `${statementName(closeDate)}${by === 0 ? ' (open now)' : ''}` }
+    return { closeDate, label: `${billName(closeDate)}${by === 0 ? ' (open now)' : ''}` }
   })
 }
 
@@ -60,7 +60,7 @@ function CardForm({ document, card, today, formId, title, onSaved }: { document:
   return <form id={formId} className="card-settings-form" aria-label={title} onSubmit={save} noValidate>
     <div className="card-settings-field"><label className="setup-field">Name<input data-autofocus value={draft.name} onChange={event => update({ name: event.target.value }, 'name')} {...field('name')}/></label>{error('name')}</div>
     <div className="card-settings-days">
-      <div className="card-settings-field"><label className="setup-field">Statement closes on day<input inputMode="numeric" value={draft.closeDay} onChange={event => update({ closeDay: event.target.value }, 'closeDay')} placeholder="1–28" {...field('closeDay')}/></label>{error('closeDay')}</div>
+      <div className="card-settings-field"><label className="setup-field">Bill closes on day<input inputMode="numeric" value={draft.closeDay} onChange={event => update({ closeDay: event.target.value }, 'closeDay')} placeholder="1–28" {...field('closeDay')}/></label>{error('closeDay')}</div>
       <div className="card-settings-field"><label className="setup-field">Days until payment is due<input inputMode="numeric" value={draft.dueDays} onChange={event => update({ dueDays: event.target.value }, 'dueDays')} {...field('dueDays')}/></label>{error('dueDays')}</div>
     </div>
     {previewFor(draft) && <p className="card-settings-preview" aria-live="polite">{previewFor(draft)}</p>}
@@ -73,14 +73,14 @@ function CardForm({ document, card, today, formId, title, onSaved }: { document:
       {destinationGroups(document).map(group => <optgroup key={group.key} label={group.label}>{group.options.filter(option => option.value !== `account:${draft.payFromAccountId}`).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>)}
     </select></label>
     <div className="card-settings-field"><label className="setup-field">Set money aside in<select value={draft.setAsidePotId} onChange={event => update({ setAsidePotId: event.target.value, setAsideFrom: draft.setAsideFrom || (statementChoices(draft.closeDay, today).find(choice => choice.label.endsWith('(open now)'))?.closeDate ?? '') }, 'setAside')} {...field('setAside')}>
-      <option value="">No pot: settle once per statement</option>
+      <option value="">No pot: settle once per bill</option>
       {document.budget.pots.map(pot => <option key={pot.id} value={pot.id}>{potLabel(pot.id)}</option>)}
     </select></label>{!draft.setAsidePotId && error('setAside')}</div>
     {draft.setAsidePotId && <div className="card-settings-field"><label className="setup-field">Starting with<select value={draft.setAsideFrom} onChange={event => update({ setAsideFrom: event.target.value }, 'setAside')} {...field('setAside')}>
-      <option value="">Choose a statement</option>
-      {[...statementChoices(draft.closeDay, today), ...draft.setAsideFrom && !statementChoices(draft.closeDay, today).some(choice => choice.closeDate === draft.setAsideFrom) ? [{ closeDate: draft.setAsideFrom, label: statementName(draft.setAsideFrom) }] : []].map(choice => <option key={choice.closeDate} value={choice.closeDate}>{choice.label}</option>)}
+      <option value="">Choose a bill</option>
+      {[...statementChoices(draft.closeDay, today), ...draft.setAsideFrom && !statementChoices(draft.closeDay, today).some(choice => choice.closeDate === draft.setAsideFrom) ? [{ closeDate: draft.setAsideFrom, label: billName(draft.setAsideFrom) }] : []].map(choice => <option key={choice.closeDate} value={choice.closeDate}>{choice.label}</option>)}
     </select></label>{error('setAside')}</div>}
-    <p className="card-settings-preview">{draft.setAsidePotId ? `As you review, move each pot’s share into ${potPhrase(document.budget.pots.find(pot => pot.id === draft.setAsidePotId)?.name ?? 'Amex')}. The bill is paid from it.` : `Each statement’s shares go to ${payFrom ?? 'the account it’s paid from'} once it closes, then you pay the bill.`}</p>
+    <p className="card-settings-preview">{draft.setAsidePotId ? `As you review, move each pot’s share into ${potPhrase(document.budget.pots.find(pot => pot.id === draft.setAsidePotId)?.name ?? 'Amex')}. The bill is paid from it.` : `Each bill’s shares go to ${payFrom ?? 'the account it’s paid from'} once it closes, then you pay the bill.`}</p>
     <fieldset className="card-settings-holders" aria-describedby={errors.cardholders ? `${id}-cardholders-error` : undefined}>
       <legend>Whose card is whose</legend>
       {draft.cardholders.map((row, index) => <div key={index} className="card-settings-holder">
@@ -108,7 +108,7 @@ export function CardSettings({ document, setDocument, today = localDate(), notif
   const accountNames = shortAccountLabels(accounts, adults)
   const [editing, setEditing] = useState<CardAccount | 'new' | null>(null)
   const [removing, setRemoving] = useState<CardAccount | null>(null)
-  const summary = (card: CardAccount) => `Closes on the ${ordinal(card.closeDay)} · due ${card.dueDaysAfterClose} days later · paid from ${card.setAside ? potPhrase(document.budget.pots.find(pot => pot.id === card.setAside!.potId)?.name ?? 'Amex') : accountNames.get(card.payFromAccountId) ?? 'an account'}${card.setAside ? ` from the ${statementName(card.setAside.fromCloseDate)}` : ''}`
+  const summary = (card: CardAccount) => `Closes on the ${ordinal(card.closeDay)} · due ${card.dueDaysAfterClose} days later · paid from ${card.setAside ? potPhrase(document.budget.pots.find(pot => pot.id === card.setAside!.potId)?.name ?? 'Amex') : accountNames.get(card.payFromAccountId) ?? 'an account'}${card.setAside ? ` from the ${billName(card.setAside.fromCloseDate)}` : ''}`
   const holders = (card: CardAccount) => card.cardholders.length
     ? card.cardholders.map(row => `${adults.find(person => person.id === row.personId)?.name ?? 'Someone'} ··${row.suffix}`).join(' · ')
     : 'No card endings yet. North asks when it first sees one.'
@@ -121,7 +121,7 @@ export function CardSettings({ document, setDocument, today = localDate(), notif
         { label: 'Edit', onSelect: () => setEditing(card) },
         ...cardRemovable(tracker, card.id) ? [{ label: 'Remove', onSelect: () => setRemoving(card) }] : [],
       ]}/>}/>
-    </li>)}</ul> : <EmptyState title="No cards yet">Add a credit card to bring in its statements and settle up.</EmptyState>}
+    </li>)}</ul> : <EmptyState title="No cards yet">Add a credit card to bring in its bills and settle up.</EmptyState>}
     <div className="settings-list-actions"><button type="button" className="secondary-button" onClick={() => setEditing('new')}><Plus aria-hidden="true"/>Add a card</button></div>
     {editing && <Sheet title={title} size="lg" onClose={() => setEditing(null)} footer={<>
       <button type="button" className="secondary-button" onClick={() => setEditing(null)}>Cancel</button>
@@ -137,7 +137,7 @@ export function CardSettings({ document, setDocument, today = localDate(), notif
 
 /** What removing a card changes: nothing, or the recurring bills on it, which North then assumes are paid on their day. */
 function RemoveCardNote({ names, card }: { names: string[]; card: string }) {
-  if (!names.length) return <p>It has no transactions or statements yet, so nothing else changes.</p>
+  if (!names.length) return <p>It has no transactions or bills yet, so nothing else changes.</p>
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
   return <p>{names.length === 1 ? '1 recurring bill is' : `${names.length} recurring bills are`} paid on {card}: {list}. Once it’s removed, North assumes {names.length === 1 ? 'it’s' : 'they’re'} paid on {names.length === 1 ? 'its' : 'their'} day.</p>
 }

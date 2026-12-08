@@ -164,7 +164,7 @@ Starting a month is a **checklist of three outcomes**, not a route of stages (D1
 
 Every money move in the app (payday, setting aside, settling up, covering an overspend) uses the same step row. Each step has a circle to tick once the money has moved, and its amount is the copy button: it copies the plain number (“2215.45”) and briefly confirms “Copied £2,215.45”. A step whose amount changed after it was ticked keeps its tick but shows the difference (“Changed since ticked: you sent £959.00, it's now £1,009.00. Send £50.00 more.”); its amount reads “+£50.00” and copies just that, and ticking accepts the new amount. Tick rules are in [transfer-calculation-rules](transfer-calculation-rules.md#ticking-off-steps). Captions name cross-person dependencies (“Includes £436.70 from Ben”, “Ada moves it into Spending”). Accounts that need review have their steps withheld and are listed at the end with any known amounts, “Not calculated” where there are none, and the reason.
 
-With no items: “Nothing to fund yet. Add items on the Plan and each person's payday steps appear here.” with Open Plan. Ticks record what people did; they never change the plan, and the app doesn't verify payments.
+With no items: “Nothing to send yet. Add items on the Plan and each person's payday steps appear here.” with Open Plan. Ticks record what people did; they never change the plan, and the app doesn't verify payments.
 
 Zero and unresolved allocations are different states. Do not imply that a missing calculation is a completed zero. Show warnings and the route to fix missing input near the affected information. The payday steps show planned funding and movements, ticked off by hand; not payment execution or automatic-payment detection.
 

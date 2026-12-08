@@ -16,7 +16,8 @@ function prose(source: string): string[] {
   const literals = [...code.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g)].map(match => match[1] ?? match[2] ?? match[3] ?? '')
   const jsxText = [...code.matchAll(/>([^<>{}]+)</g)].map(match => match[1]!).filter(text => !/[;=[\]]|\?\?|\breturn\b/.test(text))
   return [...literals.filter(text => /\s/.test(text.trim())), ...jsxText]
-    .map(text => text.replace(/[\w]+(?:-[\w]+)+/g, '').trim()).filter(Boolean)
+    // An interpolation's code is not prose (`${seek.shortfall}`): keep its shape, drop what's inside.
+    .map(text => text.replace(/\$\{[^}]*\}/g, '${x}').replace(/[\w]+(?:-[\w]+)+/g, '').trim()).filter(Boolean)
 }
 
 const retired: Array<[RegExp, string]> = [
@@ -56,6 +57,11 @@ const retired: Array<[RegExp, string]> = [
   // Payday is one person's sitting (sections plan §1.5, PR 14): no caveat under the steps, and no stage chip.
   [/planned amounts, not payments|money arrives/i, 'nothing: the steps are what you send, and Home’s row says when pay lands'],
   // The monthly plan check is retired (sections plan C12, PR 17): the plan answers itself, and only an unfit one is a task.
+  // One word for what Amex sends: a bill (sections plan PR 20).
+  [/\bstatements?\b/i, '“bill”'],
+  // Either of you, not Both, for a task nobody in particular owns; “Both went” is a different thing (C10).
+  [/^Both$|· Both\b/, '“Either of you”'],
+  [/\bto fund\b(?! this item)/i, 'nothing: Home’s row says when pay lands'],
   [/what['’]s changed|changed since you checked|’s plan checked|check \$\{[^}]+\}’s plan/i, '“3 changes since December” and “Make January fit”'],
 ]
 

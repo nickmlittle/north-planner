@@ -36,8 +36,8 @@ describe('command palette sources', () => {
     expect(groupOf('gr', 'Transactions')).toEqual([])
   })
 
-  it('finds the October statement and October 2026 for "oct", and puts Add item first for "add"', () => {
-    expect(groupOf('oct', 'Statements').map(command => command.title)).toEqual(['October statement'])
+  it('finds the October bill and October 2026 for "oct", and puts Add item first for "add"', () => {
+    expect(groupOf('oct', 'Statements').map(command => command.title)).toEqual(['October bill'])
     expect(groupOf('oct', 'Months').map(command => command.title)).toEqual(['October 2026'])
     expect(rankCommands(commands(), 'add')[0]!.commands[0]!.title).toBe('Add item')
   })

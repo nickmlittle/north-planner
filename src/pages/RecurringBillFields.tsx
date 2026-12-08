@@ -98,7 +98,7 @@ function BillSummary({ bill, frequency, entryAmountPence, destination, destinati
   const remind = yearly && saved.remindWeeks ? saved.remindWeeks : 0
   let text: string
   if (trackedCardName) {
-    text = `You’ll sort the charge from the ${trackedCardName} statement as usual. ${yearly ? remind ? 'The date is for the Due list and your reminder.' : 'The date is for the Due list.' : 'The date only shows it as Due until then.'}`
+    text = `You’ll sort the charge from the ${trackedCardName} bill as usual. ${yearly ? remind ? 'The date is for the Due list and your reminder.' : 'The date is for the Due list.' : 'The date only shows it as Due until then.'}`
   } else {
     const when = yearly ? yearlyBillDate(saved.day, saved.month!) : monthlyBillDay(saved.day)
     const amount = entryAmountPence === undefined ? 'it' : pounds(entryAmountPence)

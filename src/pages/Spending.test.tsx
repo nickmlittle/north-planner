@@ -521,7 +521,7 @@ it('opens a steady pot: Home’s line, the pace chart and its transactions, with
   expect(screen.getByRole('img', { name: 'Groceries spending so far against the plan: £338.61 spent by day 12, against £208.00 at the planned pace, of £520.00 planned. Runs out around Thu 19 Nov.' })).toBeInTheDocument()
   expect(screen.queryByText(/a day|for 18 days|At this rate/)).not.toBeInTheDocument()
   const rows = within(screen.getByRole('list', { name: 'Transactions' })).getAllByRole('listitem')
-  expect(rows[0]).toHaveTextContent('GREEN GROCERThu 26 Nov · Ada ··41001 · on December statement£0.01')
+  expect(rows[0]).toHaveTextContent('GREEN GROCERThu 26 Nov · Ada ··41001 · on December bill£0.01')
   expect(rows).toHaveLength(7)
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: 'Month' }))
   expect(screen.getByRole('heading', { level: 2, name: 'Tracked pots' })).toBeInTheDocument()
@@ -549,7 +549,7 @@ it('shows what’s spare in a carry-over pot, how it’s worked out, and checks 
   fireEvent.click(screen.getByRole('button', { name: /^Bills:/ }))
   expect(within(screen.getByRole('region', { name: 'Bills: the answer' })).getByText(/not checked yet$/i)).toBeInTheDocument()
   const sums = () => [...window.document.body.querySelectorAll('.carry-over-sums > div')].map(row => row.textContent)
-  expect(sums()).toEqual(['Not checked yet—', 'Waiting to settle · October statement−£86.00', 'Waiting to settle · November statement−£19.99'])
+  expect(sums()).toEqual(['Not checked yet—', 'Waiting to settle · October bill−£86.00', 'Waiting to settle · November bill−£19.99'])
   // The yearly item it saves for has no renewal date yet.
   expect(screen.getByRole('list', { name: 'Yearly bills set aside here' })).toHaveTextContent('Car insuranceNo renewal date£51.00 a month£612.00 a year')
   // Check › is Check pots, scoped to the pot (PR 11). Once Monzo's £1,240.00 is checked, spare follows.
@@ -887,7 +887,7 @@ describe('the Amex pot', () => {
     // The Amex pot: a link from the Amex on Spending's page.
     fireEvent.click(screen.getByRole('button', { name: /^The .* pot$/ }))
     expect(screen.getByRole('heading', { level: 1, name: 'Amex pot' })).toBeInTheDocument()
-    expect(screen.getByText(/^Pays the Amex from the \w+ statement$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Pays the Amex from the \w+ bill$/)).toBeInTheDocument()
     const bills = within(screen.getByRole('list', { name: 'Bills it pays' })).getAllByRole('listitem')
     expect(bills[0]).toHaveTextContent('November bill so far£44.60 in the Amex pot · £58.20 to move · £18.00 to sort£120.80')
   })
