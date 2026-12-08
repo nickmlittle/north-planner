@@ -1,5 +1,5 @@
 import { Notice } from '../components/ui'
-import { useEffect, useId, useRef, useState, type ChangeEvent, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type Dispatch, type SetStateAction } from 'react'
 import { Check, FileSpreadsheet, TriangleAlert } from 'lucide-react'
 import { ModalDialog } from '../components/ModalDialog'
 import { AmexImportError, importAmexExport, readAmexExport, type ImportResult } from '../domain/amexImport'
@@ -18,6 +18,8 @@ type Props = {
   onClose: () => void
   /** "Sort N transactions": close and show To sort. */
   onSort: () => void
+  /** Open the file picker as the sheet appears (the I key, which the browser counts as the click). */
+  pick?: boolean
   /** The import time; tests pass a fixed one. */
   now?: () => Date
 }
@@ -34,7 +36,7 @@ function summaryText(result: ImportResult) {
 }
 
 /** Bring in: choose the Amex Excel export, see what came in and whether it matches Amex's summary, then sort. */
-export function BringInSheet({ document, setDocument, onClose, onSort, now = () => new Date() }: Props) {
+export function BringInSheet({ document, setDocument, onClose, onSort, pick = false, now = () => new Date() }: Props) {
   const id = useId()
   const cards = cardTracker(document).cards
   const [cardId, setCardId] = useState(cards[0]?.id ?? '')
@@ -43,6 +45,9 @@ export function BringInSheet({ document, setDocument, onClose, onSort, now = () 
   const card = cards.find(row => row.id === cardId)
   // The file input goes once a result shows, so focus moves to the result to stay in the dialog.
   const resultRef = useRef<HTMLParagraphElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  // Runs inside the key press that opened the sheet, so the browser still allows the picker.
+  useLayoutEffect(() => { if (pick) fileRef.current?.click() }, [pick])
   useEffect(() => { if (state.kind === 'done') resultRef.current?.focus() }, [state.kind])
 
   async function choose(event: ChangeEvent<HTMLInputElement>) {
@@ -83,7 +88,7 @@ export function BringInSheet({ document, setDocument, onClose, onSort, now = () 
       {cards.length > 1 && <label className="bring-in-field">Card<select value={cardId} onChange={event => setCardId(event.target.value)}>{cards.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}
       <label className="primary-button bring-in-file">
         <FileSpreadsheet aria-hidden="true"/>Choose the Excel file
-        <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="visually-hidden" data-autofocus onChange={event => void choose(event)}/>
+        <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ref={fileRef} className="visually-hidden" data-autofocus onChange={event => void choose(event)}/>
       </label>
       {state.kind === 'reading' && <p role="status" className="bring-in-status">Reading {state.fileName}…</p>}
       {state.kind === 'error' && <Notice tone="critical">{state.message}</Notice>}

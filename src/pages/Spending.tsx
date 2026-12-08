@@ -121,7 +121,6 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
     setUndoWaiting({ id, description: tracker.transactions.find(row => row.id === id)?.description ?? 'It' })
   }
   const hasCard = tracker.cards.length > 0
-  useShortcut(hasCard ? { keys: 'i', description: 'Bring in transactions', group: 'This page', run: () => setSheet('bring-in') } : null)
   useShortcut(hasCard ? { keys: 'n', description: 'Add a transaction', group: 'This page', run: () => setSheet('manual') } : null)
   const toSort = transactionsToSort(tracker)
   const sortingTransaction = tracker.transactions.find(row => row.id === sorting)

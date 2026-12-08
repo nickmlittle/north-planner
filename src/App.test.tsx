@@ -591,6 +591,53 @@ it('brings in and adds transactions from the keyboard on Spending', async () => 
   expect(await screen.findByRole('dialog', { name: 'Add a transaction' })).toBeInTheDocument()
 })
 
+function withCard() {
+  const saved = savedTransferDocument()
+  saved.card = { ...emptyCardTracker(), cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'account-1', cardholders: [] }] }
+  return saved
+}
+
+it('I brings in transactions from Home, Plan and Spending, and opens the file picker', async () => {
+  const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+  localStorage.setItem(budgetStorageKey, JSON.stringify(withCard()))
+  for (const url of ['/?view=home&month=2026-11', '/?view=plan&month=2026-11', '/?view=spending&month=2026-11']) {
+    window.history.replaceState(null, '', url)
+    const view = render(<App />)
+    await screen.findAllByRole('heading', { level: 1 }, { timeout: 5000 })
+    click.mockClear()
+    fireEvent.keyDown(document.body, { key: 'i' })
+    expect(await screen.findByRole('dialog', { name: 'Bring in transactions' })).toBeInTheDocument()
+    expect(click).toHaveBeenCalledTimes(1)
+    view.unmount()
+  }
+}, 30000)
+
+it('Sort N transactions after a bring-in from Home lands on the Sort flow', async () => {
+  vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+  localStorage.setItem(budgetStorageKey, JSON.stringify(decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))))
+  window.history.replaceState(null, '', '/?view=home&month=2026-11')
+  render(<App />)
+  await screen.findAllByRole('heading', { level: 1 }, { timeout: 5000 })
+  fireEvent.keyDown(document.body, { key: 'i' })
+  const dialog = await screen.findByRole('dialog', { name: 'Bring in transactions' })
+  const file = new File([readFileSync(resolve(process.cwd(), 'docs/fixtures/amex-export-sample.xlsx'))], 'activity.xlsx')
+  fireEvent.change(within(dialog).getByLabelText('Choose the Excel file'), { target: { files: [file] } })
+  fireEvent.click(await within(dialog).findByRole('button', { name: /^Sort \d+ transactions?$/ }, { timeout: 5000 }))
+  await waitFor(() => expect(window.location.search).toContain('flow=sort'))
+  expect(screen.queryByRole('dialog', { name: 'Bring in transactions' })).not.toBeInTheDocument()
+})
+
+it('I does nothing without a card', async () => {
+  const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+  localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
+  window.history.replaceState(null, '', '/?view=home&month=2026-11')
+  render(<App />)
+  await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })
+  fireEvent.keyDown(document.body, { key: 'i' })
+  expect(screen.queryByRole('dialog', { name: 'Bring in transactions' })).not.toBeInTheDocument()
+  expect(click).not.toHaveBeenCalled()
+})
+
 it('opens ⌘K anywhere, jumps to an item, and runs Add item from another screen', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))))
   window.history.replaceState(null, '', '/?view=home&month=2026-11')
