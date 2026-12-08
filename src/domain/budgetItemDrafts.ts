@@ -1,6 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
 import { isAccountTypeId } from './accountTypes'
-import { DEFAULT_REMIND_WEEKS, REMIND_WEEKS, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, validDestination, type BillPaidBy, type BudgetAccount, type BudgetCategory, type BudgetDestination, type BudgetFrequency, type BudgetItem, type BudgetPot, type FundingRule, type RecurringBill } from './monthlyBudget'
+import { formatMonth } from '../formatting/month'
+import { DEFAULT_REMIND_WEEKS, REMIND_WEEKS, changeBudgetThrough, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, validDestination, type BillPaidBy, type BudgetAccount, type BudgetCategory, type BudgetDestination, type BudgetFrequency, type BudgetItem, type BudgetPot, type FundingRule, type RecurringBill } from './monthlyBudget'
 
 /**
  * The editor's recurring-bill fields, as typed. They're kept while the box is unticked or the frequency changes, so
@@ -32,8 +33,8 @@ export type BudgetItemDraft = {
   touched: boolean
 }
 export type DraftField = 'name' | 'amount' | 'frequency' | 'funding' | 'contributions' | 'customShares' | 'singleFunderId' | 'billDay' | 'billMonth'
-export type BatchError = { rowId?: string; field: DraftField | 'category' | 'destination' | 'rows'; message: string }
-export type BudgetItemBatch = { rows: BudgetItemDraft[]; categoryId: string; newCategory?: BudgetCategory; destination: DestinationSelection; editingId?: string }
+export type BatchError = { rowId?: string; field: DraftField | 'category' | 'destination' | 'rows' | 'until'; message: string }
+export type BudgetItemBatch = { rows: BudgetItemDraft[]; categoryId: string; newCategory?: BudgetCategory; destination: DestinationSelection; editingId?: string; until?: string /* The last month the change applies; absent: no end. */ }
 
 export function newBillDraft(): BillDraft {
   return { on: false, paidBy: 'direct-debit', cardId: '', day: '', month: '', remindWeeks: String(DEFAULT_REMIND_WEEKS) }
@@ -115,7 +116,8 @@ export function readItemDraft(row: BudgetItemDraft, categoryId: string, destinat
 }
 
 export function commitItemBatch(document: BudgetDocument, month: string, batch: BudgetItemBatch): { document: BudgetDocument; items: BudgetItem[] } | { error: BatchError } {
-  const fail = (field: 'category' | 'destination' | 'rows', message: string) => ({ error: { field, message } })
+  const fail = (field: 'category' | 'destination' | 'rows' | 'until', message: string) => ({ error: { field, message } })
+  if (batch.until && batch.until < month) return fail('until', `Choose a month from ${formatMonth(month).split(' ')[0]} on.`)
   let budget = document.budget
   const personIds = document.household.adults.map(person => person.id)
   const category = batch.newCategory
@@ -154,5 +156,6 @@ export function commitItemBatch(document: BudgetDocument, month: string, batch: 
   if (batch.editingId) {
     if (items.length !== 1 || items[0]!.id !== batch.editingId || !existing.some(row => row.id === batch.editingId)) return fail('rows', 'This item is no longer available to edit. Reopen the editor.')
   } else if (items.some(item => existing.some(row => row.id === item.id))) return fail('rows', 'These items have already been saved. Reopen the editor.')
-  return { document: { ...document, budget: updateBudgetAtMonth(budget, month, old => batch.editingId ? old.map(row => row.id === batch.editingId ? items[0]! : row) : [...old, ...items]) }, items }
+  const change = (old: BudgetItem[]) => batch.editingId ? old.map(row => row.id === batch.editingId ? items[0]! : row) : [...old, ...items]
+  return { document: { ...document, budget: batch.until ? changeBudgetThrough(budget, month, batch.until, change) : updateBudgetAtMonth(budget, month, change) }, items }
 }

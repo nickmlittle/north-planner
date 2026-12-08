@@ -158,6 +158,23 @@ export function updateBudgetAtMonth(budget: MonthlyBudget, month: string, change
   return { ...budget, snapshots: { ...budget.snapshots, [month]: { items: change(resolved.items) } } }
 }
 
+/**
+ * A change from `fromMonth` through `throughMonth` (null: no end), written into every saved month in the range. With an
+ * end, the month after it is saved with what it has now, so the old items come back (sections D1).
+ */
+export function changeBudgetThrough(budget: MonthlyBudget, fromMonth: string, throughMonth: string | null, change: (items: BudgetItem[]) => BudgetItem[]): MonthlyBudget {
+  const snapshots = { ...budget.snapshots }
+  if (throughMonth !== null) {
+    const year = Number(throughMonth.slice(0, 4)), month = Number(throughMonth.slice(5))
+    const after = month === 12 ? `${String(year + 1).padStart(4, '0')}-01` : `${throughMonth.slice(0, 4)}-${String(month + 1).padStart(2, '0')}`
+    const old = resolveBudget(budget, after)
+    snapshots[after] ??= { items: old.items, ...old.importedBaseline ? { imported: true } : {} }
+  }
+  const later = Object.keys(budget.snapshots).filter(month => month > fromMonth && (throughMonth === null || month <= throughMonth))
+  for (const month of [fromMonth, ...later]) snapshots[month] = { items: change(resolveBudget(budget, month).items) }
+  return { ...budget, snapshots }
+}
+
 export function updateIncomeAtMonth(budget: MonthlyBudget, month: string, sourceId: string, amountPence: number): MonthlyBudget {
   let found = false
   const incomeSources = budget.incomeSources.map(source => {

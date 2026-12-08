@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { addIncomeSource, defaultMonthlyBudget, resolveBudget, resolveIncomeSources, updateBudgetAtMonth, updateIncomeAtMonth, type BudgetItem } from './monthlyBudget'
+import { describe, expect, it } from 'vitest'
+import { addIncomeSource, changeBudgetThrough, defaultMonthlyBudget, resolveBudget, resolveIncomeSources, updateBudgetAtMonth, updateIncomeAtMonth, type BudgetItem, type MonthlyBudget } from './monthlyBudget'
 const item=(id:string,amount=10000):BudgetItem=>({id,name:id,categoryId:'c',entryAmountPence:amount,frequency:'monthly',amountPence:amount,destination:{kind:'account',accountId:'a'},funding:'proportional'})
 it('resolves snapshot inheritance and keeps later boundaries independent',()=>{let b=defaultMonthlyBudget();b.categories=[{id:'c',name:'Bills'}];b.accounts=[{id:'a',name:'Bank',ownerPersonIds:['nick']}];b=updateBudgetAtMonth(b,'2026-11',()=>[item('nov',10000)]);b=updateBudgetAtMonth(b,'2027-05',()=>[item('may',30000)]);expect(resolveBudget(b,'2027-01').items[0]?.id).toBe('nov');expect(resolveBudget(b,'2027-01').sourceMonth).toBe('2026-11');b=updateBudgetAtMonth(b,'2027-01',xs=>[...xs,item('jan',5000)]);expect(resolveBudget(b,'2027-02').items.map(x=>x.id)).toEqual(['nov','jan']);expect(resolveBudget(b,'2027-05').items.map(x=>x.id)).toEqual(['may'])})
 it('stores intentional empty snapshots and removes a boundary cleanly',()=>{let b=defaultMonthlyBudget();b.categories=[{id:'c',name:'Bills'}];b.accounts=[{id:'a',name:'Bank',ownerPersonIds:[]}];b=updateBudgetAtMonth(b,'2026-11',()=>[item('x')]);b=updateBudgetAtMonth(b,'2027-01',()=>[]);expect(resolveBudget(b,'2027-01').items).toEqual([]);delete b.snapshots['2027-01'];expect(resolveBudget(b,'2027-01').items[0]?.id).toBe('x')})
@@ -43,4 +43,24 @@ it('adds a recurring income source that starts at its month', () => {
   expect(b.incomeSources).toMatchObject([{ personId: 'nick', name: 'Pay', type: 'employment', baseAmountPence: 250000, baseEffectiveFrom: '2026-11', changes: {} }])
   expect(resolveIncomeSources(b, '2026-10')).toEqual([])
   expect(resolveIncomeSources(b, '2027-01').map(x => x.amountPence)).toEqual([250000])
+})
+
+describe('changeBudgetThrough (sections D1)', () => {
+  const item = (pence: number): BudgetItem => ({ id: 'a', name: 'Going out', categoryId: 'c', entryAmountPence: pence, amountPence: pence, frequency: 'monthly', funding: 'equal', destination: { kind: 'account', accountId: 'x' } })
+  const budget = { ...defaultMonthlyBudget(), snapshots: { '2027-01': { items: [item(40000)] }, '2027-03': { items: [item(42000)] } } }
+  const cut = (items: BudgetItem[]) => items.map(row => ({ ...row, amountPence: row.amountPence - 10000, entryAmountPence: row.entryAmountPence - 10000 }))
+  const at = (b: MonthlyBudget, month: string) => resolveBudget(b, month).items[0]!.amountPence
+
+  it('changes every saved month in the range and gives the old items back after it', () => {
+    const next = changeBudgetThrough(budget, '2027-02', '2027-07', cut)
+    expect([at(next, '2027-01'), at(next, '2027-02'), at(next, '2027-03'), at(next, '2027-07'), at(next, '2027-08')]).toEqual([40000, 30000, 32000, 32000, 42000])
+  })
+  it('with no end, changes every later saved month', () => {
+    const next = changeBudgetThrough(budget, '2027-02', null, cut)
+    expect([at(next, '2027-02'), at(next, '2028-01')]).toEqual([30000, 32000])
+  })
+  it('keeps a saved month just after the end as it is', () => {
+    const next = changeBudgetThrough(budget, '2027-02', '2027-02', cut)
+    expect(next.snapshots['2027-03']!.items[0]!.amountPence).toBe(42000)
+  })
 })
