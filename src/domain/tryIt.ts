@@ -189,7 +189,9 @@ function fromPots(items: BudgetItem[], pots: string[], pence: number): Array<{ p
 
 /** We want…: whether the pot gets there by the date, and the ways to find the rest. */
 export function goalSeek(document: BudgetDocument, goal: Goal): GoalResult {
-  const inflowIn = (month: string) => goal.newPot ? 0 : potPlanned(resolveBudget(document.budget, month).items, goal.potId)
+  const named = (name: string) => name.trim().toLocaleLowerCase('en-GB')
+  const potId = goal.newPot ? document.budget.pots.find(row => row.accountId === goal.newPot!.accountId && named(row.name) === named(goal.newPot!.name))?.id : goal.potId
+  const inflowIn = (month: string) => potId ? potPlanned(resolveBudget(document.budget, month).items, potId) : 0
   const months = monthCount(goal.from, goal.by)
   const inflow = inflowIn(goal.from)
   const byThen = goal.has + sum(Array.from({ length: months }, (_, index) => inflowIn(shiftMonth(goal.from, index))))

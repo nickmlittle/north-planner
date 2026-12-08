@@ -45,6 +45,12 @@ describe('goals', () => {
     expect(result.options.map(row => row.kind)).toEqual(['spare', 'cuts'])
   })
 
+  it('once a new pot exists, asking again for it by name sees what it already gets', () => {
+    const wanted = { ...goal, potId: '', newPot: { name: 'Wedding', accountId: 'joint' }, has: 0 }
+    const applied = applyPlanEdit(doc, goalEdit(doc, wanted, 'cuts').edit)
+    expect(goalSeek(applied, wanted)).toMatchObject({ inflow: 37500, shortfall: 0, monthly: 0, options: [] })
+  })
+
   it('needs no ways when it gets there anyway, or when the date has passed', () => {
     expect(goalSeek(doc, { ...goal, amount: 200000 })).toMatchObject({ shortfall: 0, monthly: 0, options: [] })
     expect(goalSeek(doc, { ...goal, by: '2026-12' })).toMatchObject({ monthly: 0, options: [] })
