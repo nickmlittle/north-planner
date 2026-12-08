@@ -55,6 +55,10 @@
   .item-editor-actions{display:grid;grid-template-columns:1fr 1fr}
   .item-editor-actions .item-editor-secondary,.item-editor-actions .item-editor-another{grid-column:1 / -1;justify-content:center;margin:0}
 }
+/* A short phone with the keyboard up: Duplicate and Remove step aside, so the field being typed in stays in view. */
+@media(max-width:767px) and (max-height:700px){
+  .sheet-overlay[data-keyboard] .item-editor-actions .item-editor-secondary{display:none}
+}
 /* The form keeps .budget-v3-panel for the picker's account fields, without the old side panel's box. */
 .item-editor.budget-v3-panel{width:auto;height:auto;overflow:visible;padding:var(--space-3) 0 0;background:none;box-shadow:none}
 .item-editor.budget-v3-panel .item-editor-goes{padding:0;border:0;border-radius:0}

@@ -59,6 +59,10 @@ A pot's page reads `householdState` (K1) and has the same order for every kind; 
 - **A bill pot has no Planned / Spent / Left block**, and no pot has "Last 3 months": Months replaces it, and Trends (PR 13) holds the longer history.
 - **Can we afford…** answers "£68.20 left · about £30 a week" (or over, with the buffer). A typical shop sits in the sheet, with Use it.
 
+### A change that ends (sections plan §2.4, D1)
+
+The budget is stored as month snapshots, so an end month adds no field. A change **until** a month is written into every saved month from its first month through its last, and the month after the last is saved with what it has now (unless it's already saved). So “Groceries £300.00, February until July” changes February, every saved month up to July (say March), and gives August its old amount. As with any saved month, a later edit to an earlier month doesn't carry into these.
+
 ## Worked examples
 
 1. **Recurring edit:** November has £100 rent and March has an independently saved £100 rent plus a holiday item. Set December rent to £120. November remains £100; December–February become £120; March remains £100 plus its holiday item.

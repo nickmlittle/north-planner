@@ -12,6 +12,7 @@ import { PHONE_QUERY } from '../breakpoints'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Kbd, Sheet } from '../components/ui'
 import { destinationLabel, shortAccountLabels } from './budgetLabels'
+import { shiftMonth } from '../domain/cardTracker'
 import { RecurringBillFields } from './RecurringBillFields'
 import './BudgetItemEditor.css'
 
@@ -96,11 +97,12 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
   const [pickerSession, setPickerSession] = useState(0)
   const [destinationTouched, setDestinationTouched] = useState(false)
   const [destinationBrowsing, setDestinationBrowsing] = useState(false)
+  const [until, setUntil] = useState('')
   const [error, setError] = useState<BatchError>()
   const [initial] = useState(() => JSON.stringify({ row, categoryId, destination }))
   const formRef = useRef<HTMLFormElement>(null)
   const fundingOverridden = useRef(!!template)
-  const dirty = destinationTouched || !!newCategoryName || initial !== JSON.stringify({ row, categoryId, destination })
+  const dirty = destinationTouched || !!newCategoryName || !!until || initial !== JSON.stringify({ row, categoryId, destination })
   const [discarding, setDiscarding] = useState<false | 'close' | 'duplicate'>(false)
   const [removing, setRemoving] = useState(false)
   const close = () => { if (dirty) setDiscarding('close'); else onClose() }
@@ -144,7 +146,7 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
   const batchFor = (draft: BudgetItemDraft): BudgetItemBatch => ({
     rows: [draft], categoryId: categoryId === '__new__' ? '' : categoryId,
     ...(categoryId === '__new__' ? { newCategory: { id: newCategoryId, name: newCategoryName } } : {}),
-    destination, ...(item ? { editingId: item.id } : {}),
+    destination, ...(item ? { editingId: item.id } : {}), ...(until ? { until } : {}),
   })
   const save = (another: boolean) => {
     if (draftImpact && 'error' in draftImpact) return
@@ -161,6 +163,7 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
     if (categoryId === '__new__') { setCategoryId(newCategoryId); setNewCategoryName(''); setNewCategoryId(crypto.randomUUID()) }
     setDestination(current => ({ destination: current.destination }))
     setOtherOpen(false)
+    setUntil('')
     setRow(next)
     pendingFocus.current = `${next.id}:name`
   }
@@ -204,7 +207,7 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
   const updateBill = (patch: Partial<BillDraft>) => update({ bill: { ...row.bill, ...patch } })
 
   const footer = <>
-    <ImpactPreview compact scopeText={`Changes apply: ${formatEditScope(budgetEditScope(document.budget, month))}.`} result={draftImpact} document={draftResult && 'document' in draftResult ? draftResult.document : document} onRetry={() => setRow(current => ({ ...current }))}/>
+    <ImpactPreview compact scopeText={until ? `Changes apply: ${formatEditScope({ fromMonth: month, throughMonth: until })}. Then back as before.` : `Changes apply: ${formatEditScope(budgetEditScope(document.budget, month))}.`} result={draftImpact} document={draftResult && 'document' in draftResult ? draftResult.document : document} onRetry={() => setRow(current => ({ ...current }))}/>
     <div className="item-editor-actions">
       {item ? <span className="item-editor-secondary">{onDuplicate && <button type="button" className="text-button" onClick={duplicate}>Duplicate</button>}{onRemove && <button type="button" className="text-button item-editor-remove" onClick={() => setRemoving(true)}>Remove item</button>}</span>
         : <button type="button" className="text-button item-editor-another" disabled={!entered || (!!draftImpact && 'error' in draftImpact)} onClick={() => save(true)}><Kbd>⌘↵</Kbd>Add and start another</button>}
@@ -243,6 +246,10 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
           <label className="item-editor-field">Funding<select data-error-key={`${row.id}:funding`} value={row.funding} onChange={event => update({ funding: event.target.value as FundingRule })}>{fundingOptions.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
         </div>
         {errorText('funding')}
+        <div className="item-editor-pair">
+          <label className="item-editor-field">Until<select data-error-key="until" value={until} aria-invalid={error?.field === 'until'} onChange={event => { setUntil(event.target.value); setError(undefined) }}><option value="">No end</option>{Array.from({ length: 24 }, (_, index) => shiftMonth(month, index)).map(value => <option key={value} value={value}>{formatMonth(value)}</option>)}</select></label>
+        </div>
+        {error?.field === 'until' && <p className="item-editor-error" role="alert">{error.message}</p>}
         {row.funding === 'single' && <label className="item-editor-field">Person<select data-error-key={`${row.id}:singleFunderId`} value={row.singleFunderId} aria-invalid={fieldError('singleFunderId')} aria-describedby={describedBy('singleFunderId')} onChange={event => update({ singleFunderId: event.target.value })}><option value="">Choose a person</option>{adults.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
         {row.funding === 'fixed' && <div className="item-editor-allocation"><strong>Fixed amounts</strong>{adults.map(person => <label key={person.id}>{person.name}<input inputMode="decimal" aria-label={`${person.name} fixed amount`} data-error-key={`${row.id}:contributions`} value={row.contributions[person.id] ?? ''} aria-invalid={fieldError('contributions')} aria-describedby={describedBy('contributions')} onChange={event => update({ contributions: { ...row.contributions, [person.id]: event.target.value } })}/></label>)}<small>{fixedTotal > monthly ? `${pounds(fixedTotal - monthly)} over` : `${pounds(monthly - fixedTotal)} unassigned`}</small></div>}
         {row.funding === 'custom' && <div className="item-editor-allocation"><strong>Relative weights</strong>{adults.map(person => <label key={person.id}>{person.name}<input inputMode="decimal" aria-label={`${person.name} relative weight`} data-error-key={`${row.id}:customShares`} value={row.customShares[person.id] ?? ''} aria-invalid={fieldError('customShares')} aria-describedby={describedBy('customShares')} onChange={event => update({ customShares: { ...row.customShares, [person.id]: event.target.value } })}/></label>)}</div>}
