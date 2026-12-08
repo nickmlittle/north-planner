@@ -356,7 +356,7 @@ describe('each task (§2.3): available, due and owner', () => {
     // January's first pay lands Thu 24 Dec (Christmas moves Ada's).
     const doc = overPlan()
     expect(state(doc, '2026-12-16').tasks.some(row => row.kind === 'make-fit')).toBe(false)
-    expect(state(doc, '2026-12-17').tasks.find(row => row.kind === 'make-fit')).toMatchObject({ owner: { kind: 'either' }, title: 'Make January fit', action: 'Open Plan', meta: 'January is £1,141.87 more than your pay', due: '2026-12-24', target: { view: 'plan', month: '2027-01' } })
+    expect(state(doc, '2026-12-17').tasks.find(row => row.kind === 'make-fit')).toMatchObject({ owner: { kind: 'either' }, title: 'Make January fit', action: 'Find it', meta: 'January is £1,141.87 more than your pay', due: '2026-12-24', target: { view: 'plan', month: '2027-01', tryIt: { want: 114187 } } })
     expect(state(doc, '2026-12-17').rows.plan).toMatchObject({ state: 'warn', lines: ['January is £1,141.87 more than your pay', expect.stringMatching(/ over$/)] })
     expect(task(state(base(), '2026-12-17'), 'make-fit')).toBeUndefined()
   })

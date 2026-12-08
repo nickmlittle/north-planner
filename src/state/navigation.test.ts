@@ -130,3 +130,12 @@ it('opens a flow for its month and person, and Settings at a section', () => {
   navigateTo({ view: 'home', month: '2026-10' })
   expect(window.location.search).toBe('?view=home&month=2026-10')
 })
+
+it('opens Try it under Plan, and leaves it for Plan’s page (sections plan §5 PR 19)', () => {
+  expect(parseNavigation('?view=plan&section=try-it&month=2027-01')).toMatchObject({ view: 'plan', section: 'try-it', month: '2027-01' })
+  window.history.replaceState(null, '', '/?view=plan&month=2027-01')
+  navigateTo({ section: 'try-it', month: '2027-01' })
+  expect(parseNavigation(window.location.search)).toMatchObject({ view: 'plan', section: 'try-it', month: '2027-01' })
+  navigateTo({ section: null })
+  expect(window.location.search).toBe('?view=plan&month=2027-01')
+})

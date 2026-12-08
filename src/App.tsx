@@ -21,6 +21,7 @@ import { localDate } from './domain/cardTracker'
 import { formatMonth } from './formatting/month'
 import { documentTitle } from './state/documentTitle'
 import { useNavCounts } from './state/navCounts'
+import { devicePerson, useStoredTransferPerson } from './state/transferPerson'
 import { hasLiveTransfersOrigin, markStepsOrigin, navigateTo, parseNavigation, rewriteLegacyLink, spendingSection, stepsReturnFromState, transactionFilterState, transfersOriginState, type NavDestination, type PlanDestination, type PlannerView, type SettingsSection } from './state/navigation'
 
 const Home = lazy(() => import('./pages/Home').then(module => ({ default: module.Home })))
@@ -28,6 +29,7 @@ const MonthlyBudget = lazy(() => import('./pages/MonthlyBudget').then(module => 
 const CheckPots = lazy(() => import('./pages/CheckPots').then(module => ({ default: module.CheckPots })))
 const PaydayFlow = lazy(() => import('./pages/PaydayFlow').then(module => ({ default: module.PaydayFlow })))
 const Trends = lazy(() => import('./pages/Trends').then(module => ({ default: module.Trends })))
+const TryIt = lazy(() => import('./pages/TryIt').then(module => ({ default: module.TryIt })))
 const Spending = lazy(() => import('./pages/Spending').then(module => ({ default: module.Spending })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(module => ({ default: module.SettingsPage })))
 /** Dev builds only (?view=ui-gallery): the shared UI parts. The production build drops it. */
@@ -68,6 +70,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const view: PlannerView = setupComplete ? navigation.view : 'settings'
   useEffect(() => setPageTitle(documentTitle(navigation, document, document.workflow.setupComplete)))
   const counts = useNavCounts(document)
+  const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   /**
    * The nav (and G shortcuts). Another screen opens fresh, at Home's month; the current screen's own tab goes back to its
    * top level, off a pot's page, a bill, a transaction or a Plan filter. G R opens Sort.
@@ -75,7 +78,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const selectView = (next: NavDestination) => {
     if (!setupComplete && next !== 'settings') return
     if (next === 'sort') navigateTo({ view: 'flow', flow: 'sort' })
-    else if (next !== view || view === 'spending' && navigation.section) navigateTo({ view: next, section: null })
+    else if (next !== view || (view === 'spending' || view === 'plan') && navigation.section) navigateTo({ view: next, section: null })
     else navigateTo({ pot: null, statement: null, transaction: null, planDestination: null })
   }
   /** "See items" in the payday steps: Plan filtered to that account, with Back returning to the same step. */
@@ -131,10 +134,12 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const flow = view === 'flow' ? navigation.flow : null
   const monthContent = spendingPage || flow === 'close'
   const trendsPage = view === 'spending' && navigation.section === 'trends'
-  const ownHeading = view === 'home' || view === 'settings' || flow === 'check' || flow === 'payday' || trendsPage || monthContent && !navigation.pot
+  const tryItPage = view === 'plan' && navigation.section === 'try-it'
+  const ownHeading = view === 'home' || view === 'settings' || flow === 'check' || flow === 'payday' || trendsPage || tryItPage || monthContent && !navigation.pot
   const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' ? 'home' : 'spending') : view
   const budgetPage = (pageView: 'month' | 'plan') => <Suspense fallback={loading()}><MonthlyBudget reviewPersonId={reviewPersonId} document={document} setDocument={setDocument} saveStatus={status} accountBacked={!!onSignOut} view={pageView} month={navigation.month} onMonthChange={month => navigateTo({ month, pot: null })} planDestination={navigation.planDestination} onClearPlanDestination={clearPlanDestination} onViewAffectedTransfers={viewAffectedTransfers} onReturnToTransfers={returnToMonth} onOpenPlan={() => navigateTo({ view: 'plan', month: navigation.month })} hasTransfersOrigin={hasLiveTransfersOrigin(navigation.planDestination)} planItemId={pageView === 'plan' && typeof window.history.state?.northPlanItem === 'string' ? window.history.state.northPlanItem : undefined}
-    potId={spendingPage ? navigation.pot : null} closing={flow === 'close'} onOpenPot={(pot, month) => openPot(pot, month)} onOpenTarget={openTarget} onOpenPaidBills={() => openSpendingTab('statements')} onOpenClose={() => navigateTo({ view: 'flow', flow: 'close', month: navigation.month })} onOpenSort={openSort} onOpenTransactions={openTransactions} onOpenStatement={openStatement} onOpenSettings={section => navigateTo({ view: 'settings', section, month: navigation.month })}/></Suspense>
+    potId={spendingPage ? navigation.pot : null} closing={flow === 'close'} onOpenPot={(pot, month) => openPot(pot, month)} onOpenTarget={openTarget} onOpenPaidBills={() => openSpendingTab('statements')} onOpenClose={() => navigateTo({ view: 'flow', flow: 'close', month: navigation.month })} onOpenSort={openSort} onOpenTransactions={openTransactions} onOpenStatement={openStatement} onOpenSettings={section => navigateTo({ view: 'settings', section, month: navigation.month })}
+    onTryIt={want => navigateTo({ section: 'try-it', month: navigation.month }, want === undefined ? {} : { historyState: { northTryItWant: want } })}/></Suspense>
   return <AppLayout navigation={{ currentView: current, ownHeading, warning: error, saveStatus: status, email, onSignOut, onSelectView: selectView, setupComplete, counts, homeTitle: formatMonth(navigation.month) }}>
     {saveNotice}
     {fromHome && <HomeBack onBack={() => window.history.length > 1 ? window.history.back() : navigateTo({ view: 'home' })}/>}
@@ -146,6 +151,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
       ? <Suspense fallback={loading()}><SettingsPage document={document} setDocument={setDocument} section={setupComplete ? navigation.section as SettingsSection | null : 'household'} onSelectSection={section => navigateTo({ view: 'settings', section })} onOpenPlan={income => navigateTo({ view: 'plan', month: navigation.month, planDestination: null }, income ? { historyState: { northEditIncome: true } } : {})} setupComplete={setupComplete} status={status} warning={error} email={email} onSignOut={onSignOut}/></Suspense>
       : view === 'home'
       ? <Suspense fallback={loading()}><Home document={document} setDocument={setDocument} month={navigation.month} onOpen={openFromHome}/></Suspense>
+      : tryItPage ? <Suspense fallback={loading()}><TryIt key={navigation.month} document={document} setDocument={setDocument} month={navigation.month} today={today} person={person} want={typeof window.history.state?.northTryItWant === 'number' ? window.history.state.northTryItWant : undefined} onBack={() => navigateTo({ section: null, month: navigation.month })}/></Suspense>
       : view === 'plan' ? budgetPage('plan')
       : monthContent ? budgetPage('month')
       : trendsPage ? <Suspense fallback={loading()}><Trends document={document} today={today} potId={navigation.pot} onAllPots={() => navigateTo({ pot: null }, { replace: true })} onBack={() => navigateTo({ view: 'spending', section: null, pot: null })}

@@ -486,7 +486,7 @@ export function paydayCounts(state: Pick<PaydayState, 'people' | 'joint'>) {
  */
 export function fromHomeTarget(target: HomeTarget, month: string): SectionTarget | HomeTarget {
   switch (target.view) {
-    case 'plan': return { view: 'plan', month: target.month ?? month, ...target.income ? { income: true } : {}, ...target.editItemId ? { editItemId: target.editItemId } : {}, ...target.reviewPersonId ? { reviewPersonId: target.reviewPersonId } : {} }
+    case 'plan': return { view: 'plan', month: target.month ?? month, ...target.income ? { income: true } : {}, ...target.tryIt ? { tryIt: target.tryIt } : {}, ...target.editItemId ? { editItemId: target.editItemId } : {}, ...target.reviewPersonId ? { reviewPersonId: target.reviewPersonId } : {} }
     case 'month':
       if (target.close) return { flow: 'close', month: target.month }
       if (target.checkBalances) return { flow: 'check' }
