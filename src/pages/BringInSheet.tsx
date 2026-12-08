@@ -47,7 +47,8 @@ export function BringInSheet({ document, setDocument, onClose, onSort, pick = fa
   const resultRef = useRef<HTMLParagraphElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   // Runs inside the key press that opened the sheet, so the browser still allows the picker.
-  useLayoutEffect(() => { if (pick) fileRef.current?.click() }, [pick])
+  const picked = useRef(false)
+  useLayoutEffect(() => { if (pick && !picked.current) { picked.current = true; fileRef.current?.click() } }, [pick])
   useEffect(() => { if (state.kind === 'done') resultRef.current?.focus() }, [state.kind])
 
   async function choose(event: ChangeEvent<HTMLInputElement>) {
