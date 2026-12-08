@@ -22,7 +22,7 @@ import { formatGBP } from '../formatting/money'
 import { formatMonth } from '../formatting/month'
 
 /**
- * Home's one answer (audit 9, docs/home-build-plan.md §2): whether the household is up to date, the things to do (each
+ * Home's one answer (docs/product-design-spec.md, Home): whether the household is up to date, the things to do (each
  * with an owner), Spending (the Tracked pots, with guidance), and the Plan, Payday and Amex rows. Pure, and it stores
  * nothing new: every task comes from a rule that already exists (`reviewFlow`, `transactionsWaiting`, `billSum`,
  * `paydayPlans`, `closeMonthPlan`, `planState`, `renewalsInView`…). It never recomputes stage, settle, pace or
@@ -131,7 +131,7 @@ export type HouseholdState = {
   status: HouseholdStatus
   spending?: HouseholdSpending
   rows: { plan: HomeRow; payday: HomeRow; amex?: HomeRow }
-  /** The sections' model (docs/sections-build-plan.md §2): read by Spending, Payday and Plan, never recomputed there (K1). */
+  /** The sections' model: read by Spending, Payday and Plan, never recomputed there (K1). */
   pots: PotLine[]
   amex?: AmexState
   payday: PaydayState
