@@ -707,5 +707,4 @@ Decided while planning (defaults, so build to these):
 
 Work a PR left for a later one. The PR that does it removes the line. Add a line here whenever a PR defers something, naming the PR that picks it up.
 
-- **PR 19** · Plan's “Make <Month> fit before … · £X to find” line is text only: make it “Find £X ›” and open Try it set to the gap (left by PR 17, Try it doesn't exist yet).
-
+_Nothing at the moment._

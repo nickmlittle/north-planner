@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { BudgetDocument } from '../domain/budgetDocument'
+import { householdState } from '../domain/householdState'
 import { planFit } from '../domain/sectionsModel'
-import { tryItExample } from '../test/tryItExample'
+import { januaryOver, tryItExample } from '../test/tryItExample'
 import { TryIt } from './TryIt'
 
 afterEach(() => { cleanup(); window.localStorage.clear() })
@@ -55,6 +56,14 @@ describe('We want…', () => {
     expect(screen.getByText('3 changes from January')).toBeVisible()
     press('Undo')
     expect(latest.budget.snapshots).toEqual(start.budget.snapshots)
+  })
+
+  it('names the year when the date is past this year’s months', () => {
+    open()
+    type('Amount', '3000')
+    type('Pot', 'car')
+    type('By', '2029-08')
+    expect(screen.getByText('Car deposit has £800.00 and gets £200.00 a month. By 31 Aug 2029 that’s £7,200.00.')).toBeVisible()
   })
 
   it('saves a scenario without touching the plan', () => {
@@ -133,4 +142,45 @@ it('lists a saved one whose pot is gone, and doesn’t open it', () => {
   open(start)
   expect(screen.getByText('This pot is gone')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Open Old plan' })).toBeDisabled()
+})
+
+describe('Make January fit', () => {
+  const over = () => {
+    changed.mockClear()
+    const start = januaryOver(tryItExample())
+    render(<Harness start={{ ...start, workflow: { setupComplete: true } }} want={11800}/>)
+    return start
+  }
+  const task = () => householdState(latest, '2026-12-21', 'ben').tasks.find(row => row.kind === 'make-fit')
+
+  it('opens set to the gap, with why and three ways', () => {
+    over()
+    expect(screen.getByText('We want £118.00 a month, from January')).toBeVisible()
+    const why = screen.getByRole('list', { name: 'Why' })
+    expect(why).toHaveTextContent('Groceries')
+    expect(why).toHaveTextContent('Gym')
+    expect(why).toHaveTextContent('Photo album')
+    expect(screen.getByRole('radio', { name: /^Drop Photo album and find £50\.00 more/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /^Choose the cuts/ })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: /^Spread it over the flexible pots by share/ })).not.toBeChecked()
+    expect(changed).not.toHaveBeenCalled()
+  })
+
+  it('applies chosen cuts once the month fits, and Undo brings the task back', () => {
+    const start = over()
+    expect(task()).toBeDefined()
+    type('Cut from Going out', '80')
+    expect(screen.getByRole('radio', { name: /^Choose the cuts/ })).toBeChecked()
+    expect(screen.getByText('Still £38.00 to find')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Apply from January' })).toBeDisabled()
+    type('Cut from Holidays', '54')
+    expect(screen.getByText('January fits · £16.00 to spare')).toBeVisible()
+    press('Apply from January')
+    expect(spares('2027-01')).toEqual([911, 689])
+    expect(screen.getByRole('status')).toHaveTextContent('January fits')
+    expect(task()).toBeUndefined()
+    press('Undo')
+    expect(latest.budget.snapshots).toEqual(start.budget.snapshots)
+    expect(task()).toBeDefined()
+  })
 })

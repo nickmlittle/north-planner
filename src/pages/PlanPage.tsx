@@ -30,10 +30,10 @@ import type { BudgetCategory } from '../domain/monthlyBudget'
 /** What the shared title bar can ask of Plan. */
 export type PlanPageHandle = { addItem: () => void; editIncome: () => void }
 
-type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onReturnToTransfers?: () => void; hasTransfersOrigin?: boolean; onViewAffectedTransfers?: (impact: BudgetImpact) => void; today?: string }
+type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onReturnToTransfers?: () => void; hasTransfersOrigin?: boolean; onViewAffectedTransfers?: (impact: BudgetImpact) => void; today?: string; onTryIt?: (want?: number) => void }
 
 /** Plan (§1.6): the answer, the changes line, Income, then search and filters, the grouped items, and adding and editing them. Rendered inside MonthlyBudget's frame. */
-export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onReturnToTransfers,hasTransfersOrigin,onViewAffectedTransfers,today=localDate()}:Props) {
+export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onReturnToTransfers,hasTransfersOrigin,onViewAffectedTransfers,today=localDate(),onTryIt}:Props) {
  const {resolved,items,adults,incomes,editScopeLabel,labels,shortLabels,total,transferAccounts,ownerOrder,transfers}=budget
  const person=devicePerson(useStoredTransferPerson(),adults.map(adult=>adult.id))
  // Income in Plan (C3): its sheet opens from the line, the title bar's options, or a link that arrives with northEditIncome.
@@ -106,7 +106,7 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
    :<EmptyState title={searchMode?`No items match “${query.trim()}”`:'No items match these filters'} action={<button type="button" className="secondary-button" onClick={clearAll}>Clear filters</button>}>{searchMode?'Within the current filters.':'Within this destination and the Owner and Category filters.'}</EmptyState>:null
  return <>
  <PageFrameRegions contentWidth="wide" summary={<div className="plan-summary" role="region" aria-label="Plan summary">
-  <PlanAnswer document={document} month={month} today={today} person={person} mobile={mobilePresentation} onItems={reviewPerson} onAdd={()=>start()}/>
+  <PlanAnswer document={document} month={month} today={today} person={person} mobile={mobilePresentation} onItems={reviewPerson} onAdd={()=>start()} onFind={want=>onTryIt?.(want)}/>
   <PlanIncome document={document} setDocument={setDocument} month={month} notify={text=>showToast(text)} open={incomeOpen} onOpenChange={setIncomeOpen}/>
  </div>}>
  <section className="budget-v3-workspace" id="budget-plan-panel" aria-label="Budget planning">

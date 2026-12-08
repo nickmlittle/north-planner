@@ -31,7 +31,7 @@ import { formatMonth } from '../formatting/month'
 
 /** Where a task or row opens. Home opens the Renewal sheet and the go-through itself; the app opens the rest. */
 export type HomeTarget =
-  | { view: 'plan'; reviewPersonId?: string; editItemId?: string; month?: string; income?: boolean }
+  | { view: 'plan'; reviewPersonId?: string; editItemId?: string; month?: string; income?: boolean; tryIt?: { want?: number } }
   /** `summary`: Month at a closed month with its summary open (Spending's "How November went ›"). */
   | { view: 'month'; month: string; potId?: string; close?: boolean; checkBalances?: boolean; summary?: boolean }
   | { view: 'spending'; section: 'sort' | 'statements'; statementKey?: string; bringIn?: boolean }
@@ -283,9 +283,9 @@ export function householdState(document: BudgetDocument, today: string = localDa
     if (!resolveBudget(document.budget, fitMonth).items.length) continue
     const fit = makeFitTask(planState(document, fitMonth, today), today)
     if (!fit) continue
-    add({ key: `make-fit:${fitMonth}`, kind: 'make-fit', owner: EITHER, title: `Make ${monthName(fitMonth)} fit`, action: 'Open Plan',
+    add({ key: `make-fit:${fitMonth}`, kind: 'make-fit', owner: EITHER, title: `Make ${monthName(fitMonth)} fit`, action: 'Find it',
       meta: `${monthName(fitMonth)} is ${pounds(fit.over)} more than your pay`, availableFrom: fit.availableFrom, due: fit.due,
-      next: `make ${monthName(fitMonth)} fit by ${dayDate(fit.due)}`, target: { view: 'plan', month: fitMonth } })
+      next: `make ${monthName(fitMonth)} fit by ${dayDate(fit.due)}`, target: { view: 'plan', month: fitMonth, tryIt: { want: fit.over } } })
     break
   }
 

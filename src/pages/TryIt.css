@@ -28,6 +28,11 @@
 .tryit-way .text-button{min-height:44px;padding:0}
 .tryit-pots{display:flex;flex-wrap:wrap;gap:0 var(--space-4)}
 .tryit-pots label{display:inline-flex;align-items:center;gap:var(--space-2);min-height:44px}
+.tryit-why{display:grid;gap:var(--space-2)}
+.tryit-why h2{margin:0;font-size:var(--text-md);font-weight:var(--weight-medium)}
+.tryit-fit-cuts{display:grid;gap:var(--space-2);padding-left:var(--space-6)}
+.tryit-fit-cuts label{display:grid;grid-template-columns:minmax(0,1fr) 130px;align-items:center;gap:var(--space-3);max-width:420px}
+.tryit-fit-cuts input{width:100%}
 .tryit-effect{display:grid;gap:var(--space-2);padding-top:var(--space-3);border-top:1px solid var(--border)}
 .tryit-effect-fit{font-weight:var(--weight-medium)}
 .tryit-note{margin:0;color:var(--text-muted);font-size:var(--text-sm)}
@@ -47,6 +52,8 @@
   /* The way back sits on the pine band under the app header. */
   .tryit-page>nav .breadcrumb,.tryit-page>nav .breadcrumb li,.tryit-page>nav .breadcrumb-link,.tryit-page>nav .breadcrumb [aria-current=page]{color:var(--cream)}
   .tryit-page>nav .breadcrumb-link{min-height:44px}
+  /* Opened from a Home task, "← Home" is the way back; a second row would fall off the pine band. */
+  .home-back~.tryit-page>nav{display:none}
   .tryit-sentence{display:grid;justify-items:stretch}
   .tryit-sentence label{display:grid;grid-template-columns:64px minmax(0,1fr)}
   .tryit-sentence input,.tryit-sentence input[aria-label="New pot name"],.tryit-sentence select{width:100%}

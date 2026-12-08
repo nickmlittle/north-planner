@@ -7,8 +7,10 @@
 .plan-answer-link{display:inline-flex;align-items:center;gap:var(--space-1);min-height:44px;padding:0;font-weight:var(--weight-medium)}
 .plan-answer-link svg{flex:none;width:16px;height:16px}
 .plan-answer-exception{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-3);font-weight:var(--weight-medium)}
-.plan-answer-exception.is-fit{min-height:44px;color:var(--warning)}
+.plan-answer-exception.is-fit{column-gap:var(--space-1);min-height:44px;color:var(--warning)}
 .plan-answer-changes{display:flex}
 /* The page's top: the answer, then Income, on one card. */
 .plan-summary{display:grid;gap:var(--space-1);min-width:0;padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--card)}
 .plan-summary .plan-income{padding-top:var(--space-2);border-top:1px solid var(--border)}
+/* The link drops to its own line on a phone, where a separator would dangle. */
+@media(max-width:767px){.plan-answer-sep{display:none}}

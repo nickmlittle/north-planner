@@ -9,13 +9,14 @@ import { monthPaydayPlans } from '../domain/monthStages'
 import { potBalance } from '../domain/potBalances'
 import { isSetAsidePot, potKind } from '../domain/potKinds'
 import { deleteScenario, saveScenario, type Scenario } from '../domain/scenarios'
+import { planChanges } from '../domain/planChanges'
 import { planFit } from '../domain/sectionsModel'
 import { paydaySteps } from '../domain/transferTicks'
-import { applyPlanEdit, flexiblePots, goalEdit, goalSeek, simulateCuts, undoPlanEdit, type Cut, type CutResult, type Goal, type GoalOption, type Into, type PlanEdit } from '../domain/tryIt'
+import { applyPlanEdit, fitEdit, fitOptions, flexiblePots, goalEdit, goalSeek, simulateCuts, undoPlanEdit, type Cut, type CutResult, type Goal, type GoalOption, type Into, type PlanEdit } from '../domain/tryIt'
 import { dayDate, shortDate } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
 import { ChangeRows } from './ChangeRows'
-import type { ChangeRow } from './planRows'
+import { planChangeRows, type ChangeRow } from './planRows'
 import { plural, pounds } from './spendingFormat'
 import './TryIt.css'
 
@@ -36,10 +37,13 @@ const NEW = 'new'
 const UNTICKED_KEY = 'north.tryItUnticked'
 type CutRow = { potId: string; value: string; unit: 'pence' | 'percent' }
 type Way = 'spare' | 'cuts'
+type FitWay = 'undo' | 'choose' | 'spread'
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 const lastDay = (month: string) => `${month}-${String(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate()).padStart(2, '0')}`
 const longDay = (month: string) => `${shortDate(lastDay(month))} ${month.slice(0, 4)}`
+/** "31 Aug", with the year once it isn't the year the change starts in. */
+const byDay = (date: string, from: string) => date.slice(0, 4) === from.slice(0, 4) ? shortDate(date) : `${shortDate(date)} ${date.slice(0, 4)}`
 const monthsFrom = (from: string, count: number) => Array.from({ length: count }, (_, index) => shiftMonth(from, index))
 
 const readUnticked = (): string[] => { try { const value: unknown = JSON.parse(window.localStorage.getItem(UNTICKED_KEY) ?? '[]'); return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [] } catch { return [] } }
@@ -83,6 +87,11 @@ export function TryIt({ document, setDocument, month, today, person, want, onBac
   const [into, setInto] = useState(() => pots.find(pot => potKind(document, pot.id) === 'saving')?.id ?? NEW)
   const [intoName, setIntoName] = useState('')
   const [intoAccount, setIntoAccount] = useState(savingsAccount)
+  // Make <Month> fit
+  // A saved goal opened from here takes the page back to the ordinary form.
+  const [fitView, setFitView] = useState(want !== undefined)
+  const [fitWay, setFitWay] = useState<FitWay>()
+  const [fitValues, setFitValues] = useState<Record<string, string>>({})
   // Saving
   const [openedId, setOpenedId] = useState<string>()
   const [saveName, setSaveName] = useState<string>()
@@ -139,6 +148,29 @@ export function TryIt({ document, setDocument, month, today, person, want, onBac
   const cutAnswer = cutResult?.monthly ? cutResult : undefined
   const intoLabel = into === NEW ? intoName.trim() : potName(into)
 
+  // ——— Make <Month> fit: Try it opened on an over month, set to the gap ———
+  const fitting = fitView
+  const gap = fitting ? planFit(document, month).over : 0
+  const fitPots = fitting ? flexiblePots(document, month) : []
+  const spreadPots = fitPots.filter(potId => !unticked.includes(potId))
+  const fitChoices = gap ? fitOptions(document, month, gap, spreadPots) : []
+  const undoChoice = fitChoices.find(option => option.kind === 'undo')
+  const spreadChoice = fitChoices.find(option => option.kind === 'spread')
+  const chosenFit: FitWay = fitWay ?? (undoChoice ? 'undo' : 'spread')
+  const typed = fitPots.flatMap<Cut>(potId => { const pence = moneyPence(fitValues[potId] ?? ''); return pence ? [{ potId, pence }] : [] })
+  const fitResult = !gap ? undefined
+    : chosenFit === 'choose' ? fitEdit(document, month, typed)
+      : chosenFit === 'undo' && undoChoice ? fitEdit(document, month, undoChoice.cuts, [undoChoice.itemId])
+        : fitEdit(document, month, spreadChoice?.cuts ?? [])
+  const applyFit = () => {
+    if (!fitResult?.fitsAfter) return
+    const before = document, applied = applyPlanEdit(before, fitResult.edit)
+    setDocument(current => applyPlanEdit(current, fitResult.edit))
+    showToast(`${monthName(month)} fits`, { label: 'Undo', onClick: () => setDocument(current => undoPlanEdit(current, before, applied)) })
+    setFitWay(undefined); setFitValues({})
+  }
+  const cutList = (list: Array<{ potId: string; pence: number }>) => list.map(cut => `${potName(cut.potId)} −${pounds(cut.pence)}`)
+
   // ——— Apply, save, open ———
   const apply = (result: CutResult, edit: PlanEdit = result.edit) => {
     const before = document, applied = applyPlanEdit(before, edit)
@@ -172,6 +204,7 @@ export function TryIt({ document, setDocument, month, today, person, want, onBac
   const openScenario = (scenario: Scenario) => {
     setOpenedId(scenario.id)
     setMode(scenario.kind)
+    setFitView(false)
     if (scenario.kind === 'want') {
       const { amount: pence, potId, newPot, by: date, pots: chosen } = scenario.goal
       setAmount((pence / 100).toFixed(2)); setGoalPot(newPot ? NEW : potId); setBy(date); setWay(undefined)
@@ -187,10 +220,10 @@ export function TryIt({ document, setDocument, month, today, person, want, onBac
   }
   const summary = (scenario: Scenario) => {
     const saved = dayDate(scenario.savedAt.slice(0, 10))
-    if (scenario.kind === 'want') return `We want · ${pounds(scenario.goal.amount)} by ${shortDate(lastDay(scenario.goal.by))} · ${saved}`
+    if (scenario.kind === 'want') return `We want · ${pounds(scenario.goal.amount)} by ${byDay(lastDay(scenario.goal.by), from)} · ${saved}`
     if (gone(scenario)) return `If we cut · ${saved}`
     const result = simulateCuts(document, scenario.cuts, scenario.months, scenario.from, scenario.into)
-    return `If we cut · ${result.total !== undefined ? `${pounds(result.total)} by ${shortDate(result.byDate!)}` : `${pounds(result.monthly)} a month from ${monthName(scenario.from)}`} · ${saved}`
+    return `If we cut · ${result.total !== undefined ? `${pounds(result.total)} by ${byDay(result.byDate!, from)}` : `${pounds(result.monthly)} a month from ${monthName(scenario.from)}`} · ${saved}`
   }
 
   const potOptions = pots.map(pot => <option key={pot.id} value={pot.id}>{potName(pot.id)}</option>)
@@ -209,6 +242,43 @@ export function TryIt({ document, setDocument, month, today, person, want, onBac
   }
   const saveButton = (type: 'button' | 'submit') => <button type={type} className="secondary-button" disabled={!canSave} onClick={type === 'button' ? askName : undefined}>Save as a scenario</button>
 
+  const fitForm = () => {
+    const now = planFit(document, month)
+    if (!gap) return <div className="tryit-form"><p className="tryit-headline">{monthName(month)} fits · {pounds(now.spare)} to spare</p></div>
+    const after = fitResult && applyPlanEdit(document, fitResult.edit)
+    const fit = after && planFit(after, month)
+    const steps = after ? stepsChanged(after, month) : 0
+    const previous = shiftMonth(month, -1)
+    const option = (way: FitWay, title: string, detail?: string) => <label className="tryit-way">
+      <input type="radio" name="fit" checked={chosenFit === way} onChange={() => setFitWay(way)}/>
+      <span><strong>{title}</strong>{detail && <small>{detail}</small>}</span>
+    </label>
+    return <form className="tryit-form" aria-label="Make it fit" noValidate onSubmit={event => { event.preventDefault(); applyFit() }}>
+      <p className="tryit-headline">We want {pounds(gap)} a month, from {monthName(month)}</p>
+      <section className="tryit-why">
+        <h2>Why</h2>
+        <ChangeRows rows={planChangeRows(planChanges(document, previous, month), personName)} label="Why"/>
+      </section>
+      <fieldset className="tryit-ways">
+        <legend>Ways to find it</legend>
+        {undoChoice && option('undo', `Drop ${undoChoice.name}${gap > undoChoice.pence ? ` and find ${pounds(gap - undoChoice.pence)} more` : ''}`, [`${undoChoice.name} −${pounds(undoChoice.pence)}`, ...cutList(undoChoice.cuts)].join(' · '))}
+        {option('choose', 'Choose the cuts')}
+        <div className="tryit-fit-cuts">{fitPots.map(potId => <label key={potId}><span>{potName(potId)}</span>
+          <span className="budget-money-field"><input aria-label={`Cut from ${potName(potId)}`} inputMode="decimal" value={fitValues[potId] ?? ''} onChange={event => { setFitValues(values => ({ ...values, [potId]: event.target.value })); setFitWay('choose') }}/></span>
+        </label>)}</div>
+        {option('spread', 'Spread it over the flexible pots by share', cutList(spreadChoice?.cuts ?? []).join(' · '))}
+      </fieldset>
+      {fitResult && after && fit && <section className="tryit-effect" aria-label="What it does">
+        <p className="tryit-effect-fit">{fit.fits ? `${monthName(month)} fits · ${pounds(fit.spare)} to spare` : `Still ${pounds(fit.over)} to find`}</p>
+        <ChangeRows rows={editRows(after, month)} label="What it changes"/>
+        {steps > 0 && <p className="tryit-note">Payday flags the {steps === 1 ? '1 transfer that changes' : `${steps} transfers that change`}</p>}
+      </section>}
+      <div className="tryit-actions">
+        <button type="submit" className="primary-button" disabled={!fitResult?.fitsAfter}>Apply from {monthName(month)}</button>
+      </div>
+    </form>
+  }
+
   const wantForm = <form className="tryit-form" aria-label="We want" noValidate onSubmit={event => { event.preventDefault(); if (goalResult) apply(goalResult) }}>
     <div className="tryit-sentence">
       <label>We want<span className="budget-money-field"><input aria-label="Amount" inputMode="decimal" value={amount} onChange={event => { setAmount(event.target.value); setWay(undefined) }}/></span></label>
@@ -218,7 +288,7 @@ export function TryIt({ document, setDocument, month, today, person, want, onBac
       {!goalIsNew && !checked && <label>It has<span className="budget-money-field"><input aria-label="It has" inputMode="decimal" value={hasText} onChange={event => setHasText(event.target.value)}/></span></label>}
     </div>
     {goal && seek && <div className="tryit-answer" aria-live="polite">
-      <p>{goalLabel} has {pounds(seek.has)} and gets {pounds(seek.inflow)} a month. By {shortDate(lastDay(by))} that’s {pounds(seek.byThen)}.</p>
+      <p>{goalLabel} has {pounds(seek.has)} and gets {pounds(seek.inflow)} a month. By {byDay(lastDay(by), from)} that’s {pounds(seek.byThen)}.</p>
       <p className="tryit-headline">{missing ? `${pounds(missing)} short: it needs ${pounds(seek.monthly)} a month more, from ${monthName(from)}` : 'It gets there with no change'}</p>
     </div>}
     {goal && !!seek?.monthly && spareOption && cutsOption && <fieldset className="tryit-ways">
@@ -270,7 +340,7 @@ export function TryIt({ document, setDocument, month, today, person, want, onBac
       {into === NEW && newPotFields(intoName, setIntoName, intoAccount, setIntoAccount)}
     </div>
     {cutAnswer && <div className="tryit-answer" aria-live="polite">
-      <p className="tryit-headline">{cutAnswer.total !== undefined ? `${pounds(cutAnswer.total)} by ${shortDate(cutAnswer.byDate!)}` : `${pounds(cutAnswer.monthly)} a month into ${intoLabel}`}</p>
+      <p className="tryit-headline">{cutAnswer.total !== undefined ? `${pounds(cutAnswer.total)} by ${byDay(cutAnswer.byDate!, cutFrom)}` : `${pounds(cutAnswer.monthly)} a month into ${intoLabel}`}</p>
       <p>{cutAnswer.total !== undefined ? `${pounds(cutAnswer.monthly)} a month into ${intoLabel} · ` : ''}{cutAnswer.fitsAfter ? 'the plan still fits' : `${monthName(cutFrom)} would be ${pounds(planFit(applyPlanEdit(document, cutAnswer.edit), cutFrom).over)} more than your pay`}</p>
       {you && <p>You: {pounds(you.gives)} a month of it · {you.spareAfter < 0 ? `${pounds(-you.spareAfter)} over` : `${pounds(you.spareAfter)} to spare`}</p>}
       {cutAnswer.edit.until && <p className="tryit-note">From {monthName(shiftMonth(cutAnswer.edit.until, 1))} the cuts end by themselves</p>}
@@ -284,13 +354,13 @@ export function TryIt({ document, setDocument, month, today, person, want, onBac
 
   const crumbs = [{ label: `Plan · ${monthName(month)}`, onClick: onBack }, { label: 'Try it' }]
   const scenarios = document.scenarios ?? []
-  return <div className="page-frame tryit-page" data-want={want}>
+  return <div className="page-frame tryit-page">
     {mobile && <Breadcrumb items={crumbs}/>}
     <PageHeader title="Try it" titleText="Try it" breadcrumb={mobile ? undefined : crumbs} context="Nothing changes until you apply it"/>
     <div className="tryit-columns">
       <div className="tryit-main">
         <Segmented label="What to try" value={mode} onChange={value => { setMode(value as 'want' | 'cut'); setOpenedId(undefined) }} options={[{ value: 'want', label: 'We want…' }, { value: 'cut', label: 'If we cut…' }]}/>
-        {mode === 'want' ? wantForm : cutForm}
+        {mode === 'cut' ? cutForm : fitting ? fitForm() : wantForm}
       </div>
       <section className="tryit-saved" aria-label="Saved">
         <h2>Saved</h2>
