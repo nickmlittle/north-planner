@@ -10,7 +10,7 @@ import { formatEditScope, formatMonth as monthLabel } from '../../formatting/mon
 
 
 /** Everything Plan and Transfers both read from the document for one month. Pure: no state. */
-export function monthBudget(document: BudgetDocument, month: string) {
+function monthBudget(document: BudgetDocument, month: string) {
  const resolved=resolveBudget(document.budget,month), items=resolved.items, adults=document.household.adults
  const editScopeLabel=formatEditScope(budgetEditScope(document.budget,month))
  const incomes=resolveIncomeSources(document.budget,month), transfers=budgetTransfers(document.budget,adults.map(p=>p.id),month,items)

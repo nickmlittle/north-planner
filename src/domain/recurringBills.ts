@@ -211,7 +211,7 @@ export function validBillsState(value: unknown): value is BillsState {
 }
 
 /** How long a renewal that passed unanswered stays on To do, titled "… renewed 6 Dec". */
-export const RENEWAL_LATE_DAYS = 28
+const RENEWAL_LATE_DAYS = 28
 
 /**
  * Whether an answer covers a renewal. One answer covers its year: a renewal within six months of the answered date
@@ -249,7 +249,7 @@ export function renewalsInView(document: Pick<BudgetDocument, 'budget' | 'card' 
 }
 
 /** How far ahead Home's Coming up lists bills. */
-export const BILLS_AHEAD_DAYS = 7
+const BILLS_AHEAD_DAYS = 7
 
 /** The bills that come out from today to `days` days ahead, across a month end, by date then name. */
 export function billsAhead(document: Pick<BudgetDocument, 'budget' | 'card'>, today: string, days = BILLS_AHEAD_DAYS): MonthBill[] {

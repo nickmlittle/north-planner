@@ -13,7 +13,7 @@ import { formatGBP } from '../../formatting/money'
 import { AccountFields, type AccountFieldsValue } from '../AccountFields'
 import { BudgetOptionsMenu } from '../BudgetOptionsMenu'
 import { accountOptionLabels, accountOwnerGroups, accountOwnerLabel, budgetCollator, shortAccountLabels } from '../budgetLabels'
-import { statementName } from '../spendingFormat'
+import { billName } from '../spendingFormat'
 import './settings.css'
 
 type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; notify: (message: string) => void }
@@ -114,7 +114,7 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
 
   const potMeta = (pot: BudgetPot) => {
     const card = tracker.cards.find(row => row.setAside?.potId === pot.id)
-    if (card) return `Set-aside pot · pays ${card.name} from the ${statementName(card.setAside!.fromCloseDate)}`
+    if (card) return `Set-aside pot · pays ${card.name} from the ${billName(card.setAside!.fromCloseDate)}`
     const settings = potSettings(document, pot.id)
     const kind = potKind(document, pot.id)
     if (kind !== 'tracked') return kind ? POT_KIND_LABELS[kind] : ''

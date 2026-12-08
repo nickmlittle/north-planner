@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
-import { MonthlyBudget } from './MonthlyBudget'
+import { PlanScreen } from './PlanScreen'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.sessionStorage.clear(); window.localStorage.clear() })
 /** Desktop has Expand all in the toolbar; phones keep it in the Filter sheet. */
@@ -22,7 +22,7 @@ function withItems(count: number): BudgetDocument {
 }
 
 it('hides search and filters while the month has fewer than five items', () => {
-  render(<MonthlyBudget document={withItems(4)} setDocument={vi.fn()} month="2026-11"/>)
+  render(<PlanScreen document={withItems(4)} setDocument={vi.fn()} month="2026-11"/>)
   expandAll()
   expect(screen.getByText('Item 3')).toBeVisible()
   expect(screen.queryByPlaceholderText('Search items')).not.toBeInTheDocument()
@@ -30,7 +30,7 @@ it('hides search and filters while the month has fewer than five items', () => {
 })
 
 it('shows search with matching owner and category filters from five items', () => {
-  render(<MonthlyBudget document={withItems(5)} setDocument={vi.fn()} month="2026-11"/>)
+  render(<PlanScreen document={withItems(5)} setDocument={vi.fn()} month="2026-11"/>)
   expect(screen.getByPlaceholderText('Search items')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
   const owner = screen.getByLabelText('Owner'), category = screen.getByLabelText('Category')
@@ -67,7 +67,7 @@ function filterDesktop(label: 'Owner' | 'Category', value: string) {
 
 it('groups the desktop Plan by category only, across owners', () => {
   desktop()
-  render(<MonthlyBudget document={household()} setDocument={vi.fn()} month="2026-11" view="plan"/>)
+  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   expect(screen.getByRole('table', { name: 'Budget items by category' })).toBeInTheDocument()
   expect(bandNames('owner')).toEqual([])
   expect(bandNames('category')).toEqual(['Bills', 'Fun'])
@@ -77,7 +77,7 @@ it('groups the desktop Plan by category only, across owners', () => {
 
 it('narrows the desktop Plan with the Owner and Category filters', () => {
   desktop()
-  render(<MonthlyBudget document={household()} setDocument={vi.fn()} month="2026-11" view="plan"/>)
+  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   filterDesktop('Owner', 'Ada')
   expect(bandNames('category')).toEqual(['Bills', 'Fun'])
   expect(itemNames()).toEqual(['Phone', 'Books'])
@@ -89,14 +89,14 @@ it('narrows the desktop Plan with the Owner and Category filters', () => {
 
 it('groups phones by category too, with Owner left to the filter', () => {
   vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
-  render(<MonthlyBudget document={household()} setDocument={vi.fn()} month="2026-11" view="plan"/>)
+  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   expect(bandNames('category')).toEqual(['Bills', 'Fun'])
   expect(screen.getByRole('button', { name: 'Bills, 3 items, £3.00, 60.0% of plan' })).toHaveAttribute('aria-expanded', 'false')
 })
 
 it('opens desktop groups by default with each share of the plan, collapses and reopens them, and totals what is shown', () => {
   desktop()
-  render(<MonthlyBudget document={household()} setDocument={vi.fn()} month="2026-11" view="plan"/>)
+  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   const card = screen.getByRole('region', { name: 'Budget items' })
   expect(document.querySelector('.plan-toolbar-count')).toHaveTextContent('5 items')
   expect(within(card).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Item', 'Share of plan', 'Monthly', 'Actions'])
@@ -117,20 +117,20 @@ it('opens desktop groups by default with each share of the plan, collapses and r
 
 it('keeps groups closed for the rest of the session, and opens them again in a new one', () => {
   desktop()
-  const { unmount } = render(<MonthlyBudget document={household()} setDocument={vi.fn()} month="2026-11" view="plan"/>)
+  const { unmount } = render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
   unmount()
-  const again = render(<MonthlyBudget document={household()} setDocument={vi.fn()} month="2026-11" view="plan"/>)
+  const again = render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   expect(itemNames()).toEqual([])
   again.unmount()
   window.sessionStorage.clear()
-  render(<MonthlyBudget document={household()} setDocument={vi.fn()} month="2026-11" view="plan"/>)
+  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   expect(itemNames()).toEqual(['Rent', 'Gas', 'Phone', 'Cinema', 'Books'])
 })
 
 it('names the owner and category of each desktop search result', () => {
   desktop()
-  render(<MonthlyBudget document={household()} setDocument={vi.fn()} month="2026-11" view="plan"/>)
+  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   const contexts = (query: string) => { fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: query } }); return [...document.querySelectorAll('.budget-v3-result-context')].map(context => context.textContent) }
   expect(contexts('Phone')).toEqual(['Ada · Bills'])
   expect(contexts('Cinema')).toEqual(['Joint · Fun'])
@@ -138,7 +138,7 @@ it('names the owner and category of each desktop search result', () => {
 
 it('puts Owner and Category in one Filter sheet on desktop, with a count, removable chips and Clear filters', () => {
   desktop()
-  render(<MonthlyBudget document={household()} setDocument={vi.fn()} month="2026-11" view="plan"/>)
+  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   expect(screen.queryByLabelText('Owner')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
   filterDesktop('Owner', 'Ada')
@@ -156,7 +156,7 @@ it('puts Owner and Category in one Filter sheet on desktop, with a count, remova
 
 it('puts phone filters in a sheet behind one Filter button that counts what is active, next to +', () => {
   const onChange = vi.fn()
-  render(<MonthlyBudget document={household()} setDocument={onChange} month="2026-11" view="plan"/>)
+  render(<PlanScreen document={household()} setDocument={onChange} month="2026-11"/>)
   expect(screen.queryByLabelText('Owner')).not.toBeInTheDocument()
   expandAll()
   const filter = screen.getByRole('button', { name: 'Filter' })
@@ -181,7 +181,7 @@ it('puts phone filters in a sheet behind one Filter button that counts what is a
 
 it('switches between Category and Destination bands, remembers the choice, and keeps each grouping’s open groups', () => {
   desktop()
-  const { unmount } = render(<MonthlyBudget document={household()} setDocument={vi.fn()} month="2026-11" view="plan"/>)
+  const { unmount } = render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   const switcher = screen.getByRole('group', { name: 'Group items by' })
   expect(within(switcher).getByRole('button', { name: 'Category' })).toHaveAttribute('aria-pressed', 'true')
   fireEvent.click(screen.getByRole('button', { name: /^Bills,/ }))
@@ -201,7 +201,7 @@ it('switches between Category and Destination bands, remembers the choice, and k
   fireEvent.click(document.querySelector<HTMLButtonElement>('tr[data-budget-group="destination"] th button')!)
   expect(itemNames()).toEqual(['Phone', 'Books'])
   unmount()
-  render(<MonthlyBudget document={household()} setDocument={vi.fn()} month="2026-11" view="plan"/>)
+  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   expect(screen.getByRole('button', { name: 'Destination' })).toHaveAttribute('aria-pressed', 'true')
   expect(itemNames()).toEqual(['Phone', 'Books'])
   fireEvent.click(screen.getByRole('button', { name: 'Category' }))
@@ -210,7 +210,7 @@ it('switches between Category and Destination bands, remembers the choice, and k
 
 it('hides the grouping switch while searching', () => {
   desktop()
-  render(<MonthlyBudget document={household()} setDocument={vi.fn()} month="2026-11" view="plan"/>)
+  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Rent' } })
   expect(screen.queryByRole('group', { name: 'Group items by' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Expand all' })).not.toBeInTheDocument()
@@ -218,7 +218,7 @@ it('hides the grouping switch while searching', () => {
 
 it('splits an open category by whose account each item goes to, with subtotals and shares', () => {
   desktop()
-  render(<MonthlyBudget document={household()} setDocument={vi.fn()} month="2026-11" view="plan"/>)
+  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   fireEvent.click(screen.getByRole('button', { name: /^Fun,/ }))
   const rows = [...document.querySelectorAll('.plan-card tbody tr')].map(row => row.classList.contains('plan-subgroup') ? `# ${row.textContent}` : row.classList.contains('budget-v3-item') ? `${row.querySelector('.budget-v3-item-name')!.textContent}${row.classList.contains('is-nested') ? ' (nested)' : ''}` : null).filter(Boolean)
   expect(rows).toEqual(['# Joint accounts40.0%£2.00', 'Rent (nested)', 'Gas (nested)', '# Ada’s accounts20.0%£1.00', 'Phone (nested)'])
@@ -230,7 +230,7 @@ it('splits an open category by whose account each item goes to, with subtotals a
 it('renames a category, or adds one, from a group’s ⋯ (C3)', () => {
   desktop()
   let saved: BudgetDocument | undefined
-  function Live() { const [document, setDocument] = useState(household()); saved = document; return <MonthlyBudget document={document} setDocument={setDocument} month="2026-11" view="plan"/> }
+  function Live() { const [document, setDocument] = useState(household()); saved = document; return <PlanScreen document={document} setDocument={setDocument} month="2026-11"/> }
   render(<Live/>)
   fireEvent.click(screen.getByRole('button', { name: 'More actions for Fun' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Rename Fun' }))

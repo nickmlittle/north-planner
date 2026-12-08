@@ -42,4 +42,3 @@
 @media (max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse){
   .settings-on-device .segmented-option{min-height:44px}
 }
-.settings-moved{display:grid;justify-items:start;gap:var(--space-3)}

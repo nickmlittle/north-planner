@@ -38,7 +38,7 @@ export type PersonTransferPlans = { layout: PaydayLayout; people: PersonTransfer
 export type HouseholdOptions = { accountOwners: ReadonlyMap<string, readonly string[]> }
 
 /** What each person puts into an account: direct items plus their share of every pot in it. */
-export function accountPeople(account: TransferAccount, personIds: readonly string[]): PersonAmount[] {
+function accountPeople(account: TransferAccount, personIds: readonly string[]): PersonAmount[] {
   return personIds.map(personId => ({
     personId,
     amountPence: (account.directByPerson.find(row => row.personId === personId)?.amountPence ?? 0)
@@ -47,7 +47,7 @@ export function accountPeople(account: TransferAccount, personIds: readonly stri
 }
 
 /** A missing calculation must not read as a completed £0.00, or hide behind a person filter. */
-export const isNotCalculated = (account: TransferAccount) => account.incomplete && account.amountPence === 0
+const isNotCalculated = (account: TransferAccount) => account.incomplete && account.amountPence === 0
 
 const potId = (step: TransferInstruction) => step.destination.kind === 'pot' ? step.destination.potId : ''
 

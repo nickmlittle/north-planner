@@ -24,7 +24,7 @@ const table: Array<[AppTarget, string, Record<string, unknown>]> = [
   [{ view: 'plan', month: '2027-01', income: true }, '?view=plan&month=2027-01', { northEditIncome: true }],
   [{ view: 'plan', month: '2027-01', tryIt: {} }, '?view=plan&month=2027-01&section=try-it', {}],
   [{ view: 'plan', month: '2027-01', tryIt: { want: 11800 } }, '?view=plan&month=2027-01&section=try-it', { northTryItWant: 11800 }],
-  [{ view: 'settings', section: 'income' }, '?view=settings&section=income', {}],
+  [{ view: 'settings', section: 'rules' }, '?view=settings&section=rules', {}],
 ]
 
 it.each(table)('%o lands on %s', (target, search, extra) => {

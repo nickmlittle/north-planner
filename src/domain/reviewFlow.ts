@@ -52,12 +52,12 @@ export type ReviewFlow = {
 }
 
 /** The card the review is for: the one paid from a pot (the Amex), else the first. */
-export const reviewCard = (document: Pick<BudgetDocument, 'card'>): CardAccount | undefined => {
+const reviewCard = (document: Pick<BudgetDocument, 'card'>): CardAccount | undefined => {
   const cards = cardTracker(document).cards
   return cards.find(card => card.setAside) ?? cards[0]
 }
 
-export const REVIEW_ORDER: readonly ReviewStepId[] = ['bring-in', 'refunds', 'sort', 'waiting', 'set-aside', 'check-pot']
+const REVIEW_ORDER: readonly ReviewStepId[] = ['bring-in', 'refunds', 'sort', 'waiting', 'set-aside', 'check-pot']
 
 export function reviewFlow(document: Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>, today: string = localDate()): ReviewFlow | null {
   const tracker = cardTracker(document)
@@ -121,7 +121,7 @@ export type SortFlow = {
   opens: 'placed' | 'to-sort'
 }
 
-export function placedWhy(tracker: Pick<CardTracker, 'rules'>, row: CardTransaction): PlacedWhy {
+function placedWhy(tracker: Pick<CardTracker, 'rules'>, row: CardTransaction): PlacedWhy {
   const rule = row.sort?.ruleId ? tracker.rules.find(item => item.id === row.sort!.ruleId) : undefined
   if (rule) return { kind: 'rule', contains: rule.contains }
   return row.refundOf ? { kind: 'exact' } : { kind: 'last-time' }

@@ -10,16 +10,16 @@ import type { MonthBudget } from './useMonthBudget'
  * It outlives PlanPage, so a trip to Month and back keeps them (they reset on reload),
  * and "Review Immy's items" can be set from Month or Home before Plan is on screen.
  */
-export function usePlanView({ budget, month, view, planDestination, planItemId, reviewPersonId, mobilePresentation }: { budget: MonthBudget; month: string; view: 'plan' | 'month'; planDestination?: PlanDestination | null; planItemId?: string; reviewPersonId?: string; mobilePresentation: boolean }) {
+export function usePlanView({ budget, month, view, planDestination, planItemId, reviewPersonId, mobilePresentation, initialBrowse }: { budget: MonthBudget; month: string; view: 'plan' | 'month'; planDestination?: PlanDestination | null; planItemId?: string; reviewPersonId?: string; mobilePresentation: boolean ; initialBrowse?: PlanBrowse}) {
  const {items,adults,labels,transferAccounts,ownerOrder}=budget
- const [ownerFilter,setOwnerFilter]=useState('All')
+ const [ownerFilter,setOwnerFilter]=useState(initialBrowse?.owner??'All')
  const [openGroups,setOpenGroups]=useState(readOpenPlanGroups)
  const [grouping,setGrouping]=useState(readPlanGrouping)
  const chooseGrouping=(value:PlanGroupingChoice)=>{rememberPlanGrouping(value);setGrouping(value)}
  useEffect(()=>{const show=(event:Event)=>setGrouping((event as CustomEvent<PlanGroupingChoice>).detail);window.addEventListener(PLAN_GROUPING_EVENT,show);return()=>window.removeEventListener(PLAN_GROUPING_EVENT,show)},[])
  useEffect(()=>rememberOpenPlanGroups(openGroups),[openGroups])
- const [categoryFilter,setCategoryFilter]=useState('All')
- const {query,updateSearch,captureBrowseScroll}=usePlanSearch({month,planDestination,mobilePresentation})
+ const [categoryFilter,setCategoryFilter]=useState(initialBrowse?.category??'All')
+ const {query,updateSearch,captureBrowseScroll}=usePlanSearch({month,planDestination,mobilePresentation,initialQuery:initialBrowse?.query})
  const destinationItems=items.filter(item=>matchesPlanDestination(item,planDestination,labels))
  // "Review Immy's items": the Plan filtered to the accounts that person owns, with every group holding them open.
  const reviewPerson=(personId:string)=>{const name=adults.find(person=>person.id===personId)?.name;if(!name)return;setOwnerFilter(name);setCategoryFilter('All');if(query)updateSearch('');const {groups}=groupPlanItems(destinationItems,{query:'',owner:name,category:'All'},labels,grouping,transferAccounts.map(account=>account.accountId),ownerOrder);setOpenGroups(open=>({...open,...Object.fromEntries(groups.map(group=>[group.key,true]))}))}
@@ -35,5 +35,8 @@ export function usePlanView({ budget, month, view, planDestination, planItemId, 
  const groupsOpenByDefault=!mobilePresentation
  return {query,updateSearch,captureBrowseScroll,ownerFilter,setOwnerFilter,categoryFilter,setCategoryFilter,openGroups,setOpenGroups,groupsOpenByDefault,grouping,chooseGrouping,destinationItems,reviewPerson}
 }
+
+/** What Plan's search and filters hold, kept by the app across a trip to Spending (reset on reload). */
+export type PlanBrowse = { query: string; owner: string; category: string }
 
 export type PlanView = ReturnType<typeof usePlanView>

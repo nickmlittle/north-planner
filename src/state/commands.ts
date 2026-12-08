@@ -8,7 +8,7 @@ import { formatMonth } from '../formatting/month'
 import { shortAccountLabels } from '../pages/budgetLabels'
 import { dayDate } from '../pages/cardLabels'
 import { planItemLabels } from '../pages/planRows'
-import { signedPounds, statementName, statementStatus } from '../pages/spendingFormat'
+import { signedPounds, billName, statementStatus } from '../pages/spendingFormat'
 import type { NavigationState, SettingsSection } from './navigation'
 
 /**
@@ -23,7 +23,7 @@ export type CommandTarget =
 export type Command = { id: string; group: Exclude<CommandGroup, 'Recent'>; title: string; meta?: string; keys?: string; target: CommandTarget }
 
 const GROUP_ORDER: CommandGroup[] = ['Recent', 'Go to', 'Actions', 'Items', 'Pots', 'Statements', 'Months', 'Transactions']
-const SETTINGS: Array<[SettingsSection, string]> = [['household', 'Household'], ['income', 'Pay & income'], ['accounts', 'Accounts & pots'], ['categories', 'Categories'], ['cards', 'Cards'], ['rules', 'Sorting rules'], ['account', 'Account & sync']]
+const SETTINGS: Array<[SettingsSection, string]> = [['household', 'Household'], ['accounts', 'Accounts & pots'], ['cards', 'Cards'], ['rules', 'Sorting rules'], ['account', 'Account & sync']]
 const pounds = (pence: number) => formatGBP(pence / 100)
 const shiftMonth = (month: string, by: number) => { const date = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1 + by, 1)); return date.toISOString().slice(0, 7) }
 
@@ -46,6 +46,8 @@ export function buildCommands(document: BudgetDocument, month: string, today: st
     { id: 'go:trends', group: 'Go to', title: 'Trends', meta: 'Spending · spend by pot each month', target: go({ view: 'spending', section: 'trends' }) },
     { id: 'go:statements', group: 'Go to', title: 'Paid bills', meta: 'Spending › Amex', target: go({ view: 'spending', section: 'statements' }) },
     { id: 'go:settings', group: 'Go to', title: 'Settings', keys: 'g ,', target: go({ view: 'settings', section: null }) },
+    // Pay & income lives on Plan, under the answer (D9).
+    { id: 'go:plan:income', group: 'Go to', title: 'Plan · Pay & income', target: go({ view: 'plan', month, planDestination: null }, { northEditIncome: true }) },
     ...SETTINGS.map(([section, label]): Command => ({ id: `go:settings:${section}`, group: 'Go to', title: `Settings · ${label}`, target: go({ view: 'settings', section }) })),
   ]
   const actions: Command[] = [
@@ -71,7 +73,7 @@ export function buildCommands(document: BudgetDocument, month: string, today: st
   const statements: Command[] = statementKeys(tracker).flatMap(key => {
     const summary = statementSummary(document, key, today)
     if (!summary) return []
-    return [{ id: `statement:${key}`, group: 'Statements', title: statementName(parseStatementKey(key)?.closeDate ?? summary.closeDate), meta: `${signedPounds(summary.totalPence)} · ${statementStatus(summary).text}`, target: go({ view: 'spending', section: 'statements', statement: key }) } satisfies Command]
+    return [{ id: `statement:${key}`, group: 'Statements', title: billName(parseStatementKey(key)?.closeDate ?? summary.closeDate), meta: `${signedPounds(summary.totalPence)} · ${statementStatus(summary).text}`, target: go({ view: 'spending', section: 'statements', statement: key }) } satisfies Command]
   })
   const current = today.slice(0, 7)
   const months: Command[] = Array.from({ length: 9 }, (_, index) => shiftMonth(current, index - 6)).reverse().map(value => ({

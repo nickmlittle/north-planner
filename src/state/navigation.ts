@@ -13,7 +13,7 @@ export type SpendingSection = 'amex' | 'transactions' | 'statements' | 'trends'
 /** Plan's one sub-page: Try it (C13). */
 export type PlanSection = 'try-it'
 /** Settings' areas; `section` scrolls to one. */
-export type SettingsSection = 'household' | 'income' | 'accounts' | 'categories' | 'cards' | 'rules' | 'account'
+export type SettingsSection = 'household' | 'accounts' | 'cards' | 'rules' | 'account'
 export type PlanDestination = { kind: 'account' | 'direct' | 'pot'; id: string }
 /** Where "See items" in the payday steps was opened from, so Back to Payday lands on the same account. */
 export type StepsReturn = { key: string; month: string; accountId: string }
@@ -44,7 +44,9 @@ export function hasLiveTransfersOrigin(destination: PlanDestination | null): boo
  */
 export type NavigationState = { view: PlannerView; month: string; monthGiven: boolean; section: SpendingSection | SettingsSection | PlanSection | null; pot: string | null; statement: string | null; transaction: string | null; flow: Flow | null; person: string | null; planDestination: PlanDestination | null }
 const spendingSections: readonly SpendingSection[] = ['amex', 'transactions', 'statements', 'trends']
-const settingsSections: readonly SettingsSection[] = ['household', 'income', 'accounts', 'categories', 'cards', 'rules', 'account']
+const settingsSections: readonly SettingsSection[] = ['household', 'accounts', 'cards', 'rules', 'account']
+/** Pay & income and Categories moved to Plan (D9); their old Settings links go there. */
+const MOVED_TO_PLAN = ['income', 'categories']
 const flows: readonly Flow[] = ['sort', 'close', 'payday', 'check']
 const views: readonly string[] = ['home', 'month', 'plan', 'spending', 'settings', 'flow']
 
@@ -68,9 +70,10 @@ export function validMonth(value: string | null): value is string {
 
 /** The parameters only links from before the new navigation use; `navigateTo` rewrites them away. */
 const LEGACY_PARAMS = ['budgetView', 'spendingView', 'spendingPot', 'spendingStatement', 'spendingClose', 'transferAccount', 'settings', 'close']
+const isMovedToPlan = (params: URLSearchParams) => params.get('view') === 'settings' && MOVED_TO_PLAN.includes(params.get('section') ?? '')
 export const hasLegacyParams = (search: string) => {
   const params = new URLSearchParams(search)
-  return LEGACY_PARAMS.some(key => params.has(key)) || ['budget', 'household', 'month'].includes(params.get('view') ?? '') || params.get('view') === 'spending' && params.get('section') === 'sort'
+  return LEGACY_PARAMS.some(key => params.has(key)) || ['budget', 'household', 'month'].includes(params.get('view') ?? '') || params.get('view') === 'spending' && params.get('section') === 'sort' || isMovedToPlan(params)
 }
 
 type Location = Omit<NavigationState, 'month' | 'monthGiven'>
@@ -110,6 +113,7 @@ function parseLocation(params: URLSearchParams): Location {
     const flow = params.get('flow')
     return flows.includes(flow as Flow) ? { ...none, view, flow: flow as Flow, person: params.get('person') || null } : { ...none, view: 'home' }
   }
+  if (view === 'settings' && MOVED_TO_PLAN.includes(section ?? '')) return { ...none, view: 'plan' }
   if (view === 'settings') return { ...none, view, section: settingsSections.includes(section as SettingsSection) ? section as SettingsSection : null }
   // Opening the app lands on Home.
   return { ...none, view: 'home' }
@@ -171,5 +175,7 @@ export function transactionFilterFromState(): string[] {
 
 /** An old link, rewritten in place to today's params; history state (Back to Payday, the review person) is kept. */
 export function rewriteLegacyLink() {
-  if (hasLegacyParams(window.location.search)) navigateTo({}, { replace: true, historyState: window.history.state })
+  if (!hasLegacyParams(window.location.search)) return
+  const income = isMovedToPlan(new URLSearchParams(window.location.search)) && new URLSearchParams(window.location.search).get('section') === 'income'
+  navigateTo({}, { replace: true, historyState: { ...window.history.state, ...income ? { northEditIncome: true } : {} } })
 }

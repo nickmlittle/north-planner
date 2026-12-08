@@ -42,7 +42,7 @@ export type PayBackLine = { front: Front; at: string; transactionId: string; des
  * Every line moved for a fronted row after its Pay tick: what has paid its Front's source back (W11). Lines already at
  * the source count as paid back, though no money moved for them.
  */
-export function payBackLines(tracker: Pick<CardTracker, 'fronts' | 'moves'>): PayBackLine[] {
+function payBackLines(tracker: Pick<CardTracker, 'fronts' | 'moves'>): PayBackLine[] {
   if (!tracker.fronts?.length) return []
   const fronted = frontedRows(tracker)
   return (tracker.moves ?? []).flatMap(move => move.transactions.flatMap(row => {

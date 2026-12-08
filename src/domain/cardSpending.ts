@@ -214,7 +214,7 @@ export function cumulativeByDay(tracker: Pick<CardTracker, 'transactions'>, mont
 }
 
 /** The document as it would be with this transaction placed whole in `destination`, for "what would this change". */
-export function withPlaced<T extends Pick<BudgetDocument, 'card'>>(document: T, transaction: Pick<CardTransaction, 'id'>, destination: BudgetDestination): T {
+function withPlaced<T extends Pick<BudgetDocument, 'card'>>(document: T, transaction: Pick<CardTransaction, 'id'>, destination: BudgetDestination): T {
   const tracker = cardTracker(document)
   return { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => row.id === transaction.id ? withSort(row, { lines: [{ amountPence: row.amountPence, destination }], by: 'person', at: '' }) : row) } }
 }

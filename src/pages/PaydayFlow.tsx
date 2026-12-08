@@ -289,7 +289,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   </section>
   const senderLine = desk && viewer && <p className="payday-sender">{name(viewer)} is sending<button type="button" className="text-button" onClick={() => rememberPaydaySender(null)}>Not you?</button></p>
 
-  const body = !hasSteps ? <EmptyState title="Nothing to fund yet" action={onOpenTarget && <button type="button" className="secondary-button" onClick={() => onOpenTarget({ view: 'plan', month })}>Open Plan</button>}>Add items on the Plan and each person’s payday steps appear here.</EmptyState>
+  const body = !hasSteps ? <EmptyState title="Nothing to send yet" action={onOpenTarget && <button type="button" className="secondary-button" onClick={() => onOpenTarget({ view: 'plan', month })}>Open Plan</button>}>Add items on the Plan and each person’s payday steps appear here.</EmptyState>
     : funded ? <Record month={month} state={state} changes={changes} names={{ name, label, potName, stepName }} went={paydayWent(transferAccounts, transfers)} stepRow={stepRow}
       next={checkTask && onOpenTarget ? () => onOpenTarget({ flow: 'check', ...checkTask.owner.kind === 'person' ? { person: checkTask.owner.personId } : {} }) : undefined}/>
     : desk && !viewer ? <>

@@ -29,7 +29,7 @@ export function personDestination(document: Pick<BudgetDocument, 'budget'>, pers
 }
 
 /** One line per adult, splitting the amount by these weights (equal for half each). */
-export function sharedLines(document: Pick<BudgetDocument, 'budget' | 'household'>, transaction: Pick<CardTransaction, 'amountPence'>, shares: ReadonlyArray<{ personId: string; weight: number }>, fallback: BudgetDestination): SplitLine[] {
+function sharedLines(document: Pick<BudgetDocument, 'budget' | 'household'>, transaction: Pick<CardTransaction, 'amountPence'>, shares: ReadonlyArray<{ personId: string; weight: number }>, fallback: BudgetDestination): SplitLine[] {
   const amounts = splitByPercent(transaction.amountPence, shares.map(share => share.weight))
   return shares.map((share, index) => ({ amountPence: amounts[index]!, destination: personDestination(document, share.personId, fallback) })).filter(line => line.amountPence !== 0)
 }

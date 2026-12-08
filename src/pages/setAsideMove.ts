@@ -28,7 +28,7 @@ export function markSetAsideMoved(document: BudgetDocument, setDocument: Dispatc
 }
 
 /** "November bill", or "November and December bills". */
-export const billsName = (statementKeys: readonly string[]) => {
+const billsName = (statementKeys: readonly string[]) => {
   const months = [...new Set(statementKeys.map(key => parseStatementKey(key)?.closeDate ?? '').filter(Boolean).sort().map(date => billName(date).replace(/ bill$/, '')))]
   return months.length > 1 ? `${months.slice(0, -1).join(', ')} and ${months.at(-1)} bills` : `${months[0] ?? 'the'} bill`
 }

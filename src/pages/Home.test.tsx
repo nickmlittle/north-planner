@@ -113,7 +113,7 @@ it('opens Coming up from the header as its own sheet, and closes it on Escape', 
   const sheet = screen.getByRole('dialog', { name: 'Coming up' })
   const coming = within(sheet).getByRole('list', { name: 'Coming up' })
   expect(within(coming).getAllByRole('button').map(row => row.textContent)).toEqual([
-    'Wed 18Electricity · £66.39Direct debit · Bills', 'Tue 24November statement closes£649.23 so far', 'Fri 27Ada’s pay arrivesDecember’s money', 'Mon 30Ben’s pay arrivesDecember’s money', 'Sat 19November statement due', 'Thu 24Ada’s pay arrivesJanuary’s money',
+    'Wed 18Electricity · £66.39Direct debit · Bills', 'Tue 24November bill closes£649.23 so far', 'Fri 27Ada’s pay arrivesDecember’s money', 'Mon 30Ben’s pay arrivesDecember’s money', 'Sat 19November bill due', 'Thu 24Ada’s pay arrivesJanuary’s money',
   ])
   // The To do sheet's To do and Done lists are retired (D8).
   expect(within(sheet).queryByRole('list', { name: 'Done' })).toBeNull()
@@ -198,7 +198,7 @@ it('asks for a price it can read, and links to the item editor', () => {
   render(<Live initial={seed()} today="2026-12-10" onOpen={onOpen}/>)
   openRenewal('Has Breakdown cover’s price changed?')
   const sheet = screen.getByRole('dialog', { name: 'Breakdown cover renewed' })
-  expect(sheet).toHaveTextContent('This year’s £1,395.60 comes from Bills when you sort it from the Amex statement.')
+  expect(sheet).toHaveTextContent('This year’s £1,395.60 comes from Bills when you sort it from the Amex bill.')
   fireEvent.change(within(sheet).getByLabelText(/New price/), { target: { value: 'lots' } })
   fireEvent.click(within(sheet).getByRole('button', { name: 'Save new price' }))
   expect(within(sheet).getByRole('alert')).toHaveTextContent('Enter the yearly price, like 104.00.')

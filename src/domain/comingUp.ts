@@ -19,12 +19,12 @@ import { formatMonth } from '../formatting/month'
 export type Upcoming = { key: string; date: string; title: string; meta?: string; target?: HomeTarget }
 
 /** How far ahead Coming up looks. */
-export const COMING_UP_DAYS = 45
+const COMING_UP_DAYS = 45
 
 const pounds = (pence: number) => formatGBP(pence / 100)
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 const plural = (count: number, word: string) => `${count} ${count === 1 ? word : `${word}s`}`
-const statementName = (closeDate: string) => `${monthName(closeDate.slice(0, 7))} statement`
+const billName = (closeDate: string) => `${monthName(closeDate.slice(0, 7))} bill`
 
 export function comingUp(document: BudgetDocument, today: string, nameDestination: (destination: BudgetDestination) => string = () => 'Pot'): Upcoming[] {
   const tracker = cardTracker(document)
@@ -39,9 +39,9 @@ export function comingUp(document: BudgetDocument, today: string, nameDestinatio
     const key = statementKey(card.id, close)
     const summary = statementSummary(document, key, today)
     const soFar = summary?.totalPence ? `${pounds(summary.totalPence)} so far` : undefined
-    if (within(close)) rows.push({ key: `closes:${key}`, date: close, title: `${statementName(close)} closes`, meta: close === addDays(today, 1) ? ['Tomorrow', soFar].filter(Boolean).join(' · ') : soFar, target: { view: 'spending', section: 'sort' } })
+    if (within(close)) rows.push({ key: `closes:${key}`, date: close, title: `${billName(close)} closes`, meta: close === addDays(today, 1) ? ['Tomorrow', soFar].filter(Boolean).join(' · ') : soFar, target: { view: 'spending', section: 'sort' } })
     const due = addDays(close, card.dueDaysAfterClose)
-    if (within(due)) rows.push({ key: `due:${key}`, date: due, title: `${statementName(close)} due`, target: { view: 'spending', section: 'statements', statementKey: key } })
+    if (within(due)) rows.push({ key: `due:${key}`, date: due, title: `${billName(close)} due`, target: { view: 'spending', section: 'statements', statementKey: key } })
   }
   for (const source of document.budget.incomeSources) {
     if (source.type !== 'employment' || !source.payday || !adults.some(person => person.id === source.personId)) continue

@@ -35,7 +35,7 @@ export function accountLabel(account: BudgetAccount, adults: Adult[]): string {
   return `${accountOwnerLabel(account, adults)} · ${accountDetailsLabel(account)}`
 }
 
-export function accountDetailsLabel(account: BudgetAccount): string {
+function accountDetailsLabel(account: BudgetAccount): string {
   const type = accountTypeLabel(account.accountTypeId)
   const nickname = type && account.name.trim().toLocaleLowerCase() === type.toLocaleLowerCase() ? '' : account.name
   return [account.provider?.trim() || 'Needs bank / provider', type, nickname].filter(Boolean).join(' · ')
@@ -103,8 +103,3 @@ export function destinationLabel(account: string, potName?: string): string {
   return potName ? `${potName} · ${account}` : account
 }
 
-/** "4 to fund · 4 moves": bank transfers and in-app pot moves counted apart. Zero parts are left out. */
-export function stepSummary({ fundCount, moveCount }: { fundCount: number; moveCount: number }): string {
-  const parts = [fundCount ? `${fundCount} to fund` : '', moveCount ? `${moveCount} ${moveCount === 1 ? 'move' : 'moves'}` : ''].filter(Boolean)
-  return parts.length ? parts.join(' · ') : 'No steps'
-}

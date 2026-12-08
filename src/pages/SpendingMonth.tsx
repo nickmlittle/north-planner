@@ -11,7 +11,7 @@ import { formatGBPWhole } from '../formatting/money'
 import { formatMonth } from '../formatting/month'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { dayDate, shortDate } from './cardLabels'
-import { billName, billParts, dayOf, plural, pounds, signedPounds, statementName, transactionMeta } from './spendingFormat'
+import { billName, billParts, dayOf, plural, pounds, signedPounds, transactionMeta } from './spendingFormat'
 import { amexPotKnown, potBills } from '../domain/billSum'
 import { setAsideCheck } from '../domain/setAsideCheck'
 import { potSum } from '../domain/potSum'
@@ -38,7 +38,7 @@ const whole = (pence: number) => formatGBPWhole(Math.round(pence / 100))
 /** "on November statement" when a transaction's statement belongs to another month. */
 function statementNote(transaction: CardTransaction, month: string) {
   const close = parseStatementKey(transaction.statementKey)?.closeDate
-  return close && close.slice(0, 7) !== month ? ` · on ${monthName(close.slice(0, 7))} statement` : ''
+  return close && close.slice(0, 7) !== month ? ` · on ${monthName(close.slice(0, 7))} bill` : ''
 }
 
 /** The bills North assumes went out this month, as [date, pence] for the chart's Spent line. */
@@ -98,7 +98,7 @@ function flowLabel(flow: BalanceFlow, document: BudgetDocument, setAside: boolea
 /** "Waiting to move · November bill", or "Waiting to settle · October statement" on a statement that settles once. */
 function waitingLabel(document: BudgetDocument, statementKey: string, closeDate: string) {
   const card = cardTracker(document).cards.find(row => row.id === parseStatementKey(statementKey)?.cardId)
-  return usesSetAside(card, statementKey) ? `Waiting to move · ${billName(closeDate)}` : `Waiting to settle · ${statementName(closeDate)}`
+  return usesSetAside(card, statementKey) ? `Waiting to move · ${billName(closeDate)}` : `Waiting to settle · ${billName(closeDate)}`
 }
 
 /** Last month's money still in the pot, named (§2.7, rule 2): "November's money left · stays when November closes". */
@@ -151,7 +151,7 @@ type DetailProps = { document: BudgetDocument; setDocument: Dispatch<SetStateAct
 function PotHeader({ title, context, onBack, month, onOpenSettings, onSeeInSpending }: { title: string; context: ReactNode; onBack: () => void; month: string; onOpenSettings?: () => void; onSeeInSpending?: () => void }) {
   // Phones move the header into the app header, which has no breadcrumb; the way back sits on the pine band instead.
   const mobile = useMobilePresentation()
-  return <>{mobile && <Breadcrumb items={[{ label: 'Month', onClick: onBack }, { label: title }]}/>}<PageHeader titleText={title} title={title} monthLabel={formatMonth(month)} context={context} breadcrumb={mobile ? undefined : [{ label: 'Month', onClick: onBack }, { label: title }]}
+  return <>{mobile && <Breadcrumb items={[{ label: 'Spending', onClick: onBack }, { label: title }]}/>}<PageHeader titleText={title} title={title} monthLabel={formatMonth(month)} context={context} breadcrumb={mobile ? undefined : [{ label: 'Month', onClick: onBack }, { label: title }]}
     actions={<>
       {(onOpenSettings || onSeeInSpending) && <BudgetOptionsMenu label={`More ${title} options`} options={[
         ...onSeeInSpending ? [{ label: 'See in Spending', onSelect: onSeeInSpending }] : [],
@@ -198,7 +198,7 @@ function SetAsidePot({ document, setDocument, potId, onBack, month, today, onOpe
   const bills = potBills(document, card.id, today)
   const title = /\bpot$/i.test(pot.name.trim()) ? pot.name.trim() : `${pot.name.trim()} pot`
   return <div className="pot-detail">
-    <PotHeader title={title} context={`Pays the ${card.name} from the ${statementName(card.setAside!.fromCloseDate)}`} month={month} onBack={onBack} onOpenSettings={onOpenSettings}/>
+    <PotHeader title={title} context={`Pays the ${card.name} from the ${billName(card.setAside!.fromCloseDate)}`} month={month} onBack={onBack} onOpenSettings={onOpenSettings}/>
     <AmexPotLead document={document} cardId={card.id} potName={pot.name} bank={bank} today={today}/>
     {balance.checked && balance.since.length > 0 && <details className="pot-balance-how"><summary>How In the pot is worked out</summary><BalanceSums document={document} balance={balance} bank={bank}/></details>}
     <Section title="Bills it pays" count={bills.length > 1 ? plural(bills.length, 'bill') : undefined}>

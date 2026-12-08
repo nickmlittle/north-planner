@@ -7,7 +7,7 @@ import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
 import type { SpendingTab as SpendingSection } from './Spending'
 import { FreshnessLine } from './Freshness'
 import { freshness } from './spendingFormat'
-import { MonthPage } from './MonthPage'
+import { SpendingScreen } from './SpendingScreen'
 import type { SortSection } from '../domain/reviewFlow'
 import { Spending } from './Spending'
 import { PotDetail } from './SpendingMonth'
@@ -92,7 +92,7 @@ describe('the freshness line (F2)', () => {
   })
 
   it('leads Spending’s page as Home’s freshness line (K7), and not on an earlier month', () => {
-    const month = (value: string) => <MonthPage document={household()} setDocument={() => {}} month={value} onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>
+    const month = (value: string) => <SpendingScreen document={household()} setDocument={() => {}} month={value} onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>
     const { rerender } = render(month('2026-11'))
     expect(window.document.querySelector('.home-fresh')).toHaveTextContent(/\bSat 14 Nov\b/)
     rerender(month('2026-10'))
@@ -127,7 +127,7 @@ describe('Month → Spending (F1)', () => {
 
   it('opens a row of Spending’s ledger on Spending › Amex', () => {
     const onOpenTransactions = vi.fn()
-    render(<MonthPage document={household()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} onOpenTransactions={onOpenTransactions} today={TODAY}/>)
+    render(<SpendingScreen document={household()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} onOpenTransactions={onOpenTransactions} today={TODAY}/>)
     fireEvent.click(screen.getAllByRole('button', { name: /^TESCO STORES, £72\.76/ })[0]!)
     expect(onOpenTransactions).toHaveBeenLastCalledWith({ transactionId: 'tesco-2' })
   })
@@ -260,7 +260,7 @@ describe('Needs a look (F3)', () => {
     )
     return document
   }
-  const month = (props: { onOpenPot?: (potId: string | null) => void } = {}) => <MonthPage document={lookHousehold()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={props.onOpenPot ?? (() => {})} onSort={() => {}} today={TODAY}/>
+  const month = (props: { onOpenPot?: (potId: string | null) => void } = {}) => <SpendingScreen document={lookHousehold()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={props.onOpenPot ?? (() => {})} onSort={() => {}} today={TODAY}/>
 
   it('has no Needs a look, stage chip or pots table on Spending’s page (sections plan PR 9)', () => {
     render(month())

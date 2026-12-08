@@ -21,7 +21,7 @@ type Props = {
 }
 
 /** The owner chip: You (filled pine) on your own device, else the name or Either of you. */
-export function OwnerChip({ owner, person, nameOf }: { owner: Owner; person: string; nameOf: (personId: string) => string }) {
+function OwnerChip({ owner, person, nameOf }: { owner: Owner; person: string; nameOf: (personId: string) => string }) {
   const you = owner.kind === 'person' && owner.personId === person
   const text = owner.kind === 'either' ? 'Either of you' : you ? 'You' : nameOf(owner.personId)
   return <span className={`owner-chip${you ? ' is-you' : ''}`}>{text}</span>

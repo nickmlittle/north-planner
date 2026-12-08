@@ -85,9 +85,9 @@ export function weeklyPace(leftPence: number, month: string, today: string): num
 }
 
 /** A purchase this size or bigger counts as a shop (P4). */
-export const SHOP_MIN_PENCE = 3000
+const SHOP_MIN_PENCE = 3000
 /** How many shops a typical shop needs (P4). */
-export const SHOPS_NEEDED = 3
+const SHOPS_NEEDED = 3
 
 /** A typical shop (P4): the average of the pot's purchases of £30 or more over the last 3 months; absent until there are 3. */
 export function typicalShop(document: Pick<BudgetDocument, 'card'>, potId: string, today: string): { pence: number; count: number } | undefined {

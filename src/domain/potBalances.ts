@@ -39,7 +39,7 @@ export type PotBalance = {
 const FLOW_ORDER: BalanceFlow[] = ['payday', 'bills', 'covers', 'built-up', 'settled', 'set-aside', 'paid', 'front', 'paid-back', 'gap']
 
 /** The card whose set-aside pot this is, if any. */
-export const setAsideCardFor = (tracker: Pick<CardTracker, 'cards'>, potId: string) => tracker.cards.find(card => card.setAside?.potId === potId)
+const setAsideCardFor = (tracker: Pick<CardTracker, 'cards'>, potId: string) => tracker.cards.find(card => card.setAside?.potId === potId)
 
 /** Local midnight at the start of a date, as an ISO string: when an assumed bill leaves the pot. */
 export function startOfDay(date: string): string {
@@ -95,7 +95,7 @@ export function potFlows(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
  * Card spend on a pot still to move out of it, per statement: its share, less settle-up ticks and moves to the Amex pot.
  * Held money (expecting back, D11) isn't waiting: it stays in the pot until its bill closes.
  */
-export function waitingShares(tracker: CardTracker, potId: string, today: string = localDate()): WaitingShare[] {
+function waitingShares(tracker: CardTracker, potId: string, today: string = localDate()): WaitingShare[] {
   const held = heldOut(tracker, today)
   const movedByTransaction = new Map<string, number>()
   for (const move of tracker.moves ?? []) for (const row of move.transactions) for (const line of row.lines) if (line.destination.kind === 'pot' && line.destination.potId === potId) movedByTransaction.set(row.transactionId, (movedByTransaction.get(row.transactionId) ?? 0) + line.amountPence)

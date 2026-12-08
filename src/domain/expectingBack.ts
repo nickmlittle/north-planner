@@ -45,7 +45,7 @@ const PAY_KEY = 'settle:pay'
  * Held money stays in its pot (D5) until the refund or Not coming back, through Pay: the Amex pot floats it (sections F1).
  * A bill paid with a Front from before the float: held after Pay only if the Front covered it.
  */
-export const heldInPotNow = (tracker: Tracked, transaction: Pick<CardTransaction, 'id' | 'statementKey'>) => {
+const heldInPotNow = (tracker: Tracked, transaction: Pick<CardTransaction, 'id' | 'statementKey'>) => {
   const fronts = tracker.fronts?.filter(front => front.statementKey === transaction.statementKey) ?? []
   // Paid with the float (no Front): still held until the refund or Not coming back. A Front from before: held if it covered it.
   return !tracker.statements?.[transaction.statementKey]?.ticks?.[PAY_KEY] || !fronts.length || fronts.some(front => front.transactions.some(row => row.transactionId === transaction.id))
@@ -179,7 +179,7 @@ export function ordersWithReturns(tracker: Tracked, refund: Pick<CardTransaction
  * A linked refund's lines: against the order's items still out, in line order (marked `expectingBack`, with the item's
  * name), and anything over what's out goes back to the order's biggest kept line as an ordinary refund.
  */
-export function linkLines(tracker: Tracked, purchase: CardTransaction, refund: Pick<CardTransaction, 'id' | 'amountPence'>): SplitLine[] {
+function linkLines(tracker: Tracked, purchase: CardTransaction, refund: Pick<CardTransaction, 'id' | 'amountPence'>): SplitLine[] {
   const held = heldPurchase(without(tracker, refund.id), purchase)
   if (!held) return [{ amountPence: refund.amountPence, destination: purchase.sort?.lines[0]?.destination ?? { kind: 'account', accountId: '' } }]
   let left = -refund.amountPence

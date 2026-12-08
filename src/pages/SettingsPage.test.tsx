@@ -42,7 +42,7 @@ it('shows a section nav with counts on desktop, one section at a time, Household
   const onSelect = vi.fn()
   render(<SettingsPage document={household()} setDocument={() => {}} section={null} onSelectSection={onSelect} setupComplete status="Saved" warning=""/>)
   const nav = screen.getByRole('navigation', { name: 'Settings sections' })
-  expect(within(nav).getAllByRole('link').map(link => link.textContent)).toEqual(['Household', 'Pay & income', 'Accounts & pots1 · 2', 'Categories', 'Cards1', 'Sorting rules2', 'Account & sync'])
+  expect(within(nav).getAllByRole('link').map(link => link.textContent)).toEqual(['Household', 'Accounts & pots1 · 2', 'Cards1', 'Sorting rules2', 'Account & sync'])
   expect(within(nav).getByRole('link', { name: 'Household' })).toHaveAttribute('aria-current', 'page')
   expect(screen.getByRole('heading', { level: 2, name: 'Household' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { level: 2, name: 'Cards' })).not.toBeInTheDocument()
@@ -55,7 +55,7 @@ it('lists the sections on phones; a section has a breadcrumb back to the list', 
   render(<Harness initial={household()}/>)
   const list = screen.getByRole('list', { name: 'Settings sections' })
   expect(within(list).getAllByRole('button').map(row => row.textContent)).toEqual([
-    'HouseholdAda, Ben', 'Pay & incomeNone yet', 'Accounts & pots1 account · 2 pots', 'Categories0 categories', 'Cards1 card', 'Sorting rules2 rules', 'Account & syncSaved on this device',
+    'HouseholdAda, Ben', 'Accounts & pots1 account · 2 pots', 'Cards1 card', 'Sorting rules2 rules', 'Account & syncSaved on this device',
   ])
   fireEvent.click(within(list).getByRole('button', { name: /^Cards/ }))
   expect(screen.getByRole('heading', { level: 2, name: 'Cards' })).toBeInTheDocument()
@@ -147,16 +147,11 @@ it('shows the save status: Saved on this device, or the account with Sign out', 
   expect(onSignOut).toHaveBeenCalled()
 })
 
-it('keeps a link to Plan where Pay & income and Categories were, while that move is new (C3)', () => {
+it('has no Pay & income or Categories section: they live on Plan (D9)', () => {
   desktop()
-  const onOpenPlan = vi.fn()
-  render(<SettingsPage document={household()} setDocument={() => {}} section="income" setupComplete status="Saved" warning="" onOpenPlan={onOpenPlan}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'Open Income on Plan' }))
-  expect(onOpenPlan).toHaveBeenCalledWith(true)
-  cleanup()
-  render(<SettingsPage document={household()} setDocument={() => {}} section="categories" setupComplete status="Saved" warning="" onOpenPlan={onOpenPlan}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'Open Plan' }))
-  expect(onOpenPlan).toHaveBeenLastCalledWith(false)
+  render(<SettingsPage document={household()} setDocument={() => {}} section={null} setupComplete status="Saved" warning=""/>)
+  const nav = screen.getByRole('navigation', { name: 'Settings sections' })
+  expect(within(nav).queryByRole('link', { name: /Pay & income|Categories/ })).not.toBeInTheDocument()
 })
 
 it('says whose this device is under Account & sync, Both of us until chosen (audit 9, D3)', () => {

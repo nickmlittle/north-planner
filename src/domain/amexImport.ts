@@ -9,8 +9,8 @@ import { tickPaidFromPayments } from './cardStatements'
 import { excelSerialDate, readXlsx, XlsxError, type XlsxCell, type XlsxSheets } from './xlsx'
 
 /** The Amex Excel export (plan §4): two sheets, a 6-row header, then a 13-column table. */
-export const DETAILS_SHEET = 'Transaction Details'
-export const SUMMARY_SHEET = 'Transaction Summary'
+const DETAILS_SHEET = 'Transaction Details'
+const SUMMARY_SHEET = 'Transaction Summary'
 export const AMEX_COLUMNS = ['Date', 'Description', 'Card Member', 'Account #', 'Amount', 'Extended Details', 'Appears On Your Statement As', 'Address', 'Town/City', 'Postcode', 'Country', 'Reference', 'Category'] as const
 export const NOT_AN_EXPORT = 'This doesn’t look like an Amex Excel export. Download the Excel version of your transactions.'
 
@@ -53,7 +53,7 @@ function amountOf(cell: XlsxCell | undefined): number | null {
 }
 
 /** Checks the layout and reads the period, summary and rows. Throws AmexImportError with the message to show. */
-export function parseAmexSheets(sheets: XlsxSheets): AmexExport {
+function parseAmexSheets(sheets: XlsxSheets): AmexExport {
   const details = sheets.get(DETAILS_SHEET), summarySheet = sheets.get(SUMMARY_SHEET)
   if (!details || !summarySheet) throw new AmexImportError(NOT_AN_EXPORT)
   const headerIndex = details.findIndex(row => AMEX_COLUMNS.every((name, column) => cellText(row[column]).trim() === name))

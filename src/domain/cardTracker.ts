@@ -290,7 +290,7 @@ export function validIsoDate(value: unknown): value is string {
   const date = new Date(`${value}T00:00:00Z`)
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
-export const validMonthKey = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
+const validMonthKey = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
 
 export function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * dayMs).toISOString().slice(0, 10)
@@ -424,7 +424,7 @@ export const cardTracker = (document: { card?: CardTracker }) => document.card ?
 export const personForSuffix = (card: CardAccount, suffix: string) => card.cardholders.find(row => row.suffix === suffix)?.personId
 
 /** The household's joint account (owned by everyone, more than one owner): the default to pay a card from. */
-export function defaultPayFromAccountId(budget: Pick<MonthlyBudget, 'accounts'>): string | undefined {
+function defaultPayFromAccountId(budget: Pick<MonthlyBudget, 'accounts'>): string | undefined {
   return (budget.accounts.find(account => account.ownerPersonIds.length > 1) ?? budget.accounts[0])?.id
 }
 

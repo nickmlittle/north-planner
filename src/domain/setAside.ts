@@ -41,7 +41,7 @@ export function movedByTransaction(tracker: Pick<CardTracker, 'moves'>): Map<str
  * what has moved, by destination. An unsorted transaction waits until it's sorted (nothing to move yet), and payments
  * never move.
  */
-export function pendingLines(transaction: CardTransaction, moved: Totals | undefined, held?: DestinationTotals): MovedLine[] {
+function pendingLines(transaction: CardTransaction, moved: Totals | undefined, held?: DestinationTotals): MovedLine[] {
   if (transaction.kind === 'payment' || !transaction.sort) return []
   const totals: Totals = new Map()
   for (const line of transaction.sort.lines) add(totals, line.destination, line.amountPence)
@@ -168,7 +168,7 @@ export function moveSteps(document: Pick<BudgetDocument, 'budget' | 'card' | 'ho
 export const partKey = (transactionId: string, destination: BudgetDestination) => `${transactionId}|${destinationKey(destination)}`
 
 /** A row's parts that need a move of their own: its lines from pots or accounts other than the set-aside pot. */
-export const movingLines = (row: Pick<ToMoveRow, 'lines'>, setAsidePotId: string | undefined) => row.lines.filter(line => !(line.destination.kind === 'pot' && line.destination.potId === setAsidePotId))
+const movingLines = (row: Pick<ToMoveRow, 'lines'>, setAsidePotId: string | undefined) => row.lines.filter(line => !(line.destination.kind === 'pot' && line.destination.potId === setAsidePotId))
 
 /** One source pot's move into the Amex pot (sections plan §1.3, C4): its total, the rows it covers, and whether it's a bank transfer. */
 export type PotMove = { key: string; destination: BudgetDestination; pence: number; items: Array<{ transaction: CardTransaction; pence: number }>; transfer: boolean }
@@ -243,9 +243,6 @@ export function moveTotal(move: SetAsideMove, setAsidePotId?: string, tracker?: 
   const fronted = tracker?.fronts?.length ? frontedRows(tracker) : undefined
   return move.transactions.filter(row => !fronted || !paidBackBy(fronted, row.transactionId, move.at)).flatMap(row => row.lines).filter(line => !(line.destination.kind === 'pot' && line.destination.potId === setAsidePotId)).reduce((sum, line) => sum + line.amountPence, 0)
 }
-
-/** "Amex pot" as a title, without doubling pot: "Amex" → "Amex pot", "Amex pot" stays. */
-export const potTitle = (name: string) => /\bpot$/i.test(name.trim()) ? name.trim() : `${name.trim()} pot`
 
 /** "the Amex pot", or "the Amex savings pot" when the name already ends in pot. */
 export function potPhrase(name: string): string {

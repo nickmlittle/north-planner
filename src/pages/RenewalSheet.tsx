@@ -74,7 +74,7 @@ export function RenewalSheet({ document, setDocument, itemId, date, today, onClo
     onAnswered(changed ? `${item.name} saved from ${monthName}` : sameText, undoRenewalAnswer(document, itemId, date))
   }
   const what = tracked
-    ? `This year’s ${pounds(thisYear)} comes from ${destination} when you sort it from the ${cardName} statement.`
+    ? `This year’s ${pounds(thisYear)} comes from ${destination} when you sort it from the ${cardName} bill.`
     : item.destination.kind === 'account'
       ? `North lists ${pounds(thisYear)} from ${destination} on ${dayMonth(date)}.`
       : `North marks ${pounds(thisYear)} as paid from ${destination} on ${dayMonth(date)}.`

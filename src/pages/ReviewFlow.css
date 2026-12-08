@@ -28,5 +28,3 @@
 .sort-line-title{margin:0;color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
 .sort-lines{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
 .sort-line{padding:var(--space-2) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-field)}
-/* Waiting's Copy the list (Spending's Waiting list) sits beside Go through them. */
-.waiting-copy{min-height:32px;font-size:var(--text-sm)}

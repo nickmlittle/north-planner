@@ -31,7 +31,7 @@ import { formatMonth } from '../formatting/month'
 /** A dated task joins the status this many days before it's due (Home's rule, S2). */
 const DUE_DAYS = 7
 /** A person's payday steps still open this many days after their pay landed are asked about once (C10). */
-export const OLDER_UNTICKED_DAYS = 7
+const OLDER_UNTICKED_DAYS = 7
 
 const sum = <T>(rows: readonly T[], pick: (row: T) => number) => rows.reduce((total, row) => total + pick(row), 0)
 
