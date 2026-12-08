@@ -4,7 +4,6 @@ import { emptyCardTracker, setUpToDate, type CardTransaction } from './cardTrack
 import { markWaiting } from './cardSorting'
 import { monthStart, monthStartWindow, potsMatched } from './monthStart'
 import { HOUSEHOLD } from './personTransfers'
-import { checkPlan } from './planChanges'
 import { checkPotBalance } from './potBalances'
 import { monthPaydayPlans } from './monthStages'
 import { paydaySteps } from './transferTicks'
@@ -77,9 +76,8 @@ describe('the month-start window (D2)', () => {
     expect(monthStart(document, '2026-12-08')).toBeNull()
   })
 
-  it('goes once all four lines are done', () => {
+  it('goes once all its lines are done', () => {
     let document = reviewed()
-    document = checkPlan(document, '2026-12', new Date('2026-11-30T09:00:00.000Z'))
     document = paid(document)
     const before = monthStart(document, '2026-11-30')!
     expect(before.toDo).toBe(1)
@@ -125,31 +123,7 @@ describe('line 1: last month’s Amex', () => {
   })
 })
 
-describe('line 2: next month’s plan', () => {
-  it('is done once Looks right is pressed, and reopens when the month’s items change (MP1)', () => {
-    let document = household()
-    expect(monthStart(document, '2026-11-30')!.lines.plan).toMatchObject({ done: false, state: 'unchecked', changes: 0 })
-    document = checkPlan(document, '2026-12', new Date('2026-11-30T09:00:00.000Z'))
-    expect(monthStart(document, '2026-11-30')!.lines.plan).toMatchObject({ done: true, state: 'checked', checkedAt: '2026-11-30T09:00:00.000Z' })
-    // An edit to a later month doesn't reopen it.
-    const later = { ...document, budget: { ...document.budget, snapshots: { ...document.budget.snapshots, '2027-02': { items: [item('groceries', 70000, pot('groceries'))] } } } }
-    expect(monthStart(later, '2026-11-30')!.lines.plan.state).toBe('checked')
-    // December's own change does.
-    const changed = { ...document, budget: { ...document.budget, snapshots: { ...document.budget.snapshots, '2026-12': { items: [item('groceries', 65000, pot('groceries'))] } } } }
-    expect(monthStart(changed, '2026-11-30')!.lines.plan).toMatchObject({ done: false, state: 'changed', changes: 2 })
-    expect(decodeBudgetDocument(JSON.parse(JSON.stringify(document)))).toEqual(document)
-  })
-
-  it('lists the yearly bills renewing in the month, and the balance', () => {
-    const document = household()
-    document.budget.snapshots['2026-11']!.items.push(item('insurance', 3000, pot('groceries'), { name: 'House insurance', frequency: 'annually', entryAmountPence: 36000, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }))
-    const plan = monthStart(document, '2026-11-30')!.lines.plan
-    expect(plan.renewals).toEqual([{ itemId: 'insurance', name: 'House insurance', date: '2026-12-20', answered: false }])
-    expect(plan.balancePence).toBe(500000 - 73000)
-  })
-})
-
-describe('line 3: payday, and the people', () => {
+describe('line 2: payday, and the people', () => {
   it('counts each person’s steps and Either of you’s, and is done when every step is ticked', () => {
     let document = household()
     let start = monthStart(document, '2026-11-30')!
@@ -190,7 +164,7 @@ describe('line 3: payday, and the people', () => {
   })
 })
 
-describe('line 4: pots match Monzo (D7)', () => {
+describe('line 3: pots match Monzo (D7)', () => {
   it('waits for payday, then needs every pot that counts checked since the last payday tick', () => {
     let document = reviewed()
     document = checkPotBalance(document, 'groceries', 50000, new Date('2026-11-16T09:00:00.000Z'))
@@ -205,9 +179,10 @@ describe('line 4: pots match Monzo (D7)', () => {
     expect(line.pots.map(row => row.sincePayday)).toEqual([false, false])
     document = checkPotBalance(document, 'groceries', 110000, new Date('2026-11-30T13:00:00.000Z'))
     document = checkPotBalance(document, 'amex-pot', 0, new Date('2026-11-30T13:00:00.000Z'))
-    line = monthStart(document, '2026-11-30')!.lines.pots
-    expect(line.pots.map(row => [row.potId, row.sincePayday, row.state])).toEqual([['groceries', true, 'matches'], ['amex-pot', true, 'matches']])
-    expect(line.done).toBe(true)
+    const matched = potsMatched(document, '2026-12', '2026-11-30')
+    expect(matched.pots.map(row => [row.potId, row.sincePayday, row.state])).toEqual([['groceries', true, 'matches'], ['amex-pot', true, 'matches']])
+    // Every line done: the month start goes.
+    expect(monthStart(document, '2026-11-30')).toBeNull()
   })
 
   it('reads a pot below its bills and spend as short, until it’s explained', () => {

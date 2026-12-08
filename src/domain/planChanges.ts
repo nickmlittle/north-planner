@@ -1,19 +1,13 @@
 import type { BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
-import { resolveBudget, resolveIncomeSources, type BudgetItem, type MonthlyBudget } from './monthlyBudget'
+import { resolveBudget, resolveIncomeSources, type BudgetItem } from './monthlyBudget'
 import { sameDestination } from './cardTracker'
-import { planRenewals } from './recurringBills'
 
 /**
- * What changed in a month's plan since the month before (audit 8, D6, F3), and "Looks right" (MP1). Both months come from
- * `resolveBudget`, so a month with no snapshot of its own compares as its source month. Rules: docs/product-design-spec.md,
- * "Starting the month".
+ * What changed in a month's plan since the month before (audit 8, D6, F3): the source of Plan's "N changes since <Month>"
+ * rows and Payday's In the plan. Both months come from `resolveBudget`, so a month with no snapshot of its own compares as
+ * its source month. The monthly "Looks right" and its stored checks retired in sections PR 17 (C12).
  */
-
-/** "Looks right" on a month's plan: when, and a hash of the month's resolved items at that moment. */
-export type PlanCheck = { at: string; itemsHash: string }
-/** Month (YYYY-MM) → its check. */
-export type PlanChecks = Record<string, PlanCheck>
 
 export type ItemChangeField = 'amount' | 'destination' | 'funding' | 'name'
 export type PlanChange =
@@ -108,71 +102,4 @@ export function planChanges(document: Pick<BudgetDocument, 'budget' | 'household
   })
   const was = balanceOf(document, from, before), is = balanceOf(document, to, after)
   return { from, to, items: [...added, ...changed, ...removed], tidyUps, income, balance: { beforePence: was.balancePence, afterPence: is.balancePence }, plannedPence: is.plannedPence, availablePence: is.availablePence }
-}
-
-/** A short, stable hash of a month's resolved items (FNV-1a over their JSON, ordered by id): what Looks right saw. */
-export function itemsHash(budget: MonthlyBudget, month: string): string {
-  const items = [...resolveBudget(budget, month).items].sort((a, b) => a.id.localeCompare(b.id))
-  const text = JSON.stringify(items)
-  let hash = 0x811c9dc5
-  for (let index = 0; index < text.length; index++) {
-    hash ^= text.charCodeAt(index)
-    hash = Math.imul(hash, 0x01000193) >>> 0
-  }
-  return `${hash.toString(16).padStart(8, '0')}:${items.length}`
-}
-
-export type PlanCheckState = 'unchecked' | 'checked' | 'changed'
-
-/** Looks right was pressed for the month (checked), and the plan has changed since (changed), or never (unchecked). */
-export function planCheckState(document: Pick<BudgetDocument, 'budget' | 'planChecks'>, month: string): { state: PlanCheckState; at?: string } {
-  const check = document.planChecks?.[month]
-  if (!check) return { state: 'unchecked' }
-  return { state: check.itemsHash === itemsHash(document.budget, month) ? 'checked' : 'changed', at: check.at }
-}
-
-/**
- * "Looks right": store when, and what the month's items were. It also answers each of the month's unanswered renewals
- * as Same price (audit 9, D4), so a renewal is never asked again after the plan was checked.
- */
-export function checkPlan<T extends Pick<BudgetDocument, 'budget' | 'planChecks' | 'bills'>>(document: T, month: string, now: Date): T {
-  const unanswered = planRenewals(document, month).filter(row => !row.answered)
-  const bills = unanswered.length ? { bills: { renewals: { ...document.bills?.renewals, ...Object.fromEntries(unanswered.map(row => [row.itemId, row.date])) } } } : {}
-  return { ...document, ...bills, planChecks: { ...document.planChecks, [month]: { at: now.toISOString(), itemsHash: itemsHash(document.budget, month) } } }
-}
-
-/** Undo "Looks right": the month's check as it was before (or none). */
-export function restorePlanCheck<T extends Pick<BudgetDocument, 'planChecks'>>(document: T, month: string, check: PlanCheck | undefined): T {
-  const planChecks = { ...document.planChecks }
-  if (check) planChecks[month] = check
-  else delete planChecks[month]
-  const next = { ...document, planChecks } as T & { planChecks?: PlanChecks }
-  if (!Object.keys(planChecks).length) delete next.planChecks
-  return next
-}
-
-/**
- * Undo for "Looks right", from the document before it: puts back the month's check and the answers of the renewals it
- * answered (each as it was, or none), and leaves everything else as it now is.
- */
-export function undoCheckPlan<T extends Pick<BudgetDocument, 'budget' | 'planChecks' | 'bills'>>(before: T, month: string): (current: T) => T {
-  const check = before.planChecks?.[month]
-  const answered = planRenewals(before, month).filter(row => !row.answered).map(row => row.itemId)
-  return current => {
-    const restored = restorePlanCheck(current, month, check)
-    if (!answered.length || !current.bills) return restored
-    const renewals = { ...current.bills.renewals }
-    for (const itemId of answered) {
-      const was = before.bills?.renewals[itemId]
-      if (was) renewals[itemId] = was
-      else delete renewals[itemId]
-    }
-    return { ...restored, bills: { ...current.bills, renewals } }
-  }
-}
-
-export function validPlanChecks(value: unknown): value is PlanChecks {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  return Object.entries(value).every(([month, check]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && !!check && typeof check === 'object' && !Array.isArray(check)
-    && typeof (check as PlanCheck).at === 'string' && !Number.isNaN(Date.parse((check as PlanCheck).at)) && typeof (check as PlanCheck).itemsHash === 'string' && !!(check as PlanCheck).itemsHash)
 }

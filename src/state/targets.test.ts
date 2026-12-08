@@ -21,7 +21,6 @@ const table: Array<[AppTarget, string, Record<string, unknown>]> = [
   [{ flow: 'close', month: '2026-11' }, '?view=flow&month=2026-11&flow=close', {}],
   [{ flow: 'payday', month: '2027-01', person: 'ben' }, '?view=flow&month=2027-01&flow=payday&person=ben', {}],
   [{ view: 'plan', month: '2027-01' }, '?view=plan&month=2027-01', {}],
-  [{ view: 'plan', month: '2027-01', whatsChanged: true }, '?view=plan&month=2027-01', { northWhatsChanged: true }],
   [{ view: 'plan', month: '2027-01', income: true }, '?view=plan&month=2027-01', { northEditIncome: true }],
   [{ view: 'settings', section: 'income' }, '?view=settings&section=income', {}],
 ]

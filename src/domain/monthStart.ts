@@ -5,9 +5,7 @@ import { moneyArrivesDates, monthPaydayPlans } from './monthStages'
 import { paydayArrivals, type Arrival } from './paydayCard'
 import { resolveBudget } from './monthlyBudget'
 import { HOUSEHOLD } from './personTransfers'
-import { planChanges, planCheckState, type PlanCheckState } from './planChanges'
 import { potBalance } from './potBalances'
-import { planRenewals, type PlanRenewal } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
 import { setAsideCheck } from './setAsideCheck'
 import { householdProgress, personProgress } from './transferTicks'
@@ -15,7 +13,8 @@ import { householdProgress, personProgress } from './transferTicks'
 /**
  * Starting the month (audit 8, D1–D12): one checklist of four outcomes on Home, **Start <Month>**. Nothing about progress is
  * stored (B3): every line comes from the document, through the rules that already own it (`reviewFlow`, `paydayPlans`,
- * `closeMonthPlan`, `statementSummary`, `potBalance`, `setAsideCheck`). The one new stored thing is `planChecks`.
+ * `closeMonthPlan`, `statementSummary`, `potBalance`, `setAsideCheck`). Its plan line retired with the monthly "Looks right"
+ * (sections PR 17, C12): the plan's only task is Make <Month> fit.
  * Rules: docs/product-design-spec.md, "Starting the month".
  */
 
@@ -119,17 +118,6 @@ export type AmexLine = {
   /** Waiting rows don't count against it: they count in their month once sorted (D4). */
   waiting: WaitingGroup[]
 }
-export type PlanLine = {
-  done: boolean
-  state: PlanCheckState
-  checkedAt?: string
-  /** Items added, changed or gone since the month before, and income that changed. */
-  changes: number
-  /** Yearly bills renewing in the month, and whether the price was checked. */
-  renewals: PlanRenewal[]
-  /** Available − planned: + unassigned, − over. */
-  balancePence: number
-}
 export type PaydayProgress = { personId: string; done: number; total: number; changed: number }
 export type PaydayLine = {
   done: boolean
@@ -154,8 +142,8 @@ export type PotsLine = PotsMatched & {
 export type MonthStart = MonthStartWindow & {
   /** The month before: its Amex. */
   previous: string
-  /** The four lines; Amex only with a card. */
-  lines: { amex?: AmexLine; plan: PlanLine; payday: PaydayLine; pots: PotsLine }
+  /** The three lines; Amex only with a card. */
+  lines: { amex?: AmexLine; payday: PaydayLine; pots: PotsLine }
   /** Lines not done. */
   toDo: number
   ready: boolean
@@ -175,14 +163,6 @@ function amexLine(document: BudgetDocument, today: string): AmexLine | undefined
   }
 }
 
-function planLine(document: BudgetDocument, month: string): PlanLine {
-  const check = planCheckState(document, month)
-  const changes = planChanges(document, shiftMonth(month, -1), month)
-  return { done: check.state === 'checked', state: check.state, ...check.at ? { checkedAt: check.at } : {}, changes: changes.items.length + changes.income.length, renewals: planRenewals(document, month), balancePence: changes.balance.afterPence }
-}
-
-/** Yearly bills in the month's plan that renew in the month (D6): "House insurance renews 20 Dec". */
-
 function paydayLine(document: BudgetDocument, month: string, today: string) {
   const { plans, transfers } = monthPaydayPlans(document, month)
   const ticks = document.ticks?.[month]
@@ -201,20 +181,19 @@ function build(document: BudgetDocument, window: MonthStartWindow, today: string
   const { month } = window
   const previous = shiftMonth(month, -1)
   const amex = amexLine(document, today)
-  const plan = planLine(document, month)
   const payday = paydayLine(document, month, today)
   const matched = potsMatched(document, month, today)
   const lastCheckedAt = matched.pots.flatMap(pot => pot.checked ? [pot.checked.at] : []).sort().at(-1)
   const pots: PotsLine = { ...matched, done: payday.done && matched.allMatch, locked: !payday.done, ...lastCheckedAt ? { lastCheckedAt } : {} }
-  const lines = { ...amex ? { amex } : {}, plan, payday, pots }
-  const toDo = [amex, plan, payday, pots].filter(line => line && !line.done).length
+  const lines = { ...amex ? { amex } : {}, payday, pots }
+  const toDo = [amex, payday, pots].filter(line => line && !line.done).length
   return { ...window, previous, lines, toDo, ready: toDo === 0 }
 }
 
 
 /**
  * The month-start checklist for `today` (Home's status reads its lines as tasks since audit 9; Month's Pots match
- * Monzo reads its pot line), or null outside the window, before anything is planned, or once all four lines are done.
+ * Monzo reads its pot line), or null outside the window, before anything is planned, or once all its lines are done.
  */
 export function monthStart(document: BudgetDocument, today: string = localDate()): MonthStart | null {
   for (const window of monthStartWindows(document, today)) {

@@ -20,11 +20,6 @@ import type { PlanView } from './budget/usePlanView'
 import { formatMonth as monthLabel } from '../formatting/month'
 import type { PlanDestination } from '../state/navigation'
 import { useShortcut } from '../state/shortcuts'
-import { Segmented } from '../components/ui/Segmented'
-import { shiftMonth } from '../domain/cardTracker'
-import { monthStartWindow } from '../domain/monthStart'
-import { planChanges } from '../domain/planChanges'
-import { WhatsChanged } from './WhatsChanged'
 import { PlanAnswer } from './PlanAnswer'
 import { PlanIncome } from './PlanIncome'
 import { CategorySheet } from './PlanCategory'
@@ -53,13 +48,6 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
  const [arrivingItem]=useState(()=>{const id=window.history.state?.northEditItem;return typeof id==='string'?items.find(row=>row.id===id):undefined})
  const [editor,setEditor]=useState(()=>!!window.history.state?.northAddItem||!!arrivingItem),[editingItem,setEditingItem]=useState<BudgetItem|undefined>(arrivingItem),[editorTemplate,setEditorTemplate]=useState<BudgetItem>(),[editorSession,setEditorSession]=useState(0)
  const {show:showToast,toast}=useToast()
- // What's changed's check view (audit 8, D6) only for Home's "Check <Month>'s plan" task (history state northWhatsChanged),
- // until PR 17 retires it; otherwise the answer's "N changes since <Month> ›" opens the change rows.
- const [checking]=useState(()=>!!window.history.state?.northWhatsChanged)
- const [fromHome]=useState(()=>!!window.history.state?.northFromHome&&checking)
- const changeCount=(()=>{const changes=planChanges(document,shiftMonth(month,-1),month);return changes.items.length+changes.income.length})()
- const showChanges=checking&&(changeCount>0||monthStartWindow(document,today)?.month===month||fromHome)
- const [planMode,setPlanMode]=useState<'changes'|'all'>(()=>checking?'changes':'all')
  const planFocusItem=useRef<string|null>(planItemId??null)
  useEffect(()=>{const state=window.history.state;if(state?.northAddItem||state?.northEditItem||state?.northEditIncome){const rest={...state};delete rest.northAddItem;delete rest.northEditItem;delete rest.northEditIncome;window.history.replaceState(rest,'')}},[])
  // A later jump to an item (⌘K while on Plan) focuses it too.
@@ -118,16 +106,14 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
    :<EmptyState title={searchMode?`No items match “${query.trim()}”`:'No items match these filters'} action={<button type="button" className="secondary-button" onClick={clearAll}>Clear filters</button>}>{searchMode?'Within the current filters.':'Within this destination and the Owner and Category filters.'}</EmptyState>:null
  return <>
  <PageFrameRegions contentWidth="wide" summary={<div className="plan-summary" role="region" aria-label="Plan summary">
-  <PlanAnswer document={document} month={month} person={person} mobile={mobilePresentation} onItems={reviewPerson}/>
+  <PlanAnswer document={document} month={month} today={today} person={person} mobile={mobilePresentation} onItems={reviewPerson} onAdd={()=>start()}/>
   <PlanIncome document={document} setDocument={setDocument} month={month} notify={text=>showToast(text)} open={incomeOpen} onOpenChange={setIncomeOpen}/>
  </div>}>
  <section className="budget-v3-workspace" id="budget-plan-panel" aria-label="Budget planning">
- {showChanges&&!planDestination&&items.length>0&&<div className="plan-view-switch"><Segmented label="Plan view" value={planMode} onChange={value=>setPlanMode(value as 'changes'|'all')} options={[{value:'changes',label:`What’s changed · ${changeCount}`},{value:'all',label:`All ${items.length} items`}]}/></div>}
- {showChanges&&!planDestination&&items.length>0&&planMode==='changes'?<WhatsChanged document={document} setDocument={setDocument} month={month} labels={labels} today={today} fromHome={fromHome} onEdit={item=>start(item)} onAdd={()=>start()} onEditIncome={openIncome} onBack={()=>window.history.back()}/>:<>{planItemId&&!items.some(item=>item.id===planItemId)&&<p role="status">That budget item is no longer available for {monthLabel(month)}.</p>}
+ {planItemId&&!items.some(item=>item.id===planItemId)&&<p role="status">That budget item is no longer available for {monthLabel(month)}.</p>}
  {grouping==='dates'&&!searchMode&&items.length>0?<>{renderToolbar?.({count:datesCount})}<PlanDates document={document} month={month} items={matchingItems} labels={labels} today={today} onEdit={item=>start(item)}/></>:<PlanTable document={document} setDocument={setDocument} month={month} editScopeLabel={editScopeLabel} groups={planGroups} labels={labels} query={query} planDestination={planDestination} view="plan" mobilePresentation={mobilePresentation} scoped={scopedPlan} openGroups={openGroups} onOpenGroupsChange={setOpenGroups} groupsOpenByDefault={groupsOpenByDefault} grouping={grouping} renderToolbar={renderToolbar} planTotalPence={total} filterKey={`${ownerFilter}\u0000${categoryFilter}\u0000${grouping}`} editorOpen={editor} empty={planEmpty}
   onEdit={(item,amountPence)=>start(amountPence===undefined?item:{...item,entryAmountPence:amountPence,amountPence})} onRemove={removeItem} onDuplicate={duplicate} onQuickEditOpen={()=>{}} onAmountSaved={(name,impact)=>saved(`${name} saved`,impact)} focusFallback={()=>searchRef.current?.focus({preventScroll:true})}
   people={people} itemPeople={itemPeople} onRenameCategory={id=>{const category=document.budget.categories.find(row=>row.id===id);if(category)setCategorySheet({category})}} onAddCategory={()=>setCategorySheet({})}/>}
- </>}
  {toast}</section>
  </PageFrameRegions>
  {confirm&&<ConfirmDialog title={confirm.title} confirmLabel={confirm.confirmLabel} danger returnFocusTo={confirm.returnFocusTo} onCancel={()=>setConfirm(null)} onConfirm={()=>{confirm.onConfirm();setConfirm(null)}}>{confirm.body}</ConfirmDialog>}

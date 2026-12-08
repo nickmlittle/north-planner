@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { checkPlan, itemsHash, planChanges, planCheckState, restorePlanCheck, undoCheckPlan } from './planChanges'
-import { planRenewals } from './recurringBills'
+import { planChanges } from './planChanges'
+import { renewalsInView } from './recurringBills'
 import type { BudgetItem } from './monthlyBudget'
 
 const pot = (potId: string) => ({ kind: 'pot' as const, potId })
@@ -87,47 +87,18 @@ describe('replaced items and tidy-ups (audit 8 follow-up)', () => {
   })
 })
 
-describe('Looks right (MP1)', () => {
-  it('stores when and a hash of the month’s items, reads changed once they differ, and undoes', () => {
+describe('the retired Looks right (C12)', () => {
+  it('a document that stored monthly checks still loads, without them, and a renewal stays unanswered', () => {
     const document = household()
-    expect(planCheckState(document, '2026-12')).toEqual({ state: 'unchecked' })
-    const checked = checkPlan(document, '2026-12', new Date('2026-11-30T09:00:00.000Z'))
-    expect(checked.planChecks).toEqual({ '2026-12': { at: '2026-11-30T09:00:00.000Z', itemsHash: itemsHash(document.budget, '2026-12') } })
-    expect(planCheckState(checked, '2026-12')).toEqual({ state: 'checked', at: '2026-11-30T09:00:00.000Z' })
-    // Same items in a new order: still checked.
-    const reordered = { ...checked, budget: { ...checked.budget, snapshots: { ...checked.budget.snapshots, '2026-12': { items: [...checked.budget.snapshots['2026-11']!.items].reverse() } } } }
-    expect(planCheckState(reordered, '2026-12').state).toBe('checked')
-    const edited = { ...checked, budget: { ...checked.budget, snapshots: { ...checked.budget.snapshots, '2026-12': { items: [item('energy', 15100)] } } } }
-    expect(planCheckState(edited, '2026-12').state).toBe('changed')
-    expect(restorePlanCheck(checked, '2026-12', undefined)).not.toHaveProperty('planChecks')
-  })
-
-  it('answers the month’s unanswered renewals as Same price, and Undo puts both back (audit 9, D4)', () => {
-    const document = household()
-    const yearly = (id: string, name: string, month: number, day: number) => item(id, 10000, { name, entryAmountPence: 120000, frequency: 'annually', bill: { day, month, paidBy: 'direct-debit' } })
-    document.budget.snapshots['2026-11']!.items.push(yearly('breakdown', 'Breakdown cover', 12, 6), yearly('tv', 'TV licence', 12, 20), yearly('home', 'Home insurance', 1, 14))
-    // TV licence was answered already, at an earlier date; Home insurance renews in January, so December's check leaves it.
-    document.bills = { renewals: { tv: '2026-12-18' } }
-    expect(planRenewals(document, '2026-12').map(row => [row.name, row.answered])).toEqual([['Breakdown cover', false], ['TV licence', true]])
-    const checked = checkPlan(document, '2026-12', new Date('2026-11-30T09:00:00.000Z'))
-    expect(checked.bills).toEqual({ renewals: { tv: '2026-12-18', breakdown: '2026-12-06' } })
-    expect(planRenewals(checked, '2026-12').every(row => row.answered)).toBe(true)
-    // Undo, after something else changed: the check and Breakdown cover's answer go; TV licence's stays as it was.
-    const later = { ...checked, bills: { renewals: { ...checked.bills!.renewals, home: '2027-01-14' } } }
-    const undone = undoCheckPlan(document, '2026-12')(later)
-    expect(undone.planChecks).toBeUndefined()
-    expect(undone.bills).toEqual({ renewals: { tv: '2026-12-18', home: '2027-01-14' } })
-    // A month with no renewals leaves bills alone.
-    expect(checkPlan(household(), '2026-12', new Date('2026-11-30T09:00:00.000Z'))).not.toHaveProperty('bills')
-  })
-
-  it('is validated, and an older document without it still loads', () => {
-    const document = household()
+    const yearly = item('breakdown', 10000, { name: 'Breakdown cover', entryAmountPence: 120000, frequency: 'annually', bill: { day: 6, month: 12, paidBy: 'direct-debit' } })
+    document.budget.snapshots['2026-11']!.items.push(yearly)
     expect(decodeBudgetDocument(JSON.parse(JSON.stringify(document)))).toEqual(document)
-    const checked = checkPlan(document, '2026-12', new Date('2026-11-30T09:00:00.000Z'))
-    expect(decodeBudgetDocument(JSON.parse(JSON.stringify(checked)))).toEqual(checked)
-    for (const bad of [{ '2026-13': { at: '2026-11-30T09:00:00.000Z', itemsHash: 'x' } }, { '2026-12': { at: 'soon', itemsHash: 'x' } }, { '2026-12': { at: '2026-11-30T09:00:00.000Z', itemsHash: '' } }, []]) {
-      expect(decodeBudgetDocument({ ...JSON.parse(JSON.stringify(document)), planChecks: bad })).toBeNull()
+    // Whatever was stored, valid or not, is ignored.
+    for (const stored of [{ '2026-12': { at: '2026-11-30T09:00:00.000Z', itemsHash: 'abc:3' } }, { '2026-13': 'x' }, []]) {
+      const loaded = decodeBudgetDocument({ ...JSON.parse(JSON.stringify(document)), planChecks: stored })
+      expect(loaded).toEqual(document)
+      expect(loaded).not.toHaveProperty('planChecks')
+      expect(renewalsInView(loaded!, '2026-12-01').map(row => [row.item.name, row.answered])).toEqual([['Breakdown cover', false]])
     }
   })
 })

@@ -12,7 +12,7 @@ import { formatMonth } from '../formatting/month'
 /**
  * Home's Coming up sheet (audit 9, D8): the next 45 days by date. Statement close dates ("£649.23 so far", or
  * "Tomorrow"), each salary's payday ("Ada's pay arrives · December's money"), due dates of statements, next month's
- * plan only when it changes (counted as What's changed counts it), and the recurring bills in the next 7 days, less a
+ * plan only when it changes (counted as Plan's changes line counts it), and the recurring bills in the next 7 days, less a
  * renewal Home is already asking about.
  */
 
@@ -51,13 +51,13 @@ export function comingUp(document: BudgetDocument, today: string, nameDestinatio
       rows.push({ key: `pay:${source.personId}:${forMonth}`, date, title: `${name(source.personId)}’s pay arrives`, meta: `${monthName(forMonth)}’s money`, target: { view: 'payday', month: forMonth } })
     }
   }
-  // Next month's plan, counted as What's changed counts it (audit 9, §2.7): replaced items pair up and tidy-ups fold away.
+  // Next month's plan, counted as Plan's changes line counts it (audit 9, §2.7): replaced items pair up and tidy-ups fold away.
   const next = shiftMonth(monthOf(today), 1)
   if (resolveBudget(document.budget, next).hasExplicitBudget && within(firstDayOf(next))) {
     const changes = planChanges(document, shiftMonth(next, -1), next)
     const names = [...changes.items.map(change => change.item.name), ...changes.income.map(row => `${name(row.personId)}’s ${row.name}`)]
     if (names.length) rows.push({ key: `budget:${next}`, date: firstDayOf(next), title: `${monthName(next)} plan: ${plural(names.length, 'change')}`,
-      meta: [...names.slice(0, 3), ...names.length > 3 ? [`${names.length - 3} more`] : []].join(', '), target: { view: 'plan', month: next, whatsChanged: true } })
+      meta: [...names.slice(0, 3), ...names.length > 3 ? [`${names.length - 3} more`] : []].join(', '), target: { view: 'plan', month: next } })
   }
   // Bills in the next 7 days, less a renewal already asking on Home.
   const paidBy = (bill: { paidBy: 'direct-debit' | 'card'; cardId?: string }, tracked: boolean) => bill.paidBy === 'direct-debit' ? 'Direct debit'

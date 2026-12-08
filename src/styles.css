@@ -741,7 +741,7 @@ main[tabindex="-1"]:focus{outline:none}
 }
 @media(max-width:767px){.monthly-budget-page .budget-v3-table-wrap{overflow:visible}}
 @media(min-width:768px) and (max-width:1099px){
- html:has(.monthly-budget-page),body:has(.monthly-budget-page),#root:has(.monthly-budget-page){height:auto;min-height:100%}
+ html:has(.monthly-budget-page),body:has(.monthly-budget-page),#root:has(.monthly-budget-page){height:auto;min-height:100%;overflow:visible}
  .planner-app-shell:has(.monthly-budget-page),.planner-app-content:has(.monthly-budget-page),.monthly-budget-page.page-frame{height:auto;min-height:100dvh;overflow:visible}
  .monthly-budget-page>.page-frame-body,.monthly-budget-page .budget-v3-workspace,.monthly-budget-page .budget-v3-table-wrap{display:block;overflow:visible}
  .monthly-budget-page .budget-v3-table thead{position:sticky;top:0}

@@ -441,8 +441,8 @@ export type SectionTarget =
   | { flow: 'check'; person?: string; pot?: string }
   | { flow: 'close'; month: string }
   | { flow: 'payday'; month: string; person?: string }
-  /** `whatsChanged`, `editItemId`, `reviewPersonId`: what Plan opens with, until PRs 16–17 replace them. */
-  | { view: 'plan'; month: string; tryIt?: { want?: number }; whatsChanged?: boolean; editItemId?: string; reviewPersonId?: string; income?: boolean }
+  /** `editItemId`, `reviewPersonId`, `income`: what Plan opens with. */
+  | { view: 'plan'; month: string; tryIt?: { want?: number }; editItemId?: string; reviewPersonId?: string; income?: boolean }
   | { view: 'settings'; section: string }
   /** Home's own sheets: a renewal's, and talking Amex rows through. */
   | { view: 'renewal'; itemId: string; date: string }
@@ -461,7 +461,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'pay-bill': return { view: 'bill', key: statementKey ?? '', step: 'pay' }
     case 'amex-gap': return { view: 'move' }
     case 'buffer-short': return { view: 'spending', pot: target.view === 'month' ? target.potId : undefined }
-    case 'plan': case 'check-plan': return fromHomeTarget(target, month) as SectionTarget
+    case 'plan': case 'make-fit': return fromHomeTarget(target, month) as SectionTarget
     case 'set-pay-dates': return { view: 'plan', month, income: true }
     case 'send': { const [, sendMonth, person] = task.key.split(':'); return { flow: 'payday', month: sendMonth!, person: person! } }
     case 'joint-moves': return { flow: 'payday', month: task.key.split(':')[1]! }
@@ -486,7 +486,7 @@ export function paydayCounts(state: Pick<PaydayState, 'people' | 'joint'>) {
  */
 export function fromHomeTarget(target: HomeTarget, month: string): SectionTarget | HomeTarget {
   switch (target.view) {
-    case 'plan': return { view: 'plan', month: target.month ?? month, ...target.income ? { income: true } : {}, ...target.whatsChanged ? { whatsChanged: true } : {}, ...target.editItemId ? { editItemId: target.editItemId } : {}, ...target.reviewPersonId ? { reviewPersonId: target.reviewPersonId } : {} }
+    case 'plan': return { view: 'plan', month: target.month ?? month, ...target.income ? { income: true } : {}, ...target.editItemId ? { editItemId: target.editItemId } : {}, ...target.reviewPersonId ? { reviewPersonId: target.reviewPersonId } : {} }
     case 'month':
       if (target.close) return { flow: 'close', month: target.month }
       if (target.checkBalances) return { flow: 'check' }
