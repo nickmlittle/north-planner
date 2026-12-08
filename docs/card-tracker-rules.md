@@ -122,6 +122,7 @@ A row goes **To sort → Waiting → Sorted**. Waiting is for rows that need the
 - **Rules never sort a waiting row**: `addRule`'s "also sorted" skips them. New rows from an import are never waiting. A refund whose purchase is waiting gets the usual suggestions.
 - **People:** an adult someone is waiting on can't be removed, as for a cardholder.
 - **The list** (`transactionsWaiting`): one group per reason. The Ask <person> groups come first: adults on a card in household order, then other adults. To discuss comes last. Each group has its count and total, with rows newest first, as in To sort.
+- **Linked refunds** (`waitingNetPence`): a waiting purchase with refunds linked to it (`refundOf`) asks only what is still owed: its amount less those refunds. Group totals, Home's task, the statement's Waiting on this bill and Close's go-through total all use that net, and the sheet reads "£39.98 bought · £16.04 came back · £23.94 net". The row keeps the whole purchase, so placing it moves the whole amount into its pot and the refund moves back out on its own; the two net to what is owed. The Amex pot's float is unchanged.
 
 **On Spending**. The To sort tab runs **Set aside** (always on top), then **To sort**, **Waiting** and **Expecting back**.
 

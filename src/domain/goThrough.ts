@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import { waitingRows, type WaitingGroup } from './cardSorting'
+import { waitingNetPence, waitingRows, type WaitingGroup } from './cardSorting'
 import { cardTracker, monthOf, type CardTransaction, type WaitingOn } from './cardTracker'
 
 /**
@@ -27,8 +27,9 @@ export const startGoThrough = (group: WaitingGroup): GoThrough => ({ scope: { ki
  * (the cardholder's group first, then the others, then To discuss; newest first in each). The same rows Close counts.
  */
 export function startMonthGoThrough(document: Pick<BudgetDocument, 'card' | 'household'>, month: string): GoThrough {
+  const tracker = cardTracker(document)
   const rows = waitingRows(document).filter(row => monthOf(row.date) === month)
-  return { scope: { kind: 'month', month }, ids: rows.map(row => row.id), totalPence: rows.reduce((sum, row) => sum + row.amountPence, 0), handled: [] }
+  return { scope: { kind: 'month', month }, ids: rows.map(row => row.id), totalPence: rows.reduce((sum, row) => sum + waitingNetPence(tracker, row), 0), handled: [] }
 }
 
 /** A row still to come: still waiting and not dealt with yet. */

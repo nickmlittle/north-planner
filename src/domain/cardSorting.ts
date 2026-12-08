@@ -82,6 +82,13 @@ export type WaitingGroup = {
   totalPence: number
 }
 
+/**
+ * What a waiting row still asks: its amount less the refunds linked to it (`refundOf`). The row keeps the whole
+ * purchase, and a linked refund moves on its own, so this is only what's owed, for totals and the sheet.
+ */
+export const waitingNetPence = (tracker: Pick<CardTracker, 'transactions'>, row: Pick<CardTransaction, 'id' | 'amountPence'>) =>
+  row.amountPence + tracker.transactions.filter(refund => refund.kind === 'refund' && refund.refundOf?.transactionId === row.id).reduce((sum, refund) => sum + refund.amountPence, 0)
+
 export const waitingKey = (on: WaitingOn) => on.kind === 'person' ? `person:${on.personId}` : 'discuss'
 
 /**
@@ -98,15 +105,16 @@ export function transactionsWaiting(document: Pick<BudgetDocument, 'card' | 'hou
   return reasons.flatMap(on => {
     const key = waitingKey(on)
     const group = rows.filter(row => waitingKey(row.waiting!.on) === key)
-    return group.length ? [{ key, on, rows: group, totalPence: group.reduce((sum, row) => sum + row.amountPence, 0) }] : []
+    return group.length ? [{ key, on, rows: group, totalPence: group.reduce((sum, row) => sum + waitingNetPence(tracker, row), 0) }] : []
   })
 }
 
 /** One statement's waiting rows, grouped as `transactionsWaiting` does: the statement page's "Waiting on this bill". */
 export function statementWaitingGroups(document: Pick<BudgetDocument, 'card' | 'household'>, statementKey: string): WaitingGroup[] {
+  const tracker = cardTracker(document)
   return transactionsWaiting(document).flatMap(group => {
     const rows = group.rows.filter(row => row.statementKey === statementKey)
-    return rows.length ? [{ ...group, rows, totalPence: rows.reduce((sum, row) => sum + row.amountPence, 0) }] : []
+    return rows.length ? [{ ...group, rows, totalPence: rows.reduce((sum, row) => sum + waitingNetPence(tracker, row), 0) }] : []
   })
 }
 
