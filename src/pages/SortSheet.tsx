@@ -7,7 +7,7 @@ import { useMobilePresentation } from '../components/ui'
 import type { GoThrough, GoThroughStep } from '../domain/goThrough'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, collapseWhitespace, defaultRuleText, localDate, normaliseDescription, sameDestination, type CardTransaction, type WaitingOn } from '../domain/cardTracker'
-import { addRule, clearWaiting, markWaiting, sortDestination, sortTransaction, suggestions, unsortTransaction, updateRule, type SuggestionReason } from '../domain/cardSorting'
+import { addRule, clearWaiting, markWaiting, sortDestination, sortTransaction, suggestions, unsortTransaction, updateRule, waitingNetPence, type SuggestionReason } from '../domain/cardSorting'
 import { cancelsOut, pickRefundPurchase, refundPlan, refundPurchase, returnedInFull, sortRefund, unlinkRefund, type RefundChoice } from '../domain/cardRefunds'
 import { RefundPicker } from './RefundPicker'
 import { formatMonth } from '../formatting/month'
@@ -198,6 +198,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     {waiting && <section className="sort-waiting" aria-label="Waiting">
       <p className="sort-waiting-head"><strong>Waiting · {waitingReason(document, waiting.on)}</strong><span>{(waited => waited === 'today' ? 'Marked today' : `For ${waited}`)(waitedFor(waiting.at, today))}</span></p>
       {waiting.note && !waitOn && <p className="sort-waiting-note">“{waiting.note}”</p>}
+      {!waitOn && waitingNetPence(tracker, transaction) !== transaction.amountPence && <p className="sort-waiting-note">{pounds(transaction.amountPence)} bought · {pounds(transaction.amountPence - waitingNetPence(tracker, transaction))} came back · {pounds(waitingNetPence(tracker, transaction))} net</p>}
       {waitOn ? <>
         <WaitingFields document={document} transaction={transaction} on={waitOn} note={waitNote} onChangeOn={setWaitOn} onChangeNote={setWaitNote} onSubmit={saveWaiting}/>
         <button type="button" className="text-button sort-waiting-cancel" onClick={() => { setWaitOn(null); setWaitNote(waiting.note ?? '') }}>Cancel</button>

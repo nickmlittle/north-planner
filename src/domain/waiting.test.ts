@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, removeAdult, type BudgetDocument } from './budgetDocument'
 import { billSum } from './billSum'
 import { sortRefund } from './cardRefunds'
-import { addRule, clearWaiting, markWaiting, restoreSort, sortTransaction, transactionsToSort, transactionsWaiting, waitingRows } from './cardSorting'
+import { addRule, clearWaiting, markWaiting, restoreSort, sortTransaction, statementWaitingGroups, transactionsToSort, transactionsWaiting, waitingNetPence, waitingRows } from './cardSorting'
 import { monthSpending } from './cardSpending'
 import { settleWithoutFinal, statementSummary } from './cardStatements'
 import { cardTracker, emptyCardTracker, WAITING_NOTE_MAX, type CardTransaction, type WaitingMark } from './cardTracker'
 import { linkRefund } from './expectingBack'
+import { startGoThrough, startMonthGoThrough } from './goThrough'
 import { householdState } from './householdState'
 import { closeMonth, closeMonthPlan } from './monthStages'
 import type { BudgetDestination } from './monthlyBudget'
@@ -157,6 +158,23 @@ describe('To sort and Waiting', () => {
     const cy = markWaiting(document, 'boots', { kind: 'person', personId: 'cy' }, '', now)
     expect(transactionsWaiting(cy).map(group => group.key)).toEqual(['person:ben', 'person:ada', 'person:cy', 'discuss'])
     expect(waitingRows(cy).map(item => item.id)).toEqual(['pizza', 'zara', 'boots', 'amazon'])
+  })
+
+  it('totals a waiting row net of the refunds linked to it, so only what is still owed is asked', () => {
+    let document = markWaiting(household(), 'zara', askAda, 'Keep half, return half', now)
+    const refund = tx('zara-back', '2026-11-20', -1604)
+    document = { ...document, card: { ...document.card!, transactions: [...document.card!.transactions, refund] } }
+    // Unlinked, the refund says nothing about Zara.
+    expect(transactionsWaiting(document)[0]!.totalPence).toBe(4999)
+    document = sortRefund(document, 'zara-back', 'zara', { destination: pot('going-out') }, later)
+    const [group] = transactionsWaiting(document)
+    expect(group!.totalPence).toBe(4999 - 1604)
+    expect(statementWaitingGroups(document, NOV)[0]!.totalPence).toBe(4999 - 1604)
+    expect(startMonthGoThrough(document, '2026-11').totalPence).toBe(4999 - 1604)
+    expect(startGoThrough(group!).totalPence).toBe(4999 - 1604)
+    // The row itself still holds the whole purchase: placing it keeps the refund's own move.
+    expect(row(document, 'zara').amountPence).toBe(4999)
+    expect(waitingNetPence(cardTracker(document), row(document, 'zara'))).toBe(4999 - 1604)
   })
 
   it('counts in no pot, pace or move (W1)', () => {
