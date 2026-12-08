@@ -328,7 +328,7 @@ describe('§2.6 targets name the step (K12)', () => {
     [task('amex-gap'), { view: 'move' }],
     [task('buffer-short', { target: { view: 'month', month: '2026-12', potId: 'groceries' } }), { view: 'spending', pot: 'groceries' }],
     [task('plan', { target: { view: 'plan', month: '2027-01' } }), { view: 'plan', month: '2027-01' }],
-    [task('check-plan', { target: { view: 'plan', month: '2027-01' } }), { view: 'plan', month: '2027-01' }],
+    [task('make-fit', { target: { view: 'plan', month: '2027-01' } }), { view: 'plan', month: '2027-01' }],
     [task('set-pay-dates'), { view: 'plan', month: '2026-12', income: true }],
     [task('send', { key: 'send:2027-01:ben' }), { flow: 'payday', month: '2027-01', person: 'ben' }],
     [task('joint-moves', { key: 'joint:2027-01' }), { flow: 'payday', month: '2027-01' }],
@@ -343,7 +343,7 @@ describe('§2.6 targets name the step (K12)', () => {
   })
 
   it('covers every task kind', () => {
-    const kinds: TaskKind[] = ['plan', 'review', 'bring-in', 'questions', 'discuss', 'final-export', 'pay-bill', 'amex-gap', 'buffer-short', 'check-plan', 'set-pay-dates', 'send', 'joint-moves', 'check-pots', 'close', 'renewal', 'review-accounts']
+    const kinds: TaskKind[] = ['plan', 'review', 'bring-in', 'questions', 'discuss', 'final-export', 'pay-bill', 'amex-gap', 'buffer-short', 'make-fit', 'set-pay-dates', 'send', 'joint-moves', 'check-pots', 'close', 'renewal', 'review-accounts']
     expect(new Set(table.map(([row]) => row.kind))).toEqual(new Set(kinds))
   })
 })

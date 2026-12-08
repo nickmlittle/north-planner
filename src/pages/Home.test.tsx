@@ -309,9 +309,9 @@ it('shows the Plan, Payday and Amex rows, each with its state and sum, opening i
   const onOpen = renderHome(seed(), '2026-11-10')
   const rows = within(screen.getByRole('list', { name: 'Plan, Payday and Amex' })).getAllByRole('button')
   const [plan, payday, amex] = rows as [HTMLElement, HTMLElement, HTMLElement]
-  // November isn't funded, so its plan being over shows in red (§1.5).
+  // The plan's answer, as Plan opens with it (§1.6 row 2).
   expect(plan).toHaveClass('is-warn')
-  expect(plan.querySelector('.home-row-figure')).toHaveTextContent('£1,141.87 over')
+  expect(plan).toHaveTextContent('November is £1,141.87 more than your pay')
   expect(payday).toHaveClass('is-wait')
   expect(payday).toHaveTextContent(/November · 0 of \d+ steps/)
   expect(payday).toHaveTextContent('Ada’s pay landed Wed 28 Oct · Ben’s landed Wed 28 Oct')
@@ -329,8 +329,8 @@ it('shows the Plan, Payday and Amex rows, each with its state and sum, opening i
 it('keeps each row to one line on phones', () => {
   renderHome(seed(), '2026-11-10')
   const [plan, payday, amex] = within(screen.getByRole('list', { name: 'Plan, Payday and Amex' })).getAllByRole('button') as [HTMLElement, HTMLElement, HTMLElement]
-  // The short line keeps the point: the plan's over figure, the steps, the Amex's status.
-  expect(plan).toHaveTextContent(/^PlanNovember · £1,141\.87 overNeeds doing$/)
+  // The short line keeps the point: the plan's answer, the steps, the Amex's status.
+  expect(plan).toHaveTextContent(/^PlanNovember is £1,141\.87 more than your payNeeds doing$/)
   expect(payday).toHaveTextContent(/^PaydayNovember · 0 of \d+ stepsUnder way$/)
   expect(amex).toHaveTextContent(/^AmexCheck 1 refundUnder way$/)
 })

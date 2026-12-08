@@ -55,6 +55,8 @@ const retired: Array<[RegExp, string]> = [
   [/\bstep \$\{\w+\} of\b|looks right · confirm|comes after sort|north filled in/i, '“Placed for you · N” and “Looks right · N”'],
   // Payday is one person's sitting (sections plan §1.5, PR 14): no caveat under the steps, and no stage chip.
   [/planned amounts, not payments|money arrives/i, 'nothing: the steps are what you send, and Home’s row says when pay lands'],
+  // The monthly plan check is retired (sections plan C12, PR 17): the plan answers itself, and only an unfit one is a task.
+  [/what['’]s changed|changed since you checked|’s plan checked|check \$\{[^}]+\}’s plan/i, '“3 changes since December” and “Make January fit”'],
 ]
 
 describe('on-screen vocabulary', () => {

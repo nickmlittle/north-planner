@@ -26,7 +26,7 @@ export function HomeRows({ rows, onOpen }: { rows: HouseholdState['rows']; onOpe
           <span className="home-row-name">{row.title}</span>
           <span className="home-row-text">
             {mobile ? <span className="home-row-first">{row.short}</span>
-              : <span className="home-row-first">{first}{row.figure && <> · <span className="home-row-figure">{row.figure.text}</span></>}</span>}
+              : <span className="home-row-first">{first}</span>}
             {!mobile && rest.map(line => <span key={line} className="home-row-line">{line}</span>)}
           </span>
           <span className="visually-hidden">{STATE_WORDS[row.state]}</span>

@@ -1,7 +1,6 @@
 import { validTransferTicks, type TransferTicks } from './transferTicks'
 import { validCardTracker, type CardTracker } from './cardTracker'
 import { validBillsState, type BillsState } from './recurringBills'
-import { validPlanChecks, type PlanChecks } from './planChanges'
 import { defaultMonthlyBudget, validDestination, validMonthlyBudget, type BudgetDestination, type BudgetItem, type BudgetSnapshot, type IncomePolicyValue, type MonthlyBudget } from './monthlyBudget'
 
 export interface BudgetPerson { id: string; name: string }
@@ -16,11 +15,6 @@ export interface BudgetDocument {
   card?: CardTracker
   /** Recurring bills' renewals answered on Home. Optional like `card`: older documents stay valid. */
   bills?: BillsState
-  /**
-   * "Looks right" on a month's plan (audit 8, D6, MP1): month → when it was pressed and a hash of the month's resolved items
-   * then. Optional like `bills`: older documents stay valid. The month start's only new stored state.
-   */
-  planChecks?: PlanChecks
 }
 
 interface V2Line { id: string; category?: string; categoryId?: string; ownerName?: string; name: string; entryAmountPence: number; frequency: 'monthly' | 'annually'; amountPence: number; potId: string; funding: 'proportional' | 'equal' | 'custom' | 'single'; singleFunderId?: string; customShares?: Record<string, number> }
@@ -60,7 +54,12 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
   if (value.ticks !== undefined && !validTransferTicks(value.ticks)) return null
   if (value.card !== undefined && !validCardTracker(value.card, budget, people)) return null
   if (value.bills !== undefined && !validBillsState(value.bills)) return null
-  if (value.planChecks !== undefined && !validPlanChecks(value.planChecks)) return null
+  // The monthly "Looks right" retired (sections PR 17, C12): a document that stored checks still loads, without them.
+  if ('planChecks' in value) {
+    const rest = { ...value } as Record<string, unknown>
+    delete rest.planChecks
+    return rest as unknown as BudgetDocument
+  }
   return value as BudgetDocument
 }
 

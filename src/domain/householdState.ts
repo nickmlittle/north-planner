@@ -5,17 +5,16 @@ import { monthSpending, type DestinationSpending } from './cardSpending'
 import { statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
 import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, localDate, monthOf, shiftMonth, type WaitingOn } from './cardTracker'
-import { closeMonthPlan, moneyArrivesDates, monthPaydayPlans } from './monthStages'
+import { closeMonthPlan, monthPaydayPlans } from './monthStages'
 import { monthStartWindows } from './monthStart'
 import { checksFor, potChecks } from './potChecks'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { paydayArrivals, type Arrival } from './paydayCard'
 import { HOUSEHOLD } from './personTransfers'
-import { planChanges, planCheckState } from './planChanges'
 import { weeklyPace } from './potSum'
-import { planRenewals, renewalsInView } from './recurringBills'
+import { renewalsInView } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
-import { amexState, amexStatusLine, billRowText, paydayMonths as paydayModel, planState, potLines, type AmexState, type PaydayState, type PlanState, type PotLine } from './sectionsModel'
+import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonths as paydayModel, planAnswer, planState, potLines, type AmexState, type PaydayState, type PlanState, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 import { householdProgress, nextStep, paydaySteps, personProgress, stepStatus, waitingOn } from './transferTicks'
 import { dayDate, shortDate } from '../formatting/date'
@@ -26,13 +25,13 @@ import { formatMonth } from '../formatting/month'
  * Home's one answer (audit 9, docs/home-build-plan.md §2): whether the household is up to date, the things to do (each
  * with an owner), Spending (the Tracked pots, with guidance), and the Plan, Payday and Amex rows. Pure, and it stores
  * nothing new: every task comes from a rule that already exists (`reviewFlow`, `transactionsWaiting`, `billSum`,
- * `paydayPlans`, `closeMonthPlan`, `planCheckState`, `renewalsInView`…). It never recomputes stage, settle, pace or
+ * `paydayPlans`, `closeMonthPlan`, `planState`, `renewalsInView`…). It never recomputes stage, settle, pace or
  * payday rules. Home, the nav badge and the Bring in result read it.
  */
 
 /** Where a task or row opens. Home opens the Renewal sheet and the go-through itself; the app opens the rest. */
 export type HomeTarget =
-  | { view: 'plan'; reviewPersonId?: string; editItemId?: string; month?: string; whatsChanged?: boolean; income?: boolean }
+  | { view: 'plan'; reviewPersonId?: string; editItemId?: string; month?: string; income?: boolean }
   /** `summary`: Month at a closed month with its summary open (Spending's "How November went ›"). */
   | { view: 'month'; month: string; potId?: string; close?: boolean; checkBalances?: boolean; summary?: boolean }
   | { view: 'spending'; section: 'sort' | 'statements'; statementKey?: string; bringIn?: boolean }
@@ -49,7 +48,7 @@ export type AppHomeTarget = Exclude<HomeTarget, { view: 'renewal' } | { view: 'g
 
 export type Owner = { kind: 'person'; personId: string } | { kind: 'either' }
 export type TaskKind = 'plan' | 'review' | 'bring-in' | 'questions' | 'discuss' | 'final-export' | 'pay-bill'
-  | 'amex-gap' | 'buffer-short' | 'check-plan' | 'set-pay-dates' | 'send' | 'joint-moves' | 'did-these-go' | 'check-pots' | 'close'
+  | 'amex-gap' | 'buffer-short' | 'make-fit' | 'set-pay-dates' | 'send' | 'joint-moves' | 'did-these-go' | 'check-pots' | 'close'
   | 'renewal' | 'review-accounts'
 
 /** A payday step a task can tick in place (the device person's own next send, §1.3). */
@@ -117,7 +116,6 @@ export type HomeRow = {
   /** Phones: the one short line that keeps the point ("November · £1,141.87 over", "£140.59 to move · due tomorrow"). */
   short: string
   /** A figure in red: "£12.00 over". */
-  figure?: { text: string; tone: 'critical' }
   target: HomeTarget
 }
 
@@ -199,9 +197,13 @@ export function billSentence(bill: Pick<BillSum, 'open' | 'billPence' | 'inPotPe
   return `${pounds(bill.billPence)} = ${shown.map(([pence, label], index) => `${index && pence < 0 ? '− ' : index ? '+ ' : ''}${pounds(index ? Math.abs(pence) : pence)} ${label}`).join(' ')}`
 }
 
-/** The month Home's Plan row shows, which Plan opens at: the month starting (its window), else now. */
+/** The month Home's Plan row shows, which Plan opens at: the month starting (its window), next month in its payday week, else now. */
 export function planRowMonth(document: BudgetDocument, today: string, now = nowMonth(document, today)): string {
-  return monthStartWindows(document, today).find(row => resolveBudget(document.budget, row.month).items.length > 0)?.month ?? now
+  const window = monthStartWindows(document, today).find(row => resolveBudget(document.budget, row.month).items.length > 0)?.month
+  if (window) return window
+  // Payday week (§1.6 row 3): the 7 days before next month's first pay lands are about next month's plan.
+  const next = shiftMonth(now, 1)
+  return resolveBudget(document.budget, next).items.length && planState(document, next, today).anythingNewDue ? next : now
 }
 
 // ——— The badge (§2.6) ———
@@ -276,21 +278,20 @@ export function householdState(document: BudgetDocument, today: string = localDa
       target: { view: 'month', month: calendar, potId: card.setAside.potId } })
   }
 
-  // ——— The month start: the plan, pay dates, payday, pots ———
+  // ——— The plan (C12): "Make <Month> fit" is its only task, 7 days before the month's first pay lands, only when over ———
+  for (const fitMonth of [month, shiftMonth(month, 1)]) {
+    if (!resolveBudget(document.budget, fitMonth).items.length) continue
+    const fit = makeFitTask(planState(document, fitMonth, today), today)
+    if (!fit) continue
+    add({ key: `make-fit:${fitMonth}`, kind: 'make-fit', owner: EITHER, title: `Make ${monthName(fitMonth)} fit`, action: 'Open Plan',
+      meta: `${monthName(fitMonth)} is ${pounds(fit.over)} more than your pay`, availableFrom: fit.availableFrom, due: fit.due,
+      next: `make ${monthName(fitMonth)} fit by ${dayDate(fit.due)}`, target: { view: 'plan', month: fitMonth } })
+    break
+  }
+
+  // ——— The month start: pay dates ———
   const window = monthStartWindows(document, today).find(row => resolveBudget(document.budget, row.month).items.length > 0)
   if (window) {
-    const check = planCheckState(document, window.month)
-    if (check.state !== 'checked') {
-      const changes = planChanges(document, shiftMonth(window.month, -1), window.month)
-      const count = changes.items.length + changes.income.length
-      const renewing = planRenewals(document, window.month).filter(row => !row.answered)
-      const balance = changes.balance.afterPence
-      const arrives = moneyArrivesDates(document, window.month)[0]
-      add({ key: `check-plan:${window.month}`, kind: 'check-plan', owner: EITHER, title: `Check ${monthName(window.month)}’s plan`, action: `Check ${monthName(window.month)}`,
-        meta: [check.state === 'changed' ? 'Changed since you checked' : count ? `${plural(count, 'change')} since ${monthName(shiftMonth(window.month, -1))}` : `No changes since ${monthName(shiftMonth(window.month, -1))}`,
-          ...renewing.map(row => `${row.name} renews ${shortDate(row.date)}`), balance < 0 ? `${pounds(-balance)} over` : ''].filter(Boolean).join(' · '),
-        ...arrives ? { due: arrives } : {}, target: { view: 'plan', month: window.month, whatsChanged: true } })
-    }
     const missing = missingPayday(document)
     if (missing.length) add({ key: 'set-pay-dates', kind: 'set-pay-dates', owner: EITHER, title: 'Set when your pay lands', action: 'Set pay dates',
       meta: missing.map(personId => `${name(personId)}’s salary has no payday`).join(' · '), target: { view: 'plan', income: true } })
@@ -376,7 +377,7 @@ export function householdState(document: BudgetDocument, today: string = localDa
   let amexMemo: { v: AmexState | undefined } | undefined
   const amex = () => (amexMemo ??= { v: amexState(document, today, tasks) }).v
   const rows = {
-    plan: planRow(document, month, today),
+    plan: planRow(document, month, today, person, name),
     payday: paydayRow(document, month, today, name),
     ...card?.setAside && amex() ? { amex: amexRow(document, today, amex()!) } : {},
   }
@@ -399,7 +400,7 @@ function lazy<T>(make: () => T): PropertyDescriptor {
 // ——— Tasks ———
 
 /** The table's order (§2.3): the last tie-break. */
-const TABLE: readonly TaskKind[] = ['plan', 'review', 'bring-in', 'questions', 'discuss', 'final-export', 'pay-bill', 'amex-gap', 'buffer-short', 'check-plan', 'set-pay-dates', 'send', 'joint-moves', 'did-these-go', 'check-pots', 'close', 'renewal', 'review-accounts']
+const TABLE: readonly TaskKind[] = ['plan', 'review', 'bring-in', 'questions', 'discuss', 'final-export', 'pay-bill', 'amex-gap', 'buffer-short', 'make-fit', 'set-pay-dates', 'send', 'joint-moves', 'did-these-go', 'check-pots', 'close', 'renewal', 'review-accounts']
 
 const upcomingDate = (task: HouseholdTask) => task.availableFrom && (!task.due || task.availableFrom > task.due) ? task.availableFrom : task.due ?? task.availableFrom ?? '9999-12-31'
 
@@ -428,13 +429,13 @@ function rankOrder(today: string, person: string) {
 }
 
 /** Payday work: due when the pay lands. */
-const PAYDAY_KINDS = new Set<TaskKind>(['send', 'joint-moves', 'check-plan'])
+const PAYDAY_KINDS = new Set<TaskKind>(['send', 'joint-moves', 'make-fit'])
 
 function urgencyOf(tasks: readonly HouseholdTask[], today: string, person: string, name: (personId: string) => string): Urgency | undefined {
   const overdue = tasks.filter(task => task.due && task.due < today)
   if (overdue.length) return { text: `${overdue.length} overdue`, tone: 'warning' }
   const soon = tasks.filter(task => task.due && daysBetween(today, task.due) <= URGENT_DAYS)
-  // On payday the sends, the joint moves and the plan check are due because the pay has landed: say that (§3, example 3).
+  // On payday the sends, the joint moves and Make <Month> fit are due because the pay has landed: say that (§3, example 3).
   const send = tasks.find(task => task.kind === 'send' && task.owner.kind === 'person' && task.due && task.due <= today)
   if (send && soon.every(task => PAYDAY_KINDS.has(task.kind))) {
     const personId = (send.owner as { personId: string }).personId
@@ -651,26 +652,17 @@ function share(month: string, today: string, days: number, stale: boolean, throu
 
 // ——— The rows (§1.5) ———
 
-const balanceText = (pence: number) => pence > 0 ? `${pounds(pence)} unassigned` : pence < 0 ? `${pounds(-pence)} over` : 'Balanced'
-
-function planRow(document: BudgetDocument, now: string, today: string): HomeRow {
-  const window = monthStartWindows(document, today).find(row => resolveBudget(document.budget, row.month).items.length > 0)
-  const month = window?.month ?? now
+/**
+ * Home's Plan row (§1.6 row 2, C12): the plan's answer, word for word as Plan opens with it. "January fits · £16.00 to
+ * spare" or "January is £118.00 more than your pay", then each person's spare or over (yours first).
+ */
+function planRow(document: BudgetDocument, now: string, today: string, person: string, name: (personId: string) => string): HomeRow {
+  const month = planRowMonth(document, today, now)
   const target: HomeTarget = { view: 'plan', month }
   if (!resolveBudget(document.budget, month).items.length) return { state: 'warn', title: 'Plan', lines: [`Nothing planned for ${monthName(month)} yet`], short: `Nothing planned for ${monthName(month)}`, target }
-  const check = planCheckState(document, month)
-  const changes = planChanges(document, shiftMonth(month, -1), month)
-  const balance = changes.balance.afterPence
-  const over = balance < 0 && !monthFunded(document, month)
-  const figure = over ? { figure: { text: `${pounds(-balance)} over`, tone: 'critical' as const } } : {}
-  const overShort = `${monthName(month)} · ${pounds(-balance)} over`
-  if (check.state === 'checked') return { state: over ? 'warn' : 'ok', title: 'Plan', lines: [`${monthName(month)} checked ${dayDate(localDate(new Date(check.at!)))}`, ...over ? [] : [balanceText(balance)]], short: over ? overShort : `${monthName(month)} checked`, ...figure, target }
-  if (window) {
-    const count = changes.items.length + changes.income.length
-    const text = check.state === 'changed' ? 'Changed since you checked' : `${monthName(month)} · ${count ? `${plural(count, 'change')} since ${monthName(shiftMonth(month, -1))}` : 'no changes'} · not checked yet`
-    return { state: 'warn', title: 'Plan', lines: [text, ...over ? [] : [balanceText(balance)]], short: check.state === 'changed' ? 'Changed since you checked' : `${monthName(month)} · not checked yet`, ...figure, target: { ...target, whatsChanged: true } }
-  }
-  return { state: over ? 'warn' : 'ok', title: 'Plan', lines: [`${monthName(month)} · ${over ? 'not funded yet' : balanceText(balance)}`], short: over ? overShort : `${monthName(month)} · ${balanceText(balance)}`, ...figure, target }
+  const plan = planState(document, month, today)
+  const answer = planAnswer(plan, name, person)
+  return { state: plan.fits ? 'ok' : 'warn', title: 'Plan', lines: [answer.headline, ...answer.people ? [answer.people] : []], short: answer.headline, target }
 }
 
 function paydayRow(document: BudgetDocument, now: string, today: string, name: (personId: string) => string): HomeRow {
