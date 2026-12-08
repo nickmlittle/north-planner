@@ -151,7 +151,7 @@ type DetailProps = { document: BudgetDocument; setDocument: Dispatch<SetStateAct
 function PotHeader({ title, context, onBack, month, onOpenSettings, onSeeInSpending }: { title: string; context: ReactNode; onBack: () => void; month: string; onOpenSettings?: () => void; onSeeInSpending?: () => void }) {
   // Phones move the header into the app header, which has no breadcrumb; the way back sits on the pine band instead.
   const mobile = useMobilePresentation()
-  return <>{mobile && <Breadcrumb items={[{ label: 'Month', onClick: onBack }, { label: title }]}/>}<PageHeader titleText={title} title={title} monthLabel={formatMonth(month)} context={context} breadcrumb={mobile ? undefined : [{ label: 'Month', onClick: onBack }, { label: title }]}
+  return <>{mobile && <Breadcrumb items={[{ label: 'Spending', onClick: onBack }, { label: title }]}/>}<PageHeader titleText={title} title={title} monthLabel={formatMonth(month)} context={context} breadcrumb={mobile ? undefined : [{ label: 'Month', onClick: onBack }, { label: title }]}
     actions={<>
       {(onOpenSettings || onSeeInSpending) && <BudgetOptionsMenu label={`More ${title} options`} options={[
         ...onSeeInSpending ? [{ label: 'See in Spending', onSelect: onSeeInSpending }] : [],

@@ -512,7 +512,7 @@ it('opens a steady pot: Home’s line, the pace chart and its transactions, with
   render(<MonthHarness initial={monthHousehold()}/>)
   fireEvent.click(screen.getByRole('button', { name: 'Open Groceries' }))
   expect(screen.getByRole('heading', { level: 1, name: 'Groceries' })).toBeInTheDocument()
-  expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: 'Month' })).toBeInTheDocument()
+  expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: 'Spending' })).toBeInTheDocument()
   expect(screen.getByText('Joint · Tracked · November 2026 · day 12 of 30')).toBeInTheDocument()
   const lead = screen.getByRole('region', { name: 'Groceries: the answer' })
   expect(within(lead).getByText('£181.39 left')).toBeInTheDocument()
@@ -523,7 +523,7 @@ it('opens a steady pot: Home’s line, the pace chart and its transactions, with
   const rows = within(screen.getByRole('list', { name: 'Transactions' })).getAllByRole('listitem')
   expect(rows[0]).toHaveTextContent('GREEN GROCERThu 26 Nov · Ada ··41001 · on December bill£0.01')
   expect(rows).toHaveLength(7)
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: 'Month' }))
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: 'Spending' }))
   expect(screen.getByRole('heading', { level: 2, name: 'Tracked pots' })).toBeInTheDocument()
 })
 
@@ -559,7 +559,7 @@ it('shows what’s spare in a carry-over pot, how it’s worked out, and checks 
   expect(sums()[0]).toMatch(/^In Monzo · checked .+£1,240.00$/)
   expect(sums()).toContain('Spare£1,134.01')
   expect(within(screen.getByRole('region', { name: 'Bills: the answer' })).getByText(/^£1,134\.01 spare/)).toBeInTheDocument()
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: 'Month' }))
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: 'Spending' }))
   expect(screen.getByRole('button', { name: /^Bills: £1,134\.01 spare/ })).toBeInTheDocument()
 })
 
