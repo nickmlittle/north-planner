@@ -1,7 +1,7 @@
 /* Plan › Try it (sections plan §1.6): the form and its answer, with the saved ones beside it on desktop. */
 .tryit-page{display:grid;gap:var(--space-4);align-content:start}
 .tryit-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4);align-items:start}
-@media(min-width:960px){.tryit-columns{grid-template-columns:minmax(0,1fr) 280px}}
+@media(min-width:768px){.tryit-columns{grid-template-columns:minmax(0,1fr) 260px}}
 .tryit-main{display:grid;gap:var(--space-3);justify-items:start;min-width:0}
 .tryit-form{display:grid;gap:var(--space-4);justify-self:stretch;min-width:0;padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--card)}
 .tryit-form p{margin:0}
