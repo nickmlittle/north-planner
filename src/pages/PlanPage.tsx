@@ -32,7 +32,7 @@ export type PlanPageHandle = { addItem: () => void; editIncome: () => void }
 
 type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onReturnToTransfers?: () => void; hasTransfersOrigin?: boolean; onViewAffectedTransfers?: (impact: BudgetImpact) => void; today?: string; onTryIt?: (want?: number) => void }
 
-/** Plan (§1.6): the answer, the changes line, Income, then search and filters, the grouped items, and adding and editing them. Rendered inside MonthlyBudget's frame. */
+/** Plan (§1.6): the answer, the changes line, Income, then search and filters, the grouped items, and adding and editing them. Rendered inside PlanScreen's frame. */
 export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onReturnToTransfers,hasTransfersOrigin,onViewAffectedTransfers,today=localDate(),onTryIt}:Props) {
  const {resolved,items,adults,incomes,editScopeLabel,labels,shortLabels,total,transferAccounts,ownerOrder,transfers}=budget
  const person=devicePerson(useStoredTransferPerson(),adults.map(adult=>adult.id))

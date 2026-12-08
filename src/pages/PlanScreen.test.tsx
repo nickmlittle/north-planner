@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
-import { MonthlyBudget } from './MonthlyBudget'
+import { PlanScreen } from './PlanScreen'
+import { SpendingScreen } from './SpendingScreen'
+import type { PlanBrowse } from './budget/usePlanView'
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
 afterEach(()=>{cleanup();vi.useRealTimers();vi.restoreAllMocks();vi.unstubAllGlobals();window.sessionStorage.clear();window.localStorage.clear()})
@@ -27,7 +29,16 @@ const desktop=()=>vi.stubGlobal('matchMedia',vi.fn().mockReturnValue({matches:fa
 const expandAll = () => { const direct = screen.queryByRole('button', { name: 'Expand all' }); if (direct) { fireEvent.click(direct); return } fireEvent.click(screen.getByRole('button', { name: /^Filter/ })); fireEvent.click(within(screen.getByRole('dialog', { name: 'Filter' })).getByRole('button', { name: 'Expand all' })) }
 /** Income, accounts, pots and categories are edited in Settings; the budget only asks to go there. */
 const openSettings=vi.fn()
-function Harness({ view }: { view?: 'plan' | 'month' } = {}){const [document,setDocument]=useState<BudgetDocument>(()=>{const d=newBudgetDocument();d.household={name:'Home',adults:[{id:'nick',name:'Nick'},{id:'immy',name:'Immy'}]};return d});return <MonthlyBudget document={document} setDocument={setDocument} view={view} onOpenSettings={openSettings}/>}
+/** `view="month"` is Spending's page (sections plan PR 9, split out in PR 20); anything else is Plan. */
+function Screen({document,setDocument,month,view='plan'}:{document:BudgetDocument;setDocument:React.Dispatch<React.SetStateAction<BudgetDocument>>;month?:string;view?:'plan'|'month'}){
+  // The app keeps the month, and Plan's search and filters, while you visit Spending.
+  const [picked,setPicked]=useState(()=>month??`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`)
+  const [browse,setBrowse]=useState<PlanBrowse>()
+  return view==='month'
+    ?<SpendingScreen document={document} setDocument={setDocument} month={picked} onMonthChange={setPicked} onOpenPotSettings={()=>openSettings('accounts')} onOpenRules={()=>openSettings('rules')} onOpenTarget={()=>{}} onOpenPot={()=>{}} onSort={()=>{}}/>
+    :<PlanScreen document={document} setDocument={setDocument} month={picked} onMonthChange={setPicked} onOpenSettings={openSettings} browse={browse} onBrowse={setBrowse}/>
+}
+function Harness({ view }: { view?: 'plan' | 'month' } = {}){const [document,setDocument]=useState<BudgetDocument>(()=>{const d=newBudgetDocument();d.household={name:'Home',adults:[{id:'nick',name:'Nick'},{id:'immy',name:'Immy'}]};return d});return <Screen document={document} setDocument={setDocument} view={view}/>}
 /** Goes to › Other… (or Add an account… on a first run), then a new account for the owner. */
 function openOtherDestination(form: HTMLElement) {
   const other = within(form).queryByRole('button',{name:/^(Other…|Add an account…)$/})
@@ -265,19 +276,19 @@ function seededDocument() {
 /** `view="month"` is Spending's page (sections plan PR 9); the Payday flow is its own page (PaydayFlow.test.tsx). */
 function SeededHarness({ initial, view = 'plan' }: { initial: BudgetDocument; view?: 'month' | 'plan' }) {
   const [document, setDocument] = useState(initial)
-  return <><MonthlyBudget document={document} setDocument={setDocument} view={view} onOpenSettings={openSettings} onOpenTarget={() => {}}/><output data-testid="saved-budget">{JSON.stringify(document.budget)}</output></>
+  return <><Screen document={document} setDocument={setDocument} view={view}/><output data-testid="saved-budget">{JSON.stringify(document.budget)}</output></>
 }
 function savedBudget() { return JSON.parse(screen.getByTestId('saved-budget').textContent!) as BudgetDocument['budget'] }
 
 it('gives Spending (Month’s content) and Plan one h1 each, naming the screen and the month they share',()=>{
   const initial=seededDocument()
-  const {rerender}=render(<SeededHarness initial={initial} view="plan"/>)
+  const {rerender}=render(<SeededHarness initial={initial}/>)
   const month=document.querySelector('.budget-v3-month>button:nth-child(2)')!.textContent!
   // Spending's page names its month in the title: "Spending · December", with no Pots table (PR 9).
   rerender(<SeededHarness initial={initial} view="month"/>)
   expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual([`Spending · ${month.split(' ')[0]}`])
   expect(screen.queryByRole('heading',{level:2,name:'Pots'})).not.toBeInTheDocument()
-  rerender(<SeededHarness initial={initial} view="plan"/>)
+  rerender(<SeededHarness initial={initial}/>)
   expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual([`Plan, ${month}`])
   expect(document.querySelector('.budget-v3-date-selector')).toBeVisible()
 })
@@ -751,14 +762,14 @@ it('sends Plan options’ income and accounts entries to Settings',()=>{
 it('preserves month, search and owner when switching views',()=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.snapshots[month]={items:[{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'pot',potId:'p1'},entryAmountPence:1000,amountPence:1000,frequency:'monthly',funding:'equal'}]}
-  const {rerender}=render(<SeededHarness initial={initial} view="plan"/>)
+  const {rerender}=render(<SeededHarness initial={initial}/>)
   fireEvent.click(screen.getByRole('button',{name:'Next month'}))
   const selectedMonth=document.querySelector('.budget-v3-month>button:nth-child(2)')!.textContent
   fireEvent.change(screen.getByPlaceholderText('Search items'),{target:{value:'Bill'}})
   filterBy('Owner','Nick')
   rerender(<SeededHarness initial={initial} view="month"/>)
   expect(screen.getAllByRole('heading',{level:1})[0]).toHaveTextContent(/^Spending · /)
-  rerender(<SeededHarness initial={initial} view="plan"/>)
+  rerender(<SeededHarness initial={initial}/>)
   expect(screen.getByPlaceholderText('Search items')).toHaveValue('Bill')
   expect(filterValue('Owner')).toBe('Nick')
   expect(document.querySelector('.budget-v3-month>button:nth-child(2)')).toHaveTextContent(selectedMonth!)
@@ -776,7 +787,7 @@ function monthRulesDocument() {
 }
 function MonthRulesHarness({ initial = monthRulesDocument(), month = '2026-12', view = 'plan' }: { initial?: BudgetDocument; month?: string; view?: 'plan' | 'month' }) {
   const [document, setDocument] = useState(initial)
-  return <><MonthlyBudget document={document} setDocument={setDocument} month={month} view={view}/><output data-testid="saved-budget">{JSON.stringify(document.budget)}</output></>
+  return <><Screen document={document} setDocument={setDocument} month={month} view={view}/><output data-testid="saved-budget">{JSON.stringify(document.budget)}</output></>
 }
 
 it('identifies inherited months and hides going back in Plan', () => {
@@ -929,7 +940,7 @@ it('keeps the budget actions in the ⋯ menu, and Month gets neither the meter, 
 })
 
 it('puts the budget actions in Plan’s ⋯ sheet on phones; save status and the account are on the app header’s account button', () => {
-  render(<MonthlyBudget document={seededDocument()} setDocument={vi.fn()} saveStatus="Saving…"/>)
+  render(<PlanScreen document={seededDocument()} setDocument={vi.fn()} saveStatus="Saving…"/>)
   const trigger = screen.getByRole('button', { name: 'Plan options' })
   expect(trigger.textContent).toBe('')
   fireEvent.click(trigger)

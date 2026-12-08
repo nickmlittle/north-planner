@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction, type SplitLine } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
-import { MonthPage } from './MonthPage'
+import { SpendingScreen } from './SpendingScreen'
 import { MoveToPotSheet } from './MoveToPotSheet'
 import type { SortSection } from '../domain/reviewFlow'
 import { Spending } from './Spending'
@@ -51,7 +51,7 @@ function SpendingHarness({ initial, onChange = () => {}, view = 'sort', step = '
 
 function MonthHarness({ initial, potId }: { initial: BudgetDocument; potId: string }) {
   const [document, setDocument] = useState(initial)
-  return <MonthPage document={document} month="2026-12" onMonthChange={() => {}} potId={potId} onOpenPot={() => {}} closing={false} onOpenClose={() => {}} onSort={() => {}} today={TODAY} setDocument={setDocument}/>
+  return <SpendingScreen document={document} month="2026-12" onMonthChange={() => {}} potId={potId} onOpenPot={() => {}} closing={false} onOpenClose={() => {}} onSort={() => {}} today={TODAY} setDocument={setDocument}/>
 }
 
 it('ticks Back on receipt items: they are saved as expecting back, and the sheet says what is held', () => {

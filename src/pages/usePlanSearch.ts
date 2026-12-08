@@ -9,8 +9,8 @@ const pageBody = () => window.document.querySelector<HTMLElement>('.monthly-budg
  * The Plan search text. Starting a search remembers where you were browsing; clearing it
  * takes you back there, as long as the month and destination haven't changed meanwhile.
  */
-export function usePlanSearch({ month, planDestination, mobilePresentation }: { month: string; planDestination?: PlanDestination | null; mobilePresentation: boolean }) {
-  const [query, setQuery] = useState('')
+export function usePlanSearch({ month, planDestination, mobilePresentation, initialQuery = '' }: { month: string; planDestination?: PlanDestination | null; mobilePresentation: boolean; initialQuery?: string }) {
+  const [query, setQuery] = useState(initialQuery)
   const browseScroll = useRef<BrowsePosition | null>(null)
   const destination = planDestination ? `${planDestination.kind}:${planDestination.id}` : ''
 

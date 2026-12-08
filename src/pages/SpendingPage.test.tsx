@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { decodeBudgetDocument } from '../domain/budgetDocument'
 import { householdState } from '../domain/householdState'
 import { sectionTarget, type PotLine } from '../domain/sectionsModel'
-import { MonthPage } from './MonthPage'
+import { SpendingScreen } from './SpendingScreen'
 import { exceptionTask, potGroups, potLineText } from './spendingPageRows'
 
 afterEach(() => { cleanup(); window.localStorage.clear() })
@@ -14,7 +14,7 @@ afterEach(() => { cleanup(); window.localStorage.clear() })
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const TODAY = '2026-11-11'
 const page = (props: { onOpenTarget?: (target: unknown) => void; onOpenPot?: (potId: string | null, month?: string) => void } = {}) =>
-  <MonthPage document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={props.onOpenPot ?? (() => {})} onSort={() => {}} onOpenTarget={props.onOpenTarget} today={TODAY}/>
+  <SpendingScreen document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={props.onOpenPot ?? (() => {})} onSort={() => {}} onOpenTarget={props.onOpenTarget} today={TODAY}/>
 
 describe('Spending’s page (sections plan §1.4, PR 9)', () => {
   it('shows every pot: Tracked under Home’s section, Bills and savings, each person’s pots, and the Amex pot as a link', () => {
@@ -61,7 +61,7 @@ describe('Spending’s page (sections plan §1.4, PR 9)', () => {
   })
 
   it('has no exception line, Amex or ledger on an earlier month', () => {
-    render(<MonthPage document={seed()} setDocument={() => {}} month="2026-10" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>)
+    render(<SpendingScreen document={seed()} setDocument={() => {}} month="2026-10" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>)
     expect(screen.getByRole('heading', { level: 1, name: 'Spending · October' })).toBeInTheDocument()
     expect(window.document.querySelector('.spending-page-exception')).toBeNull()
     expect(screen.queryByRole('list', { name: 'Bills in play' })).toBeNull()

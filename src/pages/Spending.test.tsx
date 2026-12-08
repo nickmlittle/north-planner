@@ -9,7 +9,7 @@ import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
 import { checkPotBalance } from '../domain/potBalances'
 import type { SpendingTab as SpendingSection } from './Spending'
 import { BringInSheet } from './BringInSheet'
-import { MonthPage } from './MonthPage'
+import { SpendingScreen } from './SpendingScreen'
 import type { AppTarget } from '../state/targets'
 import { Spending } from './Spending'
 import type { SortSection } from '../domain/reviewFlow'
@@ -53,7 +53,7 @@ function MonthHarness({ initial, onChange = () => {}, today = '2026-11-12' }: { 
     if ('flow' in target && target.flow === 'close') { setMonth(target.month); setClosing(true) }
     if ('view' in target && target.view === 'spending' && target.month) { setMonth(target.month); setClosing(false) }
   }
-  return <MonthPage document={document} month={month} onMonthChange={next => { setMonth(next); setPot(null); setClosing(false) }} potId={pot} onOpenPot={setPot} closing={closing} onOpenTarget={onOpenTarget} onSort={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
+  return <SpendingScreen document={document} month={month} onMonthChange={next => { setMonth(next); setPot(null); setClosing(false) }} potId={pot} onOpenPot={setPot} closing={closing} onOpenTarget={onOpenTarget} onSort={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
 it('asks for a card before anything else', () => {

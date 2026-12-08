@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { planDates, reminderFrom } from '../domain/recurringBills'
 import { resolveBudget } from '../domain/monthlyBudget'
-import { MonthlyBudget } from './MonthlyBudget'
+import { PlanScreen } from './PlanScreen'
 
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const TODAY = '2026-11-13'
@@ -38,7 +38,7 @@ describe('planDates', () => {
 
 function Harness({ initial }: { initial: BudgetDocument }) {
   const [document, setDocument] = useState(initial)
-  return <MonthlyBudget document={document} setDocument={setDocument} view="plan" month="2026-11" today={TODAY}/>
+  return <PlanScreen document={document} setDocument={setDocument} month="2026-11" today={TODAY}/>
 }
 const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
 

@@ -18,7 +18,7 @@ import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
-import './MonthPage.css'
+import './SpendingScreen.css'
 
 type Props = {
   document: BudgetDocument
@@ -60,7 +60,7 @@ const longDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateStr
  * exception line, how each pot ended, What happened and its ledger), a pot's page, and the Close flow (`CloseFlow`).
  * The Payday flow is its own page (`PaydayFlow`, PR 14).
  */
-export function MonthPage({ document, setDocument, month, onMonthChange, onOpenPlan, onOpenPotSettings, onOpenRules, onOpenTransactions, onOpenStatement, onOpenTarget, onOpenPaidBills, potId = null, closing = false, onOpenPot, onSort, today = localDate() }: Props) {
+export function SpendingScreen({ document, setDocument, month, onMonthChange, onOpenPlan, onOpenPotSettings, onOpenRules, onOpenTransactions, onOpenStatement, onOpenTarget, onOpenPaidBills, potId = null, closing = false, onOpenPot, onSort, today = localDate() }: Props) {
   // Check pots is its own flow (sections plan PR 11): the Spending menu, the payday's done card and a pot's Check › open it.
   const checkPots = (pot?: string) => onOpenTarget?.({ flow: 'check', ...pot ? { pot } : {} })
   const [bringingIn, setBringingIn] = useState(false)
