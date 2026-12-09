@@ -1,0 +1,280 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import App from './App'
+import { budgetStorageKey } from './state/useBudgetDocument'
+import { newBudgetDocument } from './domain/budgetDocument'
+import { completeSetup, expectNoBudgetNavigation, paydayHeading, planHeading, preloadScreens, spendingHeading } from './App.testkit'
+
+// Small fixtures still drive search and filters; the threshold has its own test.
+vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
+afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+beforeAll(preloadScreens)
+
+it('keeps the sidebar controls and routes between Settings, Spending and Plan', async () => {
+  render(<App />)
+  await completeSetup()
+  fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+  expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toHaveAttribute('aria-expanded', 'true')
+  expect(within(screen.getByRole('complementary', { name: 'Application navigation' })).getAllByText('north.')).toHaveLength(1)
+  const nav = screen.getByRole('navigation', { name: 'Main navigation' })
+  fireEvent.click(within(nav).getByRole('button', { name: 'Settings' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  // jsdom gets the phone presentation: Settings is a list of its sections.
+  expect(within(screen.getByRole('list', { name: 'Settings sections' })).getByRole('button', { name: /^Household/ })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Continue to Plan' })).not.toBeInTheDocument()
+  expect(window.location.search).toContain('view=settings')
+  fireEvent.click(within(nav).getByRole('button', { name: /^Spending/ }))
+  expect(await spendingHeading()).toBeVisible()
+  expect(window.location.search).toContain('view=spending')
+  expect(within(nav).getByRole('button', { name: /^Spending/ })).toHaveAttribute('aria-current', 'page')
+  fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
+  expect(window.location.search).toContain('view=plan')
+  expect(within(nav).getByRole('button', { name: 'Plan' })).toHaveAttribute('aria-current', 'page')
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+  expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false')
+})
+
+it('keeps the selected mobile destination and month in the URL and browser history', async () => {
+  render(<App />)
+  await completeSetup()
+  const nav = screen.getByRole('navigation', { name: 'Mobile navigation' })
+  const spending = within(nav).getByRole('button', { name: /^Spending/ })
+  const plan = within(nav).getByRole('button', { name: 'Plan' })
+  expect(within(nav).getByRole('button', { name: /^Home(, \d+ to do)?$/ })).toHaveAttribute('aria-current', 'page')
+  fireEvent.click(plan)
+  await planHeading()
+  expect(plan).toHaveAttribute('aria-current', 'page')
+  const firstLength = window.history.length
+  fireEvent.click(plan)
+  expect(window.history.length).toBe(firstLength)
+  fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+  const selectedMonth = new URLSearchParams(window.location.search).get('month')
+  expect(selectedMonth).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/)
+  // Another tab opens at Home's month, not the month last viewed on Plan (sections plan PR 3).
+  fireEvent.click(spending)
+  expect(window.location.search).toBe('?view=spending')
+  expect(spending).toHaveAttribute('aria-current', 'page')
+  window.history.back()
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get('month')).toBe(selectedMonth))
+  window.history.forward()
+  await waitFor(() => expect(window.location.search).toBe('?view=spending'))
+  fireEvent.click(screen.getByRole('button', { name: 'Account and settings' }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Account and settings' })).getByRole('button', { name: 'Settings' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  fireEvent.click(spending)
+  expect(await spendingHeading()).toBeVisible()
+  expect(spending).toHaveAttribute('aria-current', 'page')
+})
+
+it('opens the mobile account and save status sheet and closes it with Escape', async () => {
+  render(<App />)
+  await completeSetup()
+  const trigger = screen.getByRole('button', { name: 'Account and settings' })
+  trigger.focus()
+  fireEvent.click(trigger)
+  const sheet = screen.getByRole('dialog', { name: 'Account and settings' })
+  expect(within(sheet).getByText('Saved')).toBeVisible()
+  expect(within(sheet).queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+  expect(document.querySelector('.planner-app-shell')?.closest('[inert]')).not.toBeNull()
+  fireEvent.keyDown(sheet, { key: 'Escape' })
+  expect(screen.queryByRole('dialog', { name: 'Account and settings' })).not.toBeInTheDocument()
+  expect(trigger).toHaveFocus()
+})
+
+it('maps removed page URLs to the retained screens', async () => {
+  const saved = newBudgetDocument()
+  saved.household = { name: 'Alex household', adults: [{ id: 'alex', name: 'Alex' }] }
+  saved.workflow.setupComplete = true
+  localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
+  window.history.replaceState(null, '', '/?view=dashboard&settings=tax&budgetView=amex')
+  render(<App />)
+  expect(await planHeading()).toBeVisible()
+  expect(window.location.search).not.toMatch(/settings=|budgetView/)
+  expect(screen.queryByText('Amex statement')).not.toBeInTheDocument()
+})
+
+it('opens old Transfers links on the Payday flow, and keeps Plan’s search across trips to Spending', async () => {
+  const saved = newBudgetDocument()
+  saved.household = { name: 'Alex household', adults: [{ id: 'alex', name: 'Alex' }] }
+  saved.workflow.setupComplete = true
+  // Search appears from five items.
+  saved.budget.accounts = [{ id: 'joint', name: 'Joint', provider: 'Monzo', ownerPersonIds: ['alex'] }]
+  saved.budget.categories = [{ id: 'home', name: 'Home' }]
+  saved.budget.snapshots['2026-02'] = { items: ['Groceries', 'Rent', 'Power', 'Water', 'Phone'].map((name, index) => ({ id: `i${index}`, name, categoryId: 'home', destination: { kind: 'account' as const, accountId: 'joint' }, frequency: 'monthly' as const, entryAmountPence: 1000, amountPence: 1000, funding: 'equal' as const })) }
+  localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
+  window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
+  render(<App />)
+  await paydayHeading()
+  expect(window.location.search).toBe('?view=flow&month=2026-02&flow=payday')
+  const nav = screen.getByRole('navigation', { name: 'Mobile navigation' })
+  expect(screen.getByRole('heading', { level: 1, name: 'Payday · February' })).toBeInTheDocument()
+  fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
+  await planHeading()
+  fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Groceries' } })
+  fireEvent.click(within(nav).getByRole('button', { name: /^Spending/ }))
+  await spendingHeading()
+  fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
+  expect(screen.getByPlaceholderText('Search items')).toHaveValue('Groceries')
+})
+
+it('gates direct budget URLs until household setup is complete', () => {
+  window.history.replaceState(null, '', '/?view=budget&budgetView=transfers')
+  render(<App />)
+  expect(screen.getByRole('heading', { name: 'Your household' })).toBeVisible()
+  expectNoBudgetNavigation()
+})
+
+it('keeps a set-up household with a blank name on Settings until it is fixed', async () => {
+  const saved = newBudgetDocument()
+  saved.household = { name: '', adults: [{ id: 'alex', name: 'Alex' }] }
+  saved.workflow.setupComplete = true
+  localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
+  window.history.replaceState(null, '', '/?view=plan')
+  render(<App />)
+  expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter a household name and at least one adult name.')
+  expectNoBudgetNavigation()
+  fireEvent.change(screen.getByLabelText('Household name'), { target: { value: 'Home' } })
+  fireEvent.blur(screen.getByLabelText('Household name'))
+  expect(await planHeading()).toBeVisible()
+})
+
+it('walks setup one step at a time: Household, Adults, then Pay', async () => {
+  window.history.replaceState(null, '', '/?view=budget&budgetView=plan&month=2026-11')
+  render(<App />)
+  expect(screen.getByRole('list', { name: 'Setup steps' }).querySelector('[aria-current="step"]')).toHaveTextContent('Household')
+  fireEvent.change(screen.getByLabelText('Household name'), { target: { value: 'Home' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(screen.getByRole('heading', { name: 'Who’s in the household?' })).toHaveFocus()
+  expectNoBudgetNavigation()
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Add at least one adult and give each a name.')
+  fireEvent.change(screen.getByLabelText('Adult 1 name'), { target: { value: 'Ada' } })
+  fireEvent.click(screen.getByRole('button', { name: '+ Add an adult' }))
+  fireEvent.change(screen.getByLabelText('Adult 2 name'), { target: { value: 'Ben' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  expect(screen.getByLabelText('Household name')).toHaveValue('Home')
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(screen.getByLabelText('Adult 2 name')).toHaveValue('Ben')
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(screen.getByRole('heading', { name: 'Monthly pay' })).toHaveFocus()
+  expectNoBudgetNavigation()
+  fireEvent.change(screen.getByLabelText('Ada’s monthly take-home pay'), { target: { value: 'lots' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter pay as an amount in pounds')
+  expect(screen.getByRole('heading', { name: 'Monthly pay' })).toBeVisible()
+  fireEvent.change(screen.getByLabelText('Ada’s monthly take-home pay'), { target: { value: '2,450.50' } })
+  fireEvent.change(screen.getByLabelText('Ben’s monthly take-home pay'), { target: { value: '1800' } })
+  // Where Ada's pay lands: a new account, added here (D10); incomplete, it asks for the bank first.
+  const landing = screen.getAllByLabelText(/^Where does it land\?/)
+  fireEvent.change(landing[0]!, { target: { value: '__new__' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter the bank and account type')
+  fireEvent.change(within(screen.getByRole('group', { name: 'Ada’s pay account' })).getByLabelText('Bank / provider'), { target: { value: 'Starling' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }))
+  await screen.findByRole('region', { name: /things? to do$|up to date$/ })
+  expect(window.location.search).toContain('view=home')
+  const saved = JSON.parse(localStorage.getItem(budgetStorageKey)!)
+  const [ada, ben] = saved.household.adults
+  expect(saved.workflow.setupComplete).toBe(true)
+  expect(saved.budget.accounts).toMatchObject([{ provider: 'Starling', accountTypeId: 'current-account', ownerPersonIds: [ada.id] }])
+  expect(saved.budget.incomeSources).toMatchObject([
+    { personId: ada.id, name: 'Pay', type: 'employment', baseAmountPence: 245050, baseEffectiveFrom: '2026-11', landsInAccountId: saved.budget.accounts[0].id },
+    { personId: ben.id, name: 'Pay', type: 'employment', baseAmountPence: 180000, baseEffectiveFrom: '2026-11' },
+  ])
+  expect(saved.budget.incomeSources[1].landsInAccountId).toBeUndefined()
+})
+
+it('resumes setup at the first unfinished step and saves no income when pay is skipped', async () => {
+  const saved = newBudgetDocument()
+  saved.household = { name: 'Home', adults: [{ id: 'a', name: '' }] }
+  localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
+  const first = render(<App />)
+  expect(screen.getByRole('heading', { name: 'Who’s in the household?' })).toBeVisible()
+  fireEvent.change(screen.getByLabelText('Adult 1 name'), { target: { value: 'Ada' } })
+  first.unmount()
+  render(<App />)
+  expect(screen.getByRole('heading', { name: 'Monthly pay' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
+  await screen.findByRole('region', { name: /things? to do$|up to date$/ })
+  expect(JSON.parse(localStorage.getItem(budgetStorageKey)!).budget.incomeSources).toEqual([])
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: 'Plan' }))
+  await planHeading()
+  expect(screen.getByRole('heading', { name: 'Start your plan' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Add your first budget item' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Add income' })).toBeVisible()
+})
+
+it('opens on Home, and an old budget link without a view opens Plan', async () => {
+  const saved = newBudgetDocument()
+  saved.household = { name: 'Home', adults: [{ id: 'a', name: 'Alex' }] }
+  saved.workflow.setupComplete = true
+  localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
+  const first = render(<App />)
+  const nav = () => within(screen.getByRole('navigation', { name: 'Mobile navigation' }))
+  expect(nav().getByRole('button', { name: /^Home(, \d+ to do)?$/ })).toHaveAttribute('aria-current', 'page')
+  expect(await screen.findByRole('list', { name: 'Plan, Payday and Amex' })).toBeInTheDocument()
+  expect(document.title).toBe('Home · North')
+  fireEvent.click(nav().getByRole('button', { name: /^Spending/ }))
+  expect(window.location.search).toContain('view=spending')
+  first.unmount()
+  window.history.replaceState(null, '', '/')
+  render(<App />)
+  expect(nav().getByRole('button', { name: /^Home(, \d+ to do)?$/ })).toHaveAttribute('aria-current', 'page')
+  cleanup()
+  window.history.replaceState(null, '', '/?view=budget')
+  render(<App />)
+  expect(nav().getByRole('button', { name: 'Plan' })).toHaveAttribute('aria-current', 'page')
+  expect(window.location.search).toBe('?view=plan')
+})
+
+it('stays quiet when saved and removes the mobile drawer', async () => {
+  render(<App />)
+  await completeSetup()
+  expect(document.querySelector('.sidebar-status')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Account and settings' }).textContent).toBe('')
+  expect(screen.queryByRole('button', { name: 'Open navigation menu' })).not.toBeInTheDocument()
+  expect(document.querySelector('.mobile-sidebar-scrim')).toBeNull()
+})
+
+it('follows old Household, Rules and This month links to Settings and Spending through browser navigation', async () => {
+  render(<App />)
+  await completeSetup()
+  window.history.replaceState(null, '', '/?view=household')
+  fireEvent(window, new PopStateEvent('popstate'))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  await waitFor(() => expect(window.location.search).toBe('?view=settings&section=household'))
+  expect(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+  window.history.replaceState(null, '', '/?view=spending&spendingView=rules')
+  fireEvent(window, new PopStateEvent('popstate'))
+  await waitFor(() => expect(window.location.search).toBe('?view=settings&section=rules'))
+  window.history.replaceState(null, '', '/?view=spending&spendingView=month&month=2026-10')
+  fireEvent(window, new PopStateEvent('popstate'))
+  expect(await spendingHeading()).toHaveTextContent('Spending · October')
+  await waitFor(() => expect(window.location.search).toBe('?view=spending&month=2026-10'))
+  expect(document.title).toBe('Spending · October 2026 · North')
+  window.history.replaceState(null, '', '/?view=budget&budgetView=plan')
+  fireEvent(window, new PopStateEvent('popstate'))
+  expect(await planHeading()).toBeVisible()
+})
+
+it('keeps budget ownership aligned after an adult name is edited', () => {
+  const saved = newBudgetDocument()
+  saved.household = { name: 'Alex household', adults: [{ id: 'alex', name: 'Alex' }] }
+  saved.workflow.setupComplete = true
+  saved.budget.accounts = [{ id: 'account', name: 'Joint Monzo', ownerPersonIds: ['alex'] }]
+  localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
+  window.history.replaceState(null, '', '/?view=household')
+  render(<App />)
+  const input = screen.getByLabelText('Adult 1 name')
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: '' } })
+  fireEvent.blur(input)
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: 'Alexandra' } })
+  fireEvent.blur(input)
+  const next = JSON.parse(localStorage.getItem(budgetStorageKey)!)
+  expect(next.household.adults[0].name).toBe('Alexandra')
+  expect(next.budget.accounts[0].ownerPersonIds).toEqual(['alex'])
+})

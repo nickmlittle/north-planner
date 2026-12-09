@@ -14,12 +14,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: lint, run: npm run lint }
-          - { name: build, run: npm run build }
-          - { name: test (1/4), run: npm test -- --shard=1/4 }
-          - { name: test (2/4), run: npm test -- --shard=2/4 }
-          - { name: test (3/4), run: npm test -- --shard=3/4 }
-          - { name: test (4/4), run: npm test -- --shard=4/4 }
+          - { name: lint, run: npm run lint, cache: node_modules/.cache/eslint }
+          - { name: build, run: npm run build, cache: node_modules/.cache/tsc }
+          - { name: test (1/8), run: npm test -- --shard=1/8 }
+          - { name: test (2/8), run: npm test -- --shard=2/8 }
+          - { name: test (3/8), run: npm test -- --shard=3/8 }
+          - { name: test (4/8), run: npm test -- --shard=4/8 }
+          - { name: test (5/8), run: npm test -- --shard=5/8 }
+          - { name: test (6/8), run: npm test -- --shard=6/8 }
+          - { name: test (7/8), run: npm test -- --shard=7/8 }
+          - { name: test (8/8), run: npm test -- --shard=8/8 }
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     steps:
@@ -29,4 +33,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # Lint's and the typecheck's results from the last run on this lockfile and config: only what changed is checked again.
+      - if: matrix.cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ matrix.cache }}
+          key: ${{ matrix.name }}-${{ hashFiles('package-lock.json', 'eslint.config.js', 'tsconfig.json') }}-${{ github.sha }}
+          restore-keys: ${{ matrix.name }}-${{ hashFiles('package-lock.json', 'eslint.config.js', 'tsconfig.json') }}-
       - run: ${{ matrix.run }}

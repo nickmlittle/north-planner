@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vitest/config'
-import { SizeBalancedSequencer } from './scripts/shardSequencer'
+import { BalancedSequencer } from './scripts/shardSequencer'
 
 /** Lists the build's hashed files for the service worker (public/sw.js), which caches them all on install so every screen opens offline. */
 function assetManifest(): Plugin {
@@ -22,7 +22,7 @@ export default defineConfig({
     environment: 'node',
     setupFiles: ['./src/test/setup.ts'],
     restoreMocks: true,
-    // CI runs the tests in shards (`--shard=i/n`); this balances them by file size.
-    sequence: { sequencer: SizeBalancedSequencer },
+    // CI runs the tests in shards (`--shard=i/n`); this balances them by recorded time (scripts/test-durations.json).
+    sequence: { sequencer: BalancedSequencer },
   },
 })
