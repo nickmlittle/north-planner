@@ -35,7 +35,7 @@
     "build": "tsc --noEmit && vite build && node scripts/check-review-clock.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint . --max-warnings 0 --concurrency=auto",
+    "lint": "eslint . --max-warnings 0 --concurrency=auto --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run lint && npm test && npm run build"

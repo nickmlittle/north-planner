@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: lint, run: npm run lint }
+          - { name: lint, run: npm run lint, cache: node_modules/.cache/eslint }
           - { name: build, run: npm run build }
           - { name: test (1/8), run: npm test -- --shard=1/8 }
           - { name: test (2/8), run: npm test -- --shard=2/8 }
@@ -33,4 +33,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # Lint's results from the last run on this lockfile and config: only changed files are linted again.
+      - if: matrix.cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ matrix.cache }}
+          key: ${{ matrix.name }}-${{ hashFiles('package-lock.json', 'eslint.config.js', 'tsconfig.json') }}-${{ github.sha }}
+          restore-keys: ${{ matrix.name }}-${{ hashFiles('package-lock.json', 'eslint.config.js', 'tsconfig.json') }}-
       - run: ${{ matrix.run }}
