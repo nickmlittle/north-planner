@@ -7,7 +7,14 @@ on:
 permissions:
   contents: read
 jobs:
+  # `npm run check` locally. Here its parts run side by side, and the tests are split across runners
+  # (balanced by file size in scripts/shardSequencer.ts).
   check:
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [lint, build, 'test -- --shard=1/4', 'test -- --shard=2/4', 'test -- --shard=3/4', 'test -- --shard=4/4']
+    name: ${{ matrix.task }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,4 +23,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run check
+      - run: npm run ${{ matrix.task }}
