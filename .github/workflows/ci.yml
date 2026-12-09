@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - { name: lint, run: npm run lint, cache: node_modules/.cache/eslint }
-          - { name: build, run: npm run build }
+          - { name: build, run: npm run build, cache: node_modules/.cache/tsc }
           - { name: test (1/8), run: npm test -- --shard=1/8 }
           - { name: test (2/8), run: npm test -- --shard=2/8 }
           - { name: test (3/8), run: npm test -- --shard=3/8 }
@@ -33,7 +33,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      # Lint's results from the last run on this lockfile and config: only changed files are linted again.
+      # Lint's and the typecheck's results from the last run on this lockfile and config: only what changed is checked again.
       - if: matrix.cache
         uses: actions/cache@v4
         with:
