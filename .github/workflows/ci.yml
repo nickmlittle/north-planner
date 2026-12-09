@@ -7,7 +7,13 @@ on:
 permissions:
   contents: read
 jobs:
+  # `npm run check` locally; here its three parts run side by side.
   check:
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [lint, test, build]
+    name: ${{ matrix.task }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,4 +22,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run check
+      - run: npm run ${{ matrix.task }}
