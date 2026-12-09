@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   # `npm run check` locally. Here its parts run side by side, and the tests are split across runners
-  # (balanced by file size in scripts/shardSequencer.ts).
+  # (balanced on recorded durations in scripts/shardSequencer.ts).
   check:
     strategy:
       fail-fast: false
@@ -28,16 +28,45 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+        with:
+          fetch-depth: 2
+      # A pull request that only changes Markdown or docs/ (but not docs/fixtures/, which the tests read) skips the rest.
+      # A pull request's checkout is its merge commit, so HEAD^1 is main.
+      - id: scope
+        if: github.event_name == 'pull_request'
+        run: |
+          code=$(git diff --name-only HEAD^1 HEAD | perl -ne 'print unless /\.md$/ || m{^docs/(?!fixtures/)}')
+          if [ -n "$code" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Only Markdown or docs/ changed: nothing to check."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.scope.outputs.code != 'false'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - if: steps.scope.outputs.code != 'false'
+        run: npm ci --no-audit --no-fund
       # Lint's and the typecheck's results from the last run on this lockfile and config: only what changed is checked again.
-      - if: matrix.cache
+      - if: steps.scope.outputs.code != 'false' && matrix.cache
         uses: actions/cache@v4
         with:
           path: ${{ matrix.cache }}
           key: ${{ matrix.name }}-${{ hashFiles('package-lock.json', 'eslint.config.js', 'tsconfig.json') }}-${{ github.sha }}
           restore-keys: ${{ matrix.name }}-${{ hashFiles('package-lock.json', 'eslint.config.js', 'tsconfig.json') }}-
-      - run: ${{ matrix.run }}
+      - if: steps.scope.outputs.code != 'false'
+        run: ${{ matrix.run }}
+
+  # The one required check on main: it passes when every job above passed (or skipped its work on a docs-only change),
+  # so branch protection doesn't change when the jobs above do.
+  ci:
+    name: CI
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - if: needs.check.result != 'success'
+        run: echo "A check job ended ${{ needs.check.result }}." && exit 1
+      - run: echo "All checks passed."
