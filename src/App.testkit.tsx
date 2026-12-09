@@ -1,0 +1,50 @@
+/** Helpers shared by App's test files. */
+import { expect } from 'vitest'
+import { fireEvent, screen, within } from '@testing-library/react'
+import { newBudgetDocument } from './domain/budgetDocument'
+import { emptyCardTracker } from './domain/cardTracker'
+
+export async function completeSetup() {
+  fireEvent.change(screen.getByLabelText('Household name'), { target: { value: 'Alex household' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  fireEvent.change(screen.getByLabelText('Adult 1 name'), { target: { value: 'Alex' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
+  await screen.findByRole('region', { name: /things? to do$|up to date$/ })
+}
+
+// A lazy page's first load can take a moment in jsdom.
+export const planHeading = () => screen.findByRole('heading', { level: 1, name: /^Plan, / }, { timeout: 5000 })
+
+export const spendingHeading = () => screen.findByRole('heading', { level: 1, name: /^Spending · / }, { timeout: 5000 })
+
+export const paydayHeading = () => screen.findByRole('heading', { level: 1, name: /^Payday · / }, { timeout: 5000 })
+
+export function expectNoBudgetNavigation() {
+  expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument()
+  const sidebar = within(screen.getByRole('navigation', { name: 'Main navigation' }))
+  expect(sidebar.getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual(['Settings'])
+}
+
+export function savedTransferDocument() {
+  const saved = newBudgetDocument()
+  saved.household = { name: 'Alex household', adults: [{ id: 'alex', name: 'Alex' }, { id: 'sam', name: 'Sam' }] }
+  saved.workflow.setupComplete = true
+  saved.budget.accounts = [{ id: 'account-1', name: 'Current account', provider: 'Monzo', accountTypeId: 'current-account', ownerPersonIds: ['alex'] }]
+  saved.budget.categories = [{ id: 'bills', name: 'Bills' }]
+  saved.budget.snapshots['2026-02'] = { items: [{ id: 'bill', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'account-1' }, entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly', funding: 'equal' }] }
+  return saved
+}
+
+export function savedMixedTransferDocument() {
+  const saved = savedTransferDocument()
+  saved.budget.pots = [{ id: 'bills-pot', name: 'Bills pot', accountId: 'account-1' }]
+  saved.budget.snapshots['2026-02']!.items.push({ id: 'power', name: 'Power', categoryId: 'bills', destination: { kind: 'pot', potId: 'bills-pot' }, entryAmountPence: 5000, amountPence: 5000, frequency: 'monthly', funding: 'equal' })
+  return saved
+}
+
+export function withCard() {
+  const saved = savedTransferDocument()
+  saved.card = { ...emptyCardTracker(), cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'account-1', cardholders: [] }] }
+  return saved
+}
