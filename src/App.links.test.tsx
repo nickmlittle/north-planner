@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { isMac } from './state/shortcuts'
@@ -8,11 +8,12 @@ import { decodeBudgetDocument, newBudgetDocument } from './domain/budgetDocument
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { emptyCardTracker } from './domain/cardTracker'
-import { planHeading, savedMixedTransferDocument, savedTransferDocument, spendingHeading, withCard } from './App.testkit'
+import { planHeading, preloadScreens, savedMixedTransferDocument, savedTransferDocument, spendingHeading, withCard } from './App.testkit'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
 afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+beforeAll(preloadScreens)
 
 it('opens an account’s items in Plan from its step and comes back to that step with Back and Forward', async () => {
   // A desk with no device person: Payday asks who's sending, and remembers it (K8).

@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { budgetStorageKey } from './state/useBudgetDocument'
 import { newBudgetDocument } from './domain/budgetDocument'
-import { completeSetup, expectNoBudgetNavigation, paydayHeading, planHeading, spendingHeading } from './App.testkit'
+import { completeSetup, expectNoBudgetNavigation, paydayHeading, planHeading, preloadScreens, spendingHeading } from './App.testkit'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
 afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+beforeAll(preloadScreens)
 
 it('keeps the sidebar controls and routes between Settings, Spending and Plan', async () => {
   render(<App />)

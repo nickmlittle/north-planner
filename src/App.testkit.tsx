@@ -4,6 +4,15 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { newBudgetDocument } from './domain/budgetDocument'
 import { emptyCardTracker } from './domain/cardTracker'
 
+/**
+ * Loads the screens App opens lazily. App's tests are split across files, and each file starts with none loaded: a screen's
+ * first load can outlast a one-second wait on a CI runner. Preloading puts every file where the first test leaves the rest.
+ */
+export const preloadScreens = () => Promise.all([
+  import('./pages/Home'), import('./pages/PlanScreen'), import('./pages/SpendingScreen'), import('./pages/CheckPots'), import('./pages/PaydayFlow'),
+  import('./pages/Trends'), import('./pages/TryIt'), import('./pages/Spending'), import('./pages/SettingsPage'),
+])
+
 export async function completeSetup() {
   fireEvent.change(screen.getByLabelText('Household name'), { target: { value: 'Alex household' } })
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }))

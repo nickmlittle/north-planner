@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import App from './App'
 import { budgetStorageKey } from './state/useBudgetDocument'
-import { completeSetup, planHeading, savedTransferDocument } from './App.testkit'
+import { completeSetup, planHeading, preloadScreens, savedTransferDocument } from './App.testkit'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
 afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+beforeAll(preloadScreens)
 
 it('previews an edit and routes its saved account change to the same month’s Payday', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
