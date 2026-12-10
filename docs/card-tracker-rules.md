@@ -131,7 +131,7 @@ A row goes **To sort → Waiting → Sorted**. Waiting is for rows that need the
 
 **Marking a row**. Only rows in To sort can be marked. Marking adds no column and no row height.
 
-- **Desktop:** a clock icon sits beside Split, in the same column. Like ✓ Place, it shows only on the hovered or focused row. The clock opens "Not ready to sort?", under the clock, or over it when the row is near the bottom of the window. It lists the reasons: Ask <cardholder> ("Ada's card") first, then the other adult and To discuss ("Both of you"). The cardholder starts chosen, the note box is optional, and Enter in the note marks it. Esc and Cancel close it and put focus back on the row. A click elsewhere closes it too. Once a row is marked, it leaves the table and focus moves to the next row, as after placing one.
+- **Desktop:** a clock icon sits beside Split, in the same column. Like ✓ Place, it shows only on the hovered or focused row. The clock opens "Not ready to sort?", under the clock, or over it when the row is near the bottom of the window. It lists the reasons: Ask <cardholder> ("Ada's card") first, then the other adult and To discuss ("Both of you"). The cardholder starts chosen, the note box is optional, and Enter in the note marks it. Esc and Cancel close it and put focus back on the clock. A click elsewhere closes it too. Once a row is marked, it leaves the table and focus moves to the next row's pot picker, as after placing one.
 - **Sort sheet** (phones, and any row in To sort opened on desktop): **Not ready to sort?** ("It leaves To sort and counts in no pot until it's sorted.") shows the reasons as buttons, with none chosen. Choosing one works like choosing a pot: the footer becomes "Mark waiting · Ask Ada" and the note box appears. Tapping the chosen reason again, or choosing a pot, goes back to Place. Enter in the note box marks it. The section isn't shown on a sorted row or on one already waiting, which uses Change instead.
 - **After marking**, the message reads "ZARA UK LONDON is waiting: Ask Ada." with **Undo**, which puts the row back in To sort ("ZARA UK LONDON is back in To sort.").
 
@@ -328,7 +328,7 @@ A month ends by itself on its last day. Nothing is closed, covered or flagged by
 
 ## Desktop sorting
 
-On desktop, To sort is a table. Each row's "Pot or account" starts at its first suggestion (or the refund's purchase pot); its ✓ Place sorts it there, as the sort sheet does: a refund is linked to its purchase, and Always makes a rule from the first word or two of the merchant (it also sorts anything else waiting that it matches). A refund of a split purchase opens the sort sheet to choose the part. Focus moves to the next row after placing. The side panel's figures come from `monthSpending` and `statementSummary`, like every other screen.
+On desktop, To sort is a table. Each row's "Pot or account" starts at its first suggestion (or the refund's purchase pot); its ✓ Place sorts it there, as the sort sheet does: a refund is linked to its purchase, and Always makes a rule from the first word or two of the merchant (it also sorts anything else waiting that it matches). A refund of a split purchase opens the sort sheet to choose the part. Focus moves to the next row's pot picker after placing. The side panel's figures come from `monthSpending` and `statementSummary`, like every other screen.
 
 ## Payments
 

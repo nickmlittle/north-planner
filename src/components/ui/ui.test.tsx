@@ -36,11 +36,10 @@ it('Breadcrumb links back and marks the current page', () => {
 
 it('ListRow is a button with onOpen, a link with href, and plain otherwise', () => {
   const open = vi.fn()
-  render(<><ListRow title="Bring in Amex transactions" meta="Last done Mon 9 Nov" onOpen={open} focused/><ListRow title="Move £140.59" href="#move" trailing="£140.59"/><ListRow title="All sorted" tone="done"/></>)
+  render(<><ListRow title="Bring in Amex transactions" meta="Last done Mon 9 Nov" onOpen={open}/><ListRow title="Move £140.59" href="#move" trailing="£140.59"/><ListRow title="All sorted" tone="done"/></>)
   const button = screen.getByRole('button', { name: /Bring in Amex transactions/ })
   fireEvent.click(button)
   expect(open).toHaveBeenCalled()
-  expect(button).toHaveAttribute('data-focused')
   expect(screen.getByRole('link', { name: /Move £140.59/ })).toHaveAttribute('href', '#move')
   expect(screen.getByText('All sorted').closest('.list-row')!.tagName).toBe('DIV')
   expect(screen.getByText('All sorted').closest('.list-row')).toHaveClass('is-done')

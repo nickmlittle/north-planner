@@ -181,7 +181,7 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
           </tr>]
           const row = entry.row
           const lines = splitLines(row)
-          return [<tr key={row.id} data-transaction={row.id} className={`transactions-row${arrivedClass(row)}`} aria-label={label(row)}
+          return [<tr key={row.id} data-transaction={row.id} className={`transactions-row${arrivedClass(row)}`}
             onClick={() => onOpen(row.id)}>
             <td><span className="ledger-merchant"><Avatar name={row.description} colour={colourFor(row)}/><span><button type="button" className="transactions-merchant" aria-label={label(row)} onClick={event => { event.stopPropagation(); onOpen(row.id) }}>{row.description}</button>{link(row) && <span className="transactions-link">{link(row)}</span>}</span></span></td>
             <td>{pot(row)}{row.sort && extra(row)}</td>

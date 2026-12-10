@@ -53,7 +53,7 @@ type Props = {
   editorOpen: boolean
   /** Shown instead of the table, which keeps its open groups meanwhile. */
   empty?: ReactNode
-  /** Opens the full editor; `amountPence` carries an amount typed inline (⇧↵). */
+  /** Opens the full editor; `amountPence` carries an amount typed inline (its Open editor). */
   onEdit: (item: BudgetItem, amountPence?: number) => void
   onRemove: (item: BudgetItem, menu: HTMLElement | null) => void
   /** Desktop row menu: a new item prefilled from this one. Phones duplicate from the editor. */

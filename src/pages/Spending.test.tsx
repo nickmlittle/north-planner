@@ -132,7 +132,7 @@ it('adds a transaction by hand, on the statement its date falls in', () => {
   let saved: BudgetDocument | undefined
   render(<Harness initial={household()} onChange={next => { saved = next }}/>)
   fireEvent.click(screen.getByRole('button', { name: 'More Spending options' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Add a transaction (N)' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Add a transaction' }))
   const dialog = screen.getByRole('dialog', { name: 'Add a transaction' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add transaction' }))
   expect(within(dialog).getByLabelText('Description')).toHaveAccessibleDescription('Enter what it was.')
@@ -279,7 +279,7 @@ it('has no tabs: Paid bills is a link, Sort while there is work, and ⋯ with Ad
   fireEvent.click(screen.getByRole('button', { name: 'Sort · 3' }))
   expect(onSelectView).toHaveBeenCalledWith('sort')
   fireEvent.click(screen.getByRole('button', { name: 'More Spending options' }))
-  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Add a transaction (N)', 'Sorting rules', 'Card settings'])
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Add a transaction', 'Sorting rules', 'Card settings'])
   fireEvent.click(screen.getByRole('menuitem', { name: 'Sorting rules' }))
   expect(onOpenRules).toHaveBeenCalled()
 })

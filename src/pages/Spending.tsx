@@ -120,7 +120,7 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
   }
 
   const options = <BudgetOptionsMenu label="More Spending options" options={[
-    { label: 'Add a transaction (N)', onSelect: () => setSheet('manual') },
+    { label: 'Add a transaction', onSelect: () => setSheet('manual') },
     { label: 'Sorting rules', onSelect: onOpenRules },
     { label: 'Card settings', onSelect: onOpenCardSettings },
   ]}/>

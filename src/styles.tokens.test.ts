@@ -46,7 +46,7 @@ describe('design tokens', () => {
     expect(offenders(d => d.property === 'font' && /\d(px|r?em)\b/.test(d.value))).toEqual([])
   })
 
-  it('keeps the body floor: nothing below --text-xs, and xs is for eyebrow labels, chips, keys and counts only', () => {
+  it('keeps the body floor: nothing below --text-xs, and xs is for eyebrow labels, chips and counts only', () => {
     expect(offenders(d => /var\(--text-xs\)/.test(d.value) && !/eyebrow|budget-v3-picker small|status-chip|-count\b/.test(d.selector))).toEqual([])
   })
 

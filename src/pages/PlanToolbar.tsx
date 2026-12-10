@@ -54,7 +54,7 @@ export function PlanToolbar({ query, onQueryChange, onSearchStart, inputRef, sho
   const clearSearch = () => { onQueryChange(''); window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true })) }
   const search = showFilters && <label className="plan-toolbar-search">
     <span className="visually-hidden">Search items</span>
-    <input ref={inputRef} value={query} placeholder="Search items" onPointerDownCapture={onSearchStart} onFocus={onSearchStart} onChange={event => onQueryChange(event.target.value)}/>
+    <input ref={inputRef} value={query} placeholder="Search items" onPointerDownCapture={onSearchStart} onFocus={onSearchStart} onChange={event => onQueryChange(event.target.value)} onKeyDown={event => { if (event.key === 'Escape' && query) { event.preventDefault(); event.stopPropagation(); onQueryChange('') } }}/>
     {query && <button type="button" className="plan-toolbar-clear-search" aria-label="Clear search" onClick={clearSearch}><X aria-hidden="true"/></button>}
   </label>
   const filterLabel = activeCount ? `Filter · ${activeCount}` : 'Filter'

@@ -75,6 +75,15 @@ it('shows direct search matches and restores the saved group state when cleared'
   expect(screen.getByRole('button',{name:/^Subscriptions,/})).toHaveAttribute('aria-expanded','false')
 })
 
+it('clears the search with Escape while it has text, and leaves Escape alone when empty',()=>{
+  render(<Harness/>);addItem()
+  const search=screen.getByPlaceholderText('Search items')
+  fireEvent.change(search,{target:{value:'Apple TV'}})
+  expect(fireEvent.keyDown(search,{key:'Escape'})).toBe(false)
+  expect(search).toHaveValue('')
+  expect(fireEvent.keyDown(search,{key:'Escape'})).toBe(true)
+})
+
 it('restores browsing scroll and keeps changed filters after clearing search',()=>{
   vi.spyOn(window,'scrollY','get').mockReturnValue(420)
   const scrollTo=vi.spyOn(window,'scrollTo').mockImplementation(()=>{})

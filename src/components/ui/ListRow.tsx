@@ -6,10 +6,10 @@ export type ListRowTone = 'neutral' | 'warning' | 'critical' | 'done'
 
 /**
  * One row of a list (Home's To do, Settings, statements): icon, title, meta, and an amount or chip on the right.
- * A button with onOpen, a link with href, else plain. 44px on desktop, 56px on phones. `focused` marks the row
- * is active. With no icon (Settings lists) or no chevron, those columns go.
+ * A button with onOpen, a link with href, else plain. 44px on desktop, 56px on phones. With no icon (Settings
+ * lists) or no chevron, those columns go.
  */
-export function ListRow({ icon, tone = 'neutral', title, meta, trailing, trailingMeta, onOpen, href, chevron, focused, label }: {
+export function ListRow({ icon, tone = 'neutral', title, meta, trailing, trailingMeta, onOpen, href, chevron, label }: {
   icon?: ReactNode
   tone?: ListRowTone
   title: ReactNode
@@ -20,7 +20,6 @@ export function ListRow({ icon, tone = 'neutral', title, meta, trailing, trailin
   href?: string
   /** Defaults to true when the row opens something. */
   chevron?: boolean
-  focused?: boolean
   /** The row's name when its text reads poorly run together ("TESCO, £62.40, Tue 10 Nov"). */
   label?: string
 }) {
@@ -32,7 +31,7 @@ export function ListRow({ icon, tone = 'neutral', title, meta, trailing, trailin
     {showChevron && <ChevronRight className="list-row-chevron" aria-hidden="true"/>}
   </>
   const className = `list-row is-${tone}${icon === undefined ? ' no-icon' : ''}${showChevron ? '' : ' no-chevron'}`
-  const state = { ...focused ? { 'data-focused': '' } : {}, ...label ? { 'aria-label': label } : {} }
+  const state = label ? { 'aria-label': label } : {}
   if (href) return <a className={className} href={href} {...state}>{body}</a>
   if (onOpen) return <button type="button" className={className} onClick={onOpen} {...state}>{body}</button>
   return <div className={className} {...state}>{body}</div>

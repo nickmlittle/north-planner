@@ -69,6 +69,8 @@ const retired: Array<[RegExp, string, string[]?]> = [
   // The MVP removals: no Try it, no Search North, no buffer, no Close <Month>, and pots are grouped, not kinds.
   [/\btry it\b/i, 'nothing: Plan answers what fits, and Spending shows what’s left'],
   [/search north/i, 'nothing: the nav and each screen’s own filters'],
+  // There are no app-wide shortcuts: a label never carries a key hint.
+  [/\((?:[A-Z]|[⌘⇧⌥]\S*|[↵/?[\]])\)$/, 'the action alone: “Add a transaction”, with no key in brackets'],
   [/\bbuffer\b/i, '“£15.60 over”, with no guidance line', BUFFER_UNTIL_STEP_7],
   [/\bclose \$\{/i, 'nothing: a month ends by itself'],
   [/funded only|carries over/i, '“Tracked” / “Bills and savings”'],
