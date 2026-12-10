@@ -1,19 +1,18 @@
 import type { BudgetDocument } from './budgetDocument'
 import { addDays, cardTracker, needsSort, daysInMonth, lastDayOf, localDate, monthOf, shiftMonth, type PotKind } from './cardTracker'
 import { monthSpending, monthTransactions, plannedByDestination } from './cardSpending'
-import { builtUp } from './monthStages'
 import { potBalance, potFlows, startOfDay, type WaitingShare } from './potBalances'
-import { potKind } from './potKinds'
-import { beforePlan } from './monthlyBudget'
+import { potGroup, potKind } from './potKinds'
+import { beforePlan, planStartMonth } from './monthlyBudget'
 
 /**
  * One sum per pot (month-health plan D2, D13, P1): In the pot = Left this month + Waiting to move + Carried over.
  * - Left this month: the month's Left (Tracked pots only).
  * - Waiting to move: card spend on the pot that hasn't moved out of it yet (to the Amex pot, or at settle up).
- * - Carried over: closed months' leftovers still in the pot (`builtUp`). Shown, never part of Left (D13).
- * - In the pot: the balance worked out from the last check (`potBalance`); unknown before the first check.
- * - Last month's Left: the month before's Left, until that month closes (sections plan §2.7, rule 2).
- * - Not explained: In the pot − the parts, once checked (P1). It never hides inside another line.
+ * - Carried over: ended months' leftovers still in the pot, after subtracting money moved out.
+ * - Expected: current Left, Waiting to move and Carried over.
+ * - In the pot: the balance worked out from the last check (`potBalance`).
+ * - Not explained: In the pot − Expected, once checked (P1).
  * Carries over pots show Spare instead: In the pot − waiting to move − bills still due (what "free" was).
  * Rules: docs/card-tracker-rules.md, "Bill and pot sums".
  */
@@ -28,19 +27,16 @@ export type PotSum = {
   toSort: number
   waiting: WaitingShare[]
   waitingPence: number
-  /** Tracked pots: leftovers of closed months still in the pot. */
+  /** Tracked pots: leftovers of ended months still in the pot. */
   carriedOverPence?: number
+  /** Tracked pots: the expected balance from Left, carry-over and moves still waiting. */
+  expectedPence?: number
   /** Worked out from the last check; absent until the pot has been checked. */
   inPotPence?: number
   checkedAt?: string
   /** Checked, and nothing has moved since: the figure is the bank's, not worked out. */
   fresh: boolean
-  /**
-   * Tracked pots, this month: the month before's Left while that month isn't closed yet (negative is over). It's still in
-   * the pot, named, never "Not explained" (sections plan §2.7, rule 2). Absent when it's closed or before the plan.
-   */
-  lastMonthLeftPence?: number
-  /** Tracked pots, this month, once checked: In the pot − (Left + last month's Left + Waiting + Carried over). 0 when it adds up. */
+  /** Tracked pots, this month, once checked: In the pot − Expected. 0 when it adds up. */
   notExplainedPence?: number
   /** Carries over pots, once checked: In the pot − waiting to move − bills still due. */
   sparePence?: number
@@ -59,17 +55,16 @@ export function potSum(document: Pick<BudgetDocument, 'budget' | 'card' | 'house
     ...balance.balancePence !== undefined ? { inPotPence: balance.balancePence, checkedAt: balance.checked!.at } : {},
   }
   if (kind === 'carries-over') return { ...base, ...balance.freePence !== undefined ? { sparePence: balance.freePence } : {} }
-  if (kind !== 'tracked') return base
+  if (potGroup(document, potId) !== 'tracked') return base
   const row = monthSpending(document, month, today).rows.find(item => item.key === `pot:${potId}`)
   const leftPence = row?.leftPence ?? 0
-  const carriedOverPence = builtUp(tracker, potId, month)
-  // Last month's money is in the pot until that month closes: named, so it's never Not explained.
-  const previous = shiftMonth(month, -1)
-  const open = !tracker.months[previous]?.closedAt && !beforePlan(document.budget, previous)
-  const lastMonthLeftPence = open ? monthSpending(document, previous, today).rows.find(item => item.key === `pot:${potId}`)?.leftPence ?? 0 : 0
-  // Not explained only means something for this month: the balance is today's.
-  const notExplained = base.inPotPence !== undefined && month === monthOf(today) ? { notExplainedPence: base.inPotPence - leftPence - lastMonthLeftPence - base.waitingPence - carriedOverPence } : {}
-  return { ...base, leftPence, carriedOverPence, ...lastMonthLeftPence ? { lastMonthLeftPence } : {}, ...notExplained }
+  const carry = carriedOverByMonth(document, potId, month, today)
+  if (!carry.known) return { ...base, leftPence }
+  const carriedOverPence = carry.totalPence
+  const expectedPence = leftPence + base.waitingPence + carriedOverPence
+  // The checked balance and its flows are today's.
+  const notExplained = base.inPotPence !== undefined && month === monthOf(today) ? { notExplainedPence: base.inPotPence - expectedPence } : {}
+  return { ...base, leftPence, carriedOverPence, expectedPence, ...notExplained }
 }
 
 /** The week's allowance (P3): "This week" Monday to Thursday, "This weekend" Friday to Sunday. */
@@ -97,14 +92,37 @@ export function typicalShop(document: Pick<BudgetDocument, 'card'>, potId: strin
   return shops.length >= SHOPS_NEEDED ? { pence: Math.round(shops.reduce((sum, line) => sum + line.amountPence, 0) / shops.length), count: shops.length } : undefined
 }
 
-/** Carried over by month (D13): each closed month's leftover still in the pot, and what was moved out. Its total is `builtUp`. */
-export type CarriedOver = { months: Array<{ month: string; pence: number }>; movedOut: Array<{ at: string; pence: number }>; totalPence: number }
+/** Carried over by month: earlier ended months' Left, with saved leftovers taking precedence, less money moved out. */
+export type CarriedOver = { months: Array<{ month: string; pence: number }>; movedOut: Array<{ at: string; pence: number }>; totalPence: number; known: boolean }
 
-export function carriedOverByMonth(document: Pick<BudgetDocument, 'card'>, potId: string, month: string): CarriedOver {
+export function carriedOverByMonth(document: Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>, potId: string, month: string, today: string = localDate()): CarriedOver {
   const tracker = cardTracker(document)
-  const months = Object.entries(tracker.months).filter(([key, record]) => key !== month && !!record.leftovers?.[potId]).map(([key, record]) => ({ month: key, pence: record.leftovers![potId]! })).sort((a, b) => b.month.localeCompare(a.month))
-  const movedOut = [...tracker.pots[potId]?.movedOut ?? []].sort((a, b) => b.at.localeCompare(a.at))
-  return { months, movedOut, totalPence: builtUp(tracker, potId, month) }
+  const current = monthOf(today)
+  const end = month < current ? month : current
+  const leftovers = new Map<string, number>()
+  for (const [key, record] of Object.entries(tracker.months)) {
+    const saved = record.leftovers?.[potId]
+    if (key < end && saved !== undefined) leftovers.set(key, saved)
+  }
+  const start = planStartMonth(document.budget)
+  // Imported baselines apply indefinitely into the past and have no reliable starting month.
+  let known = !document.budget.importedBaseline?.length
+  for (let key = start ?? end; key < end; key = shiftMonth(key, 1)) {
+    if (leftovers.has(key)) continue
+    const closed = tracker.months[key]?.closedAt
+    if (closed) {
+      // Close only saved positive leftovers. An omitted pot could have been funded-only,
+      // or tracked with zero left; current settings cannot distinguish those histories.
+      known = false
+      continue
+    }
+    const row = monthSpending(document, key, today).rows.find(item => item.key === `pot:${potId}`)
+    if (row && row.status !== 'one-offs') leftovers.set(key, row.leftPence)
+  }
+  const months = [...leftovers].filter(([, pence]) => pence !== 0).map(([key, pence]) => ({ month: key, pence })).sort((a, b) => b.month.localeCompare(a.month))
+  const movedOut = (tracker.pots[potId]?.movedOut ?? []).filter(row => row.at.slice(0, 10) <= today && monthOf(row.at) <= month).sort((a, b) => b.at.localeCompare(a.at))
+  const totalPence = months.reduce((sum, row) => sum + row.pence, 0) - movedOut.reduce((sum, row) => sum + row.pence, 0)
+  return { months, movedOut, totalPence, known }
 }
 
 /** One of the last 3 months on a pot's page: planned, spent and what was left (negative is over). `beforePlan`: spend only. */

@@ -9,7 +9,6 @@ import { addDays } from './cardTracker'
 import { householdState, type HouseholdTask, type TaskKind } from './householdState'
 import { monthPaydayPlans } from './monthStages'
 import { potBalance } from './potBalances'
-import { moneyIn } from './potSum'
 import { savePotKind } from './potKinds'
 import { amexState, amexStatusLine, billRowText, coverWith, incomeImpact, makeFitTask, planAnswer, planFit, paydayCounts, paydayMonths, paydayState, planState, potLines, sectionTarget, stepsBehind, type SectionTarget } from './sectionsModel'
 import { confirmStepsLater, paydaySteps, restoreStepTicks, validTransferTicks } from './transferTicks'
@@ -28,15 +27,16 @@ const tickMonth = (doc: BudgetDocument, month: string, iso: string, keep: (step:
 const days = (from: string, count: number) => Array.from({ length: count }, (_, index) => addDays(from, index))
 
 describe('§2.1 pots', () => {
-  it('answers each kind from the figures it already has', () => {
+  it('answers both pot groups from their spending or bank figures', () => {
     const doc = savePotKind(base(), 'emergency', 'saving')
     const lines = potLines(doc, '2026-11', '2026-11-11')
     expect(lines.some(line => line.potId === 'amex-pot')).toBe(false)
     const byId = (id: string) => lines.find(line => line.potId === id)!
     expect(byId('groceries')).toMatchObject({ kind: 'tracked', owner: 'joint', answer: { left: monthSpending(doc, '2026-11', '2026-11-11').rows.find(row => row.key === 'pot:groceries')!.leftPence } })
     expect(byId('bills')).toMatchObject({ kind: 'carry', answer: { spare: potBalance(doc, 'bills', '2026-11-11').freePence, billsDue: potBalance(doc, 'bills', '2026-11-11').billsDuePence } })
-    expect(byId('emergency')).toMatchObject({ kind: 'saveup', answer: { inThisMonth: moneyIn(doc, 'emergency', '2026-11', '2026-11-11').plannedPence } })
-    expect(byId('ada-spend')).toMatchObject({ kind: 'funded', owner: 'ada', answer: { inThisMonth: moneyIn(doc, 'ada-spend', '2026-11', '2026-11-11').plannedPence } })
+    expect(byId('emergency')).toMatchObject({ kind: 'carry', answer: { billsDue: 0 } })
+    expect(byId('emergency').monzo).toBeUndefined()
+    expect(byId('ada-spend')).toMatchObject({ kind: 'tracked', owner: 'ada', answer: { left: 112292 }, weekly: 39300 })
     expect(byId('ben-spend').owner).toBe('ben')
   })
 

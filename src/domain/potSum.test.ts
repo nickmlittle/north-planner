@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
+import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
 import { checkPotBalance } from './potBalances'
 import { savePotKind } from './potKinds'
 import { carriedOverByMonth, moneyIn, potSum, recentMonths, typicalShop, balanceByMonth } from './potSum'
+import { potLines } from './sectionsModel'
+import { potChecks } from './potChecks'
 import { recordMove } from './setAside'
 
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
@@ -52,6 +55,92 @@ describe('the pot sum (D2)', () => {
     expect(sum.notExplainedPence).toBeUndefined()
   })
 
+  it('counts every ended month’s leftover with no Close record', () => {
+    const raw = JSON.parse(readFileSync(new URL('../../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8'))
+    const document = decodeBudgetDocument(raw)!
+    // Begin the plan in December, with no earlier activity for Groceries.
+    document.budget.snapshots['2026-12'] = document.budget.snapshots['2026-10']!
+    delete document.budget.snapshots['2026-10']
+    document.card!.transactions = []
+    delete document.card!.pots.groceries
+    const today = '2027-02-03'
+    expect(carriedOverByMonth(document, 'groceries', '2027-02', today).months).toEqual([
+      { month: '2027-01', pence: 32547 }, { month: '2026-12', pence: 32547 },
+    ])
+    expect(potSum(document, 'groceries', '2027-02', today).expectedPence).toBe(3 * 32547)
+
+    document.card!.months['2026-12'] = { closedAt: '2027-01-08T12:00:00.000Z', leftovers: { groceries: 0 } }
+    document.card!.pots.groceries = { movedOut: [{ pence: 1000, at: '2027-01-08T12:01:00.000Z' }] }
+    expect(potSum(document, 'groceries', '2027-02', today).expectedPence).toBe(2 * 32547 - 1000)
+    const lines = potLines(document, '2027-02', today)
+    expect(potChecks(document, lines, today).accounts.flatMap(account => account.rows).find(row => row.key === 'groceries')?.north).toBe(2 * 32547 - 1000)
+
+    const checked = checkPotBalance(document, 'groceries', 65000, at('2027-02-03'))
+    expect(potSum(checked, 'groceries', '2027-02', today)).toMatchObject({
+      expectedPence: 2 * 32547 - 1000, inPotPence: 65000, notExplainedPence: 906,
+    })
+  })
+
+  it('treats omitted leftovers in a closed month as zero after covers', () => {
+    const document = household()
+    document.budget.snapshots['2026-10'] = document.budget.snapshots['2026-11']!
+    document.card!.transactions = [tx('2026-10-05', pot('groceries'), 55000)]
+    // Close stores only positive leftovers; this £30 overspend was covered externally.
+    document.card!.months['2026-10'] = { closedAt: '2026-11-01T09:00:00Z', leftovers: {}, covers: [{ potId: 'groceries', amountPence: 3000, source: { kind: 'account', accountId: 'joint' } }] }
+    expect(carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16').totalPence).toBe(0)
+    // A covered source can also have its entire positive leftover consumed, hence omitted.
+    document.card!.transactions = [tx('2026-10-05', pot('groceries'), 50000)]
+    document.card!.months['2026-10']!.covers = [{ potId: 'bills', amountPence: 2000, source: pot('groceries') }]
+    expect(carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16').totalPence).toBe(0)
+  })
+
+  it('keeps a closed month unknown when its omitted leftover could mean a historical kind change', () => {
+    let document = household()
+    document.budget.snapshots['2026-10'] = document.budget.snapshots['2026-11']!
+    document.card!.transactions = [tx('2026-10-05', pot('groceries'), 50000)]
+    document = savePotKind(document, 'groceries', 'funded-only')
+    document.card!.months['2026-10'] = { closedAt: '2026-11-01T09:00:00Z', leftovers: {} }
+    const carry = carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16')
+    expect(carry.known).toBe(false)
+    expect(carry.totalPence).toBe(0)
+  })
+
+  it('keeps an imported baseline expectation unknown without a start, even with dated activity', () => {
+    const document = household()
+    document.budget.importedBaseline = document.budget.snapshots['2026-11']!.items
+    document.budget.snapshots = {}
+    document.card!.months = {}
+    document.card!.transactions = []
+    document.card!.pots.groceries = {}
+    document.ticks = {}
+    const check = () => potChecks(document, potLines(document, '2026-11', '2026-11-16'), '2026-11-16').accounts.flatMap(account => account.rows).find(row => row.key === 'groceries')!
+    expect(potSum(document, 'groceries', '2026-11', '2026-11-16').expectedPence).toBeUndefined()
+    expect(check().north).toBeUndefined()
+    document.card!.transactions = [tx('2026-10-05', pot('groceries'), 1000)]
+    expect(potSum(document, 'groceries', '2026-11', '2026-11-16').expectedPence).toBeUndefined()
+    expect(check().north).toBeUndefined()
+    const checked = checkPotBalance(document, 'groceries', 4200, at('2026-11-16'))
+    const lines = potLines(checked, '2026-11', '2026-11-16')
+    const monzo = lines.find(line => line.potId === 'groceries')!.monzo!
+    expect(monzo.expected).toBe(4200)
+    expect(monzo.parts.thisMonth).toBeUndefined()
+    const row = potChecks(checked, lines, '2026-11-16').accounts.flatMap(account => account.rows).find(item => item.key === 'groceries')!
+    expect(row.left).toBeUndefined()
+    expect(potSum(checked, 'groceries', '2026-11', '2026-11-16').notExplainedPence).toBeUndefined()
+  })
+
+  it('excludes movements after the requested historical month or today', () => {
+    const document = household()
+    document.card!.pots.groceries!.movedOut = [
+      { pence: 1000, at: '2026-10-20T09:00:00Z' },
+      { pence: 2000, at: '2026-11-20T09:00:00Z' },
+    ]
+    const october = carriedOverByMonth(document, 'groceries', '2026-10', '2026-12-01')
+    expect(october.movedOut).toEqual([{ pence: 1000, at: '2026-10-20T09:00:00Z' }])
+    const november = carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16')
+    expect(november.totalPence).toBe(4000)
+  })
+
   it('shows what does not add up as Not explained, until the next check (P1)', () => {
     const missed = household()
     missed.ticks = {}
@@ -78,7 +167,7 @@ describe('the pot sum (D2)', () => {
     expect(sum.notExplainedPence).toBeUndefined()
   })
 
-  it('has no Left or Carried over for Funded only and Saving pots', () => {
+  it('has no Left or Carried over for a savings pot', () => {
     const sum = potSum(savePotKind(household(), 'groceries', 'saving'), 'groceries', '2026-11', '2026-11-16')
     expect(sum).toMatchObject({ kind: 'saving', inPotPence: 49000, waitingPence: 3000 })
     expect(sum.leftPence).toBeUndefined()
@@ -110,17 +199,17 @@ describe('the pot page figures (health/5)', () => {
     expect(typicalShop(document, 'groceries', '2026-11-11')!.count).toBe(3)
   })
 
-  it('lists Carried over by month and what moved out, adding to builtUp (D13)', () => {
+  it('lists stored leftovers by month and subtracts what moved out', () => {
     const document = household()
     document.card!.months['2026-09'] = { closedAt: 'x', leftovers: { groceries: 2500 } }
     document.card!.pots.groceries = { ...document.card!.pots.groceries, movedOut: [{ pence: 1000, at: at('2026-10-20').toISOString() }] }
-    const carried = carriedOverByMonth(document, 'groceries', '2026-11')
+    const carried = carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-11')
     expect(carried.months).toEqual([{ month: '2026-10', pence: 5000 }, { month: '2026-09', pence: 2500 }])
     expect(carried.movedOut).toEqual([{ at: at('2026-10-20').toISOString(), pence: 1000 }])
     expect(carried.totalPence).toBe(6500)
     expect(carried.totalPence).toBe(potSum(document, 'groceries', '2026-11', '2026-11-11').carriedOverPence)
     // Asking about October leaves October out, like potSum.
-    expect(carriedOverByMonth(document, 'groceries', '2026-10').months).toEqual([{ month: '2026-09', pence: 2500 }])
+    expect(carriedOverByMonth(document, 'groceries', '2026-10', '2026-11-11').months).toEqual([{ month: '2026-09', pence: 2500 }])
   })
 
   it('shows the last 3 months of a pot, leaving out empty ones', () => {

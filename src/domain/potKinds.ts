@@ -17,6 +17,23 @@ export const POT_KIND_HINTS: Record<PotKind, string> = {
   'carries-over': 'What’s left stays in the pot, for bills and yearly costs.',
 }
 
+export type PotGroup = 'tracked' | 'bills-and-savings'
+
+export const POT_GROUP_LABELS: Record<PotGroup, string> = { tracked: 'Tracked', 'bills-and-savings': 'Bills and savings' }
+
+/** What North shows for a pot, without changing its stored settings. */
+export function potGroup(document: Pick<BudgetDocument, 'budget' | 'card'>, potId: string): PotGroup | undefined {
+  const kind = potKind(document, potId)
+  if (!kind) return undefined
+  if (kind === 'funded-only' || kind === 'tracked' && document.card?.pots[potId]?.pace !== 'none') return 'tracked'
+  return 'bills-and-savings'
+}
+
+/** Write a group using the equivalent stored kind and pace. */
+export function savePotGroup<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, group: PotGroup): T {
+  return savePotKind(document, potId, group === 'tracked' ? 'tracked' : 'carries-over')
+}
+
 const SAVINGS_ACCOUNTS = new Set(['savings-account', 'cash-isa', 'stocks-shares-isa', 'pension'])
 
 /** A savings pot, or any pot in a savings account. */

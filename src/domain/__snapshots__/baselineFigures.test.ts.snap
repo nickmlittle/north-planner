@@ -116,7 +116,7 @@ exports[`pins the baseline household figures on 9 December 2026 1`] = `
     },
     {
       "key": "holidays",
-      "north": 335272,
+      "north": 475908,
     },
     {
       "key": "account:joint",
@@ -124,15 +124,15 @@ exports[`pins the baseline household figures on 9 December 2026 1`] = `
     },
     {
       "key": "ada-spend",
-      "north": undefined,
+      "north": 339376,
     },
     {
       "key": "ben-spend",
-      "north": undefined,
+      "north": 369340,
     },
     {
       "key": "emergency",
-      "north": 0,
+      "north": undefined,
     },
   ],
   "pots": [
@@ -167,7 +167,7 @@ exports[`pins the baseline household figures on 9 December 2026 1`] = `
       },
       "kind": "tracked",
       "monzo": {
-        "expected": 335272,
+        "expected": 475908,
       },
       "potId": "holidays",
       "tone": "not-started",
@@ -175,37 +175,37 @@ exports[`pins the baseline household figures on 9 December 2026 1`] = `
     },
     {
       "answer": {
-        "left": 0,
+        "billsDue": 0,
+      },
+      "kind": "carry",
+      "monzo": undefined,
+      "potId": "emergency",
+      "tone": "on-track",
+      "weekly": undefined,
+    },
+    {
+      "answer": {
+        "left": 113542,
       },
       "kind": "tracked",
       "monzo": {
-        "expected": 0,
+        "expected": 339376,
       },
-      "potId": "emergency",
-      "tone": "not-started",
-      "weekly": undefined,
-    },
-    {
-      "answer": {
-        "inThisMonth": 113542,
-        "onCard": 0,
-      },
-      "kind": "funded",
-      "monzo": undefined,
       "potId": "ada-spend",
-      "tone": "on-track",
-      "weekly": undefined,
+      "tone": "not-started",
+      "weekly": 34600,
     },
     {
       "answer": {
-        "inThisMonth": 124950,
-        "onCard": 0,
+        "left": 124950,
       },
-      "kind": "funded",
-      "monzo": undefined,
+      "kind": "tracked",
+      "monzo": {
+        "expected": 369340,
+      },
       "potId": "ben-spend",
-      "tone": "on-track",
-      "weekly": undefined,
+      "tone": "not-started",
+      "weekly": 38000,
     },
   ],
 }

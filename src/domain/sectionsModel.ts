@@ -12,8 +12,8 @@ import { paydayArrivals } from './paydayCard'
 import { HOUSEHOLD } from './personTransfers'
 import { planChanges } from './planChanges'
 import { potBalance } from './potBalances'
-import { moneyIn, potSum, weeklyPace } from './potSum'
-import { potKind } from './potKinds'
+import { potSum, weeklyPace } from './potSum'
+import { potGroup } from './potKinds'
 import { usesSetAside } from './setAside'
 import { nextPayLands } from './recurringBills'
 import { paydaySteps, stepStatus, waitingOn, type StepTick } from './transferTicks'
@@ -37,10 +37,10 @@ const sum = <T>(rows: readonly T[], pick: (row: T) => number) => rows.reduce((to
 
 // ——— §2.1 Pots ———
 
-export type PotLineKind = 'tracked' | 'carry' | 'saveup' | 'funded'
+export type PotLineKind = 'tracked' | 'carry'
 export type PotTone = 'on-track' | 'ahead' | 'over' | 'not-started'
 /** What Monzo should show for the pot, as named parts that add up to it (K1, §2.1). */
-export type MonzoFigure = { expected: number; parts: { thisMonth: number; lastMonthLeft?: number; carriedOver?: number; toMove?: number; notExplained?: number } }
+export type MonzoFigure = { expected: number; parts: { thisMonth?: number; lastMonthLeft?: number; carriedOver?: number; toMove?: number; notExplained?: number } }
 export type PotLine = {
   potId: string
   kind: PotLineKind
@@ -55,8 +55,6 @@ export type PotLine = {
   checkedSincePayday: boolean
   owner: 'joint' | string
 }
-
-const LINE_KIND = { tracked: 'tracked', 'carries-over': 'carry', saving: 'saveup', 'funded-only': 'funded' } as const
 
 /** The last day any pay landed, on or before today: "since payday" starts there. */
 export function lastPayLanded(document: Pick<BudgetDocument, 'budget'>, today: string): string | undefined {
@@ -75,14 +73,13 @@ export function checkedSince(at: string, payday: string | undefined, today: stri
 /** Every pot but the Amex pot, in the plan's order, as one line each (§2.1). */
 export function potLines(document: BudgetDocument, month: string, today: string): PotLine[] {
   const tracker = cardTracker(document)
-  const amex = new Set(tracker.cards.flatMap(card => card.setAside ? [card.setAside.potId] : []))
   const figures = monthSpending(document, month, today)
   const previous = monthSpending(document, shiftMonth(month, -1), today)
   const payday = lastPayLanded(document, today)
-  return document.budget.pots.filter(pot => !amex.has(pot.id)).flatMap((pot): PotLine[] => {
-    const kind = potKind(document, pot.id)
-    if (!kind) return []
-    const lineKind = LINE_KIND[kind]
+  return document.budget.pots.flatMap((pot): PotLine[] => {
+    const group = potGroup(document, pot.id)
+    if (!group) return []
+    const lineKind: PotLineKind = group === 'tracked' ? 'tracked' : 'carry'
     const owners = document.budget.accounts.find(account => account.id === pot.accountId)?.ownerPersonIds ?? []
     const checked = tracker.pots[pot.id]?.checkedBalance
     const base = {
@@ -98,19 +95,14 @@ export function potLines(document: BudgetDocument, month: string, today: string)
       const spentLast = (previous.rows.find(item => item.key === `pot:${pot.id}`)?.spentPence ?? 0) !== 0
       const weekly = spentNow || spentLast ? weeklyPace(left, month, today) : undefined
       const tone: PotTone = row?.status === 'over' || left < 0 ? 'over' : row?.status === 'ahead' ? 'ahead' : spentNow ? 'on-track' : 'not-started'
-      const parts = { thisMonth: left, ...total.lastMonthLeftPence ? { lastMonthLeft: total.lastMonthLeftPence } : {}, ...total.carriedOverPence ? { carriedOver: total.carriedOverPence } : {}, ...total.waitingPence ? { toMove: total.waitingPence } : {}, ...total.notExplainedPence ? { notExplained: total.notExplainedPence } : {} }
-      const expected = total.inPotPence ?? sum(Object.values(parts), value => value)
-      return [{ ...base, answer: { left }, tone, ...weekly !== undefined ? { weekly } : {}, monzo: { expected, parts } }]
+      const parts = { thisMonth: left, ...total.carriedOverPence ? { carriedOver: total.carriedOverPence } : {}, ...total.waitingPence ? { toMove: total.waitingPence } : {}, ...total.notExplainedPence ? { notExplained: total.notExplainedPence } : {} }
+      const expected = total.inPotPence ?? total.expectedPence
+      const knownParts = total.expectedPence !== undefined ? parts : { ...total.waitingPence ? { toMove: total.waitingPence } : {} }
+      return [{ ...base, answer: { left }, tone, ...weekly !== undefined ? { weekly } : {}, ...expected !== undefined ? { monzo: { expected, parts: knownParts } } : {} }]
     }
     const balance = potBalance(document, pot.id, today)
     const monzo = balance.balancePence === undefined ? {} : { monzo: { expected: balance.balancePence, parts: { thisMonth: balance.balancePence - balance.waitingPence, ...balance.waitingPence ? { toMove: balance.waitingPence } : {} } } }
-    if (lineKind === 'carry') return [{ ...base, answer: { ...balance.freePence !== undefined ? { spare: balance.freePence } : {}, billsDue: balance.billsDuePence }, tone: 'on-track' as const, ...monzo }]
-    if (lineKind === 'saveup') {
-      const into = moneyIn(document, pot.id, month, today)
-      return [{ ...base, answer: { ...balance.balancePence !== undefined ? { balance: balance.balancePence } : {}, inThisMonth: into.movedInPence ?? into.plannedPence }, tone: 'on-track' as const, ...monzo }]
-    }
-    const into = moneyIn(document, pot.id, month, today)
-    return [{ ...base, answer: { inThisMonth: into.movedInPence ?? into.plannedPence, onCard: into.onCardPence }, tone: 'on-track' as const, ...monzo }]
+    return [{ ...base, answer: { ...balance.freePence !== undefined ? { spare: balance.freePence } : {}, billsDue: balance.billsDuePence }, tone: 'on-track' as const, ...monzo }]
   })
 }
 

@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
+import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { potSettings, savePotSettings } from './cardSpending'
 import { emptyCardTracker, validCardTracker } from './cardTracker'
-import { defaultPotKind, potKind, savePotKind } from './potKinds'
+import { householdState } from './householdState'
+import { defaultPotKind, potGroup, potKind, savePotGroup, savePotKind } from './potKinds'
 
 function household(): BudgetDocument {
   const document = newBudgetDocument()
@@ -46,9 +48,9 @@ describe('pot kinds (P2)', () => {
     document = savePotKind(document, 'groceries', 'saving')
     expect(potSettings(document, 'groceries')).toMatchObject({ pace: 'none', carriesOver: false })
   })
-  it('only a Tracked pot has pace, even if pace was stored', () => {
-    const document = savePotSettings(household(), 'spend', { pace: 'steady' })
-    expect(potSettings(document, 'spend').pace).toBe('none')
+  it('uses steady pace for a personal spending pot with the legacy pace set to none', () => {
+    const document = savePotKind(household(), 'spend', 'funded-only')
+    expect(potSettings(document, 'spend').pace).toBe('steady')
   })
   it('moves a chosen kind with the older carries-over setting', () => {
     let document = savePotKind(household(), 'groceries', 'tracked')
@@ -62,5 +64,38 @@ describe('pot kinds (P2)', () => {
     expect(validCardTracker(document.card, document.budget, new Set(['ada', 'ben']))).toBe(true)
     const bad = { ...document.card!, pots: { spend: { kind: 'monthly' } } }
     expect(validCardTracker(bad, document.budget, new Set(['ada', 'ben']))).toBe(false)
+  })
+})
+
+describe('pot groups', () => {
+  it('groups a one-person pot stored or defaulted as funded-only as Tracked', () => {
+    const raw = JSON.parse(readFileSync(new URL('../../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8'))
+    const document = decodeBudgetDocument(raw)!
+    expect(potGroup(document, 'ada-spend')).toBe('tracked')
+    const saved = savePotKind(document, 'ada-spend', 'funded-only')
+    expect(potGroup(saved, 'ada-spend')).toBe('tracked')
+
+    const state = householdState(saved, '2026-11-11', 'both')
+    expect(state.pots.find(line => line.potId === 'ada-spend')).toMatchObject({
+      kind: 'tracked', answer: { left: 112292 }, weekly: 39300, tone: 'on-track',
+    })
+    expect(state.spending?.pots.find(line => line.potId === 'ada-spend')).toMatchObject({ figure: { kind: 'left', pence: 112292 }, weeklyPence: 39300 })
+    expect(saved.card?.pots['ada-spend']?.kind).toBe('funded-only')
+  })
+
+  it('groups carries-over, saving, and tracked-with-no-pace pots as Bills and savings', () => {
+    const document = savePotSettings(household(), 'groceries', { pace: 'none' })
+    expect(['bills', 'holidays', 'emergency', 'groceries'].map(potId => potGroup(document, potId))).toEqual(Array(4).fill('bills-and-savings'))
+    expect(potGroup(document, 'amex')).toBeUndefined()
+  })
+
+  it('savePotGroup writes tracked or carries-over and never rewrites other pots', () => {
+    const document = savePotKind(savePotSettings(household(), 'spend', { buildUpLimit: 3 }), 'spend', 'funded-only')
+    const tracked = savePotGroup(document, 'spend', 'tracked')
+    expect(tracked.card?.pots.spend).toEqual({ kind: 'tracked', pace: 'steady', carriesOver: false, buildUpLimit: 3 })
+    const bills = savePotGroup(tracked, 'spend', 'bills-and-savings')
+    expect(bills.card?.pots.spend).toEqual({ kind: 'carries-over', pace: 'none', carriesOver: true, buildUpLimit: 3 })
+    expect(bills.card?.pots.bills).toEqual({ carriesOver: true })
+    expect(document.card?.pots.spend).toMatchObject({ kind: 'funded-only' })
   })
 })
