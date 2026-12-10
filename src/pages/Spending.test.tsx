@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
-import { BringInSheet } from './BringInSheet'
+import { UploadSheet } from './UploadSheet'
 import { Spending } from './Spending'
 import { SpendingScreen } from './SpendingScreen'
 import { Harness, MonthHarness, fixture, household, monthHousehold, refundHousehold, sortingHousehold, splitHousehold, toTransactions, tx } from './Spending.testkit'
@@ -53,7 +53,7 @@ it('lists what is left to sort, newest first, with card and person, and leaves p
 it('shows the empty states', () => {
   render(<Harness initial={household()}/>)
   expect(screen.getByText('Nothing to sort')).toBeInTheDocument()
-  expect(screen.getByText('Bring in the Excel export from Amex to start.')).toBeInTheDocument()
+  expect(screen.getByText('Upload the Excel export from Amex to start.')).toBeInTheDocument()
   cleanup()
   const document = household()
   document.card!.transactions = [tx('e', '2026-11-06', 'GREEN GROCER', 4460, { sort: { lines: [{ amountPence: 4460, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: 'x' } })]
@@ -65,8 +65,8 @@ it('shows the empty states', () => {
 it('brings in an Excel export, shows the counts and the summary check, then lists the new rows to sort', async () => {
   let saved: BudgetDocument | undefined
   render(<Harness initial={household()} onChange={next => { saved = next }}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'Bring in transactions' }))
-  const dialog = screen.getByRole('dialog', { name: 'Bring in transactions' })
+  fireEvent.click(screen.getByRole('button', { name: 'Upload' }))
+  const dialog = screen.getByRole('dialog', { name: 'Upload' })
   expect(within(dialog).getByText('Download the Excel version of your transactions from Amex online, then choose the file here.')).toBeInTheDocument()
   const input = within(dialog).getByLabelText('Choose the Excel file')
   expect(input).toHaveAttribute('accept', expect.stringContaining('.xlsx'))
@@ -86,8 +86,16 @@ it('brings in an Excel export, shows the counts and the summary check, then list
   expect(screen.getByText(/· 14 to sort$/)).toBeInTheDocument()
 })
 
+it('opens Upload and reads a file dropped on Spending', async () => {
+  render(<SpendingScreen document={monthHousehold()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-11-12"/>)
+  const file = new File([fixture('amex-export-sample.xlsx')], 'activity.xlsx')
+  fireEvent.drop(document.querySelector('.page-frame')!, { dataTransfer: { files: [file], types: ['Files'] } })
+  const dialog = await screen.findByRole('dialog', { name: 'Upload' })
+  expect(await within(dialog).findByText('activity.xlsx')).toBeInTheDocument()
+})
+
 it('warns when the export doesn’t match Amex’s summary, and rejects a file that isn’t the Excel export', async () => {
-  render(<BringInSheet document={household()} setDocument={() => {}} onClose={() => {}} onSort={() => {}}/>)
+  render(<UploadSheet document={household()} setDocument={() => {}} onClose={() => {}} onSort={() => {}}/>)
   const input = screen.getByLabelText('Choose the Excel file')
   fireEvent.change(input, { target: { files: [new File(['Date,Description,Amount\n'], 'activity.csv')] } })
   expect(await screen.findByRole('alert')).toHaveTextContent('This doesn’t look like an Amex Excel export. Download the Excel version of your transactions.')
@@ -101,7 +109,7 @@ it('asks whose card an unknown ending is, and saves the answer', async () => {
   let saved: BudgetDocument = document
   function Sheet() {
     const [current, setCurrent] = useState(document)
-    return <BringInSheet document={current} setDocument={update => setCurrent(previous => { saved = typeof update === 'function' ? update(previous) : update; return saved })} onClose={() => {}} onSort={() => {}}/>
+    return <UploadSheet document={current} setDocument={update => setCurrent(previous => { saved = typeof update === 'function' ? update(previous) : update; return saved })} onClose={() => {}} onSort={() => {}}/>
   }
   render(<Sheet/>)
   fireEvent.change(screen.getByLabelText('Choose the Excel file'), { target: { files: [new File([fixture('amex-export-sample.xlsx')], 'activity.xlsx')] } })
@@ -119,7 +127,7 @@ it('offers to update the closing day when the export’s period ends on another 
   let saved: BudgetDocument = document
   function Sheet() {
     const [current, setCurrent] = useState(document)
-    return <BringInSheet document={current} setDocument={update => setCurrent(previous => { saved = typeof update === 'function' ? update(previous) : update; return saved })} onClose={() => {}} onSort={() => {}}/>
+    return <UploadSheet document={current} setDocument={update => setCurrent(previous => { saved = typeof update === 'function' ? update(previous) : update; return saved })} onClose={() => {}} onSort={() => {}}/>
   }
   render(<Sheet/>)
   fireEvent.change(screen.getByLabelText('Choose the Excel file'), { target: { files: [new File([fixture('amex-export-sample.xlsx')], 'activity.xlsx')] } })

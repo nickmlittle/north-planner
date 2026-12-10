@@ -82,7 +82,7 @@ describe('on-screen vocabulary', () => {
 
   it('reads some prose from every screen', () => {
     expect(files.length).toBeGreaterThan(20)
-    expect(texts.some(({ text }) => text.includes('Bring in transactions'))).toBe(true)
+    expect(texts.some(({ text }) => text.includes('Upload'))).toBe(true)
   })
 
   it.each(retired)('does not use %s', (pattern, instead, allowed = []) => {

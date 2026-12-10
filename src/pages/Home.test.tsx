@@ -220,10 +220,10 @@ it('goes through a waiting group over Home, and says how it went (W12)', () => {
   expect(onOpen).not.toHaveBeenCalled()
 })
 
-it('asks for a bring-in once the last one is 3 days old, opening Bring in', () => {
+it('asks for an upload once the last one is 3 days old, opening Upload', () => {
   const onOpen = renderHome(seed(), '2026-11-13')
-  const row = within(tasks()).getByText('Bring in Amex transactions').closest('li')!
-  expect(row).toHaveTextContent('Last brought in Mon 9 Nov, 4 days ago')
+  const row = within(tasks()).getByText('Upload Amex transactions').closest('li')!
+  expect(row).toHaveTextContent('Last uploaded Mon 9 Nov, 4 days ago')
   // Nothing is due within 3 days (November's sends are asked about, not overdue), so the status says why.
   expect(status()).toHaveTextContent('Spending may be behind')
   fireEvent.click(within(row).getByRole('button'))
@@ -234,7 +234,7 @@ it('shows Spending: each Tracked pot’s figure, a bar with today’s marker in 
   desktop()
   const onOpen = renderHome(seed(), '2026-11-10')
   const spending = screen.getByRole('region', { name: 'Spending · November' })
-  expect(spending).toHaveTextContent('Amex brought in yesterday · up to date to Sun 8 Nov')
+  expect(spending).toHaveTextContent('Up to Sun 8 Nov')
   const groceries = within(spending).getAllByRole('listitem')[0]!
   expect(groceries).toHaveClass('is-ahead')
   expect(groceries).toHaveTextContent('£143.57 left')
@@ -248,11 +248,11 @@ it('shows Spending: each Tracked pot’s figure, a bar with today’s marker in 
   expect(screen.queryByRole('button', { name: 'Can we afford…' })).toBeNull()
 })
 
-it('greys Spending out once Bring in is a task, and says when it last looked right', () => {
+it('greys Spending out once Upload is a task, and says when it last looked right', () => {
   renderHome(seed(), '2026-11-17')
   const spending = screen.getByRole('region', { name: 'Spending · November' })
   expect(spending.querySelector('.home-fresh')).toHaveClass('is-stale')
-  expect(spending).toHaveTextContent('Only up to Sun 8 Nov · may be behind')
+  expect(spending).toHaveTextContent('Up to Sun 8 Nov · may be behind')
   const groceries = within(spending).getAllByRole('listitem')[0]!
   expect(groceries).toHaveClass('is-stale')
   expect(groceries).toHaveTextContent('Looked ahead of pace on Sun 8 Nov')

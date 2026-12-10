@@ -110,7 +110,7 @@ function StatementDetail({ document, setDocument, today, statementKey, onBack, o
     <div className="statement-head">
       <div className="statement-head-title"><h2 id="spending-statement-title">{title}</h2><StatusChip tone={chipTone(summary)}>{status.text}</StatusChip></div>
       <p className="statement-head-context">{shortDate(summary.from)} – {shortDate(summary.closeDate)} · due {dayDate(summary.dueDate)}</p>
-      {finalExportMissing && <BudgetOptionsMenu label={`More ${title} options`} options={[{ label: 'Bring in the final export', onSelect: onBringIn }, { label: 'Settle without the final export', onSelect: settleWithout }]}/>}
+      {finalExportMissing && <BudgetOptionsMenu label={`More ${title} options`} options={[{ label: 'Upload the final export', onSelect: onBringIn }, { label: 'Settle without the final export', onSelect: settleWithout }]}/>}
     </div>
     <section className="statement-summary" aria-labelledby="statement-total">
       <div className="statement-summary-total"><p id="statement-total">{summary.settled ? `Paid to ${card.name}` : `To ${card.name} by ${dayDate(summary.dueDate)}`}</p><p className="statement-summary-amount">{signedPounds(summary.totalPence)}</p></div>
@@ -130,8 +130,8 @@ function StatementDetail({ document, setDocument, today, statementKey, onBack, o
       <ul className="statement-waiting" aria-label="Before you can settle up">
         {summary.toSort > 0 && <li><ListRow icon={<Inbox/>} tone="warning" title={`${plural(summary.toSort, 'transaction')} to sort`} trailing={<button type="button" className="text-button" onClick={onSort}>Sort them</button>}/></li>}
         {summary.open && <li><ListRow icon={<Clock/>} title={`Closes ${dayDate(summary.closeDate)}`} meta="You can settle up once it closes."/></li>}
-        {finalExportMissing && <li><ListRow icon={<FileUp/>} tone="warning" title="Bring in the final export" meta={`So North can check it’s all here. ${card.name} can export past periods.`}
-          trailing={<span className="statement-actions"><button type="button" className="text-button" onClick={onBringIn}>Bring it in</button><button type="button" className="text-button" onClick={settleWithout}>Settle without it</button></span>}/></li>}
+        {finalExportMissing && <li><ListRow icon={<FileUp/>} tone="warning" title="Upload the final export" meta={`So North can check it’s all here. ${card.name} can export past periods.`}
+          trailing={<span className="statement-actions"><button type="button" className="text-button" onClick={onBringIn}>Upload it</button><button type="button" className="text-button" onClick={settleWithout}>Settle without it</button></span>}/></li>}
         {setAsidePot && inPot && <li><ListRow icon={<PiggyBank/>} tone={plan!.setAside!.toMove ? 'warning' : 'done'} title={`${signedPounds(inPot.inPotPence)} of ${signedPounds(inPot.billPence)} is in ${potPhrase(setAsidePot.name)}`}
           meta={inPot.toMove || inPot.toSort || inPot.waiting || inPot.expectingBackPence ? [inPot.toMove ? `${signedPounds(inPot.toMovePence)} to move` : '', inPot.toSort ? `${signedPounds(inPot.toSortPence)} to sort` : '', inPot.waiting ? `${signedPounds(inPot.waitingPence)} waiting` : '', inPot.expectingBackPence ? `${signedPounds(inPot.expectingBackPence)} expecting back` : ''].filter(Boolean).join(' · ') : 'All moved in'} trailing={plan!.setAside!.toMove > 0 ? <button type="button" className="text-button" onClick={onSort}>Set aside</button> : undefined}/></li>}
         {payment.map(({ row }) => <li key={row.id}><ListRow title={`${card.name} shows a payment of ${pounds(-row.amountPence)} on ${shortDate(row.date)}`}/></li>)}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useState, type Dispatch, type DragEvent as ReactDragEvent, type SetStateAction } from 'react'
 import { FileSpreadsheet } from 'lucide-react'
 import { EmptyState, PageHeader, useMobilePresentation, useToast } from '../components/ui'
 import { PageFrameRegions } from '../components/PageFrame'
@@ -8,7 +8,8 @@ import { clearWaiting, transactionsToSort } from '../domain/cardSorting'
 /** Spending › Amex (`transactions`: the record and its ledger), Paid bills and a bill's page (`statements`), and the Sort flow (`sort`). */
 export type SpendingTab = 'sort' | 'transactions' | 'statements'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
-import { BringInSheet } from './BringInSheet'
+import { UploadSheet } from './UploadSheet'
+import { fileFromDrop } from './uploadFiles'
 import { ManualEntrySheet } from './ManualEntrySheet'
 import { SortSheet } from './SortSheet'
 import { SplitEditor } from './SplitEditor'
@@ -62,7 +63,8 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
   const compact = useMobilePresentation()
   const tracker = cardTracker(document)
   // Home's "Bring in Amex transactions" opens the import sheet via history state.
-  const [sheet, setSheet] = useState<'bring-in' | 'manual' | null>(() => window.history.state?.northBringIn ? 'bring-in' : null)
+  const [sheet, setSheet] = useState<'upload' | 'manual' | null>(() => window.history.state?.northBringIn ? 'upload' : null)
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
   useEffect(() => { if (window.history.state?.northBringIn) { const rest = { ...window.history.state }; delete rest.northBringIn; window.history.replaceState(rest, '') } }, [])
   const [sorting, setSorting] = useState<string | null>(null)
   // A refund's sheet opened on "Which purchase is this a refund of?" (audit 7).
@@ -103,14 +105,14 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
 
   if (!hasCard) return <div className="page-frame page-frame--workspace spending-page">
     <PageHeader title="Spending" titleText="Spending"/>
-    <EmptyState title="Add your card first" action={<button type="button" className="primary-button" onClick={onOpenCardSettings}>Set up a card</button>}>Set up the Amex in Settings: when its bill closes and when it’s due. Then bring in its transactions here.</EmptyState>
+    <EmptyState title="Add your card first" action={<button type="button" className="primary-button" onClick={onOpenCardSettings}>Set up a card</button>}>Set up the Amex in Settings: when its bill closes and when it’s due. Then upload its transactions here.</EmptyState>
   </div>
 
   const card = tracker.cards[0]!
   const flow = sortFlow(document, today)
   const sortPanel = flow && <SortFlow document={document} setDocument={setDocument} flow={flow} today={today} compact={compact} onOpen={(id, pick) => { setSorting(id); setPicking(!!pick) }}
     onSorted={sorted} onSplit={setSplitting} onMarked={marked} onGoThrough={group => setGoing(startGoThrough(group))} onMove={() => setMoving(true)} onDone={onDone} onMessage={setMessage} initialSection={section}/>
-  const allPanel = <TransactionsTable document={document} onOpen={id => { setSorting(id); setPicking(false) }} onBringIn={() => setSheet('bring-in')} movedOf={movedOf} focusId={transactionId} onOpenMonth={onOpenMonth} today={today}/>
+  const allPanel = <TransactionsTable document={document} onOpen={id => { setSorting(id); setPicking(false) }} onBringIn={() => setSheet('upload')} movedOf={movedOf} focusId={transactionId} onOpenMonth={onOpenMonth} today={today}/>
 
   const messageLine = <p className="budget-manage-message spending-message" role="status">{message}{undoWaiting && <> <button type="button" className="text-button" onClick={() => { setDocument(current => clearWaiting(current, undoWaiting.id)); setMessage(`${undoWaiting.description} is back in To sort.`) }}>Undo</button></>}</p>
   // Moved (C4): the message and Undo in a toast. No check follows a move: the Amex pot is checked once, at Pay.
@@ -125,13 +127,20 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
     { label: 'Sorting rules', onSelect: onOpenRules },
     { label: 'Card settings', onSelect: onOpenCardSettings },
   ]}/>
-  const bringIn = <button type="button" className="primary-button spending-bring-in" aria-label={compact ? 'Bring in transactions' : undefined} title="Bring in transactions" onClick={() => setSheet('bring-in')}><FileSpreadsheet aria-hidden="true"/>{!compact && 'Bring in'}</button>
+  const upload = <button type="button" className="primary-button spending-bring-in" aria-label={compact ? 'Upload' : undefined} title="Upload" onClick={() => setSheet('upload')}><FileSpreadsheet aria-hidden="true"/>{!compact && 'Upload'}</button>
+  const onDrop = (event: ReactDragEvent<HTMLDivElement>) => {
+    const file = fileFromDrop(event.nativeEvent)
+    if (!file) return
+    event.preventDefault()
+    setUploadFile(file)
+    setSheet('upload')
+  }
   const toCheck = flow?.placed.length ?? 0
-  return <div className="page-frame page-frame--workspace spending-page">
+  return <div className="page-frame page-frame--workspace spending-page" onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault() }} onDrop={onDrop}>
     <PageFrameRegions panel={view !== 'statements' && (view === 'sort' || sortingTransaction || splittingTransaction || going) ? <p className="workspace-panel-rest-note">Select a transaction to review it here.</p> : undefined}>
     {view === 'sort' ? <>
       {/* Sort is a flow (sections plan §1.3): its header is the task's sentence, and there are no tabs. */}
-      <PageHeader title="Sort" titleText="Sort" context={flow ? sortHeadline(flow) : undefined} actions={<>{options}{bringIn}</>}/>
+      <PageHeader title="Sort" titleText="Sort" context={flow ? sortHeadline(flow) : undefined} actions={<>{options}{upload}</>}/>
       {messageLine}
       {sortPanel}
     </> : <>
@@ -139,7 +148,7 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
       <PageHeader title={card.name} titleText="Spending" actions={<>
         {options}
         {toSort.length + toCheck > 0 && <button type="button" className="secondary-button" onClick={() => onSelectView('sort')}>Sort · {toSort.length + toCheck}</button>}
-        {bringIn}
+        {upload}
       </>}/>
       {messageLine}
       {view === 'transactions' ? <>
@@ -147,7 +156,7 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
         {/* Expecting back lives with the record, out of Sort's end (sections plan §9, PR 9). */}
         <ExpectingBackList document={document} setDocument={setDocument} today={today}/>
         {allPanel}
-      </> : <StatementsPanel document={document} setDocument={setDocument} today={today} statementKey={statementKey} onOpenStatement={onOpenStatement} onOpenRecord={() => onSelectView('transactions')} onSort={() => onSelectView('sort')} onBringIn={() => setSheet('bring-in')}/>}
+      </> : <StatementsPanel document={document} setDocument={setDocument} today={today} statementKey={statementKey} onOpenStatement={onOpenStatement} onOpenRecord={() => onSelectView('transactions')} onSort={() => onSelectView('sort')} onBringIn={() => setSheet('upload')}/>}
     </>}
     {sortingTransaction && !going && <SortSheet document={document} setDocument={setDocument} transaction={sortingTransaction} pickPurchase={picking} today={today} onOpenMonth={onOpenMonth} onClose={() => setSorting(null)} onSorted={(text, tipped) => { setSorting(null); sorted(text, tipped) }} onMarked={(text, id) => { setSorting(null); marked(text, id) }} onSplit={() => { setSorting(null); setSplitting(sortingTransaction.id) }}/>}
     {/* Each row's own message shows until the go-through ends. */}
@@ -156,7 +165,7 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
       returnFocusTo={() => window.document.querySelector<HTMLElement>('.waiting-go') ?? window.document.querySelector<HTMLElement>('.spending-page [role="tab"][aria-selected="true"]')}/>}
     {splittingTransaction && <SplitEditor document={document} setDocument={setDocument} transaction={splittingTransaction} onClose={() => setSplitting(null)}
       onSaved={text => { setSplitting(null); setMessage(text) }}/>}
-    {sheet === 'bring-in' && <BringInSheet document={document} setDocument={setDocument} onClose={() => setSheet(null)} onSort={() => { setSheet(null); onSelectView('sort') }}/>}
+    {sheet === 'upload' && <UploadSheet document={document} setDocument={setDocument} file={uploadFile} onClose={() => { setSheet(null); setUploadFile(null) }} onSort={() => { setSheet(null); setUploadFile(null); onSelectView('sort') }}/>}
     {moving && setAsideCard && <MoveToPotSheet document={document} setDocument={setDocument} cardId={setAsideCard.id} onClose={() => setMoving(false)} onMoved={(text, id) => { setMoving(false); moved(text, id) }}/>}
     {tipShown && toast}
     {sheet === 'manual' && <ManualEntrySheet document={document} setDocument={setDocument} onClose={() => setSheet(null)} onAdded={description => { setSheet(null); setMessage(`Added ${description}.`) }}/>}

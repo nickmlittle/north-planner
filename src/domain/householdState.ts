@@ -266,8 +266,8 @@ export function householdState(document: BudgetDocument, today: string = localDa
     if (review) add({ ...review, ...urgentBill && review.kind === 'review' ? { due: urgentBill.dueDate } : {} })
     if (bringInTask) {
       const when = lastBroughtIn(document, flow.card.id)
-      add({ key: 'bring-in', kind: 'bring-in', owner: EITHER, title: `Bring in ${flow.card.name} transactions`, action: 'Bring in',
-        meta: when ? `Last brought in ${dayDate(when)}, ${plural(daysBetween(when, today), 'day')} ago` : 'Nothing brought in yet', target: { view: 'spending', section: 'sort', bringIn: true } })
+      add({ key: 'bring-in', kind: 'bring-in', owner: EITHER, title: `Upload ${flow.card.name} transactions`, action: 'Upload',
+        meta: when ? `Last uploaded ${dayDate(when)}, ${plural(daysBetween(when, today), 'day')} ago` : 'Nothing uploaded yet', target: { view: 'spending', section: 'sort', bringIn: true } })
     }
     for (const group of transactionsWaiting(document)) add(waitingTask(group, flow.card.name, today))
   }

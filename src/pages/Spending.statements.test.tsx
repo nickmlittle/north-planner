@@ -59,7 +59,7 @@ it('shows a statement’s checks, then its Settle up steps on the same page, wit
   expect(within(within(shares).getByRole('region', { name: 'Joint' })).getByText('One-offs, already in Joint').nextElementSibling).toHaveTextContent('£112.81')
   // Not complete yet: what it's waiting for instead of steps.
   const waiting = screen.getByRole('list', { name: 'Before you can settle up' })
-  expect(waiting).toHaveTextContent('Bring in the final export')
+  expect(waiting).toHaveTextContent('Upload the final export')
   expect(waiting).toHaveTextContent('Amex shows a payment of £40.00 on 8 Nov')
   expect(screen.queryByRole('region', { name: 'Settle-up steps' })).not.toBeInTheDocument()
   fireEvent.click(within(waiting).getByRole('button', { name: 'Settle without it' }))
@@ -149,7 +149,7 @@ describe('on desktop', () => {
     expect(screen.getByRole('dialog', { name: 'Split TRAIN TICKETS ONLINE' })).toBeInTheDocument()
   })
 
-  it('leads with the card and its bills in play, one Bring in, and no side rail', () => {
+it('leads with the card and its bills in play, one Upload, and no side rail', () => {
     desktop()
     render(<Harness initial={statementHousehold()} startView="transactions" today="2026-11-30"/>)
     expect(screen.getByRole('heading', { level: 1, name: 'Amex' })).toBeInTheDocument()
@@ -157,7 +157,7 @@ describe('on desktop', () => {
     expect(window.document.querySelector('.page-header')).not.toHaveTextContent(/statement/i)
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
     expect(window.document.querySelectorAll('.page-header .primary-button')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Bring in' })).toHaveClass('primary-button')
+    expect(screen.getByRole('button', { name: 'Upload' })).toHaveClass('primary-button')
     expect(screen.queryByRole('tab')).toBeNull()
   })
 })

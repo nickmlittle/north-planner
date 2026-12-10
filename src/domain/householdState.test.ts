@@ -266,7 +266,7 @@ describe('§3 worked examples', () => {
     expect(result.status).toMatchObject({ count: 2, urgency: { text: 'Spending may be behind', tone: 'neutral' } })
     expect(result.tasks.map(row => [row.kind, row.title, row.meta])).toEqual([
       ['pay-bill', 'Pay the November bill', expect.stringMatching(/ · due Sat 19 Dec$/)],
-      ['bring-in', 'Bring in Amex transactions', 'Last brought in Wed 9 Dec, 5 days ago'],
+      ['bring-in', 'Upload Amex transactions', 'Last uploaded Wed 9 Dec, 5 days ago'],
     ])
     expect(result.spending!.fresh).toEqual({ text: 'Up to Tue 8 Dec · may be behind', stale: true })
     for (const pot of result.spending!.pots) expect(pot).toMatchObject({ tone: 'stale', guidance: 'Looked on track on Tue 8 Dec', through: '2026-12-08', markerShare: 8 / 31 })
@@ -323,7 +323,7 @@ describe('each task (§2.3): available, due and owner', () => {
 
   it('bring-in: once the last bring-in (or the up-to-date tick) is 3 days old', () => {
     expect(task(state(quiet(), '2026-12-10'), 'bring-in')).toBeUndefined()
-    expect(task(state(quiet(), '2026-12-11'), 'bring-in')).toMatchObject({ owner: { kind: 'either' }, meta: 'Last brought in Tue 8 Dec, 3 days ago', target: { view: 'spending', section: 'sort', bringIn: true } })
+    expect(task(state(quiet(), '2026-12-11'), 'bring-in')).toMatchObject({ owner: { kind: 'either' }, title: 'Upload Amex transactions', action: 'Upload', meta: 'Last uploaded Tue 8 Dec, 3 days ago', target: { view: 'spending', section: 'sort', bringIn: true } })
     const ticked = quiet()
     ticked.card!.upToDate = { amex: '2026-12-10T09:00:00.000Z' }
     expect(task(state(ticked, '2026-12-11'), 'bring-in')).toBeUndefined()

@@ -6,7 +6,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { importAmexExport, readAmexExport } from '../domain/amexImport'
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
-import { BringInSheet } from './BringInSheet'
+import { UploadSheet } from './UploadSheet'
+import { fileFromDrop } from './uploadFiles'
 import { Home } from './Home'
 import { monthHeads } from './spendingFormat'
 import { Spending } from './Spending'
@@ -19,14 +20,31 @@ const NOW = new Date('2026-11-12T09:00:00Z')
 
 function Sheet({ initial }: { initial: BudgetDocument }) {
   const [document, setDocument] = useState(initial)
-  return <BringInSheet document={document} setDocument={setDocument} onClose={() => {}} onSort={() => {}} now={() => NOW}/>
+  return <UploadSheet document={document} setDocument={setDocument} onClose={() => {}} onSort={() => {}} now={() => NOW}/>
 }
 
-it('the Bring in result says where the rows went, which are an earlier month’s, how the month moved and the bill', async () => {
+it('is titled Upload and leads to Sort', async () => {
+  render(<Sheet initial={seed()}/> )
+  const sampleFile = new File([sample()], 'activity.xlsx')
+  fireEvent.change(screen.getByLabelText('Choose the Excel file'), { target: { files: [sampleFile] } })
+  const parsed = await readAmexExport(sample())
+  const expected = importAmexExport(seed(), seed().card!.cards[0]!.id, parsed, 'activity.xlsx', NOW).result.toSort
+  const dialog = screen.getByRole('dialog', { name: 'Upload' })
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: `Sort ${expected} ${expected === 1 ? 'transaction' : 'transactions'}` })).toBeInTheDocument())
+})
+
+it('gets an Amex file from a drop event', () => {
+  const file = new File(['file'], 'activity.xlsx')
+  const event = { dataTransfer: { files: [file] } } as unknown as DragEvent
+  expect(fileFromDrop(event)).toBe(file)
+  expect(fileFromDrop({ dataTransfer: { files: [] } } as unknown as DragEvent)).toBeNull()
+})
+
+it('the Upload result says where the rows went, which are an earlier month’s, how the month moved and the bill', async () => {
   render(<Sheet initial={seed()}/>)
   fireEvent.change(screen.getByLabelText('Choose the Excel file'), { target: { files: [new File([sample()], 'activity.xlsx')] } })
   await waitFor(() => expect(screen.getByText('activity.xlsx')).toBeInTheDocument())
-  const dialog = screen.getByRole('dialog', { name: 'Bring in transactions' })
+  const dialog = screen.getByRole('dialog', { name: 'Upload' })
   // The sample runs from 25 Oct, so some rows are October's.
   expect(within(dialog).getByText('Earlier months')).toBeInTheDocument()
   expect(within(dialog).getByText(/are October’s\. They count in their own month\./)).toBeInTheDocument()

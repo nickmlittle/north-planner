@@ -127,7 +127,7 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
   const sheet = filtering && <FilterSheet groups={filterGroups} selected={filters as unknown as Record<string, string[]>} onChange={(key, values) => setFilters({ ...filters, [key]: values })} onClear={() => setFilters(NO_FILTERS)} onClose={() => setFiltering(false)}/>
 
   const emptyTitle = !all.length && !paid.length
-    ? month ? `Nothing on ${tracker.cards[0]?.name ?? 'the card'} in ${formatMonth(month)}` : 'Nothing brought in yet'
+    ? month ? `Nothing on ${tracker.cards[0]?.name ?? 'the card'} in ${formatMonth(month)}` : 'Nothing uploaded yet'
     : query.trim() ? `No transactions match “${query.trim()}”${activeCount(filters) ? ' with these filters' : ''}` : 'No transactions match these filters'
   const empty = !shown.length && <EmptyState title={emptyTitle} action={<button type="button" className="secondary-button" onClick={!all.length && !paid.length ? onBringIn : clear}>{!all.length && !paid.length ? 'Upload' : 'Clear filters'}</button>}>{!all.length && !paid.length ? `Upload the Excel export from ${tracker.cards[0]?.name ?? 'the card'} to see every transaction here.` : undefined}</EmptyState>
   const paymentsBand = paid.length > 0 && <section aria-label={`Payments to ${tracker.cards[0]!.name}`}><details className="transactions-payments">

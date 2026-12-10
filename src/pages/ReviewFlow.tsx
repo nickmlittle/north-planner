@@ -59,7 +59,7 @@ export function SortFlow(props: Props) {
   return <div className="sort-flow">
     {flow.placed.length > 0 && <PlacedSection {...props} expanded={shown === 'placed'} onToggle={() => setOpen(shown === 'placed' ? 'to-sort' : 'placed')} onConfirmed={() => setOpen('to-sort')}/>}
     {flow.toSort.length > 0 && <ToSortSection {...props} expanded={shown === 'to-sort'} onToggle={() => setOpen(shown === 'to-sort' ? 'placed' : 'to-sort')}/>}
-    {flow.allSorted && !cardTracker(props.document).transactions.some(row => row.cardId === flow.card.id) ? <EmptyState title="Nothing to sort">Bring in the Excel export from {flow.card.name} to start.</EmptyState>
+    {flow.allSorted && !cardTracker(props.document).transactions.some(row => row.cardId === flow.card.id) ? <EmptyState title="Nothing to sort">Upload the Excel export from {flow.card.name} to start.</EmptyState>
       : flow.allSorted && <div className="sort-flow-done">
       <strong>All sorted</strong>{toMoveText(flow) && <span>{toMoveText(flow)}</span>}
       <span className="sort-flow-gap"/>

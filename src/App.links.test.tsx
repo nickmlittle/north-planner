@@ -200,14 +200,14 @@ it('Sort N transactions after a bring-in from Home lands on the Sort flow', asyn
   vi.setSystemTime(new Date(2026, 11, 9))
   window.history.replaceState(null, '', '/?view=home&month=2026-11')
   render(<App />)
-  const task = (await screen.findByText('Bring in Amex transactions')).closest('li')!
+  const task = (await screen.findByText('Upload Amex transactions')).closest('li')!
   fireEvent.click(within(task).getByRole('button'))
-  const dialog = await screen.findByRole('dialog', { name: 'Bring in transactions' })
+  const dialog = await screen.findByRole('dialog', { name: 'Upload' })
   const file = new File([readFileSync(resolve(process.cwd(), 'docs/fixtures/amex-export-sample.xlsx'))], 'activity.xlsx')
   fireEvent.change(within(dialog).getByLabelText('Choose the Excel file'), { target: { files: [file] } })
   fireEvent.click(await within(dialog).findByRole('button', { name: /^Sort \d+ transactions?$/ }, { timeout: 5000 }))
   await waitFor(() => expect(window.location.search).toContain('flow=sort'))
-  expect(screen.queryByRole('dialog', { name: 'Bring in transactions' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Upload' })).not.toBeInTheDocument()
 })
 
 it('takes the current screen’s tab back to its top level, and opens Home on today’s month', async () => {
