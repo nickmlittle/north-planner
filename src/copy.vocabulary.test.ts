@@ -20,7 +20,10 @@ function prose(source: string): string[] {
     .map(text => text.replace(/\$\{[^}]*\}/g, '${x}').replace(/[\w]+(?:-[\w]+)+/g, '').trim()).filter(Boolean)
 }
 
-const retired: Array<[RegExp, string]> = [
+/** Pay's cover still draws on the card's buffer until it is replaced: its setting and the lines that name it keep the word. */
+const BUFFER_UNTIL_STEP_7 = ['./pages/CardSettings.tsx', './pages/ExpectingBack.tsx', './pages/cardLabels.ts']
+
+const retired: Array<[RegExp, string, string[]?]> = [
   [/funding total/i, 'Funding (or Total in a table footer)'],
   [/budget balance/i, '"£X over" / "£X unassigned" / "Balanced"'],
   [/planned budget/i, 'Planned'],
@@ -63,6 +66,12 @@ const retired: Array<[RegExp, string]> = [
   [/^Both$|· Both\b/, '“Either of you”'],
   [/\bto fund\b(?! this item)/i, 'nothing: Home’s row says when pay lands'],
   [/what['’]s changed|changed since you checked|’s plan checked|check \$\{[^}]+\}’s plan/i, '“3 changes since December” and “Make January fit”'],
+  // The MVP removals: no Try it, no Search North, no buffer, no Close <Month>, and pots are grouped, not kinds.
+  [/\btry it\b/i, 'nothing: Plan answers what fits, and Spending shows what’s left'],
+  [/search north/i, 'nothing: the nav and each screen’s own filters'],
+  [/\bbuffer\b/i, '“£15.60 over”, with no guidance line', BUFFER_UNTIL_STEP_7],
+  [/\bclose \$\{/i, 'nothing: a month ends by itself'],
+  [/funded only|carries over/i, '“Tracked” / “Bills and savings”'],
 ]
 
 describe('on-screen vocabulary', () => {
@@ -73,8 +82,8 @@ describe('on-screen vocabulary', () => {
     expect(texts.some(({ text }) => text.includes('Bring in transactions'))).toBe(true)
   })
 
-  it.each(retired)('does not use %s', (pattern, instead) => {
-    const hits = texts.filter(({ text }) => pattern.test(text)).map(({ file, text }) => `${file}: “${text}” → use ${instead}`)
+  it.each(retired)('does not use %s', (pattern, instead, allowed = []) => {
+    const hits = texts.filter(({ file, text }) => !allowed.includes(file) && pattern.test(text)).map(({ file, text }) => `${file}: “${text}” → use ${instead}`)
     expect(hits).toEqual([])
   })
 

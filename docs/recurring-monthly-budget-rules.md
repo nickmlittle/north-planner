@@ -40,24 +40,17 @@ Removing a budget date affects the same range as editing it. Explain what replac
 - **The plan starts** in the first month with a saved plan that has items (`planStartMonth` in `monthlyBudget.ts`). With an imported baseline every month is planned, so there's no start. A month before it is **before the plan** (`beforePlan`): its pots show what was spent, "£84.20 spent · before the plan", never "£84.20 over" against £0.00.
 - **Spare** on a carry-over pot (Bills) is its balance less the spend waiting to move and **the bills due before the next payday's money lands**, not before the month's end. After a payday that includes the next month's early bills. Rules: [card-tracker-rules](card-tracker-rules.md#bill-and-pot-sums).
 
-### Pot pages
+### Pots on screen
 
-A pot's page reads `householdState` and has the same order for every kind; a part a kind doesn't have is left out.
+A pot has no page of its own (only the Amex pot does). Home and Spending's page read `householdState`, and tapping a pot opens Spending › Transactions filtered to it.
 
-| | Tracked (Groceries) | Carries over (Bills) | Save-up (Holidays) | Funded only |
-| --- | --- | --- | --- | --- |
-| Answer | Home's line: "£148.20 left", its guidance ("Ahead of pace · about £65 a week keeps it on plan") and "£301.80 of £450.00 spent" | "£348.40 spare after £414.00 due before payday" | "£1,180.00 · +£400.00 in December" | "£280.00 in · £64.00 on the Amex" |
-| Try | Can we afford… ("£68.20 left · about £30 a week") | — | — | — |
-| Its money | "£170.70 in Monzo · £22.50 of it the Amex's, to move" ("should be in Monzo" before a check) | "£762.40 in Monzo · 4 of 8 bills paid" | the balance | the balance, once checked |
-| The gap | Named: "£12.30 is November's money left · stays when November closes", "£50.00 carried over from earlier months". Only a gap North can't name says "£8.00 not explained · Check ›" | — | — | — |
-| Rows | Where it went and the month's rows | the month's bills (paid / due) and yearly set-asides | ins and outs | its Amex rows ("On the Amex") |
-| Months | the last 6 months as bars, "before the plan" for a month before it | paid each month | the balance at each month's end, worked back from the last check | — |
-| Checked | "Matched Monzo · Tue 1 Dec · Check ›" ("Checked … · explained" with a reason; "Not checked · Ada's to check" for a person's pot) | same | same | same |
-| Rules | "2 rules sort here · Settings ›", with Make rule for a merchant sorted here twice | — | — | — |
+| | Tracked (Groceries, a person's Spending) | Bills and savings (Bills, Holidays) |
+| --- | --- | --- |
+| Answer | Home's line: "£148.20 left", its guidance ("Ahead of pace · about £65 a week keeps it on plan") and "£301.80 of £450.00 spent"; over, just "£12.83 over" | a bills pot: "£348.40 spare after £414.00 due before payday"; a savings pot: "£1,180.00 · +£400.00 in December" |
+| Checked | Check pots: "Matched Monzo · Tue 1 Dec" ("Checked … · explained" with a reason) | same |
 
-- **One forward figure:** "about £X a week", only for a Tracked pot with spending this month or last. A pot with neither says "nothing spent yet". There's no "about £X a day", no "This week" and no run-out sentence; the pace chart still draws the run-out.
-- **A bill pot has no Planned / Spent / Left block**, and no pot has "Last 3 months": Months replaces it, and Trends holds the longer history.
-- **Can we afford…** answers "£68.20 left · about £30 a week" (or over, with the buffer). A typical shop sits in the sheet, with Use it.
+- **One forward figure:** "about £X a week", only for a Tracked pot with spending this month or last. A pot with neither says "nothing spent yet". There's no "about £X a day", no "This week" and no run-out sentence.
+- **A month ends by itself**: a Tracked pot's Left for an ended month, over or under, stays in the pot as Carried over (see [card-tracker-rules](card-tracker-rules.md#when-a-month-ends)).
 
 ### A change that ends
 

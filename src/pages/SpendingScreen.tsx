@@ -50,7 +50,7 @@ const longDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateStr
  * its ledger), and the Amex pot's page. The Payday flow is its own page (`PaydayFlow`).
  */
 export function SpendingScreen({ document, setDocument, month, onMonthChange, onOpenPlan, onOpenPotSettings, onOpenTransactions, onOpenStatement, onOpenTarget, onOpenPaidBills, potId = null, onOpenPot, onSort, today = localDate() }: Props) {
-  // Check pots is its own flow (sections plan PR 11): the Spending menu, the payday's done card and a pot's Check › open it.
+  // Check pots is its own flow (sections plan PR 11): the Spending menu, and the payday's done card open it.
   const checkPots = (pot?: string) => onOpenTarget?.({ flow: 'check', ...pot ? { pot } : {} })
   const [bringingIn, setBringingIn] = useState(false)
   const mobile = useMobilePresentation()

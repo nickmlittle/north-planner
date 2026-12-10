@@ -23,7 +23,6 @@ export function pickerPace(document: BudgetDocument, month: string, today: strin
     const key = destinationKey(destination)
     const row = rows.get(key)
     const kind = potKind(document, destination.potId)
-    if (kind === 'funded-only') return { text: 'Funded only' }
     if (kind === 'saving') return { text: 'Saving' }
     if (potSettings(document, destination.potId).carriesOver) return { text: optionPaceText(row, potBalance(document, destination.potId, today).freePence) }
     if (row) return { text: optionPaceText(row), ...row.status === 'over' ? { tone: 'critical' } : row.status === 'ahead' ? { tone: 'warning' } : {} }

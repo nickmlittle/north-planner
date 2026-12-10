@@ -22,7 +22,6 @@ type Props = {
   onMarked: (message: string, id: string) => void
   /** The full sort sheet, for anything the table can't do (a refund of a split). */
   onOpen: (id: string) => void
-  /** The footer's right side: "Sorted by rules · 15 · Check". */
   /** A heading before the row that starts a month, when the rows span more than one (`monthHeads`). */
   heads?: ReadonlyMap<string, { month: string; name: string; earlier: boolean }>
   now?: () => Date
