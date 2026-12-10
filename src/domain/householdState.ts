@@ -93,6 +93,8 @@ export type SpendingPot = {
   weeklyPence?: number
   /** The overlap: last month's Left still in the pot. */
   carriedFromPence?: number
+  /** A checked balance's recorded shortfall, when it was explained as money spent outside the Amex. */
+  outsidePence?: number
   /** "to Tue 8 Dec", when stale. */
   through?: string
 }
@@ -100,6 +102,7 @@ export type HouseholdSpending = {
   month: string
   fresh: { text: string; stale: boolean }
   pots: SpendingPot[]
+  loop?: CardLoop
 }
 
 export type RowState = 'ok' | 'warn' | 'wait'
@@ -348,7 +351,7 @@ export function householdState(document: BudgetDocument, today: string = localDa
   }
 
   // ——— Spending (§1.4) ———
-  const spending = !firstRun && card ? spendingFor(document, month, today, turnedEarly, bringInTask, flow!, shortName) : undefined
+  const spending = !firstRun && card ? spendingFor(document, month, today, turnedEarly, bringInTask, flow!, shortName, cardLoop(document, today)) : undefined
 
   // ——— Rank (§2.3) ———
   const inStatus = (task: HouseholdTask) => (!task.availableFrom || task.availableFrom <= today) && (!task.due || daysBetween(today, task.due) <= TASK_DUE_DAYS)
@@ -568,16 +571,12 @@ const capitalFirst = (text: string) => text ? `${text[0]!.toUpperCase()}${text.s
 
 // ——— Spending (§1.4) ———
 
-function spendingFor(document: BudgetDocument, month: string, today: string, turnedEarly: boolean, stale: boolean, flow: ReviewFlow, shortName: (destination: BudgetDestination) => string): HouseholdSpending | undefined {
+function spendingFor(document: BudgetDocument, month: string, today: string, turnedEarly: boolean, stale: boolean, flow: ReviewFlow, shortName: (destination: BudgetDestination) => string, loop?: CardLoop): HouseholdSpending | undefined {
   const figures = monthSpending(document, month, today)
   const tracked = figures.rows.filter(row => row.destination.kind === 'pot' && potGroup(document, row.destination.potId) === 'tracked' && (turnedEarly ? row.plannedPence > 0 : ['over', 'ahead', 'on-track', 'left'].includes(row.status)))
   if (!tracked.length) return undefined
   const through = flow.bringIn.through
-  const when = lastBroughtIn(document, flow.card.id)
-  const lastWord = when ? when === today ? 'today' : when === addDays(today, -1) ? 'yesterday' : dayDate(when) : undefined
-  const fresh = stale
-    ? { text: through ? `Only up to ${dayDate(through)} · may be behind` : `${flow.card.name} not brought in yet`, stale: true }
-    : { text: [lastWord ? `${flow.card.name} brought in ${lastWord}` : `${flow.card.name} not brought in yet`, through ? `up to date to ${dayDate(through)}` : ''].filter(Boolean).join(' · '), stale: false }
+  const fresh = { text: through ? `Up to ${dayDate(through)}${stale ? ' · may be behind' : ''}` : 'Nothing uploaded yet', stale }
   const days = daysInMonth(month)
   const previous = monthSpending(document, shiftMonth(month, -1), today)
   let past: ReturnType<typeof monthSpending> | undefined
@@ -585,20 +584,28 @@ function spendingFor(document: BudgetDocument, month: string, today: string, tur
   const pots: SpendingPot[] = tracked.map(row => {
     const potId = (row.destination as { potId: string }).potId
     const name = shortName(row.destination)
+    const checked = cardTracker(document).pots[potId]?.checkedBalance
+    const checkedMonth = checked && monthOf(localDate(new Date(checked.at)))
+    const checkedDay = checked && localDate(new Date(checked.at))
+    const checkedLine = checkedDay && checkedMonth ? potLines(document, checkedMonth, checkedDay).find(line => line.potId === potId) : undefined
+    const outsideGap = checkedLine?.monzo?.parts.notExplained
+    const outsidePence = checked?.reason === 'spent-outside' && outsideGap !== undefined
+      ? Math.max(0, -outsideGap)
+      : undefined
     if (turnedEarly) {
       const carried = previous.rows.find(item => item.key === row.key)?.leftPence ?? 0
       const from = monthName(shiftMonth(month, -1))
       return { potId, name, figure: { pence: row.plannedPence, kind: 'overlap', }, spentPence: 0, plannedPence: row.plannedPence, markerShare: 0, tone: 'on-track',
         guidance: [`for ${monthName(month)}, from ${dayDate(firstDayOf(month))}`, carried > 0 ? `+ ${pounds(carried)} left from ${from}` : carried < 0 ? `${from} ${pounds(-carried)} over` : ''].filter(Boolean).join(' · '),
-        ...carried > 0 ? { carriedFromPence: carried } : {} }
+        ...carried > 0 ? { carriedFromPence: carried } : {}, ...outsidePence ? { outsidePence } : {} }
     }
     // Stale: say how it looked on the day it was last known to be right, by that day's pace.
     const then = stale && through && monthOf(through) === month ? pastFigures(through)?.rows.find(item => item.key === row.key) : undefined
     // K6, C9: the weekly figure only for a pot with spending this month or last.
     const spent = row.spentPence !== 0 || (previous.rows.find(item => item.key === row.key)?.spentPence ?? 0) !== 0
-    return spendingPot(row, potId, name, month, today, days, stale, through, then?.status, spent)
+    return { ...spendingPot(row, potId, name, month, today, days, stale, through, then?.status, spent), ...outsidePence ? { outsidePence } : {} }
   })
-  return { month, fresh, pots }
+  return { month, fresh, pots, ...loop ? { loop } : {} }
 }
 
 function spendingPot(row: DestinationSpending, potId: string, name: string, month: string, today: string, days: number, stale: boolean, through: string | undefined, statusThen?: DestinationSpending['status'], spent = true): SpendingPot {

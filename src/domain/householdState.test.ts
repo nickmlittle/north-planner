@@ -120,11 +120,30 @@ describe('now (§2.2)', () => {
 })
 
 describe('§3 worked examples', () => {
+  it('Spending carries the shared card loop and every tracked pot for both people', () => {
+    const result = state(base(), '2026-12-09')
+    expect(result.spending?.loop).toEqual(result.loop)
+    expect(result.spending?.loop).toEqual({ toSort: 4, toMovePence: 14059 })
+    expect(result.spending?.pots.map(pot => pot.potId)).toEqual(expect.arrayContaining(['ada-spend', 'ben-spend']))
+  })
+
+  it('freshness says Up to the newest card date and turns behind after three days', () => {
+    expect(state(quiet(), '2026-12-08').spending?.fresh).toEqual({ text: 'Up to Mon 7 Dec', stale: false })
+    expect(state(quiet(), '2026-12-11').spending?.fresh).toEqual({ text: 'Up to Mon 7 Dec · may be behind', stale: true })
+  })
+
+  it('keeps the checked spent-outside shortfall on its tracked pot', () => {
+    const doc = quiet()
+    const expected = state(doc, '2026-12-08').spending!.pots.find(row => row.potId === 'groceries')!.figure.pence
+    const checked = checkPotBalance(doc, 'groceries', expected - 1200, at('2026-12-08T09:00:00.000Z'), { reason: 'spent-outside' })
+    expect(state(checked, '2026-12-08').spending?.pots.find(row => row.potId === 'groceries')?.outsidePence).toBe(1200)
+  })
+
   it('1 · Tue 8 Dec, a quiet day: up to date, Next is paying the November bill', () => {
     const result = state(quiet(), '2026-12-08', 'ada')
     expect(result.status).toEqual({ upToDate: true, count: 0, next: 'Next: pay the November bill by Sat 19 Dec' })
     expect(homeBadge(result, 'ada', '2026-12-08')).toBe(0)
-    expect(result.spending?.fresh).toEqual({ text: 'Amex brought in today · up to date to Mon 7 Dec', stale: false })
+    expect(result.spending?.fresh).toEqual({ text: 'Up to Mon 7 Dec', stale: false })
     expect(result.spending?.pots.map(pot => [pot.name, pot.tone, pot.guidance.split(' · ')[0]])).toEqual([['Groceries', 'on-track', 'On track'], ['Holidays', 'on-track', 'Nothing spent yet'], ['Spending', 'on-track', 'On track'], ['Spending', 'on-track', 'On track']])
     // K6, C9: Holidays has no spending this month or last, so it has no weekly figure.
     expect(result.spending?.pots.find(pot => pot.name === 'Holidays')?.weeklyPence).toBeUndefined()
@@ -249,7 +268,7 @@ describe('§3 worked examples', () => {
       ['pay-bill', 'Pay the November bill', expect.stringMatching(/ · due Sat 19 Dec$/)],
       ['bring-in', 'Bring in Amex transactions', 'Last brought in Wed 9 Dec, 5 days ago'],
     ])
-    expect(result.spending!.fresh).toEqual({ text: 'Only up to Tue 8 Dec · may be behind', stale: true })
+    expect(result.spending!.fresh).toEqual({ text: 'Up to Tue 8 Dec · may be behind', stale: true })
     for (const pot of result.spending!.pots) expect(pot).toMatchObject({ tone: 'stale', guidance: 'Looked on track on Tue 8 Dec', through: '2026-12-08', markerShare: 8 / 31 })
   })
 

@@ -114,13 +114,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
     navigateTo({ view: 'spending', section: 'transactions', statement: null, transaction: transactionId ?? null }, destinationKey ? { historyState: transactionFilterState([destinationKey]) } : {})
   // The Amex pot is the one pot with a page of its own; tapping any other pot shows its transactions.
   const amexPots = new Set(cardTracker(document).cards.flatMap(card => card.setAside ? [card.setAside.potId] : []))
-  const openPot = (pot: string | null, month = navigation.month) => pot && !amexPots.has(pot) ? openTransactions({ destinationKey: `pot:${pot}` })
-    : navigateTo({ view: 'spending', section: null, month, pot })
-  // A link to another pot's page (Home's pots, an older link) lands on that pot's transactions in its place.
-  const potLink = view === 'spending' && !navigation.section && navigation.pot && !amexPots.has(navigation.pot) ? navigation.pot : null
-  useEffect(() => {
-    if (potLink) navigateTo({ section: 'transactions', pot: null }, { replace: true, historyState: { ...window.history.state, ...transactionFilterState([`pot:${potLink}`]) } })
-  }, [potLink])
+  const openPot = (pot: string | null, month = navigation.month) => navigateTo({ view: 'spending', section: null, month, pot })
   const openSort = () => navigateTo({ view: 'flow', flow: 'sort' })
   const openStatement = (statement: string | null) => navigateTo({ view: 'spending', section: 'statements', statement, pot: null })
   const openSpendingTab = (tab: SpendingTab) => tab === 'sort' ? openSort() : navigateTo({ view: 'spending', section: tab, statement: null, transaction: null })
@@ -134,7 +128,8 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   // Opened from a Home task or row: "← Home" above the page (audit 9).
   const fromHome = view !== 'home' && setupComplete && !!window.history.state?.northFromHome
   // Spending's own page, or the Amex pot's page.
-  const spendingPage = view === 'spending' && !navigation.section && !potLink
+  // Tracked pots are filters on Spending; the Amex set-aside pot keeps its existing page.
+  const spendingPage = view === 'spending' && !navigation.section && (!navigation.pot || !amexPots.has(navigation.pot))
   const flow = view === 'flow' ? navigation.flow : null
   const ownHeading = view === 'home' || view === 'settings' || flow === 'check' || flow === 'payday' || spendingPage && !navigation.pot
   const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' ? 'home' : 'spending') : view
@@ -162,7 +157,6 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
       ? <Suspense fallback={loading()}><Home document={document} setDocument={setDocument} month={navigation.month} onOpen={openFromHome}/></Suspense>
       : view === 'plan' ? planPage
       : spendingPage ? spendingScreen
-      : potLink ? null
       : flow === 'payday' ? <Suspense fallback={loading()}><PaydayFlow document={document} setDocument={setDocument} month={navigation.month} person={navigation.person} today={today} onMonthChange={month => navigateTo({ month })}
         onOpenTarget={openTarget} onSeeItems={seeTransferItems} onEditIncome={() => navigateTo({ view: 'plan', month: navigation.month, planDestination: null }, { historyState: { northEditIncome: true } })} affectedTransfers={affectedTransfers} stepsReturn={stepsReturnFromState()}/></Suspense>
       : flow === 'check' ? <Suspense fallback={loading()}><CheckPots document={document} setDocument={setDocument} person={navigation.person} potId={typeof window.history.state?.northCheckPot === 'string' ? window.history.state.northCheckPot : null}/></Suspense>

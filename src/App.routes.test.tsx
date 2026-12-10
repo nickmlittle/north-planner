@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import App from './App'
 import { budgetStorageKey } from './state/useBudgetDocument'
 import { newBudgetDocument } from './domain/budgetDocument'
-import { completeSetup, expectNoBudgetNavigation, paydayHeading, planHeading, preloadScreens, spendingHeading } from './App.testkit'
+import { completeSetup, expectNoBudgetNavigation, paydayHeading, planHeading, preloadScreens, spendingHeading, withCard } from './App.testkit'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
@@ -73,6 +73,15 @@ it('opens Settings from the mobile account button without an intermediate sheet'
   fireEvent.click(trigger)
   expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   expect(screen.queryByRole('dialog', { name: 'Account and settings' })).not.toBeInTheDocument()
+})
+
+it('opens a tracked-pot link on Spending with the pot filter in the URL', async () => {
+  const saved = withCard()
+  localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
+  window.history.replaceState(null, '', '/?view=spending&pot=groceries')
+  render(<App />)
+  expect(await spendingHeading()).toBeVisible()
+  await waitFor(() => expect(window.location.search).toBe('?view=spending&pot=groceries'))
 })
 
 it('maps removed page URLs to the retained screens', async () => {

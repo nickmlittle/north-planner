@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from 'react'
+import type { ReactNode, Ref, RefObject } from 'react'
 import { PANEL_SLOT_ID } from './ui/Sheet'
 
 /**
@@ -8,7 +8,7 @@ import { PANEL_SLOT_ID } from './ui/Sheet'
 export type PageShape = 'reading' | 'workspace'
 
 /** Shared page shell. Its named regions stay direct children so existing page layouts remain intact. */
-export function PageFrame({ title, eyebrow, headerActions, summary, pageControls, headingRef, headingClass = 'route-heading', hideHeading = false, className = '', contentWidth = 'wide', shape = 'reading', panel, beforeHeading, afterHeading, afterSummary, regions, children }: {
+export function PageFrame({ title, eyebrow, headerActions, summary, pageControls, headingRef, frameRef, headingClass = 'route-heading', hideHeading = false, className = '', contentWidth = 'wide', shape = 'reading', panel, beforeHeading, afterHeading, afterSummary, regions, children }: {
   title: ReactNode
   eyebrow?: ReactNode
   headerActions?: ReactNode
@@ -16,6 +16,8 @@ export function PageFrame({ title, eyebrow, headerActions, summary, pageControls
   /** Persistent page-level controls, placed with the heading and summary outside the scrolling body. */
   pageControls?: ReactNode
   headingRef?: RefObject<HTMLHeadingElement | null>
+  /** The page's scroll container, when it needs to reset or restore its own position. */
+  frameRef?: Ref<HTMLDivElement>
   headingClass?: string
   /** The page supplies its own shared PageHeader after the shell heading. */
   hideHeading?: boolean
@@ -31,7 +33,7 @@ export function PageFrame({ title, eyebrow, headerActions, summary, pageControls
   regions?: ReactNode
   children?: ReactNode
 }) {
-  return <div className={`page-frame page-frame--${shape} ${className}`.trim()}>
+  return <div ref={frameRef} className={`page-frame page-frame--${shape} ${className}`.trim()}>
     {beforeHeading}
     {!hideHeading && <div className={`page-frame-heading ${headingClass}`}><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1 ref={headingRef} tabIndex={-1}>{title}</h1></div>{headerActions}</div>}
     {afterHeading}
