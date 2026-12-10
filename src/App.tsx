@@ -149,7 +149,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
     onOpenSettings={section => navigateTo({ view: 'settings', section, month: navigation.month })}/></Suspense>
   const spendingScreen = <Suspense fallback={loading()}><SpendingScreen document={document} setDocument={setDocument} month={navigation.month} onMonthChange={month => navigateTo({ month, pot: null })} onOpenPlan={() => navigateTo({ view: 'plan', month: navigation.month })} onOpenPotSettings={() => navigateTo({ view: 'settings', section: 'accounts', month: navigation.month })}
     potId={spendingPage ? navigation.pot : null} onOpenPot={(pot, month) => openPot(pot, month)} onOpenTarget={openTarget} onOpenPaidBills={() => openSpendingTab('statements')} onSort={openSort} onOpenTransactions={openTransactions} onOpenStatement={openStatement}/></Suspense>
-  return <AppLayout navigation={{ currentView: current, ownHeading, warning: error, saveStatus: status, email, onSignOut, onSelectView: selectView, setupComplete, counts, loop, hideLoop, homeTitle: formatMonth(navigation.month) }}>
+  return <AppLayout navigation={{ currentView: current, ownHeading, warning: error, saveStatus: status, email, people: document.household.adults, onSignOut, onSelectView: selectView, setupComplete, counts, loop, hideLoop, homeTitle: formatMonth(navigation.month) }}>
     {saveNotice}
     {fromHome && <HomeBack onBack={() => window.history.length > 1 ? window.history.back() : navigateTo({ view: 'home' })}/>}
     {UiGallery && new URLSearchParams(search).get('view') === 'ui-gallery'

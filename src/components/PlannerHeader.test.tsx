@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { PlannerHeader } from './PlannerHeader'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); localStorage.clear() })
 
 it('keeps save failures visible and exposes account actions in the utility sheet', () => {
   const signOut = vi.fn()
@@ -31,7 +31,7 @@ it.each([
 ])('shows a status only when it isn’t Saved: %s', (saveStatus, label, mark) => {
   render(<PlannerHeader currentView="plan" setupComplete saveStatus={saveStatus} onSelectView={() => {}} />)
   expect(screen.getByRole('button', { name: 'Account and settings' })).toHaveTextContent(mark)
-  expect(document.querySelector('.sidebar-status')).toHaveAttribute('aria-label', label)
+  expect(document.querySelector('.sidebar-account-status')).toHaveAttribute('title', label)
 })
 
 it('shows no status mark when saved, but the sheet still says Saved', () => {
@@ -43,19 +43,22 @@ it('shows no status mark when saved, but the sheet still says Saved', () => {
   expect(within(screen.getByRole('dialog', { name: 'Account and settings' })).getByText('Saved')).toBeInTheDocument()
 })
 
-it('offers Home, Spending and Plan in the sidebar and on the phone, with Settings at the sidebar foot (sections plan C1)', () => {
+it('lists Home, Spending and Plan before an account button that opens Settings', () => {
   const selectView = vi.fn()
-  render(<PlannerHeader currentView="spending" setupComplete counts={{ spending: 4 }} onSelectView={selectView} />)
+  localStorage.setItem('north.transferPerson', 'ada')
+  render(<PlannerHeader currentView="spending" setupComplete counts={{ spending: 4 }} loop={{ toSort: 4, toMovePence: 14059, onOpen: vi.fn() }} email="ada@example.com" people={[{ id: 'ada', name: 'Ada' }]} onSelectView={selectView} />)
   const sidebar = within(screen.getByRole('navigation', { name: 'Main navigation' }))
   const phone = within(screen.getByRole('navigation', { name: 'Mobile navigation' }))
-  expect(sidebar.getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual(['Home', 'Spending, 4 to sort', 'Plan', 'Settings'])
+  const sidebarButtons = sidebar.getAllByRole('button').filter(button => !button.classList.contains('sidebar-loop'))
+  expect(sidebarButtons.map(button => button.getAttribute('aria-label'))).toEqual(['Home', 'Spending, 4 to sort · £140.59 to move', 'Plan', 'Ada'])
   expect(phone.getAllByRole('button').map(button => button.textContent)).toEqual(['Home', 'Spending', 'Plan'])
   expect(phone.getByRole('button', { name: 'Spending, 4 to sort' })).toBeInTheDocument()
-  expect(sidebar.getByRole('button', { name: 'Spending, 4 to sort' })).toHaveAttribute('aria-current', 'page')
+  expect(sidebar.getByRole('button', { name: 'Spending, 4 to sort · £140.59 to move' })).toHaveAttribute('aria-current', 'page')
+  expect(sidebar.getByRole('button', { name: 'Spending, 4 to sort · £140.59 to move' }).querySelector('.sidebar-count')).toBeNull()
   expect(sidebar.getByRole('button', { name: 'Plan' })).not.toHaveAttribute('aria-current')
   fireEvent.click(sidebar.getByRole('button', { name: 'Plan' }))
   expect(selectView).toHaveBeenCalledWith('plan')
-  fireEvent.click(sidebar.getByRole('button', { name: 'Settings' }))
+  fireEvent.click(sidebar.getByRole('button', { name: 'Ada' }))
   expect(selectView).toHaveBeenCalledWith('settings')
   fireEvent.click(phone.getByRole('button', { name: /^Spending/ }))
   expect(selectView).toHaveBeenCalledWith('spending')
@@ -69,12 +72,13 @@ it('offers only Settings until setup is done', () => {
 
 it.each(['home', 'plan', 'spending', 'settings'] as const)('keeps the account button top right on %s, opening Settings, save status and Sign out', view => {
   const selectView = vi.fn(), signOut = vi.fn()
-  render(<PlannerHeader currentView={view} setupComplete saveStatus="Saved" email="ada@example.com" onSignOut={signOut} onSelectView={selectView} />)
+  render(<PlannerHeader currentView={view} setupComplete saveStatus="Saved" email="ada@example.com" people={[{ id: 'ada', name: 'Ada' }]} onSignOut={signOut} onSelectView={selectView} />)
   const bar = document.querySelector('.mobile-header-bar')!
   expect(bar.lastElementChild).toHaveAccessibleName('Account and settings')
   fireEvent.click(within(bar as HTMLElement).getByRole('button', { name: 'Account and settings' }))
   const sheet = within(screen.getByRole('dialog', { name: 'Account and settings' }))
   expect(sheet.getByText('Saved')).toBeInTheDocument()
+  expect(sheet.getByText("This phone is Ada's")).toBeInTheDocument()
   expect(sheet.getByText('ada@example.com')).toBeInTheDocument()
   fireEvent.click(sheet.getByRole('button', { name: 'Settings' }))
   expect(selectView).toHaveBeenCalledWith('settings')

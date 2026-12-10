@@ -18,7 +18,7 @@ it('keeps the sidebar controls and routes between Settings, Spending and Plan', 
   expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toHaveAttribute('aria-expanded', 'true')
   expect(within(screen.getByRole('complementary', { name: 'Application navigation' })).getAllByText('north.')).toHaveLength(1)
   const nav = screen.getByRole('navigation', { name: 'Main navigation' })
-  fireEvent.click(within(nav).getByRole('button', { name: 'Settings' }))
+  fireEvent.click(within(nav).getByRole('button', { name: 'Alex' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   // jsdom gets the phone presentation: Settings is a list of its sections.
   expect(within(screen.getByRole('list', { name: 'Settings sections' })).getByRole('button', { name: /^Household/ })).toBeVisible()
@@ -260,7 +260,7 @@ it('follows old Household, Rules and This month links to Settings and Spending t
   fireEvent(window, new PopStateEvent('popstate'))
   expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await waitFor(() => expect(window.location.search).toBe('?view=settings&section=household'))
-  expect(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+  expect(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-current', 'page')
   window.history.replaceState(null, '', '/?view=spending&spendingView=rules')
   fireEvent(window, new PopStateEvent('popstate'))
   await waitFor(() => expect(window.location.search).toBe('?view=settings&section=rules'))
