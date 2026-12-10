@@ -5,13 +5,11 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
 import type { SpendingTab as SpendingSection } from './Spending'
-import { FreshnessLine } from './Freshness'
-import { freshness } from './spendingFormat'
 import { SpendingScreen } from './SpendingScreen'
 import type { SortSection } from '../domain/reviewFlow'
 import { Spending } from './Spending'
 
-/** Spending ↔ Month link, PR 1: links both ways (F1) and the freshness line (F2). */
+/** Links between Spending's page and the transactions (F1), and Home's freshness line on Spending's page. */
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/') })
 
@@ -48,48 +46,7 @@ function SpendingHarness({ initial = household(), view = 'transactions', onOpenM
   return <Spending sortSection={step} document={document} setDocument={setDocument} view={section} onSelectView={setSection} onOpenCardSettings={() => {}} onOpenMonth={onOpenMonth} transactionId={transactionId} today={TODAY}/>
 }
 
-describe('the freshness line (F2)', () => {
-  it('says how far the card is sorted and what is waiting, leaving payments out', () => {
-    expect(freshness(household())).toEqual({ lead: 'Amex sorted to Fri 13 Nov', toSort: 1, waiting: 0, broughtIn: true })
-    const sorted = household()
-    sorted.card!.transactions = sorted.card!.transactions.filter(row => row.id !== 'waiting')
-    expect(freshness(sorted)).toEqual({ lead: 'Amex sorted to Fri 13 Nov', toSort: 0, waiting: 0, broughtIn: true })
-    const parked = household()
-    parked.card!.transactions = parked.card!.transactions.map(row => row.id === 'waiting' ? { ...row, waiting: { on: { kind: 'discuss' }, at: 'x' } } : row)
-    expect(freshness(parked)).toEqual({ lead: 'Amex sorted to Fri 13 Nov', toSort: 0, waiting: 1, broughtIn: true })
-    const empty = household()
-    empty.card!.transactions = []
-    expect(freshness(empty)).toEqual({ lead: 'Amex not brought in yet', toSort: 0, waiting: 0, broughtIn: false })
-    const noCard = household()
-    delete noCard.card
-    expect(freshness(noCard)).toBeNull()
-  })
-
-  it('links what is waiting to To sort, and says all sorted otherwise', () => {
-    const onSort = vi.fn()
-    const { container, rerender } = render(<FreshnessLine document={household()} onSort={onSort}/>)
-    expect(container).toHaveTextContent('Amex sorted to Fri 13 Nov · 1 to sort')
-    fireEvent.click(screen.getByRole('button', { name: '1 to sort' }))
-    expect(onSort).toHaveBeenCalled()
-    const sorted = household()
-    sorted.card!.transactions = sorted.card!.transactions.filter(row => row.id !== 'waiting')
-    // Waiting rows join it (W12), and keep it from reading all sorted.
-    const parked = household()
-    parked.card!.transactions.push(tx('lewis', '2026-11-10', 'JOHN LEWIS', 3800, { waiting: { on: { kind: 'discuss' }, at: '2026-11-12T09:00:00Z' } }))
-    rerender(<FreshnessLine document={parked} onSort={onSort}/>)
-    expect(container).toHaveTextContent('Amex sorted to Fri 13 Nov · 1 to sort · 1 waiting')
-    fireEvent.click(screen.getByRole('button', { name: '1 to sort · 1 waiting' }))
-    parked.card!.transactions = parked.card!.transactions.filter(row => row.id !== 'waiting')
-    rerender(<FreshnessLine document={parked} onSort={onSort}/>)
-    expect(container).toHaveTextContent('Amex sorted to Fri 13 Nov · 1 waiting')
-    rerender(<FreshnessLine document={sorted} onSort={onSort}/>)
-    expect(container).toHaveTextContent('Amex sorted to Fri 13 Nov · all sorted')
-    const empty = household()
-    empty.card!.transactions = []
-    rerender(<FreshnessLine document={empty} onSort={onSort}/>)
-    expect(container.textContent).toBe('Amex not brought in yet')
-  })
-
+describe('Home’s freshness line on Spending’s page (K7)', () => {
   it('leads Spending’s page as Home’s freshness line (K7), and not on an earlier month', () => {
     const month = (value: string) => <SpendingScreen document={household()} setDocument={() => {}} month={value} onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>
     const { rerender } = render(month('2026-11'))

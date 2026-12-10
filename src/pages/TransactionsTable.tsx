@@ -24,9 +24,9 @@ type Props = {
   onOpen: (transactionId: string) => void
   onBringIn: () => void
   movedOf: (transaction: CardTransaction) => MoveState | undefined
-  /** A transaction to bring into view and focus: one opened from a pot page on Month (F1). */
+  /** A transaction to bring into view and focus: one opened from Spending's page (F1). */
   focusId?: string | null
-  /** A pot's page on Month, for the transaction's month (F1). */
+  /** A pot's transactions, from the row's pot cell (F1). */
   onOpenMonth?: (potId: string, month: string) => void
   /** Today: which bills have gone out. Tests pass a fixed one. */
   today?: string

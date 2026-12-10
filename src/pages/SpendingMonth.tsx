@@ -23,7 +23,7 @@ function flowLabel(flow: BalanceFlow, document: BudgetDocument, setAside: boolea
   const card = cardTracker(document).cards.find(row => row.setAside) ?? cardTracker(document).cards[0]
   const phrase = potPhrase(document.budget.pots.find(row => row.id === card?.setAside?.potId)?.name ?? 'Amex')
   return {
-    payday: 'Moved in on payday', bills: 'Bills paid', covers: 'Overspend covers', 'built-up': 'Built-up money moved out', settled: 'Settled up',
+    payday: 'Moved in on payday', bills: 'Bills paid', covers: 'Overspend covers', 'moved-out': 'Moved out', settled: 'Settled up',
     'set-aside': setAside ? 'Moved in from pots' : `Moved to ${phrase}`, paid: `Paid to ${card?.name ?? 'the card'}`,
     // Settle up with rows waiting (W11): this pot covered them when the bill was paid.
     front: `Covered the waiting on ${card?.name ?? 'the card'}`,
@@ -48,7 +48,7 @@ export type OpenTransactions = (target: { transactionId?: string; destinationKey
 
 type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; potId: string; month: string; today: string; onBack: () => void; onOpenSettings?: () => void; onOpenStatement?: (statementKey: string) => void }
 
-/** The pot page's header: "Spending › Amex pot", what it pays, and ⋯ › Pot settings. */
+/** The Amex pot page's header: "Spending › Amex pot", what it pays, and ⋯ › Pot settings. */
 function PotHeader({ title, context, onBack, month, onOpenSettings }: { title: string; context: ReactNode; onBack: () => void; month: string; onOpenSettings?: () => void }) {
   // Phones move the header into the app header, which has no breadcrumb; the way back sits on the pine band instead.
   const mobile = useMobilePresentation()

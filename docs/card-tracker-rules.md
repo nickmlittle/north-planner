@@ -30,7 +30,7 @@ Types (`src/domain/cardTracker.ts`) include:
 - `CardTransaction.merchant` stores `merchantKey` of the raw description at import. The stored description is whitespace-collapsed, so the padding between merchant and town is gone by then, and suggestions and refund matching need the merchant.
 - `TransactionSort.checkedAt` records "Check" on a rule's sort.
 - `StatementRecord.finalImportAt` records the final export (an import of the period, taken after its close, that matched Amex's summary), and `settleWithoutFinalAt` the override.
-- `MonthRecord` (`card.months`) is a month closed by hand in an earlier version of North: `closedAt`, `closedBy`, the covers, the leftovers and `closedSpent` (what each destination had spent then). Nothing writes new ones; a stored record still counts in each pot's Carried over (see Bill and pot sums). `summarySeenAt` and `allInAt` are decoded and kept, and nothing reads them.
+- `MonthRecord` (`card.months`) is a stored Close record: `closedAt`, `closedBy`, the covers, the leftovers and `closedSpent` (what each destination had spent then). Nothing writes new ones; a stored record still counts in each pot's Carried over (see Bill and pot sums). `summarySeenAt` and `allInAt` are decoded and kept, and nothing reads them.
 - `PotTracking.keptBuildUpPence`, `buildUpLimit` and `kind` are decoded and kept. `kind` is read as one of the two groups (see Pot groups); the build-up fields are not read.
 - `CardTracker.upToDate` (card id → ISO) records the review's "Nothing new: Amex is up to date" tick. Validation checks each card id exists and each time parses.
 - `PotTracking.checkedBalance` is a `PotCheck`: `{ pence, at }`, plus `reason` (`'spent-outside' | 'transfer-not-made' | 'other'`) and an optional `note` when the figure differs from North's and Explain explained it (Check pots), and `by`, who checked. `checkPotBalance(document, potId, pence, now, why?)` writes it.
@@ -306,7 +306,7 @@ spare = checked balance
 A month ends by itself on its last day. Nothing is closed, covered or flagged by hand, and Home has no task for it.
 
 - **Left carries**: each Tracked pot's Left for the ended month (over or under) stays in the pot and adds to its Carried over (see Bill and pot sums). A pot over carries a negative amount; nothing covers it.
-- **Stored Close records** (`card.months`, from an earlier version of North) still count: their saved leftovers, covers and `closedSpent` are what that month's Carried over reads. A record with no spend snapshot whose pot can't be worked out leaves the pot's Carried over unknown.
+- **A stored Close record** (`card.months`) still counts; nothing writes new ones: its saved leftovers, covers and `closedSpent` are what that month's Carried over reads. A record with no spend snapshot whose pot can't be worked out leaves the pot's Carried over unknown.
 - **Next-month covers** already stored count once, in the month that took them (`Taken`).
 
 ## Home's Spending

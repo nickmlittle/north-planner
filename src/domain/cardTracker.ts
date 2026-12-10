@@ -211,20 +211,20 @@ export interface StatementRecord {
 export type CoverSource = BudgetDestination | { kind: 'next-month' }
 export interface MonthCover { potId: string; amountPence: number; source: CoverSource }
 
+/** A stored Close record: nothing writes new ones. Its leftovers, covers and cover ticks still count in Carried over and the pots' moves. */
 export interface MonthRecord {
   closedAt?: string
-  /** Who closed it (the device's person), for "Closed Mon 4 Jan by Ada". */
   closedBy?: string
   /** Retired with the late-posting gate (sections plan PR 12): kept so older documents still load, never read. */
   allInAt?: string
   covers?: MonthCover[]
   /** `cover:<potId>`. */
   coverTicks?: Record<string, StepTick>
-  /** potId → pence left at close (monthly pots). */
+  /** potId → pence left at close. */
   leftovers?: Record<string, number>
-  /** Destination key → spent at close, so a later re-sort shows "Changed since closed". */
+  /** Destination key → spent at close, so a later re-sort still moves that month's Left. */
   closedSpent?: Record<string, number>
-  /** ISO: "Seen it" on the month's summary (month-health P8); it stops leading Home. */
+  /** Decoded and kept, never read. */
   summarySeenAt?: string
 }
 
@@ -250,13 +250,13 @@ export interface PotTracking {
   /** Default: steady for tracked pots, none for any other kind. */
   pace?: PacePolicy
   carriesOver?: boolean
-  /** A multiple of the monthly Planned; default 2. */
+  /** Stored by earlier versions; decoded and kept, never read. */
   buildUpLimit?: number
   /** Carry-over pots, checked by hand against the bank. */
   checkedBalance?: PotCheck
-  /** Built-up money moved elsewhere (D8). */
+  /** Money moved out of the pot's carried-over amount, stored; it comes off Carried over. */
   movedOut?: Array<{ pence: number; at: string }>
-  /** "Keep it": the built-up amount when the flag was dismissed; it shows again once it grows past this. */
+  /** Stored by earlier versions; decoded and kept, never read. */
   keptBuildUpPence?: number
 }
 
@@ -274,7 +274,6 @@ export interface ImportRecord {
 }
 
 export const MAX_IMPORTS = 50
-export const DEFAULT_BUILD_UP_LIMIT = 2
 
 export function emptyCardTracker(): CardTracker {
   return { cards: [], transactions: [], rules: [], statements: {}, months: {}, pots: {}, imports: [] }

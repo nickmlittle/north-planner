@@ -14,7 +14,7 @@ export function exceptionTask(state: Pick<HouseholdState, 'tasks'>): HouseholdTa
   return state.tasks.find(task => EXCEPTIONS.has(task.kind))
 }
 
-/** A pot's line in words (§1.4); `ended` for a month that's over ("nothing spent", not "yet"): what's left, spare, built up, or moved in, read from `householdState`'s pots (K1). */
+/** A pot's line in words (§1.4); `ended` for a month that's over ("nothing spent", not "yet"): what's left or over, spare, the balance, or moved in, read from `householdState`'s pots (K1). */
 export function potLineText(line: PotLine, month: string, ended = false): string {
   const { answer } = line
   if (line.kind === 'tracked') {
@@ -50,5 +50,5 @@ export function endedLineText(line: PotLine, row: DestinationSpending | undefine
   return potLineText(line, month, true)
 }
 
-/** Home's pot figure (K1): "£109.60 left", "£12.83 over", or on the overlap the new month's plan, "£420.00". A pot page leads with it too. */
+/** Home's pot figure (K1): "£109.60 left", "£12.83 over", or on the overlap the new month's plan, "£420.00". */
 export const figureText = (pot: Pick<SpendingPot, 'figure'>) => pot.figure.kind === 'over' ? `${pounds(pot.figure.pence)} over` : pot.figure.kind === 'overlap' ? pounds(pot.figure.pence) : `${pounds(pot.figure.pence)} left`

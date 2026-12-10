@@ -5,7 +5,7 @@ import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
 import { checkPotBalance } from './potBalances'
 import { savePotKind } from './potKinds'
-import { carriedOverByMonth, moneyIn, potSum, recentMonths, typicalShop, balanceByMonth } from './potSum'
+import { carriedOverByMonth, potSum } from './potSum'
 import { potLines } from './sectionsModel'
 import { potChecks } from './potChecks'
 import { recordMove } from './setAside'
@@ -236,30 +236,7 @@ describe('the pot sum (D2)', () => {
   })
 })
 
-describe('the pot page figures (health/5)', () => {
-  it('works a Save-up pot\'s balance back by month from its check (§1.4)', () => {
-    const document = household()
-    // Checked £50.00 on 31 Oct, then £520.00 moved in on 1 Nov and £80.00 moved to the Amex pot on 5 Nov.
-    expect(balanceByMonth(document, 'groceries', '2026-12', '2026-12-02', 2)).toEqual([{ month: '2026-11', pence: 49000 }, { month: '2026-10', pence: 5000 }])
-    // A later check works back: the moves between a month's end and the check come off.
-    const later = checkPotBalance(document, 'groceries', 60000, at('2026-11-20'))
-    expect(balanceByMonth(later, 'groceries', '2026-12', '2026-12-02', 2)).toEqual([{ month: '2026-11', pence: 60000 }, { month: '2026-10', pence: 60000 - 52000 + 8000 }])
-    // Nothing until it's checked.
-    document.card!.pots.groceries = {}
-    expect(balanceByMonth(document, 'groceries', '2026-12', '2026-12-02')).toEqual([])
-  })
-
-  it('works out a typical shop from £30+ purchases in the last 3 months, once there are 3 (P4)', () => {
-    const document = household()
-    document.card!.transactions = [tx('2026-11-03', pot('groceries'), 8000), tx('2026-10-12', pot('groceries'), 4000)]
-    expect(typicalShop(document, 'groceries', '2026-11-11')).toBeUndefined()
-    document.card!.transactions.push(tx('2026-09-20', pot('groceries'), 6000), tx('2026-11-04', pot('groceries'), 2999), tx('2026-11-05', pot('groceries'), -5000), tx('2026-08-10', pot('groceries'), 90000))
-    // £29.99 is under £30, the refund isn't a purchase and 10 Aug is older than 3 months.
-    expect(typicalShop(document, 'groceries', '2026-11-11')).toEqual({ pence: 6000, count: 3 })
-    document.card!.transactions.push(tx('2026-11-06', pot('bills'), 70000))
-    expect(typicalShop(document, 'groceries', '2026-11-11')!.count).toBe(3)
-  })
-
+describe('Carried over by month', () => {
   it('lists stored leftovers by month and subtracts what moved out', () => {
     const document = household()
     document.card!.months['2026-09'] = { closedAt: 'x', leftovers: { groceries: 2500 } }
@@ -271,19 +248,5 @@ describe('the pot page figures (health/5)', () => {
     expect(carried.totalPence).toBe(potSum(document, 'groceries', '2026-11', '2026-11-11').carriedOverPence)
     // Asking about October leaves October out, like potSum.
     expect(carriedOverByMonth(document, 'groceries', '2026-10', '2026-11-11').months).toEqual([{ month: '2026-09', pence: 2500 }])
-  })
-
-  it('shows the last 3 months of a pot, leaving out empty ones', () => {
-    const document = household()
-    document.card!.transactions.push(tx('2026-10-05', pot('groceries'), 30000))
-    document.budget.snapshots['2026-10'] = document.budget.snapshots['2026-11']!
-    expect(recentMonths(document, 'groceries', '2026-11', '2026-11-11')).toEqual([{ month: '2026-10', plannedPence: 52000, spentPence: 30000, leftPence: 22000 }])
-  })
-
-  it('reports what payday moved into a pot and its card spend', () => {
-    const document = household()
-    expect(moneyIn(document, 'groceries', '2026-11', '2026-11-11')).toEqual({ plannedPence: 52000, movedInPence: 52000, onCardPence: 11000 })
-    delete document.ticks
-    expect(moneyIn(document, 'groceries', '2026-11', '2026-11-11')).toEqual({ plannedPence: 52000, onCardPence: 11000 })
   })
 })

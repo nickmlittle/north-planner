@@ -6,9 +6,9 @@ import { checkBuffer } from './buffer'
 import { billSum } from './billSum'
 import { allSettleSteps, SETTLE_PAY_KEY, setSettleTick, settleSteps } from './cardStatements'
 import { checkRuleSorts, markWaiting } from './cardSorting'
-import { bufferOf, type CardTransaction } from './cardTracker'
+import { bufferOf, type CardTransaction, type MonthRecord } from './cardTracker'
 import { billSentence, homeBadge, householdState, monthFunded, nowMonth, type HouseholdState, type HouseholdTask } from './householdState'
-import { closeMonth, monthPaydayPlans } from './monthStages'
+import { monthPaydayPlans } from './monthStages'
 import { resolveBudget, type BudgetItem } from './monthlyBudget'
 import { checkPotBalance, potBalance } from './potBalances'
 import { weeklyPace } from './potSum'
@@ -23,6 +23,22 @@ import { paydaySteps } from './transferTicks'
  * Home's model (docs/product-design-spec.md, Home), on Ada and Ben's baseline with example figures. `quiet()` is §3's first
  * example: Tue 8 Dec, December funded, October and November closed, November's bill all in the Amex pot.
  */
+
+/** Stored Close records, as an earlier Close wrote them: nothing writes one now, and they still count in Carried over. */
+const OCTOBER_CLOSED: MonthRecord = {
+  closedAt: '2026-11-04T08:30:00.000Z',
+  covers: [{ potId: 'groceries', amountPence: 8858, source: { kind: 'account', accountId: 'joint' } }],
+  leftovers: { holidays: 140636 },
+  closedSpent: { 'pot:groceries': 41405, 'pot:ben-spend': 12630, 'pot:bills': 3499, 'pot:ada-spend': 2739, 'pot:holidays': 18000, 'account:joint': 4500 },
+}
+const NOVEMBER_CLOSED: MonthRecord = {
+  closedAt: '2026-12-03T08:30:00.000Z',
+  covers: [{ potId: 'groceries', amountPence: 5222, source: { kind: 'account', accountId: 'joint' } }],
+  leftovers: { holidays: 158636 },
+  closedSpent: { 'pot:groceries': 37769, 'pot:ada-spend': 1250, 'pot:bills': 1999, 'pot:ben-spend': 5820 },
+}
+const withRecord = (doc: BudgetDocument, month: string, record: MonthRecord): BudgetDocument =>
+  ({ ...doc, card: { ...doc.card!, months: { ...doc.card!.months, [month]: structuredClone(record) } } })
 
 /** The baseline as it is: £1,141.87 more than its pay. */
 const overPlan = () => {
@@ -74,10 +90,10 @@ function quiet(): BudgetDocument {
   doc = tickMonth(doc, '2026-11', '2026-10-28T09:00:00.000Z')
   doc = tickMonth(doc, '2026-12', '2026-11-30T19:00:00.000Z')
   doc = answerRenewals(doc, '2026-12', at('2026-11-30T18:00:00.000Z'))
-  doc = closeMonth(doc, '2026-10', '2026-11-04', at('2026-11-04T08:30:00.000Z'))
+  doc = withRecord(doc, '2026-10', OCTOBER_CLOSED)
   doc.card!.statements['amex:2026-11-24'] = { ...doc.card!.statements['amex:2026-11-24']!, finalImportAt: '2026-12-03T08:00:00.000Z' }
   doc = moveAndCheck(doc, '2026-12-03T08:10:00.000Z')
-  doc = closeMonth(doc, '2026-11', '2026-12-03', at('2026-12-03T08:30:00.000Z'))
+  doc = withRecord(doc, '2026-11', NOVEMBER_CLOSED)
   doc.card!.transactions.push(tx('2026-12-02', 'TESCO', 2420, 'ben', 'groceries'), tx('2026-12-05', 'SAINSBURYS', 1815, 'ada', 'groceries'), tx('2026-12-07', 'LIDL', 1605, 'ada', 'groceries'))
   doc = imported(doc, '2026-12-08T07:30:00.000Z', '2026-12-07', 3)
   return moveAndCheck(doc, '2026-12-08T07:40:00.000Z')
@@ -398,7 +414,7 @@ describe('each task (§2.3): available, due and owner', () => {
   it('month end is automatic: an ended month asks for nothing (no Close)', () => {
     let doc = tickMonth(base(), '2026-11', '2026-10-28T09:00:00.000Z')
     for (const row of doc.card!.transactions) if (!row.sort && row.kind !== 'payment') row.sort = { lines: [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: '2026-11-10T09:00:00.000Z' }
-    doc = closeMonth(doc, '2026-10', '2026-11-04', at('2026-11-04T08:30:00.000Z'))
+    doc = withRecord(doc, '2026-10', OCTOBER_CLOSED)
     doc = imported(doc, '2026-11-30T07:30:00.000Z', '2026-11-30', 0)
     const result = state(doc, '2026-12-01')
     expect([...result.tasks, ...result.upcoming].some(row => /^Close /.test(row.title) || row.key.startsWith('close:'))).toBe(false)

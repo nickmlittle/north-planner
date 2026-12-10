@@ -59,7 +59,6 @@ describe('Spending’s page (sections plan §1.4, PR 9)', () => {
     expect(window.document.querySelector('.spending-page-exception')).toBeNull()
   })
 
-
   it('includes each person’s spending pot with the tracked figures', () => {
     render(page())
     const tracked = within(screen.getByRole('list', { name: 'Tracked pots' }))
@@ -84,5 +83,4 @@ describe('a pot’s line (§1.4)', () => {
     expect(potLineText(line('tracked', { left: 6000 }, 'not-started'), '2026-12')).toBe('£60.00 left · nothing spent yet')
     expect(potLineText(line('tracked', { left: -2410 }, 'over'), '2026-12')).toBe('£24.10 over')
   })
-
 })

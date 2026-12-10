@@ -104,12 +104,6 @@ export function planStartMonth(budget: MonthlyBudget): string | undefined {
   return Object.keys(budget.snapshots).filter(month => budget.snapshots[month]!.items.length > 0).sort()[0]
 }
 
-/** A month before the plan started: nothing was planned, so its spend isn't over anything. */
-export function beforePlan(budget: MonthlyBudget, month: string): boolean {
-  const start = planStartMonth(budget)
-  return !!start && month < start
-}
-
 /** Inclusive calendar-month range affected by an edit; null means no later boundary. */
 export interface MonthEditScope { fromMonth: string; throughMonth: string | null }
 

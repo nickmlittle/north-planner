@@ -8,7 +8,6 @@ import { settleWithoutFinal, statementSummary } from './cardStatements'
 import { cardTracker, emptyCardTracker, WAITING_NOTE_MAX, type CardTransaction, type WaitingMark } from './cardTracker'
 import { linkRefund } from './expectingBack'
 import { startGoThrough } from './goThrough'
-import { closeMonth, closeMonthPlan } from './monthStages'
 import type { BudgetDestination } from './monthlyBudget'
 import { recordMove, toMove } from './setAside'
 
@@ -210,28 +209,12 @@ describe('the bill (W1)', () => {
   })
 })
 
-describe('Close and settle up (W10, W11, WP3)', () => {
+describe('Settle up (W11, WP3)', () => {
   const allSorted = () => {
     let document = household()
     for (const id of ['zara', 'boots', 'amazon', 'pizza']) document = sortTransaction(document, id, [{ amountPence: row(document, id).amountPence, destination: pot('going-out') }], now)
     return document
   }
-
-  it('Close goes ahead with rows waiting (audit 8, D4), and a row sorted after it shows Changed since closed', () => {
-    expect(closeMonthPlan(allSorted(), '2026-11', '2026-12-04')!.readiness).toMatchObject({ toSort: 0, waiting: 0, canClose: true })
-    const waiting = markWaiting(restoreSort(allSorted(), 'pizza', undefined), 'pizza', discuss, '', now)
-    expect(closeMonthPlan(waiting, '2026-11', '2026-12-04')!.readiness).toMatchObject({ toSort: 0, waiting: 1, canClose: true })
-    // Back in To sort, it still holds Close up.
-    expect(closeMonthPlan(clearWaiting(waiting, 'pizza'), '2026-11', '2026-12-04')!.readiness).toMatchObject({ toSort: 1, waiting: 0, canClose: false })
-    // Closed with it waiting, then sorted: November shows the change, and closing again takes it in.
-    const closed = closeMonth(waiting, '2026-11', '2026-12-04', later)
-    expect(closeMonthPlan(closed, '2026-11', '2026-12-04')!.changedSinceClosed).toEqual([])
-    const pizza = cardTracker(closed).transactions.find(row => row.id === 'pizza')!
-    const sorted = sortTransaction(closed, 'pizza', [{ amountPence: pizza.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], later)
-    const changed = closeMonthPlan(sorted, '2026-11', '2026-12-05')!.changedSinceClosed
-    expect(changed.map(row => [row.key, row.nowPence - row.closedPence])).toEqual([['pot:groceries', pizza.amountPence]])
-    expect(closeMonthPlan(closeMonth(sorted, '2026-11', '2026-12-05', later), '2026-11', '2026-12-05')!.changedSinceClosed).toEqual([])
-  })
 
   it('a bill paid from the Amex pot is ready to settle with rows waiting: the buffer covers them (W11)', () => {
     const complete = settleWithoutFinal(allSorted(), NOV, later)

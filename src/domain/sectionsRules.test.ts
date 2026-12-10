@@ -5,11 +5,11 @@ import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { amexPotIds, suggestions } from './cardSorting'
 import { monthSpending } from './cardSpending'
 import { householdState } from './householdState'
-import { closeMonth, monthPaydayPlans } from './monthStages'
-import { beforePlan, planStartMonth, resolveBudget } from './monthlyBudget'
+import { monthPaydayPlans } from './monthStages'
+import { planStartMonth, resolveBudget } from './monthlyBudget'
 import { checkPotBalance, potBalance } from './potBalances'
-import { potSum, recentMonths } from './potSum'
-import { answerRenewal, billsBeforePayday, monthBills, nextPayLands, planDates } from './recurringBills'
+import { potSum } from './potSum'
+import { billsBeforePayday, monthBills, nextPayLands } from './recurringBills'
 import { paydaySteps } from './transferTicks'
 
 /** The rules North got wrong that survive the redesign, on Ada and Ben's baseline. */
@@ -43,10 +43,9 @@ describe('Automatic month end', () => {
     expect(sum.inPotPence).toBe(sum.leftPence! + sum.waitingPence + sum.carriedOverPence! + sum.notExplainedPence!)
   })
 
-  it('uses the recorded leftover once that month was closed', () => {
-    let doc = base()
-    doc = closeMonth(doc, '2026-10', '2026-11-04', new Date('2026-11-04T08:30:00.000Z'))
-    doc.card!.months['2026-10']!.leftovers = { groceries: 1200 }
+  it('uses a stored Close record’s leftover for that month', () => {
+    const doc = base()
+    doc.card!.months['2026-10'] = { closedAt: '2026-11-04T08:30:00.000Z', leftovers: { groceries: 1200 }, closedSpent: {} }
     expect(potSum(doc, 'groceries', '2026-11', '2026-11-11').carriedOverPence).toBe(1200)
   })
 })
@@ -87,19 +86,13 @@ describe('§2.7 rule 3 · spare runs to the next payday', () => {
   })
 })
 
-describe('§2.7 rule 4 · months before the plan show spend only', () => {
-  it('knows when the plan started, and flags the months before it', () => {
+describe('§2.7 rule 4 · the plan’s first month', () => {
+  it('is the first month with planned items', () => {
     const doc = base()
     expect(planStartMonth(doc.budget)).toBe('2026-10')
-    expect(beforePlan(doc.budget, '2026-09')).toBe(true)
-    expect(beforePlan(doc.budget, '2026-10')).toBe(false)
-    // Start the plan in November: October's spend is "before the plan", never "over" against £0.00.
     delete doc.budget.snapshots['2026-10']
     doc.budget.snapshots['2026-11'] = { items: resolveBudget(base().budget, '2026-11').items }
     expect(planStartMonth(doc.budget)).toBe('2026-11')
-    const october = recentMonths(doc, 'groceries', '2026-12', '2026-12-02').find(row => row.month === '2026-10')
-    expect(october).toMatchObject({ plannedPence: 0, beforePlan: true })
-    expect(recentMonths(doc, 'groceries', '2026-12', '2026-12-02').find(row => row.month === '2026-11')?.beforePlan).toBeUndefined()
   })
 })
 
@@ -113,17 +106,5 @@ describe('§2.7 rule 7 · Home’s payday preview names every remaining step', (
     const after = steps.length - 1
     expect(send.meta).toMatch(new RegExp(`then ${after} more: `))
     expect(send.meta.split('then ')[1]!.split(': ')[1]!.split(' · ')).toHaveLength(after)
-  })
-})
-
-describe('§2.7 rule 8 · Dates’ reminder tells the truth', () => {
-  it('is asked on Home while open, then checked, with when and the price', () => {
-    const doc = base()
-    const items = resolveBudget(doc.budget, '2026-11').items
-    const open = planDates(doc, items, '2026-11-13').yearly.find(row => row.item.name === 'Breakdown cover')!
-    expect(open).toMatchObject({ renews: '2026-12-06', remindFrom: '2026-11-08' })
-    expect(open.answered).toBeUndefined()
-    const answered = answerRenewal(doc, open.item.id, '2026-12-06', undefined, new Date('2026-12-02T10:00:00.000Z'))
-    expect(planDates(answered, items, '2026-12-02').yearly.find(row => row.item.name === 'Breakdown cover')).toMatchObject({ answered: true, answer: { at: '2026-12-02T10:00:00.000Z', same: true } })
   })
 })

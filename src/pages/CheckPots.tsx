@@ -20,7 +20,7 @@ type Props = {
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
   /** Whose pots: the link's person, else this device's (K8). */
   person?: string | null
-  /** A pot page's Check ›: only that pot. */
+  /** A link's pot: only that pot. */
   potId?: string | null
   today?: string
   now?: () => Date
@@ -53,7 +53,7 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
     person: personId => adults.find(adult => adult.id === personId)?.name ?? 'Someone',
     row: row => row.name ?? 'Main balance',
   }
-  // A pot page's Check ›: that pot's account, with only that pot in it.
+  // A link's pot: that pot's account, with only that pot in it.
   const scoped = scope ? checks.accounts.flatMap(account => { const rows = account.rows.filter(row => row.potId === scope); return rows.length ? [{ ...account, rows }] : [] }) : []
   const mine = own ? checksFor(checks, person) : checks.accounts
   const others = own ? checks.accounts.filter(account => account.checker !== person) : []

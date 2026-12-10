@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { leftByDestination, monthSpending, paceIfPlaced, potSettings, savePotSettings } from './cardSpending'
+import { leftByDestination, monthSpending, paceIfPlaced, potSettings } from './cardSpending'
 import { impactText, impactTone, optionPaceText, tippedText } from '../formatting/paceLabels'
 import { emptyCardTracker, type CardTransaction, type SplitLine } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
@@ -53,13 +53,14 @@ function household(): BudgetDocument {
 }
 
 describe('pot settings', () => {
-  it('defaults to a steady pace, none for carry-over and savings pots, and a 2× build-up limit', () => {
+  it('defaults to a steady pace, and none for carry-over and savings pots', () => {
     const document = household()
-    expect(potSettings(document, 'groceries')).toEqual({ pace: 'steady', carriesOver: false, buildUpLimit: 2 })
-    expect(potSettings(document, 'bills')).toEqual({ pace: 'none', carriesOver: true, buildUpLimit: 2 })
+    expect(potSettings(document, 'groceries')).toEqual({ pace: 'steady', carriesOver: false })
+    expect(potSettings(document, 'bills')).toEqual({ pace: 'none', carriesOver: true })
     expect(potSettings(document, 'rainy').pace).toBe('none')
-    expect(potSettings(savePotSettings(document, 'groceries', { buildUpLimit: 3, pace: 'none' }), 'groceries')).toEqual({ pace: 'none', carriesOver: false, buildUpLimit: 3 })
-    expect(potSettings(savePotSettings(newBudgetDocument(), 'x', { carriesOver: true }), 'x').carriesOver).toBe(true)
+    // A stored pace of none makes a pot Bills and savings.
+    document.card!.pots.groceries = { buildUpLimit: 3, pace: 'none' }
+    expect(potSettings(document, 'groceries')).toEqual({ pace: 'none', carriesOver: false })
   })
 })
 

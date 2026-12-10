@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, daysInMonth, localDate, DEFAULT_BUILD_UP_LIMIT, destinationKey, monthOf, shiftMonth, type CardTracker, type CardTransaction, type PacePolicy, type PotKind, withSort } from './cardTracker'
+import { cardTracker, daysInMonth, localDate, destinationKey, monthOf, shiftMonth, type CardTracker, type CardTransaction, type PacePolicy, type PotKind, withSort } from './cardTracker'
 import { resolveBudget, type BudgetDestination, type BudgetPot } from './monthlyBudget'
 import { monthBills, potBillTotals } from './recurringBills'
 import { potBalance } from './potBalances'
@@ -10,28 +10,14 @@ import { countedTotals, heldOut, type Held } from './expectingBack'
 export const PACE_AHEAD_MIN_PENCE = 1000
 export const PACE_AHEAD_SHARE = 0.1
 
-export type PotSettings = { pace: PacePolicy; carriesOver: boolean; buildUpLimit: number }
+export type PotSettings = { pace: PacePolicy; carriesOver: boolean }
 
 /**
  * A pot's tracking settings with their defaults. Tracked pots have pace. The stored carries-over kind keeps its
  * carry-over calculations.
  */
 export function potSettings(document: Pick<BudgetDocument, 'budget' | 'card'>, potId: string): PotSettings {
-  const tracking = document.card?.pots[potId]
-  const kind = potKind(document, potId)
-  return { pace: potGroup(document, potId) === 'tracked' ? 'steady' : 'none', carriesOver: kind === 'carries-over', buildUpLimit: tracking?.buildUpLimit ?? DEFAULT_BUILD_UP_LIMIT }
-}
-
-/** Save a pot's settings. Values equal to the defaults are still stored, so a later default change doesn't move them. */
-export function savePotSettings<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, settings: Partial<PotSettings>): T {
-  const tracker = cardTracker(document)
-  const stored = tracker.pots[potId]
-  // The older settings and the kind must agree: turning carries-over on or off moves a chosen kind with it.
-  const kind = settings.carriesOver === undefined || !stored?.kind ? stored?.kind : settings.carriesOver ? 'carries-over' as const : stored.kind === 'carries-over' ? undefined : stored.kind
-  const rest = { ...stored }
-  delete rest.kind
-  const tracking = { ...rest, ...kind ? { kind } : {}, ...settings.pace !== undefined ? { pace: settings.pace } : {}, ...settings.carriesOver !== undefined ? { carriesOver: settings.carriesOver } : {}, ...settings.buildUpLimit !== undefined ? { buildUpLimit: settings.buildUpLimit } : {} }
-  return { ...document, card: { ...tracker, pots: { ...tracker.pots, [potId]: tracking } } }
+  return { pace: potGroup(document, potId) === 'tracked' ? 'steady' : 'none', carriesOver: potKind(document, potId) === 'carries-over' }
 }
 
 /** A saving pot has no Left or pace. */

@@ -38,9 +38,9 @@ type Props = {
   onOpenCardSettings: () => void
   /** Settings › Sorting rules. */
   onOpenRules?: () => void
-  /** A pot's page on Month (or Month itself, with no pot), for a month: from a transaction's pot and the "so far" chips. */
+  /** A pot, for a month: the Amex pot's page, or any other pot's transactions (null: Spending's page for the month). */
   onOpenMonth?: (potId: string | null, month: string) => void
-  /** Transactions: the row to bring into view (from a pot page). */
+  /** Transactions: the row to bring into view (from Spending's page). */
   transactionId?: string | null
   /** A statement's detail on Statements. */
   statementKey?: string | null

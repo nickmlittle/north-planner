@@ -140,37 +140,11 @@ export function reminderFrom(renews: string, bill: Pick<RecurringBill, 'remindWe
   return weeks ? addDays(renews, -weeks * 7) : undefined
 }
 
-export type DatedItem = { item: BudgetItem; bill: RecurringBill; tracked: boolean }
-/**
- * A yearly bill's next renewal on Plan › Dates. `answer`: the renewal has been answered (sections plan §2.7, rule 8), with
- * when and whether the price stayed the same, if North knows.
- */
-export type RenewingItem = DatedItem & { renews: string; remindFrom?: string; answered?: boolean; answer?: RenewalAnswer }
-
-/**
- * Plan › Dates (board 5): the month's recurring bills by day, the yearly ones by their next renewal, and the yearly
- * items with no date (nearly every yearly item is a renewal).
- */
-export function planDates(document: Pick<BudgetDocument, 'card' | 'bills'>, items: readonly BudgetItem[], today: string): { monthly: DatedItem[]; yearly: RenewingItem[]; undated: BudgetItem[] } {
-  const dayOrder = (day: BillDay) => day === 'last' ? 29 : day
-  const monthly = items.filter(item => item.bill && item.frequency === 'monthly').map(item => ({ item, bill: item.bill!, tracked: billTracked(item.bill!, document) }))
-    .sort((a, b) => dayOrder(a.bill.day) - dayOrder(b.bill.day) || a.item.name.localeCompare(b.item.name, 'en-GB'))
-  const yearly = items.filter(item => item.bill && item.frequency === 'annually').map(item => {
-    const renews = nextRenewal(item.bill!, today)
-    const remindFrom = reminderFrom(renews, item.bill!)
-    const answered = renewalAnswered(document.bills?.renewals[item.id], renews)
-    const answer = answered ? document.bills?.answers?.[item.id] : undefined
-    return { item, bill: item.bill!, tracked: billTracked(item.bill!, document), renews, ...remindFrom ? { remindFrom } : {}, ...answered ? { answered } : {}, ...answer ? { answer } : {} }
-  }).sort((a, b) => a.renews.localeCompare(b.renews) || a.item.name.localeCompare(b.item.name, 'en-GB'))
-  const undated = items.filter(item => !item.bill && item.frequency === 'annually').sort((a, b) => a.name.localeCompare(b.name, 'en-GB'))
-  return { monthly, yearly, undated }
-}
-
 // ——— Renewals (recurring-bills-rules › Renewals) ———
 
 /** Who's answered which renewal: item id → the renewal date (YYYY-MM-DD) answered with Same price or Save new price. */
 export type BillRenewals = Record<string, string>
-/** When a renewal was answered, and whether the price stayed the same: Plan › Dates says "Checked Wed 2 Dec · same price". */
+/** When a renewal was answered, and whether the price stayed the same. */
 export type RenewalAnswer = { at: string; same: boolean }
 /** `answers` is optional and additive: older documents (and answers given before it) simply don't have it. */
 export type BillsState = { renewals: BillRenewals; answers?: Record<string, RenewalAnswer> }

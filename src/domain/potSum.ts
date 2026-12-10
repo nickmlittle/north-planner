@@ -1,9 +1,9 @@
 import type { BudgetDocument } from './budgetDocument'
-import { addDays, cardTracker, needsSort, daysInMonth, lastDayOf, localDate, monthOf, shiftMonth, type MonthCover, type PotKind } from './cardTracker'
+import { cardTracker, needsSort, daysInMonth, localDate, monthOf, shiftMonth, type MonthCover, type PotKind } from './cardTracker'
 import { monthSpending, monthTransactions, plannedByDestination } from './cardSpending'
-import { potBalance, potFlows, startOfDay, type WaitingShare } from './potBalances'
+import { potBalance, type WaitingShare } from './potBalances'
 import { potGroup, potKind } from './potKinds'
-import { beforePlan, planStartMonth } from './monthlyBudget'
+import { planStartMonth } from './monthlyBudget'
 
 /**
  * One sum per pot (month-health plan D2, D13, P1): In the pot = Left this month + Waiting to move + Carried over.
@@ -67,7 +67,6 @@ export function potSum(document: Pick<BudgetDocument, 'budget' | 'card' | 'house
   return { ...base, leftPence, carriedOverPence, expectedPence, ...notExplained }
 }
 
-/** The week's allowance (P3): "This week" Monday to Thursday, "This weekend" Friday to Sunday. */
 /**
  * Home's guidance (audit 9, §1.4): "about £96 a week" = Left × 7 ÷ the days left in the month, counting today, to the
  * pound. In the month's last week it's all of Left (a week can't spend more than is left). Only while there's something
@@ -77,19 +76,6 @@ export function weeklyPace(leftPence: number, month: string, today: string): num
   if (leftPence <= 0 || monthOf(today) !== month) return undefined
   const daysLeft = daysInMonth(month) - Number(today.slice(8)) + 1
   return Math.round(leftPence * Math.min(7, daysLeft) / daysLeft / 100) * 100
-}
-
-/** A purchase this size or bigger counts as a shop (P4). */
-const SHOP_MIN_PENCE = 3000
-/** How many shops a typical shop needs (P4). */
-const SHOPS_NEEDED = 3
-
-/** A typical shop (P4): the average of the pot's purchases of £30 or more over the last 3 months; absent until there are 3. */
-export function typicalShop(document: Pick<BudgetDocument, 'card'>, potId: string, today: string): { pence: number; count: number } | undefined {
-  const from = `${shiftMonth(monthOf(today), -3)}-${String(Math.min(Number(today.slice(8)), daysInMonth(shiftMonth(monthOf(today), -3)))).padStart(2, '0')}`
-  const shops = cardTracker(document).transactions.filter(row => row.kind === 'purchase' && row.date > from && row.date <= today)
-    .flatMap(row => (row.sort?.lines ?? []).filter(line => line.destination.kind === 'pot' && line.destination.potId === potId && line.amountPence >= SHOP_MIN_PENCE))
-  return shops.length >= SHOPS_NEEDED ? { pence: Math.round(shops.reduce((sum, line) => sum + line.amountPence, 0) / shops.length), count: shops.length } : undefined
 }
 
 /** Carried over by month: earlier ended months' Left, with saved leftovers taking precedence, less money moved out. */
@@ -151,45 +137,4 @@ function endedMonthLeft(document: Pick<BudgetDocument, 'budget' | 'card' | 'hous
   const cardSpentAtClose = record.closedSpent?.[`pot:${potId}`] ?? 0
   const given = covers.filter(cover => cover.source.kind === 'pot' && cover.source.potId === potId)
   return row.leftPence + cardSpentNow - cardSpentAtClose + total(coveredFor) - total(given)
-}
-
-/** One of the last 3 months on a pot's page: planned, spent and what was left (negative is over). `beforePlan`: spend only. */
-export type RecentMonth = { month: string; plannedPence: number; spentPence: number; leftPence: number; beforePlan?: boolean }
-
-/** The 3 months before `month`, for a Tracked pot. A month with nothing spent and no close record is left out: its plan alone says nothing. */
-export function recentMonths(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, potId: string, month: string, today: string, count = 3): RecentMonth[] {
-  return Array.from({ length: count }, (_, index) => shiftMonth(month, -(index + 1))).flatMap(key => {
-    const row = monthSpending(document, key, today).rows.find(item => item.key === `pot:${potId}`)
-    return row && (row.spentPence !== 0 || !!cardTracker(document).months[key]) ? [{ month: key, plannedPence: row.plannedPence, spentPence: row.spentPence, leftPence: row.leftPence, ...beforePlan(document.budget, key) ? { beforePlan: true } : {} }] : []
-  })
-}
-
-/**
- * A Save-up pot's balance at the end of each of the `count` months before `month` (sections plan §1.4, "balance by
- * month"), worked back from the last check: checked + the moves between the check and the month's end. Nothing until
- * the pot has been checked. Newest first.
- */
-export function balanceByMonth(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, potId: string, month: string, today: string, count = 6): Array<{ month: string; pence: number }> {
-  const checked = cardTracker(document).pots[potId]?.checkedBalance
-  if (!checked) return []
-  const months = Array.from({ length: count }, (_, index) => shiftMonth(month, -(index + 1))).filter(key => key <= monthOf(today))
-  if (!months.length) return []
-  const flows = potFlows(document, potId, today, [...months].sort()[0]!)
-  return months.map(key => {
-    const end = startOfDay(addDays(lastDayOf(key), 1))
-    const pence = end >= checked.at
-      ? checked.pence + flows.filter(row => row.at > checked.at && row.at < end).reduce((sum, row) => sum + row.pence, 0)
-      : checked.pence - flows.filter(row => row.at >= end && row.at <= checked.at).reduce((sum, row) => sum + row.pence, 0)
-    return { month: key, pence }
-  })
-}
-
-/** What payday put in a Funded only or Saving pot this month: planned, and what its Move tick says went in. */
-export type MoneyIn = { plannedPence: number; movedInPence?: number; /** Card spend sorted to the pot: "£115.30 on the Amex". */ onCardPence: number }
-
-export function moneyIn(document: Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>, potId: string, month: string, today: string): MoneyIn {
-  const row = monthSpending(document, month, today).rows.find(item => item.key === `pot:${potId}`)
-  const ticked = Object.entries(document.ticks?.[month] ?? {}).filter(([key]) => key.endsWith(`:move:${potId}`))
-  // A pot with nothing spent from it has no spending row: its plan still says what goes in.
-  return { plannedPence: row?.plannedPence ?? plannedByDestination(document, month).get(`pot:${potId}`)?.pence ?? 0, ...ticked.length ? { movedInPence: ticked.reduce((sum, [, tick]) => sum + tick.amountPence, 0) } : {}, onCardPence: (row?.spentPence ?? 0) - (row?.billsPaidPence ?? 0) }
 }

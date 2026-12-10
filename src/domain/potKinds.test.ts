@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { potSettings, savePotSettings } from './cardSpending'
+import { potSettings } from './cardSpending'
 import { emptyCardTracker, validCardTracker } from './cardTracker'
 import { householdState } from './householdState'
 import { defaultPotKind, potGroup, potKind, savePotGroup, savePotKind } from './potKinds'
@@ -52,13 +52,6 @@ describe('pot kinds (P2)', () => {
     const document = savePotKind(household(), 'spend', 'funded-only')
     expect(potSettings(document, 'spend').pace).toBe('steady')
   })
-  it('moves a chosen kind with the older carries-over setting', () => {
-    let document = savePotKind(household(), 'groceries', 'tracked')
-    document = savePotSettings(document, 'groceries', { carriesOver: true })
-    expect(potKind(document, 'groceries')).toBe('carries-over')
-    document = savePotSettings(document, 'groceries', { carriesOver: false })
-    expect(potKind(document, 'groceries')).toBe('tracked')
-  })
   it('is validated like its neighbours', () => {
     const document = savePotKind(household(), 'spend', 'tracked')
     expect(validCardTracker(document.card, document.budget, new Set(['ada', 'ben']))).toBe(true)
@@ -84,13 +77,16 @@ describe('pot groups', () => {
   })
 
   it('groups carries-over, saving, and tracked-with-no-pace pots as Bills and savings', () => {
-    const document = savePotSettings(household(), 'groceries', { pace: 'none' })
+    const document = household()
+    document.card!.pots.groceries = { ...document.card!.pots.groceries, pace: 'none' }
     expect(['bills', 'holidays', 'emergency', 'groceries'].map(potId => potGroup(document, potId))).toEqual(Array(4).fill('bills-and-savings'))
     expect(potGroup(document, 'amex')).toBeUndefined()
   })
 
   it('savePotGroup writes tracked or carries-over and never rewrites other pots', () => {
-    const document = savePotKind(savePotSettings(household(), 'spend', { buildUpLimit: 3 }), 'spend', 'funded-only')
+    const stored = household()
+    stored.card!.pots.spend = { ...stored.card!.pots.spend, buildUpLimit: 3 }
+    const document = savePotKind(stored, 'spend', 'funded-only')
     const tracked = savePotGroup(document, 'spend', 'tracked')
     expect(tracked.card?.pots.spend).toEqual({ kind: 'tracked', pace: 'steady', carriesOver: false, buildUpLimit: 3 })
     const bills = savePotGroup(tracked, 'spend', 'bills-and-savings')
