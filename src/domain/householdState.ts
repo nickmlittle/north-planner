@@ -11,6 +11,7 @@ import { checksFor, potChecks } from './potChecks'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { paydayArrivals, type Arrival } from './paydayCard'
 import { HOUSEHOLD } from './personTransfers'
+import { potGroup } from './potKinds'
 import { weeklyPace } from './potSum'
 import { renewalsInView } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
@@ -590,7 +591,7 @@ const capitalFirst = (text: string) => text ? `${text[0]!.toUpperCase()}${text.s
 
 function spendingFor(document: BudgetDocument, month: string, today: string, turnedEarly: boolean, stale: boolean, flow: ReviewFlow, shortName: (destination: BudgetDestination) => string): HouseholdSpending | undefined {
   const figures = monthSpending(document, month, today)
-  const tracked = figures.rows.filter(row => row.kind === 'tracked' && row.destination.kind === 'pot' && (turnedEarly ? row.plannedPence > 0 : ['over', 'ahead', 'on-track', 'left'].includes(row.status)))
+  const tracked = figures.rows.filter(row => row.destination.kind === 'pot' && potGroup(document, row.destination.potId) === 'tracked' && (turnedEarly ? row.plannedPence > 0 : ['over', 'ahead', 'on-track', 'left'].includes(row.status)))
   if (!tracked.length) return undefined
   const through = flow.bringIn.through
   const when = lastBroughtIn(document, flow.card.id)

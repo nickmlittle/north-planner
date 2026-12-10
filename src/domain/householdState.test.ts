@@ -109,7 +109,7 @@ describe('§3 worked examples', () => {
     expect(result.status).toEqual({ upToDate: true, count: 0, next: 'Next: pay the November bill by Sat 19 Dec' })
     expect(homeBadge(result, 'ada', '2026-12-08')).toBe(0)
     expect(result.spending?.fresh).toEqual({ text: 'Amex brought in today · up to date to Mon 7 Dec', stale: false })
-    expect(result.spending?.pots.map(pot => [pot.name, pot.tone, pot.guidance.split(' · ')[0]])).toEqual([['Groceries', 'on-track', 'On track'], ['Holidays', 'on-track', 'Nothing spent yet']])
+    expect(result.spending?.pots.map(pot => [pot.name, pot.tone, pot.guidance.split(' · ')[0]])).toEqual([['Groceries', 'on-track', 'On track'], ['Holidays', 'on-track', 'Nothing spent yet'], ['Spending', 'on-track', 'On track'], ['Spending', 'on-track', 'On track']])
     // K6, C9: Holidays has no spending this month or last, so it has no weekly figure.
     expect(result.spending?.pots.find(pot => pot.name === 'Holidays')?.weeklyPence).toBeUndefined()
     expect(result.rows.plan).toMatchObject({ state: 'ok', lines: [expect.stringMatching(/^December fits · £[\d,.]+ to spare$/), expect.stringMatching(/^Ada £[\d,.]+ · Ben £[\d,.]+ to spare$/)] })

@@ -87,11 +87,12 @@ describe('the pot sum (D2)', () => {
     document.card!.transactions = [tx('2026-10-05', pot('groceries'), 55000)]
     // Close stores only positive leftovers; this £30 overspend was covered externally.
     document.card!.months['2026-10'] = { closedAt: '2026-11-01T09:00:00Z', leftovers: {}, covers: [{ potId: 'groceries', amountPence: 3000, source: { kind: 'account', accountId: 'joint' } }] }
-    expect(carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16').totalPence).toBe(0)
+    expect(carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16')).toMatchObject({ totalPence: 0, known: true })
+    expect(potSum(document, 'groceries', '2026-11', '2026-11-16').expectedPence).toBeDefined()
     // A covered source can also have its entire positive leftover consumed, hence omitted.
     document.card!.transactions = [tx('2026-10-05', pot('groceries'), 50000)]
     document.card!.months['2026-10']!.covers = [{ potId: 'bills', amountPence: 2000, source: pot('groceries') }]
-    expect(carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16').totalPence).toBe(0)
+    expect(carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16')).toMatchObject({ totalPence: 0, known: true })
   })
 
   it('keeps a closed month unknown when its omitted leftover could mean a historical kind change', () => {

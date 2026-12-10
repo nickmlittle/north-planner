@@ -84,17 +84,17 @@ describe('monthSpending', () => {
     expect(month.plannedPence).toBe(52000 + 15000 + 20000 + 12000)
   })
 
-  it('gives a Funded only pot no Left, no pace and no share of Spent, and lists it with its plan (D3, D4)', () => {
+  it('works out Left and pace for a personal spending pot with its original stored kind', () => {
     const document = household()
     document.card!.pots.treats = {}
     const month = monthSpending(document, '2026-11', '2026-11-12')
-    expect(month.rows.find(item => item.key === 'pot:treats')).toMatchObject({ kind: 'funded-only', pace: 'none', plannedPence: 20000, spentPence: 21250, leftPence: 0, status: 'funded', needsCare: false })
-    expect(month.needsCare).toBe(1)
+    expect(month.rows.find(item => item.key === 'pot:treats')).toMatchObject({ kind: 'funded-only', pace: 'steady', plannedPence: 20000, spentPence: 21250, leftPence: -1250, status: 'over', needsCare: true })
+    expect(month.needsCare).toBe(2)
     expect(month.spentPence).toBe(33860 + 6400 + 5820)
     expect(month.plannedPence).toBe(52000 + 15000 + 12000)
-    // Moved in but nothing on the Amex yet: still listed, with what was moved in.
+    // A quiet personal spending pot still has its full plan left.
     const quiet = monthSpending({ ...document, card: { ...document.card!, transactions: document.card!.transactions.filter(row => !row.sort?.lines.some(line => line.destination.kind === 'pot' && line.destination.potId === 'treats')) } }, '2026-11', '2026-11-12')
-    expect(quiet.rows.find(item => item.key === 'pot:treats')).toMatchObject({ kind: 'funded-only', plannedPence: 20000, spentPence: 0, status: 'funded' })
+    expect(quiet.rows.find(item => item.key === 'pot:treats')).toMatchObject({ kind: 'funded-only', plannedPence: 20000, spentPence: 0, leftPence: 20000, status: 'on-track' })
   })
 
   it('treats a Saving pot as having no Left either, listed once something comes out of it', () => {

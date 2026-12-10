@@ -109,10 +109,16 @@ export function carriedOverByMonth(document: Pick<BudgetDocument, 'budget' | 'ca
   let known = !document.budget.importedBaseline?.length
   for (let key = start ?? end; key < end; key = shiftMonth(key, 1)) {
     if (leftovers.has(key)) continue
-    const closed = tracker.months[key]?.closedAt
-    if (closed) {
+    const record = tracker.months[key]
+    if (record?.closedAt) {
       // Close only saved positive leftovers. An omitted pot could have been funded-only,
-      // or tracked with zero left; current settings cannot distinguish those histories.
+      // or tracked with zero left. A recorded cover proves it was tracked and closed at zero;
+      // a pot absent from both the saved plan and spending also proves zero. Otherwise the
+      // current kind cannot distinguish those histories.
+      const covered = record.covers?.some(cover => cover.potId === potId || cover.source.kind === 'pot' && cover.source.potId === potId)
+      const planned = plannedByDestination(document, key).has(`pot:${potId}`)
+      const spent = record.closedSpent?.[`pot:${potId}`] !== undefined
+      if (covered || !planned && !spent) continue
       known = false
       continue
     }
