@@ -4,7 +4,7 @@ import type { NavigationState, SettingsSection } from './navigation'
 /** A target the app opens: Home handles a renewal and talking rows through itself. */
 export type AppTarget = Exclude<SectionTarget, { view: 'renewal' } | { view: 'talk-through' }>
 
-/** Where a target opens, and what rides in history state for the page to act on (the step, Bring in…). */
+/** Where a target opens, and what rides in history state for the page to act on (the step, Upload…). */
 export type TargetLocation = { to: Partial<NavigationState>; state: Record<string, unknown> }
 
 /**

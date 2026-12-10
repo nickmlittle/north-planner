@@ -14,8 +14,8 @@ const midSentence = (text: string) => text === 'On track' ? 'on track' : text
 
 /**
  * What a bring-in did, in lines (month-health PR 7): where it sorted to, the rows that belong to an earlier month,
- * how the month's pots moved, the bills that went out, the refunds and the bill's sum. Shared by the Bring in result
- * and Home's "Just brought in" card. Home's is `compact`: no verdict (it's just above), and no sorted-to, bills or bill lines (the pot cards and the Amex card carry those).
+ * how the month's pots moved, the bills that went out, the refunds and the bill's sum. Shared by the Upload result
+ * and Home's task summary. Home's is `compact`: no verdict (it's just above), and no sorted-to, bills or bill lines (the pot cards and the Amex card carry those).
  */
 export function UploadLines({ document, broughtIn, verdict, month, compact = false }: { document: BudgetDocument; broughtIn: BroughtIn; verdict?: string | undefined; month: string; compact?: boolean }) {
   const name = destinationNamer(document)

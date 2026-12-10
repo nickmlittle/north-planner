@@ -25,7 +25,7 @@ export async function completeSetup() {
 // A lazy page's first load can take a moment in jsdom.
 export const planHeading = () => screen.findByRole('heading', { level: 1, name: /^Plan, / }, { timeout: 5000 })
 
-export const spendingHeading = () => screen.findByRole('heading', { level: 1, name: /^Spending · / }, { timeout: 5000 })
+export const spendingHeading = async () => (await screen.findAllByRole('heading', { level: 1, name: 'Spending' }, { timeout: 5000 }))[0]!
 
 export const paydayHeading = () => screen.findByRole('heading', { level: 1, name: /^Payday · / }, { timeout: 5000 })
 

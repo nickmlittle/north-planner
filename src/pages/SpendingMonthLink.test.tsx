@@ -50,9 +50,16 @@ describe('Home’s freshness line on Spending’s page (K7)', () => {
   it('leads Spending’s page as Home’s freshness line (K7), and not on an earlier month', () => {
     const month = (value: string) => <SpendingScreen document={household()} setDocument={() => {}} month={value} onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>
     const { rerender } = render(month('2026-11'))
-    expect(window.document.querySelector('.home-fresh')).toHaveTextContent(/\bSat 14 Nov\b/)
+    expect(window.document.querySelector('.page-header-context')).toHaveTextContent(/\bSat 14 Nov\b/)
     rerender(month('2026-10'))
-    expect(window.document.querySelector('.home-fresh')).toBeNull()
+    expect(window.document.querySelector('.page-header-context')).toBeNull()
+  })
+
+  it('marks stale freshness in amber in the page header', () => {
+    render(<SpendingScreen document={household()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-11-17"/>)
+    const context = window.document.querySelector('.page-header-context')
+    expect(context).toHaveTextContent(/may be behind/)
+    expect(context?.querySelector('.spending-freshness')).toHaveClass('is-stale')
   })
 })
 

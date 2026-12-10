@@ -35,7 +35,7 @@ export function hasLiveTransfersOrigin(destination: PlanDestination | null): boo
 /**
  * Where the app is. `section`: Spending › Amex's tab or a Settings area (none on Spending's own page). `pot`: a pot's
  * page on Spending. `statement`: a bill's page under Spending › Amex. `transaction`: the row Spending › Amex's
- * transactions bring into view. `flow` and `person`: the work open (Sort, Payday, Check pots), and whose.
+ * transaction focus. `flow` and `person`: the work open (Sort, Payday, Check pots), and whose.
  * `monthGiven`: the link names a month; without one, Spending and Plan open at Home's month. `planDestination`: Plan
  * filtered to one destination.
  */

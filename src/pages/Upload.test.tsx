@@ -18,9 +18,9 @@ const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.
 const sample = () => new Uint8Array(readFileSync(resolve(process.cwd(), 'docs/fixtures/amex-export-sample.xlsx')))
 const NOW = new Date('2026-11-12T09:00:00Z')
 
-function Sheet({ initial }: { initial: BudgetDocument }) {
+function Sheet({ initial, now = () => NOW, onSort = () => {} }: { initial: BudgetDocument; now?: () => Date; onSort?: () => void }) {
   const [document, setDocument] = useState(initial)
-  return <UploadSheet document={document} setDocument={setDocument} onClose={() => {}} onSort={() => {}} now={() => NOW}/>
+  return <UploadSheet document={document} setDocument={setDocument} onClose={() => {}} onSort={onSort} now={now}/>
 }
 
 it('is titled Upload and leads to Sort', async () => {
@@ -28,9 +28,13 @@ it('is titled Upload and leads to Sort', async () => {
   const sampleFile = new File([sample()], 'activity.xlsx')
   fireEvent.change(screen.getByLabelText('Choose the Excel file'), { target: { files: [sampleFile] } })
   const parsed = await readAmexExport(sample())
-  const expected = importAmexExport(seed(), seed().card!.cards[0]!.id, parsed, 'activity.xlsx', NOW).result.toSort
+  const expected = importAmexExport(seed(), seed().card!.cards[0]!.id, parsed, 'activity.xlsx', NOW).result
   const dialog = screen.getByRole('dialog', { name: 'Upload' })
-  await waitFor(() => expect(within(dialog).getByRole('button', { name: `Sort ${expected} ${expected === 1 ? 'transaction' : 'transactions'}` })).toBeInTheDocument())
+  await waitFor(() => expect(dialog.querySelector('.sheet-footer')).toBeInTheDocument())
+  expect(within(dialog).getByText(`${expected.added} new transactions`)).toBeInTheDocument()
+  expect(within(dialog).getByText(/November bill so far · up to .* · activity\.xlsx/)).toBeInTheDocument()
+  expect(within(dialog).getByText(`${expected.sortedByRules} placed for you · ${expected.toSort} to sort`)).toBeInTheDocument()
+  await waitFor(() => expect(within(dialog.querySelector('.sheet-footer')!).getByRole('button', { name: `Sort ${expected.toSort} ${expected.toSort === 1 ? 'transaction' : 'transactions'}` })).toBeInTheDocument())
 })
 
 it('gets an Amex file from a drop event', () => {
@@ -40,15 +44,32 @@ it('gets an Amex file from a drop event', () => {
   expect(fileFromDrop({ dataTransfer: { files: [] } } as unknown as DragEvent)).toBeNull()
 })
 
-it('the Upload result says where the rows went, which are an earlier month’s, how the month moved and the bill', async () => {
-  render(<Sheet initial={seed()}/>)
+it('keeps the Upload result focused on the bill-to-date, counts and Amex summary', async () => {
+  render(<Sheet initial={seed()} now={() => new Date('2026-11-27T09:00:00Z')}/> )
   fireEvent.change(screen.getByLabelText('Choose the Excel file'), { target: { files: [new File([sample()], 'activity.xlsx')] } })
-  await waitFor(() => expect(screen.getByText('activity.xlsx')).toBeInTheDocument())
   const dialog = screen.getByRole('dialog', { name: 'Upload' })
-  // The sample runs from 25 Oct, so some rows are October's.
-  expect(within(dialog).getByText('Earlier months')).toBeInTheDocument()
-  expect(within(dialog).getByText(/are October’s\. They count in their own month\./)).toBeInTheDocument()
-  expect(within(dialog).getByText('November bill so far')).toBeInTheDocument()
+  await waitFor(() => expect(dialog.querySelector('.bring-in-file-name')).toHaveTextContent('activity.xlsx'))
+  expect(within(dialog).getByText('15 new transactions')).toBeInTheDocument()
+  expect(within(dialog).getByText(/13 placed for you · 1 to sort/)).toBeInTheDocument()
+  expect(dialog.querySelector('.bring-in-file-name')).toHaveTextContent(/November bill so far · up to .* · activity\.xlsx/)
+  expect(within(dialog).getByText(/match Amex’s summary/)).toBeInTheDocument()
+  expect(within(dialog).queryByText('Sorted to')).not.toBeInTheDocument()
+  expect(within(dialog).queryByText('Earlier months')).not.toBeInTheDocument()
+  expect(within(dialog).queryByText('Bills gone out')).not.toBeInTheDocument()
+  expect(within(dialog).queryByText(/final export/)).not.toBeInTheDocument()
+})
+
+it('offers Check placed when the import has no rows left to sort', async () => {
+  const start = seed()
+  const parsed = await readAmexExport(sample())
+  start.card!.rules = parsed.rows.map((row, index) => ({ id: `rule-${index}`, contains: row.rawDescription, destination: { kind: 'pot' as const, potId: 'groceries' }, createdAt: 'x' }))
+  const onSort = vi.fn()
+  render(<Sheet initial={start} onSort={onSort}/> )
+  fireEvent.change(screen.getByLabelText('Choose the Excel file'), { target: { files: [new File([sample()], 'activity.xlsx')] } })
+  const dialog = screen.getByRole('dialog', { name: 'Upload' })
+  const action = await within(dialog).findByRole('button', { name: /^Check \d+ placed$/ })
+  fireEvent.click(action)
+  expect(onSort).toHaveBeenCalledOnce()
 })
 
 it('Home asks to review what a bring-in brought, from its first step (audit 9: Just brought in is retired)', async () => {

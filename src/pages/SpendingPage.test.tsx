@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument } from '../domain/budgetDocument'
 import { checkPotBalance } from '../domain/potBalances'
@@ -13,8 +13,8 @@ afterEach(() => { cleanup(); window.localStorage.clear() })
 
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const TODAY = '2026-11-11'
-const page = (props: { onOpenTarget?: (target: unknown) => void; onOpenPot?: (potId: string | null, month?: string) => void } = {}) =>
-  <SpendingScreen document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={props.onOpenPot ?? (() => {})} onSort={() => {}} onOpenTarget={props.onOpenTarget} today={TODAY}/>
+const page = (props: { onOpenTarget?: (target: unknown) => void; onOpenPot?: (potId: string | null, month?: string) => void; onSort?: () => void } = {}) =>
+  <SpendingScreen document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={props.onOpenPot ?? (() => {})} onSort={props.onSort ?? (() => {})} onOpenTarget={props.onOpenTarget} today={TODAY}/>
 
 describe('Spending’s page (sections plan §1.4, PR 9)', () => {
   it('shows the two loop lines only when there is something to do', () => {
@@ -23,12 +23,34 @@ describe('Spending’s page (sections plan §1.4, PR 9)', () => {
     expect(screen.getByText('£140.59 to move into the Amex pot')).toBeInTheDocument()
   })
 
+  it('opens Sort from either card loop line', () => {
+    const onSort = vi.fn()
+    render(<SpendingScreen document={seed()} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={onSort} today="2026-12-09"/>)
+    fireEvent.click(screen.getByRole('button', { name: /4 to sortSort/ }))
+    fireEvent.click(screen.getByRole('button', { name: /£140\.59 to move into the Amex potMove/ }))
+    expect(onSort).toHaveBeenCalledTimes(2)
+  })
+
   it('has no loop lines and no Upload with no card', () => {
     const document = seed()
     document.card = undefined
-    render(<SpendingScreen document={document} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-12-09"/>)
+    const onOpenCardSettings = vi.fn()
+    render(<SpendingScreen document={document} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onOpenCardSettings={onOpenCardSettings} onSort={() => {}} today="2026-12-09"/>)
     expect(screen.queryByText(/to sort/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Upload' })).toBeNull()
+    expect(screen.getByText(/Add your card first/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Set up a card' }))
+    expect(onOpenCardSettings).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Missing one? Add a transaction' })).toBeNull()
+  })
+
+  it('keeps loop lines and freshness when there are no Tracked pots', () => {
+    const document = seed()
+    document.card!.pots = Object.fromEntries(document.budget.pots.map(pot => [pot.id, { kind: 'funded-only' as const }]))
+    render(<SpendingScreen document={document} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-12-09"/>)
+    expect(screen.getByText('4 to sort')).toBeInTheDocument()
+    expect(screen.getByText('£140.59 to move into the Amex pot')).toBeInTheDocument()
+    expect(screen.getByText(/Up to .*Nov/)).toBeInTheDocument()
   })
 
   it('shows neither loop line when there is nothing to sort or move', () => {
@@ -49,6 +71,20 @@ describe('Spending’s page (sections plan §1.4, PR 9)', () => {
     const rows = [...window.document.querySelectorAll<HTMLElement>('[data-transaction]')]
     expect(rows.length).toBeGreaterThan(0)
     expect(rows.every(row => row.textContent?.toLowerCase().includes('groceries'))).toBe(true)
+  })
+
+  it('preserves search and quick filters when a pot filter is added and removed', () => {
+    render(page())
+    const search = screen.getByLabelText('Search transactions')
+    const toSort = screen.getByRole('button', { name: 'To sort' })
+    fireEvent.change(search, { target: { value: 'tesco' } })
+    fireEvent.click(toSort)
+    fireEvent.click(screen.getByRole('button', { name: /^Groceries:/ }))
+    expect(screen.getByLabelText('Search transactions')).toHaveValue('tesco')
+    expect(screen.getByRole('button', { name: 'To sort' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Groceries' }))
+    expect(screen.getByLabelText('Search transactions')).toHaveValue('tesco')
+    expect(screen.getByRole('button', { name: 'To sort' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('has quick filters To sort, Waiting and Expecting back', () => {
@@ -94,10 +130,10 @@ describe('Spending’s page (sections plan §1.4, PR 9)', () => {
     render(page())
     const pots = within(screen.getByRole('list', { name: 'Your pots' }))
     expect(pots.getAllByRole('button').length).toBeGreaterThanOrEqual(2)
-    expect(screen.getByText(/^Up to /)).toBeInTheDocument()
+    expect(screen.getAllByText(/^Up to /)).toHaveLength(1)
     cleanup()
     render(<SpendingScreen document={seed()} setDocument={() => {}} month="2026-10" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>)
-    expect(screen.getByRole('heading', { level: 1, name: 'Spending · October' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Spending' })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Your pots' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Next month' })).toBeInTheDocument()
   })

@@ -250,7 +250,7 @@ export const settleWithoutFinal = <T extends Pick<BudgetDocument, 'card'>>(docum
 
 /** A payment row matching an open Pay step: offer to tick it, never automatically (§4.5). */
 /**
- * A payment row brought in ticks Paid itself (sections §1.3): for each payment, the oldest bill paid from the Amex pot
+ * A payment row uploaded ticks Paid itself (sections §1.3): for each payment, the oldest bill paid from the Amex pot
  * that closed before it, has no Pay tick, and comes to the same amount. The tick is dated the payment's day.
  */
 export function tickPaidFromPayments<T extends Pick<BudgetDocument, 'budget' | 'card' | 'household'>>(document: T, payments: readonly CardTransaction[], now: Date): T {

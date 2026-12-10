@@ -210,13 +210,13 @@ it('Sort N transactions after a bring-in from Home lands on the Sort flow', asyn
   expect(screen.queryByRole('dialog', { name: 'Upload' })).not.toBeInTheDocument()
 })
 
-it('takes the current screen’s tab back to its top level, and opens Home on today’s month', async () => {
+it('takes the Amex record’s Spending tab back to its top level, and opens Home on today’s month', async () => {
   const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
   localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
   window.history.replaceState(null, '', '/?view=month&month=2026-11&pot=amex-pot')
   render(<App />)
   const nav = () => within(screen.getByRole('navigation', { name: 'Mobile navigation' }))
-  expect(await screen.findByRole('navigation', { name: 'Breadcrumb' }, { timeout: 5000 })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Amex' }, { timeout: 5000 })).toBeInTheDocument()
   // The old Month link lands on the Amex pot's page; Spending's own tab, on that page, goes back to the pots, still November.
   expect(window.location.search).toBe('?view=spending&month=2026-11&pot=amex-pot')
   fireEvent.click(nav().getByRole('button', { name: /^Spending/ }))
@@ -232,12 +232,32 @@ it('takes the current screen’s tab back to its top level, and opens Home on to
   expect(window.location.search).toBe('?view=spending')
 })
 
-it('opens any other pot as its transactions: pot pages are the Amex pot’s only', async () => {
+it('opens a tracked pot as a filter on Spending', async () => {
   const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
   localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
   window.history.replaceState(null, '', '/?view=month&month=2026-11&pot=groceries')
   render(<App />)
-  await waitFor(() => expect(window.location.search).toBe('?view=spending&month=2026-11&section=transactions'), { timeout: 5000 })
-  expect(window.history.state).toMatchObject({ northTransactionFilter: ['pot:groceries'] })
+  await waitFor(() => expect(window.location.search).toBe('?view=spending&month=2026-11&pot=groceries'), { timeout: 5000 })
   expect(await screen.findByRole('button', { name: /^Remove filter: Groceries/ }, { timeout: 5000 })).toBeInTheDocument()
+})
+
+it('keeps the pot filter in the URL and preserves Spending controls', async () => {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+  window.history.replaceState(null, '', '/?view=spending&month=2026-11')
+  render(<App />)
+  const search = await screen.findByLabelText('Search transactions')
+  fireEvent.change(search, { target: { value: 'tesco' } })
+  fireEvent.click(screen.getByRole('button', { name: /^Groceries:/ }))
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get('pot')).toBe('groceries'))
+  expect(screen.getByLabelText('Search transactions')).toHaveValue('tesco')
+  fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Groceries' }))
+  await waitFor(() => expect(new URLSearchParams(window.location.search).has('pot')).toBe(false))
+  expect(screen.getByLabelText('Search transactions')).toHaveValue('tesco')
+  fireEvent.click(screen.getByRole('button', { name: /^Groceries:/ }))
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get('pot')).toBe('groceries'))
+  fireEvent.click(screen.getByRole('button', { name: /^Filter/ }))
+  const filterDialog = await screen.findByRole('dialog', { name: 'Filter' })
+  fireEvent.click(within(filterDialog).getByRole('button', { name: 'Clear' }))
+  await waitFor(() => expect(new URLSearchParams(window.location.search).has('pot')).toBe(false))
 })

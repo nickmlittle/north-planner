@@ -61,13 +61,13 @@ Only the reference, date, collapsed description, merchant, pence, card suffix, A
 5. **Check the summary** over every row in the file, new or not: positives must equal Charges and negatives Payments & Credits. A mismatch is a warning, not a failure, with the amounts missing. The summary is stored on the statement.
 6. **Deduplicate** by Reference; without one, by `date|pence|normalised description|card ending`. Re-importing a file adds nothing; an overlapping export adds only its new rows.
 7. **Match refunds, then apply the rules.** Each new refund first looks for its purchase (below), among existing transactions and this file's purchases (a file lists newest first, so a refund comes before its purchase). A match wins over the rules. Otherwise, apply the rules to new purchases and refunds (never payments): the first rule, in list order, whose text appears in the normalised description, on its card if it names one. A split rule divides the amount by percent into pennies that add up (floor each share, spare pennies by largest remainder, earlier parts first).
-8. **Record** an `ImportRecord` (the last 50 are kept). The result gives the counts for the Bring in sheet: rows, already here, new, sorted by rules, to sort, payments, the summary check and the latest date.
+8. **Record** an `ImportRecord` (the last 50 are kept). The result gives the counts for the Upload sheet: rows, already here, new, sorted by rules, to sort, payments, the summary check and the latest date.
 9. **Unknown card endings** are still imported, with no person, and listed so the screen can ask whose card it is. A period that doesn't end on the card's closing day is flagged so the setting can be updated.
 10. **A final export:** an import taken after the period's close that matches the summary sets the statement's `finalImportAt` (it is then *complete*).
 
 `scripts/amex-fixture.mjs` writes `docs/fixtures/amex-export-sample.xlsx` (15 fictitious rows: a payment, a refund, a row dated the day before the period, a newline in Extended Details, two card endings, a matching summary) and `amex-export-mismatch.xlsx` (Charges £12.34 higher). Tests use only these and workbooks built by `xlsx.testing.ts`. Never put a real export, or anything from one, in the repo.
 
-## What a bring-in did
+## What a upload did
 
 `importChanges(document, at, today)` in `src/domain/bringIn.ts` says what the import made at `at` changed, as the document stands now. Nothing is stored: the import's rows are the ones whose `importedAt` is `at` (manual entries are never counted), and "before" is the document without them (`withoutImport`). It returns:
 
@@ -78,7 +78,7 @@ Only the reference, date, collapsed description, merchant, pence, card suffix, A
 - **Refunds:** each added refund with the purchase it answers (`refundOf`) and where it went back, or "no purchase found" / "to sort".
 - **The bill:** `billSum` of the statement the file was for, as it is now. Null when that statement isn't paid from the Amex pot.
 
-It is null for an unknown import or one that added nothing. The Bring in sheet shows these lines straight after the import, plus the month's verdict (`verdict` in `src/domain/verdict.ts`, on the new document). Home asks to review what came in as a task.
+It is null for an unknown import or one that added nothing. The Upload sheet shows these lines straight after the import, plus the month's verdict (`verdict` in `src/domain/verdict.ts`, on the new document). Home asks to review what came in as a task.
 
 **To sort by month.** When To sort holds rows from more than one month, each month gets a heading ("November", "October · earlier month"): `monthHeads` in `spendingFormat.ts`, used by the phone list and the desktop table. With one month there are no headings. Close <Month> counts earlier-month rows as before.
 
@@ -88,13 +88,13 @@ It is null for an unknown import or one that added nothing. The Bring in sheet s
 
 ## To sort
 
-`transactionsToSort` is every purchase and refund with no sort that isn't waiting (`needsSort`), newest first (by date, then the order they came in). Payments are never listed. "Last brought in" is the latest `ImportRecord`'s time (`lastImport`), so a future feed that records imports updates it the same way.
+`transactionsToSort` is every purchase and refund with no sort that isn't waiting (`needsSort`), newest first (by date, then the order they came in). Payments are never listed. "Last uploaded" is the latest `ImportRecord`'s time (`lastImport`), so a future feed that records imports updates it the same way.
 
 ## Sort
 
-**Sort** is a flow route (`?view=flow&flow=sort`, `G R`), not a tab: the flow after a bring-in. Spending › Amex is the card's record (no tabs) with a **Sort · N** button while there's work. The Bring in sheet's "Sort N transactions" lands here.
+**Sort** is a flow route (`?view=flow&flow=sort`, `G R`), not a tab: the flow after a upload. Spending › Amex is the card's record (no tabs) with a **Sort · N** button while there's work. The Upload sheet's "Sort N transactions" lands here.
 
-- **The header is the task's sentence** (`sortHeadline`): "Today's 15 from Amex · 11 to check · 4 to sort" after a bring-in today, else "Amex · 11 to check · 4 to sort", and "All sorted · £186.40 to move whenever it suits" once nothing is left.
+- **The header is the task's sentence** (`sortHeadline`): "Today's 15 from Amex · 11 to check · 4 to sort" after a upload today, else "Amex · 11 to check · 4 to sort", and "All sorted · £186.40 to move whenever it suits" once nothing is left.
 - **No stored progress.** `sortFlow(document, today)` works it all out from the document: `placed`, `toSort`, `questions`, `toMovePence`, `allSorted`, and where it `opens`.
 - **1 Placed for you · N** opens first while there's any. Every automatic placement nobody has looked at: a rule's, **same as last time**, an exact refund match, and a refund that cancels its purchase out. A table on desktop (date, merchant, card, amount, **the pot as a select**, why: "Rule TESCO", "Same as last time", "Exact match", "Returned in full"), a list on phones. They already count; nothing waits on this. Changing a pot places the row there by hand, so it leaves the list. The merchant opens the sort sheet (where a rule's row can change the rule too); a pair that cancels out has "Not this purchase…". **Looks right · N** checks them all (`checkRuleSorts`), cancels the pairs out (`cancelOut`), folds the section and opens To sort.
 - **Same as last time** (`sameAsLastTime`, on import and on a transaction added by hand): a purchase no rule matches goes where the merchant's newest sorted purchase on the same cardholder's card went, when that was one pot or account that still exists and isn't the Amex pot. It's stored as `by: 'rule'` with no `ruleId` and no `refundOf`, so it's in Placed for you until someone confirms it. Rules win over it.
@@ -106,7 +106,7 @@ It is null for an unknown import or one that added nothing. The Bring in sheet s
 - **All sorted** says what's left to move, and **Done** goes back to where Sort was opened from. Questions and To move stay listed under it.
 - **Expecting back** keeps its list (with Not coming back) at the end of Sort until Your Amex questions takes it on.
 - **Spending › Amex's header.** While a closed statement isn't settled, it leads with it: "November statement closed Tue 24 Nov · £3,750.76 due Sat 19 Dec · December so far £185.80". Otherwise it shows the open statement as before.
-- **On Home**. Sort's work is one task in Home's status: "Review today's transactions" (15 new · 4 to sort, 11 to check), "Check 2 refunds". **The move is deferred:** "Move £186.40 into the Amex pot" is a task only for a closed bill paid from the pot, with To move left on it ("For the November bill · due Sat 19 Dec"), dated by the bill's due date so it joins the status 7 days before. The open bill's To move is never a task, and there's no "Check the Amex pot" task after a move: the Amex pot is checked once, at Pay. Bring in is its own task once the last bring-in is 3 days old; each Waiting group is a task for its person or Either of you; the Amex pot's extra or short is a task too. The Amex pot floats what.s waiting at Pay. When a closed bill isn't all in the pot and is due within 7 days, the review task takes the bill's due date. The route card, its month-end stages, "Includes N to check" on pot cards and the To do count are retired; the nav badge is `homeBadge` (product-design-spec, Home).
+- **On Home**. Sort's work is one task in Home's status: "Review today's transactions" (15 new · 4 to sort, 11 to check), "Check 2 refunds". **The move is deferred:** "Move £186.40 into the Amex pot" is a task only for a closed bill paid from the pot, with To move left on it ("For the November bill · due Sat 19 Dec"), dated by the bill's due date so it joins the status 7 days before. The open bill's To move is never a task, and there's no "Check the Amex pot" task after a move: the Amex pot is checked once, at Pay. Upload is its own task once the last upload is 3 days old; each Waiting group is a task for its person or Either of you; the Amex pot's extra or short is a task too. The Amex pot floats what.s waiting at Pay. When a closed bill isn't all in the pot and is due within 7 days, the review task takes the bill's due date. The route card, its month-end stages, "Includes N to check" on pot cards and the To do count are retired; the nav badge is `homeBadge` (product-design-spec, Home).
 
 ## Waiting
 
@@ -220,7 +220,7 @@ With no suggestion, Mine and its "some is going back" twin are disabled and the 
 - **A refund after settle up** (on a later bill, for a purchase not held) is an ordinary refund: it counts in its own month, moves back out of the Amex pot, and, being marked, clears the purchase from the list.
 - **Not coming back** (`notComingBack`) and **That's everything back** share one mark, `notComingBackAt`: nothing more is coming back. What linked same-bill refunds cancelled stays cancelled; the rest counts as spending in the purchase's month and moves. Undo (`comingBackAgain`) removes the stamp.
 - **Spending › Expecting back** (`expectingBack`): a section under To sort and Set aside ("When the refund comes in, open it and link it to its order."), and on the Amex pot page under Bills it pays: each purchase with something still out, newest first: its name and what's out, the held items ("Coat £45.00 · Boots £34.00 · £47.00 refunded"), "Bought Thu 26 Nov · marked Back 4 days ago" (from the sort's time), where it is ("Held in Spending · Ada until the refund (or Not coming back)", "Held in Spending · Ada · the buffer covered it at Pay, and the refund pays it back", or "Paid with the December bill: a refund moves it back") and **Not coming back** with an Undo toast.
-- **Elsewhere:** the bill's fifth part in every bill line ("£79.00 expecting back": Bills it pays, the statement page, Bring in's bill sum, Home's bill card); a transaction row adds "£79.00 expecting back"; split lines on Spending add "· expecting back"; the Move sheet says "ASOS: £79.00 expecting back stays in Spending · Ada until the refund (or Not coming back)."
+- **Elsewhere:** the bill's fifth part in every bill line ("£79.00 expecting back": Bills it pays, the statement page, Upload's bill sum, Home's bill card); a transaction row adds "£79.00 expecting back"; split lines on Spending add "· expecting back"; the Move sheet says "ASOS: £79.00 expecting back stays in Spending · Ada until the refund (or Not coming back)."
 - **Not built:** the Move sheet naming each pot's parts ("Netflix £9.99 + ASOS kept £69.00 − ASOS refund £42.00"); the typical shop still reads the full lines.
 
 ## Refunds
@@ -241,7 +241,7 @@ With no suggestion, Mine and its "some is going back" twin are disabled and the 
 
 ### Returned in full
 
-- **The merchant.** `merchantKey` drops an order reference after `*` (a run of letters and digits with a digit in it) before taking out digits: "AMZNMKTPLACE*1C8LD7BX5" → "AMZNMKTPLACE", so Amazon refunds find their purchases. "PAYPAL *EBAY" keeps EBAY. Rows brought in before the fix kept the reference's letters in `merchant`. Matching (`findRefundMatch`, `ordersWithReturns`, import) uses `merchantOf`, which works the key out again from a description with a `*` reference. The stored description has its padding collapsed (one space before the town), so `merchantOf` takes what comes before the reference: "AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK" → "AMZNMKTPLACE". (#216 worked it out from the whole stored description, "AMZNMKTPLACE AMAZON.CO.UK", so no Amazon refund matched.) Stored values are never rewritten.
+- **The merchant.** `merchantKey` drops an order reference after `*` (a run of letters and digits with a digit in it) before taking out digits: "AMZNMKTPLACE*1C8LD7BX5" → "AMZNMKTPLACE", so Amazon refunds find their purchases. "PAYPAL *EBAY" keeps EBAY. Rows uploaded before the fix kept the reference's letters in `merchant`. Matching (`findRefundMatch`, `ordersWithReturns`, import) uses `merchantOf`, which works the key out again from a description with a `*` reference. The stored description has its padding collapsed (one space before the town), so `merchantOf` takes what comes before the reference: "AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK" → "AMZNMKTPLACE". (#216 worked it out from the whole stored description, "AMZNMKTPLACE AMAZON.CO.UK", so no Amazon refund matched.) Stored values are never rewritten.
 - **When a refund cancels its purchase out** (`cancelsOut`):
   - it's the whole amount, on the same card ending and at the same shop;
   - it's dated on or after the purchase, on the same bill and in the same month;
@@ -262,7 +262,7 @@ With no suggestion, Mine and its "some is going back" twin are disabled and the 
 - **Spent**: the split lines of purchases and refunds *dated in the month*, whatever statement they're on. Refunds are negative. Unsorted transactions and payments don't count.
 - **Taken**: the previous month's next-month covers for the pot. **Left** = Planned − Spent − Taken.
 - **Pace** (Tracked pots in the current month only): day = today's day of the month; expected = Planned × day ÷ days in month. **Ahead of pace** when (Spent + Taken) − expected ≥ max(£10, 10% of Planned). **Over** when Left < 0 (in any month). **Runs out** when the daily average would reach Planned before the month's last day; the screens show it only when ahead. The thresholds are constants in `cardSpending.ts`.
-- **Needs care** = over or ahead. "Sorted to" is the latest transaction date brought in.
+- **Needs care** = over or ahead. "Sorted to" is the latest transaction date uploaded.
 - **Status**: over, ahead, on track, left (no pace, or a past month), one-offs (accounts, and pots with no plan) or saving (a savings pot). Carry-over pots show what was spent this month.
 - **Which rows show**: Tracked pots with a plan (even at £0 spent), and any pot or account with spending or a cover taken. Rows are grouped (see Pot groups), each ordered Joint first, then each adult (a pot belongs to its account's single owner), then A–Z. **Spending this month counts Tracked pots only**: the month's Planned and Spent totals are the Tracked rows'. Bills and savings pots and an account's one-offs are listed apart, not in that total.
 - **Pot settings** (`potSettings`): the pot's group decides. Pace is steady for a Tracked pot and none for a Bills and savings pot; carries-over is true for a pot stored as carrying over.
@@ -311,14 +311,14 @@ A month ends by itself on its last day. Nothing is closed, covered or flagged by
 
 ## Home's Spending
 
-- **The heading** is "Spending · <now month>", with the freshness caption at the right: "Amex brought in today · up to date to Mon 7 Dec" (the last import or up-to-date tick, then the newest transaction). Once Bring in is a task (3 days), it turns amber: "Only up to Tue 8 Dec · may be behind".
+- **The heading** is "Spending · <now month>", with the freshness caption: "Up to Mon 7 Dec" (the newest transaction date). After 3 days without an upload, it turns amber: "Up to Tue 8 Dec · may be behind".
 - **One block per Tracked pot** of the now month, in plan order (the `monthSpending` rows whose pot `potGroup` reads as Tracked): the name and "£109.60 left" (or "£12.83 over" in red); a bar of spent against planned (spent here is Planned − Left, so the bar, the figure and "£310.40 of £420.00 spent" add up), with a marker at today's share of the month; and the guidance line, coloured as the bar: "On track · about £96 a week", "Ahead of pace · about £48 a week keeps it on plan". A pot over says only "£12.83 over", with no guidance line. Stale, the bar is grey and the line reads "Looked on track on Tue 8 Dec", by that day's pace.
 - **About £X a week** (`weeklyPace`) = Left × 7 ÷ days left, counting today, to the pound; in the month's last week it's all of Left.
 - **The overlap** (Home turned early: the next month's payday all ticked, before its 1st): each pot shows the new month's plan, "£420.00", with "for December, from Tue 1 Dec · + £18.20 left from November" and an empty bar; with nothing waiting to move, the two add up to In the pot.
 - **Never a task**: a pot ahead or over is Spending's.
 - No Tracked pots, or a first run: no Spending.
 
-**Spending's page reads the same answer**: it leads with Home's Spending section word for word (`householdState.spending`), adds every other pot from `householdState.pots` as a line, and shows Home's Check pots task as its one exception line. Tapping a pot opens Spending › Transactions filtered to it; only the Amex pot has a page of its own. It never recomputes pace or freshness.
+**Spending's page** shows the freshness line, Upload, the two card-loop lines when needed, and every Tracked pot for both people. The pots sit in the desktop panel; tapping a pot filters the day-grouped transaction list and adds a removable chip. Each pot keeps the same pace and guidance as Home and says when some spending happened outside the Amex. Spending does not recompute freshness.
 
 ## Paydays and working days
 
@@ -332,7 +332,7 @@ On desktop, To sort is a table. Each row's "Pot or account" starts at its first 
 
 ## Payments
 
-Payments to Amex (`payments`) are never sorted or counted as spending. They're listed apart under All transactions, and on their statement as "Amex shows a payment of £X on 8 Nov". When one equals an open Pay step, the statement says so (`paymentMatchingPay`). For a bill paid from the Amex pot, a payment row brought in **ticks Paid itself** (`tickPaidFromPayments`): the oldest bill that closed before the payment, has no Pay tick and comes to the same amount, ticked on the payment's day. A bill that settles once is never ticked automatically.
+Payments to Amex (`payments`) are never sorted or counted as spending. They're listed apart under All transactions, and on their statement as "Amex shows a payment of £X on 8 Nov". When one equals an open Pay step, the statement says so (`paymentMatchingPay`). For a bill paid from the Amex pot, a payment row uploaded **ticks Paid itself** (`tickPaidFromPayments`): the oldest bill that closed before the payment, has no Pay tick and comes to the same amount, ticked on the payment's day. A bill that settles once is never ticked automatically.
 
 ## Spending › Amex, the record
 
@@ -341,6 +341,12 @@ Payments to Amex (`payments`) are never sorted or counted as spending. They're l
 - **The ledger** is every card row but payments, by month then by day. **All accounts** (the default) adds each recurring bill that isn't on a tracked card, on its day, once that day has come (`ledgerBills`); a search or filter shows card rows only. **Amex only** is the card's rows.
 - **The palette** (`potPalette.ts`): `#2A7F4F`, `#3B76B5`, `#C8643A`, `#9C4D8E`, `#C38A1F` go to the tracked pots in the plan's order, then to the other pots; the Amex pot never takes one. Everything else (later pots, accounts, rows to sort) is `#A59D8C`. An avatar's tint is the colour at 14% (`…24`); its text stays in the text colour.
 - **Moved / to move** is the row's `moveState` for a bill paid from the Amex pot: moved, to move, part moved, or changed since moved.
+
+## Upload
+
+- **Upload** opens from Spending or Sort. On desktop it is a centred dialog; on phones it is a sheet. Dropping an Amex Excel file anywhere on Spending or Sort opens Upload with that file selected.
+- Choose the `.xlsx` export from Amex online. The result names the file and statement, shows Already here, New, Placed for you and To sort counts, and summarizes whether the rows match Amex. It calls out earlier-month rows, refunds, bills paid and what changed in the pots.
+- **Sort N transactions** closes Upload and opens To sort. If no rows need sorting, the action is Done. Upload another file starts another import.
 
 ## Statements
 
@@ -492,7 +498,7 @@ Spare = In the pot − waiting to move − bills due before payday              
 - **To a transaction**: a ledger row opens Spending › Transactions with that row in view, focused and marked (`?transaction=<id>`, `is-arrived`).
 - **The filter** rides in history state (`northTransactionFilter`, `transactionFilterState`), so Back and Forward keep it and a shared link doesn't. It shows as a removable chip.
 - **Back:** every link pushes a history entry, so Back returns to where you came from.
-- **Freshness** (`freshness` in `spendingFormat.ts`): wherever pace shows, say how far the card is sorted. "Amex sorted to Fri 13 Nov · 3 to sort ›" (the newest purchase or refund brought in, payments left out, and the To sort count, linking to To sort), "… · all sorted" with nothing waiting, and "Amex not brought in yet" before any bring-in. With more than one card it says "Cards". It shows at the head of Home's and Spending's Tracked pots. A month that hasn't started has none.
+- **Freshness** (`freshness` in `spendingFormat.ts`): wherever pace shows, say how far the card is sorted. "Amex sorted to Fri 13 Nov · 3 to sort ›" (the newest purchase or refund uploaded, payments left out, and the To sort count, linking to To sort), "… · all sorted" with nothing waiting, and "Amex not uploaded yet" before any upload. With more than one card it says "Cards". It shows at the head of Home's and Spending's Tracked pots. A month that hasn't started has none.
 - **Pace words** (`src/formatting/paceLabels.ts`): "£102 ahead" (whole pounds), "£203.82 over" and "runs out ~Sat 21 Nov" come from one place, used by the sort picker, the impact line and the tipped toast. An overspend is the figure alone.
 - **Pace in the picker** (`pickerPace` in `src/pages/sortPace.ts`): each pot in the sort sheet and the desktop To sort select carries its Left and pace for the transaction's month (assumed bills included): "£130.00 left · £110 ahead" (toned), "£150.00 over", "£130.00 left", "nothing planned" for a pot with no plan that month, and "£80.00 spare" for a carry-over pot once its balance is checked. On desktop it follows the pot's name in each option's text, "Groceries · Monzo Joint · £130.00 left". A savings pot says "Saving". Accounts have none.
 - **Impact line** (`paceIfPlaced` in `cardSpending.ts`): what placing the transaction would change, before it's placed, naming the pot alone: "Groceries: On track → £110 ahead · runs out ~Fri 20 Nov", "Fuel: £61.80 left → £38.20 over". When the pace doesn't move it shows Left instead ("£86.00 left → £85.00 left"); a pot with no plan says "Spending has nothing planned in November"; a carry-over pot shows Spare; an account, or the pot it's already in, has none. It's toned once ahead or over. In the sort sheet (both sizes) you choose a pot, which starts as where the transaction is now or else the suggestion, and the line sits above **Place in Groceries · Monzo Joint** in the sheet's footer (board M2); a pot it's already in says "Already in …" with Place off, until Always or Change the rule is ticked. A split refund's parts still place with one tap. In the desktop To sort table it's under the focused row, for the pot chosen in its select, and describes that select.
@@ -500,4 +506,4 @@ Spare = In the pot − waiting to move − bills due before payday              
 
 ## Words on screen
 
-See the [glossary](product-design-spec.md#glossary). **Spent**, **Left**, **Bring in**, **Sort / To sort / Sorted**, **Split**, **Pace**, **Settle up**, **Bill**, **In the Amex pot**, **To move**, **To sort**, **In the pot**, **Waiting to move**, **Carried over**, **Not explained** and **Spare** are this feature's words. **Move** keeps its meaning (account → pot). Money leaving a pot is "Out of <pot>", and account to account is "Send to <account>". The UI says "sort", never "assign".
+See the [glossary](product-design-spec.md#glossary). **Spent**, **Left**, **Upload**, **Sort / To sort / Sorted**, **Split**, **Pace**, **Settle up**, **Bill**, **In the Amex pot**, **To move**, **To sort**, **In the pot**, **Waiting to move**, **Carried over**, **Not explained** and **Spare** are this feature's words. **Move** keeps its meaning (account → pot). Money leaving a pot is "Out of <pot>", and account to account is "Send to <account>". The UI says "sort", never "assign".

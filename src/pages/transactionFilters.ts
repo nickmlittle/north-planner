@@ -15,7 +15,7 @@ export const activeCount = (filters: TransactionFilters) => filters.destinations
 /** Which statuses a transaction has. */
 export function statusesOf(transaction: CardTransaction, moved?: MoveState): TransactionStatus[] {
   return [
-    ...!transaction.sort && transaction.kind !== 'payment' ? ['to-sort' as const] : [],
+    ...!transaction.sort && !transaction.waiting && transaction.kind !== 'payment' ? ['to-sort' as const] : [],
     ...transaction.sort?.by === 'rule' ? ['rule' as const] : [],
     ...moved === 'moved' || moved === 'changed' || moved === 'part-moved' ? ['moved' as const] : [],
     ...(transaction.sort?.lines.length ?? 0) > 1 ? ['split' as const] : [],

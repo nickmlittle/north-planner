@@ -56,13 +56,13 @@ type Props = {
 }
 
 /**
- * Spending: the card's own workspace. One header (the card, the bill to settle or the open statement, Bring in) and three
+ * Spending: the card's own workspace. One header (the card, the bill to settle or the open statement, Upload) and three
  * tabs (Review, Transactions, Statements). Review is the Amex review's on-page steps (audit 7, `ReviewFlow`).
  */
 export function Spending({ document, setDocument, view, onSelectView, onOpenCardSettings, onOpenRules = () => {}, onOpenMonth, transactionId = null, statementKey = null, onOpenStatement = () => {}, sortSection, onDone, today = localDate() }: Props) {
   const compact = useMobilePresentation()
   const tracker = cardTracker(document)
-  // Home's "Bring in Amex transactions" opens the import sheet via history state.
+  // Home's "Upload Amex transactions" opens the import sheet via history state.
   const [sheet, setSheet] = useState<'upload' | 'manual' | null>(() => window.history.state?.northBringIn ? 'upload' : null)
   const [uploadFile, setUploadFile] = useState<File | null>(null)
   useEffect(() => { if (window.history.state?.northBringIn) { const rest = { ...window.history.state }; delete rest.northBringIn; window.history.replaceState(rest, '') } }, [])

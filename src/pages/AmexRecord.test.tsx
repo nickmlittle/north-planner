@@ -39,18 +39,14 @@ it('opens with Home’s Amex row word for word: the status line, then one row pe
   expect(window.document.querySelector('.page-header')).not.toHaveTextContent(/statement/i)
 })
 
-it('the ledger: All accounts adds the bills that went out on their day; Amex only is the card’s rows', () => {
+it('the ledger keeps card rows and omits the retired account and bill rows', () => {
   desktop()
   open(baseline(), '2026-12-10')
   const table = screen.getByRole('table', { name: 'Transactions' })
-  const bills = () => table.querySelectorAll('.ledger-bill').length
-  const cardRows = table.querySelectorAll('.transactions-row').length
-  expect(bills()).toBeGreaterThan(0)
-  // Each bill names its pot and says it's a bill.
-  expect([...table.querySelectorAll('.ledger-bill td:nth-child(2)')].every(cell => / · bill$/.test(cell.textContent!))).toBe(true)
-  fireEvent.click(within(screen.getByRole('group', { name: 'Which spending' })).getByRole('button', { name: 'Amex only' }))
-  expect(bills()).toBe(0)
-  expect(table.querySelectorAll('.transactions-row')).toHaveLength(cardRows)
+  expect(table.querySelectorAll('.ledger-bill')).toHaveLength(0)
+  expect(screen.queryByRole('group', { name: 'Which spending' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'All accounts' })).not.toBeInTheDocument()
+  expect(table.querySelectorAll('.transactions-row').length).toBeGreaterThan(0)
   // Each card row: an avatar tinted in its pot's colour, and moved or to move.
   const avatar = table.querySelector<HTMLElement>('.transactions-row .ledger-avatar')!
   expect(avatar.style.background).not.toBe('')

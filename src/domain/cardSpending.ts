@@ -66,7 +66,7 @@ export type MonthSpending = {
   plannedPence: number
   spentPence: number
   needsCare: number
-  /** The latest transaction date brought in: "Sorted to 10 Nov". */
+  /** The latest transaction date uploaded: "Sorted to 10 Nov". */
   sortedTo?: string
 }
 
@@ -104,7 +104,7 @@ function groupOf(document: Pick<BudgetDocument, 'budget'>, destination: BudgetDe
   return owners.length === 1 ? owners[0]! : 'joint'
 }
 
-/** "Sorted to" date: the latest transaction date brought in (the posted lag is a few days). */
+/** "Sorted to" date: the latest transaction date uploaded (the posted lag is a few days). */
 export const sortedTo = (tracker: Pick<CardTracker, 'transactions'>) => tracker.transactions.reduce<string | undefined>((latest, row) => !latest || row.date > latest ? row.date : latest, undefined)
 
 /**

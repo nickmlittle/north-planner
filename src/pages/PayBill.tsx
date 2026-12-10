@@ -166,7 +166,7 @@ export function PayBill({ document, setDocument, summary, today, payment, onMove
       <p className="pay-step-name">Pay {card.name} from {payFrom}</p>
       <button type="button" className="pay-step-amount" aria-label={`Copy ${pounds(bill.billPence)}`} onClick={() => void copy(bill.billPence)}><span>{pounds(bill.billPence)}</span><Copy aria-hidden="true"/></button>
       <button type="button" className="primary-button" onClick={() => setDocument(current => setSettleTick(current, key, SETTLE_PAY_KEY, bill.billPence, now()))}>Paid it</button>
-      <p className="pay-step-note">{payment ? `${card.name} shows a payment of ${pounds(-payment.amountPence)} on ${shortDate(payment.date)}.` : `Due ${dayDate(summary.dueDate)}. A payment row in a later bring-in ticks Paid itself.`}</p>
+      <p className="pay-step-note">{payment ? `${card.name} shows a payment of ${pounds(-payment.amountPence)} on ${shortDate(payment.date)}.` : `Due ${dayDate(summary.dueDate)}. The next Amex upload marks this Paid automatically.`}</p>
     </div>
 
     {next && <p className="pay-leaves">After Pay, {phrase} holds {pounds(Math.max(0, leaves))} for {monthName(next.closeDate.slice(0, 7))}{under > 0 && parts.length ? `: ${pounds(under)} under ${monthName(next.closeDate.slice(0, 7))}’s ${pounds(next.inPotPence)} until ${until(document, parts)}` : ''}.</p>}

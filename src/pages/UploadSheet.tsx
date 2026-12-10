@@ -3,13 +3,10 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type Dispatch, ty
 import { Check, FileSpreadsheet, TriangleAlert } from 'lucide-react'
 import { ModalDialog } from '../components/ModalDialog'
 import { AmexImportError, importAmexExport, readAmexExport, type ImportResult } from '../domain/amexImport'
-import { importChanges, type BroughtIn } from '../domain/bringIn'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { cardTracker, localDate, monthOf, saveCard, type CardAccount } from '../domain/cardTracker'
-import { nowMonth } from '../domain/householdState'
-import { verdict as monthVerdict } from '../domain/verdict'
-import { UploadLines } from './UploadLines'
-import { destinationNamer, ordinal, shortDate } from './cardLabels'
+import { cardTracker, saveCard, type CardAccount } from '../domain/cardTracker'
+import { formatMonth } from '../formatting/month'
+import { ordinal, shortDate } from './cardLabels'
 import { plural, pounds } from './spendingFormat'
 
 type Props = {
@@ -41,7 +38,7 @@ export function UploadSheet({ document, setDocument, onClose, onSort, now = actu
   const id = useId()
   const cards = cardTracker(document).cards
   const [cardId, setCardId] = useState(cards[0]?.id ?? '')
-  const [state, setState] = useState<{ kind: 'idle' } | { kind: 'reading'; fileName: string } | { kind: 'error'; message: string } | { kind: 'done'; fileName: string; result: ImportResult; changes: BroughtIn | null; verdict?: string }>({ kind: 'idle' })
+  const [state, setState] = useState<{ kind: 'idle' } | { kind: 'reading'; fileName: string } | { kind: 'error'; message: string } | { kind: 'done'; fileName: string; result: ImportResult }>({ kind: 'idle' })
   const [owners, setOwners] = useState<Record<string, string>>({})
   const card = cards.find(row => row.id === cardId)
   // The file input goes once a result shows, so focus moves to the result to stay in the dialog.
@@ -55,13 +52,9 @@ export function UploadSheet({ document, setDocument, onClose, onSort, now = actu
       const parsed = await readAmexExport(new Uint8Array(await file.arrayBuffer()))
       const at = now()
       // Worked out on the document as it is now, then applied to the latest one (it may have changed while reading).
-      const { result, document: brought } = importAmexExport(document, card.id, parsed, file.name, at)
+      const { result } = importAmexExport(document, card.id, parsed, file.name, at)
       setDocument(current => importAmexExport(current, card.id, parsed, file.name, at).document)
-      // What it did to the month, worked out on the document with the import in it.
-      const today = localDate(at)
-      // Home turned early (the next month funded): the line names the month it's about, which is still this one.
-      const verdict = monthVerdict(brought, monthOf(today), today, destinationNamer(brought), nowMonth(brought, today) !== monthOf(today))
-      setState({ kind: 'done', fileName: file.name, result, changes: importChanges(brought, at.toISOString(), today), ...verdict ? { verdict } : {} })
+      setState({ kind: 'done', fileName: file.name, result })
     } catch (error) {
       setState({ kind: 'error', message: error instanceof AmexImportError ? error.message : 'North couldn’t read that file. Download the Excel version of your transactions and try again.' })
     }
@@ -89,11 +82,15 @@ export function UploadSheet({ document, setDocument, onClose, onSort, now = actu
   const changeCloseDay = (target: CardAccount, closeDay: number) => setDocument(current => saveCard(current, { ...target, closeDay }))
 
   const result = state.kind === 'done' ? state.result : null
+  const resultDate = result?.latestDate || result?.period.to
   // Endings still unknown after any saved here.
   const unknown = result && card ? result.unknownSuffixes.filter(suffix => !card.cardholders.some(row => row.suffix === suffix)) : []
   const mismatchDay = result?.closeDayMismatch !== undefined && card && card.closeDay !== result.closeDayMismatch ? result.closeDayMismatch : undefined
 
-  return <ModalDialog title="Upload" onClose={onClose} className="bring-in-sheet">
+  return <ModalDialog title="Upload" onClose={onClose} className="bring-in-sheet" footer={result && <div className="bring-in-actions">
+    <button type="button" className="secondary-button" onClick={() => setState({ kind: 'idle' })}>Upload another file</button>
+    {result.toSort > 0 ? <button type="button" className="primary-button" onClick={onSort}>Sort {plural(result.toSort, 'transaction')}</button> : result.sortedByRules > 0 ? <button type="button" className="primary-button" onClick={onSort}>Check {result.sortedByRules} placed</button> : <button type="button" className="primary-button" onClick={onClose}>Done</button>}
+  </div>}>
     {!result && <>
       <p className="bring-in-lead">Download the Excel version of your transactions from Amex online, then choose the file here.</p>
       {cards.length > 1 && <label className="bring-in-field">Card<select value={cardId} onChange={event => setCardId(event.target.value)}>{cards.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}
@@ -105,26 +102,14 @@ export function UploadSheet({ document, setDocument, onClose, onSort, now = actu
       {state.kind === 'error' && <Notice tone="critical">{state.message}</Notice>}
     </>}
     {result && card && <div className="bring-in-result" aria-labelledby={`${id}-result`}>
-      <p ref={resultRef} tabIndex={-1} id={`${id}-result`} className="bring-in-file-name" role="status"><strong>{state.kind === 'done' && state.fileName}</strong><span>{plural(result.rows, 'transaction')} · {shortDate(result.period.from)} – {shortDate(result.period.to)} statement</span></p>
-      <dl className="bring-in-counts">
-        <div><dt>Already here</dt><dd>{result.alreadyHere}</dd></div>
-        <div><dt>New</dt><dd>{result.added}</dd></div>
-        <div><dt>Placed for you</dt><dd>{result.sortedByRules}</dd></div>
-        <div><dt>To sort</dt><dd>{result.toSort}</dd></div>
-      </dl>
-      {result.sortedByRules > 0 && <p className="bring-in-lead">What North placed already counts. Check it in Sort, under Placed for you.</p>}
-      {state.kind === 'done' && state.changes && <UploadLines document={document} broughtIn={state.changes} verdict={state.verdict} month={monthOf(localDate(now()))}/>}
+      <p ref={resultRef} tabIndex={-1} id={`${id}-result`} className="bring-in-file-name" role="status"><strong>{result.rows === 0 ? 'No transactions in this file' : result.added ? plural(result.added, 'new transaction') : `All ${plural(result.rows, 'transaction')} were already here`}</strong><span>{resultDate && <>{formatMonth(resultDate.slice(0, 7)).split(' ')[0]} bill so far · up to {shortDate(resultDate)} · </>}{state.kind === 'done' && state.fileName}</span></p>
+      {(result.sortedByRules > 0 || result.toSort > 0) && <p className="bring-in-count-line">{[result.sortedByRules > 0 && `${result.sortedByRules} placed for you`, result.toSort > 0 && `${result.toSort} to sort`].filter(Boolean).join(' · ')}</p>}
       <p className={`bring-in-check${result.summary.matches ? ' is-ok' : ' is-warn'}`}>{result.summary.matches ? <Check aria-hidden="true"/> : <TriangleAlert aria-hidden="true"/>}<span>{summaryText(result)}</span></p>
-      {result.final && <p className="bring-in-check is-ok"><Check aria-hidden="true"/><span>This is the final export for the {shortDate(result.period.to)} statement.</span></p>}
       {unknown.length > 0 && <fieldset className="bring-in-owners"><legend>Whose {unknown.length === 1 ? 'card is this' : 'cards are these'}?</legend>
         {unknown.map(suffix => <label key={suffix} className="bring-in-field">Whose card ends {suffix}?<select value={owners[suffix] ?? ''} onChange={event => setOwners({ ...owners, [suffix]: event.target.value })}><option value="">Choose</option>{document.household.adults.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>)}
         <button type="button" className="secondary-button" disabled={!unknown.some(suffix => owners[suffix])} onClick={() => saveOwners(card, unknown)}>Save</button>
       </fieldset>}
       {mismatchDay !== undefined && <div className="bring-in-check is-warn"><TriangleAlert aria-hidden="true"/><span>This export’s statement ends on the {ordinal(mismatchDay)}, but {card.name} is set to close on the {ordinal(card.closeDay)}. <button type="button" className="text-button" onClick={() => changeCloseDay(card, mismatchDay)}>Change it to the {ordinal(mismatchDay)}</button></span></div>}
-      <div className="bring-in-actions">
-        <button type="button" className="secondary-button" onClick={() => setState({ kind: 'idle' })}>Upload another file</button>
-        {result.toSort > 0 ? <button type="button" className="primary-button" onClick={onSort}>Sort {plural(result.toSort, 'transaction')}</button> : <button type="button" className="primary-button" onClick={onClose}>Done</button>}
-      </div>
     </div>}
   </ModalDialog>
 }

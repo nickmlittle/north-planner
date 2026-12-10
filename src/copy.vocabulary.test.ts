@@ -75,6 +75,7 @@ const retired: Array<[RegExp, string, string[]?]> = [
   [/\bclose \$\{/i, 'nothing: a month ends by itself'],
   [/funded only|carries over/i, '“Tracked” / “Bills and savings”'],
   [/account (&|and) sync/i, 'Sign-in and this device'],
+  [/\bbring in\b|\bbrought in\b/i, 'Upload / uploaded'],
 ]
 
 describe('on-screen vocabulary', () => {

@@ -27,7 +27,7 @@ export interface CardTracker {
   /** Bills paid with rows still waiting: what the buffer (or another source) covered for them (audit 6, W3, W11). At most one per statement. */
   fronts?: Front[]
   /**
-   * Card id → ISO: "Nothing new: Amex is up to date", ticked in the review's Bring in step (audit 7, B2). The step is done on
+   * Card id → ISO: "Nothing new: Amex is up to date", ticked in the review's Upload step (audit 7, B2). The step is done on
    * the day of this tick or of an import. Absent until the first tick.
    */
   upToDate?: Record<string, string>
@@ -355,7 +355,7 @@ export function merchantKey(raw: string): string {
 }
 
 /**
- * The merchant to match on: rows brought in before the B-3 fix kept an order reference's letters in `merchant`, so a
+ * The merchant to match on: rows imported before the B-3 fix kept an order reference's letters in `merchant`, so a
  * description with a `*` reference is worked out again. The stored value is never rewritten.
  */
 export const merchantOf = (row: Pick<CardTransaction, 'description' | 'merchant'>) => {

@@ -268,7 +268,7 @@ it('follows old Household, Rules and This month links to Settings and Spending t
   await waitFor(() => expect(window.location.search).toBe('?view=settings&section=rules'))
   window.history.replaceState(null, '', '/?view=spending&spendingView=month&month=2026-10')
   fireEvent(window, new PopStateEvent('popstate'))
-  expect(await spendingHeading()).toHaveTextContent('Spending · October')
+  expect(await spendingHeading()).toHaveTextContent('Spending')
   await waitFor(() => expect(window.location.search).toBe('?view=spending&month=2026-10'))
   expect(document.title).toBe('Spending · October 2026 · North')
   window.history.replaceState(null, '', '/?view=budget&budgetView=plan')

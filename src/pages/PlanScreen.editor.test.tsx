@@ -35,10 +35,10 @@ it('gives Spending (Month’s content) and Plan one h1 each, naming the screen a
   const initial=seededDocument()
   const {rerender}=render(<SeededHarness initial={initial}/>)
   const month=document.querySelector('.budget-v3-month>button:nth-child(2)')!.textContent!
-  // Spending's page names its month in the title: "Spending · December", with no Pots table (PR 9).
+  // Spending names the screen and keeps its month controls and pots workspace under the shared h1.
   rerender(<SeededHarness initial={initial} view="month"/>)
-  expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual([`Spending · ${month.split(' ')[0]}`])
-  expect(screen.queryByRole('heading',{level:2,name:'Pots'})).not.toBeInTheDocument()
+  expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual(['Spending'])
+  expect(screen.getByRole('heading',{level:2,name:'Pots'})).toBeInTheDocument()
   rerender(<SeededHarness initial={initial}/>)
   expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual([`Plan, ${month}`])
   expect(document.querySelector('.page-header')).toBeVisible()
@@ -485,7 +485,7 @@ it('preserves month, search and owner when switching views',()=>{
   fireEvent.change(screen.getByPlaceholderText('Search items'),{target:{value:'Bill'}})
   filterBy('Owner','Nick')
   rerender(<SeededHarness initial={initial} view="month"/>)
-  expect(screen.getAllByRole('heading',{level:1})[0]).toHaveTextContent(/^Spending · /)
+  expect(screen.getAllByRole('heading',{level:1})[0]).toHaveTextContent(/^Spending$/)
   rerender(<SeededHarness initial={initial}/>)
   expect(screen.getByPlaceholderText('Search items')).toHaveValue('Bill')
   expect(filterValue('Owner')).toBe('Nick')

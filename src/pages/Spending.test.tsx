@@ -71,17 +71,16 @@ it('brings in an Excel export, shows the counts and the summary check, then list
   const input = within(dialog).getByLabelText('Choose the Excel file')
   expect(input).toHaveAttribute('accept', expect.stringContaining('.xlsx'))
   fireEvent.change(input, { target: { files: [new File([fixture('amex-export-sample.xlsx')], 'activity.xlsx')] } })
-  await waitFor(() => expect(within(dialog).getByText('activity.xlsx')).toBeInTheDocument())
-  expect(within(dialog).getByText('15 transactions · 25 Oct – 24 Nov statement')).toBeInTheDocument()
-  const counts = Object.fromEntries([...dialog.querySelectorAll('.bring-in-counts > div')].map(row => [row.querySelector('dt')!.textContent, row.querySelector('dd')!.textContent]))
-  expect(counts).toEqual({ 'Already here': '0', New: '15', 'Placed for you': '0', 'To sort': '14' })
+  await waitFor(() => expect(dialog.querySelector('.bring-in-file-name')).toHaveTextContent('activity.xlsx'))
+  expect(within(dialog).getByText('15 new transactions')).toBeInTheDocument()
+  expect(dialog.querySelector('.bring-in-file-name')).toHaveTextContent(/November bill so far · up to .* · activity\.xlsx/)
+  expect(within(dialog).getByText('14 to sort')).toBeInTheDocument()
   expect(within(dialog).getByText('All 15 transactions match Amex’s summary')).toBeInTheDocument()
   expect(saved?.card?.transactions).toHaveLength(15)
   expect(decodeBudgetDocument(JSON.parse(JSON.stringify(saved)))).toEqual(saved)
   fireEvent.click(within(dialog).getByRole('button', { name: 'Sort 14 transactions' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  // 14 to sort, the refund among them. (The header's "Today's 15" is covered by the headline test: the file came in on
-  // the real clock, not the test's today.)
+  // 14 to sort, the refund among them.
   expect(within(screen.getByRole('list', { name: 'To sort' })).getAllByRole('listitem')).toHaveLength(14)
   expect(screen.getByText(/· 14 to sort$/)).toBeInTheDocument()
 })
@@ -91,7 +90,7 @@ it('opens Upload and reads a file dropped on Spending', async () => {
   const file = new File([fixture('amex-export-sample.xlsx')], 'activity.xlsx')
   fireEvent.drop(document.querySelector('.page-frame')!, { dataTransfer: { files: [file], types: ['Files'] } })
   const dialog = await screen.findByRole('dialog', { name: 'Upload' })
-  expect(await within(dialog).findByText('activity.xlsx')).toBeInTheDocument()
+  await waitFor(() => expect(dialog.querySelector('.bring-in-file-name')).toHaveTextContent('activity.xlsx'))
 })
 
 it('warns when the export doesn’t match Amex’s summary, and rejects a file that isn’t the Excel export', async () => {
@@ -396,7 +395,7 @@ it('lists payments to Amex apart, and never as something to sort', () => {
 
 it('leads Spending’s page with Home’s Tracked pots and puts the rest in their places (sections plan PR 9)', () => {
   render(<MonthHarness initial={monthHousehold()}/>)
-  expect(screen.getByRole('heading', { level: 1, name: 'Spending · November' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: 'Spending' })).toBeInTheDocument()
   // No header sum, Needs a look, stage chip or "N more pots with nothing spent".
   expect(screen.getByRole('heading', { name: 'Pots' })).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Needs a look' })).toBeNull()
@@ -410,5 +409,5 @@ it('shows a steady pot as Home’s line, and opens it as its transactions (K1, K
   render(<SpendingScreen document={monthHousehold()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={onOpenPot} onSort={() => {}} today="2026-11-12"/>)
   fireEvent.click(screen.getByRole('button', { name: /^Groceries:/ }))
   expect(screen.getByRole('button', { name: 'Remove filter: Groceries' })).toBeInTheDocument()
-  expect(onOpenPot).not.toHaveBeenCalled()
+  expect(onOpenPot).toHaveBeenCalledWith('groceries', '2026-11')
 })

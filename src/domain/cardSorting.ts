@@ -140,7 +140,7 @@ export function clearWaiting<T extends Pick<BudgetDocument, 'card'>>(document: T
   return replaceTransaction(document, id, row => { if (!row.waiting) return row; const next = { ...row }; delete next.waiting; return next })
 }
 
-/** The latest import, for "Last brought in Mon 9 Nov". */
+/** The latest import, for "Last uploaded Mon 9 Nov". */
 export const lastImport = (tracker: Pick<CardTracker, 'imports'>, cardId?: string) => [...tracker.imports].reverse().find(row => !cardId || row.cardId === cardId)
 
 // ——— Where a row can be sorted ———

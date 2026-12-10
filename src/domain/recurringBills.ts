@@ -44,7 +44,7 @@ export type MonthBill = {
   amountPence: number
   paidBy: BillPaidBy
   cardId?: string
-  /** On a card North tracks: its charge comes in through Bring in and Sort, so it's never assumed. */
+  /** On a card North tracks: its charge comes through Upload and Sort, so it's never assumed. */
   tracked: boolean
   state: BillState
 }

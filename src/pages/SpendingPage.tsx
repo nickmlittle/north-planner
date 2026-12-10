@@ -25,21 +25,24 @@ type Props = {
   onAddTransaction: () => void
   onUpload: () => void
   onClearPot: () => void
+  onSort: () => void
+  hasCard: boolean
+  onOpenCardSettings?: () => void
 }
 
 /** The card's shared work, tracked pots, and day-grouped ledger. */
-export function SpendingBody({ document, month, today, state, selectedPot, onOpenPot, onOpenTransaction, onAddTransaction, onUpload, onClearPot }: Props) {
-  const hasCard = cardTracker(document).cards.length > 0
+export function SpendingBody({ document, month, today, state, selectedPot, onOpenPot, onOpenTransaction, onAddTransaction, onUpload, onClearPot, onSort, hasCard, onOpenCardSettings }: Props) {
   const loop = hasCard ? state.spending?.loop : undefined
   const loopLines = loop && (loop.toSort > 0 || loop.toMovePence > 0) && <div className="spending-loop" aria-label="Card loop">
-    {!!loop.toSort && <p>{loop.toSort} to sort</p>}
-    {!!loop.toMovePence && <p>{formatGBP(loop.toMovePence / 100)} to move into the {cardTracker(document).cards.find(card => card.setAside)?.name ?? 'Amex'} pot</p>}
+    {!!loop.toSort && <button type="button" onClick={onSort}><span className="spending-loop-label">{loop.toSort} to sort</span><span>Sort ›</span></button>}
+    {!!loop.toMovePence && <button type="button" onClick={onSort}><span className="spending-loop-label">{formatGBP(loop.toMovePence / 100)} to move into the {cardTracker(document).cards.find(card => card.setAside)?.name ?? 'Amex'} pot</span><span>Move ›</span></button>}
   </div>
-  const transactions = hasCard && <TransactionsTable key={selectedPot ?? 'all-pots'} document={document} onOpen={id => onOpenTransaction?.(id)} onBringIn={onUpload} movedOf={ledgerMovedOf(document, today)} onOpenMonth={onOpenPot} today={today} month={month} quickFilters initialPotId={selectedPot} onClearPot={onClearPot}/>
+  const transactions = hasCard && <TransactionsTable document={document} onOpen={id => onOpenTransaction?.(id)} onBringIn={onUpload} movedOf={ledgerMovedOf(document, today)} onOpenMonth={onOpenPot} today={today} month={month} quickFilters initialPotId={selectedPot} onClearPot={onClearPot}/>
   const body = <div className="spending-page-body spending-v3-body">
+    {!hasCard && <p className="spending-no-card">Add your card first · <button type="button" className="text-button" onClick={onOpenCardSettings}>Set up a card</button></p>}
     {loopLines}
     {transactions}
-    <p className="spending-add-transaction"><button type="button" className="text-button" onClick={onAddTransaction}>Missing one? Add a transaction</button></p>
+    {hasCard && <p className="spending-add-transaction"><button type="button" className="text-button" onClick={onAddTransaction}>Missing one? Add a transaction</button></p>}
   </div>
   return body
 }
@@ -55,7 +58,6 @@ export function SpendingPots({ document, month, today, state, person, onOpenTarg
   }))
   return <section className="spending-pots-panel" aria-labelledby="spending-pots-heading">
     <header className="spending-pots-heading"><h2 id="spending-pots-heading">Pots</h2><button type="button" className="text-button" onClick={() => onOpenTarget?.({ flow: 'check', person })}>Check against Monzo <span aria-hidden="true">›</span></button></header>
-    {isCurrent && <p className={`home-fresh${state.spending!.fresh.stale ? ' is-stale' : ''}`}>{state.spending!.fresh.text}</p>}
     <ul className="spending-page-rows" aria-label="Your pots">{pots.map(pot => {
       const outside = (pot as { outsidePence?: number }).outsidePence
       const guidance = `${pot.guidance}${outside ? ` · includes £${(outside / 100).toFixed(2)} spent outside the Amex` : ''}`

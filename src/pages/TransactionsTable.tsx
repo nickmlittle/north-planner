@@ -1,5 +1,5 @@
 import { isHeld } from '../domain/expectingBack'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { SlidersHorizontal, X } from 'lucide-react'
 import { EmptyState, FilterSheet, ListRow, StatusChip, useMobilePresentation, type FilterGroup } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
@@ -56,6 +56,12 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
   const [query, setQuery] = useState('')
   // Month's "See in Spending" arrives filtered to that pot or account (history state northTransactionFilter).
   const [filters, setFilters] = useState<TransactionFilters>(() => { const destinations = initialPotId ? [`pot:${initialPotId}`] : transactionFilterFromState(); return destinations.length ? { ...NO_FILTERS, destinations } : NO_FILTERS })
+  const previousPot = useRef(initialPotId)
+  useEffect(() => {
+    if (previousPot.current === initialPotId) return
+    previousPot.current = initialPotId
+    setFilters(current => ({ ...current, destinations: initialPotId ? [`pot:${initialPotId}`] : [] }))
+  }, [initialPotId])
   const [filtering, setFiltering] = useState(false)
   // Bring the linked transaction into view and focus its open button.
   useEffect(() => {
@@ -124,7 +130,7 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
   const chipRow = chips.length > 0 && <ul className="transactions-chips" aria-label="Active filters">{chips.map(chip => <li key={`${chip.key}:${chip.value}`}>
     <button type="button" className="transactions-chip" aria-label={`Remove filter: ${optionLabel(chip.key, chip.value)}`} onClick={() => { setFilters({ ...filters, [chip.key]: (filters[chip.key] as string[]).filter(value => value !== chip.value) }); if (chip.key === 'destinations' && chip.value === `pot:${initialPotId}`) onClearPot?.() }}>{optionLabel(chip.key, chip.value)}<X aria-hidden="true"/></button>
   </li>)}</ul>
-  const sheet = filtering && <FilterSheet groups={filterGroups} selected={filters as unknown as Record<string, string[]>} onChange={(key, values) => setFilters({ ...filters, [key]: values })} onClear={() => setFilters(NO_FILTERS)} onClose={() => setFiltering(false)}/>
+  const sheet = filtering && <FilterSheet groups={filterGroups} selected={filters as unknown as Record<string, string[]>} onChange={(key, values) => setFilters({ ...filters, [key]: values })} onClear={clear} onClose={() => setFiltering(false)}/>
 
   const emptyTitle = !all.length && !paid.length
     ? month ? `Nothing on ${tracker.cards[0]?.name ?? 'the card'} in ${formatMonth(month)}` : 'Nothing uploaded yet'

@@ -38,7 +38,7 @@ export default function UiGallery() {
       <Section title="To do" count={4} aside="ListRow">
         <div className="ui-gallery-card">
           <ListRow icon={<TriangleAlert/>} tone="critical" title="Groceries · Monzo Joint £51 ahead of pace" meta="At this rate it runs out around Sun 22 Nov" onOpen={() => {}}/>
-          <ListRow icon={<FileUp/>} title="Bring in Amex transactions" meta="Last done Mon 9 Nov" trailing="8 new" onOpen={() => {}}/>
+          <ListRow icon={<FileUp/>} title="Upload Amex transactions" meta="Last uploaded Mon 9 Nov" trailing="8 new" onOpen={() => {}}/>
           <ListRow icon={<PiggyBank/>} tone="warning" title="Move £140.59 to the Amex pot" meta="3 transactions sorted since the last move" trailing="£140.59" trailingMeta="Amex pot £312.85" href="#move"/>
           <ListRow icon={<CalendarClock/>} tone="done" title="All transactions in and sorted" meta="October" trailing={<StatusChip tone="positive">Done</StatusChip>}/>
         </div>
@@ -53,7 +53,7 @@ export default function UiGallery() {
           : <Section title="Payday" collapsed={{ summary: 'Done · 18 of 18 ticked', onExpand: () => setPayday(true) }}/>}
       </Section>
       <Section title="EmptyState">
-        <EmptyState title="Nothing to sort" action={<button type="button" className="secondary-button">Bring in transactions</button>}>Bring in the latest Amex export to see what's new.</EmptyState>
+        <EmptyState title="Nothing to sort" action={<button type="button" className="secondary-button">Upload</button>}>Upload the latest Amex export to see what's new.</EmptyState>
       </Section>
     </div>
   </div>

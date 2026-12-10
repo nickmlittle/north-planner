@@ -26,7 +26,7 @@ import { formatMonth } from '../formatting/month'
  * with an owner), Spending (the Tracked pots, with guidance), and the Plan, Payday and Amex rows. Pure, and it stores
  * nothing new: every task comes from a rule that already exists (`reviewFlow`, `transactionsWaiting`, `billSum`,
  * `paydayPlans`, `planState`, `renewalsInView`…). It never recomputes stage, settle, pace or
- * payday rules. Home, the nav badge and the Bring in result read it.
+ * payday rules. Home, the nav badge and the Upload result read it.
  */
 
 /** Where a task or row opens. Home opens the Renewal sheet and the go-through itself; the app opens the rest. */
@@ -255,7 +255,7 @@ export function householdState(document: BudgetDocument, today: string = localDa
 
   if (firstRun) add({ key: `plan:${month}`, kind: 'plan', owner: EITHER, title: `Plan ${monthName(month)}`, meta: 'Add what the household pays for each month', action: `Plan ${monthName(month)}`, target: { view: 'plan', month } })
 
-  // ——— The Amex review: its landing step, Bring in, Waiting ———
+  // ——— The Amex review: its landing step, Upload, Waiting ———
   const bringInTask = !!flow && !flow.bringIn.fresh
   const gap = card?.setAside ? setAsideCheck(document, card.id, today) : null
   // Closed bills not paid yet, oldest first: what's still to move or sort before each is due.
@@ -457,7 +457,7 @@ function reviewTask(flow: ReviewFlow): Omit<HouseholdTask, 'next'> | undefined {
   const work = flow.steps.some(step => step.id !== 'bring-in' && step.id !== 'waiting' && step.state !== 'done')
   if (!work) return undefined
   const base = { key: 'review', kind: 'review' as const, owner: EITHER, target: { view: 'spending' as const, section: 'sort' as const } }
-  // Bring in is its own task, and Waiting is the questions: land on the first step with work after them.
+  // Upload is its own task, and Waiting is the questions: land on the first step with work after them.
   const landing = flow.steps.find(step => step.id !== 'bring-in' && step.id !== 'waiting' && step.state !== 'done')?.id
   if (landing === 'refunds') {
     const count = flow.refunds.toCheck.length + flow.refunds.toCancel.length + flow.refunds.toSort.length
@@ -574,7 +574,6 @@ const capitalFirst = (text: string) => text ? `${text[0]!.toUpperCase()}${text.s
 function spendingFor(document: BudgetDocument, month: string, today: string, turnedEarly: boolean, stale: boolean, flow: ReviewFlow, shortName: (destination: BudgetDestination) => string, loop?: CardLoop): HouseholdSpending | undefined {
   const figures = monthSpending(document, month, today)
   const tracked = figures.rows.filter(row => row.destination.kind === 'pot' && potGroup(document, row.destination.potId) === 'tracked' && (turnedEarly ? row.plannedPence > 0 : ['over', 'ahead', 'on-track', 'left'].includes(row.status)))
-  if (!tracked.length) return undefined
   const through = flow.bringIn.through
   const fresh = { text: through ? `Up to ${dayDate(through)}${stale ? ' · may be behind' : ''}` : 'Nothing uploaded yet', stale }
   const days = daysInMonth(month)

@@ -36,8 +36,8 @@ it('Breadcrumb links back and marks the current page', () => {
 
 it('ListRow is a button with onOpen, a link with href, and plain otherwise', () => {
   const open = vi.fn()
-  render(<><ListRow title="Bring in Amex transactions" meta="Last done Mon 9 Nov" onOpen={open}/><ListRow title="Move £140.59" href="#move" trailing="£140.59"/><ListRow title="All sorted" tone="done"/></>)
-  const button = screen.getByRole('button', { name: /Bring in Amex transactions/ })
+  render(<><ListRow title="Upload Amex transactions" meta="Last uploaded Mon 9 Nov" onOpen={open}/><ListRow title="Move £140.59" href="#move" trailing="£140.59"/><ListRow title="All sorted" tone="done"/></>)
+  const button = screen.getByRole('button', { name: /Upload Amex transactions/ })
   fireEvent.click(button)
   expect(open).toHaveBeenCalled()
   expect(screen.getByRole('link', { name: /Move £140.59/ })).toHaveAttribute('href', '#move')
@@ -89,9 +89,9 @@ it('Section has one heading style, and folds to a row that expands', () => {
 })
 
 it('EmptyState says what’s missing and offers one action', () => {
-  render(<EmptyState title="Nothing to sort" action={<button type="button">Bring in transactions</button>}>Bring in the latest export.</EmptyState>)
+  render(<EmptyState title="Nothing to sort" action={<button type="button">Upload</button>}>Upload the latest export.</EmptyState>)
   expect(screen.getByText('Nothing to sort')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Bring in transactions' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Upload' })).toBeInTheDocument()
 })
 
 it('useToast announces politely and clears after 2.5s', () => {
