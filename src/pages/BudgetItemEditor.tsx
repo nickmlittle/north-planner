@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { budgetTransfers } from '../domain/budgetTransfers'
 import { commitItemBatch, itemDraft, moneyPence, newBillDraft, newItemDraft, readItemDraft, type BatchError, type BillDraft, type BudgetItemBatch, type BudgetItemDraft, type DestinationSelection } from '../domain/budgetItemDrafts'
@@ -10,7 +10,7 @@ import { budgetImpact } from '../domain/budgetImpact'
 import { ImpactPreview } from '../components/ImpactPreview'
 import { PHONE_QUERY } from '../breakpoints'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { Kbd, Sheet } from '../components/ui'
+import { Sheet } from '../components/ui'
 import { destinationLabel, shortAccountLabels } from './budgetLabels'
 import { shiftMonth } from '../domain/cardTracker'
 import { RecurringBillFields } from './RecurringBillFields'
@@ -20,7 +20,7 @@ type Props = {
   document: BudgetDocument
   month: string
   item?: BudgetItem
-  /** Saves one item. `another` (⌘↵ on add) keeps the editor open for the next one. */
+  /** Saves one item. `another` keeps the editor open for the next one. */
   onSave: (batch: BudgetItemBatch, options: { another: boolean }) => BatchError | undefined
   onClose: () => void
   /** Edit mode: remove the item after the editor's own confirm. */
@@ -72,7 +72,7 @@ function frequentDestinations(document: BudgetDocument, month: string): BudgetDe
 /**
  * One editor for adding and editing an item, in the order people think: name, amount and how often, where it goes
  * (the destinations used most as chips, then Other… for the full picker), then category and funding. Adding offers
- * ⌘↵ "Add and start another", which keeps where it goes, the category and the funding.
+ * "Add and start another", which keeps where it goes, the category and the funding.
  */
 export function BudgetItemEditor({ document, month, item, onSave, onClose, onRemove, onDuplicate, template }: Props) {
   const adults = document.household.adults
@@ -168,10 +168,6 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
     pendingFocus.current = `${next.id}:name`
   }
   const onSubmit = (event: FormEvent) => { event.preventDefault(); save(false) }
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !item) { event.preventDefault(); save(true) }
-  }
-
   const previewBudget = {
     ...document.budget,
     accounts: destination.stagedAccount ? [...document.budget.accounts, destination.stagedAccount] : document.budget.accounts,
@@ -210,7 +206,7 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
     <ImpactPreview compact scopeText={until ? `Changes apply: ${formatEditScope({ fromMonth: month, throughMonth: until })}. Then back as before.` : `Changes apply: ${formatEditScope(budgetEditScope(document.budget, month))}.`} result={draftImpact} document={draftResult && 'document' in draftResult ? draftResult.document : document} onRetry={() => setRow(current => ({ ...current }))}/>
     <div className="item-editor-actions">
       {item ? <span className="item-editor-secondary">{onDuplicate && <button type="button" className="text-button" onClick={duplicate}>Duplicate</button>}{onRemove && <button type="button" className="text-button item-editor-remove" onClick={() => setRemoving(true)}>Remove item</button>}</span>
-        : <button type="button" className="text-button item-editor-another" disabled={!entered || (!!draftImpact && 'error' in draftImpact)} onClick={() => save(true)}><Kbd>⌘↵</Kbd>Add and start another</button>}
+        : <button type="button" className="text-button item-editor-another" disabled={!entered || (!!draftImpact && 'error' in draftImpact)} onClick={() => save(true)}>Add and start another</button>}
       <button type="button" className="secondary-button" onClick={close}>Cancel</button>
       <button type="submit" form={formId} className="primary-button" disabled={(!item && !entered) || (!!draftImpact && 'error' in draftImpact)}>{item ? 'Save item' : 'Add item'}</button>
     </div>
@@ -218,7 +214,7 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
 
   return <>
     <Sheet title={item ? 'Edit item' : 'Add item'} description={formatMonth(month)} onClose={close} dismissOnScrim className="item-editor-sheet" footer={footer} returnFocusTo={() => globalThis.document.querySelector<HTMLElement>('.budget-v3-table-wrap')}>
-      <form ref={formRef} id={formId} className="item-editor budget-v3-panel" aria-label={item ? 'Edit item' : 'Add item'} noValidate onSubmit={onSubmit} onKeyDown={onKeyDown}>
+      <form ref={formRef} id={formId} className="item-editor budget-v3-panel" aria-label={item ? 'Edit item' : 'Add item'} noValidate onSubmit={onSubmit}>
         <label className="item-editor-field">Name<input data-autofocus data-error-key={`${row.id}:name`} value={row.name} aria-invalid={fieldError('name')} aria-describedby={describedBy('name')} onChange={event => update({ name: event.target.value })}/></label>{errorText('name')}
         <div className="item-editor-pair is-amount">
           <label className="item-editor-field">Amount<span className="budget-money-field"><input inputMode="decimal" data-error-key={`${row.id}:amount`} value={row.amount} aria-invalid={fieldError('amount')} aria-describedby={describedBy('amount')} onChange={event => update({ amount: event.target.value })}/></span></label>

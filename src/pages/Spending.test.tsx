@@ -252,7 +252,7 @@ it('searches and filters transactions, with removable chips and Clear', () => {
 
 describe('Transactions on desktop', () => {
 afterEach(() => vi.unstubAllGlobals())
-it('shows a full-width ledger banded by month and day, with Enter and ↓ on rows', () => {
+it('shows a full-width ledger banded by month and day, with an open button for each transaction', () => {
   vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   render(<Harness initial={sortingHousehold()} startView="transactions"/>)
   const table = screen.getByRole('table', { name: 'Transactions' })
@@ -262,10 +262,9 @@ it('shows a full-width ledger banded by month and day, with Enter and ↓ on row
   // Day headings, then each row: the avatar's initial, the merchant, pot · who (and rule), the amount.
   expect([...table.querySelectorAll('.ledger-day-row')].map(row => row.textContent)).toEqual(['Mon 9 Nov', 'Sun 8 Nov', 'Sat 7 Nov', 'Fri 2 Oct'])
   expect(rows.map(row => row.textContent)).toEqual(['TTRAIN TICKETS ONLINETo sort£9.00', 'TTRAIN TICKETS ONLINETo sort£112.81', 'GGREEN GROCER LONDONGroceries · Joint · Ada · rule£44.60', 'TTRAIN TICKETS ONLINETreats · Ada£20.00'])
-  rows[0]!.focus()
-  fireEvent.keyDown(rows[0]!, { key: 'ArrowDown' })
-  expect(rows[1]).toHaveFocus()
-  fireEvent.keyDown(rows[1]!, { key: 'Enter' })
+  const open = within(rows[1]!).getByRole('button', { name: /TRAIN TICKETS ONLINE/ })
+  expect(open.tabIndex).toBe(0)
+  fireEvent.click(open)
   expect(screen.getByRole('dialog', { name: /^Sort / })).toBeInTheDocument()
 })
 })

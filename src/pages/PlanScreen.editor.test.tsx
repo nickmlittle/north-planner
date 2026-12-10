@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { newBudgetDocument } from '../domain/budgetDocument'
 import { PlanScreen } from './PlanScreen'
@@ -143,7 +143,7 @@ it('prioritises name, amount, where it goes, then category and funding in the si
   expect(form).not.toHaveTextContent('Destination')
 })
 
-it('adds one item and starts another with ⌘↵, keeping where it goes, the category and the funding', () => {
+it('adds one item and starts another, keeping where it goes, the category and the funding', () => {
   const initial = newBudgetDocument()
   initial.household = seededDocument().household
   render(<SeededHarness initial={initial}/>)
@@ -696,31 +696,4 @@ it('says each person’s spare or over, and opens your own items on a phone, nev
   fireEvent.click(within(answer).getByRole('button',{name:'Your items'}))
   expect(screen.getByRole('button',{name:/^Remove filter: /})).toBeInTheDocument()
   localStorage.removeItem('north.transferPerson')
-})
-
-describe('keyboard lists', () => {
-  it('moves through Plan items with J and K, edits the amount with E, and duplicates with D', () => {
-    desktop()
-    const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
-    const item=(id:string,name:string,pence:number)=>({id,name,categoryId:'bills',destination:{kind:'account' as const,accountId:'a1'},entryAmountPence:pence,amountPence:pence,frequency:'monthly' as const,funding:'equal' as const})
-    initial.budget.snapshots[month]={items:[item('rent','Rent',10000),item('gas','Gas',5000)]}
-    render(<SeededHarness initial={initial}/>)
-    const table=screen.getByRole('region',{name:'Budget items'})
-    const rows=[...table.querySelectorAll<HTMLElement>('tr[data-list-row]')]
-    expect(rows.map(row=>row.tabIndex)).toEqual([0,-1])
-    expect(within(rows[0]!).getByRole('button',{name:'Edit amount for Rent'}).tabIndex).toBe(-1)
-    rows[0]!.focus()
-    fireEvent.keyDown(rows[0]!,{key:'j'})
-    expect(rows[1]).toHaveFocus()
-    fireEvent.keyDown(rows[1]!,{key:'e'})
-    const amount=screen.getByRole('textbox',{name:'Monthly amount for Gas'})
-    fireEvent.change(amount,{target:{value:'60'}})
-    fireEvent.submit(screen.getByRole('form',{name:'Quick edit amount for Gas'}))
-    expect(screen.getByRole('button',{name:'Edit amount for Gas'})).toHaveTextContent('£60.00')
-    fireEvent.keyDown(screen.getByRole('button',{name:'Edit amount for Gas'}),{key:'k'})
-    expect(table.querySelector('tr[data-list-row]')).toHaveFocus()
-    fireEvent.keyDown(document.activeElement!,{key:'d'})
-    expect(within(screen.getByRole('dialog',{name:'Add item'})).getByLabelText('Name')).toHaveValue('Rent (copy)')
-  })
-
 })

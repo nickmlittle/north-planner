@@ -90,7 +90,7 @@ it('saves the household name on blur and Enter, with a Saved toast, and confirms
   expect(saved!.household.adults.map(person => person.name)).toEqual(['Ada', 'Ben'])
 })
 
-it('edits, reorders (from the menu and with ⌥↑) and deletes rules', () => {
+it('edits, reorders from the menu and deletes rules', () => {
   let saved: BudgetDocument | undefined
   render(<Harness initial={household()} start="rules" onChange={next => { saved = next }}/>)
   expect(screen.getByRole('heading', { name: 'Sorting rules' })).toBeInTheDocument()
@@ -105,7 +105,8 @@ it('edits, reorders (from the menu and with ⌥↑) and deletes rules', () => {
   expect(screen.getByRole('status')).toHaveTextContent('Moved “CORNER CAFE” up.')
 
   const cafeMenu = screen.getByRole('button', { name: 'More actions for the rule for CORNER CAFE' })
-  fireEvent.keyDown(cafeMenu, { key: 'ArrowDown', altKey: true })
+  fireEvent.click(cafeMenu)
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }))
   expect(saved!.card!.rules.map(rule => rule.id)).toEqual(['r-grocer', 'r-cafe'])
   expect(screen.getByRole('button', { name: 'More actions for the rule for CORNER CAFE' })).toHaveFocus()
 

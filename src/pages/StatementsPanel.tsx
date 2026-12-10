@@ -14,7 +14,6 @@ import { formatMonth } from '../formatting/month'
 import { shortAccountLabels } from './budgetLabels'
 import { dayDate, destinationNamer, shortDate } from './cardLabels'
 import { Breadcrumb, EmptyState, ListRow, Meter, Section, StatusChip } from '../components/ui'
-import { useListNavigation } from '../state/useListNavigation'
 import { StepCaption, StepGroup, StepRow } from '../components/ui/StepRow'
 import { useStepCopy } from '../components/ui/useStepCopy'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
@@ -49,7 +48,6 @@ export function StatementsPanel({ document, setDocument, today, statementKey, on
   // Back from a statement lands on its row.
   const opened = useRef<string | null>(null)
   const list = useRef<HTMLUListElement>(null)
-  const statementKeysNav = useListNavigation({ label: 'Paid bills', keys: { enter: 'Open the bill' } })
   useEffect(() => {
     if (statementKey) { opened.current = statementKey; return }
     if (!opened.current) return
@@ -60,10 +58,10 @@ export function StatementsPanel({ document, setDocument, today, statementKey, on
   const summaries = statementKeys(tracker).map(key => statementSummary(document, key, today)).filter((row): row is StatementSummary => !!row && row.settled)
   return <><Breadcrumb items={[{ label: tracker.cards[0]?.name ?? 'Card', onClick: onOpenRecord }, { label: 'Paid bills' }]}/><Section title="Paid bills" count={summaries.length || undefined}>
     {!summaries.length ? <EmptyState title="No paid bills yet" action={<button type="button" className="secondary-button" onClick={onOpenRecord}>Back to {tracker.cards[0]?.name ?? 'the card'}</button>}>Each bill shows here once it’s paid. The bills still to pay are on {tracker.cards[0]?.name ?? 'the card'}’s page.</EmptyState>
-      : <div {...statementKeysNav.listProps}>{statementKeysNav.hint}<ul ref={list} className="statements-list" aria-label="Paid bills">{summaries.map(summary => <li key={summary.key} data-statement={summary.key}>
-        <ListRow listRow title={billName(summary.closeDate)} meta={`${shortDate(summary.from)} – ${shortDate(summary.closeDate)} · due ${dayDate(summary.dueDate)}`}
+      : <ul ref={list} className="statements-list" aria-label="Paid bills">{summaries.map(summary => <li key={summary.key} data-statement={summary.key}>
+        <ListRow title={billName(summary.closeDate)} meta={`${shortDate(summary.from)} – ${shortDate(summary.closeDate)} · due ${dayDate(summary.dueDate)}`}
           trailing={signedPounds(summary.totalPence)} trailingMeta={<StatusChip tone={chipTone(summary)}>{statementStatus(summary).text}</StatusChip>} onOpen={() => onOpenStatement(summary.key)}/>
-      </li>)}</ul></div>}
+      </li>)}</ul>}
   </Section></>
 }
 
@@ -198,7 +196,6 @@ function SettleSteps({ document, setDocument, summary, plan, done, total, paymen
   const label = (accountId: string) => labels.get(accountId) ?? 'Account'
   const potName = (potId?: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'
   const ticks = summary.record?.ticks
-  const stepKeys = useListNavigation({ label: 'Settle-up steps', keys: { x: 'Tick or untick', c: 'Copy the amount' } })
   const { copy, status: copiedStatus } = useStepCopy()
   const stepLabel = (step: SettleStep) => step.kind === 'out' ? `Out of ${potName(step.potId)}` : step.kind === 'into' ? `Into ${potName(step.potId)}`
     : step.kind === 'send' ? `Send to ${label(plan.payFromAccountId)}` : step.kind === 'return' ? `Send to ${label(plan.accounts.find(account => account.steps.includes(step))?.accountId ?? '')} from ${label(plan.payFromAccountId)}`
@@ -212,7 +209,7 @@ function SettleSteps({ document, setDocument, summary, plan, done, total, paymen
   const payFrom = plan.accounts.find(account => account.accountId === plan.payFromAccountId)
   return <Section title="Settle up" count={`${done} of ${total} done`}>
     {copiedStatus}
-    <div className="settle-up" role="region" aria-label="Settle-up steps" {...stepKeys.listProps}>{stepKeys.hint}
+    <div className="settle-up" role="region" aria-label="Settle-up steps">
       {plan.accounts.filter(account => account.steps.length && account.accountId !== plan.payFromAccountId).map(account => <StepGroup key={account.accountId} className="settle-account" label={`${label(account.accountId)} steps`} heading="h3" title={label(account.accountId)} aside={owners(document, account.ownerPersonIds)}>
         {account.steps.map(step => row(step))}
       </StepGroup>)}

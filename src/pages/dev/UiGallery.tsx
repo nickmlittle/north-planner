@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import './UiGallery.css'
 import { CalendarClock, Ellipsis, FileUp, PiggyBank, Plus, TriangleAlert } from 'lucide-react'
-import { EmptyState, Kbd, ListRow, Meter, MonthTitle, PageHeader, Section, StatStrip, StatTile, StatusChip, Tabs, useToast } from '../../components/ui'
+import { EmptyState, ListRow, Meter, MonthTitle, PageHeader, Section, StatStrip, StatTile, StatusChip, Tabs, useToast } from '../../components/ui'
 
 /** Dev only (?view=ui-gallery): every shared part in each state, for screenshots against the design-system mockup. */
 export default function UiGallery() {
@@ -14,7 +14,7 @@ export default function UiGallery() {
       actions={<><button type="button" className="secondary-button" aria-label="More actions"><Ellipsis aria-hidden="true"/></button><button type="button" className="primary-button" onClick={() => show('Copied £2,215.45')}><Plus aria-hidden="true"/>Show a toast</button></>}/>
     {toast}
     <div className="ui-gallery-grid">
-      <Section title="MonthTitle" aside={<>Press <Kbd>[</Kbd> <Kbd>]</Kbd> (PR 07)</>}>
+      <Section title="MonthTitle">
         <MonthTitle month={month} onChange={setMonth}/>
       </Section>
       <Section title="StatusChip" count={4}>

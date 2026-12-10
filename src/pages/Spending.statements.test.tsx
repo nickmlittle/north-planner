@@ -208,48 +208,38 @@ describe('on desktop', () => {
   const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   afterEach(() => vi.unstubAllGlobals())
 
-  it('sorts from the keyboard: arrows move, Enter places the suggestion, A makes a rule, S splits, / chooses a pot', async () => {
+  it('places a transaction, focuses the next picker and saves a rule with Always', async () => {
     desktop()
     let saved: BudgetDocument | undefined
     render(<Harness initial={sortingHousehold()} onChange={next => { saved = next }}/>)
     const table = screen.getByRole('table', { name: 'To sort' })
-    expect(table).toHaveAccessibleDescription('J K move · ↵ place · / choose a pot · A always · S split · W waiting')
-    // No Place column: Enter places, and a quiet ✓ does for the mouse.
+    // Each row places its transaction from the control beside the pot picker.
     expect(within(table).queryByRole('button', { name: 'Place' })).not.toBeInTheDocument()
     const rows = () => within(table).getAllByRole('row').slice(1)
     expect(rows().map(row => row.getAttribute('aria-label'))).toEqual(['TRAIN TICKETS ONLINE, £9.00, Mon 9 Nov', 'TRAIN TICKETS ONLINE, £112.81, Sun 8 Nov'])
     expect(within(rows()[0]!).getByLabelText('Pot for TRAIN TICKETS ONLINE')).toHaveDisplayValue('Treats · Ada · nothing planned')
     expect(within(rows()[0]!).getByText('Suggested')).toHaveClass('status-chip')
     expect(within(rows()[0]!).getByRole('button', { name: 'Place TRAIN TICKETS ONLINE in Treats · Ada' })).toBeInTheDocument()
-    rows()[0]!.focus()
-    fireEvent.keyDown(rows()[0]!, { key: 'j' })
-    expect(rows()[1]).toHaveFocus()
-    fireEvent.keyDown(rows()[1]!, { key: 'k' })
-    expect(rows()[0]).toHaveFocus()
-    fireEvent.keyDown(rows()[0]!, { key: 'ArrowDown' })
-    expect(rows()[1]).toHaveFocus()
-    fireEvent.keyDown(rows()[1]!, { key: '/' })
-    expect(within(rows()[1]!).getByLabelText('Pot for TRAIN TICKETS ONLINE')).toHaveFocus()
     fireEvent.change(within(rows()[1]!).getByLabelText('Pot for TRAIN TICKETS ONLINE'), { target: { value: 'pot:eating' } })
-    fireEvent.keyDown(within(rows()[1]!).getByLabelText('Pot for TRAIN TICKETS ONLINE'), { key: 'Enter' })
+    fireEvent.click(within(rows()[1]!).getByRole('button', { name: /^Place TRAIN TICKETS ONLINE/ }))
     expect(saved!.card!.transactions.find(row => row.id === 'new')!.sort?.lines[0]?.destination).toEqual({ kind: 'pot', potId: 'eating' })
     expect(screen.getByRole('status')).toHaveTextContent('Sorted TRAIN TICKETS ONLINE to Eating out · Joint.')
     await new Promise(resolve => requestAnimationFrame(resolve))
     expect(rows()).toHaveLength(1)
-    expect(rows()[0]).toHaveFocus()
-    fireEvent.keyDown(rows()[0]!, { key: 'a' })
+    expect(within(rows()[0]!).getByRole('combobox')).toHaveFocus()
+    fireEvent.click(within(rows()[0]!).getByRole('checkbox'))
     expect(within(rows()[0]!).getByRole('checkbox')).toBeChecked()
-    fireEvent.keyDown(rows()[0]!, { key: 'Enter' })
+    fireEvent.click(within(rows()[0]!).getByRole('button', { name: /^Place TRAIN TICKETS ONLINE/ }))
     // The merchant went to Eating out a moment ago, so that's now the suggestion.
     expect(saved!.card!.rules.at(-1)).toMatchObject({ contains: 'TRAIN', destination: { kind: 'pot', potId: 'eating' } })
     expect(screen.queryByRole('table', { name: 'To sort' })).not.toBeInTheDocument()
   })
 
-  it('opens the split editor with S', () => {
+  it('opens the split editor from the row', () => {
     desktop()
     render(<Harness initial={sortingHousehold()}/>)
     const row = within(screen.getByRole('table', { name: 'To sort' })).getAllByRole('row')[1]!
-    fireEvent.keyDown(row, { key: 's' })
+    fireEvent.click(within(row).getByRole('button', { name: 'Split TRAIN TICKETS ONLINE' }))
     expect(screen.getByRole('dialog', { name: 'Split TRAIN TICKETS ONLINE' })).toBeInTheDocument()
   })
 

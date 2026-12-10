@@ -20,7 +20,6 @@ import { ExpectingBackList } from './ExpectingBack'
 import './Spending.css'
 import { undoMove } from '../domain/setAside'
 import { MoveToPotSheet } from './MoveToPotSheet'
-import { useShortcut } from '../state/shortcuts'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
 import { GoThroughSheet } from './GoThroughSheet'
 import { sortFlow, type SortSection } from '../domain/reviewFlow'
@@ -61,10 +60,9 @@ type Props = {
 export function Spending({ document, setDocument, view, onSelectView, onOpenCardSettings, onOpenRules = () => {}, onOpenMonth, transactionId = null, statementKey = null, onOpenStatement = () => {}, sortSection, onDone, today = localDate() }: Props) {
   const compact = useMobilePresentation()
   const tracker = cardTracker(document)
-  // Home's "Bring in Amex transactions" (and ⌘K's) arrives with the sheet up (history state northBringIn); ⌘K's
-  // "Add a transaction" with the manual sheet (northAddTransaction).
-  const [sheet, setSheet] = useState<'bring-in' | 'manual' | null>(() => window.history.state?.northBringIn ? 'bring-in' : window.history.state?.northAddTransaction ? 'manual' : null)
-  useEffect(() => { if (window.history.state?.northBringIn || window.history.state?.northAddTransaction) { const rest = { ...window.history.state }; delete rest.northBringIn; delete rest.northAddTransaction; window.history.replaceState(rest, '') } }, [])
+  // Home's "Bring in Amex transactions" opens the import sheet via history state.
+  const [sheet, setSheet] = useState<'bring-in' | 'manual' | null>(() => window.history.state?.northBringIn ? 'bring-in' : null)
+  useEffect(() => { if (window.history.state?.northBringIn) { const rest = { ...window.history.state }; delete rest.northBringIn; window.history.replaceState(rest, '') } }, [])
   const [sorting, setSorting] = useState<string | null>(null)
   // A refund's sheet opened on "Which purchase is this a refund of?" (audit 7).
   const [picking, setPicking] = useState(false)
@@ -95,7 +93,6 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
     setUndoWaiting({ id, description: tracker.transactions.find(row => row.id === id)?.description ?? 'It' })
   }
   const hasCard = tracker.cards.length > 0
-  useShortcut(hasCard ? { keys: 'n', description: 'Add a transaction', group: 'This page', run: () => setSheet('manual') } : null)
   const toSort = transactionsToSort(tracker)
   const sortingTransaction = tracker.transactions.find(row => row.id === sorting)
   const splittingTransaction = tracker.transactions.find(row => row.id === splitting)
@@ -127,7 +124,7 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
     { label: 'Sorting rules', onSelect: onOpenRules },
     { label: 'Card settings', onSelect: onOpenCardSettings },
   ]}/>
-  const bringIn = <button type="button" className="primary-button spending-bring-in" aria-label={compact ? 'Bring in transactions' : undefined} title="Bring in transactions (I)" onClick={() => setSheet('bring-in')}><FileSpreadsheet aria-hidden="true"/>{!compact && 'Bring in'}</button>
+  const bringIn = <button type="button" className="primary-button spending-bring-in" aria-label={compact ? 'Bring in transactions' : undefined} title="Bring in transactions" onClick={() => setSheet('bring-in')}><FileSpreadsheet aria-hidden="true"/>{!compact && 'Bring in'}</button>
   const toCheck = flow?.placed.length ?? 0
   return <div className="page-frame spending-page">
     {view === 'sort' ? <>

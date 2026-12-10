@@ -1,8 +1,7 @@
 import { isHeld } from '../domain/expectingBack'
 import { useEffect, useState } from 'react'
-import { useListNavigation } from '../state/useListNavigation'
 import { SlidersHorizontal, X } from 'lucide-react'
-import { EmptyState, FilterSheet, Kbd, ListRow, Segmented, StatusChip, useMobilePresentation, type FilterGroup } from '../components/ui'
+import { EmptyState, FilterSheet, ListRow, Segmented, StatusChip, useMobilePresentation, type FilterGroup } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { payments, returnedInFull } from '../domain/cardRefunds'
 import { allTransactions, sortDestination } from '../domain/cardSorting'
@@ -45,29 +44,23 @@ function Avatar({ name, colour }: { name: string; colour: string }) {
 /**
  * Spending › Amex's ledger (sections plan §1.3): full width, by month and then by day, each row an avatar in its pot's
  * colour (K11), the merchant, pot · who (and rule), the amount, and *moved* / *to move*. All accounts adds the bills that
- * went out of an account on their day; Amex only is the card's rows. Search (/) and one Filter menu narrow it. It scrolls
+ * went out of an account on their day; Amex only is the card's rows. Search and one Filter menu narrow it. It scrolls
  * (K4), and any card row re-sorts.
  */
 export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusId = null, onOpenMonth, today = localDate(), month }: Props) {
   const mobile = useMobilePresentation()
   const tracker = cardTracker(document)
   const name = destinationNamer(document)
-  // ⌘K's transaction results arrive searching for that merchant (history state northTransactionSearch).
-  const arriving = typeof window.history.state?.northTransactionSearch === 'string' ? window.history.state.northTransactionSearch as string : ''
-  const [query, setQuery] = useState(arriving)
-  const [arrived, setArrived] = useState(arriving)
-  if (arriving && arriving !== arrived) { setArrived(arriving); setQuery(arriving) }
+  const [query, setQuery] = useState('')
   // Month's "See in Spending" arrives filtered to that pot or account (history state northTransactionFilter).
   const [filters, setFilters] = useState<TransactionFilters>(() => { const destinations = transactionFilterFromState(); return destinations.length ? { ...NO_FILTERS, destinations } : NO_FILTERS })
   const [filtering, setFiltering] = useState(false)
   const [scope, setScope] = useState<LedgerScope>('all')
-  const rowKeys = useListNavigation({ label: 'Transactions', keys: { enter: 'Open the sort sheet' } })
-  // A pot page's transaction arrives in view, focused and marked, so it's easy to find among the month's rows. After
-  // useListNavigation's effect, which makes the rows focusable.
+  // Bring the linked transaction into view and focus its open button.
   useEffect(() => {
     if (!focusId) return
     const target = [...window.document.querySelectorAll<HTMLElement>('[data-transaction]')].find(element => element.dataset.transaction === focusId)
-    const row = target?.matches('[data-list-row]') ? target : target?.querySelector<HTMLElement>('[data-list-row]')
+    const row = target?.querySelector<HTMLButtonElement>('button')
     row?.scrollIntoView?.({ block: 'center' })
     row?.focus({ preventScroll: true })
   }, [focusId])
@@ -127,7 +120,7 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
   const total = shown.reduce((sum, row) => sum + row.amountPence, 0)
 
   const toolbar = <div className="transactions-toolbar">
-    <label className="transactions-search"><span className="visually-hidden">Search transactions</span><input type="search" data-shortcut="search" value={query} placeholder="Search transactions" onChange={event => setQuery(event.target.value)}/>{!mobile && !query && <span className="shortcut-hint" aria-hidden="true"><Kbd>/</Kbd></span>}</label>
+    <label className="transactions-search"><span className="visually-hidden">Search transactions</span><input type="search" value={query} placeholder="Search transactions" onChange={event => setQuery(event.target.value)}/></label>
     <button type="button" className={mobile ? 'icon-button transactions-filter' : 'secondary-button transactions-filter'} aria-label={mobile ? `Filter${activeCount(filters) ? `, ${activeCount(filters)} on` : ''}` : undefined} onClick={() => setFiltering(true)}>
       <SlidersHorizontal aria-hidden="true"/>{!mobile && <>Filter{activeCount(filters) > 0 && <span className="transactions-filter-count">{activeCount(filters)}</span>}</>}
     </button>
@@ -156,7 +149,7 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
   const billSub = (bill: MonthBill) => `${name(bill.destination)} · bill`
   const scopeSwitch = <Segmented label="Which spending" value={scope} onChange={value => setScope(value as LedgerScope)} options={[{ value: 'all', label: 'All accounts' }, { value: 'amex', label: `${tracker.cards[0]?.name ?? 'Card'} only` }]}/>
 
-  if (mobile) return <div className="transactions ledger" {...rowKeys.listProps}>{rowKeys.hint}
+  if (mobile) return <div className="transactions ledger">
     {scopeSwitch}{toolbar}{chipRow}{empty}
     {groups.map(group => <section key={group.month} className="transactions-month" aria-label={formatMonth(group.month)}>
       <h3 className="transactions-month-title">{formatMonth(group.month)}</h3>
@@ -164,7 +157,7 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
         <h4 className="ledger-day">{dayDate(day.date)}</h4>
         <ul className="transactions-list" aria-label={dayDate(day.date)}>{day.entries.map(entry => entry.kind === 'bill'
           ? <li key={`bill:${entry.bill.itemId}`} className="ledger-bill"><ListRow icon={<Avatar name={entry.bill.name} colour={colourOf(colours, entry.bill.destination)}/>} title={entry.bill.name} meta={billSub(entry.bill)} trailing={signedPounds(entry.bill.amountPence)}/></li>
-          : <li key={entry.row.id} data-transaction={entry.row.id} className={arrivedClass(entry.row).trim() || undefined}><ListRow icon={<Avatar name={entry.row.description} colour={colourFor(entry.row)}/>} title={entry.row.description} label={label(entry.row)} listRow
+          : <li key={entry.row.id} data-transaction={entry.row.id} className={arrivedClass(entry.row).trim() || undefined}><ListRow icon={<Avatar name={entry.row.description} colour={colourFor(entry.row)}/>} title={entry.row.description} label={label(entry.row)}
             meta={<>{where(entry.row)}{extra(entry.row)}{link(entry.row) && <span className="transactions-link">{link(entry.row)}</span>}</>} trailing={signedPounds(entry.row.amountPence)} trailingMeta={moved(entry.row) ?? undefined} onOpen={() => onOpen(entry.row.id)}/>
             {splitLines(entry.row).length > 0 && <ul className="transactions-split" aria-label={`${entry.row.description} split`}>{splitLines(entry.row).map((line, index) => <li key={index}><span>{lineName(line)}</span><span>{signedPounds(line.amountPence)}</span></li>)}</ul>}
           </li>)}</ul>
@@ -173,10 +166,9 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
     {paymentsBand}{sheet}
   </div>
 
-  // Desktop rows: J/K and ↑/↓ move (useListNavigation), Enter (or a click) opens the sort sheet.
   return <div className="transactions ledger">
     {scopeSwitch}{toolbar}{chipRow}{empty}
-    {groups.length > 0 && <div className="transactions-table-wrap" {...rowKeys.listProps}>{rowKeys.hint}<table className="transactions-table" aria-label="Transactions">
+    {groups.length > 0 && <div className="transactions-table-wrap"><table className="transactions-table" aria-label="Transactions">
       <colgroup><col/><col className="tx-col-pot"/><col className="tx-col-amount"/><col className="tx-col-moved"/></colgroup>
       <thead><tr><th scope="col">Merchant</th><th scope="col">Pot · who</th><th scope="col" className="is-num">Amount</th><th scope="col"><span className="visually-hidden">Amex pot</span></th></tr></thead>
       {groups.map(group => <tbody key={group.month}>
@@ -189,9 +181,9 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
           </tr>]
           const row = entry.row
           const lines = splitLines(row)
-          return [<tr key={row.id} data-list-row data-list-open data-transaction={row.id} aria-keyshortcuts="J K Enter" className={`transactions-row${arrivedClass(row)}`} aria-label={label(row)}
+          return [<tr key={row.id} data-transaction={row.id} className={`transactions-row${arrivedClass(row)}`} aria-label={label(row)}
             onClick={() => onOpen(row.id)}>
-            <td><span className="ledger-merchant"><Avatar name={row.description} colour={colourFor(row)}/><span><span className="transactions-merchant">{row.description}</span>{link(row) && <span className="transactions-link">{link(row)}</span>}</span></span></td>
+            <td><span className="ledger-merchant"><Avatar name={row.description} colour={colourFor(row)}/><span><button type="button" className="transactions-merchant" aria-label={label(row)} onClick={event => { event.stopPropagation(); onOpen(row.id) }}>{row.description}</button>{link(row) && <span className="transactions-link">{link(row)}</span>}</span></span></td>
             <td>{pot(row)}{row.sort && extra(row)}</td>
             <td className={`is-num${row.amountPence < 0 ? ' is-credit' : ''}`}>{signedPounds(row.amountPence)}</td>
             <td>{moved(row)}</td>

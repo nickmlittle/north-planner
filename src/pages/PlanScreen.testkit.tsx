@@ -108,8 +108,8 @@ export function fillItem(form: HTMLElement, name: string, amount: string) {
   return form
 }
 
-/** ⌘↵: add this one and start another. */
-export const addAnother = (form: HTMLElement) => fireEvent.keyDown(within(form).getByLabelText('Name'), { key: 'Enter', metaKey: true })
+/** Add this one and start another. */
+export const addAnother = (form: HTMLElement) => fireEvent.click(within(form.closest('[role="dialog"]') ?? form).getByRole('button', { name: 'Add and start another' }))
 
 export function monthRulesDocument() {
   const initial = seededDocument()
