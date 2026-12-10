@@ -1,0 +1,212 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`pins the baseline household figures on 9 December 2026 1`] = `
+{
+  "amex": {
+    "bills": [
+      {
+        "beforePot": true,
+        "billPence": 64688,
+        "due": "2026-11-18",
+        "inPot": 0,
+        "key": "amex:2026-10-24",
+        "month": "2026-10",
+        "open": false,
+        "toMove": 0,
+      },
+      {
+        "billPence": 64923,
+        "due": "2026-12-19",
+        "inPot": 31285,
+        "key": "amex:2026-11-24",
+        "month": "2026-11",
+        "open": false,
+        "toMove": 14059,
+      },
+      {
+        "billPence": 0,
+        "inPot": 0,
+        "key": "amex:2026-12-24",
+        "month": "2026-12",
+        "open": true,
+        "toMove": 0,
+      },
+    ],
+    "status": "Pay the October bill",
+  },
+  "payday": [
+    {
+      "person": "ada",
+      "steps": [
+        {
+          "amount": 221545,
+          "id": "ada:fund:joint",
+        },
+        {
+          "amount": 70475,
+          "id": "ada:fund:saving",
+        },
+        {
+          "amount": 69872,
+          "id": "ada:fund:ada",
+        },
+        {
+          "amount": 113542,
+          "id": "ada:move:ada-spend",
+        },
+        {
+          "amount": 81074,
+          "id": "ada:fund:ben",
+        },
+      ],
+    },
+    {
+      "person": "ben",
+      "steps": [
+        {
+          "amount": 155227,
+          "id": "ben:fund:joint",
+        },
+        {
+          "amount": 78448,
+          "id": "ben:fund:saving",
+        },
+        {
+          "amount": 43670,
+          "id": "ben:fund:ada",
+        },
+        {
+          "amount": 43876,
+          "id": "ben:fund:ben",
+        },
+        {
+          "amount": 124950,
+          "id": "ben:move:ben-spend",
+        },
+      ],
+    },
+  ],
+  "plan": {
+    "fits": false,
+    "over": 114187,
+    "perPerson": [
+      {
+        "pay": 400000,
+        "person": "ada",
+        "planned": 442966,
+        "spare": -42966,
+      },
+      {
+        "pay": 250000,
+        "person": "ben",
+        "planned": 321221,
+        "spare": -71221,
+      },
+    ],
+    "spare": 0,
+  },
+  "potChecks": [
+    {
+      "key": "bills",
+      "north": 60119,
+    },
+    {
+      "key": "groceries",
+      "north": 60975,
+    },
+    {
+      "key": "holidays",
+      "north": 335272,
+    },
+    {
+      "key": "account:joint",
+      "north": undefined,
+    },
+    {
+      "key": "ada-spend",
+      "north": undefined,
+    },
+    {
+      "key": "ben-spend",
+      "north": undefined,
+    },
+    {
+      "key": "emergency",
+      "north": 0,
+    },
+  ],
+  "pots": [
+    {
+      "answer": {
+        "billsDue": 15417,
+        "spare": 40704,
+      },
+      "kind": "carry",
+      "monzo": {
+        "expected": 60119,
+      },
+      "potId": "bills",
+      "tone": "on-track",
+      "weekly": undefined,
+    },
+    {
+      "answer": {
+        "left": 32547,
+      },
+      "kind": "tracked",
+      "monzo": {
+        "expected": 60975,
+      },
+      "potId": "groceries",
+      "tone": "not-started",
+      "weekly": 9900,
+    },
+    {
+      "answer": {
+        "left": 158636,
+      },
+      "kind": "tracked",
+      "monzo": {
+        "expected": 335272,
+      },
+      "potId": "holidays",
+      "tone": "not-started",
+      "weekly": undefined,
+    },
+    {
+      "answer": {
+        "left": 0,
+      },
+      "kind": "tracked",
+      "monzo": {
+        "expected": 0,
+      },
+      "potId": "emergency",
+      "tone": "not-started",
+      "weekly": undefined,
+    },
+    {
+      "answer": {
+        "inThisMonth": 113542,
+        "onCard": 0,
+      },
+      "kind": "funded",
+      "monzo": undefined,
+      "potId": "ada-spend",
+      "tone": "on-track",
+      "weekly": undefined,
+    },
+    {
+      "answer": {
+        "inThisMonth": 124950,
+        "onCard": 0,
+      },
+      "kind": "funded",
+      "monzo": undefined,
+      "potId": "ben-spend",
+      "tone": "on-track",
+      "weekly": undefined,
+    },
+  ],
+}
+`;
