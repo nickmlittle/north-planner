@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import { addDays, cardTracker, needsSort, daysInMonth, lastDayOf, localDate, monthOf, shiftMonth, type PotKind } from './cardTracker'
+import { addDays, cardTracker, needsSort, daysInMonth, lastDayOf, localDate, monthOf, shiftMonth, type MonthCover, type PotKind } from './cardTracker'
 import { monthSpending, monthTransactions, plannedByDestination } from './cardSpending'
 import { potBalance, potFlows, startOfDay, type WaitingShare } from './potBalances'
 import { potGroup, potKind } from './potKinds'
@@ -110,25 +110,47 @@ export function carriedOverByMonth(document: Pick<BudgetDocument, 'budget' | 'ca
   for (let key = start ?? end; key < end; key = shiftMonth(key, 1)) {
     if (leftovers.has(key)) continue
     const record = tracker.months[key]
-    if (record?.closedAt) {
-      // Close only saved positive leftovers. An omitted pot could have been funded-only,
-      // or tracked with zero left. A recorded cover proves it was tracked and closed at zero;
-      // a pot absent from both the saved plan and spending also proves zero. Otherwise the
-      // current kind cannot distinguish those histories.
+    if (record?.closedAt && !record.closedSpent) {
+      // An older Close record with no spend snapshot. Close saved only positive leftovers, so an omitted pot was
+      // either closed at zero or not carried by its kind then. A recorded cover proves zero, and so does no plan
+      // (a month with no plan has no Left). Otherwise today's spending can't tell those histories apart.
       const covered = record.covers?.some(cover => cover.potId === potId || cover.source.kind === 'pot' && cover.source.potId === potId)
-      const planned = plannedByDestination(document, key).has(`pot:${potId}`)
-      const spent = record.closedSpent?.[`pot:${potId}`] !== undefined
-      if (covered || !planned && !spent) continue
+      if (covered || !plannedByDestination(document, key).has(`pot:${potId}`)) continue
       known = false
       continue
     }
-    const row = monthSpending(document, key, today).rows.find(item => item.key === `pot:${potId}`)
-    if (row && row.status !== 'one-offs') leftovers.set(key, row.leftPence)
+    const left = endedMonthLeft(document, potId, key, today)
+    if (left !== undefined) leftovers.set(key, left)
   }
   const months = [...leftovers].filter(([, pence]) => pence !== 0).map(([key, pence]) => ({ month: key, pence })).sort((a, b) => b.month.localeCompare(a.month))
   const movedOut = (tracker.pots[potId]?.movedOut ?? []).filter(row => row.at.slice(0, 10) <= today && monthOf(row.at) <= month).sort((a, b) => b.at.localeCompare(a.at))
   const totalPence = months.reduce((sum, row) => sum + row.pence, 0) - movedOut.reduce((sum, row) => sum + row.pence, 0)
   return { months, movedOut, totalPence, known }
+}
+
+/**
+ * An ended month's Left for a pot with no saved leftover, or undefined when the month has no Left (no plan). It's
+ * monthSpending's Left, with the month's covers:
+ * - Not closed: a "next month" cover raises Left by its amount, because next month's row already takes it (Taken).
+ *   The deficit counts once, there.
+ * - Closed: card spend is what Close recorded (`closedSpent` is complete, so a pot missing from it spent nothing by
+ *   card). Every cover for the pot raises Left, and every cover it gave lowers it, as at Close.
+ * A closed month with a positive Left and no saved leftover still counts. Close saved leftovers only for pots of the
+ * Tracked kind with a plan, so the omission means the pot's kind then didn't carry (or its plan or bills were edited
+ * since). Either way, the Left stayed in the pot, and every ended month's Left counts whatever its kind was.
+ */
+function endedMonthLeft(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, potId: string, month: string, today: string): number | undefined {
+  const row = monthSpending(document, month, today).rows.find(item => item.key === `pot:${potId}`)
+  if (!row || row.status === 'one-offs') return undefined
+  const record = cardTracker(document).months[month]
+  const total = (covers: readonly MonthCover[]) => covers.reduce((sum, cover) => sum + cover.amountPence, 0)
+  const covers = record?.covers ?? []
+  const coveredFor = covers.filter(cover => cover.potId === potId)
+  if (!record?.closedAt) return row.leftPence + total(coveredFor.filter(cover => cover.source.kind === 'next-month'))
+  const cardSpentNow = row.spentPence - row.billsPaidPence
+  const cardSpentAtClose = record.closedSpent?.[`pot:${potId}`] ?? 0
+  const given = covers.filter(cover => cover.source.kind === 'pot' && cover.source.potId === potId)
+  return row.leftPence + cardSpentNow - cardSpentAtClose + total(coveredFor) - total(given)
 }
 
 /** One of the last 3 months on a pot's page: planned, spent and what was left (negative is over). `beforePlan`: spend only. */

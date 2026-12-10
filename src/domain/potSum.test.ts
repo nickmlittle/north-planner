@@ -106,6 +106,66 @@ describe('the pot sum (D2)', () => {
     expect(carry.totalPence).toBe(0)
   })
 
+  it('works out a closed month’s Left from its spend at Close when no leftover was saved', () => {
+    const document = household()
+    document.budget.snapshots['2026-10'] = document.budget.snapshots['2026-11']!
+    // £500 spent by Close; a £30 refund sorted later doesn't change what Close saw.
+    document.card!.transactions.push(tx('2026-10-05', pot('groceries'), 50000), tx('2026-10-30', pot('groceries'), -3000))
+    document.card!.months['2026-10'] = { closedAt: '2026-11-01T09:00:00Z', leftovers: {}, covers: [], closedSpent: { 'pot:groceries': 50000 } }
+    expect(carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16')).toMatchObject({ months: [{ month: '2026-10', pence: 2000 }], totalPence: 2000, known: true })
+    const sum = potSum(document, 'groceries', '2026-11', '2026-11-16')
+    expect(sum).toMatchObject({ leftPence: 41000, carriedOverPence: 2000 })
+    expect(sum.expectedPence).toBe(41000 + sum.waitingPence + 2000)
+
+    // The snapshot is complete: a pot missing from it spent nothing by card at Close.
+    document.card!.months['2026-10']!.closedSpent = { 'pot:bills': 4000 }
+    expect(carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16')).toMatchObject({ totalPence: 52000, known: true })
+
+    // A pot Close didn't carry for (Funded only, then) still holds its Left: it counts like any ended month.
+    const fundedOnly = savePotKind(document, 'groceries', 'funded-only')
+    fundedOnly.card!.months['2026-10']!.closedSpent = { 'pot:groceries': 50000 }
+    expect(carriedOverByMonth(fundedOnly, 'groceries', '2026-11', '2026-11-16')).toMatchObject({ totalPence: 2000, known: true })
+  })
+
+  it('works out a closed month’s Left after its covers, and what the month before took', () => {
+    const document = household()
+    document.budget.snapshots['2026-09'] = document.budget.snapshots['2026-11']!
+    document.budget.snapshots['2026-10'] = document.budget.snapshots['2026-11']!
+    document.card!.transactions.push(tx('2026-09-05', pot('groceries'), 52000), tx('2026-10-05', pot('groceries'), 55000))
+    // September moved £20 into October; October went £50 over (£30 + £20 taken), covered from the joint account.
+    document.card!.months = {
+      '2026-09': { closedAt: '2026-10-01T09:00:00Z', leftovers: {}, covers: [{ potId: 'groceries', amountPence: 2000, source: { kind: 'next-month' } }], closedSpent: { 'pot:groceries': 54000 } },
+      '2026-10': { closedAt: '2026-11-01T09:00:00Z', leftovers: {}, covers: [{ potId: 'groceries', amountPence: 5000, source: { kind: 'account', accountId: 'joint' } }], closedSpent: { 'pot:groceries': 55000 } },
+    }
+    expect(carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16')).toMatchObject({ months: [], totalPence: 0, known: true })
+
+    // A pot that covered another's overspend gave that money away.
+    document.card!.months['2026-10'] = { closedAt: '2026-11-01T09:00:00Z', leftovers: {}, covers: [{ potId: 'bills', amountPence: 1500, source: pot('groceries') }], closedSpent: { 'pot:groceries': 48000 } }
+    delete document.card!.months['2026-09']
+    expect(carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16')).toMatchObject({ months: [{ month: '2026-10', pence: 2500 }], known: true })
+  })
+
+  it('keeps a closed month unknown with no spend recorded at Close and no saved leftover', () => {
+    const document = household()
+    document.budget.snapshots['2026-10'] = document.budget.snapshots['2026-11']!
+    document.card!.transactions.push(tx('2026-10-05', pot('groceries'), 50000))
+    document.card!.months['2026-10'] = { closedAt: '2026-11-01T09:00:00Z', leftovers: {} }
+    expect(carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16').known).toBe(false)
+    expect(potSum(document, 'groceries', '2026-11', '2026-11-16').expectedPence).toBeUndefined()
+  })
+
+  it('counts an overspend moved to next month once, before the month is closed', () => {
+    const document = household()
+    document.budget.snapshots['2026-10'] = document.budget.snapshots['2026-11']!
+    document.card!.transactions.push(tx('2026-10-05', pot('groceries'), 55000))
+    // October is £30 over; a draft cover moves it to November, which takes it (Left £520 − £110 − £30).
+    document.card!.months['2026-10'] = { covers: [{ potId: 'groceries', amountPence: 3000, source: { kind: 'next-month' } }] }
+    expect(carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16')).toMatchObject({ months: [], totalPence: 0, known: true })
+    const sum = potSum(document, 'groceries', '2026-11', '2026-11-16')
+    expect(sum).toMatchObject({ leftPence: 38000, carriedOverPence: 0 })
+    expect(sum.expectedPence).toBe(38000 + sum.waitingPence)
+  })
+
   it('keeps an imported baseline expectation unknown without a start, even with dated activity', () => {
     const document = household()
     document.budget.importedBaseline = document.budget.snapshots['2026-11']!.items
