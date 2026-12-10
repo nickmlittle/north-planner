@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
+import { cardLoop } from '../domain/cardLoop'
 import { transactionsToSort } from '../domain/cardSorting'
 import { cardTracker, localDate } from '../domain/cardTracker'
 import { homeBadge, householdState } from '../domain/householdState'
@@ -21,4 +22,9 @@ export function navCounts(document: BudgetDocument, today = localDate(), person 
 export function useNavCounts(document: BudgetDocument): NavCounts {
   const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   return useMemo(() => navCounts(document, localDate(), person), [document, person])
+}
+
+/** The card's loop for the sidebar line (`cardLoop`), worked out once per document. */
+export function useCardLoop(document: BudgetDocument) {
+  return useMemo(() => cardLoop(document, localDate()), [document])
 }

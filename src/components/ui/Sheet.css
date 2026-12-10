@@ -60,3 +60,16 @@
   .sheet-overlay>.sheet{animation:none}
 }
 @keyframes sheet-up{from{transform:translateY(100%)}to{transform:none}}
+
+/* placement="panel" on desktop: in the page's panel, filling its width; the body scrolls inside the panel. */
+.sheet.sheet--panel{flex:0 1 auto;width:100%;min-height:0;max-height:none;margin:0;box-shadow:none}
+/* On a page with no panel: the same panel slides in at the right edge, over the page. */
+.sheet-overlay[data-placement=edge]{justify-content:flex-end;align-items:stretch}
+.sheet-overlay[data-placement=edge]>.sheet{width:var(--panel-width);max-height:none;margin:0;border-width:0 0 0 1px;border-radius:0;animation:sheet-in .18s ease-out}
+@media (max-width: 1099px){
+  .sheet-overlay[data-placement=edge]>.sheet{width:var(--panel-width-narrow)}
+}
+@media (prefers-reduced-motion: reduce){
+  .sheet-overlay[data-placement=edge]>.sheet{animation:none}
+}
+@keyframes sheet-in{from{transform:translateX(100%)}to{transform:none}}

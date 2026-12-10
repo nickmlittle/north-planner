@@ -96,6 +96,12 @@
   --page-heading-gap: 18px;
   --desktop-header-top-inset: 36px;
   --desktop-sidebar-baseline-offset: 7px;
+  /* The two page shapes on desktop: a reading column, or a workspace (a list with the panel beside it). */
+  --page-reading: 680px;
+  --page-workspace: 1120px;
+  --panel-width: 360px;
+  /* The panel under 1100px wide: it stays beside the list. */
+  --panel-width-narrow: 320px;
   font-family: var(--font-family);
   color: var(--charcoal);
   background: var(--cream);
@@ -255,6 +261,14 @@ small, footer { color: var(--muted) }
 .page-frame-summary{width:100%;min-width:0;flex:0 0 auto;margin:0 0 var(--space-3)}
 .page-frame-body{width:100%;min-width:0}
 .page-frame-body--narrow{width:min(900px,100%);margin-inline:auto}
+/* The page shapes. Reading: one centred column. Workspace: the list, and the panel beside it (desktop) or after it (phone). */
+.page-frame--reading{max-width:calc(var(--page-reading) + var(--page-gutter-left) + var(--page-gutter-right))}
+.page-frame--workspace{max-width:calc(var(--page-workspace) + var(--page-gutter-left) + var(--page-gutter-right))}
+.workspace{--panel-current:var(--panel-width);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start}
+.workspace-main,.workspace-panel{min-width:0}
+.workspace-panel-rest{flex:none}
+/* An open panel sheet takes the summary's place; stacked ones show the newest. */
+.workspace-panel:has(>.sheet--panel)>.workspace-panel-rest,.workspace-panel>.sheet--panel:has(~.sheet--panel){display:none}
 
 @media(max-width:767px){
   :root{--page-side-gutter:20px;--page-gutter-left:max(var(--page-side-gutter),env(safe-area-inset-left,0px));--page-gutter-right:max(var(--page-side-gutter),env(safe-area-inset-right,0px))}
@@ -305,6 +319,12 @@ main[tabindex="-1"]:focus{outline:none}
 .sidebar-link[aria-current=page] .sidebar-count{background:var(--pine);color:var(--cream)}
 .sidebar-dot{position:absolute;top:2px;right:2px;width:8px;height:8px;border:2px solid var(--pine);border-radius:50%;background:var(--orange)}
 .planner-sidebar:not(.desktop-expanded) .sidebar-count,.desktop-expanded .sidebar-dot{display:none}
+/* The loop line under Spending ("4 to sort · £140.59 to move"), lined up with the labels. Collapsed, Spending's dot says it. */
+.sidebar-loop{display:block;width:100%;min-height:var(--control-h);margin:0;padding:0 var(--space-2) var(--space-2) 54px;border:0;border-radius:var(--radius-md);background:transparent;color:var(--on-pine-muted);font:var(--weight-regular) var(--text-sm) var(--font-family);line-height:1.4;text-align:left;cursor:pointer}
+.sidebar-loop-part{white-space:nowrap}
+.sidebar-loop:hover{color:var(--cream);text-decoration:underline}
+.sidebar-loop:focus-visible{background:var(--on-pine-hover);color:var(--cream)}
+.planner-sidebar:not(.desktop-expanded) .sidebar-loop{display:none}
 .sidebar-rail-utility{display:flex;flex-direction:column;gap:var(--space-3);padding-top:var(--space-2)}
 .sidebar-rail-utility:empty{display:none}
 .sidebar-rail-utility .sidebar-account{position:relative;display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:34px;padding:0 var(--space-2)}
@@ -558,6 +578,11 @@ main[tabindex="-1"]:focus{outline:none}
   .page-frame-heading,.page-frame-summary,.page-frame-controls{flex:0 0 auto}
   .page-frame-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
   .monthly-budget-page>.page-frame-body{display:flex;flex-direction:column;overflow:hidden}
+  /* The workspace: the body scrolls, and the panel stays pinned beside the list, never taller than the body's visible
+     height (100cqh); what doesn't fit scrolls inside it. */
+  .page-frame-body--workspace{container-type:size}
+  .workspace{grid-template-columns:minmax(0,1fr) var(--panel-current)}
+  .workspace-panel{position:sticky;z-index:1;top:0;display:flex;flex-direction:column;max-height:100cqh;overflow-y:auto;overscroll-behavior:contain}
   .monthly-budget-page .budget-v3-workspace{display:flex;flex:1 1 auto;flex-direction:column;gap:var(--space-2);min-height:0;overflow:hidden}
   .monthly-budget-page .budget-v3-table-wrap{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
   .monthly-budget-page .budget-v3-table thead{position:sticky;top:0;z-index:2;background:var(--card)}
@@ -1083,4 +1108,6 @@ main[tabindex="-1"]:focus{outline:none}
 .move-pay-back{display:grid;gap:2px;margin:0;padding:var(--space-2) var(--space-3);border-radius:var(--radius-md);background:var(--warning-bg);font-size:var(--text-sm)}
 
 .carry-over-sums>.is-subtotal dt,.carry-over-sums>.is-subtotal dd{color:var(--charcoal);font-weight:var(--weight-bold)}
-
+@media(max-width:1099px){
+  .workspace{--panel-current:var(--panel-width-narrow)}
+}

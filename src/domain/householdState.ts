@@ -1,5 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { billSum, homeBill, type BillSum } from './billSum'
+import { cardLoop, type CardLoop } from './cardLoop'
 import { monthSpending, type DestinationSpending } from './cardSpending'
 import { statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
@@ -130,6 +131,8 @@ export type HouseholdState = {
   amex?: AmexState
   payday: PaydayState
   plan: PlanState
+  /** The card's loop for the sidebar line ("4 to sort · £140.59 to move"). Undefined with no card. */
+  loop?: CardLoop
 }
 
 /** A dated task joins the status this many days before it's due (S2). */
@@ -372,6 +375,7 @@ export function householdState(document: BudgetDocument, today: string = localDa
     amex: lazy(amex),
     payday: lazy(() => { const olderUnticked = payday.older.find(row => row.person === person) ?? (person === 'both' ? payday.older[0] : undefined); return { ...payday.live, ...olderUnticked ? { olderUnticked } : {} } }),
     plan: lazy(() => planState(document, planRowMonth(document, today, month), today)),
+    loop: lazy(() => cardLoop(document, today)),
   })
 }
 

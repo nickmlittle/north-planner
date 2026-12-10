@@ -19,7 +19,7 @@ import { saveStatusLabel } from './components/saveStatus'
 import { cardTracker, localDate } from './domain/cardTracker'
 import { formatMonth } from './formatting/month'
 import { documentTitle } from './state/documentTitle'
-import { useNavCounts } from './state/navCounts'
+import { useCardLoop, useNavCounts } from './state/navCounts'
 import type { PlanBrowse } from './pages/budget/usePlanView'
 import { hasLiveTransfersOrigin, markStepsOrigin, navigateTo, parseNavigation, rewriteLegacyLink, spendingSection, stepsReturnFromState, transactionFilterState, transfersOriginState, type NavDestination, type PlanDestination, type PlannerView, type SettingsSection } from './state/navigation'
 
@@ -67,6 +67,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const view: PlannerView = setupComplete ? navigation.view : 'settings'
   useEffect(() => setPageTitle(documentTitle(navigation, document, document.workflow.setupComplete)))
   const counts = useNavCounts(document)
+  const cardWork = useCardLoop(document)
   /**
    * The nav. Another screen opens fresh, at Home's month; the current screen's own tab goes back to its top level, off a
    * pot's page, a bill, a transaction or a Plan filter. `sort` opens the Sort flow.
@@ -137,6 +138,10 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const flow = view === 'flow' ? navigation.flow : null
   const ownHeading = view === 'home' || view === 'settings' || flow === 'check' || flow === 'payday' || spendingPage && !navigation.pot
   const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' ? 'home' : 'spending') : view
+  // The sidebar's loop line, on pages that don't already say it. It opens Sort while anything is left to sort, then
+  // Moves; Sort is where the moves are made until Moves has a page of its own.
+  const loop = cardWork && { ...cardWork, onOpen: openSort }
+  const hideLoop = view === 'home' || view === 'spending' || flow === 'sort'
   // Plan's search and filters outlive a trip to Spending, and go when you leave for anywhere else.
   const [planBrowse, setPlanBrowse] = useState<PlanBrowse>()
   if (planBrowse && view !== 'plan' && !(view === 'spending' && !navigation.section)) setPlanBrowse(undefined)
@@ -144,7 +149,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
     onOpenSettings={section => navigateTo({ view: 'settings', section, month: navigation.month })}/></Suspense>
   const spendingScreen = <Suspense fallback={loading()}><SpendingScreen document={document} setDocument={setDocument} month={navigation.month} onMonthChange={month => navigateTo({ month, pot: null })} onOpenPlan={() => navigateTo({ view: 'plan', month: navigation.month })} onOpenPotSettings={() => navigateTo({ view: 'settings', section: 'accounts', month: navigation.month })}
     potId={spendingPage ? navigation.pot : null} onOpenPot={(pot, month) => openPot(pot, month)} onOpenTarget={openTarget} onOpenPaidBills={() => openSpendingTab('statements')} onSort={openSort} onOpenTransactions={openTransactions} onOpenStatement={openStatement}/></Suspense>
-  return <AppLayout navigation={{ currentView: current, ownHeading, warning: error, saveStatus: status, email, onSignOut, onSelectView: selectView, setupComplete, counts, homeTitle: formatMonth(navigation.month) }}>
+  return <AppLayout navigation={{ currentView: current, ownHeading, warning: error, saveStatus: status, email, onSignOut, onSelectView: selectView, setupComplete, counts, loop, hideLoop, homeTitle: formatMonth(navigation.month) }}>
     {saveNotice}
     {fromHome && <HomeBack onBack={() => window.history.length > 1 ? window.history.back() : navigateTo({ view: 'home' })}/>}
     {UiGallery && new URLSearchParams(search).get('view') === 'ui-gallery'

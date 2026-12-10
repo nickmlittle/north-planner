@@ -6,6 +6,7 @@ import { saveStatusLabel, statusMark } from './saveStatus'
 import type { NavDestination } from '../state/navigation'
 import type { NavCounts } from '../state/navCounts'
 import { MOBILE_QUERY, SIDEBAR_WIDE_QUERY } from '../breakpoints'
+import { loopText, type CardLoop } from '../domain/cardLoop'
 
 /** The pinned bar's row under the safe area, in px; styles.css draws it as --page-bar-row. */
 const MOBILE_BAR_ROW = 48
@@ -27,7 +28,14 @@ export interface PlannerHeaderProps {
   homeTitle?: string
   /** Beside Home and Spending in the nav. */
   counts?: NavCounts
+  /** The card's loop, as a line under Spending in the sidebar; `onOpen` goes where the work is. */
+  loop?: CardLoop & { onOpen: () => void }
+  /** The page already says it (Home, Spending, Sort, Moves): no loop line. */
+  hideLoop?: boolean
 }
+
+/** The loop line wraps between its parts, never inside one: "4 to sort ·" then "£140.59 to move". */
+const loopParts = (line: string) => line.split(' · ').flatMap((part, index, parts) => [...index > 0 ? [' '] : [], <span key={part} className="sidebar-loop-part">{part}{index < parts.length - 1 && ' ·'}</span>])
 
 const subscribeWide = (callback: () => void) => { const media = window.matchMedia?.(SIDEBAR_WIDE_QUERY); media?.addEventListener('change', callback); return () => media?.removeEventListener('change', callback) }
 const getWide = () => !!window.matchMedia?.(SIDEBAR_WIDE_QUERY).matches
@@ -53,7 +61,7 @@ function AccountSheet({ status, warning, email, onSignOut, onOpenSettings, onClo
   </Sheet>
 }
 
-export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = '', saveStatus = 'Saved', email, onSignOut, onSelectView, setupComplete, homeTitle, counts = {} }: PlannerHeaderProps) {
+export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = '', saveStatus = 'Saved', email, onSignOut, onSelectView, setupComplete, homeTitle, counts = {}, loop, hideLoop = false }: PlannerHeaderProps) {
   const [accountOpen, setAccountOpen] = useState(false)
   const [warningOpen, setWarningOpen] = useState(false)
   const [utilityOpen, setUtilityOpen] = useState(false)
@@ -107,8 +115,11 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
   ] as const
   /** "Spending, 4 to sort": the count is part of the name, since the collapsed rail shows only icons. */
   const accessibleName = (destination: typeof destinations[number]) => 'count' in destination && destination.count ? `${destination.label}, ${destination.count} ${destination.countLabel}` : destination.label
-  const sidebarLink = (id: Exclude<NavDestination, 'sort'>, label: string, name: string, icon: ReactNode, count?: number) => <button key={id} type="button" className="sidebar-link" aria-current={selected === id ? 'page' : undefined} aria-label={name} title={name} onClick={() => onSelectView(id)}>
-    <span className="sidebar-icon" aria-hidden="true">{icon}{!!count && <span className="sidebar-dot"/>}</span>
+  // The loop line under Spending; collapsed, a dot on Spending's icon, its words in Spending's name.
+  const loopLine = loop && !hideLoop ? loopText(loop) : ''
+  const sidebarName = (destination: typeof destinations[number]) => destination.id === 'spending' && loopLine ? `${destination.label}, ${loopLine}` : accessibleName(destination)
+  const sidebarLink = (id: Exclude<NavDestination, 'sort'>, label: string, name: string, icon: ReactNode, count?: number, dot = !!count) => <button key={id} type="button" className="sidebar-link" aria-current={selected === id ? 'page' : undefined} aria-label={name} title={name} onClick={() => onSelectView(id)}>
+    <span className="sidebar-icon" aria-hidden="true">{icon}{dot && <span className="sidebar-dot"/>}</span>
     <span className="sidebar-label" aria-hidden={!desktopExpanded}><AnimatedSidebarText text={label} /></span>
     {!!count && <span className="sidebar-count" aria-hidden="true">{count}</span>}
   </button>
@@ -134,7 +145,11 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
         <div className="desktop-sidebar-header"><span className="desktop-sidebar-brand" aria-hidden="true"><AnimatedSidebarText text="north." /></span><button type="button" className="desktop-sidebar-toggle" aria-label={desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'} title={desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'} aria-expanded={desktopExpanded} aria-controls="desktop-navigation" onClick={toggleSidebar}>{desktopExpanded ? <PanelLeftClose size={20} strokeWidth={2} aria-hidden="true"/> : <PanelLeftOpen size={20} strokeWidth={2} aria-hidden="true"/>}</button></div>
         {/* The same four destinations as the phone's tab bar; Settings sits at the foot. Until setup is done, Settings is the only one. */}
         <nav id="desktop-navigation" className="sidebar-icon-nav" aria-label="Main navigation">
-          {setupComplete && destinations.map(destination => sidebarLink(destination.id, destination.label, accessibleName(destination), <destination.Icon size={22} strokeWidth={2} />, 'count' in destination ? destination.count : undefined))}
+          {setupComplete && destinations.flatMap(destination => {
+            const count = 'count' in destination ? destination.count : undefined
+            const link = sidebarLink(destination.id, destination.label, sidebarName(destination), <destination.Icon size={22} strokeWidth={2} />, count, !!count || destination.id === 'spending' && !!loopLine)
+            return destination.id === 'spending' && loopLine && loop ? [link, <button key="loop" type="button" className="sidebar-loop" aria-label={loopLine} onClick={loop.onOpen}>{loopParts(loopLine)}</button>] : [link]
+          })}
           <div className="sidebar-foot-nav">
             {sidebarLink('settings', 'Settings', 'Settings', <Settings2 size={22} strokeWidth={2} />)}
           </div>

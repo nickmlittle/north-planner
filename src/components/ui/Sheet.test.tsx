@@ -106,8 +106,8 @@ it('starts focus on a [data-autofocus] control when there is one', () => {
 
 describe('on a touch screen (audit 5)', () => {
   const touch = () => vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ matches: query === '(pointer: coarse)', media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList)
-  beforeEach(() => { if (!window.matchMedia) window.matchMedia = (() => ({ matches: false })) as unknown as typeof window.matchMedia })
-  afterEach(() => { vi.restoreAllMocks(); Reflect.deleteProperty(window, 'visualViewport') })
+  beforeEach(() => { if (!window.matchMedia) window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia })
+  afterEach(() => { vi.restoreAllMocks(); Reflect.deleteProperty(window, 'visualViewport'); Reflect.deleteProperty(window, 'matchMedia') })
 
   it('does not focus a [data-autofocus] field when it opens, so the keyboard stays down; the first button takes focus', () => {
     touch()
@@ -156,5 +156,60 @@ describe('on a touch screen (audit 5)', () => {
     screen.getByRole('button', { name: 'Close' }).focus()
     await new Promise(resolve => setTimeout(resolve))
     expect(overlay).not.toHaveAttribute('data-keyboard')
+  })
+})
+
+describe('placement="panel"', () => {
+  /** Desktop: MOBILE_QUERY doesn't match. Without matchMedia (jsdom) it's a phone. */
+  const desktop = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }))
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  function Workspace({ slot = true }: { slot?: boolean }) {
+    const [open, setOpen] = useState(false)
+    return <div id="page">
+      <button type="button" onClick={() => setOpen(true)}>Open</button>
+      {slot && <div id="workspace-panel"><p className="workspace-panel-rest">Pots</p></div>}
+      {open && <Sheet placement="panel" title="TRAIN TICKETS ONLINE" onClose={() => setOpen(false)}><button type="button">Place</button></Sheet>}
+    </div>
+  }
+
+  it('renders a panel sheet as a sheet on phone', () => {
+    render(<Workspace/>)
+    open()
+    const dialog = screen.getByRole('dialog', { name: 'TRAIN TICKETS ONLINE' })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    expect(dialog.closest('.sheet-overlay')).not.toBeNull()
+    expect(document.getElementById('workspace-panel')).not.toContainElement(dialog)
+  })
+
+  it('opens in the page’s panel on desktop, leaving the page usable, with × and Escape to close', () => {
+    desktop()
+    render(<Workspace/>)
+    const trigger = open()
+    const dialog = screen.getByRole('dialog', { name: 'TRAIN TICKETS ONLINE' })
+    expect(document.getElementById('workspace-panel')).toContainElement(dialog)
+    expect(dialog).not.toHaveAttribute('aria-modal', 'true')
+    expect(document.querySelector('.sheet-overlay')).toBeNull()
+    expect(document.getElementById('page')).not.toHaveAttribute('inert')
+    expect(document.body.style.overflow).toBe('')
+    // Escape closes it from anywhere on the page, and focus goes back to the row that opened it.
+    trigger.focus()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('slides in at the right edge on a desktop page with no panel', () => {
+    desktop()
+    render(<Workspace slot={false}/>)
+    open()
+    const dialog = screen.getByRole('dialog', { name: 'TRAIN TICKETS ONLINE' })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    expect(dialog.closest('.sheet-overlay')).toHaveAttribute('data-placement', 'edge')
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
