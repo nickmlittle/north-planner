@@ -8,7 +8,7 @@ import { PANEL_SLOT_ID } from './ui/Sheet'
 export type PageShape = 'reading' | 'workspace'
 
 /** Shared page shell. Its named regions stay direct children so existing page layouts remain intact. */
-export function PageFrame({ title, eyebrow, headerActions, summary, pageControls, headingRef, headingClass = 'route-heading', className = '', contentWidth = 'wide', shape = 'reading', panel, beforeHeading, afterHeading, afterSummary, regions, children }: {
+export function PageFrame({ title, eyebrow, headerActions, summary, pageControls, headingRef, headingClass = 'route-heading', hideHeading = false, className = '', contentWidth = 'wide', shape = 'reading', panel, beforeHeading, afterHeading, afterSummary, regions, children }: {
   title: ReactNode
   eyebrow?: ReactNode
   headerActions?: ReactNode
@@ -17,6 +17,8 @@ export function PageFrame({ title, eyebrow, headerActions, summary, pageControls
   pageControls?: ReactNode
   headingRef?: RefObject<HTMLHeadingElement | null>
   headingClass?: string
+  /** The page supplies its own shared PageHeader after the shell heading. */
+  hideHeading?: boolean
   className?: string
   contentWidth?: 'wide' | 'narrow'
   shape?: PageShape
@@ -31,7 +33,7 @@ export function PageFrame({ title, eyebrow, headerActions, summary, pageControls
 }) {
   return <div className={`page-frame page-frame--${shape} ${className}`.trim()}>
     {beforeHeading}
-    <div className={`page-frame-heading ${headingClass}`}><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1 ref={headingRef} tabIndex={-1}>{title}</h1></div>{headerActions}</div>
+    {!hideHeading && <div className={`page-frame-heading ${headingClass}`}><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1 ref={headingRef} tabIndex={-1}>{title}</h1></div>{headerActions}</div>}
     {afterHeading}
     {regions ?? <PageFrameRegions summary={summary} pageControls={pageControls} afterSummary={afterSummary} contentWidth={contentWidth} panel={shape === 'workspace' ? panel : undefined}>{children}</PageFrameRegions>}
   </div>

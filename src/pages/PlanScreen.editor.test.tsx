@@ -41,7 +41,7 @@ it('gives Spending (Month’s content) and Plan one h1 each, naming the screen a
   expect(screen.queryByRole('heading',{level:2,name:'Pots'})).not.toBeInTheDocument()
   rerender(<SeededHarness initial={initial}/>)
   expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual([`Plan, ${month}`])
-  expect(document.querySelector('.budget-v3-date-selector')).toBeVisible()
+  expect(document.querySelector('.page-header')).toBeVisible()
 })
 
 it('navigates an existing account and pot and saves the selected stable pot ID', () => {
@@ -452,42 +452,27 @@ it('shows mobile items under category groups and filters them by owner',()=>{
   expect(screen.getByText(/No items match/)).toBeVisible()
 })
 
-it('keeps month options keyboard focus contained and preserves a budget when removal is cancelled',()=>{
+it('preserves a budget when its removal from the month picker is cancelled',()=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.snapshots[month]={items:[]}
   render(<SeededHarness initial={initial}/>)
-  const trigger=screen.getByRole('button',{name:'Plan options'})
+  const trigger=screen.getByRole('button',{name:/\d{4}/})
   trigger.focus();fireEvent.click(trigger)
-  const dialog=screen.getByRole('dialog',{name:'Plan options'})
-  const close=within(dialog).getByRole('button',{name:'Close'}),remove=within(dialog).getByRole('button',{name:/^(Go back to|Clear) the .* budget$/})
-  expect(close).toHaveFocus()
-  fireEvent.keyDown(close,{key:'Tab',shiftKey:true})
-  expect(remove).toHaveFocus()
-  fireEvent.keyDown(remove,{key:'Tab'})
-  expect(close).toHaveFocus()
+  const dialog=screen.getByRole('dialog',{name:'Choose budget month'})
+  const remove=within(dialog).getByRole('button',{name:/^(Go back to|Clear) the .* budget$/})
   fireEvent.click(remove)
   fireEvent.click(within(screen.getByRole('dialog',{name:/budget\?$/})).getByRole('button',{name:'Cancel'}))
   expect(savedBudget().snapshots[month]).toBeDefined()
-  expect(screen.queryByRole('dialog',{name:'Plan options'})).not.toBeInTheDocument()
-  expect(trigger).toHaveFocus()
+  expect(screen.queryByRole('dialog',{name:'Choose budget month'})).not.toBeInTheDocument()
 })
 
-it('sends Plan options’ income and accounts entries to Settings',()=>{
+it('keeps income editing on Plan without a page overflow menu',()=>{
   render(<SeededHarness initial={seededDocument()}/>)
   openSettings.mockClear()
-  const trigger=screen.getByRole('button',{name:'Plan options'})
-  fireEvent.click(trigger)
-  let dialog=screen.getByRole('dialog',{name:'Plan options'})
-  expect(within(dialog).queryByRole('button',{name:/^(Go back to|Clear) the/})).not.toBeInTheDocument()
-  fireEvent.click(within(dialog).getByRole('button',{name:'Edit income'}))
-  expect(screen.queryByRole('dialog',{name:'Plan options'})).not.toBeInTheDocument()
-  // Income is on Plan now (C3): its sheet opens here, not Settings.
+  expect(screen.queryByRole('button',{name:/more|⋯/i})).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button',{name:'Add income source'}))
   fireEvent.click(within(screen.getByRole('dialog',{name:/^Income, /})).getByRole('button',{name:'Done'}))
   expect(openSettings).not.toHaveBeenCalledWith('income')
-  fireEvent.click(trigger)
-  dialog=screen.getByRole('dialog',{name:'Plan options'})
-  fireEvent.click(within(dialog).getByRole('button',{name:'Accounts & pots'}))
-  expect(openSettings).toHaveBeenLastCalledWith('accounts')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
@@ -514,10 +499,7 @@ it('identifies inherited months and hides going back in Plan', () => {
   fireEvent.click(screen.getByRole('button', { name: 'December 2026' }))
   expect(within(screen.getByRole('dialog', { name: 'Choose budget month' })).queryByRole('button', { name: /^(Go back to|Clear) the/ })).not.toBeInTheDocument()
   fireEvent.click(screen.getAllByRole('button', { name: 'December 2026' })[0]!)
-  fireEvent.click(screen.getByRole('button', { name: 'Plan options' }))
-  const dialog = screen.getByRole('dialog', { name: 'Plan options' })
-  expect(dialog).not.toHaveTextContent('Budget edits apply')
-  expect(within(dialog).queryByRole('button', { name: /^(Go back to|Clear) the/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^(Go back to|Clear) the/ })).not.toBeInTheDocument()
 })
 
 it('says nothing under the month when it has its own budget, and offers going back from the month picker', () => {
@@ -566,8 +548,8 @@ it('confirms the exact item-removal range', () => {
 
 it('explains what replaces a cleared budget, including when there is no previous budget', () => {
   render(<MonthRulesHarness month="2026-11"/>)
-  fireEvent.click(screen.getByRole('button', { name: 'Plan options' }))
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Plan options' })).getByRole('button', { name: 'Clear the November 2026 budget' }))
+  fireEvent.click(screen.getByRole('button', { name: 'November 2026' }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose budget month' })).getByRole('button', { name: 'Clear the November 2026 budget' }))
   const dialog = screen.getByRole('dialog', { name: 'Clear the November 2026 budget?' })
   expect(dialog).toHaveTextContent('November 2026–February 2027 will use no budget.')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Clear the November 2026 budget' }))
@@ -591,8 +573,8 @@ it('shows the balance change of a removal directly above its confirm button', ()
 
 it('shows the balance change of clearing a month budget', () => {
   render(<MonthRulesHarness month="2026-11"/>)
-  fireEvent.click(screen.getByRole('button', { name: 'Plan options' }))
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Plan options' })).getByRole('button', { name: 'Clear the November 2026 budget' }))
+  fireEvent.click(screen.getByRole('button', { name: 'November 2026' }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose budget month' })).getByRole('button', { name: 'Clear the November 2026 budget' }))
   const dialog = screen.getByRole('dialog', { name: 'Clear the November 2026 budget?' })
   const impact = within(dialog).getByRole('region', { name: 'Impact preview' })
   expect(impact).toHaveTextContent('November 2026–February 2027 will use no budget.')
@@ -631,39 +613,19 @@ it('does not create a new budget boundary when an inherited amount is left uncha
   expect(Object.keys(savedBudget().snapshots)).toEqual(['2026-11', '2027-03'])
 })
 
-it('keeps the budget actions in the ⋯ menu, and Month gets neither the meter, the ⋯ nor Add item', () => {
-  const { unmount } = render(<SeededHarness initial={seededDocument()}/>)
-  const toolbar = document.querySelector<HTMLElement>('.budget-page-titlebar .budget-desktop-toolbar')!
-  expect(within(toolbar).getByRole('button', { name: 'Add item' })).toBeInTheDocument()
-  expect(within(toolbar).queryByRole('menuitem')).not.toBeInTheDocument()
-  fireEvent.click(within(toolbar).getByRole('button', { name: 'More budget options' }))
-  expect(within(toolbar).getByRole('menu').textContent).toBe('Edit incomeAccounts & pots')
-  fireEvent.keyDown(within(toolbar).getByRole('menu'), { key: 'Escape' })
-  expect(within(toolbar).queryByRole('menu')).not.toBeInTheDocument()
-  expect(within(toolbar).getByRole('button', { name: 'More budget options' })).toHaveFocus()
-  fireEvent.click(within(toolbar).getByRole('button', { name: 'More budget options' }))
-  openSettings.mockClear()
-  fireEvent.click(within(toolbar).getByRole('menuitem', { name: 'Accounts & pots' }))
-  expect(openSettings).toHaveBeenCalledWith('accounts')
+it('keeps Plan actions in their sections and has no page header overflow menu', () => {
+  render(<SeededHarness initial={seededDocument()}/> )
+  const header = document.querySelector<HTMLElement>('.page-header')!
+  expect(within(header).getByRole('button', { name: 'Add item' })).toBeInTheDocument()
+  expect(within(header).getByRole('button', { name: 'Previous month' })).toBeInTheDocument()
+  expect(within(header).queryByRole('button', { name: /more|⋯/i })).not.toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Plan summary' })).toBeInTheDocument()
-  unmount()
-  render(<SeededHarness initial={seededDocument()} view="month"/>)
-  expect(document.querySelector('.budget-page-titlebar')).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Add item' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'More budget options' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'More Spending options' }))
-  expect(screen.getByRole('menuitem', { name: 'Check pots' })).toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Plan summary' })).not.toBeInTheDocument()
 })
 
-it('puts the budget actions in Plan’s ⋯ sheet on phones; save status and the account are on the app header’s account button', () => {
+it('puts the shared month control in Plan’s app header on phones', () => {
   render(<PlanScreen document={seededDocument()} setDocument={vi.fn()} saveStatus="Saving…"/>)
-  const trigger = screen.getByRole('button', { name: 'Plan options' })
-  expect(trigger.textContent).toBe('')
-  fireEvent.click(trigger)
-  const sheet = screen.getByRole('dialog', { name: 'Plan options' })
-  expect(within(sheet).getAllByRole('button').map(button => button.textContent).filter(Boolean)).toEqual(['Edit income', 'Accounts & pots'])
-  expect(within(sheet).queryByText('Saving…')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Previous month' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Plan options' })).not.toBeInTheDocument()
 })
 
 it('moves the month and ⋯ into the app header on phones', () => {
@@ -673,7 +635,7 @@ it('moves the month and ⋯ into the app header on phones', () => {
   try {
     render(<SeededHarness initial={seededDocument()}/>)
     expect(within(slot).getByRole('button', { name: 'Previous month' })).toBeInTheDocument()
-    expect(within(slot).getByRole('button', { name: 'Plan options' })).toBeInTheDocument()
+    expect(within(slot).queryByRole('button', { name: 'Plan options' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Previous month' })).toHaveLength(1)
   } finally { slot.remove() }
 })

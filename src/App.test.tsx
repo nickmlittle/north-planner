@@ -61,3 +61,23 @@ it('has no keyboard shortcuts or search palette', async () => {
   const navigation = screen.getByRole('navigation', { name: 'Mobile navigation' })
   expect(within(navigation).getByRole('button', { name: /^Home/ }).tabIndex).toBe(0)
 })
+
+it("gives Spending, Plan and Payday one header with month controls and no more menu", async () => {
+  localStorage.setItem(budgetStorageKey, JSON.stringify(withCard()))
+  const { unmount } = render(<App />)
+  for (const [route, headingName] of [
+    ['/?view=spending&month=2026-01', /^Spending/],
+    ['/?view=plan&month=2026-01', /^Plan, /],
+    ['/?view=flow&flow=payday&month=2026-01', /^Payday · /],
+  ] as const) {
+    unmount()
+    window.history.replaceState(null, '', route)
+    const view = render(<App />)
+    await screen.findByRole('heading', { level: 1, name: headingName }, { timeout: 5000 })
+    const header = await screen.findByRole('heading', { level: 1, name: headingName }).then(heading => heading.closest('.page-header, .page-header-mobile')!)
+    expect(within(header).getByRole('button', { name: 'Previous month' })).toBeInTheDocument()
+    expect(within(header).getByRole('button', { name: 'Next month' })).toBeInTheDocument()
+    expect(within(header).queryByRole('button', { name: /more|⋯/i })).toBeNull()
+    view.unmount()
+  }
+})

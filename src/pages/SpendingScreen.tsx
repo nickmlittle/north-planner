@@ -1,10 +1,9 @@
 import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { localDate, monthOf, shiftMonth } from '../domain/cardTracker'
+import { localDate } from '../domain/cardTracker'
 import { householdState } from '../domain/householdState'
 import { formatMonth } from '../formatting/month'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { PageHeader, useMobilePresentation } from '../components/ui'
+import { PageHeader, MonthTitle } from '../components/ui'
 import { BringInSheet } from './BringInSheet'
 import { AmexPotPage, type OpenTransactions } from './SpendingMonth'
 import { SpendingBody } from './SpendingPage'
@@ -12,7 +11,6 @@ import type { AppTarget } from '../state/targets'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
-import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import './SpendingScreen.css'
 
 type Props = {
@@ -49,11 +47,8 @@ const longDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateStr
  * Spending's page (sections plan §1.4, `SpendingBody`), Spending › <Month> for an earlier month (how each pot ended and
  * its ledger), and the Amex pot's page. The Payday flow is its own page (`PaydayFlow`).
  */
-export function SpendingScreen({ document, setDocument, month, onMonthChange, onOpenPlan, onOpenPotSettings, onOpenTransactions, onOpenStatement, onOpenTarget, onOpenPaidBills, potId = null, onOpenPot, onSort, today = localDate() }: Props) {
-  // Check pots is its own flow (sections plan PR 11): the Spending menu, and the payday's done card open it.
-  const checkPots = (pot?: string) => onOpenTarget?.({ flow: 'check', ...pot ? { pot } : {} })
+export function SpendingScreen({ document, setDocument, month, onMonthChange, onOpenPotSettings, onOpenTransactions, onOpenStatement, onOpenTarget, onOpenPaidBills, potId = null, onOpenPot, onSort, today = localDate() }: Props) {
   const [bringingIn, setBringingIn] = useState(false)
-  const mobile = useMobilePresentation()
   // Opening the Amex pot starts at the top; coming back lands on the pots. The page scrolls the window on
   // phones and its own frame on desktop.
   const frame = useRef<HTMLDivElement>(null), detail = potId ? `pot:${potId}` : null, previous = useRef(detail)
@@ -71,23 +66,10 @@ export function SpendingScreen({ document, setDocument, month, onMonthChange, on
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   const state = householdState(document, today, person, { nameDestination: destination, nameAccount: id => names.get(id) ?? 'Account' })
-  const earlier = month < monthOf(today)
-  // Spending's header (§1.4): "Spending · December", the date, ‹ November. No stage chip and no sum. An earlier month
-  // steps forward too, up to the now month; on phones the months are chevrons, so the header keeps its ⋯.
-  const compactNav = mobile
-  const monthButton = (to: string, back: boolean) => <button type="button" className="secondary-button spending-page-header-nav" onClick={() => onMonthChange(to)} aria-label={`${formatMonth(to).split(' ')[0]} (${back ? 'previous' : 'next'} month)`}>
-    {back && <ChevronLeft aria-hidden="true"/>}{!compactNav && formatMonth(to).split(' ')[0]}{!back && <ChevronRight aria-hidden="true"/>}
-  </button>
-  const header = <PageHeader title={`Spending · ${name}`} titleText={`Spending · ${name}`}
+  // The page title and month control share one header; page-level overflow actions live on their destination sections.
+  const header = <PageHeader title={`Spending · ${name}`} titleText={`Spending · ${name}`} monthLabel={label}
     context={month === state.month ? longDate(today) : undefined}
-    actions={<>
-      {monthButton(shiftMonth(month, -1), true)}
-      {month < state.month && monthButton(shiftMonth(month, 1), false)}
-      <BudgetOptionsMenu label="More Spending options" options={[
-        ...onOpenTarget && !earlier ? [{ label: 'Check pots', onSelect: () => checkPots() }] : [],
-        ...onOpenPlan ? [{ label: 'Plan for this month', onSelect: onOpenPlan }] : [],
-      ]}/>
-    </>}/>
+    actions={<MonthTitle month={month} onChange={onMonthChange}/>}/>
   const body = <SpendingBody document={document} month={month} today={today} state={state} person={person} onOpenPot={onOpenPot}
     onOpenTarget={onOpenTarget} onOpenBill={onOpenStatement} onOpenPaidBills={onOpenPaidBills} onOpenTransaction={transactionId => onOpenTransactions?.({ transactionId })} onBringIn={() => setBringingIn(true)}/>
   if (potId) return <div ref={frame} className="page-frame monthly-budget-page month-page is-pot">

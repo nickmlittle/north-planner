@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { BudgetImpact } from '../domain/budgetImpact'
 import { localDate, shiftMonth } from '../domain/cardTracker'
@@ -10,7 +10,7 @@ import { paydayMonth, paydayMonths, planState, type PaydayStepLine } from '../do
 import { HOUSEHOLD } from '../domain/personTransfers'
 import { restoreStepTick, setStepTick } from '../domain/transferTicks'
 import type { NeedsReviewReason } from '../domain/personTransfers'
-import { EmptyState, PageHeader, useMobilePresentation, useStepCopy } from '../components/ui'
+import { EmptyState, MonthTitle, PageHeader, useStepCopy } from '../components/ui'
 import { StepGroup, StepRow } from '../components/ui/StepRow'
 import { useToast } from '../components/ui/useToast'
 import { dayDate } from '../formatting/date'
@@ -19,7 +19,6 @@ import { devicePerson, rememberPaydaySender, usePaydaySender, useStoredTransferP
 import type { StepsReturn } from '../state/navigation'
 import type { AppTarget } from '../state/targets'
 import { useMonthBudget } from './budget/useMonthBudget'
-import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { ChangeRows } from './ChangeRows'
 import { planChangeRows } from './planRows'
 import { copyText } from './copyHint'
@@ -64,7 +63,6 @@ function reviewReasonText(reason: NeedsReviewReason) {
  * what your pay leaves. Once every step is ticked the page is the record: who sent what, and what each account got.
  */
 export function PaydayFlow({ document, setDocument, month, person: routePerson, onMonthChange, onOpenTarget, onSeeItems, onEditIncome, affectedTransfers, stepsReturn, today = localDate() }: Props) {
-  const mobile = useMobilePresentation()
   const budget = useMonthBudget(document, month)
   const { adults, shortLabels, transfers, unfundedItems, instructions, personPlans, transferAccounts } = budget
   const ids = adults.map(adult => adult.id)
@@ -137,14 +135,8 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
 
   // ——— The header: Home's Payday row, word for word (K1) ———
   const row = paydayRowFor(document, month, today)
-  const header = <PageHeader title={`Payday · ${monthName(month)}`} titleText={`Payday · ${monthName(month)}`} context={row.lines.join(' · ')}
-    actions={<>
-      <button type="button" className="secondary-button payday-month-nav" onClick={() => onMonthChange(shiftMonth(month, -1))} aria-label={`${monthName(shiftMonth(month, -1))} (previous month)`}><ChevronLeft aria-hidden="true"/>{!mobile && monthName(shiftMonth(month, -1))}</button>
-      <button type="button" className="secondary-button payday-month-nav" onClick={() => onMonthChange(shiftMonth(month, 1))} aria-label={`${monthName(shiftMonth(month, 1))} (next month)`}>{!mobile && monthName(shiftMonth(month, 1))}<ChevronRight aria-hidden="true"/></button>
-      {onOpenTarget && <BudgetOptionsMenu label="More Payday options" options={[
-        { label: 'Plan for this month', onSelect: () => onOpenTarget({ view: 'plan', month }) },
-      ]}/>}
-    </>}/>
+  const header = <PageHeader title={`Payday · ${monthName(month)}`} titleText={`Payday · ${monthName(month)}`} monthLabel={formatMonth(month)} context={row.lines.join(' · ')}
+    actions={<MonthTitle month={month} onChange={onMonthChange}/>}/>
 
   // ——— At most one exception line (C11) ———
   const plan = planState(document, month, today)
