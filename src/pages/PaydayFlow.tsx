@@ -273,7 +273,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
       {payLine}
     </>
 
-  return <div className="page-frame payday-page">
+  return <div className="page-frame page-frame--reading payday-page">
     {header}
     {copied}
     {exception}

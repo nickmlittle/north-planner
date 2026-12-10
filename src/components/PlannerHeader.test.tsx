@@ -5,18 +5,16 @@ import { PlannerHeader } from './PlannerHeader'
 
 afterEach(() => { cleanup(); localStorage.clear() })
 
-it('keeps save failures visible and exposes account actions in the utility sheet', () => {
+it('keeps save failures visible and sends the phone account button to Settings', () => {
   const signOut = vi.fn()
-  render(<PlannerHeader currentView="spending" setupComplete warning="The latest changes could not be saved to cloud storage." saveStatus="Unsaved changes" email="person@example.com" onSignOut={signOut} onSelectView={() => {}} />)
+  const selectView = vi.fn()
+  render(<PlannerHeader currentView="spending" setupComplete warning="The latest changes could not be saved to cloud storage." saveStatus="Unsaved changes" email="person@example.com" onSignOut={signOut} onSelectView={selectView} />)
   // Cloud saves get the page's own Notice (App); the header keeps the status in its account button.
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Account and settings' }))
-  const sheet = screen.getByRole('dialog', { name: 'Account and settings' })
-  expect(within(sheet).getByText('Save failed')).toBeInTheDocument()
-  expect(within(sheet).getByText('The latest changes could not be saved to cloud storage.')).toBeInTheDocument()
-  expect(within(sheet).getByText('person@example.com')).toBeInTheDocument()
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Sign out' }))
-  expect(signOut).toHaveBeenCalledOnce()
+  expect(selectView).toHaveBeenCalledWith('settings')
+  expect(screen.queryByRole('dialog', { name: 'Account and settings' })).not.toBeInTheDocument()
+  expect(signOut).not.toHaveBeenCalled()
   cleanup()
   render(<PlannerHeader currentView="spending" setupComplete warning="Your browser storage is full." saveStatus="Saved" onSelectView={() => {}}/>)
   expect(screen.getByRole('alert')).toHaveTextContent('Save failed')
@@ -34,13 +32,13 @@ it.each([
   expect(document.querySelector('.sidebar-account-status')).toHaveAttribute('title', label)
 })
 
-it('shows no status mark when saved, but the sheet still says Saved', () => {
+it('shows no status mark when saved, with the status retained in the desktop account control', () => {
   render(<PlannerHeader currentView="plan" setupComplete saveStatus="Saved" onSelectView={() => {}} />)
   const trigger = screen.getByRole('button', { name: 'Account and settings' })
   expect(trigger.textContent).toBe('')
-  expect(document.querySelector('.sidebar-status')).toBeNull()
-  fireEvent.click(trigger)
-  expect(within(screen.getByRole('dialog', { name: 'Account and settings' })).getByText('Saved')).toBeInTheDocument()
+  expect(document.querySelector('.sidebar-account-status')).toHaveTextContent('✓')
+  expect(document.querySelector('.sidebar-account-status')).toHaveAttribute('title', 'Saved')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
 it('lists Home, Spending and Plan before an account button that opens Settings', () => {
@@ -70,19 +68,15 @@ it('offers only Settings until setup is done', () => {
   expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument()
 })
 
-it.each(['home', 'plan', 'spending', 'settings'] as const)('keeps the account button top right on %s, opening Settings, save status and Sign out', view => {
+it.each(['home', 'plan', 'spending', 'settings'] as const)('keeps the account button top right on %s and sends it to Settings', view => {
   const selectView = vi.fn(), signOut = vi.fn()
   render(<PlannerHeader currentView={view} setupComplete saveStatus="Saved" email="ada@example.com" people={[{ id: 'ada', name: 'Ada' }]} onSignOut={signOut} onSelectView={selectView} />)
   const bar = document.querySelector('.mobile-header-bar')!
   expect(bar.lastElementChild).toHaveAccessibleName('Account and settings')
   fireEvent.click(within(bar as HTMLElement).getByRole('button', { name: 'Account and settings' }))
-  const sheet = within(screen.getByRole('dialog', { name: 'Account and settings' }))
-  expect(sheet.getByText('Saved')).toBeInTheDocument()
-  expect(sheet.getByText("This phone is Ada's")).toBeInTheDocument()
-  expect(sheet.getByText('ada@example.com')).toBeInTheDocument()
-  fireEvent.click(sheet.getByRole('button', { name: 'Settings' }))
   expect(selectView).toHaveBeenCalledWith('settings')
-  expect(screen.queryByRole('dialog', { name: 'Account and settings' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(signOut).not.toHaveBeenCalled()
 })
 
 it('expands the sidebar on wide windows unless someone collapsed it, and remembers the toggle', () => {

@@ -74,7 +74,7 @@ it("gives Spending, Plan and Payday one header with month controls and no more m
     window.history.replaceState(null, '', route)
     const view = render(<App />)
     await screen.findByRole('heading', { level: 1, name: headingName }, { timeout: 5000 })
-    const header = await screen.findByRole('heading', { level: 1, name: headingName }).then(heading => heading.closest('.page-header, .page-header-mobile')!)
+    const header = await screen.findByRole('heading', { level: 1, name: headingName }).then(heading => heading.closest<HTMLElement>('.page-header, .page-header-mobile')!)
     expect(within(header).getByRole('button', { name: 'Previous month' })).toBeInTheDocument()
     expect(within(header).getByRole('button', { name: 'Next month' })).toBeInTheDocument()
     expect(within(header).queryByRole('button', { name: /more|⋯/i })).toBeNull()

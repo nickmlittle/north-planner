@@ -1,6 +1,7 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { FileSpreadsheet } from 'lucide-react'
 import { EmptyState, PageHeader, useMobilePresentation, useToast } from '../components/ui'
+import { PageFrameRegions } from '../components/PageFrame'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate } from '../domain/cardTracker'
 import { clearWaiting, transactionsToSort } from '../domain/cardSorting'
@@ -100,7 +101,7 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
   const setAsideCard = tracker.cards.find(card => card.setAside)
   const movedOf = ledgerMovedOf(document, today)
 
-  if (!hasCard) return <div className="page-frame spending-page">
+  if (!hasCard) return <div className="page-frame page-frame--workspace spending-page">
     <PageHeader title="Spending" titleText="Spending"/>
     <EmptyState title="Add your card first" action={<button type="button" className="primary-button" onClick={onOpenCardSettings}>Set up a card</button>}>Set up the Amex in Settings: when its bill closes and when it’s due. Then bring in its transactions here.</EmptyState>
   </div>
@@ -126,7 +127,8 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
   ]}/>
   const bringIn = <button type="button" className="primary-button spending-bring-in" aria-label={compact ? 'Bring in transactions' : undefined} title="Bring in transactions" onClick={() => setSheet('bring-in')}><FileSpreadsheet aria-hidden="true"/>{!compact && 'Bring in'}</button>
   const toCheck = flow?.placed.length ?? 0
-  return <div className="page-frame spending-page">
+  return <div className="page-frame page-frame--workspace spending-page">
+    <PageFrameRegions panel={view !== 'statements' && (view === 'sort' || sortingTransaction || splittingTransaction || going) ? <p className="workspace-panel-rest-note">Select a transaction to review it here.</p> : undefined}>
     {view === 'sort' ? <>
       {/* Sort is a flow (sections plan §1.3): its header is the task's sentence, and there are no tabs. */}
       <PageHeader title="Sort" titleText="Sort" context={flow ? sortHeadline(flow) : undefined} actions={<>{options}{bringIn}</>}/>
@@ -158,5 +160,6 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
     {moving && setAsideCard && <MoveToPotSheet document={document} setDocument={setDocument} cardId={setAsideCard.id} onClose={() => setMoving(false)} onMoved={(text, id) => { setMoving(false); moved(text, id) }}/>}
     {tipShown && toast}
     {sheet === 'manual' && <ManualEntrySheet document={document} setDocument={setDocument} onClose={() => setSheet(null)} onAdded={description => { setSheet(null); setMessage(`Added ${description}.`) }}/>}
+    </PageFrameRegions>
   </div>
 }

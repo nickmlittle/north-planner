@@ -7,7 +7,7 @@ import { addDays, cardDraftErrors, cardFromDraft, cardRemovable, cardTracker, cl
 import { potPhrase } from '../domain/setAside'
 import { billsOnCard } from '../domain/recurringBills'
 import { shortAccountLabels } from './budgetLabels'
-import { destinationGroups, ordinal, shortDate } from './cardLabels'
+import { cardholderLabels, destinationGroups, ordinal, shortDate } from './cardLabels'
 import { billName } from './spendingFormat'
 
 type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; today?: string; notify?: (message: string) => void }
@@ -109,7 +109,7 @@ export function CardSettings({ document, setDocument, today = localDate(), notif
   const [removing, setRemoving] = useState<CardAccount | null>(null)
   const summary = (card: CardAccount) => `Closes on the ${ordinal(card.closeDay)} · due ${card.dueDaysAfterClose} days later · paid from ${card.setAside ? potPhrase(document.budget.pots.find(pot => pot.id === card.setAside!.potId)?.name ?? 'Amex') : accountNames.get(card.payFromAccountId) ?? 'an account'}${card.setAside ? ` from the ${billName(card.setAside.fromCloseDate)}` : ''}`
   const holders = (card: CardAccount) => card.cardholders.length
-    ? card.cardholders.map(row => `${adults.find(person => person.id === row.personId)?.name ?? 'Someone'} ··${row.suffix}`).join(' · ')
+    ? cardholderLabels(card.cardholders, adults, ' · ')
     : 'No card endings yet. North asks when it first sees one.'
   const title = editing === 'new' ? 'Add a card' : editing ? `Edit ${editing.name}` : ''
 

@@ -72,10 +72,10 @@ export function SpendingScreen({ document, setDocument, month, onMonthChange, on
     actions={<MonthTitle month={month} onChange={onMonthChange}/>}/>
   const body = <SpendingBody document={document} month={month} today={today} state={state} person={person} onOpenPot={onOpenPot}
     onOpenTarget={onOpenTarget} onOpenBill={onOpenStatement} onOpenPaidBills={onOpenPaidBills} onOpenTransaction={transactionId => onOpenTransactions?.({ transactionId })} onBringIn={() => setBringingIn(true)}/>
-  if (potId) return <div ref={frame} className="page-frame monthly-budget-page month-page is-pot">
+  if (potId) return <div ref={frame} className="page-frame page-frame--workspace monthly-budget-page month-page is-pot">
     <AmexPotPage document={document} setDocument={setDocument} potId={potId} month={month} today={today} onBack={() => onOpenPot(null)} onOpenSettings={onOpenPotSettings} onOpenStatement={onOpenStatement}/>
   </div>
-  return <div ref={frame} className="page-frame monthly-budget-page budget-view-transfers month-page">
+  return <div ref={frame} className="page-frame page-frame--workspace monthly-budget-page budget-view-transfers month-page">
     {header}
     {body}
     {bringingIn && <BringInSheet document={document} setDocument={setDocument} onClose={() => setBringingIn(false)} onSort={() => { setBringingIn(false); onSort() }}/>}

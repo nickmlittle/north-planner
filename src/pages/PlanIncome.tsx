@@ -151,7 +151,7 @@ function IncomeSheet({ document, setDocument, month, notify, onClose }: { docume
     <button type="button" className="secondary-button" onClick={() => setEditing(null)}>Cancel</button>
     <button type="submit" form={formId} className="primary-button">{source ? 'Save income' : 'Add income'}</button>
   </> : <button type="button" className="primary-button" onClick={onClose}>Done</button>
-  return <Sheet title={sheetTitle} className="plan-income-sheet" onClose={onClose} footer={footer}>
+  return <Sheet title={sheetTitle} className="plan-income-sheet" placement="panel" onClose={onClose} footer={footer}>
     {source ? <SourceForm key={source.id} document={document} source={source} month={month} formId={formId} accounts={landingAccounts(source.personId)} onSave={(amount, payday, landsIn) => saveSource(source.id, amount, payday, landsIn)}/>
       : editing === 'new' ? <AddSourceForm document={document} month={month} formId={formId} onSave={row => { setDocument(current => ({ ...current, budget: addIncomeSource(current.budget, month, row) })); setEditing(null); notify(`${row.name} added.`) }}/>
       : <div className="settings-income">

@@ -64,7 +64,7 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
   const by = own ? person : undefined
   const sinceText = checks.since ? `Since payday, ${dayDate(checks.since)}` : 'This month'
 
-  return <div className="page-frame check-pots-page">
+  return <div className="page-frame page-frame--reading check-pots-page">
     <PageHeader title="Check pots" titleText="Check pots"
       context={record ? sinceText : `${sinceText} · ${done} of ${rows.length} checked`}/>
     {record ? <CheckRecord checks={checks} person={person} names={names} onAgain={() => setAgain(true)}/> : <>

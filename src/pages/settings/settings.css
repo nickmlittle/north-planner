@@ -29,3 +29,4 @@
 @media(max-width:640px){.settings-form-pair{grid-template-columns:minmax(0,1fr)}}
 /* Cards: Remove sits apart from Cancel and Save, at the footer's start. */
 .sheet-footer .card-settings-remove-card{margin-right:auto;color:var(--danger)}
+@media(max-width:767px), (min-width:768px) and (max-width:980px) and (max-height:480px) and (orientation:landscape) and (hover:none) and (pointer:coarse){.sheet-footer .card-settings-remove-card{order:3;margin-right:0}}

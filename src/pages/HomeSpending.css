@@ -24,6 +24,16 @@
 .home-pot.is-over .home-pot-guidance{color:var(--critical)}
 .home-pot.is-stale .home-pot-fill{background:var(--border-field)}
 .home-pot.is-stale .home-pot-guidance{color:var(--text-muted);font-weight:var(--weight-regular)}
+/* In Home's desktop columns, use the board's full-width bar and guidance rows. Keeping the spent
+   sentence unbroken in a third track made the guidance column collapse to zero. */
+@media(min-width:1100px){
+  .home-pot{grid-template-columns:minmax(0,1fr) auto}
+  .home-pot-name{grid-column:1;grid-row:1}
+  .home-pot-figure{grid-column:2;grid-row:1}
+  .home-pot-bar{grid-column:1/-1;grid-row:2}
+  .home-pot-guidance{grid-column:1/-1;grid-row:3}
+  .home-pot-spent{grid-column:1/-1;grid-row:4;white-space:normal;text-align:left}
+}
 @media (max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse){
   .home-spending{padding:var(--space-4)}
   .home-fresh{flex-basis:100%;margin-left:0}

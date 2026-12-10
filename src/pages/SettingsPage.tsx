@@ -10,8 +10,9 @@ import { plural } from './spendingFormat'
 import { AccountsAndPots } from './settings/AccountsAndPots'
 import { SignInAndDevice } from './settings/SignInAndDevice'
 import { savedWords, signedInLine, whoIsHere } from './settings/signedIn'
-import { ordinal } from './cardLabels'
+import { cardholderLabels, ordinal } from './cardLabels'
 import { useStoredTransferPerson } from '../state/transferPerson'
+import { devicePerson } from '../state/transferPerson'
 import './SettingsPage.css'
 
 type Props = {
@@ -57,6 +58,8 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
   const current: SettingsSection | null = !setupComplete ? 'household' : section ?? (mobile ? null : 'household')
   const label = SETTINGS_SECTIONS.find(row => row.key === current)?.label ?? 'Settings'
   const storedPerson = useStoredTransferPerson()
+  const currentDevicePerson = devicePerson(storedPerson, household.adults.map(person => person.id))
+  const deviceName = currentDevicePerson === 'both' ? 'Both of us' : household.adults.find(person => person.id === currentDevicePerson)?.name ?? 'Both of us'
   const saved = savedWords(status, warning, !!onSignOut)
   /** "Ada · ada@example.com · Saved": who's here and whether it's saved, above everything else. */
   const lead = <p className="settings-who">{signedInLine(whoIsHere(household.adults, storedPerson, email), email, saved)}</p>
@@ -65,7 +68,7 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
   const cardSummary = () => {
     const [card] = tracker.cards
     if (tracker.cards.length !== 1 || !card) return tracker.cards.map(row => row.name).join(', ')
-    const holders = card.cardholders.map(row => `${household.adults.find(person => person.id === row.personId)?.name ?? 'Someone'} ··${row.suffix}`).join(', ')
+    const holders = cardholderLabels(card.cardholders, household.adults, ', ')
     return [card.name, `closes on the ${ordinal(card.closeDay)}`, holders].filter(Boolean).join(' · ')
   }
 
@@ -80,7 +83,7 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
     accounts: `${plural(budget.accounts.length, 'account')} · ${plural(budget.pots.length, 'pot')}`,
     cards: tracker.cards.length ? cardSummary() : 'None yet',
     rules: tracker.rules.length ? plural(tracker.rules.length, 'rule') : 'None yet',
-    account: email ?? saved,
+    account: [`This phone is ${deviceName === 'Both of us' ? deviceName : `${deviceName}'s`}`, onSignOut && 'Sign out'].filter(Boolean).join(' · '),
   }
 
   const body = (key: SettingsSection): ReactNode => {
@@ -92,7 +95,7 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
   }
   const follow = (key: SettingsSection | null) => (event: MouseEvent) => { event.preventDefault(); onSelectSection(key) }
 
-  return <div className="page-frame household-setup-page settings-page">
+  return <div className="page-frame page-frame--reading household-setup-page settings-page">
     <PageHeader title="Settings" titleText="Settings"/>
     {setupComplete && (!mobile || !current) && lead}
     {!mobile ? <div className={setupComplete ? 'settings-layout' : 'settings-layout is-single'}>

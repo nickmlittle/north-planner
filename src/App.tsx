@@ -130,7 +130,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const saveNotice = onSignOut && (saveLabel === 'Save failed' || saveLabel === 'Choose a version') && <Notice tone="critical" actions={<>
     {saveLabel === 'Save failed' && <button type="button" className="secondary-button" onClick={() => setDocument(current => ({ ...current }))}>Try again</button>}
     <button type="button" className="text-button" onClick={() => navigateTo({ view: 'settings', section: 'account' })}>Details</button>
-  </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Account & sync.' : 'Your changes aren’t saved. Check your connection, then try again.'}</Notice>
+  </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Sign-in and this device.' : 'Your changes aren’t saved. Check your connection, then try again.'}</Notice>
   // Opened from a Home task or row: "← Home" above the page (audit 9).
   const fromHome = view !== 'home' && setupComplete && !!window.history.state?.northFromHome
   // Spending's own page, or the Amex pot's page.

@@ -55,7 +55,7 @@ it('lists the sections on phones; a section has a breadcrumb back to the list', 
   render(<Harness initial={household()}/>)
   const list = screen.getByRole('list', { name: 'Settings sections' })
   expect(within(list).getAllByRole('button').map(row => row.textContent)).toEqual([
-    'HouseholdHome · Ada, Ben', 'Accounts & pots1 account · 2 pots', 'CardsAmex · closes on the 24th · Ada ··41001, Ben ··41009', 'Sorting rules2 rules', 'Sign-in and this deviceSaved on this device',
+    'HouseholdHome · Ada, Ben', 'Accounts & pots1 account · 2 pots', 'CardsAmex · closes on the 24th · Ada ··41001, Ben ··41009', 'Sorting rules2 rules', 'Sign-in and this deviceThis phone is Both of us',
   ])
   fireEvent.click(within(list).getByRole('button', { name: /^Cards/ }))
   expect(screen.getByRole('heading', { level: 2, name: 'Cards' })).toBeInTheDocument()
@@ -137,11 +137,22 @@ it('shows empty states for no rules and no cards', () => {
 })
 
 it('shows the save status: Saved on this device, or the account with Sign out', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  render(<Harness initial={household()}/>)
+  expect(within(screen.getByRole('list', { name: 'Settings sections' })).getByRole('button', { name: /^Sign-in and this device/ })).toHaveTextContent("This phone is Ada's")
+  expect(within(screen.getByRole('list', { name: 'Settings sections' })).getByRole('button', { name: /^Sign-in and this device/ })).not.toHaveTextContent('Sign out')
+  cleanup()
+  window.localStorage.setItem('north.transferPerson', 'ada')
   render(<Harness initial={household()} start="account"/>)
   expect(screen.getByText('Saved on this device')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
   cleanup()
   const onSignOut = vi.fn()
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  render(<Harness initial={household()} onSignOut={onSignOut}/>)
+  expect(within(screen.getByRole('list', { name: 'Settings sections' })).getByRole('button', { name: /^Sign-in and this device/ })).toHaveTextContent("This phone is Ada's · Sign out")
+  cleanup()
+  window.localStorage.setItem('north.transferPerson', 'ada')
   render(<Harness initial={household()} start="account" onSignOut={onSignOut}/>)
   expect(screen.getByText('ada@example.com')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))

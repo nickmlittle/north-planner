@@ -314,7 +314,7 @@ main[tabindex="-1"]:focus{outline:none}
 .sidebar-label{display:block;flex:1;min-width:0;white-space:nowrap}
 .sidebar-foot-nav{margin-top:auto;padding-top:var(--space-3);border-top:1px solid var(--on-pine-line)}
 .sidebar-account-link .sidebar-account-status{margin-left:auto;color:var(--on-pine-muted);font-size:var(--text-sm);font-weight:var(--weight-medium);white-space:nowrap}
-.planner-sidebar:not(.desktop-expanded) .sidebar-account-link .sidebar-account-status{position:absolute;right:var(--space-2);top:var(--space-1);font-size:var(--text-xs)}
+.planner-sidebar:not(.desktop-expanded) .sidebar-account-link .sidebar-account-status{position:absolute;right:var(--space-2);top:var(--space-1);font-size:var(--text-sm)}
 .sidebar-icon{position:relative}
 /* A count: a pill beside the label when expanded, a dot on the icon when collapsed. */
 .sidebar-count{flex:none;min-width:22px;padding:0 var(--space-2);border-radius:var(--radius-pill);background:var(--on-pine-faint);color:var(--cream);font-size:var(--text-sm);font-weight:var(--weight-bold);line-height:22px;text-align:center}
@@ -425,14 +425,6 @@ main[tabindex="-1"]:focus{outline:none}
   /* Keyboard up (keyboard.ts): iOS leaves fixed bars at the layout bottom, mid-screen over the page. */
   html[data-keyboard] .mobile-bottom-nav{display:none}
 }
-.mobile-utility-settings{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:48px;margin:var(--space-2) 0 0;padding:0 var(--space-3);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--text);font:var(--weight-medium) var(--text-md) var(--font-family);text-align:left;cursor:pointer}
-.mobile-utility-settings span{flex:1}
-.mobile-utility-settings svg{flex:none;width:20px;height:20px;color:var(--pine)}
-.mobile-utility-status{display:flex;align-items:center;gap:var(--space-2);margin:var(--space-4) 0;color:var(--pine)}
-.mobile-utility-warning{padding:var(--space-3);border-radius:var(--radius-md);background:var(--status-review-bg);color:var(--status-error)}
-.mobile-utility-account{padding-top:var(--space-3);border-top:1px solid var(--line)}
-.mobile-utility-account p{overflow-wrap:anywhere}
-.mobile-utility-account button{min-height:44px;padding:var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--cream);color:var(--pine);font:inherit}
 @media (min-width:768px) and (max-width:980px) and (max-height:480px) and (orientation:landscape) and (hover:none) and (pointer:coarse){
   :root{--page-gutter-left:max(var(--page-side-gutter),env(safe-area-inset-left,0px));--page-gutter-right:max(var(--page-side-gutter),env(safe-area-inset-right,0px))}
 
@@ -920,6 +912,7 @@ main[tabindex="-1"]:focus{outline:none}
 .card-settings-form select,.card-settings-form button{margin:0}
 /* Spending */
 .spending-page .page-frame-summary,.spending-page .page-frame-body{max-width:900px}
+.spending-page .page-frame-body--workspace{max-width:var(--page-workspace)}
 .spending-page .page-frame-body--wide{margin-inline:0}
 .spending-page svg{flex:none}
 .bring-in-file svg{width:18px;height:18px}

@@ -266,7 +266,7 @@ it('shows a full-width ledger banded by month and day, with an open button for e
   const open = within(rows[1]!).getByRole('button', { name: /TRAIN TICKETS ONLINE/ })
   expect(open.tabIndex).toBe(0)
   fireEvent.click(open)
-  expect(screen.getByRole('dialog', { name: /^Sort / })).toBeInTheDocument()
+  expect(within(screen.getByRole('complementary', { name: 'Workspace panel' })).getByRole('dialog', { name: /^Sort / })).toBeInTheDocument()
 })
 })
 

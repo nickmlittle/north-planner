@@ -60,26 +60,19 @@ it('keeps the selected mobile destination and month in the URL and browser histo
   window.history.forward()
   await waitFor(() => expect(window.location.search).toBe('?view=spending'))
   fireEvent.click(screen.getByRole('button', { name: 'Account and settings' }))
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Account and settings' })).getByRole('button', { name: 'Settings' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   fireEvent.click(spending)
   expect(await spendingHeading()).toBeVisible()
   expect(spending).toHaveAttribute('aria-current', 'page')
 })
 
-it('opens the mobile account and save status sheet and closes it with Escape', async () => {
+it('opens Settings from the mobile account button without an intermediate sheet', async () => {
   render(<App />)
   await completeSetup()
   const trigger = screen.getByRole('button', { name: 'Account and settings' })
-  trigger.focus()
   fireEvent.click(trigger)
-  const sheet = screen.getByRole('dialog', { name: 'Account and settings' })
-  expect(within(sheet).getByText('Saved')).toBeVisible()
-  expect(within(sheet).queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
-  expect(document.querySelector('.planner-app-shell')?.closest('[inert]')).not.toBeNull()
-  fireEvent.keyDown(sheet, { key: 'Escape' })
+  expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   expect(screen.queryByRole('dialog', { name: 'Account and settings' })).not.toBeInTheDocument()
-  expect(trigger).toHaveFocus()
 })
 
 it('maps removed page URLs to the retained screens', async () => {

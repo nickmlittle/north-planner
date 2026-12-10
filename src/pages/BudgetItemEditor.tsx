@@ -213,7 +213,7 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
   </>
 
   return <>
-    <Sheet title={item ? 'Edit item' : 'Add item'} description={formatMonth(month)} onClose={close} dismissOnScrim className="item-editor-sheet" footer={footer} returnFocusTo={() => globalThis.document.querySelector<HTMLElement>('.budget-v3-table-wrap')}>
+    <Sheet title={item ? 'Edit item' : 'Add item'} description={formatMonth(month)} placement="panel" onClose={close} dismissOnScrim className="item-editor-sheet" footer={footer} returnFocusTo={() => globalThis.document.querySelector<HTMLElement>('.budget-v3-table-wrap')}>
       <form ref={formRef} id={formId} className="item-editor budget-v3-panel" aria-label={item ? 'Edit item' : 'Add item'} noValidate onSubmit={onSubmit}>
         <label className="item-editor-field">Name<input data-autofocus data-error-key={`${row.id}:name`} value={row.name} aria-invalid={fieldError('name')} aria-describedby={describedBy('name')} onChange={event => update({ name: event.target.value })}/></label>{errorText('name')}
         <div className="item-editor-pair is-amount">

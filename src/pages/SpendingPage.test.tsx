@@ -72,7 +72,7 @@ describe('Spending’s page (sections plan §1.4, PR 9)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Spending · October' })).toBeInTheDocument()
     expect(window.document.querySelector('.spending-page-exception')).toBeNull()
     expect(screen.queryByRole('list', { name: 'Bills in play' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'November (next month)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeInTheDocument()
   })
 })
 

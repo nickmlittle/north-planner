@@ -35,7 +35,12 @@ export function PageFrame({ title, eyebrow, headerActions, summary, pageControls
     {beforeHeading}
     {!hideHeading && <div className={`page-frame-heading ${headingClass}`}><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1 ref={headingRef} tabIndex={-1}>{title}</h1></div>{headerActions}</div>}
     {afterHeading}
-    {regions ?? <PageFrameRegions summary={summary} pageControls={pageControls} afterSummary={afterSummary} contentWidth={contentWidth} panel={shape === 'workspace' ? panel : undefined}>{children}</PageFrameRegions>}
+    {regions !== undefined && shape === 'workspace' ? <div className="page-frame-body page-frame-body--workspace">
+      <div className="workspace">
+        <div className="workspace-main">{regions}</div>
+        <aside id={PANEL_SLOT_ID} className="workspace-panel" aria-label="Workspace panel"><div className="workspace-panel-rest">{panel}</div></aside>
+      </div>
+    </div> : regions ?? <PageFrameRegions summary={summary} pageControls={pageControls} afterSummary={afterSummary} contentWidth={contentWidth} panel={shape === 'workspace' ? panel : undefined}>{children}</PageFrameRegions>}
   </div>
 }
 
@@ -52,7 +57,7 @@ export function PageFrameRegions({ summary, pageControls, afterSummary, contentW
       ? <div className="page-frame-body page-frame-body--workspace">
         <div className="workspace">
           <div className="workspace-main">{children}</div>
-          <div id={PANEL_SLOT_ID} className="workspace-panel"><div className="workspace-panel-rest">{panel}</div></div>
+          <aside id={PANEL_SLOT_ID} className="workspace-panel" aria-label="Workspace panel"><div className="workspace-panel-rest">{panel}</div></aside>
         </div>
       </div>
       : children !== undefined && <div className={`page-frame-body page-frame-body--${contentWidth}`}>{children}</div>}

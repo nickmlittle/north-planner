@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
-import { CalendarDays, ChevronRight, CreditCard, House, PanelLeftClose, PanelLeftOpen, Settings2, UserRound } from 'lucide-react'
-import { AccountStatusPanel } from './AccountStatusPanel'
-import { Sheet } from './ui/Sheet'
+import { CalendarDays, CreditCard, House, PanelLeftClose, PanelLeftOpen, UserRound } from 'lucide-react'
 import { saveStatusLabel, statusMark } from './saveStatus'
 import type { NavDestination } from '../state/navigation'
 import type { NavCounts } from '../state/navCounts'
@@ -56,17 +54,8 @@ function AnimatedSidebarText({ text }: { text: string }) {
   </>
 }
 
-/** The account button's sheet on phones: Settings, then save status and Sign out. */
-function AccountSheet({ status, warning, email, deviceName, onSignOut, onOpenSettings, onClose }: { status: string; warning: string; email?: string; deviceName?: string; onSignOut?: () => void; onOpenSettings: () => void; onClose: () => void }) {
-  return <Sheet title="Account and settings" onClose={onClose} className="mobile-utility-sheet" dismissOnScrim>
-    <button type="button" className="mobile-utility-settings" onClick={() => { onClose(); onOpenSettings() }}><Settings2 aria-hidden="true"/><span>Settings</span><ChevronRight aria-hidden="true"/></button>
-    <AccountStatusPanel status={status} warning={warning} email={email} deviceName={deviceName} onSignOut={onSignOut} onBeforeSignOut={onClose} />
-  </Sheet>
-}
-
 export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = '', saveStatus = 'Saved', email, people = [], onSignOut, onSelectView, setupComplete, homeTitle, counts = {}, loop, hideLoop = false }: PlannerHeaderProps) {
   const [warningOpen, setWarningOpen] = useState(false)
-  const [utilityOpen, setUtilityOpen] = useState(false)
   // Expanded by default on wide windows (≥1280px), collapsed below; a choice made with the toggle sticks on this device.
   const wide = useSyncExternalStore(subscribeWide, getWide, () => false)
   const [chosen, setChosen] = useState(readSidebar)
@@ -138,11 +127,11 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
         {/* A page header may put its title and month control here. */}
         <div id="mobile-header-page-slot" className="mobile-header-slot" />
         {/* Always the right-most button; a page's own ⋯ sits to its left. */}
-        <button type="button" className="mobile-utility-trigger" aria-label="Account and settings" aria-haspopup="dialog" aria-expanded={utilityOpen} onClick={() => setUtilityOpen(true)}>{statusIcon}<UserRound size={20} aria-hidden="true" /></button>
+        <button type="button" className="mobile-utility-trigger" aria-label="Account and settings" onClick={() => onSelectView('settings')}>{statusIcon}<UserRound size={20} aria-hidden="true" /></button>
       </div>
     </header>
     {/* Cloud saves get the page's own Notice (App); this covers local storage. */}
-    {status === 'Save failed' && !onSignOut && <p className="mobile-save-alert" role="alert">Save failed. Open Account and settings for details.</p>}
+    {status === 'Save failed' && !onSignOut && <p className="mobile-save-alert" role="alert">Save failed. Open Settings for details.</p>}
     {/* Until setup is done there is nowhere else to go, so no greyed-out promises. */}
     {setupComplete && <nav className="mobile-bottom-nav" aria-label="Mobile navigation">{destinations.map(destination => <button key={destination.id} type="button" aria-current={selected === destination.id ? 'page' : undefined} aria-label={accessibleName(destination) === destination.label ? undefined : accessibleName(destination)} onClick={() => onSelectView(destination.id)}><span className="mobile-nav-icon" aria-hidden="true"><destination.Icon size={22} strokeWidth={2} />{'count' in destination && !!destination.count && <span className="mobile-nav-dot"/>}</span><span>{destination.label}</span></button>)}</nav>}
     <aside className={`planner-sidebar${desktopExpanded ? ' desktop-expanded' : ' is-compact'}`} aria-label="Application navigation">
@@ -169,6 +158,5 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
         </div>
       </div>
     </aside>
-    {utilityOpen && <AccountSheet status={status} warning={warning} email={email} deviceName={deviceName} onSignOut={onSignOut} onOpenSettings={() => onSelectView('settings')} onClose={() => setUtilityOpen(false)} />}
   </>
 }

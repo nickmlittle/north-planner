@@ -9,8 +9,7 @@ export function savedWords(status: string, warning: string, signedIn: boolean) {
 }
 
 /**
- * Who's using North here: this device's person, else the adult the account's email is named after, else the only
- * adult. Null when none of those says.
+ * Who's using North here: this device's person, else the adult the account's email is named after. Null when neither says.
  */
 export function whoIsHere(adults: readonly BudgetPerson[], storedPerson: string | null, email?: string): string | null {
   const person = devicePerson(storedPerson, adults.map(adult => adult.id))

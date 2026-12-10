@@ -74,6 +74,7 @@ const retired: Array<[RegExp, string, string[]?]> = [
   [/\bbuffer\b/i, '“£15.60 over”, with no guidance line', BUFFER_UNTIL_STEP_7],
   [/\bclose \$\{/i, 'nothing: a month ends by itself'],
   [/funded only|carries over/i, '“Tracked” / “Bills and savings”'],
+  [/account (&|and) sync/i, 'Sign-in and this device'],
 ]
 
 describe('on-screen vocabulary', () => {

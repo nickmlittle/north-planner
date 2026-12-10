@@ -6,6 +6,11 @@ import { accountOwnerGroups, destinationLabel, shortAccountLabels } from './budg
 
 type Labelled = Pick<BudgetDocument, 'budget' | 'household'>
 
+/** Cardholder ending labels share one form across Settings boards; callers choose how to join multiple holders. */
+export function cardholderLabels(cardholders: readonly { personId: string; suffix: string }[], adults: readonly { id: string; name: string }[], joiner: string) {
+  return cardholders.map(row => `${adults.find(person => person.id === row.personId)?.name ?? 'Someone'} ··${row.suffix}`).join(joiner)
+}
+
 /** A pot or account in a sentence: "Holidays", "Monzo Joint Savings". */
 export function shortName(document: Labelled, destination: BudgetDestination) {
   return destination.kind === 'pot' ? document.budget.pots.find(pot => pot.id === destination.potId)?.name ?? 'the pot'

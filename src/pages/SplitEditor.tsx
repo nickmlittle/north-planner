@@ -82,7 +82,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
   </select></label>
   const totals = result.lines ? totalsByDestination(result.lines) : []
 
-  return <ModalDialog title={`Split ${transaction.description}`} onClose={onClose} className="split-sheet">
+  return <ModalDialog title={`Split ${transaction.description}`} placement="panel" onClose={onClose} className="split-sheet">
     <p className="sort-sheet-summary"><strong>{signedPounds(transaction.amountPence)}</strong><span>{transactionMeta(document, transaction)}{transaction.kind === 'refund' ? ' · refund' : ''}</span></p>
     <div className="split-modes" role="group" aria-label="Split by">
       <button type="button" aria-pressed={mode === 'amount'} onClick={() => setMode('amount')} data-autofocus>By amount</button>

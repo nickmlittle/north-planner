@@ -100,7 +100,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // The now month (§2.2): the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
   const name = monthName(state.month)
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
-  return <div className="page-frame home-page">
+  return <div className="page-frame page-frame--reading home-page">
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} context={longDate(today)}/>
     <HomeStatus state={state} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice} onCopyStep={copyStep} onSentStep={sentStep}/>
     {state.spending && <HomeSpending spending={state.spending} onOpenPot={potId => onOpen({ view: 'month', month: state.spending!.month, potId })}/>}

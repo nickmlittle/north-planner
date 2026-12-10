@@ -39,7 +39,7 @@ function setup(initial = seed()) {
 }
 const rows = () => within(screen.getByRole('list', { name: 'Accounts and pots' })).getAllByRole('listitem').map(item => item.querySelector('.list-row-text')?.textContent)
 /** Each row is the button that edits it: its name starts with the row's title. */
-const edit = (title: string) => fireEvent.click(within(screen.getByRole('list', { name: 'Accounts and pots' })).getByRole('button', { name: new RegExp(`^${title}`) }))
+const edit = (title: string) => fireEvent.click(within(screen.getByRole('list', { name: 'Accounts and pots' })).getByRole('button', { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }))
 const change = (form: HTMLElement, label: string, value: string) => fireEvent.change(within(form).getByLabelText(label), { target: { value } })
 const submit = (name: RegExp | string) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
 
