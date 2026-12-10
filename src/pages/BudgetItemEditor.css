@@ -51,7 +51,6 @@
   .item-editor-chip{min-height:var(--control-h-touch)}
   .item-editor-bill{padding:var(--space-3)}
   .item-editor-bill-fields{padding-left:0}
-  .item-editor-another .kbd{display:none}
   .item-editor-actions{display:grid;grid-template-columns:1fr 1fr}
   .item-editor-actions .item-editor-secondary,.item-editor-actions .item-editor-another{grid-column:1 / -1;justify-content:center;margin:0}
 }

@@ -47,7 +47,7 @@ describe('design tokens', () => {
   })
 
   it('keeps the body floor: nothing below --text-xs, and xs is for eyebrow labels, chips, keys and counts only', () => {
-    expect(offenders(d => /var\(--text-xs\)/.test(d.value) && !/eyebrow|budget-v3-picker small|status-chip|\.kbd|-count\b/.test(d.selector))).toEqual([])
+    expect(offenders(d => /var\(--text-xs\)/.test(d.value) && !/eyebrow|budget-v3-picker small|status-chip|-count\b/.test(d.selector))).toEqual([])
   })
 
   it('uses spacing tokens; raw px only for 1–2px nudges, negative offsets and 40px+ layout geometry', () => {

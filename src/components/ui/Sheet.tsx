@@ -10,7 +10,7 @@ export type SheetSize = 'sm' | 'md' | 'lg' | 'xl'
 // that closes records where its focus goes for a sheet opened from inside it.
 let scrollLocks = 0, savedOverflow = ''
 const closedTargets = new WeakMap<Element, HTMLElement | null | undefined>()
-/** The first button that shows (Search hides its header and Close), else the dialog itself. */
+/** The first button that shows (a sheet may hide its header and Close), else the dialog itself. */
 const firstStop = (dialog: HTMLElement) => [...dialog.querySelectorAll<HTMLButtonElement>('button')].find(button => button.checkVisibility?.() ?? true) ?? dialog
 
 /**

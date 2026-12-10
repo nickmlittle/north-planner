@@ -3,7 +3,6 @@
 .plan-toolbar-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);min-width:0}
 .plan-toolbar-search{position:relative;display:flex;align-items:center;flex:1 1 240px;max-width:360px;min-width:0}
 .plan-toolbar-search input{box-sizing:border-box;width:100%;min-height:var(--control-h);margin:0;padding-right:var(--space-6)}
-.plan-toolbar-search .shortcut-hint{position:absolute;right:var(--space-2);pointer-events:none}
 .plan-toolbar-filter{display:inline-flex;align-items:center;gap:var(--space-2);margin:0}
 .plan-toolbar-filter svg{width:16px;height:16px}
 .plan-toolbar-filter.is-active{border-color:var(--accent)}

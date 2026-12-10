@@ -115,13 +115,13 @@ describe('on a touch screen (audit 5)', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
   })
 
-  it('focuses the sheet itself when no button shows (Search hides its header), so Escape still closes it', () => {
+  it('focuses the sheet itself when no button shows (its header hidden), so Escape still closes it', () => {
     touch()
     const visible = vi.fn(function (this: Element) { return !this.classList.contains('sheet-close') })
     Object.defineProperty(HTMLElement.prototype, 'checkVisibility', { configurable: true, value: visible })
     const onClose = vi.fn()
     try {
-      render(<Sheet title="Search North" onClose={onClose}><input data-autofocus aria-label="Search North"/></Sheet>)
+      render(<Sheet title="Search" onClose={onClose}><input data-autofocus aria-label="Search"/></Sheet>)
       expect(screen.getByRole('dialog')).toHaveFocus()
       fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
       expect(onClose).toHaveBeenCalled()

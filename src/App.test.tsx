@@ -3,7 +3,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import App from './App'
 import { budgetStorageKey } from './state/useBudgetDocument'
-import { completeSetup, planHeading, preloadScreens, savedTransferDocument } from './App.testkit'
+import { completeSetup, planHeading, preloadScreens, savedTransferDocument, withCard } from './App.testkit'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
@@ -41,4 +41,23 @@ it('starts with household setup and saves only the new budget key', async () => 
   expect(window.location.search).toContain('view=home')
   expect(JSON.parse(localStorage.getItem(budgetStorageKey)!)).toMatchObject({ household: { name: 'Alex household', adults: [{ name: 'Alex' }] } })
   expect(localStorage.getItem('north.household.v2')).toBe('{"old":"data"}')
+})
+
+it('has no keyboard shortcuts or search palette', async () => {
+  localStorage.setItem(budgetStorageKey, JSON.stringify(withCard()))
+  window.history.replaceState(null, '', '/?view=home')
+  render(<App />)
+  const heading = await screen.findByRole('heading', { level: 1 })
+  for (const keys of [[{ key: '?', shiftKey: true }], [{ key: 'g' }, { key: 'h' }], [{ key: 'i' }], [{ key: 'k', metaKey: true }], [{ key: 'k', ctrlKey: true }]]) {
+    for (const key of keys) expect(fireEvent.keyDown(document.body, key)).toBe(true)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(heading).toBeVisible()
+  }
+  expect(screen.queryByRole('button', { name: 'Search North' })).not.toBeInTheDocument()
+  const skip = screen.getByRole('link', { name: 'Skip to content' })
+  expect(document.querySelector('a[href], button, input, select, textarea, [tabindex="0"]')).toBe(skip)
+  fireEvent.click(skip)
+  expect(document.getElementById('content')).toHaveFocus()
+  const navigation = screen.getByRole('navigation', { name: 'Mobile navigation' })
+  expect(within(navigation).getByRole('button', { name: /^Home/ }).tabIndex).toBe(0)
 })

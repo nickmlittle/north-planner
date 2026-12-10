@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
-import { ChevronRight, CreditCard, House, List, PanelLeftClose, PanelLeftOpen, Search, Settings2, UserRound } from 'lucide-react'
-import { openCommandPalette } from '../state/commands'
+import { ChevronRight, CreditCard, House, List, PanelLeftClose, PanelLeftOpen, Settings2, UserRound } from 'lucide-react'
 import { AccountStatusPanel } from './AccountStatusPanel'
 import { Sheet } from './ui/Sheet'
 import { saveStatusLabel, statusMark } from './saveStatus'
 import type { NavDestination } from '../state/navigation'
 import type { NavCounts } from '../state/navCounts'
-import { isMac, useShortcut } from '../state/shortcuts'
 import { MOBILE_QUERY, SIDEBAR_WIDE_QUERY } from '../breakpoints'
 
 /** The pinned bar's row under the safe area, in px; styles.css draws it as --page-bar-row. */
@@ -64,7 +62,6 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
   const [chosen, setChosen] = useState(readSidebar)
   const desktopExpanded = (chosen ?? (wide ? 'expanded' : 'collapsed')) === 'expanded'
   const toggleSidebar = () => { const next = desktopExpanded ? 'collapsed' : 'expanded'; rememberSidebar(next); setChosen(next) }
-  useShortcut({ keys: 'mod+\\', description: 'Show or hide the sidebar', group: 'General', run: toggleSidebar })
   const headerRef = useRef<HTMLElement>(null)
   const [collapsedHeight, setCollapsedHeight] = useState<number | null>(null)
   const frozenHeight = useRef<number | null>(null)
@@ -104,16 +101,16 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
   const pageTitle = selected === 'home' ? homeTitle ?? 'Home' : selected === 'plan' ? 'Plan' : selected === 'spending' ? 'Spending' : 'Settings'
   // Home · Spending · Plan (sections plan §1.2, C1).
   const destinations = [
-    { id: 'home', label: 'Home', Icon: House, count: counts.home, countLabel: 'to do', hint: 'G H' },
-    { id: 'spending', label: 'Spending', Icon: CreditCard, count: counts.spending, countLabel: 'to sort', hint: 'G S' },
-    { id: 'plan', label: 'Plan', Icon: List, hint: 'G P' },
+    { id: 'home', label: 'Home', Icon: House, count: counts.home, countLabel: 'to do' },
+    { id: 'spending', label: 'Spending', Icon: CreditCard, count: counts.spending, countLabel: 'to sort' },
+    { id: 'plan', label: 'Plan', Icon: List },
   ] as const
   /** "Spending, 4 to sort": the count is part of the name, since the collapsed rail shows only icons. */
   const accessibleName = (destination: typeof destinations[number]) => 'count' in destination && destination.count ? `${destination.label}, ${destination.count} ${destination.countLabel}` : destination.label
-  const sidebarLink = (id: Exclude<NavDestination, 'sort'>, label: string, name: string, icon: ReactNode, hint: string, count?: number) => <button key={id} type="button" className="sidebar-link" aria-current={selected === id ? 'page' : undefined} aria-label={name} title={name} onClick={() => onSelectView(id)}>
+  const sidebarLink = (id: Exclude<NavDestination, 'sort'>, label: string, name: string, icon: ReactNode, count?: number) => <button key={id} type="button" className="sidebar-link" aria-current={selected === id ? 'page' : undefined} aria-label={name} title={name} onClick={() => onSelectView(id)}>
     <span className="sidebar-icon" aria-hidden="true">{icon}{!!count && <span className="sidebar-dot"/>}</span>
     <span className="sidebar-label" aria-hidden={!desktopExpanded}><AnimatedSidebarText text={label} /></span>
-    {count ? <span className="sidebar-count" aria-hidden="true">{count}</span> : <span className="sidebar-shortcut shortcut-hint" aria-hidden="true">{hint}</span>}
+    {!!count && <span className="sidebar-count" aria-hidden="true">{count}</span>}
   </button>
   return <>
     {/* Pine, from under the status bar. Once its rows scroll away, the bar alone stays pinned to the top; the header keeps its height so nothing jumps. */}
@@ -124,8 +121,6 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
         {!ownHeading && <h1>{pageTitle}</h1>}
         {/* Month, Plan and Settings put their title (or month), ⋯ and note here. */}
         <div id="mobile-header-page-slot" className="mobile-header-slot" />
-        {/* Home's search icon opens ⌘K. */}
-        {setupComplete && selected === 'home' && <button type="button" className="mobile-utility-trigger mobile-search-trigger" aria-label="Search North" onClick={openCommandPalette}><Search size={20} aria-hidden="true"/></button>}
         {/* Always the right-most button; a page's own ⋯ sits to its left. */}
         <button type="button" className="mobile-utility-trigger" aria-label="Account and settings" aria-haspopup="dialog" aria-expanded={utilityOpen} onClick={() => setUtilityOpen(true)}>{statusIcon}<UserRound size={20} aria-hidden="true" /></button>
       </div>
@@ -136,17 +131,12 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
     {setupComplete && <nav className="mobile-bottom-nav" aria-label="Mobile navigation">{destinations.map(destination => <button key={destination.id} type="button" aria-current={selected === destination.id ? 'page' : undefined} aria-label={accessibleName(destination) === destination.label ? undefined : accessibleName(destination)} onClick={() => onSelectView(destination.id)}><span className="mobile-nav-icon" aria-hidden="true"><destination.Icon size={22} strokeWidth={2} />{'count' in destination && !!destination.count && <span className="mobile-nav-dot"/>}</span><span>{destination.label}</span></button>)}</nav>}
     <aside className={`planner-sidebar${desktopExpanded ? ' desktop-expanded' : ' is-compact'}`} aria-label="Application navigation">
       <div className="sidebar-rail">
-        <div className="desktop-sidebar-header"><span className="desktop-sidebar-brand" aria-hidden="true"><AnimatedSidebarText text="north." /></span><button type="button" className="desktop-sidebar-toggle" aria-label={desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'} title={`${desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'} (${isMac() ? '⌘' : 'Ctrl+'}\\)`} aria-expanded={desktopExpanded} aria-controls="desktop-navigation" onClick={toggleSidebar}>{desktopExpanded ? <PanelLeftClose size={20} strokeWidth={2} aria-hidden="true"/> : <PanelLeftOpen size={20} strokeWidth={2} aria-hidden="true"/>}</button></div>
+        <div className="desktop-sidebar-header"><span className="desktop-sidebar-brand" aria-hidden="true"><AnimatedSidebarText text="north." /></span><button type="button" className="desktop-sidebar-toggle" aria-label={desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'} title={desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'} aria-expanded={desktopExpanded} aria-controls="desktop-navigation" onClick={toggleSidebar}>{desktopExpanded ? <PanelLeftClose size={20} strokeWidth={2} aria-hidden="true"/> : <PanelLeftOpen size={20} strokeWidth={2} aria-hidden="true"/>}</button></div>
         {/* The same four destinations as the phone's tab bar; Settings sits at the foot. Until setup is done, Settings is the only one. */}
         <nav id="desktop-navigation" className="sidebar-icon-nav" aria-label="Main navigation">
-          {setupComplete && destinations.map(destination => sidebarLink(destination.id, destination.label, accessibleName(destination), <destination.Icon size={22} strokeWidth={2} />, destination.hint, 'count' in destination ? destination.count : undefined))}
+          {setupComplete && destinations.map(destination => sidebarLink(destination.id, destination.label, accessibleName(destination), <destination.Icon size={22} strokeWidth={2} />, 'count' in destination ? destination.count : undefined))}
           <div className="sidebar-foot-nav">
-            {setupComplete && <button type="button" className="sidebar-link" aria-label="Search North" title="Search North" onClick={openCommandPalette}>
-              <span className="sidebar-icon" aria-hidden="true"><Search size={22} strokeWidth={2}/></span>
-              <span className="sidebar-label" aria-hidden={!desktopExpanded}><AnimatedSidebarText text="Search" /></span>
-              <span className="sidebar-shortcut shortcut-hint" aria-hidden="true">{isMac() ? '⌘K' : 'Ctrl K'}</span>
-            </button>}
-            {sidebarLink('settings', 'Settings', 'Settings', <Settings2 size={22} strokeWidth={2} />, 'G ,')}
+            {sidebarLink('settings', 'Settings', 'Settings', <Settings2 size={22} strokeWidth={2} />)}
           </div>
         </nav>
         <div className="sidebar-rail-utility">

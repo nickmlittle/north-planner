@@ -1,4 +1,3 @@
-import { flushSync } from 'react-dom'
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { householdReady, type BudgetDocument } from './domain/budgetDocument'
@@ -14,13 +13,10 @@ import { supabase } from './state/supabase'
 import { AccountAccess } from './components/AccountAccess'
 import { DocumentConflict } from './components/DocumentConflict'
 import { AppLayout } from './components/AppLayout'
-import { CommandPalette } from './components/CommandPalette'
 import { UpdateToast } from './components/UpdateToast'
 import { Notice, PageSkeleton } from './components/ui'
 import { saveStatusLabel } from './components/saveStatus'
-import { cardTracker, localDate } from './domain/cardTracker'
-import { BringInSheet } from './pages/BringInSheet'
-import { useShortcut } from './state/shortcuts'
+import { localDate } from './domain/cardTracker'
 import { formatMonth } from './formatting/month'
 import { documentTitle } from './state/documentTitle'
 import { useNavCounts } from './state/navCounts'
@@ -40,7 +36,6 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage').then(module => ({
 /** Dev builds only (?view=ui-gallery): the shared UI parts. The production build drops it. */
 const UiGallery = import.meta.env.DEV ? lazy(() => import('./pages/dev/UiGallery')) : null
 
-// Every history move counts, even to the same URL with new history state (⌘K to an item while on Plan).
 /** The tab's title, set from an effect. */
 const setPageTitle = (title: string) => { window.document.title = title }
 
@@ -77,8 +72,8 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const counts = useNavCounts(document)
   const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   /**
-   * The nav (and G shortcuts). Another screen opens fresh, at Home's month; the current screen's own tab goes back to its
-   * top level, off a pot's page, a bill, a transaction or a Plan filter. G R opens Sort.
+   * The nav. Another screen opens fresh, at Home's month; the current screen's own tab goes back to its top level, off a
+   * pot's page, a bill, a transaction or a Plan filter. `sort` opens the Sort flow.
    */
   const selectView = (next: NavDestination) => {
     if (!setupComplete && next !== 'settings') return
@@ -142,10 +137,6 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const tryItPage = view === 'plan' && navigation.section === 'try-it'
   const ownHeading = view === 'home' || view === 'settings' || flow === 'check' || flow === 'payday' || trendsPage || tryItPage || monthContent && !navigation.pot
   const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' ? 'home' : 'spending') : view
-  // I brings in Amex transactions from anywhere (D8). It opens the sheet synchronously (flushSync), so the sheet can
-  // click its file input while the key press still counts as the user's click.
-  const [bringIn, setBringIn] = useState(false)
-  useShortcut(setupComplete && cardTracker(document).cards.length > 0 ? { keys: 'i', description: 'Bring in transactions', group: 'General', run: () => flushSync(() => setBringIn(true)) } : null)
   // Plan's search and filters outlive a trip to Spending, and go when you leave for anywhere else.
   const [planBrowse, setPlanBrowse] = useState<PlanBrowse>()
   if (planBrowse && view !== 'plan' && !monthContent) setPlanBrowse(undefined)
@@ -156,7 +147,6 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
     potId={spendingPage ? navigation.pot : null} closing={flow === 'close'} onOpenPot={(pot, month) => openPot(pot, month)} onOpenTarget={openTarget} onOpenPaidBills={() => openSpendingTab('statements')} onOpenClose={() => navigateTo({ view: 'flow', flow: 'close', month: navigation.month })} onSort={openSort} onOpenTransactions={openTransactions} onOpenStatement={openStatement}/></Suspense>
   return <AppLayout navigation={{ currentView: current, ownHeading, warning: error, saveStatus: status, email, onSignOut, onSelectView: selectView, setupComplete, counts, homeTitle: formatMonth(navigation.month) }}>
     {saveNotice}
-    {bringIn && <BringInSheet pick document={document} setDocument={setDocument} onClose={() => setBringIn(false)} onSort={() => { setBringIn(false); openSort() }}/>}
     {fromHome && <HomeBack onBack={() => window.history.length > 1 ? window.history.back() : navigateTo({ view: 'home' })}/>}
     {UiGallery && new URLSearchParams(search).get('view') === 'ui-gallery'
       ? <Suspense fallback={null}><UiGallery/></Suspense>
@@ -176,7 +166,6 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
       : flow === 'check' ? <Suspense fallback={loading()}><CheckPots document={document} setDocument={setDocument} person={navigation.person} potId={typeof window.history.state?.northCheckPot === 'string' ? window.history.state.northCheckPot : null}/></Suspense>
       : <Suspense fallback={loading()}><Spending document={document} setDocument={setDocument} view={flow === 'sort' ? 'sort' : spendingSection(navigation)} onSelectView={openSpendingTab} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })} onOpenMonth={(pot, month) => openPot(pot, month)} transactionId={navigation.transaction} statementKey={navigation.statement} onOpenStatement={openStatement}
         onDone={() => window.history.length > 1 ? window.history.back() : navigateTo({ view: 'spending' })}/></Suspense>}
-    {setupComplete && <CommandPalette document={document} month={navigation.month} today={today}/>}
   </AppLayout>
 }
 

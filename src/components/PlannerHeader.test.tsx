@@ -48,7 +48,7 @@ it('offers Home, Spending and Plan in the sidebar and on the phone, with Setting
   render(<PlannerHeader currentView="spending" setupComplete counts={{ spending: 4 }} onSelectView={selectView} />)
   const sidebar = within(screen.getByRole('navigation', { name: 'Main navigation' }))
   const phone = within(screen.getByRole('navigation', { name: 'Mobile navigation' }))
-  expect(sidebar.getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual(['Home', 'Spending, 4 to sort', 'Plan', 'Search North', 'Settings'])
+  expect(sidebar.getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual(['Home', 'Spending, 4 to sort', 'Plan', 'Settings'])
   expect(phone.getAllByRole('button').map(button => button.textContent)).toEqual(['Home', 'Spending', 'Plan'])
   expect(phone.getByRole('button', { name: 'Spending, 4 to sort' })).toBeInTheDocument()
   expect(sidebar.getByRole('button', { name: 'Spending, 4 to sort' })).toHaveAttribute('aria-current', 'page')

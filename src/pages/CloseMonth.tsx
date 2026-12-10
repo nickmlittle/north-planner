@@ -1,7 +1,6 @@
 import { useId, useState, type Dispatch, type SetStateAction } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { PageHeader, Section, Sheet } from '../components/ui'
-import { useListNavigation } from '../state/useListNavigation'
 import { StepRow } from '../components/ui/StepRow'
 import { useStepCopy } from '../components/ui/useStepCopy'
 import type { BudgetDocument } from '../domain/budgetDocument'
@@ -40,7 +39,6 @@ type Props = {
  * page is its record: How <Month> went, the same parts, and who closed it. There are no month tables and no payday here.
  */
 export function CloseFlow({ document, setDocument, month, today, person, onSort, onOpenMonth, now = () => new Date() }: Props) {
-  const coverKeys = useListNavigation({ label: 'Cover what went over', keys: { x: 'Tick or untick', c: 'Copy the amount' } })
   const plan = closeMonthPlan(document, month, today)
   const [moving, setMoving] = useState<Leftover | null>(null)
   const { copy, status: copiedStatus } = useStepCopy()
@@ -96,7 +94,7 @@ export function CloseFlow({ document, setDocument, month, today, person, onSort,
     {summary && <MonthWent document={document} summary={summary}/>}
 
     {plan.overspends.length > 0 && <Section title="Cover what went over" count={plan.overspends.length}>
-      <ol className="step-list close-covers" {...coverKeys.listProps}>{plan.overspends.map(overspend => {
+      <ol className="step-list close-covers">{plan.overspends.map(overspend => {
         const caption = <>{potName(overspend.potId)} · {pounds(overspend.overPence)} over · cover from {coverFrom(overspend)}{overspend.cover.source.kind === 'next-month' && <> · Leaves {potName(overspend.potId)} {pounds(overspend.overPence)} short in {nextName}.</>}</>
         return overspend.cover.source.kind === 'next-month'
           ? <StepRow key={overspend.potId} stepKey={overspend.stepKey} mode="status" done name={stepText(overspend)} amountText={pounds(overspend.overPence)} caption={caption}/>
