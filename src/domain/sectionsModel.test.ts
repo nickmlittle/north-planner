@@ -11,7 +11,7 @@ import { monthPaydayPlans } from './monthStages'
 import { potBalance } from './potBalances'
 import { savePotKind } from './potKinds'
 import { amexState, amexStatusLine, billRowText, coverWith, incomeImpact, makeFitTask, planAnswer, planFit, paydayCounts, paydayMonths, paydayState, planState, potLines, sectionTarget, stepsBehind, type SectionTarget } from './sectionsModel'
-import { confirmStepsLater, paydaySteps, restoreStepTicks, validTransferTicks } from './transferTicks'
+import { paydaySteps } from './transferTicks'
 import { colourOf, OTHER_COLOUR, POT_PALETTE, potColours, tintOf } from './potPalette'
 import { budgetTransfers, itemPeopleAmounts } from './budgetTransfers'
 import { resolveBudget } from './monthlyBudget'
@@ -178,20 +178,16 @@ describe('§2.3 payday', () => {
     expect(stepsBehind(undefined, undefined, '2026-12-01')).toBe(false)
   })
 
-  it('turns steps 7 days behind into one question each, never a second send (C10)', () => {
+  it('leaves steps 7 days behind unticked, with no question and never a second send (C10)', () => {
     const doc = octoberDone()
     const keys = (day: string, person = 'both') => householdState(doc, day, person).tasks.map(task => task.key).filter(key => /^(send|joint|went):/.test(key)).sort()
     // Six days after November's pay landed (Wed 28 Oct), the sends are still sends.
     expect(keys('2026-11-03')).toEqual(['send:2026-11:ada', 'send:2026-11:ben'])
-    // Seven days after: asked once, for each person and for the joint moves.
-    expect(keys('2026-11-04')).toEqual(['went:2026-11:ada', 'went:2026-11:ben', 'went:2026-11:household'])
-    const ada = householdState(doc, '2026-11-04', 'ada').tasks.find(task => task.key === 'went:2026-11:ada')!
-    expect(ada).toMatchObject({ kind: 'did-these-go', title: 'Did these go?', owner: { kind: 'person', personId: 'ada' }, action: 'All went', target: { view: 'payday', month: '2026-11', person: 'ada' } })
-    expect(ada.meta).toMatch(/^5 of your November steps aren’t ticked · /)
-    expect(ada.went!.steps).toHaveLength(paydayMonths(doc, '2026-11-04').older.find(row => row.person === 'ada')!.steps.length)
-    expect(sectionTarget(ada, '2026-11')).toEqual({ flow: 'payday', month: '2026-11', person: 'ada' })
-    // Once December's pay has landed (Fri 27 Nov, Mon 30 Nov): December's sends, November's question, never two sends.
-    expect(keys('2026-11-30')).toEqual(['send:2026-12:ada', 'send:2026-12:ben', 'went:2026-11:ada', 'went:2026-11:ben', 'went:2026-11:household'])
+    // Seven days after: they're behind us, and nothing asks about them.
+    expect(keys('2026-11-04')).toEqual([])
+    expect(paydayMonths(doc, '2026-11-04').older.map(row => row.person).sort()).toEqual(['ada', 'ben', 'household'])
+    // Once December's pay has landed (Fri 27 Nov, Mon 30 Nov): December's sends only, never two sends.
+    expect(keys('2026-11-30')).toEqual(['send:2026-12:ada', 'send:2026-12:ben'])
     expect(paydayState(doc, '2026-11-30').month).toBe('2026-12')
   })
 
@@ -205,20 +201,6 @@ describe('§2.3 payday', () => {
     expect(paydayState(doc, '2026-11-03').month).toBe('2026-11')
     expect(householdState(doc, '2026-11-03').tasks.map(task => task.key)).toContain('joint:2026-11')
     expect(paydayMonths(doc, '2026-11-04').older.map(row => row.person)).toEqual(['household'])
-  })
-
-  it('Both went ticks every open step as confirmed later, by whoever answered, and Undo puts them back', () => {
-    const doc = octoberDone()
-    const task = householdState(doc, '2026-11-04', 'ben').tasks.find(row => row.key === 'went:2026-11:ben')!
-    const answered = confirmStepsLater(doc, '2026-11', task.went!.steps, 'ben', new Date('2026-11-04T08:00:00Z'))
-    expect(validTransferTicks(answered.ticks)).toBe(true)
-    const ben = paydayMonths(answered, '2026-11-04')
-    expect(ben.older.map(row => row.person)).toEqual(['ada', 'household'])
-    const steps = paydayState(answered, '2026-11-04').olderUnticked ? answered.ticks!['2026-11']! : {}
-    expect(Object.values(steps).every(tick => tick.confirmedLater && tick.by === 'ben')).toBe(true)
-    expect(householdState(answered, '2026-11-04', 'ben').tasks.some(row => row.key === 'went:2026-11:ben')).toBe(false)
-    expect(restoreStepTicks(answered, '2026-11', doc.ticks?.['2026-11'], task.went!.steps.map(step => step.key)).ticks?.['2026-11']).toBeUndefined()
-    expect(validTransferTicks({ '2026-11': { 'ben:fund:joint': { amountPence: 1, at: 'x', confirmedLater: 'yes' } } })).toBe(false)
   })
 
   it('has the joint moves ready once what they wait on is sent', () => {
@@ -323,17 +305,14 @@ describe('§2.6 targets name the step (K12)', () => {
     [task('bring-in'), { view: 'review', step: 'placed', bringIn: true }],
     [task('questions', { owner: { kind: 'person', personId: 'ada' } }), { view: 'questions', person: 'ada' }],
     [task('discuss', { key: 'discuss:x' }), { view: 'talk-through', key: 'x' }],
-    [task('final-export', { target: bill }), { view: 'bill', key: 'amex:2026-11-24' }],
     [task('pay-bill', { target: bill }), { view: 'bill', key: 'amex:2026-11-24', step: 'pay' }],
     [task('amex-gap'), { view: 'move' }],
-    [task('buffer-short', { target: { view: 'month', month: '2026-12', potId: 'groceries' } }), { view: 'spending', pot: 'groceries' }],
     [task('plan', { target: { view: 'plan', month: '2027-01' } }), { view: 'plan', month: '2027-01' }],
     [task('make-fit', { target: { view: 'plan', month: '2027-01' } }), { view: 'plan', month: '2027-01' }],
     [task('set-pay-dates'), { view: 'plan', month: '2026-12', income: true }],
     [task('send', { key: 'send:2027-01:ben' }), { flow: 'payday', month: '2027-01', person: 'ben' }],
     [task('joint-moves', { key: 'joint:2027-01' }), { flow: 'payday', month: '2027-01' }],
     [task('check-pots'), { flow: 'check' }],
-    [task('close', { key: 'close:2026-11' }), { flow: 'close', month: '2026-11' }],
     [task('renewal', { target: { view: 'renewal', itemId: 'i', date: '2026-12-06' } }), { view: 'renewal', itemId: 'i', date: '2026-12-06' }],
     [task('review-accounts'), { view: 'settings', section: 'accounts' }],
   ]
@@ -343,7 +322,7 @@ describe('§2.6 targets name the step (K12)', () => {
   })
 
   it('covers every task kind', () => {
-    const kinds: TaskKind[] = ['plan', 'review', 'bring-in', 'questions', 'discuss', 'final-export', 'pay-bill', 'amex-gap', 'buffer-short', 'make-fit', 'set-pay-dates', 'send', 'joint-moves', 'check-pots', 'close', 'renewal', 'review-accounts']
+    const kinds: TaskKind[] = ['plan', 'review', 'bring-in', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'send', 'joint-moves', 'check-pots', 'renewal', 'review-accounts']
     expect(new Set(table.map(([row]) => row.kind))).toEqual(new Set(kinds))
   })
 })

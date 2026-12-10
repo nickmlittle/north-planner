@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { ListRow, Section } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
@@ -24,9 +23,8 @@ type Props = {
   state: HouseholdState
   /** The device's person (`north.transferPerson`), or `both`. */
   person: string
+  /** A pot's row: the Amex pot's page, or the pot's transactions. */
   onOpenPot: (potId: string, month?: string) => void
-  /** "How November went ›". */
-  onOpenWent: (month: string) => void
   /** The exception line: lands where Home's task does (§2.6). */
   onOpenTarget?: (target: AppTarget) => void
   /** The Amex: a bill's page, Paid bills, and a ledger row on Spending › Amex. */
@@ -34,17 +32,15 @@ type Props = {
   onOpenPaidBills?: () => void
   onOpenTransaction?: (transactionId: string) => void
   onBringIn: () => void
-  /** An earlier month's What happened, between its pots and its ledger. */
-  children?: ReactNode
 }
 
 /**
  * Spending's page (sections plan §1.4): Home's Spending section word for word, at most one exception line, Bills and
  * savings, your pots then the other person's, then the Amex and its ledger. Every pot shows, a quiet one as a short row.
- * An earlier month (Spending › <Month>) shows how each pot ended, from that month's figures, then What happened
- * (`children`) and the month's ledger, with no exception line and no live Amex figures.
+ * An earlier month (Spending › <Month>) shows how each pot ended, from that month's figures, then the month's ledger,
+ * with no exception line and no live Amex figures.
  */
-export function SpendingBody({ document, month, today, state, onOpenPot, onOpenWent, onOpenTarget, onOpenBill, onOpenPaidBills, onOpenTransaction, onBringIn, children }: Props) {
+export function SpendingBody({ document, month, today, state, onOpenPot, onOpenTarget, onOpenBill, onOpenPaidBills, onOpenTransaction, onBringIn }: Props) {
   const now = month === state.month
   const ended = month < monthOf(today)
   const lines = now ? state.pots : potLines(document, month, today)
@@ -63,13 +59,12 @@ export function SpendingBody({ document, month, today, state, onOpenPot, onOpenW
   const exception = now ? exceptionTask(state) : undefined
   const card = cardTracker(document).cards[0]
   return <div className="spending-page-body">
-    {spending ? <HomeSpending spending={spending} title="Tracked pots" onOpenPot={potId => onOpenPot(potId, month)} onOpenWent={onOpenWent}>{quietList}</HomeSpending>
+    {spending ? <HomeSpending spending={spending} title="Tracked pots" onOpenPot={potId => onOpenPot(potId, month)}>{quietList}</HomeSpending>
       : quiet.length > 0 && <Section title="Tracked pots">{quietList}</Section>}
     {exception && <p className="spending-page-exception">
       <button type="button" className="text-button" onClick={() => onOpenTarget?.(sectionTarget(exception, state.month) as AppTarget)}>{exception.title}{exception.meta && ` · ${exception.meta}`}<ChevronRight aria-hidden="true"/></button>
     </p>}
     {bills.length > 0 && <Section title="Bills and savings"><ul className="spending-page-rows" aria-label="Bills and savings">{bills.map(line => row(line))}</ul></Section>}
-    {children}
     {ended && card && <Section title={`${formatMonth(month).split(' ')[0]}’s transactions`}>
       <TransactionsTable document={document} month={month} onOpen={id => onOpenTransaction?.(id)} onBringIn={onBringIn} movedOf={ledgerMovedOf(document, today)} onOpenMonth={onOpenPot} today={today}/>
     </Section>}

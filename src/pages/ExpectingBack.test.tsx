@@ -51,7 +51,7 @@ function SpendingHarness({ initial, onChange = () => {}, view = 'sort', step = '
 
 function MonthHarness({ initial, potId }: { initial: BudgetDocument; potId: string }) {
   const [document, setDocument] = useState(initial)
-  return <SpendingScreen document={document} month="2026-12" onMonthChange={() => {}} potId={potId} onOpenPot={() => {}} closing={false} onOpenClose={() => {}} onSort={() => {}} today={TODAY} setDocument={setDocument}/>
+  return <SpendingScreen document={document} month="2026-12" onMonthChange={() => {}} potId={potId} onOpenPot={() => {}} onSort={() => {}} today={TODAY} setDocument={setDocument}/>
 }
 
 it('ticks Back on receipt items: they are saved as expecting back, and the sheet says what is held', () => {
@@ -131,12 +131,6 @@ it('shows the bill’s fifth part and the list on the Amex pot page', () => {
   const bills = within(screen.getByRole('list', { name: 'Bills it pays' })).getAllByRole('listitem')
   expect(bills[0]).toHaveTextContent('December bill so far£0.00 in the Amex pot · £96.40 to move · £79.00 expecting back£175.40')
   expect(screen.getByRole('list', { name: 'Expecting back' })).toHaveTextContent('ASOS£79.00')
-})
-
-it('shows what is held on a Funded only pot, beside the Amex’s share still in it', () => {
-  render(<MonthHarness initial={household()} potId="ada-spending"/>)
-  expect(screen.getByText(/£69.00 (of it|here is) the Amex’s, to move/)).toBeInTheDocument()
-  expect(screen.getByText(/^£79.00 expecting back/)).toHaveTextContent('£79.00 expecting back · held here until the refund (or Not coming back), not spent')
 })
 
 it('links a refund to its order from To sort: That’s everything back settles it, whatever came back', () => {

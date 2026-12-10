@@ -213,12 +213,12 @@ it('Sort N transactions after a bring-in from Home lands on the Sort flow', asyn
 it('takes the current screen’s tab back to its top level, and opens Home on today’s month', async () => {
   const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
   localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
-  window.history.replaceState(null, '', '/?view=month&month=2026-11&pot=groceries')
+  window.history.replaceState(null, '', '/?view=month&month=2026-11&pot=amex-pot')
   render(<App />)
   const nav = () => within(screen.getByRole('navigation', { name: 'Mobile navigation' }))
   expect(await screen.findByRole('navigation', { name: 'Breadcrumb' }, { timeout: 5000 })).toBeInTheDocument()
-  // The old Month link lands on Spending › Groceries; Spending's own tab, on a pot's page, goes back to its pots, still November.
-  expect(window.location.search).toBe('?view=spending&month=2026-11&pot=groceries')
+  // The old Month link lands on the Amex pot's page; Spending's own tab, on that page, goes back to the pots, still November.
+  expect(window.location.search).toBe('?view=spending&month=2026-11&pot=amex-pot')
   fireEvent.click(nav().getByRole('button', { name: /^Spending/ }))
   expect(window.location.search).toBe('?view=spending&month=2026-11')
   await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument())
@@ -230,4 +230,14 @@ it('takes the current screen’s tab back to its top level, and opens Home on to
   window.dispatchEvent(new PopStateEvent('popstate'))
   fireEvent.click(await waitFor(() => nav().getByRole('button', { name: /^Spending/ })))
   expect(window.location.search).toBe('?view=spending')
+})
+
+it('opens any other pot as its transactions: pot pages are the Amex pot’s only', async () => {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+  window.history.replaceState(null, '', '/?view=month&month=2026-11&pot=groceries')
+  render(<App />)
+  await waitFor(() => expect(window.location.search).toBe('?view=spending&month=2026-11&section=transactions'), { timeout: 5000 })
+  expect(window.history.state).toMatchObject({ northTransactionFilter: ['pot:groceries'] })
+  expect(await screen.findByRole('button', { name: /^Remove filter: Groceries/ }, { timeout: 5000 })).toBeInTheDocument()
 })

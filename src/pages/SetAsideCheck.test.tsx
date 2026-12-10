@@ -8,7 +8,7 @@ import type { BudgetDestination } from '../domain/monthlyBudget'
 import { checkPotBalance } from '../domain/potBalances'
 import { recordMove } from '../domain/setAside'
 import { Spending } from './Spending'
-import { PotDetail } from './SpendingMonth'
+import { AmexPotPage } from './SpendingMonth'
 
 afterEach(cleanup)
 
@@ -40,7 +40,7 @@ function household(potPence?: number): BudgetDocument {
 
 function Harness({ initial, onChange = () => {}, today = TODAY, onOpenStatement }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; today?: string; onOpenStatement?: (key: string) => void }) {
   const [document, setDocument] = useState(initial)
-  return <PotDetail document={document} potId="amex-pot" month="2026-11" today={today} onBack={() => {}} {...onOpenStatement ? { onOpenStatement } : {}}
+  return <AmexPotPage document={document} potId="amex-pot" month="2026-11" today={today} onBack={() => {}} {...onOpenStatement ? { onOpenStatement } : {}}
     setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 

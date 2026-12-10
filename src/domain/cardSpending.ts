@@ -35,7 +35,7 @@ export function savePotSettings<T extends Pick<BudgetDocument, 'card'>>(document
 }
 
 /** A saving pot has no Left or pace. */
-export type PaceStatus = 'over' | 'ahead' | 'on-track' | 'left' | 'one-offs' | 'funded' | 'saving'
+export type PaceStatus = 'over' | 'ahead' | 'on-track' | 'left' | 'one-offs' | 'saving'
 
 export type DestinationSpending = {
   destination: BudgetDestination
@@ -190,26 +190,6 @@ export function monthSpending(document: Pick<BudgetDocument, 'budget' | 'card' |
   }
 }
 
-/**
- * Cumulative spend by day for a destination, for the pot chart: [day, pence] from day 1 to `throughDay`. `extra` adds
- * other spending on its date, such as the bills North assumes went out.
- */
-export function cumulativeByDay(tracker: Pick<CardTracker, 'transactions'>, month: string, destination: BudgetDestination, throughDay: number, extra: ReadonlyArray<{ date: string; destination: BudgetDestination; pence: number }> = [], held?: Held): Array<[number, number]> {
-  const key = destinationKey(destination)
-  const byDay = new Map<number, number>()
-  for (const row of extra) if (monthOf(row.date) === month && destinationKey(row.destination) === key) byDay.set(Number(row.date.slice(8)), (byDay.get(Number(row.date.slice(8))) ?? 0) + row.pence)
-  for (const transaction of monthTransactions(tracker, month)) {
-    const pence = countedTotals(transaction, held).get(key)?.pence
-    if (!pence) continue
-    const day = Number(transaction.date.slice(8))
-    byDay.set(day, (byDay.get(day) ?? 0) + pence)
-  }
-  const points: Array<[number, number]> = []
-  let total = 0
-  for (let day = 1; day <= throughDay; day++) { total += byDay.get(day) ?? 0; points.push([day, total]) }
-  return points
-}
-
 /** The document as it would be with this transaction placed whole in `destination`, for "what would this change". */
 function withPlaced<T extends Pick<BudgetDocument, 'card'>>(document: T, transaction: Pick<CardTransaction, 'id'>, destination: BudgetDestination): T {
   const tracker = cardTracker(document)
@@ -253,12 +233,6 @@ export function paceIfPlaced(document: Pick<BudgetDocument, 'budget' | 'card' | 
     if (free !== undefined) { result.freeBefore = free; result.freeAfter = potBalance(placed, destination.potId, today).freePence }
   }
   return result
-}
-
-/** A destination's transactions in a month, newest first. */
-export function destinationTransactions(tracker: Pick<CardTracker, 'transactions'>, month: string, destination: BudgetDestination): CardTransaction[] {
-  const key = destinationKey(destination)
-  return monthTransactions(tracker, month).filter(row => row.sort?.lines.some(line => destinationKey(line.destination) === key)).sort((a, b) => b.date.localeCompare(a.date))
 }
 
 /** "£X left" for every Tracked pot with a plan, for the sort sheet's options (the transaction's month). Other kinds have no Left. */

@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { ChevronRight } from 'lucide-react'
 import { useMobilePresentation } from '../components/ui'
 import type { HouseholdSpending, SpendingPot } from '../domain/householdState'
 import { dayDate } from '../formatting/date'
@@ -22,9 +21,9 @@ function barLabel(pot: SpendingPot) {
 /**
  * Home's Spending (audit 9, §1.4): the things we watch, beside the status. One block per Tracked pot of the now month:
  * its name and figure, a bar of spent against planned with a marker at today's share of the month, and a guidance line
- * coloured as the bar. Each opens the pot's page. Built by `householdState`; it never makes a task.
+ * coloured as the bar. Each opens the pot's transactions. Built by `householdState`; it never makes a task.
  */
-export function HomeSpending({ spending, onOpenPot, onOpenWent, title = `Spending · ${monthName(spending.month)}`, children }: { spending: HouseholdSpending; onOpenPot: (potId: string) => void; onOpenWent: (month: string) => void
+export function HomeSpending({ spending, onOpenPot, title = `Spending · ${monthName(spending.month)}`, children }: { spending: HouseholdSpending; onOpenPot: (potId: string) => void
   /** Spending's page reads the same section under its own heading (sections plan §1.4, K1). */
   title?: string
   /** Spending's page: its other Tracked pots, as short rows under these. */
@@ -33,7 +32,6 @@ export function HomeSpending({ spending, onOpenPot, onOpenWent, title = `Spendin
   return <section className="home-spending" aria-labelledby="home-spending-title">
     <header className="home-spending-head">
       <h2 id="home-spending-title">{title}</h2>
-      {spending.went && <button type="button" className="text-button home-went" onClick={() => onOpenWent(spending.went!.month)}>{spending.went.text}<ChevronRight aria-hidden="true"/></button>}
       <span className={`home-fresh${spending.fresh.stale ? ' is-stale' : ''}`}>{spending.fresh.text}</span>
     </header>
     <ul className="home-pots" aria-label={title}>
@@ -47,7 +45,7 @@ export function HomeSpending({ spending, onOpenPot, onOpenWent, title = `Spendin
             <span className="home-pot-fill" style={{ width: `${fill * 100}%` }}/>
             {pot.figure.kind !== 'overlap' && <span className="home-pot-marker" style={{ left: `${pot.markerShare * 100}%` }}/>}
           </span>
-          <span className="home-pot-guidance">{pot.guidance}</span>
+          {pot.guidance && <span className="home-pot-guidance">{pot.guidance}</span>}
           {!mobile && pot.figure.kind !== 'overlap' && <span className="home-pot-spent">{pounds(pot.spentPence)} of {pounds(pot.plannedPence)} spent{pot.through ? `, to ${dayDate(pot.through)}` : ''}</span>}
         </li>
       })}

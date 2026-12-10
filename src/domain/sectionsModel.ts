@@ -128,7 +128,7 @@ export type AmexState = {
   move?: { statementKey: string; pence: number; due: string; inStatus: boolean }
 }
 
-const AMEX_TASKS = new Set<HouseholdTask['kind']>(['review', 'bring-in', 'questions', 'discuss', 'final-export', 'pay-bill', 'amex-gap'])
+const AMEX_TASKS = new Set<HouseholdTask['kind']>(['review', 'bring-in', 'questions', 'discuss', 'pay-bill', 'amex-gap'])
 
 const billMonth = (bill: Pick<BillSum, 'closeDate'>) => bill.closeDate.slice(0, 7)
 
@@ -290,7 +290,7 @@ export type OlderUnticked = { month: string; person: string; steps: PaydayStepLi
  * Payday's one live month and what's behind it (C10, §2.3). The live month is the earliest that isn't funded and isn't
  * behind us. A person's open steps are behind 7 days after their pay landed, or once their next month's pay has landed;
  * the joint moves, 7 days after the last pay landed, or once anyone's next month's pay has landed. What's behind in the
- * month before the live one is asked about once ("Did these go?"), and never becomes a send.
+ * month before the live one stays unticked: nothing asks about it, and it never becomes a send.
  */
 export function paydayMonths(document: BudgetDocument, today: string): { live: Omit<PaydayState, 'olderUnticked'>; older: OlderUnticked[] } {
   const calendar = monthOf(today)
@@ -427,14 +427,12 @@ export type SectionTarget =
   | { view: 'bill'; key: string; step?: 'pay' }
   | { view: 'move' }
   | { view: 'questions'; person: string }
-  /** `summary`: an earlier month's "How <Month> went", open. `section: 'amex'`: Spending › Amex. */
-  | { view: 'spending'; pot?: string; month?: string; section?: 'amex'; summary?: boolean }
-  | { view: 'trends'; pot?: string }
+  /** `section: 'amex'`: Spending › Amex. */
+  | { view: 'spending'; pot?: string; month?: string; section?: 'amex' }
   | { flow: 'check'; person?: string; pot?: string }
-  | { flow: 'close'; month: string }
   | { flow: 'payday'; month: string; person?: string }
   /** `editItemId`, `reviewPersonId`, `income`: what Plan opens with. */
-  | { view: 'plan'; month: string; tryIt?: { want?: number }; editItemId?: string; reviewPersonId?: string; income?: boolean }
+  | { view: 'plan'; month: string; editItemId?: string; reviewPersonId?: string; income?: boolean }
   | { view: 'settings'; section: string }
   /** Home's own sheets: a renewal's, and talking Amex rows through. */
   | { view: 'renewal'; itemId: string; date: string }
@@ -449,17 +447,13 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'bring-in': return { view: 'review', step: 'placed', bringIn: true }
     case 'questions': return { view: 'questions', person: task.owner.kind === 'person' ? task.owner.personId : '' }
     case 'discuss': return { view: 'talk-through', key: task.key.replace(/^discuss:/, '') }
-    case 'final-export': return { view: 'bill', key: statementKey ?? '' }
     case 'pay-bill': return { view: 'bill', key: statementKey ?? '', step: 'pay' }
     case 'amex-gap': return { view: 'move' }
-    case 'buffer-short': return { view: 'spending', pot: target.view === 'month' ? target.potId : undefined }
     case 'plan': case 'make-fit': return fromHomeTarget(target, month) as SectionTarget
     case 'set-pay-dates': return { view: 'plan', month, income: true }
     case 'send': { const [, sendMonth, person] = task.key.split(':'); return { flow: 'payday', month: sendMonth!, person: person! } }
     case 'joint-moves': return { flow: 'payday', month: task.key.split(':')[1]! }
-    case 'did-these-go': { const [, wentMonth, person] = task.key.split(':'); return { flow: 'payday', month: wentMonth!, ...person !== HOUSEHOLD ? { person: person! } : {} } }
     case 'check-pots': return { flow: 'check', ...task.owner.kind === 'person' ? { person: task.owner.personId } : {} }
-    case 'close': return { flow: 'close', month: task.key.split(':')[1]! }
     case 'renewal': return target.view === 'renewal' ? target : { view: 'plan', month }
     case 'review-accounts': return { view: 'settings', section: 'accounts' }
   }
@@ -473,16 +467,15 @@ export function paydayCounts(state: Pick<PaydayState, 'people' | 'joint'>) {
 }
 
 /**
- * A Home target from before §2.6 (the rows, Coming up, Spending's pots), as the step it names (K12). Home opens the
+ * A Home target from before §2.6 (the rows, Spending's pots), as the step it names (K12). Home opens the
  * renewal and go-through sheets itself, so those come back as they are.
  */
 export function fromHomeTarget(target: HomeTarget, month: string): SectionTarget | HomeTarget {
   switch (target.view) {
-    case 'plan': return { view: 'plan', month: target.month ?? month, ...target.income ? { income: true } : {}, ...target.tryIt ? { tryIt: target.tryIt } : {}, ...target.editItemId ? { editItemId: target.editItemId } : {}, ...target.reviewPersonId ? { reviewPersonId: target.reviewPersonId } : {} }
+    case 'plan': return { view: 'plan', month: target.month ?? month, ...target.income ? { income: true } : {}, ...target.editItemId ? { editItemId: target.editItemId } : {}, ...target.reviewPersonId ? { reviewPersonId: target.reviewPersonId } : {} }
     case 'month':
-      if (target.close) return { flow: 'close', month: target.month }
       if (target.checkBalances) return { flow: 'check' }
-      return { view: 'spending', month: target.month, ...target.potId ? { pot: target.potId } : {}, ...target.summary ? { summary: true } : {} }
+      return { view: 'spending', month: target.month, ...target.potId ? { pot: target.potId } : {} }
     case 'spending':
       if (target.section === 'statements') return target.statementKey ? { view: 'bill', key: target.statementKey } : { view: 'spending', section: 'amex' }
       return { view: 'review', step: 'placed', ...target.bringIn ? { bringIn: true } : {} }

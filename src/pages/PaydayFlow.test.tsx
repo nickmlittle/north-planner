@@ -215,22 +215,24 @@ it('asks who’s sending at a desk with no device person, copies nothing until t
   expect(screen.getByText(/^Ben · 1 of 3/)).toBeInTheDocument()
 })
 
-it('asks “Did these go?” on a month behind us, offers no next send, and the record says confirmed later', () => {
+it('leaves a month behind us as it is: no next send, no question, and a stored confirmed-later tick still shows in the record', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   const initial = household()
   // Ben ticked his November steps; Ada's and the joint moves are open, and November's pay landed Wed 28 Oct.
-  const ben = paydaySteps(monthPaydayPlans(initial, '2026-11').plans).filter(step => step.personId === 'ben')
+  const steps = paydaySteps(monthPaydayPlans(initial, '2026-11').plans)
+  const ben = steps.filter(step => step.personId === 'ben')
   initial.ticks = { '2026-11': Object.fromEntries(ben.map(step => [step.key, { amountPence: step.amountPence, at: '2026-10-28T19:00:00.000Z', by: 'ben' }])) }
-  let saved: BudgetDocument | undefined
-  render(<Harness initial={initial} month="2026-11" onSave={document => { saved = document }}/>)
+  const { unmount } = render(<Harness initial={initial} month="2026-11"/>)
   expect(screen.queryByRole('region', { name: 'Next step' })).not.toBeInTheDocument()
   expect(writeText).not.toHaveBeenCalled()
-  const line = screen.getByText(/^Did these go\? · \d+ November steps aren’t ticked$/).closest('p')!
-  fireEvent.click(within(line).getByRole('button', { name: 'All went' }))
-  const later = Object.values(saved!.ticks!['2026-11']!).filter(tick => tick.confirmedLater)
-  expect(later.length).toBeGreaterThan(0)
-  expect(later.every(tick => tick.by === 'ada')).toBe(true)
-  // Every step is ticked now: the record, which names what was confirmed later.
-  expect(screen.getByText(`${later.length} steps confirmed later`)).toBeInTheDocument()
-  expect(within(screen.getByRole('region', { name: 'Who sent what' })).getAllByText(/Confirmed later · Ada · /).length).toBe(later.length)
+  expect(screen.queryByText(/Did these go\?/)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'All went' })).toBeNull()
+  unmount()
+  // Ticks stored as confirmed later (an older answer) still read as such.
+  const others = steps.filter(step => step.personId !== 'ben')
+  const done = household()
+  done.ticks = { '2026-11': { ...initial.ticks['2026-11'], ...Object.fromEntries(others.map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-11T09:00:00.000Z', by: 'ada', confirmedLater: true }])) } }
+  render(<Harness initial={done} month="2026-11"/>)
+  expect(screen.getByText(`${others.length} steps confirmed later`)).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Who sent what' })).getAllByText(/Confirmed later · Ada · /).length).toBe(others.length)
 })

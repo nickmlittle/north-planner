@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { billDraft, commitItemBatch, itemDraft, newBillDraft, newItemDraft, readBillDraft, readItemDraft, type BillDraft } from './budgetItemDrafts'
 import { resolveBudget, validMonthlyBudget, validRecurringBill, type BudgetItem, type RecurringBill } from './monthlyBudget'
-import { answerRenewal, billDate, billTracked, billsAhead, billsOnCard, monthBills, renewalAfter, renewalAnswered, renewalInView, renewalPriceEditable, renewalsInView, undoRenewalAnswer, validBillsState } from './recurringBills'
+import { answerRenewal, billDate, billTracked, billsOnCard, monthBills, renewalAfter, renewalAnswered, renewalInView, renewalPriceEditable, renewalsInView, undoRenewalAnswer, validBillsState } from './recurringBills'
 import { monthSpending } from './cardSpending'
 import { potBalance, potFlows } from './potBalances'
 
@@ -371,13 +371,5 @@ describe('renewals', () => {
     expect(validBillsState({ renewals: { a: '2026-12-06' } })).toBe(true)
     for (const bad of [null, [], {}, { renewals: [] }, { renewals: { a: 6 } }, { renewals: { a: '6 Dec' } }]) expect(validBillsState(bad)).toBe(false)
     expect(decodeBudgetDocument({ ...seed(), bills: { renewals: { a: 'soon' } } })).toBeNull()
-  })
-})
-
-describe('billsAhead', () => {
-  it('lists the next 7 days of bills across a month end', () => {
-    expect(billsAhead(seed(), '2026-11-11').map(bill => [bill.name, bill.date])).toEqual([['Electricity', '2026-11-18']])
-    expect(billsAhead(seed(), '2026-11-28').map(bill => [bill.name, bill.date])).toEqual([['Council tax', '2026-12-01'], ['Streamflix', '2026-12-02'], ['Water', '2026-12-05']])
-    expect(billsAhead(seed(), '2026-11-30').map(bill => bill.name)).toContain('Breakdown cover')
   })
 })

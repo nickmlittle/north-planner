@@ -76,7 +76,7 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
   // Home's task names the Sort section it lands on (history state northStep, sections plan §2.6).
   const [section] = useState<SortSection | undefined>(() => sortSection ?? stepSection(window.history.state?.northStep))
   const setMessage = (text: string) => { setMessageText(text); setUndoWaiting(null) }
-  // A placing that tips a pot into ahead or over gets a toast: Open the pot in Month, or Undo (link F5).
+  // A placing that tips a pot into ahead or over gets a toast: Open the pot's transactions, or Undo (link F5).
   const { show: showToast, toast } = useToast()
   // Mounted from the first tip on, so the page keeps one status line until then.
   const [tipShown, setTipShown] = useState(false)

@@ -4,7 +4,7 @@ import { emptyCardTracker, validCardTracker, type CardTransaction, type SplitLin
 import { billSum } from './billSum'
 import { monthSpending } from './cardSpending'
 import { matchRefundOnImport, sortRefund } from './cardRefunds'
-import { comingBackAgain, expectingBack, heldInPot, heldOut, heldPurchases, linkedOrder, linkRefund, notComingBack, ordersWithReturns, restoreTransactions } from './expectingBack'
+import { comingBackAgain, expectingBack, heldOut, heldPurchases, linkedOrder, linkRefund, notComingBack, ordersWithReturns, restoreTransactions } from './expectingBack'
 import type { BudgetDestination } from './monthlyBudget'
 import { potBalance } from './potBalances'
 import { recordMove, toMove } from './setAside'
@@ -50,7 +50,6 @@ describe('held lines while the bill is open (D11)', () => {
     const sum = billSum(document, DEC, OPEN)!
     expect(sum).toMatchObject({ expectingBackPence: 7900, toMovePence: 6900, billPence: 14800 })
     expect(parts(sum)).toBe(sum.billPence)
-    expect(heldInPot(document.card!, 'going-out', OPEN)).toBe(7900)
   })
 
   it('stay in the pot: they are not waiting to move', () => {

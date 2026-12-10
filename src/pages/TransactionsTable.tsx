@@ -103,7 +103,7 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
     const destination = sortDestination(transaction.sort)
     const potName = destination?.kind === 'pot' ? document.budget.pots.find(row => row.id === destination.potId)?.name : undefined
     if (destination?.kind !== 'pot' || !potName || !onOpenMonth) return where(transaction)
-    return <button type="button" className="text-button transactions-pot-link" aria-label={`Open ${potName} in Month`} onClick={event => { event.stopPropagation(); onOpenMonth(destination.potId, monthOf(transaction.date)) }}>{where(transaction)}</button>
+    return <button type="button" className="text-button transactions-pot-link" aria-label={`${potName} transactions`} onClick={event => { event.stopPropagation(); onOpenMonth(destination.potId, monthOf(transaction.date)) }}>{where(transaction)}</button>
   }
   const arrivedClass = (transaction: CardTransaction) => transaction.id === focusId ? ' is-arrived' : ''
 

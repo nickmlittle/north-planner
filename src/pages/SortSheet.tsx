@@ -207,7 +207,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
         <button type="button" className="text-button" onClick={backToSort}>Back to To sort</button>
       </div>}
     </section>}
-    {placedPot && onOpenMonth && <button type="button" className="text-button sort-open-month" onClick={() => onOpenMonth(placedPot.id, transaction.date.slice(0, 7))}>Open {placedPot.name} in Month<ChevronRight aria-hidden="true"/></button>}
+    {placedPot && onOpenMonth && <button type="button" className="text-button sort-open-month" onClick={() => onOpenMonth(placedPot.id, transaction.date.slice(0, 7))}>{placedPot.name} transactions<ChevronRight aria-hidden="true"/></button>}
     {purchase || choosingPurchase ? null : rule ? <div className="sort-rule-note">
       <p>Sorted by your rule “{rule.contains}”{rule.cardSuffix ? ` on ${person ?? 'this'}’s card` : ''}.</p>
       {rule.destination && <label className="spending-check"><input type="checkbox" checked={changeRule} onChange={event => setChangeRule(event.target.checked)}/>Change the rule too</label>}

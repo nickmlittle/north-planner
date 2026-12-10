@@ -1,5 +1,0 @@
-/* How <Month> went (sections plan §1.4): Spending › <Month>'s lead and Close's record. Tokens only. */
-.month-summary{display:grid;gap:var(--space-2);padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:var(--radius-lg);background:var(--card)}
-.month-summary h2{margin:0;color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
-.month-summary-verdict{margin:0;font-size:var(--text-lg);font-weight:var(--weight-bold);line-height:1.35;overflow-wrap:anywhere}
-.month-page .month-summary,.close-flow .month-summary{margin-bottom:var(--space-4)}

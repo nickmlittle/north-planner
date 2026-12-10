@@ -37,21 +37,18 @@ export const sameReason = (a: WaitingOn | undefined, b: WaitingOn | undefined) =
 const goThroughWho = (document: Pick<BudgetDocument, 'household'>, on: WaitingOn) =>
   on.kind === 'discuss' ? 'to discuss' : `with ${document.household.adults.find(person => person.id === on.personId)?.name ?? 'them'}`
 
-/** The go-through sheet's title: "Go through with Ada", "Go through what’s to discuss", or Close's "Go through November’s waiting". */
+/** The go-through sheet's title: "Go through with Ada" or "Go through what’s to discuss". */
 export const goThroughTitle = (document: Pick<BudgetDocument, 'household'>, scope: GoThroughScope) =>
-  scope.kind === 'month' ? `Go through ${monthName(scope.month)}’s waiting`
-    : scope.on.kind === 'discuss' ? 'Go through what’s to discuss' : `Go through ${goThroughWho(document, scope.on)}`
+  scope.on.kind === 'discuss' ? 'Go through what’s to discuss' : `Go through ${goThroughWho(document, scope.on)}`
 
 /**
  * The message once a go-through ends: "Gone through 4 with Ada: 3 sorted, 1 still waiting.", or, closed part way,
- * "Gone through 2 of 4 to discuss: 1 sorted, 1 back in To sort." Close's reads "Gone through November’s 6 waiting: …"
- * or "Gone through 2 of November’s 6 waiting: …". Empty when nothing was gone through.
+ * "Gone through 2 of 4 to discuss: 1 sorted, 1 back in To sort." Empty when nothing was gone through.
  */
 export function goThroughEnded(document: Pick<BudgetDocument, 'household'>, scope: GoThroughScope, of: number, counts: { passed: number; sorted: number; waiting: number; back: number; all: boolean }): string {
   if (!counts.passed) return ''
   const parts = [counts.sorted ? `${counts.sorted} sorted` : '', counts.back ? `${counts.back} back in To sort` : '', counts.waiting ? `${counts.waiting} still waiting` : ''].filter(Boolean)
-  const what = scope.kind === 'month' ? `${counts.all ? '' : `${counts.passed} of `}${monthName(scope.month)}’s ${of} waiting`
-    : `${counts.passed}${counts.all ? '' : ` of ${of}`} ${goThroughWho(document, scope.on)}`
+  const what = `${counts.passed}${counts.all ? '' : ` of ${of}`} ${goThroughWho(document, scope.on)}`
   return `Gone through ${what}: ${parts.join(', ')}.`
 }
 

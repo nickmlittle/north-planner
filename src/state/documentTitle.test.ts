@@ -17,9 +17,8 @@ it('names the screen, and the month where the screen follows it', () => {
   expect(title('?view=settings&section=cards')).toBe('Settings · North')
 })
 
-it('names a pot, a bill and Close <Month> by themselves', () => {
+it('names a pot and a bill by themselves', () => {
   expect(title('?view=spending&month=2026-11&pot=groceries')).toBe('Groceries · November 2026 · North')
-  expect(title('?view=flow&flow=close&month=2026-10')).toBe('Close October · North')
   expect(title('?view=spending&section=statements&statement=amex%3A2026-10-24')).toBe('October bill · North')
   expect(documentTitle(parseNavigation('?view=plan'), document, false)).toBe('Set up · North')
 })

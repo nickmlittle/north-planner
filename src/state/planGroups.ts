@@ -17,18 +17,11 @@ export function rememberOpenPlanGroups(value: Record<string, boolean>) {
 
 const GROUPING_KEY = 'north.plan.grouping'
 
-export type PlanGroupingChoice = 'category' | 'destination' | 'dates'
-/** ⌘K's "Bills by date" asks a Plan that's already open to switch (and remembers it for one that isn't). */
-export const PLAN_GROUPING_EVENT = 'north:plan-grouping'
+export type PlanGroupingChoice = 'category' | 'destination'
 
-/** Whether this device bands the Plan by category (the default) or by destination. */
+/** Whether this device bands the Plan by category (the default) or by destination; any other stored value reads as category. */
 export function readPlanGrouping(): PlanGroupingChoice {
   try { const value = window.localStorage.getItem(GROUPING_KEY); return value === 'destination' ? value : 'category' } catch { return 'category' }
-}
-
-export function showPlanGrouping(value: PlanGroupingChoice) {
-  rememberPlanGrouping(value)
-  window.dispatchEvent(new CustomEvent(PLAN_GROUPING_EVENT, { detail: value }))
 }
 
 export function rememberPlanGrouping(value: PlanGroupingChoice) {

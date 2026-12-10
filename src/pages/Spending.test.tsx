@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { BringInSheet } from './BringInSheet'
 import { Spending } from './Spending'
+import { SpendingScreen } from './SpendingScreen'
 import { Harness, MonthHarness, fixture, household, monthHousehold, refundHousehold, sortingHousehold, splitHousehold, toTransactions, tx } from './Spending.testkit'
 
 afterEach(cleanup)
@@ -396,21 +397,13 @@ it('leads Spending’s page with Home’s Tracked pots and puts the rest in thei
   expect(screen.getByRole('button', { name: 'Open Eating out' })).toBeInTheDocument()
 })
 
-it('opens a steady pot: Home’s line, the pace chart and its transactions, with no daily figure (K1, K6)', () => {
-  render(<MonthHarness initial={monthHousehold()}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'Open Groceries' }))
-  expect(screen.getByRole('heading', { level: 1, name: 'Groceries' })).toBeInTheDocument()
-  expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: 'Spending' })).toBeInTheDocument()
-  expect(screen.getByText('Joint · Tracked · November 2026 · day 12 of 30')).toBeInTheDocument()
-  const lead = screen.getByRole('region', { name: 'Groceries: the answer' })
-  expect(within(lead).getByText('£181.39 left')).toBeInTheDocument()
+it('shows a steady pot as Home’s line, and opens it as its transactions (K1, K6)', () => {
+  const onOpenPot = vi.fn()
+  render(<SpendingScreen document={monthHousehold()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={onOpenPot} onSort={() => {}} today="2026-11-12"/>)
+  const groceries = screen.getByRole('button', { name: 'Open Groceries' }).closest('li')!
   // Home's guidance word for word: the card was last brought in on 26 Nov, so it says how it looked then.
-  expect(within(lead).getByText('Looked on track on Thu 26 Nov')).toBeInTheDocument()
-  expect(screen.getByRole('img', { name: 'Groceries spending so far against the plan: £338.61 spent by day 12, against £208.00 at the planned pace, of £520.00 planned. Runs out around Thu 19 Nov.' })).toBeInTheDocument()
+  expect(groceries).toHaveTextContent('Groceries£181.39 leftLooked on track on Thu 26 Nov')
   expect(screen.queryByText(/a day|for 18 days|At this rate/)).not.toBeInTheDocument()
-  const rows = within(screen.getByRole('list', { name: 'Transactions' })).getAllByRole('listitem')
-  expect(rows[0]).toHaveTextContent('GREEN GROCERThu 26 Nov · Ada ··41001 · on December bill£0.01')
-  expect(rows).toHaveLength(7)
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: 'Spending' }))
-  expect(screen.getByRole('heading', { level: 2, name: 'Tracked pots' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Open Groceries' }))
+  expect(onOpenPot).toHaveBeenCalledWith('groceries', '2026-11')
 })

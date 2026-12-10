@@ -12,9 +12,8 @@ export function documentTitle(navigation: NavigationState, document: Pick<Budget
   const month = formatMonth(navigation.month)
   if (navigation.view === 'flow') {
     const name = month.split(' ')[0]
-    return navigation.flow === 'close' ? `Close ${name} · North` : navigation.flow === 'payday' ? `Payday · ${name} · North` : navigation.flow === 'check' ? 'Check pots · North' : 'Sort · North'
+    return navigation.flow === 'payday' ? `Payday · ${name} · North` : navigation.flow === 'check' ? 'Check pots · North' : 'Sort · North'
   }
-  if (navigation.view === 'plan' && navigation.section === 'try-it') return 'Try it · North'
   if (navigation.view === 'plan') return `Plan · ${month} · North`
   if (navigation.view === 'spending') {
     const closeDate = navigation.statement ? parseStatementKey(navigation.statement)?.closeDate : undefined

@@ -10,7 +10,7 @@ import { emptyCardTracker } from './domain/cardTracker'
  */
 export const preloadScreens = () => Promise.all([
   import('./pages/Home'), import('./pages/PlanScreen'), import('./pages/SpendingScreen'), import('./pages/CheckPots'), import('./pages/PaydayFlow'),
-  import('./pages/Trends'), import('./pages/TryIt'), import('./pages/Spending'), import('./pages/SettingsPage'),
+  import('./pages/Spending'), import('./pages/SettingsPage'),
 ])
 
 export async function completeSetup() {

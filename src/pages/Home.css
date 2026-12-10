@@ -1,28 +1,11 @@
-/* Home (audit 9): the status, Spending and the Plan, Payday and Amex rows; the Coming up sheet. Tokens only (styles.tokens.test.ts). */
+/* Home (audit 9): the status, Spending and the Plan, Payday and Amex rows. Tokens only (styles.tokens.test.ts). */
 .home-page{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:calc(var(--space-4) + var(--space-1))}
 /* Desktop: one centred column (§1.2). */
 .home-page>*{box-sizing:border-box;width:100%;max-width:880px;justify-self:center}
-.home-coming-up{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;font-weight:var(--weight-medium)}
-.home-coming-up svg{width:16px;height:16px}
 /* Rows take their content's height. In the fixed-height desktop frame a taller page scrolls; without this a card
    with overflow hidden (the rows) has no minimum height and is squeezed. */
 .home-page{grid-auto-rows:max-content}
 .home-page>.page-header{margin:0}
-.home-list{margin:0;padding:0;list-style:none;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--card);overflow:hidden}
-.home-list>li+li>.list-row{border-top:1px solid var(--border)}
-/* Coming up: a date column in place of the icon. */
-.home-coming .list-row{grid-template-columns:48px minmax(0,1fr) auto 16px}
-.home-coming .list-row.no-chevron{grid-template-columns:48px minmax(0,1fr) auto}
-.home-coming .list-row-icon{width:auto;height:auto;background:none;color:var(--text);place-items:start}
-.home-date{display:grid;font-size:var(--text-sm);font-weight:var(--weight-medium);line-height:1.2;font-variant-numeric:tabular-nums}
-.home-date>span{color:var(--text-muted);font-weight:var(--weight-regular)}
-.home-sheet{display:grid;gap:var(--space-5)}
 @media(min-width:768px){
   .planner-app-content .home-page.page-frame{overflow-y:auto}
 }
-@media(max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse){
-  /* Coming up on the pine band, under the date. */
-  .page-header-mobile .home-coming-up{min-height:44px;padding:0;color:var(--cream);font-size:var(--text-sm)}
-  .page-header-mobile .page-header-context>span{flex:1}
-}
-

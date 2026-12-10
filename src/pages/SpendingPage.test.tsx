@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument } from '../domain/budgetDocument'
 import { householdState } from '../domain/householdState'
+import { monthPaydayPlans } from '../domain/monthStages'
+import { paydaySteps } from '../domain/transferTicks'
 import { sectionTarget, type PotLine } from '../domain/sectionsModel'
 import { SpendingScreen } from './SpendingScreen'
-import { exceptionTask, potGroups, potLineText } from './spendingPageRows'
+import { exceptionTask, potLineText } from './spendingPageRows'
 
 afterEach(() => { cleanup(); window.localStorage.clear() })
 
@@ -35,18 +37,28 @@ describe('Spending’s page (sections plan §1.4, PR 9)', () => {
   })
 
   it('has one exception line, Home’s own task sentence, and it lands where Home’s task does', () => {
+    // December's payday all ticked on Mon 30 Nov: checking pots is Spending's one exception.
+    const document = seed()
+    const steps = paydaySteps(monthPaydayPlans(document, '2026-12').plans)
+    document.ticks = { ...document.ticks, '2026-12': Object.fromEntries(steps.map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-30T09:00:00.000Z' }])) }
     const onOpenTarget = vi.fn()
-    render(page({ onOpenTarget }))
-    const state = householdState(seed(), TODAY)
+    render(<SpendingScreen document={document} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} onOpenTarget={onOpenTarget} today="2026-11-30"/>)
+    const state = householdState(document, '2026-11-30')
     const task = exceptionTask(state)!
-    expect(task.kind).toBe('close')
+    expect(task.kind).toBe('check-pots')
     const line = screen.getByRole('button', { name: `${task.title} · ${task.meta}` })
-    expect(line).toHaveTextContent('Close October · Groceries £88.58 over to cover')
     fireEvent.click(line)
     expect(onOpenTarget).toHaveBeenCalledWith(sectionTarget(task, state.month))
     // Only one, even when Home has more than one of Spending's tasks.
+    expect(state.tasks.filter(row => row.kind === 'check-pots').length).toBeGreaterThan(1)
     expect(window.document.querySelectorAll('.spending-page-exception')).toHaveLength(1)
   })
+
+  it('has no exception line when Home has none of Spending’s tasks: an ended month asks for nothing', () => {
+    render(page())
+    expect(window.document.querySelector('.spending-page-exception')).toBeNull()
+  })
+
 
   it('includes each person’s spending pot with the tracked figures', () => {
     render(page())
@@ -72,10 +84,5 @@ describe('a pot’s line (§1.4)', () => {
     expect(potLineText(line('tracked', { left: 6000 }, 'not-started'), '2026-12')).toBe('£60.00 left · nothing spent yet')
     expect(potLineText(line('tracked', { left: -2410 }, 'over'), '2026-12')).toBe('£24.10 over')
   })
-  it('groups funded pots yours, joint, then the other person’s; a shared desk keeps the adults’ order', () => {
-    const adults = [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }]
-    const lines = [{ ...line('tracked', {}), potId: 'a', owner: 'ada' }, { ...line('tracked', {}), potId: 'b', owner: 'ben' }]
-    expect(potGroups(lines, 'ben', adults).map(group => group.title)).toEqual(['Your pots', 'Ada’s pots'])
-    expect(potGroups(lines, 'both', adults).map(group => group.title)).toEqual(['Ada’s pots', 'Ben’s pots'])
-  })
+
 })

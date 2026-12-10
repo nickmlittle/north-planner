@@ -7,8 +7,7 @@ import { monthSpending } from './cardSpending'
 import { settleWithoutFinal, statementSummary } from './cardStatements'
 import { cardTracker, emptyCardTracker, WAITING_NOTE_MAX, type CardTransaction, type WaitingMark } from './cardTracker'
 import { linkRefund } from './expectingBack'
-import { startGoThrough, startMonthGoThrough } from './goThrough'
-import { householdState } from './householdState'
+import { startGoThrough } from './goThrough'
 import { closeMonth, closeMonthPlan } from './monthStages'
 import type { BudgetDestination } from './monthlyBudget'
 import { recordMove, toMove } from './setAside'
@@ -170,7 +169,6 @@ describe('To sort and Waiting', () => {
     const [group] = transactionsWaiting(document)
     expect(group!.totalPence).toBe(4999 - 1604)
     expect(statementWaitingGroups(document, NOV)[0]!.totalPence).toBe(4999 - 1604)
-    expect(startMonthGoThrough(document, '2026-11').totalPence).toBe(4999 - 1604)
     expect(startGoThrough(group!).totalPence).toBe(4999 - 1604)
     // The row itself still holds the whole purchase: placing it keeps the refund's own move.
     expect(row(document, 'zara').amountPence).toBe(4999)
@@ -233,12 +231,6 @@ describe('Close and settle up (W10, W11, WP3)', () => {
     const changed = closeMonthPlan(sorted, '2026-11', '2026-12-05')!.changedSinceClosed
     expect(changed.map(row => [row.key, row.nowPence - row.closedPence])).toEqual([['pot:groceries', pizza.amountPence]])
     expect(closeMonthPlan(closeMonth(sorted, '2026-11', '2026-12-05', later), '2026-11', '2026-12-05')!.changedSinceClosed).toEqual([])
-  })
-
-  it('Home’s Close November says what’s still waiting will count once sorted (audit 8, D4)', () => {
-    const close = (document: BudgetDocument) => householdState(document, '2026-12-04').tasks.find(task => task.kind === 'close' && task.key === 'close:2026-11')
-    expect(close(allSorted())?.meta).not.toMatch(/waiting/)
-    expect(close(markWaiting(restoreSort(allSorted(), 'pizza', undefined), 'pizza', discuss, '', now))?.meta).toMatch(/1 waiting will count once sorted/)
   })
 
   it('a bill paid from the Amex pot is ready to settle with rows waiting: the buffer covers them (W11)', () => {

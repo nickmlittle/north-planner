@@ -11,7 +11,7 @@ export type StepTick = {
   at: string
   /** Who ticked it (sections plan §2.3): the device's person, the person chosen at a shared desk, or the person whose step it is. */
   by?: string
-  /** Ticked from Home's "Did these go?" (C10): the step went, but nobody ticked it at the time. */
+  /** Stored: the step went, but nobody ticked it at the time. Kept and shown as "Confirmed later". */
   confirmedLater?: true
 }
 /** Month (YYYY-MM) → step key → tick. */
@@ -54,21 +54,6 @@ export function setStepTick(document: BudgetDocument, month: string, key: string
 export function restoreStepTick(document: BudgetDocument, month: string, key: string, tick: StepTick | undefined): BudgetDocument {
   const next = setStepTick(document, month, key, tick ? tick.amountPence : null, tick ? new Date(tick.at) : undefined, tick?.by)
   return tick?.confirmedLater ? { ...next, ticks: { ...next.ticks, [month]: { ...next.ticks![month], [key]: { ...next.ticks![month]![key]!, confirmedLater: true } } } } : next
-}
-
-/**
- * "Did these go?" answered (C10): every step ticked at its amount, marked *confirmed later*, by whoever answered. Steps
- * already ticked keep their tick.
- */
-export function confirmStepsLater(document: BudgetDocument, month: string, steps: ReadonlyArray<{ key: string; amountPence: number }>, by: string | undefined, now = new Date()): BudgetDocument {
-  const monthTicks = { ...document.ticks?.[month] }
-  for (const step of steps) if (!monthTicks[step.key] || monthTicks[step.key]!.amountPence !== step.amountPence) monthTicks[step.key] = { amountPence: step.amountPence, at: now.toISOString(), ...by ? { by } : {}, confirmedLater: true }
-  return { ...document, ticks: { ...document.ticks, [month]: monthTicks } }
-}
-
-/** Undo "Did these go?": each step's tick put back as it was. */
-export function restoreStepTicks(document: BudgetDocument, month: string, before: Readonly<Record<string, StepTick>> | undefined, keys: readonly string[]): BudgetDocument {
-  return keys.reduce((current, key) => restoreStepTick(current, month, key, before?.[key]), document)
 }
 
 /** `from`: the account a send leaves, when the pay's landing account is known. */

@@ -27,9 +27,6 @@
 .payday-see-items svg{width:14px;height:14px;flex:none}
 /* The other person, one line (K8). */
 .payday-other{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-1) var(--space-3);margin:0;padding:var(--space-2) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--text-muted);font-variant-numeric:tabular-nums}
-/* Did these go? (C10): the question and its answer on one card line. */
-.payday-behind{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding-block:var(--space-2);color:var(--text)}
-.payday-behind button{min-height:44px}
 /* Who's sending? at a desk with no device person (K8). */
 .payday-who-choices{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:0 var(--space-4)}
 .payday-who-choices button{min-width:96px;min-height:44px}

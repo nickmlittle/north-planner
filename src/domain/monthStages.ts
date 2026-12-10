@@ -1,12 +1,10 @@
 import type { BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
-import { monthSpending, potSettings, spentByDestination, monthTransactions, type MonthSpending } from './cardSpending'
+import { monthSpending, spentByDestination, monthTransactions, type MonthSpending } from './cardSpending'
 import { statementSummary } from './cardStatements'
-import { toMove } from './setAside'
 import { heldOut } from './expectingBack'
-import { setAsideCheck } from './setAsideCheck'
 import { potBalance } from './potBalances'
-import { addDays, bufferOf, cardTracker, closeDateFor, daysBetween, destinationKey, isWaiting, lastDayOf, localDate, monthOf, shiftMonth, statementKey, type CardTracker, type CoverSource, type MonthCover, type MonthRecord } from './cardTracker'
+import { bufferOf, cardTracker, destinationKey, isWaiting, lastDayOf, monthOf, type CardTracker, type CoverSource, type MonthCover, type MonthRecord } from './cardTracker'
 import { moneyArrives } from './workingDays'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { orderTransferAccounts, paydayPlans } from './personTransfers'
@@ -74,7 +72,7 @@ export function monthStage(document: Pick<BudgetDocument, 'budget' | 'card' | 'h
 
 export type CoverOption = { source: CoverSource; leftPence?: number }
 export type Overspend = { potId: string; overPence: number; cover: MonthCover; options: CoverOption[]; stepKey: string }
-export type Leftover = { potId: string; leftPence: number; plannedPence: number; builtUpPence: number; flag?: { limitPence: number; movePence: number } }
+export type Leftover = { potId: string; leftPence: number; plannedPence: number; builtUpPence: number }
 /**
  * Close is available from the 1st (sections plan C7): there's no late-posting wait. Rows to sort hold it up; rows waiting
  * don't (audit 8, D4, reverses W10). A row that posts or is sorted after Close counts then, as Changed since closed.
@@ -108,7 +106,10 @@ export function builtUp(tracker: Pick<CardTracker, 'months' | 'pots'>, potId: st
   return left - (tracker.pots[potId]?.movedOut ?? []).reduce((sum, row) => sum + row.pence, 0)
 }
 
-/** Everything the Close <Month> screen needs: readiness, overspends with their covers, leftovers and the build-up flag. */
+/**
+ * A month's close: readiness, overspends with their covers, and leftovers. Close has no screen: month end is automatic.
+ * This reads and writes the stored Close records that still count (`closeMonth`).
+ */
 export function closeMonthPlan(document: Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>, month: string, today: string): ClosePlan | null {
   const tracker = cardTracker(document)
   const card = tracker.cards[0]
@@ -136,12 +137,7 @@ export function closeMonthPlan(document: Pick<BudgetDocument, 'budget' | 'card' 
   })
   const leftovers: Leftover[] = monthly.filter(row => row.leftPence > 0).map(row => {
     const left = Math.max(0, leftAfterCovers(figures, covers, potId(row)))
-    const settings = potSettings(document, potId(row))
-    const total = builtUp(tracker, potId(row), month) + left
-    const limitPence = Math.round(settings.buildUpLimit * row.plannedPence)
-    const kept = tracker.pots[potId(row)]?.keptBuildUpPence
-    const flagged = total > limitPence && (kept === undefined || total > kept)
-    return { potId: potId(row), leftPence: left, plannedPence: row.plannedPence, builtUpPence: total, ...flagged ? { flag: { limitPence, movePence: total - row.plannedPence } } : {} }
+    return { potId: potId(row), leftPence: left, plannedPence: row.plannedPence, builtUpPence: builtUp(tracker, potId(row), month) + left }
   }).filter(row => row.leftPence > 0)
   const carryOver = figures.rows.filter(row => row.carriesOver && row.destination.kind === 'pot').map(row => { const free = potBalance(document, potId(row), today); return { potId: potId(row), ...free.freePence !== undefined ? { freePence: free.freePence, checkedAt: free.checked!.at } : {} } })
   const spentNow = spentByDestination(monthTransactions(tracker, month), heldOut(tracker, today))
@@ -211,28 +207,6 @@ export function closeMonth<T extends Pick<BudgetDocument, 'budget' | 'card' | 'h
   })
 }
 
-/** "Move £X…": built-up money moved elsewhere in the bank (D8). */
-export function moveBuiltUp<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, pence: number, now: Date): T {
-  const tracker = cardTracker(document)
-  const tracking = tracker.pots[potId] ?? {}
-  return { ...document, card: { ...tracker, pots: { ...tracker.pots, [potId]: { ...tracking, movedOut: [...(tracking.movedOut ?? []), { pence, at: now.toISOString() }] } } } }
-}
-
-/** "Keep it": hide the flag until the build-up grows past today's amount. */
-export function keepBuiltUp<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, builtUpPence: number): T {
-  const tracker = cardTracker(document)
-  return { ...document, card: { ...tracker, pots: { ...tracker.pots, [potId]: { ...tracker.pots[potId], keptBuildUpPence: builtUpPence } } } }
-}
-
-// ——— Home: one card per month that isn't finished (§7.1) ———
-
-export type HomeTask = { key: string; done: boolean; kind: 'sorted' | 'close' | 'settle' | 'bring-in' | 'final-export' | 'transfers' | 'closes-soon' | 'move' | 'gap'; statementKey?: string; amountPence?: number; count?: number; cardId?: string; dueDate?: string; month: string }
-export type HomeMonth =
-  | { role: 'current'; month: string; status: MonthStatus; figures: MonthSpending; tasks: HomeTask[]; lastImportAt?: string }
-  | { role: 'previous'; month: string; status: MonthStatus; tasks: HomeTask[]; overspends: number; leftovers: number }
-  | { role: 'next'; month: string; status: MonthStatus; arrives: string[]; early: boolean; tasks: HomeTask[] }
-  | { role: 'settled'; month: string; settledAt?: string }
-
 /** When a month's money arrives: each employment source's payday, in the month before (D1). */
 export function moneyArrivesDates(document: Pick<BudgetDocument, 'budget' | 'household'>, month: string): string[] {
   const adults = new Set(document.household.adults.map(person => person.id))
@@ -240,68 +214,5 @@ export function moneyArrivesDates(document: Pick<BudgetDocument, 'budget' | 'hou
   return [...new Set(dates)].sort()
 }
 
-/** Months with card activity or a record, before `current`. */
-const pastMonths = (tracker: Pick<CardTracker, 'transactions' | 'months'>, current: string) => [...new Set([...tracker.transactions.filter(row => row.kind !== 'payment').map(row => monthOf(row.date)), ...Object.keys(tracker.months)])].filter(month => month < current).sort()
-
-/**
- * Home's month cards, oldest first: every past month that isn't settled (closing or to settle), the last settled
- * month as a one-liner until the month after it settles, the current month, and next month.
- */
-export function homeMonths(document: Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>, today: string): HomeMonth[] {
-  const tracker = cardTracker(document)
-  if (!tracker.cards.length) return []
-  const current = monthOf(today), next = shiftMonth(current, 1)
-  const cards: HomeMonth[] = []
-  const past = pastMonths(tracker, current).map(month => monthStage(document, month, today))
-  const settledMonths = past.filter(row => row.stage === 'settled')
-  const lastSettled = settledMonths.at(-1)
-  if (lastSettled) {
-    const after = past.find(row => row.month === shiftMonth(lastSettled.month, 1))
-    if (!after || after.stage !== 'settled') {
-      const times = lastSettled.statements.map(key => tracker.statements[key]?.settledAt).filter((at): at is string => !!at).sort()
-      cards.push({ role: 'settled', month: lastSettled.month, ...times.at(-1) ?? lastSettled.closedAt ? { settledAt: times.at(-1) ?? lastSettled.closedAt } : {} })
-    }
-  }
-  for (const status of past.filter(row => row.stage !== 'settled')) {
-    const plan = closeMonthPlan(document, status.month, today)!
-    const tasks: HomeTask[] = [
-      { key: `sorted:${status.month}`, kind: 'sorted', month: status.month, done: plan.readiness.toSort === 0 && plan.readiness.waiting === 0 },
-      { key: `close:${status.month}`, kind: 'close', month: status.month, done: !!status.closedAt },
-      ...status.statements.map(key => { const summary = statementSummary(document, key, today)!; return { key: `settle:${key}`, kind: 'settle' as const, month: status.month, statementKey: key, amountPence: summary.totalPence, dueDate: summary.dueDate, done: summary.settled } }),
-    ]
-    cards.push({ role: 'previous', month: status.month, status, tasks, overspends: plan.overspends.length, leftovers: plan.leftovers.length })
-  }
-  const status = monthStage(document, current, today)
-  const figures = monthSpending(document, current, today)
-  const lastImportAt = [...tracker.imports].reverse()[0]?.at
-  const tasks: HomeTask[] = []
-  if (!lastImportAt || daysBetween(localDate(new Date(lastImportAt)), today) >= BRING_IN_AFTER_DAYS) tasks.push({ key: 'bring-in', kind: 'bring-in', month: current, done: false })
-  for (const card of tracker.cards) {
-    // Money sorted since the last move, for the set-aside pot (the Amex pot). Rows the buffer covered at Pay pay it back instead (W11).
-    const rows = toMove(document, card.id, undefined, today).filter(row => !row.front)
-    if (rows.length) tasks.push({ key: `move:${card.id}`, kind: 'move', month: current, done: false, cardId: card.id, count: rows.length, amountPence: rows.reduce((sum, row) => sum + row.pence, 0) })
-    // Checking the Amex pot: extra to move out, or short (amountPence is the gap: + extra, − short).
-    const gap = setAsideCheck(document, card.id, today)?.gapPence
-    if (gap) tasks.push({ key: `gap:${card.id}`, kind: 'gap', month: current, done: false, cardId: card.id, amountPence: gap })
-    const close = closeDateFor(today, card.closeDay)
-    if (addDays(today, 1) === close) tasks.push({ key: `closes:${card.id}`, kind: 'closes-soon', month: current, done: false, statementKey: statementKey(card.id, close) })
-  }
-  // After a statement closes, ask once for its final export (§7.1).
-  for (const key of Object.keys(tracker.statements).concat(tracker.transactions.map(row => row.statementKey))) {
-    if (tasks.some(task => task.statementKey === key && task.kind === 'final-export')) continue
-    const summary = statementSummary(document, key, today)
-    if (summary && !summary.open && !summary.complete && !summary.settled) tasks.push({ key: `final:${key}`, kind: 'final-export', month: current, statementKey: key, done: false })
-  }
-  cards.push({ role: 'current', month: current, status, figures, tasks, ...lastImportAt ? { lastImportAt } : {} })
-  const nextStatus = monthStage(document, next, today)
-  const arrives = moneyArrivesDates(document, next)
-  const ticks = Object.values(document.ticks?.[next] ?? {})
-  const early = !!arrives[0] && ticks.some(tick => tick.at.slice(0, 10) < addDays(arrives[0]!, -EARLY_PAY_DAYS))
-  cards.push({ role: 'next', month: next, status: nextStatus, arrives, early, tasks: nextStatus.funding.done > 0 ? [{ key: `transfers:${next}`, kind: 'transfers', month: next, done: nextStatus.funding.done === nextStatus.funding.total }] : [] })
-  return cards
-}
-
 /** Home asks for a bring-in once the last one is this many days old. */
 export const BRING_IN_AFTER_DAYS = 3
-/** A payday step ticked this many days before the earliest payday is early pay ("January's money has arrived early"). */
-const EARLY_PAY_DAYS = 3

@@ -157,12 +157,6 @@ export function countedTotals(transaction: CardTransaction, held?: Held): Destin
 export const heldPence = (held: Held, transactions: readonly Pick<CardTransaction, 'id'>[]) =>
   transactions.reduce((sum, row) => sum + [...held.get(row.id)?.values() ?? []].reduce((total, part) => total + part.pence, 0), 0)
 
-/** What's held in a pot today (purchases only): "Held £79.00 · expecting back". */
-export function heldInPot(tracker: Tracked, potId: string, today: string = localDate()): number {
-  const key = `pot:${potId}`
-  return heldPurchases(tracker, today).filter(row => row.open && row.outPence > 0).reduce((sum, row) => sum + (row.byDestination.find(part => destinationKey(part.destination) === key)?.outPence ?? 0), 0)
-}
-
 /** The tracker without one refund: what a purchase had out before that refund was linked (for relinking it). */
 const without = (tracker: Tracked, refundId: string): Tracked => ({ ...tracker, transactions: tracker.transactions.filter(row => row.id !== refundId) })
 

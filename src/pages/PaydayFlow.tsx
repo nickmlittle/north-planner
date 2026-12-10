@@ -8,7 +8,7 @@ import { paydayArrivals, paydayWent } from '../domain/paydayCard'
 import { copyPenceOf, fundedSummary, lastTickAt, monthFundedState, nextStepOf, paydayChanges, paySitting, stepGroups, stepOpen, type PaydayChanges, type StepGroup as Group } from '../domain/paydayFlow'
 import { paydayMonth, paydayMonths, planState, type PaydayStepLine } from '../domain/sectionsModel'
 import { HOUSEHOLD } from '../domain/personTransfers'
-import { confirmStepsLater, restoreStepTick, restoreStepTicks, setStepTick } from '../domain/transferTicks'
+import { restoreStepTick, setStepTick } from '../domain/transferTicks'
 import type { NeedsReviewReason } from '../domain/personTransfers'
 import { EmptyState, PageHeader, useMobilePresentation, useStepCopy } from '../components/ui'
 import { StepGroup, StepRow } from '../components/ui/StepRow'
@@ -85,7 +85,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const viewer = desk ? sender : [routePerson, deviceId].find(id => id && ids.includes(id)) ?? ids[0]
   const mine = state.people.find(row => row.person === viewer)
   const you = !!viewer && viewer === deviceId
-  // One live month (C10): steps behind us are asked about ("Did these go?"), never offered as the next send.
+  // One live month (C10): steps behind us stay unticked, never offered as the next send.
   const behind = paydayMonths(document, today).older.filter(row => row.month === month && (row.person === viewer || row.person === HOUSEHOLD))
   const behindIds = new Set(behind.flatMap(row => row.steps.map(step => step.id)))
   const { copy, status: copied } = useStepCopy()
@@ -148,17 +148,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
 
   // ——— At most one exception line (C11) ———
   const plan = planState(document, month, today)
-  const behindCount = behind.reduce((total, row) => total + row.steps.length, 0)
-  /** "Did these go?" on the page itself: the same answer as Home's, for every step behind us here. */
-  const confirmBehind = () => {
-    const steps = behind.flatMap(row => row.steps.map(step => ({ key: step.id, amountPence: step.amount })))
-    const before = ticks
-    setDocument(current => confirmStepsLater(current, month, steps, deviceId ?? viewer ?? undefined))
-    showToast(`${plural(steps.length, `${monthName(month)} step`)} confirmed`, { label: 'Undo', onClick: () => setDocument(current => restoreStepTicks(current, month, before, steps.map(step => step.key))) })
-  }
-  const exception = behindCount > 0 ? <p className="payday-exception payday-behind"><span>Did these go? · {plural(behindCount, `${monthName(month)} step`)} {behindCount === 1 ? 'isn’t' : 'aren’t'} ticked</span>
-    <button type="button" className="secondary-button" onClick={confirmBehind}>{behindCount === 1 ? 'It went' : behindCount === 2 ? 'Both went' : 'All went'}</button></p>
-    : plan.over > 0 && onOpenTarget ? <p className="payday-exception"><button type="button" className="text-button" onClick={() => onOpenTarget({ view: 'plan', month })}>{monthName(month)}’s plan is {pounds(plan.over)} more than your pay · Plan<ChevronRight aria-hidden="true"/></button></p> : null
+  const exception = plan.over > 0 && onOpenTarget ? <p className="payday-exception"><button type="button" className="text-button" onClick={() => onOpenTarget({ view: 'plan', month })}>{monthName(month)}’s plan is {pounds(plan.over)} more than your pay · Plan<ChevronRight aria-hidden="true"/></button></p> : null
 
   const hasSteps = transferAccounts.length > 0
   const funded = monthFundedState(state)

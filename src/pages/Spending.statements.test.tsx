@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import type { BudgetDocument } from '../domain/budgetDocument'
 import { checkPotBalance } from '../domain/potBalances'
-import { Harness, MonthHarness, closingHousehold, household, monthHousehold, sortingHousehold, statementHousehold, tx } from './Spending.testkit'
+import { Harness, MonthHarness, household, monthHousehold, sortingHousehold, statementHousehold, tx } from './Spending.testkit'
 
 afterEach(cleanup)
 
@@ -15,7 +15,7 @@ it('shows what’s left in each pot when sorting', () => {
   expect(options.map(option => option.textContent)).toContain('Treats · AdaSuggested · Ada’s card£12.50 over')
 })
 
-it('shows what’s spare in a carry-over pot, how it’s worked out, and checks it against the bank', () => {
+it('shows what’s spare in a carry-over pot once it’s checked against the bank', () => {
   const document = monthHousehold()
   document.budget.pots.push({ id: 'bills', name: 'Bills', accountId: 'joint' })
   document.budget.snapshots['2026-11']!.items.push({ id: 'ins', name: 'Car insurance', categoryId: 'c', entryAmountPence: 61200, amountPence: 5100, frequency: 'annually', destination: { kind: 'pot', potId: 'bills' }, funding: 'equal' })
@@ -26,20 +26,9 @@ it('shows what’s spare in a carry-over pot, how it’s worked out, and checks 
   )
   render(<MonthHarness initial={document}/>)
   expect(within(screen.getByRole('list', { name: 'Bills and savings' })).getByRole('button', { name: /^Bills: .*not checked yet$/i })).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /^Bills:/ }))
-  expect(within(screen.getByRole('region', { name: 'Bills: the answer' })).getByText(/not checked yet$/i)).toBeInTheDocument()
-  const sums = () => [...window.document.body.querySelectorAll('.carry-over-sums > div')].map(row => row.textContent)
-  expect(sums()).toEqual(['Not checked yet—', 'Waiting to settle · October bill−£86.00', 'Waiting to settle · November bill−£19.99'])
-  // The yearly item it saves for has no renewal date yet.
-  expect(screen.getByRole('list', { name: 'Yearly bills set aside here' })).toHaveTextContent('Car insuranceNo renewal date£51.00 a month£612.00 a year')
-  // Check › is Check pots, scoped to the pot (PR 11). Once Monzo's £1,240.00 is checked, spare follows.
+  // Once Monzo's £1,240.00 is checked, spare follows: £1,240.00 less the two bills waiting to settle.
   cleanup()
   render(<MonthHarness initial={checkPotBalance(document, 'bills', 124000, new Date('2026-11-12T09:00:00Z'))}/>)
-  fireEvent.click(screen.getByRole('button', { name: /^Bills:/ }))
-  expect(sums()[0]).toMatch(/^In Monzo · checked .+£1,240.00$/)
-  expect(sums()).toContain('Spare£1,134.01')
-  expect(within(screen.getByRole('region', { name: 'Bills: the answer' })).getByText(/^£1,134\.01 spare/)).toBeInTheDocument()
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('button', { name: 'Spending' }))
   expect(screen.getByRole('button', { name: /^Bills: £1,134\.01 spare/ })).toBeInTheDocument()
 })
 
@@ -121,87 +110,6 @@ it('offers to tick Pay when Amex shows a matching payment', () => {
   fireEvent.click(screen.getByRole('button', { name: /^October bill/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Tick Pay Amex' }))
   expect(saved!.card!.statements['amex:2026-10-24']!.ticks!['settle:pay']).toMatchObject({ amountPence: 4000 })
-})
-
-it('Close <Month> is one page in four parts: covers with their sources, money left stays, what waits, then Close (C7)', () => {
-  let saved: BudgetDocument | undefined
-  const document = closingHousehold()
-  document.card!.transactions.push(tx('o4', '2026-10-20', 'JOHN LEWIS', 3800, { statementKey: 'amex:2026-10-24', waiting: { on: { kind: 'discuss' }, at: '2026-10-28T09:00:00Z' } }))
-  window.localStorage.setItem('north.transferPerson', 'ada')
-  render(<MonthHarness initial={document} today="2026-11-01" onChange={next => { saved = next }}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'October (previous month)' }))
-  // Spending › October, not closed: its one exception line opens the Close flow. No covers or tables on the record.
-  expect(screen.queryByRole('heading', { name: /Cover/ })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /^Close October/ }))
-  expect(screen.getByRole('heading', { level: 1, name: 'Close October' })).toBeInTheDocument()
-  // From the 1st: no late-posting gate, no "All October transactions are in", no tables and no payday.
-  expect(screen.queryByText(/transactions are in|take a few days to post|You can close now/)).not.toBeInTheDocument()
-  expect(window.document.querySelector('table')).toBeNull()
-  expect(screen.queryByRole('heading', { name: /Payday|Carry-over/ })).not.toBeInTheDocument()
-  const headings = screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)
-  expect(headings).toEqual(['Cover what went over1', 'Money left stays in its pot'])
-  // 1. Cover what went over: the sources are as before, "moves no money" included.
-  const coverFrom = screen.getByLabelText('Cover Eating out from')
-  expect(coverFrom).toHaveDisplayValue('Joint')
-  expect([...(coverFrom as HTMLSelectElement).options].map(option => option.text)).toEqual(['Joint', 'Treats · Ada · £200.00 left', 'Car · Joint · £45.00 left', 'Groceries · Joint · £8.20 left', 'November’s Eating out (moves no money)'])
-  expect(coverFrom.closest('.step-row')).toHaveTextContent('Eating out · £35.00 over · cover from')
-  expect(screen.getByRole('button', { name: 'Copy £35.00' })).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Move from Joint into Eating out done' }))
-  expect(saved!.card!.months['2026-10']!.coverTicks!['cover:eating']).toMatchObject({ amountPence: 3500 })
-  // 2. Money left stays in its pot, one sentence each, with Change; the build-up flag stays.
-  expect([...screen.getByRole('list', { name: 'Money left' }).querySelectorAll(':scope > li > span')].map(row => row.textContent)).toEqual(['Car £45.00 stays in Car', 'Groceries £8.20 stays in Groceries', 'Treats £200.00 stays in Treats'])
-  expect(screen.getByText(/Car has built up £180\.00, more than £160\.00/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Change: move money out of Car' }))
-  fireEvent.change(within(screen.getByRole('dialog')).getByLabelText('Amount moved'), { target: { value: '100.00' } })
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record the move' }))
-  expect(saved!.card!.pots.car!.movedOut).toEqual([{ pence: 10000, at: expect.any(String) }])
-  // 3. Still waiting, for information only.
-  expect(screen.getByText('1 waiting · £38.00 · counts in October once it’s sorted')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Go through them' })).not.toBeInTheDocument()
-  fireEvent.change(coverFrom, { target: { value: 'next-month' } })
-  expect(screen.getByText(/Leaves Eating out £35\.00 short in November\./)).toBeInTheDocument()
-  // 4. Close October: who closed it is recorded, and the page becomes its record.
-  fireEvent.click(screen.getByRole('button', { name: 'Close October' }))
-  expect(saved!.card!.months['2026-10']).toMatchObject({ closedAt: expect.any(String), closedBy: 'ada', covers: [{ potId: 'eating', amountPence: 3500, source: { kind: 'next-month' } }], leftovers: { car: 4500, groceries: 820, treats: 20000 } })
-  expect(screen.queryByRole('button', { name: 'Close October' })).not.toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'How October went' })).toHaveTextContent('Eating out £35.00 over, covered from November’s Eating out. Car £45.00 left, stayed in Car. Groceries £8.20 left, stayed in Groceries. Treats £200.00 left, stayed in Treats.')
-  expect(screen.getByRole('region', { name: 'How October went' })).toHaveTextContent(/Closed \w{3} \d+ \w{3} by Ada\.$/)
-  expect(decodeBudgetDocument(JSON.parse(JSON.stringify(saved)))).toEqual(saved)
-  window.localStorage.removeItem('north.transferPerson')
-})
-
-it('Close waits only for rows to sort, and opens from the 1st', () => {
-  const document = closingHousehold()
-  document.card!.transactions.push(tx('o9', '2026-10-30', 'SHOP', 1200, { statementKey: 'amex:2026-10-24' }))
-  render(<MonthHarness initial={document} today="2026-11-01" onChange={() => {}}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'October (previous month)' }))
-  fireEvent.click(screen.getByRole('button', { name: /^Close October/ }))
-  expect(screen.getByRole('button', { name: 'Close October' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: '1 transaction to sort first' })).toBeInTheDocument()
-})
-
-it('Spending › <Month>: a late row shows Changed since closed, and Close again settles it', () => {
-  let document = closingHousehold()
-  document.card!.months['2026-10'] = { closedAt: '2026-11-04T09:00:00Z', closedBy: 'ben', closedSpent: { 'pot:groceries': 49360, 'pot:eating': 18500, 'pot:car': 3500 }, leftovers: { groceries: 2640, car: 4500 }, covers: [] }
-  let saved: BudgetDocument | undefined
-  render(<MonthHarness initial={document} today="2026-11-06" onChange={next => { saved = next }}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'October (previous month)' }))
-  expect(screen.getByRole('heading', { level: 1, name: 'Spending · October' })).toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'How October went' })).toHaveTextContent(/Closed Wed 4 Nov by Ben\.$/)
-  // How each pot ended, from October's own figures.
-  expect(screen.getByRole('button', { name: 'Groceries: £511.80 of £520.00 · £8.20 left' })).toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'What happened' })).toHaveTextContent('October bill')
-  expect(screen.getByRole('region', { name: 'October’s transactions' })).toHaveTextContent('GREEN GROCER')
-  // No live Amex figures and no checks on an earlier month.
-  expect(screen.queryByRole('region', { name: 'Amex' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Changed since closed · +£18.20 in Groceries · Close again' }))
-  expect(screen.getByText('Changed since closed · +£18.20 in Groceries')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Close again' }))
-  expect(saved!.card!.months['2026-10']!.closedSpent!['pot:groceries']).toBe(51180)
-  document = saved!
-  expect(document.card!.months['2026-10']!.leftovers).toEqual({ groceries: 820, car: 4500, treats: 20000 })
-  expect(screen.queryByText(/Changed since closed/)).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Close again' })).not.toBeInTheDocument()
 })
 
 describe('on desktop', () => {
@@ -299,15 +207,6 @@ describe('the Amex pot', () => {
     expect(screen.getByRole('heading', { name: 'Placed for you · 1' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'To move' })).toHaveTextContent('£102.80 is sorted')
     expect(screen.queryByText(/comes after Sort/)).not.toBeInTheDocument()
-  })
-
-  it('a pot page names the Amex’s share still in it: the move is deferred (C4)', () => {
-    const document = withPot()
-    document.card!.pots = { groceries: { checkedBalance: { pence: 50000, at: '2026-11-01T00:00:00.000Z' } } }
-    render(<MonthHarness initial={document}/>)
-    fireEvent.click(screen.getByRole('button', { name: /^Groceries/ }))
-    expect(window.document.querySelector('.pot-money')!.textContent).toBe('£500.00 in Monzo · £54.59 of it the Amex’s, to move')
-    // £44.60 of November's GREEN GROCER, and £9.99 of October's, from before the Amex pot, still to settle.
   })
 
   it('tags moved transactions in All transactions, and a re-sort as changed since moved', () => {

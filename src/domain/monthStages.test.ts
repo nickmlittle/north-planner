@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import { setSettleTick, settleSteps, allSettleSteps, settleWithoutFinal } from './cardStatements'
-import { builtUp, closeMonth, closeMonthPlan, coverStepStatus, keepBuiltUp, monthStage, moveBuiltUp, paydayProgress, setCover, setCoverTick } from './monthStages'
+import { builtUp, closeMonth, closeMonthPlan, coverStepStatus, monthStage, paydayProgress, setCover, setCoverTick } from './monthStages'
 import { buildTransferInstructions } from './transferInstructions'
 import { budgetTransfers } from './budgetTransfers'
 import { orderTransferAccounts, paydayPlans } from './personTransfers'
@@ -156,21 +156,6 @@ describe('closing a month', () => {
     expect(closeMonthPlan(document, '2026-11', '2026-11-12')!.figures.rows.find(row => row.key === 'pot:eating')).toMatchObject({ takenPence: 3500, leftPence: 11500 })
   })
 
-  it('flags a pot that has built up more than its limit, until it’s moved or kept', () => {
-    let document = household()
-    document.card!.months = { '2026-07': { closedAt: 'x', leftovers: { car: 4500 } }, '2026-08': { closedAt: 'x', leftovers: { car: 4500 } }, '2026-09': { closedAt: 'x', leftovers: { car: 4500 } } }
-    expect(builtUp(document.card!, 'car')).toBe(13500)
-    const flagged = closeMonthPlan(document, '2026-10', '2026-11-04')!.leftovers.find(row => row.potId === 'car')!
-    expect(flagged).toEqual({ potId: 'car', leftPence: 4500, plannedPence: 8000, builtUpPence: 18000, flag: { limitPence: 16000, movePence: 10000 } })
-    expect(closeMonthPlan(keepBuiltUp(document, 'car', 18000), '2026-10', '2026-11-04')!.leftovers.find(row => row.potId === 'car')!.flag).toBeUndefined()
-    document = moveBuiltUp(document, 'car', 10000, now)
-    expect(builtUp(document.card!, 'car')).toBe(3500)
-    expect(closeMonthPlan(document, '2026-10', '2026-11-04')!.leftovers.find(row => row.potId === 'car')!).toMatchObject({ builtUpPence: 8000 })
-    expect(closeMonthPlan(document, '2026-10', '2026-11-04')!.leftovers.find(row => row.potId === 'car')!.flag).toBeUndefined()
-    document.card!.pots.car = { ...document.card!.pots.car, buildUpLimit: 0.5 }
-    expect(closeMonthPlan(document, '2026-10', '2026-11-04')!.leftovers.find(row => row.potId === 'car')!.flag).toEqual({ limitPence: 4000, movePence: 0 })
-  })
-
   it('lists carry-over pots with what’s free', () => {
     const plan = closeMonthPlan(household(), '2026-10', '2026-11-04')!
     expect(plan.carryOver).toEqual([{ potId: 'bills' }])
@@ -178,70 +163,5 @@ describe('closing a month', () => {
     document.card!.transactions.push(tx('2026-10-02', pot('bills'), 1999))
     document.card!.pots.bills = { carriesOver: true, checkedBalance: { pence: 100000, at: '2026-11-01T00:00:00Z' } }
     expect(closeMonthPlan(document, '2026-10', '2026-11-04')!.carryOver).toEqual([{ potId: 'bills', freePence: 100000 - 1999 - 4000, checkedAt: '2026-11-01T00:00:00Z' }])
-  })
-})
-
-describe('Home month cards', () => {
-  async function load() { return import('./monthStages') }
-
-  it('shows the closing month’s checklist, the current month and next month with when its money arrives', async () => {
-    const { homeMonths } = await load()
-    const document = household()
-    document.budget.incomeSources[0]!.payday = { day: 28, ifNotWorkingDay: 'previous' }
-    document.budget.incomeSources[1]!.payday = { day: 28, ifNotWorkingDay: 'next' }
-    const cards = homeMonths(document, '2026-11-12')
-    expect(cards.map(card => `${card.role}:${card.month}`)).toEqual(['previous:2026-10', 'current:2026-11', 'next:2026-12'])
-    const previous = cards[0] as Extract<typeof cards[number], { role: 'previous' }>
-    expect(previous.tasks.map(task => [task.kind, task.done, task.statementKey ?? ''])).toEqual([['sorted', true, ''], ['close', false, ''], ['settle', false, 'amex:2026-10-24'], ['settle', false, 'amex:2026-11-24']])
-    expect(previous.overspends).toBe(1)
-    const current = cards[1] as Extract<typeof cards[number], { role: 'current' }>
-    expect(current.status.stage).toBe('in-progress')
-    // Last brought in 4 Nov, eight days ago; the October statement closed without its final export.
-    expect(current.tasks.map(task => task.kind)).toEqual(['bring-in', 'final-export'])
-    const next = cards[2] as Extract<typeof cards[number], { role: 'next' }>
-    expect(next).toMatchObject({ arrives: ['2026-11-27', '2026-11-30'], early: false, tasks: [] })
-  })
-
-  it('asks for the final export after a statement closes, and warns the day before', async () => {
-    const { homeMonths } = await load()
-    const document = household()
-    document.card!.imports[0]!.at = '2026-11-22T08:00:00.000Z'
-    const before = homeMonths(document, '2026-11-23').find(card => card.role === 'current')!
-    expect(before.role === 'current' && before.tasks.map(task => `${task.kind}:${task.statementKey ?? ''}`)).toEqual(['closes-soon:amex:2026-11-24', 'final-export:amex:2026-10-24'])
-    const after = homeMonths(document, '2026-11-25').find(card => card.role === 'current')!
-    expect(after.role === 'current' && after.tasks.map(task => `${task.kind}:${task.statementKey ?? ''}`)).toEqual(['bring-in:', 'final-export:amex:2026-10-24', 'final-export:amex:2026-11-24'])
-  })
-
-  it('shows next month’s funding once a step is ticked, and early pay', async () => {
-    const { homeMonths } = await load()
-    let document = household()
-    document.budget.incomeSources[0]!.payday = { day: 28, ifNotWorkingDay: 'previous' }
-    document = tickPayday(document, '2027-01', 2)
-    document.ticks!['2027-01'] = Object.fromEntries(Object.entries(document.ticks!['2027-01']!).map(([key, tick]) => [key, { ...tick, at: '2026-12-18T10:00:00Z' }]))
-    const next = homeMonths(document, '2026-12-18').find(card => card.role === 'next')!
-    expect(next).toMatchObject({ month: '2027-01', arrives: ['2026-12-24'], early: true, tasks: [{ kind: 'transfers', done: false }] })
-    expect(next.role === 'next' && next.status.stage).toBe('funding')
-  })
-
-  it('asks to move what was sorted since the last move to the Amex pot', async () => {
-    const { homeMonths } = await load()
-    const document = household()
-    document.budget.pots.push({ id: 'amex-pot', name: 'Amex', accountId: 'joint', kind: 'credit-card' })
-    document.card!.cards[0]!.setAside = { potId: 'amex-pot', fromCloseDate: '2026-11-24' }
-    const current = homeMonths(document, '2026-11-12').find(card => card.role === 'current')!
-    // Only the November statement's £40.00 of Bills; October settles the old way.
-    expect(current.tasks.find(task => task.kind === 'move')).toMatchObject({ cardId: 'amex', count: 1, amountPence: 4000, done: false })
-  })
-
-  it('folds a settled month to one line until the month after it settles', async () => {
-    const { homeMonths } = await load()
-    let document = household()
-    document.card!.transactions = document.card!.transactions.filter(row => row.statementKey === 'amex:2026-10-24')
-    document = closeMonth(document, '2026-10', '2026-11-04', now)
-    document = settleWithoutFinal(document, 'amex:2026-10-24', now)
-    for (const step of allSettleSteps(settleSteps(document, 'amex:2026-10-24')!)) document = setSettleTick(document, 'amex:2026-10-24', step.key, step.amountPence, new Date('2026-11-23T09:00:00Z'))
-    const cards = homeMonths(document, '2026-11-25')
-    expect(cards[0]).toEqual({ role: 'settled', month: '2026-10', settledAt: '2026-11-23T09:00:00.000Z' })
-    expect(homeMonths({ ...document, card: undefined }, '2026-11-25')).toEqual([])
   })
 })

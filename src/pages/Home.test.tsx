@@ -69,21 +69,19 @@ it('leads with the month and the date, then the household’s status and its tas
   expect(screen.queryByRole('region', { name: 'How November is going' })).toBeNull()
   expect(screen.queryByRole('heading', { name: /^(Also )?to do/i })).toBeNull()
   const region = status()
-  expect(within(region).getByRole('heading', { level: 2 })).toHaveTextContent('6 things to do')
+  expect(within(region).getByRole('heading', { level: 2 })).toHaveTextContent('2 things to do')
   // Each task has its owner chip; the first stacks with Home's only primary button (phones).
   const rows = within(tasks()).getAllByRole('listitem')
-  expect(rows.map(row => row.querySelector('.owner-chip')!.textContent)).toEqual(['Either of you', 'Either of you', 'Either of you', 'Either of you', 'Ada', 'Ben'])
-  // November's pay landed over a week ago with nothing ticked: asked once, never sent again (C10).
-  expect(rows.map(row => row.querySelector('strong')!.textContent)).toEqual(['Pay the October bill', 'Check 1 refund', 'Did these go?', 'Close October', 'Did these go?', 'Did these go?'])
-  expect(rows[4]).toHaveTextContent('5 of Ada’s November steps aren’t ticked')
+  expect(rows.map(row => row.querySelector('.owner-chip')!.textContent)).toEqual(['Either of you', 'Either of you'])
+  // November's pay landed over a week ago with nothing ticked: those steps are behind us and nothing asks
+  // about them, and a month that has ended closes by itself (C10).
+  expect(rows.map(row => row.querySelector('strong')!.textContent)).toEqual(['Pay the October bill', 'Check 1 refund'])
   expect(document.querySelectorAll('.home-page .primary-button')).toHaveLength(1)
-  fireEvent.click(within(rows[4]!).getByRole('button', { name: /^Show them/ }))
-  // Each task lands on the step it names (sections plan §2.6): Ada's open steps open her Payday.
-  expect(onOpen).toHaveBeenLastCalledWith({ flow: 'payday', month: '2026-11', person: 'ada' })
+  // Each task lands on the step it names (sections plan §2.6).
   fireEvent.click(within(rows[0]!).getByRole('button', { name: /Pay the October bill/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'bill', key: 'amex:2026-10-24', step: 'pay' })
-  fireEvent.click(within(rows[3]!).getByRole('button', { name: /Close October/ }))
-  expect(onOpen).toHaveBeenLastCalledWith({ flow: 'close', month: '2026-10' })
+  // No Coming up sheet in the header.
+  expect(screen.queryByRole('button', { name: 'Coming up' })).toBeNull()
   // Spending.
   const spending = screen.getByRole('region', { name: 'Spending · November' })
   expect([...spending.querySelectorAll('.home-pot-name')].map(node => node.textContent)).toEqual(['Groceries', 'Holidays', 'Spending', 'Spending'])
@@ -98,31 +96,11 @@ it('puts the first task’s action as the primary button and the rest as seconda
   const onOpen = renderHome(seed())
   const buttons = within(tasks()).getAllByRole('button')
   expect(buttons.map(button => [button.textContent, button.className])).toEqual([
-    ['Open', 'primary-button'], ['Review', 'secondary-button'], ['All went', 'secondary-button'], ['Show them', 'text-button'], ['Close October', 'secondary-button'],
-    ['All went', 'secondary-button'], ['Show them', 'text-button'], ['All went', 'secondary-button'], ['Show them', 'text-button'],
+    ['Open', 'primary-button'], ['Review', 'secondary-button'],
   ])
   fireEvent.click(buttons[1]!)
   // An unmatched refund waits in To sort.
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'sort' })
-})
-
-it('opens Coming up from the header as its own sheet, and closes it on Escape', () => {
-  const onOpen = renderHome(seed())
-  expect(screen.queryByRole('list', { name: 'Coming up' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Coming up' }))
-  const sheet = screen.getByRole('dialog', { name: 'Coming up' })
-  const coming = within(sheet).getByRole('list', { name: 'Coming up' })
-  expect(within(coming).getAllByRole('button').map(row => row.textContent)).toEqual([
-    'Wed 18Electricity · £66.39Direct debit · Bills', 'Tue 24November bill closes£649.23 so far', 'Fri 27Ada’s pay arrivesDecember’s money', 'Mon 30Ben’s pay arrivesDecember’s money', 'Sat 19November bill due', 'Thu 24Ada’s pay arrivesJanuary’s money',
-  ])
-  // The To do sheet's To do and Done lists are retired (D8).
-  expect(within(sheet).queryByRole('list', { name: 'Done' })).toBeNull()
-  fireEvent.keyDown(sheet, { key: 'Escape' })
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Coming up' }))
-  fireEvent.click(within(screen.getByRole('list', { name: 'Coming up' })).getByRole('button', { name: /Ada’s pay arrivesDecember/ }))
-  expect(onOpen).toHaveBeenCalledWith({ flow: 'payday', month: '2026-12' })
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
 it('says “We’re up to date” with what comes next when there is nothing to do', () => {
@@ -281,7 +259,7 @@ it('greys Spending out once Bring in is a task, and says when it last looked rig
   expect(status()).toHaveTextContent('1 due tomorrow')
 })
 
-it('shows a pot over in red with what the buffer does, and never as a task', () => {
+it('shows a pot over in red with how much, no guidance line, and never as a task', () => {
   const document = seed()
   document.card!.transactions.push({ id: 'AT26999', cardId: 'amex', date: '2026-11-09', description: 'BIG SHOP', merchant: 'BIG SHOP', amountPence: 20000, kind: 'purchase', cardSuffix: '41001', statementKey: 'amex:2026-11-24', personId: 'ada', importedAt: 'x', sort: { lines: [{ amountPence: 20000, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: 'x' } })
   renderHome(document, '2026-11-10')
@@ -289,7 +267,8 @@ it('shows a pot over in red with what the buffer does, and never as a task', () 
   expect(groceries).toHaveClass('is-over')
   expect(groceries.querySelector('.home-pot-figure')).toHaveClass('is-over')
   expect(groceries).toHaveTextContent('£56.43 over')
-  expect(groceries).toHaveTextContent(/^.*Over · the buffer isn’t checked yet/)
+  expect(groceries.querySelector('.home-pot-guidance')).toBeNull()
+  expect(within(tasks()).queryByText(/over/)).toBeNull()
 })
 
 it('turns early: once December’s payday is all ticked on 30 Nov, Home is December and the pots show December’s plan', () => {
@@ -374,21 +353,4 @@ it('on Ben’s device Ada’s sends carry her name and stay a link to Payday; on
   renderHome(adasPayday(), '2026-11-27')
   expect(document.querySelector('.owner-chip.is-you')).toBeNull()
   expect(within(tasks()).getByText('Send December’s money')).toBeInTheDocument()
-})
-
-it('answers “Did these go?” in place, ticking them as confirmed later, with Undo (C10)', () => {
-  let latest: BudgetDocument | undefined
-  render(<Live initial={seed()} today="2026-11-11" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
-  const row = () => within(tasks()).queryAllByRole('listitem').find(item => item.textContent!.includes('of Ada’s November steps'))
-  // On phones it keeps both answers: it's a question, not a place to open.
-  expect(within(row()!).getByRole('button', { name: /^Show them/ })).toBeInTheDocument()
-  fireEvent.click(within(row()!).getByRole('button', { name: /^All went/ }))
-  const later = Object.values(latest!.ticks!['2026-11']!)
-  expect(later).toHaveLength(5)
-  expect(later.every(tick => tick.confirmedLater && tick.by === 'ada')).toBe(true)
-  expect(screen.getByRole('status')).toHaveTextContent('5 steps confirmed for November')
-  expect(row()).toBeUndefined()
-  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-  expect(latest!.ticks?.['2026-11']).toBeUndefined()
-  expect(row()).toBeDefined()
 })

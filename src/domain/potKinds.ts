@@ -2,21 +2,9 @@ import type { BudgetDocument } from './budgetDocument'
 import { cardTracker, type PotKind } from './cardTracker'
 
 /**
- * What a pot is for (month-health plan §3, D3–D5, P2): Tracked pots get Left and pace, Funded only pots are moved
- * into on payday and no more, Saving pots build up, Carries over pots keep what's left for bills.
+ * Two groups of pot (Settings' choice): Tracked pots get Left and pace; Bills and savings pots keep what's left. The
+ * stored kind (tracked, funded-only, saving, carries-over) is never rewritten on load: `potGroup` reads it as a group.
  */
-export const POT_KINDS: readonly PotKind[] = ['tracked', 'funded-only', 'saving', 'carries-over']
-
-export const POT_KIND_LABELS: Record<PotKind, string> = { tracked: 'Tracked', 'funded-only': 'Funded only', saving: 'Saving', 'carries-over': 'Carries over' }
-
-/** One line each, for the pot settings and Month's group headings. */
-export const POT_KIND_HINTS: Record<PotKind, string> = {
-  tracked: 'What’s left this month, with pace. For spending you watch, like groceries.',
-  'funded-only': 'North moves the money in on payday and stops there. For a person’s own spending.',
-  saving: 'Money put by and built up, not spent against a month.',
-  'carries-over': 'What’s left stays in the pot, for bills and yearly costs.',
-}
-
 export type PotGroup = 'tracked' | 'bills-and-savings'
 
 export const POT_GROUP_LABELS: Record<PotGroup, string> = { tracked: 'Tracked', 'bills-and-savings': 'Bills and savings' }
@@ -61,7 +49,7 @@ export function potKind(document: Pick<BudgetDocument, 'budget' | 'card'>, potId
   return cardTracker(document).pots[potId]?.kind ?? defaultPotKind(document, potId)
 }
 
-/** Choose a pot's kind. The older pace and carries-over settings are set to match, so everything that reads them agrees. */
+/** Store a pot's kind. The older pace and carries-over settings are set to match, so everything that reads them agrees. */
 export function savePotKind<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, kind: PotKind): T {
   const tracker = cardTracker(document)
   const tracking = { ...tracker.pots[potId], kind, carriesOver: kind === 'carries-over', pace: kind === 'tracked' ? 'steady' as const : 'none' as const }

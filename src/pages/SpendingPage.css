@@ -19,5 +19,5 @@
   .spending-page-body .amex-lead-status{color:var(--text)}
   .spending-page-body .amex-lead-status.is-warn{color:var(--warning)}
   /* 44px targets on phones. */
-  .spending-page-body .home-went,.spending-page-body .amex-lead-links .text-button{min-height:44px}
+  .spending-page-body .amex-lead-links .text-button{min-height:44px}
 }

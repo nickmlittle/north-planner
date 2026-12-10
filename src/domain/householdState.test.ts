@@ -118,9 +118,6 @@ describe('§3 worked examples', () => {
     // C5: one status line, then one row per bill in play.
     expect(result.rows.amex?.lines).toEqual(['Nothing to do', expect.stringMatching(/^November · £[\d,.]+ in the pot$/), expect.stringMatching(/^December · £[\d,.]+ in the pot$/)])
     expect(result.rows.amex?.short).toBe('Nothing to do')
-    // After Close, "How November went" for a week.
-    expect(result.spending?.went).toEqual({ month: '2026-11', text: 'How November went' })
-    expect(state(quiet(), '2026-12-11').spending?.went).toBeUndefined()
   })
 
   /** §3 example 2 · Wed 16 Dec: 15 new brought in (4 to sort, 11 North sorted), and 2 questions waiting on Ben. */
@@ -208,16 +205,16 @@ describe('§3 worked examples', () => {
     ])
     expect(result.tasks[1]!.meta).toBe('£140.59 to move first · due tomorrow, Sat 19 Dec')
     const groceries = result.spending!.pots.find(pot => pot.name === 'Groceries')!
-    expect(groceries).toMatchObject({ figure: { kind: 'over' }, tone: 'over', guidance: 'Over · the buffer covers it when December closes' })
+    expect(groceries).toMatchObject({ figure: { kind: 'over' }, tone: 'over', guidance: '' })
     expect(groceries.spentPence - groceries.plannedPence).toBe(groceries.figure.pence)
     expect(result.rows.amex).toMatchObject({ state: 'warn', lines: ['Move £140.59 into the Amex pot', expect.stringMatching(/^November · £[\d,.]+ in the pot · £140\.59 to move$/), expect.stringMatching(/^December · £[\d,.]+ in the pot$/)] })
   })
 
-  it('4 · over is a task only when the checked buffer can’t cover it', () => {
+  it('4 · a pot over is never a task, and nothing covers it quietly', () => {
     const result = state(overAndDue(5000), '2026-12-18')
     const groceries = result.spending!.pots.find(pot => pot.name === 'Groceries')!
-    expect(groceries.guidance).toMatch(/^Over · the buffer is £[\d,.]+ short of covering it$/)
-    expect(task(result, 'buffer-short')).toMatchObject({ owner: { kind: 'either' }, title: expect.stringMatching(/^Groceries is £[\d,.]+ over and the buffer is £[\d,.]+ short$/), target: { view: 'month', potId: 'groceries' } })
+    expect(groceries).toMatchObject({ figure: { kind: 'over' }, guidance: '' })
+    expect([...result.tasks, ...result.upcoming].some(row => /over/.test(row.title))).toBe(false)
   })
 
   /** §3 example 5 · Mon 14 Dec: last brought in Wed 9 Dec. */
@@ -308,16 +305,6 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(task(result, 'discuss')).toMatchObject({ owner: { kind: 'either' }, title: 'Talk through 1 Amex row', meta: '£20.00 · waiting since today', action: 'Go through them' })
   })
 
-  it('final-export: a closed bill without its final export, due by the bill’s due date', () => {
-    const doc = quiet()
-    delete doc.card!.statements['amex:2026-11-24']!.finalImportAt
-    const result = state(doc, '2026-12-08')
-    expect(task(result, 'final-export')).toMatchObject({ owner: { kind: 'either' }, title: 'Bring in the final November export', due: '2026-12-19' })
-    // Due in 11 days: upcoming, not in the status yet.
-    expect(result.upcoming.some(row => row.kind === 'final-export')).toBe(true)
-    expect(state(doc, '2026-12-12').tasks.some(row => row.kind === 'final-export')).toBe(true)
-  })
-
   it('pay-bill: once ready to pay, in the status within 7 days of its due date; Next before that', () => {
     expect(state(quiet(), '2026-12-11').upcoming[0]).toMatchObject({ kind: 'pay-bill', due: '2026-12-19' })
     expect(state(quiet(), '2026-12-12').tasks[0]).toMatchObject({ kind: 'pay-bill', due: '2026-12-19' })
@@ -356,7 +343,7 @@ describe('each task (§2.3): available, due and owner', () => {
     // January's first pay lands Thu 24 Dec (Christmas moves Ada's).
     const doc = overPlan()
     expect(state(doc, '2026-12-16').tasks.some(row => row.kind === 'make-fit')).toBe(false)
-    expect(state(doc, '2026-12-17').tasks.find(row => row.kind === 'make-fit')).toMatchObject({ owner: { kind: 'either' }, title: 'Make January fit', action: 'Find it', meta: 'January is £1,141.87 more than your pay', due: '2026-12-24', target: { view: 'plan', month: '2027-01', tryIt: { want: 114187 } } })
+    expect(state(doc, '2026-12-17').tasks.find(row => row.kind === 'make-fit')).toMatchObject({ owner: { kind: 'either' }, title: 'Make January fit', action: 'Find it', meta: 'January is £1,141.87 more than your pay', due: '2026-12-24', target: { view: 'plan', month: '2027-01' } })
     expect(state(doc, '2026-12-17').rows.plan).toMatchObject({ state: 'warn', lines: ['January is £1,141.87 more than your pay', expect.stringMatching(/ over$/)] })
     expect(task(state(base(), '2026-12-17'), 'make-fit')).toBeUndefined()
   })
@@ -408,13 +395,13 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(tasks(doc)).toEqual([])
   })
 
-  it('close: from the 1st (C7), with no wait for late postings, Either of you', () => {
+  it('month end is automatic: an ended month asks for nothing (no Close)', () => {
     let doc = tickMonth(base(), '2026-11', '2026-10-28T09:00:00.000Z')
     for (const row of doc.card!.transactions) if (!row.sort && row.kind !== 'payment') row.sort = { lines: [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: '2026-11-10T09:00:00.000Z' }
     doc = closeMonth(doc, '2026-10', '2026-11-04', at('2026-11-04T08:30:00.000Z'))
     doc = imported(doc, '2026-11-30T07:30:00.000Z', '2026-11-30', 0)
-    expect([...state(doc, '2026-11-30').tasks, ...state(doc, '2026-11-30').upcoming].find(row => row.kind === 'close')).toBeUndefined()
-    expect(state(doc, '2026-12-01').tasks.find(row => row.kind === 'close')).toMatchObject({ owner: { kind: 'either' }, title: 'Close November', action: 'Close November', target: { view: 'month', month: '2026-11', close: true } })
+    const result = state(doc, '2026-12-01')
+    expect([...result.tasks, ...result.upcoming].some(row => /^Close /.test(row.title) || row.key.startsWith('close:'))).toBe(false)
   })
 
   it('renewal: in its reminder window until answered, by its own task only; due on the renewal day', () => {
