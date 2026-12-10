@@ -76,8 +76,7 @@ it('edits an existing card', () => {
   let saved: BudgetDocument | undefined
   render(<Harness initial={document} onChange={next => { saved = next }}/>)
   expect(screen.getByText(/· No card endings yet. North asks when it first sees one.$/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'More actions for Amex' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Amex/ }))
   const form = screen.getByRole('form', { name: 'Edit Amex' })
   expect(within(form).getByLabelText('Bill closes on day')).toHaveValue('24')
   fireEvent.change(within(form).getByLabelText('Days until payment is due'), { target: { value: '21' } })
@@ -91,8 +90,7 @@ it('sets money aside in a pot from a chosen statement, and paying from it shows 
   document.budget.pots.push({ id: 'amex-pot', name: 'Amex', accountId: 'joint', kind: 'credit-card' })
   document.card = { cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', cardholders: [] }], transactions: [], rules: [], statements: {}, months: {}, pots: {}, imports: [] }
   render(<Harness initial={document} onChange={next => { saved = next }}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'More actions for Amex' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Amex/ }))
   const form = screen.getByRole('form', { name: 'Edit Amex' })
   expect(within(form).getByLabelText('Set money aside in')).toHaveValue('')
   expect(within(form).queryByLabelText('Starting with')).not.toBeInTheDocument()
@@ -108,21 +106,21 @@ it('sets money aside in a pot from a chosen statement, and paying from it shows 
   expect(screen.getByText(/paid from the Amex pot from the \w+ bill/)).toBeInTheDocument()
 })
 
-it('removes a card with no history, and offers only Edit once it has statements', () => {
+it('removes a card with no history from its editor, and offers no Remove once it has bills', () => {
   const document = household()
   document.card = { cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', cardholders: [] }], transactions: [], rules: [], statements: {}, months: {}, pots: {}, imports: [] }
   let saved: BudgetDocument | undefined
   render(<Harness initial={document} onChange={next => { saved = next }}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'More actions for Amex' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Amex/ }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Edit Amex' })).getByRole('button', { name: 'Remove card' }))
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove Amex?' })).getByRole('button', { name: 'Remove card' }))
   expect(saved!.card!.cards).toEqual([])
   expect(screen.getByRole('status')).toHaveTextContent('Amex removed.')
   cleanup()
   document.card.statements = { 'amex:2026-10-24': { cardId: 'amex', closeDate: '2026-10-24' } }
   render(<Harness initial={document} onChange={() => {}}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'More actions for Amex' }))
-  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Edit'])
+  fireEvent.click(screen.getByRole('button', { name: /^Amex/ }))
+  expect(within(screen.getByRole('dialog', { name: 'Edit Amex' })).queryByRole('button', { name: 'Remove card' })).not.toBeInTheDocument()
 })
 
 it('warns which recurring bills are paid on a card before removing it', () => {
@@ -133,7 +131,7 @@ it('warns which recurring bills are paid on a card before removing it', () => {
   document.card = { cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', cardholders: [] }], transactions: [], rules: [], statements: {}, months: {}, pots: {}, imports: [] }
   expect(decodeBudgetDocument(document)).not.toBeNull()
   render(<Harness initial={document} onChange={() => {}}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'More actions for Amex' }))
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Amex/ }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Edit Amex' })).getByRole('button', { name: 'Remove card' }))
   expect(screen.getByRole('dialog', { name: 'Remove Amex?' })).toHaveTextContent('2 recurring bills are paid on Amex: Streamflix and Breakdown cover. Once it’s removed, North assumes they’re paid on their day.')
 })

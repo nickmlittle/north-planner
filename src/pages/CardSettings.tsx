@@ -6,7 +6,6 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { addDays, cardDraftErrors, cardFromDraft, cardRemovable, cardTracker, closeDateFor, draftFromCard, localDate, removeCard, saveCard, shiftMonth, type CardAccount, type CardDraft, type CardDraftErrors } from '../domain/cardTracker'
 import { potPhrase } from '../domain/setAside'
 import { billsOnCard } from '../domain/recurringBills'
-import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationGroups, ordinal, shortDate } from './cardLabels'
 import { billName } from './spendingFormat'
@@ -97,8 +96,8 @@ function CardForm({ document, card, today, formId, title, onSaved }: { document:
 }
 
 /**
- * Settings › Cards: one row per card ("Closes on the 24th · due 25 days later · paid from …"), with Edit and
- * Remove under ⋯, and "Add a card". The form opens in a Sheet.
+ * Settings › Cards: one row per card ("Closes on the 24th · due 25 days later · paid from …"), and "Add a card". The
+ * row is the button that edits it, in a Sheet; a card with no history can be removed from there.
  */
 export function CardSettings({ document, setDocument, today = localDate(), notify = () => {} }: Props) {
   const formId = useId()
@@ -117,13 +116,11 @@ export function CardSettings({ document, setDocument, today = localDate(), notif
   if (!accounts.length) return <EmptyState title="No accounts yet">Add an account first. A card is paid from one of them.</EmptyState>
   return <div className="card-settings">
     {tracker.cards.length > 0 ? <ul className="settings-list" aria-label="Cards">{tracker.cards.map(card => <li key={card.id}>
-      <ListRow title={card.name} meta={`${summary(card)} · ${holders(card)}`} trailing={<BudgetOptionsMenu row label={`More actions for ${card.name}`} options={[
-        { label: 'Edit', onSelect: () => setEditing(card) },
-        ...cardRemovable(tracker, card.id) ? [{ label: 'Remove', onSelect: () => setRemoving(card) }] : [],
-      ]}/>}/>
+      <ListRow title={card.name} meta={`${summary(card)} · ${holders(card)}`} onOpen={() => setEditing(card)}/>
     </li>)}</ul> : <EmptyState title="No cards yet">Add a credit card to bring in its bills and settle up.</EmptyState>}
     <div className="settings-list-actions"><button type="button" className="secondary-button" onClick={() => setEditing('new')}><Plus aria-hidden="true"/>Add a card</button></div>
     {editing && <Sheet title={title} size="lg" onClose={() => setEditing(null)} footer={<>
+      {editing !== 'new' && cardRemovable(tracker, editing.id) && <button type="button" className="text-button card-settings-remove-card" onClick={() => { setRemoving(editing); setEditing(null) }}>Remove card</button>}
       <button type="button" className="secondary-button" onClick={() => setEditing(null)}>Cancel</button>
       <button type="submit" form={formId} className="primary-button">Save card</button>
     </>}>

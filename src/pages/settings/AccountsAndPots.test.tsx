@@ -38,7 +38,8 @@ function setup(initial = seed()) {
   return { current: () => current }
 }
 const rows = () => within(screen.getByRole('list', { name: 'Accounts and pots' })).getAllByRole('listitem').map(item => item.querySelector('.list-row-text')?.textContent)
-const menu = (name: string) => { fireEvent.click(screen.getByRole('button', { name: `More actions for ${name}` })); fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' })) }
+/** Each row is the button that edits it: its name starts with the row's title. */
+const edit = (title: string) => fireEvent.click(within(screen.getByRole('list', { name: 'Accounts and pots' })).getByRole('button', { name: new RegExp(`^${title}`) }))
 const change = (form: HTMLElement, label: string, value: string) => fireEvent.change(within(form).getByLabelText(label), { target: { value } })
 const submit = (name: RegExp | string) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
 
@@ -71,7 +72,7 @@ it('requires account details, flags a missing owner, and adds a typed account wi
 
 it('edits an account in a sheet, and the list follows the new owner', () => {
   const result = setup()
-  menu('Nationwide Joint')
+  edit('Nationwide Joint')
   const form = screen.getByRole('form', { name: 'Edit account' })
   expect(within(form).getByLabelText('Nickname (optional)')).toHaveValue('')
   change(form, 'Nickname (optional)', 'Home loan')
@@ -84,7 +85,7 @@ it('edits an account in a sheet, and the list follows the new owner', () => {
 
 it('closes the editor with Escape without saving', () => {
   const result = setup()
-  menu('Nationwide Joint')
+  edit('Nationwide Joint')
   change(screen.getByRole('form', { name: 'Edit account' }), 'Nickname (optional)', 'Home loan')
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -138,7 +139,7 @@ it('reassigns a pot without changing its ID or budget-item destinations across m
   const item = { id: 'bill', name: 'Bill', categoryId: 'financing', entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly' as const, destination: { kind: 'pot' as const, potId: 'bills' }, funding: 'fixed' as const, contributions: [{ personId: 'nick', amountPence: 10000 }] }
   initial.budget.snapshots = { '2026-11': { items: [item] }, '2026-12': { items: [item] } }
   const result = setup(initial)
-  menu('Bills · Monzo Nick')
+  edit('Bills')
   const form = screen.getByRole('form', { name: 'Edit pot' })
   change(form, 'Parent account', 'mortgage')
   expect(within(form).getByText(/every month/)).toBeVisible()
@@ -153,7 +154,7 @@ it('reassigns a pot without changing its ID or budget-item destinations across m
 
 it('offers a pot two kinds and saves the selected group', () => {
   const result = setup()
-  menu('Bills · Monzo Nick')
+  edit('Bills')
   const form = screen.getByRole('form', { name: 'Edit pot' })
   const options = within(form).getAllByRole('radio')
   expect(options).toHaveLength(2)
@@ -167,7 +168,7 @@ it('offers a pot two kinds and saves the selected group', () => {
 
 it('stores a kind only when one is picked, so a pot follows its account until then', () => {
   const result = setup()
-  menu('Bills · Monzo Nick')
+  edit('Bills')
   change(screen.getByRole('form', { name: 'Edit pot' }), 'Pot name', 'Bills 2')
   submit('Save pot')
   expect(result.current().card?.pots.bills?.kind).toBeUndefined()
@@ -181,7 +182,7 @@ it('persists typed accounts and nicknames after reopening', () => {
     return <AccountsAndPots document={document} setDocument={setDocument} notify={() => {}}/>
   }
   const view = render(<PersistentHarness/>)
-  menu('Nationwide Joint')
+  edit('Nationwide Joint')
   change(screen.getByRole('form', { name: 'Edit account' }), 'Nickname (optional)', 'Home loan')
   submit('Save account')
   view.unmount(); render(<PersistentHarness/>)

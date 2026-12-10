@@ -10,7 +10,6 @@ import { potBalance } from '../../domain/potBalances'
 import { cardTracker } from '../../domain/cardTracker'
 import { formatGBP } from '../../formatting/money'
 import { AccountFields, type AccountFieldsValue } from '../AccountFields'
-import { BudgetOptionsMenu } from '../BudgetOptionsMenu'
 import { accountOptionLabels, accountOwnerGroups, accountOwnerLabel, budgetCollator, shortAccountLabels } from '../budgetLabels'
 import { billName } from '../spendingFormat'
 import './settings.css'
@@ -90,7 +89,7 @@ function AddPotForm({ document, formId, onSave, onPlanChange }: { document: Budg
 
 /**
  * Settings › Accounts & pots: one list, ordered by owner (Joint, then each adult, then any needing an owner), with
- * each account's pots under it and their spending settings in words. Editors open in a Sheet.
+ * each account's pots under it and their spending settings in words. Each row is the button that edits it, in a Sheet.
  */
 export function AccountsAndPots({ document, setDocument, notify }: Props) {
   const formId = useId()
@@ -132,10 +131,10 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
       : <ul className="settings-list" aria-label="Accounts and pots">{ordered.flatMap(account => [
         <li key={account.id}>
           <ListRow icon={<Landmark/>} title={names.get(account.id)} meta={<>{accountMeta(account)}{!account.ownerPersonIds.length && <> <StatusChip tone="warning">Needs owner</StatusChip></>}</>}
-            trailing={<span className="settings-row-end"><span className="settings-row-note">{countLabel(potsOf(account.id).length, 'pot')}</span><BudgetOptionsMenu row label={`More actions for ${names.get(account.id)}`} options={[{ label: 'Edit', onSelect: () => setEditing({ kind: 'account', account }) }]}/></span>}/>
+            trailing={<span className="settings-row-note">{countLabel(potsOf(account.id).length, 'pot')}</span>} onOpen={() => setEditing({ kind: 'account', account })}/>
         </li>,
         ...potsOf(account.id).map(pot => <li key={pot.id} className="settings-pot-row">
-          <ListRow title={pot.name} meta={potMeta(pot)} trailing={<span className="settings-row-end">{potTrailing(pot) && <span className="settings-row-note">{potTrailing(pot)}</span>}<BudgetOptionsMenu row label={`More actions for ${pot.name} · ${names.get(account.id)}`} options={[{ label: 'Edit', onSelect: () => setEditing({ kind: 'pot', pot }) }]}/></span>}/>
+          <ListRow title={pot.name} meta={potMeta(pot)} trailing={potTrailing(pot) && <span className="settings-row-note">{potTrailing(pot)}</span>} onOpen={() => setEditing({ kind: 'pot', pot })}/>
         </li>),
       ])}</ul>}
     {editing && <Sheet title={sheetTitle} onClose={close} footer={<>
