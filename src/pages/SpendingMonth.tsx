@@ -4,7 +4,7 @@ import { cumulativeByDay, destinationTransactions, monthSpending, type Destinati
 import { monthBills } from '../domain/recurringBills'
 import { potBalance, type BalanceFlow, type PotBalance } from '../domain/potBalances'
 import { potPhrase, usesSetAside } from '../domain/setAside'
-import { cardTracker, localDate, monthOf, parseStatementKey, shiftMonth, type CardTransaction } from '../domain/cardTracker'
+import { cardTracker, localDate, monthOf, parseStatementKey, type CardTransaction } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { Breadcrumb, ListRow, PageHeader, Section, useMobilePresentation } from '../components/ui'
 import { formatGBPWhole } from '../formatting/money'
@@ -21,7 +21,7 @@ import { spentParts } from './billLabels'
 import { FreshnessLine } from './Freshness'
 import { bankOf } from './affordText'
 import { AffordSheet } from './AffordSheet'
-import { AffordRow, CarriedOverList, CheckedLine, HeldLine, InsAndOuts, ItsMoney, PotMonths } from './PotLeads'
+import { AffordRow, CarriedOverList, CheckedLine, HeldLine, ItsMoney, PotMonths } from './PotLeads'
 import { potLines } from '../domain/sectionsModel'
 import type { HouseholdState } from '../domain/householdState'
 import { figureText, potLineText } from './spendingPageRows'
@@ -101,12 +101,6 @@ function waitingLabel(document: BudgetDocument, statementKey: string, closeDate:
   return usesSetAside(card, statementKey) ? `Waiting to move · ${billName(closeDate)}` : `Waiting to settle · ${billName(closeDate)}`
 }
 
-/** Last month's money still in the pot, named (§2.7, rule 2): "November's money left · stays when November closes". */
-function lastMonthText(month: string, pence: number) {
-  const name = formatMonth(shiftMonth(month, -1)).split(' ')[0]
-  return pence > 0 ? `${name}’s money left · stays when ${name} closes` : `${name}’s over · covered when ${name} closes`
-}
-
 /** In the pot, worked out: last checked, every move since. A carry-over pot goes on to Spare: less what's waiting and bills due. */
 function BalanceSums({ document, balance, bank, spare = false }: { document: BudgetDocument; balance: PotBalance; bank: string; spare?: boolean }) {
   // Money in the pot that isn't spare: card spend waiting to move, and bills still to come out this month.
@@ -122,8 +116,7 @@ function BalanceSums({ document, balance, bank, spare = false }: { document: Bud
 }
 
 /**
- * How it adds up (D2, P1), folded under Its money: a Tracked pot's Left this month + Waiting to move + last month's
- * money left + Carried over (+ Not explained) = In the pot, and every move since the last check.
+ * How it adds up, folded under Its money: Left this month + Waiting to move + Carried over (+ Not explained) = In the pot.
  */
 function PotSumFold({ document, potId, month, today }: { document: BudgetDocument; potId: string; month: string; today: string }) {
   const bank = bankOf(document, potId)
@@ -133,7 +126,6 @@ function PotSumFold({ document, potId, month, today }: { document: BudgetDocumen
     <dl className="carry-over-sums pot-sum" aria-label={`${document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'}: in the pot`}>
       <div><dt>Left this month</dt><dd>{signedPounds(sum.leftPence ?? 0)}</dd></div>
       {sum.waiting.map(row => <div key={row.statementKey}><dt>{waitingLabel(document, row.statementKey, row.closeDate)}</dt><dd>{signedPounds(row.pence)}</dd></div>)}
-      {!!sum.lastMonthLeftPence && <div><dt>{lastMonthText(month, sum.lastMonthLeftPence)}</dt><dd>{signedPounds(sum.lastMonthLeftPence)}</dd></div>}
       {sum.carriedOverPence !== 0 && sum.carriedOverPence !== undefined && <div><dt>Carried over</dt><dd>{signedPounds(sum.carriedOverPence)}</dd></div>}
       {!!sum.notExplainedPence && <div className="is-different"><dt>Not explained</dt><dd>{signedPounds(sum.notExplainedPence)}</dd></div>}
       <div className="is-total"><dt>In the pot</dt><dd>{sum.inPotPence === undefined ? '—' : signedPounds(sum.inPotPence)}</dd></div>
@@ -296,7 +288,7 @@ export function PotDetail({ document, setDocument, potId, month, today = localDa
   const seeInSpending = onOpenTransactions && (() => onOpenTransactions({ destinationKey: `pot:${potId}` }))
   const ownerName = line && line.owner !== 'joint' ? document.household.adults.find(person => person.id === line.owner)?.name : undefined
   const answer = line ? potLineText(line, month, month < monthOf(today)) : `Nothing planned or spent in ${monthName(month)}`
-  const showRows = transactions.length > 0 || tracked || line?.kind === 'funded'
+  const showRows = transactions.length > 0 || tracked
 
   return <div className="pot-detail">
     <PotHeader title={pot.name} context={context} month={month} onBack={onBack} onOpenSettings={onOpenSettings} onSeeInSpending={seeInSpending}/>
@@ -317,12 +309,11 @@ export function PotDetail({ document, setDocument, potId, month, today = localDa
         : line.kind === 'carry' ? <details className="pot-balance-how"><summary>How spare is worked out</summary><BalanceSums document={document} balance={balance} bank={bank} spare/></details>
         : balance.checked && balance.since.length > 0 && <details className="pot-balance-how"><summary>How it adds up</summary><BalanceSums document={document} balance={balance} bank={bank}/></details>}
     </ItsMoney>}
-    {tracked && <CarriedOverList document={document} potId={potId} month={month}/>}
-    {line?.kind === 'saveup' && <InsAndOuts document={document} potId={potId} month={month} today={today}/>}
+    {tracked && <CarriedOverList document={document} potId={potId} month={month} today={today}/>}
     {bills.length > 0 && <BillsThisMonth document={document} bills={bills} month={month} today={today}/>}
     <YearlyBillsSetAside document={document} potId={potId} month={month} today={today}/>
     {merchants.length > 0 && <WhereItWent rows={merchants} selected={picked ? picked.brand : null} onSelect={setBrand}/>}
-    {showRows && <Section title={line?.kind === 'funded' ? 'On the Amex' : 'Transactions'} count={picked ? `${picked.brand} only` : undefined} aside={seeInSpending && transactions.length > 0 && <button type="button" className="text-button" onClick={seeInSpending}>See in Spending</button>}>
+    {showRows && <Section title="Transactions" count={picked ? `${picked.brand} only` : undefined} aside={seeInSpending && transactions.length > 0 && <button type="button" className="text-button" onClick={seeInSpending}>See in Spending</button>}>
       {transactions.length ? <ul className="pot-list" aria-label="Transactions">{shownTransactions.map(transaction => <li key={transaction.id}>
         <ListRow title={transaction.description} meta={`${transactionMeta(document, transaction)}${statementNote(transaction, month)}${lineAmount(transaction) !== transaction.amountPence ? ` · part of ${signedPounds(transaction.amountPence)}` : ''}${heldNote(transaction)}`} trailing={<span className={lineAmount(transaction) < 0 ? 'pot-credit' : undefined}>{signedPounds(lineAmount(transaction))}</span>}
           {...onOpenTransactions ? { onOpen: () => onOpenTransactions({ transactionId: transaction.id }), label: `${transaction.description}, ${signedPounds(lineAmount(transaction))}, ${transactionMeta(document, transaction)}, open in Spending` } : {}}/>

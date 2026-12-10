@@ -11,7 +11,7 @@ import type { AppTarget } from '../state/targets'
 import { AmexLead } from './AmexLead'
 import { destinationNamer } from './cardLabels'
 import { HomeSpending } from './HomeSpending'
-import { endedLineText, exceptionTask, potGroups, potLineText } from './spendingPageRows'
+import { endedLineText, exceptionTask, potLineText } from './spendingPageRows'
 import { TransactionsTable } from './TransactionsTable'
 import { ledgerMovedOf } from './transactionFilters'
 import './SpendingPage.css'
@@ -44,7 +44,7 @@ type Props = {
  * An earlier month (Spending › <Month>) shows how each pot ended, from that month's figures, then What happened
  * (`children`) and the month's ledger, with no exception line and no live Amex figures.
  */
-export function SpendingBody({ document, month, today, state, person, onOpenPot, onOpenWent, onOpenTarget, onOpenBill, onOpenPaidBills, onOpenTransaction, onBringIn, children }: Props) {
+export function SpendingBody({ document, month, today, state, onOpenPot, onOpenWent, onOpenTarget, onOpenBill, onOpenPaidBills, onOpenTransaction, onBringIn, children }: Props) {
   const now = month === state.month
   const ended = month < monthOf(today)
   const lines = now ? state.pots : potLines(document, month, today)
@@ -59,9 +59,7 @@ export function SpendingBody({ document, month, today, state, person, onOpenPot,
   const shown = new Set(spending?.pots.map(pot => pot.potId))
   const quiet = lines.filter(line => line.kind === 'tracked' && !shown.has(line.potId))
   const quietList = quiet.length > 0 && <ul className="spending-page-rows" aria-label={spending ? 'Other Tracked pots' : 'Tracked pots'}>{quiet.map(line => row(line))}</ul>
-  const bills = lines.filter(line => line.kind === 'carry' || line.kind === 'saveup')
-  const adults = document.household.adults
-  const groups = potGroups(lines.filter(line => line.kind === 'funded'), person, adults)
+  const bills = lines.filter(line => line.kind === 'carry')
   const exception = now ? exceptionTask(state) : undefined
   const card = cardTracker(document).cards[0]
   return <div className="spending-page-body">
@@ -71,9 +69,6 @@ export function SpendingBody({ document, month, today, state, person, onOpenPot,
       <button type="button" className="text-button" onClick={() => onOpenTarget?.(sectionTarget(exception, state.month) as AppTarget)}>{exception.title}{exception.meta && ` · ${exception.meta}`}<ChevronRight aria-hidden="true"/></button>
     </p>}
     {bills.length > 0 && <Section title="Bills and savings"><ul className="spending-page-rows" aria-label="Bills and savings">{bills.map(line => row(line))}</ul></Section>}
-    {groups.map(group => <Section key={group.key} title={group.title}>
-      <ul className="spending-page-rows" aria-label={group.title}>{group.lines.map(line => row(line, document.budget.pots.find(pot => pot.id === line.potId)?.name ?? 'Pot'))}</ul>
-    </Section>)}
     {children}
     {ended && card && <Section title={`${formatMonth(month).split(' ')[0]}’s transactions`}>
       <TransactionsTable document={document} month={month} onOpen={id => onOpenTransaction?.(id)} onBringIn={onBringIn} movedOf={ledgerMovedOf(document, today)} onOpenMonth={onOpenPot} today={today}/>

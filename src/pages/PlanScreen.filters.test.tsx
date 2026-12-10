@@ -179,6 +179,15 @@ it('puts phone filters in a sheet behind one Filter button that counts what is a
   expect(screen.getByRole('form', { name: 'Add item' })).toBeInTheDocument()
 })
 
+it('falls back to Category when this device previously saved Dates', () => {
+  desktop()
+  localStorage.setItem('north.plan.grouping', 'dates')
+  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
+  const views = within(screen.getByRole('group', { name: 'Group items by' }))
+  expect(views.getByRole('button', { name: 'Category' })).toHaveAttribute('aria-pressed', 'true')
+  expect(views.queryByRole('button', { name: 'Dates' })).not.toBeInTheDocument()
+})
+
 it('switches between Category and Destination bands, remembers the choice, and keeps each grouping’s open groups', () => {
   desktop()
   const { unmount } = render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)

@@ -86,7 +86,7 @@ it('leads with the month and the date, then the household’s status and its tas
   expect(onOpen).toHaveBeenLastCalledWith({ flow: 'close', month: '2026-10' })
   // Spending.
   const spending = screen.getByRole('region', { name: 'Spending · November' })
-  expect([...spending.querySelectorAll('.home-pot-name')].map(node => node.textContent)).toEqual(['Groceries', 'Holidays'])
+  expect([...spending.querySelectorAll('.home-pot-name')].map(node => node.textContent)).toEqual(['Groceries', 'Holidays', 'Spending', 'Spending'])
   // Then the rows: Plan, Payday and Amex (the bill card and the tiles are gone).
   const homeRows = within(screen.getByRole('list', { name: 'Plan, Payday and Amex' })).getAllByRole('button')
   expect(homeRows.map(row => row.querySelector('.home-row-name')!.textContent)).toEqual(['Plan', 'Payday', 'Amex'])

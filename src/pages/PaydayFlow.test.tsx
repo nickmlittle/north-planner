@@ -79,14 +79,14 @@ it('Sent it ticks the step with who and when, copies the next, and undoes', asyn
   expect(saved!.ticks?.['2026-12']).toBeUndefined()
 })
 
-it('ticks with Space on desktop, but not while a control has focus', () => {
+it('requires activating Sent it to record the next send', () => {
   vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   window.localStorage.setItem('north.transferPerson', 'ben')
   let saved: BudgetDocument | undefined
   render(<Harness initial={household()} onSave={document => { saved = document }}/>)
-  fireEvent.keyDown(screen.getByRole('button', { name: /Sent it$/ }), { key: ' ' })
-  expect(saved!.ticks).toBeUndefined()
   fireEvent.keyDown(document.body, { key: ' ' })
+  expect(saved!.ticks).toBeUndefined()
+  fireEvent.click(screen.getByRole('button', { name: /Sent it$/ }))
   expect(Object.keys(saved!.ticks!['2026-12']!)).toEqual(['ben:fund:joint'])
 })
 

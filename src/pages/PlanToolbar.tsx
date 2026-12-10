@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import { ArrowLeft, Plus, SlidersHorizontal, X } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { Kbd, Segmented, Sheet } from '../components/ui'
+import { Segmented, Sheet } from '../components/ui'
 import { ownerAccountsLabel, type PlanGrouping } from './planRows'
 import './plan.css'
 
@@ -23,8 +23,6 @@ type Props = {
   grouping?: { value: PlanGrouping; onChange: (value: PlanGrouping) => void }
   /** "40 items", or "26 items · £3,767.72" while searching or narrowed to a destination. */
   count: string
-  /** The table's keys ("J K move · ↵ edit"), desktop only. */
-  keys?: ReactNode
   /** Expand all / Collapse all; absent when there are no bands. */
   expand?: { anyOpen: boolean; toggle: () => void }
   /** Arrived from Month's "26 items ›": a removable chip and a way back. */
@@ -37,16 +35,16 @@ type Props = {
 }
 
 /**
- * Plan's one toolbar: search (/), Category | Destination, Filter (Owner, Category) with removable chips and Clear,
+ * Plan's one toolbar: search, Category | Destination, Filter (Owner, Category) with removable chips and Clear,
  * then the count and Expand all. On phones: search, a Filter icon button and +.
  */
-export function PlanToolbar({ query, onQueryChange, onSearchStart, inputRef, showFilters, owner, onOwnerChange, ownerOrder, category, onCategoryChange, categories, grouping, count, keys, expand, destination, destinationRef, compact = false, onAdd }: Props) {
+export function PlanToolbar({ query, onQueryChange, onSearchStart, inputRef, showFilters, owner, onOwnerChange, ownerOrder, category, onCategoryChange, categories, grouping, count, expand, destination, destinationRef, compact = false, onAdd }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false)
   const filterButton = useRef<HTMLButtonElement>(null)
   const activeCount = (owner !== 'All' ? 1 : 0) + (category !== 'All' ? 1 : 0)
   const clearFilters = () => { onOwnerChange('All'); onCategoryChange('All') }
   const categoryName = categories.find(row => row.id === category)?.name ?? 'Category'
-  const switcher = grouping && <Segmented label="Group items by" value={grouping.value} onChange={value => { if (value !== grouping.value) grouping.onChange(value as PlanGrouping) }} options={[{ value: 'category', label: 'Category' }, { value: 'destination', label: 'Destination' }, { value: 'dates', label: 'Dates' }]}/>
+  const switcher = grouping && <Segmented label="Group items by" value={grouping.value} onChange={value => { if (value !== grouping.value) grouping.onChange(value as PlanGrouping) }} options={[{ value: 'category', label: 'Category' }, { value: 'destination', label: 'Destination' }]}/>
   const expandButton = expand && <button type="button" className="text-button plan-toolbar-expand" onClick={expand.toggle}>{expand.anyOpen ? 'Collapse all' : 'Expand all'}</button>
   const chip = (label: string, name: string, onRemove: () => void) => <button key={name} type="button" className="plan-toolbar-chip" aria-label={name} onClick={onRemove}>{label}<X aria-hidden="true"/></button>
   const chips: ReactNode[] = [
@@ -56,9 +54,8 @@ export function PlanToolbar({ query, onQueryChange, onSearchStart, inputRef, sho
   const clearSearch = () => { onQueryChange(''); window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true })) }
   const search = showFilters && <label className="plan-toolbar-search">
     <span className="visually-hidden">Search items</span>
-    <input ref={inputRef} data-shortcut="search" value={query} placeholder="Search items" onPointerDownCapture={onSearchStart} onFocus={onSearchStart} onChange={event => onQueryChange(event.target.value)} onKeyDown={event => { if (event.key === 'Escape' && query) { event.preventDefault(); event.stopPropagation(); onQueryChange('') } }}/>
-    {query ? <button type="button" className="plan-toolbar-clear-search" aria-label="Clear search" onClick={clearSearch}><X aria-hidden="true"/></button>
-      : !compact && <span className="shortcut-hint" aria-hidden="true"><Kbd>/</Kbd></span>}
+    <input ref={inputRef} value={query} placeholder="Search items" onPointerDownCapture={onSearchStart} onFocus={onSearchStart} onChange={event => onQueryChange(event.target.value)}/>
+    {query && <button type="button" className="plan-toolbar-clear-search" aria-label="Clear search" onClick={clearSearch}><X aria-hidden="true"/></button>}
   </label>
   const filterLabel = activeCount ? `Filter · ${activeCount}` : 'Filter'
   const filter = (showFilters || compact) && <button ref={filterButton} type="button" className={`${compact ? 'icon-button' : 'secondary-button'} plan-toolbar-filter${activeCount ? ' is-active' : ''}`} aria-label={filterLabel} aria-haspopup="dialog" aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}>
@@ -103,7 +100,7 @@ export function PlanToolbar({ query, onQueryChange, onSearchStart, inputRef, sho
       {search}{switcher}{filter}
       {chips.length > 0 && <div className="plan-toolbar-chips" role="group" aria-label="Active filters">{chips}{<button type="button" className="text-button" onClick={clearFilters}>Clear filters</button>}</div>}
       <span className="plan-toolbar-spacer"/>
-      {keys}{countLine}{expandButton}
+      {countLine}{expandButton}
     </div>
     {sheet}
   </div>

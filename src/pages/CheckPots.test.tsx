@@ -5,6 +5,8 @@ import { useState } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { savePotKind } from '../domain/potKinds'
+import { potLines } from '../domain/sectionsModel'
 import { cardTracker } from '../domain/cardTracker'
 import { CheckPots } from './CheckPots'
 
@@ -22,7 +24,7 @@ function Harness({ initial, person, potId, onChange = () => {} }: { initial: Bud
 
 it('shows your own accounts, the other person’s as one line, and Everything matches closes an account (C8)', () => {
   let saved: BudgetDocument | undefined
-  render(<Harness initial={seed()} person="ben" onChange={next => { saved = next }}/>)
+  render(<Harness initial={savePotKind(seed(), 'ben-spend', 'carries-over')} person="ben" onChange={next => { saved = next }}/>)
   expect(screen.getByRole('heading', { level: 2, name: 'Nationwide Ben' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { level: 2, name: 'Monzo Joint' })).not.toBeInTheDocument()
   expect(screen.getByText(/^Ada’s pots · \d+ of \d+ checked · Ada’s to check$/)).toBeInTheDocument()
@@ -37,6 +39,31 @@ it('shows your own accounts, the other person’s as one line, and Everything ma
   expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent(/^Checked Wed 11 Nov · Monzo Joint \d of 4 · Starling Ada 0 of 1 · Nationwide Ben 1 ✓ · .+/)
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
   expect(screen.getByRole('region', { name: 'Nationwide Ben' })).toHaveTextContent(/1 pot matches Nationwide · Wed 11 Nov/)
+})
+
+it('asks for a first balance when a migrated plan has no reliable start', () => {
+  const document = seed()
+  document.budget.importedBaseline = document.budget.snapshots['2026-10']!.items
+  document.budget.snapshots = {}
+  document.card!.pots['ben-spend'] = {}
+  let saved: BudgetDocument | undefined
+  render(<Harness initial={document} person="ben" onChange={next => { saved = next }}/>)
+  const account = screen.getByRole('region', { name: 'Nationwide Ben' })
+  expect(within(account).queryByRole('button', { name: /matches/ })).not.toBeInTheDocument()
+  fireEvent.change(within(account).getByLabelText('Spending in Nationwide'), { target: { value: '42.50' } })
+  expect(within(account).getByText('First check')).toBeInTheDocument()
+  fireEvent.click(within(account).getByRole('button', { name: 'Everything matches · 1' }))
+  expect(cardTracker(saved!).pots['ben-spend']!.checkedBalance?.pence).toBe(4250)
+})
+
+it('checks a newly tracked spending pot against North’s expected balance', () => {
+  const document = seed()
+  const expected = potLines(document, '2026-11', TODAY).find(line => line.potId === 'ben-spend')!.monzo!.expected
+  let saved: BudgetDocument | undefined
+  render(<Harness initial={document} person="ben" onChange={next => { saved = next }}/>)
+  const account = screen.getByRole('region', { name: 'Nationwide Ben' })
+  fireEvent.click(within(account).getByRole('button', { name: 'Everything matches · 1' }))
+  expect(cardTracker(saved!).pots['ben-spend']!.checkedBalance).toEqual({ pence: expected, at: '2026-11-11T09:00:00.000Z', by: 'ben' })
 })
 
 it('North has includes the Amex’s share to move; a gap offers Top up, Explain and Leave it, and Explain is kept', () => {

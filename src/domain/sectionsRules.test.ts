@@ -28,25 +28,26 @@ describe('§2.7 rule 1 · the Amex pot is never a sort destination', () => {
   })
 })
 
-describe('§2.7 rule 2 · last month’s money left is named, not Not explained', () => {
-  it('splits a pot’s gap into this month, last month’s left, to move and not explained', () => {
+describe('Automatic month end', () => {
+  it('keeps the prior month’s Left in the expectation used to calculate the current gap', () => {
     let doc = base()
     const today = '2026-11-11'
     const before = potSum(doc, 'groceries', '2026-11', today)
     const october = monthSpending(doc, '2026-10', today).rows.find(row => row.key === 'pot:groceries')!.leftPence
-    expect(before.lastMonthLeftPence ?? 0).toBe(october)
+    expect(before.carriedOverPence).toBe(october)
     // Checked at the parts plus £10.00: only the £10.00 is Not explained.
-    const parts = before.leftPence! + (before.lastMonthLeftPence ?? 0) + before.waitingPence + before.carriedOverPence!
+    const parts = before.leftPence! + before.waitingPence + before.carriedOverPence!
     doc = checkPotBalance(doc, 'groceries', parts + 1000, new Date(`${today}T23:00:00`))
     const sum = potSum(doc, 'groceries', '2026-11', today)
     expect(sum.notExplainedPence).toBe(1000)
-    expect(sum.inPotPence).toBe(sum.leftPence! + (sum.lastMonthLeftPence ?? 0) + sum.waitingPence + sum.carriedOverPence! + sum.notExplainedPence!)
+    expect(sum.inPotPence).toBe(sum.leftPence! + sum.waitingPence + sum.carriedOverPence! + sum.notExplainedPence!)
   })
 
-  it('stops naming it once that month closes: it’s carried over then', () => {
+  it('uses the recorded leftover once that month was closed', () => {
     let doc = base()
     doc = closeMonth(doc, '2026-10', '2026-11-04', new Date('2026-11-04T08:30:00.000Z'))
-    expect(potSum(doc, 'groceries', '2026-11', '2026-11-11').lastMonthLeftPence).toBeUndefined()
+    doc.card!.months['2026-10']!.leftovers = { groceries: 1200 }
+    expect(potSum(doc, 'groceries', '2026-11', '2026-11-11').carriedOverPence).toBe(1200)
   })
 })
 

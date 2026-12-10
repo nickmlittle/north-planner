@@ -144,7 +144,7 @@ describe('closing a month', () => {
     // Groceries (£511.80 of £520.00) and Eating out (over) are Tracked; the personal pot is over its £200.00 but not covered.
     expect(plan.overspends.map(row => row.potId)).toEqual(['eating'])
     expect(plan.leftovers.map(row => row.potId)).toEqual(expect.not.arrayContaining(['spend', 'holidays']))
-    expect(plan.figures.rows.find(row => row.key === 'pot:spend')).toMatchObject({ kind: 'funded-only', status: 'funded' })
+    expect(plan.figures.rows.find(row => row.key === 'pot:spend')).toMatchObject({ kind: 'funded-only', status: 'over', leftPence: -5000 })
     // Made Tracked, the same pot is covered like any other.
     document.card!.pots.spend = { kind: 'tracked' }
     expect(closeMonthPlan(document, '2026-10', '2026-11-04')!.overspends.map(row => row.potId).sort()).toEqual(['eating', 'spend'])

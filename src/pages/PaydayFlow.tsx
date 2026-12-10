@@ -10,7 +10,7 @@ import { paydayMonth, paydayMonths, planState, type PaydayStepLine } from '../do
 import { HOUSEHOLD } from '../domain/personTransfers'
 import { confirmStepsLater, restoreStepTick, restoreStepTicks, setStepTick } from '../domain/transferTicks'
 import type { NeedsReviewReason } from '../domain/personTransfers'
-import { EmptyState, Kbd, PageHeader, Sheet, useMobilePresentation, useStepCopy } from '../components/ui'
+import { EmptyState, PageHeader, useMobilePresentation, useStepCopy } from '../components/ui'
 import { StepGroup, StepRow } from '../components/ui/StepRow'
 import { useToast } from '../components/ui/useToast'
 import { dayDate } from '../formatting/date'
@@ -24,7 +24,6 @@ import { ChangeRows } from './ChangeRows'
 import { planChangeRows } from './planRows'
 import { copyText } from './copyHint'
 import { dayOf, plural, pounds } from './spendingFormat'
-import { TransferCalculationNotes } from './TransferCalculationNotes'
 import './PaydayFlow.css'
 
 type Props = {
@@ -91,7 +90,6 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const behindIds = new Set(behind.flatMap(row => row.steps.map(step => step.id)))
   const { copy, status: copied } = useStepCopy()
   const { show: showToast, toast } = useToast()
-  const [notesOpen, setNotesOpen] = useState(false)
 
   const ownerOf = (step: PaydayStepLine) => step.id.split(':')[0]!
   /** "Send" only for sends: a move inside your own account is "Move to your Spending" (§1.5, K9). */
@@ -128,22 +126,6 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     navigator.clipboard?.writeText(copyText(copyPenceOf(next))).then(() => setCopiedId(next.id), () => {})
   }, [month, next, copiedId])
 
-  // Space on desktop is Sent it, unless a control has focus.
-  const sentIt = useRef<() => void>(() => {})
-  useEffect(() => { sentIt.current = () => { if (next) tick(next, next.amount) } })
-  useEffect(() => {
-    if (mobile) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== ' ' || event.metaKey || event.ctrlKey || event.altKey) return
-      const target = event.target
-      if (target instanceof Element && target.closest('button, a, input, select, textarea, [contenteditable="true"], [role="dialog"]')) return
-      event.preventDefault()
-      sentIt.current()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [mobile])
-
   // Back from "N items": land on the same account's link, once per visit.
   const restored = useRef<string | null>(null)
   useLayoutEffect(() => {
@@ -159,10 +141,9 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     actions={<>
       <button type="button" className="secondary-button payday-month-nav" onClick={() => onMonthChange(shiftMonth(month, -1))} aria-label={`${monthName(shiftMonth(month, -1))} (previous month)`}><ChevronLeft aria-hidden="true"/>{!mobile && monthName(shiftMonth(month, -1))}</button>
       <button type="button" className="secondary-button payday-month-nav" onClick={() => onMonthChange(shiftMonth(month, 1))} aria-label={`${monthName(shiftMonth(month, 1))} (next month)`}>{!mobile && monthName(shiftMonth(month, 1))}<ChevronRight aria-hidden="true"/></button>
-      <BudgetOptionsMenu label="More Payday options" options={[
-        { label: 'How funding is worked out', onSelect: () => setNotesOpen(true) },
-        ...onOpenTarget ? [{ label: 'Plan for this month', onSelect: () => onOpenTarget({ view: 'plan', month }) }] : [],
-      ]}/>
+      {onOpenTarget && <BudgetOptionsMenu label="More Payday options" options={[
+        { label: 'Plan for this month', onSelect: () => onOpenTarget({ view: 'plan', month }) },
+      ]}/>}
     </>}/>
 
   // ——— At most one exception line (C11) ———
@@ -226,7 +207,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     <p className="payday-next-meta">{[next.kind === 'send' ? next.from ? `from ${label(next.from)}` : '' : `in ${label(next.from)}`, state.joint.steps.includes(next) ? 'Either of you' : '', changedFrom.has(next.id) ? `changed · was ${pounds(changedFrom.get(next.id)!)}` : '', copiedId === next.id ? 'copied' : ''].filter(Boolean).join(' · ')}</p>
     {nettingText(next) && <p className="payday-next-meta">{nettingText(next)}</p>}
     <div className="payday-next-actions">
-      <button type="button" className="primary-button" onClick={() => tick(next, next.amount)}>{!mobile && <Kbd>Space</Kbd>}{next.kind === 'send' ? 'Sent it' : 'Moved it'}</button>
+      <button type="button" className="primary-button" onClick={() => tick(next, next.amount)}>{next.kind === 'send' ? 'Sent it' : 'Moved it'}</button>
       {copiedId !== next.id && <button type="button" className="secondary-button" onClick={() => { void copy(copyPenceOf(next)); setCopiedId(next.id) }}>Copy {pounds(copyPenceOf(next))}</button>}
     </div>
   </section>
@@ -317,9 +298,6 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     {warnings}
     {body}
     {needsReview}
-    {notesOpen && <Sheet title="How funding is worked out" onClose={() => setNotesOpen(false)} footer={<button type="button" className="primary-button" onClick={() => setNotesOpen(false)}>Done</button>}>
-      <TransferCalculationNotes/>
-    </Sheet>}
     {toast}
   </div>
 }

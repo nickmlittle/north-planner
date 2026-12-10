@@ -14,14 +14,14 @@ import { usePlanView, type PlanBrowse } from './budget/usePlanView'
 import type { PlanDestination, SettingsSection } from '../state/navigation'
 import { MOBILE_QUERY } from '../breakpoints'
 
-type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; saveStatus?: string; accountBacked?: boolean; month?: string; today?: string; onMonthChange?: (month: string) => void; planDestination?: PlanDestination | null; onClearPlanDestination?: () => void; onReturnToTransfers?: () => void; reviewPersonId?: string; onViewAffectedTransfers?: (impact: BudgetImpact) => void; hasTransfersOrigin?: boolean; planItemId?: string; onOpenSettings?: (section: SettingsSection) => void; onTryIt?: (want?: number) => void; browse?: PlanBrowse; onBrowse?: (browse: PlanBrowse) => void }
+type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; saveStatus?: string; accountBacked?: boolean; month?: string; today?: string; onMonthChange?: (month: string) => void; planDestination?: PlanDestination | null; onClearPlanDestination?: () => void; onReturnToTransfers?: () => void; reviewPersonId?: string; onViewAffectedTransfers?: (impact: BudgetImpact) => void; hasTransfersOrigin?: boolean; planItemId?: string; onOpenSettings?: (section: SettingsSection) => void; browse?: PlanBrowse; onBrowse?: (browse: PlanBrowse) => void }
 const subscribeMobile = (callback: () => void) => { const media = window.matchMedia?.(MOBILE_QUERY); media?.addEventListener('change', callback); return () => media?.removeEventListener('change', callback) }
 const getMobile = () => !window.matchMedia || window.matchMedia(MOBILE_QUERY).matches
 
 /**
  * Plan: the budget for one month. Its browsing state (search, filters, open groups) and its dialogs live here.
  */
-export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange,planDestination,onClearPlanDestination,onReturnToTransfers,reviewPersonId,onViewAffectedTransfers,hasTransfersOrigin,planItemId,onOpenSettings=()=>{},today,onTryIt,browse,onBrowse}:Props) {
+export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange,planDestination,onClearPlanDestination,onReturnToTransfers,reviewPersonId,onViewAffectedTransfers,hasTransfersOrigin,planItemId,onOpenSettings=()=>{},today,browse,onBrowse}:Props) {
  const mobilePresentation=useSyncExternalStore(subscribeMobile,getMobile,()=>false)
  const [localMonth,setLocalMonth]=useState(()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`})
  const month=sharedMonth??localMonth
@@ -45,8 +45,8 @@ export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange
  }
  const scopedPlan=mobilePresentation&&!!planDestination
  const header=<BudgetPageHeader document={document} month={month} onMonthChange={setMonth} carriedOverNote={budget.carriedOverNote} revertLabel={revertLabel} onRevert={removeDate} mobilePresentation={mobilePresentation} optionsRef={monthOptionsRef} onOpenOptions={()=>setOptionsOpen(true)}
-  options={[{label:'Edit income',onSelect:openIncome},{label:'Accounts & pots',onSelect:openAccounts}]} onAddItem={()=>plan.current?.addItem()} onTryIt={onTryIt&&(()=>onTryIt())}/>
- const page=<PageFrame afterHeading={header} title={`Plan, ${monthLabel(month)}`} headingClass="route-heading visually-hidden" className={`monthly-budget-page budget-view-plan${scopedPlan?' scoped-plan':''}`} contentWidth="wide" regions={<PlanPage ref={plan} today={today} document={document} setDocument={setDocument} month={month} budget={budget} planView={planView} mobilePresentation={mobilePresentation} scoped={scopedPlan} planDestination={planDestination} planItemId={planItemId} onClearPlanDestination={onClearPlanDestination} onReturnToTransfers={onReturnToTransfers} hasTransfersOrigin={hasTransfersOrigin} onViewAffectedTransfers={onViewAffectedTransfers} onTryIt={onTryIt}/>}/>
+  options={[{label:'Edit income',onSelect:openIncome},{label:'Accounts & pots',onSelect:openAccounts}]} onAddItem={()=>plan.current?.addItem()}/>
+ const page=<PageFrame afterHeading={header} title={`Plan, ${monthLabel(month)}`} headingClass="route-heading visually-hidden" className={`monthly-budget-page budget-view-plan${scopedPlan?' scoped-plan':''}`} contentWidth="wide" regions={<PlanPage ref={plan} today={today} document={document} setDocument={setDocument} month={month} budget={budget} planView={planView} mobilePresentation={mobilePresentation} scoped={scopedPlan} planDestination={planDestination} planItemId={planItemId} onClearPlanDestination={onClearPlanDestination} onReturnToTransfers={onReturnToTransfers} hasTransfersOrigin={hasTransfersOrigin} onViewAffectedTransfers={onViewAffectedTransfers}/>}/>
  return <>{page}
  {confirm&&<ConfirmDialog title={confirm.title} confirmLabel={confirm.confirmLabel} danger returnFocusTo={confirm.returnFocusTo} onCancel={()=>setConfirm(null)} onConfirm={()=>{confirm.onConfirm();setConfirm(null)}}>{confirm.body}</ConfirmDialog>}
  {optionsOpen&&<BudgetInfoDialog title="Plan options" onClose={()=>setOptionsOpen(false)}>

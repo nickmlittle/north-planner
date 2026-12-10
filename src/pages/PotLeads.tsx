@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { shiftMonth } from '../domain/cardTracker'
 import { ChevronRight } from 'lucide-react'
-import { balanceByMonth, carriedOverByMonth, moneyIn, recentMonths } from '../domain/potSum'
+import { carriedOverByMonth, moneyIn, recentMonths } from '../domain/potSum'
 import type { PotLine } from '../domain/sectionsModel'
 import type { MonthBill } from '../domain/recurringBills'
 import { Section } from '../components/ui'
@@ -40,7 +40,6 @@ function lastMonthText(month: string, pence: number) {
  */
 export function ItsMoney({ line, month, bank, bills, toMovePence = 0, onCheck, children }: { line: PotLine; month: string; bank: string; bills: readonly MonthBill[]; /** The Amex's share still in the pot, for a pot not checked yet (C4). */ toMovePence?: number; /** Check ›: the Check pots flow, scoped to this pot. */ onCheck?: () => void; children?: ReactNode }) {
   const monzo = line.monzo
-  if (line.kind === 'funded' && !monzo && toMovePence <= 0) return null
   const parts = monzo?.parts
   const paid = bills.filter(bill => bill.state === 'paid').length
   const checked = !!line.lastCheck
@@ -72,9 +71,9 @@ export function InsAndOuts({ document, potId, month, today }: { document: Budget
 }
 
 /** Carried over by month (D13): the closed months' leftovers still in the pot, and anything moved out. Absent when there are none. */
-export function CarriedOverList({ document, potId, month }: { document: BudgetDocument; potId: string; month: string }) {
-  const carried = carriedOverByMonth(document, potId, month)
-  if (!carried.months.length && !carried.movedOut.length) return null
+export function CarriedOverList({ document, potId, month, today }: { document: BudgetDocument; potId: string; month: string; today: string }) {
+  const carried = carriedOverByMonth(document, potId, month, today)
+  if (!carried.known || !carried.months.length && !carried.movedOut.length) return null
   return <Section title="Carried over" count={signedPounds(carried.totalPence)}>
     <dl className="carry-over-sums" aria-label="Carried over by month">
       {carried.months.map(row => <div key={row.month}><dt>{formatMonth(row.month)}</dt><dd>{signedPounds(row.pence)}</dd></div>)}
@@ -91,18 +90,6 @@ export function CarriedOverList({ document, potId, month }: { document: BudgetDo
  */
 export function PotMonths({ document, line, month, today, onOpenTrends }: { document: BudgetDocument; line: PotLine; month: string; today: string; /** Trends ›: Trends on this pot. */ onOpenTrends?: () => void }) {
   const aside = onOpenTrends && <Go label="Trends" onClick={onOpenTrends} aria="Trends for this pot"/>
-  if (line.kind === 'funded') return null
-  if (line.kind === 'saveup') {
-    const balances = balanceByMonth(document, line.potId, month, today, POT_MONTHS)
-    if (!balances.length) return null
-    return <Section title="Months" aside={aside}>
-      <ul className="pot-list pot-months" aria-label="Balance by month">{balances.map(row => <li key={row.month}>
-        <span className="pot-month-name">{formatMonth(row.month)}</span>
-        <span className="pot-month-meta">at the month’s end</span>
-        <span className="pot-month-left">{signedPounds(row.pence)}</span>
-      </li>)}</ul>
-    </Section>
-  }
   const months = recentMonths(document, line.potId, month, today, POT_MONTHS)
   if (!months.length) return null
   if (line.kind === 'carry') return <Section title="Months" aside={aside}>

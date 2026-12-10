@@ -94,6 +94,21 @@ it('maps removed page URLs to the retained screens', async () => {
   expect(screen.queryByText('Amex statement')).not.toBeInTheDocument()
 })
 
+it.each([
+  ['?view=spending&section=trends', spendingHeading, '?view=spending'],
+  ['?view=plan&section=try-it', planHeading, '?view=plan'],
+  ['?view=flow&flow=close', spendingHeading, '?view=spending'],
+])('sends the retired link %s to its parent page', async (url, heading, canonical) => {
+  const saved = newBudgetDocument()
+  saved.household = { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }] }
+  saved.workflow.setupComplete = true
+  localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
+  window.history.replaceState(null, '', `/${url}`)
+  render(<App />)
+  await waitFor(() => expect(window.location.search).toBe(canonical))
+  expect(await heading()).toBeVisible()
+})
+
 it('opens old Transfers links on the Payday flow, and keeps Plan’s search across trips to Spending', async () => {
   const saved = newBudgetDocument()
   saved.household = { name: 'Alex household', adults: [{ id: 'alex', name: 'Alex' }] }

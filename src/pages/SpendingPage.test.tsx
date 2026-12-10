@@ -17,7 +17,7 @@ const page = (props: { onOpenTarget?: (target: unknown) => void; onOpenPot?: (po
   <SpendingScreen document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={props.onOpenPot ?? (() => {})} onSort={() => {}} onOpenTarget={props.onOpenTarget} today={TODAY}/>
 
 describe('Spending’s page (sections plan §1.4, PR 9)', () => {
-  it('shows every pot: Tracked under Home’s section, Bills and savings, each person’s pots, and the Amex pot as a link', () => {
+  it('shows every pot: Tracked under Home’s section, Bills and savings, and the Amex pot as a link', () => {
     const onOpenPot = vi.fn()
     render(page({ onOpenPot }))
     const document = seed()
@@ -48,16 +48,12 @@ describe('Spending’s page (sections plan §1.4, PR 9)', () => {
     expect(window.document.querySelectorAll('.spending-page-exception')).toHaveLength(1)
   })
 
-  it('puts your pots first, then the other person’s, by this device’s person (K8)', () => {
-    const order = () => screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent).filter(text => /pots$/.test(text ?? '') && text !== 'Tracked pots')
-    window.localStorage.setItem('north.transferPerson', 'ben')
-    const { unmount } = render(page())
-    expect(order()).toEqual(['Your pots', 'Ada’s pots'])
-    unmount()
-    window.localStorage.setItem('north.transferPerson', 'ada')
+  it('includes each person’s spending pot with the tracked figures', () => {
     render(page())
-    expect(order()).toEqual(['Your pots', 'Ben’s pots'])
-    expect(within(screen.getByRole('list', { name: 'Your pots' })).getByRole('button', { name: /^Spending: £[\d,.]+ in/ })).toBeInTheDocument()
+    const tracked = within(screen.getByRole('list', { name: 'Tracked pots' }))
+    expect(tracked.getAllByRole('button', { name: /^Open Spending/ })).toHaveLength(2)
+    expect(tracked.getByText('£1,122.92 left')).toBeInTheDocument()
+    expect(tracked.getByText('£1,191.30 left')).toBeInTheDocument()
   })
 
   it('has no exception line, Amex or ledger on an earlier month', () => {
@@ -73,14 +69,12 @@ describe('a pot’s line (§1.4)', () => {
   const line = (kind: PotLine['kind'], answer: PotLine['answer'], tone: PotLine['tone'] = 'on-track'): PotLine => ({ potId: 'p', kind, answer, tone, checkedSincePayday: false, owner: 'joint' })
   it('says spare after the bills due before payday, what a save-up pot holds and got, and a funded pot’s money in', () => {
     expect(potLineText(line('carry', { spare: 34840, billsDue: 41400 }), '2026-12')).toBe('£348.40 spare after £414.00 due before payday')
-    expect(potLineText(line('saveup', { balance: 118000, inThisMonth: 40000 }), '2026-12')).toBe('£1,180.00 · +£400.00 in December')
-    expect(potLineText(line('funded', { inThisMonth: 28000, onCard: 1299 }), '2026-12')).toBe('£280.00 in · £12.99 on the Amex')
     expect(potLineText(line('tracked', { left: 6000 }, 'not-started'), '2026-12')).toBe('£60.00 left · nothing spent yet')
     expect(potLineText(line('tracked', { left: -2410 }, 'over'), '2026-12')).toBe('£24.10 over')
   })
   it('groups funded pots yours, joint, then the other person’s; a shared desk keeps the adults’ order', () => {
     const adults = [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }]
-    const lines = [{ ...line('funded', {}), potId: 'a', owner: 'ada' }, { ...line('funded', {}), potId: 'b', owner: 'ben' }]
+    const lines = [{ ...line('tracked', {}), potId: 'a', owner: 'ada' }, { ...line('tracked', {}), potId: 'b', owner: 'ben' }]
     expect(potGroups(lines, 'ben', adults).map(group => group.title)).toEqual(['Your pots', 'Ada’s pots'])
     expect(potGroups(lines, 'both', adults).map(group => group.title)).toEqual(['Ada’s pots', 'Ben’s pots'])
   })

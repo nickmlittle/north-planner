@@ -76,7 +76,7 @@ it('names the gap: last month’s money left, and only an unnamed gap is Not exp
   const document = checkPotBalance(seeded, 'groceries', monzo.expected - (monzo.parts.notExplained ?? 0), new Date('2026-11-10T09:00:00Z'))
   page(document, 'groceries')
   const money = screen.getByRole('region', { name: 'Its money' })
-  expect(within(money).getByText(/^£[\d,.]+ is October’s (money left · stays|over · covered) when October closes$/)).toBeInTheDocument()
+  expect(within(money).getByText(/carried over from earlier months$/)).toBeInTheDocument()
   expect(within(money).queryByText(/not explained/i)).not.toBeInTheDocument()
   cleanup()
   // A check that doesn't add up leaves a part North can't name: that one, and only that one, says Not explained.
@@ -95,28 +95,24 @@ it('a carry pot leads with what’s spare after the bills due before payday, and
   expect(screen.queryByText(/^Planned$/)).not.toBeInTheDocument()
 })
 
-it('a Funded only pot leads with what went in and its Amex spend, and whose it is to check (C8)', () => {
+it('a funded-only spending pot gains tracked pace and retains its check ownership (C8)', () => {
   page(seed(), 'ada-spend')
-  expect(within(lead()).getByText(/^£[\d,.]+ in · £[\d,.]+ on the Amex$/)).toBeInTheDocument()
-  expect(screen.queryByText(/Left this month|a day|a week/)).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Can we afford…' })).not.toBeInTheDocument()
-  // Its money is the balance only once it's been checked: until then, just the Amex's share still in it (C4).
-  expect(within(screen.getByRole('region', { name: 'Its money' })).getByText(/^£[\d,.]+ here is the Amex’s, to move$/)).toBeInTheDocument()
-  expect(screen.queryByText(/in Starling/)).not.toBeInTheDocument()
+  expect(within(lead()).getByText(/^£[\d,.]+ left$/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Can we afford…' })).toBeInTheDocument()
+  // The expected figure includes the Amex share while the bank balance remains unchecked.
+  expect(within(screen.getByRole('region', { name: 'Its money' })).getByText(/^£[\d,.]+ should be in Starling · £[\d,.]+ of it the Amex’s, to move$/)).toBeInTheDocument()
   expect(screen.getByText(/^Not checked · Ada’s to check ·/)).toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'On the Amex' })).toBeInTheDocument()
 })
 
-it('a Save-up pot with no spending has no weekly figure, and shows its ins and outs and balance by month (K6)', () => {
+it('a saving pot shows its checked balance and spare as bills and savings (K6)', () => {
   const document = checkPotBalance(savePotKind(seed(), 'holidays', 'saving'), 'holidays', 100000, new Date('2026-10-31T10:00:00Z'))
   document.ticks = { '2026-11': { 'household:move:holidays': { amountPence: 40000, at: '2026-11-01T09:00:00.000Z' } } }
   page(document, 'holidays')
-  expect(within(lead()).getByText('£1,400.00 · +£400.00 in November')).toBeInTheDocument()
+  expect(within(lead()).getByText('£1,220.00 spare')).toBeInTheDocument()
   expect(screen.queryByText(/a week|a day|nothing spent/)).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Can we afford…' })).not.toBeInTheDocument()
-  expect(screen.getByText('Put by November').nextElementSibling).toHaveTextContent('£400.00')
-  const months = screen.getByLabelText('Balance by month')
-  expect(within(months).getByText('October 2026').parentElement).toHaveTextContent('£1,000.00')
+  expect(screen.getByText('Moved in on payday since').nextElementSibling).toHaveTextContent('£400.00')
+  expect(within(screen.getByRole('region', { name: 'Its money' })).getByText(/^£1,400.00 in Monzo/)).toBeInTheDocument()
 })
 
 it('lists Carried over by month and the months, with "before the plan" for a month before it (D13, §2.7 rule 4)', () => {
@@ -131,11 +127,11 @@ it('lists Carried over by month and the months, with "before the plan" for a mon
   expect(months.textContent).toMatch(/before the plan|left|over/)
 })
 
-it('has no Carried over or Months with nothing to show', () => {
+it('shows automatically carried leftovers even without prior transactions', () => {
   const document = seed()
   document.card!.transactions = document.card!.transactions.filter(row => row.date.startsWith('2026-11'))
   page(document, 'groceries')
-  expect(screen.queryByRole('heading', { name: /^Carried over/ })).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: /^Carried over/ })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Months' })).not.toBeInTheDocument()
 })
 

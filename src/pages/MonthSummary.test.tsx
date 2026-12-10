@@ -80,7 +80,7 @@ it('Spending › October leads with How October went, then how each pot ended, W
   // How each pot ended, from October's figures: Bills went out, Holidays got its money in October.
   expect(screen.getByRole('button', { name: 'Eating out: £185.00 of £150.00 · £35.00 over' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Bills: £40.00 of £150.00 went out' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Holidays: +£200.00 in October' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Holidays: Nothing went out' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /^Groceries: / }))
   expect(onOpenPot).toHaveBeenLastCalledWith('groceries', '2026-10')
   const happened = screen.getByRole('region', { name: 'What happened' })
