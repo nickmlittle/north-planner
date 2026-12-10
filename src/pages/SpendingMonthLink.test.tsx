@@ -70,7 +70,7 @@ describe('Spending › Transactions, arriving from Month (F1)', () => {
     window.history.replaceState({ northTransactionFilter: ['pot:groceries'] }, '')
     render(<SpendingHarness/>)
     expect(screen.getAllByRole('button', { name: /^TESCO STORES|^AMAZON|^CORNER SHOP/ }).map(row => row.getAttribute('aria-label')!.split(', ')[0])).toEqual(['TESCO STORES', 'TESCO STORES'])
-    fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Groceries · Joint' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Groceries' }))
     expect(screen.getAllByRole('button', { name: /^TESCO STORES|^AMAZON|^CORNER SHOP/ })).toHaveLength(4)
   })
 

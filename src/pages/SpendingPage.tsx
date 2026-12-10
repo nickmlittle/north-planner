@@ -1,76 +1,65 @@
-import { ChevronRight } from 'lucide-react'
-import { ListRow, Section } from '../components/ui'
+import { ListRow } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { monthSpending } from '../domain/cardSpending'
-import { cardTracker, monthOf } from '../domain/cardTracker'
+import { cardTracker } from '../domain/cardTracker'
 import type { HouseholdState } from '../domain/householdState'
-import { potLines, sectionTarget, type PotLine } from '../domain/sectionsModel'
-import { formatMonth } from '../formatting/month'
+import { formatGBP } from '../formatting/money'
+import { potLines } from '../domain/sectionsModel'
 import type { AppTarget } from '../state/targets'
-import { AmexLead } from './AmexLead'
-import { destinationNamer } from './cardLabels'
-import { HomeSpending } from './HomeSpending'
-import { endedLineText, exceptionTask, potLineText } from './spendingPageRows'
-import { TransactionsTable } from './TransactionsTable'
 import { ledgerMovedOf } from './transactionFilters'
+import { TransactionsTable } from './TransactionsTable'
+import { destinationNamer } from './cardLabels'
+import { endedLineText } from './spendingPageRows'
 import './SpendingPage.css'
 
 type Props = {
   document: BudgetDocument
   month: string
   today: string
-  /** Home's answer, for the now month (K1). Another month reads its own pot lines. */
   state: HouseholdState
-  /** The device's person (`north.transferPerson`), or `both`. */
   person: string
-  /** A pot's row: the Amex pot's page, or the pot's transactions. */
-  onOpenPot: (potId: string, month?: string) => void
-  /** The exception line: lands where Home's task does (§2.6). */
   onOpenTarget?: (target: AppTarget) => void
-  /** The Amex: a bill's page, Paid bills, and a ledger row on Spending › Amex. */
-  onOpenBill?: (key: string) => void
-  onOpenPaidBills?: () => void
+  selectedPot: string | null
+  onOpenPot: (potId: string, month?: string) => void
   onOpenTransaction?: (transactionId: string) => void
-  onBringIn: () => void
+  onAddTransaction: () => void
+  onUpload: () => void
+  onClearPot: () => void
 }
 
-/**
- * Spending's page (sections plan §1.4): Home's Spending section word for word, at most one exception line, Bills and
- * savings, your pots then the other person's, then the Amex and its ledger. Every pot shows, a quiet one as a short row.
- * An earlier month (Spending › <Month>) shows how each pot ended, from that month's figures, then the month's ledger,
- * with no exception line and no live Amex figures.
- */
-export function SpendingBody({ document, month, today, state, onOpenPot, onOpenTarget, onOpenBill, onOpenPaidBills, onOpenTransaction, onBringIn }: Props) {
-  const now = month === state.month
-  const ended = month < monthOf(today)
-  const lines = now ? state.pots : potLines(document, month, today)
-  const figures = ended ? monthSpending(document, month, today) : undefined
-  const name = destinationNamer(document)
-  const potName = (line: PotLine) => line.owner === 'joint' ? document.budget.pots.find(pot => pot.id === line.potId)?.name ?? 'Pot' : name({ kind: 'pot', potId: line.potId })
-  const text = (line: PotLine) => figures ? endedLineText(line, figures.rows.find(item => item.key === `pot:${line.potId}`), month) : potLineText(line, month, ended)
-  const row = (line: PotLine, title = potName(line)) => <li key={line.potId}>
-    <ListRow title={title} meta={text(line)} tone={line.kind === 'tracked' && (line.answer.left ?? 0) < 0 ? 'critical' : 'neutral'} onOpen={() => onOpenPot(line.potId, month)} label={`${title}: ${text(line)}`}/>
-  </li>
-  const spending = now && state.spending?.month === month ? state.spending : undefined
-  const shown = new Set(spending?.pots.map(pot => pot.potId))
-  const quiet = lines.filter(line => line.kind === 'tracked' && !shown.has(line.potId))
-  const quietList = quiet.length > 0 && <ul className="spending-page-rows" aria-label={spending ? 'Other Tracked pots' : 'Tracked pots'}>{quiet.map(line => row(line))}</ul>
-  const bills = lines.filter(line => line.kind === 'carry')
-  const exception = now ? exceptionTask(state) : undefined
-  const card = cardTracker(document).cards[0]
-  return <div className="spending-page-body">
-    {spending ? <HomeSpending spending={spending} title="Tracked pots" onOpenPot={potId => onOpenPot(potId, month)}>{quietList}</HomeSpending>
-      : quiet.length > 0 && <Section title="Tracked pots">{quietList}</Section>}
-    {exception && <p className="spending-page-exception">
-      <button type="button" className="text-button" onClick={() => onOpenTarget?.(sectionTarget(exception, state.month) as AppTarget)}>{exception.title}{exception.meta && ` · ${exception.meta}`}<ChevronRight aria-hidden="true"/></button>
-    </p>}
-    {bills.length > 0 && <Section title="Bills and savings"><ul className="spending-page-rows" aria-label="Bills and savings">{bills.map(line => row(line))}</ul></Section>}
-    {ended && card && <Section title={`${formatMonth(month).split(' ')[0]}’s transactions`}>
-      <TransactionsTable document={document} month={month} onOpen={id => onOpenTransaction?.(id)} onBringIn={onBringIn} movedOf={ledgerMovedOf(document, today)} onOpenMonth={onOpenPot} today={today}/>
-    </Section>}
-    {now && card && <Section title={card.name}>
-      <AmexLead document={document} today={today} onOpenBill={key => onOpenBill?.(key)} onOpenPaidBills={() => onOpenPaidBills?.()} onOpenPot={onOpenPot}/>
-      <TransactionsTable document={document} onOpen={id => onOpenTransaction?.(id)} onBringIn={onBringIn} movedOf={ledgerMovedOf(document, today)} onOpenMonth={onOpenPot} today={today}/>
-    </Section>}
+/** The card's shared work, tracked pots, and day-grouped ledger. */
+export function SpendingBody({ document, month, today, state, selectedPot, onOpenPot, onOpenTransaction, onAddTransaction, onUpload, onClearPot }: Props) {
+  const hasCard = cardTracker(document).cards.length > 0
+  const loop = hasCard ? state.spending?.loop : undefined
+  const loopLines = loop && (loop.toSort > 0 || loop.toMovePence > 0) && <div className="spending-loop" aria-label="Card loop">
+    {!!loop.toSort && <p>{loop.toSort} to sort</p>}
+    {!!loop.toMovePence && <p>{formatGBP(loop.toMovePence / 100)} to move into the {cardTracker(document).cards.find(card => card.setAside)?.name ?? 'Amex'} pot</p>}
   </div>
+  const transactions = hasCard && <TransactionsTable key={selectedPot ?? 'all-pots'} document={document} onOpen={id => onOpenTransaction?.(id)} onBringIn={onUpload} movedOf={ledgerMovedOf(document, today)} onOpenMonth={onOpenPot} today={today} month={month} quickFilters initialPotId={selectedPot} onClearPot={onClearPot}/>
+  const body = <div className="spending-page-body spending-v3-body">
+    {loopLines}
+    {transactions}
+    <p className="spending-add-transaction"><button type="button" className="text-button" onClick={onAddTransaction}>Missing one? Add a transaction</button></p>
+  </div>
+  return body
+}
+
+export function SpendingPots({ document, month, today, state, person, onOpenTarget, selectedPot, onSelectPot }: Pick<Props, 'document' | 'month' | 'today' | 'state' | 'person' | 'onOpenTarget' | 'selectedPot'> & { onSelectPot: (potId: string) => void }) {
+  const isCurrent = state.spending?.month === month
+  const name = destinationNamer(document)
+  const figures = monthSpending(document, month, today)
+  const pots = isCurrent ? state.spending!.pots : potLines(document, month, today).filter(line => line.kind === 'tracked').map(line => ({
+    potId: line.potId,
+    name: line.owner === 'joint' ? document.budget.pots.find(pot => pot.id === line.potId)?.name ?? 'Pot' : name({ kind: 'pot', potId: line.potId }),
+    guidance: endedLineText(line, figures.rows.find(row => row.key === `pot:${line.potId}`), month),
+  }))
+  return <section className="spending-pots-panel" aria-labelledby="spending-pots-heading">
+    <header className="spending-pots-heading"><h2 id="spending-pots-heading">Pots</h2><button type="button" className="text-button" onClick={() => onOpenTarget?.({ flow: 'check', person })}>Check against Monzo <span aria-hidden="true">›</span></button></header>
+    {isCurrent && <p className={`home-fresh${state.spending!.fresh.stale ? ' is-stale' : ''}`}>{state.spending!.fresh.text}</p>}
+    <ul className="spending-page-rows" aria-label="Your pots">{pots.map(pot => {
+      const outside = (pot as { outsidePence?: number }).outsidePence
+      const guidance = `${pot.guidance}${outside ? ` · includes £${(outside / 100).toFixed(2)} spent outside the Amex` : ''}`
+      return <li key={pot.potId}><ListRow title={pot.name} meta={guidance} onOpen={() => onSelectPot(pot.potId)} label={`${pot.name}: ${guidance}`} aria-current={selectedPot === pot.potId ? 'true' : undefined}/></li>
+    })}</ul>
+  </section>
 }

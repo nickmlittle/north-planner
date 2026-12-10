@@ -4,11 +4,11 @@ import { addManualTransaction } from '../domain/amexImport'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate, parsePence, validIsoDate } from '../domain/cardTracker'
 
-type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; onClose: () => void; onAdded: (description: string) => void; today?: string; now?: () => Date }
+type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; onClose: () => void; onAdded: (description: string) => void; today?: string; now?: () => Date; placement?: 'sheet' | 'panel' }
 type Errors = Partial<Record<'date' | 'description' | 'amount' | 'suffix', string>>
 
 /** Add a transaction by hand: anything the export missed. Its statement comes from its date. */
-export function ManualEntrySheet({ document, setDocument, onClose, onAdded, today = localDate(), now = () => new Date() }: Props) {
+export function ManualEntrySheet({ document, setDocument, onClose, onAdded, today = localDate(), now = () => new Date(), placement = 'sheet' }: Props) {
   const id = useId()
   const cards = cardTracker(document).cards
   const [cardId, setCardId] = useState(cards[0]?.id ?? '')
@@ -37,7 +37,7 @@ export function ManualEntrySheet({ document, setDocument, onClose, onAdded, toda
   const describedBy = (key: keyof Errors) => errors[key] ? `${id}-${key}` : undefined
   const error = (key: keyof Errors) => errors[key] && <span id={`${id}-${key}`} className="input-error spending-field-error">{errors[key]}</span>
 
-  return <ModalDialog title="Add a transaction" onClose={onClose} className="manual-entry-sheet">
+  return <ModalDialog title="Add a transaction" onClose={onClose} className="manual-entry-sheet" placement={placement}>
     <form className="spending-form" onSubmit={save} noValidate aria-label="Add a transaction">
       {cards.length > 1 && <label className="spending-field">Card<select value={cardId} onChange={event => { setCardId(event.target.value); setSuffix(cards.find(row => row.id === event.target.value)?.cardholders[0]?.suffix ?? '') }}>{cards.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}
       <div className="spending-field-wrap"><label className="spending-field">Date<input type="date" value={date} max={today} data-autofocus onChange={event => setDate(event.target.value)} aria-invalid={!!errors.date || undefined} aria-describedby={describedBy('date')}/></label>{error('date')}</div>

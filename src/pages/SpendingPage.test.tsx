@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument } from '../domain/budgetDocument'
-import { householdState } from '../domain/householdState'
-import { monthPaydayPlans } from '../domain/monthStages'
-import { paydaySteps } from '../domain/transferTicks'
-import { sectionTarget, type PotLine } from '../domain/sectionsModel'
+import { checkPotBalance } from '../domain/potBalances'
+import { potLines, type PotLine } from '../domain/sectionsModel'
 import { SpendingScreen } from './SpendingScreen'
-import { exceptionTask, potLineText } from './spendingPageRows'
+import { potLineText } from './spendingPageRows'
 
 afterEach(() => { cleanup(); window.localStorage.clear() })
 
@@ -19,59 +17,88 @@ const page = (props: { onOpenTarget?: (target: unknown) => void; onOpenPot?: (po
   <SpendingScreen document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={props.onOpenPot ?? (() => {})} onSort={() => {}} onOpenTarget={props.onOpenTarget} today={TODAY}/>
 
 describe('Spending’s page (sections plan §1.4, PR 9)', () => {
-  it('shows every pot: Tracked under Home’s section, Bills and savings, and the Amex pot as a link', () => {
-    const onOpenPot = vi.fn()
-    render(page({ onOpenPot }))
+  it('shows the two loop lines only when there is something to do', () => {
+    render(<SpendingScreen document={seed()} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-12-09"/>)
+    expect(screen.getByText('4 to sort')).toBeInTheDocument()
+    expect(screen.getByText('£140.59 to move into the Amex pot')).toBeInTheDocument()
+  })
+
+  it('has no loop lines and no Upload with no card', () => {
     const document = seed()
-    const amexPot = document.card!.cards[0]!.setAside!.potId
-    for (const pot of document.budget.pots.filter(row => row.id !== amexPot)) {
-      expect(screen.getAllByRole('button', { name: new RegExp(`^(Open )?${pot.name}\\b`) }).length).toBeGreaterThan(0)
-    }
-    expect(screen.getByRole('button', { name: /^The .* pot$/ })).toBeInTheDocument()
-    // Home's Spending section word for word: the freshness line, then each Tracked pot.
-    expect(screen.getByRole('heading', { level: 2, name: 'Tracked pots' })).toBeInTheDocument()
-    expect(window.document.querySelector('.home-fresh')).not.toBeNull()
-    expect(within(screen.getByRole('list', { name: 'Bills and savings' })).getByRole('button', { name: /^Bills: / })).toBeInTheDocument()
-    fireEvent.click(within(screen.getByRole('list', { name: 'Bills and savings' })).getByRole('button', { name: /^Bills: / }))
-    expect(onOpenPot).toHaveBeenCalledWith('bills', '2026-11')
+    document.card = undefined
+    render(<SpendingScreen document={document} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-12-09"/>)
+    expect(screen.queryByText(/to sort/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Upload' })).toBeNull()
   })
 
-  it('has one exception line, Home’s own task sentence, and it lands where Home’s task does', () => {
-    // December's payday all ticked on Mon 30 Nov: checking pots is Spending's one exception.
+  it('shows neither loop line when there is nothing to sort or move', () => {
     const document = seed()
-    const steps = paydaySteps(monthPaydayPlans(document, '2026-12').plans)
-    document.ticks = { ...document.ticks, '2026-12': Object.fromEntries(steps.map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-30T09:00:00.000Z' }])) }
-    const onOpenTarget = vi.fn()
-    render(<SpendingScreen document={document} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} onOpenTarget={onOpenTarget} today="2026-11-30"/>)
-    const state = householdState(document, '2026-11-30')
-    const task = exceptionTask(state)!
-    expect(task.kind).toBe('check-pots')
-    const line = screen.getByRole('button', { name: `${task.title} · ${task.meta}` })
-    fireEvent.click(line)
-    expect(onOpenTarget).toHaveBeenCalledWith(sectionTarget(task, state.month))
-    // Only one, even when Home has more than one of Spending's tasks.
-    expect(state.tasks.filter(row => row.kind === 'check-pots').length).toBeGreaterThan(1)
-    expect(window.document.querySelectorAll('.spending-page-exception')).toHaveLength(1)
+    document.card!.transactions = []
+    document.card!.statements = {}
+    document.card!.moves = []
+    render(<SpendingScreen document={document} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>)
+    expect(window.document.querySelector('.spending-loop')).toBeNull()
+    expect(screen.queryByText(/to sort/)).toBeNull()
+    expect(screen.queryByText(/to move into the .* pot/)).toBeNull()
   })
 
-  it('has no exception line when Home has none of Spending’s tasks: an ended month asks for nothing', () => {
+  it('filters the transactions by a clicked pot and shows its chip', () => {
     render(page())
-    expect(window.document.querySelector('.spending-page-exception')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Groceries:/ }))
+    expect(screen.getByRole('button', { name: 'Remove filter: Groceries' })).toBeInTheDocument()
+    const rows = [...window.document.querySelectorAll<HTMLElement>('[data-transaction]')]
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.every(row => row.textContent?.toLowerCase().includes('groceries'))).toBe(true)
   })
 
-  it('includes each person’s spending pot with the tracked figures', () => {
+  it('has quick filters To sort, Waiting and Expecting back', () => {
     render(page())
-    const tracked = within(screen.getByRole('list', { name: 'Tracked pots' }))
-    expect(tracked.getAllByRole('button', { name: /^Open Spending/ })).toHaveLength(2)
-    expect(tracked.getByText('£1,122.92 left')).toBeInTheDocument()
-    expect(tracked.getByText('£1,191.30 left')).toBeInTheDocument()
+    const toSort = screen.getByRole('button', { name: 'To sort' })
+    const waiting = screen.getByRole('button', { name: 'Waiting' })
+    const expectingBack = screen.getByRole('button', { name: 'Expecting back' })
+    fireEvent.click(toSort)
+    expect(toSort).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(waiting)
+    expect(waiting).toHaveAttribute('aria-pressed', 'true')
+    expect(toSort).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(expectingBack)
+    expect(expectingBack).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('has no exception line, Amex or ledger on an earlier month', () => {
+  it('shows money counted as spent outside the Amex', () => {
+    const document = seed()
+    if (document.card?.pots.groceries) delete document.card.pots.groceries.checkedBalance
+    const expected = potLines(document, '2026-12', '2026-12-09').find(pot => pot.potId === 'groceries')!.monzo!.expected
+    const checked = checkPotBalance(document, 'groceries', expected - 1200, new Date('2026-12-09T09:00:00.000Z'), { reason: 'spent-outside' })
+    render(<SpendingScreen document={checked} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-12-09"/>)
+    const potButton = screen.getByRole('button', { name: /^Groceries:/ })
+    fireEvent.click(potButton)
+    expect(screen.getByRole('button', { name: /includes £12\.00 spent outside the Amex/ })).toBeInTheDocument()
+  })
+
+  it('has no Bills and savings, Your pots, Amex lead, or All accounts switch', () => {
+    render(page())
+    expect(screen.queryByRole('heading', { name: 'Bills and savings' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Your pots' })).toBeNull()
+    expect(screen.queryByText(/In the Amex pot/)).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'All accounts' })).toBeNull()
+  })
+
+  it('opens the manual transaction sheet from the footer link', () => {
+    render(page())
+    fireEvent.click(screen.getByRole('button', { name: 'Missing one? Add a transaction' }))
+    expect(screen.getByRole('dialog', { name: 'Add a transaction' })).toBeInTheDocument()
+  })
+
+  it('shows every tracked pot in the pots panel and uses the same page for an earlier month', () => {
+    render(page())
+    const pots = within(screen.getByRole('list', { name: 'Your pots' }))
+    expect(pots.getAllByRole('button').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText(/^Up to /)).toBeInTheDocument()
+    cleanup()
     render(<SpendingScreen document={seed()} setDocument={() => {}} month="2026-10" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>)
     expect(screen.getByRole('heading', { level: 1, name: 'Spending · October' })).toBeInTheDocument()
-    expect(window.document.querySelector('.spending-page-exception')).toBeNull()
-    expect(screen.queryByRole('list', { name: 'Bills in play' })).toBeNull()
+    expect(screen.getByRole('list', { name: 'Your pots' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Next month' })).toBeInTheDocument()
   })
 })

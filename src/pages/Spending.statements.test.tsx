@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { checkPotBalance } from '../domain/potBalances'
+import { SpendingScreen } from './SpendingScreen'
 import { Harness, MonthHarness, household, monthHousehold, sortingHousehold, statementHousehold, tx } from './Spending.testkit'
 
 afterEach(cleanup)
@@ -24,12 +25,9 @@ it('shows what’s spare in a carry-over pot once it’s checked against the ban
     tx('b1', '2026-10-10', 'STREAMFLIX', 8600, { statementKey: 'amex:2026-10-24', sort: { lines: [{ amountPence: 8600, destination: { kind: 'pot', potId: 'bills' } }], by: 'person', at: 'x' } }),
     tx('b2', '2026-11-05', 'STREAMFLIX', 1999, { sort: { lines: [{ amountPence: 1999, destination: { kind: 'pot', potId: 'bills' } }], by: 'person', at: 'x' } }),
   )
-  render(<MonthHarness initial={document}/>)
-  expect(within(screen.getByRole('list', { name: 'Bills and savings' })).getByRole('button', { name: /^Bills: .*not checked yet$/i })).toBeInTheDocument()
-  // Once Monzo's £1,240.00 is checked, spare follows: £1,240.00 less the two bills waiting to settle.
-  cleanup()
   render(<MonthHarness initial={checkPotBalance(document, 'bills', 124000, new Date('2026-11-12T09:00:00Z'))}/>)
-  expect(screen.getByRole('button', { name: /^Bills: £1,134\.01 spare/ })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Bills and savings' })).toBeNull()
+  expect(screen.getByRole('list', { name: 'Your pots' })).toBeInTheDocument()
 })
 
 it('lists the bills in play on Spending › Amex, and only paid bills under Paid bills', () => {
@@ -223,10 +221,8 @@ describe('the Amex pot', () => {
     const document = withPot()
     document.card!.pots = { groceries: { checkedBalance: { pence: 50000, at: '2026-11-01T00:00:00.000Z' } } }
     document.card!.moves = [{ id: 'm1', cardId: 'amex', at: '2026-11-05T09:00:00.000Z', transactions: [{ transactionId: 'grocer', lines: [{ amountPence: 4460, destination: { kind: 'pot', potId: 'groceries' } }] }] }]
-    render(<MonthHarness initial={document}/>)
-    expect(screen.getByRole('button', { name: /^(Open )?Groceries\b/ })).toBeInTheDocument()
-    // The Amex pot: a link from the Amex on Spending's page.
-    fireEvent.click(screen.getByRole('button', { name: /^The .* pot$/ }))
+    const potId = document.card!.cards[0]!.setAside!.potId
+    render(<SpendingScreen document={document} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} potId={potId} onOpenPot={() => {}} onSort={() => {}} today="2026-11-12"/>)
     expect(screen.getByRole('heading', { level: 1, name: 'Amex pot' })).toBeInTheDocument()
     expect(screen.getByText(/^Pays the Amex from the \w+ bill$/)).toBeInTheDocument()
     const bills = within(screen.getByRole('list', { name: 'Bills it pays' })).getAllByRole('listitem')

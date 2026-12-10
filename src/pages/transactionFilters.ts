@@ -2,25 +2,26 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { destinationsOf } from '../domain/cardSorting'
 import { cardTracker, destinationKey, monthOf, type CardTransaction } from '../domain/cardTracker'
 import { movedByTransaction, moveState, usesSetAside, type MoveState } from '../domain/setAside'
-import { heldOut } from '../domain/expectingBack'
-import { monthBills, type MonthBill } from '../domain/recurringBills'
+import { heldOut, isHeld } from '../domain/expectingBack'
 
 /** Spending › Transactions: what the filters can pick, and the search. Pure, so it's tested on its own. */
-export type TransactionStatus = 'to-sort' | 'rule' | 'moved' | 'split' | 'refund'
+export type TransactionStatus = 'to-sort' | 'rule' | 'moved' | 'split' | 'refund' | 'waiting' | 'expecting-back'
 export type TransactionFilters = { destinations: string[]; people: string[]; statements: string[]; statuses: TransactionStatus[] }
 export const NO_FILTERS: TransactionFilters = { destinations: [], people: [], statements: [], statuses: [] }
-export const STATUS_LABELS: Record<TransactionStatus, string> = { 'to-sort': 'To sort', rule: 'Sorted by rule', moved: 'Moved to the set-aside pot', split: 'Split', refund: 'Refund' }
+export const STATUS_LABELS: Record<TransactionStatus, string> = { 'to-sort': 'To sort', rule: 'Sorted by rule', moved: 'Moved to the set-aside pot', split: 'Split', refund: 'Refund', waiting: 'Waiting', 'expecting-back': 'Expecting back' }
 
 export const activeCount = (filters: TransactionFilters) => filters.destinations.length + filters.people.length + filters.statements.length + filters.statuses.length
 
 /** Which statuses a transaction has. */
 export function statusesOf(transaction: CardTransaction, moved?: MoveState): TransactionStatus[] {
   return [
-    ...!transaction.sort ? ['to-sort' as const] : [],
+    ...!transaction.sort && transaction.kind !== 'payment' ? ['to-sort' as const] : [],
     ...transaction.sort?.by === 'rule' ? ['rule' as const] : [],
     ...moved === 'moved' || moved === 'changed' || moved === 'part-moved' ? ['moved' as const] : [],
     ...(transaction.sort?.lines.length ?? 0) > 1 ? ['split' as const] : [],
     ...transaction.kind === 'refund' ? ['refund' as const] : [],
+    ...transaction.waiting ? ['waiting' as const] : [],
+    ...(transaction.sort?.lines.some(isHeld) ?? false) ? ['expecting-back' as const] : [],
   ]
 }
 
@@ -50,25 +51,13 @@ export function groupByMonth(rows: readonly CardTransaction[]): Array<{ month: s
   return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([month, list]) => ({ month, rows: list, totalPence: list.reduce((sum, row) => sum + row.amountPence, 0) }))
 }
 
-/** The ledger's scope (sections plan §1.3): every account's spending, or the card's rows only. */
-export type LedgerScope = 'all' | 'amex'
+export type LedgerEntry = { kind: 'card'; date: string; row: CardTransaction }
 
-/** A ledger line: a card row, or a bill on its day (All accounts only). */
-export type LedgerEntry = { kind: 'card'; date: string; row: CardTransaction } | { kind: 'bill'; date: string; bill: MonthBill }
-
-/**
- * The bills that went out of an account on their day in these months: not on a tracked card (those come in as card
- * rows), and only once their day has come. They sit beside the card's rows under All accounts.
- */
-export function ledgerBills(document: Pick<BudgetDocument, 'budget' | 'card'>, months: readonly string[], today: string): LedgerEntry[] {
-  return months.flatMap(month => monthBills(document, month, today).filter(bill => !bill.tracked && bill.state === 'paid').map(bill => ({ kind: 'bill' as const, date: bill.date, bill })))
-}
-
-/** A month's entries by day, newest day first, each day keeping its entries' order (card rows, then bills). */
+/** Newest day first, preserving card row order within each day. */
 export function groupByDay(entries: readonly LedgerEntry[]): Array<{ date: string; entries: LedgerEntry[] }> {
-  const days = new Map<string, LedgerEntry[]>()
-  for (const entry of entries) days.set(entry.date, [...days.get(entry.date) ?? [], entry])
-  return [...days.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([date, list]) => ({ date, entries: [...list.filter(entry => entry.kind === 'card'), ...list.filter(entry => entry.kind === 'bill')] }))
+  const groups = new Map<string, LedgerEntry[]>()
+  for (const entry of entries) groups.set(entry.date, [...groups.get(entry.date) ?? [], entry])
+  return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([date, rows]) => ({ date, entries: rows }))
 }
 
 /** Each card row's move state into the Amex pot (moved, part moved, to move…), for the ledger's *moved* / *to move*. */

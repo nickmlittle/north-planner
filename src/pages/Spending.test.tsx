@@ -215,7 +215,7 @@ it('checks rule sorts, and offers to change the rule when one is re-sorted', () 
 it('lists every transaction in Spending › Amex’s ledger, where any can be sorted again or put back', () => {
   let saved: BudgetDocument | undefined
   render(<Harness initial={sortingHousehold()} startView="transactions" onChange={next => { saved = next }}/>)
-  expect(within(screen.getByRole('group', { name: 'Which spending' })).getAllByRole('button').map(button => [button.textContent, button.getAttribute('aria-pressed')])).toEqual([['All accounts', 'true'], ['Amex only', 'false']])
+  expect(screen.queryByRole('group', { name: 'Which spending' })).toBeNull()
   // Phones: month headings, newest first, then day headings, then rows that name where each went.
   expect(screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual(['November 2026', 'October 2026'])
   expect(screen.getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)).toEqual(['Mon 9 Nov', 'Sun 8 Nov', 'Sat 7 Nov', 'Fri 2 Oct'])
@@ -390,20 +390,17 @@ it('leads Spending’s page with Home’s Tracked pots and puts the rest in thei
   render(<MonthHarness initial={monthHousehold()}/>)
   expect(screen.getByRole('heading', { level: 1, name: 'Spending · November' })).toBeInTheDocument()
   // No header sum, Needs a look, stage chip or "N more pots with nothing spent".
-  expect(screen.queryByRole('heading', { name: /^Pots/ })).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Pots' })).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Needs a look' })).toBeNull()
   expect(screen.queryByText(/^In progress/)).toBeNull()
-  expect(screen.getByRole('button', { name: 'Open Groceries' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Open Eating out' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Groceries:/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Eating out:/ })).toBeInTheDocument()
 })
 
 it('shows a steady pot as Home’s line, and opens it as its transactions (K1, K6)', () => {
   const onOpenPot = vi.fn()
   render(<SpendingScreen document={monthHousehold()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={onOpenPot} onSort={() => {}} today="2026-11-12"/>)
-  const groceries = screen.getByRole('button', { name: 'Open Groceries' }).closest('li')!
-  // Home's guidance word for word: the card was last brought in on 26 Nov, so it says how it looked then.
-  expect(groceries).toHaveTextContent('Groceries£181.39 leftLooked on track on Thu 26 Nov')
-  expect(screen.queryByText(/a day|for 18 days|At this rate/)).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Open Groceries' }))
-  expect(onOpenPot).toHaveBeenCalledWith('groceries', '2026-11')
+  fireEvent.click(screen.getByRole('button', { name: /^Groceries:/ }))
+  expect(screen.getByRole('button', { name: 'Remove filter: Groceries' })).toBeInTheDocument()
+  expect(onOpenPot).not.toHaveBeenCalled()
 })

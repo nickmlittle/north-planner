@@ -6,8 +6,9 @@ import { formatMonth } from '../formatting/month'
 import { PageHeader, MonthTitle } from '../components/ui'
 import { PageFrame } from '../components/PageFrame'
 import { BringInSheet } from './BringInSheet'
+import { ManualEntrySheet } from './ManualEntrySheet'
 import { AmexPotPage, type OpenTransactions } from './SpendingMonth'
-import { SpendingBody } from './SpendingPage'
+import { SpendingBody, SpendingPots } from './SpendingPage'
 import type { AppTarget } from '../state/targets'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
@@ -48,8 +49,12 @@ const longDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateStr
  * Spending's page (sections plan §1.4, `SpendingBody`), Spending › <Month> for an earlier month (how each pot ended and
  * its ledger), and the Amex pot's page. The Payday flow is its own page (`PaydayFlow`).
  */
-export function SpendingScreen({ document, setDocument, month, onMonthChange, onOpenPotSettings, onOpenTransactions, onOpenStatement, onOpenTarget, onOpenPaidBills, potId = null, onOpenPot, onSort, today = localDate() }: Props) {
+export function SpendingScreen({ document, setDocument, month, onMonthChange, onOpenPotSettings, onOpenTransactions, onOpenStatement, onOpenTarget, potId = null, onOpenPot, onSort, today = localDate() }: Props) {
   const [bringingIn, setBringingIn] = useState(false)
+  const [addingManual, setAddingManual] = useState(false)
+  const [potSelection, setPotSelection] = useState<{ routePot: string | null; value: string | null }>({ routePot: potId, value: potId })
+  const selectedPot = potSelection.routePot === potId ? potSelection.value : potId
+  const selectPot = (value: string | null) => setPotSelection({ routePot: potId, value })
   // Opening the Amex pot starts at the top; coming back lands on the pots. The page scrolls the window on
   // phones and its own frame on desktop.
   const frame = useRef<HTMLDivElement>(null), detail = potId ? `pot:${potId}` : null, previous = useRef(detail)
@@ -68,18 +73,17 @@ export function SpendingScreen({ document, setDocument, month, onMonthChange, on
   const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   const state = householdState(document, today, person, { nameDestination: destination, nameAccount: id => names.get(id) ?? 'Account' })
   // The page title and month control share one header; page-level overflow actions live on their destination sections.
+  const hasCard = cardTracker(document).cards.length > 0
   const header = <PageHeader title={`Spending · ${name}`} titleText={`Spending · ${name}`} monthLabel={label}
     context={month === state.month ? longDate(today) : undefined}
-    actions={<MonthTitle month={month} onChange={onMonthChange}/>}/>
-  const body = <SpendingBody document={document} month={month} today={today} state={state} person={person} onOpenPot={onOpenPot}
-    onOpenTarget={onOpenTarget} onOpenBill={onOpenStatement} onOpenPaidBills={onOpenPaidBills} onOpenTransaction={transactionId => onOpenTransactions?.({ transactionId })} onBringIn={() => setBringingIn(true)}/>
+    actions={<><MonthTitle month={month} onChange={onMonthChange}/>{hasCard && <button type="button" className="primary-button spending-bring-in" onClick={() => setBringingIn(true)}>Upload</button>}</>}/>
+  const body = <SpendingBody document={document} month={month} today={today} state={state} person={person} selectedPot={selectedPot} onOpenPot={onOpenPot} onOpenTarget={onOpenTarget}
+    onOpenTransaction={transactionId => onOpenTransactions?.({ transactionId })} onAddTransaction={() => setAddingManual(true)} onUpload={() => setBringingIn(true)} onClearPot={() => selectPot(null)}/>
+  const panel = <SpendingPots document={document} month={month} today={today} state={state} person={person} selectedPot={selectedPot} onSelectPot={id => selectPot(selectedPot === id ? null : id)} onOpenTarget={onOpenTarget}/>
   const isAmexPot = !!potId && cardTracker(document).cards.some(card => card.setAside?.potId === potId)
   if (isAmexPot) return <div ref={frame} className="page-frame page-frame--workspace monthly-budget-page month-page is-pot">
     <AmexPotPage document={document} setDocument={setDocument} potId={potId} month={month} today={today} onBack={() => onOpenPot(null)} onOpenSettings={onOpenPotSettings} onOpenStatement={onOpenStatement}/>
   </div>
-  return <PageFrame frameRef={frame} shape="workspace" title={`Spending · ${name}`} hideHeading className="monthly-budget-page budget-view-transfers month-page">
-    {header}
-    {body}
-    {bringingIn && <BringInSheet document={document} setDocument={setDocument} onClose={() => setBringingIn(false)} onSort={() => { setBringingIn(false); onSort() }}/>}
+  return <PageFrame frameRef={frame} shape="workspace" title={`Spending · ${name}`} hideHeading className="monthly-budget-page budget-view-transfers month-page" afterHeading={<>{header}{bringingIn && <BringInSheet document={document} setDocument={setDocument} onClose={() => setBringingIn(false)} onSort={() => { setBringingIn(false); onSort()}}/>}{addingManual && <ManualEntrySheet document={document} setDocument={setDocument} onClose={() => setAddingManual(false)} onAdded={() => setAddingManual(false)} placement="panel" today={today}/>}</>} regions={body} panel={panel}>
   </PageFrame>
 }
