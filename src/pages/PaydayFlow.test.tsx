@@ -32,7 +32,7 @@ const ALL = { 'ada:fund:joint': 222322, 'ada:fund:saving': 51898, 'ada:fund:ben'
 function Harness({ initial, month = '2026-12', person, onSave, onOpenTarget = () => {} }: { initial: BudgetDocument; month?: string; person?: string; onSave?: (document: BudgetDocument) => void; onOpenTarget?: (target: unknown) => void }) {
   const [document, setDocument] = useState(initial)
   useEffect(() => onSave?.(document), [document, onSave])
-  return <PaydayFlow document={document} setDocument={setDocument} month={month} person={person} onMonthChange={() => {}} onOpenTarget={onOpenTarget} onSeeItems={() => {}} onEditIncome={() => {}} today={TODAY}/>
+  return <PaydayFlow document={document} setDocument={setDocument} month={month} person={person} onMonthChange={() => {}} onOpenTarget={onOpenTarget} onEditIncome={() => {}} today={TODAY}/>
 }
 const rows = (region: HTMLElement) => within(region).getAllByRole('listitem').map(row => row.textContent)
 const bands = (region: HTMLElement) => [...region.querySelectorAll('.step-group-band')].map(band => band.textContent)
@@ -122,26 +122,55 @@ it('makes the joint moves ready once both have sent to Monzo Joint, and each tic
   expect(within(screen.getByRole('region', { name: 'Joint moves' })).getByText(/^Ben · (\w{3} \d+ \w{3} )?\d\d:\d\d$/)).toBeInTheDocument()
 })
 
-it('lists what changes from November as rows, then one line during the sitting', () => {
+it('N changes from <last month> folds open in place', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   const document = household()
   document.budget.snapshots['2026-12'] = { items: document.budget.snapshots['2026-10']!.items.map(item => item.name === 'Groceries' ? { ...item, amountPence: item.amountPence + 3000, entryAmountPence: item.amountPence + 3000 } : item) }
   const { unmount } = render(<Harness initial={document}/>)
+  // One line, folded: the rows open in place and fold shut again.
+  expect(screen.queryByRole('region', { name: 'What changes from November' })).not.toBeInTheDocument()
+  const fold = screen.getByRole('button', { name: /^\d+ changes? from November$/ })
+  expect(fold).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(fold)
+  expect(fold).toHaveAttribute('aria-expanded', 'true')
   const changes = screen.getByRole('region', { name: 'What changes from November' })
   expect(rows(changes)[0]).toBe('Groceries£325.47 → £355.47+£30.00')
   expect(within(changes).getByRole('heading', { name: /^In the transfers · \d of 9$/ })).toBeInTheDocument()
-  unmount()
-  render(<Harness initial={ticked(document, { 'ada:fund:saving': 51898 }, 'ada')}/>)
+  fireEvent.click(fold)
   expect(screen.queryByRole('region', { name: 'What changes from November' })).not.toBeInTheDocument()
-  expect(screen.getByText(/^\d of these 9 transfers changed$/)).toBeInTheDocument()
+  unmount()
+  // The same line during the sitting, with the changed steps marked.
+  render(<Harness initial={ticked(document, { 'ada:fund:saving': 51898 }, 'ada')}/>)
+  expect(screen.getByRole('button', { name: /^\d+ changes? from November$/ })).toBeInTheDocument()
   expect(within(screen.getByRole('region', { name: 'Ada steps' })).getAllByText(/changed · was £/).length).toBeGreaterThan(0)
 })
 
-it('shows a step changed since it was ticked, with the difference to send', () => {
+it('has no 26 items link', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  render(<Harness initial={household()}/>)
+  expect(screen.getByRole('region', { name: 'Ada steps' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^See \d+ items? for/ })).not.toBeInTheDocument()
+  expect(screen.queryByText(/^\d+ items?$/)).not.toBeInTheDocument()
+})
+
+it('a shared device asks Who’s sending? first', () => {
+  render(<Harness initial={household()}/>)
+  expect(screen.getByRole('region', { name: 'Who’s sending?' })).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Next step' })).not.toBeInTheDocument()
+})
+
+it('the other person’s progress is one line', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  render(<Harness initial={household()}/>)
+  expect(screen.getAllByText(/^Ben · 0 of 3/)).toHaveLength(1)
+  expect(screen.queryByRole('region', { name: 'Ben steps' })).not.toBeInTheDocument()
+})
+
+it('a step changed after it was ticked says Changed since ticked: send £X more', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   render(<Harness initial={ticked(household(), { 'ada:fund:joint': 222222 }, 'ada')}/>)
   expect(screen.getByRole('region', { name: 'Next step' })).toHaveTextContent('Send £1.00 more to Monzo Joint')
-  expect(screen.getByRole('region', { name: 'Ada steps' })).toHaveTextContent('Changed since ticked: you sent £2,222.22, it’s now £2,223.22. Send £1.00 more.')
+  expect(screen.getByRole('region', { name: 'Ada steps' })).toHaveTextContent('Changed since ticked: send £1.00 more')
 })
 
 it('says when the plan is more than the pay, once, opening Plan', () => {
@@ -155,17 +184,17 @@ it('says when the plan is more than the pay, once, opening Plan', () => {
   expect(open).toHaveBeenCalledWith({ view: 'plan', month: '2026-12' })
 })
 
-it('becomes the record once every step is ticked: who sent what, and what each account got, adding up', () => {
+it('becomes the record once every step is ticked: one line, Next: check pots and the steps folded', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   const open = vi.fn()
   render(<Harness initial={ticked(household(), ALL, 'ada')} onOpenTarget={open}/>)
   const line = screen.getByRole('region', { name: 'December funded' }).querySelector('.payday-record-line')!.textContent!
-  expect(line).toMatch(/^December funded · Sat 28 Nov · all 12 · £[\d,.]+ to 4 accounts$/)
-  const got = within(screen.getByRole('region', { name: 'What each account got' }))
-  const amounts = got.getAllByRole('listitem').map(row => Number(row.querySelector('strong')!.textContent!.replace(/[£,]/g, '')))
-  expect(line).toContain(`£${amounts.reduce((sum, value) => sum + value, 0).toLocaleString('en-GB', { minimumFractionDigits: 2 })} to`)
-  expect(got.getByText('Monzo Joint got')).toBeInTheDocument()
-  expect(screen.queryByText(/starts with/)).not.toBeInTheDocument()
+  expect(line).toMatch(/^December funded · Sat 28 Nov · all 12$/)
+  expect(screen.queryByRole('region', { name: 'What each account got' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Who sent what' })).not.toBeInTheDocument()
+  const fold = screen.getByRole('button', { name: '12 steps' })
+  expect(fold).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(fold)
   const who = screen.getByRole('region', { name: 'Who sent what' })
   expect(bands(who).map(band => band.split('·')[0])).toEqual(['Ada4 steps ', 'Ben3 steps ', 'Joint moves ', 'Joint moves '])
   // Next: check pots, until Ada's pots are checked since payday (sections plan §9, from PR 11).
@@ -188,7 +217,6 @@ it('keeps warnings actionable, withholds an account that needs a look, and has a
   const review = screen.getByRole('region', { name: 'Needs review' })
   expect(review).toHaveTextContent('Not calculated')
   expect(review).toHaveTextContent('Some items here can’t be funded yet.')
-  expect(within(review).getByRole('button', { name: 'See 1 item for Monzo Ada' })).toBeInTheDocument()
 })
 
 it('asks who’s sending at a desk with no device person, copies nothing until then, and records the chosen person', () => {
@@ -234,5 +262,6 @@ it('leaves a month behind us as it is: no next send, no question, and a stored c
   done.ticks = { '2026-11': { ...initial.ticks['2026-11'], ...Object.fromEntries(others.map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-11T09:00:00.000Z', by: 'ada', confirmedLater: true }])) } }
   render(<Harness initial={done} month="2026-11"/>)
   expect(screen.getByText(`${others.length} steps confirmed later`)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^\d+ steps$/ }))
   expect(within(screen.getByRole('region', { name: 'Who sent what' })).getAllByText(/Confirmed later · Ada · /).length).toBe(others.length)
 })

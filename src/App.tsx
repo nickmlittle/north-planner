@@ -21,7 +21,7 @@ import { documentTitle } from './state/documentTitle'
 import { useCardLoop, useNavCounts } from './state/navCounts'
 import type { PlanBrowse } from './pages/budget/usePlanView'
 import type { MovesDone } from './pages/MovesPage'
-import { hasLiveTransfersOrigin, markStepsOrigin, navigateTo, parseNavigation, rewriteLegacyLink, stepsReturnFromState, transactionFilterState, transfersOriginState, type NavDestination, type PlanDestination, type PlannerView, type SettingsSection } from './state/navigation'
+import { hasLiveTransfersOrigin, navigateTo, parseNavigation, rewriteLegacyLink, transactionFilterState, type NavDestination, type PlannerView, type SettingsSection } from './state/navigation'
 
 const Home = lazy(() => import('./pages/Home').then(module => ({ default: module.Home })))
 const PlanScreen = lazy(() => import('./pages/PlanScreen').then(module => ({ default: module.PlanScreen })))
@@ -81,12 +81,6 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
     if (next === 'sort') navigateTo({ view: 'flow', flow: 'sort' })
     else if (next !== view || (view === 'spending' || view === 'plan') && navigation.section) navigateTo({ view: next, section: null })
     else navigateTo({ pot: null, statement: null, transaction: null, planDestination: null })
-  }
-  /** "See items" in the payday steps: Plan filtered to that account, with Back returning to the same step. */
-  const seeTransferItems = (accountId: string) => {
-    const origin = { key: crypto.randomUUID(), month: navigation.month, accountId }, destination: PlanDestination = { kind: 'account', id: accountId }
-    markStepsOrigin(origin)
-    navigateTo({ view: 'plan', month: navigation.month, planDestination: destination }, { historyState: transfersOriginState(origin, destination) })
   }
   const returnToMonth = () => {
     if (hasLiveTransfersOrigin(navigation.planDestination)) window.history.back()
@@ -184,7 +178,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
       : view === 'plan' ? planPage
       : spendingPage ? spendingScreen
       : flow === 'payday' ? <Suspense fallback={loading()}><PaydayFlow document={document} setDocument={setDocument} month={navigation.month} person={navigation.person} today={today} onMonthChange={month => navigateTo({ month })}
-        onOpenTarget={target => openTarget(target, 'Payday')} onSeeItems={seeTransferItems} onEditIncome={() => navigateTo({ view: 'plan', month: navigation.month, planDestination: null }, { historyState: { northEditIncome: true } })} affectedTransfers={affectedTransfers} stepsReturn={stepsReturnFromState()}/></Suspense>
+        onOpenTarget={target => openTarget(target, 'Payday')} onEditIncome={() => navigateTo({ view: 'plan', month: navigation.month, planDestination: null }, { historyState: { northEditIncome: true } })} affectedTransfers={affectedTransfers}/></Suspense>
       : flow === 'questions' ? <Suspense fallback={loading()}><QuestionsPage document={document} setDocument={setDocument} person={navigation.person} today={today} onMoves={() => openMoves('Your questions')}/></Suspense>
       : flow === 'pay' ? <Suspense fallback={loading()}><PayPage document={document} setDocument={setDocument} statementKey={navigation.statement} today={today} onMove={() => openMoves('Pay')} onAnswer={personId => navigateTo({ view: 'flow', flow: 'questions', person: personId }, { historyState: { northBackTo: 'Pay' } })} onSort={openSort}/></Suspense>
       : flow === 'sort' ? <Suspense fallback={loading()}><SortPage document={document} setDocument={setDocument} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })} onOpenMonth={(pot, month) => openPot(pot, month)} onMoves={sorted => openMoves('Sort', sorted)}/></Suspense>

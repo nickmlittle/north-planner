@@ -9,36 +9,12 @@ import { resolve } from 'node:path'
 import { preloadScreens, savedMixedTransferDocument, savedTransferDocument } from './App.testkit'
 import { sortTransaction } from './domain/cardSorting'
 import { sortFlow } from './domain/reviewFlow'
+import { navigateTo, transfersOriginState } from './state/navigation'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
 afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 beforeAll(preloadScreens)
-
-it('opens an account’s items in Plan from its step and comes back to that step with Back and Forward', async () => {
-  // A desk with no device person: Payday asks who's sending, and remembers it (K8).
-  localStorage.setItem('north.paydaySender', 'alex')
-  localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
-  window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
-  render(<App />)
-  const alex = await screen.findByRole('region', { name: 'Alex steps' })
-  expect(within(alex).getAllByRole('listitem').map(step => step.textContent)).toEqual(['Send to Monzo Alex£50.001 item'])
-  const seeItems = within(alex).getByRole('button', { name: 'See 1 item for Monzo Alex' })
-  const originalLength = window.history.length
-  fireEvent.click(seeItems)
-  expect(window.location.search).toContain('view=plan')
-  expect(window.location.search).toContain('planDestination=account%3Aaccount-1')
-  expect(window.location.search).toContain('month=2026-02')
-  expect(window.history.length).toBe(originalLength + 1)
-  const banner = await screen.findByRole('region', { name: 'Plan destination filter' })
-  expect(banner).toHaveTextContent('Monzo Alex')
-  expect(document.querySelector('.plan-toolbar-count')).toHaveTextContent('1 item · ')
-  fireEvent.click(within(banner).getByRole('button', { name: 'Back to Payday' }))
-  await waitFor(() => expect(window.location.search).toContain('flow=payday'))
-  await waitFor(() => expect(within(screen.getByRole('region', { name: 'Alex steps' })).getByRole('button', { name: /^See 1 item/ })).toHaveFocus())
-  window.history.forward()
-  expect(await screen.findByRole('region', { name: 'Plan destination filter' })).toBeInTheDocument()
-})
 
 it('scopes Plan to a pot destination link for the selected month', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
@@ -77,15 +53,11 @@ it('distinguishes direct-account items and can clear the contextual Plan filter'
   expect(screen.getByRole('region', { name: 'Plan destination filter' })).toHaveFocus()
 })
 
-it('shows both direct and pot items when a step opens its account in Plan', async () => {
-  // A desk with no device person: Payday asks who's sending, and remembers it (K8).
-  localStorage.setItem('north.paydaySender', 'alex')
+it('shows both direct and pot items when Plan opens an account’s destination', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
-  window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
+  window.history.replaceState(null, '', '/?view=budget&budgetView=plan&month=2026-02&planDestination=account%3Aaccount-1')
   render(<App />)
-  const alex = await screen.findByRole('region', { name: 'Alex steps' })
-  fireEvent.click(within(alex).getByRole('button', { name: /^See 2 items/ }))
-  expect(new URLSearchParams(window.location.search).get('planDestination')).toBe('account:account-1')
+  expect(await screen.findByRole('region', { name: 'Plan destination filter' })).toBeInTheDocument()
   expect(document.querySelector('.plan-toolbar-count')).toHaveTextContent('2 items · ')
   expect(screen.getByRole('button', { name: 'Rent' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Power' })).toBeInTheDocument()
@@ -109,8 +81,8 @@ it('keeps a scoped empty Plan state after removal and returns to an empty Payday
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
   render(<App />)
-  const alex = await screen.findByRole('region', { name: 'Alex steps' })
-  fireEvent.click(within(alex).getByRole('button', { name: /^See 1 item/ }))
+  await screen.findByRole('region', { name: 'Alex steps' })
+  navigateTo({ view: 'plan', month: '2026-02', planDestination: { kind: 'account', id: 'account-1' } }, { historyState: transfersOriginState({ key: 'k', month: '2026-02' }, { kind: 'account', id: 'account-1' }) })
   fireEvent.click(await screen.findByRole('button', { name: 'Rent' }))
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Edit item' })).getByRole('button', { name: 'Remove item' }))
   const confirmDialog = screen.getByRole('dialog', { name: 'Remove Rent?' })

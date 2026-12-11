@@ -60,7 +60,7 @@ type StepRowProps = {
   quiet?: boolean
   /** Show "Ticked Wed 18 Nov" once done. */
   showTickedDay?: boolean
-  /** What to say when the amount changed after the tick. Defaults to Payday's "you sent … Send £X more." */
+  /** What to say when the amount changed after the tick. Defaults to Payday's "send £X more". */
   changedNote?: (tickedPence: number, differencePence: number) => ReactNode
   caption?: ReactNode
   /** Payday (P6): who this step is waiting on ("Waiting for Ada’s £294.64"), shown until it's done. `true`: it waits, and the band says for what. */
@@ -70,7 +70,7 @@ type StepRowProps = {
   children?: ReactNode
 }
 
-const sendNote = (amountPence: number) => (tickedPence: number, differencePence: number) => <>Changed since ticked: you sent {pounds(tickedPence)}, it’s now {pounds(amountPence)}. {differencePence > 0 ? `Send ${pounds(differencePence)} more.` : `${pounds(-differencePence)} less is needed.`}</>
+const sendNote = () => (_tickedPence: number, differencePence: number) => <>Changed since ticked: {differencePence > 0 ? `send ${pounds(differencePence)} more` : `${pounds(-differencePence)} less is needed`}</>
 
 /**
  * One money move: tick it once it's done, tap the amount to copy it. Changed since ticked, the amount shows and copies
@@ -91,7 +91,7 @@ export function StepRow({ stepKey, name, label = name, amountPence, mode = 'tick
     {mode === 'status' && <span className={`step-tick is-${status.state}`} aria-hidden="true"><span className="step-tick-dot">{status.state === 'done' && <Check/>}</span></span>}
     <div className="step-body">
       <p className="step-main"><span className="step-label">{label}</span>{amount}</p>
-      {changed && <p className="step-changed">{(changedNote ?? sendNote(amountPence ?? 0))(changed.tickedPence!, changed.differencePence)}</p>}
+      {changed && <p className="step-changed">{(changedNote ?? sendNote())(changed.tickedPence!, changed.differencePence)}</p>}
       {tickedAt && <p className="step-caption">Ticked {dayOf(tickedAt)}</p>}
       {caption && <p className="step-caption">{caption}</p>}
       {waiting && waiting !== true && status.state !== 'done' && <p className="step-waiting">{waiting}</p>}
