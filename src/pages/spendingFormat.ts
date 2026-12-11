@@ -19,12 +19,12 @@ export function cardLabel(document: Pick<BudgetDocument, 'household'>, transacti
   return `${name ?? 'Card'} ··${transaction.cardSuffix}`
 }
 
-/** A Waiting reason (W2, W5): "Ask Ada" or "To discuss". */
+/** A Waiting reason (W2, W5): "Ask Ada" or "Talk it through". */
 export function waitingReason(document: Pick<BudgetDocument, 'household'>, on: WaitingOn): string {
-  return on.kind === 'discuss' ? 'To discuss' : `Ask ${document.household.adults.find(person => person.id === on.personId)?.name ?? 'them'}`
+  return on.kind === 'discuss' ? 'Talk it through' : `Ask ${document.household.adults.find(person => person.id === on.personId)?.name ?? 'them'}`
 }
 
-/** The reasons a row can wait on: its cardholder first, then the other adults in household order, then To discuss (W5). */
+/** The reasons a row can wait on: its cardholder first, then the other adults in household order, then Talk it through (W5). */
 export function waitingReasons(document: Pick<BudgetDocument, 'household'>, transaction: Pick<CardTransaction, 'personId'>): WaitingOn[] {
   const adults = [...document.household.adults].sort((a, b) => Number(b.id === transaction.personId) - Number(a.id === transaction.personId))
   return [...adults.map(person => ({ kind: 'person' as const, personId: person.id })), { kind: 'discuss' }]
@@ -32,17 +32,17 @@ export function waitingReasons(document: Pick<BudgetDocument, 'household'>, tran
 
 export const sameReason = (a: WaitingOn | undefined, b: WaitingOn | undefined) => !!a && !!b && a.kind === b.kind && (a.kind === 'discuss' || a.personId === (b as { personId: string }).personId)
 
-/** Who a go-through is with (W9): "with Ada", or "to discuss". */
+/** Who a go-through is with (W9): "with Ada", or "to talk through". */
 const goThroughWho = (document: Pick<BudgetDocument, 'household'>, on: WaitingOn) =>
-  on.kind === 'discuss' ? 'to discuss' : `with ${document.household.adults.find(person => person.id === on.personId)?.name ?? 'them'}`
+  on.kind === 'discuss' ? 'to talk through' : `with ${document.household.adults.find(person => person.id === on.personId)?.name ?? 'them'}`
 
-/** The go-through sheet's title: "Go through with Ada" or "Go through what’s to discuss". */
+/** The go-through sheet's title: "Go through with Ada" or "Go through what’s to talk through". */
 export const goThroughTitle = (document: Pick<BudgetDocument, 'household'>, scope: GoThroughScope) =>
-  scope.on.kind === 'discuss' ? 'Go through what’s to discuss' : `Go through ${goThroughWho(document, scope.on)}`
+  scope.on.kind === 'discuss' ? 'Go through what’s to talk through' : `Go through ${goThroughWho(document, scope.on)}`
 
 /**
  * The message once a go-through ends: "Gone through 4 with Ada: 3 sorted, 1 still waiting.", or, closed part way,
- * "Gone through 2 of 4 to discuss: 1 sorted, 1 back in To sort." Empty when nothing was gone through.
+ * "Gone through 2 of 4 to talk through: 1 sorted, 1 back in To sort." Empty when nothing was gone through.
  */
 export function goThroughEnded(document: Pick<BudgetDocument, 'household'>, scope: GoThroughScope, of: number, counts: { passed: number; sorted: number; waiting: number; back: number; all: boolean }): string {
   if (!counts.passed) return ''

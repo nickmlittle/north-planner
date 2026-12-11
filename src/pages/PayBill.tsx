@@ -31,7 +31,7 @@ type Props = {
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 
-/** "Ada’s question", "To discuss · 2", "a return on its way", "2 to sort". */
+/** "Ada’s question", "Talk it through · 2", "a return on its way", "2 to sort". */
 function partName(document: BudgetDocument, part: FloatPart): string {
   if (part.kind === 'return') return part.count === 1 ? 'A return on its way' : `${part.count} returns on their way`
   if (part.kind === 'to-sort') return `${part.count} to sort`
@@ -39,7 +39,7 @@ function partName(document: BudgetDocument, part: FloatPart): string {
     const name = document.household.adults.find(person => person.id === (part.on as { personId: string }).personId)?.name ?? 'Their'
     return `${name}’s ${part.count === 1 ? 'question' : `${part.count} questions`}`
   }
-  return part.count === 1 ? 'To discuss' : `To discuss · ${part.count}`
+  return part.count === 1 ? 'Talk it through' : `Talk it through · ${part.count}`
 }
 
 /** "until Ada answers and the refund lands". */

@@ -112,7 +112,7 @@ export type SortFlow = {
   placed: Placed[]
   /** The rows that need a person, newest first. Unmatched refunds sit here too. */
   toSort: CardTransaction[]
-  /** One line per person, then To discuss. They never block. */
+  /** One line per person, then Talk it through. They never block. */
   questions: WaitingGroup[]
   /** Sorted and not in the Amex pot yet: a figure, not a step (C4). Null without an Amex pot. */
   toMovePence: number | null

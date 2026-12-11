@@ -166,13 +166,8 @@ it('places a transaction with one tap on a suggestion', () => {
     'Groceries · JointJointnothing planned',
     'JointOne-offs',
   ])
-  // Choose, then Place (board M2): tapping an option chooses it and says what placing it would change.
-  expect(options[0]).toHaveAttribute('aria-pressed', 'true')
+  // One tap places it (flows §4), and the next row opens straight away.
   fireEvent.click(options[1]!)
-  expect(options[1]).toHaveAttribute('aria-pressed', 'true')
-  expect(saved).toBeUndefined()
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Place in Eating out · Joint' }))
-  // The next row opens straight away.
   expect(screen.getByRole('dialog', { name: 'Sort TRAIN TICKETS ONLINE' })).toHaveTextContent('£9.00')
   expect(saved!.card!.transactions.find(row => row.id === 'new')!.sort).toMatchObject({ lines: [{ amountPence: 11281, destination: { kind: 'pot', potId: 'eating' } }], by: 'person' })
   expect(screen.getByRole('status')).toHaveTextContent('Sorted to Eating out · Joint.')
@@ -184,12 +179,11 @@ it('makes a rule in place with Always, and it sorts the others from that merchan
   render(<Harness initial={sortingHousehold()} onChange={next => { saved = next }}/>)
   fireEvent.click(screen.getAllByRole('button', { name: /^TRAIN TICKETS ONLINE, £112.81/ })[0]!)
   const dialog = screen.getByRole('dialog')
-  fireEvent.click(within(dialog).getByLabelText('Always put TRAIN TICKETS ONLINE in this pot'))
+  fireEvent.click(within(dialog).getByLabelText('Always put TRAIN TICKETS ONLINE in the pot I pick'))
   expect(within(dialog).getByLabelText('Matching text')).toHaveValue('TRAIN')
   fireEvent.change(within(dialog).getByLabelText('Matching text'), { target: { value: 'train tickets' } })
   fireEvent.click(within(dialog).getByLabelText('Only on Ada’s card'))
   fireEvent.click(within(dialog).getByRole('button', { name: /^Treats · Ada/ }))
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Place in Treats · Ada' }))
   expect(saved!.card!.rules[1]).toMatchObject({ contains: 'TRAIN TICKETS', cardSuffix: '41001', destination: { kind: 'pot', potId: 'treats' } })
   expect(saved!.card!.transactions.find(row => row.id === 'again')!.sort).toMatchObject({ by: 'rule', ruleId: saved!.card!.rules[1]!.id })
   expect(screen.getByRole('status')).toHaveTextContent('Sorted to Treats · Ada. New rule for “TRAIN TICKETS”, which sorted 1 more.')
@@ -207,7 +201,6 @@ it('checks rule sorts, and offers to change the rule when one is re-sorted', () 
   expect(within(dialog).getByText('Sorted by your rule “GREEN GROCER”.')).toBeInTheDocument()
   fireEvent.click(within(dialog).getByLabelText('Change the rule too'))
   fireEvent.click(within(dialog).getByRole('button', { name: /^Eating out · Joint/ }))
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Place in Eating out · Joint' }))
   expect(saved!.card!.rules[0]!.destination).toEqual({ kind: 'pot', potId: 'eating' })
   expect(saved!.card!.transactions.find(row => row.id === 'grocer')!.sort?.by).toBe('person')
   cleanup()
@@ -290,24 +283,24 @@ it('has no tabs: Paid bills is a link, Sort while there is work, and ⋯ with Ad
   expect(onOpenRules).toHaveBeenCalled()
 })
 
-it('splits by amount, with Left to place, Half each and the funding share', () => {
+it('splits by amount, with £X to place, Half each and the funding share', () => {
   let saved: BudgetDocument | undefined
   render(<Harness initial={splitHousehold()} onChange={next => { saved = next }}/>)
   fireEvent.click(screen.getAllByRole('button', { name: /^TRAIN TICKETS ONLINE, £112.81/ })[0]!)
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Split across pots' }))
   const dialog = screen.getByRole('dialog', { name: 'Split TRAIN TICKETS ONLINE' })
-  expect(within(dialog).getByText('Left to place £0.00')).toBeInTheDocument()
+  expect(within(dialog).queryByText(/to place$/)).not.toBeInTheDocument()
   // Typing an exception leaves something to place, and Save waits for it.
   fireEvent.change(within(within(dialog).getByRole('listitem', { name: 'Line 1' })).getByLabelText('Amount'), { target: { value: '100' } })
-  expect(within(dialog).getByText('Left to place £12.81')).toBeInTheDocument()
-  expect(within(dialog).getByRole('button', { name: 'Save split' })).toBeDisabled()
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Add a line' }))
+  expect(within(dialog).getByText('£12.81 to place')).toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: 'Save the split' })).toBeDisabled()
+  fireEvent.click(within(dialog).getByRole('button', { name: '+ Add a line' }))
   const second = within(dialog).getByRole('listitem', { name: 'Line 2' })
   expect(within(second).getByLabelText('Amount')).toHaveValue('12.81')
   fireEvent.change(within(second).getByLabelText('Pot or account'), { target: { value: 'pot:groceries' } })
   fireEvent.change(within(second).getByLabelText('Note'), { target: { value: 'Snacks' } })
   expect(within(dialog).getByRole('region', { name: 'By pot' })).toHaveTextContent('Treats · Ada£100.00Groceries · Joint£12.81')
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save split' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save the split' }))
   expect(saved!.card!.transactions.find(row => row.id === 'new')!.sort?.lines).toEqual([
     { amountPence: 10000, destination: { kind: 'pot', potId: 'treats' } },
     { amountPence: 1281, destination: { kind: 'pot', potId: 'groceries' }, note: 'Snacks' },
@@ -323,9 +316,9 @@ it('splits by amount, with Left to place, Half each and the funding share', () =
   const again = screen.getByRole('dialog', { name: 'Split TRAIN TICKETS ONLINE' })
   fireEvent.click(within(again).getByRole('button', { name: 'Half each' }))
   expect(within(again).getAllByLabelText('Amount').map(input => (input as HTMLInputElement).value)).toEqual(['56.41', '56.40'])
-  fireEvent.click(within(again).getByRole('button', { name: 'Split by your 60/40 funding share' }))
+  fireEvent.click(within(again).getByRole('button', { name: 'Split by your 60/40 share' }))
   expect(within(again).getAllByLabelText('Amount').map(input => (input as HTMLInputElement).value)).toEqual(['67.69', '45.12'])
-  fireEvent.click(within(again).getByRole('button', { name: 'Save split' }))
+  fireEvent.click(within(again).getByRole('button', { name: 'Save the split' }))
   expect(saved!.card!.transactions.find(row => row.id === 'new')!.sort?.lines).toEqual([
     { amountPence: 6769, destination: { kind: 'pot', potId: 'treats' } },
     { amountPence: 4512, destination: { kind: 'pot', potId: 'ben-treats' } },
@@ -338,8 +331,8 @@ it('splits by receipt items, with Everything else taking the rest', () => {
   fireEvent.click(screen.getAllByRole('button', { name: /^TRAIN TICKETS ONLINE, £112.81/ })[0]!)
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Split across pots' }))
   const dialog = screen.getByRole('dialog')
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Receipt items' }))
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Add an item' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'By item' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: '+ Add an item' }))
   const item = within(dialog).getByRole('listitem', { name: 'Item 1' })
   fireEvent.change(within(item).getByLabelText('Item'), { target: { value: 'Seat reservation' } })
   fireEvent.change(within(item).getByLabelText('Amount'), { target: { value: '200' } })
@@ -363,7 +356,7 @@ it('sends a refund back to the purchase’s pot, in the month it arrived, and li
   expect(within(dialog).getByText('Matches BOOK NOOK £30.00 on 20 Oct. It counts in November, the month it arrived.')).toBeInTheDocument()
   const first = within(within(dialog).getByRole('list', { name: 'Suggested pots and accounts' })).getAllByRole('button')[0]!
   expect(first).toHaveTextContent('Treats · AdaSuggested · Where the purchase went')
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Place in Treats · Ada' }))
+  fireEvent.click(first)
   expect(saved!.card!.transactions.find(row => row.id === 'shop-refund')).toMatchObject({ refundOf: { transactionId: 'shop' }, sort: { lines: [{ amountPence: -1250, destination: { kind: 'pot', potId: 'treats' } }] } })
   toTransactions()
   expect(screen.getByRole('button', { name: /^BOOK NOOK, −£12.50, .*Refund of BOOK NOOK £30.00 · 20 Oct/ })).toBeInTheDocument()

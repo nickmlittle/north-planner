@@ -93,7 +93,7 @@ export const waitingKey = (on: WaitingOn) => on.kind === 'person' ? `person:${on
 
 /**
  * The waiting rows by reason: Ask <person> for each adult with rows, cardholders first and then household order, then
- * To discuss. Rows run newest first.
+ * Talk it through. Rows run newest first.
  */
 export function transactionsWaiting(document: Pick<BudgetDocument, 'card' | 'household'>): WaitingGroup[] {
   const tracker = cardTracker(document)
@@ -122,7 +122,7 @@ export function statementWaitingGroups(document: Pick<BudgetDocument, 'card' | '
 export const waitingRows = (document: Pick<BudgetDocument, 'card' | 'household'>) => transactionsWaiting(document).flatMap(group => group.rows)
 
 /**
- * Mark a row Waiting, or change its mark. Only a purchase or refund in To sort (WP4), waiting on an adult or To discuss
+ * Mark a row Waiting, or change its mark. Only a purchase or refund in To sort (WP4), waiting on an adult or Talk it through
  * (W5), with a reason always and a note if there is one (W6): one line, up to 140 characters (WP6). Changing the mark keeps
  * when it was first marked, so days waited carry on (WP5). Anything else leaves the document unchanged.
  */

@@ -51,3 +51,6 @@
   .sort-go-skip{flex:none}
   .sort-go-actions .sort-place{flex:1 1 0}
 }
+.sort-not-ready-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.sort-not-ready-actions .secondary-button{min-height:44px}
+.sort-sheet-question{margin:var(--space-2) 0 0;color:var(--text);font-size:var(--text-md);font-weight:var(--weight-bold)}

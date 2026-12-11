@@ -41,8 +41,9 @@ function household(): BudgetDocument {
   return document
 }
 
-function SpendingHarness({ initial = household(), view = 'transactions', onOpenMonth = () => {}, transactionId = null, step = 'to-sort' }: { initial?: BudgetDocument; view?: SpendingSection; step?: SortSection; onOpenMonth?: (potId: string | null, month: string) => void; transactionId?: string | null }) {
-  const [document, setDocument] = useState(initial)
+function SpendingHarness({ initial = household(), view = 'transactions', onOpenMonth = () => {}, transactionId = null, step = 'to-sort', onChange }: { initial?: BudgetDocument; view?: SpendingSection; step?: SortSection; onOpenMonth?: (potId: string | null, month: string) => void; transactionId?: string | null; onChange?: (document: BudgetDocument) => void }) {
+  const [document, setDocumentState] = useState(initial)
+  const setDocument: typeof setDocumentState = update => setDocumentState(current => { const next = typeof update === 'function' ? update(current) : update; onChange?.(next); return next })
   const [section, setSection] = useState<SpendingSection>(view)
   return <SpendingOrSort step={step} document={document} setDocument={setDocument} view={section} onSelectView={setSection} onSort={() => setSection('sort')} onOpenCardSettings={() => {}} onOpenMonth={onOpenMonth} transactionId={transactionId} today={TODAY}/>
 }
@@ -189,7 +190,7 @@ describe('Pace where you sort (F5)', () => {
     const onOpenMonth = vi.fn()
     render(<SpendingHarness initial={tipping()} view="sort" onOpenMonth={onOpenMonth}/>)
     fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Place in Groceries · Joint' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Groceries · Joint/ }))
     expect(screen.getByText('Groceries is now £59 ahead of pace')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Open Groceries' }))
     expect(onOpenMonth).toHaveBeenCalledWith('groceries', '2026-11')
@@ -199,7 +200,7 @@ describe('Pace where you sort (F5)', () => {
   it('puts a tipping placing back in To sort with Undo', () => {
     render(<SpendingHarness initial={tipping()} view="sort"/>)
     fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Place in Groceries · Joint' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Groceries · Joint/ }))
     expect(screen.queryByRole('button', { name: /^TESCO STORES, £60\.00/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ })).toBeInTheDocument()
@@ -212,7 +213,7 @@ describe('Pace where you sort (F5)', () => {
     document.card!.transactions.find(row => row.id === 'big')!.waiting = mark
     render(<SpendingHarness initial={document} view="transactions"/>)
     fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Place in Groceries · Joint' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Groceries · Joint/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.getByText('TESCO STORES is back in Waiting.')).toBeInTheDocument()
   })
@@ -222,7 +223,6 @@ describe('Pace where you sort (F5)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^CORNER SHOP/ }))
     const dialog = screen.getByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: /^Groceries · Joint/ }))
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Place in Groceries · Joint' }))
     expect(screen.queryByText(/of pace/)).toBeNull()
     expect(screen.getAllByRole('status')).toHaveLength(1)
   })
@@ -241,30 +241,18 @@ describe('Pace where you sort (F5)', () => {
   })
 })
 
-/** Follow-up: choose, then Place, in the sort sheet (board M2). */
-describe('Choose, then Place', () => {
-  it('starts on the suggestion, and the impact line and Place follow the pot you choose', () => {
-    const document = household()
-    document.budget.pots.push({ id: 'treats', name: 'Treats', accountId: 'joint' })
-    document.card!.transactions.push(tx('big', '2026-11-14', 'TESCO STORES', 6000))
-    render(<SpendingHarness initial={document} view="sort"/>)
-    fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
-    const dialog = screen.getByRole('dialog')
-    const place = () => within(dialog).getAllByRole('button').find(button => button.classList.contains('sort-place'))!
-    expect(place()).toHaveTextContent('Place in Groceries · Joint')
-    expect(place()).toHaveAccessibleDescription('Groceries: On track → £59 ahead · runs out ~Tue 24 Nov')
-    fireEvent.click(within(dialog).getAllByRole('button', { name: /^Treats · Joint/ })[0]!)
-    expect(place()).toHaveTextContent('Place in Treats · Joint')
-    expect(within(dialog).getByText('Treats has nothing planned in November')).toBeInTheDocument()
-    expect(within(dialog).queryByText(/^Groceries:/)).toBeNull()
-  })
-
-  it('says it’s already there, with Place off, until something would change', () => {
-    render(<SpendingHarness/>)
+/** One tap places it (flows §4). */
+describe('Tap a pot', () => {
+  it('tapping the pot it’s in now changes nothing; another pot moves it', () => {
+    let saved: BudgetDocument | undefined
+    render(<SpendingHarness onChange={next => { saved = next }}/>)
     fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £72\.76/ }))
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByRole('button', { name: 'Already in Groceries · Joint' })).toBeDisabled()
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Groceries · Joint/ }))
+    expect(saved).toBeUndefined()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: /^Joint/ }))
-    expect(within(dialog).getByRole('button', { name: 'Place in Joint' })).toBeEnabled()
+    expect(saved).toBeDefined()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

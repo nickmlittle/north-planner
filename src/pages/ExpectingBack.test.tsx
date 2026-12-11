@@ -64,16 +64,16 @@ it('ticks Back on receipt items: they are saved as expecting back, and the sheet
   }
   render(<Harness/>)
   const dialog = screen.getByRole('dialog')
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Receipt items' }))
-  expect(within(dialog).getByText(/Tick/)).toHaveTextContent('Tick Back for anything you’re sending back. It stays in its pot, not spent, until the refund (or Not coming back).')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'By item' }))
+  expect(within(dialog).getByText(/Tick/)).toHaveTextContent('Tick Sending back for anything you’re sending back. It stays in its pot, not spent, until the refund (or Not coming back).')
   const items: Array<[string, string, boolean]> = [['Jeans', '69', false], ['Coat', '45', true], ['Boots', '34', true]]
   items.forEach(([name, amount, back], index) => {
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add an item' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '+ Add an item' }))
     const row = within(dialog).getByRole('listitem', { name: `Item ${index + 1}` })
     fireEvent.change(within(row).getByLabelText('Item'), { target: { value: name } })
     fireEvent.change(within(row).getByLabelText('Amount'), { target: { value: amount } })
     fireEvent.change(within(row).getByLabelText('Pot or account'), { target: { value: 'pot:ada-spending' } })
-    if (back) fireEvent.click(within(row).getByRole('checkbox', { name: 'Back' }))
+    if (back) fireEvent.click(within(row).getByRole('checkbox', { name: 'Sending back' }))
   })
   expect(within(dialog).getByText('£148.00 in items · £79.00 expecting back')).toBeInTheDocument()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save 3 items' }))
@@ -86,12 +86,12 @@ it('has no Back tick on a refund', () => {
   const refund = tx('r', '2026-11-28', 'ASOS', -4500)
   document.card!.transactions.push(refund)
   render(<SplitEditor document={document} setDocument={() => {}} transaction={refund} onClose={() => {}} onSaved={() => {}}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'Receipt items' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Add an item' }))
-  expect(screen.queryByRole('checkbox', { name: 'Back' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'By item' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ Add an item' }))
+  expect(screen.queryByRole('checkbox', { name: 'Sending back' })).not.toBeInTheDocument()
 })
 
-it('lists what is expecting back on Spending › Amex, and Not coming back turns it into spending, with Undo', () => {
+it('each item offers Not coming back: it turns that item into spending, with Undo', () => {
   let saved: BudgetDocument | undefined
   // It's no longer at the end of Sort (sections plan PR 9): it lives with the record.
   const { unmount } = render(<SpendingHarness initial={household()}/>)
@@ -100,14 +100,17 @@ it('lists what is expecting back on Spending › Amex, and Not coming back turns
   render(<SpendingHarness view="transactions" initial={household()} onChange={next => { saved = next }}/>)
   const list = screen.getByRole('list', { name: 'Expecting back' })
   expect(screen.getByRole('heading', { name: 'Expecting back£79.00' })).toBeInTheDocument()
-  expect(within(list).getByRole('listitem')).toHaveTextContent('ASOS£79.00Coat £45.00 · Boots £34.00Bought Thu 26 Nov · marked Back 4 days agoHeld in Spending · Ada until the refund (or Not coming back)Not coming back')
-  fireEvent.click(within(list).getByRole('button', { name: 'ASOS: not coming back' }))
-  expect(saved!.card!.transactions[0]!.sort!.lines.filter(line => line.notComingBackAt)).toHaveLength(2)
-  expect(screen.queryByRole('list', { name: 'Expecting back' })).not.toBeInTheDocument()
-  expect(screen.getByText('ASOS: £79.00 now counts as spending.')).toBeInTheDocument()
+  expect(list.querySelector('.expecting-row')).toHaveTextContent('ASOS£79.00Bought Thu 26 Nov · marked Back 4 days agoHeld in Spending · Ada until the refund (or Not coming back)')
+  expect(within(list).getAllByRole('listitem').filter(item => item.classList.contains('expecting-item')).map(item => item.textContent)).toEqual(['Coat£45.00Not coming back', 'Boots£34.00Not coming back'])
+  fireEvent.click(within(list).getByRole('button', { name: 'Coat: not coming back' }))
+  expect(saved!.card!.transactions[0]!.sort!.lines.filter(line => line.notComingBackAt).map(line => line.item)).toEqual(['Coat'])
+  expect(screen.getByText('ASOS · Coat: £45.00 now counts as spending.')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Expecting back£34.00' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
   expect(saved!.card!.transactions[0]!.sort!.lines.some(line => line.notComingBackAt)).toBe(false)
-  expect(screen.getByRole('list', { name: 'Expecting back' })).toBeInTheDocument()
+  fireEvent.click(within(screen.getByRole('list', { name: 'Expecting back' })).getByRole('button', { name: 'Boots: not coming back' }))
+  fireEvent.click(within(screen.getByRole('list', { name: 'Expecting back' })).getByRole('button', { name: 'Coat: not coming back' }))
+  expect(screen.queryByRole('list', { name: 'Expecting back' })).not.toBeInTheDocument()
 })
 
 it('keeps held money out of the set-aside moves, and says it stays in the pot', () => {

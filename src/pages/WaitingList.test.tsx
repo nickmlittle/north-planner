@@ -84,8 +84,9 @@ describe('Go through them (waiting/5)', () => {
   const sheet = () => screen.getByRole('dialog', { name: 'Go through with Ada' })
   const open = () => fireEvent.click(screen.getByRole('button', { name: 'Go through them: Ask Ada' }))
   const row = (document: BudgetDocument | undefined, id: string) => document!.card!.transactions.find(item => item.id === id)!
+  const suggested = () => sheet().querySelector<HTMLButtonElement>('.sort-option[aria-pressed="true"]')!
 
-  it('opens on the group’s first row: progress, the note first, Place focused and the next row under it', () => {
+  it('opens on the group’s first row: progress, the note first, its suggested pot focused and the next row under it', () => {
     desktop()
     render(<GoHarness initial={household()}/>)
     open()
@@ -93,20 +94,20 @@ describe('Go through them (waiting/5)', () => {
     expect(sheet().querySelectorAll('.sort-go-progress .is-on')).toHaveLength(1)
     expect(within(sheet()).getByRole('region', { name: 'Waiting' })).toHaveTextContent('Waiting · Ask AdaFor 4 days“Keeping both? One may go back”ChangeBack to To sort')
     expect(within(sheet()).getByText('ZARA UK LONDON')).toBeInTheDocument()
-    expect(within(sheet()).getByRole('button', { name: /^Place in / })).toHaveFocus()
+    expect(suggested()).toHaveFocus()
     expect(within(sheet()).getByText('Next: BOOTS 1182 SIDCUP · £23.45 · “Hers or the kids’?”')).toBeInTheDocument()
   })
 
-  it('walks the group: Place, Skip and Back to To sort each move on, then it ends with what happened', () => {
+  it('walks the group: a pot, Skip and Back to To sort each move on, then it ends with what happened', () => {
     desktop()
     let saved: BudgetDocument | undefined
     render(<GoHarness initial={household()} onChange={next => { saved = next }}/>)
     open()
-    fireEvent.click(within(sheet()).getByRole('button', { name: /^Place in / }))
+    fireEvent.click(suggested())
     expect(row(saved, 'zara').sort).toBeDefined()
     expect(sheet()).toHaveAccessibleDescription('2 of 3 · £112.44')
     expect(within(sheet()).getByText('BOOTS 1182 SIDCUP')).toBeInTheDocument()
-    expect(within(sheet()).getByRole('button', { name: /^Place in / })).toHaveFocus()
+    expect(suggested()).toHaveFocus()
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Skip, still waiting' }))
     expect(row(saved, 'boots').waiting).toBeDefined()
     expect(sheet()).toHaveAccessibleDescription('3 of 3 · £112.44')
@@ -122,8 +123,8 @@ describe('Go through them (waiting/5)', () => {
     render(<GoHarness initial={household()} onChange={next => { saved = next }}/>)
     open()
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Change' }))
-    fireEvent.click(within(within(sheet()).getByRole('group', { name: 'Waiting on' })).getByRole('button', { name: 'To discuss' }))
-    fireEvent.click(within(sheet()).getByRole('button', { name: 'Mark waiting · To discuss' }))
+    fireEvent.click(within(within(sheet()).getByRole('group', { name: 'Waiting on' })).getByRole('button', { name: 'Talk it through' }))
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Mark waiting · Talk it through' }))
     expect(row(saved, 'zara').waiting?.on).toEqual({ kind: 'discuss' })
     expect(sheet()).toHaveAccessibleDescription('2 of 3')
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Close' }))
@@ -159,19 +160,19 @@ describe('Go through them (waiting/5)', () => {
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Split across pots' }))
     const split = screen.getByRole('dialog', { name: 'Split ZARA UK LONDON' })
     fireEvent.click(within(split).getByRole('button', { name: 'Half each' }))
-    fireEvent.click(within(split).getByRole('button', { name: 'Save split' }))
+    fireEvent.click(within(split).getByRole('button', { name: 'Save the split' }))
     expect(row(saved, 'zara').sort?.lines).toHaveLength(2)
     expect(row(saved, 'zara').waiting).toBeUndefined()
     expect(sheet()).toHaveAccessibleDescription('2 of 3')
   })
 
-  it('To discuss has its own title and end message', () => {
+  it('Talk it through has its own title and end message', () => {
     render(<GoHarness initial={household()}/>)
-    fireEvent.click(screen.getByRole('button', { name: 'Go through them: To discuss' }))
-    const discuss = screen.getByRole('dialog', { name: 'Go through what’s to discuss' })
+    fireEvent.click(screen.getByRole('button', { name: 'Go through them: Talk it through' }))
+    const discuss = screen.getByRole('dialog', { name: 'Go through what’s to talk through' })
     expect(discuss).toHaveAccessibleDescription('1 of 1')
     fireEvent.click(within(discuss).getByRole('button', { name: 'Skip, still waiting' }))
-    expect(screen.getByRole('status')).toHaveTextContent('Gone through 1 to discuss: 1 still waiting.')
+    expect(screen.getByRole('status')).toHaveTextContent('Gone through 1 to talk through: 1 still waiting.')
   })
 })
 
@@ -199,18 +200,18 @@ describe('opening a waiting row', () => {
     const dialog = screen.getByRole('dialog', { name: 'Sort BOOTS 1182 SIDCUP' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Change' }))
     const reasons = within(dialog).getByRole('group', { name: 'Waiting on' })
-    expect(within(reasons).getAllByRole('button').map(button => `${button.textContent}${button.getAttribute('aria-pressed') === 'true' ? ' ✓' : ''}`)).toEqual(['Ask Ada ✓', 'Ask Ben', 'To discuss'])
+    expect(within(reasons).getAllByRole('button').map(button => `${button.textContent}${button.getAttribute('aria-pressed') === 'true' ? ' ✓' : ''}`)).toEqual(['Ask Ada ✓', 'Ask Ben', 'Talk it through'])
     // Nothing changed yet.
     expect(within(dialog).getByRole('button', { name: 'Already waiting · Ask Ada' })).toBeDisabled()
-    fireEvent.click(within(reasons).getByRole('button', { name: 'To discuss' }))
+    fireEvent.click(within(reasons).getByRole('button', { name: 'Talk it through' }))
     fireEvent.change(within(dialog).getByLabelText('Note (optional)'), { target: { value: '  Kids’ or   ours? ' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark waiting · To discuss' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark waiting · Talk it through' }))
     expect(saved!.card!.transactions.find(row => row.id === 'boots')!.waiting).toEqual({ on: { kind: 'discuss' }, note: 'Kids’ or ours?', at: '2026-11-17T20:00:00Z' })
     expect(decodeBudgetDocument(saved)).not.toBeNull()
-    expect(screen.getByRole('status')).toHaveTextContent('BOOTS 1182 SIDCUP is waiting: To discuss.')
+    expect(screen.getByRole('status')).toHaveTextContent('BOOTS 1182 SIDCUP is waiting: Talk it through.')
   })
 
-  it('choosing a pot while changing goes back to Place, and placing it clears the mark', () => {
+  it('tapping a pot while changing places it and clears the mark', () => {
     let saved: BudgetDocument | undefined
     render(<Harness startView="transactions" initial={household()} onChange={next => { saved = next }}/>)
     fireEvent.click(screen.getByRole('button', { name: /^ZARA UK LONDON/ }))
@@ -220,8 +221,6 @@ describe('opening a waiting row', () => {
     expect(within(dialog).queryByRole('group', { name: 'Waiting on' })).not.toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Change' }))
     fireEvent.click(within(within(dialog).getByRole('list', { name: 'Suggested pots and accounts' })).getAllByRole('button')[0]!)
-    expect(within(dialog).queryByRole('group', { name: 'Waiting on' })).not.toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: /^Place in / }))
     const zara = saved!.card!.transactions.find(row => row.id === 'zara')!
     expect(zara.sort).toBeDefined()
     expect(zara.waiting).toBeUndefined()
@@ -235,38 +234,23 @@ describe('Waiting labels', () => {
     expect(waitedFor('2026-11-15T08:00:00Z', '2026-11-23')).toBe('8 days')
   })
 
-  it('lists the cardholder first, then the other adults, then To discuss', () => {
+  it('lists the cardholder first, then the other adults, then Talk it through', () => {
     const document = household()
     expect(waitingReasons(document, { personId: 'ben' })).toEqual([{ kind: 'person', personId: 'ben' }, { kind: 'person', personId: 'ada' }, { kind: 'discuss' }])
   })
 })
 
-describe('Not ready to sort? in the sort sheet (waiting/4)', () => {
-  it('choosing a reason shows the note and swaps the footer to Mark waiting; Enter in the note marks it, with Undo', () => {
+describe('Not sure? in the sort sheet (waiting/4)', () => {
+  it('a note, then Ask or Talk it through moves the row to Waiting, with Undo', () => {
     let saved: BudgetDocument | undefined
     render(<Harness initial={household()} onChange={next => { saved = next }}/>)
     fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES 3180/ }))
     const dialog = screen.getByRole('dialog', { name: 'Sort TESCO STORES 3180' })
-    const section = within(dialog).getByRole('region', { name: 'Not ready to sort?' })
-    expect(section).toHaveTextContent('It leaves To sort and counts in no pot until it’s sorted.')
-    expect(within(section).getAllByRole('button').map(button => button.textContent)).toEqual(['Ask Ben', 'Ask Ada', 'To discuss'])
-    // Nothing chosen yet: no note box, and the footer still places.
-    expect(within(dialog).queryByLabelText('Note (optional)')).not.toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: /^Place in / })).toBeInTheDocument()
-    fireEvent.click(within(section).getByRole('button', { name: 'Ask Ben' }))
-    expect(within(dialog).queryByRole('button', { name: /^Place in / })).not.toBeInTheDocument()
-    // Tapping it again unchooses it.
-    fireEvent.click(within(section).getByRole('button', { name: 'Ask Ben' }))
-    expect(within(dialog).getByRole('button', { name: /^Place in / })).toBeInTheDocument()
+    const section = within(dialog).getByRole('region', { name: 'Not sure?' })
+    // A device nobody has claimed is shared: it offers everyone.
+    expect(within(section).getAllByRole('button').map(button => button.textContent)).toEqual(['Ask Ada', 'Ask Ben', 'Talk it through'])
+    fireEvent.change(within(section).getByLabelText('Note (optional)'), { target: { value: 'Ben’s lunch?' } })
     fireEvent.click(within(section).getByRole('button', { name: 'Ask Ada' }))
-    expect(within(dialog).getByRole('button', { name: 'Mark waiting · Ask Ada' })).toBeEnabled()
-    // Choosing a pot goes back to Place.
-    fireEvent.click(within(within(dialog).getByRole('list', { name: 'Suggested pots and accounts' })).getAllByRole('button')[0]!)
-    expect(within(dialog).getByRole('button', { name: /^Place in / })).toBeInTheDocument()
-    fireEvent.click(within(section).getByRole('button', { name: 'Ask Ada' }))
-    const note = within(dialog).getByLabelText('Note (optional)')
-    fireEvent.change(note, { target: { value: 'Ben’s lunch?' } })
-    fireEvent.keyDown(note, { key: 'Enter' })
     expect(saved!.card!.transactions.find(row => row.id === 'tesco')!.waiting).toMatchObject({ on: { kind: 'person', personId: 'ada' }, note: 'Ben’s lunch?' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('TESCO STORES 3180 is waiting: Ask Ada. Undo')
@@ -279,9 +263,9 @@ describe('Not ready to sort? in the sort sheet (waiting/4)', () => {
     const document = household()
     render(<Harness startView="transactions" initial={document}/>)
     fireEvent.click(screen.getByRole('button', { name: /^ZARA UK LONDON/ }))
-    expect(within(screen.getByRole('dialog')).queryByRole('region', { name: 'Not ready to sort?' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).queryByRole('region', { name: 'Not sure?' })).not.toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Close/ }))
     fireEvent.click(screen.getByRole('button', { name: /^GREEN GROCER/ }))
-    expect(within(screen.getByRole('dialog')).queryByRole('region', { name: 'Not ready to sort?' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).queryByRole('region', { name: 'Not sure?' })).not.toBeInTheDocument()
   })
 })

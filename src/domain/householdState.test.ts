@@ -329,7 +329,7 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(task(state(ticked, '2026-12-11'), 'bring-in')).toBeUndefined()
   })
 
-  it('questions are the person’s; To discuss is Either of you’s', () => {
+  it('questions are the person’s; Talk it through is Either of you’s', () => {
     let doc = quiet()
     const [a, b] = [tx('2026-12-07', 'ZARA', 6800, 'ada'), tx('2026-12-07', 'PIZZA', 2000, 'ben')]
     doc.card!.transactions.push(a, b)

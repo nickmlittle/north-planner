@@ -145,7 +145,7 @@ describe('To sort and Waiting', () => {
     expect(transactionsToSort(parked().card!).map(item => item.id)).toEqual(['pizza'])
   })
 
-  it('groups by reason: cardholders first, then the household, then To discuss; newest first in each', () => {
+  it('groups by reason: cardholders first, then the household, then Talk it through; newest first in each', () => {
     let document = parked()
     document = markWaiting(document, 'pizza', askBen, '', now)
     const groups = transactionsWaiting(document)

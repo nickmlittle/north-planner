@@ -111,8 +111,10 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenRule
       {sortingTransaction && !going && <SortSheet key={sortingTransaction.id} document={document} setDocument={setDocument} transaction={sortingTransaction} pickPurchase={picking} today={today} onOpenMonth={onOpenMonth} onClose={() => setSorting(null)}
         onSorted={(text, tipped) => { setSorting(nextAfter(sortingTransaction.id)); setPicking(false); sorted(text, tipped) }}
         onMarked={(text, id) => { setSorting(nextAfter(id)); setPicking(false); marked(text, id) }} onSplit={() => { setSorting(null); setSplitting(sortingTransaction.id) }}/>}
-      {splittingTransaction && <SplitEditor document={document} setDocument={setDocument} transaction={splittingTransaction} onClose={() => setSplitting(null)}
-        onSaved={text => { setSplitting(null); setMessage(text) }}/>}
+      {splittingTransaction && <SplitEditor document={document} setDocument={setDocument} transaction={splittingTransaction}
+        // Cancel goes back to its sort sheet; saving moves on to the next row, as placing does.
+        onClose={() => { setSorting(splittingTransaction.id); setSplitting(null) }}
+        onSaved={text => { setSplitting(null); setSorting(nextAfter(splittingTransaction.id)); setMessage(text) }}/>}
       {sheet === 'upload' && <UploadSheet document={document} setDocument={setDocument} onClose={() => setSheet(null)} onSort={() => setSheet(null)}/>}
       {sheet === 'manual' && <ManualEntrySheet document={document} setDocument={setDocument} onClose={() => setSheet(null)} onAdded={description => { setSheet(null); setMessage(`Added ${description}.`) }}/>}
       {tipShown && toast}

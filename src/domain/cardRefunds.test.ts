@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardTransaction, type SplitLine } from './cardTracker'
-import { cancelOut, cancelsOut, findRefundMatch, pickRefundPurchase, matchRefundOnImport, refundCandidates, refundPurchase, payments, refundPlan, refundsOf, returnedInFull, sortRefund, spreadLines } from './cardRefunds'
+import { cancelOut, cancelsOut, findRefundMatch, pickRefundPurchase, refundChoices, matchRefundOnImport, refundCandidates, refundPurchase, payments, refundPlan, refundsOf, returnedInFull, sortRefund, spreadLines } from './cardRefunds'
 import { cardTracker, merchantOf } from './cardTracker'
 import { markWaiting } from './cardSorting'
 import { countedTotals, heldOut } from './expectingBack'
@@ -41,6 +41,18 @@ describe('finding the purchase', () => {
     expect(findRefundMatch({ transactions: [tx('past-edge', '2026-05-09', 'SHOP', 1499), refund] }, refund)).toBeUndefined()
     expect(findRefundMatch({ transactions: rows }, tx('p', '2026-11-06', 'SHOP', 1499))).toBeUndefined()
   })
+})
+
+it('refundChoices offers at most three same-shop purchases, closest amount first', () => {
+  const refund = tx('r', '2026-11-06', 'SHOP', -2000)
+  const rows = [
+    tx('far', '2026-11-01', 'SHOP', 9000), tx('near', '2026-10-01', 'SHOP', 2100), tx('exact', '2026-09-01', 'SHOP', 2000),
+    tx('mid', '2026-11-02', 'SHOP', 4000), tx('cafe', '2026-11-03', 'CAFE', 2000), tx('small', '2026-11-04', 'SHOP', 1000), refund,
+  ]
+  const { closest, rest } = refundChoices({ transactions: rows }, refund)
+  expect(closest.map(row => row.id)).toEqual(['exact', 'near', 'mid'])
+  // Everything else it could be, any shop on the card, sits behind See everything.
+  expect(rest.map(row => row.id).sort()).toEqual(['cafe', 'far'])
 })
 
 describe('where it goes back', () => {

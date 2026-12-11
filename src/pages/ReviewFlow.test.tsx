@@ -133,11 +133,12 @@ it('asks which purchase an unmatched refund in To sort is of, and sorts it back 
   )
   render(<Harness initial={document} step="to-sort"/>)
   fireEvent.click(within(screen.getByRole('list', { name: 'To sort' })).getByRole('button', { name: /^AMZNMKTPLACE AMAZON.CO.UK, −£45.00/ }))
+  // No sure match: the sheet leads with Which purchase is it from?, that shop only, closest amount first.
   const sheet = screen.getByRole('dialog')
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Which purchase is it a refund of?' }))
+  expect(within(sheet).getByRole('heading', { name: 'Which purchase is it from?' })).toBeInTheDocument()
   const list = within(sheet).getByRole('list', { name: 'Purchases it could be' })
   expect(within(list).getAllByRole('button').map(button => button.textContent)).toEqual([
-    'AMZNMKTPLACE*D8C3V5T07 AMAZON.CO.UKBought Thu 12 Nov · Groceries · Joint£150.00', 'AMZNMKTPLACE*H4N9P2L61 AMAZON.CO.UKBought Tue 10 Nov · House · Joint£120.00',
+    'AMZNMKTPLACE*H4N9P2L61 AMAZON.CO.UKBought Tue 10 Nov · House · Joint£120.00', 'AMZNMKTPLACE*D8C3V5T07 AMAZON.CO.UKBought Thu 12 Nov · Groceries · Joint£150.00',
   ])
   fireEvent.click(within(list).getByRole('button', { name: /H4N9P2L61/ }))
   expect(within(sheet).getByText('Goes back to House · Joint.')).toBeInTheDocument()
@@ -146,7 +147,7 @@ it('asks which purchase an unmatched refund in To sort is of, and sorts it back 
   expect(screen.getByRole('status')).toHaveTextContent('Sorted back to House · Joint.')
 })
 
-it('Not this purchase… on a pair that cancels out: None of these puts it in a pot, with no link', () => {
+it('Not this purchase… on a pair that cancels out: Not a return puts it in a pot, with no link', () => {
   const document = household()
   document.card!.transactions.push(
     tx('amzn', '2026-11-20', 'AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK', 2549, { merchant: 'AMZNMKTPLACE' }),
@@ -155,12 +156,11 @@ it('Not this purchase… on a pair that cancels out: None of these puts it in a 
   render(<Harness initial={document} step="placed"/>)
   fireEvent.click(screen.getByRole('button', { name: 'Change AMZNMKTPLACE AMAZON.CO.UK' }))
   const sheet = screen.getByRole('dialog')
-  expect(within(sheet).getByRole('heading', { name: 'Which purchase is this a refund of?' })).toBeInTheDocument()
+  expect(within(sheet).getByRole('heading', { name: 'Which purchase is it from?' })).toBeInTheDocument()
   expect(within(sheet).getByRole('button', { name: /1C8LD7BX5/ })).toHaveTextContent('Exact amount · Matched now')
-  fireEvent.click(within(sheet).getByRole('button', { name: 'None of these · put it in a pot' }))
-  expect(within(sheet).queryByRole('heading', { name: 'Which purchase is this a refund of?' })).not.toBeInTheDocument()
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Not a return: sort it like any other' }))
+  expect(within(sheet).queryByRole('heading', { name: 'Which purchase is it from?' })).not.toBeInTheDocument()
   fireEvent.click(within(sheet).getByRole('button', { name: /^Groceries/ }))
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Place in Groceries · Joint' }))
   const refund = latest.card!.transactions.find(item => item.id === 'amzn-back')!
   expect(refund.refundOf).toBeUndefined()
   expect(refund.sort!.lines).toEqual([{ amountPence: -2549, destination: pot('groceries') }])

@@ -76,6 +76,8 @@ const retired: Array<[RegExp, string, string[]?]> = [
   [/funded only|carries over/i, '“Tracked” / “Bills and savings”'],
   [/account (&|and) sync/i, 'Sign-in and this device'],
   [/\bbring in\b|\bbrought in\b/i, 'Upload / uploaded'],
+  // The sort sheet and split editor (MVP Sort): Talk it through, Not sure?, By item, Sending back, "£X to place".
+  [/\bto discuss\b|not ready to sort|receipt items|left to place/i, '“Talk it through”, “Not sure?”, “By item”, “£X to place”'],
 ]
 
 describe('on-screen vocabulary', () => {

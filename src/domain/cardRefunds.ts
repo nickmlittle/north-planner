@@ -34,6 +34,17 @@ export function refundCandidates(tracker: Pick<CardTracker, 'transactions'>, ref
 }
 
 /**
+ * What "Which purchase is it from?" offers: `closest`, up to three purchases from the refund's own shop, nearest amount
+ * first; `rest`, every other purchase on the card it could be, behind "See everything".
+ */
+export function refundChoices(tracker: Pick<CardTracker, 'transactions'>, refund: CardTransaction): { closest: CardTransaction[]; rest: CardTransaction[] } {
+  const amount = -refund.amountPence
+  const closest = refundCandidates(tracker, refund).sort((a, b) => Math.abs(a.amountPence - amount) - Math.abs(b.amountPence - amount)).slice(0, 3)
+  const shown = new Set(closest.map(row => row.id))
+  return { closest, rest: refundCandidates(tracker, refund, true).filter(row => !shown.has(row.id)) }
+}
+
+/**
  * The purchase a refund refunds, when North can tell: the same card ending and merchant, within 180 days, with enough
  * not refunded already. An exact amount wins (the most recent if there are several); otherwise only a single possible
  * purchase. When several could be it and none is exact, North doesn't guess (audit 7): someone picks it in "Which

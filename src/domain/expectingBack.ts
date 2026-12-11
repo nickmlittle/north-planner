@@ -89,7 +89,8 @@ function heldPurchase(tracker: Tracked, purchase: CardTransaction): HeldPurchase
   if (!lines.length) return null
   const closed = lines.every(({ line }) => !!line.notComingBackAt)
   const held: DestinationTotals = new Map(), back: DestinationTotals = new Map(), cancelled: DestinationTotals = new Map()
-  for (const { line } of lines) add(held, line.destination, line.amountPence)
+  // An item marked Not coming back on its own is spending now; the rest stay held.
+  for (const { line } of lines) if (closed || !line.notComingBackAt) add(held, line.destination, line.amountPence)
   for (const refund of tracker.transactions) if (refund.kind === 'refund' && refund.refundOf?.transactionId === purchase.id) for (const line of refundHeldLines(refund)) {
     add(back, line.destination, -line.amountPence)
     // On the same bill, the refund cancels the held money: it never moves.
@@ -231,11 +232,11 @@ export function restoreTransactions<T extends Pick<BudgetDocument, 'card'>>(docu
   return { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => byId.get(row.id) ?? row) } }
 }
 
-/** "Not coming back" (P7): the purchase's held lines count as spending from now. */
-export function notComingBack<T extends Pick<BudgetDocument, 'card'>>(document: T, purchaseId: string, now: Date): T {
+/** "Not coming back" (P7): the purchase's held lines, or just the one at `lineIndex`, count as spending from now. */
+export function notComingBack<T extends Pick<BudgetDocument, 'card'>>(document: T, purchaseId: string, now: Date, lineIndex?: number): T {
   const tracker = cardTracker(document)
   const at = now.toISOString()
-  return { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => row.id === purchaseId && row.sort ? { ...row, sort: { ...row.sort, lines: row.sort.lines.map(line => isHeld(line) ? { ...line, notComingBackAt: at } : line) } } : row) } }
+  return { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => row.id === purchaseId && row.sort ? { ...row, sort: { ...row.sort, lines: row.sort.lines.map((line, index) => isHeld(line) && (lineIndex === undefined || index === lineIndex) ? { ...line, notComingBackAt: at } : line) } } : row) } }
 }
 
 /** Undo "Not coming back": the lines marked at `at` are expected back again. */

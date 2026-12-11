@@ -82,16 +82,26 @@ it('when To sort is empty it shows Nothing left to sort and Make the moves', () 
   expect(onMoves).toHaveBeenCalled()
 })
 
-it('a phone row opens the sort sheet, and placing it opens the next row', () => {
+it('a phone row opens the sort sheet, and tapping a pot places it and opens the next row', () => {
   render(<Harness initial={household()}/>)
   const toSort = screen.getByRole('list', { name: 'To sort' })
   fireEvent.click(within(toSort).getByRole('button', { name: /^TRAIN TICKETS/ }))
   const sheet = screen.getByRole('dialog', { name: 'Sort TRAIN TICKETS' })
+  // One tap places it, and the next row opens straight away.
   fireEvent.click(within(sheet).getByRole('button', { name: /^Going out/ }))
-  fireEvent.click(within(sheet).getByRole('button', { name: /^Place in Going out/ }))
-  // The next row opens straight away.
   expect(screen.getByRole('dialog', { name: 'Sort PHARMACY' })).toBeInTheDocument()
   expect(latest.card!.transactions.find(row => row.id === 'train')!.sort!.lines[0]!.destination).toEqual(pot('going-out'))
+})
+
+it('saving a split opens the next row too', () => {
+  render(<Harness initial={household()}/>)
+  fireEvent.click(within(screen.getByRole('list', { name: 'To sort' })).getByRole('button', { name: /^TRAIN TICKETS/ }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Sort TRAIN TICKETS' })).getByRole('button', { name: /^Split across pots/ }))
+  const split = screen.getByRole('dialog', { name: 'Split TRAIN TICKETS' })
+  fireEvent.click(within(split).getByRole('button', { name: 'Half each' }))
+  fireEvent.click(within(split).getByRole('button', { name: 'Save the split' }))
+  expect(latest.card!.transactions.find(row => row.id === 'train')!.sort!.lines).toHaveLength(2)
+  expect(screen.getByRole('dialog', { name: 'Sort PHARMACY' })).toBeInTheDocument()
 })
 
 it('has no Sorted by rules list', () => {

@@ -136,7 +136,7 @@ export interface CardTransaction {
   waiting?: WaitingMark
 }
 
-/** Who a waiting row is waiting on: an adult ("Ask Ada") or a conversation ("To discuss"). */
+/** Who a waiting row is waiting on: an adult ("Ask Ada") or a conversation ("Talk it through"). */
 export type WaitingOn = { kind: 'person'; personId: string } | { kind: 'discuss' }
 
 export interface WaitingMark {
@@ -518,7 +518,7 @@ const validTick = (value: unknown) => isRecord(value) && isInt(value.amountPence
 const validTicks = (value: unknown) => value === undefined || isRecord(value) && Object.values(value).every(validTick)
 const uniqueIds = (rows: Array<{ id: unknown }>) => rows.every(row => typeof row.id === 'string' && !!row.id) && new Set(rows.map(row => row.id)).size === rows.length
 
-/** A Waiting mark: on a purchase or refund with no sort, waiting on an adult or "to discuss", with an optional short note. */
+/** A Waiting mark: on a purchase or refund with no sort, waiting on an adult or "Talk it through", with an optional short note. */
 function validWaiting(value: unknown, row: Record<string, unknown>, personIds: ReadonlySet<string>): boolean {
   if (!isRecord(value) || row.kind === 'payment' || row.sort !== undefined || typeof value.at !== 'string' || !isRecord(value.on)) return false
   const on = value.on
