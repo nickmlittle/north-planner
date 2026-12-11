@@ -19,7 +19,6 @@ import type { PlanView } from './budget/usePlanView'
 import { formatMonth as monthLabel } from '../formatting/month'
 import type { PlanDestination } from '../state/navigation'
 import { PlanAnswer } from './PlanAnswer'
-import { PlanIncome } from './PlanIncome'
 import { CategorySheet } from './PlanCategory'
 import { itemPeopleAmounts } from '../domain/budgetTransfers'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
@@ -28,15 +27,13 @@ import type { BudgetCategory } from '../domain/monthlyBudget'
 /** What the shared title bar can ask of Plan. */
 export type PlanPageHandle = { addItem: () => void; editIncome: () => void }
 
-type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onReturnToTransfers?: () => void; hasTransfersOrigin?: boolean; onViewAffectedTransfers?: (impact: BudgetImpact) => void; today?: string }
+type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; rest?: ReactNode; onEditIncome: () => void; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onReturnToTransfers?: () => void; hasTransfersOrigin?: boolean; onViewAffectedTransfers?: (impact: BudgetImpact) => void; today?: string }
 
 /** Plan (§1.6): the answer, the changes line, Income, then search and filters, the grouped items, and adding and editing them. Rendered inside PlanScreen's frame. */
-export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onReturnToTransfers,hasTransfersOrigin,onViewAffectedTransfers,today=localDate()}:Props) {
+export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,rest,onEditIncome,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onReturnToTransfers,hasTransfersOrigin,onViewAffectedTransfers,today=localDate()}:Props) {
  const {resolved,items,adults,incomes,editScopeLabel,labels,shortLabels,total,transferAccounts,ownerOrder,transfers}=budget
  const person=devicePerson(useStoredTransferPerson(),adults.map(adult=>adult.id))
- // Income in Plan (C3): its sheet opens from the line, the title bar's options, or a link that arrives with northEditIncome.
- const [incomeOpen,setIncomeOpen]=useState(()=>!!window.history.state?.northEditIncome)
- const openIncome=()=>setIncomeOpen(true)
+ const openIncome=onEditIncome
  const [categorySheet,setCategorySheet]=useState<{category?:BudgetCategory}|null>(null)
  const itemPeople=itemPeopleAmounts(transfers)
  const people=transfers.people.map(row=>({personId:row.personId,name:adults.find(adult=>adult.id===row.personId)?.name??'Person'}))
@@ -101,7 +98,7 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
  return <>
  <PageFrameRegions contentWidth="wide" summary={<div className="plan-summary" role="region" aria-label="Plan summary">
   <PlanAnswer document={document} month={month} today={today} person={person} mobile={mobilePresentation} onItems={reviewPerson} onAdd={()=>start()}/>
-  <PlanIncome document={document} setDocument={setDocument} month={month} notify={text=>showToast(text)} open={incomeOpen} onOpenChange={setIncomeOpen}/>
+  {mobilePresentation&&rest}
  </div>}>
  <section className="budget-v3-workspace" id="budget-plan-panel" aria-label="Budget planning">
  {planItemId&&!items.some(item=>item.id===planItemId)&&<p role="status">That budget item is no longer available for {monthLabel(month)}.</p>}

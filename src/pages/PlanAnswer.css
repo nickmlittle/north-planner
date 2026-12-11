@@ -8,7 +8,11 @@
 .plan-answer-link svg{flex:none;width:16px;height:16px}
 .plan-answer-exception{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-3);font-weight:var(--weight-medium)}
 .plan-answer-exception.is-fit{column-gap:var(--space-1);min-height:44px;color:var(--warning)}
-.plan-answer-changes{display:flex}
-/* The page's top: the answer, then Income, on one card. */
+.plan-rest{display:grid;gap:var(--space-1);min-width:0}
+.plan-rest p{margin:0}
+.plan-rest-line{display:flex}
+/* The page's top: the answer (and, on a phone, the panel at rest under it) on one card. */
 .plan-summary{display:grid;gap:var(--space-1);min-width:0;padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--card)}
-.plan-summary .plan-income{padding-top:var(--space-2);border-top:1px solid var(--border)}
+.plan-summary .plan-rest{padding-top:var(--space-2);border-top:1px solid var(--border)}
+/* On desktop the answer is a band across the workspace and stays in view while the items scroll. */
+@media (min-width:768px){.plan-summary{position:sticky;top:0;z-index:2}}

@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { Harness, SeededHarness, addItem, filterBy, filterValue, seededDocument } from './PlanScreen.testkit'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { decodeBudgetDocument } from '../domain/budgetDocument'
+import { PlanScreen } from './PlanScreen'
+import { Harness, SeededHarness, desktop, addItem, filterBy, filterValue, seededDocument } from './PlanScreen.testkit'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
@@ -103,3 +107,53 @@ it('restores browsing scroll and keeps changed filters after clearing search',()
 it('shows the balance and people and transfers summary',()=>{render(<Harness/>);addItem('Deficit item','10');expect(screen.getByRole('region',{name:'Plan’s answer'})).toHaveTextContent(/is £10\.00 more than your pay/);expect(screen.queryByText('Monthly plan by person')).not.toBeInTheDocument()})
 
 it('omits the page subtitle and places the page heading before the month selector',()=>{render(<Harness/>);const heading=screen.getByRole('heading',{level:1,name:/^Plan, /}),month=screen.getByRole('button',{name:/November|December|January|February|March|April|May|June|July|August|September|October/});expect(screen.queryByText('Plan the items you want to fund and where the money goes.')).not.toBeInTheDocument();expect(heading.compareDocumentPosition(month)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()})
+
+/** The baseline household in January 2027: £1,141.87 more than its pay, Ben £570.94 over and Ada £570.93 over, before the pay scale. */
+const baseline = (payScale = 1, raise = 0) => {
+  const document = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  for (const source of document.budget.incomeSources) source.baseAmountPence *= payScale
+  const pay = document.budget.incomeSources[0]!
+  if (raise) pay.changes = { ...pay.changes, '2027-01': pay.baseAmountPence + raise }
+  return document
+}
+const showPlan = (payScale?: number, onOpenPayday = vi.fn(), raise = 0) => {
+  const view = render(<PlanScreen document={baseline(payScale, raise)} setDocument={vi.fn()} month="2027-01" today="2026-12-08" onOpenPayday={onOpenPayday}/>)
+  return { ...view, onOpenPayday }
+}
+
+it('the answer reads January is £X more than your pay with each person’s figure',()=>{
+  showPlan()
+  const answer=screen.getByRole('region',{name:'Plan’s answer'})
+  expect(within(answer).getByText('January is £1,141.87 more than your pay')).toBeVisible()
+  expect(answer).toHaveTextContent(/Ada £\d[\d,.]+ over/)
+  expect(answer).toHaveTextContent(/Ben £\d[\d,.]+ over/)
+})
+
+it('Your items shows only when the plan is over',()=>{
+  showPlan()
+  expect(screen.getAllByRole('button',{name:/items$/}).filter(button=>/^(Your|Ada’s|Ben’s) items/.test(button.textContent??'')).length).toBeGreaterThan(0)
+  cleanup()
+  showPlan(2)
+  expect(screen.getByText(/January fits/)).toBeVisible()
+  expect(screen.queryByRole('button',{name:/items$/})).not.toBeInTheDocument()
+})
+
+it('the panel at rest has Income, N changes since December and Payday for January',()=>{
+  desktop()
+  const { onOpenPayday } = showPlan(1, vi.fn(), 10000)
+  const panel=screen.getByRole('complementary',{name:'Workspace panel'})
+  expect(within(panel).getByRole('region',{name:'Income'})).toHaveTextContent('Income £')
+  expect(within(panel).getByRole('button',{name:/^\d+ changes? since December/})).toBeVisible()
+  fireEvent.click(within(panel).getByRole('button',{name:'Payday for January'}))
+  expect(onOpenPayday).toHaveBeenCalledWith('2027-01')
+  expect(within(screen.getByRole('region',{name:'Plan’s answer'})).queryByRole('button',{name:/changes? since/})).not.toBeInTheDocument()
+})
+
+it('on a phone the same three lines sit under the answer',()=>{
+  const { onOpenPayday } = showPlan(1, vi.fn(), 10000)
+  const summary=screen.getByRole('region',{name:'Plan summary'})
+  expect(within(summary).getByRole('region',{name:'Income'})).toBeVisible()
+  expect(within(summary).getByRole('button',{name:/^\d+ changes? since December/})).toBeVisible()
+  fireEvent.click(within(summary).getByRole('button',{name:'Payday for January'}))
+  expect(onOpenPayday).toHaveBeenCalledWith('2027-01')
+})
