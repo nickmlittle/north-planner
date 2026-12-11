@@ -96,6 +96,10 @@ export interface SetAsideMove {
   cardId: string
   /** ISO. */
   at: string
+  /** Who made it: the person whose device ticked it on Moves. Absent on older moves. */
+  by?: string
+  /** One Moves row ticked as you go: the destination key of the pot or account it moved from. Absent for Moved (all). */
+  ticked?: string
   transactions: Array<{ transactionId: string; lines: MovedLine[] }>
 }
 
@@ -590,6 +594,7 @@ export function validCardTracker(value: unknown, budget: Pick<MonthlyBudget, 'ac
     if (!moves.every(isRecord) || !uniqueIds(moves as Array<{ id: unknown }>)) return false
     for (const move of moves as Array<Record<string, unknown>>) {
       if (typeof move.cardId !== 'string' || !cardIds.has(move.cardId) || typeof move.at !== 'string' || !Array.isArray(move.transactions)) return false
+      if (move.by !== undefined && typeof move.by !== 'string' || move.ticked !== undefined && typeof move.ticked !== 'string') return false
       if (!move.transactions.every(row => isRecord(row) && typeof row.transactionId === 'string' && transactionIds.has(row.transactionId) && Array.isArray(row.lines)
         && row.lines.every(line => isRecord(line) && isInt(line.amountPence) && destination(line.destination)))) return false
     }

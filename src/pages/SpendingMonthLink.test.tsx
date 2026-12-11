@@ -4,10 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
-import type { SpendingTab as SpendingSection } from './Spending'
+import type { SpendingTab } from './Spending'
+import { SpendingOrSort } from './Spending.testkit'
+type SpendingSection = SpendingTab | 'sort'
 import { SpendingScreen } from './SpendingScreen'
 import type { SortSection } from '../domain/reviewFlow'
-import { Spending } from './Spending'
 
 /** Links between Spending's page and the transactions (F1), and Home's freshness line on Spending's page. */
 
@@ -43,7 +44,7 @@ function household(): BudgetDocument {
 function SpendingHarness({ initial = household(), view = 'transactions', onOpenMonth = () => {}, transactionId = null, step = 'to-sort' }: { initial?: BudgetDocument; view?: SpendingSection; step?: SortSection; onOpenMonth?: (potId: string | null, month: string) => void; transactionId?: string | null }) {
   const [document, setDocument] = useState(initial)
   const [section, setSection] = useState<SpendingSection>(view)
-  return <Spending sortSection={step} document={document} setDocument={setDocument} view={section} onSelectView={setSection} onOpenCardSettings={() => {}} onOpenMonth={onOpenMonth} transactionId={transactionId} today={TODAY}/>
+  return <SpendingOrSort step={step} document={document} setDocument={setDocument} view={section} onSelectView={setSection} onSort={() => setSection('sort')} onOpenCardSettings={() => {}} onOpenMonth={onOpenMonth} transactionId={transactionId} today={TODAY}/>
 }
 
 describe('Home’s freshness line on Spending’s page (K7)', () => {

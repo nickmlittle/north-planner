@@ -52,7 +52,7 @@ function open(document: BudgetDocument, statementKey = NOV) {
   latest = document
   const Harness = () => {
     const [current, setCurrent] = useState(document)
-    return <Spending document={current} setDocument={update => setCurrent(value => { latest = typeof update === 'function' ? update(value) : update; return latest })} view="statements" onSelectView={() => {}} onOpenCardSettings={() => {}} statementKey={statementKey} onOpenStatement={() => {}} today="2026-12-18"/>
+    return <Spending document={current} setDocument={update => setCurrent(value => { latest = typeof update === 'function' ? update(value) : update; return latest })} view="statements" onSelectView={() => {}} onSort={() => {}} onOpenCardSettings={() => {}} statementKey={statementKey} onOpenStatement={() => {}} today="2026-12-18"/>
   }
   render(<Harness/>)
 }

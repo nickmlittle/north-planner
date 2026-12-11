@@ -295,3 +295,14 @@ it('keeps budget ownership aligned after an adult name is edited', () => {
   expect(next.household.adults[0].name).toBe('Alexandra')
   expect(next.budget.accounts[0].ownerPersonIds).toEqual(['alex'])
 })
+
+it.each([
+  ['?view=flow&flow=sort', 'Sort'],
+  ['?view=flow&flow=moves', 'Moves'],
+])('opens %s on its own page', async (url, title) => {
+  localStorage.setItem(budgetStorageKey, JSON.stringify(withCard()))
+  window.history.replaceState(null, '', `/${url}`)
+  render(<App />)
+  expect(await screen.findByRole('heading', { level: 1, name: title }, { timeout: 5000 })).toBeVisible()
+  expect(window.location.search).toBe(url)
+})

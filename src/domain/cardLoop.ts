@@ -2,7 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { potBills } from './billSum'
 import { transactionsToSort } from './cardSorting'
 import { cardTracker } from './cardTracker'
-import { toMove } from './setAside'
+import { toMove, type ToMoveRow } from './setAside'
 import { formatGBP } from '../formatting/money'
 
 /**
@@ -17,11 +17,14 @@ export function cardLoop(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
   const card = tracker.cards.find(row => row.setAside) ?? tracker.cards[0]
   if (!card) return undefined
   const toSort = transactionsToSort(tracker).filter(row => row.cardId === card.id).length
-  const unpaid = new Set(potBills(document, card.id, today).map(bill => bill.statementKey))
-  const toMovePence = toMove(document, card.id, undefined, today)
-    .filter(row => unpaid.has(row.transaction.statementKey))
-    .reduce((sum, row) => sum + row.pence, 0)
+  const toMovePence = loopMoveRows(document, card.id, today).reduce((sum, row) => sum + row.pence, 0)
   return { toSort, toMovePence }
+}
+
+/** The rows the loop's to-move counts: sorted and not in the card's pot yet, on bills not paid yet. Moves lists the same. */
+export function loopMoveRows(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, cardId: string, today: string): ToMoveRow[] {
+  const unpaid = new Set(potBills(document, cardId, today).map(bill => bill.statementKey))
+  return toMove(document, cardId, undefined, today).filter(row => unpaid.has(row.transaction.statementKey))
 }
 
 /** "4 to sort · £140.59 to move", naming only the parts that aren't zero. */

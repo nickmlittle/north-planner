@@ -19,7 +19,7 @@ export function targetLocation(target: AppTarget): TargetLocation {
   }
   switch (target.view) {
     case 'review': return { to: { view: 'flow', flow: 'sort', person: null }, state: { ...state, northStep: target.step, ...target.bringIn ? { northBringIn: true } : {} } }
-    case 'move': return { to: { view: 'flow', flow: 'sort', person: null }, state: { ...state, northStep: 'move' } }
+    case 'move': return { to: { view: 'flow', flow: 'moves', person: null }, state }
     case 'questions': return { to: { view: 'flow', flow: 'sort', person: target.person }, state: { ...state, northStep: 'questions' } }
     case 'bill': return { to: { view: 'spending', section: 'statements', statement: target.key }, state: { ...state, ...target.step ? { northStep: target.step } : {} } }
     case 'spending':

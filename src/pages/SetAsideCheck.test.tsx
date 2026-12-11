@@ -80,7 +80,7 @@ describe('settling up from the Amex pot', () => {
     return document
   }
   const settle = (document: BudgetDocument) => {
-    const Harness = () => { const [current, setCurrent] = useState(document); return <Spending sortSection="to-sort" document={current} setDocument={setCurrent} view="statements" onSelectView={() => {}} onOpenCardSettings={() => {}} statementKey={NOV} onOpenStatement={() => {}} today="2026-11-30"/> }
+    const Harness = () => { const [current, setCurrent] = useState(document); return <Spending document={current} setDocument={setCurrent} view="statements" onSelectView={() => {}} onSort={() => {}} onOpenCardSettings={() => {}} statementKey={NOV} onOpenStatement={() => {}} today="2026-11-30"/> }
     render(<Harness/>)
     return window.document.querySelector<HTMLElement>('.pay-check')!
   }

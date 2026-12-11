@@ -179,23 +179,15 @@ describe('the Amex pot', () => {
     return document
   }
 
-  it('To move is one line in Sort: the figure, whenever it suits, and Move it opens the move sheet', () => {
-    let saved: BudgetDocument | undefined
-    render(<Harness step="move" initial={withPot()} onChange={next => { saved = next }}/>)
+  it('To move is one line in Sort: the figure, whenever it suits, and Move it opens Moves', () => {
+    const onMoves = vi.fn()
+    render(<Harness step="move" initial={withPot()} onMoves={onMoves}/>)
     const section = screen.getByRole('region', { name: 'To move' })
     expect(section).toHaveTextContent('£102.80 is sorted and not in the Amex pot yet · whenever suits')
     // It never blocks: To sort is still there with its row.
     expect(screen.getByRole('heading', { name: 'To sort · 1' })).toBeInTheDocument()
     fireEvent.click(within(section).getByRole('button', { name: 'Move it' }))
-    const dialog = screen.getByRole('dialog', { name: 'Move to the Amex pot' })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Moved £102.80' }))
-    expect(saved!.card!.moves![0]!.transactions.map(row => row.transactionId).sort()).toEqual(['fuel', 'grocer'])
-    // Undo is a toast; no check follows a move (C4).
-    expect(window.document.querySelector('.spending-message')).toHaveTextContent('Moved £102.80 to the Amex pot.')
-    expect(screen.queryByRole('button', { name: 'Check balances' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'To move' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(saved!.card!.moves).toBeUndefined()
+    expect(onMoves).toHaveBeenCalled()
   })
 
   it('never locks the move behind Placed for you (C2): placements already count', () => {

@@ -8,7 +8,7 @@ import type { BudgetDestination } from '../domain/monthlyBudget'
 import { SpendingScreen } from './SpendingScreen'
 import { MoveToPotSheet } from './MoveToPotSheet'
 import type { SortSection } from '../domain/reviewFlow'
-import { Spending } from './Spending'
+import { SpendingOrSort } from './Spending.testkit'
 import { SplitEditor } from './SplitEditor'
 
 afterEach(cleanup)
@@ -46,7 +46,7 @@ function household(held = true): BudgetDocument {
 
 function SpendingHarness({ initial, onChange = () => {}, view = 'sort', step = 'placed' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; view?: 'sort' | 'transactions'; step?: SortSection }) {
   const [document, setDocument] = useState(initial)
-  return <Spending sortSection={step} document={document} view={view} onSelectView={() => {}} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today={TODAY} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
+  return <SpendingOrSort step={step} document={document} view={view} onSelectView={() => {}} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today={TODAY} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
 function MonthHarness({ initial, potId }: { initial: BudgetDocument; potId: string }) {

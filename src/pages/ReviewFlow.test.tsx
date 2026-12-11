@@ -7,7 +7,7 @@ import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
 import { markWaiting } from '../domain/cardSorting'
 import type { SortSection } from '../domain/reviewFlow'
 import { waitingListText } from './spendingFormat'
-import { Spending } from './Spending'
+import { SortPage } from './SortPage'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 const TODAY = '2026-11-29'
@@ -39,9 +39,9 @@ function tx(id: string, date: string, description: string, amountPence: number, 
 }
 
 let latest: BudgetDocument
-function Harness({ initial, step, onDone }: { initial: BudgetDocument; step?: SortSection; onDone?: () => void }) {
+function Harness({ initial, step, onMoves = () => {} }: { initial: BudgetDocument; step?: SortSection; onMoves?: () => void }) {
   const [document, setDocument] = useState(initial)
-  return <Spending document={document} setDocument={update => setDocument(current => { latest = typeof update === 'function' ? update(current) : update; return latest })} view="sort" onSelectView={() => {}} onOpenCardSettings={() => {}} today={TODAY} sortSection={step} onDone={onDone}/>
+  return <SortPage document={document} setDocument={update => setDocument(current => { latest = typeof update === 'function' ? update(current) : update; return latest })} onOpenCardSettings={() => {}} today={TODAY} sortSection={step} onMoves={onMoves}/>
 }
 
 it('opens on Placed for you: each automatic placement with its pot and why, and no rail or Bring in step', () => {
@@ -109,18 +109,15 @@ it('Questions: one line per person with Copy the list, and To discuss goes throu
   expect(screen.getByRole('dialog')).toBeInTheDocument()
 })
 
-it('says All sorted with what is left to move, and Done goes back', () => {
+it('says All sorted with what is left to move', () => {
   const document = household()
   document.card!.transactions = document.card!.transactions.filter(row => row.id !== 'back')
-  const onDone = vi.fn()
-  render(<Harness initial={document} onDone={onDone}/>)
+  render(<Harness initial={document}/>)
   expect(screen.getByText('All sorted · £56.25 to move whenever it suits')).toBeInTheDocument()
   expect(window.document.querySelector('.sort-flow-done')).toHaveTextContent('All sorted£56.25 to move whenever it suits')
   // Questions and To move are still listed; they never block.
   expect(screen.getByRole('region', { name: 'Questions' })).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'To move' })).toHaveTextContent('£56.25 is sorted and not in the Amex pot yet · whenever suits')
-  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-  expect(onDone).toHaveBeenCalled()
 })
 
 it('writes the list for Messages: a lead line, then date, short merchant, amount and note', () => {

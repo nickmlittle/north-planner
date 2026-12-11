@@ -29,6 +29,8 @@ const SpendingScreen = lazy(() => import('./pages/SpendingScreen').then(module =
 const CheckPots = lazy(() => import('./pages/CheckPots').then(module => ({ default: module.CheckPots })))
 const PaydayFlow = lazy(() => import('./pages/PaydayFlow').then(module => ({ default: module.PaydayFlow })))
 const Spending = lazy(() => import('./pages/Spending').then(module => ({ default: module.Spending })))
+const SortPage = lazy(() => import('./pages/SortPage').then(module => ({ default: module.SortPage })))
+const MovesPage = lazy(() => import('./pages/MovesPage').then(module => ({ default: module.MovesPage })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(module => ({ default: module.SettingsPage })))
 /** Dev builds only (?view=ui-gallery): the shared UI parts. The production build drops it. */
 const UiGallery = import.meta.env.DEV ? lazy(() => import('./pages/dev/UiGallery')) : null
@@ -116,8 +118,12 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const amexPots = new Set(cardTracker(document).cards.flatMap(card => card.setAside ? [card.setAside.potId] : []))
   const openPot = (pot: string | null, month = navigation.month) => navigateTo({ view: 'spending', section: null, month, pot })
   const openSort = () => navigateTo({ view: 'flow', flow: 'sort' })
+  /** Moves, opened from Sort: its back link names Sort. Elsewhere it names where it was opened. */
+  const openMoves = (from = 'Sort') => navigateTo({ view: 'flow', flow: 'moves' }, { historyState: { northBackTo: from } })
+  // Moves returns to whatever opened it; a link opened cold has nothing behind it, so it lands on Spending.
+  const leaveFlow = () => window.history.length > 1 && window.history.state?.northBackTo ? window.history.back() : navigateTo({ view: 'spending' })
   const openStatement = (statement: string | null) => navigateTo({ view: 'spending', section: 'statements', statement, pot: null })
-  const openSpendingTab = (tab: SpendingTab) => tab === 'sort' ? openSort() : navigateTo({ view: 'spending', section: tab, statement: null, transaction: null })
+  const openSpendingTab = (tab: SpendingTab) => navigateTo({ view: 'spending', section: tab, statement: null, transaction: null })
   const loading = () => <PageSkeleton/>
   // A save that failed (or a conflict to resolve) is news on every screen, not only in the sidebar. Local-only never shows it.
   const saveLabel = saveStatusLabel(status, error)
@@ -159,9 +165,11 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
       : spendingPage ? spendingScreen
       : flow === 'payday' ? <Suspense fallback={loading()}><PaydayFlow document={document} setDocument={setDocument} month={navigation.month} person={navigation.person} today={today} onMonthChange={month => navigateTo({ month })}
         onOpenTarget={openTarget} onSeeItems={seeTransferItems} onEditIncome={() => navigateTo({ view: 'plan', month: navigation.month, planDestination: null }, { historyState: { northEditIncome: true } })} affectedTransfers={affectedTransfers} stepsReturn={stepsReturnFromState()}/></Suspense>
+      : flow === 'sort' ? <Suspense fallback={loading()}><SortPage document={document} setDocument={setDocument} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })} onOpenMonth={(pot, month) => openPot(pot, month)} onMoves={() => openMoves('Sort')}/></Suspense>
+      : flow === 'moves' ? <Suspense fallback={loading()}><MovesPage document={document} setDocument={setDocument} onDone={leaveFlow}/></Suspense>
       : flow === 'check' ? <Suspense fallback={loading()}><CheckPots document={document} setDocument={setDocument} person={navigation.person} potId={typeof window.history.state?.northCheckPot === 'string' ? window.history.state.northCheckPot : null}/></Suspense>
-      : <Suspense fallback={loading()}><Spending document={document} setDocument={setDocument} view={flow === 'sort' ? 'sort' : spendingSection(navigation)} onSelectView={openSpendingTab} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })} onOpenMonth={(pot, month) => openPot(pot, month)} transactionId={navigation.transaction} statementKey={navigation.statement} onOpenStatement={openStatement}
-        onDone={() => window.history.length > 1 ? window.history.back() : navigateTo({ view: 'spending' })}/></Suspense>}
+      : <Suspense fallback={loading()}><Spending document={document} setDocument={setDocument} view={spendingSection(navigation)} onSelectView={openSpendingTab} onSort={openSort} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })} onOpenMonth={(pot, month) => openPot(pot, month)} transactionId={navigation.transaction} statementKey={navigation.statement} onOpenStatement={openStatement}
+/></Suspense>}
   </AppLayout>
 }
 

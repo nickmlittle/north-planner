@@ -10,7 +10,7 @@ import { UploadSheet } from './UploadSheet'
 import { fileFromDrop } from './uploadFiles'
 import { Home } from './Home'
 import { monthHeads } from './spendingFormat'
-import { Spending } from './Spending'
+import { SortPage } from './SortPage'
 
 afterEach(cleanup)
 
@@ -92,7 +92,7 @@ it('To sort lists earlier-month rows under their own month, only when there is m
   start.card!.transactions = []
   start.card!.rules = []
   const document = importAmexExport(start, start.card!.cards[0]!.id, parsed, 'activity.xlsx', NOW).document
-  render(<Spending sortSection="to-sort" document={document} setDocument={vi.fn()} view="sort" onSelectView={() => {}} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today="2026-11-12"/>)
+  render(<SortPage sortSection="to-sort" document={document} setDocument={vi.fn()} onOpenCardSettings={() => {}} onOpenMonth={() => {}} onMoves={() => {}} today="2026-11-12"/>)
   const list = screen.getByRole('list', { name: 'To sort' })
   const heads = [...list.querySelectorAll('.spending-month-head')].map(node => node.textContent)
   expect(heads).toEqual(['November', 'October · earlier month'])

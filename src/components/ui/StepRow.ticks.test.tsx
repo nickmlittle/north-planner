@@ -53,7 +53,7 @@ it('stores the October statement’s settle-up ticks under the same keys', () =>
     const [view, setView] = useState<SpendingSection>('statements')
     const [statement, setStatement] = useState<string | null>('amex:2026-10-24')
     saved = document
-    return <Spending document={document} setDocument={setDocument} view={view} onSelectView={setView} onOpenCardSettings={() => {}} onOpenMonth={() => {}} statementKey={statement} onOpenStatement={setStatement} today="2026-11-12"/>
+    return <Spending document={document} setDocument={setDocument} view={view} onSelectView={setView} onSort={() => {}} onOpenCardSettings={() => {}} onOpenMonth={() => {}} statementKey={statement} onOpenStatement={setStatement} today="2026-11-12"/>
   }
   render(<Harness/>)
   // The steps are on the statement's page itself (audit 3 PR 14).

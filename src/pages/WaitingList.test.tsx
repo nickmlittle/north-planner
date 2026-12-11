@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction, type WaitingMark } from '../domain/cardTracker'
-import type { SpendingTab as SpendingSection } from './Spending'
-import { Spending } from './Spending'
+import type { SpendingTab } from './Spending'
+import { SpendingOrSort } from './Spending.testkit'
+type SpendingSection = SpendingTab | 'sort'
 import type { SortSection } from '../domain/reviewFlow'
 import { waitedFor, waitingReasons } from './spendingFormat'
 
@@ -43,7 +44,7 @@ function household(): BudgetDocument {
 function Harness({ initial, onChange = () => {}, today = '2026-11-23', step = 'to-sort', startView = 'sort' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; today?: string; step?: SortSection; startView?: SpendingSection }) {
   const [document, setDocument] = useState(initial)
   const [view, setView] = useState<SpendingSection>(startView)
-  return <Spending sortSection={step} document={document} view={view} onSelectView={setView} onOpenCardSettings={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
+  return <SpendingOrSort step={step} document={document} view={view} onSelectView={setView} onSort={() => setView('sort')} onOpenCardSettings={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
 describe('Sort’s Questions', () => {

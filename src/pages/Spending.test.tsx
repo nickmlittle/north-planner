@@ -6,7 +6,7 @@ import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocum
 import { UploadSheet } from './UploadSheet'
 import { Spending } from './Spending'
 import { SpendingScreen } from './SpendingScreen'
-import { Harness, MonthHarness, fixture, household, monthHousehold, refundHousehold, sortingHousehold, splitHousehold, toTransactions, tx } from './Spending.testkit'
+import { Harness, MonthHarness, SpendingOrSort, fixture, household, monthHousehold, refundHousehold, sortingHousehold, splitHousehold, toTransactions, tx } from './Spending.testkit'
 
 afterEach(cleanup)
 
@@ -14,7 +14,7 @@ it('asks for a card before anything else', () => {
   const document = household()
   delete document.card
   const onOpenCardSettings = vi.fn()
-  render(<Spending sortSection="to-sort" document={document} setDocument={() => {}} view="sort" onSelectView={() => {}} onOpenCardSettings={onOpenCardSettings} onOpenMonth={() => {}}/>)
+  render(<SpendingOrSort step="to-sort" document={document} setDocument={() => {}} view="sort" onSelectView={() => {}} onOpenCardSettings={onOpenCardSettings} onOpenMonth={() => {}}/>)
   expect(screen.getByText('Add your card first')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Set up a card' }))
   expect(onOpenCardSettings).toHaveBeenCalled()
@@ -138,7 +138,7 @@ it('offers to update the closing day when the export’s period ends on another 
 it('adds a transaction by hand, on the statement its date falls in', () => {
   let saved: BudgetDocument | undefined
   render(<Harness initial={household()} onChange={next => { saved = next }}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'More Spending options' }))
+  fireEvent.click(screen.getByRole('button', { name: 'More Sort options' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Add a transaction' }))
   const dialog = screen.getByRole('dialog', { name: 'Add a transaction' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add transaction' }))
@@ -278,13 +278,13 @@ it('shows a full-width ledger banded by month and day, with an open button for e
 })
 
 it('has no tabs: Paid bills is a link, Sort while there is work, and ⋯ with Add a transaction, Sorting rules and Card settings', () => {
-  const onOpenRules = vi.fn(), onOpenCardSettings = vi.fn(), onSelectView = vi.fn()
-  render(<Spending document={sortingHousehold()} setDocument={() => {}} view="transactions" onSelectView={onSelectView} onOpenCardSettings={onOpenCardSettings} onOpenRules={onOpenRules} today="2026-11-12"/>)
+  const onOpenRules = vi.fn(), onOpenCardSettings = vi.fn(), onSelectView = vi.fn(), onSort = vi.fn()
+  render(<Spending document={sortingHousehold()} setDocument={() => {}} view="transactions" onSelectView={onSelectView} onSort={onSort} onOpenCardSettings={onOpenCardSettings} onOpenRules={onOpenRules} today="2026-11-12"/>)
   expect(screen.queryAllByRole('tab')).toEqual([])
   fireEvent.click(screen.getByRole('button', { name: 'Paid bills' }))
   expect(onSelectView).toHaveBeenCalledWith('statements')
   fireEvent.click(screen.getByRole('button', { name: 'Sort · 3' }))
-  expect(onSelectView).toHaveBeenCalledWith('sort')
+  expect(onSort).toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'More Spending options' }))
   expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Add a transaction', 'Sorting rules', 'Card settings'])
   fireEvent.click(screen.getByRole('menuitem', { name: 'Sorting rules' }))

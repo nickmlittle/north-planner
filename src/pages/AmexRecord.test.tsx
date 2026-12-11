@@ -14,7 +14,7 @@ const baseline = (): BudgetDocument => decodeBudgetDocument(JSON.parse(readFileS
 const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
 
 function open(document: BudgetDocument, today: string, handlers: { onSelectView?: (view: string) => void; onOpenStatement?: (key: string | null) => void; onOpenMonth?: (pot: string | null, month: string) => void } = {}) {
-  render(<Spending document={document} setDocument={() => {}} view="transactions" onSelectView={handlers.onSelectView ?? (() => {})} onOpenCardSettings={() => {}} onOpenStatement={handlers.onOpenStatement} onOpenMonth={handlers.onOpenMonth} today={today}/>)
+  render(<Spending document={document} setDocument={() => {}} view="transactions" onSelectView={handlers.onSelectView ?? (() => {})} onSort={() => {}} onOpenCardSettings={() => {}} onOpenStatement={handlers.onOpenStatement} onOpenMonth={handlers.onOpenMonth} today={today}/>)
 }
 
 it('opens with Home’s Amex row word for word: the status line, then one row per bill in play (K1, C5)', () => {
