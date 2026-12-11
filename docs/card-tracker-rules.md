@@ -433,7 +433,7 @@ One flow, **Check pots** (`src/domain/potChecks.ts`, `src/pages/CheckPots.tsx`),
 - **Who checked:** `PotCheck.by` records the device person (absent at a shared desk).
 - **Home** (`householdState`): one `check-pots` task per person with rows not checked since payday, "Check your pots" / "Check Ben's pots", "6 left to check since payday", landing on the flow for that person (`{ flow: 'check', person }`). The Amex pot's gap task (`amex-gap`) reads that check: "Move £5.80 extra out of the Amex pot" or "The Amex pot is £9.20 short", and opens Check pots on the Amex pot's row (`{ flow: 'check', pot }`), where Top up and Move back are.
 - **The record:** once every row shown is checked since payday, "✓ Checked Wed 9 Dec · all 8 match or are explained" and Check again. **Done** ends the page and goes back to whatever opened it (Home, Payday, Spending), else Home.
-- **Opened from** Home's task, Spending's "Check against Monzo" on its Pots, and Payday's Next: check pots against Monzo. A back link names the opener ("← Spending", "← Payday"; from Home, "← Home").
+- **Opened from** Home's task, Spending's "Check against Monzo" on its Pots, and Payday's Next: check your pots. A back link names the opener ("← Spending", "← Payday"; from Home, "← Home").
 
 ## Checking the Amex pot
 

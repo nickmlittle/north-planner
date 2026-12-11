@@ -69,6 +69,7 @@ In `monthSpending`, for each pot:
 - From its reminder (2, 4, 6 or 8 weeks before the renewal) until the renewal day, Home has the task **“Breakdown cover's price”**, meta “Renews Sun 6 Dec · now £1,395.60 a year”. It shows through the whole reminder window and is due on the renewal day.
 - If the day passes unanswered, the task stays for **4 weeks** (`RENEWAL_LATE_DAYS`), overdue, with “Renewed Sun 6 Dec” in its meta. After that North stops asking, so a bill given a date long after its renewal doesn't ask about last year.
 - A reminder set to Don't remind me never asks.
+- Once answered, a renewal never asks again: `renewalsInView` still lists it, flagged `answered`, until the next renewal is more than six months after the answered date, and Home asks only about the unanswered rows.
 - The task is keyed `renewal:<item>:<date>`, with no owner chip, and ranks by its due date (Home's rank, product-design-spec).
 
 **Answering.** The task's action is **Same price** (answered in place, with Undo), and **New price** opens the **Renewal sheet**:
