@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument } from './budgetDocument'
 import { cardTracker, destinationKey } from './cardTracker'
+import { bufferBalance } from './buffer'
 import { potBalance } from './potBalances'
 import { extraBack, firstChoice, recordTopUp, topUpPlan, topUpSources } from './topUp'
 
@@ -77,12 +78,15 @@ describe('Topping up a short pot (no buffer)', () => {
   it('records a top-up of the Amex pot against each source, so each source holds less', () => {
     const document = seed()
     const DAY = '2026-12-09'
+    // Monzo Joint's main balance is the card's buffer here, checked before the move.
+    document.card!.accounts = { ...document.card!.accounts, joint: { checkedBalance: { pence: 50000, at: '2026-12-01T09:00:00.000Z' } } }
+    const joint = bufferBalance(document, DAY)!.balancePence!
     const bills = potBalance(document, 'bills', DAY).balancePence!
     const amex = potBalance(document, 'amex-pot', DAY).balancePence!
     const next = recordTopUp(document, { kind: 'pot', potId: 'amex-pot' }, [{ source: JOINT, pence: 200 }, { source: { kind: 'pot', potId: 'bills' }, pence: 380 }], new Date('2026-12-09T09:00:00.000Z'))
     expect(potBalance(next, 'bills', DAY).balancePence).toBe(bills - 380)
     expect(potBalance(next, 'amex-pot', DAY).balancePence).toBe(amex + 580)
+    expect(bufferBalance(next, DAY)!.balancePence).toBe(joint - 200)
     expect(cardTracker(next).gapMoves?.slice(-2).map(row => [row.pence, row.destination])).toEqual([[-200, JOINT], [-380, { kind: 'pot', potId: 'bills' }]])
   })
 })
-

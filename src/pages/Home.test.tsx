@@ -6,7 +6,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { resolveBudget } from '../domain/monthlyBudget'
-import { checkRuleSorts, markWaiting, sortTransaction } from '../domain/cardSorting'
+import { checkRuleSorts, markWaiting, sortTransaction, unsortTransaction } from '../domain/cardSorting'
+import { cardTracker } from '../domain/cardTracker'
 import { monthPaydayPlans } from '../domain/monthStages'
 import { paydaySteps } from '../domain/transferTicks'
 import { Home } from './Home'
@@ -398,4 +399,38 @@ it('on Ben’s device Ada’s sends carry her name and stay a link to Payday; on
   expect(document.querySelector('.owner-chip.is-you')).toBeNull()
   // Both people's sends show, each under their name.
   expect(within(allTasks()).getAllByText('Send December’s money')).toHaveLength(2)
+})
+
+/** Two of Ada's Amex purchases asking Ada (the baseline, example figures). */
+function askingAda(): BudgetDocument {
+  let document = seed()
+  const ids = cardTracker(document).transactions.filter(row => row.kind === 'purchase' && row.personId === 'ada' && row.date >= '2026-11-01').slice(0, 2).map(row => row.id)
+  for (const id of ids) {
+    document = unsortTransaction(document, id)
+    document = markWaiting(document, id, { kind: 'person', personId: 'ada' }, undefined, new Date('2026-11-09T09:00:00Z'))
+  }
+  return document
+}
+
+function answerThem(document: BudgetDocument) {
+  const onOpen = vi.fn()
+  render(<Live initial={document} today="2026-11-11" onOpen={onOpen}/>)
+  const task = within(allTasks()).getAllByRole('listitem').find(row => /Amex question/.test(row.textContent ?? ''))!
+  fireEvent.click(within(task).getAllByRole('button').at(-1)!)
+  return onOpen
+}
+
+it('on Ada’s device Answer them opens Your questions, a page, not a sheet', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const onOpen = answerThem(askingAda())
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(onOpen).toHaveBeenCalledWith({ view: 'questions', person: 'ada' })
+})
+
+it('on Ben’s device the same group is Ben’s go-through, with his tools', () => {
+  window.localStorage.setItem('north.transferPerson', 'ben')
+  answerThem(askingAda())
+  const dialog = screen.getByRole('dialog', { name: 'Go through with Ada' })
+  expect(within(dialog).getByRole('button', { name: 'Change' })).toBeInTheDocument()
+  expect(within(dialog).queryByRole('group', { name: 'Your answer' })).toBeNull()
 })

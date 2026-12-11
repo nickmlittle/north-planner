@@ -159,16 +159,3 @@ export function matchingRows<R extends Pick<CheckRow, 'key' | 'north'> & Partial
     return !gap || spentOutsideGap(row, gap)
   })
 }
-
-/**
- * The record (K3): "Checked Thu 3 Dec · Monzo Joint 5 ✓ · Nationwide Ben 1 ✓ · Starling Ada 1 ✓ (Ada)". Every account,
- * with who checked it when that isn't `person`; an account not finished says how far it got.
- */
-export function recordText(checks: PotChecks, person: string, names: { account: (accountId: string) => string; person: (personId: string) => string }, day: (iso: string) => string): string {
-  const latest = checks.accounts.map(account => account.lastAt).filter((at): at is string => !!at).sort().at(-1)
-  const parts = checks.accounts.map(account => {
-    const who = account.by && account.by !== person ? ` (${names.person(account.by)})` : ''
-    return `${names.account(account.accountId)} ${account.done === account.rows.length ? `${account.rows.length} ✓` : `${account.done} of ${account.rows.length}`}${who}`
-  })
-  return [latest ? `Checked ${day(latest)}` : 'Not checked since payday', ...parts].join(' · ')
-}

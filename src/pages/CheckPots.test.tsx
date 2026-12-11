@@ -17,9 +17,9 @@ afterEach(cleanup)
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const TODAY = '2026-11-11'
 
-function Harness({ initial, person, potId, today = TODAY, onMoves, onChange = () => {} }: { initial: BudgetDocument; person: string; potId?: string; today?: string; onMoves?: () => void; onChange?: (document: BudgetDocument) => void }) {
+function Harness({ initial, person, potId, today = TODAY, onMoves, onDone, onChange = () => {} }: { initial: BudgetDocument; person: string; potId?: string; today?: string; onMoves?: () => void; onDone?: () => void; onChange?: (document: BudgetDocument) => void }) {
   const [document, setDocument] = useState(initial)
-  return <CheckPots document={document} person={person} {...potId ? { potId } : {}} {...onMoves ? { onMoves } : {}} today={today} now={() => new Date(`${today}T09:00:00.000Z`)}
+  return <CheckPots document={document} person={person} {...potId ? { potId } : {}} {...onMoves ? { onMoves } : {}} {...onDone ? { onDone } : {}} today={today} now={() => new Date(`${today}T09:00:00.000Z`)}
     setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
@@ -183,4 +183,12 @@ it('the Amex pot short opens the top-up picker, and its extra offers Move £X ba
   fireEvent.click(within(joint()).getByRole('button', { name: 'Move £10.00 back to Monzo Joint' }))
   fireEvent.click(within(joint()).getByRole('button', { name: 'Move £10.00 back to Monzo Joint done' }))
   expect(cardTracker(saved!).pots['amex-pot']!.checkedBalance).toMatchObject({ pence: north })
+})
+
+it('ends with Done, which returns to whatever opened the page, and the other person’s pots open with a chevron', () => {
+  const onDone = vi.fn()
+  render(<Harness initial={seed()} person="ben" onDone={onDone}/>)
+  expect(screen.getByRole('button', { name: 'Check them here' }).querySelector('svg')).not.toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(onDone).toHaveBeenCalledOnce()
 })

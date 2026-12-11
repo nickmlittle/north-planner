@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { cardTracker } from './cardTracker'
-import { checkMatching, checkRow, checkerOf, checksFor, matchingRows, potChecks, recordText, somethingElse } from './potChecks'
+import { checkMatching, checkRow, checkerOf, checksFor, matchingRows, potChecks, somethingElse } from './potChecks'
 import { checkPotBalance } from './potBalances'
 import { potSum } from './potSum'
 import { potLines } from './sectionsModel'
@@ -136,7 +136,6 @@ describe('Check pots (sections plan §1.4, K10, C8)', () => {
       const typed = new Map(account.rows.filter(item => item.north === undefined).map(item => [item.key, 1000]))
       document = checkMatching(document, account.rows, typed, at('2026-11-11T09:00:00.000Z'), account.checker)
     }
-    const names = { account: (id: string) => ({ joint: 'Monzo Joint', ada: 'Starling Ada', ben: 'Nationwide Ben', saving: 'Monzo Joint Savings' })[id]!, person: (id: string) => id === 'ada' ? 'Ada' : 'Ben' }
-    expect(recordText(checks(document), 'ada', names, () => 'Wed 11 Nov')).toBe('Checked Wed 11 Nov · Monzo Joint 4 ✓ · Starling Ada 1 ✓ · Nationwide Ben 1 ✓ (Ben) · Monzo Joint Savings 1 ✓')
+    expect(checks(document).accounts.map(account => [account.accountId, account.by])).toEqual([['joint', 'ada'], ['ada', 'ada'], ['ben', 'ben'], ['saving', 'ada']])
   })
 })

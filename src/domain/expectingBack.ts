@@ -72,13 +72,13 @@ export type HeldPurchase = {
 }
 
 /**
- * "Mine · some is going back" (sections F2): the whole purchase, one line, held with no item and no amount. The Amex
+ * "Mine · sending some back" (sections F2): the whole purchase, one line, held with no item and no amount. The Amex
  * pot floats it at Pay, and when the refund is linked the rest is the net that counts.
  */
 export const someGoingBack = (purchase: Pick<CardTransaction, 'kind' | 'sort'>) =>
   purchase.kind === 'purchase' && purchase.sort?.lines.length === 1 && !!purchase.sort.lines[0]!.expectingBack && !purchase.sort.lines[0]!.item
 
-/** Answer "Mine · some is going back": place the whole purchase in its pot, held as expecting back, no amount needed. */
+/** Answer "Mine · sending some back": place the whole purchase in its pot, held as expecting back, no amount needed. */
 export const someGoingBackLines = (transaction: Pick<CardTransaction, 'amountPence'>, destination: BudgetDestination): SplitLine[] =>
   [{ amountPence: transaction.amountPence, destination, expectingBack: true }]
 

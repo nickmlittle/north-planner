@@ -325,3 +325,42 @@ it('the sidebar loop line opens Moves once nothing is left to sort, and Moves hi
   await screen.findByRole('button', { name: /^Moved £/ })
   expect(nav.queryByRole('button', { name: /to sort|to move/ })).not.toBeInTheDocument()
 })
+
+const seedBaseline = () => {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+}
+const outsideNav = (name: RegExp | string) => screen.getAllByRole('button', { name }).filter(button => !button.closest('nav'))
+
+it('Your questions opened from Home has one back link, naming Home', async () => {
+  seedBaseline()
+  window.history.replaceState(null, '', '/?view=home')
+  window.history.pushState({ northFromHome: true }, '', '/?view=flow&flow=questions&person=ada')
+  render(<App />)
+  await screen.findByRole('heading', { level: 1, name: 'Your questions' })
+  expect(outsideNav(/^(← )?Home$/)).toHaveLength(1)
+})
+
+it('Check pots opened from Spending names Spending in its back link, and Done goes back there', async () => {
+  seedBaseline()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
+  window.history.replaceState(null, '', '/?view=spending')
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Check against Monzo/ }))
+  await screen.findByRole('heading', { level: 1, name: 'Check pots' })
+  expect(outsideNav(/^(← )?Spending$/)).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await waitFor(() => expect(window.location.search).toBe('?view=spending'))
+})
+
+it('Check pots opened from Home has one back link, naming Home, and Done goes back to Home', async () => {
+  seedBaseline()
+  window.history.replaceState(null, '', '/?view=home')
+  window.history.pushState({ northFromHome: true }, '', '/?view=flow&flow=check')
+  render(<App />)
+  await screen.findByRole('heading', { level: 1, name: 'Check pots' })
+  expect(outsideNav(/^(← )?Home$/)).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await waitFor(() => expect(window.location.search).toBe('?view=home'))
+})

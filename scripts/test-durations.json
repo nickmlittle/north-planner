@@ -59,7 +59,6 @@
   "src/formatting/money.test.ts": 1,
   "src/formatting/month.test.ts": 1,
   "src/pages/AmexRecord.test.tsx": 291,
-  "src/pages/AnswerSheet.test.tsx": 411,
   "src/pages/BringIn.test.tsx": 336,
   "src/pages/BudgetItemEditor.test.tsx": 147,
   "src/pages/CardSettings.test.tsx": 311,

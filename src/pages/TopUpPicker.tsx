@@ -77,7 +77,9 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
       <label className="top-up-amount">Amount<input inputMode="decimal" value={amountText} aria-invalid={!valid || undefined} onChange={event => setAmount(event.target.value)}/></label>
       <button type="button" className="primary-button" disabled={!valid} onClick={take}>Take it from here</button>
     </fieldset>}
-    {plan.stillToFindPence > 0 && !sources.length && <p className="top-up-none">Every account and pot is in a step. Start again to take more from one of them.
-      <button type="button" className="text-button" onClick={() => { setChosen([]); setTicks({}); setPick(null); setAmount(null) }}>Start again</button></p>}
+    {plan.stillToFindPence > 0 && !sources.length && (plan.steps.length
+      ? <p className="top-up-none">Every account and pot is in a step. Start again to take more from one of them.
+        <button type="button" className="text-button" onClick={() => { setChosen([]); setTicks({}); setPick(null); setAmount(null) }}>Start again</button></p>
+      : <p className="top-up-none">There’s no other account or pot to take {pounds(plan.stillToFindPence)} from.</p>)}
   </div>
 }

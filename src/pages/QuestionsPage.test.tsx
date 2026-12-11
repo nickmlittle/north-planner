@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { cardLoop } from '../domain/cardLoop'
-import { markWaiting, unsortTransaction } from '../domain/cardSorting'
+import { markWaiting, sortTransaction, transactionsToSort, unsortTransaction } from '../domain/cardSorting'
 import { cardTracker } from '../domain/cardTracker'
 import { someGoingBack } from '../domain/expectingBack'
 import { pounds } from './spendingFormat'
@@ -16,9 +16,13 @@ afterEach(() => { cleanup(); window.localStorage.clear() })
 
 const TODAY = '2026-11-11'
 
-/** The baseline household (Ada and Ben, example figures), with two of Ada's Amex purchases asking Ada, newest first. */
+/**
+ * The baseline household (Ada and Ben, example figures), everything else sorted, with two of Ada's Amex purchases asking
+ * Ada, newest first.
+ */
 function asking(): { document: BudgetDocument; ids: string[] } {
   let document = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  for (const row of transactionsToSort(cardTracker(document))) document = sortTransaction(document, row.id, [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], new Date('2026-11-08T09:00:00Z'))
   const ids = cardTracker(document).transactions.filter(row => row.kind === 'purchase' && row.personId === 'ada' && row.date >= '2026-11-01').slice(0, 2)
     .sort((a, b) => b.date.localeCompare(a.date)).map(row => row.id)
   for (const id of ids) {
@@ -120,4 +124,58 @@ it('says so when there is nothing to answer', () => {
   open(document)
   expect(screen.getByRole('heading', { level: 1, name: 'Your questions' })).toBeInTheDocument()
   expect(screen.getByText('No questions for you.')).toBeInTheDocument()
+})
+
+it('Talk it through isn’t counted as still to answer', () => {
+  open(asking().document)
+  fireEvent.click(within(answers()).getByRole('button', { name: /^Not mine/ }))
+  fireEvent.click(within(screen.getByRole('group', { name: 'Whose is it?' })).getByRole('button', { name: 'Talk it through' }))
+  fireEvent.click(within(answers()).getByRole('button', { name: /^Mine Into/ }))
+  expect(screen.getByText(`All answered · 1 to talk through · ${pounds(cardLoop(latest, TODAY)!.toMovePence)} to move`)).toBeInTheDocument()
+})
+
+it('ends with money going back out of the Amex pot, and still offers Make the moves', () => {
+  const { document } = asking()
+  // A big refund, sorted to Groceries, so the net goes back out of the Amex pot.
+  const refund = cardTracker(document).transactions.find(item => item.kind === 'refund')!
+  document.card!.transactions.push({ ...refund, id: 'big-refund', amountPence: -100000, sort: { lines: [{ amountPence: -100000, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: '2026-11-10T09:00:00.000Z' } })
+  open(document)
+  fireEvent.click(within(answers()).getByRole('button', { name: /^Mine Into/ }))
+  fireEvent.click(within(answers()).getByRole('button', { name: /^Mine Into/ }))
+  const back = cardLoop(latest, TODAY)!.toMovePence
+  expect(back).toBeLessThan(0)
+  expect(screen.getByText(`All answered · ${pounds(-back)} to move back out of the Amex pot`)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Make the moves' })).toBeInTheDocument()
+})
+
+it('offers Make the moves only once nothing is left to sort', () => {
+  const { document, ids } = asking()
+  const other = cardTracker(document).transactions.find(item => item.kind === 'purchase' && item.sort && !ids.includes(item.id) && item.statementKey === 'amex:2026-11-24')!
+  open(unsortTransaction(document, other.id))
+  fireEvent.click(within(answers()).getByRole('button', { name: /^Mine Into/ }))
+  fireEvent.click(within(answers()).getByRole('button', { name: /^Mine Into/ }))
+  expect(cardLoop(latest, TODAY)!.toSort).toBe(1)
+  expect(screen.getByText(/^All answered · £[\d,.]+ to move so far\. Sort the last 1, then make the moves\.$/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Make the moves' })).not.toBeInTheDocument()
+})
+
+it('Mine goes into your tracked spending pot when nothing is suggested, not your first pot A–Z', () => {
+  const { document } = asking()
+  // Ada's own savings pot, first A–Z.
+  document.budget.pots.push({ id: 'ada-apples', name: 'Apples', accountId: 'ada' })
+  document.card!.pots['ada-apples'] = { carriesOver: true, pace: 'none' }
+  // A merchant North has never seen: no suggestion.
+  for (const row of document.card!.transactions.filter(item => item.waiting)) Object.assign(row, { description: 'NEVER SEEN LTD', merchant: 'NEVER SEEN LTD' })
+  open(document)
+  expect(within(answers()).getByRole('button', { name: /^Mine Into/ })).toHaveTextContent('Mine Into your Spending')
+})
+
+it('Not mine tells two joint pots with the same name apart', () => {
+  const { document } = asking()
+  document.budget.pots.push({ id: 'saving-bills', name: 'Bills', accountId: 'saving' })
+  open(document)
+  fireEvent.click(within(answers()).getByRole('button', { name: /^Not mine/ }))
+  const bills = within(screen.getByRole('group', { name: 'Whose is it?' })).getAllByRole('button', { name: /^Bills/ }).map(button => button.textContent)
+  expect(bills).toHaveLength(2)
+  expect(new Set(bills).size).toBe(2)
 })

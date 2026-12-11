@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { decodeBudgetDocument } from '../domain/budgetDocument'
+import { decodeBudgetDocument, newBudgetDocument } from '../domain/budgetDocument'
 import { TopUpPicker } from './TopUpPicker'
 
 afterEach(cleanup)
@@ -69,6 +69,20 @@ it('a source with no known balance can be chosen and typed into, and £Y still t
   fireEvent.click(screen.getAllByRole('button', { name: / done$/ })[0]!)
   expect(onSteps).not.toHaveBeenCalled()
   expect(screen.getByText('£4.80 still to find')).toBeInTheDocument()
+  // The rest from the next source: the line goes, and the top-up is made once both steps are ticked.
+  fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+  expect(screen.queryByText(/still to find/)).not.toBeInTheDocument()
+  for (const button of screen.getAllByRole('button', { name: / done$/ })) if (button.getAttribute('aria-pressed') !== 'true') fireEvent.click(button)
+  expect(onSteps).toHaveBeenCalledTimes(1)
+  expect(onSteps.mock.calls[0]![0].reduce((sum: number, step: { pence: number }) => sum + step.pence, 0)).toBe(580)
+})
+
+it('with nowhere to take it from at all, says so and offers no start again', () => {
+  const document = newBudgetDocument()
+  document.budget.accounts = [{ id: 'only', name: 'Current account', ownerPersonIds: [] }]
+  render(<TopUpPicker document={document} target={{ kind: 'account', accountId: 'only' }} shortPence={580} today={TODAY} onSteps={() => {}}/>)
+  expect(screen.getByText('There’s no other account or pot to take £5.80 from.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Start again' })).not.toBeInTheDocument()
 })
 
 it('with every source used and money still to find, says so and can start again', () => {

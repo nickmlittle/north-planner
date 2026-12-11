@@ -4,7 +4,9 @@
 .check-pots-others{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)}
 .check-pots-lead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);margin:0;padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--warning-bg);font-size:var(--text-md)}
 .check-pots-lead .text-button{display:inline-flex;align-items:center;gap:var(--space-1);font-weight:var(--weight-bold)}
-.check-pots-lead .text-button svg{width:16px;height:16px}
+.check-pots-lead .text-button svg,.check-pots-others .text-button svg{width:16px;height:16px}
+.check-pots-others .text-button{display:inline-flex;align-items:center;gap:var(--space-1)}
+.check-pots-done{margin:0;display:grid}
 .check-pots-record{display:grid;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--card)}
 .check-pots-record p{margin:0}
 .check-pots-record-line{display:flex;gap:var(--space-2);align-items:baseline;color:var(--text);font-size:var(--text-md);font-variant-numeric:tabular-nums}

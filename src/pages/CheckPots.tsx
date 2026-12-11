@@ -29,6 +29,8 @@ type Props = {
   now?: () => Date
   /** "Move ›" on the lead line: open Moves. */
   onMoves?: () => void
+  /** Done, at the page's end: back to whatever opened it. */
+  onDone?: () => void
 }
 
 type Names = { account: (accountId: string) => string; bank: (accountId: string) => string; person: (personId: string) => string; row: (row: CheckRow) => string }
@@ -42,7 +44,7 @@ type Names = { account: (accountId: string) => string; bank: (accountId: string)
  * up (the top-up picker, no buffer), Explain (a reason, kept) and Leave it, and extra in the Amex pot offers "Move £X back
  * to Monzo Joint". Once every pot is checked since payday the page ends "Checked <day> · all N match or are explained".
  */
-export function CheckPots({ document, setDocument, person: linkPerson, potId, today = localDate(), now = () => new Date(), onMoves }: Props) {
+export function CheckPots({ document, setDocument, person: linkPerson, potId, today = localDate(), now = () => new Date(), onMoves, onDone }: Props) {
   const adults = document.household.adults
   const stored = devicePerson(useStoredTransferPerson(), adults.map(adult => adult.id))
   const person = linkPerson && adults.some(adult => adult.id === linkPerson) ? linkPerson : stored
@@ -86,6 +88,7 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
       {shown.map(account => <AccountCheck key={account.accountId} document={document} setDocument={setDocument} account={account} names={names} by={by} today={today} now={now} onSaved={show}/>)}
       {!scoped.length && others.length > 0 && <OthersLine accounts={others} names={names} open={showOthers} onToggle={() => setShowOthers(value => !value)}/>}
     </>}
+    {onDone && <p className="check-pots-done"><button type="button" className={record ? 'primary-button' : 'secondary-button'} onClick={onDone}>Done</button></p>}
     {toast}
   </div>
 }
@@ -98,7 +101,7 @@ function OthersLine({ accounts, names, open, onToggle }: { accounts: CheckAccoun
     const total = theirs.reduce((sum, account) => sum + account.rows.length, 0), done = theirs.reduce((sum, account) => sum + account.done, 0)
     return <p key={personId} className="check-pots-others">
       <span>{names.person(personId)}’s pots · {done === total ? 'all checked ✓' : `${total - done} to check`}</span>
-      {done < total && <button type="button" className="text-button" aria-expanded={open} onClick={onToggle}>{open ? 'Hide them' : 'Check them here'}</button>}
+      {done < total && <button type="button" className="text-button" aria-expanded={open} onClick={onToggle}>{open ? 'Hide them' : <>Check them here<ChevronRight aria-hidden="true"/></>}</button>}
     </p>
   })}</>
 }

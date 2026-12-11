@@ -464,7 +464,8 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'questions': return { view: 'questions', person: task.owner.kind === 'person' ? task.owner.personId : '' }
     case 'discuss': return { view: 'talk-through', key: task.key.replace(/^discuss:/, '') }
     case 'pay-bill': return { view: 'bill', key: statementKey ?? '', step: 'pay' }
-    case 'amex-gap': return { view: 'move' }
+    // The Amex pot's checked extra or short is settled in Check pots: Top up, or Move back to Monzo Joint.
+    case 'amex-gap': return { flow: 'check', ...target.view === 'month' && target.potId ? { pot: target.potId } : {} }
     case 'make-fit': return fromHomeTarget(target, month) as SectionTarget
     case 'set-pay-dates': return { view: 'plan', month, income: true }
     case 'send': { const [, sendMonth, person] = task.key.split(':'); return { flow: 'payday', month: sendMonth!, person: person! } }

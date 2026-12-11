@@ -306,7 +306,7 @@ describe('§2.6 targets name the step (K12)', () => {
     [task('questions', { owner: { kind: 'person', personId: 'ada' } }), { view: 'questions', person: 'ada' }],
     [task('discuss', { key: 'discuss:x' }), { view: 'talk-through', key: 'x' }],
     [task('pay-bill', { target: bill }), { view: 'bill', key: 'amex:2026-11-24', step: 'pay' }],
-    [task('amex-gap'), { view: 'move' }],
+    [task('amex-gap', { target: { view: 'month', month: '2026-12', potId: 'amex-pot' } }), { flow: 'check', pot: 'amex-pot' }],
     [task('make-fit', { target: { view: 'plan', month: '2027-01' } }), { view: 'plan', month: '2027-01' }],
     [task('set-pay-dates'), { view: 'plan', month: '2026-12', income: true }],
     [task('send', { key: 'send:2027-01:ben' }), { flow: 'payday', month: '2027-01', person: 'ben' }],

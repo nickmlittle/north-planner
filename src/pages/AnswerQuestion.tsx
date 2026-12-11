@@ -1,13 +1,14 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { amexPotIds, markWaiting, sortable, sortTransaction, suggestions } from '../domain/cardSorting'
-import { sameDestination, type CardTransaction } from '../domain/cardTracker'
+import { destinationKey, sameDestination, type CardTransaction } from '../domain/cardTracker'
 import { someGoingBackLines } from '../domain/expectingBack'
 import type { BudgetDestination } from '../domain/monthlyBudget'
+import { potGroup } from '../domain/potKinds'
 import { accountOwnerKey, budgetCollator, shortAccountLabels } from './budgetLabels'
 import { dayDate, destinationNamer } from './cardLabels'
 import { signedPounds } from './spendingFormat'
-import './AnswerSheet.css'
+import './AnswerQuestion.css'
 
 type Labelled = Pick<BudgetDocument, 'budget' | 'household' | 'card'>
 type AnswerChoice = { label: string; destination: BudgetDestination }
@@ -25,14 +26,15 @@ const potName = (document: Labelled, destination: BudgetDestination) =>
   destination.kind === 'pot' ? document.budget.pots.find(pot => pot.id === destination.potId)?.name ?? 'pot' : 'One-offs'
 
 /**
- * Mine: your own pot. The suggestion when it's one of yours, else your first pot (Spending), else your account's
- * One-offs.
+ * Mine: your own pot. Where this merchant went last time when that's one of yours, else your tracked spending pot (your first tracked pot A–Z),
+ * else your first pot, else your account's One-offs.
  */
 function mineChoice(document: Labelled, transaction: CardTransaction, personId: string): AnswerChoice | undefined {
   const own = ownerDestinations(document, `person:${personId}`)
   const all = [...own.pots, ...own.accounts]
-  const suggested = suggestions(document, transaction).map(row => row.destination).find(destination => all.some(other => sameDestination(other, destination)))
-  const destination = suggested ?? all[0]
+  const suggested = suggestions(document, transaction).filter(row => row.reason === 'last-used').map(row => row.destination).find(destination => all.some(other => sameDestination(other, destination)))
+  const tracked = own.pots.find(destination => destination.kind === 'pot' && potGroup(document, destination.potId) === 'tracked')
+  const destination = suggested ?? tracked ?? all[0]
   return destination && { label: `your ${potName(document, destination)}`, destination }
 }
 
@@ -41,8 +43,15 @@ function mineChoice(document: Labelled, transaction: CardTransaction, personId: 
  * account ("Ben’s One-offs", with the bank when they have more than one).
  */
 function notMineChoices(document: Labelled, personId: string): AnswerChoice[] {
-  const joint = ownerDestinations(document, 'joint').pots.map(destination => ({ label: potName(document, destination), destination }))
   const banks = shortAccountLabels(document.budget.accounts, document.household.adults)
+  const jointPots = ownerDestinations(document, 'joint').pots
+  // Two joint accounts can each have a pot of the same name: those name their account ("Bills · Monzo Joint").
+  const joint = jointPots.map(destination => {
+    const label = potName(document, destination)
+    const pot = destination.kind === 'pot' ? document.budget.pots.find(row => row.id === destination.potId) : undefined
+    const shared = jointPots.filter(other => potName(document, other) === label).length > 1
+    return { label: shared && pot ? `${label} · ${banks.get(pot.accountId) ?? 'account'}` : label, destination }
+  })
   const others = document.household.adults.filter(adult => adult.id !== personId).flatMap(adult => {
     const theirs = ownerDestinations(document, `person:${adult.id}`)
     return [
@@ -112,7 +121,7 @@ export function AnswerQuestion({ document, setDocument, transaction, personId, o
       <button type="button" className="secondary-button" onClick={() => setChoosing(true)}><span>Not mine</span>{' '}<small>Pick a pot, or talk it through</small></button>
       <button type="button" className="secondary-button" onClick={onSplit}><span>Split it</span></button>
     </div> : <div className="answer-buttons" role="group" aria-label="Whose is it?">
-      {others.map(choice => <button key={choice.label} type="button" className="secondary-button" onClick={() => place(choice.destination)}>{choice.label}</button>)}
+      {others.map(choice => <button key={destinationKey(choice.destination)} type="button" className="secondary-button" onClick={() => place(choice.destination)}>{choice.label}</button>)}
       <button type="button" className="secondary-button" onClick={talk}>Talk it through</button>
       <button type="button" className="text-button" onClick={() => setChoosing(false)}>Back</button>
     </div>}

@@ -23,7 +23,7 @@ function heldWhere(document: BudgetDocument, row: HeldPurchase): string {
 /**
  * Spending › Expecting back (D11): each purchase with items on their way back, what's still out, where it's held and how
  * long ago it was marked. Each item has **Not coming back**, which turns it into spending (P7), with Undo; an order marked
- * "some is going back" with no items has one for the whole of it.
+ * "sending some back" with no items has one for the whole of it.
  */
 export function ExpectingBackList({ document, setDocument, today = localDate(), now = () => new Date(), statementKey, note }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; today?: string; now?: () => Date; /** One bill's returns only (the statement page, D5). */ statementKey?: string; note?: string }) {
   const { show, toast } = useToast()

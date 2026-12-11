@@ -4,9 +4,9 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardLoop } from '../domain/cardLoop'
 import { transactionsWaiting } from '../domain/cardSorting'
 import { cardTracker, localDate } from '../domain/cardTracker'
-import { goThroughCounts, goThroughStep, handleRow, startGoThrough, type GoThrough } from '../domain/goThrough'
+import { goThroughStep, handleRow, startGoThrough, type GoThrough } from '../domain/goThrough'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
-import { AnswerQuestion } from './AnswerSheet'
+import { AnswerQuestion } from './AnswerQuestion'
 import { SplitEditor } from './SplitEditor'
 import { pounds } from './spendingFormat'
 import './QuestionsPage.css'
@@ -43,12 +43,19 @@ export function QuestionsPage({ document, setDocument, person, today = localDate
   const splittingRow = splitting ? cardTracker(document).transactions.find(row => row.id === splitting) : undefined
 
   const end = () => {
-    const counts = goThroughCounts(document, going!)
-    const toMove = cardLoop(document, today)?.toMovePence ?? 0
-    const lead = counts.waiting ? `${counts.waiting} still to answer` : 'All answered'
+    // Still to answer: rows skipped, still asking this person. Talk it through waits too, but it's answered.
+    const passed = cardTracker(document).transactions.filter(row => going!.ids.includes(row.id) && row.waiting)
+    const still = passed.filter(row => row.waiting!.on.kind === 'person').length
+    const talk = passed.filter(row => row.waiting!.on.kind === 'discuss').length
+    const loop = cardLoop(document, today)
+    const total = loop?.toMovePence ?? 0
+    const lead = [still ? `${still} still to answer` : 'All answered', talk ? `${talk} to talk through` : ''].filter(Boolean).join(' · ')
+    // As Sort's Moves step: the moves once nothing is left to sort, either way into or out of the Amex pot.
+    const amount = total >= 0 ? `${pounds(total)} to move` : `${pounds(-total)} to move back out of the Amex pot`
+    const toSort = loop?.toSort ?? 0
     return <div className="questions-end">
-      <p>{toMove > 0 ? `${lead} · ${pounds(toMove)} to move` : lead}</p>
-      {toMove > 0 && <button type="button" className="primary-button" onClick={onMoves}>Make the moves</button>}
+      <p>{!total ? lead : toSort ? `${lead} · ${amount} so far. Sort the last ${toSort}, then make the moves.` : `${lead} · ${amount}`}</p>
+      {!!total && !toSort && <button type="button" className="primary-button" onClick={onMoves}>Make the moves</button>}
     </div>
   }
 

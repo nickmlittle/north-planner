@@ -81,6 +81,9 @@ const retired: Array<[RegExp, string, string[]?]> = [
   [/sorted by rules?/i, '“Placed for you”'],
   // MVP Home: tasks and Pots only, and a task nobody in particular owns has no chip.
   [/coming up|how \$\{x\} went/i, 'nothing: Home is tasks and Pots, and “Next: payday, Mon 28 Dec ›”'],
+  // MVP Check pots and Your questions: a page of questions, and no pot is topped up from a buffer.
+  [/your amex questions/i, '“Your questions”'],
+  [/mine · some is going back/i, '“Mine · sending some back”'],
   [/either of you/i, 'no chip (a task for either of you), or the account’s name'],
 ]
 
