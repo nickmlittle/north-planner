@@ -51,6 +51,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const { show: showToast, toast } = useToast()
   const onOpen = (target: HomeTarget, task?: HouseholdTask) => {
     if (target.view === 'renewal') setRenewal({ itemId: target.itemId, date: target.date })
+    // Your own questions open the Your questions page; anyone else's go through over Home.
+    else if (target.view === 'go-through' && task?.kind === 'questions' && target.on.kind === 'person' && target.on.personId === person) onOpenElsewhere(sectionTarget(task, state.month) as AppTarget)
     else if (target.view === 'go-through') { const group = transactionsWaiting(document).find(row => row.key === waitingKey(target.on)); if (group) setGoing(startGoThrough(group)) }
     // A task lands on the step it names (sections plan §2.6, K12); a row on its own place.
     else onOpenElsewhere((task ? sectionTarget(task, state.month) : fromHomeTarget(target, state.month)) as AppTarget)
@@ -106,8 +108,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     {state.spending && <HomeSpending spending={state.spending} onOpenPot={potId => onOpen({ view: 'month', month: state.spending!.month, potId })}
       onUpload={() => onOpen({ view: 'spending', section: 'sort', bringIn: true })}/>}
     {toast}
-    {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}
-      answering={going.scope.kind === 'group' && going.scope.on.kind === 'person' && going.scope.on.personId === person}/>}
+    {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}
     {renewal && <RenewalSheet document={document} setDocument={setDocument} itemId={renewal.itemId} date={renewal.date} today={today} onClose={() => setRenewal(undefined)}
       onAnswered={(text, undo) => { setRenewal(undefined); answered(text, undo) }}
       onEditItem={(itemId, itemMonth) => { setRenewal(undefined); onOpenElsewhere({ view: 'plan', editItemId: itemId, month: itemMonth ?? state.month }) }}/>}

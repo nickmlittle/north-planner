@@ -31,6 +31,7 @@ const CheckPots = lazy(() => import('./pages/CheckPots').then(module => ({ defau
 const PaydayFlow = lazy(() => import('./pages/PaydayFlow').then(module => ({ default: module.PaydayFlow })))
 const Spending = lazy(() => import('./pages/Spending').then(module => ({ default: module.Spending })))
 const SortPage = lazy(() => import('./pages/SortPage').then(module => ({ default: module.SortPage })))
+const QuestionsPage = lazy(() => import('./pages/QuestionsPage').then(module => ({ default: module.QuestionsPage })))
 const MovesPage = lazy(() => import('./pages/MovesPage').then(module => ({ default: module.MovesPage })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(module => ({ default: module.SettingsPage })))
 /** Dev builds only (?view=ui-gallery): the shared UI parts. The production build drops it. */
@@ -154,7 +155,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const ownHeading = view === 'home' || view === 'settings' || flow === 'check' || flow === 'payday' || spendingPage && !navigation.pot
   const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' ? 'home' : 'spending') : view
   // What Moves' back link calls this page, when the loop line opens it from here.
-  const openerName = flow === 'check' ? 'Check pots' : flow === 'payday' ? 'Payday' : view === 'settings' ? 'Settings' : 'Plan'
+  const openerName = flow === 'check' ? 'Check pots' : flow === 'questions' ? 'Your questions' : flow === 'payday' ? 'Payday' : view === 'settings' ? 'Settings' : 'Plan'
   // The sidebar's loop line, on pages that don't already say it. It opens Sort while anything is left to sort, then Moves.
   const loop = cardWork && { ...cardWork, onOpen: cardWork.toSort ? openSort : () => openMoves(openerName) }
   const hideLoop = view === 'home' || view === 'spending' || flow === 'sort' || flow === 'moves'
@@ -180,8 +181,8 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
       : spendingPage ? spendingScreen
       : flow === 'payday' ? <Suspense fallback={loading()}><PaydayFlow document={document} setDocument={setDocument} month={navigation.month} person={navigation.person} today={today} onMonthChange={month => navigateTo({ month })}
         onOpenTarget={openTarget} onSeeItems={seeTransferItems} onEditIncome={() => navigateTo({ view: 'plan', month: navigation.month, planDestination: null }, { historyState: { northEditIncome: true } })} affectedTransfers={affectedTransfers} stepsReturn={stepsReturnFromState()}/></Suspense>
-      // Your questions has its own page from Task 6.3; until then it opens Sort on its questions (northStep).
-      : flow === 'sort' || flow === 'questions' ? <Suspense fallback={loading()}><SortPage document={document} setDocument={setDocument} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })} onOpenMonth={(pot, month) => openPot(pot, month)} onMoves={sorted => openMoves('Sort', sorted)}/></Suspense>
+      : flow === 'questions' ? <Suspense fallback={loading()}><QuestionsPage document={document} setDocument={setDocument} person={navigation.person} today={today} onMoves={() => openMoves('Your questions')}/></Suspense>
+      : flow === 'sort' ? <Suspense fallback={loading()}><SortPage document={document} setDocument={setDocument} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })} onOpenMonth={(pot, month) => openPot(pot, month)} onMoves={sorted => openMoves('Sort', sorted)}/></Suspense>
       : flow === 'moves' ? <Suspense fallback={loading()}><MovesPage document={document} setDocument={setDocument} onDone={leaveMoves} today={today}/></Suspense>
       : flow === 'check' ? <Suspense fallback={loading()}><CheckPots document={document} setDocument={setDocument} person={navigation.person} onMoves={() => openMoves('Check pots')} potId={typeof window.history.state?.northCheckPot === 'string' ? window.history.state.northCheckPot : null}/></Suspense>
       : <Suspense fallback={loading()}><Spending document={document} setDocument={setDocument} view={spendingSection(navigation)} onSelectView={openSpendingTab} onSort={openSort} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })} onOpenMonth={(pot, month) => openPot(pot, month)} transactionId={navigation.transaction} statementKey={navigation.statement} onOpenStatement={openStatement}
