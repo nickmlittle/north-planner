@@ -226,6 +226,9 @@ describe('a late refund', () => {
     const checked = checkPotBalance(after, 'groceries', 20000, new Date('2026-11-03T09:00:00Z'))
     expect(potBalance(checked, 'groceries', '2026-11-10').waitingPence).toBe(-2000)
     expect(potBalance(checked, 'groceries', '2026-11-10').freePence).toBe(potBalance(before, 'groceries', '2026-11-10').freePence! + 2000)
+    // The refund lands in the month it arrived, not the purchase's: November carries the -£20, and it stays on November's bill.
+    expect(after.card!.transactions.find(row => row.id === 'shop-back')!.statementKey).toBe('amex:2026-11-24')
+    expect(monthSpending(after, '2026-11', '2026-11-10').spentPence).toBe(monthSpending(before, '2026-11', '2026-11-10').spentPence - 2000)
     const october = (document: BudgetDocument) => ({ ...monthSpending(document, '2026-10', '2026-11-10'), sortedTo: undefined })
     expect(october(after)).toEqual(october(before))
   })

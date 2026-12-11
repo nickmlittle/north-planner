@@ -12,26 +12,6 @@ export type SpendingSection = 'transactions'
 /** Settings' areas; `section` scrolls to one. */
 export type SettingsSection = 'household' | 'accounts' | 'cards' | 'rules' | 'account'
 export type PlanDestination = { kind: 'account' | 'direct' | 'pot'; id: string }
-/** Where "See items" in the payday steps was opened from, so Back to Payday lands on the same account. */
-export type StepsReturn = { key: string; month: string; accountId: string }
-// Origins created in this page load; a reloaded or shared Plan link has none, so it offers View Payday instead of Back.
-const liveTransfersOrigins = new Set<string>()
-export function markStepsOrigin(origin: StepsReturn) {
-  window.history.replaceState({ ...window.history.state, northStepsReturn: origin }, '')
-  liveTransfersOrigins.add(origin.key)
-}
-export function stepsReturnFromState(): StepsReturn | null {
-  const value = window.history.state?.northStepsReturn as StepsReturn | undefined
-  return value && typeof value.key === 'string' && typeof value.accountId === 'string' && value.month === parseNavigation(window.location.search).month ? value : null
-}
-/** History state for a Plan entry opened from Month's payday steps. */
-export const transfersOriginState = (origin: { key: string; month: string }, destination: PlanDestination) => ({ northTransfersOrigin: { key: origin.key, month: origin.month, destination } })
-export function hasLiveTransfersOrigin(destination: PlanDestination | null): boolean {
-  const origin = window.history.state?.northTransfersOrigin as { key: string; month: string; destination: PlanDestination } | undefined
-  const current = parseNavigation(window.location.search)
-  return !!origin && !!destination && liveTransfersOrigins.has(origin.key) && origin.month === current.month && origin.destination.kind === destination.kind && origin.destination.id === destination.id
-}
-
 /**
  * Where the app is. `section`: Spending › Amex's tab or a Settings area (none on Spending's own page). `pot`: a pot's
  * page on Spending. `statement`: a bill's page under Spending › Amex. `transaction`: the row Spending › Amex's

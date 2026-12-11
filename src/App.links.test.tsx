@@ -9,7 +9,7 @@ import { resolve } from 'node:path'
 import { preloadScreens, savedMixedTransferDocument, savedTransferDocument } from './App.testkit'
 import { sortTransaction } from './domain/cardSorting'
 import { sortFlow } from './domain/reviewFlow'
-import { navigateTo, transfersOriginState } from './state/navigation'
+import { navigateTo } from './state/navigation'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
@@ -75,14 +75,14 @@ it('keeps a direct Plan destination URL understandable when its pot is unavailab
   expect(window.location.search).not.toContain('planDestination')
 })
 
-it('keeps a scoped empty Plan state after removal and returns to an empty Payday', async () => {
+it('keeps a scoped empty Plan state after removal and opens an empty Payday', async () => {
   // A desk with no device person: Payday asks who's sending, and remembers it (K8).
   localStorage.setItem('north.paydaySender', 'alex')
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
   render(<App />)
   await screen.findByRole('region', { name: 'Alex steps' })
-  navigateTo({ view: 'plan', month: '2026-02', planDestination: { kind: 'account', id: 'account-1' } }, { historyState: transfersOriginState({ key: 'k', month: '2026-02' }, { kind: 'account', id: 'account-1' }) })
+  navigateTo({ view: 'plan', month: '2026-02', planDestination: { kind: 'account', id: 'account-1' } })
   fireEvent.click(await screen.findByRole('button', { name: 'Rent' }))
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Edit item' })).getByRole('button', { name: 'Remove item' }))
   const confirmDialog = screen.getByRole('dialog', { name: 'Remove Rent?' })
@@ -90,13 +90,9 @@ it('keeps a scoped empty Plan state after removal and returns to an empty Payday
   fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Remove item' }))
   expect(document.querySelector('.plan-toolbar-count')).toHaveTextContent('0 items')
   expect(screen.getByText(/No items go to/)).toBeVisible()
-  window.history.back()
+  fireEvent.click(within(screen.getByRole('region', { name: 'Plan destination filter' })).getByRole('button', { name: 'View Payday' }))
   await waitFor(() => expect(window.location.search).toContain('flow=payday'))
   expect(screen.getByText(/Nothing to send yet/)).toBeVisible()
-  window.history.forward()
-  await waitFor(() => expect(window.location.search).toContain('view=plan'))
-  await waitFor(() => expect(screen.getByRole('region', { name: 'Plan destination filter' })).toHaveFocus())
-  expect(document.querySelector('.plan-toolbar-count')).toHaveTextContent('0 items')
 })
 
 it('offers View Payday for a direct filtered link in the selected month', async () => {

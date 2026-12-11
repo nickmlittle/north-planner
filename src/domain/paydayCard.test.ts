@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
 import { resolveBudget } from './monthlyBudget'
-import { paydayArrivals, paydayWent } from './paydayCard'
+import { paydayArrivals } from './paydayCard'
 
 /** Audit 4's household: Ada £4,200 and Ben £3,500, pay landing in each person's own account. */
 function audit4(): BudgetDocument {
@@ -26,14 +26,4 @@ it('has no row for someone without a salary date or pay', () => {
   const document = audit4()
   document.budget.incomeSources = document.budget.incomeSources.filter(source => source.personId === 'ada')
   expect(paydayArrivals(document, transfersFor(document, '2026-12'), '2026-12', '2026-11-30').map(row => row.personId)).toEqual(['ada'])
-})
-
-
-it('adds up where the money went: each account with its pots, and what is left unassigned', () => {
-  const document = audit4(), transfers = transfersFor(document, '2026-12')
-  const went = paydayWent(transfers.accounts, transfers)
-  expect(went.totalPence).toBe(770000)
-  expect(went.rows.reduce((sum, row) => sum + row.amountPence, 0) + went.unassignedPence).toBe(went.totalPence)
-  for (const row of went.rows) expect(row.parts.reduce((sum, part) => sum + part.amountPence, 0)).toBe(row.amountPence)
-  expect(went.unassignedPence).toBe(Math.max(transfers.availablePence - transfers.plannedPence, 0))
 })

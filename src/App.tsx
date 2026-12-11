@@ -21,7 +21,7 @@ import { documentTitle } from './state/documentTitle'
 import { useCardLoop, useNavCounts } from './state/navCounts'
 import type { PlanBrowse } from './pages/budget/usePlanView'
 import type { MovesDone } from './pages/MovesPage'
-import { hasLiveTransfersOrigin, navigateTo, parseNavigation, rewriteLegacyLink, transactionFilterState, type NavDestination, type PlannerView, type SettingsSection } from './state/navigation'
+import { navigateTo, parseNavigation, rewriteLegacyLink, transactionFilterState, type NavDestination, type PlannerView, type SettingsSection } from './state/navigation'
 
 const Home = lazy(() => import('./pages/Home').then(module => ({ default: module.Home })))
 const PlanScreen = lazy(() => import('./pages/PlanScreen').then(module => ({ default: module.PlanScreen })))
@@ -82,10 +82,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
     else if (next !== view || (view === 'spending' || view === 'plan') && navigation.section) navigateTo({ view: next, section: null })
     else navigateTo({ pot: null, statement: null, transaction: null, planDestination: null })
   }
-  const returnToMonth = () => {
-    if (hasLiveTransfersOrigin(navigation.planDestination)) window.history.back()
-    else navigateTo({ view: 'flow', flow: 'payday', month: navigation.month })
-  }
+  const viewPayday = () => navigateTo({ view: 'flow', flow: 'payday', month: navigation.month })
   const clearPlanDestination = () => navigateTo({ planDestination: null })
   const viewAffectedTransfers = (impact: BudgetImpact) => navigateTo({ view: 'flow', flow: 'payday', month: impact.month }, { historyState: { northAffectedTransfers: impact } })
   const affectedTransfers = view === 'flow' && window.history.state?.northAffectedTransfers?.month === navigation.month ? window.history.state.northAffectedTransfers as BudgetImpact : null
@@ -161,7 +158,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   // Plan's search and filters survive a trip to Spending (any pot) or Sort, and reset on any other screen.
   const planBrowseKept = view === 'plan' || view === 'spending' && !navigation.section || view === 'flow' && navigation.flow === 'sort'
   if (planBrowse && !planBrowseKept) setPlanBrowse(undefined)
-  const planPage = <Suspense fallback={loading()}><PlanScreen browse={planBrowse} onBrowse={setPlanBrowse} reviewPersonId={reviewPersonId} document={document} setDocument={setDocument} saveStatus={status} accountBacked={!!onSignOut} month={navigation.month} onMonthChange={month => navigateTo({ month, pot: null })} planDestination={navigation.planDestination} onClearPlanDestination={clearPlanDestination} onViewAffectedTransfers={viewAffectedTransfers} onReturnToTransfers={returnToMonth} hasTransfersOrigin={hasLiveTransfersOrigin(navigation.planDestination)} planItemId={typeof window.history.state?.northPlanItem === 'string' ? window.history.state.northPlanItem : undefined}
+  const planPage = <Suspense fallback={loading()}><PlanScreen browse={planBrowse} onBrowse={setPlanBrowse} reviewPersonId={reviewPersonId} document={document} setDocument={setDocument} saveStatus={status} accountBacked={!!onSignOut} month={navigation.month} onMonthChange={month => navigateTo({ month, pot: null })} planDestination={navigation.planDestination} onClearPlanDestination={clearPlanDestination} onViewAffectedTransfers={viewAffectedTransfers} onViewPayday={viewPayday} planItemId={typeof window.history.state?.northPlanItem === 'string' ? window.history.state.northPlanItem : undefined}
     onOpenSettings={section => navigateTo({ view: 'settings', section, month: navigation.month })} onOpenPayday={month => navigateTo({ view: 'flow', flow: 'payday', month }, { historyState: { northBackTo: 'Plan' } })}/></Suspense>
   const spendingScreen = <Suspense fallback={loading()}><SpendingScreen document={document} setDocument={setDocument} month={navigation.month} onMonthChange={month => navigateTo({ month, pot: null })} onOpenPlan={() => navigateTo({ view: 'plan', month: navigation.month })} onOpenPotSettings={() => navigateTo({ view: 'settings', section: 'accounts', month: navigation.month })} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards', month: navigation.month })}
     potId={spendingPage ? navigation.pot : null} onOpenPot={(pot, month) => openPot(pot, month)} onOpenTarget={target => openTarget(target, 'Spending')} onSort={openSort} onOpenTransactions={openTransactions} onOpenStatement={openStatement}/></Suspense>

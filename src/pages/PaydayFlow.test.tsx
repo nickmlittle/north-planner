@@ -134,6 +134,7 @@ it('N changes from <last month> folds open in place', () => {
   fireEvent.click(fold)
   expect(fold).toHaveAttribute('aria-expanded', 'true')
   const changes = screen.getByRole('region', { name: 'What changes from November' })
+  expect(fold.getAttribute('aria-controls')).toBe(changes.id)
   expect(rows(changes)[0]).toBe('Groceries£325.47 → £355.47+£30.00')
   expect(within(changes).getByRole('heading', { name: /^In the transfers · \d of 9$/ })).toBeInTheDocument()
   fireEvent.click(fold)
@@ -189,16 +190,21 @@ it('becomes the record once every step is ticked: one line, Next: check pots and
   const open = vi.fn()
   render(<Harness initial={ticked(household(), ALL, 'ada')} onOpenTarget={open}/>)
   const line = screen.getByRole('region', { name: 'December funded' }).querySelector('.payday-record-line')!.textContent!
-  expect(line).toMatch(/^December funded · Sat 28 Nov · all 12$/)
+  expect(line).toBe('December funded · Sat 28 Nov')
+  // The record is the line, Next and the steps fold: no changes fold under it, and the fold points right until it opens.
+  expect(screen.queryByRole('button', { name: /changes? from/ })).not.toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'What each account got' })).not.toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Who sent what' })).not.toBeInTheDocument()
   const fold = screen.getByRole('button', { name: '12 steps' })
   expect(fold).toHaveAttribute('aria-expanded', 'false')
+  expect(fold.querySelector('.lucide-chevron-right')).not.toBeNull()
   fireEvent.click(fold)
+  expect(fold.querySelector('.lucide-chevron-down')).not.toBeNull()
   const who = screen.getByRole('region', { name: 'Who sent what' })
+  expect(fold.getAttribute('aria-controls')).toBe(who.id)
   expect(bands(who).map(band => band.split('·')[0])).toEqual(['Ada4 steps ', 'Ben3 steps ', 'Joint moves ', 'Joint moves '])
   // Next: check pots, until Ada's pots are checked since payday (sections plan §9, from PR 11).
-  fireEvent.click(screen.getByRole('button', { name: 'Next: check pots against Monzo' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Next: check your pots' }))
   expect(open).toHaveBeenCalledWith({ flow: 'check', person: 'ada' })
 })
 

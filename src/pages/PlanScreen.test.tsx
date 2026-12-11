@@ -234,3 +234,24 @@ it('the answer band sticks as the frame’s summary slot, which is as tall as th
   expect(styles).toMatch(/\.workspace-main>\.page-frame-body\{overflow:visible\}/)
   expect(styles).toMatch(/\.monthly-budget-page \.budget-v3-table-wrap\{flex:1 1 auto;min-height:0;overflow:visible/)
 })
+
+it('on a phone the header has no Add item beside the month: the list’s + is the one, and the month row sits under the title',()=>{
+  render(<Harness/>)
+  expect(screen.getAllByRole('button',{name:'Add item'})).toHaveLength(1) // an empty plan has no list, so the header keeps its Add item
+  addItem()
+  const adds=screen.getAllByRole('button',{name:'Add item'})
+  expect(adds).toHaveLength(1)
+  expect(adds[0]).toHaveClass('plan-toolbar-add')
+  const css=readFileSync(resolve(process.cwd(),'src/components/ui/PageHeader.css'),'utf8')
+  expect(css).toMatch(/\.page-header-actions:has\(\.budget-v3-month\)\{grid-area:month/)
+})
+
+it('from 768 to 1099px Plan keeps the desktop frame: the page does not grow, so the workspace body scrolls and the panel has a height to pin to',()=>{
+  const css=readFileSync(resolve(process.cwd(),'src/styles.css'),'utf8')
+  expect(css).not.toMatch(/@media\(min-width:768px\) and \(max-width:1099px\)\{\s*html:has\(\.monthly-budget-page\)/)
+})
+
+it('on a tablet the flat list narrows its amount columns so the item names keep room',()=>{
+  const css=readFileSync(resolve(process.cwd(),'src/styles.css'),'utf8')
+  expect(css).toMatch(/@media\(min-width:768px\) and \(max-width:1099px\)\{\s*\.plan-card \.budget-v3-table-wrap\.is-flat thead th:nth-child\(2\)\{width:120px/)
+})

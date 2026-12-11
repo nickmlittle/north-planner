@@ -27,10 +27,10 @@ import type { BudgetCategory } from '../domain/monthlyBudget'
 /** What the shared title bar can ask of Plan. */
 export type PlanPageHandle = { addItem: () => void; editIncome: () => void }
 
-type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; rest?: ReactNode; onEditIncome: () => void; notify: (text: string, action?: { label: string; onClick: () => void }) => void; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onReturnToTransfers?: () => void; hasTransfersOrigin?: boolean; onViewAffectedTransfers?: (impact: BudgetImpact) => void; today?: string }
+type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; rest?: ReactNode; onEditIncome: () => void; notify: (text: string, action?: { label: string; onClick: () => void }) => void; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onViewPayday?: () => void; onViewAffectedTransfers?: (impact: BudgetImpact) => void; today?: string }
 
 /** Plan (§1.6): the answer (with, on a phone, Income, the changes line and Payday under it), then search and filters, the grouped items, and adding and editing them. Rendered inside PlanScreen's frame. */
-export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,rest,onEditIncome,notify,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onReturnToTransfers,hasTransfersOrigin,onViewAffectedTransfers,today=localDate()}:Props) {
+export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,rest,onEditIncome,notify,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onViewPayday,onViewAffectedTransfers,today=localDate()}:Props) {
  const {resolved,items,adults,incomes,editScopeLabel,editScopeLead,labels,shortLabels,total,transferAccounts,ownerOrder,transfers}=budget
  const person=devicePerson(useStoredTransferPerson(),adults.map(adult=>adult.id))
  const [categorySheet,setCategorySheet]=useState<{category?:BudgetCategory}|null>(null)
@@ -84,7 +84,7 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
   else if(!items.some(row=>row.id===planFocusItem.current)){searchRef.current?.focus({preventScroll:true});planFocusItem.current=null}
  })
  const showPlanFilters=items.length>=PLAN_FILTER_MIN_ITEMS||searchMode||ownerFilter!=='All'||categoryFilter!=='All'
- const destination=planDestination?{label:planDestinationLabel,onClear:onClearPlanDestination,onBack:onReturnToTransfers,backLabel:hasTransfersOrigin?'Back to Payday':'View Payday'}:undefined
+ const destination=planDestination?{label:planDestinationLabel,onClear:onClearPlanDestination,onBack:onViewPayday,backLabel:'View Payday'}:undefined
  const renderToolbar=items.length||planDestination?({count,expand}:{count:string;expand?:{anyOpen:boolean;toggle:()=>void}})=><PlanToolbar query={query} onQueryChange={updateSearch} onSearchStart={captureBrowseScroll} inputRef={searchRef} showFilters={showPlanFilters} owner={ownerFilter} onOwnerChange={setOwnerFilter} ownerOrder={ownerOrder} category={categoryFilter} onCategoryChange={setCategoryFilter} categories={document.budget.categories} grouping={searchMode?undefined:{value:grouping,onChange:chooseGrouping}} count={count} expand={expand} destination={destination} destinationRef={planDestinationHeading} compact={mobilePresentation} onAdd={mobilePresentation&&!scopedPlan?()=>start():undefined}/>:undefined
  const firstRun=!Object.keys(document.budget.snapshots).length&&document.budget.importedBaseline===undefined
  const clearAll=()=>{updateSearch('');setOwnerFilter('All');setCategoryFilter('All')}

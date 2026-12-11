@@ -382,9 +382,13 @@ describe('renewal asking windows', () => {
     const document = seed()
     const id = named(document, 'Breakdown cover').id
     const answered = answerRenewal(document, id, '2026-12-06', { entryAmountPence: named(document, 'Breakdown cover').entryAmountPence, day: 20, month: 12 }, new Date('2026-11-14T10:00:00Z'))
-    for (let today = '2026-11-14'; today < '2027-10-01'; today = addDay(today, 1)) {
-      expect(renewalsInView(answered, today).filter(row => row.item.id === id && !row.answered), today).toEqual([])
+    // Answered, it is still in view but flagged, and never unanswered, up to the next renewal (20 Dec 2027).
+    let flagged = 0
+    for (let today = '2026-11-14'; today <= '2027-12-20'; today = addDay(today, 1)) {
+      const rows = renewalsInView(answered, today).filter(row => row.item.id === id)
+      for (const row of rows) { expect(row.answered, `${today} ${row.date}`).toBe(row.date <= '2027-06-06'); flagged += row.answered ? 1 : 0 }
     }
+    expect(flagged).toBeGreaterThan(0)
   })
 
   it('an unanswered renewal stops asking 4 weeks after its date', () => {
