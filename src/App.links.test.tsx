@@ -261,3 +261,21 @@ it('keeps the pot filter in the URL and preserves Spending controls', async () =
   fireEvent.click(within(filterDialog).getByRole('button', { name: 'Clear' }))
   await waitFor(() => expect(new URLSearchParams(window.location.search).has('pot')).toBe(false))
 })
+
+it('Moved returns to what opened Moves, with the toast and Undo there', async () => {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
+  window.history.replaceState(null, '', '/?view=flow&flow=moves')
+  render(<App />)
+  const movesSaved = () => JSON.parse(localStorage.getItem(budgetStorageKey)!).card.moves?.length ?? 0
+  const before = movesSaved()
+  fireEvent.click(await screen.findByRole('button', { name: 'Moved £140.59' }, { timeout: 5000 }))
+  // Opened cold, Moves lands on Spending; the toast describes only this visit.
+  await waitFor(() => expect(window.location.search).toBe('?view=spending'))
+  const toast = await screen.findByText('Moved £140.59')
+  await waitFor(() => expect(movesSaved()).toBe(before + 1))
+  fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }))
+  await waitFor(() => expect(movesSaved()).toBe(before))
+})

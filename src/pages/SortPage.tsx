@@ -30,8 +30,8 @@ type Props = {
   onOpenRules?: () => void
   /** A pot's transactions on Spending, for a month. */
   onOpenMonth?: (potId: string | null, month: string) => void
-  /** The Moves page. */
-  onMoves: () => void
+  /** The Moves page, with how many rows this visit sorted (for its toast: "Sorted 4 · moved £140.59"). */
+  onMoves: (sorted: number) => void
   /** The section to open on; else Home's task names it (history state `northStep`). */
   sortSection?: SortSection
   /** Today, for pace; tests pass a fixed one. */
@@ -71,6 +71,9 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenRule
     setUndoWaiting({ id, description: tracker.transactions.find(row => row.id === id)?.description ?? 'It' })
   }
   const flow = sortFlow(document, today)
+  // The rows To sort when the page opened: those sorted since (not waiting) are what this visit sorted.
+  const [atOpen] = useState(() => new Set(flow?.toSort.map(row => row.id) ?? []))
+  const makeMoves = () => onMoves(tracker.transactions.filter(row => atOpen.has(row.id) && row.sort && !row.waiting).length)
   /**
    * Placing or asking about a To sort row opens the next one, so sorting is one row after another. The next row is chosen
    * once the change has landed, from the rows still to sort: a new rule may have placed the ones after it.
@@ -101,11 +104,11 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenRule
   ]}/>
   const upload = <button type="button" className="secondary-button spending-bring-in" aria-label={compact ? 'Upload' : undefined} title="Upload" onClick={() => setSheet('upload')}><FileSpreadsheet aria-hidden="true"/>{!compact && 'Upload'}</button>
   return <div className="page-frame page-frame--workspace spending-page sort-page">
-    <PageFrameRegions panel={compact ? null : flow ? <MovesStep document={document} flow={flow} today={today} onMove={onMoves}/> : undefined}>
+    <PageFrameRegions panel={compact ? null : flow ? <MovesStep document={document} flow={flow} today={today} onMove={makeMoves}/> : undefined}>
       <PageHeader title="Sort" titleText="Sort" context={fresh ? <span className={`spending-freshness${fresh.stale ? ' is-stale' : ''}`}>{fresh.text}</span> : undefined} actions={<>{options}{upload}</>}/>
       <p className="budget-manage-message spending-message" role="status">{message}{undoWaiting && <> <button type="button" className="text-button" onClick={() => { setDocument(current => clearWaiting(current, undoWaiting.id)); setMessage(`${undoWaiting.description} is back in To sort.`) }}>Undo</button></>}</p>
       {flow && <SortFlow document={document} setDocument={setDocument} flow={flow} today={today} compact={compact} openId={sorting} onOpen={(id, pick) => { setSorting(id); setPicking(!!pick) }}
-        onSorted={sorted} onMove={onMoves} onGoThrough={group => { setSorting(null); setGoing(startGoThrough(group)) }} onMessage={setMessage} initialSection={section}/>}
+        onSorted={sorted} onMove={makeMoves} onGoThrough={group => { setSorting(null); setGoing(startGoThrough(group)) }} onMessage={setMessage} initialSection={section}/>}
       {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onOpenMonth={onOpenMonth} onStep={setMessage}
         onEnd={text => { setGoing(null); if (text) setMessage(text) }}/>}
       {sortingTransaction && !going && <SortSheet key={sortingTransaction.id} document={document} setDocument={setDocument} transaction={sortingTransaction} pickPurchase={picking} today={today} onOpenMonth={onOpenMonth} onClose={() => setSorting(null)}

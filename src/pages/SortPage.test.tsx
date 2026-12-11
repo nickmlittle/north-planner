@@ -104,6 +104,16 @@ it('saving a split opens the next row too', () => {
   expect(screen.getByRole('dialog', { name: 'Sort PHARMACY' })).toBeInTheDocument()
 })
 
+it('Make the moves passes how many rows this visit sorted, for the toast', () => {
+  const onMoves = vi.fn()
+  render(<Harness initial={household()} onMoves={onMoves}/>)
+  fireEvent.click(within(screen.getByRole('list', { name: 'To sort' })).getByRole('button', { name: /^TRAIN TICKETS/ }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Sort TRAIN TICKETS' })).getByRole('button', { name: /^Going out/ }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Sort PHARMACY' })).getByRole('button', { name: /^Groceries/ }))
+  fireEvent.click(screen.getAllByRole('button', { name: 'Make the moves' })[0]!)
+  expect(onMoves).toHaveBeenCalledWith(2)
+})
+
 it('has no Sorted by rules list', () => {
   render(<Harness initial={household()}/>)
   expect(screen.queryByText(/sorted by rules?/i)).not.toBeInTheDocument()

@@ -14,13 +14,14 @@ import { AccountAccess } from './components/AccountAccess'
 import { DocumentConflict } from './components/DocumentConflict'
 import { AppLayout } from './components/AppLayout'
 import { UpdateToast } from './components/UpdateToast'
-import { Notice, PageSkeleton } from './components/ui'
+import { Notice, PageSkeleton, useToast } from './components/ui'
 import { saveStatusLabel } from './components/saveStatus'
 import { cardTracker, localDate } from './domain/cardTracker'
 import { formatMonth } from './formatting/month'
 import { documentTitle } from './state/documentTitle'
 import { useCardLoop, useNavCounts } from './state/navCounts'
 import type { PlanBrowse } from './pages/budget/usePlanView'
+import type { MovesDone } from './pages/MovesPage'
 import { hasLiveTransfersOrigin, markStepsOrigin, navigateTo, parseNavigation, rewriteLegacyLink, spendingSection, stepsReturnFromState, transactionFilterState, transfersOriginState, type NavDestination, type PlanDestination, type PlannerView, type SettingsSection } from './state/navigation'
 
 const Home = lazy(() => import('./pages/Home').then(module => ({ default: module.Home })))
@@ -118,10 +119,19 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const amexPots = new Set(cardTracker(document).cards.flatMap(card => card.setAside ? [card.setAside.potId] : []))
   const openPot = (pot: string | null, month = navigation.month) => navigateTo({ view: 'spending', section: null, month, pot })
   const openSort = () => navigateTo({ view: 'flow', flow: 'sort' })
-  /** Moves, opened from Sort: its back link names Sort. Elsewhere it names where it was opened. */
-  const openMoves = (from = 'Sort') => navigateTo({ view: 'flow', flow: 'moves' }, { historyState: { northBackTo: from } })
+  /**
+   * Moves, opened from Sort: its back link names Sort, and it carries how many rows that visit sorted for the toast.
+   * Elsewhere it names where it was opened.
+   */
+  const openMoves = (from = 'Sort', sorted = 0) => navigateTo({ view: 'flow', flow: 'moves' }, { historyState: { northBackTo: from, ...sorted ? { northSorted: sorted } : {} } })
   // Moves returns to whatever opened it; a link opened cold has nothing behind it, so it lands on Spending.
   const leaveFlow = () => window.history.length > 1 && (window.history.state?.northBackTo || window.history.state?.northFromHome) ? window.history.back() : navigateTo({ view: 'spending' })
+  // After Moved, the toast shows where Moves returned to: "Sorted 4 · moved £140.59", with Undo.
+  const { show: showToast, toast } = useToast()
+  const leaveMoves = (done?: MovesDone) => {
+    leaveFlow()
+    if (done) showToast(done.text, { label: 'Undo', onClick: () => setDocument(done.undo) })
+  }
   const openStatement = (statement: string | null) => navigateTo({ view: 'spending', section: 'statements', statement, pot: null })
   const openSpendingTab = (tab: SpendingTab) => navigateTo({ view: 'spending', section: tab, statement: null, transaction: null })
   const loading = () => <PageSkeleton/>
@@ -165,11 +175,12 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
       : spendingPage ? spendingScreen
       : flow === 'payday' ? <Suspense fallback={loading()}><PaydayFlow document={document} setDocument={setDocument} month={navigation.month} person={navigation.person} today={today} onMonthChange={month => navigateTo({ month })}
         onOpenTarget={openTarget} onSeeItems={seeTransferItems} onEditIncome={() => navigateTo({ view: 'plan', month: navigation.month, planDestination: null }, { historyState: { northEditIncome: true } })} affectedTransfers={affectedTransfers} stepsReturn={stepsReturnFromState()}/></Suspense>
-      : flow === 'sort' ? <Suspense fallback={loading()}><SortPage document={document} setDocument={setDocument} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })} onOpenMonth={(pot, month) => openPot(pot, month)} onMoves={() => openMoves('Sort')}/></Suspense>
-      : flow === 'moves' ? <Suspense fallback={loading()}><MovesPage document={document} setDocument={setDocument} onDone={leaveFlow}/></Suspense>
+      : flow === 'sort' ? <Suspense fallback={loading()}><SortPage document={document} setDocument={setDocument} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })} onOpenMonth={(pot, month) => openPot(pot, month)} onMoves={sorted => openMoves('Sort', sorted)}/></Suspense>
+      : flow === 'moves' ? <Suspense fallback={loading()}><MovesPage document={document} setDocument={setDocument} onDone={leaveMoves} today={today}/></Suspense>
       : flow === 'check' ? <Suspense fallback={loading()}><CheckPots document={document} setDocument={setDocument} person={navigation.person} potId={typeof window.history.state?.northCheckPot === 'string' ? window.history.state.northCheckPot : null}/></Suspense>
       : <Suspense fallback={loading()}><Spending document={document} setDocument={setDocument} view={spendingSection(navigation)} onSelectView={openSpendingTab} onSort={openSort} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })} onOpenMonth={(pot, month) => openPot(pot, month)} transactionId={navigation.transaction} statementKey={navigation.statement} onOpenStatement={openStatement}
 /></Suspense>}
+    {toast}
   </AppLayout>
 }
 

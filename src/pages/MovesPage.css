@@ -1,0 +1,22 @@
+/* Moves (boards Moves, DesktopMoves): one centred column on every width. Each row is a tick, the pot's name and a large
+   amount that copies; what it covers folds open beneath. On a computer people often read the amount and move it on their
+   phone, so the amounts and ticks are large. */
+.moves-page{display:grid;gap:var(--space-4);align-content:start}
+.moves-back{justify-self:start;min-height:var(--control-h-touch)}
+.moves-account{display:grid;gap:var(--space-2)}
+.moves-account h2{margin:0;color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-bold)}
+.moves-rows{display:grid;margin:0;padding:0;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);list-style:none}
+.moves-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-1) var(--space-3);padding:var(--space-3) var(--space-4)}
+.moves-row + .moves-row{border-top:1px solid var(--border)}
+.moves-row-tick{display:flex;align-items:center;gap:var(--space-3);min-width:0;min-height:var(--control-h-touch);cursor:pointer}
+.moves-row-tick input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--pine)}
+.moves-row-name{overflow-wrap:anywhere;font-size:var(--text-lg);font-weight:var(--weight-bold)}
+.moves-row-copy{min-height:var(--control-h-touch);font-size:var(--text-lg);font-variant-numeric:tabular-nums}
+.moves-row-ticked,.moves-row-covers{grid-column:1 / -1;margin:0 0 0 calc(var(--space-5) + var(--space-3));color:var(--text-muted);font-size:var(--text-sm)}
+.moves-row.is-ticked .moves-row-name{color:var(--text-muted)}
+.moves-row-ticked{color:var(--pine);font-weight:var(--weight-medium)}
+.moves-row-covers summary{min-height:var(--row-h);display:flex;align-items:center;cursor:pointer}
+.moves-row-covers ul{display:grid;gap:var(--space-1);margin:0 0 var(--space-2);padding:0;list-style:none}
+.moves-row-covers li{display:flex;justify-content:space-between;gap:var(--space-3);font-variant-numeric:tabular-nums}
+.moves-hint{margin:0;color:var(--text-muted);font-size:var(--text-sm)}
+.moves-moved{justify-self:stretch;min-height:var(--control-h-touch)}
