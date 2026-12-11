@@ -403,3 +403,11 @@ it('shows a steady pot as Home’s line, and opens it as its transactions (K1, K
   expect(screen.getByRole('button', { name: 'Remove filter: Groceries' })).toBeInTheDocument()
   expect(onOpenPot).toHaveBeenCalledWith('groceries', '2026-11')
 })
+
+it('Cancel on a split from Spending’s transactions goes back to that row’s sort sheet', () => {
+  render(<Harness initial={splitHousehold()} startView="transactions"/>)
+  fireEvent.click(screen.getAllByRole('button', { name: /^TRAIN TICKETS ONLINE, £112.81/ })[0]!)
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Split across pots' }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Split TRAIN TICKETS ONLINE' })).getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByRole('dialog', { name: /^Sort TRAIN TICKETS ONLINE/ })).toBeInTheDocument()
+})

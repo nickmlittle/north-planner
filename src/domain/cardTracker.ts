@@ -156,7 +156,7 @@ export interface TransactionSort {
   ruleId?: string
   /** ISO. */
   at: string
-  /** ISO: when someone checked a rule's sort ("Sorted by rules · Check"). */
+  /** ISO: when someone checked a rule's sort (Placed for you · Looks right). */
   checkedAt?: string
   /** The discount code spread over the items that carry `originalPence` (D12). Kept so the sort can be edited. */
   discount?: { pence: number; percent?: number }

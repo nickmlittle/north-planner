@@ -8,7 +8,7 @@ import { heldOut, isHeld } from '../domain/expectingBack'
 export type TransactionStatus = 'to-sort' | 'rule' | 'moved' | 'split' | 'refund' | 'waiting' | 'expecting-back'
 export type TransactionFilters = { destinations: string[]; people: string[]; statements: string[]; statuses: TransactionStatus[] }
 export const NO_FILTERS: TransactionFilters = { destinations: [], people: [], statements: [], statuses: [] }
-export const STATUS_LABELS: Record<TransactionStatus, string> = { 'to-sort': 'To sort', rule: 'Sorted by rule', moved: 'Moved to the set-aside pot', split: 'Split', refund: 'Refund', waiting: 'Waiting', 'expecting-back': 'Expecting back' }
+export const STATUS_LABELS: Record<TransactionStatus, string> = { 'to-sort': 'To sort', rule: 'Placed for you', moved: 'Moved to the set-aside pot', split: 'Split', refund: 'Refund', waiting: 'Waiting', 'expecting-back': 'Expecting back' }
 
 export const activeCount = (filters: TransactionFilters) => filters.destinations.length + filters.people.length + filters.statements.length + filters.statuses.length
 

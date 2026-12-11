@@ -212,7 +212,7 @@ export function restoreSort<T extends Pick<BudgetDocument, 'card'>>(document: T,
   return waiting ? replaceTransaction(unsorted, id, row => row.kind === 'payment' ? row : { ...row, waiting }) : unsorted
 }
 
-/** "Check" on the rule-sorted ones: they leave the Sorted by rules list. */
+/** "Check" on the rule-sorted ones: they leave Placed for you. */
 export function checkRuleSorts<T extends Pick<BudgetDocument, 'card'>>(document: T, ids: readonly string[], now: Date): T {
   const tracker = cardTracker(document)
   return { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => ids.includes(row.id) && row.sort?.by === 'rule' ? { ...row, sort: { ...row.sort, checkedAt: now.toISOString() } } : row) } }

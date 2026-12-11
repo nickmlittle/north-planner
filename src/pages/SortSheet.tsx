@@ -82,7 +82,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const [picking, setPicking] = useState(() => leadsWithPurchase(transaction))
   const [unlinked, setUnlinked] = useState(false)
   // Change on a waiting row (audit 6, waiting/3), or Not sure? on a row in To sort (waiting/4): the reason
-  // being chosen. Choosing one swaps the footer to Mark waiting, as choosing a pot does to Place.
+  // being chosen. Choosing one swaps the footer to Mark waiting; a pot is placed by tapping it.
   const waiting = transaction.waiting
   const canWait = !waiting && !transaction.sort && transaction.kind !== 'payment'
   const [waitOn, setWaitOn] = useState<WaitingOn | null>(null)
@@ -191,7 +191,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
 
   const next = goThrough?.step.next
   const footer = waitOn ? <button type="button" className="primary-button sort-place" disabled={waitUnchanged} onClick={saveWaiting}>{waitUnchanged ? `Already waiting · ${waitingReason(document, waitOn)}` : `Mark waiting · ${waitingReason(document, waitOn)}`}</button>
-    // Go through them (board 3): Skip, then Place, and the next row under them. Back to To sort stays by Change.
+    // Go through them (board 3): tapping a pot places the row; Skip and the next row sit under them. Back to To sort stays by Change.
     : goThrough ? <div className="sort-go-footer">
       <div className="sort-go-actions">
         <button ref={skipRef} type="button" className="secondary-button sort-go-skip" aria-label="Skip, still waiting" onClick={goThrough.onSkip}>{compact ? 'Skip' : 'Skip · still waiting'}</button>

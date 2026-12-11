@@ -108,7 +108,7 @@ export function sortRefund<T extends Pick<BudgetDocument, 'card'>>(document: T, 
 /**
  * On import (§6.2 step 6): a new refund first tries a refund match. While the same shop has an order with returns still
  * out, it's left to sort, unlinked, for someone to link to its order (health 9b): North never guesses which. Otherwise a
- * plain or exactly matching purchase sorts it straight back (shown under Sorted by rules for checking), or it's linked
+ * plain or exactly matching purchase sorts it straight back (shown under Placed for you), or it's linked
  * and left to sort.
  */
 export function matchRefundOnImport(tracker: Pick<CardTracker, 'transactions'> & Partial<Pick<CardTracker, 'statements'>>, refund: CardTransaction, at: string): CardTransaction {

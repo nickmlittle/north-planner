@@ -78,6 +78,7 @@ const retired: Array<[RegExp, string, string[]?]> = [
   [/\bbring in\b|\bbrought in\b/i, 'Upload / uploaded'],
   // The sort sheet and split editor (MVP Sort): Talk it through, Not sure?, By item, Sending back, "£X to place".
   [/\bto discuss\b|not ready to sort|receipt items|left to place/i, '“Talk it through”, “Not sure?”, “By item”, “£X to place”'],
+  [/sorted by rules?/i, '“Placed for you”'],
 ]
 
 describe('on-screen vocabulary', () => {

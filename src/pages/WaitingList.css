@@ -30,7 +30,6 @@
 /* The sort sheet's Not ready to sort? (waiting/4): reasons like the pots, the note once one is chosen. */
 .sort-not-ready{display:grid;gap:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--border)}
 .sort-not-ready-title{margin:0;color:var(--text);font-size:var(--text-md);font-weight:var(--weight-bold)}
-.sort-not-ready-hint{margin:0;color:var(--text-muted);font-size:var(--text-sm)}
 /* Go through them (waiting/5, board 3): progress under the title, the row's name first, and a footer of Skip and Place
    with the next row under them. */
 .sort-go-progress{display:flex;gap:var(--space-1);margin-top:var(--space-1)}

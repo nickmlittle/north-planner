@@ -153,10 +153,11 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const flow = view === 'flow' ? navigation.flow : null
   const ownHeading = view === 'home' || view === 'settings' || flow === 'check' || flow === 'payday' || spendingPage && !navigation.pot
   const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' ? 'home' : 'spending') : view
-  // The sidebar's loop line, on pages that don't already say it. It opens Sort while anything is left to sort, then
-  // Moves; Sort is where the moves are made until Moves has a page of its own.
-  const loop = cardWork && { ...cardWork, onOpen: openSort }
-  const hideLoop = view === 'home' || view === 'spending' || flow === 'sort'
+  // What Moves' back link calls this page, when the loop line opens it from here.
+  const openerName = flow === 'check' ? 'Check pots' : flow === 'payday' ? 'Payday' : view === 'settings' ? 'Settings' : 'Plan'
+  // The sidebar's loop line, on pages that don't already say it. It opens Sort while anything is left to sort, then Moves.
+  const loop = cardWork && { ...cardWork, onOpen: cardWork.toSort ? openSort : () => openMoves(openerName) }
+  const hideLoop = view === 'home' || view === 'spending' || flow === 'sort' || flow === 'moves'
   // Plan's search and filters outlive a trip to Spending, and go when you leave for anywhere else.
   const [planBrowse, setPlanBrowse] = useState<PlanBrowse>()
   if (planBrowse && view !== 'plan' && !(view === 'spending' && !navigation.section)) setPlanBrowse(undefined)

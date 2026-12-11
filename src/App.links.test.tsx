@@ -312,3 +312,18 @@ it('Moves opened from Home has one way back to Home', async () => {
   // Outside the navigation, one button goes back to Home.
   expect(screen.getAllByRole('button', { name: /^(← )?Home$/ }).filter(button => !button.closest('nav'))).toHaveLength(1)
 })
+
+it('the sidebar loop line opens Moves once nothing is left to sort, and Moves hides it', async () => {
+  let seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  for (const row of sortFlow(seeded, '2026-12-09')!.toSort) seeded = sortTransaction(seeded, row.id, [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], new Date(2026, 11, 9, 9))
+  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
+  window.history.replaceState(null, '', '/?view=plan')
+  render(<App />)
+  const nav = within(await screen.findByRole('navigation', { name: 'Main navigation' }, { timeout: 5000 }))
+  fireEvent.click(await nav.findByRole('button', { name: /^£[\d,.]+ to move$/ }))
+  await waitFor(() => expect(window.location.search).toBe('?view=flow&flow=moves'))
+  await screen.findByRole('button', { name: /^Moved £/ })
+  expect(nav.queryByRole('button', { name: /to sort|to move/ })).not.toBeInTheDocument()
+})
