@@ -2,7 +2,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import { Section, useToast } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, daysBetween, localDate, parseStatementKey } from '../domain/cardTracker'
-import { comingBackAgain, expectingBack, isHeld, notComingBack, someGoingBack, type HeldPurchase } from '../domain/expectingBack'
+import { comingBackAgain, expectingBack, notComingBack, someGoingBack, type HeldPurchase } from '../domain/expectingBack'
 import { frontOf } from '../domain/fronts'
 import { dayDate, destinationNamer } from './cardLabels'
 import { billName, pounds } from './spendingFormat'
@@ -48,9 +48,9 @@ export function ExpectingBackList({ document, setDocument, today = localDate(), 
         <p className="expecting-meta">{heldWhere(document, row)}</p>
         {someGoingBack(row.purchase)
           ? <button type="button" className="text-button expecting-action" aria-label={`${row.purchase.description}: not coming back`} onClick={() => giveUp(row)}>Not coming back</button>
-          : <ul className="expecting-items-list" aria-label={`${row.purchase.description} items`}>{row.lines.filter(({ line }) => isHeld(line)).map(({ index, line }) => { const name = line.item ?? 'Item'; return <li key={index} className="expecting-item">
-            <span className="expecting-item-name">{name}</span><span className="expecting-amount">{pounds(line.amountPence)}</span>
-            <button type="button" className="text-button expecting-action" aria-label={`${name}: not coming back`} onClick={() => giveUp(row, { index, name, pence: line.amountPence })}>Not coming back</button>
+          : <ul className="expecting-items-list" aria-label={`${row.purchase.description} items`}>{row.items.map(({ index, line, outPence }) => { const name = line.item ?? 'Item'; return <li key={index} className="expecting-item">
+            <span className="expecting-item-name">{name}</span><span className="expecting-amount">{pounds(outPence)}</span>
+            <button type="button" className="text-button expecting-action" aria-label={`${name}: not coming back`} onClick={() => giveUp(row, { index, name, pence: outPence })}>Not coming back</button>
           </li> })}</ul>}
       </li>)}</ul>
     </Section>}

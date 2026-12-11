@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { emptyCardTracker, validCardTracker, type CardTransaction, type SplitLine } from './cardTracker'
+import { cardTracker, emptyCardTracker, validCardTracker, type CardTransaction, type SplitLine } from './cardTracker'
 import { billSum } from './billSum'
 import { monthSpending } from './cardSpending'
 import { matchRefundOnImport, sortRefund } from './cardRefunds'
@@ -227,4 +227,23 @@ describe('linking a return to its order (health 9b)', () => {
     expect(spent(document, '2026-11', today)).toBe(14800)
     expect(spent(document, '2027-01', today)).toBe(-7900)
   })
+})
+
+it('lists only the items still out, net of a linked refund, and closing one keeps the refund on its own item', () => {
+  // The Coat's refund is linked (More to come); the Boots are still on their way back.
+  const document = household(heldRefund('coat-back', '2026-11-30', 4500))
+  const [held] = expectingBack(cardTracker(document), OPEN)
+  expect(held!.items.map(item => [item.line.item, item.outPence])).toEqual([['Boots', 3400]])
+  const before = spent(document, '2026-11', OPEN) + spent(document, '2026-12', OPEN)
+  // Closing the Boots counts only the Boots: the Coat's refund still nets the Coat.
+  const closed = notComingBack(document, 'asos', now, 2)
+  expect(expectingBack(cardTracker(closed), OPEN)).toEqual([])
+  expect(spent(closed, '2026-11', OPEN) + spent(closed, '2026-12', OPEN)).toBe(before + 3400)
+})
+
+it('closing an item a refund only partly covered leaves the other items held in full', () => {
+  const document = household(heldRefund('coat-part', '2026-11-30', 2000))
+  expect(expectingBack(cardTracker(document), OPEN)[0]!.items.map(item => [item.line.item, item.outPence])).toEqual([['Coat', 2500], ['Boots', 3400]])
+  const closed = notComingBack(document, 'asos', now, 1)
+  expect(expectingBack(cardTracker(closed), OPEN).map(row => row.outPence)).toEqual([3400])
 })

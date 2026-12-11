@@ -62,7 +62,7 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenRule
     setMessage(text)
     if (tipped) setTipShown(true)
     if (tipped) showToast(tipped.text, [
-      ...onOpenMonth ? [{ label: `Open ${tipped.potName}`, onClick: () => onOpenMonth(tipped.potId, tipped.month) }] : [],
+      ...onOpenMonth && tipped.potId && tipped.month ? [{ label: `Open ${tipped.potName}`, onClick: () => onOpenMonth(tipped.potId!, tipped.month!) }] : [],
       { label: 'Undo', onClick: () => { setDocument(tipped.undo); setMessage(tipped.undone) } },
     ])
   }

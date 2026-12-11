@@ -33,7 +33,8 @@ export function pickerPace(document: BudgetDocument, month: string, today: strin
 }
 
 /** The toast's content when a placing tips a pot: "Groceries is now £110 ahead of pace", Open Groceries, Undo. */
-export type Tipped = { text: string; potId: string; potName: string; month: string; undo: (document: BudgetDocument) => BudgetDocument; undone: string }
+/** A placement's toast, with Undo: a pot it tipped (with Open <pot>), or a sorted row placed again (no pot to open). */
+export type Tipped = { text: string; potId?: string; potName?: string; month?: string; undo: (document: BudgetDocument) => BudgetDocument; undone: string }
 
 /**
  * What placing `transaction` in `destination` would do: the impact line, its tone, and the toast if it tips the pot.

@@ -7,7 +7,7 @@ import { useMobilePresentation } from '../components/ui'
 import type { GoThrough, GoThroughStep } from '../domain/goThrough'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, collapseWhitespace, defaultRuleText, localDate, normaliseDescription, sameDestination, type CardTransaction, type WaitingOn } from '../domain/cardTracker'
-import { addRule, clearWaiting, markWaiting, sortDestination, sortTransaction, suggestions, unsortTransaction, updateRule, waitingNetPence, type SuggestionReason } from '../domain/cardSorting'
+import { addRule, clearWaiting, markWaiting, restoreSort, sortDestination, sortTransaction, suggestions, unsortTransaction, updateRule, waitingNetPence, type SuggestionReason } from '../domain/cardSorting'
 import { cancelsOut, pickRefundPurchase, refundPlan, refundPurchase, returnedInFull, sortRefund, unlinkRefund, type RefundChoice } from '../domain/cardRefunds'
 import { RefundPicker } from './RefundPicker'
 import { formatMonth } from '../formatting/month'
@@ -152,9 +152,8 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     else onSorted(message)
   }
   const options = suggestions(document, transaction).filter(row => !sameDestination(row.destination, refundBack)).slice(0, refundBack ? SHOWN - 1 : SHOWN)
-  // Choose, then Place (board M2): the chosen pot starts as where it is now, else the suggestion. The impact line
-  // above Place says what placing it there would change.
-  const chosen = picked ?? current ?? refundBack ?? options[0]?.destination
+  // The pot ticked: where it is now, else, on a row not sorted yet, the suggestion. A split row ticks none.
+  const chosen = picked ?? current ?? (transaction.sort ? undefined : refundBack ?? options[0]?.destination)
   // What placing the suggestion would change, under the pots (link F5); every pot shows its Left and pace too.
   const impact = chosen && !sameDestination(chosen, current) ? placeImpact(document, transaction, chosen, today) : undefined
 
@@ -162,7 +161,10 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     if (purchase && !always) { placeRefund(plan?.kind === 'single' && plan.lineIndex !== undefined && sameDestination(destination, plan.destination) ? { lineIndex: plan.lineIndex } : { destination }, name(destination)); return }
     const at = now()
     const lines = [{ amountPence: transaction.amountPence, destination }]
-    const { tipped } = placeImpact(document, transaction, destination, today)
+    const impact = placeImpact(document, transaction, destination, today)
+    // Placing a sorted row again replaces its sort (a split, its items): Undo puts it back, tipping a pot or not.
+    const previous = transaction.sort
+    const tipped = impact.tipped ?? (previous ? { undo: (latest: BudgetDocument) => restoreSort(latest, transaction.id, previous, transaction.waiting), undone: `${transaction.description} is back where it was.` } : undefined)
     let message = `Sorted to ${name(destination)}.`
     if (always && ruleText.trim()) {
       const draft = { contains: ruleText, destination, ...(onlyThisCard ? { cardSuffix: transaction.cardSuffix } : {}) }
@@ -173,7 +175,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
       setDocument(latest => updateRule(sortTransaction(plain(latest), transaction.id, lines, at), rule.id, { contains: rule.contains, ...(rule.cardSuffix ? { cardSuffix: rule.cardSuffix } : {}), destination }))
       message += ` The rule for “${rule.contains}” now sorts to it too.`
     } else setDocument(latest => sortTransaction(plain(latest), transaction.id, lines, at))
-    onSorted(message, tipped)
+    onSorted(message, tipped && { text: message, ...tipped })
   }
   const option = (destination: BudgetDestination, sub?: string) => {
     const selected = sameDestination(destination, chosen)

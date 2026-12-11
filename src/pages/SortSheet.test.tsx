@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { cardTracker } from '../domain/cardTracker'
+import { cardTracker, type TransactionSort } from '../domain/cardTracker'
 import { rememberTransferPerson } from '../state/transferPerson'
 import { SortSheet } from './SortSheet'
 import { household, tx } from './Spending.testkit'
@@ -63,4 +63,20 @@ it('on a shared device it offers Ask Ada and Ask Ben', () => {
   rememberTransferPerson('both')
   render(<Sheet initial={withTrain()}/>)
   expect(within(screen.getByRole('region', { name: 'Not sure?' })).getAllByRole('button').map(button => button.textContent)).toEqual(['Ask Ada', 'Ask Ben', 'Talk it through'])
+})
+
+it('a split row shows no pot as chosen, and placing it again offers Undo back to the split', () => {
+  const document = withTrain()
+  const split: TransactionSort = { lines: [{ amountPence: 6000, destination: { kind: 'pot' as const, potId: 'going-out' } }, { amountPence: 5281, destination: { kind: 'pot' as const, potId: 'groceries' }, item: 'Snacks', expectingBack: true }], by: 'person', at: '2026-11-09T10:00:00Z' }
+  document.card!.transactions[0] = { ...document.card!.transactions[0]!, sort: split }
+  let saved: BudgetDocument | undefined
+  const onSorted = vi.fn()
+  render(<Sheet initial={document} onChange={next => { saved = next }} onSorted={onSorted}/>)
+  const dialog = screen.getByRole('dialog', { name: 'Sort TRAIN TICKETS ONLINE' })
+  expect(within(dialog).queryAllByRole('button', { pressed: true })).toEqual([])
+  fireEvent.click(within(within(dialog).getByRole('list', { name: 'Suggested pots and accounts' })).getAllByRole('button')[0]!)
+  expect(saved!.card!.transactions[0]!.sort!.lines).toHaveLength(1)
+  const undo = onSorted.mock.calls[0]![1] as { undo: (current: BudgetDocument) => BudgetDocument } | undefined
+  expect(undo).toBeDefined()
+  expect(cardTracker(undo!.undo(saved!)).transactions[0]!.sort).toEqual(split)
 })

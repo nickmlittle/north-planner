@@ -55,6 +55,8 @@ export type HeldPurchase = {
   purchase: CardTransaction
   /** The held lines, with their index in the purchase's sort. */
   lines: Array<{ index: number; line: SplitLine }>
+  /** The items still out, each net of the refunds linked to it, for each item's Not coming back. */
+  items: Array<{ index: number; line: SplitLine; outPence: number }>
   heldPence: number
   /** Refunded against the held lines so far. */
   backPence: number
@@ -91,18 +93,30 @@ function heldPurchase(tracker: Tracked, purchase: CardTransaction): HeldPurchase
   const held: DestinationTotals = new Map(), back: DestinationTotals = new Map(), cancelled: DestinationTotals = new Map()
   // An item marked Not coming back on its own is spending now; the rest stay held.
   for (const { line } of lines) if (closed || !line.notComingBackAt) add(held, line.destination, line.amountPence)
+  // A linked refund's line names its item (linkLines): it nets that item, in line order. The part that nets an item marked
+  // Not coming back on its own counts against that item alone, never against the items still out.
+  const itemKey = (line: SplitLine) => `${destinationKey(line.destination)}|${line.item ?? ''}`
+  const left = new Map(lines.map(({ index, line }) => [index, line.amountPence]))
   for (const refund of tracker.transactions) if (refund.kind === 'refund' && refund.refundOf?.transactionId === purchase.id) for (const line of refundHeldLines(refund)) {
-    add(back, line.destination, -line.amountPence)
+    let pence = -line.amountPence, alone = 0
+    for (const { index, line: own } of lines) if (pence > 0 && itemKey(own) === itemKey(line)) {
+      const take = Math.min(pence, left.get(index)!)
+      left.set(index, left.get(index)! - take)
+      pence -= take
+      if (!closed && own.notComingBackAt) alone += take
+    }
+    add(back, line.destination, -line.amountPence - alone)
     // On the same bill, the refund cancels the held money: it never moves.
-    if (refund.statementKey === purchase.statementKey) add(cancelled, line.destination, -line.amountPence)
+    if (refund.statementKey === purchase.statementKey) add(cancelled, line.destination, -line.amountPence - alone)
   }
+  const items = closed ? [] : lines.flatMap(({ index, line }) => !line.notComingBackAt && left.get(index)! > 0 ? [{ index, line, outPence: left.get(index)! }] : [])
   const byDestination = [...held.entries()].map(([key, row]) => {
     const backPence = Math.min(row.pence, back.get(key)?.pence ?? 0)
     return { destination: row.destination, heldPence: row.pence, backPence, outPence: closed ? 0 : row.pence - backPence, cancelledPence: Math.min(row.pence, cancelled.get(key)?.pence ?? 0) }
   })
   const heldPence = byDestination.reduce((sum, row) => sum + row.heldPence, 0), backPence = byDestination.reduce((sum, row) => sum + row.backPence, 0)
   const outPence = byDestination.reduce((sum, row) => sum + row.outPence, 0)
-  return { purchase, lines, heldPence, backPence, outPence, open: heldInPotNow(tracker, purchase), closed, markedAt: purchase.sort.at, byDestination }
+  return { purchase, lines, items, heldPence, backPence, outPence, open: heldInPotNow(tracker, purchase), closed, markedAt: purchase.sort.at, byDestination }
 }
 
 /**

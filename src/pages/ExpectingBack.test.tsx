@@ -113,6 +113,20 @@ it('each item offers Not coming back: it turns that item into spending, with Und
   expect(screen.queryByRole('list', { name: 'Expecting back' })).not.toBeInTheDocument()
 })
 
+it('offers Not coming back only on items still out, at what is still out', () => {
+  // The Coat's refund is linked (More to come), and £10.00 of the Boots came back.
+  const document = household()
+  document.card!.transactions.push(
+    tx('coat-back', '2026-11-30', 'ASOS', -4500, { refundOf: { transactionId: 'asos', lineIndex: 1 }, sort: { lines: [{ amountPence: -4500, destination: pot('ada-spending'), item: 'Coat', expectingBack: true }], by: 'person', at: 'x' } }),
+    tx('boots-part', '2026-11-30', 'ASOS', -1000, { refundOf: { transactionId: 'asos', lineIndex: 2 }, sort: { lines: [{ amountPence: -1000, destination: pot('ada-spending'), item: 'Boots', expectingBack: true }], by: 'person', at: 'x' } }),
+  )
+  render(<SpendingHarness view="transactions" initial={document}/>)
+  const list = screen.getByRole('list', { name: 'Expecting back' })
+  expect(within(list).getAllByRole('listitem').filter(item => item.classList.contains('expecting-item')).map(item => item.textContent)).toEqual(['Boots£24.00Not coming back'])
+  fireEvent.click(within(list).getByRole('button', { name: 'Boots: not coming back' }))
+  expect(screen.getByText('ASOS · Boots: £24.00 now counts as spending.')).toBeInTheDocument()
+})
+
 it('keeps held money out of the set-aside moves, and says it stays in the pot', () => {
   render(<SpendingHarness step="move" initial={household()}/>)
   // £69.00 kept + £27.40 pizza: the £79.00 held stays in Ada's Spending.
