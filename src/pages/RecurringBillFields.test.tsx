@@ -143,3 +143,18 @@ it('a bill straight from an account is listed, not marked paid from a pot', () =
   fireEvent.change(within(dialog).getByLabelText('Comes out on'), { target: { value: '15' } })
   expect(note(dialog)).toBe('North lists £144.82 from Monzo Joint on the 15th each month.')
 })
+
+it('a monthly bill shows Comes out on', () => {
+  const { dialog } = edit('Rent')
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Recurring bill' }))
+  expect(within(dialog).getByLabelText('Comes out on')).toBeInTheDocument()
+  expect(within(dialog).queryByLabelText('Renews on')).not.toBeInTheDocument()
+  expect(within(dialog).queryByLabelText('Remind me')).not.toBeInTheDocument()
+})
+
+it('a yearly bill shows Renews on and Remind me', () => {
+  const { dialog } = edit('Car insurance')
+  expect(within(dialog).getByLabelText('Renews on')).toBeInTheDocument()
+  expect(within(dialog).getByLabelText('Remind me')).toBeInTheDocument()
+  expect(within(dialog).queryByLabelText('Comes out on')).not.toBeInTheDocument()
+})

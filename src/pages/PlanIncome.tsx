@@ -89,7 +89,7 @@ function IncomeImpactLines({ document, month, sourceId, amountPence }: { documen
   const before = new Map(impact.before.perPerson.map(row => [row.person, row.spare]))
   const resplit = impact.joint.people.filter(row => row.afterPence !== row.beforePence)
   return <section className="plan-income-impact" aria-label="What this changes">
-    <p><span>{formatMonth(month).split(' ')[0]}</span> {fitText(householdSpare(impact.before))} → <strong className={impact.after.fits ? undefined : 'is-over'}>{fitText(householdSpare(impact.after))}</strong></p>
+    <p>From <span>{formatMonth(month).split(' ')[0]}</span> · {fitText(householdSpare(impact.before))} → <strong className={impact.after.fits ? undefined : 'is-over'}>{fitText(householdSpare(impact.after))}</strong></p>
     {impact.after.perPerson.length > 1 && <ul>{impact.after.perPerson.map(row => <li key={row.person}>
       <span>{name(row.person)}</span> {fitText(before.get(row.person) ?? 0)} → <strong className={row.spare < 0 ? 'is-over' : undefined}>{fitText(row.spare)}</strong>
     </li>)}</ul>}

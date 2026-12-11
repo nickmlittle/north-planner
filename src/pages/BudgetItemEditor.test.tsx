@@ -27,3 +27,17 @@ it('ends a change after the chosen month (sections D1)', () => {
   expect([groceries('2027-02'), groceries('2027-08')]).toEqual([300000, 311500])
   expect(commitItemBatch(document, '2027-02', { ...batch, until: '2027-01' })).toEqual({ error: { field: 'until', message: 'Choose a month from February on.' } })
 })
+
+it('the editor opens in the panel on desktop and as a dialog on a phone', () => {
+  const document = planExample()
+  const item = resolveBudget(document.budget, '2027-02').items.find(row => row.id === 'groceries')!
+  const ui = <><div id="workspace-panel"/><BudgetItemEditor document={document} month="2027-02" item={item} onSave={() => undefined} onClose={vi.fn()}/></>
+  const { unmount } = render(ui)
+  expect(window.document.getElementById('workspace-panel')).not.toContainElement(screen.getByRole('dialog', { name: 'Edit item' }))
+  unmount()
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }))
+  try {
+    render(ui)
+    expect(window.document.getElementById('workspace-panel')).toContainElement(screen.getByRole('dialog', { name: 'Edit item' }))
+  } finally { vi.unstubAllGlobals() }
+})
