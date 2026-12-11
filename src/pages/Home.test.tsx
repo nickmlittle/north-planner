@@ -69,13 +69,13 @@ it('leads with the month and the date, then the household’s status and its tas
   expect(screen.queryByRole('region', { name: 'How November is going' })).toBeNull()
   expect(screen.queryByRole('heading', { name: /^(Also )?to do/i })).toBeNull()
   const region = status()
-  expect(within(region).getByRole('heading', { level: 2 })).toHaveTextContent('2 things to do')
+  expect(within(region).getByRole('heading', { level: 2 })).toHaveTextContent('3 things to do')
   // Each task has its owner chip; the first stacks with Home's only primary button (phones).
   const rows = within(tasks()).getAllByRole('listitem')
-  expect(rows.map(row => row.querySelector('.owner-chip')!.textContent)).toEqual(['Either of you', 'Either of you'])
+  expect(rows.map(row => row.querySelector('.owner-chip')!.textContent)).toEqual(['Either of you', 'Either of you', 'Either of you'])
   // November's pay landed over a week ago with nothing ticked: those steps are behind us and nothing asks
   // about them, and a month that has ended closes by itself (C10).
-  expect(rows.map(row => row.querySelector('strong')!.textContent)).toEqual(['Pay the October bill', 'Check 1 refund'])
+  expect(rows.map(row => row.querySelector('strong')!.textContent)).toEqual(['Pay the October bill', 'Has Breakdown cover’s price changed?', 'Sort 4 new transactions'])
   expect(document.querySelectorAll('.home-page .primary-button')).toHaveLength(1)
   // Each task lands on the step it names (sections plan §2.6).
   fireEvent.click(within(rows[0]!).getByRole('button', { name: /Pay the October bill/ }))
@@ -96,10 +96,10 @@ it('puts the first task’s action as the primary button and the rest as seconda
   const onOpen = renderHome(seed())
   const buttons = within(tasks()).getAllByRole('button')
   expect(buttons.map(button => [button.textContent, button.className])).toEqual([
-    ['Open', 'primary-button'], ['Review', 'secondary-button'],
+    ['Open', 'primary-button'], ['Same price', 'secondary-button'], ['New price', 'text-button'], ['Sort 4', 'secondary-button'],
   ])
-  fireEvent.click(buttons[1]!)
-  // An unmatched refund waits in To sort.
+  fireEvent.click(buttons[3]!)
+  // The card loop opens To sort (an unmatched refund waits there).
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'sort' })
 })
 
@@ -110,17 +110,15 @@ it('says “We’re up to date” with what comes next when there is nothing to 
   document.ticks = { [month]: { 'ada:fund:joint': { amountPence: 75000, at: '2026-11-01T09:00:00Z' }, 'ben:fund:joint': { amountPence: 25000, at: '2026-11-01T09:00:00Z' } } }
   renderHome(document)
   const region = screen.getByRole('region', { name: 'We’re up to date' })
-  expect(region).toHaveTextContent('Next: Ada’s December sends, when Ada’s pay lands Fri 27 Nov')
+  expect(region).toHaveTextContent('Next: payday, Fri 27 Nov')
   expect(within(region).queryByRole('list')).toBeNull()
 })
 
-it('starts a first run with the Plan November task, and no claim that the plan fits', () => {
-  const onOpen = renderHome(household())
-  expect(status()).toHaveTextContent('1 thing to do')
+it('starts a first run with no Plan November task, and no claim that the plan fits', () => {
+  renderHome(household())
+  expect(screen.queryByRole('button', { name: 'Plan November' })).toBeNull()
   expect(screen.queryByRole('list', { name: 'November’s pots and the bill' })).not.toBeInTheDocument()
   expect(document.body).not.toHaveTextContent(/fits/)
-  fireEvent.click(within(tasks()).getByRole('button', { name: 'Plan November' }))
-  expect(onOpen).toHaveBeenCalledWith({ view: 'plan', month: '2026-11' })
 })
 
 it('asks for pay dates while the month start is open (D3)', () => {
@@ -268,7 +266,7 @@ it('shows a pot over in red with how much, no guidance line, and never as a task
   expect(groceries.querySelector('.home-pot-figure')).toHaveClass('is-over')
   expect(groceries).toHaveTextContent('£56.43 over')
   expect(groceries.querySelector('.home-pot-guidance')).toBeNull()
-  expect(within(tasks()).queryByText(/over/)).toBeNull()
+  expect(within(tasks()).queryByText(/\bover\b/)).toBeNull()
 })
 
 it('turns early: once December’s payday is all ticked on 30 Nov, Home is December and the pots show December’s plan', () => {
@@ -295,7 +293,7 @@ it('shows the Plan, Payday and Amex rows, each with its state and sum, opening i
   expect(payday).toHaveTextContent(/November · 0 of \d+ steps/)
   expect(payday).toHaveTextContent('Ada’s pay landed Wed 28 Oct · Ben’s landed Wed 28 Oct')
   // C5: the status line, then one row per bill in play.
-  expect(amex.querySelector('.home-row-first')).toHaveTextContent('Check 1 refund')
+  expect(amex.querySelector('.home-row-first')).toHaveTextContent('Sort 4 new transactions')
   expect([...amex.querySelectorAll('.home-row-line')].map(line => line.textContent)).toEqual(['October · £646.88 to pay · due Wed 18 Nov', 'November · £312.85 in the pot · £140.59 to move'])
   fireEvent.click(amex)
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', section: 'amex' })
@@ -311,7 +309,7 @@ it('keeps each row to one line on phones', () => {
   // The short line keeps the point: the plan's answer, the steps, the Amex's status.
   expect(plan).toHaveTextContent(/^PlanNovember is £1,141\.87 more than your payNeeds doing$/)
   expect(payday).toHaveTextContent(/^PaydayNovember · 0 of \d+ stepsUnder way$/)
-  expect(amex).toHaveTextContent(/^AmexCheck 1 refundUnder way$/)
+  expect(amex).toHaveTextContent(/^AmexSort 4 new transactionsUnder way$/)
 })
 
 /** Fri 27 Nov: November's payday is done and Ada's December pay landed today; Ben's lands Mon 30 Nov. */
@@ -345,12 +343,14 @@ it('on Ben’s device Ada’s sends carry her name and stay a link to Payday; on
   const ada = within(tasks()).getAllByRole('listitem').find(row => row.querySelector('.owner-chip')!.textContent === 'Ada')!
   expect(ada.querySelector('strong')).toHaveTextContent('Send December’s money')
   expect(ada).not.toHaveClass('is-own')
-  expect(document.querySelector('.owner-chip.is-you')).toBeNull()
+  // Ben's own sends show too (from 3 days before the first payday): his is the only You.
+  expect([...document.querySelectorAll('.owner-chip.is-you')].map(chip => chip.closest('li')!.querySelector('strong')!.textContent)).toEqual([expect.stringMatching(/^Send to /)])
   fireEvent.click(within(ada).getByRole('button'))
   expect(onOpen).toHaveBeenLastCalledWith({ flow: 'payday', month: '2026-12', person: 'ada' })
   cleanup()
   window.localStorage.setItem('north.transferPerson', 'both')
   renderHome(adasPayday(), '2026-11-27')
   expect(document.querySelector('.owner-chip.is-you')).toBeNull()
-  expect(within(tasks()).getByText('Send December’s money')).toBeInTheDocument()
+  // Both people's sends show, each under their name.
+  expect(within(tasks()).getAllByText('Send December’s money')).toHaveLength(2)
 })

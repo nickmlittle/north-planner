@@ -72,15 +72,14 @@ it('offers Check placed when the import has no rows left to sort', async () => {
   expect(onSort).toHaveBeenCalledOnce()
 })
 
-it('Home asks to review what a bring-in brought, from its first step (audit 9: Just brought in is retired)', async () => {
+it('Home asks to sort what an upload brought, as the card loop (audit 9: Just brought in is retired)', async () => {
   const parsed = await readAmexExport(sample())
   const document = importAmexExport(seed(), seed().card!.cards[0]!.id, parsed, 'activity.xlsx', NOW).document
   const onOpen = vi.fn()
   render(<Home document={document} setDocument={vi.fn()} month="2026-11" today="2026-11-12" onOpen={onOpen}/>)
   expect(screen.queryByRole('region', { name: 'Just brought in' })).not.toBeInTheDocument()
-  // The review lands on its first step with work: here the refunds it brought.
-  const row = within(screen.getByRole('list', { name: 'Things to do' })).getByText('Check 2 refunds').closest('li')!
-  expect(row).toHaveTextContent(/to sort/)
+  // The card loop is one task: sort what came in, then move it.
+  const row = within(screen.getByRole('list', { name: 'Things to do' })).getByText(/^Sort \d+ new transactions$/).closest('li')!
   fireEvent.click(within(row).getByRole('button'))
   expect(onOpen).toHaveBeenCalledWith({ view: 'review', step: 'sort' })
 })

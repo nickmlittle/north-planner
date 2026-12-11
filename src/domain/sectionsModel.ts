@@ -128,7 +128,7 @@ export type AmexState = {
   move?: { statementKey: string; pence: number; due: string; inStatus: boolean }
 }
 
-const AMEX_TASKS = new Set<HouseholdTask['kind']>(['review', 'bring-in', 'questions', 'discuss', 'pay-bill', 'amex-gap'])
+const AMEX_TASKS = new Set<HouseholdTask['kind']>(['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap'])
 
 const billMonth = (bill: Pick<BillSum, 'closeDate'>) => bill.closeDate.slice(0, 7)
 
@@ -443,13 +443,14 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
   const target = task.target
   const statementKey = target.view === 'spending' ? target.statementKey : undefined
   switch (task.kind) {
-    case 'review': return { view: 'review', step: /^Move /.test(task.title) ? 'move' : /to sort/.test(task.meta) ? 'sort' : 'placed' }
-    case 'bring-in': return { view: 'review', step: 'placed', bringIn: true }
+    case 'card-loop': return /^Move /.test(task.title) ? { view: 'move' } : { view: 'review', step: 'sort' }
+    case 'upload': return { view: 'review', step: 'placed', bringIn: true }
+    case 'refunds': return { view: 'review', step: 'placed' }
     case 'questions': return { view: 'questions', person: task.owner.kind === 'person' ? task.owner.personId : '' }
     case 'discuss': return { view: 'talk-through', key: task.key.replace(/^discuss:/, '') }
     case 'pay-bill': return { view: 'bill', key: statementKey ?? '', step: 'pay' }
     case 'amex-gap': return { view: 'move' }
-    case 'plan': case 'make-fit': return fromHomeTarget(target, month) as SectionTarget
+    case 'make-fit': return fromHomeTarget(target, month) as SectionTarget
     case 'set-pay-dates': return { view: 'plan', month, income: true }
     case 'send': { const [, sendMonth, person] = task.key.split(':'); return { flow: 'payday', month: sendMonth!, person: person! } }
     case 'joint-moves': return { flow: 'payday', month: task.key.split(':')[1]! }

@@ -16,7 +16,7 @@ import { renewalsInView } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
 import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonths as paydayModel, planAnswer, planState, potLines, type AmexState, type PaydayState, type PlanState, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
-import { householdProgress, nextStep, paydaySteps, personProgress, stepStatus, waitingOn } from './transferTicks'
+import { householdProgress, nextStep, paydaySteps, personProgress, stepStatus } from './transferTicks'
 import { dayDate, shortDate } from '../formatting/date'
 import { formatGBP } from '../formatting/money'
 import { formatMonth } from '../formatting/month'
@@ -46,9 +46,8 @@ export type HomeTarget =
 export type AppHomeTarget = Exclude<HomeTarget, { view: 'renewal' } | { view: 'go-through' }>
 
 export type Owner = { kind: 'person'; personId: string } | { kind: 'either' }
-export type TaskKind = 'plan' | 'review' | 'bring-in' | 'questions' | 'discuss' | 'pay-bill'
-  | 'amex-gap' | 'make-fit' | 'set-pay-dates' | 'send' | 'joint-moves' | 'check-pots'
-  | 'renewal' | 'review-accounts'
+export type TaskKind = 'card-loop' | 'upload' | 'refunds' | 'questions' | 'discuss' | 'pay-bill' | 'send' | 'joint-moves'
+  | 'set-pay-dates' | 'make-fit' | 'review-accounts' | 'check-pots' | 'amex-gap' | 'renewal'
 
 /** A payday step a task can tick in place (the device person's own next send, §1.3). */
 export type TaskStep = { month: string; key: string; personId: string; amountPence: number }
@@ -67,8 +66,6 @@ export type HouseholdTask = {
   due?: string
   /** How Next phrases it when it leads the upcoming list: "pay the November bill by Sat 19 Dec". */
   next: string
-  /** Others wait for it: a send that a joint move waits on. */
-  unblocks?: boolean
   /** A `send` task's person's next step, for Copy and Sent it on their own device. */
   step?: TaskStep
   target: HomeTarget
@@ -122,7 +119,7 @@ export type HouseholdState = {
   month: string
   /** The next month is funded and today is still in the calendar month. */
   turnedEarly: boolean
-  /** Available now and (undated or due within 7 days), ranked (§2.3). */
+  /** Available now, ranked (`rankTasks`). */
   tasks: HouseholdTask[]
   /** The rest, soonest first: Next is upcoming[0]. */
   upcoming: HouseholdTask[]
@@ -138,8 +135,10 @@ export type HouseholdState = {
   loop?: CardLoop
 }
 
-/** A dated task joins the status this many days before it's due (S2). */
+/** A bill joins Home this many days before it's due. */
 const TASK_DUE_DAYS = 7
+/** Payday's sends and joint moves join Home this many days before the first person's pay lands. */
+const PAYDAY_LEAD_DAYS = 3
 /** Due this soon (or overdue) is urgent: amber, ranked up, and in the badge (D9). */
 const URGENT_DAYS = 3
 
@@ -253,8 +252,6 @@ export function householdState(document: BudgetDocument, today: string = localDa
   const all: HouseholdTask[] = []
   const add = (task: Omit<HouseholdTask, 'next'> & { next?: string }) => all.push({ ...task, next: task.next ?? defaultNext(task, today) })
 
-  if (firstRun) add({ key: `plan:${month}`, kind: 'plan', owner: EITHER, title: `Plan ${monthName(month)}`, meta: 'Add what the household pays for each month', action: `Plan ${monthName(month)}`, target: { view: 'plan', month } })
-
   // ——— The Amex review: its landing step, Upload, Waiting ———
   const bringInTask = !!flow && !flow.bringIn.fresh
   const gap = card?.setAside ? setAsideCheck(document, card.id, today) : null
@@ -262,11 +259,23 @@ export function householdState(document: BudgetDocument, today: string = localDa
   const closedBills = card ? unpaidClosedBills(document, card.id, today) : []
   const urgentBill = closedBills.find(bill => bill.fromPot && !bill.covered && daysBetween(today, bill.dueDate) <= TASK_DUE_DAYS)
   if (flow) {
-    const review = reviewTask(flow)
-    if (review) add({ ...review, ...urgentBill && review.kind === 'review' ? { due: urgentBill.dueDate } : {} })
+    // The card loop is one task: sort, then move what's sorted into the Amex pot (Moves).
+    const loop = cardLoop(document, today)
+    const due = urgentBill ? { due: urgentBill.dueDate } : {}
+    const sortTarget: HomeTarget = { view: 'spending', section: 'sort' }
+    if (loop && loop.toSort > 0) {
+      add({ key: 'card-loop', kind: 'card-loop', owner: EITHER, title: `Sort ${plural(loop.toSort, 'new transaction')}`, action: `Sort ${loop.toSort}`,
+        meta: `Then move them into ${amexPot}${loop.toMovePence > 0 ? `: ${pounds(loop.toMovePence)} so far` : ''}`, ...due, target: sortTarget })
+    } else if (loop && loop.toMovePence > 0) {
+      add({ key: 'card-loop', kind: 'card-loop', owner: EITHER, title: `Move ${pounds(loop.toMovePence)} into ${amexPot}`, action: 'Make the moves',
+        meta: urgentBill ? `For the ${monthName(urgentBill.closeDate.slice(0, 7))} bill · due ${dayDate(urgentBill.dueDate)}` : 'Until then, your Monzo pots show more than you have', ...due, target: sortTarget })
+    }
+    // Refunds North placed back to their purchase, still to check.
+    const refunds = flow.refunds.toCheck.length
+    if (refunds) add({ key: 'refunds', kind: 'refunds', owner: EITHER, title: `Check ${plural(refunds, 'refund')}`, action: 'Check', meta: `Placed back to ${refunds === 1 ? 'its purchase' : 'their purchases'}`, target: sortTarget })
     if (bringInTask) {
       const when = lastBroughtIn(document, flow.card.id)
-      add({ key: 'bring-in', kind: 'bring-in', owner: EITHER, title: `Upload ${flow.card.name} transactions`, action: 'Upload',
+      add({ key: 'upload', kind: 'upload', owner: EITHER, title: `Upload ${flow.card.name} transactions`, action: 'Upload',
         meta: when ? `Last uploaded ${dayDate(when)}, ${plural(daysBetween(when, today), 'day')} ago` : 'Nothing uploaded yet', target: { view: 'spending', section: 'sort', bringIn: true } })
     }
     for (const group of transactionsWaiting(document)) add(waitingTask(group, flow.card.name, today))
@@ -279,12 +288,10 @@ export function householdState(document: BudgetDocument, today: string = localDa
     const billName = `${monthName(bill.closeDate.slice(0, 7))} bill`
     const soon = daysBetween(today, bill.dueDate) <= TASK_DUE_DAYS
     const first = bill.toMovePence > 0 ? `${pounds(bill.toMovePence)} to move first` : bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : bill.fromPot ? `${pounds(bill.billPence)} from ${amexPot}` : pounds(bill.billPence)
-    // Pay joins once the bill is ready to pay; it enters the status within 7 days of its due date (S2).
-    // The move is deferred (C4): a task only for a closed bill paid from the pot, joining the status 7 days before it's due.
-    if (bill.fromPot && bill.toMovePence > 0) add({ key: `move:${key}`, kind: 'review', owner: EITHER, title: `Move ${pounds(bill.toMovePence)} into ${amexPot}`, action: 'Move it',
-      meta: `For the ${billName} · due ${dayDate(bill.dueDate)}`, due: bill.dueDate, target: { view: 'spending', section: 'sort' } })
+    // Pay joins Home 7 days before the bill is due; before that it can be Next.
     if (bill.ready || soon) add({ key: `pay:${key}`, kind: 'pay-bill', owner: EITHER, title: `Pay the ${billName}`, action: 'Open',
-      meta: [first, `due ${dueWhen(bill.dueDate, today)}${bill.dueDate === addDays(today, 1) ? `, ${dayDate(bill.dueDate)}` : ''}`].join(' · '), due: bill.dueDate, target })
+      meta: [first, `due ${dueWhen(bill.dueDate, today)}${bill.dueDate === addDays(today, 1) ? `, ${dayDate(bill.dueDate)}` : ''}`].join(' · '),
+      availableFrom: addDays(bill.dueDate, -TASK_DUE_DAYS), due: bill.dueDate, next: `pay the ${billName} by ${dayDate(bill.dueDate)}`, target })
   }
   if (card?.setAside && gap?.gapPence) {
     add({ key: `gap:${card.id}`, kind: 'amex-gap', owner: EITHER, action: 'Open',
@@ -318,7 +325,7 @@ export function householdState(document: BudgetDocument, today: string = localDa
   // One live month (C10): steps behind us stay unticked and are never sent again.
   const payday = paydayModel(document, today)
   const behind = new Set(payday.older.map(row => `${row.month}:${row.person}`))
-  for (const target of paydayMonths) paydayTasks(document, target, today, person, { possessive, nameAccount, potNamed, add, behind })
+  for (const target of paydayMonths) paydayTasks(document, target, today, person, { nameAccount, potNamed, add, behind })
   const fundedMonth = [...paydayMonths].reverse().find(row => monthFunded(document, row))
   if (fundedMonth) {
     const startWindow = monthStartWindows(document, today).some(row => row.month === fundedMonth) || fundedMonth === shiftMonth(calendar, 1)
@@ -353,9 +360,9 @@ export function householdState(document: BudgetDocument, today: string = localDa
   // ——— Spending (§1.4) ———
   const spending = !firstRun && card ? spendingFor(document, month, today, turnedEarly, bringInTask, flow!, shortName, cardLoop(document, today)) : undefined
 
-  // ——— Rank (§2.3) ———
-  const inStatus = (task: HouseholdTask) => (!task.availableFrom || task.availableFrom <= today) && (!task.due || daysBetween(today, task.due) <= TASK_DUE_DAYS)
-  const tasks = all.filter(inStatus).sort(rankOrder(today, person))
+  // ——— Rank ———
+  const inStatus = (task: HouseholdTask) => !task.availableFrom || task.availableFrom <= today
+  const tasks = rankTasks(all.filter(inStatus), today, person)
   const upcoming = all.filter(task => !inStatus(task)).sort((a, b) => upcomingDate(a).localeCompare(upcomingDate(b)) || TABLE.indexOf(a.kind) - TABLE.indexOf(b.kind))
 
   // ——— Status (§2.4) ———
@@ -391,7 +398,7 @@ function lazy<T>(make: () => T): PropertyDescriptor {
 // ——— Tasks ———
 
 /** The table's order (§2.3): the last tie-break. */
-const TABLE: readonly TaskKind[] = ['plan', 'review', 'bring-in', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'send', 'joint-moves', 'check-pots', 'renewal', 'review-accounts']
+const TABLE: readonly TaskKind[] = ['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'send', 'joint-moves', 'check-pots', 'renewal', 'review-accounts']
 
 const upcomingDate = (task: HouseholdTask) => task.availableFrom && (!task.due || task.availableFrom > task.due) ? task.availableFrom : task.due ?? task.availableFrom ?? '9999-12-31'
 
@@ -402,21 +409,14 @@ function defaultNext(task: Pick<HouseholdTask, 'title' | 'due' | 'availableFrom'
 }
 
 /**
- * Overdue first; then due within 3 days; then what unblocks someone else (sends others wait for, then questions); then due
- * within 7 days, by date; then undated. Ties: the device person's own, then Either of you, then others, then the table.
+ * Home's order: overdue, then due within 3 days, then the rest by date, then undated. Ties go to the device person's own
+ * tasks first, then the table (a send before the joint moves that wait on it).
  */
-function rankOrder(today: string, person: string) {
-  const band = (task: HouseholdTask) => {
-    if (task.due && task.due < today) return 0
-    if (task.due && daysBetween(today, task.due) <= URGENT_DAYS) return 1
-    if (task.kind === 'send' && task.unblocks) return 2
-    if (task.kind === 'questions') return 3
-    if (task.due) return 4
-    return 5
-  }
-  const owner = (task: HouseholdTask) => task.owner.kind === 'person' && task.owner.personId === person ? 0 : task.owner.kind === 'either' ? 1 : 2
-  return (a: HouseholdTask, b: HouseholdTask) => band(a) - band(b) || (band(a) !== 2 && band(a) !== 3 && band(a) !== 5 ? (a.due ?? '').localeCompare(b.due ?? '') : 0)
-    || owner(a) - owner(b) || TABLE.indexOf(a.kind) - TABLE.indexOf(b.kind) || a.key.localeCompare(b.key)
+export function rankTasks(tasks: readonly HouseholdTask[], today: string, person: string): HouseholdTask[] {
+  const band = (task: HouseholdTask) => !task.due ? 3 : task.due < today ? 0 : daysBetween(today, task.due) <= URGENT_DAYS ? 1 : 2
+  const owner = (task: HouseholdTask) => task.owner.kind === 'person' && task.owner.personId === person ? 0 : 1
+  return [...tasks].sort((a, b) => band(a) - band(b) || (a.due ?? '').localeCompare(b.due ?? '')
+    || owner(a) - owner(b) || TABLE.indexOf(a.kind) - TABLE.indexOf(b.kind) || a.key.localeCompare(b.key))
 }
 
 /** Payday work: due when the pay lands. */
@@ -438,7 +438,7 @@ function urgencyOf(tasks: readonly HouseholdTask[], today: string, person: strin
     const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`
     return { text: dates.length > 1 ? `${soon.length} due within ${URGENT_DAYS} days` : `${soon.length === 2 ? 'Both' : soon.length} due ${when}`, tone: 'warning' }
   }
-  if (tasks.some(task => task.kind === 'bring-in')) return { text: 'Spending may be behind', tone: 'neutral' }
+  if (tasks.some(task => task.kind === 'upload')) return { text: 'Spending may be behind', tone: 'neutral' }
   return undefined
 }
 
@@ -447,29 +447,6 @@ function lastBroughtIn(document: Pick<BudgetDocument, 'card'>, cardId: string): 
   const tracker = cardTracker(document)
   const at = [lastImport(tracker, cardId)?.at, tracker.upToDate?.[cardId]].filter((value): value is string => !!value).sort().at(-1)
   return at ? localDate(new Date(at)) : undefined
-}
-
-/**
- * Sort's work as one task (§2.3, review): placements to check and rows to sort. The move into the Amex pot is never a
- * review task (C4): it's a task only for a closed bill (below). There's no check after a move.
- */
-function reviewTask(flow: ReviewFlow): Omit<HouseholdTask, 'next'> | undefined {
-  const work = flow.steps.some(step => step.id !== 'bring-in' && step.id !== 'waiting' && step.state !== 'done')
-  if (!work) return undefined
-  const base = { key: 'review', kind: 'review' as const, owner: EITHER, target: { view: 'spending' as const, section: 'sort' as const } }
-  // Upload is its own task, and Waiting is the questions: land on the first step with work after them.
-  const landing = flow.steps.find(step => step.id !== 'bring-in' && step.id !== 'waiting' && step.state !== 'done')?.id
-  if (landing === 'refunds') {
-    const count = flow.refunds.toCheck.length + flow.refunds.toCancel.length + flow.refunds.toSort.length
-    return { ...base, title: `Check ${plural(count, 'refund')}`, action: 'Review', meta: [flow.refunds.toSort.length + flow.refunds.toCancel.length ? `${flow.refunds.toSort.length + flow.refunds.toCancel.length} to sort` : '', flow.refunds.toCheck.length ? `${flow.refunds.toCheck.length} to check` : ''].filter(Boolean).join(', ') }
-  }
-  if (landing === 'sort') {
-    const toSort = flow.sort.toSort.length, toCheck = flow.sort.toCheck.length
-    const counts = [toSort ? `${toSort} to sort` : '', toCheck ? `${toCheck} to check` : ''].filter(Boolean).join(', ')
-    const added = flow.bringIn.importedToday ? flow.bringIn.last?.added ?? 0 : 0
-    return { ...base, title: flow.bringIn.importedToday ? 'Review today’s transactions' : `Review ${plural(toSort + toCheck, `${flow.card.name} transaction`)}`, action: 'Review', meta: [added ? `${added} new` : '', counts].filter(Boolean).join(' · ') }
-  }
-  return undefined
 }
 
 /** A waiting group: "Answer 2 Amex questions" for its person, or "Talk through 2 Amex rows" for Either of you. */
@@ -510,7 +487,6 @@ function missingPayday(document: BudgetDocument): string[] {
 }
 
 type PaydayHelpers = {
-  possessive: (personId: string) => string
   nameAccount: (accountId: string) => string
   potNamed: (potId: string) => string
   add: (task: Omit<HouseholdTask, 'next'> & { next?: string }) => void
@@ -522,7 +498,7 @@ type PaydayHelpers = {
  * A month's payday as tasks: each person's sends once their pay has landed (or they've started), with Next before; then
  * Either of you's joint moves once one of them isn't waiting. Nothing once the month is all ticked.
  */
-function paydayTasks(document: BudgetDocument, month: string, today: string, person: string, { possessive, nameAccount, potNamed, add, behind }: PaydayHelpers) {
+function paydayTasks(document: BudgetDocument, month: string, today: string, person: string, { nameAccount, potNamed, add, behind }: PaydayHelpers) {
   const { plans, transfers } = monthPaydayPlans(document, month)
   const ticks = document.ticks?.[month]
   const steps = paydaySteps(plans)
@@ -530,8 +506,10 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
   const arrivals = paydayArrivals(document, transfers, month, today)
   const lands = (personId: string): Arrival | undefined => arrivals.find(row => row.personId === personId)
   const open = (step: (typeof steps)[number]) => stepStatus(ticks, step.key, step.amountPence).state !== 'done'
-  const waitedOn = new Set(steps.filter(step => open(step) && waitingOn(step, ticks).length).flatMap(step => waitingOn(step, ticks)))
   const target: HomeTarget = { view: 'payday', month }
+  // Every send and the joint moves join Home 3 days before the first person's pay lands; Next names that payday.
+  const firstPayday = arrivals.map(row => row.date).sort()[0]
+  const window = firstPayday ? { availableFrom: addDays(firstPayday, -PAYDAY_LEAD_DAYS), next: `payday, ${dayDate(firstPayday)}` } : {}
   for (const plan of plans.people) {
     const mine = steps.filter(step => step.personId === plan.personId)
     const left = mine.filter(open)
@@ -553,17 +531,16 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
       : `${plural(left.length, 'step')} · ${pounds(sum(left, step => step.amountPence))}`
     const task = {
       key: `send:${month}:${plan.personId}`, kind: 'send' as const, owner: personOwner(plan.personId), title, meta, action: 'Open payday', target,
-      ...arrival ? { due: arrival.date } : {}, ...left.some(step => waitedOn.has(step.key)) ? { unblocks: true } : {},
+      ...arrival ? { due: arrival.date } : {},
       ...next ? { step: { month, key: next.key, personId: plan.personId, amountPence: next.amountPence } } : {},
     }
-    if (arrival && !arrival.landed && !started) add({ ...task, availableFrom: arrival.date, next: `${possessive(plan.personId)} ${monthName(month)} sends, when ${possessive(plan.personId)} pay lands ${dayDate(arrival.date)}` })
-    else add(task)
+    add(started ? task : { ...task, ...window })
   }
   const joint = steps.filter(step => step.personId === HOUSEHOLD && open(step))
-  if (joint.length && joint.some(step => !waitingOn(step, ticks).length) && !behind.has(`${month}:${HOUSEHOLD}`)) {
+  if (joint.length && !behind.has(`${month}:${HOUSEHOLD}`)) {
     const landing = arrivals.map(row => row.date).sort().at(-1)
     add({ key: `joint:${month}`, kind: 'joint-moves', owner: EITHER, title: `Move ${monthName(month)}’s money into the joint pots`, action: 'Open payday',
-      meta: `${plural(joint.length, 'move')} · ${pounds(sum(joint, step => step.amountPence))}`, ...landing ? { due: landing } : {}, target })
+      meta: `${plural(joint.length, 'move')} · ${pounds(sum(joint, step => step.amountPence))}`, ...landing ? { due: landing } : {}, ...joint.some(step => !!ticks?.[step.key]) ? {} : window, target })
   }
 }
 

@@ -182,12 +182,12 @@ describe('§2.3 payday', () => {
     const doc = octoberDone()
     const keys = (day: string, person = 'both') => householdState(doc, day, person).tasks.map(task => task.key).filter(key => /^(send|joint|went):/.test(key)).sort()
     // Six days after November's pay landed (Wed 28 Oct), the sends are still sends.
-    expect(keys('2026-11-03')).toEqual(['send:2026-11:ada', 'send:2026-11:ben'])
+    expect(keys('2026-11-03')).toEqual(['joint:2026-11', 'send:2026-11:ada', 'send:2026-11:ben'])
     // Seven days after: they're behind us, and nothing asks about them.
     expect(keys('2026-11-04')).toEqual([])
     expect(paydayMonths(doc, '2026-11-04').older.map(row => row.person).sort()).toEqual(['ada', 'ben', 'household'])
-    // Once December's pay has landed (Fri 27 Nov, Mon 30 Nov): December's sends only, never two sends.
-    expect(keys('2026-11-30')).toEqual(['send:2026-12:ada', 'send:2026-12:ben'])
+    // Once December's pay has landed (Fri 27 Nov, Mon 30 Nov): December's sends and joint moves only, never two sends.
+    expect(keys('2026-11-30')).toEqual(['joint:2026-12', 'send:2026-12:ada', 'send:2026-12:ben'])
     expect(paydayState(doc, '2026-11-30').month).toBe('2026-12')
   })
 
@@ -299,15 +299,14 @@ describe('§2.6 targets name the step (K12)', () => {
   const task = (kind: TaskKind, extra: Partial<HouseholdTask> = {}): HouseholdTask => ({ key: kind, kind, owner: { kind: 'either' }, title: '', meta: '', action: '', next: '', target: { view: 'month', month: '2026-12' }, ...extra })
   const bill = { view: 'spending' as const, section: 'statements' as const, statementKey: 'amex:2026-11-24' }
   const table: Array<[HouseholdTask, SectionTarget]> = [
-    [task('review', { title: 'Review today’s transactions', meta: '15 new · 4 to sort, 11 to check' }), { view: 'review', step: 'sort' }],
-    [task('review', { title: 'Check 2 refunds', meta: '2 to check' }), { view: 'review', step: 'placed' }],
-    [task('review', { title: 'Move £186.40 into the Amex pot' }), { view: 'review', step: 'move' }],
-    [task('bring-in'), { view: 'review', step: 'placed', bringIn: true }],
+    [task('card-loop', { title: 'Sort 4 new transactions' }), { view: 'review', step: 'sort' }],
+    [task('card-loop', { title: 'Move £186.40 into the Amex pot' }), { view: 'move' }],
+    [task('refunds', { title: 'Check 2 refunds' }), { view: 'review', step: 'placed' }],
+    [task('upload'), { view: 'review', step: 'placed', bringIn: true }],
     [task('questions', { owner: { kind: 'person', personId: 'ada' } }), { view: 'questions', person: 'ada' }],
     [task('discuss', { key: 'discuss:x' }), { view: 'talk-through', key: 'x' }],
     [task('pay-bill', { target: bill }), { view: 'bill', key: 'amex:2026-11-24', step: 'pay' }],
     [task('amex-gap'), { view: 'move' }],
-    [task('plan', { target: { view: 'plan', month: '2027-01' } }), { view: 'plan', month: '2027-01' }],
     [task('make-fit', { target: { view: 'plan', month: '2027-01' } }), { view: 'plan', month: '2027-01' }],
     [task('set-pay-dates'), { view: 'plan', month: '2026-12', income: true }],
     [task('send', { key: 'send:2027-01:ben' }), { flow: 'payday', month: '2027-01', person: 'ben' }],
@@ -322,7 +321,7 @@ describe('§2.6 targets name the step (K12)', () => {
   })
 
   it('covers every task kind', () => {
-    const kinds: TaskKind[] = ['plan', 'review', 'bring-in', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'send', 'joint-moves', 'check-pots', 'renewal', 'review-accounts']
+    const kinds: TaskKind[] = ['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'send', 'joint-moves', 'check-pots', 'renewal', 'review-accounts']
     expect(new Set(table.map(([row]) => row.kind))).toEqual(new Set(kinds))
   })
 })
