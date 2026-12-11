@@ -1,24 +1,30 @@
 import type { BudgetDocument } from './budgetDocument'
-import { bufferBalance, checkBuffer } from './buffer'
+import { checkBuffer } from './buffer'
 import { fundingShares } from './cardSplits'
 import { cardTracker, monthOf, type PotCheck, type PotCheckReason } from './cardTracker'
 import type { BudgetAccount } from './monthlyBudget'
 import { checkPotBalance } from './potBalances'
 import { checkedSince, lastPayLanded, type PotLine } from './sectionsModel'
+import { setAsideCheck } from './setAsideCheck'
 
 /**
- * Check pots (sections plan §1.4, §2.5, K10, C8): one flow, per account, since payday, each person their own. Every pot but
- * the Amex pot (checked once, at Pay) is in it, and the buffer's main balance stays in as one row. **North has** is what
- * the bank should show, moves into the Amex pot not made yet included (C4), so after-move balances still match.
+ * Check pots (sections plan §1.4, §2.5, K10, C8): one flow, per account, since payday, each person their own. Every pot is
+ * in it, the Amex pot a row in its account like any other, and no main balance (there is no buffer). **North has** is what
+ * the bank should show, moves into the Amex pot not made yet included (C4), so after-move balances still match; for the
+ * Amex pot, what it should hold (`setAsideCheck`).
  * Rules: docs/card-tracker-rules.md, "Checking pots".
  */
 
-/** One thing to check: a pot, or an account's main balance (`key` `account:<id>`). */
+/** A spending (Tracked) pot, where less in the bank counts as spent outside the Amex; the Amex pot; or any other pot. */
+export type CheckRowKind = 'spending' | 'amex' | 'pot'
+
+/** One thing to check: a pot (`key` its id). `account:<id>` keys are an account's main balance, which no row lists now. */
 export type CheckRow = {
   key: string
   potId?: string
   accountId: string
-  /** The pot's name; absent for the main balance. */
+  kind: CheckRowKind
+  /** The pot's name. */
   name?: string
   /** What the bank should show; absent when North can't say until a first check. */
   north?: number
@@ -63,36 +69,36 @@ export function checkerOf(document: Pick<BudgetDocument, 'budget' | 'household'>
 }
 
 /**
- * Every account's checks, in the accounts' order: each pot from Home's pot lines (`lines`, K1) with North's figure, and the
- * buffer's main balance when the buffer is an account's main balance. The Amex pot isn't in it.
+ * Every account's checks, in the accounts' order: each pot in the plan's order, from Home's pot lines (`lines`, K1) with
+ * North's figure, and the card's Amex pot with what it should hold.
  */
 export function potChecks(document: BudgetDocument, lines: readonly PotLine[], today: string): PotChecks {
   const tracker = cardTracker(document)
   const since = lastPayLanded(document, today)
-  const buffer = bufferBalance(document, today)
-  const mainBalance = buffer?.destination.kind === 'account' ? buffer.destination.accountId : undefined
   const month = monthOf(today)
+  const amex = new Map(tracker.cards.flatMap(card => {
+    const check = setAsideCheck(document, card.id, today)
+    return check ? [[check.potId, check.shouldHoldPence] as const] : []
+  }))
   const accounts = document.budget.accounts.flatMap((account): CheckAccount[] => {
-    const rows: CheckRow[] = lines.flatMap(line => {
-      const pot = document.budget.pots.find(row => row.id === line.potId)
-      if (pot?.accountId !== account.id) return []
+    const rows: CheckRow[] = document.budget.pots.flatMap((pot): CheckRow[] => {
+      if (pot.accountId !== account.id) return []
       const check = tracker.pots[pot.id]?.checkedBalance
+      const base = { key: pot.id, potId: pot.id, accountId: account.id, name: pot.name, ...check ? { check } : {}, since: !!check && checkedSince(check.at, since, today) }
+      const shouldHold = amex.get(pot.id)
+      if (shouldHold !== undefined) return [{ ...base, kind: 'amex', north: shouldHold }]
+      const line = lines.find(row => row.potId === pot.id)
+      if (!line) return []
       const toMove = line.monzo?.parts.toMove ?? 0
       const parts = line.monzo?.parts
       const onlyLeft = line.kind === 'tracked' && parts?.thisMonth !== undefined && !parts.lastMonthLeft && !parts.carriedOver && !parts.notExplained
       return [{
-        key: pot.id, potId: pot.id, accountId: account.id, name: pot.name,
+        ...base, kind: line.kind === 'tracked' ? 'spending' : 'pot',
         ...line.monzo ? { north: line.monzo.expected } : {},
         ...toMove ? { toMove } : {},
         ...onlyLeft && toMove ? { left: parts.thisMonth } : {},
-        ...check ? { check } : {},
-        since: !!check && checkedSince(check.at, since, today),
       }]
     })
-    if (account.id === mainBalance) {
-      const check = buffer?.checked
-      rows.push({ key: `account:${account.id}`, accountId: account.id, ...buffer?.balancePence !== undefined ? { north: buffer.balancePence } : {}, ...check ? { check } : {}, since: !!check && checkedSince(check.at, since, today) })
-    }
     const checker = checkerOf(document, account, month)
     if (!rows.length || !checker) return []
     const latest = rows.filter(row => row.since).map(row => row.check!).sort((a, b) => a.at.localeCompare(b.at)).at(-1)
@@ -110,10 +116,22 @@ export const gapOf = (row: Pick<CheckRow, 'north'>, shows: number): number | und
 /** Why a figure differs and is right anyway (Explain): kept with the check. */
 export type Explanation = { reason: PotCheckReason; note?: string }
 
-/** Record what the bank shows for one row: a pot's check (with an explanation, kept), or the main balance's. */
-export function checkRow<T extends BudgetDocument>(document: T, row: Pick<CheckRow, 'key' | 'potId' | 'accountId'>, pence: number, now: Date, by?: string, why?: Explanation): T {
-  if (row.potId) return checkPotBalance(document, row.potId, pence, now, { ...why, ...by ? { by } : {} })
+/**
+ * Record what the bank shows for one row: a pot's check (with an explanation, kept), or a main balance's. Less in the bank
+ * than North has on a spending pot is stored as spent outside the Amex unless another explanation is given.
+ */
+export function checkRow<T extends BudgetDocument>(document: T, row: Pick<CheckRow, 'key' | 'potId' | 'accountId'> & Partial<Pick<CheckRow, 'kind' | 'north'>>, pence: number, now: Date, by?: string, why?: Explanation): T {
+  const gap = gapOf(row, pence)
+  const explained = why ?? (row.kind === 'spending' && gap !== undefined && gap < 0 ? { reason: 'spent-outside' as const } : undefined)
+  if (row.potId) return checkPotBalance(document, row.potId, pence, now, { ...explained, ...by ? { by } : {} })
   return checkBuffer(document, { kind: 'account', accountId: row.accountId }, pence, now)
+}
+
+/** "It's something else": a spending pot's last check, stored as spent outside the Amex, kept as another reason. */
+export function somethingElse<T extends BudgetDocument>(document: T, row: Pick<CheckRow, 'potId' | 'check'>): T {
+  const check = row.check
+  if (!row.potId || !check) return document
+  return checkPotBalance(document, row.potId, check.pence, new Date(check.at), { reason: 'other', ...check.note ? { note: check.note } : {}, ...check.by ? { by: check.by } : {} })
 }
 
 /**

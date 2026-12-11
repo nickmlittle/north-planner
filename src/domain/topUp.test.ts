@@ -1,0 +1,56 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { decodeBudgetDocument } from './budgetDocument'
+import { destinationKey } from './cardTracker'
+import { extraBack, firstChoice, topUpPlan, topUpSources } from './topUp'
+
+/** Ada and Ben's baseline (example figures): the Amex is paid from Monzo Joint, and Bills was checked Sat 31 Oct. */
+const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+const TODAY = '2026-11-11'
+const JOINT = { kind: 'account', accountId: 'joint' } as const
+const GROCERIES = { kind: 'pot', potId: 'groceries' } as const
+
+describe('Topping up a short pot (no buffer)', () => {
+  it('lists Monzo Joint’s main balance first, then the rest, without the target', () => {
+    const sources = topUpSources(seed(), GROCERIES, TODAY)
+    expect(sources[0]).toMatchObject({ source: JOINT, label: 'Monzo Joint' })
+    const keys = sources.map(row => destinationKey(row.source))
+    expect(keys).toEqual(['account:joint', 'pot:bills', 'pot:holidays', 'pot:amex-pot', 'account:ada', 'pot:ada-spend', 'account:ben', 'pot:ben-spend', 'account:saving', 'pot:emergency'])
+    expect(keys).not.toContain('pot:groceries')
+    // A pot North has checked shows what North has in it.
+    expect(sources.find(row => destinationKey(row.source) === 'pot:bills')!.northHasPence).toEqual(expect.any(Number))
+  })
+
+  it('lists Monzo Joint first even when the card names a buffer pot', () => {
+    const document = seed()
+    document.card!.cards[0]!.bufferDestination = { kind: 'pot', potId: 'holidays' }
+    expect(topUpSources(document, GROCERIES, TODAY)[0]!.source).toEqual(JOINT)
+  })
+
+  it('keeps asking while money is still to find', () => {
+    expect(topUpPlan(1000, [{ source: JOINT, pence: 600 }])).toEqual({ steps: [{ source: JOINT, pence: 600 }], stillToFindPence: 400 })
+    // Each step is capped at what's still short, and a step with nothing left to take goes.
+    expect(topUpPlan(1000, [{ source: JOINT, pence: 600 }, { source: { kind: 'pot', potId: 'bills' }, pence: 800 }, { source: { kind: 'pot', potId: 'holidays' }, pence: 50 }]))
+      .toEqual({ steps: [{ source: JOINT, pence: 600 }, { source: { kind: 'pot', potId: 'bills' }, pence: 400 }], stillToFindPence: 0 })
+  })
+
+  it('takes the whole amount from the first choice by default', () => {
+    const sources = topUpSources(seed(), GROCERIES, TODAY)
+    const step = firstChoice(sources, 580)
+    expect(step).toEqual({ source: JOINT, pence: 580 })
+    expect(topUpPlan(580, [step])).toEqual({ steps: [step], stillToFindPence: 0 })
+  })
+
+  it('allows a source with no known balance', () => {
+    // Monzo Joint's main balance has never been checked: North can't say what's in it, and it's still the first choice.
+    const joint = topUpSources(seed(), GROCERIES, TODAY)[0]!
+    expect(joint.northHasPence).toBeUndefined()
+    expect(topUpPlan(2500, [{ source: joint.source, pence: 2500 }]).stillToFindPence).toBe(0)
+  })
+
+  it('moves the Amex pot’s extra back to Monzo Joint', () => {
+    expect(extraBack(seed(), 580)).toEqual({ from: { kind: 'pot', potId: 'amex-pot' }, to: JOINT, pence: 580, text: 'Move £5.80 back to Monzo Joint' })
+    expect(extraBack(seed(), 0)).toBeUndefined()
+  })
+})

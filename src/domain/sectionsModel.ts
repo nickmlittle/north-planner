@@ -49,6 +49,8 @@ export type PotLine = {
   tone: PotTone
   /** K6, C9: "about £X a week", only for a Tracked pot with spending this month or last. */
   weekly?: number
+  /** Tracked: what the last check found the bank short by, stored as spent outside the Amex (Check pots' default). */
+  outsidePence?: number
   monzo?: MonzoFigure
   lastCheck?: { at: string; matched: boolean }
   /** Checked since the last payday's money landed (K10). */
@@ -68,6 +70,13 @@ export function lastPayLanded(document: Pick<BudgetDocument, 'budget'>, today: s
 export function checkedSince(at: string, payday: string | undefined, today: string): boolean {
   const day = localDate(new Date(at))
   return payday ? day >= payday : monthOf(day) === monthOf(today)
+}
+
+/** What a check found the bank short by, on the day it was made: the pot's unexplained gap then, as a positive figure. */
+function spentOutside(document: BudgetDocument, potId: string, at: string): number | undefined {
+  const day = localDate(new Date(at))
+  const then = potSum(document, potId, monthOf(day), day)
+  return then.expectedPence !== undefined && then.notExplainedPence !== undefined ? Math.max(0, -then.notExplainedPence) : undefined
 }
 
 /** Every pot but the Amex pot, in the plan's order, as one line each (§2.1). */
@@ -98,7 +107,8 @@ export function potLines(document: BudgetDocument, month: string, today: string)
       const parts = { thisMonth: left, ...total.carriedOverPence ? { carriedOver: total.carriedOverPence } : {}, ...total.waitingPence ? { toMove: total.waitingPence } : {}, ...total.notExplainedPence ? { notExplained: total.notExplainedPence } : {} }
       const expected = total.inPotPence ?? total.expectedPence
       const knownParts = total.expectedPence !== undefined ? parts : { ...total.waitingPence ? { toMove: total.waitingPence } : {} }
-      return [{ ...base, answer: { left }, tone, ...weekly !== undefined ? { weekly } : {}, ...expected !== undefined ? { monzo: { expected, parts: knownParts } } : {} }]
+      const outsidePence = checked?.reason === 'spent-outside' ? spentOutside(document, pot.id, checked.at) : undefined
+      return [{ ...base, answer: { left }, tone, ...weekly !== undefined ? { weekly } : {}, ...outsidePence ? { outsidePence } : {}, ...expected !== undefined ? { monzo: { expected, parts: knownParts } } : {} }]
     }
     const balance = potBalance(document, pot.id, today)
     const monzo = balance.balancePence === undefined ? {} : { monzo: { expected: balance.balancePence, parts: { thisMonth: balance.balancePence - balance.waitingPence, ...balance.waitingPence ? { toMove: balance.waitingPence } : {} } } }

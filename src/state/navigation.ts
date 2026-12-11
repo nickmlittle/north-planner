@@ -6,7 +6,7 @@ export type PlannerView = 'home' | 'spending' | 'plan' | 'settings' | 'flow'
 /** The nav's destinations, plus Sort, which Spending's To sort opens. */
 export type NavDestination = 'home' | 'spending' | 'plan' | 'settings' | 'sort'
 /** Work opened from a task or a line: Sort, Moves, Payday and Check pots. */
-export type Flow = 'sort' | 'moves' | 'payday' | 'check'
+export type Flow = 'sort' | 'moves' | 'payday' | 'check' | 'questions'
 /** Spending › Amex's tabs: the bills and the transactions. Spending's own page has none. */
 export type SpendingSection = 'amex' | 'transactions' | 'statements'
 /** Settings' areas; `section` scrolls to one. */
@@ -44,7 +44,7 @@ const spendingSections: readonly SpendingSection[] = ['amex', 'transactions', 's
 const settingsSections: readonly SettingsSection[] = ['household', 'accounts', 'cards', 'rules', 'account']
 /** Pay & income and Categories moved to Plan (D9); their old Settings links go there. */
 const MOVED_TO_PLAN = ['income', 'categories']
-const flows: readonly Flow[] = ['sort', 'moves', 'payday', 'check']
+const flows: readonly Flow[] = ['sort', 'moves', 'payday', 'check', 'questions']
 const views: readonly string[] = ['home', 'month', 'plan', 'spending', 'settings', 'flow']
 
 function parsePlanDestination(raw: string | null): PlanDestination | null {

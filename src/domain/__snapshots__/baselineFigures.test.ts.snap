@@ -119,8 +119,8 @@ exports[`pins the baseline household figures on 9 December 2026 1`] = `
       "north": 475908,
     },
     {
-      "key": "account:joint",
-      "north": undefined,
+      "key": "amex-pot",
+      "north": 31285,
     },
     {
       "key": "ada-spend",

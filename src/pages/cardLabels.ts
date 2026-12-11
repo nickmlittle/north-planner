@@ -2,7 +2,8 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { bufferSource, destinationKey, sameDestination, type CardAccount } from '../domain/cardTracker'
 import { amexPotIds, sortable } from '../domain/cardSorting'
 import type { BudgetDestination } from '../domain/monthlyBudget'
-import { accountOwnerGroups, destinationLabel, shortAccountLabels } from './budgetLabels'
+import { destinationNames } from '../domain/accountNames'
+import { accountOwnerGroups, shortAccountLabels } from './budgetLabels'
 
 type Labelled = Pick<BudgetDocument, 'budget' | 'household'>
 
@@ -24,13 +25,7 @@ export function frontSourceName(document: Labelled, card: Pick<CardAccount, 'buf
 
 /** One name for a pot or account, as Plan and Transfers show it: "Bills · Monzo Joint", or "Monzo Joint" for the account itself. */
 export function destinationNamer(document: Labelled) {
-  const accounts = shortAccountLabels(document.budget.accounts, document.household.adults)
-  const account = (accountId: string) => accounts.get(accountId) ?? 'Account'
-  return (destination: BudgetDestination) => {
-    if (destination.kind === 'account') return account(destination.accountId)
-    const pot = document.budget.pots.find(row => row.id === destination.potId)
-    return pot ? destinationLabel(account(pot.accountId), pot.name) : 'Pot'
-  }
+  return destinationNames(document.budget, document.household.adults)
 }
 
 export type DestinationOption = { value: string; label: string; destination: BudgetDestination }

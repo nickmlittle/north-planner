@@ -564,17 +564,11 @@ function spendingFor(document: BudgetDocument, month: string, today: string, tur
   const previous = monthSpending(document, shiftMonth(month, -1), today)
   let past: ReturnType<typeof monthSpending> | undefined
   const pastFigures = (day: string) => (past ??= monthSpending(document, month, day))
+  const outside = new Map(potLines(document, month, today).map(line => [line.potId, line.outsidePence]))
   const pots: SpendingPot[] = tracked.map(row => {
     const potId = (row.destination as { potId: string }).potId
     const name = shortName(row.destination)
-    const checked = cardTracker(document).pots[potId]?.checkedBalance
-    const checkedMonth = checked && monthOf(localDate(new Date(checked.at)))
-    const checkedDay = checked && localDate(new Date(checked.at))
-    const checkedLine = checkedDay && checkedMonth ? potLines(document, checkedMonth, checkedDay).find(line => line.potId === potId) : undefined
-    const outsideGap = checkedLine?.monzo?.parts.notExplained
-    const outsidePence = checked?.reason === 'spent-outside' && outsideGap !== undefined
-      ? Math.max(0, -outsideGap)
-      : undefined
+    const outsidePence = outside.get(potId)
     if (turnedEarly) {
       const carried = previous.rows.find(item => item.key === row.key)?.leftPence ?? 0
       const from = monthName(shiftMonth(month, -1))

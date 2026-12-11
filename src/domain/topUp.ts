@@ -1,0 +1,63 @@
+import { destinationNames } from './accountNames'
+import type { BudgetDocument } from './budgetDocument'
+import { bufferBalance } from './buffer'
+import { bufferSource, cardTracker, sameDestination, type CardAccount } from './cardTracker'
+import type { BudgetDestination } from './monthlyBudget'
+import { potBalance } from './potBalances'
+import { formatGBP } from '../formatting/money'
+
+/**
+ * Topping up a short pot, the Amex pot included (no buffer: every top-up is a move the household sees and makes). "Where
+ * do you want to take £X from?" lists the card's pay-from account's main balance first and chosen by default, then every
+ * other account and pot. The whole amount comes from the first choice unless it's lowered; while it doesn't cover
+ * everything, "£Y still to find" asks again. Check pots and Pay's "£X to move first" use it.
+ */
+
+export type TopUpSource = { source: BudgetDestination; label: string; northHasPence?: number }
+export type TopUpStep = { source: BudgetDestination; pence: number }
+
+type Labelled = Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>
+
+/** The card's pay-from account's main balance (Monzo Joint): the card's own buffer setting isn't consulted. */
+const mainBalance = (card: CardAccount): BudgetDestination => bufferSource({ payFromAccountId: card.payFromAccountId, setAside: card.setAside })
+
+/** Every place a top-up can come from, the first choice first, each with what North has in it where North knows. */
+export function topUpSources(document: Labelled, target: BudgetDestination, today: string): TopUpSource[] {
+  const card = cardTracker(document).cards[0]
+  const first = card && mainBalance(card)
+  const name = destinationNames(document.budget, document.household.adults)
+  const buffer = bufferBalance(document, today)
+  const northHas = (source: BudgetDestination) => source.kind === 'pot' ? potBalance(document, source.potId, today).balancePence
+    : sameDestination(buffer?.destination, source) ? buffer!.balancePence : undefined
+  const all = document.budget.accounts.flatMap((account): BudgetDestination[] => [{ kind: 'account', accountId: account.id },
+    ...document.budget.pots.filter(pot => pot.accountId === account.id).map(pot => ({ kind: 'pot' as const, potId: pot.id }))])
+  const ordered = first ? [first, ...all.filter(source => !sameDestination(source, first))] : all
+  return ordered.filter(source => !sameDestination(source, target)).map(source => {
+    const pence = northHas(source)
+    return { source, label: name(source), ...pence !== undefined ? { northHasPence: pence } : {} }
+  })
+}
+
+/** The default: the whole amount from the first choice. */
+export const firstChoice = (sources: readonly TopUpSource[], shortPence: number): TopUpStep => ({ source: sources[0]!.source, pence: shortPence })
+
+/** The steps chosen so far, each capped at what's still short (a step left with nothing goes), and what's still to find. */
+export function topUpPlan(shortPence: number, steps: readonly TopUpStep[]): { steps: TopUpStep[]; stillToFindPence: number } {
+  let left = Math.max(0, shortPence)
+  const taken: TopUpStep[] = []
+  for (const step of steps) {
+    const pence = Math.min(Math.max(0, step.pence), left)
+    if (!pence) continue
+    taken.push({ source: step.source, pence })
+    left -= pence
+  }
+  return { steps: taken, stillToFindPence: left }
+}
+
+/** Money left over in the Amex pot: "Move £X back to Monzo Joint" (or Leave it). Absent without extra or an Amex pot. */
+export function extraBack(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, extraPence: number): { from: BudgetDestination; to: BudgetDestination; pence: number; text: string } | undefined {
+  const card = cardTracker(document).cards[0]
+  if (!card?.setAside || extraPence <= 0) return undefined
+  const to = mainBalance(card)
+  return { from: { kind: 'pot', potId: card.setAside.potId }, to, pence: extraPence, text: `Move ${formatGBP(extraPence / 100)} back to ${destinationNames(document.budget, document.household.adults)(to)}` }
+}
