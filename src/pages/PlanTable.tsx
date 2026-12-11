@@ -7,6 +7,7 @@ import { moneyPence } from '../domain/budgetItemDrafts'
 import { updateBudgetAtMonth, type BudgetItem } from '../domain/monthlyBudget'
 import { GroupedTable, GroupedTableBandRow, GroupedTableDisclosure, type GroupedTableGroup } from '../components/GroupedTable'
 import { balanceLabel, formatGBP } from '../formatting/money'
+import { formatMonth } from '../formatting/month'
 import type { PlanDestination } from '../state/navigation'
 import type { PlanGroup, PlanGrouping, PlanItemLabels, PlanSubgroup } from './planRows'
 
@@ -15,6 +16,7 @@ const withAmount = (document: BudgetDocument, month: string, itemId: string, pen
 const sumOf = (items: readonly BudgetItem[]) => items.reduce((sum, item) => sum + item.amountPence, 0)
 const itemCount = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`
 const percent = (value: number) => `${value.toFixed(1)}%`
+const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 const delta = (pence: number) => `${pence < 0 ? '−' : '+'}${pounds(Math.abs(pence))}`
 
 /** A group's share of the whole month's plan: decoration beside the percentage, which carries the value. */
@@ -93,7 +95,7 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, groups
   const peopleOf = (items: readonly BudgetItem[]) => people.map((_, index) => items.reduce((total, item) => total + (itemPeople?.get(item.id)?.[index] ?? 0), 0))
   const personCells = (items: readonly BudgetItem[], Cell: 'td' | 'div' = 'td') => peopleOf(items).map((pence, index) => <Cell key={people[index]!.personId} className="plan-person-cell">{pounds(pence)}</Cell>)
   // Phones: Item and Amount only. The whole row opens the editor, which holds Duplicate and Remove.
-  const colSpan = desktop ? personCols ? people.length + 3 : 4 : 2
+  const colSpan = desktop ? personCols ? people.length + 3 : 3 : 2
   const categoryMenu = (group: PlanGroup) => {
     if (grouping !== 'category' || !banded || (!onRenameCategory && !onAddCategory)) return null
     const id = group.key.replace(/^category:/, '')
@@ -155,9 +157,9 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, groups
   }
   /** Desktop bands line their share and total up with the item columns. */
   const groupFigures = (group: PlanGroup, Cell: 'td' | 'div') => {
-    const total = sumOf(group.items), share = shareOf(total)
+    const total = sumOf(group.items)
     return <>
-      {personCols ? personCells(group.items, Cell) : <Cell className="plan-share-cell"><span className="plan-share"><ShareBar share={share}/><span>{percent(share)}</span></span></Cell>}
+      {personCols && personCells(group.items, Cell)}
       <Cell className="plan-amount-cell plan-group-total">{pounds(total)}</Cell>
       <Cell className="plan-actions-cell">{categoryMenu(group)}</Cell>
     </>
@@ -178,7 +180,7 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, groups
     const total = sumOf(subgroup.items)
     return <tr key={subgroup.key} className="plan-subgroup">
       <th scope="rowgroup" colSpan={1}><span className="plan-subgroup-name">{subgroup.name}</span></th>
-      {personCols ? personCells(subgroup.items) : desktop && <td className="plan-share-cell"><span className="plan-share">{percent(shareOf(total))}</span></td>}
+      {personCols && personCells(subgroup.items)}
       <td className="plan-amount-cell">{pounds(total)}</td>
       {desktop && <td className="plan-actions-cell"/>}
     </tr>
@@ -188,9 +190,10 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, groups
   const impactLine = (item: BudgetItem, impact: ReturnType<typeof quickImpact>) => {
     const people = impact && 'impact' in impact ? impact.impact.people.filter(person => person.beforePence !== person.afterPence) : []
     return <span className="plan-inline-impact">
-      <span id={`inline-scope-${item.id}`}>Changes {editScopeLabel}</span>
+      <span id={`inline-scope-${item.id}`} className="visually-hidden">Changes {editScopeLabel}</span>
+      <span>From {monthName(month)}</span>
       {impact && 'impact' in impact && <>
-        <span> · Plan <strong className={impact.impact.afterBalancePence < 0 ? 'is-over' : undefined}>{balanceLabel(impact.impact.beforeBalancePence)} → {balanceLabel(impact.impact.afterBalancePence)}</strong></span>
+        <span> · <strong className={impact.impact.afterBalancePence < 0 ? 'is-over' : undefined}>{balanceLabel(impact.impact.beforeBalancePence)} → {balanceLabel(impact.impact.afterBalancePence)}</strong></span>
         {people.map(person => <span key={person.personId}> · {document.household.adults.find(adult => adult.id === person.personId)?.name ?? 'Person'} {delta(person.afterPence - person.beforePence)}</span>)}
         {impact.impact.incomplete && <span> · Some items can’t be funded yet</span>}
       </>}
@@ -215,7 +218,7 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, groups
           : <><span className="visually-hidden">Destination: </span>{labels.destinationLabel(item)}</>}</span>
         {searchMode && <span className="budget-v3-result-context">{labels.ownerGroup(item)} · {category}</span>}
       </th>
-      {personCols ? personCells([item]) : desktop && <td className="plan-share-cell">{!searchMode && <span className="plan-share">{percent(shareOf(item.amountPence))}</span>}</td>}
+      {personCols && personCells([item])}
       <td className="plan-amount-cell">{editing
         ? <span className="plan-inline-field"><span aria-hidden="true">£</span><input id={`inline-amount-${item.id}`} form={`inline-form-${item.id}`} aria-label={`Monthly amount for ${item.name}`} aria-describedby={`inline-scope-${item.id}${formError ? ` inline-error-${item.id}` : ''}`} className="budget-v3-inline-amount" autoFocus onFocus={event => event.currentTarget.select()} inputMode="decimal" value={inlineValue}
             onChange={event => { setInlineValue(event.target.value); setFormError('') }}
@@ -259,7 +262,7 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, groups
         { key: 'item', label: 'Item' }, ...people.map(person => ({ key: `person:${person.personId}`, label: person.name })),
         { key: 'amount', label: 'Total' }, { key: 'actions', label: 'Actions', hiddenLabel: true },
       ] : desktop ? [
-        { key: 'item', label: 'Item' }, { key: 'share', label: 'Share of plan' },
+        { key: 'item', label: 'Item' },
         { key: 'amount', label: 'Monthly' }, { key: 'actions', label: 'Actions', hiddenLabel: true },
       ] : [
         { key: 'item', label: 'Item' }, { key: 'amount', label: 'Amount' },

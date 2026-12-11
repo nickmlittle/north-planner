@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { decodeBudgetDocument } from '../domain/budgetDocument'
@@ -156,4 +156,48 @@ it('on a phone the same three lines sit under the answer',()=>{
   expect(within(summary).getByRole('button',{name:/^\d+ changes? since December/})).toBeVisible()
   fireEvent.click(within(summary).getByRole('button',{name:'Payday for January'}))
   expect(onOpenPayday).toHaveBeenCalledWith('2027-01')
+})
+
+it('one amount column, and each person’s columns only in the Destination view',()=>{
+  desktop()
+  showPlan()
+  const card=screen.getByRole('region',{name:'Budget items'})
+  expect(within(card).getAllByRole('columnheader').map(cell=>cell.textContent)).toEqual(['Item','Monthly','Actions'])
+  fireEvent.click(within(screen.getByRole('group',{name:'Group items by'})).getByRole('button',{name:'Destination'}))
+  const headers=within(card).getAllByRole('columnheader').map(cell=>cell.textContent)
+  expect(headers).toEqual(expect.arrayContaining(['Ada','Ben','Total']))
+  expect(headers).not.toContain('Monthly')
+})
+
+it('has no share column',()=>{
+  desktop()
+  showPlan()
+  const card=screen.getByRole('region',{name:'Budget items'})
+  expect(within(card).queryByRole('columnheader',{name:'Share of plan'})).not.toBeInTheDocument()
+  expect(card.querySelector('.plan-share, .plan-share-cell, .plan-share-bar')).toBeNull()
+})
+
+it('editing an amount in place shows From January · £X over → £Y over',async()=>{
+  desktop()
+  showPlan()
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,20))})
+  fireEvent.click(screen.getAllByRole('button',{name:/^Edit amount for /})[0]!)
+  fireEvent.change(screen.getByRole('textbox',{name:/^Monthly amount for /}),{target:{value:'777.77'}})
+  // The line follows the typed amount after a short pause.
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,250))})
+  const line=screen.getByRole('form',{name:/^Quick edit amount for /}).querySelector('.plan-inline-impact')!
+  expect(line.textContent).toMatch(/From January · £1,141\.87 over → £[\d,.]+ over/)
+})
+
+it('⋯ on a row shows on hover or focus, and Remove asks first',()=>{
+  desktop()
+  showPlan()
+  const css=readFileSync(resolve(process.cwd(),'src/pages/plan.css'),'utf8')
+  expect(css).toMatch(/row-menu summary\{opacity:0\}/)
+  expect(css).toMatch(/budget-v3-item:hover .budget-v3-row-menu summary[^{]*focus-visible/)
+  const menu=screen.getAllByLabelText(/^More actions for /).find(button=>button.closest('.budget-v3-item'))!
+  const name=menu.getAttribute('aria-label')!.replace('More actions for ','')
+  fireEvent.click(menu)
+  fireEvent.click(within(menu.closest('details')!).getByRole('button',{name:'Remove'}))
+  expect(screen.getByRole('dialog',{name:`Remove ${name}?`})).toBeVisible()
 })

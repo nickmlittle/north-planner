@@ -839,7 +839,6 @@ main[tabindex="-1"]:focus{outline:none}
 .plan-group-head{display:flex;align-items:center;gap:var(--space-2)}
 .plan-group-head>button{flex:1 1 auto;min-width:0}
 .plan-group-head .budget-options-menu{flex:none}
-.plan-card .budget-v3-table td.plan-share-cell{text-align:left}
 .plan-card .budget-v3-table .plan-amount-cell{text-align:right;font-variant-numeric:tabular-nums}
 .plan-card .budget-v3-table .plan-actions-cell{text-align:right}
 .plan-group{cursor:pointer}
@@ -869,7 +868,6 @@ main[tabindex="-1"]:focus{outline:none}
 .budget-v3-row-menu summary svg{width:18px;height:18px}
 .plan-subgroup>th,.plan-subgroup>td{padding-top:var(--space-2);padding-bottom:var(--space-1);border-bottom:0;background:var(--surface-subtle);color:var(--link);font-size:var(--text-sm);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums}
 .budget-v3-table .plan-subgroup>th:first-child{padding-left:calc(var(--space-6) + var(--space-1))}
-.plan-subgroup .plan-share{color:var(--link);font-weight:var(--weight-bold)}
 .plan-subgroup-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .budget-v3-table .budget-v3-item.is-nested>th:first-child{padding-left:calc(var(--space-6) + var(--space-5))}
 @media(max-width:767px), (min-width:768px) and (max-width:980px) and (max-height:480px) and (orientation:landscape) and (hover:none) and (pointer:coarse){
