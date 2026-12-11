@@ -45,8 +45,8 @@ type Props = {
 }
 
 /**
- * Spending: the card's own workspace. One header (the card, the bill to settle or the open statement, Upload) and three
- * tabs (Review, Transactions, Statements). Review is the Amex review's on-page steps (audit 7, `ReviewFlow`).
+ * Spending › Amex: the card's record. One header (the card, Sort while there is work, Upload), then its transactions
+ * (`transactions`) or Paid bills and a bill's page (`statements`). Sort is its own page (`SortPage`).
  */
 export function Spending({ document, setDocument, view, onSelectView, onOpenCardSettings, onOpenRules = () => {}, onOpenMonth, transactionId = null, statementKey = null, onOpenStatement = () => {}, onSort, today = localDate() }: Props) {
   const compact = useMobilePresentation()
@@ -113,7 +113,6 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
   const toCheck = flow?.placed.length ?? 0
   return <div className="page-frame page-frame--workspace spending-page" onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault() }} onDrop={onDrop}>
     <PageFrameRegions panel={view !== 'statements' && (sortingTransaction || splittingTransaction) ? <p className="workspace-panel-rest-note">Select a transaction to review it here.</p> : undefined}>
-    <>
       {/* Spending › Amex (C5): Home's Amex row word for word, then the ledger. Paid bills is its own page. */}
       <PageHeader title={card.name} titleText="Spending" actions={<>
         {options}
@@ -127,7 +126,6 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
         <ExpectingBackList document={document} setDocument={setDocument} today={today}/>
         {allPanel}
       </> : <StatementsPanel document={document} setDocument={setDocument} today={today} statementKey={statementKey} onOpenStatement={onOpenStatement} onOpenRecord={() => onSelectView('transactions')} onSort={onSort} onBringIn={() => setSheet('upload')}/>}
-    </>
     {sortingTransaction && <SortSheet document={document} setDocument={setDocument} transaction={sortingTransaction} pickPurchase={picking} today={today} onOpenMonth={onOpenMonth} onClose={() => setSorting(null)} onSorted={(text, tipped) => { setSorting(null); sorted(text, tipped) }} onMarked={(text, id) => { setSorting(null); marked(text, id) }} onSplit={() => { setSorting(null); setSplitting(sortingTransaction.id) }}/>}
     {splittingTransaction && <SplitEditor document={document} setDocument={setDocument} transaction={splittingTransaction} onClose={() => setSplitting(null)}
       onSaved={text => { setSplitting(null); setMessage(text) }}/>}

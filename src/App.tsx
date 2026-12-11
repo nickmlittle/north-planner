@@ -121,7 +121,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   /** Moves, opened from Sort: its back link names Sort. Elsewhere it names where it was opened. */
   const openMoves = (from = 'Sort') => navigateTo({ view: 'flow', flow: 'moves' }, { historyState: { northBackTo: from } })
   // Moves returns to whatever opened it; a link opened cold has nothing behind it, so it lands on Spending.
-  const leaveFlow = () => window.history.length > 1 && window.history.state?.northBackTo ? window.history.back() : navigateTo({ view: 'spending' })
+  const leaveFlow = () => window.history.length > 1 && (window.history.state?.northBackTo || window.history.state?.northFromHome) ? window.history.back() : navigateTo({ view: 'spending' })
   const openStatement = (statement: string | null) => navigateTo({ view: 'spending', section: 'statements', statement, pot: null })
   const openSpendingTab = (tab: SpendingTab) => navigateTo({ view: 'spending', section: tab, statement: null, transaction: null })
   const loading = () => <PageSkeleton/>

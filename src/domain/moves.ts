@@ -1,7 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
 import { loopMoveRows } from './cardLoop'
 import { refreshSettled } from './cardStatements'
-import { cardTracker, destinationKey, localDate, type CardAccount, type CardTransaction, type SetAsideMove } from './cardTracker'
+import { cardTracker, destinationKey, localDate, type CardAccount, type CardTransaction, type MovedLine, type SetAsideMove } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
 import { movesByPot, recordMove, undoMove } from './setAside'
 
@@ -53,12 +53,13 @@ export function movesModel(document: BudgetDocument, today: string): MovesModel 
   const nameOf = (destination: BudgetDestination) => destination.kind === 'pot'
     ? pots.find(pot => pot.id === destination.potId)?.name ?? 'A pot'
     : document.budget.accounts.find(account => account.id === destination.accountId)?.name ?? 'An account'
-  const pending = movesByPot(document, loopMoveRows(document, card.id, today).filter(row => !row.front), potId)
+  const pending = movesByPot(document, loopMoveRows(document, card.id, today), potId)
   const rows: MoveRow[] = pending.map(move => ({ key: move.key, destination: move.destination, label: nameOf(move.destination), pence: Math.abs(move.pence), items: move.items, transfer: move.transfer }))
   const backTo = rows.filter((_, index) => pending[index]!.pence < 0)
   const into = rows.filter((_, index) => pending[index]!.pence > 0)
   // Rows ticked this round stay in view, marked, unless more has been sorted to that pot since.
   const byId = new Map(tracker.transactions.map(row => [row.id, row]))
+  const ticked = new Map<string, MoveRow>()
   for (const move of roundTicks(tracker.moves ?? [], card.id, today)) {
     if (rows.some(row => row.key === move.ticked)) continue
     const items = move.transactions.flatMap(row => {
@@ -69,8 +70,13 @@ export function movesModel(document: BudgetDocument, today: string): MovesModel 
     const pence = items.reduce((sum, item) => sum + item.pence, 0)
     const destination = move.transactions.flatMap(row => row.lines).find(line => destinationKey(line.destination) === move.ticked)?.destination
     if (!destination || !pence) continue
-    const row: MoveRow = { key: move.ticked!, destination, label: nameOf(destination), pence: Math.abs(pence), items, transfer: accountOf(destination) !== home, tickedAt: move.at, tickId: move.id, ...move.by ? { tickedBy: move.by } : {} }
-    ;(pence < 0 ? backTo : into).push(row)
+    // A pot ticked twice in a round (more sorted to it in between) is one row: the sum, with the latest tick.
+    const earlier = ticked.get(move.ticked!)
+    const signed = pence + (earlier ? (earlier.pence * (backTo.includes(earlier) ? -1 : 1)) : 0)
+    const row: MoveRow = { key: move.ticked!, destination, label: nameOf(destination), pence: Math.abs(signed), items: [...earlier?.items ?? [], ...items], transfer: accountOf(destination) !== home, tickedAt: move.at, tickId: move.id, ...move.by ? { tickedBy: move.by } : {} }
+    for (const list of [into, backTo]) { const at = earlier ? list.indexOf(earlier) : -1; if (at >= 0) list.splice(at, 1) }
+    ;(signed < 0 ? backTo : into).push(row)
+    ticked.set(row.key, row)
   }
   const accountIds = [...new Set(into.map(row => accountOf(row.destination) ?? ''))]
   const people = document.household.adults.map(person => person.id)
@@ -115,19 +121,29 @@ function unrecord(document: BudgetDocument, moveId: string): BudgetDocument {
 export function tickAllMoves(document: BudgetDocument, by: string, now: Date): { document: BudgetDocument; undo: (current: BudgetDocument) => BudgetDocument } {
   const card = potCard(document)
   if (!card) return { document, undo: current => current }
-  const ids = loopMoveRows(document, card.id, localDate(now)).filter(row => !row.front).map(row => row.transaction.id)
+  const ids = loopMoveRows(document, card.id, localDate(now)).map(row => row.transaction.id)
   const result = record(document, card.id, ids, by, now, new Set())
   return { document: result.document, undo: current => result.id ? unrecord(current, result.id) : current }
 }
 
-/** One row ticked as you go: that pot's or account's share moves now; the other rows stay to move. */
+/**
+ * One row ticked as you go: that pot's or account's share moves now; the other rows stay to move. Rows sorted only to the
+ * Amex pot itself need no step, so they're recorded with it: once every row is ticked, nothing is left to move.
+ */
 export function tickMove(document: BudgetDocument, key: string, by: string, now: Date): BudgetDocument {
   const card = potCard(document)
-  if (!card?.setAside) return document
-  const rows = loopMoveRows(document, card.id, localDate(now)).filter(row => !row.front)
+  const potId = card?.setAside?.potId
+  if (!card || !potId) return document
+  const rows = loopMoveRows(document, card.id, localDate(now))
+  const intoPot = (line: MovedLine) => line.destination.kind === 'pot' && line.destination.potId === potId
   const others = new Set(rows.flatMap(row => row.lines.map(line => destinationKey(line.destination))).filter(other => other !== key))
   const ids = rows.filter(row => row.lines.some(line => destinationKey(line.destination) === key)).map(row => row.transaction.id)
-  return record(document, card.id, ids, by, now, others, key).document
+  const potOnly = rows.filter(row => row.lines.every(intoPot) && !ids.includes(row.transaction.id))
+  const result = record(document, card.id, ids, by, now, others, key)
+  if (!result.id || !potOnly.length) return result.document
+  const tracker = cardTracker(result.document)
+  const moves = tracker.moves!.map(move => move.id === result.id ? { ...move, transactions: [...move.transactions, ...potOnly.map(row => ({ transactionId: row.transaction.id, lines: row.lines }))] } : move)
+  return { ...result.document, card: { ...tracker, moves } }
 }
 
 /** Untick a row ticked as you go: its move is taken back, so it's to move again. */
