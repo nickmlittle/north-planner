@@ -26,7 +26,7 @@ it('opens with Home’s Amex row word for word: the status line, then one row pe
   expect(within(lead).getByText(home.lines[0]!)).toHaveClass('amex-lead-status')
   const bills = within(lead).getAllByRole('listitem').map(row => row.textContent)
   expect(bills).toEqual(home.lines.slice(1))
-  expect(bills).toEqual(['October · £646.88 to pay · due Wed 18 Nov', expect.stringMatching(/^November · £[\d,.]+ in the pot/), expect.stringMatching(/^December · £[\d,.]+ in the pot/)])
+  expect(bills).toEqual([expect.stringMatching(/^November · £[\d,.]+ in the pot/), expect.stringMatching(/^December · £[\d,.]+ in the pot/)])
   // A bill row opens its page; Paid bills and the Amex pot are links.
   fireEvent.click(within(lead).getByRole('button', { name: /^November · / }))
   expect(onOpenStatement).toHaveBeenCalledWith('amex:2026-11-24')

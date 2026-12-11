@@ -56,7 +56,7 @@ describe('Pay with the Amex pot as the float (§1.3, F1)', () => {
   it('§3 example 4 end to end: covered with £90.00 floated, the check, Pay, and what it leaves', () => {
     const before = checked(household(), 157230)
     // The pot floats Ada's question and the return from December's money.
-    expect(payCover(before, NOV, '2026-12-18')).toEqual({ covered: true, toMovePence: 0, floatPence: 9000, bufferPence: 0, shortPence: 0 })
+    expect(payCover(before, NOV, '2026-12-18')).toEqual({ covered: true, toMovePence: 0, waitingPence: 9000, shortPence: 0 })
     expect(floatParts(before, NOV)).toEqual([
       { kind: 'waiting', key: 'waiting:ada', count: 1, pence: 3600, on: { kind: 'person', personId: 'ada' } },
       { kind: 'return', key: 'return', count: 1, pence: 5400 },
@@ -98,19 +98,17 @@ describe('Pay with the Amex pot as the float (§1.3, F1)', () => {
     expect(paidRecord(document, NOV)).toMatchObject({ pence: 125000, floatedPence: 9000 })
   })
 
-  it('the float can’t cover → the buffer → short', () => {
+  it('the float can’t cover → short; a checked buffer isn’t counted on', () => {
     // December has only £30.00 in the pot so far.
     const thin = checked(household(3000), 119000)
-    expect(payCover(thin, NOV, '2026-12-18')).toMatchObject({ covered: false, floatPence: 3000, bufferPence: 0, shortPence: 6000 })
-    // The buffer, checked, can cover the rest.
+    expect(payCover(thin, NOV, '2026-12-18')).toEqual({ covered: false, toMovePence: 0, waitingPence: 9000, shortPence: 6000 })
+    // A checked buffer doesn't cover it: Pay doesn't count on one.
     const buffered = checkBuffer(thin, { kind: 'account', accountId: 'joint' }, 50000, at('2026-12-18'))
-    expect(payCover(buffered, NOV, '2026-12-18')).toEqual({ covered: true, toMovePence: 0, floatPence: 3000, bufferPence: 6000, shortPence: 0 })
-    // Only £6.06 in the buffer: £53.94 short.
-    expect(payCover(checkBuffer(thin, { kind: 'account', accountId: 'joint' }, 606, at('2026-12-18')), NOV, '2026-12-18')).toMatchObject({ covered: false, bufferPence: 606, shortPence: 5394 })
+    expect(payCover(buffered, NOV, '2026-12-18')).toEqual({ covered: false, toMovePence: 0, waitingPence: 9000, shortPence: 6000 })
 
     // Moved £60.00 from the buffer into the Amex pot for the bill: it counts towards the bill, and the check still matches.
     const topped = recordGapMove(buffered, 'amex', -6000, at('2026-12-18', 10), floatTopUpId(NOV, 't1'))
-    expect(payCover(topped, NOV, '2026-12-18')).toEqual({ covered: true, toMovePence: 0, floatPence: 3000, bufferPence: 0, shortPence: 0 })
+    expect(payCover(topped, NOV, '2026-12-18')).toEqual({ covered: true, toMovePence: 0, waitingPence: 3000, shortPence: 0 })
     expect(setAsideCheck(topped, 'amex', '2026-12-18')).toMatchObject({ shouldHoldPence: 125000, holdsPence: 125000, state: 'matches' })
     // Paid: the pot is empty and matches; only £30.00 is outstanding (the buffer topped up the rest).
     const paid = pay(topped)

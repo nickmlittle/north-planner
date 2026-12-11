@@ -2,7 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { billSum, homeBill, type BillSum } from './billSum'
 import { cardLoop, type CardLoop } from './cardLoop'
 import { monthSpending, type DestinationSpending } from './cardSpending'
-import { statementSummary } from './cardStatements'
+import { paidOutside, statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
 import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, shiftMonth, type WaitingOn } from './cardTracker'
 import { moneyArrivesDates, monthPaydayPlans } from './monthStages'
@@ -471,7 +471,7 @@ function unpaidClosedBills(document: BudgetDocument, cardId: string, today: stri
   const keys = new Set([...tracker.transactions.filter(row => row.cardId === cardId).map(row => row.statementKey), ...Object.keys(tracker.statements).filter(key => tracker.statements[key]!.cardId === cardId)])
   return [...keys].sort().flatMap(key => {
     const summary = statementSummary(document, key, today)
-    if (!summary || summary.open || summary.settled || summary.transactions === 0) return []
+    if (!summary || summary.open || summary.settled || summary.transactions === 0 || paidOutside(document, key)) return []
     const bill = billSum(document, key, today)
     if (bill?.paid) return []
     const base = { statementKey: key, closeDate: summary.closeDate, dueDate: summary.dueDate, ready: summary.ready }

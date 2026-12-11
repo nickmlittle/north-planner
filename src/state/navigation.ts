@@ -5,10 +5,10 @@
 export type PlannerView = 'home' | 'spending' | 'plan' | 'settings' | 'flow'
 /** The nav's destinations, plus Sort, which Spending's To sort opens. */
 export type NavDestination = 'home' | 'spending' | 'plan' | 'settings' | 'sort'
-/** Work opened from a task or a line: Sort, Moves, Payday and Check pots. */
-export type Flow = 'sort' | 'moves' | 'payday' | 'check' | 'questions'
-/** Spending › Amex's tabs: the bills and the transactions. Spending's own page has none. */
-export type SpendingSection = 'amex' | 'transactions' | 'statements'
+/** Work opened from a task or a line: Sort, Moves, Payday, Check pots, Your questions and Pay. */
+export type Flow = 'sort' | 'moves' | 'payday' | 'check' | 'questions' | 'pay'
+/** Spending's one section: the transactions. Spending's own page has none. */
+export type SpendingSection = 'transactions'
 /** Settings' areas; `section` scrolls to one. */
 export type SettingsSection = 'household' | 'accounts' | 'cards' | 'rules' | 'account'
 export type PlanDestination = { kind: 'account' | 'direct' | 'pot'; id: string }
@@ -40,11 +40,11 @@ export function hasLiveTransfersOrigin(destination: PlanDestination | null): boo
  * filtered to one destination.
  */
 export type NavigationState = { view: PlannerView; month: string; monthGiven: boolean; section: SpendingSection | SettingsSection | null; pot: string | null; statement: string | null; transaction: string | null; flow: Flow | null; person: string | null; planDestination: PlanDestination | null }
-const spendingSections: readonly SpendingSection[] = ['amex', 'transactions', 'statements']
+const spendingSections: readonly SpendingSection[] = ['transactions']
 const settingsSections: readonly SettingsSection[] = ['household', 'accounts', 'cards', 'rules', 'account']
 /** Pay & income and Categories moved to Plan (D9); their old Settings links go there. */
 const MOVED_TO_PLAN = ['income', 'categories']
-const flows: readonly Flow[] = ['sort', 'moves', 'payday', 'check', 'questions']
+const flows: readonly Flow[] = ['sort', 'moves', 'payday', 'check', 'questions', 'pay']
 const views: readonly string[] = ['home', 'month', 'plan', 'spending', 'settings', 'flow']
 
 function parsePlanDestination(raw: string | null): PlanDestination | null {
@@ -93,7 +93,7 @@ function parseLocation(params: URLSearchParams): Location {
   if (spendingView !== null && (view === 'spending' || view === null)) {
     if (spendingView === 'month') return monthLink(params.get('spendingPot') || null)
     if (spendingView === 'rules') return { ...none, view: 'settings', section: 'rules' }
-    if (spendingView === 'statements') return { ...none, view: 'spending', section: 'statements', statement: params.get('spendingStatement') || null }
+    if (spendingView === 'statements') return { ...none, view: 'flow', flow: 'pay', statement: params.get('spendingStatement') || null }
     if (spendingView === 'all') return { ...none, view: 'spending', section: 'transactions' }
     return { ...none, view: 'flow', flow: 'sort' }
   }
@@ -107,14 +107,16 @@ function parseLocation(params: URLSearchParams): Location {
     if (section === 'sort') return { ...none, view: 'flow', flow: 'sort' }
     // Trends is gone: its links land on Spending.
     if (section === 'trends') return { ...none, view }
+    // The bill's page became Pay; the Amex page is Spending itself.
+    if (section === 'statements') return { ...none, view: 'flow', flow: 'pay', statement: params.get('statement') || null }
     const tab = spendingSections.includes(section as SpendingSection) ? section as SpendingSection : null
-    return { ...none, view, section: tab, pot: !tab ? params.get('pot') || null : null, statement: tab === 'statements' ? params.get('statement') || null : null, transaction: tab === 'transactions' ? params.get('transaction') || null : null }
+    return { ...none, view, section: tab, pot: !tab ? params.get('pot') || null : null, statement: null, transaction: tab === 'transactions' ? params.get('transaction') || null : null }
   }
   if (view === 'flow') {
     const flow = params.get('flow')
     // Close is gone: month end is automatic, and its links land on Spending.
     if (flow === 'close') return { ...none, view: 'spending' }
-    return flows.includes(flow as Flow) ? { ...none, view, flow: flow as Flow, person: params.get('person') || null } : { ...none, view: 'home' }
+    return flows.includes(flow as Flow) ? { ...none, view, flow: flow as Flow, person: params.get('person') || null, statement: flow === 'pay' ? params.get('statement') || null : null } : { ...none, view: 'home' }
   }
   if (view === 'settings' && MOVED_TO_PLAN.includes(section ?? '')) return { ...none, view: 'plan' }
   if (view === 'settings') return { ...none, view, section: settingsSections.includes(section as SettingsSection) ? section as SettingsSection : null }
@@ -128,9 +130,8 @@ export function parseNavigation(search: string): NavigationState {
   return { ...parseLocation(params), month: monthGiven ? params.get('month')! : currentMonth(), monthGiven }
 }
 
-/** Spending › Amex's tab: the bills (`amex`, today's Statements), Statements or Transactions. */
-/** Spending › Amex (`amex` or `transactions`) is the record and its ledger; `statements` is Paid bills and a bill's page. */
-export const spendingSection = (state: NavigationState): Exclude<SpendingSection, 'amex'> => state.section === 'statements' ? 'statements' : 'transactions'
+/** The tab the Spending component shows: Transactions, or (until Pay has its own page) the bill's page, which Pay opens. */
+export const spendingSection = (state: NavigationState): 'transactions' | 'statements' => state.flow === 'pay' ? 'statements' : 'transactions'
 
 /**
  * Go somewhere. Changing `view` (or `flow`) starts that screen fresh (no tab, pot, statement, filter or month carried
@@ -148,13 +149,13 @@ export function navigateTo(next: Partial<NavigationState>, { replace = false, hi
   if (keepMonth) url.searchParams.set('month', state.month)
   if (state.view === 'spending' && state.section && spendingSections.includes(state.section as SpendingSection)) {
     url.searchParams.set('section', state.section)
-    if (state.section === 'statements' && state.statement) url.searchParams.set('statement', state.statement)
     if (state.section === 'transactions' && state.transaction) url.searchParams.set('transaction', state.transaction)
   }
   if (state.view === 'spending' && !state.section && state.pot) url.searchParams.set('pot', state.pot)
   if (state.view === 'flow' && state.flow) {
     url.searchParams.set('flow', state.flow)
     if (state.person) url.searchParams.set('person', state.person)
+    if (state.flow === 'pay' && state.statement) url.searchParams.set('statement', state.statement)
   }
   if (state.view === 'settings' && state.section && settingsSections.includes(state.section as SettingsSection)) url.searchParams.set('section', state.section)
   if (state.view === 'plan' && state.planDestination) url.searchParams.set('planDestination', `${state.planDestination.kind}:${state.planDestination.id}`)

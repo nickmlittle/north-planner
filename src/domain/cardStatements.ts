@@ -1,10 +1,11 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, dueDate, isWaiting, monthOf, needsSort, parseStatementKey, statementWindow, type CardTracker, type CardTransaction, type StatementRecord } from './cardTracker'
+import { cardTracker, dueDate, isWaiting, localDate, monthOf, needsSort, parseStatementKey, statementWindow, type CardTracker, type CardTransaction, type StatementRecord } from './cardTracker'
 import { stepStatus, type StepTick } from './transferTicks'
 import { toMove, usesSetAside } from './setAside'
 import type { BudgetDestination } from './monthlyBudget'
 import { countedTotals, type Held } from './expectingBack'
 import { frontOf, removeFront } from './fronts'
+import { lastImport } from './cardSorting'
 
 /** Settle-up step keys (§6.8), shared by settling up and a carry-over pot's Free (§6.6). */
 export const settleOutKey = (potId: string) => `settle:out:${potId}`
@@ -274,4 +275,21 @@ export function tickPaidFromPayments<T extends Pick<BudgetDocument, 'budget' | '
 export function paymentMatchingPay(summary: StatementSummary, plan: SettlePlan | null): CardTransaction | undefined {
   if (!plan || stepStatus(summary.record?.ticks, plan.pay.key, plan.pay.amountPence).state === 'done') return undefined
   return summary.payments.find(row => -row.amountPence === plan.pay.amountPence)
+}
+
+/** A bill that closed before the Amex pot started (`setAside.fromCloseDate`) was paid outside North. It has no Pay, no task and no "to move". */
+export function paidOutside(document: Pick<BudgetDocument, 'card'>, statementKey: string): boolean {
+  const tracker = cardTracker(document)
+  const parsed = parseStatementKey(statementKey)
+  const card = parsed && tracker.cards.find(row => row.id === parsed.cardId)
+  return !!card?.setAside && !!parsed && parsed.closeDate < card.setAside.fromCloseDate
+}
+
+/** The last upload (or "up to date" tick) for the bill's card is from on or before the day the bill closed, so the whole bill isn't in North yet. */
+export function wholeBillMissing(document: Pick<BudgetDocument, 'card'>, statementKey: string): boolean {
+  const tracker = cardTracker(document)
+  const parsed = parseStatementKey(statementKey)
+  if (!parsed) return false
+  const at = [lastImport(tracker, parsed.cardId)?.at, tracker.upToDate?.[parsed.cardId]].filter((value): value is string => !!value).sort().at(-1)
+  return !at || localDate(new Date(at)) <= parsed.closeDate
 }

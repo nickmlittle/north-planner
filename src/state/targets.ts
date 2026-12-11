@@ -21,9 +21,8 @@ export function targetLocation(target: AppTarget): TargetLocation {
     case 'review': return { to: { view: 'flow', flow: 'sort', person: null }, state: { ...state, northStep: target.step, ...target.bringIn ? { northBringIn: true } : {} } }
     case 'move': return { to: { view: 'flow', flow: 'moves', person: null }, state }
     case 'questions': return { to: { view: 'flow', flow: 'questions', person: target.person }, state: { ...state, northStep: 'questions' } }
-    case 'bill': return { to: { view: 'spending', section: 'statements', statement: target.key }, state: { ...state, ...target.step ? { northStep: target.step } : {} } }
+    case 'bill': return { to: { view: 'flow', flow: 'pay', statement: target.key || null }, state: { ...state, ...target.step ? { northStep: target.step } : {} } }
     case 'spending':
-      if (target.section === 'amex') return { to: { view: 'spending', section: 'amex' }, state }
       return { to: { view: 'spending', section: null, pot: target.pot ?? null, ...target.month ? { month: target.month } : {} }, state }
     case 'plan': return { to: { view: 'plan', month: target.month, planDestination: null }, state: { ...state, ...target.income ? { northEditIncome: true } : {}, ...target.editItemId ? { northEditItem: target.editItemId } : {}, ...target.reviewPersonId ? { northReviewPerson: target.reviewPersonId } : {} } }
     case 'settings': return { to: { view: 'settings', section: target.section as SettingsSection }, state }

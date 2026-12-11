@@ -90,12 +90,12 @@ export function PayBill({ document, setDocument, summary, today, payment, onMove
 
   const parts = floatParts(document, key)
   const topUp = floatTopUp(tracker, key)
-  const need = cover.bufferPence + cover.shortPence
+  const floated = cover.waitingPence - cover.shortPence
+  const need = cover.shortPence
   const answer = cover.toMovePence > 0 ? `${pounds(cover.toMovePence)} to move first`
     : cover.shortPence > 0 ? `${pounds(cover.shortPence)} short · move it into ${phrase} first`
-    : cover.bufferPence > 0 ? `${pounds(cover.bufferPence)} from ${buffer} · move it into ${phrase} first`
-    : cover.floatPence > 0 ? `Covered · ${pounds(cover.floatPence)} floated by ${phrase}` : topUp > 0 ? `Covered · ${pounds(topUp)} moved in from ${buffer}` : `Covered · all in ${phrase}`
-  const tone = cover.toMovePence > 0 || cover.shortPence > 0 ? 'is-short' : cover.bufferPence > 0 ? 'is-warning' : 'is-covered'
+    : floated > 0 ? `Covered · ${pounds(floated)} floated by ${phrase}` : topUp > 0 ? `Covered · ${pounds(topUp)} moved in from ${buffer}` : `Covered · all in ${phrase}`
+  const tone = cover.toMovePence > 0 || cover.shortPence > 0 ? 'is-short' : 'is-covered'
   const toppedUp = () => {
     const id = floatTopUpId(key, crypto.randomUUID())
     setDocument(current => recordGapMove(current, card.id, -need, now(), id))
@@ -138,8 +138,7 @@ export function PayBill({ document, setDocument, summary, today, payment, onMove
     <dl className="pay-sum" aria-label={`The ${month} bill`}>
       <div><dt>In {phrase}</dt><dd>{pounds(bill.inPotPence + topUp)}</dd></div>
       {cover.toMovePence > 0 && <div><dt>To move</dt><dd>{pounds(cover.toMovePence)}</dd></div>}
-      {cover.floatPence > 0 && <div className="pay-float"><dt>{capitalise(phrase)} floats</dt><dd>{pounds(cover.floatPence)}</dd></div>}
-      {cover.bufferPence > 0 && <div><dt>From {buffer}</dt><dd>{pounds(cover.bufferPence)}</dd></div>}
+      {floated > 0 && <div className="pay-float"><dt>{capitalise(phrase)} floats</dt><dd>{pounds(floated)}</dd></div>}
       {cover.shortPence > 0 && <div className="is-short"><dt>Short</dt><dd>{pounds(cover.shortPence)}</dd></div>}
       {parts.length > 0 && <div className="pay-parts"><dt className="visually-hidden">Floated</dt><dd><ul aria-label="What it floats">{parts.map(part => <li key={part.key}><span>{partName(document, part)}</span><span>{pounds(part.pence)}</span></li>)}</ul></dd></div>}
       <div className="is-total"><dt>The {month} bill</dt><dd>{pounds(bill.billPence)}</dd></div>

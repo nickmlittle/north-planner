@@ -5,16 +5,6 @@ exports[`pins the baseline household figures on 9 December 2026 1`] = `
   "amex": {
     "bills": [
       {
-        "beforePot": true,
-        "billPence": 64688,
-        "due": "2026-11-18",
-        "inPot": 0,
-        "key": "amex:2026-10-24",
-        "month": "2026-10",
-        "open": false,
-        "toMove": 0,
-      },
-      {
         "billPence": 64923,
         "due": "2026-12-19",
         "inPot": 31285,
@@ -32,7 +22,7 @@ exports[`pins the baseline household figures on 9 December 2026 1`] = `
         "toMove": 0,
       },
     ],
-    "status": "Pay the October bill",
+    "status": "Sort 4 new transactions",
   },
   "payday": [
     {

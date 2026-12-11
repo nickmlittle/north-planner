@@ -76,18 +76,18 @@ it('leads with the month and the date, then the household’s status and its tas
   expect(screen.queryByRole('region', { name: 'How November is going' })).toBeNull()
   expect(screen.queryByRole('heading', { name: /^(Also )?to do/i })).toBeNull()
   const region = status()
-  expect(within(region).getByRole('heading', { level: 2 })).toHaveTextContent('3 things to do')
+  expect(within(region).getByRole('heading', { level: 2 })).toHaveTextContent('2 things to do')
   // Each task has its owner chip; the first stacks with Home's only primary button (phones).
   const rows = within(tasks()).getAllByRole('listitem')
   // Either of you: no chip.
-  expect(rows.map(row => row.querySelector('.owner-chip'))).toEqual([null, null, null])
+  expect(rows.map(row => row.querySelector('.owner-chip'))).toEqual([null, null])
   // November's pay landed over a week ago with nothing ticked: those steps are behind us and nothing asks
   // about them, and a month that has ended closes by itself (C10).
-  expect(rows.map(row => row.querySelector('strong')!.textContent)).toEqual(['Pay the October bill', 'Breakdown cover’s price', 'Sort 4 new transactions'])
+  expect(rows.map(row => row.querySelector('strong')!.textContent)).toEqual(['Breakdown cover’s price', 'Sort 4 new transactions'])
   expect(document.querySelectorAll('.home-page .primary-button')).toHaveLength(1)
   // Each task lands on the step it names (sections plan §2.6).
-  fireEvent.click(within(rows[0]!).getByRole('button', { name: /Pay the October bill/ }))
-  expect(onOpen).toHaveBeenLastCalledWith({ view: 'bill', key: 'amex:2026-10-24', step: 'pay' })
+  fireEvent.click(within(rows[1]!).getByRole('button', { name: /Sort 4 new transactions/ }))
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'sort' })
   // No Coming up sheet in the header.
   expect(screen.queryByRole('button', { name: 'Coming up' })).toBeNull()
   // Then the pots.
@@ -100,19 +100,18 @@ it('the first task has the only main button', () => {
   const onOpen = renderHome(seed())
   // Desktop shows every task: the first with its action as the page's only primary button, the rest as rows.
   const items = within(tasks()).getAllByRole('listitem')
-  expect(items).toHaveLength(3)
+  expect(items).toHaveLength(2)
   expect(document.querySelectorAll('.home-page .primary-button')).toHaveLength(1)
-  expect(items[0]!.querySelector('.primary-button')).toHaveTextContent('Open')
-  expect(items.slice(1).map(item => item.classList.contains('is-row'))).toEqual([true, true])
-  expect(document.querySelectorAll('.home-page .secondary-button')).toHaveLength(1)
+  expect(items[0]!.querySelector('.primary-button')).toHaveTextContent('Same price')
+  expect(items.slice(1).map(item => item.classList.contains('is-row'))).toEqual([true])
   // The card loop's row opens To sort (an unmatched refund waits there).
-  fireEvent.click(within(items[2]!).getByRole('button', { name: /Sort 4 new transactions/ }))
+  fireEvent.click(within(items[1]!).getByRole('button', { name: /Sort 4 new transactions/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'sort' })
 })
 
 it('phone shows three tasks, then Show N more', () => {
   window.localStorage.setItem('north.transferPerson', 'both')
-  renderHome(seed(), '2026-11-13')
+  renderHome(seed(), '2026-12-12')
   const shown = () => within(tasks()).getAllByRole('listitem')
   expect(shown()).toHaveLength(3)
   const more = screen.getByRole('button', { name: /^Show 1 more/ })
@@ -124,7 +123,7 @@ it('phone shows three tasks, then Show N more', () => {
   cleanup()
   // Desktop: every task, no Show more.
   desktop()
-  renderHome(seed(), '2026-11-13')
+  renderHome(seed(), '2026-12-12')
   expect(shown()).toHaveLength(4)
   expect(screen.queryByRole('button', { name: /^Show \d+ more/ })).toBeNull()
 })
@@ -240,7 +239,8 @@ it('opens the Renewal sheet, previews a new price from the renewal’s month and
 it('asks for a price it can read, and links to the item editor', () => {
   const onOpen = vi.fn()
   render(<Live initial={seed()} today="2026-12-10" onOpen={onOpen}/>)
-  openRenewal('Breakdown cover’s price')
+  // The renewal leads Home now that the October bill is paid outside North, so its New price is the main button.
+  fireEvent.click(within(allTasks()).getByRole('button', { name: 'New price' }))
   const sheet = screen.getByRole('dialog', { name: 'Breakdown cover renewed' })
   expect(sheet).toHaveTextContent('This year’s £1,395.60 comes from Bills when you sort it from the Amex bill.')
   fireEvent.change(within(sheet).getByLabelText(/New price/), { target: { value: 'lots' } })
@@ -322,7 +322,7 @@ it('greys Spending out once Upload is a task, and says when it last looked right
   const groceries = within(spending).getAllByRole('listitem')[0]!
   expect(groceries).toHaveClass('is-stale')
   expect(groceries).toHaveTextContent('Looked ahead of pace on Sun 8 Nov')
-  expect(status()).toHaveTextContent('1 due tomorrow')
+  expect(status()).toHaveTextContent('3 things to do')
 })
 
 it('shows a pot over in red with how much, no guidance line, and never as a task', () => {

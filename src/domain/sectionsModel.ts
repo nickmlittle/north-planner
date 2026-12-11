@@ -1,9 +1,8 @@
 import type { BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
-import { bufferBalance } from './buffer'
 import { monthSpending } from './cardSpending'
-import { SETTLE_PAY_KEY, statementKeys, statementSummary } from './cardStatements'
+import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
 import { addDays, cardTracker, daysBetween, localDate, monthOf, shiftMonth } from './cardTracker'
 import { monthPaydayPlans } from './monthStages'
 import { floatOutstanding, floatTopUp } from './payFloat'
@@ -14,7 +13,6 @@ import { planChanges } from './planChanges'
 import { potBalance } from './potBalances'
 import { potSum, weeklyPace } from './potSum'
 import { potGroup } from './potKinds'
-import { usesSetAside } from './setAside'
 import { nextPayLands } from './recurringBills'
 import { paydaySteps, stepStatus, waitingOn, type StepTick } from './transferTicks'
 import type { HomeTarget, HouseholdTask } from './householdState'
@@ -124,15 +122,14 @@ export function potLines(document: BudgetDocument, month: string, today: string)
 // ——— §2.2 The Amex ———
 
 /** One bill in play (C5): "November · £1,250.00 in the pot", "December · £349.90 in the pot · £62.40 to move". */
-/** `beforePot`: a bill from before the Amex pot, paid once from the pay-from account, so it has no pot share. */
-export type AmexBillRow = { key: string; month: string; open: boolean; billPence: number; inPot: number; toMove: number; due?: string; paid?: string; beforePot?: boolean }
+export type AmexBillRow = { key: string; month: string; open: boolean; billPence: number; inPot: number; toMove: number; due?: string; paid?: string }
 
 /**
- * Covered, with the Amex pot as the float (F1): the bill less what's in the pot for it and what's still to move is its
- * Waiting, Expecting back and To sort. The pot floats that from the next bill's money; what it can't, the checked buffer
- * can; what neither can is short.
+ * Covered, with the Amex pot as the float (F1): the bill less what's in the pot for it and what's still to move is
+ * waiting on answers (its Waiting, Expecting back and To sort). The pot floats that from the next bill's money; what it
+ * can't is short. No buffer is counted on.
  */
-export type PayCover = { covered: boolean; toMovePence: number; floatPence: number; bufferPence: number; shortPence: number }
+export type PayCover = { covered: boolean; toMovePence: number; waitingPence: number; shortPence: number }
 
 export type AmexState = {
   cardName: string
@@ -155,19 +152,17 @@ export function payCover(document: BudgetDocument, statementKey: string, today: 
   if (!card) return null
   // The pot's other money: what's in it for the other bills, less what paid bills still owe it (their float).
   const others = sum(potBills(document, card.id, today).filter(row => row.statementKey !== statementKey), row => row.inPotPence) - floatOutstanding(document, card.id)
-  return coverWith({ ...bill, inPotPence: bill.inPotPence + floatTopUp(cardTracker(document), statementKey) }, others, bufferBalance(document, today)?.balancePence)
+  return coverWith({ ...bill, inPotPence: bill.inPotPence + floatTopUp(cardTracker(document), statementKey) }, others)
 }
 
 /**
- * The float's arithmetic (F1): what the bill needs beyond what's in the pot for it and still to move is floated from the
- * pot's other money first, then the checked buffer; the rest is short. The three always add up to that gap.
+ * The float's arithmetic (F1): what the bill needs beyond what's in the pot for it and still to move is waiting on
+ * answers. The pot's other money floats it; the rest is short. Waiting less what's floated is the short.
  */
-export function coverWith(bill: Pick<BillSum, 'billPence' | 'inPotPence' | 'toMovePence'>, othersInPotPence: number, bufferPence: number | undefined): PayCover {
-  const gap = Math.max(0, bill.billPence - bill.inPotPence - bill.toMovePence)
-  const floatPence = Math.min(gap, Math.max(0, othersInPotPence))
-  const fromBuffer = Math.min(gap - floatPence, Math.max(0, bufferPence ?? 0))
-  const shortPence = gap - floatPence - fromBuffer
-  return { covered: bill.toMovePence === 0 && shortPence === 0, toMovePence: bill.toMovePence, floatPence, bufferPence: fromBuffer, shortPence }
+export function coverWith(bill: Pick<BillSum, 'billPence' | 'inPotPence' | 'toMovePence'>, othersInPotPence: number): PayCover {
+  const waitingPence = Math.max(0, bill.billPence - bill.inPotPence - bill.toMovePence)
+  const shortPence = waitingPence - Math.min(waitingPence, Math.max(0, othersInPotPence))
+  return { covered: bill.toMovePence === 0 && shortPence === 0, toMovePence: bill.toMovePence, waitingPence, shortPence }
 }
 
 export function amexState(document: BudgetDocument, today: string, tasks: readonly HouseholdTask[]): AmexState | undefined {
@@ -178,12 +173,6 @@ export function amexState(document: BudgetDocument, today: string, tasks: readon
     const due = !bill.open ? statementSummary(document, bill.statementKey, today)?.dueDate : undefined
     return { key: bill.statementKey, month: billMonth(bill), open: bill.open, billPence: bill.billPence, inPot: bill.inPotPence, toMove: bill.toMovePence, ...due ? { due } : {} }
   })
-  // A closed bill from before the Amex pot, still to pay, is in play too (it settles once).
-  const older = statementKeys(tracker).filter(key => key.startsWith(`${card.id}:`) && !usesSetAside(card, key)).sort().flatMap(key => {
-    const summary = statementSummary(document, key, today)
-    return summary && !summary.open && !summary.settled && summary.transactions > 0 ? [{ key, month: billMonth(summary), open: false, billPence: summary.totalPence, inPot: 0, toMove: 0, due: summary.dueDate, beforePot: true }] : []
-  })
-  bills.unshift(...older)
   // A bill paid in the last 7 days stays as its record line.
   for (const [key, record] of Object.entries(tracker.statements)) {
     const at = record.ticks?.[SETTLE_PAY_KEY]?.at
@@ -209,7 +198,6 @@ export const amexStatusLine = (state: Pick<AmexState, 'status'>) => state.status
 export function billRowText(row: AmexBillRow): string {
   const month = formatMonth(row.month).split(' ')[0]!
   if (row.paid) return `${month} · paid ${dayDate(row.paid)}`
-  if (row.beforePot) return `${month} · ${formatGBP(row.billPence / 100)} to pay · due ${dayDate(row.due!)}`
   return [month, `${formatGBP(row.inPot / 100)} in the pot`, ...row.toMove > 0 ? [`${formatGBP(row.toMove / 100)} to move`] : []].join(' · ')
 }
 

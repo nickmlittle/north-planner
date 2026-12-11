@@ -139,8 +139,8 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
     else leaveFlow()
     if (done) showToast(done.text, done.undo ? { label: 'Undo', onClick: () => setDocument(done.undo!) } : undefined)
   }
-  const openStatement = (statement: string | null) => navigateTo({ view: 'spending', section: 'statements', statement, pot: null })
-  const openSpendingTab = (tab: SpendingTab) => navigateTo({ view: 'spending', section: tab, statement: null, transaction: null })
+  const openStatement = (statement: string | null) => navigateTo({ view: 'flow', flow: 'pay', statement, pot: null })
+  const openSpendingTab = (tab: SpendingTab) => tab === 'statements' ? openStatement(null) : navigateTo({ view: 'spending', section: tab, statement: null, transaction: null })
   const loading = () => <PageSkeleton/>
   // A save that failed (or a conflict to resolve) is news on every screen, not only in the sidebar. Local-only never shows it.
   const saveLabel = saveStatusLabel(status, error)

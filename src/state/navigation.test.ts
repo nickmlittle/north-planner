@@ -15,8 +15,11 @@ it('parses each destination and its details', () => {
   expect(parseNavigation('?view=plan&planDestination=pot%3Abills')).toMatchObject({ view: 'plan', planDestination: { kind: 'pot', id: 'bills' } })
   expect(parseNavigation('?view=spending')).toMatchObject({ view: 'spending', section: null })
   expect(parseNavigation('?view=spending&section=nope')).toMatchObject({ view: 'spending', section: null })
-  expect(parseNavigation('?view=spending&section=amex')).toMatchObject({ view: 'spending', section: 'amex' })
-  expect(parseNavigation('?view=spending&section=statements&statement=amex%3A2026-11-24')).toMatchObject({ section: 'statements', statement: 'amex:2026-11-24' })
+  expect(parseNavigation('?view=flow&flow=pay&statement=amex%3A2026-11-24')).toMatchObject({ view: 'flow', flow: 'pay', statement: 'amex:2026-11-24' })
+  expect(parseNavigation('?view=flow&flow=pay')).toMatchObject({ view: 'flow', flow: 'pay', statement: null })
+  // Old links: the bill's page opens Pay, the Amex page opens Spending.
+  expect(parseNavigation('?view=spending&section=amex')).toMatchObject({ view: 'spending', section: null })
+  expect(parseNavigation('?view=spending&section=statements&statement=amex%3A2026-11-24')).toMatchObject({ view: 'flow', flow: 'pay', section: null, statement: 'amex:2026-11-24' })
   expect(parseNavigation('?view=spending&section=transactions&statement=amex%3A2026-11-24').statement).toBeNull()
   expect(parseNavigation('?view=spending&section=transactions&pot=groceries').pot).toBeNull()
   expect(parseNavigation('?view=settings')).toMatchObject({ view: 'settings', section: null })
@@ -50,8 +53,8 @@ it.each([
   ['?view=spending&spendingView=month&month=2026-10&spendingClose=1', { view: 'spending', section: null, month: '2026-10', flow: null }],
   ['?view=spending&spendingView=sort', { view: 'flow', flow: 'sort' }],
   ['?view=spending&spendingView=all', { view: 'spending', section: 'transactions' }],
-  ['?view=spending&spendingView=statements', { view: 'spending', section: 'statements', statement: null }],
-  ['?view=spending&spendingView=statements&spendingStatement=amex%3A2026-11-24', { view: 'spending', section: 'statements', statement: 'amex:2026-11-24' }],
+  ['?view=spending&spendingView=statements', { view: 'flow', flow: 'pay', statement: null }],
+  ['?view=spending&spendingView=statements&spendingStatement=amex%3A2026-11-24', { view: 'flow', flow: 'pay', statement: 'amex:2026-11-24' }],
   ['?spendingView=rules', { view: 'settings', section: 'rules' }],
   ['?view=spending&spendingView=nope', { view: 'flow', flow: 'sort' }],
   ['?view=household', { view: 'settings', section: 'household' }],
@@ -81,7 +84,7 @@ it('rewrites an old link in place, keeping its history state and unrelated param
   expect(window.location.search).toBe('?view=spending&month=2026-12&pot=groceries')
   window.history.replaceState(null, '', '/?view=spending&spendingView=statements&spendingStatement=amex%3A2026-11-24')
   rewriteLegacyLink()
-  expect(window.location.search).toBe('?view=spending&section=statements&statement=amex%3A2026-11-24')
+  expect(window.location.search).toBe('?view=flow&flow=pay&statement=amex%3A2026-11-24')
   window.history.replaceState(null, '', '/?view=household')
   rewriteLegacyLink()
   expect(window.location.search).toBe('?view=settings&section=household')
@@ -107,8 +110,9 @@ it('starts a new screen fresh, at Home’s month, and keeps details on the same 
   expect(window.location.search).toContain('pot=groceries')
   navigateTo({ month: '2026-12' })
   expect(window.location.search).toBe('?view=spending&month=2026-12&pot=groceries')
-  navigateTo({ section: 'statements', statement: 'amex:2026-11-24' })
-  expect(parseNavigation(window.location.search)).toMatchObject({ section: 'statements', statement: 'amex:2026-11-24', pot: null })
+  navigateTo({ view: 'flow', flow: 'pay', statement: 'amex:2026-11-24' })
+  expect(parseNavigation(window.location.search)).toMatchObject({ flow: 'pay', statement: 'amex:2026-11-24', pot: null })
+  navigateTo({ view: 'spending', section: 'transactions' })
   expect(window.location.search).not.toContain('pot=')
   navigateTo({ section: 'transactions' })
   expect(window.location.search).not.toContain('statement=')
@@ -124,7 +128,7 @@ it('brings a transaction into view on Transactions only, and carries a pot filte
   expect(window.location.search).toBe('?view=spending&month=2026-11&section=transactions&transaction=tx-1')
   expect(parseNavigation(window.location.search)).toMatchObject({ view: 'spending', section: 'transactions', transaction: 'tx-1', pot: null })
   expect(transactionFilterFromState()).toEqual(['pot:groceries'])
-  navigateTo({ section: 'statements', transaction: null })
+  navigateTo({ section: 'transactions', transaction: null })
   expect(window.location.search).not.toContain('transaction=')
   window.history.replaceState({ northTransactionFilter: 'pot:groceries' }, '')
   expect(transactionFilterFromState()).toEqual([])

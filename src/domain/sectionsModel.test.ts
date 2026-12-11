@@ -72,15 +72,15 @@ describe('§2.2 the Amex', () => {
     const doc = base()
     const amex = amexState(doc, '2026-12-10', [])!
     expect(amex.status).toBe('nothing to do')
-    // October is from before the Amex pot and still to pay: it settles once, so it has no pot share.
-    expect(amex.bills.map(row => [row.month, row.open, !!row.beforePot])).toEqual([['2026-10', false, true], ['2026-11', false, false], ['2026-12', true, false]])
-    for (const row of amex.bills.filter(bill => !bill.beforePot)) {
+    // October closed before the Amex pot: it was paid outside North, so it isn't in play.
+    expect(amex.bills.map(row => [row.month, row.open])).toEqual([['2026-11', false], ['2026-12', true]])
+    for (const row of amex.bills) {
       const bill = billSum(doc, row.key, '2026-12-10')!
       expect(row).toMatchObject({ billPence: bill.billPence, inPot: bill.inPotPence, toMove: bill.toMovePence })
       // Every bill row sums (property): its parts add up to the bill.
       expect(bill.inPotPence + bill.toMovePence + bill.toSortPence + bill.waitingPence + bill.expectingBackPence).toBe(bill.billPence)
     }
-    expect(amex.bills[1]!.due).toBe('2026-12-19')
+    expect(amex.bills[0]!.due).toBe('2026-12-19')
   })
 
   it('takes its status from the most urgent Amex task', () => {
@@ -98,35 +98,35 @@ describe('§2.2 the Amex', () => {
   it('makes To move a task only for a closed bill, in the status 7 days before it’s due (C4)', () => {
     const doc = base()
     // The open bill's To move is a figure, never a task.
-    expect(amexState(doc, '2026-11-11', [])!.bills.find(row => !row.beforePot)!.toMove).toBeGreaterThan(0)
+    expect(amexState(doc, '2026-11-11', [])!.bills.find(row => row.open)!.toMove).toBeGreaterThan(0)
     expect(amexState(doc, '2026-11-11', [])!.move).toBeUndefined()
     expect(amexState(doc, '2026-12-10', [])!.move).toMatchObject({ statementKey: 'amex:2026-11-24', due: '2026-12-19', inStatus: false })
     expect(amexState(doc, '2026-12-12', [])!.move).toMatchObject({ inStatus: true })
   })
 
-  it('covers a bill with the float, then the buffer, then says what’s short (F1)', () => {
+  it('Pay’s cover doesn’t count on a buffer', () => {
     const bill = { billPence: 125000, inPotPence: 116000, toMovePence: 0 }
-    // §3 example 4: £90.00 the Amex pot floats from December's money.
-    expect(coverWith(bill, 41230, undefined)).toEqual({ covered: true, toMovePence: 0, floatPence: 9000, bufferPence: 0, shortPence: 0 })
-    // The pot can float £30.00; the checked buffer covers the rest.
-    expect(coverWith(bill, 3000, 50000)).toEqual({ covered: true, toMovePence: 0, floatPence: 3000, bufferPence: 6000, shortPence: 0 })
-    // Neither can: short.
-    expect(coverWith(bill, 0, 606)).toMatchObject({ covered: false, floatPence: 0, bufferPence: 606, shortPence: 8394 })
-    // Still to move isn't covered, whatever the float.
-    expect(coverWith({ ...bill, toMovePence: 2250 }, 99999, 99999)).toMatchObject({ covered: false, toMovePence: 2250, floatPence: 6750 })
+    // £90.00 isn't in the pot yet: it's waiting on answers, and the pot's other money floats it.
+    expect(coverWith(bill, 41230)).toEqual({ covered: true, toMovePence: 0, waitingPence: 9000, shortPence: 0 })
+    // Still to move isn't covered, whatever else is in the pot.
+    expect(coverWith({ ...bill, toMovePence: 2250 }, 99999)).toEqual({ covered: false, toMovePence: 2250, waitingPence: 6750, shortPence: 0 })
+  })
+
+  it('a short Amex pot reports how much is short', () => {
+    const bill = { billPence: 125000, inPotPence: 116000, toMovePence: 0 }
+    expect(coverWith(bill, 3000)).toEqual({ covered: false, toMovePence: 0, waitingPence: 9000, shortPence: 6000 })
+    expect(coverWith(bill, 0)).toEqual({ covered: false, toMovePence: 0, waitingPence: 9000, shortPence: 9000 })
   })
 
   it('words each bill in play as one row (C5), the same on Home and Spending › Amex', () => {
     expect(billRowText({ key: 'amex:2026-11-24', month: '2026-11', open: false, billPence: 125000, inPot: 125000, toMove: 0, due: '2026-12-19' })).toBe('November · £1,250.00 in the pot')
     expect(billRowText({ key: 'amex:2026-12-24', month: '2026-12', open: true, billPence: 41230, inPot: 34990, toMove: 6240 })).toBe('December · £349.90 in the pot · £62.40 to move')
     expect(billRowText({ key: 'amex:2026-11-24', month: '2026-11', open: false, billPence: 125000, inPot: 125000, toMove: 0, paid: '2026-12-18' })).toBe('November · paid Fri 18 Dec')
-    // A bill from before the Amex pot settles once: its total, to pay.
-    expect(billRowText({ key: 'amex:2026-10-24', month: '2026-10', open: false, billPence: 4000, inPot: 0, toMove: 0, due: '2026-11-18', beforePot: true })).toBe('October · £40.00 to pay · due Wed 18 Nov')
     expect(amexStatusLine({ status: 'nothing to do' })).toBe('Nothing to do')
     expect(amexStatusLine({ status: 'Pay the November bill' })).toBe('Pay the November bill')
     // Per state: the bills in play, oldest first, a bill paid this week first of all.
     const doc = base()
-    expect(amexState(doc, '2026-12-10', [])!.bills.map(billRowText)).toEqual(['October · £646.88 to pay · due Wed 18 Nov', expect.stringMatching(/^November · £[\d,.]+ in the pot/), expect.stringMatching(/^December · £[\d,.]+ in the pot/)])
+    expect(amexState(doc, '2026-12-10', [])!.bills.map(billRowText)).toEqual([expect.stringMatching(/^November · £[\d,.]+ in the pot/), expect.stringMatching(/^December · £[\d,.]+ in the pot/)])
     doc.card!.statements['amex:2026-11-24'] = { ...doc.card!.statements['amex:2026-11-24']!, cardId: 'amex', ticks: { [SETTLE_PAY_KEY]: { amountPence: billSum(doc, 'amex:2026-11-24', '2026-12-18')!.billPence, at: '2026-12-18T09:00:00.000Z' } } }
     expect(amexState(doc, '2026-12-20', [])!.bills.map(billRowText)[0]).toBe('November · paid Fri 18 Dec')
   })

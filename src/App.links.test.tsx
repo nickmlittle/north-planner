@@ -364,3 +364,16 @@ it('Check pots opened from Home has one back link, naming Home, and Done goes ba
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   await waitFor(() => expect(window.location.search).toBe('?view=home'))
 })
+
+it('the bill’s old page link opens Pay for that bill, and the Amex page link opens Spending', async () => {
+  seedBaseline()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
+  window.history.replaceState(null, '', '/?view=spending&section=statements&statement=amex%3A2026-11-24')
+  render(<App />)
+  await screen.findByRole('heading', { name: 'November bill' }, { timeout: 5000 })
+  cleanup()
+  window.history.replaceState(null, '', '/?view=spending&section=amex')
+  render(<App />)
+  await screen.findByRole('heading', { level: 1, name: /^Spending/ }, { timeout: 5000 })
+})

@@ -384,6 +384,15 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(task(result, 'discuss')).toMatchObject({ owner: { kind: 'either' }, title: 'Talk through 1 Amex row', meta: '£20.00 · waiting since today', action: 'Go through them' })
   })
 
+  it('a bill from before the Amex pot is paid outside North: no Pay task, and Pay opens the November bill', () => {
+    const doc = base()
+    const early = state(doc, '2026-11-12')
+    expect(early.tasks.concat(early.upcoming).map(task => task.key)).not.toContain('pay:amex:2026-10-24')
+    expect(early.amex!.bills.map(row => row.key)).not.toContain('amex:2026-10-24')
+    const pay = state(quiet(), '2026-12-12').tasks.find(task => task.kind === 'pay-bill')!
+    expect(sectionTarget(pay, '2026-12')).toEqual({ view: 'bill', key: 'amex:2026-11-24', step: 'pay' })
+  })
+
   it('pay-bill: once ready to pay, in the status within 7 days of its due date; Next before that', () => {
     expect(state(quiet(), '2026-12-11').upcoming[0]).toMatchObject({ kind: 'pay-bill', due: '2026-12-19' })
     expect(state(quiet(), '2026-12-12').tasks[0]).toMatchObject({ kind: 'pay-bill', due: '2026-12-19' })
