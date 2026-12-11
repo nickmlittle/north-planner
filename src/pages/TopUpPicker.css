@@ -1,0 +1,16 @@
+/* The top-up picker: step rows, what's still to find, then the question. */
+.top-up{display:grid;gap:var(--space-3)}
+.top-up-steps{margin:0;padding:0}
+.top-up-left{margin:0;color:var(--warning);font-weight:var(--weight-bold)}
+.top-up-question{display:grid;gap:var(--space-2);margin:0;padding:0;border:0;min-width:0}
+.top-up-question legend{padding:0;margin-bottom:var(--space-2);font-weight:var(--weight-bold)}
+.top-up-sources{display:grid;gap:var(--space-1)}
+.top-up-source{display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-h);font-variant-numeric:tabular-nums}
+.top-up-amount{display:grid;gap:var(--space-1);max-width:200px;font-size:var(--text-sm)}
+.top-up-amount input{box-sizing:border-box;min-height:var(--control-h);padding:0 var(--space-2);border:1px solid var(--border-field);border-radius:var(--radius-sm);background:var(--card);font:var(--weight-medium) var(--text-md) var(--font-family);text-align:right;font-variant-numeric:tabular-nums}
+.top-up-amount input[aria-invalid=true]{border-color:var(--status-error)}
+.top-up-question .primary-button{justify-self:start}
+@media (max-width:767px){
+  .top-up-source,.top-up-amount input{min-height:var(--control-h-touch)}
+  .top-up-question .primary-button{justify-self:stretch}
+}

@@ -114,6 +114,19 @@ describe('Check pots (sections plan §1.4, K10, C8)', () => {
     expect(cardTracker(next).accounts?.joint).toBeUndefined()
   })
 
+  it('Everything matches counts a spending pot showing less as matched: the gap is spent outside the Amex', () => {
+    const document = seed()
+    const joint = checks(document).accounts[0]!
+    const groceries = joint.rows.find(item => item.key === 'groceries')!
+    expect(groceries.kind).toBe('spending')
+    const typed = new Map([['groceries', groceries.north! - 1200]])
+    expect(matchingRows(joint.rows, typed).map(item => item.key)).toContain('groceries')
+    const next = checkMatching(document, joint.rows, typed, at('2026-11-11T09:00:00.000Z'), 'ada')
+    expect(cardTracker(next).pots.groceries!.checkedBalance).toMatchObject({ pence: groceries.north! - 1200, reason: 'spent-outside' })
+    // More in the bank is still a gap to answer.
+    expect(matchingRows(joint.rows, new Map([['groceries', groceries.north! + 1200]])).map(item => item.key)).not.toContain('groceries')
+  })
+
   it('records who checked each account, naming the other person (K3)', () => {
     let document = seed()
     for (const account of checks(document).accounts) {

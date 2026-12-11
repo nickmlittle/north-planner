@@ -112,6 +112,9 @@ export const checksFor = (checks: PotChecks, personId: string) => checks.account
 /** A row's gap: what the bank shows less North's figure (+ more in the bank, − less). Absent without North's figure. */
 export const gapOf = (row: Pick<CheckRow, 'north'>, shows: number): number | undefined => row.north === undefined ? undefined : shows - row.north
 
+/** Less in the bank on a spending pot: counted as spent outside the Amex unless "It's something else". */
+export const spentOutsideGap = (row: Partial<Pick<CheckRow, 'kind'>>, gap: number | undefined) => row.kind === 'spending' && gap !== undefined && gap < 0
+
 /** Why a figure differs and is right anyway (Explain): kept with the check. */
 export type Explanation = { reason: PotCheckReason; note?: string }
 
@@ -121,7 +124,7 @@ export type Explanation = { reason: PotCheckReason; note?: string }
  */
 export function checkRow<T extends BudgetDocument>(document: T, row: Pick<CheckRow, 'key' | 'potId' | 'accountId'> & Partial<Pick<CheckRow, 'kind' | 'north'>>, pence: number, now: Date, by?: string, why?: Explanation): T {
   const gap = gapOf(row, pence)
-  const explained = why ?? (row.kind === 'spending' && gap !== undefined && gap < 0 ? { reason: 'spent-outside' as const } : undefined)
+  const explained = why ?? (spentOutsideGap(row, gap) ? { reason: 'spent-outside' as const } : undefined)
   return checkPotBalance(document, row.potId, pence, now, { ...explained, ...by ? { by } : {} })
 }
 
@@ -133,19 +136,24 @@ export function somethingElse<T extends BudgetDocument>(document: T, row: Pick<C
 }
 
 /**
- * Everything matches (one tap): every row with a figure to record, the one typed or else North's, checked now. Rows with
- * a gap are left for Top up, Explain or Leave it, and rows with no figure for a first check.
+ * Everything matches (one tap): every row with a figure to record, the one typed or else North's, checked now. A spending
+ * pot showing less is recorded as spent outside the Amex; other gaps are left for Top up, Explain or Leave it, and rows
+ * with no figure for a first check.
  */
-export function checkMatching<T extends BudgetDocument>(document: T, rows: ReadonlyArray<Pick<CheckRow, 'key' | 'potId' | 'accountId' | 'north'>>, typed: ReadonlyMap<string, number>, now: Date, by?: string): T {
+export function checkMatching<T extends BudgetDocument>(document: T, rows: ReadonlyArray<Pick<CheckRow, 'key' | 'potId' | 'accountId' | 'north'> & Partial<Pick<CheckRow, 'kind'>>>, typed: ReadonlyMap<string, number>, now: Date, by?: string): T {
   return matchingRows(rows, typed).reduce((next, row) => checkRow(next, row, typed.get(row.key) ?? row.north!, now, by), document)
 }
 
-/** The rows Everything matches records: typed with no gap (or a first check), or untyped with North's figure. */
-export function matchingRows<R extends Pick<CheckRow, 'key' | 'north'>>(rows: readonly R[], typed: ReadonlyMap<string, number>): R[] {
+/**
+ * The rows Everything matches records: typed with no gap (or a first check), typed less on a spending pot (spent outside
+ * the Amex, by default), or untyped with North's figure.
+ */
+export function matchingRows<R extends Pick<CheckRow, 'key' | 'north'> & Partial<Pick<CheckRow, 'kind'>>>(rows: readonly R[], typed: ReadonlyMap<string, number>): R[] {
   return rows.filter(row => {
     const shows = typed.get(row.key)
     if (shows === undefined) return row.north !== undefined
-    return !gapOf(row, shows)
+    const gap = gapOf(row, shows)
+    return !gap || spentOutsideGap(row, gap)
   })
 }
 
