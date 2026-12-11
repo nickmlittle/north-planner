@@ -3,7 +3,9 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { budgetStorageKey } from './state/useBudgetDocument'
-import { newBudgetDocument } from './domain/budgetDocument'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { decodeBudgetDocument, newBudgetDocument } from './domain/budgetDocument'
 import { completeSetup, expectNoBudgetNavigation, paydayHeading, planHeading, preloadScreens, spendingHeading, withCard } from './App.testkit'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
@@ -305,4 +307,21 @@ it.each([
   render(<App />)
   expect(await screen.findByRole('heading', { level: 1, name: title }, { timeout: 5000 })).toBeVisible()
   expect(window.location.search).toBe(url)
+})
+
+it('Payday opens from Plan with a back link to Plan', async () => {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
+  window.history.replaceState(null, '', '/?view=plan')
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Payday for / }, { timeout: 5000 }))
+  await paydayHeading()
+  const back = () => screen.getAllByRole('button', { name: /^(← )?Plan$/ }).filter(button => !button.closest('nav'))
+  expect(back()).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: /^(← )?Home$/ })).not.toBeInTheDocument()
+  fireEvent.click(back()[0]!)
+  await waitFor(() => expect(window.location.search).toContain('view=plan'))
+  await planHeading()
 })
