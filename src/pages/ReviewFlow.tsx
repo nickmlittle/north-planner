@@ -5,7 +5,7 @@ import { checkRuleSorts, sortTransaction, type WaitingGroup } from '../domain/ca
 import { destinationKey, parseDestinationValue, type CardTransaction } from '../domain/cardTracker'
 import { cancelOut, sortRefund } from '../domain/cardRefunds'
 import { splitLabel } from '../domain/cardSplits'
-import { movesModel } from '../domain/moves'
+import { cardLoop } from '../domain/cardLoop'
 import type { Placed, SortFlow as Flow, SortSection } from '../domain/reviewFlow'
 import { dayDate, destinationNamer, shortDate, sortDestinationGroups } from './cardLabels'
 import { SortTable } from './SortTable'
@@ -195,7 +195,8 @@ function PlacedSection({ document, setDocument, flow, onOpen, onMessage, now = (
  */
 export function MovesStep({ document, flow, today, onMove, sectionRef }: { document: BudgetDocument; flow: Flow; today: string; onMove: () => void; sectionRef?: RefObject<HTMLElement | null> }) {
   if (!flow.card.setAside) return null
-  const total = movesModel(document, today).totalPence
+  // What's still to move: rows ticked as you go on Moves have moved (the loop line's figure).
+  const total = cardLoop(document, today)?.toMovePence ?? 0
   const left = flow.toSort.length
   const amount = total >= 0 ? `${pounds(total)} to move into the Amex pot` : `${pounds(-total)} to move back out of the Amex pot`
   return <section ref={sectionRef} className="sort-section sort-moves-step" aria-labelledby="sort-moves">

@@ -13,7 +13,7 @@
 .sort-wait-head{font-weight:var(--weight-medium)}
 .sort-wait-merchants{color:var(--text-muted);font-size:var(--text-sm);overflow-wrap:anywhere}
 .sort-wait-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4)}
-.sort-wait-row{min-height:44px;padding:0;color:var(--text);text-align:left}
+.sort-wait-row{min-height:var(--control-h-touch);padding:0;color:var(--text);text-align:left}
 /* Placed for you */
 .sort-placed-list{display:grid;margin:0 calc(var(--space-4) * -1);padding:0;border-top:1px solid var(--border);list-style:none}
 .sort-placed-item{display:grid;gap:var(--space-1);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--border)}
@@ -21,7 +21,7 @@
 .sort-placed-name{min-width:0;padding:0;color:var(--text);font-weight:var(--weight-medium);text-align:left;white-space:normal;overflow-wrap:break-word}
 .sort-placed-meta,.sort-placed-note{color:var(--text-muted);font-size:var(--text-sm)}
 .sort-placed-pot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3)}
-.sort-placed-select{width:100%;min-height:44px}
+.sort-placed-select{width:100%;min-height:var(--control-h-touch)}
 .sort-placed-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3)}
 .sort-placed-actions .secondary-button{margin-left:auto}
 /* Desktop To sort */

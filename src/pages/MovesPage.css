@@ -9,7 +9,7 @@
 .moves-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-1) var(--space-3);padding:var(--space-3) var(--space-4)}
 .moves-row + .moves-row{border-top:1px solid var(--border)}
 .moves-row-tick{display:flex;align-items:center;gap:var(--space-3);min-width:0;min-height:var(--control-h-touch);cursor:pointer}
-.moves-row-tick input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--pine)}
+.moves-row-tick input{flex:none;width:var(--text-icon);height:var(--text-icon);margin:0;accent-color:var(--pine)}
 .moves-row-name{overflow-wrap:anywhere;font-size:var(--text-lg);font-weight:var(--weight-bold)}
 .moves-row-copy{min-height:var(--control-h-touch);font-size:var(--text-lg);font-variant-numeric:tabular-nums}
 .moves-row-ticked,.moves-row-covers{grid-column:1 / -1;margin:0 0 0 calc(var(--space-5) + var(--space-3));color:var(--text-muted);font-size:var(--text-sm)}

@@ -42,9 +42,9 @@ export function MovesPage({ document, setDocument, onDone, today = localDate(), 
   const title = model.totalPence > 0 ? `Move ${pounds(model.totalPence)} into the Amex pot` : model.totalPence < 0 ? `Move ${pounds(-model.totalPence)} back out of the Amex pot` : 'Moves'
   const empty = !model.accounts.length && !model.backTo.length
 
-  const tick = (row: MoveRow) => setDocument(current => row.tickId ? untickMove(current, row.tickId) : tickMove(current, row.key, by, now()))
+  const tick = (row: MoveRow) => setDocument(current => row.tickId ? untickMove(current, row.tickId) : tickMove(current, row.key, by, now(), today))
   const moved = () => {
-    const result = tickAllMoves(document, by, now())
+    const result = tickAllMoves(document, by, now(), today)
     setDocument(result.document)
     const amount = pounds(Math.abs(model.totalPence))
     // Every row already ticked: Moved records nothing, so there's nothing to undo.

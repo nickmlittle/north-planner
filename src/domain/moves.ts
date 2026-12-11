@@ -117,11 +117,11 @@ function unrecord(document: BudgetDocument, moveId: string): BudgetDocument {
   return keys.reduce((current, key) => refreshSettled(current, key, new Date(move.at)), undoMove(document, moveId))
 }
 
-/** Moved: everything still to move goes in one move, recorded as `by` at `now`. Undo restores the document. */
-export function tickAllMoves(document: BudgetDocument, by: string, now: Date): { document: BudgetDocument; undo: (current: BudgetDocument) => BudgetDocument } {
+/** Moved: everything still to move on `today` (the page's day) goes in one move, recorded as `by` at `now`. Undo restores the document. */
+export function tickAllMoves(document: BudgetDocument, by: string, now: Date, today = localDate(now)): { document: BudgetDocument; undo: (current: BudgetDocument) => BudgetDocument } {
   const card = potCard(document)
   if (!card) return { document, undo: current => current }
-  const ids = loopMoveRows(document, card.id, localDate(now)).map(row => row.transaction.id)
+  const ids = loopMoveRows(document, card.id, today).map(row => row.transaction.id)
   const result = record(document, card.id, ids, by, now, new Set())
   return { document: result.document, undo: current => result.id ? unrecord(current, result.id) : current }
 }
@@ -130,11 +130,11 @@ export function tickAllMoves(document: BudgetDocument, by: string, now: Date): {
  * One row ticked as you go: that pot's or account's share moves now; the other rows stay to move. Rows sorted only to the
  * Amex pot itself need no step, so they're recorded with it: once every row is ticked, nothing is left to move.
  */
-export function tickMove(document: BudgetDocument, key: string, by: string, now: Date): BudgetDocument {
+export function tickMove(document: BudgetDocument, key: string, by: string, now: Date, today = localDate(now)): BudgetDocument {
   const card = potCard(document)
   const potId = card?.setAside?.potId
   if (!card || !potId) return document
-  const rows = loopMoveRows(document, card.id, localDate(now))
+  const rows = loopMoveRows(document, card.id, today)
   const intoPot = (line: MovedLine) => line.destination.kind === 'pot' && line.destination.potId === potId
   const others = new Set(rows.flatMap(row => row.lines.map(line => destinationKey(line.destination))).filter(other => other !== key))
   const ids = rows.filter(row => row.lines.some(line => destinationKey(line.destination) === key)).map(row => row.transaction.id)
