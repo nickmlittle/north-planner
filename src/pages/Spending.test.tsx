@@ -35,16 +35,15 @@ it('lists what is left to sort, newest first, with card and person, and leaves p
   const list = screen.getByRole('list', { name: 'To sort' })
   // An unmatched refund sits in To sort with the purchases (sections plan §1.3).
   expect(within(list).getAllByRole('listitem').map(item => item.textContent)).toEqual([
-    'TRAIN TICKETS ONLINESun 8 Nov · Ada · Suggested: Groceries · Joint£112.81',
-    'HOMEWARE HUT LEEDSThu 5 Nov · Ben · refund−£24.99',
-    'BOOK NOOK YORKTue 3 Nov · Ada · Suggested: Groceries · Joint£12.50',
+    'TRAIN TICKETS ONLINESun 8 Nov · Ada£112.81',
+    'HOMEWARE HUT LEEDSThu 5 Nov · which order?−£24.99',
+    'BOOK NOOK YORKTue 3 Nov · Ada£12.50',
   ])
   expect(screen.queryByText('Choose')).not.toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'To sort · 3' })).toBeInTheDocument()
-  // The automatic placement is in Placed for you, folded while To sort is open; the header is the task's sentence.
+  // The automatic placement is in Placed for you, after To sort; the header says how fresh the upload is.
   expect(screen.getByRole('heading', { name: 'Placed for you · 1' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Placed for you · 1' })).toHaveAttribute('aria-expanded', 'false')
-  expect(screen.getByText('Amex · 1 to check · 3 to sort')).toBeInTheDocument()
+  expect(window.document.querySelector('.page-header')).toHaveTextContent('Up to Sun 8 Nov')
   // No rail, no "Step N of 6".
   expect(screen.queryByRole('list', { name: 'Review steps' })).not.toBeInTheDocument()
   expect(screen.queryByText(/^Step \d of/)).not.toBeInTheDocument()
@@ -52,14 +51,13 @@ it('lists what is left to sort, newest first, with card and person, and leaves p
 
 it('shows the empty states', () => {
   render(<Harness initial={household()}/>)
-  expect(screen.getByText('Nothing to sort')).toBeInTheDocument()
+  expect(screen.getByText('Nothing uploaded yet')).toBeInTheDocument()
   expect(screen.getByText('Upload the Excel export from Amex to start.')).toBeInTheDocument()
   cleanup()
   const document = household()
   document.card!.transactions = [tx('e', '2026-11-06', 'GREEN GROCER', 4460, { sort: { lines: [{ amountPence: 4460, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: 'x' } })]
   render(<Harness initial={document}/>)
-  expect(window.document.querySelector('.sort-flow-done')).toHaveTextContent('All sorted')
-  expect(window.document.querySelector('.page-header')).toHaveTextContent('All sorted')
+  expect(screen.getByRole('region', { name: 'To sort' })).toHaveTextContent('✓ Nothing left to sort')
 })
 
 it('brings in an Excel export, shows the counts and the summary check, then lists the new rows to sort', async () => {
@@ -82,7 +80,7 @@ it('brings in an Excel export, shows the counts and the summary check, then list
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   // 14 to sort, the refund among them.
   expect(within(screen.getByRole('list', { name: 'To sort' })).getAllByRole('listitem')).toHaveLength(14)
-  expect(screen.getByText(/· 14 to sort$/)).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'To sort · 14' })).toBeInTheDocument()
 })
 
 it('opens Upload and reads a file dropped on Spending', async () => {
@@ -174,7 +172,8 @@ it('places a transaction with one tap on a suggestion', () => {
   expect(options[1]).toHaveAttribute('aria-pressed', 'true')
   expect(saved).toBeUndefined()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Place in Eating out · Joint' }))
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  // The next row opens straight away.
+  expect(screen.getByRole('dialog', { name: 'Sort TRAIN TICKETS ONLINE' })).toHaveTextContent('£9.00')
   expect(saved!.card!.transactions.find(row => row.id === 'new')!.sort).toMatchObject({ lines: [{ amountPence: 11281, destination: { kind: 'pot', potId: 'eating' } }], by: 'person' })
   expect(screen.getByRole('status')).toHaveTextContent('Sorted to Eating out · Joint.')
   expect(saved!.card!.rules).toHaveLength(1)
@@ -201,8 +200,8 @@ it('makes a rule in place with Always, and it sorts the others from that merchan
 it('checks rule sorts, and offers to change the rule when one is re-sorted', () => {
   let saved: BudgetDocument | undefined
   render(<Harness step="placed" initial={sortingHousehold()} onChange={next => { saved = next }}/>)
-  const row = within(screen.getByRole('list', { name: 'Placed for you' })).getByRole('button', { name: /GREEN GROCER LONDON/ })
-  expect(row).toHaveAccessibleName('GREEN GROCER LONDON, £44.60, Sat 7 Nov, Groceries · Joint, Rule GREEN GROCER')
+  const row = within(screen.getByRole('list', { name: 'Placed for you' })).getByRole('button', { name: 'GREEN GROCER LONDON' })
+  expect(row.closest('li')).toHaveTextContent('Sat 7 Nov · Ada · rule')
   fireEvent.click(row)
   const dialog = screen.getByRole('dialog')
   expect(within(dialog).getByText('Sorted by your rule “GREEN GROCER”.')).toBeInTheDocument()
@@ -214,8 +213,8 @@ it('checks rule sorts, and offers to change the rule when one is re-sorted', () 
   cleanup()
   render(<Harness step="placed" initial={sortingHousehold()} onChange={next => { saved = next }}/>)
   fireEvent.click(screen.getByRole('button', { name: 'Looks right · 1' }))
-  expect(screen.queryByRole('heading', { name: /^Placed for you/ })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'To sort · 2' })).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.queryByRole('list', { name: 'Placed for you' })).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'To sort · 2' })).toBeInTheDocument()
   expect(saved!.card!.transactions.find(row => row.id === 'grocer')!.sort?.checkedAt).toEqual(expect.any(String))
 })
 

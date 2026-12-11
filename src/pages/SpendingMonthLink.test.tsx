@@ -231,7 +231,7 @@ describe('Pace where you sort (F5)', () => {
     desktop()
     render(<SpendingHarness initial={tipping()} view="sort"/>)
     const select = screen.getByLabelText('Pot for TESCO STORES')
-    expect(within(select).getByRole('option', { name: 'Groceries · Joint · £241.43 left' })).toBeInTheDocument()
+    expect(within(select).getByRole('option', { name: 'Groceries · Joint · suggested · £241.43 left' })).toBeInTheDocument()
     expect(screen.queryByText(/→/)).toBeNull()
     act(() => select.focus())
     const impact = screen.getByText('Groceries: On track → £59 ahead · runs out ~Tue 24 Nov')

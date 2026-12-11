@@ -6,9 +6,12 @@ import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '..
 import { emptyCardTracker, type CardTransaction, type WaitingMark } from '../domain/cardTracker'
 import type { SpendingTab } from './Spending'
 import { SpendingOrSort } from './Spending.testkit'
+import { GoThroughSheet } from './GoThroughSheet'
+import { startGoThrough, type GoThrough } from '../domain/goThrough'
+import { transactionsWaiting } from '../domain/cardSorting'
 type SpendingSection = SpendingTab | 'sort'
 import type { SortSection } from '../domain/reviewFlow'
-import { waitedFor, waitingReasons } from './spendingFormat'
+import { waitedFor, waitingReason, waitingReasons } from './spendingFormat'
 
 // Waiting on Spending (audit 6, waiting/3): Set aside on top, then To sort, Waiting and Expecting back (W8); opening a
 // waiting row shows its note first, with Change and Back to To sort.
@@ -47,24 +50,35 @@ function Harness({ initial, onChange = () => {}, today = '2026-11-23', step = 't
   return <SpendingOrSort step={step} document={document} view={view} onSelectView={setView} onSort={() => setView('sort')} onOpenCardSettings={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
-describe('Sort’s Questions', () => {
-  it('keeps waiting rows out of To sort, as one line per person (cardholder first) and then To discuss', () => {
+describe('Sort’s Waiting', () => {
+  it('keeps waiting rows out of To sort, as one group per person (cardholder first) and then Talk it through', () => {
     render(<Harness initial={household()}/>)
     expect(within(screen.getByRole('list', { name: 'To sort' })).getAllByRole('listitem')).toHaveLength(1)
-    const lines = within(screen.getByRole('region', { name: 'Questions' })).getAllByRole('listitem')
-    expect(lines.map(line => line.firstElementChild!.textContent)).toEqual(['Ada · 3 · £112.44 · since Sun 15 Nov', 'To discuss · 1 · £38.00 · since Sat 21 Nov'])
-    expect(within(lines[0]!).getAllByRole('button').map(button => button.textContent)).toEqual(['Copy the list', 'Go through them'])
-    expect(within(lines[1]!).getAllByRole('button').map(button => button.textContent)).toEqual(['Go through them'])
+    const groups = [...screen.getByRole('region', { name: 'Waiting · 4' }).querySelectorAll('.sort-wait-head')].map(head => head.textContent)
+    expect(groups).toEqual(['Ask Ada · 3 · £112.44', 'Talk it through · 1'])
   })
 
-  it('says All sorted when only waiting rows are left: they never block', () => {
+  it('says Nothing left to sort when only waiting rows are left: they never block', () => {
     const document = household()
     document.card!.transactions = document.card!.transactions.filter(row => row.id !== 'tesco')
     render(<Harness initial={document}/>)
-    expect(window.document.querySelector('.sort-flow-done')).toHaveTextContent('All sorted')
-    expect(screen.getByRole('region', { name: 'Questions' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'To sort' })).toHaveTextContent('✓ Nothing left to sort')
+    expect(screen.getByRole('region', { name: 'Waiting · 4' })).toBeInTheDocument()
   })
 })
+
+/** The go-through (Home's and a bill's): a button per waiting group opens it; its messages show in a status line. */
+function GoHarness({ initial, onChange = () => {} }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void }) {
+  const [document, setDocument] = useState(initial)
+  const [going, setGoing] = useState<GoThrough | null>(null)
+  const [message, setMessage] = useState('')
+  return <>
+    {transactionsWaiting(document).map(group => <button key={group.key} type="button" onClick={() => setGoing(startGoThrough(group))}>Go through them: {waitingReason(document, group.on)}</button>)}
+    <p role="status">{message}</p>
+    {going && <GoThroughSheet document={document} start={going} today="2026-11-23" onStep={setMessage} onEnd={text => { setGoing(null); if (text) setMessage(text) }}
+      setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>}
+  </>
+}
 
 describe('Go through them (waiting/5)', () => {
   const sheet = () => screen.getByRole('dialog', { name: 'Go through with Ada' })
@@ -73,7 +87,7 @@ describe('Go through them (waiting/5)', () => {
 
   it('opens on the group’s first row: progress, the note first, Place focused and the next row under it', () => {
     desktop()
-    render(<Harness step="questions" initial={household()}/>)
+    render(<GoHarness initial={household()}/>)
     open()
     expect(sheet()).toHaveAccessibleDescription('1 of 3 · £112.44')
     expect(sheet().querySelectorAll('.sort-go-progress .is-on')).toHaveLength(1)
@@ -86,7 +100,7 @@ describe('Go through them (waiting/5)', () => {
   it('walks the group: Place, Skip and Back to To sort each move on, then it ends with what happened', () => {
     desktop()
     let saved: BudgetDocument | undefined
-    render(<Harness step="questions" initial={household()} onChange={next => { saved = next }}/>)
+    render(<GoHarness initial={household()} onChange={next => { saved = next }}/>)
     open()
     fireEvent.click(within(sheet()).getByRole('button', { name: /^Place in / }))
     expect(row(saved, 'zara').sort).toBeDefined()
@@ -105,7 +119,7 @@ describe('Go through them (waiting/5)', () => {
 
   it('a new reason or note moves on and counts as still waiting', () => {
     let saved: BudgetDocument | undefined
-    render(<Harness step="questions" initial={household()} onChange={next => { saved = next }}/>)
+    render(<GoHarness initial={household()} onChange={next => { saved = next }}/>)
     open()
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Change' }))
     fireEvent.click(within(within(sheet()).getByRole('group', { name: 'Waiting on' })).getByRole('button', { name: 'To discuss' }))
@@ -117,7 +131,7 @@ describe('Go through them (waiting/5)', () => {
   })
 
   it('on phones: Skip, and no note in the next line', () => {
-    render(<Harness step="questions" initial={household()}/>)
+    render(<GoHarness initial={household()}/>)
     open()
     expect(sheet()).toHaveAccessibleDescription('1 of 3')
     expect(within(sheet()).getByRole('button', { name: 'Skip, still waiting' })).toHaveTextContent(/^Skip$/)
@@ -127,7 +141,7 @@ describe('Go through them (waiting/5)', () => {
   it('a row sorted elsewhere drops out; closing part way says how far it got', () => {
     const document = household()
     document.card!.transactions = document.card!.transactions.map(item => item.id === 'boots' ? { ...item, waiting: undefined, sort: { lines: [{ amountPence: 2345, destination: { kind: 'pot' as const, potId: 'groceries' } }], by: 'person' as const, at: '2026-11-20T09:00:00Z' } } : item)
-    render(<Harness step="questions" initial={document}/>)
+    render(<GoHarness initial={document}/>)
     open()
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Skip, still waiting' }))
     expect(sheet()).toHaveAccessibleDescription('2 of 2')
@@ -137,7 +151,7 @@ describe('Go through them (waiting/5)', () => {
 
   it('Split hands over to the split editor: saving goes on to the next row, Cancel comes back to the same one', () => {
     let saved: BudgetDocument | undefined
-    render(<Harness step="questions" initial={household()} onChange={next => { saved = next }}/>)
+    render(<GoHarness initial={household()} onChange={next => { saved = next }}/>)
     open()
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Split across pots' }))
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Split ZARA UK LONDON' })).getByRole('button', { name: 'Cancel' }))
@@ -152,7 +166,7 @@ describe('Go through them (waiting/5)', () => {
   })
 
   it('To discuss has its own title and end message', () => {
-    render(<Harness step="questions" initial={household()}/>)
+    render(<GoHarness initial={household()}/>)
     fireEvent.click(screen.getByRole('button', { name: 'Go through them: To discuss' }))
     const discuss = screen.getByRole('dialog', { name: 'Go through what’s to discuss' })
     expect(discuss).toHaveAccessibleDescription('1 of 1')
@@ -224,82 +238,6 @@ describe('Waiting labels', () => {
   it('lists the cardholder first, then the other adults, then To discuss', () => {
     const document = household()
     expect(waitingReasons(document, { personId: 'ben' })).toEqual([{ kind: 'person', personId: 'ben' }, { kind: 'person', personId: 'ada' }, { kind: 'discuss' }])
-  })
-})
-
-describe('marking a row waiting on desktop (waiting/4)', () => {
-  // Two rows to sort: Ben's TESCO and Ada's CAFE NERO, plus a payment, which never shows in To sort.
-  const toMark = () => {
-    const document = household()
-    document.card!.transactions.push(tx('nero', '2026-11-21', 'CAFE NERO 0291', 1710), tx('paid', '2026-11-20', 'PAYMENT RECEIVED - THANK YOU', -50000, { kind: 'payment' }))
-    return document
-  }
-  const table = () => screen.getByRole('table', { name: 'To sort' })
-  const rows = () => within(table()).getAllByRole('row').slice(1)
-
-  it('chooses a reason, saves the note, and focuses the next pot picker', async () => {
-    desktop()
-    let saved: BudgetDocument | undefined
-    render(<Harness initial={toMark()} onChange={next => { saved = next }}/>)
-    expect(within(table()).getAllByRole('columnheader')).toHaveLength(7)
-    const clock = within(rows()[0]!).getByRole('button', { name: 'Not ready to sort TESCO STORES 3180' })
-    fireEvent.click(clock)
-    const menu = screen.getByRole('dialog', { name: 'Not ready to sort?' })
-    expect(menu).toHaveAccessibleDescription('TESCO STORES 3180 · £32.70 · leaves To sort, counts in no pot')
-    expect(within(menu).getByRole('button', { name: /Ask Ben/ })).toHaveFocus()
-    expect(clock).toHaveAttribute('aria-expanded', 'true')
-    const discuss = within(menu).getByRole('button', { name: /To discuss/ })
-    fireEvent.click(discuss)
-    expect(discuss).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.change(within(menu).getByLabelText('Note (optional)'), { target: { value: 'Weekly shop, or ours?' } })
-    fireEvent.click(within(menu).getByRole('button', { name: 'Mark waiting' }))
-    expect(saved!.card!.transactions.find(row => row.id === 'tesco')!.waiting).toMatchObject({ on: { kind: 'discuss' }, note: 'Weekly shop, or ours?' })
-    expect(decodeBudgetDocument(saved)).not.toBeNull()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('TESCO STORES 3180 is waiting: To discuss. Undo')
-    await new Promise(resolve => requestAnimationFrame(resolve))
-    expect(rows()).toHaveLength(1)
-    expect(within(rows()[0]!).getByRole('combobox')).toHaveFocus()
-  })
-
-  it('marks a transaction for the cardholder and Undo puts it back in To sort', () => {
-    desktop()
-    let saved: BudgetDocument | undefined
-    render(<Harness initial={toMark()} onChange={next => { saved = next }}/>)
-    fireEvent.click(within(rows()[1]!).getByRole('button', { name: 'Not ready to sort CAFE NERO 0291' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mark waiting' }))
-    expect(saved!.card!.transactions.find(row => row.id === 'nero')!.waiting).toEqual({ on: { kind: 'person', personId: 'ada' }, at: expect.any(String) })
-    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }))
-    expect(saved!.card!.transactions.find(row => row.id === 'nero')!.waiting).toBeUndefined()
-    expect(screen.getByRole('status')).toHaveTextContent('CAFE NERO 0291 is back in To sort.')
-    expect(rows()).toHaveLength(2)
-  })
-
-  it('closes with Escape or Cancel and returns focus to the clock', () => {
-    desktop()
-    let saved: BudgetDocument | undefined
-    render(<Harness initial={toMark()} onChange={next => { saved = next }}/>)
-    const clock = within(rows()[1]!).getByRole('button', { name: 'Not ready to sort CAFE NERO 0291' })
-    fireEvent.click(clock)
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(clock).toHaveFocus()
-    fireEvent.click(clock)
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
-    expect(clock).toHaveFocus()
-    expect(saved).toBeUndefined()
-  })
-
-  it('the clock opens the menu, and Mark waiting marks with the note', () => {
-    desktop()
-    let saved: BudgetDocument | undefined
-    render(<Harness initial={toMark()} onChange={next => { saved = next }}/>)
-    fireEvent.click(within(rows()[0]!).getByRole('button', { name: 'Not ready to sort TESCO STORES 3180' }))
-    const menu = screen.getByRole('dialog', { name: 'Not ready to sort?' })
-    fireEvent.click(within(menu).getByRole('button', { name: /Ask Ada/ }))
-    fireEvent.change(within(menu).getByLabelText('Note (optional)'), { target: { value: '  Hers   or ours? ' } })
-    fireEvent.click(within(menu).getByRole('button', { name: 'Mark waiting' }))
-    expect(saved!.card!.transactions.find(row => row.id === 'tesco')!.waiting).toMatchObject({ on: { kind: 'person', personId: 'ada' }, note: 'Hers or ours?' })
   })
 })
 

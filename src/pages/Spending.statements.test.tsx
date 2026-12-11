@@ -114,18 +114,16 @@ describe('on desktop', () => {
   const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   afterEach(() => vi.unstubAllGlobals())
 
-  it('places a transaction, focuses the next picker and saves a rule with Always', async () => {
+  it('places a row from its pot picker: last time’s pot fills it, Place, then focus moves on', async () => {
     desktop()
     let saved: BudgetDocument | undefined
     render(<Harness initial={sortingHousehold()} onChange={next => { saved = next }}/>)
     const table = screen.getByRole('table', { name: 'To sort' })
-    // Each row places its transaction from the control beside the pot picker.
-    expect(within(table).queryByRole('button', { name: 'Place' })).not.toBeInTheDocument()
     const rows = () => within(table).getAllByRole('row').slice(1)
-    expect(rows().map(row => row.getAttribute('aria-label'))).toEqual(['TRAIN TICKETS ONLINE, £9.00, Mon 9 Nov', 'TRAIN TICKETS ONLINE, £112.81, Sun 8 Nov'])
-    expect(within(rows()[0]!).getByLabelText('Pot for TRAIN TICKETS ONLINE')).toHaveDisplayValue('Treats · Ada · nothing planned')
-    expect(within(rows()[0]!).getByText('Suggested')).toHaveClass('status-chip')
-    expect(within(rows()[0]!).getByRole('button', { name: 'Place TRAIN TICKETS ONLINE in Treats · Ada' })).toBeInTheDocument()
+    expect(rows().map(row => row.querySelector('.sort-table-merchant')!.textContent)).toEqual(['TRAIN TICKETS ONLINE', 'TRAIN TICKETS ONLINE'])
+    // Last time's pot fills the picker and says so; Place is ready.
+    expect(within(rows()[0]!).getByLabelText('Pot for TRAIN TICKETS ONLINE')).toHaveDisplayValue('Treats · Ada · suggested · nothing planned')
+    expect(within(rows()[0]!).getByRole('button', { name: 'Place TRAIN TICKETS ONLINE in Treats · Ada' })).toBeEnabled()
     fireEvent.change(within(rows()[1]!).getByLabelText('Pot for TRAIN TICKETS ONLINE'), { target: { value: 'pot:eating' } })
     fireEvent.click(within(rows()[1]!).getByRole('button', { name: /^Place TRAIN TICKETS ONLINE/ }))
     expect(saved!.card!.transactions.find(row => row.id === 'new')!.sort?.lines[0]?.destination).toEqual({ kind: 'pot', potId: 'eating' })
@@ -133,20 +131,29 @@ describe('on desktop', () => {
     await new Promise(resolve => requestAnimationFrame(resolve))
     expect(rows()).toHaveLength(1)
     expect(within(rows()[0]!).getByRole('combobox')).toHaveFocus()
-    fireEvent.click(within(rows()[0]!).getByRole('checkbox'))
-    expect(within(rows()[0]!).getByRole('checkbox')).toBeChecked()
-    fireEvent.click(within(rows()[0]!).getByRole('button', { name: /^Place TRAIN TICKETS ONLINE/ }))
-    // The merchant went to Eating out a moment ago, so that's now the suggestion.
-    expect(saved!.card!.rules.at(-1)).toMatchObject({ contains: 'TRAIN', destination: { kind: 'pot', potId: 'eating' } })
-    expect(screen.queryByRole('table', { name: 'To sort' })).not.toBeInTheDocument()
   })
 
-  it('opens the split editor from the row', () => {
+  it('with no pot last time the picker reads Pot and Place waits; a refund asks which order', () => {
+    desktop()
+    const document = sortingHousehold()
+    document.card!.transactions.push(tx('chemist', '2026-11-10', 'PHARMACY', 849), tx('asos-back', '2026-11-11', 'ASOS refund', -7298, { merchant: 'ASOS' }))
+    render(<Harness initial={document}/>)
+    const table = screen.getByRole('table', { name: 'To sort' })
+    const row = (name: string) => within(table).getAllByRole('row').find(each => each.querySelector('.sort-table-merchant')?.textContent === name)!
+    expect(within(row('PHARMACY')).getByLabelText('Pot for PHARMACY')).toHaveDisplayValue('Pot')
+    expect(within(row('PHARMACY')).getByRole('button', { name: 'Place PHARMACY' })).toBeDisabled()
+    expect(within(row('ASOS refund')).queryByRole('combobox')).not.toBeInTheDocument()
+    expect(within(row('ASOS refund')).getByRole('button', { name: 'Which order? ›' })).toBeInTheDocument()
+  })
+
+  it('a merchant opens its sort panel, and its row says so', () => {
     desktop()
     render(<Harness initial={sortingHousehold()}/>)
     const row = within(screen.getByRole('table', { name: 'To sort' })).getAllByRole('row')[1]!
-    fireEvent.click(within(row).getByRole('button', { name: 'Split TRAIN TICKETS ONLINE' }))
-    expect(screen.getByRole('dialog', { name: 'Split TRAIN TICKETS ONLINE' })).toBeInTheDocument()
+    fireEvent.click(within(row).getByRole('button', { name: 'TRAIN TICKETS ONLINE' }))
+    expect(screen.getByRole('dialog', { name: 'Sort TRAIN TICKETS ONLINE' })).toBeInTheDocument()
+    expect(row).toHaveTextContent('Open in the panel →')
+    expect(within(row).queryByRole('combobox')).not.toBeInTheDocument()
   })
 
 it('leads with the card and its bills in play, one Upload, and no side rail', () => {
@@ -179,14 +186,16 @@ describe('the Amex pot', () => {
     return document
   }
 
-  it('To move is one line in Sort: the figure, whenever it suits, and Move it opens Moves', () => {
+  it('the Moves step says what is to move so far, with no button until To sort is empty', () => {
     const onMoves = vi.fn()
-    render(<Harness step="move" initial={withPot()} onMoves={onMoves}/>)
-    const section = screen.getByRole('region', { name: 'To move' })
-    expect(section).toHaveTextContent('£102.80 is sorted and not in the Amex pot yet · whenever suits')
-    // It never blocks: To sort is still there with its row.
-    expect(screen.getByRole('heading', { name: 'To sort · 1' })).toBeInTheDocument()
-    fireEvent.click(within(section).getByRole('button', { name: 'Move it' }))
+    const { unmount } = render(<Harness step="move" initial={withPot()} onMoves={onMoves}/>)
+    expect(screen.getByRole('region', { name: 'Moves' })).toHaveTextContent('£102.80 to move into the Amex pot so far. Sort the last 1, then move it once.')
+    expect(within(screen.getByRole('region', { name: 'Moves' })).queryByRole('button')).not.toBeInTheDocument()
+    unmount()
+    const sortedAll = withPot()
+    sortedAll.card!.transactions = sortedAll.card!.transactions.filter(row => row.id !== 'todo')
+    render(<Harness step="move" initial={sortedAll} onMoves={onMoves}/>)
+    fireEvent.click(within(screen.getByRole('region', { name: 'Moves' })).getByRole('button', { name: 'Make the moves' }))
     expect(onMoves).toHaveBeenCalled()
   })
 
@@ -195,7 +204,7 @@ describe('the Amex pot', () => {
     document.card!.transactions[1]!.sort!.by = 'rule'
     render(<Harness initial={document}/>)
     expect(screen.getByRole('heading', { name: 'Placed for you · 1' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'To move' })).toHaveTextContent('£102.80 is sorted')
+    expect(screen.getByRole('region', { name: 'Moves' })).toHaveTextContent('£102.80 to move into the Amex pot so far')
     expect(screen.queryByText(/comes after Sort/)).not.toBeInTheDocument()
   })
 

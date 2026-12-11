@@ -1,30 +1,34 @@
-/* Sort (sections plan §1.3): Placed for you, To sort, Questions, To move. Tokens only (styles.tokens.test.ts). */
+/* Sort: To sort, Waiting, Placed for you, then the Moves step (the panel's resting state on desktop). Tokens only (styles.tokens.test.ts). */
 .sort-flow{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4)}
-.sort-flow-gap{flex:1 1 auto}
-.sort-fold{overflow:hidden;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--shadow-card)}
-.sort-fold-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-4)}
-.sort-fold-title{margin:0;font-size:var(--text-lg);font-weight:var(--weight-medium)}
-.sort-fold-title button{display:inline-flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0;border:0;background:none;color:var(--pine);font:inherit;cursor:pointer}
-.sort-fold-title svg{width:18px;height:18px}
-.sort-fold-hint{color:var(--text-muted);font-size:var(--text-sm)}
-.sort-fold-action{margin-left:auto}
-.sort-fold-body .sort-table-wrap,.sort-fold-body .spending-sort-list{border-width:1px 0 0;border-radius:0}
-.sort-placed-col-pot{width:28%}
-.sort-placed-col-why{width:180px}
-.sort-placed-why{color:var(--text-muted);font-size:var(--text-sm)}
-.sort-placed-select{width:100%;min-height:36px}
-.sort-placed-note{color:var(--text-muted);font-size:var(--text-sm)}
-.sort-placed-list{display:grid;margin:0;padding:0;border-top:1px solid var(--border);list-style:none}
+.sort-section{display:grid;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--shadow-card)}
+.sort-section-title{margin:0;color:var(--pine);font-size:var(--text-lg);font-weight:var(--weight-medium)}
+.sort-section p{margin:0}
+.sort-section-done{color:var(--pine);font-weight:var(--weight-medium)}
+.sort-section .spending-sort-list,.sort-section .sort-table-wrap{margin-inline:calc(var(--space-4) * -1);border-width:1px 0 0;border-radius:0}
+.sort-section .sort-table-wrap{margin-bottom:calc(var(--space-4) * -1)}
+/* Waiting */
+.sort-wait-groups,.sort-wait-rows{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
+.sort-wait-groups{gap:var(--space-3)}
+.sort-wait-group{display:grid;gap:var(--space-1);padding:var(--space-3);border-radius:var(--radius-md);background:var(--surface-band)}
+.sort-wait-head{font-weight:var(--weight-medium)}
+.sort-wait-merchants{color:var(--text-muted);font-size:var(--text-sm);overflow-wrap:anywhere}
+.sort-wait-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4)}
+.sort-wait-row{min-height:44px;padding:0;color:var(--text);text-align:left}
+/* Placed for you */
+.sort-placed-list{display:grid;margin:0 calc(var(--space-4) * -1);padding:0;border-top:1px solid var(--border);list-style:none}
 .sort-placed-item{display:grid;gap:var(--space-1);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--border)}
-.sort-placed-item:last-child{border-bottom:0}
 .sort-placed-main{display:flex;justify-content:space-between;gap:var(--space-3);font-weight:var(--weight-medium)}
 .sort-placed-name{min-width:0;padding:0;color:var(--text);font-weight:var(--weight-medium);text-align:left;white-space:normal;overflow-wrap:break-word}
-.sort-placed-meta{color:var(--text-muted);font-size:var(--text-sm)}
-.sort-placed-pot .sort-placed-select{min-height:44px}
-.sort-flow-done,.sort-line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3)}
-.sort-flow-done{padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--soft-fern)}
-.sort-flow-done strong{color:var(--pine)}
-.sort-line-section{display:grid;gap:var(--space-2)}
-.sort-line-title{margin:0;color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
-.sort-lines{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
-.sort-line{padding:var(--space-2) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-field)}
+.sort-placed-meta,.sort-placed-note{color:var(--text-muted);font-size:var(--text-sm)}
+.sort-placed-pot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3)}
+.sort-placed-select{width:100%;min-height:44px}
+.sort-placed-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3)}
+.sort-placed-actions .secondary-button{margin-left:auto}
+/* Desktop To sort */
+.sort-table-open{color:var(--pine);font-weight:var(--weight-medium);white-space:nowrap}
+.sort-table-row.is-open{background:var(--surface-sunken)}
+.sort-table-row .sort-table-merchant{padding:0;color:var(--text);text-align:left}
+/* The Moves step */
+.sort-moves-step .primary-button{justify-self:start}
+.workspace-panel-rest .sort-moves-step{box-shadow:none}
+.sort-section .sort-table{min-width:0}

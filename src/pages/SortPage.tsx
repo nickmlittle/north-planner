@@ -6,15 +6,15 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate } from '../domain/cardTracker'
 import { clearWaiting } from '../domain/cardSorting'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
-import { sortFlow, type SortSection } from '../domain/reviewFlow'
+import { freshness } from '../domain/householdState'
+import { reviewFlow, sortFlow, type SortSection } from '../domain/reviewFlow'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { GoThroughSheet } from './GoThroughSheet'
 import { ManualEntrySheet } from './ManualEntrySheet'
-import { SortFlow } from './ReviewFlow'
+import { MovesStep, SortFlow } from './ReviewFlow'
 import { SortSheet } from './SortSheet'
 import { SplitEditor } from './SplitEditor'
 import { UploadSheet } from './UploadSheet'
-import { sortHeadline } from './sortHeadline'
 import type { Tipped } from './sortPace'
 import './Spending.css'
 
@@ -40,7 +40,8 @@ type Props = {
 
 /**
  * Sort (docs/card-tracker-rules.md, "Sort"): the card loop's second step, its own page. What's left to sort, what's waiting,
- * what North placed for you, then the Moves step. Opened from Spending, Home's card-loop task or the Upload result.
+ * what North placed for you, then the Moves step (the panel's resting state on desktop). A row opens the sort sheet (the
+ * panel on desktop); placing it, or asking about it, opens the next row. Opened from Spending, Home or Upload.
  */
 export function SortPage({ document, setDocument, onOpenCardSettings, onOpenRules = () => {}, onOpenMonth, onMoves, sortSection, today = localDate() }: Props) {
   const compact = useMobilePresentation()
@@ -69,6 +70,13 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenRule
     setMessage(text)
     setUndoWaiting({ id, description: tracker.transactions.find(row => row.id === id)?.description ?? 'It' })
   }
+  const flow = sortFlow(document, today)
+  /** Placing or asking about a To sort row opens the next one, so sorting is one row after another. */
+  const nextAfter = (id: string) => {
+    const ids = flow?.toSort.map(row => row.id) ?? []
+    const index = ids.indexOf(id)
+    return index < 0 ? null : ids[index + 1] ?? ids[index - 1] ?? null
+  }
   const sortingTransaction = tracker.transactions.find(row => row.id === sorting)
   const splittingTransaction = tracker.transactions.find(row => row.id === splitting)
 
@@ -77,7 +85,8 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenRule
     <EmptyState title="Add your card first" action={<button type="button" className="primary-button" onClick={onOpenCardSettings}>Set up a card</button>}>Set up the Amex in Settings: when its bill closes and when it’s due. Then upload its transactions here.</EmptyState>
   </div>
 
-  const flow = sortFlow(document, today)
+  const review = reviewFlow(document, today)
+  const fresh = review?.bringIn.through ? freshness(review) : undefined
   const options = <BudgetOptionsMenu label="More Sort options" options={[
     { label: 'Add a transaction', onSelect: () => setSheet('manual') },
     { label: 'Sorting rules', onSelect: onOpenRules },
@@ -85,15 +94,16 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenRule
   ]}/>
   const upload = <button type="button" className="secondary-button spending-bring-in" aria-label={compact ? 'Upload' : undefined} title="Upload" onClick={() => setSheet('upload')}><FileSpreadsheet aria-hidden="true"/>{!compact && 'Upload'}</button>
   return <div className="page-frame page-frame--workspace spending-page sort-page">
-    <PageFrameRegions panel={<p className="workspace-panel-rest-note">Select a transaction to sort it here.</p>}>
-      <PageHeader title="Sort" titleText="Sort" context={flow ? sortHeadline(flow) : undefined} actions={<>{options}{upload}</>}/>
+    <PageFrameRegions panel={compact ? null : flow ? <MovesStep document={document} flow={flow} today={today} onMove={onMoves}/> : undefined}>
+      <PageHeader title="Sort" titleText="Sort" context={fresh ? <span className={`spending-freshness${fresh.stale ? ' is-stale' : ''}`}>{fresh.text}</span> : undefined} actions={<>{options}{upload}</>}/>
       <p className="budget-manage-message spending-message" role="status">{message}{undoWaiting && <> <button type="button" className="text-button" onClick={() => { setDocument(current => clearWaiting(current, undoWaiting.id)); setMessage(`${undoWaiting.description} is back in To sort.`) }}>Undo</button></>}</p>
-      {flow && <SortFlow document={document} setDocument={setDocument} flow={flow} today={today} compact={compact} onOpen={(id, pick) => { setSorting(id); setPicking(!!pick) }}
-        onSorted={sorted} onSplit={setSplitting} onMarked={marked} onGoThrough={group => setGoing(startGoThrough(group))} onMove={onMoves} onMessage={setMessage} initialSection={section}/>}
-      {sortingTransaction && !going && <SortSheet document={document} setDocument={setDocument} transaction={sortingTransaction} pickPurchase={picking} today={today} onOpenMonth={onOpenMonth} onClose={() => setSorting(null)} onSorted={(text, tipped) => { setSorting(null); sorted(text, tipped) }} onMarked={(text, id) => { setSorting(null); marked(text, id) }} onSplit={() => { setSorting(null); setSplitting(sortingTransaction.id) }}/>}
-      {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onStep={setMessage}
-        onEnd={text => { setGoing(null); if (text) setMessage(text) }}
-        returnFocusTo={() => window.document.querySelector<HTMLElement>('.waiting-go')}/>}
+      {flow && <SortFlow document={document} setDocument={setDocument} flow={flow} today={today} compact={compact} openId={sorting} onOpen={(id, pick) => { setSorting(id); setPicking(!!pick) }}
+        onSorted={sorted} onMove={onMoves} onGoThrough={group => { setSorting(null); setGoing(startGoThrough(group)) }} onMessage={setMessage} initialSection={section}/>}
+      {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onOpenMonth={onOpenMonth} onStep={setMessage}
+        onEnd={text => { setGoing(null); if (text) setMessage(text) }}/>}
+      {sortingTransaction && !going && <SortSheet key={sortingTransaction.id} document={document} setDocument={setDocument} transaction={sortingTransaction} pickPurchase={picking} today={today} onOpenMonth={onOpenMonth} onClose={() => setSorting(null)}
+        onSorted={(text, tipped) => { setSorting(nextAfter(sortingTransaction.id)); setPicking(false); sorted(text, tipped) }}
+        onMarked={(text, id) => { setSorting(nextAfter(id)); setPicking(false); marked(text, id) }} onSplit={() => { setSorting(null); setSplitting(sortingTransaction.id) }}/>}
       {splittingTransaction && <SplitEditor document={document} setDocument={setDocument} transaction={splittingTransaction} onClose={() => setSplitting(null)}
         onSaved={text => { setSplitting(null); setMessage(text) }}/>}
       {sheet === 'upload' && <UploadSheet document={document} setDocument={setDocument} onClose={() => setSheet(null)} onSort={() => setSheet(null)}/>}

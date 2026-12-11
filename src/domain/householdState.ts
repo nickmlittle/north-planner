@@ -571,11 +571,17 @@ const capitalFirst = (text: string) => text ? `${text[0]!.toUpperCase()}${text.s
 
 // ——— Spending (§1.4) ———
 
+/** How fresh the upload is: "Up to Mon 7 Dec", amber with "· may be behind" once Upload is due. Spending, Sort and Home say it. */
+export function freshness(flow: Pick<ReviewFlow, 'bringIn'>): { text: string; stale: boolean } {
+  const through = flow.bringIn.through, stale = !flow.bringIn.fresh
+  return { text: through ? `Up to ${dayDate(through)}${stale ? ' · may be behind' : ''}` : 'Nothing uploaded yet', stale }
+}
+
 function spendingFor(document: BudgetDocument, month: string, today: string, turnedEarly: boolean, stale: boolean, flow: ReviewFlow, shortName: (destination: BudgetDestination) => string, loop?: CardLoop): HouseholdSpending | undefined {
   const figures = monthSpending(document, month, today)
   const tracked = figures.rows.filter(row => row.destination.kind === 'pot' && potGroup(document, row.destination.potId) === 'tracked' && (turnedEarly ? row.plannedPence > 0 : ['over', 'ahead', 'on-track', 'left'].includes(row.status)))
   const through = flow.bringIn.through
-  const fresh = { text: through ? `Up to ${dayDate(through)}${stale ? ' · may be behind' : ''}` : 'Nothing uploaded yet', stale }
+  const fresh = freshness(flow)
   const days = daysInMonth(month)
   const previous = monthSpending(document, shiftMonth(month, -1), today)
   let past: ReturnType<typeof monthSpending> | undefined

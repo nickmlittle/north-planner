@@ -113,7 +113,7 @@ it('lists what is expecting back on Spending › Amex, and Not coming back turns
 it('keeps held money out of the set-aside moves, and says it stays in the pot', () => {
   render(<SpendingHarness step="move" initial={household()}/>)
   // £69.00 kept + £27.40 pizza: the £79.00 held stays in Ada's Spending.
-  expect(screen.getByRole('region', { name: 'To move' })).toHaveTextContent('£96.40 is sorted and not in the Amex pot yet')
+  expect(screen.getByRole('region', { name: 'Moves' })).toHaveTextContent('£96.40 to move into the Amex pot')
   cleanup()
   render(<MoveToPotSheet document={household()} setDocument={() => {}} cardId="amex" onClose={() => {}} onMoved={() => {}} now={() => new Date('2026-12-01T10:00:00Z')}/>)
   expect(screen.getByText('ASOS: £79.00 expecting back stays in Spending · Ada until the refund (or Not coming back).')).toBeInTheDocument()
