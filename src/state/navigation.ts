@@ -130,9 +130,6 @@ export function parseNavigation(search: string): NavigationState {
   return { ...parseLocation(params), month: monthGiven ? params.get('month')! : currentMonth(), monthGiven }
 }
 
-/** The tab the Spending component shows: Transactions, or (until Pay has its own page) the bill's page, which Pay opens. */
-export const spendingSection = (state: NavigationState): 'transactions' | 'statements' => state.flow === 'pay' ? 'statements' : 'transactions'
-
 /**
  * Go somewhere. Changing `view` (or `flow`) starts that screen fresh (no tab, pot, statement, filter or month carried
  * over) unless `next` sets them, so Spending and Plan open at Home's month. Only today's params are written, so an old

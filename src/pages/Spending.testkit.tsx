@@ -20,7 +20,7 @@ type SpendingSection = SpendingTab | 'sort'
 /** Sort's page, or Spending › Amex at a section: what the app shows for `view`. */
 export function SpendingOrSort({ view, step, onSort, onMoves = () => {}, ...props }: Omit<ComponentProps<typeof Spending>, 'view' | 'onSort'> & { view: SpendingSection; step?: SortSection; onSort?: () => void; onMoves?: () => void }) {
   if (view === 'sort') return <SortPage document={props.document} setDocument={props.setDocument} onOpenCardSettings={props.onOpenCardSettings} onOpenRules={props.onOpenRules} onOpenMonth={props.onOpenMonth} onMoves={onMoves} sortSection={step} today={props.today}/>
-  return <Spending {...props} view={view} onSort={onSort ?? (() => props.onSelectView(view))}/>
+  return <Spending {...props} view={view} onSort={onSort ?? (() => props.onSelectView?.('transactions'))}/>
 }
 
 export const fixture = (name: string) => readFileSync(resolve(process.cwd(), 'docs/fixtures', name))
@@ -42,10 +42,9 @@ export const tx = (id: string, date: string, description: string, amountPence: n
 export function Harness({ initial, onChange = () => {}, onMoves, startView = 'sort', today = '2026-11-12', step = 'to-sort' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; onMoves?: () => void; startView?: SpendingSection; today?: string; step?: SortSection }) {
   const [document, setDocument] = useState(initial)
   const [view, setView] = useState<SpendingSection>(startView)
-  const [statement, setStatement] = useState<string | null>(null)
   // Sort is a flow with no tabs: the test's own link stands in for going to Spending › Amex's transactions.
   return <><button type="button" onClick={() => setView('transactions')}>Test: Transactions</button>
-    <SpendingOrSort step={step} onMoves={onMoves} document={document} view={view} onSort={() => setView('sort')} onSelectView={next => { setView(next); setStatement(null) }} onOpenCardSettings={() => {}} onOpenMonth={() => {}} statementKey={statement} onOpenStatement={key => { setStatement(key); setView('statements') }} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/></>
+    <SpendingOrSort step={step} onMoves={onMoves} document={document} view={view} onSort={() => setView('sort')} onSelectView={next => setView(next)} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/></>
 }
 
 export const toTransactions = () => fireEvent.click(screen.getByRole('button', { name: 'Test: Transactions' }))

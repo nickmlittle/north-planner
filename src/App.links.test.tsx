@@ -371,7 +371,7 @@ it('the bill’s old page link opens Pay for that bill, and the Amex page link o
   vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
   window.history.replaceState(null, '', '/?view=spending&section=statements&statement=amex%3A2026-11-24')
   render(<App />)
-  await screen.findByRole('heading', { name: 'November bill' }, { timeout: 5000 })
+  await screen.findByRole('heading', { name: 'Pay the November bill' }, { timeout: 5000 })
   cleanup()
   window.history.replaceState(null, '', '/?view=spending&section=amex')
   render(<App />)

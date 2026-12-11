@@ -5,16 +5,12 @@ import { PageFrameRegions } from '../components/PageFrame'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate } from '../domain/cardTracker'
 import { clearWaiting, transactionsToSort } from '../domain/cardSorting'
-/** Spending › Amex (`transactions`: the record and its ledger), and Paid bills and a bill's page (`statements`). */
-export type SpendingTab = 'transactions' | 'statements'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { UploadSheet } from './UploadSheet'
 import { fileFromDrop } from './uploadFiles'
 import { ManualEntrySheet } from './ManualEntrySheet'
 import { SortSheet } from './SortSheet'
 import { SplitEditor } from './SplitEditor'
-import { StatementsPanel } from './StatementsPanel'
-import { AmexLead } from './AmexLead'
 import type { Tipped } from './sortPace'
 import { TransactionsTable } from './TransactionsTable'
 import { ledgerMovedOf } from './transactionFilters'
@@ -22,11 +18,15 @@ import { ExpectingBackList } from './ExpectingBack'
 import './Spending.css'
 import { sortFlow } from '../domain/reviewFlow'
 
+/** Spending › Amex (`transactions`: the record and its ledger). */
+export type SpendingTab = 'transactions'
+
 type Props = {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
-  view: SpendingTab
-  onSelectView: (view: SpendingTab) => void
+  /** Spending › Amex only now: Pay is its own page. Kept so the test harnesses can say which page they stand in for. */
+  view?: SpendingTab
+  onSelectView?: (view: SpendingTab) => void
   /** The Sort page. */
   onSort: () => void
   /** Settings › Cards, to add the card. */
@@ -37,18 +37,15 @@ type Props = {
   onOpenMonth?: (potId: string | null, month: string) => void
   /** Transactions: the row to bring into view (from Spending's page). */
   transactionId?: string | null
-  /** A statement's detail on Statements. */
-  statementKey?: string | null
-  onOpenStatement?: (key: string | null) => void
   /** Today, for pace; tests pass a fixed one. */
   today?: string
 }
 
 /**
  * Spending › Amex: the card's record. One header (the card, Sort while there is work, Upload), then its transactions
- * (`transactions`) or Paid bills and a bill's page (`statements`). Sort is its own page (`SortPage`).
+ * Sort is its own page (`SortPage`), and so is Pay.
  */
-export function Spending({ document, setDocument, view, onSelectView, onOpenCardSettings, onOpenRules = () => {}, onOpenMonth, transactionId = null, statementKey = null, onOpenStatement = () => {}, onSort, today = localDate() }: Props) {
+export function Spending({ document, setDocument, onOpenCardSettings, onOpenRules = () => {}, onOpenMonth, transactionId = null, onSort, today = localDate() }: Props) {
   const compact = useMobilePresentation()
   const tracker = cardTracker(document)
   // Home's "Upload Amex transactions" opens the import sheet via history state.
@@ -112,20 +109,17 @@ export function Spending({ document, setDocument, view, onSelectView, onOpenCard
   }
   const toCheck = flow?.placed.length ?? 0
   return <div className="page-frame page-frame--workspace spending-page" onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault() }} onDrop={onDrop}>
-    <PageFrameRegions panel={view !== 'statements' && (sortingTransaction || splittingTransaction) ? <p className="workspace-panel-rest-note">Select a transaction to review it here.</p> : undefined}>
-      {/* Spending › Amex (C5): Home's Amex row word for word, then the ledger. Paid bills is its own page. */}
+    <PageFrameRegions panel={(sortingTransaction || splittingTransaction) ? <p className="workspace-panel-rest-note">Select a transaction to review it here.</p> : undefined}>
+      {/* Spending › Amex: the ledger. */}
       <PageHeader title={card.name} titleText="Spending" actions={<>
         {options}
         {toSort.length + toCheck > 0 && <button type="button" className="secondary-button" onClick={onSort}>Sort · {toSort.length + toCheck}</button>}
         {upload}
       </>}/>
       {messageLine}
-      {view === 'transactions' ? <>
-        <AmexLead document={document} today={today} onOpenBill={key => onOpenStatement(key)} onOpenPaidBills={() => onSelectView('statements')} onOpenPot={onOpenMonth}/>
-        {/* Expecting back lives with the record, out of Sort's end (sections plan §9, PR 9). */}
-        <ExpectingBackList document={document} setDocument={setDocument} today={today}/>
-        {allPanel}
-      </> : <StatementsPanel document={document} setDocument={setDocument} today={today} statementKey={statementKey} onOpenStatement={onOpenStatement} onOpenRecord={() => onSelectView('transactions')} onSort={onSort} onBringIn={() => setSheet('upload')}/>}
+      {/* Expecting back lives with the record, out of Sort's end. */}
+      <ExpectingBackList document={document} setDocument={setDocument} today={today}/>
+      {allPanel}
     {sortingTransaction && <SortSheet document={document} setDocument={setDocument} transaction={sortingTransaction} pickPurchase={picking} today={today} onOpenMonth={onOpenMonth} onClose={() => setSorting(null)} onSorted={(text, tipped) => { setSorting(null); sorted(text, tipped) }} onMarked={(text, id) => { setSorting(null); marked(text, id) }} onSplit={() => { setSorting(null); setSplitting(sortingTransaction.id) }}/>}
     {splittingTransaction && <SplitEditor document={document} setDocument={setDocument} transaction={splittingTransaction} onClose={() => { setSorting(splittingTransaction.id); setSplitting(null) }}
       onSaved={text => { setSplitting(null); setMessage(text) }}/>}

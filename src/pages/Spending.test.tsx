@@ -269,12 +269,10 @@ it('shows a full-width ledger banded by month and day, with an open button for e
 })
 })
 
-it('has no tabs: Paid bills is a link, Sort while there is work, and ⋯ with Add a transaction, Sorting rules and Card settings', () => {
-  const onOpenRules = vi.fn(), onOpenCardSettings = vi.fn(), onSelectView = vi.fn(), onSort = vi.fn()
-  render(<Spending document={sortingHousehold()} setDocument={() => {}} view="transactions" onSelectView={onSelectView} onSort={onSort} onOpenCardSettings={onOpenCardSettings} onOpenRules={onOpenRules} today="2026-11-12"/>)
+it('has no tabs: Sort while there is work, and ⋯ with Add a transaction, Sorting rules and Card settings', () => {
+  const onOpenRules = vi.fn(), onOpenCardSettings = vi.fn(), onSort = vi.fn()
+  render(<Spending document={sortingHousehold()} setDocument={() => {}} onSort={onSort} onOpenCardSettings={onOpenCardSettings} onOpenRules={onOpenRules} today="2026-11-12"/>)
   expect(screen.queryAllByRole('tab')).toEqual([])
-  fireEvent.click(screen.getByRole('button', { name: 'Paid bills' }))
-  expect(onSelectView).toHaveBeenCalledWith('statements')
   fireEvent.click(screen.getByRole('button', { name: 'Sort · 3' }))
   expect(onSort).toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'More Spending options' }))
