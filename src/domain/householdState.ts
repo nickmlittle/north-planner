@@ -17,7 +17,7 @@ import { reviewFlow, type ReviewFlow } from './reviewFlow'
 import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonths as paydayModel, planAnswer, planState, potLines, type AmexState, type PaydayState, type PlanState, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 import { householdProgress, nextStep, paydaySteps, personProgress, stepStatus } from './transferTicks'
-import { dayDate, shortDate } from '../formatting/date'
+import { dayDate } from '../formatting/date'
 import { formatGBP } from '../formatting/money'
 import { formatMonth } from '../formatting/month'
 
@@ -224,7 +224,7 @@ export function planRowMonth(document: BudgetDocument, today: string, now = nowM
 
 // ——— The badge (§2.6) ———
 
-/** The nav badge: tasks for this person (or Either of you) that are undated or due within 3 days. `both`: every one. */
+/** The nav badge: tasks for this person (or with no owner) that are undated or due within 3 days. `both`: every one. */
 export function homeBadge(state: Pick<HouseholdState, 'tasks'>, person: string, today: string): number {
   return state.tasks.filter(task => (person === 'both' || task.owner.kind === 'either' || task.owner.personId === person) && (!task.due || daysBetween(today, task.due) <= URGENT_DAYS)).length
 }
@@ -233,7 +233,7 @@ export function homeBadge(state: Pick<HouseholdState, 'tasks'>, person: string, 
 
 export function householdState(document: BudgetDocument, today: string = localDate(), person = 'both', options: Options = {}): HouseholdState {
   const adults = document.household.adults
-  const name = (personId: string) => personId === HOUSEHOLD ? 'Either of you' : adults.find(row => row.id === personId)?.name ?? 'Someone'
+  const name = (personId: string) => personId === HOUSEHOLD ? 'Joint' : adults.find(row => row.id === personId)?.name ?? 'Someone'
   const possessive = (personId: string) => person === personId ? 'your' : `${name(personId)}’s`
   const potNamed = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'
   const nameDestination = options.nameDestination ?? ((destination: BudgetDestination) => destination.kind === 'pot' ? potNamed(destination.potId) : document.budget.accounts.find(account => account.id === destination.accountId)?.name ?? 'Account')
@@ -243,7 +243,6 @@ export function householdState(document: BudgetDocument, today: string = localDa
   const calendar = monthOf(today)
   const month = nowMonth(document, today)
   const turnedEarly = month !== calendar
-  const tracker = cardTracker(document)
   const flow = reviewFlow(document, today)
   const card = flow?.card
   const setAsidePot = card?.setAside ? potNamed(card.setAside.potId) : undefined
@@ -270,8 +269,9 @@ export function householdState(document: BudgetDocument, today: string = localDa
       add({ key: 'card-loop', kind: 'card-loop', owner: EITHER, title: `Move ${pounds(loop.toMovePence)} into ${amexPot}`, action: 'Make the moves',
         meta: urgentBill ? `For the ${monthName(urgentBill.closeDate.slice(0, 7))} bill · due ${dayDate(urgentBill.dueDate)}` : 'Until then, your Monzo pots show more than you have', ...due, target: sortTarget })
     }
-    // Refunds North placed back to their purchase, still to check.
-    const refunds = flow.refunds.toCheck.length
+    // Refunds North placed back to their purchase, still to check, and refunds still to sort that cancel their purchase
+    // out (the card loop leaves those out of To sort).
+    const refunds = flow.refunds.toCheck.length + flow.refunds.toCancel.length
     if (refunds) add({ key: 'refunds', kind: 'refunds', owner: EITHER, title: `Check ${plural(refunds, 'refund')}`, action: 'Check', meta: `Placed back to ${refunds === 1 ? 'its purchase' : 'their purchases'}`, target: sortTarget })
     if (bringInTask) {
       const when = lastBroughtIn(document, flow.card.id)
@@ -288,7 +288,8 @@ export function householdState(document: BudgetDocument, today: string = localDa
     const billName = `${monthName(bill.closeDate.slice(0, 7))} bill`
     const soon = daysBetween(today, bill.dueDate) <= TASK_DUE_DAYS
     const first = bill.toMovePence > 0 ? `${pounds(bill.toMovePence)} to move first` : bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : bill.fromPot ? `${pounds(bill.billPence)} from ${amexPot}` : pounds(bill.billPence)
-    // Pay joins Home 7 days before the bill is due; before that it can be Next.
+    // Pay, for a bill ready to pay, is available 7 days before it's due and can be Next before that; a bill not ready
+    // (still to sort or move) has a task only from 7 days before it's due.
     if (bill.ready || soon) add({ key: `pay:${key}`, kind: 'pay-bill', owner: EITHER, title: `Pay the ${billName}`, action: 'Open',
       meta: [first, `due ${dueWhen(bill.dueDate, today)}${bill.dueDate === addDays(today, 1) ? `, ${dayDate(bill.dueDate)}` : ''}`].join(' · '),
       availableFrom: addDays(bill.dueDate, -TASK_DUE_DAYS), due: bill.dueDate, next: `pay the ${billName} by ${dayDate(bill.dueDate)}`, target })
@@ -336,16 +337,15 @@ export function householdState(document: BudgetDocument, today: string = localDa
       const done = rows.filter(row => row.since).length
       if (!rows.length || done === rows.length) continue
       add({ key: `check-pots:${fundedMonth}:${adult.id}`, kind: 'check-pots', owner: personOwner(adult.id), title: `Check ${possessive(adult.id)} pots`, action: 'Check pots',
-        meta: `${done} of ${rows.length} since payday`, target: { view: 'month', month: fundedMonth, checkBalances: true } })
+        meta: `${rows.length - done} left to check since payday`, target: { view: 'month', month: fundedMonth, checkBalances: true } })
     }
   }
 
   // ——— Renewals: in their reminder window, unanswered ———
-  const paidBy = (bill: { paidBy: 'direct-debit' | 'card'; cardId?: string }, tracked: boolean) => bill.paidBy === 'direct-debit' ? 'Direct debit' : tracked ? `Card · ${tracker.cards.find(row => row.id === bill.cardId)?.name ?? 'card'}` : 'Card'
   for (const row of renewalsInView(document, today)) {
     if (row.answered) continue
-    add({ key: `renewal:${row.item.id}:${row.date}`, kind: 'renewal', owner: EITHER, title: `Has ${row.item.name}’s price changed?`, action: 'Same price',
-      meta: [`${row.late ? 'Renewed' : 'Renews'} ${shortDate(row.date)}`, `${pounds(row.item.entryAmountPence)} a year`, paidBy(row.bill, row.tracked)].join(' · '),
+    add({ key: `renewal:${row.item.id}:${row.date}`, kind: 'renewal', owner: EITHER, title: `${row.item.name}’s price`, action: 'Same price',
+      meta: `${row.late ? 'Renewed' : 'Renews'} ${dayDate(row.date)} · now ${pounds(row.item.entryAmountPence)} a year`,
       due: row.date, next: `check ${row.item.name}’s price by ${dayDate(row.date)}`, target: { view: 'renewal', itemId: row.item.id, date: row.date } })
   }
 
@@ -449,7 +449,7 @@ function lastBroughtIn(document: Pick<BudgetDocument, 'card'>, cardId: string): 
   return at ? localDate(new Date(at)) : undefined
 }
 
-/** A waiting group: "Answer 2 Amex questions" for its person, or "Talk through 2 Amex rows" for Either of you. */
+/** A waiting group: "Answer 2 Amex questions" for its person, or "Talk through 2 Amex rows" for no one in particular. */
 function waitingTask(group: WaitingGroup, cardName: string, today: string): Omit<HouseholdTask, 'next'> {
   const oldest = group.rows.reduce((min, row) => row.waiting!.at < min ? row.waiting!.at : min, group.rows[0]!.waiting!.at)
   const since = localDate(new Date(oldest))
@@ -495,8 +495,9 @@ type PaydayHelpers = {
 }
 
 /**
- * A month's payday as tasks: each person's sends once their pay has landed (or they've started), with Next before; then
- * Either of you's joint moves once one of them isn't waiting. Nothing once the month is all ticked.
+ * A month's payday as tasks: each person's sends, then the joint moves (no chip). Both show from 3 days before the month's
+ * first payday (Next names that payday before then), or at once when a step is already ticked; the joint moves don't
+ * wait for a send to be ticked. A later month's sends need that person's payday (or a tick). Nothing once all is ticked.
  */
 function paydayTasks(document: BudgetDocument, month: string, today: string, person: string, { nameAccount, potNamed, add, behind }: PaydayHelpers) {
   const { plans, transfers } = monthPaydayPlans(document, month)
@@ -636,7 +637,7 @@ function paydayRow(document: BudgetDocument, now: string, today: string, name: (
 }
 
 /** Home's Payday row for a month: the Payday flow opens with it, word for word (K1). */
-export function paydayRowFor(document: BudgetDocument, month: string, today: string, name = (personId: string) => personId === HOUSEHOLD ? 'Either of you' : document.household.adults.find(row => row.id === personId)?.name ?? 'Someone'): HomeRow {
+export function paydayRowFor(document: BudgetDocument, month: string, today: string, name = (personId: string) => personId === HOUSEHOLD ? 'Joint' : document.household.adults.find(row => row.id === personId)?.name ?? 'Someone'): HomeRow {
   const target: HomeTarget = { view: 'payday', month }
   const missing = missingPayday(document)
   if (missing.length) return { state: 'warn', title: 'Payday', lines: [`Set when your pay lands: ${missing.map(personId => `${name(personId)}’s salary has no payday`).join(' · ')}`], short: 'Set when your pay lands', target: { view: 'plan', income: true } }

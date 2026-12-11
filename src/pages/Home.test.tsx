@@ -82,7 +82,7 @@ it('leads with the month and the date, then the household’s status and its tas
   expect(rows.map(row => row.querySelector('.owner-chip'))).toEqual([null, null, null])
   // November's pay landed over a week ago with nothing ticked: those steps are behind us and nothing asks
   // about them, and a month that has ended closes by itself (C10).
-  expect(rows.map(row => row.querySelector('strong')!.textContent)).toEqual(['Pay the October bill', 'Has Breakdown cover’s price changed?', 'Sort 4 new transactions'])
+  expect(rows.map(row => row.querySelector('strong')!.textContent)).toEqual(['Pay the October bill', 'Breakdown cover’s price', 'Sort 4 new transactions'])
   expect(document.querySelectorAll('.home-page .primary-button')).toHaveLength(1)
   // Each task lands on the step it names (sections plan §2.6).
   fireEvent.click(within(rows[0]!).getByRole('button', { name: /Pay the October bill/ }))
@@ -194,20 +194,20 @@ it('a renewal’s Same price answers in place with Undo', () => {
   let latest: BudgetDocument | undefined
   render(<Live initial={seed()} today="2026-11-30" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
   // On a phone too, the renewal's row carries a small Same price beside it.
-  const row = within(allTasks()).getByText('Has Breakdown cover’s price changed?').closest('li')!
-  expect(row).toHaveTextContent('Renews 6 Dec · £1,395.60 a year · Card · Amex')
-  fireEvent.click(within(row).getByRole('button', { name: 'Same price: Has Breakdown cover’s price changed?' }))
-  expect(within(tasks()).queryByText('Has Breakdown cover’s price changed?')).not.toBeInTheDocument()
+  const row = within(allTasks()).getByText('Breakdown cover’s price').closest('li')!
+  expect(row).toHaveTextContent('Renews Sun 6 Dec · now £1,395.60 a year')
+  fireEvent.click(within(row).getByRole('button', { name: 'Same price: Breakdown cover’s price' }))
+  expect(within(tasks()).queryByText('Breakdown cover’s price')).not.toBeInTheDocument()
   expect(screen.getByText('Breakdown cover: same price')).toBeInTheDocument()
   expect(Object.values(latest!.bills!.renewals)).toEqual(['2026-12-06'])
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
   expect(latest!.bills!.renewals).toEqual({})
-  expect(within(allTasks()).getByText('Has Breakdown cover’s price changed?')).toBeInTheDocument()
+  expect(within(allTasks()).getByText('Breakdown cover’s price')).toBeInTheDocument()
   cleanup()
   // Desktop: the row opens the New price sheet at the right edge.
   desktop()
   render(<Live initial={seed()} today="2026-11-30" onOpen={vi.fn()}/>)
-  fireEvent.click(within(tasks()).getByText('Has Breakdown cover’s price changed?').closest('button')!)
+  fireEvent.click(within(tasks()).getByText('Breakdown cover’s price').closest('button')!)
   expect(screen.getByRole('dialog', { name: 'Breakdown cover renews' }).closest('.sheet-overlay')).toHaveAttribute('data-placement', 'edge')
 })
 
@@ -218,7 +218,7 @@ it('opens the Renewal sheet, previews a new price from the renewal’s month and
   let latest: BudgetDocument | undefined
   const document = seed()
   render(<Live initial={document} today="2027-01-06" onOpen={vi.fn()} onChange={next => { latest = next }}/>)
-  openRenewal('Has Home insurance’s price changed?')
+  openRenewal('Home insurance’s price')
   const sheet = screen.getByRole('dialog', { name: 'Home insurance renews' })
   expect(sheet).toHaveTextContent('12 January 2027 · Direct debit · Bills')
   expect(sheet).toHaveTextContent('Planned now£1,224.48 a year · £102.04 a month')
@@ -239,7 +239,7 @@ it('opens the Renewal sheet, previews a new price from the renewal’s month and
 it('asks for a price it can read, and links to the item editor', () => {
   const onOpen = vi.fn()
   render(<Live initial={seed()} today="2026-12-10" onOpen={onOpen}/>)
-  openRenewal('Has Breakdown cover’s price changed?')
+  openRenewal('Breakdown cover’s price')
   const sheet = screen.getByRole('dialog', { name: 'Breakdown cover renewed' })
   expect(sheet).toHaveTextContent('This year’s £1,395.60 comes from Bills when you sort it from the Amex bill.')
   fireEvent.change(within(sheet).getByLabelText(/New price/), { target: { value: 'lots' } })
@@ -256,7 +256,7 @@ it('only offers Same price for an item split by fixed amounts', () => {
   const fixed = (items: BudgetDocument['budget']['snapshots'][string]['items']) => items.map(item => item.id === id ? { ...item, funding: 'fixed' as const, contributions: [{ personId: document.household.adults[0]!.id, amountPence: item.amountPence }] } : item)
   document.budget.snapshots = Object.fromEntries(Object.entries(document.budget.snapshots).map(([key, snapshot]) => [key, { ...snapshot, items: fixed(snapshot.items) }]))
   render(<Live initial={document} today="2026-11-30" onOpen={vi.fn()}/>)
-  openRenewal('Has Breakdown cover’s price changed?')
+  openRenewal('Breakdown cover’s price')
   const sheet = screen.getByRole('dialog')
   expect(sheet).toHaveTextContent('Breakdown cover is split by fixed amounts, so change its price in the item editor.')
   expect(within(sheet).queryByRole('button', { name: 'Save new price' })).not.toBeInTheDocument()

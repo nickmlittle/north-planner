@@ -66,10 +66,10 @@ In `monthSpending`, for each pot:
 ## Renewals
 
 **When Home asks.** Each yearly bill in this month's plan with its reminder on (`renewalsInView`):
-- From its reminder (2, 4, 6 or 8 weeks before the renewal) until the renewal day, Home has the task **“Has Breakdown cover's price changed?”**, meta “Renews 6 Dec · £1,395.60 a year · Card · Amex”. It's due on the renewal day, so it joins the status within 7 days of it and is Next before that (“Next: check Breakdown cover's price by Sun 6 Dec”).
-- If the day passes unanswered, the task stays for **4 weeks** (`RENEWAL_LATE_DAYS`), overdue, with “Renewed 6 Dec” in its meta. After that North stops asking, so a bill given a date long after its renewal doesn't ask about last year.
+- From its reminder (2, 4, 6 or 8 weeks before the renewal) until the renewal day, Home has the task **“Breakdown cover's price”**, meta “Renews Sun 6 Dec · now £1,395.60 a year”. It shows through the whole reminder window and is due on the renewal day.
+- If the day passes unanswered, the task stays for **4 weeks** (`RENEWAL_LATE_DAYS`), overdue, with “Renewed Sun 6 Dec” in its meta. After that North stops asking, so a bill given a date long after its renewal doesn't ask about last year.
 - A reminder set to Don't remind me never asks.
-- The task is keyed `renewal:<item>:<date>`, owned by Either of you, and ranks by its due date (Home's rank, product-design-spec).
+- The task is keyed `renewal:<item>:<date>`, with no owner chip, and ranks by its due date (Home's rank, product-design-spec).
 
 **Answering.** The task's action is **Same price** (answered in place, with Undo), and **New price** opens the **Renewal sheet**:
 - The sheet's title is “Breakdown cover renews” (or “renewed”), with “6 December 2026 · Card · Amex · Bills” under it.

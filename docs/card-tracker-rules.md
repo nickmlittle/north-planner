@@ -164,7 +164,7 @@ A row goes **To sort → Waiting → Sorted**. Waiting is for rows that need the
 
 **On Home**.
 
-- **Tasks**: one task per waiting group, in `transactionsWaiting`'s order: "Answer 2 Amex questions" (owned by that person) or "Talk through 2 Amex rows" (Either of you), with the group's total and when it started waiting: "£64.98 · waiting since Sat 12 Dec". Questions rank just after anything due within 3 days, because they unblock someone. **Answer them** opens the group's go-through over Home.
+- **Tasks**: one task per waiting group, in `transactionsWaiting`'s order: "Answer 2 Amex questions" (owned by that person) or "Talk through 2 Amex rows" (no owner chip), with the group's total and when it started waiting: "£64.98 · waiting since Sat 12 Dec". They're undated, so they rank after dated tasks (Home's rank). **Answer them** opens the group's go-through over Home.
 - **The freshness line** adds the count: "Amex sorted to Sun 22 Nov · 3 to sort · 6 waiting ›", the link opening Spending's To sort. It reads "all sorted" only once nothing is to sort or waiting.
 - **Every bill line** adds "£212.40 waiting" between To sort and Expecting back (`billParts`): Home's Amex row (`billSentence`), Bills it pays and the statement page's "In the Amex pot" row.
 
@@ -380,7 +380,7 @@ Payments to Amex (`payments`) are never sorted or counted as spending. They're l
 1. **Shares**: Σ the statement's split lines by destination; each pot share goes to its account, account shares stay on their account.
 2. **Accounts in order**: each person's own accounts (household order), then joint accounts, then accounts without an owner, with the pay-from account last. For each: **Out of <pot>** for each pot share above 0 (`settle:out:<potId>`), **Into <pot>** for one below 0 (`settle:into:<potId>`), pots A–Z; then, unless it's the pay-from account, **Send to <pay-from account>** with the account's net share (`settle:send:<accountId>`), or, when the net is below 0, the pay-from account sends the difference back (`settle:return:<accountId>`). Spend sorted to the pay-from account itself needs no step: "Includes £95.00 of one-offs already in Monzo Joint".
 3. The last step is **Pay <card> from <pay-from account>** for the statement total (`settle:pay`). The steps add up to the bill by construction.
-4. Ticks reuse `StepTick` and `stepStatus`: a step ticked at a different amount (a late refund, a re-sort) shows "Changed since ticked" with the difference to copy, and tapping its circle accepts the new amount. Each account says who makes its steps: the owner, or "Either of you" for a joint account. Tap-to-copy and the one-time hint are shared with Transfers (`copyHint.ts`).
+4. Ticks reuse `StepTick` and `stepStatus`: a step ticked at a different amount (a late refund, a re-sort) shows "Changed since ticked" with the difference to copy, and tapping its circle accepts the new amount. Each account says who makes its steps: the owner, or "Joint" for a joint account. Tap-to-copy and the one-time hint are shared with Transfers (`copyHint.ts`).
 
 ## Pay, with the Amex pot as the float
 
@@ -435,7 +435,7 @@ One flow, **Check pots** (`src/domain/potChecks.ts`, `src/pages/CheckPots.tsx`),
 - **Everything matches · N** (`checkMatching`, `matchingRows`): records every row with a figure, the typed one when it has no gap (or is a first check), else North's, at one time. Rows with a typed gap or no figure are left; the button then reads **Everything else matches · N**.
 - **A gap** (typed − North has; + more in the bank): **Top up** (pots only, when the bank shows less) records a check at North's figure once the money has moved; **Explain** (pots only) records the bank's figure with `PotCheck.reason` (and `note`), which is kept, so the row reads explained and the figure follows the bank; **Leave it** records the bank's figure with no reason.
 - **Who checked:** `PotCheck.by` records the device person (absent at a shared desk). The main balance's check (`CardTracker.accounts[id].checkedBalance`) doesn't record who.
-- **Home** (`householdState`): one `check-pots` task per person with rows not checked since payday, in the same window as before (the funded month's start), "Check your pots" / "Check Ben's pots", "0 of 6 since payday", landing on the flow for that person (`{ flow: 'check', person }`). Spending's exception line is the first of them in Home's order.
+- **Home** (`householdState`): one `check-pots` task per person with rows not checked since payday, in the same window as before (the funded month's start), "Check your pots" / "Check Ben's pots", "6 left to check since payday", landing on the flow for that person (`{ flow: 'check', person }`). Spending's exception line is the first of them in Home's order.
 - **The record** (`recordText`): once all of your rows are checked since payday, "Checked Thu 3 Dec · Monzo Joint 5 ✓ · Starling Ada 1 ✓ · Nationwide Ben 1 ✓ (Ben)", every account, with who checked it when that wasn't you, and Check again.
 - **Opened from** Home's task, Spending's exception line and ⋯ › Check pots, and Payday's Next: check pots against Monzo.
 

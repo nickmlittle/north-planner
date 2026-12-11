@@ -8,7 +8,7 @@ import { devicePerson, useStoredTransferPerson } from './transferPerson'
 
 /**
  * The numbers beside the nav's destinations. Home: `homeBadge` (audit 9, D9), the tasks for this device's person
- * (`north.transferPerson`) and Either of you that are undated or due within 3 days; a shared device (`both`) counts
+ * (`north.transferPerson`) and those with no owner that are undated or due within 3 days; a shared device (`both`) counts
  * them all. Spending: transactions to sort.
  */
 export type NavCounts = { home?: number; spending?: number }

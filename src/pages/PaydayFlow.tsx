@@ -186,7 +186,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     <p className="payday-next-what">
       {next.kind === 'send' ? 'Send' : 'Move'} <strong className="payday-next-amount">{pounds(copyPenceOf(next))}</strong>{next.changedFrom !== undefined && next.amount > next.changedFrom ? ' more' : ''} to {next.kind === 'send' ? next.netting ? name(next.netting.personId) : label(next.to) : potOf(next)}
     </p>
-    <p className="payday-next-meta">{[next.kind === 'send' ? next.from ? `from ${label(next.from)}` : '' : `in ${label(next.from)}`, state.joint.steps.includes(next) ? 'Either of you' : '', changedFrom.has(next.id) ? `changed · was ${pounds(changedFrom.get(next.id)!)}` : '', copiedId === next.id ? 'copied' : ''].filter(Boolean).join(' · ')}</p>
+    <p className="payday-next-meta">{[next.kind === 'send' ? next.from ? `from ${label(next.from)}` : '' : `in ${label(next.from)}`, state.joint.steps.includes(next) ? 'joint move' : '', changedFrom.has(next.id) ? `changed · was ${pounds(changedFrom.get(next.id)!)}` : '', copiedId === next.id ? 'copied' : ''].filter(Boolean).join(' · ')}</p>
     {nettingText(next) && <p className="payday-next-meta">{nettingText(next)}</p>}
     <div className="payday-next-actions">
       <button type="button" className="primary-button" onClick={() => tick(next, next.amount)}>{next.kind === 'send' ? 'Sent it' : 'Moved it'}</button>
@@ -205,7 +205,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   }
   const others = withSteps.filter(row => row.person !== viewer).map(row => row.person)
 
-  // ——— Either of you: the joint moves, ready once both have sent to the joint account ———
+  // ——— The joint moves, ready once both have sent to the joint account ———
   const jointGroups = stepGroups(state.joint.steps)
   /** "Ready once your £2,223.22 and Ben's £1,796.27 are sent": what an account's joint moves wait for, once (P6). */
   const jointWaitText = (group: Group) => {
@@ -213,8 +213,8 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     const waits = keys.flatMap(key => state.people.flatMap(row => row.steps.filter(item => item.id === key).map(item => `${row.person === deviceId ? 'your' : `${name(row.person)}’s`} ${pounds(item.amount)}`)))
     return waits.length ? `Ready once ${list(waits)} ${waits.length === 1 ? 'is' : 'are'} sent` : undefined
   }
-  const joint = state.joint.steps.length > 0 && <section className="payday-card payday-joint" aria-label="Either of you steps">
-    {jointGroups.map(group => <StepGroup key={group.key} heading="h3" title={`Either of you · ${plural(group.moves, 'move')} in ${label(group.accountId)}`} aside={`${group.steps.filter(step => !stepOpen(step)).length} of ${group.steps.length}`}
+  const joint = state.joint.steps.length > 0 && <section className="payday-card payday-joint" aria-label="Joint moves">
+    {jointGroups.map(group => <StepGroup key={group.key} heading="h3" title={`Joint moves · ${plural(group.moves, 'move')} in ${label(group.accountId)}`} aside={`${group.steps.filter(step => !stepOpen(step)).length} of ${group.steps.length}`}
       footer={jointWaitText(group) ? <span className="step-waiting">{jointWaitText(group)}</span> : undefined}>
       {group.steps.map(step => stepRow(step, true))}
     </StepGroup>)}
@@ -318,7 +318,7 @@ function Record({ month, state, changes, names, went, stepRow, next }: {
     <section className="payday-card" aria-label="Who sent what">
       <h2 className="payday-card-title">Who sent what</h2>
       {people.map(row => { const at = lastTickAt(row.steps); return <StepGroup key={row.person} heading="h3" title={names.name(row.person)} aside={[plural(row.steps.length, 'step'), at ? dayOf(at) : ''].filter(Boolean).join(' · ')}>{row.steps.map(step => stepRow(step))}</StepGroup> })}
-      {stepGroups(state.joint.steps).map(group => <StepGroup key={group.key} heading="h3" title={`Either of you · ${plural(group.moves, 'move')} in ${names.label(group.accountId)}`}>{group.steps.map(step => stepRow(step, true))}</StepGroup>)}
+      {stepGroups(state.joint.steps).map(group => <StepGroup key={group.key} heading="h3" title={`Joint moves · ${plural(group.moves, 'move')} in ${names.label(group.accountId)}`}>{group.steps.map(step => stepRow(step, true))}</StepGroup>)}
     </section>
     <section className="payday-card payday-went" aria-label="What each account got">
       <h2 className="payday-card-title">What each account got</h2>

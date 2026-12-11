@@ -170,9 +170,9 @@ function StatementDetail({ document, setDocument, today, statementKey, onBack, o
   </div>
 }
 
-/** "Either of you" for a joint account, else the owner's name. */
+/** "Joint" for a joint account, else the owner's name. */
 function owners(document: BudgetDocument, ownerPersonIds: readonly string[]) {
-  if (ownerPersonIds.length > 1) return 'Either of you'
+  if (ownerPersonIds.length > 1) return 'Joint'
   return document.household.adults.find(person => person.id === ownerPersonIds[0])?.name ?? 'Needs an owner'
 }
 

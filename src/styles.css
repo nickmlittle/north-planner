@@ -100,6 +100,9 @@
   --page-reading: 680px;
   --page-workspace: 1120px;
   --panel-width: 360px;
+  /* Home's one column (below 1,180px) and its frame; two columns use the workspace width. */
+  --home-column: 880px;
+  --home-reading: 1000px;
   /* The panel under 1100px wide: it stays beside the list. */
   --panel-width-narrow: 320px;
   font-family: var(--font-family);

@@ -172,7 +172,7 @@ describe('§3 worked examples', () => {
     expect(result.tasks.map(row => [row.kind, row.owner, row.title, row.meta])).toEqual([
       ['pay-bill', { kind: 'either' }, 'Pay the November bill', expect.stringMatching(/^£[\d,.]+ from the Amex pot · due Sat 19 Dec$/)],
       // A renewal shows through its reminder window.
-      ['renewal', { kind: 'either' }, 'Has Home insurance’s price changed?', 'Renews 12 Jan · £1,224.48 a year · Direct debit'],
+      ['renewal', { kind: 'either' }, 'Home insurance’s price', 'Renews Tue 12 Jan · now £1,224.48 a year'],
       ['card-loop', { kind: 'either' }, 'Sort 4 new transactions', 'Then move them into the Amex pot: £146.63 so far'],
       ['questions', { kind: 'person', personId: 'ben' }, 'Answer 2 Amex questions', '£64.98 · waiting since Sat 12 Dec'],
     ])
@@ -250,7 +250,7 @@ describe('§3 worked examples', () => {
     expect(result.tasks.map(row => [row.title, row.action, row.due])).toEqual([
       ['Move £140.59 into the Amex pot', 'Make the moves', '2026-12-19'],
       ['Pay the November bill', 'Open', '2026-12-19'],
-      ['Has Home insurance’s price changed?', 'Same price', '2027-01-12'],
+      ['Home insurance’s price', 'Same price', '2027-01-12'],
     ])
     expect(result.tasks[1]!.meta).toBe('£140.59 to move first · due tomorrow, Sat 19 Dec')
     const groceries = result.spending!.pots.find(pot => pot.name === 'Groceries')!
@@ -356,6 +356,15 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(sectionTarget(refunds!, '2026-12')).toEqual({ view: 'review', step: 'placed' })
   })
 
+  it('refunds: a refund still to sort that cancels its purchase is counted, since the card loop leaves it out', () => {
+    const doc = quiet()
+    const coat = tx('2026-12-08', 'COAT', 4000, 'ada', 'ada-spend')
+    doc.card!.transactions.push(coat, tx('2026-12-09', 'COAT', -4000, 'ada', undefined, { kind: 'refund', refundOf: { transactionId: coat.id } }))
+    const result = state(doc, '2026-12-10')
+    expect(task(result, 'refunds')).toMatchObject({ title: 'Check 1 refund', meta: 'Placed back to its purchase' })
+    expect(task(result, 'card-loop')?.title ?? '').not.toMatch(/^Sort/)
+  })
+
   it('upload: once the last upload (or the up-to-date tick) is 3 days old', () => {
     expect(task(state(quiet(), '2026-12-10'), 'upload')).toBeUndefined()
     expect(task(state(quiet(), '2026-12-11'), 'upload')).toMatchObject({ owner: { kind: 'either' }, title: 'Upload Amex transactions', action: 'Upload', meta: 'Last uploaded Tue 8 Dec, 3 days ago', target: { view: 'spending', section: 'sort', bringIn: true } })
@@ -449,8 +458,8 @@ describe('each task (§2.3): available, due and owner', () => {
     const tasks = (d: BudgetDocument) => [...state(d, '2026-12-30', 'ada').tasks, ...state(d, '2026-12-30', 'ada').upcoming].filter(row => row.kind === 'check-pots')
     // Ada's pay is the larger, so the joint accounts are hers to check; Ben's task is his own pot.
     expect(tasks(doc).map(row => [row.owner, row.title, row.meta])).toEqual([
-      [{ kind: 'person', personId: 'ada' }, 'Check your pots', expect.stringMatching(/^0 of \d+ since payday$/)],
-      [{ kind: 'person', personId: 'ben' }, 'Check Ben’s pots', '0 of 1 since payday'],
+      [{ kind: 'person', personId: 'ada' }, 'Check your pots', expect.stringMatching(/^\d+ left to check since payday$/)],
+      [{ kind: 'person', personId: 'ben' }, 'Check Ben’s pots', '1 left to check since payday'],
     ])
     expect(sectionTarget(tasks(doc)[1]!, '2027-01')).toEqual({ flow: 'check', person: 'ben' })
     doc = checkPotBalance(doc, 'ben-spend', 5000, at('2026-12-30T09:00:00.000Z'))
@@ -473,7 +482,7 @@ describe('each task (§2.3): available, due and owner', () => {
 
   it('renewal: in its reminder window until answered, by its own task only; due on the renewal day', () => {
     const doc = base()
-    expect(task(state(doc, '2026-11-20'), 'renewal')).toMatchObject({ owner: { kind: 'either' }, title: 'Has Breakdown cover’s price changed?', due: '2026-12-06', action: 'Same price', next: 'check Breakdown cover’s price by Sun 6 Dec', target: { view: 'renewal', date: '2026-12-06' } })
+    expect(task(state(doc, '2026-11-20'), 'renewal')).toMatchObject({ owner: { kind: 'either' }, title: 'Breakdown cover’s price', due: '2026-12-06', action: 'Same price', next: 'check Breakdown cover’s price by Sun 6 Dec', target: { view: 'renewal', date: '2026-12-06' } })
     expect(state(doc, '2026-11-30').tasks.some(row => row.kind === 'renewal')).toBe(true)
     expect(task(state(answerRenewal(doc, 'item-11', '2026-12-06'), '2026-11-30'), 'renewal')).toBeUndefined()
   })

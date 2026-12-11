@@ -79,6 +79,9 @@ const retired: Array<[RegExp, string, string[]?]> = [
   // The sort sheet and split editor (MVP Sort): Talk it through, Not sure?, By item, Sending back, "£X to place".
   [/\bto discuss\b|not ready to sort|receipt items|left to place/i, '“Talk it through”, “Not sure?”, “By item”, “£X to place”'],
   [/sorted by rules?/i, '“Placed for you”'],
+  // MVP Home: tasks and Pots only, and a task nobody in particular owns has no chip.
+  [/coming up|how \$\{x\} went/i, 'nothing: Home is tasks and Pots, and “Next: payday, Mon 28 Dec ›”'],
+  [/either of you/i, 'no chip (a task for either of you), or the account’s name'],
 ]
 
 describe('on-screen vocabulary', () => {
