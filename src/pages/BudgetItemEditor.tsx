@@ -3,7 +3,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { budgetTransfers } from '../domain/budgetTransfers'
 import { commitItemBatch, itemDraft, moneyPence, newBillDraft, newItemDraft, readItemDraft, type BatchError, type BillDraft, type BudgetItemBatch, type BudgetItemDraft, type DestinationSelection } from '../domain/budgetItemDrafts'
 import { budgetEditScope, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, validDestination, type BudgetDestination, type BudgetItem, type FundingRule } from '../domain/monthlyBudget'
-import { formatEditScope, formatMonth } from '../formatting/month'
+import { formatEditScope, formatMonth, monthName } from '../formatting/month'
 import { formatGBP } from '../formatting/money'
 import { DestinationPicker } from './DestinationPicker'
 import { budgetImpact } from '../domain/budgetImpact'
@@ -202,8 +202,15 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
   })()
   const updateBill = (patch: Partial<BillDraft>) => update({ bill: { ...row.bill, ...patch } })
 
+  // "From February 2027" when the edit runs on, the range when it stops, and a plain word when this month itself keeps its balance.
+  const scope = budgetEditScope(document.budget, month)
+  const unchanged = !draftImpact || ('impact' in draftImpact && draftImpact.impact.beforeBalancePence === draftImpact.impact.afterBalancePence)
+  const scopeText = until ? `Changes apply: ${formatEditScope({ fromMonth: month, throughMonth: until })}. Then back as before.`
+    : scope.throughMonth ? `Changes apply: ${formatEditScope(scope)}.`
+    : `From ${formatMonth(month)}${unchanged ? ` · no change to ${monthName(month)}` : ''}`
+
   const footer = <>
-    <ImpactPreview compact scopeText={until ? `Changes apply: ${formatEditScope({ fromMonth: month, throughMonth: until })}. Then back as before.` : `Changes apply: ${formatEditScope(budgetEditScope(document.budget, month))}.`} result={draftImpact} document={draftResult && 'document' in draftResult ? draftResult.document : document} onRetry={() => setRow(current => ({ ...current }))}/>
+    <ImpactPreview compact scopeText={scopeText} result={draftImpact} document={draftResult && 'document' in draftResult ? draftResult.document : document} onRetry={() => setRow(current => ({ ...current }))}/>
     <div className="item-editor-actions">
       {item ? <span className="item-editor-secondary">{onDuplicate && <button type="button" className="text-button" onClick={duplicate}>Duplicate</button>}{onRemove && <button type="button" className="text-button item-editor-remove" onClick={() => setRemoving(true)}>Remove item</button>}</span>
         : <button type="button" className="text-button item-editor-another" disabled={!entered || (!!draftImpact && 'error' in draftImpact)} onClick={() => save(true)}>Add and start another</button>}

@@ -2,10 +2,8 @@ import { ChevronRight } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { makeFitTask, planAnswer, planState } from '../domain/sectionsModel'
 import { dayDate } from '../formatting/date'
-import { formatMonth } from '../formatting/month'
+import { monthName } from '../formatting/month'
 import './PlanAnswer.css'
-
-const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 
 /**
  * Plan's answer (§1.6 rows 2 and 4): "January fits · £16.00 to spare" or "January is £118.00 more than your pay", each

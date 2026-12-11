@@ -574,14 +574,16 @@ main[tabindex="-1"]:focus{outline:none}
   .page-frame{height:100%;min-height:0;overflow:hidden;padding-bottom:var(--space-4)}
   .page-frame-heading,.page-frame-summary,.page-frame-controls{flex:0 0 auto}
   .page-frame-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-  .monthly-budget-page>.page-frame-body{display:flex;flex-direction:column;overflow:hidden}
+  .monthly-budget-page>.page-frame-body:not(.page-frame-body--workspace){display:flex;flex-direction:column;overflow:hidden}
   /* The workspace: the body scrolls, and the panel stays pinned beside the list, never taller than the body's visible
      height (100cqh); what doesn't fit scrolls inside it. */
   .page-frame-body--workspace{container-type:size}
+  /* The content region inside the workspace column does not scroll on its own: the workspace body does, and the wheel must reach it. */
+  .workspace-main>.page-frame-body{overflow:visible}
   .workspace{grid-template-columns:minmax(0,1fr) var(--panel-current)}
   .workspace-panel{position:sticky;z-index:1;top:0;display:flex;flex-direction:column;max-height:100cqh;overflow-y:auto;overscroll-behavior:contain}
   .monthly-budget-page .budget-v3-workspace{display:flex;flex:1 1 auto;flex-direction:column;gap:var(--space-2);min-height:0;overflow:hidden}
-  .monthly-budget-page .budget-v3-table-wrap{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+  .monthly-budget-page .budget-v3-table-wrap{flex:1 1 auto;min-height:0;overflow:visible}
   .monthly-budget-page .budget-v3-table thead{position:sticky;top:0;z-index:2;background:var(--card)}
   .monthly-budget-page .plan-card{display:flex;flex:0 1 auto;flex-direction:column;min-height:0}
 }

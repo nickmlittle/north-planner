@@ -6,6 +6,7 @@ import { PageFrame } from '../components/PageFrame'
 import { formatMonth as monthLabel } from '../formatting/month'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ImpactPreview } from '../components/ImpactPreview'
+import { useToast } from '../components/ui'
 import { PlanRest } from './PlanRest'
 import { PlanPage, type PlanPageHandle } from './PlanPage'
 import { BudgetPageHeader } from './budget/BudgetPageHeader'
@@ -40,11 +41,13 @@ export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange
  }
  // Income in Plan: its sheet opens from the line, the title bar's options, or a link that arrives with northEditIncome.
  const [incomeOpen,setIncomeOpen]=useState(()=>!!window.history.state?.northEditIncome)
- const rest=<PlanRest document={document} setDocument={setDocument} month={month} incomeOpen={incomeOpen} onIncomeOpenChange={setIncomeOpen} onOpenPayday={onOpenPayday}/>
+ const {show:notify,toast}=useToast()
+ const rest=<PlanRest document={document} setDocument={setDocument} month={month} incomeOpen={incomeOpen} onIncomeOpenChange={setIncomeOpen} onOpenPayday={onOpenPayday} notify={notify}/>
  const scopedPlan=mobilePresentation&&!!planDestination
  const header=<BudgetPageHeader document={document} month={month} onMonthChange={setMonth} carriedOverNote={budget.carriedOverNote} revertLabel={revertLabel} onRevert={removeDate} onAddItem={()=>plan.current?.addItem()}/>
- const page=<PageFrame shape="workspace" afterHeading={header} hideHeading panel={mobilePresentation?undefined:rest} title={`Plan, ${monthLabel(month)}`} className={`monthly-budget-page budget-view-plan${scopedPlan?' scoped-plan':''}`} contentWidth="wide" regions={<PlanPage ref={plan} today={today} document={document} setDocument={setDocument} month={month} budget={budget} planView={planView} mobilePresentation={mobilePresentation} rest={rest} onEditIncome={()=>setIncomeOpen(true)} scoped={scopedPlan} planDestination={planDestination} planItemId={planItemId} onClearPlanDestination={onClearPlanDestination} onReturnToTransfers={onReturnToTransfers} hasTransfersOrigin={hasTransfersOrigin} onViewAffectedTransfers={onViewAffectedTransfers}/>}/>
+ const page=<PageFrame shape="workspace" afterHeading={header} hideHeading panel={mobilePresentation?undefined:rest} title={`Plan, ${monthLabel(month)}`} className={`monthly-budget-page budget-view-plan${scopedPlan?' scoped-plan':''}`} contentWidth="wide" regions={<PlanPage ref={plan} today={today} document={document} setDocument={setDocument} month={month} budget={budget} planView={planView} mobilePresentation={mobilePresentation} rest={rest} onEditIncome={()=>setIncomeOpen(true)} notify={notify} scoped={scopedPlan} planDestination={planDestination} planItemId={planItemId} onClearPlanDestination={onClearPlanDestination} onReturnToTransfers={onReturnToTransfers} hasTransfersOrigin={hasTransfersOrigin} onViewAffectedTransfers={onViewAffectedTransfers}/>}/>
  return <>{page}
+ {toast}
  {confirm&&<ConfirmDialog title={confirm.title} confirmLabel={confirm.confirmLabel} danger returnFocusTo={confirm.returnFocusTo} onCancel={()=>setConfirm(null)} onConfirm={()=>{confirm.onConfirm();setConfirm(null)}}>{confirm.body}</ConfirmDialog>}
  </>
 }

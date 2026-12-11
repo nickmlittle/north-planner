@@ -41,3 +41,22 @@ it('the editor opens in the panel on desktop and as a dialog on a phone', () => 
     expect(window.document.getElementById('workspace-panel')).toContainElement(screen.getByRole('dialog', { name: 'Edit item' }))
   } finally { vi.unstubAllGlobals() }
 })
+
+it('an open-ended change reads From <Month Year>, and says when the month itself does not change', () => {
+  const document = planExample()
+  const item = resolveBudget(document.budget, '2027-02').items.find(row => row.id === 'groceries')!
+  render(<BudgetItemEditor document={document} month="2027-02" item={item} onSave={vi.fn()} onClose={vi.fn()}/>)
+  expect(screen.getByText(/^From February 2027/)).toBeVisible()
+  expect(screen.queryByText(/Changes apply/)).not.toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '3000.00' } })
+  expect(screen.getByText(/^From February 2027/)).toBeVisible()
+})
+
+it('says no change to the month when the balance stays the same', () => {
+  const document = planExample()
+  document.budget.snapshots = { '2027-01': document.budget.snapshots['2027-01']! }
+  const item = resolveBudget(document.budget, '2027-02').items.find(row => row.id === 'groceries')!
+  render(<BudgetItemEditor document={document} month="2027-02" item={item} onSave={vi.fn()} onClose={vi.fn()}/>)
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Food' } })
+  expect(screen.getByText('From February 2027 · no change to February')).toBeVisible()
+})

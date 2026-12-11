@@ -7,7 +7,6 @@ import { moneyPence } from '../domain/budgetItemDrafts'
 import { updateBudgetAtMonth, type BudgetItem } from '../domain/monthlyBudget'
 import { GroupedTable, GroupedTableBandRow, GroupedTableDisclosure, type GroupedTableGroup } from '../components/GroupedTable'
 import { balanceLabel, formatGBP } from '../formatting/money'
-import { formatMonth } from '../formatting/month'
 import type { PlanDestination } from '../state/navigation'
 import type { PlanGroup, PlanGrouping, PlanItemLabels, PlanSubgroup } from './planRows'
 
@@ -16,7 +15,6 @@ const withAmount = (document: BudgetDocument, month: string, itemId: string, pen
 const sumOf = (items: readonly BudgetItem[]) => items.reduce((sum, item) => sum + item.amountPence, 0)
 const itemCount = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`
 const percent = (value: number) => `${value.toFixed(1)}%`
-const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 const delta = (pence: number) => `${pence < 0 ? '−' : '+'}${pounds(Math.abs(pence))}`
 
 /** A group's share of the whole month's plan: decoration beside the percentage, which carries the value. */
@@ -29,6 +27,7 @@ type Props = {
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
   month: string
   editScopeLabel: string
+  editScopeLead: string
   /** Search- and filter-matched rows from `groupPlanItems`. */
   groups: PlanGroup[]
   labels: PlanItemLabels
@@ -72,7 +71,7 @@ type Props = {
 }
 
 /** The Plan's items in one card: collapsible groups with their share of the plan (or, by Destination, each person's part), the row menu and the quick amount edit. No Total row (§1.6): the answer above says it. */
-export function PlanTable({ document, setDocument, month, editScopeLabel, groups, labels, query, planDestination, view, mobilePresentation, scoped, openGroups, onOpenGroupsChange, groupsOpenByDefault, grouping, renderToolbar, planTotalPence, filterKey, editorOpen, empty, onEdit, onRemove, onDuplicate, onQuickEditOpen, onAmountSaved, focusFallback, people = [], itemPeople, onRenameCategory, onAddCategory }: Props) {
+export function PlanTable({ document, setDocument, month, editScopeLabel, editScopeLead, groups, labels, query, planDestination, view, mobilePresentation, scoped, openGroups, onOpenGroupsChange, groupsOpenByDefault, grouping, renderToolbar, planTotalPence, filterKey, editorOpen, empty, onEdit, onRemove, onDuplicate, onQuickEditOpen, onAmountSaved, focusFallback, people = [], itemPeople, onRenameCategory, onAddCategory }: Props) {
   const [destinationClosed, setDestinationClosed] = useState<Record<string, boolean>>({})
   const [inlineId, setInlineId] = useState<string | null>(null), [inlineValue, setInlineValue] = useState(''), [formError, setFormError] = useState('')
   const [, setImpactRetry] = useState(0)
@@ -191,7 +190,7 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, groups
     const people = impact && 'impact' in impact ? impact.impact.people.filter(person => person.beforePence !== person.afterPence) : []
     return <span className="plan-inline-impact">
       <span id={`inline-scope-${item.id}`} className="visually-hidden">Changes {editScopeLabel}</span>
-      <span>From {monthName(month)}</span>
+      <span>{editScopeLead}</span>
       {impact && 'impact' in impact && <>
         <span> · <strong className={impact.impact.afterBalancePence < 0 ? 'is-over' : undefined}>{balanceLabel(impact.impact.beforeBalancePence)} → {balanceLabel(impact.impact.afterBalancePence)}</strong></span>
         {people.map(person => <span key={person.personId}> · {document.household.adults.find(adult => adult.id === person.personId)?.name ?? 'Person'} {delta(person.afterPence - person.beforePence)}</span>)}

@@ -177,7 +177,7 @@ it('has no share column',()=>{
   expect(card.querySelector('.plan-share, .plan-share-cell, .plan-share-bar')).toBeNull()
 })
 
-it('editing an amount in place shows From January · £X over → £Y over',async()=>{
+it('editing an amount in place shows the months it covers · £X over → £Y over',async()=>{
   desktop()
   showPlan()
   await act(async()=>{await new Promise(resolve=>setTimeout(resolve,20))})
@@ -186,7 +186,7 @@ it('editing an amount in place shows From January · £X over → £Y over',asyn
   // The line follows the typed amount after a short pause.
   await act(async()=>{await new Promise(resolve=>setTimeout(resolve,250))})
   const line=screen.getByRole('form',{name:/^Quick edit amount for /}).querySelector('.plan-inline-impact')!
-  expect(line.textContent).toMatch(/From January · £1,141\.87 over → £[\d,.]+ over/)
+  expect(line.textContent).toMatch(/January–February · £1,141\.87 over → £[\d,.]+ over/)
 })
 
 it('⋯ on a row shows on hover or focus, and Remove asks first',()=>{
@@ -200,4 +200,37 @@ it('⋯ on a row shows on hover or focus, and Remove asks first',()=>{
   fireEvent.click(menu)
   fireEvent.click(within(menu.closest('details')!).getByRole('button',{name:'Remove'}))
   expect(screen.getByRole('dialog',{name:`Remove ${name}?`})).toBeVisible()
+})
+
+it('an edit that runs on says From January, and one that stops at the next budget date says the months',async()=>{
+  desktop()
+  const document=baseline()
+  document.budget={...document.budget,snapshots:Object.fromEntries(Object.entries(document.budget.snapshots).filter(([key])=>key<='2027-01'))}
+  render(<PlanScreen document={document} setDocument={vi.fn()} month="2027-01" today="2026-12-08"/>)
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,20))})
+  fireEvent.click(screen.getAllByRole('button',{name:/^Edit amount for /})[0]!)
+  fireEvent.change(screen.getByRole('textbox',{name:/^Monthly amount for /}),{target:{value:'777.77'}})
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,250))})
+  const line=screen.getByRole('form',{name:/^Quick edit amount for /}).querySelector('.plan-inline-impact')!
+  expect(line.textContent).toMatch(/^Changes January 2027 onwardFrom January · /)
+})
+
+it('Plan has one toast host, shared by the page and the panel',()=>{
+  desktop()
+  showPlan()
+  expect(document.querySelectorAll('.toast')).toHaveLength(1)
+})
+
+it('on desktop the workspace body scrolls (the answer band sticks to it), not clipped by the list’s own frame',()=>{
+  const css=readFileSync(resolve(process.cwd(),'src/styles.css'),'utf8')
+  expect(css).toMatch(/\.monthly-budget-page>\.page-frame-body:not\(\.page-frame-body--workspace\)\{[^}]*overflow:hidden/)
+  expect(css).not.toMatch(/\.monthly-budget-page>\.page-frame-body\{[^}]*overflow:hidden/)
+})
+
+it('the answer band sticks as the frame’s summary slot, which is as tall as the list, and the list does not trap the wheel',()=>{
+  const css=readFileSync(resolve(process.cwd(),'src/pages/PlanRest.css'),'utf8'),styles=readFileSync(resolve(process.cwd(),'src/styles.css'),'utf8')
+  expect(css).toMatch(/budget-view-plan \.page-frame-summary\{position:sticky;top:0/)
+  expect(css).not.toMatch(/\.plan-summary\{position:sticky/)
+  expect(styles).toMatch(/\.workspace-main>\.page-frame-body\{overflow:visible\}/)
+  expect(styles).toMatch(/\.monthly-budget-page \.budget-v3-table-wrap\{flex:1 1 auto;min-height:0;overflow:visible/)
 })
