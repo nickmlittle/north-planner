@@ -373,3 +373,27 @@ describe('renewals', () => {
     expect(decodeBudgetDocument({ ...seed(), bills: { renewals: { a: 'soon' } } })).toBeNull()
   })
 })
+
+describe('renewal asking windows', () => {
+  const bill = { day: 6, month: 12, remindWeeks: 4 } as const
+  const addDay = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
+
+  it('a renewal is never asked about twice', () => {
+    const document = seed()
+    const id = named(document, 'Breakdown cover').id
+    const answered = answerRenewal(document, id, '2026-12-06', { entryAmountPence: named(document, 'Breakdown cover').entryAmountPence, day: 20, month: 12 }, new Date('2026-11-14T10:00:00Z'))
+    for (let today = '2026-11-14'; today < '2027-10-01'; today = addDay(today, 1)) {
+      expect(renewalsInView(answered, today).filter(row => row.item.id === id && !row.answered), today).toEqual([])
+    }
+  })
+
+  it('an unanswered renewal stops asking 4 weeks after its date', () => {
+    expect(renewalInView(bill, addDay('2026-12-06', 28))).toEqual({ date: '2026-12-06', late: true })
+    expect(renewalInView(bill, addDay('2026-12-06', 29))).toBeUndefined()
+  })
+
+  it('one answer covers renewals within 6 months', () => {
+    expect(renewalAnswered('2026-12-06', '2027-05-06')).toBe(true)
+    expect(renewalAnswered('2026-12-06', '2027-07-06')).toBe(false)
+  })
+})

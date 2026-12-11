@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { budgetStorageKey } from './state/useBudgetDocument'
 import { completeSetup, planHeading, preloadScreens, savedTransferDocument, withCard } from './App.testkit'
@@ -79,5 +79,24 @@ it("gives Spending, Plan and Payday one header with month controls and no more m
     expect(within(header).getByRole('button', { name: 'Next month' })).toBeInTheDocument()
     expect(within(header).queryByRole('button', { name: /more|⋯/i })).toBeNull()
     view.unmount()
+  }
+})
+
+it('Plan’s search and filters survive a visit to Spending', async () => {
+  localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
+  window.history.replaceState(null, '', '/?view=plan&month=2026-02')
+  render(<App />)
+  await planHeading()
+  fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Rent' } })
+  const visit = async (search: string) => {
+    window.history.pushState(null, '', search)
+    fireEvent(window, new PopStateEvent('popstate'))
+    await waitFor(() => expect(screen.queryByPlaceholderText('Search items')).not.toBeInTheDocument())
+  }
+  for (const search of ['/?view=spending&month=2026-02', '/?view=spending&month=2026-02&pot=groceries', '/?view=flow&flow=sort&month=2026-02']) {
+    await visit(search)
+    window.history.pushState(null, '', '/?view=plan&month=2026-02')
+    fireEvent(window, new PopStateEvent('popstate'))
+    expect((await screen.findByPlaceholderText('Search items') as HTMLInputElement).value, search).toBe('Rent')
   }
 })

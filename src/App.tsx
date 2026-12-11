@@ -158,7 +158,9 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const hideLoop = view === 'home' || view === 'spending' || flow === 'sort' || flow === 'moves'
   // Plan's search and filters outlive a trip to Spending, and go when you leave for anywhere else.
   const [planBrowse, setPlanBrowse] = useState<PlanBrowse>()
-  if (planBrowse && view !== 'plan' && !(view === 'spending' && !navigation.section)) setPlanBrowse(undefined)
+  // Plan's search and filters survive a trip to Spending (any pot) or Sort, and reset on any other screen.
+  const planBrowseKept = view === 'plan' || view === 'spending' && !navigation.section || view === 'flow' && navigation.flow === 'sort'
+  if (planBrowse && !planBrowseKept) setPlanBrowse(undefined)
   const planPage = <Suspense fallback={loading()}><PlanScreen browse={planBrowse} onBrowse={setPlanBrowse} reviewPersonId={reviewPersonId} document={document} setDocument={setDocument} saveStatus={status} accountBacked={!!onSignOut} month={navigation.month} onMonthChange={month => navigateTo({ month, pot: null })} planDestination={navigation.planDestination} onClearPlanDestination={clearPlanDestination} onViewAffectedTransfers={viewAffectedTransfers} onReturnToTransfers={returnToMonth} hasTransfersOrigin={hasLiveTransfersOrigin(navigation.planDestination)} planItemId={typeof window.history.state?.northPlanItem === 'string' ? window.history.state.northPlanItem : undefined}
     onOpenSettings={section => navigateTo({ view: 'settings', section, month: navigation.month })} onOpenPayday={month => navigateTo({ view: 'flow', flow: 'payday', month }, { historyState: { northBackTo: 'Plan' } })}/></Suspense>
   const spendingScreen = <Suspense fallback={loading()}><SpendingScreen document={document} setDocument={setDocument} month={navigation.month} onMonthChange={month => navigateTo({ month, pot: null })} onOpenPlan={() => navigateTo({ view: 'plan', month: navigation.month })} onOpenPotSettings={() => navigateTo({ view: 'settings', section: 'accounts', month: navigation.month })} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards', month: navigation.month })}
