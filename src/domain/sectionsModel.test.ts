@@ -10,7 +10,7 @@ import { householdState, type HouseholdTask, type TaskKind } from './householdSt
 import { monthPaydayPlans } from './monthStages'
 import { potBalance } from './potBalances'
 import { savePotKind } from './potKinds'
-import { amexState, amexStatusLine, billRowText, coverWith, incomeImpact, makeFitTask, planAnswer, planFit, paydayCounts, paydayMonths, paydayState, planState, potLines, sectionTarget, stepsBehind, type SectionTarget } from './sectionsModel'
+import { amexState, amexStatusLine, billRowText, coverWith, fromHomeTarget, incomeImpact, makeFitTask, planAnswer, planFit, paydayCounts, paydayMonths, paydayState, planState, potLines, sectionTarget, stepsBehind, type SectionTarget } from './sectionsModel'
 import { paydaySteps } from './transferTicks'
 import { colourOf, OTHER_COLOUR, POT_PALETTE, potColours, tintOf } from './potPalette'
 import { budgetTransfers, itemPeopleAmounts } from './budgetTransfers'
@@ -323,5 +323,13 @@ describe('§2.6 targets name the step (K12)', () => {
   it('covers every task kind', () => {
     const kinds: TaskKind[] = ['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'send', 'joint-moves', 'check-pots', 'renewal', 'review-accounts']
     expect(new Set(table.map(([row]) => row.kind))).toEqual(new Set(kinds))
+  })
+})
+
+describe('a Spending target from a Home row', () => {
+  it('lands on Pay, Spending or Sort, never nothing', () => {
+    expect(fromHomeTarget({ view: 'spending', section: 'statements', statementKey: 'amex:2026-11-24' }, '2026-12')).toEqual({ view: 'bill', key: 'amex:2026-11-24' })
+    expect(fromHomeTarget({ view: 'spending', section: 'statements' }, '2026-12')).toEqual({ view: 'spending' })
+    expect(fromHomeTarget({ view: 'spending', section: 'sort', bringIn: true }, '2026-12')).toEqual({ view: 'review', step: 'placed', bringIn: true })
   })
 })

@@ -5,7 +5,6 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction, type SplitLine } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
-import { SpendingScreen } from './SpendingScreen'
 import type { SortSection } from '../domain/reviewFlow'
 import { SpendingOrSort } from './Spending.testkit'
 import { SplitEditor } from './SplitEditor'
@@ -46,11 +45,6 @@ function household(held = true): BudgetDocument {
 function SpendingHarness({ initial, onChange = () => {}, view = 'sort', step = 'placed' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; view?: 'sort' | 'transactions'; step?: SortSection }) {
   const [document, setDocument] = useState(initial)
   return <SpendingOrSort step={step} document={document} view={view} onSelectView={() => {}} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today={TODAY} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
-}
-
-function MonthHarness({ initial, potId }: { initial: BudgetDocument; potId: string }) {
-  const [document, setDocument] = useState(initial)
-  return <SpendingScreen document={document} month="2026-12" onMonthChange={() => {}} potId={potId} onOpenPot={() => {}} onSort={() => {}} today={TODAY} setDocument={setDocument}/>
 }
 
 it('ticks Back on receipt items: they are saved as expecting back, and the sheet says what is held', () => {
@@ -130,13 +124,6 @@ it('keeps held money out of the set-aside moves, and says it stays in the pot', 
   render(<SpendingHarness step="move" initial={household()}/>)
   // £69.00 kept + £27.40 pizza: the £79.00 held stays in Ada's Spending.
   expect(screen.getByRole('region', { name: 'Moves' })).toHaveTextContent('£96.40 to move into the Amex pot')
-})
-
-it('shows the bill’s fifth part and the list on the Amex pot page', () => {
-  render(<MonthHarness initial={household()} potId="amex-pot"/>)
-  const bills = within(screen.getByRole('list', { name: 'Bills it pays' })).getAllByRole('listitem')
-  expect(bills[0]).toHaveTextContent('December bill so far£0.00 in the Amex pot · £96.40 to move · £79.00 expecting back£175.40')
-  expect(screen.getByRole('list', { name: 'Expecting back' })).toHaveTextContent('ASOS£79.00')
 })
 
 it('links a refund to its order from To sort: That’s everything back settles it, whatever came back', () => {

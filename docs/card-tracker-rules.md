@@ -265,7 +265,7 @@ With no pot of your own, Mine and its twin are disabled. None of the sorter's to
   - it's dated on or after the purchase, on the same bill and in the same month;
   - the bill isn't paid (no Pay tick);
   - the purchase has no Back lines and no other refunds.
-  A **Waiting** purchase qualifies (its refund used to sit in To sort with a guessed pot). A refund in a later month is R-b, which isn't built yet: it stays an ordinary refund.
+  A **Waiting** purchase qualifies. A refund in a later month is R-b, which isn't built yet: it stays an ordinary refund.
 - **How it's stored** (`cancelOut`): this reuses Expecting back. Every line of the purchase is marked `expectingBack`, and the refund is linked against each one (negated lines, `expectingBack`, `refundOf`). On the same bill, linked refunds cancel held money for good (`heldOut`), so neither row counts as spending, in a pot's Left or on the bill's parts, and neither moves.
   - A purchase that wasn't sorted gets one line to the card's buffer, which is never counted. Sorting it drops its Waiting mark.
   - Money already moved into the Amex pot for the purchase moves back out to its pots, through Set aside.
@@ -493,7 +493,7 @@ Spare = In the pot − waiting to move − bills due before payday              
 - **Home's Amex row**: "December bill so far · closes Thu 24 Dec" over "£649.23 = £312.85 in the Amex pot + £140.59 to move + £195.79 to sort"; once it closes, "November bill covered · due Sat 19 Dec" (or "… · £140.59 not in the Amex pot yet · due tomorrow" within 7 days), with the open bill as a second line. The gap task says "Less than its bills need".
 - **Retired** (copy guard, `src/copy.vocabulary.test.ts`): "free", "this statement", "£X set aside" and "In Monzo now", "still to move", "should hold".
 
-**The buffer** is the first card's `bufferOf`: its Buffer for overspends, else the pay-from account's main balance (`src/domain/buffer.ts`). Pay draws on it to cover a bill's rows still waiting or expected back (see "Pay, with the Amex pot as the float"), and Check pots no longer checks it. A buffer **pot** uses the pot's own check and worked-out balance. A buffer **account** keeps `CardTracker.accounts[accountId].checkedBalance`, and `bufferBalance` works its balance out as the check, less stored covers ticked out of it since, plus the Amex pot's extra moved to it and top-ups from it since (`gapMoves` to that destination, signed), less waiting rows it covered at Pay since (`fronts`). Nothing before the check counts.
+**The buffer** is the first card's `bufferOf`: its Buffer for overspends, else the pay-from account's main balance (`src/domain/buffer.ts`). Pay draws on it to cover a bill's rows still waiting or expected back (see "Pay, with the Amex pot as the float"). Check pots does not check it. A buffer **pot** uses the pot's own check and worked-out balance. A buffer **account** keeps `CardTracker.accounts[accountId].checkedBalance`, and `bufferBalance` works its balance out as the check, less stored covers ticked out of it since, plus the Amex pot's extra moved to it and top-ups from it since (`gapMoves` to that destination, signed), less waiting rows it covered at Pay since (`fronts`). Nothing before the check counts.
 
 ## Links to a pot's transactions
 

@@ -8,7 +8,7 @@ import { PageFrame } from '../components/PageFrame'
 import { UploadSheet } from './UploadSheet'
 import { fileFromDrop } from './uploadFiles'
 import { ManualEntrySheet } from './ManualEntrySheet'
-import { AmexPotPage, type OpenTransactions } from './SpendingMonth'
+import type { OpenTransactions } from './SpendingMonth'
 import { SpendingBody, SpendingPots } from './SpendingPage'
 import type { AppTarget } from '../state/targets'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
@@ -48,7 +48,7 @@ type Props = {
  * Spending's page (sections plan §1.4, `SpendingBody`), Spending › <Month> for an earlier month (how each pot ended and
  * its ledger), and the Amex pot's page. The Payday flow is its own page (`PaydayFlow`).
  */
-export function SpendingScreen({ document, setDocument, month, onMonthChange, onOpenPotSettings, onOpenCardSettings, onOpenTransactions, onOpenStatement, onOpenTarget, potId = null, onOpenPot, onSort, today = localDate() }: Props) {
+export function SpendingScreen({ document, setDocument, month, onMonthChange, onOpenCardSettings, onOpenTransactions, onOpenTarget, potId = null, onOpenPot, onSort, today = localDate() }: Props) {
   const [bringingIn, setBringingIn] = useState(false)
   const [uploadFile, setUploadFile] = useState<File | null>(null)
   const [addingManual, setAddingManual] = useState(false)
@@ -94,13 +94,6 @@ export function SpendingScreen({ document, setDocument, month, onMonthChange, on
   const body = <SpendingBody document={document} month={month} today={today} state={state} person={person} selectedPot={selectedPot} onOpenPot={onOpenPot} onOpenTarget={onOpenTarget}
     onOpenTransaction={transactionId => onOpenTransactions?.({ transactionId })} onAddTransaction={() => setAddingManual(true)} onUpload={() => setBringingIn(true)} onClearPot={() => selectPot(null)} onSort={onSort} hasCard={hasCard} onOpenCardSettings={onOpenCardSettings}/>
   const panel = <SpendingPots document={document} month={month} today={today} state={state} person={person} selectedPot={selectedPot} onSelectPot={id => selectPot(selectedPot === id ? null : id)} onOpenTarget={onOpenTarget}/>
-  const isAmexPot = !!potId && cardTracker(document).cards.some(card => card.setAside?.potId === potId)
-  if (isAmexPot) return <>
-    <div ref={frame} className="page-frame page-frame--workspace monthly-budget-page month-page is-pot">
-      <AmexPotPage document={document} setDocument={setDocument} potId={potId} month={month} today={today} onBack={() => onOpenPot(null)} onOpenSettings={onOpenPotSettings} onOpenStatement={onOpenStatement}/>
-    </div>
-    {bringingIn && <UploadSheet document={document} setDocument={setDocument} file={uploadFile} onClose={() => { setBringingIn(false); setUploadFile(null) }} onSort={() => { setBringingIn(false); setUploadFile(null); onSort()}}/>}
-  </>
   return <PageFrame frameRef={frame} shape="workspace" title="Spending" hideHeading className="monthly-budget-page budget-view-transfers month-page" afterHeading={<>{header}{bringingIn && <UploadSheet document={document} setDocument={setDocument} file={uploadFile} onClose={() => { setBringingIn(false); setUploadFile(null) }} onSort={() => { setBringingIn(false); setUploadFile(null); onSort()}}/>}{addingManual && <ManualEntrySheet document={document} setDocument={setDocument} onClose={() => setAddingManual(false)} onAdded={() => setAddingManual(false)} placement="panel" today={today}/>}</>} regions={body} panel={panel}>
   </PageFrame>
 }

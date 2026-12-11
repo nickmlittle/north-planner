@@ -8,7 +8,7 @@ Related: [card tracker rules](card-tracker-rules.md) (Spent, Left, pace, pot bal
 
 1. **A plan item can be a recurring bill**. The item editor has a "Recurring bill" checkbox, off by default. Unticked items behave exactly as before. There's no visible "Not a bill" option.
 2. **Paid by** is **Direct debit** or **Card**. Card asks which card: each card North tracks (Amex), or **Another card**, which covers a Monzo virtual or debit card.
-3. **Assumed or seen**. A direct debit, or a payment on another card, is assumed paid on its day at the planned amount. A bill on a tracked card is never assumed: its charge comes in through Bring in and Sort, and its date is only for Due and reminders.
+3. **Assumed or seen**. A direct debit, or a payment on another card, is assumed paid on its day at the planned amount. A bill on a tracked card is never assumed: its charge comes in through Upload and Sort, and its date is only for Due and reminders.
 4. **Dates**. A monthly bill has a day: 1st–28th, or **Last day**. A yearly bill has a day and a month, and that date is its **renewal date**. There are no 29th–31st days, and weekends and bank holidays are ignored.
 5. **Renewal reminders** default to **4 weeks** before, set per item: 2, 4, 6 or 8 weeks, or off. They show on Home's status as tasks (§ Renewals).
 6. **Bills to an account** are listed by date but add nothing to Spending figures or balances.
