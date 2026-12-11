@@ -2,7 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { potBills } from './billSum'
 import { cancelMatch } from './cardRefunds'
 import { transactionsToSort } from './cardSorting'
-import { cardTracker } from './cardTracker'
+import { cardTracker, type CardTracker } from './cardTracker'
 import { toMove, type ToMoveRow } from './setAside'
 import { formatGBP } from '../formatting/money'
 
@@ -13,10 +13,13 @@ import { formatGBP } from '../formatting/money'
  */
 export type CardLoop = { toSort: number; toMovePence: number }
 
-/** The loop for the card the review is for: the one paid from a pot, else the first. Undefined with no card. */
+/** The card the review is for: the one paid from a pot, else the first. Undefined with no card. */
+export const loopCard = (tracker: Pick<CardTracker, 'cards'>) => tracker.cards.find(row => row.setAside) ?? tracker.cards[0]
+
+/** The loop for the card the review is for (`loopCard`). Undefined with no card. */
 export function cardLoop(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, today: string): CardLoop | undefined {
   const tracker = cardTracker(document)
-  const card = tracker.cards.find(row => row.setAside) ?? tracker.cards[0]
+  const card = loopCard(tracker)
   if (!card) return undefined
   // A refund that cancels its purchase out is placed for you (Sort's Placed for you), so it isn't to sort.
   const toSort = transactionsToSort(tracker).filter(row => row.cardId === card.id && !cancelMatch(tracker, row)).length

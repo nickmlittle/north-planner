@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument } from './budgetDocument'
-import { destinationKey } from './cardTracker'
-import { extraBack, firstChoice, topUpPlan, topUpSources } from './topUp'
+import { cardTracker, destinationKey } from './cardTracker'
+import { potBalance } from './potBalances'
+import { extraBack, firstChoice, recordTopUp, topUpPlan, topUpSources } from './topUp'
 
 /** Ada and Ben's baseline (example figures): the Amex is paid from Monzo Joint, and Bills was checked Sat 31 Oct. */
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
@@ -64,4 +65,24 @@ describe('Topping up a short pot (no buffer)', () => {
     expect(extraBack(seed(), 580)).toEqual({ from: { kind: 'pot', potId: 'amex-pot' }, to: JOINT, pence: 580, text: 'Move £5.80 back to Monzo Joint' })
     expect(extraBack(seed(), 0)).toBeUndefined()
   })
+
+  it('uses the card paid from a pot, as the card loop does, when another card comes first', () => {
+    const document = seed()
+    const other = { ...document.card!.cards[0]!, id: 'other-card' }
+    delete other.setAside
+    document.card!.cards.unshift(other)
+    expect(extraBack(document, 580)?.from).toEqual({ kind: 'pot', potId: 'amex-pot' })
+  })
+
+  it('records a top-up of the Amex pot against each source, so each source holds less', () => {
+    const document = seed()
+    const DAY = '2026-12-09'
+    const bills = potBalance(document, 'bills', DAY).balancePence!
+    const amex = potBalance(document, 'amex-pot', DAY).balancePence!
+    const next = recordTopUp(document, { kind: 'pot', potId: 'amex-pot' }, [{ source: JOINT, pence: 200 }, { source: { kind: 'pot', potId: 'bills' }, pence: 380 }], new Date('2026-12-09T09:00:00.000Z'))
+    expect(potBalance(next, 'bills', DAY).balancePence).toBe(bills - 380)
+    expect(potBalance(next, 'amex-pot', DAY).balancePence).toBe(amex + 580)
+    expect(cardTracker(next).gapMoves?.slice(-2).map(row => [row.pence, row.destination])).toEqual([[-200, JOINT], [-380, { kind: 'pot', potId: 'bills' }]])
+  })
 })
+

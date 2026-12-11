@@ -177,6 +177,8 @@ it('the Amex pot short opens the top-up picker, and its extra offers Move £X ba
   fireEvent.click(within(joint()).getByRole('button', { name: 'Take it from here' }))
   fireEvent.click(within(joint()).getByRole('button', { name: 'Move from Monzo Joint into the Amex pot done' }))
   expect(cardTracker(saved!).pots['amex-pot']!.checkedBalance).toMatchObject({ pence: north })
+  // The move is recorded against its source.
+  expect(cardTracker(saved!).gapMoves?.at(-1)).toMatchObject({ pence: -580, destination: { kind: 'account', accountId: 'joint' } })
   typeIn(joint(), 'Amex in Monzo', north + 1000)
   fireEvent.click(within(joint()).getByRole('button', { name: 'Move £10.00 back to Monzo Joint' }))
   fireEvent.click(within(joint()).getByRole('button', { name: 'Move £10.00 back to Monzo Joint done' }))

@@ -3,7 +3,7 @@ import { fundingShares } from './cardSplits'
 import { cardTracker, monthOf, type PotCheck, type PotCheckReason } from './cardTracker'
 import type { BudgetAccount } from './monthlyBudget'
 import { checkPotBalance } from './potBalances'
-import { checkedSince, lastPayLanded, type PotLine } from './sectionsModel'
+import { checkedSince, lastPayLanded, spentOutside, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 
 /**
@@ -35,6 +35,8 @@ export type CheckRow = {
   check?: PotCheck
   /** Checked since the last payday (K10). */
   since: boolean
+  /** A spending pot checked since payday with less in the bank, counted as spent outside the Amex: how much (0 when North can't say). */
+  outsidePence?: number
 }
 
 export type CheckAccount = {
@@ -96,6 +98,7 @@ export function potChecks(document: BudgetDocument, lines: readonly PotLine[], t
         ...line.monzo ? { north: line.monzo.expected } : {},
         ...toMove ? { toMove } : {},
         ...onlyLeft && toMove ? { left: parts.thisMonth } : {},
+        ...line.kind === 'tracked' && base.since && check?.reason === 'spent-outside' ? { outsidePence: spentOutside(document, pot.id) ?? 0 } : {},
       }]
     })
     const checker = checkerOf(document, account, month)

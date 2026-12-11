@@ -1,9 +1,11 @@
 import { destinationNames } from './accountNames'
 import type { BudgetDocument } from './budgetDocument'
 import { bufferBalance } from './buffer'
+import { loopCard } from './cardLoop'
 import { bufferSource, cardTracker, sameDestination, type CardAccount } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
 import { potBalance } from './potBalances'
+import { recordGapMove } from './setAsideCheck'
 import { formatGBP } from '../formatting/money'
 
 /**
@@ -23,11 +25,11 @@ const mainBalance = (card: CardAccount): BudgetDestination => bufferSource({ pay
 
 /**
  * Every place a top-up can come from, the first choice first, each with what North has in it where North knows: a pot's
- * balance, the buffer's worked-out balance, or another main balance's own last check. Assumes one card (the first).
+ * balance, the buffer's worked-out balance, or another main balance's own last check. The card is the loop's (`loopCard`).
  */
 export function topUpSources(document: Labelled, target: BudgetDestination, today: string): TopUpSource[] {
   const tracker = cardTracker(document)
-  const card = tracker.cards[0]
+  const card = loopCard(tracker)
   const first = card && mainBalance(card)
   const name = destinationNames(document.budget, document.household.adults)
   const buffer = bufferBalance(document, today)
@@ -58,10 +60,22 @@ export function topUpPlan(shortPence: number, steps: readonly TopUpStep[]): { st
   return { steps: taken, stillToFindPence: left }
 }
 
-/** Money left over in the Amex pot: "Move £X back to Monzo Joint" (or Leave it). Absent without extra or an Amex pot. Assumes one card (the first). */
+/** Money left over in the Amex pot: "Move £X back to Monzo Joint" (or Leave it). Absent without extra or an Amex pot. The card is the loop's. */
 export function extraBack(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, extraPence: number): { from: BudgetDestination; to: BudgetDestination; pence: number; text: string } | undefined {
-  const card = cardTracker(document).cards[0]
+  const card = loopCard(cardTracker(document))
   if (!card?.setAside || extraPence <= 0) return undefined
   const to = mainBalance(card)
   return { from: { kind: 'pot', potId: card.setAside.potId }, to, pence: extraPence, text: `Move ${formatGBP(extraPence / 100)} back to ${destinationNames(document.budget, document.household.adults)(to)}` }
+}
+
+/**
+ * A made top-up of the Amex pot: each step a move into it from its source, so the source holds that much less (a pot's
+ * balance, or the buffer's). Any other target is returned unchanged: its check records the topped-up figure, and a move
+ * between two other pots has no stored record yet.
+ */
+export function recordTopUp<T extends Pick<BudgetDocument, 'card'>>(document: T, target: BudgetDestination, steps: readonly TopUpStep[], now: Date): T {
+  const card = loopCard(cardTracker(document))
+  if (!card?.setAside || target.kind !== 'pot' || target.potId !== card.setAside.potId) return document
+  const at = now.toISOString()
+  return steps.reduce((next, step, index) => recordGapMove(next, card.id, -step.pence, now, `top-up:${at}:${index}`, step.source), document)
 }

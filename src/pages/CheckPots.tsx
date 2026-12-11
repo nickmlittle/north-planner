@@ -3,12 +3,11 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import { PageHeader, StepRow } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { cardLoop } from '../domain/cardLoop'
+import { cardLoop, loopCard } from '../domain/cardLoop'
 import { cardTracker, localDate, parsePence, POT_CHECK_REASONS, type PotCheckReason } from '../domain/cardTracker'
 import { householdState } from '../domain/householdState'
 import { checkMatching, checkRow, checksFor, gapOf, matchingRows, potChecks, somethingElse, spentOutsideGap, type CheckAccount, type CheckRow } from '../domain/potChecks'
-import { spentOutside } from '../domain/sectionsModel'
-import { extraBack } from '../domain/topUp'
+import { extraBack, recordTopUp } from '../domain/topUp'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { dayDate, destinationNamer } from './cardLabels'
@@ -73,7 +72,7 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
   const by = own ? person : undefined
   const sinceText = checks.since ? `Since payday, ${dayDate(checks.since)}` : 'This month'
   const loop = cardLoop(document, today)
-  const card = cardTracker(document).cards.find(row => row.setAside) ?? cardTracker(document).cards[0]
+  const card = loopCard(cardTracker(document))
   const latest = shown.map(account => account.lastAt).filter((at): at is string => !!at).sort().at(-1)
 
   return <div className="page-frame page-frame--reading check-pots-page">
@@ -169,7 +168,6 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
         const gap = shows === undefined ? undefined : gapOf(row, shows)
         const opened = open?.key === row.key ? open.kind : null
         const back = row.kind === 'amex' && gap && gap > 0 ? extraBack(document, gap) : undefined
-        const outside = row.since && row.kind === 'spending' && row.check?.reason === 'spent-outside' ? spentOutside(document, row.potId) : undefined
         const elseButton = (onClick: () => void) => <button type="button" className="text-button" onClick={onClick}>It’s something else</button>
         const result = invalid.has(row.key) ? <span className="check-bad">Enter it like 1240.00</span>
           : gap && spentOutsideGap(row, gap) ? <span className="check-gap is-counted"><span className="check-ok"><Check aria-hidden="true"/>{bank} has {pounds(-gap)} less · counted as spent outside the Amex</span>
@@ -182,7 +180,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
               <button type="button" className="text-button" onClick={() => save(row, shows!, `${name}: North follows ${bank} from here.`)}>Leave it</button>
             </span></span>
           : shows !== undefined ? <span className="check-ok"><Check aria-hidden="true"/>{row.north === undefined ? 'First check' : 'Matches'}</span>
-          : row.check?.reason === 'spent-outside' && row.kind === 'spending' && row.since ? <span className="check-gap is-counted"><span className="check-ok"><Check aria-hidden="true"/>{outside ? `${bank} has ${pounds(outside)} less · counted` : 'Counted'} as spent outside the Amex</span>
+          : row.outsidePence !== undefined ? <span className="check-gap is-counted"><span className="check-ok"><Check aria-hidden="true"/>{row.outsidePence ? `${bank} has ${pounds(row.outsidePence)} less · counted` : 'Counted'} as spent outside the Amex</span>
             <span className="check-actions">{elseButton(() => { setDocument(current => somethingElse(current, row)); onSaved(`${name}: something else.`) })}</span></span>
           : row.since && row.check?.reason ? <span className="check-ok"><Check aria-hidden="true"/>Explained · {REASON_TEXT[row.check.reason]}{row.check.note ? ` · ${row.check.note}` : ''}</span>
           : row.since ? <span className="check-ok"><Check aria-hidden="true"/>Matched {bank} · {dayOf(row.check!.at)}</span>
@@ -195,7 +193,12 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
             onChange={event => { setTyped({ ...typed, [row.key]: event.target.value }); if (open?.key === row.key) close() }}/></span>
           <span role="cell" className="check-result" aria-live="polite">{result}</span>
           {opened === 'top-up' && gap && gap < 0 && <div className="check-panel" role="cell">
-            <TopUpPicker document={document} target={{ kind: 'pot', potId: row.potId }} shortPence={-gap} today={today} onSteps={() => save(row, row.north!, `${name}: topped up ${pounds(-gap)}. It matches ${bank} now.`)}/>
+            <TopUpPicker document={document} target={{ kind: 'pot', potId: row.potId }} shortPence={-gap} today={today} now={now} onSteps={steps => {
+              // Each source holds less by its step; the pot now shows what North has.
+              const at = now()
+              setDocument(current => recordTopUp(current, { kind: 'pot', potId: row.potId }, steps, at))
+              save(row, row.north!, `${name}: topped up ${pounds(-gap)}. It matches ${bank} now.`)
+            }}/>
             <span className="check-actions"><button type="button" className="text-button" onClick={close}>Cancel</button></span>
           </div>}
           {opened === 'back' && back && <div className="check-panel" role="cell">

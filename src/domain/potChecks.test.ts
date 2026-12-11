@@ -43,10 +43,13 @@ describe('Check pots (sections plan §1.4, K10, C8)', () => {
     document = checkRow(document, groceries, groceries.north! - 1200, at('2026-12-08T09:00:00.000Z'), 'ada')
     expect(cardTracker(document).pots.groceries!.checkedBalance).toMatchObject({ pence: groceries.north! - 1200, reason: 'spent-outside', by: 'ada' })
     expect(outside(document)).toBe(1200)
+    // The row says so itself: counted as spent outside, with the amount.
+    expect(dayRow(document)).toMatchObject({ since: true, outsidePence: 1200 })
     // "It's something else" re-stores the same check as another reason, and the line stops counting it as spent outside.
     document = somethingElse(document, dayRow(document))
     expect(cardTracker(document).pots.groceries!.checkedBalance).toEqual({ pence: groceries.north! - 1200, at: '2026-12-08T09:00:00.000Z', reason: 'other', by: 'ada' })
     expect(outside(document)).toBeUndefined()
+    expect(dayRow(document).outsidePence).toBeUndefined()
   })
 
   it('more in Monzo, or a gap on a pot that isn’t a spending pot, is left for Top up, Explain or Leave it', () => {

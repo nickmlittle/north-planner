@@ -15,6 +15,8 @@ type Props = {
   target: BudgetDestination
   shortPence: number
   today: string
+  /** The page's clock, for the ticks. */
+  now?: () => Date
   /** Every step is ticked and nothing is still to find: the top-up is made. */
   onSteps: (steps: TopUpStep[]) => void
 }
@@ -25,7 +27,7 @@ type Props = {
  * unless it's lowered; while it doesn't cover everything, "£Y still to find" asks again. Each source becomes one step row,
  * ticked once the move is made. Check pots uses it, and Pay's "£X to move first".
  */
-export function TopUpPicker({ document, target, shortPence, today, onSteps }: Props) {
+export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onSteps }: Props) {
   const id = useId()
   const [chosen, setChosen] = useState<TopUpStep[]>([])
   const [ticks, setTicks] = useState<Record<string, StepTick>>({})
@@ -51,14 +53,14 @@ export function TopUpPicker({ document, target, shortPence, today, onSteps }: Pr
   const tick = (key: string, pence: number | null) => {
     const next = { ...ticks }
     if (pence === null) delete next[key]
-    else next[key] = { amountPence: pence, at: new Date().toISOString() }
+    else next[key] = { amountPence: pence, at: now().toISOString() }
     setTicks(next)
     if (!plan.stillToFindPence && plan.steps.every(step => next[keyOf(step)]?.amountPence === step.pence)) onSteps(plan.steps)
   }
 
   return <div className="top-up">
     {plan.steps.length > 0 && <ol className="step-list top-up-steps">
-      {plan.steps.map(step => <StepRow key={keyOf(step)} stepKey={keyOf(step)} name={stepName(step)} amountPence={step.pence} ticks={ticks} onTick={tick} caption="Tick once it’s moved"/>)}
+      {plan.steps.map(step => <StepRow key={keyOf(step)} stepKey={keyOf(step)} name={stepName(step)} amountPence={step.pence} ticks={ticks} onTick={tick} showTickedDay caption="Tick once it’s moved"/>)}
     </ol>}
     {plan.stillToFindPence > 0 && plan.steps.length > 0 && <p className="top-up-left">{pounds(plan.stillToFindPence)} still to find</p>}
     {plan.stillToFindPence > 0 && sources.length > 0 && <fieldset className="top-up-question">
@@ -75,5 +77,7 @@ export function TopUpPicker({ document, target, shortPence, today, onSteps }: Pr
       <label className="top-up-amount">Amount<input inputMode="decimal" value={amountText} aria-invalid={!valid || undefined} onChange={event => setAmount(event.target.value)}/></label>
       <button type="button" className="primary-button" disabled={!valid} onClick={take}>Take it from here</button>
     </fieldset>}
+    {plan.stillToFindPence > 0 && !sources.length && <p className="top-up-none">Every account and pot is in a step. Start again to take more from one of them.
+      <button type="button" className="text-button" onClick={() => { setChosen([]); setTicks({}); setPick(null); setAmount(null) }}>Start again</button></p>}
   </div>
 }

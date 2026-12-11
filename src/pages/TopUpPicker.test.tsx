@@ -39,7 +39,7 @@ it('shows £Y still to find and asks again', () => {
 
 it('each source becomes one step row ticked once made', () => {
   const onSteps = vi.fn()
-  render(<TopUpPicker document={seed()} target={AMEX_POT} shortPence={580} today={TODAY} onSteps={onSteps}/>)
+  render(<TopUpPicker document={seed()} target={AMEX_POT} shortPence={580} today={TODAY} now={() => new Date('2026-12-09T09:00:00.000Z')} onSteps={onSteps}/>)
   fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '2.00' } })
   fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
   fireEvent.click(within(screen.getByRole('group', { name: /^Where do you want to take £3\.80 from\?$/ })).getByRole('radio', { name: /^Holidays/ }))
@@ -52,5 +52,33 @@ it('each source becomes one step row ticked once made', () => {
   expect(onSteps).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Move from Holidays · Monzo Joint into the Amex pot done' }))
   expect(screen.getByRole('button', { name: 'Move from Holidays · Monzo Joint into the Amex pot done' })).toHaveAttribute('aria-pressed', 'true')
+  // Ticked on the page's day, not the clock's.
+  expect(screen.getAllByText('Ticked Wed 9 Dec')).toHaveLength(2)
   expect(onSteps).toHaveBeenCalledWith([{ source: { kind: 'account', accountId: 'joint' }, pence: 200 }, { source: { kind: 'pot', potId: 'holidays' }, pence: 380 }])
+})
+
+it('a source with no known balance can be chosen and typed into, and £Y still to find stays until the steps cover it', () => {
+  const onSteps = vi.fn()
+  render(<TopUpPicker document={seed()} target={AMEX_POT} shortPence={580} today={TODAY} onSteps={onSteps}/>)
+  const question = screen.getByRole('group', { name: 'Where do you want to take £5.80 from?' })
+  const unknown = within(question).getAllByRole('radio').find(radio => !/North has/.test(radio.closest('label')!.textContent!))!
+  fireEvent.click(unknown)
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1.00' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+  expect(screen.getByText('£4.80 still to find')).toBeInTheDocument()
+  fireEvent.click(screen.getAllByRole('button', { name: / done$/ })[0]!)
+  expect(onSteps).not.toHaveBeenCalled()
+  expect(screen.getByText('£4.80 still to find')).toBeInTheDocument()
+})
+
+it('with every source used and money still to find, says so and can start again', () => {
+  render(<TopUpPicker document={seed()} target={AMEX_POT} shortPence={100000000} today={TODAY} onSteps={() => {}}/>)
+  while (screen.queryByRole('button', { name: 'Take it from here' })) {
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '0.01' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+  }
+  expect(screen.getByText(/^Every account and pot is in a step\./)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Start again' }))
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+  expect(screen.getByRole('group', { name: 'Where do you want to take £1,000,000.00 from?' })).toBeInTheDocument()
 })
