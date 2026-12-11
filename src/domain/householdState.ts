@@ -14,7 +14,7 @@ import { potGroup } from './potKinds'
 import { weeklyPace } from './potSum'
 import { renewalsInView } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
-import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonths as paydayModel, planAnswer, planState, potLines, type AmexState, type PaydayState, type PlanState, type PotLine } from './sectionsModel'
+import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonths as paydayModel, planAnswer, planState, potLines, spentOutside, type AmexState, type PaydayState, type PlanState, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 import { householdProgress, nextStep, paydaySteps, personProgress, stepStatus } from './transferTicks'
 import { dayDate } from '../formatting/date'
@@ -564,11 +564,10 @@ function spendingFor(document: BudgetDocument, month: string, today: string, tur
   const previous = monthSpending(document, shiftMonth(month, -1), today)
   let past: ReturnType<typeof monthSpending> | undefined
   const pastFigures = (day: string) => (past ??= monthSpending(document, month, day))
-  const outside = new Map(potLines(document, month, today).map(line => [line.potId, line.outsidePence]))
   const pots: SpendingPot[] = tracked.map(row => {
     const potId = (row.destination as { potId: string }).potId
     const name = shortName(row.destination)
-    const outsidePence = outside.get(potId)
+    const outsidePence = spentOutside(document, potId)
     if (turnedEarly) {
       const carried = previous.rows.find(item => item.key === row.key)?.leftPence ?? 0
       const from = monthName(shiftMonth(month, -1))

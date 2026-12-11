@@ -72,9 +72,14 @@ export function checkedSince(at: string, payday: string | undefined, today: stri
   return payday ? day >= payday : monthOf(day) === monthOf(today)
 }
 
-/** What a check found the bank short by, on the day it was made: the pot's unexplained gap then, as a positive figure. */
-function spentOutside(document: BudgetDocument, potId: string, at: string): number | undefined {
-  const day = localDate(new Date(at))
+/**
+ * A Tracked pot's last check, when it was stored as spent outside the Amex: what the bank was short by on the day it was
+ * made (the pot's unexplained gap then, as a positive figure).
+ */
+export function spentOutside(document: BudgetDocument, potId: string): number | undefined {
+  const checked = cardTracker(document).pots[potId]?.checkedBalance
+  if (checked?.reason !== 'spent-outside') return undefined
+  const day = localDate(new Date(checked.at))
   const then = potSum(document, potId, monthOf(day), day)
   return then.expectedPence !== undefined && then.notExplainedPence !== undefined ? Math.max(0, -then.notExplainedPence) : undefined
 }
@@ -107,7 +112,7 @@ export function potLines(document: BudgetDocument, month: string, today: string)
       const parts = { thisMonth: left, ...total.carriedOverPence ? { carriedOver: total.carriedOverPence } : {}, ...total.waitingPence ? { toMove: total.waitingPence } : {}, ...total.notExplainedPence ? { notExplained: total.notExplainedPence } : {} }
       const expected = total.inPotPence ?? total.expectedPence
       const knownParts = total.expectedPence !== undefined ? parts : { ...total.waitingPence ? { toMove: total.waitingPence } : {} }
-      const outsidePence = checked?.reason === 'spent-outside' ? spentOutside(document, pot.id, checked.at) : undefined
+      const outsidePence = spentOutside(document, pot.id)
       return [{ ...base, answer: { left }, tone, ...weekly !== undefined ? { weekly } : {}, ...outsidePence ? { outsidePence } : {}, ...expected !== undefined ? { monzo: { expected, parts: knownParts } } : {} }]
     }
     const balance = potBalance(document, pot.id, today)

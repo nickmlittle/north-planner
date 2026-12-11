@@ -21,14 +21,18 @@ type Labelled = Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>
 /** The card's pay-from account's main balance (Monzo Joint): the card's own buffer setting isn't consulted. */
 const mainBalance = (card: CardAccount): BudgetDestination => bufferSource({ payFromAccountId: card.payFromAccountId, setAside: card.setAside })
 
-/** Every place a top-up can come from, the first choice first, each with what North has in it where North knows. */
+/**
+ * Every place a top-up can come from, the first choice first, each with what North has in it where North knows: a pot's
+ * balance, the buffer's worked-out balance, or another main balance's own last check. Assumes one card (the first).
+ */
 export function topUpSources(document: Labelled, target: BudgetDestination, today: string): TopUpSource[] {
-  const card = cardTracker(document).cards[0]
+  const tracker = cardTracker(document)
+  const card = tracker.cards[0]
   const first = card && mainBalance(card)
   const name = destinationNames(document.budget, document.household.adults)
   const buffer = bufferBalance(document, today)
   const northHas = (source: BudgetDestination) => source.kind === 'pot' ? potBalance(document, source.potId, today).balancePence
-    : sameDestination(buffer?.destination, source) ? buffer!.balancePence : undefined
+    : sameDestination(buffer?.destination, source) ? buffer!.balancePence : tracker.accounts?.[source.accountId]?.checkedBalance?.pence
   const all = document.budget.accounts.flatMap((account): BudgetDestination[] => [{ kind: 'account', accountId: account.id },
     ...document.budget.pots.filter(pot => pot.accountId === account.id).map(pot => ({ kind: 'pot' as const, potId: pot.id }))])
   const ordered = first ? [first, ...all.filter(source => !sameDestination(source, first))] : all
@@ -38,8 +42,8 @@ export function topUpSources(document: Labelled, target: BudgetDestination, toda
   })
 }
 
-/** The default: the whole amount from the first choice. */
-export const firstChoice = (sources: readonly TopUpSource[], shortPence: number): TopUpStep => ({ source: sources[0]!.source, pence: shortPence })
+/** The default: the whole amount from the first choice. Absent with nowhere to take it from. */
+export const firstChoice = (sources: readonly TopUpSource[], shortPence: number): TopUpStep | undefined => sources[0] && { source: sources[0].source, pence: shortPence }
 
 /** The steps chosen so far, each capped at what's still short (a step left with nothing goes), and what's still to find. */
 export function topUpPlan(shortPence: number, steps: readonly TopUpStep[]): { steps: TopUpStep[]; stillToFindPence: number } {
@@ -54,7 +58,7 @@ export function topUpPlan(shortPence: number, steps: readonly TopUpStep[]): { st
   return { steps: taken, stillToFindPence: left }
 }
 
-/** Money left over in the Amex pot: "Move £X back to Monzo Joint" (or Leave it). Absent without extra or an Amex pot. */
+/** Money left over in the Amex pot: "Move £X back to Monzo Joint" (or Leave it). Absent without extra or an Amex pot. Assumes one card (the first). */
 export function extraBack(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, extraPence: number): { from: BudgetDestination; to: BudgetDestination; pence: number; text: string } | undefined {
   const card = cardTracker(document).cards[0]
   if (!card?.setAside || extraPence <= 0) return undefined

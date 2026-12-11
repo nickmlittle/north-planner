@@ -1,5 +1,4 @@
 import type { BudgetDocument } from './budgetDocument'
-import { checkBuffer } from './buffer'
 import { fundingShares } from './cardSplits'
 import { cardTracker, monthOf, type PotCheck, type PotCheckReason } from './cardTracker'
 import type { BudgetAccount } from './monthlyBudget'
@@ -18,10 +17,10 @@ import { setAsideCheck } from './setAsideCheck'
 /** A spending (Tracked) pot, where less in the bank counts as spent outside the Amex; the Amex pot; or any other pot. */
 export type CheckRowKind = 'spending' | 'amex' | 'pot'
 
-/** One thing to check: a pot (`key` its id). `account:<id>` keys are an account's main balance, which no row lists now. */
+/** One thing to check: a pot (`key` its id). */
 export type CheckRow = {
   key: string
-  potId?: string
+  potId: string
   accountId: string
   kind: CheckRowKind
   /** The pot's name. */
@@ -117,20 +116,19 @@ export const gapOf = (row: Pick<CheckRow, 'north'>, shows: number): number | und
 export type Explanation = { reason: PotCheckReason; note?: string }
 
 /**
- * Record what the bank shows for one row: a pot's check (with an explanation, kept), or a main balance's. Less in the bank
+ * Record what the bank shows for one pot: its check, with an explanation (kept). Less in the bank
  * than North has on a spending pot is stored as spent outside the Amex unless another explanation is given.
  */
 export function checkRow<T extends BudgetDocument>(document: T, row: Pick<CheckRow, 'key' | 'potId' | 'accountId'> & Partial<Pick<CheckRow, 'kind' | 'north'>>, pence: number, now: Date, by?: string, why?: Explanation): T {
   const gap = gapOf(row, pence)
   const explained = why ?? (row.kind === 'spending' && gap !== undefined && gap < 0 ? { reason: 'spent-outside' as const } : undefined)
-  if (row.potId) return checkPotBalance(document, row.potId, pence, now, { ...explained, ...by ? { by } : {} })
-  return checkBuffer(document, { kind: 'account', accountId: row.accountId }, pence, now)
+  return checkPotBalance(document, row.potId, pence, now, { ...explained, ...by ? { by } : {} })
 }
 
 /** "It's something else": a spending pot's last check, stored as spent outside the Amex, kept as another reason. */
 export function somethingElse<T extends BudgetDocument>(document: T, row: Pick<CheckRow, 'potId' | 'check'>): T {
   const check = row.check
-  if (!row.potId || !check) return document
+  if (!check) return document
   return checkPotBalance(document, row.potId, check.pence, new Date(check.at), { reason: 'other', ...check.note ? { note: check.note } : {}, ...check.by ? { by: check.by } : {} })
 }
 

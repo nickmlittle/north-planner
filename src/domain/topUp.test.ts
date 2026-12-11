@@ -37,9 +37,20 @@ describe('Topping up a short pot (no buffer)', () => {
 
   it('takes the whole amount from the first choice by default', () => {
     const sources = topUpSources(seed(), GROCERIES, TODAY)
-    const step = firstChoice(sources, 580)
+    const step = firstChoice(sources, 580)!
     expect(step).toEqual({ source: JOINT, pence: 580 })
     expect(topUpPlan(580, [step])).toEqual({ steps: [step], stillToFindPence: 0 })
+  })
+
+  it('shows Monzo Joint’s own check when the card’s buffer is elsewhere', () => {
+    const document = seed()
+    document.card!.cards[0]!.bufferDestination = { kind: 'pot', potId: 'holidays' }
+    document.card!.accounts = { joint: { checkedBalance: { pence: 50000, at: '2026-11-10T09:00:00.000Z' } } }
+    expect(topUpSources(document, GROCERIES, TODAY)[0]).toMatchObject({ source: JOINT, northHasPence: 50000 })
+  })
+
+  it('has no first choice with nowhere to take it from', () => {
+    expect(firstChoice([], 580)).toBeUndefined()
   })
 
   it('allows a source with no known balance', () => {
