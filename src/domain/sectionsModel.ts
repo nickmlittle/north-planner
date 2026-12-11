@@ -430,8 +430,7 @@ export type SectionTarget =
   | { view: 'bill'; key: string; step?: 'pay' }
   | { view: 'move' }
   | { view: 'questions'; person: string }
-  /** `section: 'amex'`: Spending › Amex. */
-  | { view: 'spending'; pot?: string; month?: string; section?: 'amex' }
+  | { view: 'spending'; pot?: string; month?: string }
   | { flow: 'check'; person?: string; pot?: string }
   | { flow: 'payday'; month: string; person?: string }
   /** `editItemId`, `reviewPersonId`, `income`: what Plan opens with. */
@@ -482,7 +481,7 @@ export function fromHomeTarget(target: HomeTarget, month: string): SectionTarget
       if (target.checkBalances) return { flow: 'check' }
       return { view: 'spending', month: target.month, ...target.potId ? { pot: target.potId } : {} }
     case 'spending':
-      if (target.section === 'statements') return target.statementKey ? { view: 'bill', key: target.statementKey } : { view: 'spending', section: 'amex' }
+      if (target.section === 'statements') return target.statementKey ? { view: 'bill', key: target.statementKey } : { view: 'spending' }
       return { view: 'review', step: 'placed', ...target.bringIn ? { bringIn: true } : {} }
     case 'settings': return { view: 'settings', section: target.section }
     case 'payday': return { flow: 'payday', month: target.month, ...target.person ? { person: target.person } : {} }

@@ -20,9 +20,6 @@ function prose(source: string): string[] {
     .map(text => text.replace(/\$\{[^}]*\}/g, '${x}').replace(/[\w]+(?:-[\w]+)+/g, '').trim()).filter(Boolean)
 }
 
-/** Pay's cover still draws on the card's buffer until it is replaced: its setting and the lines that name it keep the word. */
-const BUFFER_UNTIL_STEP_7 = ['./pages/CardSettings.tsx', './pages/ExpectingBack.tsx', './pages/cardLabels.ts']
-
 const retired: Array<[RegExp, string, string[]?]> = [
   [/funding total/i, 'Funding (or Total in a table footer)'],
   [/budget balance/i, '"£X over" / "£X unassigned" / "Balanced"'],
@@ -62,6 +59,7 @@ const retired: Array<[RegExp, string, string[]?]> = [
   // The monthly plan check is retired (sections plan C12, PR 17): the plan answers itself, and only an unfit one is a task.
   // One word for what Amex sends: a bill (sections plan PR 20).
   [/\bstatements?\b/i, '“bill”'],
+  [/paid bills|final export|settle up|settling up/i, '“Pay”, “the bill”, “Upload again”'],
   // Either of you, not Both, for a task nobody in particular owns; “Both went” is a different thing (C10).
   [/^Both$|· Both\b/, '“Either of you”'],
   [/\bto fund\b(?! this item)/i, 'nothing: Home’s row says when pay lands'],
@@ -71,7 +69,7 @@ const retired: Array<[RegExp, string, string[]?]> = [
   [/search north/i, 'nothing: the nav and each screen’s own filters'],
   // There are no app-wide shortcuts: a label never carries a key hint.
   [/\((?:[A-Z]|[⌘⇧⌥]\S*|[↵/?[\]])\)$/, 'the action alone: “Add a transaction”, with no key in brackets'],
-  [/\bbuffer\b/i, '“£15.60 over”, with no guidance line', BUFFER_UNTIL_STEP_7],
+  [/\bbuffer\b/i, '“£15.60 over”, with no guidance line', ['./pages/CardSettings.tsx']],
   [/\bclose \$\{/i, 'nothing: a month ends by itself'],
   [/funded only|carries over/i, '“Tracked” / “Bills and savings”'],
   [/account (&|and) sync/i, 'Sign-in and this device'],

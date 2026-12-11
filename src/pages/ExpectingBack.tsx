@@ -14,7 +14,7 @@ function heldWhere(document: BudgetDocument, row: HeldPurchase): string {
   const pots = row.byDestination.filter(part => part.outPence > 0).map(part => name(part.destination))
   // D5: paid with it still out, a Front from before the float covered it and it stays held until the refund (or Not coming back).
   const front = frontOf(cardTracker(document), row.purchase.statementKey)
-  if (row.open && front?.transactions.some(item => item.transactionId === row.purchase.id)) return `Held in ${pots.join(' and ')} · the buffer covered it at Pay`
+  if (row.open && front?.transactions.some(item => item.transactionId === row.purchase.id)) return `Held in ${pots.join(' and ')} · covered at Pay`
   if (row.open) return `Held in ${pots.join(' and ')} until the refund (or Not coming back)`
   const close = parseStatementKey(row.purchase.statementKey)?.closeDate
   return `Paid with the ${close ? billName(close) : 'bill'}: a refund moves it back`

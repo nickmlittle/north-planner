@@ -117,7 +117,7 @@ export function CardSettings({ document, setDocument, today = localDate(), notif
   return <div className="card-settings">
     {tracker.cards.length > 0 ? <ul className="settings-list" aria-label="Cards">{tracker.cards.map(card => <li key={card.id}>
       <ListRow title={card.name} meta={`${summary(card)} · ${holders(card)}`} onOpen={() => setEditing(card)}/>
-    </li>)}</ul> : <EmptyState title="No cards yet">Add a credit card to upload its bills and settle up.</EmptyState>}
+    </li>)}</ul> : <EmptyState title="No cards yet">Add a credit card to upload its transactions and pay its bills.</EmptyState>}
     <div className="settings-list-actions"><button type="button" className="secondary-button" onClick={() => setEditing('new')}><Plus aria-hidden="true"/>Add a card</button></div>
     {editing && <Sheet title={title} size="lg" onClose={() => setEditing(null)} footer={<>
       {editing !== 'new' && cardRemovable(tracker, editing.id) && <button type="button" className="text-button card-settings-remove-card" onClick={() => { setRemoving(editing); setEditing(null) }}>Remove card</button>}

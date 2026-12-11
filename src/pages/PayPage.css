@@ -1,13 +1,13 @@
 /* Pay: the bill's amount, whether the Amex pot covers it, Paid it, then what's still open. */
 .pay-page{display:grid;gap:var(--space-4);align-content:start}
 .pay-amount-line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1);margin:0}
-.pay-amount{display:inline-flex;align-items:center;gap:var(--space-2);border:0;background:none;padding:0;font:inherit;font-size:var(--text-lg);font-weight:var(--weight-bold);color:var(--text-primary);cursor:pointer}
-.pay-amount svg{width:1em;height:1em;color:var(--text-secondary)}
+.pay-amount{display:inline-flex;align-items:center;gap:var(--space-2);border:0;background:none;padding:0;font:inherit;font-size:var(--text-lg);font-weight:var(--weight-bold);color:var(--text);cursor:pointer}
+.pay-amount svg{width:1em;height:1em;color:var(--text-muted)}
 .pay-cover{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);background:var(--surface-subtle);font-weight:var(--weight-bold)}
 .pay-step{display:grid;gap:var(--space-1);padding:var(--space-4);border-radius:var(--radius-md);background:var(--surface-subtle)}
 .pay-step p{margin:0}
 .pay-step-name{font-weight:var(--weight-bold)}
-.pay-step-from,.pay-step-note{color:var(--text-secondary)}
+.pay-step-from,.pay-step-note{color:var(--text-muted)}
 .pay-step .primary-button{margin-block:var(--space-2)}
 .pay-others{display:grid;gap:var(--space-2)}
 .pay-others h2{margin:0;font-size:var(--text-md)}

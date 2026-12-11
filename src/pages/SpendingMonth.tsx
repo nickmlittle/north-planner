@@ -101,7 +101,7 @@ export function AmexPotPage({ document, setDocument, potId, onBack, month, today
     <Section title="Bills it pays" count={bills.length > 1 ? plural(bills.length, 'bill') : undefined}>
       {bills.length ? <ul className="pot-list" aria-label="Bills it pays">{bills.map(bill => <li key={bill.statementKey}>
         <ListRow title={billName(bill.closeDate, bill.open)} meta={billParts(bill, potPhrase(pot.name))} trailing={signedPounds(bill.billPence)}
-          {...onOpenStatement ? { onOpen: () => onOpenStatement(bill.statementKey), label: `${billName(bill.closeDate, bill.open)}, ${signedPounds(bill.billPence)}, open it in Spending` } : {}}/>
+          {...onOpenStatement ? { onOpen: () => onOpenStatement(bill.statementKey), label: `${billName(bill.closeDate, bill.open)}, ${signedPounds(bill.billPence)}, open it in Pay` } : {}}/>
       </li>)}</ul> : <p className="pot-none">Nothing to pay from {potPhrase(pot.name)} yet.</p>}
     </Section>
     <ExpectingBackList document={document} setDocument={setDocument} today={today}/>

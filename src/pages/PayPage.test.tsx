@@ -85,7 +85,7 @@ describe('Pay', () => {
     const waiting = screen.getByText(/is waiting on your answers/)
     expect(waiting.closest('p')).toHaveTextContent('£36.00 is waiting on your answers · Answer 1 ›')
     fireEvent.click(within(waiting.closest('p')!).getByRole('button', { name: 'Answer 1 ›' }))
-    expect(onAnswer).toHaveBeenCalled()
+    expect(onAnswer).toHaveBeenCalledWith('ada')
   })
 
   it('on Ben’s device a wait on Ada reads £X is waiting on Ada · Ask Ada ›', () => {
@@ -140,5 +140,42 @@ describe('Pay', () => {
   it('opens on the bill to pay when no bill is named', () => {
     open(uploaded(household()), null)
     expect(screen.getByRole('heading', { name: 'Pay the November bill' })).toBeInTheDocument()
+  })
+
+  it('a named bill that was paid outside North opens the empty state, not Pay', () => {
+    const document = uploaded(household())
+    document.card!.cards[0]!.setAside = { potId: 'amex-pot', fromCloseDate: '2026-12-24' }
+    open(document, NOV)
+    expect(screen.getByText('Nothing to pay')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Paid it' })).toBeNull()
+  })
+
+  it('on a shared device Answer N counts only the person Your questions will show, and asks that person', () => {
+    const document = uploaded(household())
+    document.card!.transactions.push(tx('ben-q', '2026-11-15', 1000, null, { personId: 'ben', cardSuffix: '41009' }))
+    open(markWaiting(document, 'ben-q', { kind: 'person', personId: 'ben' }, 'Which one?', new Date('2026-11-21T09:00:00Z')))
+    const line = screen.getByText(/is waiting on your answers/).closest('p')!
+    expect(line).toHaveTextContent('£36.00 is waiting on your answers · Answer 1 ›')
+    expect(screen.getByText(/is waiting on Ben/).closest('p')).toHaveTextContent('£10.00 is waiting on Ben · Ask Ben ›')
+    fireEvent.click(within(line).getByRole('button', { name: 'Answer 1 ›' }))
+    expect(onAnswer).toHaveBeenCalledWith('ada')
+  })
+
+  it('Ask Ada says it couldn’t copy where there is no clipboard', async () => {
+    rememberTransferPerson('ben')
+    Object.assign(navigator, { clipboard: undefined })
+    open(uploaded(household()))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask Ada ›' }))
+    expect(await screen.findByText('Couldn’t copy')).toBeInTheDocument()
+  })
+
+  it('a top-up works where crypto.randomUUID is missing', () => {
+    vi.stubGlobal('crypto', {})
+    open(uploaded(household(3000)))
+    fireEvent.click(screen.getByRole('button', { name: 'Top up ›' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Move from .* into the Amex pot done$/ }))
+    expect(screen.getByText(/^Moved £60\.00 into the Amex pot/)).toBeInTheDocument()
+    vi.unstubAllGlobals()
   })
 })

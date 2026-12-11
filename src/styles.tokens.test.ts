@@ -32,6 +32,15 @@ describe('design tokens', () => {
     expect(otherFiles.filter(({ source }) => /(^|[}\s]):root\s*\{/.test(source)).map(({ file }) => file)).toEqual([])
   })
 
+  it('uses only tokens that :root defines', () => {
+    // Tokens are in :root; a few are set per element, in a rule or from a component's style.
+    const sources = (readdirSync(new URL('.', import.meta.url), { recursive: true }) as string[]).filter(file => /\.(css|tsx?)$/.test(file) && !file.includes('.test.'))
+      .map(file => readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')).join('\n')
+    const defined = new Set([...sources.matchAll(/(--[\w-]+)['"]?\s*[:,]/g)].map(([, name]) => name))
+    const used = [...allCss.matchAll(/var\((--[\w-]+)/g)].map(([, name]) => name!)
+    expect([...new Set(used)].filter(name => !defined.has(name))).toEqual([])
+  })
+
   it('uses colour tokens instead of colour literals', () => {
     expect(offenders(d => /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(white|black)\b/i.test(d.value.replace(/var\(--[\w-]+\)/g, '')) && d.property !== 'white-space')).toEqual([])
   })

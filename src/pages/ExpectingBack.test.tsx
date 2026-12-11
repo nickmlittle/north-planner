@@ -6,7 +6,6 @@ import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument
 import { emptyCardTracker, type CardTransaction, type SplitLine } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { SpendingScreen } from './SpendingScreen'
-import { MoveToPotSheet } from './MoveToPotSheet'
 import type { SortSection } from '../domain/reviewFlow'
 import { SpendingOrSort } from './Spending.testkit'
 import { SplitEditor } from './SplitEditor'
@@ -131,16 +130,6 @@ it('keeps held money out of the set-aside moves, and says it stays in the pot', 
   render(<SpendingHarness step="move" initial={household()}/>)
   // £69.00 kept + £27.40 pizza: the £79.00 held stays in Ada's Spending.
   expect(screen.getByRole('region', { name: 'Moves' })).toHaveTextContent('£96.40 to move into the Amex pot')
-  cleanup()
-  render(<MoveToPotSheet document={household()} setDocument={() => {}} cardId="amex" onClose={() => {}} onMoved={() => {}} now={() => new Date('2026-12-01T10:00:00Z')}/>)
-  expect(screen.getByText('ASOS: £79.00 expecting back stays in Spending · Ada until the refund (or Not coming back).')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Moved £96.40' })).toBeInTheDocument()
-})
-
-it('keeps what is still held once the bill has closed, through Pay (audit 8, D5; sections F1)', () => {
-  render(<MoveToPotSheet document={household()} setDocument={() => {}} cardId="amex" onClose={() => {}} onMoved={() => {}} now={() => new Date('2026-12-28T10:00:00Z')}/>)
-  expect(screen.getByText(/^ASOS: £79.00 expecting back stays in .* until the refund \(or Not coming back\)\.$/)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Moved £96.40' })).toBeInTheDocument()
 })
 
 it('shows the bill’s fifth part and the list on the Amex pot page', () => {

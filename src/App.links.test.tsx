@@ -377,3 +377,25 @@ it('the bill’s old page link opens Pay for that bill, and the Amex page link o
   render(<App />)
   await screen.findByRole('heading', { level: 1, name: /^Spending/ }, { timeout: 5000 })
 })
+
+it('Pay → Sort → Moves → Moved comes back to Pay, and its back link names Spending', async () => {
+  let seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  const left = sortFlow(seeded, '2026-12-09')!.toSort
+  for (const row of left.slice(1)) seeded = sortTransaction(seeded, row.id, [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], new Date(2026, 11, 9, 9))
+  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
+  window.history.replaceState(null, '', '/?view=spending')
+  window.history.pushState({ northBackTo: 'Spending' }, '', '/?view=flow&flow=pay&statement=amex%3A2026-11-24')
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Pay the November bill' }, { timeout: 5000 })
+  expect(outsideNav(/^(← )?Spending$/)).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Sort ›' }))
+  await waitFor(() => expect(window.location.search).toBe('?view=flow&flow=sort'))
+  fireEvent.click(within(await screen.findByRole('list', { name: 'To sort' })).getAllByRole('button')[0]!)
+  fireEvent.click(within(await screen.findByRole('dialog', { name: /^Sort / })).getAllByRole('button', { name: /^Groceries/ })[0]!)
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Make the moves' }))[0]!)
+  fireEvent.click(await screen.findByRole('button', { name: /^Moved £/ }))
+  await screen.findByRole('heading', { name: 'Pay the November bill' })
+  expect(window.location.search).toContain('flow=pay')
+})

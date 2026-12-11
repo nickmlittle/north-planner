@@ -3,7 +3,6 @@ import { cardTracker, daysBetween, localDate, type CardTransaction, type Waiting
 import { refundsOf } from '../domain/cardRefunds'
 import { formatGBP } from '../formatting/money'
 import { dayDate, shortDate } from './cardLabels'
-import type { StatementSummary } from '../domain/cardStatements'
 import { formatMonth } from '../formatting/month'
 import type { BillSum } from '../domain/billSum'
 import type { GoThroughScope } from '../domain/goThrough'
@@ -66,18 +65,6 @@ export const dayOf = (iso: string) => dayDate(localDate(new Date(iso)))
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 /** Bills are named by the month they close in (the 25 Oct – 24 Nov bill is November's), D1: "November bill", or "November bill so far" while it's open. */
 export const billName = (closeDate: string, open = false) => `${monthName(closeDate.slice(0, 7))} bill${open ? ' so far' : ''}`
-
-/** Where a statement is: open, waiting for something, ready, part ticked, or settled. */
-export function statementStatus(summary: StatementSummary): { text: string; tone: 'open' | 'todo' | 'ready' | 'done' } {
-  if (summary.settled) return { text: `Settled${summary.record?.settledAt ? ` ${dayOf(summary.record.settledAt)}` : ''}`, tone: 'done' }
-  if (summary.open) return { text: `Open · closes ${dayDate(summary.closeDate)}`, tone: 'open' }
-  if (summary.toSort) return { text: `${summary.toSort} to sort`, tone: 'todo' }
-  // Waiting rows block only a statement that settles once; on a bill paid from the Amex pot the Amex pot floats them at Pay (sections F1).
-  if (summary.waiting && summary.complete && !summary.ready) return { text: `${summary.waiting} waiting`, tone: 'todo' }
-  if (!summary.complete) return { text: 'Needs the final export', tone: 'todo' }
-  if (summary.done) return { text: `${summary.done} of ${summary.steps} done`, tone: 'ready' }
-  return { text: `Ready to settle · due ${dayDate(summary.dueDate)}`, tone: 'ready' }
-}
 
 /** Refunds and their purchases point at each other: "Refund of COSTCO £186.40 · 24 Oct", "Refunded −£14.99 · 6 Nov". */
 export function transactionLink(document: BudgetDocument, transaction: CardTransaction): string {

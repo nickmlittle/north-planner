@@ -272,11 +272,6 @@ export function tickPaidFromPayments<T extends Pick<BudgetDocument, 'budget' | '
   return next
 }
 
-export function paymentMatchingPay(summary: StatementSummary, plan: SettlePlan | null): CardTransaction | undefined {
-  if (!plan || stepStatus(summary.record?.ticks, plan.pay.key, plan.pay.amountPence).state === 'done') return undefined
-  return summary.payments.find(row => -row.amountPence === plan.pay.amountPence)
-}
-
 /** A bill that closed before the Amex pot started (`setAside.fromCloseDate`) was paid outside North. It has no Pay, no task and no "to move". */
 export function paidOutside(document: Pick<BudgetDocument, 'card'>, statementKey: string): boolean {
   const tracker = cardTracker(document)
