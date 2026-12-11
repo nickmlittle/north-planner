@@ -56,9 +56,9 @@ describe('design tokens', () => {
     expect(offenders(d => spacing.test(d.property) && offScale(d.value))).toEqual([])
   })
 
-  it('uses only the three width breakpoints (640 / 768 / 1100) and the landscape-phone query, in every stylesheet', () => {
+  it('uses only the three width breakpoints (640 / 768 / 1100), Home’s two columns (1180) and the landscape-phone query, in every stylesheet', () => {
     const widths = [...allCss.matchAll(/@media[^{]*/g)].flatMap(([query]) => [...query.matchAll(/(min|max)-width:\s*(\d+)px/g)].map(([, kind, n]) => `${kind}-${n}`))
-    expect([...new Set(widths)].filter(w => !['max-640', 'min-641', 'max-767', 'min-768', 'max-980', 'min-981', 'max-1099', 'min-1100'].includes(w))).toEqual([])
+    expect([...new Set(widths)].filter(w => !['max-640', 'min-641', 'max-767', 'min-768', 'max-980', 'min-981', 'max-1099', 'min-1100', 'min-1180'].includes(w))).toEqual([])
   })
 
   it('keeps the CSS mobile query in step with MOBILE_QUERY in breakpoints.ts', () => {

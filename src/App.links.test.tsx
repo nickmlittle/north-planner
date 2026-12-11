@@ -169,7 +169,7 @@ it('shows the step list for an old destination detail link', async () => {
   expect(window.location.search).not.toContain('transferAccount')
 })
 
-it('counts Home’s tasks in the nav, opens a task’s screen with “← Home” back, and opens Plan from its row', async () => {
+it('counts Home’s tasks in the nav, opens a task’s screen with “← Home” back', async () => {
   const saved = newBudgetDocument()
   const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
   saved.household = { name: 'Home', adults: [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Bea' }] }
@@ -181,7 +181,7 @@ it('counts Home’s tasks in the nav, opens a task’s screen with “← Home�
   localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
   render(<App />)
   const tasks = await screen.findByRole('list', { name: 'Things to do' })
-  // Bea funds her own account: her send is her task (audit 9). The plan being over is the Plan row's, not a task.
+  // Bea funds her own account: her send is her task (audit 9).
   const send = within(tasks).getByText(`Send ${new Date().toLocaleDateString('en-GB', { month: 'long' })}’s money`).closest('li')!
   expect(screen.queryByText(/Bring the plan back/)).toBeNull()
   fireEvent.click(within(send).getByRole('button'))
@@ -192,8 +192,6 @@ it('counts Home’s tasks in the nav, opens a task’s screen with “← Home�
   fireEvent.click(await screen.findByRole('button', { name: 'Home' }))
   await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: /^Home(, \d+ to do)?$/ })).toHaveAttribute('aria-current', 'page'))
   expect(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: /^Home, \d+ to do$/ })).toBeInTheDocument()
-  fireEvent.click(within(await screen.findByRole('list', { name: 'Plan, Payday and Amex' })).getByRole('button', { name: /^Plan/ }))
-  expect(window.location.search).toContain('view=plan')
 })
 
 it('Sort N transactions after a bring-in from Home lands on the Sort flow', async () => {
@@ -202,8 +200,8 @@ it('Sort N transactions after a bring-in from Home lands on the Sort flow', asyn
   vi.setSystemTime(new Date(2026, 11, 9))
   window.history.replaceState(null, '', '/?view=home&month=2026-11')
   render(<App />)
-  const task = (await screen.findByText('Upload Amex transactions')).closest('li')!
-  fireEvent.click(within(task).getByRole('button'))
+  // Pots' Upload (the Upload task may sit under Show more on a phone).
+  fireEvent.click(within(await screen.findByRole('region', { name: 'Pots' })).getByRole('button', { name: 'Upload' }))
   const dialog = await screen.findByRole('dialog', { name: 'Upload' })
   const file = new File([readFileSync(resolve(process.cwd(), 'docs/fixtures/amex-export-sample.xlsx'))], 'activity.xlsx')
   fireEvent.change(within(dialog).getByLabelText('Choose the Excel file'), { target: { files: [file] } })

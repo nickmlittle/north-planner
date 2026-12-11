@@ -231,7 +231,7 @@ it('opens on Home, and an old budget link without a view opens Plan', async () =
   const first = render(<App />)
   const nav = () => within(screen.getByRole('navigation', { name: 'Mobile navigation' }))
   expect(nav().getByRole('button', { name: /^Home(, \d+ to do)?$/ })).toHaveAttribute('aria-current', 'page')
-  expect(await screen.findByRole('list', { name: 'Plan, Payday and Amex' })).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: /things? to do$|up to date$/ })).toBeInTheDocument()
   expect(document.title).toBe('Home · North')
   fireEvent.click(nav().getByRole('button', { name: /^Spending/ }))
   expect(window.location.search).toContain('view=spending')

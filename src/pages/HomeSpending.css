@@ -1,8 +1,11 @@
-/* Home's Spending (audit 9, §1.4): the Tracked pots, each a name and figure, a bar with today's marker, and guidance. Tokens only. */
+/* Home's Pots: Up to <date> · Upload, then the Tracked pots, each a name and figure, a bar with today's marker, and guidance. Tokens only. */
 .home-spending{display:grid;gap:var(--space-3);padding:calc(var(--space-4) + var(--space-1));border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
 .home-spending-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-1) var(--space-3);padding:0;border:0}
 .home-spending-head h2{margin:0;font-size:var(--text-lg);font-weight:var(--weight-bold)}
-.home-fresh{margin-left:auto;color:var(--text-muted);font-size:var(--text-sm)}
+.home-spending-fresh{margin-left:auto;display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--space-1);color:var(--text-muted);font-size:var(--text-sm)}
+.home-fresh{color:var(--text-muted)}
+.home-upload{display:inline-flex;align-items:center;min-height:var(--control-h-touch);font-size:var(--text-sm)}
+.home-upload svg{width:var(--text-icon);height:var(--text-icon)}
 .home-fresh.is-stale{color:var(--warning);font-weight:var(--weight-medium)}
 .home-pots{display:grid;margin:0;padding:0;list-style:none}
 /* Name and figure; then the bar, the guidance and (desktop) the spent figure on one line. */

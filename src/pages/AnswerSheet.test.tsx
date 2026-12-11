@@ -32,6 +32,9 @@ function open(document: BudgetDocument) {
     return <Home document={current} setDocument={update => setCurrent(value => { latest = typeof update === 'function' ? update(value) : update; return latest })} month="2026-11" today="2026-11-11" onOpen={vi.fn()}/>
   }
   render(<Live/>)
+  // On a phone the task may sit under Show N more.
+  const more = screen.queryByRole('button', { name: /^Show \d+ more/ })
+  if (more) fireEvent.click(more)
   const task = screen.getAllByRole('listitem').find(row => /Amex question/.test(row.textContent ?? ''))
   if (!task) throw new Error(screen.getAllByRole('listitem').map(row => row.textContent).join(' | '))
   fireEvent.click(within(task).getAllByRole('button').at(-1)!)

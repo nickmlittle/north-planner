@@ -15,7 +15,6 @@ import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { GoThroughSheet } from './GoThroughSheet'
 import { RenewalSheet } from './RenewalSheet'
-import { HomeRows } from './HomeRows'
 import { pounds } from './spendingFormat'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { monthPaydayPlans } from '../domain/monthStages'
@@ -42,8 +41,8 @@ const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 const longDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 
 /**
- * Home (audit 9): the household's status and its tasks, then Spending, then the Plan, Payday and Amex rows, all from
- * `householdState`.
+ * Home: the household's tasks (or "We’re up to date" and Next), then the Pots, all from `householdState`. Desktop puts
+ * them in two columns from 1,180px wide.
  */
 export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = localDate() }: Props) {
   const [renewal, setRenewal] = useState<{ itemId: string; date: string }>()
@@ -102,9 +101,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
   return <div className="page-frame page-frame--reading home-page">
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} context={longDate(today)}/>
-    <HomeStatus state={state} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice} onCopyStep={copyStep} onSentStep={sentStep}/>
-    {state.spending && <HomeSpending spending={state.spending} onOpenPot={potId => onOpen({ view: 'month', month: state.spending!.month, potId })}/>}
-    <HomeRows rows={state.rows} onOpen={onOpen}/>
+    <HomeStatus state={state} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice} onCopyStep={copyStep} onSentStep={sentStep}
+      onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}/>
+    {state.spending && <HomeSpending spending={state.spending} onOpenPot={potId => onOpen({ view: 'month', month: state.spending!.month, potId })}
+      onUpload={() => onOpen({ view: 'spending', section: 'sort', bringIn: true })}/>}
     {toast}
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}
       answering={going.scope.kind === 'group' && going.scope.on.kind === 'person' && going.scope.on.personId === person}/>}

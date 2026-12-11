@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { useMobilePresentation } from '../components/ui'
 import type { HouseholdSpending, SpendingPot } from '../domain/householdState'
 import { dayDate } from '../formatting/date'
-import { formatMonth } from '../formatting/month'
 import { pounds } from './spendingFormat'
 import { figureText } from './spendingPageRows'
 import './HomeSpending.css'
 
-const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 const percent = (share: number) => Math.round(Math.max(0, share) * 100)
 
 
@@ -19,12 +18,13 @@ function barLabel(pot: SpendingPot) {
 }
 
 /**
- * Home's Spending (audit 9, §1.4): the things we watch, beside the status. One block per Tracked pot of the now month:
+ * Home's Pots: "Up to <date> · Upload ›", then the things we watch, beside the tasks. One block per Tracked pot of the now month:
  * its name and figure, a bar of spent against planned with a marker at today's share of the month, and a guidance line
  * coloured as the bar. Each opens the pot's transactions. Built by `householdState`; it never makes a task.
  */
-export function HomeSpending({ spending, onOpenPot, title = `Spending · ${monthName(spending.month)}`, children }: { spending: HouseholdSpending; onOpenPot: (potId: string) => void
-  /** Spending's page reads the same section under its own heading (sections plan §1.4, K1). */
+export function HomeSpending({ spending, onOpenPot, onUpload, title = 'Pots', children }: { spending: HouseholdSpending; onOpenPot: (potId: string) => void
+  /** Upload, beside how fresh the figures are: "Up to Mon 7 Dec · Upload ›". */
+  onUpload?: () => void
   title?: string
   /** Spending's page: its other Tracked pots, as short rows under these. */
   children?: ReactNode }) {
@@ -32,7 +32,10 @@ export function HomeSpending({ spending, onOpenPot, title = `Spending · ${month
   return <section className="home-spending" aria-labelledby="home-spending-title">
     <header className="home-spending-head">
       <h2 id="home-spending-title">{title}</h2>
-      <span className={`home-fresh${spending.fresh.stale ? ' is-stale' : ''}`}>{spending.fresh.text}</span>
+      <span className="home-spending-fresh">
+        <span className={`home-fresh${spending.fresh.stale ? ' is-stale' : ''}`}>{spending.fresh.text}</span>
+        {onUpload && <> · <button type="button" className="text-button home-upload" onClick={onUpload}>Upload<ChevronRight aria-hidden="true"/></button></>}
+      </span>
     </header>
     <ul className="home-pots" aria-label={title}>
       {spending.pots.map(pot => {
