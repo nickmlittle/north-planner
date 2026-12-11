@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { checkPotBalance } from '../domain/potBalances'
 import { SpendingScreen } from './SpendingScreen'
@@ -110,6 +111,19 @@ it('offers to tick Pay when Amex shows a matching payment', () => {
   expect(saved!.card!.statements['amex:2026-10-24']!.ticks!['settle:pay']).toMatchObject({ amountPence: 4000 })
 })
 
+it('after Always put, the next row is one still to sort, not one the new rule just placed', () => {
+  // TRAIN £9.00 then TRAIN £112.81: a rule from the first sorts the second too, so nothing is left to open.
+  render(<Harness initial={sortingHousehold()}/>)
+  fireEvent.click(within(screen.getByRole('list', { name: 'To sort' })).getByRole('button', { name: /^TRAIN TICKETS ONLINE, £9\.00/ }))
+  const sheet = screen.getByRole('dialog', { name: 'Sort TRAIN TICKETS ONLINE' })
+  fireEvent.click(within(sheet).getByLabelText(/^Always put TRAIN TICKETS ONLINE in/))
+  fireEvent.click(within(within(sheet).getByRole('list', { name: 'Suggested pots and accounts' })).getByRole('button', { name: /^Treats · Ada/ }))
+  const place = within(sheet).queryByRole('button', { name: 'Place in Treats · Ada' })
+  if (place) fireEvent.click(place)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'To sort' })).toHaveTextContent('✓ Nothing left to sort')
+})
+
 describe('on desktop', () => {
   const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   afterEach(() => vi.unstubAllGlobals())
@@ -144,6 +158,12 @@ describe('on desktop', () => {
     expect(within(row('PHARMACY')).getByRole('button', { name: 'Place PHARMACY' })).toBeDisabled()
     expect(within(row('ASOS refund')).queryByRole('combobox')).not.toBeInTheDocument()
     expect(within(row('ASOS refund')).getByRole('button', { name: 'Which order? ›' })).toBeInTheDocument()
+  })
+
+  it('shows every row’s Place button at rest, and lets the merchant wrap (mouse-first, decided 5)', () => {
+    const css = ['./Spending.css', './ReviewFlow.css'].map(file => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n')
+    expect(css).not.toMatch(/\.sort-table-place\{[^}]*opacity:0/)
+    expect(css).not.toMatch(/\.sort-table td:first-child[^{]*\{[^}]*nowrap/)
   })
 
   it('a merchant opens its sort panel, and its row says so', () => {

@@ -1,5 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { potBills } from './billSum'
+import { cancelMatch } from './cardRefunds'
 import { transactionsToSort } from './cardSorting'
 import { cardTracker } from './cardTracker'
 import { toMove, type ToMoveRow } from './setAside'
@@ -17,7 +18,8 @@ export function cardLoop(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
   const tracker = cardTracker(document)
   const card = tracker.cards.find(row => row.setAside) ?? tracker.cards[0]
   if (!card) return undefined
-  const toSort = transactionsToSort(tracker).filter(row => row.cardId === card.id).length
+  // A refund that cancels its purchase out is placed for you (Sort's Placed for you), so it isn't to sort.
+  const toSort = transactionsToSort(tracker).filter(row => row.cardId === card.id && !cancelMatch(tracker, row)).length
   const potId = card.setAside?.potId
   const toMovePence = loopMoveRows(document, card.id, today).flatMap(row => row.lines)
     .filter(line => !(line.destination.kind === 'pot' && line.destination.potId === potId)).reduce((sum, line) => sum + line.amountPence, 0)

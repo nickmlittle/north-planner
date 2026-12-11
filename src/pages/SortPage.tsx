@@ -71,11 +71,18 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenRule
     setUndoWaiting({ id, description: tracker.transactions.find(row => row.id === id)?.description ?? 'It' })
   }
   const flow = sortFlow(document, today)
-  /** Placing or asking about a To sort row opens the next one, so sorting is one row after another. */
-  const nextAfter = (id: string) => {
-    const ids = flow?.toSort.map(row => row.id) ?? []
-    const index = ids.indexOf(id)
-    return index < 0 ? null : ids[index + 1] ?? ids[index - 1] ?? null
+  /**
+   * Placing or asking about a To sort row opens the next one, so sorting is one row after another. The next row is chosen
+   * once the change has landed, from the rows still to sort: a new rule may have placed the ones after it.
+   */
+  const [advance, setAdvance] = useState<{ from: string; order: string[] } | null>(null)
+  const nextAfter = (id: string) => { setAdvance({ from: id, order: flow?.toSort.map(row => row.id) ?? [] }); return null }
+  if (advance) {
+    const still = new Set(flow?.toSort.map(row => row.id) ?? [])
+    const index = advance.order.indexOf(advance.from)
+    const next = index < 0 ? null : [...advance.order.slice(index + 1), ...advance.order.slice(0, index).reverse()].find(id => still.has(id)) ?? null
+    setAdvance(null)
+    setSorting(next)
   }
   const sortingTransaction = tracker.transactions.find(row => row.id === sorting)
   const splittingTransaction = tracker.transactions.find(row => row.id === splitting)
