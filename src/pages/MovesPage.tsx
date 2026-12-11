@@ -10,7 +10,7 @@ import { plural, pounds } from './spendingFormat'
 import './MovesPage.css'
 
 /** What Moved did, for the toast where Moves returns to: "Sorted 4 · moved £140.59", and its Undo. */
-export type MovesDone = { text: string; undo: (current: BudgetDocument) => BudgetDocument }
+export type MovesDone = { text: string; undo?: (current: BudgetDocument) => BudgetDocument }
 
 type Props = {
   document: BudgetDocument
@@ -47,7 +47,8 @@ export function MovesPage({ document, setDocument, onDone, today = localDate(), 
     const result = tickAllMoves(document, by, now())
     setDocument(result.document)
     const amount = pounds(Math.abs(model.totalPence))
-    onDone({ text: opener.sorted ? `Sorted ${opener.sorted} · moved ${amount}` : `Moved ${amount}`, undo: result.undo })
+    // Every row already ticked: Moved records nothing, so there's nothing to undo.
+    onDone({ text: opener.sorted ? `Sorted ${opener.sorted} · moved ${amount}` : `Moved ${amount}`, ...result.document !== document ? { undo: result.undo } : {} })
   }
 
   const row = (move: MoveRow, back = false) => {

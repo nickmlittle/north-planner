@@ -118,19 +118,23 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   // The Amex pot is the one pot with a page of its own; tapping any other pot shows its transactions.
   const amexPots = new Set(cardTracker(document).cards.flatMap(card => card.setAside ? [card.setAside.potId] : []))
   const openPot = (pot: string | null, month = navigation.month) => navigateTo({ view: 'spending', section: null, month, pot })
-  const openSort = () => navigateTo({ view: 'flow', flow: 'sort' })
+  // Sort's entry says something opened it, so Moved from Sort can go back past Sort to that page.
+  const openSort = () => navigateTo({ view: 'flow', flow: 'sort' }, { historyState: { northOpened: true } })
   /**
    * Moves, opened from Sort: its back link names Sort, and it carries how many rows that visit sorted for the toast.
    * Elsewhere it names where it was opened.
    */
-  const openMoves = (from = 'Sort', sorted = 0) => navigateTo({ view: 'flow', flow: 'moves' }, { historyState: { northBackTo: from, ...sorted ? { northSorted: sorted } : {} } })
+  const openMoves = (from = 'Sort', sorted = 0) => navigateTo({ view: 'flow', flow: 'moves' }, { historyState: { northBackTo: from, ...sorted ? { northSorted: sorted } : {}, ...from === 'Sort' && (window.history.state?.northOpened || window.history.state?.northFromHome) ? { northPastSort: true } : {} } })
   // Moves returns to whatever opened it; a link opened cold has nothing behind it, so it lands on Spending.
   const leaveFlow = () => window.history.length > 1 && (window.history.state?.northBackTo || window.history.state?.northFromHome) ? window.history.back() : navigateTo({ view: 'spending' })
   // After Moved, the toast shows where Moves returned to: "Sorted 4 · moved £140.59", with Undo.
   const { show: showToast, toast } = useToast()
+  // Moved from Sort ends where the loop was opened, past Sort (flows §3); "← Sort" still goes to Sort.
   const leaveMoves = (done?: MovesDone) => {
-    leaveFlow()
-    if (done) showToast(done.text, { label: 'Undo', onClick: () => setDocument(done.undo) })
+    const state = window.history.state
+    if (done && state?.northBackTo === 'Sort') { if (state.northPastSort) window.history.go(-2); else navigateTo({ view: 'spending' }) }
+    else leaveFlow()
+    if (done) showToast(done.text, done.undo ? { label: 'Undo', onClick: () => setDocument(done.undo!) } : undefined)
   }
   const openStatement = (statement: string | null) => navigateTo({ view: 'spending', section: 'statements', statement, pot: null })
   const openSpendingTab = (tab: SpendingTab) => navigateTo({ view: 'spending', section: tab, statement: null, transaction: null })

@@ -55,7 +55,7 @@ it('Moved ticks them all with Undo, and the toast reads Sorted N · moved £X', 
   expect(movesModel(latest, TODAY).accounts.flatMap(account => account.rows).every(row => row.tickId || row.tickedAt)).toBe(true)
   const done = onDone.mock.calls[0]![0] as MovesDone
   expect(done.text).toBe('Sorted 4 · moved £140.59')
-  expect(cardTracker(done.undo(latest)).moves).toHaveLength(cardTracker(before).moves!.length + 1)
+  expect(cardTracker(done.undo!(latest)).moves).toHaveLength(cardTracker(before).moves!.length + 1)
 })
 
 it('shows Back to moves too', () => {

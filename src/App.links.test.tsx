@@ -7,6 +7,8 @@ import { decodeBudgetDocument, newBudgetDocument } from './domain/budgetDocument
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { preloadScreens, savedMixedTransferDocument, savedTransferDocument } from './App.testkit'
+import { sortTransaction } from './domain/cardSorting'
+import { sortFlow } from './domain/reviewFlow'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
@@ -278,4 +280,35 @@ it('Moved returns to what opened Moves, with the toast and Undo there', async ()
   await waitFor(() => expect(movesSaved()).toBe(before + 1))
   fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }))
   await waitFor(() => expect(movesSaved()).toBe(before))
+})
+
+it('Moved from Sort goes back past Sort to where the loop was opened, with the toast there', async () => {
+  // The baseline with one row left to sort.
+  let seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  const left = sortFlow(seeded, '2026-12-09')!.toSort
+  for (const row of left.slice(1)) seeded = sortTransaction(seeded, row.id, [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], new Date(2026, 11, 9, 9))
+  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
+  window.history.replaceState(null, '', '/?view=spending')
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: /^1 to sort/ }, { timeout: 5000 }))
+  await waitFor(() => expect(window.location.search).toBe('?view=flow&flow=sort'))
+  fireEvent.click(within(await screen.findByRole('list', { name: 'To sort' })).getAllByRole('button')[0]!)
+  fireEvent.click(within(await screen.findByRole('dialog', { name: /^Sort / })).getAllByRole('button', { name: /^Groceries/ })[0]!)
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Make the moves' }))[0]!)
+  fireEvent.click(await screen.findByRole('button', { name: /^Moved £/ }))
+  await waitFor(() => expect(window.location.search).toBe('?view=spending'))
+  expect(await screen.findByText(/^Sorted 1 · moved £/)).toBeInTheDocument()
+})
+
+it('Moves opened from Home has one way back to Home', async () => {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+  window.history.replaceState(null, '', '/?view=home')
+  window.history.pushState({ northFromHome: true }, '', '/?view=flow&flow=moves')
+  render(<App />)
+  await screen.findByRole('button', { name: /^Moved £/ }, { timeout: 5000 })
+  // Outside the navigation, one button goes back to Home.
+  expect(screen.getAllByRole('button', { name: /^(← )?Home$/ }).filter(button => !button.closest('nav'))).toHaveLength(1)
 })

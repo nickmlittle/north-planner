@@ -10,7 +10,7 @@ afterEach(() => window.history.replaceState(null, '', '/'))
 const table: Array<[AppTarget, string, Record<string, unknown>]> = [
   [{ view: 'review', step: 'sort' }, '?view=flow&flow=sort', { northStep: 'sort' }],
   [{ view: 'review', step: 'placed', bringIn: true }, '?view=flow&flow=sort', { northStep: 'placed', northBringIn: true }],
-  [{ view: 'move' }, '?view=flow&flow=moves', { northBackTo: 'Home' }],
+  [{ view: 'move' }, '?view=flow&flow=moves', {}],
   [{ view: 'questions', person: 'ada' }, '?view=flow&flow=sort&person=ada', { northStep: 'questions' }],
   [{ view: 'bill', key: 'amex:2026-11-24', step: 'pay' }, '?view=spending&section=statements&statement=amex%3A2026-11-24', { northStep: 'pay' }],
   [{ view: 'spending', pot: 'groceries', month: '2026-12' }, '?view=spending&month=2026-12&pot=groceries', {}],
