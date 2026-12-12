@@ -197,7 +197,7 @@ Behaviour is in [card-tracker-rules](card-tracker-rules.md).
 
 The page header is **Spending · <month>**, ‹ month ›, the freshness line (“Up to Mon 7 Dec”; after three days it turns amber and adds “may be behind”), and **Upload** as the main action. The card loop shows “4 to sort” and the amount “to move into the Amex pot” when either needs work.
 
-**Pots.** Every Tracked pot appears, for both people, with pace, its amount left and one guidance line. A pot with spending from outside the Amex says “includes £12.00 spent outside the Amex”. The Pots heading has **Check against Monzo ›**. Selecting a pot filters the transaction list and adds a removable chip. On desktop, the pots sit in the workspace panel.
+**Pots.** Every Tracked pot appears, grouped under owner headings (You, Joint, the other person; Needs owner with a Set owner link; no headings when there is one group), each a labelled list. A row shows the pot's name and one guidance line, with its amount left (or over, in red) at the right; its accessible name carries the owner. A pot with spending from outside the Amex says “includes £12.00 spent outside the Amex”. The Pots heading has **Check against Monzo ›**. Selecting a pot filters the transaction list and adds a removable chip. On desktop, the pots sit in the workspace panel.
 
 **Transactions.** Search precedes the quick filters **To sort**, **Waiting** and **Expecting back**. Rows group by day and show merchant, pot · who, amount and “to move”. Payments to Amex fold away. **Missing one? Add a transaction** opens the manual-entry sheet. Earlier months use the same page.
 

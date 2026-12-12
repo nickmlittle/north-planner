@@ -66,7 +66,7 @@ describe('Spending’s page (sections plan §1.4, PR 9)', () => {
 
   it('filters the transactions by a clicked pot and shows its chip', () => {
     render(page())
-    fireEvent.click(screen.getByRole('button', { name: /^Groceries:/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Groceries/ }))
     expect(screen.getByRole('button', { name: 'Remove filter: Groceries' })).toBeInTheDocument()
     const rows = [...window.document.querySelectorAll<HTMLElement>('[data-transaction]')]
     expect(rows.length).toBeGreaterThan(0)
@@ -79,7 +79,7 @@ describe('Spending’s page (sections plan §1.4, PR 9)', () => {
     const toSort = screen.getByRole('button', { name: 'To sort' })
     fireEvent.change(search, { target: { value: 'tesco' } })
     fireEvent.click(toSort)
-    fireEvent.click(screen.getByRole('button', { name: /^Groceries:/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Groceries/ }))
     expect(screen.getByLabelText('Search transactions')).toHaveValue('tesco')
     expect(screen.getByRole('button', { name: 'To sort' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Groceries' }))
@@ -107,7 +107,7 @@ describe('Spending’s page (sections plan §1.4, PR 9)', () => {
     const expected = potLines(document, '2026-12', '2026-12-09').find(pot => pot.potId === 'groceries')!.monzo!.expected
     const checked = checkPotBalance(document, 'groceries', expected - 1200, new Date('2026-12-09T09:00:00.000Z'), { reason: 'spent-outside' })
     render(<SpendingScreen document={checked} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-12-09"/>)
-    const potButton = screen.getByRole('button', { name: /^Groceries:/ })
+    const potButton = screen.getByRole('button', { name: /^Groceries/ })
     fireEvent.click(potButton)
     expect(screen.getByRole('button', { name: /includes £12\.00 spent outside the Amex/ })).toBeInTheDocument()
   })
@@ -128,7 +128,7 @@ describe('Spending’s page (sections plan §1.4, PR 9)', () => {
 
   it('shows every tracked pot in the pots panel and uses the same page for an earlier month', () => {
     render(page())
-    const pots = within(screen.getByRole('list', { name: 'Your pots' }))
+    const pots = within(screen.getByRole('region', { name: 'Pots' }))
     expect(pots.getAllByRole('button').length).toBeGreaterThanOrEqual(2)
     expect(screen.getAllByText(/^Up to /)).toHaveLength(1)
     cleanup()
@@ -136,6 +136,33 @@ describe('Spending’s page (sections plan §1.4, PR 9)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Spending' })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Your pots' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Next month' })).toBeInTheDocument()
+  })
+})
+
+describe('Spending’s pots by owner', () => {
+  const december = (document = seed()) => render(<SpendingScreen document={document} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-12-09"/>)
+  const panel = () => within(screen.getByRole('region', { name: 'Pots' }))
+
+  it('groups the pots under owner headings, each a labelled list; one group shows no heading', () => {
+    december()
+    const headings = panel().queryAllByRole('heading', { level: 3 }).map(node => node.textContent!)
+    expect(headings.length).toBeGreaterThanOrEqual(2)
+    for (const heading of headings) expect(panel().getByRole('list', { name: heading })).toBeInTheDocument()
+    cleanup()
+    const document = seed()
+    for (const account of document.budget.accounts) account.ownerPersonIds = ['ada', 'ben']
+    december(document)
+    expect(panel().queryAllByRole('heading', { level: 3 })).toEqual([])
+    expect(panel().getAllByRole('listitem')).toHaveLength(4)
+  })
+
+  it('shows each pot’s figure as trailing text and names the owner in the button', () => {
+    december()
+    const groceries = panel().getAllByRole('button').find(button => button.getAttribute('aria-label')?.startsWith('Groceries') === true)!
+    expect(groceries.getAttribute('aria-label')).toMatch(/^Groceries, (You|Joint|Ada|Ben): £[\d,]+\.\d\d left/)
+    expect(groceries).toHaveTextContent(/£[\d,]+\.\d\d left/)
+    const spendings = panel().getAllByRole('button').map(button => button.getAttribute('aria-label') ?? '').filter(name => name.startsWith('Spending'))
+    expect(new Set(spendings).size).toBe(spendings.length)
   })
 })
 

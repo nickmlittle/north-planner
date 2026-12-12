@@ -2,14 +2,14 @@ import { ListRow } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { monthSpending } from '../domain/cardSpending'
 import { cardTracker } from '../domain/cardTracker'
-import type { HouseholdState } from '../domain/householdState'
+import type { HouseholdState, SpendingGroup, SpendingPot } from '../domain/householdState'
 import { formatGBP } from '../formatting/money'
 import { potLines } from '../domain/sectionsModel'
 import type { AppTarget } from '../state/targets'
 import { ledgerMovedOf } from './transactionFilters'
 import { TransactionsTable } from './TransactionsTable'
 import { destinationNamer } from './cardLabels'
-import { endedLineText } from './spendingPageRows'
+import { endedLineText, figureText } from './spendingPageRows'
 import './SpendingPage.css'
 
 type Props = {
@@ -51,17 +51,30 @@ export function SpendingPots({ document, month, today, state, person, onOpenTarg
   const isCurrent = state.spending?.month === month
   const name = destinationNamer(document)
   const figures = monthSpending(document, month, today)
-  const pots = isCurrent ? state.spending!.pots : potLines(document, month, today).filter(line => line.kind === 'tracked').map(line => ({
+  // The model's owner groups for the month in view; an earlier month has none, so its pots are one flat list.
+  const groups: SpendingGroup[] = isCurrent ? state.spending!.groups : [{ key: 'all', label: '', pots: potLines(document, month, today).filter(line => line.kind === 'tracked').map(line => ({
     potId: line.potId,
     name: line.owner === 'joint' ? document.budget.pots.find(pot => pot.id === line.potId)?.name ?? 'Pot' : name({ kind: 'pot', potId: line.potId }),
     guidance: endedLineText(line, figures.rows.find(row => row.key === `pot:${line.potId}`), month),
-  }))
+  })) as unknown as SpendingPot[] }]
+  const headed = groups.length > 1 || groups[0]?.key === 'needs-owner'
+  const rows = (group: SpendingGroup) => group.pots.map(pot => {
+    const outside = (pot as { outsidePence?: number }).outsidePence
+    const guidance = `${pot.guidance}${outside ? ` · includes £${(outside / 100).toFixed(2)} spent outside the Amex` : ''}`
+    const figure = pot.figure ? figureText(pot) : undefined
+    const owner = group.key === 'needs-owner' || group.key === 'all' ? undefined : group.label
+    return <li key={pot.potId}><ListRow title={pot.name} meta={guidance} trailing={figure && <span className={pot.figure.kind === 'over' ? 'spending-pot-over' : undefined}>{figure}</span>} onOpen={() => onSelectPot(pot.potId)} label={`${[pot.name, owner].filter(Boolean).join(', ')}: ${[figure, guidance].filter(Boolean).join(', ')}`} aria-current={selectedPot === pot.potId ? 'true' : undefined}/></li>
+  })
   return <section className="spending-pots-panel" aria-labelledby="spending-pots-heading">
     <header className="spending-pots-heading"><h2 id="spending-pots-heading">Pots</h2><button type="button" className="text-button" onClick={() => onOpenTarget?.({ flow: 'check', person })}>Check against Monzo <span aria-hidden="true">›</span></button></header>
-    <ul className="spending-page-rows" aria-label="Your pots">{pots.map(pot => {
-      const outside = (pot as { outsidePence?: number }).outsidePence
-      const guidance = `${pot.guidance}${outside ? ` · includes £${(outside / 100).toFixed(2)} spent outside the Amex` : ''}`
-      return <li key={pot.potId}><ListRow title={pot.name} meta={guidance} onOpen={() => onSelectPot(pot.potId)} label={`${pot.name}: ${guidance}`} aria-current={selectedPot === pot.potId ? 'true' : undefined}/></li>
-    })}</ul>
+    {headed
+      ? groups.map(group => <div key={group.key} className="spending-pot-group">
+        <div className="spending-pot-group-head">
+          <h3 id={`spending-pots-${group.key}`}>{group.label}</h3>
+          {group.key === 'needs-owner' && onOpenTarget && <button type="button" className="text-button" onClick={() => onOpenTarget({ view: 'settings', section: 'accounts' })}>Set owner <span aria-hidden="true">›</span></button>}
+        </div>
+        <ul className="spending-page-rows" aria-labelledby={`spending-pots-${group.key}`}>{rows(group)}</ul>
+      </div>)
+      : <ul className="spending-page-rows" aria-label="Your pots">{groups.flatMap(rows)}</ul>}
   </section>
 }

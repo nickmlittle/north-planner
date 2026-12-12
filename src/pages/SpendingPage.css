@@ -35,3 +35,8 @@
   /* 44px targets on phones. */
   .spending-page-body .amex-lead-links .text-button{min-height:44px}
 }
+.spending-pot-group{display:grid;gap:var(--space-1)}
+.spending-pot-group-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3)}
+.spending-pot-group-head h3{margin:0;font-size:var(--text-sm);font-weight:var(--weight-bold);color:var(--text-muted)}
+.spending-pot-group-head .text-button{min-height:var(--control-h-touch)}
+.spending-pots-panel .spending-pot-over{color:var(--critical)}

@@ -390,14 +390,14 @@ it('leads Spending’s page with Home’s Tracked pots and puts the rest in thei
   expect(screen.getByRole('heading', { name: 'Pots' })).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Needs a look' })).toBeNull()
   expect(screen.queryByText(/^In progress/)).toBeNull()
-  expect(screen.getByRole('button', { name: /^Groceries:/ })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: /^Eating out:/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Groceries/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Eating out/ })).toBeInTheDocument()
 })
 
 it('shows a steady pot as Home’s line, and opens it as its transactions (K1, K6)', () => {
   const onOpenPot = vi.fn()
   render(<SpendingScreen document={monthHousehold()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={onOpenPot} onSort={() => {}} today="2026-11-12"/>)
-  fireEvent.click(screen.getByRole('button', { name: /^Groceries:/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^Groceries/ }))
   expect(screen.getByRole('button', { name: 'Remove filter: Groceries' })).toBeInTheDocument()
   expect(onOpenPot).toHaveBeenCalledWith('groceries', '2026-11')
 })

@@ -104,8 +104,8 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenRule
   ]}/>
   const upload = <button type="button" className="secondary-button spending-bring-in" aria-label={compact ? 'Upload' : undefined} title="Upload" onClick={() => setSheet('upload')}><FileSpreadsheet aria-hidden="true"/>{!compact && 'Upload'}</button>
   return <div className="page-frame page-frame--workspace spending-page sort-page">
+    <PageHeader title="Sort" titleText="Sort" context={fresh ? <span className={`spending-freshness${fresh.stale ? ' is-stale' : ''}`}>{fresh.text}</span> : undefined} actions={<>{options}{upload}</>}/>
     <PageFrameRegions panel={compact ? null : flow ? <MovesStep document={document} flow={flow} today={today} onMove={makeMoves}/> : undefined}>
-      <PageHeader title="Sort" titleText="Sort" context={fresh ? <span className={`spending-freshness${fresh.stale ? ' is-stale' : ''}`}>{fresh.text}</span> : undefined} actions={<>{options}{upload}</>}/>
       <p className="budget-manage-message spending-message" role="status">{message}{undoWaiting && <> <button type="button" className="text-button" onClick={() => { setDocument(current => clearWaiting(current, undoWaiting.id)); setMessage(`${undoWaiting.description} is back in To sort.`) }}>Undo</button></>}</p>
       {flow && <SortFlow document={document} setDocument={setDocument} flow={flow} today={today} compact={compact} openId={sorting} onOpen={(id, pick) => { setSorting(id); setPicking(!!pick) }}
         onSorted={sorted} onMove={makeMoves} onGoThrough={group => { setSorting(null); setGoing(startGoThrough(group)) }} onMessage={setMessage} initialSection={section}/>}
