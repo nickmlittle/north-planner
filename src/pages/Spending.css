@@ -48,4 +48,9 @@
   .spending-page>.tabs .tab{color:var(--on-pine-muted)}
   .spending-page>.tabs .tab[aria-selected=true]{border-bottom-color:var(--cream);color:var(--cream)}
   .spending-page>.tabs .tab-count{background:var(--on-pine-faint);color:var(--cream)}
-}
+}/* Group header rows (a label, count and total, and actions) share the month heading's look. */
+.sort-table-group-actions,.spending-group-actions{margin-left:var(--space-3);font-weight:var(--weight-regular)}
+.sort-table .sort-table-month th .sort-table-group-actions{display:inline-flex;gap:var(--space-2);vertical-align:middle}
+.spending-group-head{display:flex;flex-wrap:wrap;align-items:center}
+/* Table text lines up with the section title: first cells sit one --space-4 in. */
+.sort-table th:first-child,.sort-table td:first-child{padding-left:var(--space-4)}

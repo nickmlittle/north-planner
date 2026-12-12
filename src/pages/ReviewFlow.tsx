@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
-import { EmptyState, ListRow } from '../components/ui'
+import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { EmptyState } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { checkRuleSorts, sortTransaction, type WaitingGroup } from '../domain/cardSorting'
 import { destinationKey, parseDestinationValue, type CardTransaction } from '../domain/cardTracker'
@@ -9,6 +9,7 @@ import { cardLoop } from '../domain/cardLoop'
 import type { Placed, SortFlow as Flow, SortSection } from '../domain/reviewFlow'
 import { dayDate, destinationNamer, shortDate, sortDestinationGroups } from './cardLabels'
 import { SortTable } from './SortTable'
+import { TransactionList } from './TransactionTable'
 import { lastTimeSuggestion } from './sortDestinations'
 import type { Tipped } from './sortPace'
 import { cardLabel, monthHeads, plural, pounds, signedPounds, waitingListText } from './spendingFormat'
@@ -76,13 +77,11 @@ function ToSortSection({ document, setDocument, flow, today, compact, onOpen, op
   return <section className="sort-section" aria-labelledby="sort-to-sort">
     <h2 id="sort-to-sort" className="sort-section-title">{title}</h2>
     {!rows.length ? <p className="sort-section-done">✓ Nothing left to sort</p>
-      : compact ? <ul className="spending-sort-list" aria-label="To sort">{rows.map(row => {
-        const suggestion = row.kind === 'refund' ? undefined : lastTimeSuggestion(document, row)
-        return <Fragment key={row.id}>{heads.has(row.id) && <li className="spending-month-head" aria-hidden="true">{heads.get(row.id)!.name}{heads.get(row.id)!.earlier && <span> · earlier month</span>}</li>}<li><ListRow title={row.description}
-          meta={[dayDate(row.date), row.kind === 'refund' ? 'which order?' : whoOf(document, row), suggestion ? `Suggested: ${name(suggestion)}` : ''].filter(Boolean).join(' · ')}
-          label={[row.description, signedPounds(row.amountPence), dayDate(row.date)].join(', ')}
-          trailing={<span className={row.amountPence < 0 ? 'spending-credit' : undefined}>{signedPounds(row.amountPence)}</span>} onOpen={() => onOpen(row.id)}/></li></Fragment>
-      })}</ul>
+      : compact ? <TransactionList label="To sort" document={document} rows={rows} heads={heads} onOpen={onOpen}
+        meta={row => {
+          const suggestion = row.kind === 'refund' ? undefined : lastTimeSuggestion(document, row)
+          return [dayDate(row.date), row.kind === 'refund' ? 'which order?' : whoOf(document, row), suggestion ? `Suggested: ${name(suggestion)}` : ''].filter(Boolean).join(' · ')
+        }}/>
       : <SortTable document={document} setDocument={setDocument} transactions={rows} heads={heads} today={today} onSorted={onSorted} onOpen={onOpen} openId={openId}/>}
   </section>
 }

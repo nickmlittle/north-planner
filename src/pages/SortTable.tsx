@@ -1,10 +1,10 @@
-import { Fragment, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { sortTransaction } from '../domain/cardSorting'
 import { destinationKey, localDate, monthOf, parseDestinationValue, type CardTransaction } from '../domain/cardTracker'
-import { dayDate, sortDestinationGroups, destinationNamer } from './cardLabels'
+import { sortDestinationGroups, destinationNamer } from './cardLabels'
 import { lastTimeSuggestion } from './sortDestinations'
-import { cardLabel, signedPounds } from './spendingFormat'
+import { TransactionTable, type TableHeads } from './TransactionTable'
 import { pickerPace, placeImpact, type Tipped } from './sortPace'
 
 type Props = {
@@ -18,7 +18,7 @@ type Props = {
   /** The row whose sort panel is open: it shows "Open in the panel →". */
   openId?: string | null
   /** A heading before the row that starts a month, when the rows span more than one (`monthHeads`). */
-  heads?: ReadonlyMap<string, { month: string; name: string; earlier: boolean }>
+  heads?: TableHeads
   now?: () => Date
   today?: string
 }
@@ -36,8 +36,7 @@ export function SortTable({ document, setDocument, transactions, onSorted, onOpe
   // The row about to be placed: only it works out what placing would change (Left and pace, link F5).
   const [focused, setFocused] = useState<string | null>(null)
   // Left and pace per month, worked out once for the rows that share it.
-  const paceByMonth = new Map<string, ReturnType<typeof pickerPace>>()
-  const paceFor = (month: string) => { if (!paceByMonth.has(month)) paceByMonth.set(month, pickerPace(document, month, today)); return paceByMonth.get(month)! }
+  const paceByMonth = useMemo(() => new Map([...new Set(transactions.map(transaction => monthOf(transaction.date)))].map(month => [month, pickerPace(document, month, today)] as const)), [document, transactions, today])
   const choice = (transaction: CardTransaction) => {
     if (choices[transaction.id] !== undefined) return choices[transaction.id]!
     const suggested = lastTimeSuggestion(document, transaction)
@@ -55,36 +54,23 @@ export function SortTable({ document, setDocument, transactions, onSorted, onOpe
     requestAnimationFrame(() => { if (nextId) selects.current[nextId]?.focus() })
   }
 
-  return <div className="sort-table-wrap">
-    <table className="sort-table" aria-label="To sort">
-      <colgroup><col/><col className="sort-col-amount"/><col className="sort-col-pot"/></colgroup>
-      <thead className="visually-hidden"><tr><th scope="col">Transaction</th><th scope="col">Amount</th><th scope="col">Pot</th></tr></thead>
-      <tbody>{transactions.map((transaction, index) => {
-        const suggested = transaction.kind === 'refund' ? undefined : lastTimeSuggestion(document, transaction)
-        const value = choice(transaction)
-        const chosen = parseDestinationValue(value)
-        const head = heads?.get(transaction.id)
-        const open = openId === transaction.id
-        const pace = paceFor(monthOf(transaction.date))
-        const impact = focused === transaction.id && chosen ? placeImpact(document, transaction, chosen, today) : undefined
-        const impactId = `sort-impact-${transaction.id}`
-        return <Fragment key={transaction.id}>{head && <tr className="sort-table-month"><th scope="colgroup" colSpan={3}>{head.name}{head.earlier && <span> · earlier month</span>}</th></tr>}
-        <tr className={`sort-table-row${open ? ' is-open' : ''}`} data-transaction={transaction.id}
-          onFocus={() => setFocused(transaction.id)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(current => current === transaction.id ? null : current) }}>
-          <td><button type="button" className="text-button sort-table-merchant" onClick={() => onOpen(transaction.id, transaction.kind === 'refund')}>{transaction.description}</button>
-            <span className="sort-table-note">{[dayDate(transaction.date), transaction.kind === 'refund' ? '' : document.household.adults.find(person => person.id === transaction.personId)?.name ?? cardLabel(document, transaction)].filter(Boolean).join(' · ')}</span></td>
-          <td className={`is-amount${transaction.amountPence < 0 ? ' is-credit' : ''}`}>{signedPounds(transaction.amountPence)}</td>
-          <td>{open ? <span className="sort-table-open">Open in the panel →</span>
-            : transaction.kind === 'refund' ? <button type="button" className="text-button" onClick={() => onOpen(transaction.id, true)}>Which order? ›</button>
-            : <span className="sort-table-pot"><label className="visually-hidden" htmlFor={`sort-${transaction.id}`}>Pot for {transaction.description}</label>
-              <select id={`sort-${transaction.id}`} aria-describedby={impact?.text ? impactId : undefined} ref={element => { selects.current[transaction.id] = element }} value={value} onChange={event => setChoices({ ...choices, [transaction.id]: event.target.value })}>
-                {!value && <option value="">Pot</option>}
-                {groups.map(group => <optgroup key={group.key} label={group.label}>{group.options.map(option => <option key={option.value} value={option.value}>{[option.label, suggested && option.value === destinationKey(suggested) ? 'suggested' : '', pace(option.destination).text].filter(Boolean).join(' · ')}</option>)}</optgroup>)}
-              </select>
-              <button type="button" className="secondary-button sort-table-place" disabled={!chosen} aria-label={chosen ? `Place ${transaction.description} in ${name(chosen)}` : `Place ${transaction.description}`} onClick={() => place(transaction, index)}>Place</button>
-            </span>}{impact?.text && <p id={impactId} className={`sort-impact sort-table-impact${impact.tone ? ` is-${impact.tone}` : ''}`}>{impact.text}</p>}</td>
-        </tr></Fragment>
-      })}</tbody>
-    </table>
-  </div>
+  return <TransactionTable label="To sort" document={document} rows={transactions} heads={heads} openId={openId} onOpen={onOpen} onRowFocus={setFocused}
+    renderAction={(transaction, index) => {
+      const suggested = transaction.kind === 'refund' ? undefined : lastTimeSuggestion(document, transaction)
+      const value = choice(transaction)
+      const chosen = parseDestinationValue(value)
+      const open = openId === transaction.id
+      const pace = paceByMonth.get(monthOf(transaction.date))!
+      const impact = focused === transaction.id && chosen ? placeImpact(document, transaction, chosen, today) : undefined
+      const impactId = `sort-impact-${transaction.id}`
+      return <>{open ? <span className="sort-table-open">Open in the panel →</span>
+        : transaction.kind === 'refund' ? <button type="button" className="text-button" onClick={() => onOpen(transaction.id, true)}>Which order? ›</button>
+        : <span className="sort-table-pot"><label className="visually-hidden" htmlFor={`sort-${transaction.id}`}>Pot for {transaction.description}</label>
+          <select id={`sort-${transaction.id}`} aria-describedby={impact?.text ? impactId : undefined} ref={element => { selects.current[transaction.id] = element }} value={value} onChange={event => setChoices({ ...choices, [transaction.id]: event.target.value })}>
+            {!value && <option value="">Pot</option>}
+            {groups.map(group => <optgroup key={group.key} label={group.label}>{group.options.map(option => <option key={option.value} value={option.value}>{[option.label, suggested && option.value === destinationKey(suggested) ? 'suggested' : '', pace(option.destination).text].filter(Boolean).join(' · ')}</option>)}</optgroup>)}
+          </select>
+          <button type="button" className="secondary-button sort-table-place" disabled={!chosen} aria-label={chosen ? `Place ${transaction.description} in ${name(chosen)}` : `Place ${transaction.description}`} onClick={() => place(transaction, index)}>Place</button>
+        </span>}{impact?.text && <p id={impactId} className={`sort-impact sort-table-impact${impact.tone ? ` is-${impact.tone}` : ''}`}>{impact.text}</p>}</>
+    }}/>
 }
