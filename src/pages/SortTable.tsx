@@ -24,7 +24,7 @@ type Props = {
 }
 
 /**
- * Desktop To sort: each row has a pot picker and Place. Last time's pot fills the picker and says "suggested"; with none
+ * Desktop To sort: each row has a pot picker and Place. Last time's pot fills the picker, with "suggested" beside it; with none
  * it reads "Pot" and Place waits for a choice. A refund asks which order instead. The merchant opens the sort panel for
  * everything else. Placing a row moves focus on to the next. No keyboard shortcuts.
  */
@@ -63,13 +63,15 @@ export function SortTable({ document, setDocument, transactions, onSorted, onOpe
       const pace = paceByMonth.get(monthOf(transaction.date))!
       const impact = focused === transaction.id && chosen ? placeImpact(document, transaction, chosen, today) : undefined
       const impactId = `sort-impact-${transaction.id}`
+      const isSuggested = !!suggested && value === destinationKey(suggested)
       return <>{open ? <span className="sort-table-open">Open in the panel →</span>
         : transaction.kind === 'refund' ? <button type="button" className="text-button" onClick={() => onOpen(transaction.id, true)}>Which order? ›</button>
-        : <span className="sort-table-pot"><label className="visually-hidden" htmlFor={`sort-${transaction.id}`}>Pot for {transaction.description}</label>
+        : <span className="sort-table-pot"><label className="visually-hidden" htmlFor={`sort-${transaction.id}`}>Pot for {transaction.description}{isSuggested ? ', suggested' : ''}</label>
           <select id={`sort-${transaction.id}`} aria-describedby={impact?.text ? impactId : undefined} ref={element => { selects.current[transaction.id] = element }} value={value} onChange={event => setChoices({ ...choices, [transaction.id]: event.target.value })}>
             {!value && <option value="">Pot</option>}
-            {groups.map(group => <optgroup key={group.key} label={group.label}>{group.options.map(option => <option key={option.value} value={option.value}>{[option.label, suggested && option.value === destinationKey(suggested) ? 'suggested' : '', pace(option.destination).text].filter(Boolean).join(' · ')}</option>)}</optgroup>)}
+            {groups.map(group => <optgroup key={group.key} label={group.label}>{group.options.map(option => <option key={option.value} value={option.value}>{option.value === value ? option.label : [option.label, pace(option.destination).text].filter(Boolean).join(' · ')}</option>)}</optgroup>)}
           </select>
+          {isSuggested && <span className="sort-table-suggested" aria-hidden="true">suggested</span>}
           <button type="button" className="secondary-button sort-table-place" disabled={!chosen} aria-label={chosen ? `Place ${transaction.description} in ${name(chosen)}` : `Place ${transaction.description}`} onClick={() => place(transaction, index)}>Place</button>
         </span>}{impact?.text && <p id={impactId} className={`sort-impact sort-table-impact${impact.tone ? ` is-${impact.tone}` : ''}`}>{impact.text}</p>}</>
     }}/>

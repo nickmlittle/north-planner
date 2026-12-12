@@ -230,8 +230,14 @@ describe('Pace where you sort (F5)', () => {
   it('puts Left and pace in the desktop select, and the impact under the focused row', () => {
     desktop()
     render(<SpendingHarness initial={tipping()} view="sort"/>)
-    const select = screen.getByLabelText('Pot for TESCO STORES')
-    expect(within(select).getByRole('option', { name: 'Groceries · Joint · suggested · £241.43 left' })).toBeInTheDocument()
+    const select = screen.getByLabelText('Pot for TESCO STORES, suggested')
+    // The closed select reads the pot name only; Left and pace stay on the other options.
+    expect(within(select).getByRole('option', { name: 'Groceries · Joint' })).toBeInTheDocument()
+    expect(within(select).queryByRole('option', { name: /suggested/ })).toBeNull()
+    fireEvent.change(select, { target: { value: (select as HTMLSelectElement).options[0]!.value } })
+    expect(within(select).getByRole('option', { name: 'Groceries · Joint · £241.43 left' })).toBeInTheDocument()
+    fireEvent.change(select, { target: { value: (select as HTMLSelectElement).options[1]!.value } })
+    expect(screen.getByText('suggested').closest('.sort-table-pot')).not.toBeNull()
     expect(screen.queryByText(/→/)).toBeNull()
     act(() => select.focus())
     const impact = screen.getByText('Groceries: On track → £59 ahead · runs out ~Tue 24 Nov')
