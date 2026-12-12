@@ -321,6 +321,100 @@ describe('§3 worked examples', () => {
     // November's sends are behind us.
     expect(result.tasks.some(row => row.kind === 'send' && row.key.includes('2026-11'))).toBe(false)
   })
+
+  describe('Pots: state slot, owner groups, marker (Home and Spending read these)', () => {
+    const pot = (result: HouseholdState, potId: string) => result.spending!.pots.find(row => row.potId === potId)!
+
+    it('stateText: on track is the weekly figure, with no label', () => {
+      const result = state(quiet(), '2026-12-08')
+      expect(pot(result, 'groceries').stateText).toBe(`about ${formatPounds(weeklyPace(pot(result, 'groceries').figure.pence, '2026-12', '2026-12-08')!).replace(/\.00$/, '')} a week`)
+      expect(pot(result, 'groceries').stateText).toMatch(/^about £\d+ a week$/)
+    })
+
+    it('stateText: ahead names it, then the weekly figure', () => {
+      // Spending ahead of the steady pace, still inside the plan.
+      const doc = quiet()
+      doc.card!.transactions.push(tx('2026-12-07', 'OCADO', 20000, 'ada', 'groceries'))
+      const groceries = pot(state(imported(doc, '2026-12-08T07:50:00.000Z', '2026-12-07', 1), '2026-12-08'), 'groceries')
+      expect(groceries.tone).toBe('ahead')
+      expect(groceries.stateText).toMatch(/^Ahead · about £\d+ a week$/)
+    })
+
+    it('stateText: stale is the date it is good to and never a weekly figure', () => {
+      const result = state(behind(), '2026-12-14')
+      for (const row of result.spending!.pots) expect(row.stateText).toBe('to Tue 8 Dec')
+    })
+
+    it('stateText: over is empty (the figure says "over")', () => {
+      expect(pot(state(overAndDue(5000), '2026-12-18'), 'groceries').stateText).toBe('')
+    })
+
+    it('stateText: turned early is where it starts and what carried over, with a deficit as a minus', () => {
+      const carried = (month: string) => {
+        let doc = tickMonth(base(), '2026-11', '2026-10-28T09:00:00.000Z')
+        for (const row of doc.card!.transactions) if (!row.sort && row.kind !== 'payment') row.sort = { lines: [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: '2026-11-10T09:00:00.000Z' }
+        doc = moveAndCheck(doc, '2026-11-30T07:00:00.000Z')
+        void month
+        return doc
+      }
+      let doc = carried('2026-12')
+      const novLeft = state(doc, '2026-11-30').spending!.pots.find(row => row.potId === 'holidays')!.figure.pence
+      doc = checkPotBalance(doc, 'holidays', novLeft, at('2026-11-30T08:00:00.000Z'))
+      doc = tickMonth(doc, '2026-12', '2026-11-30T19:00:00.000Z')
+      const result = state(doc, '2026-11-30')
+      expect(pot(result, 'holidays').stateText).toBe(`from 1 Dec · +${formatPounds(novLeft).replace(/\.00$/, '')} from Nov`)
+      // Nothing carried: just where it starts.
+      expect(pot(result, 'ada-spend').stateText).toMatch(/^from 1 Dec(?: · [+−]£[\d,.]+ from Nov)?$/)
+    })
+
+    it('stateText: a pot with nothing spent yet says so', () => {
+      expect(pot(state(quiet(), '2026-12-08'), 'holidays').stateText).toBe('Nothing spent yet')
+    })
+
+    it('groups: You, Joint, then the other person; pots keep their order; labels name the owner', () => {
+      const groups = state(quiet(), '2026-12-08', 'ada').spending!.groups
+      expect(groups.map(group => [group.key, group.label, group.pots.map(row => row.potId)])).toEqual([
+        ['ada', 'You', ['ada-spend']],
+        ['joint', 'Joint', ['groceries', 'holidays']],
+        ['ben', 'Ben', ['ben-spend']],
+      ])
+      expect(state(quiet(), '2026-12-08', 'ben').spending!.groups.map(group => group.label)).toEqual(['You', 'Joint', 'Ada'])
+    })
+
+    it('groups: with both people (no one is viewing) there is no "You": adults in household order', () => {
+      expect(state(quiet(), '2026-12-08', 'both').spending!.groups.map(group => group.label)).toEqual(['Ada', 'Joint', 'Ben'])
+    })
+
+    it('groups: an ownerless account goes last as "Needs owner"; empty groups are omitted', () => {
+      const doc = quiet()
+      doc.budget.accounts.find(account => account.id === 'ben')!.ownerPersonIds = []
+      expect(state(doc, '2026-12-08', 'ada').spending!.groups.map(group => [group.key, group.label, group.pots.map(row => row.potId)])).toEqual([
+        ['ada', 'You', ['ada-spend']],
+        ['joint', 'Joint', ['groceries', 'holidays']],
+        ['needs-owner', 'Needs owner', ['ben-spend']],
+      ])
+      doc.budget.accounts.find(account => account.id === 'ben')!.ownerPersonIds = ['ada']
+      expect(state(doc, '2026-12-08', 'ben').spending!.groups.map(group => group.label)).toEqual(['Joint', 'Ada'])
+    })
+
+    it('groups: one group only is still returned, as the one group', () => {
+      const doc = quiet()
+      for (const account of doc.budget.accounts) account.ownerPersonIds = ['ada', 'ben']
+      const groups = state(doc, '2026-12-08', 'ada').spending!.groups
+      expect(groups).toHaveLength(1)
+      expect(groups[0]).toMatchObject({ key: 'joint', label: 'Joint' })
+      expect(groups[0]!.pots.map(row => row.potId)).toEqual(state(doc, '2026-12-08', 'ada').spending!.pots.map(row => row.potId))
+    })
+
+    it('showMarker: on for a fresh pot mid-month; off for a turned-early pot and for a pot stale from before the month', () => {
+      expect(pot(state(quiet(), '2026-12-08'), 'groceries')).toMatchObject({ showMarker: true })
+      expect(state(behind(), '2026-12-14').spending!.pots.every(row => row.showMarker)).toBe(true)
+      const early = quiet()
+      early.card!.transactions = early.card!.transactions.filter(row => row.date < '2026-12-01')
+      const stale = state(early, '2026-12-14').spending!.pots
+      for (const row of stale) expect(row).toMatchObject({ markerShare: 0, showMarker: false })
+    })
+  })
 })
 
 const formatPounds = (pence: number) => `£${(pence / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
