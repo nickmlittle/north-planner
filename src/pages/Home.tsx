@@ -106,7 +106,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     <HomeStatus state={state} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice} onCopyStep={copyStep} onSentStep={sentStep}
       onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}/>
     {state.spending && <HomeSpending spending={state.spending} onOpenPot={potId => onOpen({ view: 'month', month: state.spending!.month, potId })}
-      onUpload={() => onOpen({ view: 'spending', section: 'sort', bringIn: true })}/>}
+      onUpload={() => onOpen({ view: 'spending', section: 'sort', bringIn: true })} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })}/>}
     {toast}
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}
     {renewal && <RenewalSheet document={document} setDocument={setDocument} itemId={renewal.itemId} date={renewal.date} today={today} onClose={() => setRenewal(undefined)}

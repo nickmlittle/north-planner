@@ -92,7 +92,7 @@ it('leads with the month and the date, then the household’s status and its tas
   expect(screen.queryByRole('button', { name: 'Coming up' })).toBeNull()
   // Then the pots.
   const pots = screen.getByRole('region', { name: 'Pots' })
-  expect([...pots.querySelectorAll('.home-pot-name')].map(node => node.textContent)).toEqual(['Groceries', 'Holidays', 'Spending', 'Spending'])
+  expect([...pots.querySelectorAll('.home-pot-name')].map(node => node.textContent).sort()).toEqual(['Groceries', 'Holidays', 'Spending', 'Spending'])
 })
 
 it('the first task has the only main button', () => {
@@ -171,7 +171,7 @@ it('Pots says Up to <date> · Upload and a pot opens Spending filtered to it', (
   expect(pots.querySelector('.home-fresh')).toHaveTextContent('Up to Sun 8 Nov')
   fireEvent.click(within(pots).getByRole('button', { name: 'Upload' }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'placed', bringIn: true })
-  fireEvent.click(within(pots).getByRole('button', { name: 'Open Groceries' }))
+  fireEvent.click(within(pots).getByRole('button', { name: /^Open Groceries, / }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', month, pot: 'groceries' })
 })
 
@@ -296,45 +296,90 @@ it('asks for an upload once the last one is 3 days old, opening Upload', () => {
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'placed', bringIn: true })
 })
 
-it('shows Spending: each Tracked pot’s figure, a bar with today’s marker in words, and guidance; each opens its pot', () => {
+it('shows Spending: each Tracked pot’s name, state slot and figure, a bar with today’s marker in words; each opens its pot', () => {
   desktop()
   const onOpen = renderHome(seed(), '2026-11-10')
   const spending = screen.getByRole('region', { name: 'Pots' })
   expect(spending).toHaveTextContent('Up to Sun 8 Nov')
-  const groceries = within(spending).getAllByRole('listitem')[0]!
+  const groceries = within(spending).getAllByRole('listitem').find(row => row.textContent!.startsWith('Groceries'))!
   expect(groceries).toHaveClass('is-ahead')
   expect(groceries).toHaveTextContent('£143.57 left')
-  expect(groceries).toHaveTextContent('Ahead of pace · about £48 a week keeps it on plan')
-  expect(groceries).toHaveTextContent('£181.90 of £325.47 spent')
+  expect(groceries.querySelector('.home-pot-state')).toHaveTextContent('Ahead · about £48 a week')
+  // The spent sentence and the guidance line are gone; the bar keeps its words.
+  expect(groceries).not.toHaveTextContent(/of £325\.47 spent|keeps it on plan/)
+  expect(groceries.querySelector('.home-pot-guidance, .home-pot-spent')).toBeNull()
   expect(within(groceries).getByRole('img')).toHaveAccessibleName('56% spent, 33% of the month gone')
-  fireEvent.click(within(groceries).getByRole('button', { name: 'Open Groceries' }))
+  expect(groceries.querySelector('[title]')).toBeNull()
+  fireEvent.click(within(groceries).getByRole('button', { name: /^Open Groceries, / }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', month, pot: 'groceries' })
   // The pots aren't tasks, and Can we afford… is on the pot's page now.
   expect(within(tasks()).queryByText(/ahead of pace/i)).toBeNull()
   expect(screen.queryByRole('button', { name: 'Can we afford…' })).toBeNull()
 })
 
-it('greys Spending out once Upload is a task, and says when it last looked right', () => {
+it('names each pot button with its owner, figure and state, so two Spending pots differ', () => {
+  renderHome(seed(), '2026-11-10')
+  const spending = screen.getByRole('region', { name: 'Pots' })
+  const names = within(spending).getAllByRole('button').filter(button => /^Open /.test(button.getAttribute('aria-label') ?? '')).map(button => button.getAttribute('aria-label')!)
+  expect(names).toHaveLength(4)
+  expect(new Set(names).size).toBe(4)
+  const groceries = names.find(name => name.startsWith('Open Groceries'))!
+  expect(groceries).toMatch(/^Open Groceries, (You|Joint|Ada|Ben), £143\.57 left, Ahead · about £48 a week$/)
+})
+
+it('groups the pots by owner under headings, each a labelled list; one group shows no heading', () => {
+  const two = renderGroups(seed())
+  expect(two.headings.length).toBeGreaterThanOrEqual(2)
+  for (const heading of two.headings) expect(within(screen.getByRole('region', { name: 'Pots' })).getByRole('list', { name: heading })).toBeInTheDocument()
+  cleanup()
+  const document = seed()
+  for (const account of document.budget.accounts) account.ownerPersonIds = ['ada', 'ben']
+  const one = renderGroups(document)
+  expect(one.headings).toEqual([])
+  expect(within(screen.getByRole('region', { name: 'Pots' })).getAllByRole('listitem')).toHaveLength(4)
+})
+
+function renderGroups(document: BudgetDocument) {
+  renderHome(document, '2026-11-10')
+  const region = screen.getByRole('region', { name: 'Pots' })
+  return { headings: within(region).queryAllByRole('heading', { level: 3 }).map(node => node.textContent!) }
+}
+
+it('shows a pot over in red with how much, no state slot, and never as a task', () => {
+  const document = seed()
+  document.card!.transactions.push({ id: 'AT26999', cardId: 'amex', date: '2026-11-09', description: 'BIG SHOP', merchant: 'BIG SHOP', amountPence: 20000, kind: 'purchase', cardSuffix: '41001', statementKey: 'amex:2026-11-24', personId: 'ada', importedAt: 'x', sort: { lines: [{ amountPence: 20000, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: 'x' } })
+  renderHome(document, '2026-11-10')
+  const groceries = within(screen.getByRole('region', { name: 'Pots' })).getAllByRole('listitem').find(row => row.textContent!.startsWith('Groceries'))!
+  expect(groceries).toHaveClass('is-over')
+  expect(groceries.querySelector('.home-pot-figure')).toHaveClass('is-over')
+  expect(groceries).toHaveTextContent('£56.43 over')
+  expect(groceries.querySelector('.home-pot-state')).toBeNull()
+  expect(within(tasks()).queryByText(/\bover\b/)).toBeNull()
+})
+
+it('greys a stale pot out with the date it was last right, no weekly figure and no today marker', () => {
   renderHome(seed(), '2026-11-17')
   const spending = screen.getByRole('region', { name: 'Pots' })
   expect(spending.querySelector('.home-fresh')).toHaveClass('is-stale')
   expect(spending).toHaveTextContent('Up to Sun 8 Nov · may be behind')
-  const groceries = within(spending).getAllByRole('listitem')[0]!
+  const groceries = within(spending).getAllByRole('listitem').find(row => row.textContent!.startsWith('Groceries'))!
   expect(groceries).toHaveClass('is-stale')
-  expect(groceries).toHaveTextContent('Looked ahead of pace on Sun 8 Nov')
+  expect(groceries.querySelector('.home-pot-state')).toHaveTextContent('to Sun 8 Nov')
+  expect(groceries).not.toHaveTextContent(/a week/)
   expect(status()).toHaveTextContent('3 things to do')
 })
 
-it('shows a pot over in red with how much, no guidance line, and never as a task', () => {
-  const document = seed()
-  document.card!.transactions.push({ id: 'AT26999', cardId: 'amex', date: '2026-11-09', description: 'BIG SHOP', merchant: 'BIG SHOP', amountPence: 20000, kind: 'purchase', cardSuffix: '41001', statementKey: 'amex:2026-11-24', personId: 'ada', importedAt: 'x', sort: { lines: [{ amountPence: 20000, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: 'x' } })
-  renderHome(document, '2026-11-10')
-  const groceries = within(screen.getByRole('region', { name: 'Pots' })).getAllByRole('listitem')[0]!
-  expect(groceries).toHaveClass('is-over')
-  expect(groceries.querySelector('.home-pot-figure')).toHaveClass('is-over')
-  expect(groceries).toHaveTextContent('£56.43 over')
-  expect(groceries.querySelector('.home-pot-guidance')).toBeNull()
-  expect(within(tasks()).queryByText(/\bover\b/)).toBeNull()
+it('hides the today marker when the model says it would mislead', () => {
+  renderHome(seed(), '2026-11-10')
+  const spending = screen.getByRole('region', { name: 'Pots' })
+  expect(spending.querySelectorAll('.home-pot-marker').length).toBeGreaterThan(0)
+  cleanup()
+  renderHome(seed(), '2026-11-30')
+  // Turned early: the pots are December's, nothing spent yet, so no marker on any bar.
+  const document = tickMonth(seed(), '2026-12')
+  cleanup()
+  renderHome(document, '2026-11-30')
+  expect(screen.getByRole('region', { name: 'Pots' }).querySelectorAll('.home-pot-marker')).toHaveLength(0)
 })
 
 it('turns early: once December’s payday is all ticked on 30 Nov, Home is December and the pots show December’s plan', () => {
@@ -345,7 +390,7 @@ it('turns early: once December’s payday is all ticked on 30 Nov, Home is Decem
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Home, December')
   const spending = screen.getByRole('region', { name: 'Pots' })
   const holidays = within(spending).getAllByRole('listitem').find(row => row.textContent!.startsWith('Holidays'))!
-  expect(holidays).toHaveTextContent(/^Holidays£1,586\.36for December, from Tue 1 Dec · \+ £1,586\.36 left from November$/)
+  expect(holidays).toHaveTextContent(/^Holidaysfrom 1 Dec · \+£1,586\.36 from Nov£1,586\.36$/)
   expect(within(holidays).getByRole('img')).toHaveAccessibleName('Nothing spent yet')
 })
 

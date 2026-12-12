@@ -192,7 +192,7 @@ describe('Pace where you sort (F5)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Groceries · Joint/ }))
     expect(screen.getByText('Groceries is now £59 ahead of pace')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Open Groceries' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Open Groceries/ }))
     expect(onOpenMonth).toHaveBeenCalledWith('groceries', '2026-11')
     expect(screen.queryByText(/ahead of pace/)).toBeNull()
   })
