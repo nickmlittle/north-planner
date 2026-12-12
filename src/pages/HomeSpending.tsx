@@ -54,9 +54,13 @@ function PotEntry({ pot, owner, onOpen }: { pot: SpendingPot; owner?: string; on
   // The whole entry opens the pot (the name's button, stretched over it); the bar stays an image with its words.
   const name = ['Open ' + pot.name, owner, figure, pot.stateText].filter(Boolean).join(', ')
   return <li className={`home-pot is-${pot.tone}`}>
-    <button type="button" className="home-pot-name" onClick={() => onOpen(pot.potId)} aria-label={name}>{pot.name}</button>
-    {pot.stateText && <span className="home-pot-state" aria-hidden="true">{pot.stateText}</span>}
-    <span className={`home-pot-figure${pot.figure.kind === 'over' ? ' is-over' : ''}`} aria-hidden="true">{figure}</span>
+    <div className="home-pot-line">
+      <span className="home-pot-text">
+        <button type="button" className="home-pot-name" onClick={() => onOpen(pot.potId)} aria-label={name}>{pot.name}</button>
+        {pot.stateText && <span className="home-pot-state" aria-hidden="true">{pot.stateText}</span>}
+      </span>
+      <span className={`home-pot-figure${pot.figure.kind === 'over' ? ' is-over' : ''}`} aria-hidden="true">{figure}</span>
+    </div>
     <span className="home-pot-bar" role="img" aria-label={barLabel(pot)}>
       <span className="home-pot-fill" style={{ width: `${fill * 100}%` }}/>
       {pot.showMarker && <span className="home-pot-marker" style={{ left: `${pot.markerShare * 100}%` }}/>}
