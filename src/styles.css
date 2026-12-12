@@ -316,7 +316,8 @@ main[tabindex="-1"]:focus{outline:none}
 .sidebar-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:30px}
 .sidebar-label{display:block;flex:1;min-width:0;white-space:nowrap}
 .sidebar-foot-nav{margin-top:auto;padding-top:var(--space-3);border-top:1px solid var(--on-pine-line)}
-.sidebar-account-link .sidebar-account-status{margin-left:auto;color:var(--on-pine-muted);font-size:var(--text-sm);font-weight:var(--weight-medium);white-space:nowrap}
+.sidebar-account-link .sidebar-account-name{overflow:hidden;text-overflow:ellipsis}
+.sidebar-account-link .sidebar-account-status{flex:none;margin-left:auto;color:var(--on-pine-muted);font-size:var(--text-sm);font-weight:var(--weight-medium);white-space:nowrap}
 .planner-sidebar:not(.desktop-expanded) .sidebar-account-link .sidebar-account-status{position:absolute;right:var(--space-2);top:var(--space-1);font-size:var(--text-sm)}
 .sidebar-icon{position:relative}
 /* A count: a pill beside the label when expanded, a dot on the icon when collapsed. */

@@ -146,11 +146,12 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
             return destination.id === 'spending' && loopLine && loop ? [link, <button key="loop" type="button" className="sidebar-loop" aria-label={loopLine} onClick={loop.onOpen}>{loopParts(loopLine)}</button>] : [link]
           })}
           <div className="sidebar-foot-nav">
-            <button type="button" className="sidebar-link sidebar-account-link" aria-current={selected === 'settings' ? 'page' : undefined} aria-label={accountName} title={accountName} onClick={() => onSelectView('settings')}>
+            <button type="button" className="sidebar-link sidebar-account-link" aria-current={selected === 'settings' ? 'page' : undefined} aria-label={accountName} title={email ?? accountName} onClick={() => onSelectView('settings')}>
               <span className="sidebar-icon" aria-hidden="true"><UserRound size={22} strokeWidth={2}/></span>
-              <span className="sidebar-label" aria-hidden={!desktopExpanded}><AnimatedSidebarText text={accountName}/></span>
-              <span className="sidebar-account-status" aria-hidden={!desktopExpanded} title={status}>{desktopExpanded ? status : status === 'Saved' ? '✓' : statusMark(status)}</span>
+              <span className="sidebar-label sidebar-account-name" aria-hidden={!desktopExpanded}>{accountName}</span>
+              <span className="sidebar-account-status" aria-hidden="true" title={status}>{status === 'Saved' ? '✓' : desktopExpanded ? status : statusMark(status)}</span>
             </button>
+            <span className="visually-hidden" role="status" aria-live="polite">{status}</span>
           </div>
         </nav>
         <div className="sidebar-rail-utility">

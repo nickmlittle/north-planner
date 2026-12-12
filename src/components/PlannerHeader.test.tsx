@@ -160,3 +160,41 @@ it('shows the loop line only when there is something to do and the page doesn’
   expect(sidebar.queryByRole('button', { name: /to sort|to move/ })).not.toBeInTheDocument()
   expect(sidebar.getByRole('button', { name: 'Spending' }).querySelector('.sidebar-dot')).toBeNull()
 })
+
+const accountButton = () => document.querySelector('.sidebar-account-link') as HTMLElement
+
+it('labels the sidebar account row with the person and keeps the email only in the title', () => {
+  localStorage.setItem('north.transferPerson', 'ada')
+  render(<PlannerHeader currentView="plan" setupComplete email="ada@example.com" people={[{ id: 'ada', name: 'Ada' }]} onSelectView={() => {}} />)
+  expect(accountButton().querySelector('.sidebar-account-name')).toHaveTextContent('Ada')
+  expect(accountButton()).toHaveAttribute('title', 'ada@example.com')
+  expect(accountButton()).toHaveAccessibleName('Ada')
+})
+
+it('falls back to the email, which truncates, when no person is known', () => {
+  render(<PlannerHeader currentView="plan" setupComplete email="someone@example.com" onSelectView={() => {}} />)
+  expect(accountButton().querySelector('.sidebar-account-name')).toHaveTextContent('someone@example.com')
+  expect(accountButton()).toHaveAttribute('title', 'someone@example.com')
+})
+
+it.each(['expanded', 'collapsed'])('shows Saved as a tick when the sidebar is %s', state => {
+  localStorage.setItem('north.sidebar', state)
+  render(<PlannerHeader currentView="plan" setupComplete saveStatus="Saved" onSelectView={() => {}} />)
+  expect(document.querySelector('.sidebar-account-status')).toHaveTextContent(/^✓$/)
+})
+
+it.each([['Saving…', 'Saving…'], ['Not saved', 'Save failed']])('shows %s as words when the sidebar is expanded', (saveStatus, words) => {
+  localStorage.setItem('north.sidebar', 'expanded')
+  render(<PlannerHeader currentView="plan" setupComplete saveStatus={saveStatus} onSelectView={() => {}} />)
+  expect(document.querySelector('.sidebar-account-status')).toHaveTextContent(new RegExp(`^${words}$`))
+})
+
+it('announces the save status in a polite live region outside the account button', () => {
+  const { rerender } = render(<PlannerHeader currentView="plan" setupComplete saveStatus="Saved" onSelectView={() => {}} />)
+  const region = screen.getByRole('status', { name: '' , hidden: true })
+  expect(region).toHaveAttribute('aria-live', 'polite')
+  expect(region).toHaveTextContent('Saved')
+  expect(accountButton().contains(region)).toBe(false)
+  rerender(<PlannerHeader currentView="plan" setupComplete saveStatus="Saving…" onSelectView={() => {}} />)
+  expect(region).toHaveTextContent('Saving…')
+})
