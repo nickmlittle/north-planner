@@ -103,4 +103,10 @@ describe('design tokens', () => {
     expect(css).toMatch(/--text-lg:\s*16px/)
     expect(css).toMatch(/@media \(pointer:coarse\) \{\s*input:not\([^{]*\), select, textarea \{ font-size: var\(--text-lg\)!important \}/)
   })
+
+  it('draws a stale freshness note on the pine header in an on-pine colour, not the amber warning (it fails AA on pine)', () => {
+    const onPine = declarations.filter(d => d.property === 'color' && /\.mobile-app-header|\.page-header-mobile/.test(d.selector) && /spending-freshness\.is-stale/.test(d.selector))
+    expect(onPine.length).toBeGreaterThan(0)
+    expect(onPine.every(d => /^var\(--(cream|on-pine-[\w-]+)\)$/.test(d.value))).toBe(true)
+  })
 })

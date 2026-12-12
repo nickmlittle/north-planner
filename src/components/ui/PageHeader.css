@@ -12,6 +12,8 @@
   .mobile-app-header .mobile-header-page.page-header-mobile h1.page-header-title{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal;grid-area:title;margin:var(--space-1) 0 0;color:var(--cream);font-size:var(--text-2xl);letter-spacing:-.6px;line-height:1.15}
   .page-header-mobile .page-header-context{grid-area:note;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:var(--space-1) 0 0;color:var(--on-pine-muted);font-size:var(--text-sm)}
   .page-header-mobile .page-header-actions{grid-area:actions;justify-self:end;min-width:0;max-width:100%;margin:0 0 0 var(--space-2)}
+  /* Amber fails AA on pine: a stale note is cream and medium weight, its words say it may be behind. */
+  .mobile-app-header .page-header-mobile .spending-freshness.is-stale{color:var(--cream)}
   /* A page's ‹ month › sits in the header's month row, below the title, with any action beside it; not over the wordmark. */
   :where(.mobile-app-header:not(.is-collapsed)) .page-header-mobile .page-header-actions:has(.budget-v3-month){grid-area:month;justify-self:stretch;display:flex;align-items:center;max-width:none;margin:var(--space-1) 0 0}
   :where(.mobile-app-header:not(.is-collapsed)) .page-header-mobile .page-header-actions:has(.budget-v3-month)>.budget-v3-month{flex:1;margin-top:0}
