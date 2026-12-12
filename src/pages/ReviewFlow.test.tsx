@@ -11,6 +11,8 @@ import { SortPage } from './SortPage'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 const TODAY = '2026-11-29'
+const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+const placedRows = () => [...screen.getByRole('table', { name: 'Placed for you' }).querySelectorAll<HTMLElement>('tr[data-transaction]')]
 const pot = (potId: string) => ({ kind: 'pot' as const, potId })
 
 function household(): BudgetDocument {
@@ -51,11 +53,14 @@ it('lists Placed for you with each pot and why, and no rail or Bring in step', (
     tx('tesco', '2026-11-26', 'TESCO STORES', 6717, { sort: { lines: [{ amountPence: 6717, destination: pot('groceries') }], by: 'rule', ruleId: 'r-tesco', at: 'x' } }),
     tx('pret', '2026-11-27', 'PRET A MANGER', 640, { sort: { lines: [{ amountPence: 640, destination: pot('house') }], by: 'rule', at: 'x' } }),
   )
+  desktop()
   render(<Harness initial={document}/>)
   expect(screen.getByRole('heading', { level: 1, name: 'Sort' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { level: 2, name: 'Placed for you · 3' })).toBeInTheDocument()
-  const rows = within(screen.getByRole('list', { name: 'Placed for you' })).getAllByRole('listitem')
-  expect(rows.map(row => row.querySelector('.sort-placed-meta')!.textContent)).toEqual(['Matches £56.25 on 12 Nov', 'Fri 27 Nov · Ada · same as last time', 'Thu 26 Nov · Ada · rule'])
+  const rows = placedRows()
+  // Every row, exact matches too, has its date (and person) under the vendor; the reason sits under the pot.
+  expect(rows.map(row => row.querySelector('.sort-table-note')!.textContent)).toEqual(['Sat 28 Nov', 'Fri 27 Nov · Ada', 'Thu 26 Nov · Ada'])
+  expect(rows.map(row => row.querySelector('.sort-placed-why')!.textContent)).toEqual(['Matches £56.25 on 12 Nov', 'same as last time', 'rule'])
   expect(rows[0]).toHaveTextContent('Back to House · Joint')
   expect(rows[2]).toHaveTextContent('Groceries · Joint')
   // Change opens the picker; the Amex pot is never offered.
@@ -72,6 +77,7 @@ it('changing a pot in Placed for you places it there, and Looks right folds the 
     tx('pret', '2026-11-27', 'PRET A MANGER', 640, { sort: { lines: [{ amountPence: 640, destination: pot('house') }], by: 'rule', at: 'x' } }),
     tx('cafe', '2026-11-26', 'CORNER CAFE', 900),
   )
+  desktop()
   render(<Harness initial={document}/>)
   fireEvent.click(screen.getByRole('button', { name: 'Change PRET A MANGER' }))
   fireEvent.change(screen.getByLabelText('Pot for PRET A MANGER'), { target: { value: 'pot:groceries' } })
@@ -79,8 +85,8 @@ it('changing a pot in Placed for you places it there, and Looks right folds the 
   expect(screen.getByRole('status')).toHaveTextContent('PRET A MANGER moved to Groceries · Joint.')
   fireEvent.click(screen.getByRole('button', { name: 'Looks right · 1' }))
   expect(latest.card!.transactions.find(row => row.id === 'back')!.sort!.checkedAt).toEqual(expect.any(String))
-  expect(screen.queryByRole('list', { name: 'Placed for you' })).not.toBeInTheDocument()
-  expect(within(screen.getByRole('list', { name: 'To sort' })).getByText('CORNER CAFE')).toBeInTheDocument()
+  expect(screen.queryByRole('table', { name: 'Placed for you' })).not.toBeInTheDocument()
+  expect(within(screen.getByRole('table', { name: 'To sort' })).getByText('CORNER CAFE')).toBeInTheDocument()
 })
 
 it('Waiting: Ask Ada with the merchants and Copy the list, and Talk it through rows that open the sort sheet; neither blocks', async () => {
@@ -114,10 +120,11 @@ it('a refund that cancels its Waiting purchase out is in Placed for you, and Loo
     tx('amzn-back', '2026-11-24', 'AMZNMKTPLACE AMAZON.CO.UK', -2549, { merchant: 'AMZNMKTPLACE', cardSuffix: '41009', personId: 'ben' }),
   )
   const waiting = markWaiting(document, 'amzn', { kind: 'person', personId: 'ben' }, 'Amazon lookup', new Date('2026-11-21T09:00:00Z'))
+  desktop()
   render(<Harness initial={waiting}/>)
-  const rows = within(screen.getByRole('list', { name: 'Placed for you' })).getAllByRole('listitem')
-  const pair = rows.find(row => row.textContent!.includes('AMZNMKTPLACE AMAZON.CO.UK'))!
+  const pair = placedRows().find(row => row.textContent!.includes('AMZNMKTPLACE AMAZON.CO.UK'))!
   expect(pair).toHaveTextContent('Cancels out AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK · no pot')
+  expect(pair.querySelector('.sort-table-note')).toHaveTextContent('Tue 24 Nov')
   fireEvent.click(screen.getByRole('button', { name: 'Looks right · 2' }))
   expect(latest.card!.transactions.find(row => row.id === 'amzn')!.waiting).toBeUndefined()
   expect(latest.card!.transactions.find(row => row.id === 'amzn-back')!.refundOf?.transactionId).toBe('amzn')
@@ -153,6 +160,7 @@ it('Not this purchase… on a pair that cancels out: Not a return puts it in a p
     tx('amzn', '2026-11-20', 'AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK', 2549, { merchant: 'AMZNMKTPLACE' }),
     tx('amzn-back', '2026-11-24', 'AMZNMKTPLACE AMAZON.CO.UK', -2549, { merchant: 'AMZNMKTPLACE' }),
   )
+  desktop()
   render(<Harness initial={document} step="placed"/>)
   fireEvent.click(screen.getByRole('button', { name: 'Change AMZNMKTPLACE AMAZON.CO.UK' }))
   const sheet = screen.getByRole('dialog')
@@ -172,6 +180,7 @@ it('the sort sheet offers to cancel an exact pair out, instead of sorting the re
     tx('amzn', '2026-11-20', 'AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK', 2549, { merchant: 'AMZNMKTPLACE' }),
     tx('amzn-back', '2026-11-24', 'AMZNMKTPLACE AMAZON.CO.UK', -2549, { merchant: 'AMZNMKTPLACE' }),
   )
+  desktop()
   render(<Harness initial={markWaiting(document, 'amzn', { kind: 'person', personId: 'ada' }, undefined, new Date('2026-11-21T09:00:00Z'))} step="placed"/>)
   fireEvent.click(screen.getByRole('button', { name: 'Change AMZNMKTPLACE AMAZON.CO.UK' }))
   const sheet = screen.getByRole('dialog')
@@ -179,4 +188,19 @@ it('the sort sheet offers to cancel an exact pair out, instead of sorting the re
   fireEvent.click(within(sheet).getByRole('button', { name: 'Returned in full · cancel them out' }))
   expect(latest.card!.transactions.find(item => item.id === 'amzn')!.waiting).toBeUndefined()
   expect(screen.getByRole('status')).toHaveTextContent('Returned in full: AMZNMKTPLACE AMAZON.CO.UK cancels out AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK, which leaves Waiting.')
+})
+
+it('Placed for you on a phone: one tap target per row, no Change, a verb-first meta, and the sheet opens on the current pot', () => {
+  const document = household()
+  document.card!.rules = [{ id: 'r-tesco', contains: 'TESCO', destination: pot('groceries'), createdAt: 'x' }]
+  document.card!.transactions.push(tx('tesco', '2026-11-26', 'TESCO STORES', 6717, { sort: { lines: [{ amountPence: 6717, destination: pot('groceries') }], by: 'rule', ruleId: 'r-tesco', at: 'x' } }))
+  render(<Harness initial={document}/>)
+  const list = screen.getByRole('list', { name: 'Placed for you' })
+  expect(within(list).queryByRole('button', { name: /^Change/ })).not.toBeInTheDocument()
+  const row = within(list).getByRole('button', { name: /^TESCO STORES/ })
+  expect(row).toHaveAccessibleName('TESCO STORES, £67.17, Thu 26 Nov, Groceries · Joint')
+  expect(row.closest('li')!.querySelector('.list-row-meta')!.textContent).toMatch(/^In Groceries · Joint · rule/)
+  fireEvent.click(row)
+  const dialog = screen.getByRole('dialog', { name: 'Sort TESCO STORES' })
+  expect(within(dialog).getByRole('button', { name: /^Groceries · Joint/, pressed: true })).toBeInTheDocument()
 })

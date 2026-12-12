@@ -194,8 +194,8 @@ it('makes a rule in place with Always, and it sorts the others from that merchan
 it('checks rule sorts, and offers to change the rule when one is re-sorted', () => {
   let saved: BudgetDocument | undefined
   render(<Harness step="placed" initial={sortingHousehold()} onChange={next => { saved = next }}/>)
-  const row = within(screen.getByRole('list', { name: 'Placed for you' })).getByRole('button', { name: 'GREEN GROCER LONDON' })
-  expect(row.closest('li')).toHaveTextContent('Sat 7 Nov · Ada · rule')
+  const row = within(screen.getByRole('list', { name: 'Placed for you' })).getByRole('button', { name: /^GREEN GROCER LONDON/ })
+  expect(row.closest('li')).toHaveTextContent(/^GREEN GROCER LONDON.*In .* · rule · Sat 7 Nov · Ada/)
   fireEvent.click(row)
   const dialog = screen.getByRole('dialog')
   expect(within(dialog).getByText('Sorted by your rule “GREEN GROCER”.')).toBeInTheDocument()

@@ -9,6 +9,7 @@ import { SortPage } from './SortPage'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear() })
 const TODAY = '2026-12-09'
+const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
 const pot = (potId: string) => ({ kind: 'pot' as const, potId })
 const DEC = 'amex:2026-12-24'
 const tx = (id: string, date: string, description: string, amountPence: number, overrides: Partial<CardTransaction> = {}): CardTransaction => ({
@@ -51,14 +52,16 @@ it('orders To sort, Waiting, Placed for you, then the Moves step', () => {
 })
 
 it('Placed for you shows three, then + N more, and Looks right folds it', () => {
+  desktop()
   render(<Harness initial={household()}/>)
   const placed = screen.getByRole('region', { name: 'Placed for you · 4' })
-  expect(within(placed).getAllByRole('listitem')).toHaveLength(3)
+  const rows = () => placed.querySelectorAll('tr[data-transaction]')
+  expect(rows()).toHaveLength(3)
   fireEvent.click(within(placed).getByRole('button', { name: '+ 1 more' }))
-  expect(within(placed).getAllByRole('listitem')).toHaveLength(4)
+  expect(rows()).toHaveLength(4)
   fireEvent.click(within(placed).getByRole('button', { name: 'Looks right · 4' }))
   // Folded: the rows are checked and the list is gone. They counted as sorted all along.
-  expect(screen.queryByRole('list', { name: 'Placed for you' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('table', { name: 'Placed for you' })).not.toBeInTheDocument()
   expect(latest.card!.transactions.filter(row => row.sort?.by === 'rule').every(row => row.sort!.checkedAt)).toBe(true)
 })
 

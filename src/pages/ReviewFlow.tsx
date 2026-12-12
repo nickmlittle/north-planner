@@ -9,10 +9,10 @@ import { cardLoop } from '../domain/cardLoop'
 import type { Placed, SortFlow as Flow, SortSection } from '../domain/reviewFlow'
 import { dayDate, destinationNamer, shortDate, sortDestinationGroups } from './cardLabels'
 import { SortTable } from './SortTable'
-import { TransactionList } from './TransactionTable'
+import { TransactionList, TransactionTable } from './TransactionTable'
 import { lastTimeSuggestion } from './sortDestinations'
 import type { Tipped } from './sortPace'
-import { cardLabel, monthHeads, plural, pounds, signedPounds, waitingListText } from './spendingFormat'
+import { cardLabel, monthHeads, plural, pounds, waitingListText } from './spendingFormat'
 import './PotPage.css'
 import './ReviewFlow.css'
 
@@ -120,7 +120,7 @@ function WaitingSection({ document, flow, onOpen, onGoThrough, onMessage, sectio
 const whyText = (row: Placed) => row.why.kind === 'rule' ? 'rule' : row.why.kind === 'last-time' ? 'same as last time'
   : row.purchase ? `Matches ${pounds(row.purchase.amountPence)} on ${shortDate(row.purchase.date)}` : 'exact match'
 
-function PlacedSection({ document, setDocument, flow, onOpen, onMessage, now = () => new Date() }: Props) {
+function PlacedSection({ document, setDocument, flow, compact, onOpen, onMessage, now = () => new Date() }: Props) {
   const name = destinationNamer(document)
   const groups = sortDestinationGroups(document)
   const rows = flow.placed
@@ -169,16 +169,27 @@ function PlacedSection({ document, setDocument, flow, onOpen, onMessage, now = (
       </select></span>
   }
   const shown = all ? rows : rows.slice(0, PLACED_SHOWN)
+  const byId = new Map(shown.map(row => [row.transaction.id, row]))
+  const transactions = shown.map(row => row.transaction)
+  /** The pot a row is in, as it reads in the row's name. */
+  const potText = (row: Placed) => {
+    const destination = current(row)
+    return row.why.kind === 'cancels' ? `Cancels out ${row.purchase?.description} · no pot` : destination ? (row.transaction.amountPence < 0 ? `Back to ${name(destination)}` : name(destination)) : row.transaction.sort ? splitLabel(row.transaction.sort.lines) : 'To sort'
+  }
+  // A refund that cancels its purchase opens on "Which purchase is it from?"; any other row opens as it is.
+  const open = (id: string) => onOpen(id, byId.get(id)?.why.kind === 'cancels')
   return <section className="sort-section" aria-labelledby="sort-placed">
     <h2 id="sort-placed" className="sort-section-title">Placed for you · {rows.length}</h2>
-    <ul className="sort-placed-list" aria-label="Placed for you">{shown.map(row => <li key={row.transaction.id} className="sort-placed-item">
-      <span className="sort-placed-main">
-        <button type="button" className="text-button sort-placed-name" onClick={() => onOpen(row.transaction.id, row.why.kind === 'cancels')}>{row.transaction.description}</button>
-        <span className={row.transaction.amountPence < 0 ? 'spending-credit' : undefined}>{signedPounds(row.transaction.amountPence)}</span>
-      </span>
-      <span className="sort-placed-meta">{[row.why.kind === 'exact' || row.why.kind === 'cancels' ? '' : dayDate(row.transaction.date), row.why.kind === 'exact' || row.why.kind === 'cancels' ? '' : whoOf(document, row.transaction), whyText(row)].filter(Boolean).join(' · ')}</span>
-      {pot(row)}
-    </li>)}</ul>
+    {compact
+      ? <TransactionList label="Placed for you" document={document} rows={transactions} onOpen={open} pot={row => potText(byId.get(row.id)!)}
+        meta={row => {
+          const placed = byId.get(row.id)!
+          const destination = current(placed)
+          const where = placed.why.kind === 'cancels' || !destination ? potText(placed) : `${row.amountPence < 0 ? 'Back to' : 'In'} ${name(destination)}`
+          return [where, whyText(placed), dayDate(row.date), row.kind === 'refund' ? '' : whoOf(document, row)].filter(Boolean).join(' · ')
+        }}/>
+      : <TransactionTable label="Placed for you" document={document} rows={transactions} onOpen={open}
+        renderAction={row => <span className="sort-placed-cell">{pot(byId.get(row.id)!)}<span className="sort-placed-why">{whyText(byId.get(row.id)!)}</span></span>}/>}
     <div className="sort-placed-actions">
       {rows.length > PLACED_SHOWN && !all && <button type="button" className="text-button" onClick={() => setAll(true)}>+ {rows.length - PLACED_SHOWN} more</button>}
       <button type="button" className="secondary-button" onClick={confirm}>Looks right · {rows.length}</button>
