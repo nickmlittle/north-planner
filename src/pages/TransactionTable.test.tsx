@@ -54,3 +54,14 @@ it('a phone list shows group header rows with their actions', () => {
   expect(within(list).getByText('Ask Ada')).toBeTruthy()
   expect(within(list).getByRole('button', { name: 'Copy the list' })).toBeTruthy()
 })
+
+it('the table reports which row gained and lost focus, by id', () => {
+  const onRowFocus = vi.fn()
+  render(<TransactionTable label="Test" document={household()} rows={rows} onOpen={() => {}} onRowFocus={onRowFocus} renderAction={() => null}/>)
+  const a = screen.getByRole('button', { name: 'TESCO' }), b = screen.getByRole('button', { name: 'ZARA' })
+  fireEvent.focus(a)
+  fireEvent.blur(a, { relatedTarget: b })
+  fireEvent.focus(b)
+  fireEvent.blur(b, { relatedTarget: document.body })
+  expect(onRowFocus.mock.calls).toEqual([['a', true], ['a', false], ['b', true], ['b', false]])
+})

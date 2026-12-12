@@ -235,7 +235,8 @@ describe('Pace where you sort (F5)', () => {
     expect(within(select).getByRole('option', { name: 'Groceries · Joint' })).toBeInTheDocument()
     expect(within(select).queryByRole('option', { name: /suggested/ })).toBeNull()
     fireEvent.change(select, { target: { value: (select as HTMLSelectElement).options[0]!.value } })
-    expect(within(select).getByRole('option', { name: 'Groceries · Joint · £241.43 left' })).toBeInTheDocument()
+    // Once another pot is picked, the open list still marks the suggested one.
+    expect(within(select).getByRole('option', { name: 'Groceries · Joint · suggested · £241.43 left' })).toBeInTheDocument()
     fireEvent.change(select, { target: { value: (select as HTMLSelectElement).options[1]!.value } })
     expect(screen.getByText('suggested').closest('.sort-table-pot')).not.toBeNull()
     expect(screen.queryByText(/→/)).toBeNull()

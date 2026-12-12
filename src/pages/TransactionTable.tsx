@@ -35,8 +35,8 @@ type TableProps = {
   note?: (row: CardTransaction) => string
   /** The right-hand cell: each section's own (pot picker and Place, or the pot and Change). */
   renderAction: (row: CardTransaction, index: number) => ReactNode
-  /** Focus entered a row (its id) or left it (null), for sections that react to the row in hand. */
-  onRowFocus?: (id: string | null) => void
+  /** Focus entered (true) or left (false) the row with this id, for sections that react to the row in hand. */
+  onRowFocus?: (id: string, focused: boolean) => void
   /** Name of the right-hand column for screen readers. */
   actionHeading?: string
 }
@@ -58,8 +58,8 @@ export function TransactionTable({ label, document, rows, heads, openId, onOpen,
             ? <tr className="sort-table-month sort-table-group"><th scope="colgroup" colSpan={3}><span className="sort-table-group-label">{head.label}</span>{head.summary && <span> · {head.summary}</span>}{head.actions && <span className="sort-table-group-actions">{head.actions}</span>}</th></tr>
             : <tr className="sort-table-month"><th scope="colgroup" colSpan={3}>{head.name}{head.earlier && <span> · earlier month</span>}</th></tr>)}
           <tr className={`sort-table-row${openId === row.id ? ' is-open' : ''}`} data-transaction={row.id}
-            onFocus={onRowFocus && (() => onRowFocus(row.id))}
-            onBlur={onRowFocus && (event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onRowFocus(null) })}>
+            onFocus={onRowFocus && (() => onRowFocus(row.id, true))}
+            onBlur={onRowFocus && (event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onRowFocus(row.id, false) })}>
             <td><button type="button" className="text-button sort-table-merchant" onClick={() => onOpen(row.id, row.kind === 'refund')}>{row.description}</button>
               <span className="sort-table-note">{note(row)}</span></td>
             <td className={`is-amount${row.amountPence < 0 ? ' is-credit' : ''}`}>{signedPounds(row.amountPence)}</td>

@@ -14,6 +14,8 @@
 /* Split and the Wait clock (audit 6, W7): two icons in one column, so the table gains no column and no height. */
 .sort-table th{padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border);color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-medium);text-align:left;white-space:nowrap}
 .sort-table td{padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border);text-align:left;vertical-align:middle;white-space:normal;overflow-wrap:anywhere}
+/* Table text lines up with the section title: first cells sit one --space-4 in. */
+.sort-table th:first-child,.sort-table td:first-child{padding-left:var(--space-4)}
 .sort-table .is-amount{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sort-table td.is-amount{font-weight:var(--weight-medium)}
 .sort-table td.is-credit{color:var(--positive)}
@@ -42,6 +44,10 @@
 .spending-month-head:first-child{border-top:0}
 .spending-month-head>span,.sort-table-month span{color:var(--text-muted);font-weight:var(--weight-regular)}
 .spending-month-head+li>.list-row{border-top:0}
+/* Group header rows (a label, count and total, and actions) share the month heading's look. */
+.sort-table-group-actions,.spending-group-actions{margin-left:var(--space-3);font-weight:var(--weight-regular)}
+.sort-table .sort-table-month th .sort-table-group-actions{display:inline-flex;gap:var(--space-2);vertical-align:middle}
+.spending-group-head{display:flex;flex-wrap:wrap;align-items:center}
 /* Set aside, always on top (audit 6, W8). Desktop: one line that wraps its buttons; See the moves opens the steps under it. */
 
 @media(max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse){
@@ -54,9 +60,4 @@
   .spending-page>.tabs .tab{color:var(--on-pine-muted)}
   .spending-page>.tabs .tab[aria-selected=true]{border-bottom-color:var(--cream);color:var(--cream)}
   .spending-page>.tabs .tab-count{background:var(--on-pine-faint);color:var(--cream)}
-}/* Group header rows (a label, count and total, and actions) share the month heading's look. */
-.sort-table-group-actions,.spending-group-actions{margin-left:var(--space-3);font-weight:var(--weight-regular)}
-.sort-table .sort-table-month th .sort-table-group-actions{display:inline-flex;gap:var(--space-2);vertical-align:middle}
-.spending-group-head{display:flex;flex-wrap:wrap;align-items:center}
-/* Table text lines up with the section title: first cells sit one --space-4 in. */
-.sort-table th:first-child,.sort-table td:first-child{padding-left:var(--space-4)}
+}

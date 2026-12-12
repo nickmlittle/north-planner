@@ -479,3 +479,36 @@ it('on Ben’s device the same group is Ben’s go-through, with his tools', () 
   expect(within(dialog).getByRole('button', { name: 'Change' })).toBeInTheDocument()
   expect(within(dialog).queryByRole('group', { name: 'Your answer' })).toBeNull()
 })
+
+it('Needs owner: a pot whose account has no owner gets a heading and a Set owner link, and its button name carries no owner', () => {
+  const document = seed()
+  for (const account of document.budget.accounts) account.ownerPersonIds = account.id === 'ben' ? [] : account.ownerPersonIds
+  const onOpen = renderHome(document, '2026-11-10')
+  const spending = within(screen.getByRole('region', { name: 'Pots' }))
+  expect(spending.getByRole('heading', { level: 3, name: 'Needs owner' })).toBeInTheDocument()
+  const list = spending.getByRole('list', { name: 'Needs owner' })
+  const names = within(list).getAllByRole('button').filter(button => /^Open /.test(button.getAttribute('aria-label') ?? '')).map(button => button.getAttribute('aria-label')!)
+  expect(names.length).toBeGreaterThan(0)
+  for (const name of names) expect(name).not.toMatch(/^Open [^,]+, (You|Joint|Ada|Ben|Needs owner),/)
+  fireEvent.click(spending.getByRole('button', { name: /^Set owner/ }))
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'settings', section: 'accounts' })
+})
+
+it('Needs owner: a lone Needs owner group still gets its heading', () => {
+  const document = seed()
+  for (const account of document.budget.accounts) account.ownerPersonIds = []
+  renderHome(document, '2026-11-10')
+  const spending = within(screen.getByRole('region', { name: 'Pots' }))
+  expect(spending.getAllByRole('heading', { level: 3 }).map(node => node.textContent)).toEqual(['Needs owner'])
+  expect(spending.getByRole('button', { name: /^Set owner/ })).toBeInTheDocument()
+})
+
+it('a pot that is over and stale still shows the date its figure is good to', () => {
+  const document = seed()
+  document.card!.transactions.push({ id: 'AT26999', cardId: 'amex', date: '2026-11-07', description: 'BIG SHOP', merchant: 'BIG SHOP', amountPence: 40000, kind: 'purchase', cardSuffix: '41001', statementKey: 'amex:2026-11-24', personId: 'ada', importedAt: 'x', sort: { lines: [{ amountPence: 40000, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: 'x' } })
+  renderHome(document, '2026-11-17')
+  const groceries = within(screen.getByRole('region', { name: 'Pots' })).getAllByRole('listitem').find(row => row.textContent!.startsWith('Groceries'))!
+  expect(groceries).toHaveClass('is-over')
+  expect(groceries.querySelector('.home-pot-state')).toHaveTextContent('to Sun 8 Nov')
+  expect(within(groceries).getByRole('button')).toHaveAccessibleName(/over, to Sun 8 Nov$/)
+})

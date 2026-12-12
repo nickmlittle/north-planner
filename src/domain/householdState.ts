@@ -88,7 +88,7 @@ export type SpendingPot = {
   /** "On track · about £96 a week", "Ahead of pace · about £48 a week keeps it on plan"; empty for a pot that's over. */
   guidance: string
   weeklyPence?: number
-  /** The short muted slot beside the name: "about £40 a week", "Ahead · about £48 a week", "to Sun 8 Nov" (stale), "from 1 Jan · +£40 from Dec" (turned early); empty when over. */
+  /** The short muted slot beside the name: "about £40 a week", "Ahead · about £48 a week", "to Sun 8 Nov" (stale), "from 1 Jan · +£40 from Dec" (turned early); empty when over (stale and over: the date, like any stale pot). */
   stateText: string
   /** False when the today marker would mislead: the month hasn't started for it, or it is stale from before the month. */
   showMarker: boolean
@@ -597,8 +597,8 @@ function spendingFor(document: BudgetDocument, month: string, today: string, tur
 function spendingPot(row: DestinationSpending, potId: string, name: string, month: string, today: string, days: number, stale: boolean, through: string | undefined, statusThen?: DestinationSpending['status'], spent = true): SpendingPot {
   const spentPence = row.plannedPence - row.leftPence
   const base = { potId, name, spentPence, plannedPence: row.plannedPence }
-  // Over: the figure says it ("£15.60 over"), with no line under it.
-  if (row.leftPence < 0) return { ...base, figure: { pence: -row.leftPence, kind: 'over' }, markerShare: share(month, today, days, stale, through), showMarker: showMarker(month, today, days, stale, through), tone: 'over', guidance: '', stateText: '', ...stale && through ? { through } : {} }
+  // Over: the figure says it ("£15.60 over"), with no line under it; stale, the slot still says how far the figure is good to.
+  if (row.leftPence < 0) return { ...base, figure: { pence: -row.leftPence, kind: 'over' }, markerShare: share(month, today, days, stale, through), showMarker: showMarker(month, today, days, stale, through), tone: 'over', guidance: '', stateText: stale && through ? `to ${dayDate(through)}` : '', ...stale && through ? { through } : {} }
   const weeklyPence = spent ? weeklyPace(row.leftPence, month, today) : undefined
   if (!spent && !stale) return { ...base, figure: { pence: row.leftPence, kind: 'left' }, markerShare: share(month, today, days, stale, through), showMarker: showMarker(month, today, days, stale, through), tone: 'on-track', guidance: 'Nothing spent yet', stateText: 'Nothing spent yet' }
   const weekly = weeklyPence !== undefined ? `about ${pounds(weeklyPence).replace(/\.00$/, '')} a week` : ''
@@ -606,7 +606,7 @@ function spendingPot(row: DestinationSpending, potId: string, name: string, mont
   const guidance = stale && through ? `Looked ${(statusThen ?? row.status) === 'ahead' ? 'ahead of pace' : 'on track'} on ${dayDate(through)}`
     : ahead ? ['Ahead of pace', weekly ? `${weekly} keeps it on plan` : ''].filter(Boolean).join(' · ')
     : row.status === 'on-track' ? ['On track', weekly].filter(Boolean).join(' · ') : capitalFirst(weekly) || `${pounds(row.leftPence)} left`
-  const stateText = stale && through ? `to ${dayDate(through)}` : ahead ? ['Ahead', weekly].filter(Boolean).join(' · ') : weekly
+  const stateText = stale ? through ? `to ${dayDate(through)}` : '' : ahead ? ['Ahead', weekly].filter(Boolean).join(' · ') : weekly
   return { ...base, figure: { pence: row.leftPence, kind: 'left' }, markerShare: share(month, today, days, stale, through), showMarker: showMarker(month, today, days, stale, through), stateText, tone: stale ? 'stale' : ahead ? 'ahead' : 'on-track', guidance, ...weeklyPence !== undefined ? { weeklyPence } : {}, ...stale && through ? { through } : {} }
 }
 

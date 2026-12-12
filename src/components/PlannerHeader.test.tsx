@@ -198,3 +198,13 @@ it('announces the save status in a polite live region outside the account button
   rerender(<PlannerHeader currentView="plan" setupComplete saveStatus="Saving…" onSelectView={() => {}} />)
   expect(region).toHaveTextContent('Saving…')
 })
+
+it.each(['expanded', 'collapsed'])('announces a failed save in the live region when the sidebar is %s', state => {
+  localStorage.setItem('north.sidebar', state)
+  const { rerender } = render(<PlannerHeader currentView="plan" setupComplete saveStatus="Saved" onSelectView={() => {}} />)
+  const region = screen.getByRole('status', { name: '', hidden: true })
+  expect(region).toHaveAttribute('aria-live', 'polite')
+  rerender(<PlannerHeader currentView="plan" setupComplete saveStatus="Not saved" onSelectView={() => {}} />)
+  expect(screen.getByRole('status', { name: '', hidden: true })).toBe(region)
+  expect(region).toHaveTextContent('Save failed')
+})

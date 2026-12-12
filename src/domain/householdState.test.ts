@@ -345,6 +345,21 @@ describe('§3 worked examples', () => {
       for (const row of result.spending!.pots) expect(row.stateText).toBe('to Tue 8 Dec')
     })
 
+    it('stateText: a stale pot with no known last day still has no weekly figure', () => {
+      const doc = quiet()
+      doc.card!.transactions = []
+      const result = state(doc, '2026-12-14')
+      expect(result.spending!.fresh.stale).toBe(true)
+      for (const row of result.spending!.pots) expect(row.stateText).not.toMatch(/a week/)
+    })
+
+    it('stateText: a pot that is over and stale keeps the date its figure is good to', () => {
+      const result = state(overAndDue(), '2026-12-25')
+      expect(result.spending!.fresh.stale).toBe(true)
+      expect(pot(result, 'groceries')).toMatchObject({ tone: 'over', figure: { kind: 'over' }, stateText: 'to Thu 17 Dec' })
+      expect(pot(state(overAndDue(), '2026-12-18'), 'groceries').stateText).toBe('')
+    })
+
     it('stateText: over is empty (the figure says "over")', () => {
       expect(pot(state(overAndDue(5000), '2026-12-18'), 'groceries').stateText).toBe('')
     })

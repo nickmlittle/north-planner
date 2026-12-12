@@ -54,7 +54,7 @@ export function SortTable({ document, setDocument, transactions, onSorted, onOpe
     requestAnimationFrame(() => { if (nextId) selects.current[nextId]?.focus() })
   }
 
-  return <TransactionTable label="To sort" document={document} rows={transactions} heads={heads} openId={openId} onOpen={onOpen} onRowFocus={setFocused}
+  return <TransactionTable label="To sort" document={document} rows={transactions} heads={heads} openId={openId} onOpen={onOpen} onRowFocus={(id, focused) => setFocused(current => focused ? id : current === id ? null : current)}
     renderAction={(transaction, index) => {
       const suggested = transaction.kind === 'refund' ? undefined : lastTimeSuggestion(document, transaction)
       const value = choice(transaction)
@@ -69,7 +69,7 @@ export function SortTable({ document, setDocument, transactions, onSorted, onOpe
         : <span className="sort-table-pot"><label className="visually-hidden" htmlFor={`sort-${transaction.id}`}>Pot for {transaction.description}{isSuggested ? ', suggested' : ''}</label>
           <select id={`sort-${transaction.id}`} aria-describedby={impact?.text ? impactId : undefined} ref={element => { selects.current[transaction.id] = element }} value={value} onChange={event => setChoices({ ...choices, [transaction.id]: event.target.value })}>
             {!value && <option value="">Pot</option>}
-            {groups.map(group => <optgroup key={group.key} label={group.label}>{group.options.map(option => <option key={option.value} value={option.value}>{option.value === value ? option.label : [option.label, pace(option.destination).text].filter(Boolean).join(' · ')}</option>)}</optgroup>)}
+            {groups.map(group => <optgroup key={group.key} label={group.label}>{group.options.map(option => <option key={option.value} value={option.value}>{option.value === value ? option.label : [option.label, suggested && option.value === destinationKey(suggested) ? 'suggested' : '', pace(option.destination).text].filter(Boolean).join(' · ')}</option>)}</optgroup>)}
           </select>
           {isSuggested && <span className="sort-table-suggested" aria-hidden="true">suggested</span>}
           <button type="button" className="secondary-button sort-table-place" disabled={!chosen} aria-label={chosen ? `Place ${transaction.description} in ${name(chosen)}` : `Place ${transaction.description}`} onClick={() => place(transaction, index)}>Place</button>

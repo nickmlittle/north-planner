@@ -2,7 +2,7 @@ import { ListRow } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { monthSpending } from '../domain/cardSpending'
 import { cardTracker } from '../domain/cardTracker'
-import type { HouseholdState, SpendingGroup, SpendingPot } from '../domain/householdState'
+import type { HouseholdState, SpendingPot } from '../domain/householdState'
 import { formatGBP } from '../formatting/money'
 import { potLines } from '../domain/sectionsModel'
 import type { AppTarget } from '../state/targets'
@@ -47,23 +47,27 @@ export function SpendingBody({ document, month, today, state, selectedPot, onOpe
   return body
 }
 
+/** What a pot row needs: the now month's pots carry a figure; an earlier month's are guidance only. */
+type PotRow = Pick<SpendingPot, 'potId' | 'name' | 'guidance'> & Partial<Pick<SpendingPot, 'figure' | 'outsidePence'>>
+type PotRowGroup = { key: string; label: string; pots: PotRow[] }
+
 export function SpendingPots({ document, month, today, state, person, onOpenTarget, selectedPot, onSelectPot }: Pick<Props, 'document' | 'month' | 'today' | 'state' | 'person' | 'onOpenTarget' | 'selectedPot'> & { onSelectPot: (potId: string) => void }) {
   const isCurrent = state.spending?.month === month
   const name = destinationNamer(document)
   const figures = monthSpending(document, month, today)
   // The model's owner groups for the month in view; an earlier month has none, so its pots are one flat list.
-  const groups: SpendingGroup[] = isCurrent ? state.spending!.groups : [{ key: 'all', label: '', pots: potLines(document, month, today).filter(line => line.kind === 'tracked').map(line => ({
+  const groups: PotRowGroup[] = isCurrent ? state.spending!.groups : [{ key: 'all', label: '', pots: potLines(document, month, today).filter(line => line.kind === 'tracked').map(line => ({
     potId: line.potId,
     name: line.owner === 'joint' ? document.budget.pots.find(pot => pot.id === line.potId)?.name ?? 'Pot' : name({ kind: 'pot', potId: line.potId }),
     guidance: endedLineText(line, figures.rows.find(row => row.key === `pot:${line.potId}`), month),
-  })) as unknown as SpendingPot[] }]
+  })) }]
   const headed = groups.length > 1 || groups[0]?.key === 'needs-owner'
-  const rows = (group: SpendingGroup) => group.pots.map(pot => {
-    const outside = (pot as { outsidePence?: number }).outsidePence
+  const rows = (group: PotRowGroup) => group.pots.map(pot => {
+    const outside = pot.outsidePence
     const guidance = `${pot.guidance}${outside ? ` · includes £${(outside / 100).toFixed(2)} spent outside the Amex` : ''}`
-    const figure = pot.figure ? figureText(pot) : undefined
+    const figure = pot.figure ? figureText({ figure: pot.figure }) : undefined
     const owner = group.key === 'needs-owner' || group.key === 'all' ? undefined : group.label
-    return <li key={pot.potId}><ListRow title={pot.name} meta={guidance} trailing={figure && <span className={pot.figure.kind === 'over' ? 'spending-pot-over' : undefined}>{figure}</span>} onOpen={() => onSelectPot(pot.potId)} label={`${[pot.name, owner].filter(Boolean).join(', ')}: ${[figure, guidance].filter(Boolean).join(', ')}`} aria-current={selectedPot === pot.potId ? 'true' : undefined}/></li>
+    return <li key={pot.potId}><ListRow title={pot.name} meta={guidance} trailing={figure && <span className={pot.figure?.kind === 'over' ? 'spending-pot-over' : undefined}>{figure}</span>} onOpen={() => onSelectPot(pot.potId)} label={`${[pot.name, owner].filter(Boolean).join(', ')}: ${[figure, guidance].filter(Boolean).join(', ')}`} aria-current={selectedPot === pot.potId ? 'true' : undefined}/></li>
   })
   return <section className="spending-pots-panel" aria-labelledby="spending-pots-heading">
     <header className="spending-pots-heading"><h2 id="spending-pots-heading">Pots</h2><button type="button" className="text-button" onClick={() => onOpenTarget?.({ flow: 'check', person })}>Check against Monzo <span aria-hidden="true">›</span></button></header>

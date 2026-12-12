@@ -164,6 +164,26 @@ describe('Spending’s pots by owner', () => {
     const spendings = panel().getAllByRole('button').map(button => button.getAttribute('aria-label') ?? '').filter(name => name.startsWith('Spending'))
     expect(new Set(spendings).size).toBe(spendings.length)
   })
+
+  it('Needs owner: a heading, a Set owner link to the accounts, and no owner in the pot’s button name', () => {
+    const document = seed()
+    for (const account of document.budget.accounts) account.ownerPersonIds = account.id === 'ben' ? [] : account.ownerPersonIds
+    const onOpenTarget = vi.fn()
+    render(<SpendingScreen document={document} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} onOpenTarget={onOpenTarget} today="2026-12-09"/>)
+    expect(panel().getByRole('heading', { level: 3, name: 'Needs owner' })).toBeInTheDocument()
+    const names = within(panel().getByRole('list', { name: 'Needs owner' })).getAllByRole('button').map(button => button.getAttribute('aria-label') ?? '')
+    expect(names.length).toBeGreaterThan(0)
+    for (const name of names) expect(name).toMatch(/^[^,]+: /)
+    fireEvent.click(panel().getByRole('button', { name: /^Set owner/ }))
+    expect(onOpenTarget).toHaveBeenLastCalledWith({ view: 'settings', section: 'accounts' })
+  })
+
+  it('Needs owner: a lone Needs owner group still gets its heading', () => {
+    const document = seed()
+    for (const account of document.budget.accounts) account.ownerPersonIds = []
+    december(document)
+    expect(panel().getAllByRole('heading', { level: 3 }).map(node => node.textContent)).toEqual(['Needs owner'])
+  })
 })
 
 describe('a pot’s line (§1.4)', () => {
