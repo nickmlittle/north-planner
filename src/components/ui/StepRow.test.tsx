@@ -32,7 +32,7 @@ it('unticks a done step, and shows when it was ticked if asked', () => {
 it('changed since ticked: shows and copies the difference, and ticking accepts the new amount', () => {
   const onTick = vi.fn(), onCopy = vi.fn()
   list(<StepRow stepKey="ada:fund:joint" name="Fund Monzo Joint" amountPence={100900} ticks={{ 'ada:fund:joint': { amountPence: 95900, at: '2026-11-01T09:00:00.000Z' } }} onTick={onTick} onCopy={onCopy}/>)
-  expect(screen.getByRole('listitem')).toHaveTextContent('Changed since ticked: you sent £959.00, it’s now £1,009.00. Send £50.00 more.')
+  expect(screen.getByRole('listitem')).toHaveTextContent('Changed since ticked: send £50.00 more')
   fireEvent.click(screen.getByRole('button', { name: 'Copy £50.00' }))
   expect(onCopy).toHaveBeenCalledWith(5000)
   fireEvent.click(screen.getByRole('button', { name: 'Fund Monzo Joint: mark the change done' }))

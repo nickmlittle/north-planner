@@ -34,6 +34,17 @@ export function refundCandidates(tracker: Pick<CardTracker, 'transactions'>, ref
 }
 
 /**
+ * What "Which purchase is it from?" offers: `closest`, up to three purchases from the refund's own shop, nearest amount
+ * first; `rest`, every other purchase on the card it could be, behind "See everything".
+ */
+export function refundChoices(tracker: Pick<CardTracker, 'transactions'>, refund: CardTransaction): { closest: CardTransaction[]; rest: CardTransaction[] } {
+  const amount = -refund.amountPence
+  const closest = refundCandidates(tracker, refund).sort((a, b) => Math.abs(a.amountPence - amount) - Math.abs(b.amountPence - amount)).slice(0, 3)
+  const shown = new Set(closest.map(row => row.id))
+  return { closest, rest: refundCandidates(tracker, refund, true).filter(row => !shown.has(row.id)) }
+}
+
+/**
  * The purchase a refund refunds, when North can tell: the same card ending and merchant, within 180 days, with enough
  * not refunded already. An exact amount wins (the most recent if there are several); otherwise only a single possible
  * purchase. When several could be it and none is exact, North doesn't guess (audit 7): someone picks it in "Which
@@ -97,7 +108,7 @@ export function sortRefund<T extends Pick<BudgetDocument, 'card'>>(document: T, 
 /**
  * On import (§6.2 step 6): a new refund first tries a refund match. While the same shop has an order with returns still
  * out, it's left to sort, unlinked, for someone to link to its order (health 9b): North never guesses which. Otherwise a
- * plain or exactly matching purchase sorts it straight back (shown under Sorted by rules for checking), or it's linked
+ * plain or exactly matching purchase sorts it straight back (shown under Placed for you), or it's linked
  * and left to sort.
  */
 export function matchRefundOnImport(tracker: Pick<CardTracker, 'transactions'> & Partial<Pick<CardTracker, 'statements'>>, refund: CardTransaction, at: string): CardTransaction {

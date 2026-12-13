@@ -38,7 +38,7 @@ export function Screen({document,setDocument,month,view='plan'}:{document:Budget
   const [picked,setPicked]=useState(()=>month??`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`)
   const [browse,setBrowse]=useState<PlanBrowse>()
   return view==='month'
-    ?<SpendingScreen document={document} setDocument={setDocument} month={picked} onMonthChange={setPicked} onOpenPotSettings={()=>openSettings('accounts')} onOpenRules={()=>openSettings('rules')} onOpenTarget={()=>{}} onOpenPot={()=>{}} onSort={()=>{}}/>
+    ?<SpendingScreen document={document} setDocument={setDocument} month={picked} onMonthChange={setPicked} onOpenPotSettings={()=>openSettings('accounts')} onOpenTarget={()=>{}} onOpenPot={()=>{}} onSort={()=>{}}/>
     :<PlanScreen document={document} setDocument={setDocument} month={picked} onMonthChange={setPicked} onOpenSettings={openSettings} browse={browse} onBrowse={setBrowse}/>
 }
 
@@ -108,8 +108,8 @@ export function fillItem(form: HTMLElement, name: string, amount: string) {
   return form
 }
 
-/** ⌘↵: add this one and start another. */
-export const addAnother = (form: HTMLElement) => fireEvent.keyDown(within(form).getByLabelText('Name'), { key: 'Enter', metaKey: true })
+/** Add this one and start another. */
+export const addAnother = (form: HTMLElement) => fireEvent.click(within(form.closest('[role="dialog"]') ?? form).getByRole('button', { name: 'Add and start another' }))
 
 export function monthRulesDocument() {
   const initial = seededDocument()

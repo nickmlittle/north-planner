@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { cumulativeByDay, destinationTransactions, leftByDestination, monthSpending, paceIfPlaced, potSettings, savePotSettings } from './cardSpending'
+import { leftByDestination, monthSpending, paceIfPlaced, potSettings } from './cardSpending'
 import { impactText, impactTone, optionPaceText, tippedText } from '../formatting/paceLabels'
 import { emptyCardTracker, type CardTransaction, type SplitLine } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
@@ -53,13 +53,14 @@ function household(): BudgetDocument {
 }
 
 describe('pot settings', () => {
-  it('defaults to a steady pace, none for carry-over and savings pots, and a 2× build-up limit', () => {
+  it('defaults to a steady pace, and none for carry-over and savings pots', () => {
     const document = household()
-    expect(potSettings(document, 'groceries')).toEqual({ pace: 'steady', carriesOver: false, buildUpLimit: 2 })
-    expect(potSettings(document, 'bills')).toEqual({ pace: 'none', carriesOver: true, buildUpLimit: 2 })
+    expect(potSettings(document, 'groceries')).toEqual({ pace: 'steady', carriesOver: false })
+    expect(potSettings(document, 'bills')).toEqual({ pace: 'none', carriesOver: true })
     expect(potSettings(document, 'rainy').pace).toBe('none')
-    expect(potSettings(savePotSettings(document, 'groceries', { buildUpLimit: 3, pace: 'none' }), 'groceries')).toEqual({ pace: 'none', carriesOver: false, buildUpLimit: 3 })
-    expect(potSettings(savePotSettings(newBudgetDocument(), 'x', { carriesOver: true }), 'x').carriesOver).toBe(true)
+    // A stored pace of none makes a pot Bills and savings.
+    document.card!.pots.groceries = { buildUpLimit: 3, pace: 'none' }
+    expect(potSettings(document, 'groceries')).toEqual({ pace: 'none', carriesOver: false })
   })
 })
 
@@ -84,17 +85,17 @@ describe('monthSpending', () => {
     expect(month.plannedPence).toBe(52000 + 15000 + 20000 + 12000)
   })
 
-  it('gives a Funded only pot no Left, no pace and no share of Spent, and lists it with its plan (D3, D4)', () => {
+  it('works out Left and pace for a personal spending pot with its original stored kind', () => {
     const document = household()
     document.card!.pots.treats = {}
     const month = monthSpending(document, '2026-11', '2026-11-12')
-    expect(month.rows.find(item => item.key === 'pot:treats')).toMatchObject({ kind: 'funded-only', pace: 'none', plannedPence: 20000, spentPence: 21250, leftPence: 0, status: 'funded', needsCare: false })
-    expect(month.needsCare).toBe(1)
+    expect(month.rows.find(item => item.key === 'pot:treats')).toMatchObject({ kind: 'funded-only', pace: 'steady', plannedPence: 20000, spentPence: 21250, leftPence: -1250, status: 'over', needsCare: true })
+    expect(month.needsCare).toBe(2)
     expect(month.spentPence).toBe(33860 + 6400 + 5820)
     expect(month.plannedPence).toBe(52000 + 15000 + 12000)
-    // Moved in but nothing on the Amex yet: still listed, with what was moved in.
+    // A quiet personal spending pot still has its full plan left.
     const quiet = monthSpending({ ...document, card: { ...document.card!, transactions: document.card!.transactions.filter(row => !row.sort?.lines.some(line => line.destination.kind === 'pot' && line.destination.potId === 'treats')) } }, '2026-11', '2026-11-12')
-    expect(quiet.rows.find(item => item.key === 'pot:treats')).toMatchObject({ kind: 'funded-only', plannedPence: 20000, spentPence: 0, status: 'funded' })
+    expect(quiet.rows.find(item => item.key === 'pot:treats')).toMatchObject({ kind: 'funded-only', plannedPence: 20000, spentPence: 0, leftPence: 20000, status: 'on-track' })
   })
 
   it('treats a Saving pot as having no Left either, listed once something comes out of it', () => {
@@ -146,16 +147,7 @@ describe('monthSpending', () => {
   })
 })
 
-describe('pot detail', () => {
-  it('builds a cumulative line by day and lists the pot’s transactions', () => {
-    const document = household()
-    const points = cumulativeByDay(document.card!, '2026-11', pot('groceries'), 12)
-    expect(points).toHaveLength(12)
-    expect(points[0]).toEqual([1, 7490])
-    expect(points[11]).toEqual([12, 33860])
-    expect(destinationTransactions(document.card!, '2026-11', pot('groceries')).map(row => row.date)).toEqual(['2026-11-10', '2026-11-08', '2026-11-07', '2026-11-05', '2026-11-03', '2026-11-01'])
-  })
-
+describe('the sort sheet', () => {
   it('gives the sort sheet what’s left for each planned pot', () => {
     const left = leftByDestination(household(), '2026-11')
     expect(left.get('pot:groceries')).toBe(18140)
@@ -232,7 +224,7 @@ describe('pace if placed (Spending ↔ Month link F5)', () => {
     document.card!.transactions = document.card!.transactions.map(row => row.id === big.id ? big : row)
     const impact = paceIfPlaced(document, big, pot('fuel'), today)
     expect(impact).toMatchObject({ before: { status: 'left', leftPence: 6180 }, after: { status: 'over', leftPence: -3820 }, tipped: true })
-    expect(impactText('Fuel', impact)).toBe('Fuel: £61.80 left → £38.20 over · covered when November closes')
+    expect(impactText('Fuel', impact)).toBe('Fuel: £61.80 left → £38.20 over')
     expect(impactTone(impact)).toBe('critical')
     expect(tippedText('Fuel', impact)).toBe('Fuel is now £38.20 over')
   })

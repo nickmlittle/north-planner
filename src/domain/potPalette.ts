@@ -4,7 +4,7 @@ import { potKind } from './potKinds'
 import type { BudgetDestination } from './monthlyBudget'
 
 /**
- * North's pot palette (sections plan K11), in its fixed order. The ledger, the month bar and Trends share it. Tints use
+ * North's pot palette (sections plan K11), in its fixed order. The ledger and the month bar share it. Tints use
  * the colour at 14% (`…24`); text stays in the text colours.
  */
 export const POT_PALETTE = ['#2A7F4F', '#3B76B5', '#C8643A', '#9C4D8E', '#C38A1F'] as const

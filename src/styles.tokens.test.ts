@@ -32,6 +32,15 @@ describe('design tokens', () => {
     expect(otherFiles.filter(({ source }) => /(^|[}\s]):root\s*\{/.test(source)).map(({ file }) => file)).toEqual([])
   })
 
+  it('uses only tokens that :root defines', () => {
+    // Tokens are in :root; a few are set per element, in a rule or from a component's style.
+    const sources = (readdirSync(new URL('.', import.meta.url), { recursive: true }) as string[]).filter(file => /\.(css|tsx?)$/.test(file) && !file.includes('.test.'))
+      .map(file => readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')).join('\n')
+    const defined = new Set([...sources.matchAll(/(--[\w-]+)['"]?\s*[:,]/g)].map(([, name]) => name))
+    const used = [...allCss.matchAll(/var\((--[\w-]+)/g)].map(([, name]) => name!)
+    expect([...new Set(used)].filter(name => !defined.has(name))).toEqual([])
+  })
+
   it('uses colour tokens instead of colour literals', () => {
     expect(offenders(d => /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(white|black)\b/i.test(d.value.replace(/var\(--[\w-]+\)/g, '')) && d.property !== 'white-space')).toEqual([])
   })
@@ -46,8 +55,8 @@ describe('design tokens', () => {
     expect(offenders(d => d.property === 'font' && /\d(px|r?em)\b/.test(d.value))).toEqual([])
   })
 
-  it('keeps the body floor: nothing below --text-xs, and xs is for eyebrow labels, chips, keys and counts only', () => {
-    expect(offenders(d => /var\(--text-xs\)/.test(d.value) && !/eyebrow|budget-v3-picker small|status-chip|\.kbd|-count\b/.test(d.selector))).toEqual([])
+  it('keeps the body floor: nothing below --text-xs, and xs is for eyebrow labels, chips and counts only', () => {
+    expect(offenders(d => /var\(--text-xs\)/.test(d.value) && !/eyebrow|budget-v3-picker small|status-chip|-count\b/.test(d.selector))).toEqual([])
   })
 
   it('uses spacing tokens; raw px only for 1–2px nudges, negative offsets and 40px+ layout geometry', () => {
@@ -56,9 +65,9 @@ describe('design tokens', () => {
     expect(offenders(d => spacing.test(d.property) && offScale(d.value))).toEqual([])
   })
 
-  it('uses only the three width breakpoints (640 / 768 / 1100) and the landscape-phone query, in every stylesheet', () => {
+  it('uses only the three width breakpoints (640 / 768 / 1100), Home’s two columns (1180) and the landscape-phone query, in every stylesheet', () => {
     const widths = [...allCss.matchAll(/@media[^{]*/g)].flatMap(([query]) => [...query.matchAll(/(min|max)-width:\s*(\d+)px/g)].map(([, kind, n]) => `${kind}-${n}`))
-    expect([...new Set(widths)].filter(w => !['max-640', 'min-641', 'max-767', 'min-768', 'max-980', 'min-981', 'max-1099', 'min-1100'].includes(w))).toEqual([])
+    expect([...new Set(widths)].filter(w => !['max-640', 'min-641', 'max-767', 'min-768', 'max-980', 'min-981', 'max-1099', 'min-1100', 'min-1180'].includes(w))).toEqual([])
   })
 
   it('keeps the CSS mobile query in step with MOBILE_QUERY in breakpoints.ts', () => {
@@ -93,5 +102,11 @@ describe('design tokens', () => {
   it('keeps fields at 16px or more on touch devices, so iOS does not zoom when one takes focus', () => {
     expect(css).toMatch(/--text-lg:\s*16px/)
     expect(css).toMatch(/@media \(pointer:coarse\) \{\s*input:not\([^{]*\), select, textarea \{ font-size: var\(--text-lg\)!important \}/)
+  })
+
+  it('draws a stale freshness note on the pine header in an on-pine colour, not the amber warning (it fails AA on pine)', () => {
+    const onPine = declarations.filter(d => d.property === 'color' && /\.mobile-app-header|\.page-header-mobile/.test(d.selector) && /spending-freshness\.is-stale/.test(d.selector))
+    expect(onPine.length).toBeGreaterThan(0)
+    expect(onPine.every(d => /^var\(--(cream|on-pine-[\w-]+)\)$/.test(d.value))).toBe(true)
   })
 })

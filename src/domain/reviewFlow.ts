@@ -8,7 +8,7 @@ import { toMove, type ToMoveRow } from './setAside'
 import { setAsideCheck } from './setAsideCheck'
 
 /**
- * The Amex review (audit 7, G1–G4, B2, B3): Spending's Review tab as on-page steps, Bring in → Refunds → Sort → Waiting →
+ * The Amex review (audit 7, G1–G4, B2, B3): Spending's Review tab as on-page steps, Upload → Refunds → Sort → Waiting →
  * Set aside → Check the pot. Nothing about progress is stored: every step's state comes from the document, so it reads
  * the same on every device. Rules: docs/card-tracker-rules.md, "Review flow".
  */
@@ -25,13 +25,13 @@ export type ReviewFlow = {
   landing: ReviewStepId | 'done'
   bringIn: {
     last?: ImportRecord
-    /** A file was brought in today. */
+    /** A file was uploaded today. */
     importedToday: boolean
     /** "Nothing new: Amex is up to date" was ticked today. */
     upToDateToday: boolean
     /**
-     * Brought in, or ticked up to date, within the last 3 days (audit 8, D8): the step is done. The same rule as Home's
-     * Bring in row (`BRING_IN_AFTER_DAYS`), so a review finished yesterday stays done this morning.
+     * Uploaded, or ticked up to date, within the last 3 days (audit 8, D8): the step is done. The same rule as Home's
+     * Upload row (`BRING_IN_AFTER_DAYS`), so a review finished yesterday stays done this morning.
      */
     fresh: boolean
     /** The newest transaction's date: "Up to date to Sat 28 Nov". */
@@ -106,13 +106,13 @@ export type SortSection = 'placed' | 'to-sort' | 'questions' | 'move'
 
 export type SortFlow = {
   card: CardAccount
-  /** Rows brought in today, when a file was. */
+  /** Rows uploaded today, when a file was. */
   added?: number
   /** Every automatic placement nobody has looked at (C6). They already count: Looks right is a review, not a lock. */
   placed: Placed[]
   /** The rows that need a person, newest first. Unmatched refunds sit here too. */
   toSort: CardTransaction[]
-  /** One line per person, then To discuss. They never block. */
+  /** One line per person, then Talk it through. They never block. */
   questions: WaitingGroup[]
   /** Sorted and not in the Amex pot yet: a figure, not a step (C4). Null without an Amex pot. */
   toMovePence: number | null

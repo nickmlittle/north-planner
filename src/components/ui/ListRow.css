@@ -9,7 +9,7 @@
 a.list-row:hover,button.list-row:hover{background:var(--surface-sunken);text-decoration:none;cursor:pointer}
 .list-row:focus-visible{outline-offset:-2px}
 /* Focused or under list navigation: the selected surface with a 2px pine bar on the left. */
-.list-row:focus-visible,.list-row[data-focused]{background:linear-gradient(var(--accent),var(--accent)) left/2px 100% no-repeat,var(--surface-selected)}
+.list-row:focus-visible{background:linear-gradient(var(--accent),var(--accent)) left/2px 100% no-repeat,var(--surface-selected)}
 .list-row-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:var(--radius-md);background:var(--surface-sunken);color:var(--accent)}
 .list-row-icon svg{width:16px;height:16px}
 .list-row.is-warning .list-row-icon{background:var(--warning-bg);color:var(--warning)}

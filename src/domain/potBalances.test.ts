@@ -78,12 +78,12 @@ describe('a pot’s balance', () => {
     expect(potBalance(document, 'groceries').waiting.map(row => row.statementKey)).toEqual([NOV])
   })
 
-  it('counts Close month covers in and out, and built-up money moved out', () => {
+  it('counts stored Close covers in and out, and money moved out', () => {
     const document = checkPotBalances(household(), new Map([['groceries', 1000], ['eating', 5000]]), at(1))
     document.card!.months['2026-10'] = { covers: [{ potId: 'groceries', amountPence: 2000, source: pot('eating') }], coverTicks: { 'cover:groceries': { amountPence: 2000, at: at(2).toISOString() } } }
     document.card!.pots.eating = { ...document.card!.pots.eating, movedOut: [{ pence: 1500, at: at(3).toISOString() }] }
     expect(potBalance(document, 'groceries').balancePence).toBe(3000)
-    expect(potBalance(document, 'eating')).toMatchObject({ since: [{ flow: 'covers', pence: -2000 }, { flow: 'built-up', pence: -1500 }], balancePence: 1500 })
+    expect(potBalance(document, 'eating')).toMatchObject({ since: [{ flow: 'covers', pence: -2000 }, { flow: 'moved-out', pence: -1500 }], balancePence: 1500 })
   })
 })
 

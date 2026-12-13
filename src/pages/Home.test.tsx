@@ -6,12 +6,13 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { resolveBudget } from '../domain/monthlyBudget'
-import { checkRuleSorts, markWaiting, sortTransaction } from '../domain/cardSorting'
+import { checkRuleSorts, markWaiting, sortTransaction, unsortTransaction } from '../domain/cardSorting'
+import { cardTracker } from '../domain/cardTracker'
 import { monthPaydayPlans } from '../domain/monthStages'
 import { paydaySteps } from '../domain/transferTicks'
 import { Home } from './Home'
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear() })
 const month = '2026-11'
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 
@@ -50,6 +51,12 @@ const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matc
 const tickMonth = (document: BudgetDocument, forMonth: string): BudgetDocument => ({ ...document, ticks: { ...document.ticks, [forMonth]: Object.fromEntries(paydaySteps(monthPaydayPlans(document, forMonth).plans).map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-30T19:00:00Z' }])) } })
 const status = () => screen.getByRole('region', { name: /things? to do$|up to date$/ })
 const tasks = () => within(status()).getByRole('list', { name: 'Things to do' })
+/** Every task: on phones, Show N more first. */
+const allTasks = () => {
+  const more = within(status()).queryByRole('button', { name: /^Show \d+ more/ })
+  if (more) fireEvent.click(more)
+  return tasks()
+}
 
 /** Home with a live document, so answering a renewal shows on screen. */
 function Live({ initial, today, onOpen, onChange }: { initial: BudgetDocument; today: string; onOpen: (target: unknown) => void; onChange?: (document: BudgetDocument) => void }) {
@@ -69,113 +76,149 @@ it('leads with the month and the date, then the household’s status and its tas
   expect(screen.queryByRole('region', { name: 'How November is going' })).toBeNull()
   expect(screen.queryByRole('heading', { name: /^(Also )?to do/i })).toBeNull()
   const region = status()
-  expect(within(region).getByRole('heading', { level: 2 })).toHaveTextContent('6 things to do')
+  expect(within(region).getByRole('heading', { level: 2 })).toHaveTextContent('2 things to do')
   // Each task has its owner chip; the first stacks with Home's only primary button (phones).
   const rows = within(tasks()).getAllByRole('listitem')
-  expect(rows.map(row => row.querySelector('.owner-chip')!.textContent)).toEqual(['Either of you', 'Either of you', 'Either of you', 'Either of you', 'Ada', 'Ben'])
-  // November's pay landed over a week ago with nothing ticked: asked once, never sent again (C10).
-  expect(rows.map(row => row.querySelector('strong')!.textContent)).toEqual(['Pay the October bill', 'Check 1 refund', 'Did these go?', 'Close October', 'Did these go?', 'Did these go?'])
-  expect(rows[4]).toHaveTextContent('5 of Ada’s November steps aren’t ticked')
+  // Either of you: no chip.
+  expect(rows.map(row => row.querySelector('.owner-chip'))).toEqual([null, null])
+  // November's pay landed over a week ago with nothing ticked: those steps are behind us and nothing asks
+  // about them, and a month that has ended closes by itself (C10).
+  expect(rows.map(row => row.querySelector('strong')!.textContent)).toEqual(['Breakdown cover’s price', 'Sort 4 new transactions'])
   expect(document.querySelectorAll('.home-page .primary-button')).toHaveLength(1)
-  fireEvent.click(within(rows[4]!).getByRole('button', { name: /^Show them/ }))
-  // Each task lands on the step it names (sections plan §2.6): Ada's open steps open her Payday.
-  expect(onOpen).toHaveBeenLastCalledWith({ flow: 'payday', month: '2026-11', person: 'ada' })
-  fireEvent.click(within(rows[0]!).getByRole('button', { name: /Pay the October bill/ }))
-  expect(onOpen).toHaveBeenLastCalledWith({ view: 'bill', key: 'amex:2026-10-24', step: 'pay' })
-  fireEvent.click(within(rows[3]!).getByRole('button', { name: /Close October/ }))
-  expect(onOpen).toHaveBeenLastCalledWith({ flow: 'close', month: '2026-10' })
-  // Spending.
-  const spending = screen.getByRole('region', { name: 'Spending · November' })
-  expect([...spending.querySelectorAll('.home-pot-name')].map(node => node.textContent)).toEqual(['Groceries', 'Holidays'])
-  // Then the rows: Plan, Payday and Amex (the bill card and the tiles are gone).
-  const homeRows = within(screen.getByRole('list', { name: 'Plan, Payday and Amex' })).getAllByRole('button')
-  expect(homeRows.map(row => row.querySelector('.home-row-name')!.textContent)).toEqual(['Plan', 'Payday', 'Amex'])
-  expect(screen.queryByRole('region', { name: /at a glance$/ })).toBeNull()
+  // Each task lands on the step it names (sections plan §2.6).
+  fireEvent.click(within(rows[1]!).getByRole('button', { name: /Sort 4 new transactions/ }))
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'sort' })
+  // No Coming up sheet in the header.
+  expect(screen.queryByRole('button', { name: 'Coming up' })).toBeNull()
+  // Then the pots.
+  const pots = screen.getByRole('region', { name: 'Pots' })
+  expect([...pots.querySelectorAll('.home-pot-name')].map(node => node.textContent).sort()).toEqual(['Groceries', 'Holidays', 'Spending', 'Spending'])
 })
 
-it('puts the first task’s action as the primary button and the rest as secondary buttons on desktop', () => {
+it('the first task has the only main button', () => {
   desktop()
   const onOpen = renderHome(seed())
-  const buttons = within(tasks()).getAllByRole('button')
-  expect(buttons.map(button => [button.textContent, button.className])).toEqual([
-    ['Open', 'primary-button'], ['Review', 'secondary-button'], ['All went', 'secondary-button'], ['Show them', 'text-button'], ['Close October', 'secondary-button'],
-    ['All went', 'secondary-button'], ['Show them', 'text-button'], ['All went', 'secondary-button'], ['Show them', 'text-button'],
-  ])
-  fireEvent.click(buttons[1]!)
-  // An unmatched refund waits in To sort.
+  // Desktop shows every task: the first with its action as the page's only primary button, the rest as rows.
+  const items = within(tasks()).getAllByRole('listitem')
+  expect(items).toHaveLength(2)
+  expect(document.querySelectorAll('.home-page .primary-button')).toHaveLength(1)
+  expect(items[0]!.querySelector('.primary-button')).toHaveTextContent('Same price')
+  expect(items.slice(1).map(item => item.classList.contains('is-row'))).toEqual([true])
+  // The card loop's row opens To sort (an unmatched refund waits there).
+  fireEvent.click(within(items[1]!).getByRole('button', { name: /Sort 4 new transactions/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'sort' })
 })
 
-it('opens Coming up from the header as its own sheet, and closes it on Escape', () => {
-  const onOpen = renderHome(seed())
-  expect(screen.queryByRole('list', { name: 'Coming up' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Coming up' }))
-  const sheet = screen.getByRole('dialog', { name: 'Coming up' })
-  const coming = within(sheet).getByRole('list', { name: 'Coming up' })
-  expect(within(coming).getAllByRole('button').map(row => row.textContent)).toEqual([
-    'Wed 18Electricity · £66.39Direct debit · Bills', 'Tue 24November bill closes£649.23 so far', 'Fri 27Ada’s pay arrivesDecember’s money', 'Mon 30Ben’s pay arrivesDecember’s money', 'Sat 19November bill due', 'Thu 24Ada’s pay arrivesJanuary’s money',
-  ])
-  // The To do sheet's To do and Done lists are retired (D8).
-  expect(within(sheet).queryByRole('list', { name: 'Done' })).toBeNull()
-  fireEvent.keyDown(sheet, { key: 'Escape' })
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Coming up' }))
-  fireEvent.click(within(screen.getByRole('list', { name: 'Coming up' })).getByRole('button', { name: /Ada’s pay arrivesDecember/ }))
-  expect(onOpen).toHaveBeenCalledWith({ flow: 'payday', month: '2026-12' })
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+it('phone shows three tasks, then Show N more', () => {
+  window.localStorage.setItem('north.transferPerson', 'both')
+  renderHome(seed(), '2026-12-12')
+  const shown = () => within(tasks()).getAllByRole('listitem')
+  expect(shown()).toHaveLength(3)
+  const more = screen.getByRole('button', { name: /^Show 1 more/ })
+  // It names what's under it.
+  expect(more).toHaveTextContent('Upload Amex transactions')
+  fireEvent.click(more)
+  expect(shown()).toHaveLength(4)
+  expect(screen.queryByRole('button', { name: /^Show \d+ more/ })).toBeNull()
+  cleanup()
+  // Desktop: every task, no Show more.
+  desktop()
+  renderHome(seed(), '2026-12-12')
+  expect(shown()).toHaveLength(4)
+  expect(screen.queryByRole('button', { name: /^Show \d+ more/ })).toBeNull()
 })
 
-it('says “We’re up to date” with what comes next when there is nothing to do', () => {
+it('chips read You or a name, and none for either', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  renderHome(adasPayday(), '2026-11-27')
+  const items = within(allTasks()).getAllByRole('listitem')
+  const chips = items.map(item => item.querySelector('.owner-chip')?.textContent ?? null)
+  expect(new Set(chips)).toEqual(new Set(['You', 'Ben', null]))
+  expect(items.find(item => item.textContent!.includes('Sort 4 new transactions'))!.querySelector('.owner-chip')).toBeNull()
+  expect(document.body).not.toHaveTextContent(/either of you/i)
+})
+
+it('a shared device shows no You chip', () => {
+  window.localStorage.setItem('north.transferPerson', 'both')
+  renderHome(adasPayday(), '2026-11-27')
+  allTasks()
+  const chips = [...document.querySelectorAll('.owner-chip')].map(chip => chip.textContent)
+  expect(chips).not.toContain('You')
+  expect(new Set(chips)).toEqual(new Set(['Ada', 'Ben']))
+  expect(document.body).not.toHaveTextContent(/either of you/i)
+  // Nobody's own step is inline: no Copy or Sent it.
+  expect(screen.queryByRole('button', { name: /^Sent it/ })).toBeNull()
+})
+
+it('nothing to do reads We’re up to date and Next: payday', () => {
   const document = household()
   document.budget.snapshots[month] = { items: [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'joint' }, entryAmountPence: 100000, amountPence: 100000, frequency: 'monthly', funding: 'proportional' }] }
   // Both fund the joint account; tick both steps.
   document.ticks = { [month]: { 'ada:fund:joint': { amountPence: 75000, at: '2026-11-01T09:00:00Z' }, 'ben:fund:joint': { amountPence: 25000, at: '2026-11-01T09:00:00Z' } } }
-  renderHome(document)
+  const onOpen = renderHome(document)
   const region = screen.getByRole('region', { name: 'We’re up to date' })
-  expect(region).toHaveTextContent('Next: Ada’s December sends, when Ada’s pay lands Fri 27 Nov')
+  expect(region.querySelector('.home-status-check')).not.toBeNull()
   expect(within(region).queryByRole('list')).toBeNull()
+  // Next opens what comes next: Payday.
+  fireEvent.click(within(region).getByRole('button', { name: 'Next: payday, Fri 27 Nov' }))
+  expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ flow: 'payday' }))
 })
 
-it('starts a first run with the Plan November task, and no claim that the plan fits', () => {
-  const onOpen = renderHome(household())
-  expect(status()).toHaveTextContent('1 thing to do')
+it('Pots says Up to <date> · Upload and a pot opens Spending filtered to it', () => {
+  const onOpen = renderHome(seed(), '2026-11-10')
+  const pots = screen.getByRole('region', { name: 'Pots' })
+  expect(within(pots).getByRole('heading', { level: 2 })).toHaveTextContent('Pots')
+  expect(pots.querySelector('.home-fresh')).toHaveTextContent('Up to Sun 8 Nov')
+  fireEvent.click(within(pots).getByRole('button', { name: 'Upload' }))
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'placed', bringIn: true })
+  fireEvent.click(within(pots).getByRole('button', { name: /^Open Groceries, / }))
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', month, pot: 'groceries' })
+})
+
+it('starts a first run with no Plan November task, and no claim that the plan fits', () => {
+  renderHome(household())
+  expect(screen.queryByRole('button', { name: 'Plan November' })).toBeNull()
   expect(screen.queryByRole('list', { name: 'November’s pots and the bill' })).not.toBeInTheDocument()
   expect(document.body).not.toHaveTextContent(/fits/)
-  fireEvent.click(within(tasks()).getByRole('button', { name: 'Plan November' }))
-  expect(onOpen).toHaveBeenCalledWith({ view: 'plan', month: '2026-11' })
 })
 
 it('asks for pay dates while the month start is open (D3)', () => {
   const document = seed()
   delete document.budget.incomeSources.find(source => source.personId === 'ben')!.payday
   render(<Home document={document} setDocument={vi.fn()} month={month} today="2026-11-30" onOpen={vi.fn()}/>)
-  const row = within(tasks()).getByText('Set when your pay lands').closest('li')!
+  const row = within(allTasks()).getByText('Set when your pay lands').closest('li')!
   expect(row).toHaveTextContent('Ben’s salary has no payday')
 })
 
-it('answers a renewal in place with Same price, with Undo (desktop)', () => {
-  desktop()
+it('a renewal’s Same price answers in place with Undo', () => {
   let latest: BudgetDocument | undefined
   render(<Live initial={seed()} today="2026-11-30" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
-  const row = within(tasks()).getByText('Has Breakdown cover’s price changed?').closest('li')!
-  expect(row).toHaveTextContent('Renews 6 Dec · £1,395.60 a year · Card · Amex')
-  fireEvent.click(within(row).getByRole('button', { name: 'Same price: Has Breakdown cover’s price changed?' }))
-  expect(within(tasks()).queryByText('Has Breakdown cover’s price changed?')).not.toBeInTheDocument()
+  // On a phone too, the renewal's row carries a small Same price beside it.
+  const row = within(allTasks()).getByText('Breakdown cover’s price').closest('li')!
+  expect(row).toHaveTextContent('Renews Sun 6 Dec · now £1,395.60 a year')
+  fireEvent.click(within(row).getByRole('button', { name: 'Same price: Breakdown cover’s price' }))
+  expect(within(tasks()).queryByText('Breakdown cover’s price')).not.toBeInTheDocument()
   expect(screen.getByText('Breakdown cover: same price')).toBeInTheDocument()
   expect(Object.values(latest!.bills!.renewals)).toEqual(['2026-12-06'])
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
   expect(latest!.bills!.renewals).toEqual({})
-  expect(within(tasks()).getByText('Has Breakdown cover’s price changed?')).toBeInTheDocument()
+  expect(within(allTasks()).getByText('Breakdown cover’s price')).toBeInTheDocument()
+  cleanup()
+  // Desktop: the row opens the New price sheet at the right edge.
+  desktop()
+  render(<Live initial={seed()} today="2026-11-30" onOpen={vi.fn()}/>)
+  fireEvent.click(within(tasks()).getByText('Breakdown cover’s price').closest('button')!)
+  expect(screen.getByRole('dialog', { name: 'Breakdown cover renews' }).closest('.sheet-overlay')).toHaveAttribute('data-placement', 'edge')
 })
 
 /** On a phone, a renewal that isn't first is a row that opens its sheet. */
-const openRenewal = (name: string) => fireEvent.click(within(tasks()).getByText(name).closest('button')!)
+const openRenewal = (name: string) => fireEvent.click(within(allTasks()).getByText(name).closest('button')!)
 
 it('opens the Renewal sheet, previews a new price from the renewal’s month and saves it', () => {
   let latest: BudgetDocument | undefined
   const document = seed()
   render(<Live initial={document} today="2027-01-06" onOpen={vi.fn()} onChange={next => { latest = next }}/>)
-  openRenewal('Has Home insurance’s price changed?')
+  openRenewal('Home insurance’s price')
   const sheet = screen.getByRole('dialog', { name: 'Home insurance renews' })
   expect(sheet).toHaveTextContent('12 January 2027 · Direct debit · Bills')
   expect(sheet).toHaveTextContent('Planned now£1,224.48 a year · £102.04 a month')
@@ -196,7 +239,8 @@ it('opens the Renewal sheet, previews a new price from the renewal’s month and
 it('asks for a price it can read, and links to the item editor', () => {
   const onOpen = vi.fn()
   render(<Live initial={seed()} today="2026-12-10" onOpen={onOpen}/>)
-  openRenewal('Has Breakdown cover’s price changed?')
+  // The renewal leads Home now that the October bill is paid outside North, so its New price is the main button.
+  fireEvent.click(within(allTasks()).getByRole('button', { name: 'New price' }))
   const sheet = screen.getByRole('dialog', { name: 'Breakdown cover renewed' })
   expect(sheet).toHaveTextContent('This year’s £1,395.60 comes from Bills when you sort it from the Amex bill.')
   fireEvent.change(within(sheet).getByLabelText(/New price/), { target: { value: 'lots' } })
@@ -213,7 +257,7 @@ it('only offers Same price for an item split by fixed amounts', () => {
   const fixed = (items: BudgetDocument['budget']['snapshots'][string]['items']) => items.map(item => item.id === id ? { ...item, funding: 'fixed' as const, contributions: [{ personId: document.household.adults[0]!.id, amountPence: item.amountPence }] } : item)
   document.budget.snapshots = Object.fromEntries(Object.entries(document.budget.snapshots).map(([key, snapshot]) => [key, { ...snapshot, items: fixed(snapshot.items) }]))
   render(<Live initial={document} today="2026-11-30" onOpen={vi.fn()}/>)
-  openRenewal('Has Breakdown cover’s price changed?')
+  openRenewal('Breakdown cover’s price')
   const sheet = screen.getByRole('dialog')
   expect(sheet).toHaveTextContent('Breakdown cover is split by fixed amounts, so change its price in the item editor.')
   expect(within(sheet).queryByRole('button', { name: 'Save new price' })).not.toBeInTheDocument()
@@ -242,54 +286,100 @@ it('goes through a waiting group over Home, and says how it went (W12)', () => {
   expect(onOpen).not.toHaveBeenCalled()
 })
 
-it('asks for a bring-in once the last one is 3 days old, opening Bring in', () => {
+it('asks for an upload once the last one is 3 days old, opening Upload', () => {
   const onOpen = renderHome(seed(), '2026-11-13')
-  const row = within(tasks()).getByText('Bring in Amex transactions').closest('li')!
-  expect(row).toHaveTextContent('Last brought in Mon 9 Nov, 4 days ago')
+  const row = within(allTasks()).getByText('Upload Amex transactions').closest('li')!
+  expect(row).toHaveTextContent('Last uploaded Mon 9 Nov, 4 days ago')
   // Nothing is due within 3 days (November's sends are asked about, not overdue), so the status says why.
   expect(status()).toHaveTextContent('Spending may be behind')
   fireEvent.click(within(row).getByRole('button'))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'placed', bringIn: true })
 })
 
-it('shows Spending: each Tracked pot’s figure, a bar with today’s marker in words, and guidance; each opens its pot', () => {
+it('shows Spending: each Tracked pot’s name, state slot and figure, a bar with today’s marker in words; each opens its pot', () => {
   desktop()
   const onOpen = renderHome(seed(), '2026-11-10')
-  const spending = screen.getByRole('region', { name: 'Spending · November' })
-  expect(spending).toHaveTextContent('Amex brought in yesterday · up to date to Sun 8 Nov')
-  const groceries = within(spending).getAllByRole('listitem')[0]!
+  const spending = screen.getByRole('region', { name: 'Pots' })
+  expect(spending).toHaveTextContent('Up to Sun 8 Nov')
+  const groceries = within(spending).getAllByRole('listitem').find(row => row.textContent!.startsWith('Groceries'))!
   expect(groceries).toHaveClass('is-ahead')
   expect(groceries).toHaveTextContent('£143.57 left')
-  expect(groceries).toHaveTextContent('Ahead of pace · about £48 a week keeps it on plan')
-  expect(groceries).toHaveTextContent('£181.90 of £325.47 spent')
+  expect(groceries.querySelector('.home-pot-state')).toHaveTextContent('Ahead · about £48 a week')
+  // The spent sentence and the guidance line are gone; the bar keeps its words.
+  expect(groceries).not.toHaveTextContent(/of £325\.47 spent|keeps it on plan/)
+  expect(groceries.querySelector('.home-pot-guidance, .home-pot-spent')).toBeNull()
   expect(within(groceries).getByRole('img')).toHaveAccessibleName('56% spent, 33% of the month gone')
-  fireEvent.click(within(groceries).getByRole('button', { name: 'Open Groceries' }))
+  expect(groceries.querySelector('[title]')).toBeNull()
+  fireEvent.click(within(groceries).getByRole('button', { name: /^Open Groceries, / }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', month, pot: 'groceries' })
   // The pots aren't tasks, and Can we afford… is on the pot's page now.
   expect(within(tasks()).queryByText(/ahead of pace/i)).toBeNull()
   expect(screen.queryByRole('button', { name: 'Can we afford…' })).toBeNull()
 })
 
-it('greys Spending out once Bring in is a task, and says when it last looked right', () => {
-  renderHome(seed(), '2026-11-17')
-  const spending = screen.getByRole('region', { name: 'Spending · November' })
-  expect(spending.querySelector('.home-fresh')).toHaveClass('is-stale')
-  expect(spending).toHaveTextContent('Only up to Sun 8 Nov · may be behind')
-  const groceries = within(spending).getAllByRole('listitem')[0]!
-  expect(groceries).toHaveClass('is-stale')
-  expect(groceries).toHaveTextContent('Looked ahead of pace on Sun 8 Nov')
-  expect(status()).toHaveTextContent('1 due tomorrow')
+it('names each pot button with its owner, figure and state, so two Spending pots differ', () => {
+  renderHome(seed(), '2026-11-10')
+  const spending = screen.getByRole('region', { name: 'Pots' })
+  const names = within(spending).getAllByRole('button').filter(button => /^Open /.test(button.getAttribute('aria-label') ?? '')).map(button => button.getAttribute('aria-label')!)
+  expect(names).toHaveLength(4)
+  expect(new Set(names).size).toBe(4)
+  const groceries = names.find(name => name.startsWith('Open Groceries'))!
+  expect(groceries).toMatch(/^Open Groceries, (You|Joint|Ada|Ben), £143\.57 left, Ahead · about £48 a week$/)
 })
 
-it('shows a pot over in red with what the buffer does, and never as a task', () => {
+it('groups the pots by owner under headings, each a labelled list; one group shows no heading', () => {
+  const two = renderGroups(seed())
+  expect(two.headings.length).toBeGreaterThanOrEqual(2)
+  for (const heading of two.headings) expect(within(screen.getByRole('region', { name: 'Pots' })).getByRole('list', { name: heading })).toBeInTheDocument()
+  cleanup()
+  const document = seed()
+  for (const account of document.budget.accounts) account.ownerPersonIds = ['ada', 'ben']
+  const one = renderGroups(document)
+  expect(one.headings).toEqual([])
+  expect(within(screen.getByRole('region', { name: 'Pots' })).getAllByRole('listitem')).toHaveLength(4)
+})
+
+function renderGroups(document: BudgetDocument) {
+  renderHome(document, '2026-11-10')
+  const region = screen.getByRole('region', { name: 'Pots' })
+  return { headings: within(region).queryAllByRole('heading', { level: 3 }).map(node => node.textContent!) }
+}
+
+it('shows a pot over in red with how much, no state slot, and never as a task', () => {
   const document = seed()
   document.card!.transactions.push({ id: 'AT26999', cardId: 'amex', date: '2026-11-09', description: 'BIG SHOP', merchant: 'BIG SHOP', amountPence: 20000, kind: 'purchase', cardSuffix: '41001', statementKey: 'amex:2026-11-24', personId: 'ada', importedAt: 'x', sort: { lines: [{ amountPence: 20000, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: 'x' } })
   renderHome(document, '2026-11-10')
-  const groceries = within(screen.getByRole('region', { name: 'Spending · November' })).getAllByRole('listitem')[0]!
+  const groceries = within(screen.getByRole('region', { name: 'Pots' })).getAllByRole('listitem').find(row => row.textContent!.startsWith('Groceries'))!
   expect(groceries).toHaveClass('is-over')
   expect(groceries.querySelector('.home-pot-figure')).toHaveClass('is-over')
   expect(groceries).toHaveTextContent('£56.43 over')
-  expect(groceries).toHaveTextContent(/^.*Over · the buffer isn’t checked yet/)
+  expect(groceries.querySelector('.home-pot-state')).toBeNull()
+  expect(within(tasks()).queryByText(/\bover\b/)).toBeNull()
+})
+
+it('greys a stale pot out with the date it was last right, no weekly figure and no today marker', () => {
+  renderHome(seed(), '2026-11-17')
+  const spending = screen.getByRole('region', { name: 'Pots' })
+  expect(spending.querySelector('.home-fresh')).toHaveClass('is-stale')
+  expect(spending).toHaveTextContent('Up to Sun 8 Nov · may be behind')
+  const groceries = within(spending).getAllByRole('listitem').find(row => row.textContent!.startsWith('Groceries'))!
+  expect(groceries).toHaveClass('is-stale')
+  expect(groceries.querySelector('.home-pot-state')).toHaveTextContent('to Sun 8 Nov')
+  expect(groceries).not.toHaveTextContent(/a week/)
+  expect(status()).toHaveTextContent('3 things to do')
+})
+
+it('hides the today marker when the model says it would mislead', () => {
+  renderHome(seed(), '2026-11-10')
+  const spending = screen.getByRole('region', { name: 'Pots' })
+  expect(spending.querySelectorAll('.home-pot-marker').length).toBeGreaterThan(0)
+  cleanup()
+  renderHome(seed(), '2026-11-30')
+  // Turned early: the pots are December's, nothing spent yet, so no marker on any bar.
+  const document = tickMonth(seed(), '2026-12')
+  cleanup()
+  renderHome(document, '2026-11-30')
+  expect(screen.getByRole('region', { name: 'Pots' }).querySelectorAll('.home-pot-marker')).toHaveLength(0)
 })
 
 it('turns early: once December’s payday is all ticked on 30 Nov, Home is December and the pots show December’s plan', () => {
@@ -298,41 +388,19 @@ it('turns early: once December’s payday is all ticked on 30 Nov, Home is Decem
   document = tickMonth(document, '2026-12')
   renderHome(document, '2026-11-30')
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Home, December')
-  const spending = screen.getByRole('region', { name: 'Spending · December' })
+  const spending = screen.getByRole('region', { name: 'Pots' })
   const holidays = within(spending).getAllByRole('listitem').find(row => row.textContent!.startsWith('Holidays'))!
-  expect(holidays).toHaveTextContent(/^Holidays£1,586\.36for December, from Tue 1 Dec · \+ £1,586\.36 left from November$/)
+  expect(holidays).toHaveTextContent(/^Holidaysfrom 1 Dec · \+£1,586\.36 from Nov£1,586\.36$/)
   expect(within(holidays).getByRole('img')).toHaveAccessibleName('Nothing spent yet')
 })
 
-it('shows the Plan, Payday and Amex rows, each with its state and sum, opening its screen (desktop)', () => {
+it('has no Coming up, How <Month> went, Plan/Payday/Amex rows or starting checklist', () => {
   desktop()
-  const onOpen = renderHome(seed(), '2026-11-10')
-  const rows = within(screen.getByRole('list', { name: 'Plan, Payday and Amex' })).getAllByRole('button')
-  const [plan, payday, amex] = rows as [HTMLElement, HTMLElement, HTMLElement]
-  // The plan's answer, as Plan opens with it (§1.6 row 2).
-  expect(plan).toHaveClass('is-warn')
-  expect(plan).toHaveTextContent('November is £1,141.87 more than your pay')
-  expect(payday).toHaveClass('is-wait')
-  expect(payday).toHaveTextContent(/November · 0 of \d+ steps/)
-  expect(payday).toHaveTextContent('Ada’s pay landed Wed 28 Oct · Ben’s landed Wed 28 Oct')
-  // C5: the status line, then one row per bill in play.
-  expect(amex.querySelector('.home-row-first')).toHaveTextContent('Check 1 refund')
-  expect([...amex.querySelectorAll('.home-row-line')].map(line => line.textContent)).toEqual(['October · £646.88 to pay · due Wed 18 Nov', 'November · £312.85 in the pot · £140.59 to move'])
-  fireEvent.click(amex)
-  expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', section: 'amex' })
-  fireEvent.click(plan)
-  expect(onOpen).toHaveBeenLastCalledWith({ view: 'plan', month: '2026-11' })
-  fireEvent.click(payday)
-  expect(onOpen).toHaveBeenLastCalledWith({ flow: 'payday', month: '2026-11' })
-})
-
-it('keeps each row to one line on phones', () => {
   renderHome(seed(), '2026-11-10')
-  const [plan, payday, amex] = within(screen.getByRole('list', { name: 'Plan, Payday and Amex' })).getAllByRole('button') as [HTMLElement, HTMLElement, HTMLElement]
-  // The short line keeps the point: the plan's answer, the steps, the Amex's status.
-  expect(plan).toHaveTextContent(/^PlanNovember is £1,141\.87 more than your payNeeds doing$/)
-  expect(payday).toHaveTextContent(/^PaydayNovember · 0 of \d+ stepsUnder way$/)
-  expect(amex).toHaveTextContent(/^AmexCheck 1 refundUnder way$/)
+  expect(screen.queryByRole('list', { name: 'Plan, Payday and Amex' })).toBeNull()
+  expect(document.querySelector('.home-row')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Coming up' })).toBeNull()
+  expect(document.body).not.toHaveTextContent(/coming up|how (october|november) went|start(ing)? (the )?(month|november|december)|did these go\?/i)
 })
 
 /** Fri 27 Nov: November's payday is done and Ada's December pay landed today; Ben's lands Mon 30 Nov. */
@@ -343,15 +411,15 @@ it('on Ada’s device: You, her own next step inline with Copy and Sent it; Sent
   let latest: BudgetDocument | undefined
   const initial = adasPayday()
   render(<Live initial={initial} today="2026-11-27" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
-  const rows = within(tasks()).getAllByRole('listitem')
-  const mine = rows.find(row => row.querySelector('.owner-chip')!.textContent === 'You')!
+  const rows = within(allTasks()).getAllByRole('listitem')
+  const mine = rows.find(row => row.querySelector('.owner-chip')?.textContent === 'You')!
   expect(mine).toHaveClass('is-own')
   expect(mine.querySelector('.owner-chip')).toHaveClass('is-you')
   expect(mine.querySelector('strong')).toHaveTextContent(/^Send to .+ · £[\d,.]+$/)
   expect(mine).toHaveTextContent(/1 of \d December steps · then /)
   expect(within(mine).getByRole('button', { name: /^Copy £[\d,.]+$/ })).toBeInTheDocument()
   // Nobody else's chip says You; the other person's task carries their name.
-  expect(rows.filter(row => row.querySelector('.owner-chip')!.textContent === 'You')).toHaveLength(1)
+  expect(rows.filter(row => row.querySelector('.owner-chip')?.textContent === 'You')).toHaveLength(1)
   fireEvent.click(within(mine).getByRole('button', { name: /^Sent it/ }))
   const ticked = Object.keys(latest!.ticks!['2026-12'] ?? {})
   expect(ticked).toHaveLength(1)
@@ -363,32 +431,84 @@ it('on Ada’s device: You, her own next step inline with Copy and Sent it; Sent
 it('on Ben’s device Ada’s sends carry her name and stay a link to Payday; on a shared device nobody is You', () => {
   window.localStorage.setItem('north.transferPerson', 'ben')
   const onOpen = renderHome(adasPayday(), '2026-11-27')
-  const ada = within(tasks()).getAllByRole('listitem').find(row => row.querySelector('.owner-chip')!.textContent === 'Ada')!
+  const ada = within(allTasks()).getAllByRole('listitem').find(row => row.querySelector('.owner-chip')?.textContent === 'Ada')!
   expect(ada.querySelector('strong')).toHaveTextContent('Send December’s money')
   expect(ada).not.toHaveClass('is-own')
-  expect(document.querySelector('.owner-chip.is-you')).toBeNull()
+  // Ben's own sends show too (from 3 days before the first payday): his is the only You.
+  expect([...document.querySelectorAll('.owner-chip.is-you')].map(chip => chip.closest('li')!.querySelector('strong')!.textContent)).toEqual([expect.stringMatching(/^Send to /)])
   fireEvent.click(within(ada).getByRole('button'))
   expect(onOpen).toHaveBeenLastCalledWith({ flow: 'payday', month: '2026-12', person: 'ada' })
   cleanup()
   window.localStorage.setItem('north.transferPerson', 'both')
   renderHome(adasPayday(), '2026-11-27')
   expect(document.querySelector('.owner-chip.is-you')).toBeNull()
-  expect(within(tasks()).getByText('Send December’s money')).toBeInTheDocument()
+  // Both people's sends show, each under their name.
+  expect(within(allTasks()).getAllByText('Send December’s money')).toHaveLength(2)
 })
 
-it('answers “Did these go?” in place, ticking them as confirmed later, with Undo (C10)', () => {
-  let latest: BudgetDocument | undefined
-  render(<Live initial={seed()} today="2026-11-11" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
-  const row = () => within(tasks()).queryAllByRole('listitem').find(item => item.textContent!.includes('of Ada’s November steps'))
-  // On phones it keeps both answers: it's a question, not a place to open.
-  expect(within(row()!).getByRole('button', { name: /^Show them/ })).toBeInTheDocument()
-  fireEvent.click(within(row()!).getByRole('button', { name: /^All went/ }))
-  const later = Object.values(latest!.ticks!['2026-11']!)
-  expect(later).toHaveLength(5)
-  expect(later.every(tick => tick.confirmedLater && tick.by === 'ada')).toBe(true)
-  expect(screen.getByRole('status')).toHaveTextContent('5 steps confirmed for November')
-  expect(row()).toBeUndefined()
-  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-  expect(latest!.ticks?.['2026-11']).toBeUndefined()
-  expect(row()).toBeDefined()
+/** Two of Ada's Amex purchases asking Ada (the baseline, example figures). */
+function askingAda(): BudgetDocument {
+  let document = seed()
+  const ids = cardTracker(document).transactions.filter(row => row.kind === 'purchase' && row.personId === 'ada' && row.date >= '2026-11-01').slice(0, 2).map(row => row.id)
+  for (const id of ids) {
+    document = unsortTransaction(document, id)
+    document = markWaiting(document, id, { kind: 'person', personId: 'ada' }, undefined, new Date('2026-11-09T09:00:00Z'))
+  }
+  return document
+}
+
+function answerThem(document: BudgetDocument) {
+  const onOpen = vi.fn()
+  render(<Live initial={document} today="2026-11-11" onOpen={onOpen}/>)
+  const task = within(allTasks()).getAllByRole('listitem').find(row => /Amex question/.test(row.textContent ?? ''))!
+  fireEvent.click(within(task).getAllByRole('button').at(-1)!)
+  return onOpen
+}
+
+it('on Ada’s device Answer them opens Your questions, a page, not a sheet', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const onOpen = answerThem(askingAda())
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(onOpen).toHaveBeenCalledWith({ view: 'questions', person: 'ada' })
+})
+
+it('on Ben’s device the same group is Ben’s go-through, with his tools', () => {
+  window.localStorage.setItem('north.transferPerson', 'ben')
+  answerThem(askingAda())
+  const dialog = screen.getByRole('dialog', { name: 'Go through with Ada' })
+  expect(within(dialog).getByRole('button', { name: 'Change' })).toBeInTheDocument()
+  expect(within(dialog).queryByRole('group', { name: 'Your answer' })).toBeNull()
+})
+
+it('Needs owner: a pot whose account has no owner gets a heading and a Set owner link, and its button name carries no owner', () => {
+  const document = seed()
+  for (const account of document.budget.accounts) account.ownerPersonIds = account.id === 'ben' ? [] : account.ownerPersonIds
+  const onOpen = renderHome(document, '2026-11-10')
+  const spending = within(screen.getByRole('region', { name: 'Pots' }))
+  expect(spending.getByRole('heading', { level: 3, name: 'Needs owner' })).toBeInTheDocument()
+  const list = spending.getByRole('list', { name: 'Needs owner' })
+  const names = within(list).getAllByRole('button').filter(button => /^Open /.test(button.getAttribute('aria-label') ?? '')).map(button => button.getAttribute('aria-label')!)
+  expect(names.length).toBeGreaterThan(0)
+  for (const name of names) expect(name).not.toMatch(/^Open [^,]+, (You|Joint|Ada|Ben|Needs owner),/)
+  fireEvent.click(spending.getByRole('button', { name: /^Set owner/ }))
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'settings', section: 'accounts' })
+})
+
+it('Needs owner: a lone Needs owner group still gets its heading', () => {
+  const document = seed()
+  for (const account of document.budget.accounts) account.ownerPersonIds = []
+  renderHome(document, '2026-11-10')
+  const spending = within(screen.getByRole('region', { name: 'Pots' }))
+  expect(spending.getAllByRole('heading', { level: 3 }).map(node => node.textContent)).toEqual(['Needs owner'])
+  expect(spending.getByRole('button', { name: /^Set owner/ })).toBeInTheDocument()
+})
+
+it('a pot that is over and stale still shows the date its figure is good to', () => {
+  const document = seed()
+  document.card!.transactions.push({ id: 'AT26999', cardId: 'amex', date: '2026-11-07', description: 'BIG SHOP', merchant: 'BIG SHOP', amountPence: 40000, kind: 'purchase', cardSuffix: '41001', statementKey: 'amex:2026-11-24', personId: 'ada', importedAt: 'x', sort: { lines: [{ amountPence: 40000, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: 'x' } })
+  renderHome(document, '2026-11-17')
+  const groceries = within(screen.getByRole('region', { name: 'Pots' })).getAllByRole('listitem').find(row => row.textContent!.startsWith('Groceries'))!
+  expect(groceries).toHaveClass('is-over')
+  expect(groceries.querySelector('.home-pot-state')).toHaveTextContent('to Sun 8 Nov')
+  expect(within(groceries).getByRole('button')).toHaveAccessibleName(/over, to Sun 8 Nov$/)
 })

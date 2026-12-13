@@ -14,7 +14,7 @@ import { frontOf, frontPence, frontedRows, paidBackBy, paidBackInto } from './fr
  * Rules: docs/card-tracker-rules.md.
  */
 
-export type BalanceFlow = 'payday' | 'bills' | 'covers' | 'built-up' | 'settled' | 'set-aside' | 'paid' | 'gap' | 'front' | 'paid-back'
+export type BalanceFlow = 'payday' | 'bills' | 'covers' | 'moved-out' | 'settled' | 'set-aside' | 'paid' | 'gap' | 'front' | 'paid-back'
 export type FlowEntry = { at: string; pence: number; flow: BalanceFlow }
 export type WaitingShare = { statementKey: string; closeDate: string; pence: number }
 
@@ -36,7 +36,7 @@ export type PotBalance = {
   setAside: boolean
 }
 
-const FLOW_ORDER: BalanceFlow[] = ['payday', 'bills', 'covers', 'built-up', 'settled', 'set-aside', 'paid', 'front', 'paid-back', 'gap']
+const FLOW_ORDER: BalanceFlow[] = ['payday', 'bills', 'covers', 'moved-out', 'settled', 'set-aside', 'paid', 'front', 'paid-back', 'gap']
 
 /** The card whose set-aside pot this is, if any. */
 const setAsideCardFor = (tracker: Pick<CardTracker, 'cards'>, potId: string) => tracker.cards.find(card => card.setAside?.potId === potId)
@@ -48,8 +48,8 @@ export function startOfDay(date: string): string {
 
 /**
  * Every move in or out of a pot that North knows about: payday Move ticks, the bills it assumes went out (from
- * `fromMonth` to today, at the start of each bill's day), Close month covers into it or out of it, built-up money
- * moved out, settle-up Out of / Into ticks, moves to the Amex pot (out of a spending pot, into the Amex pot),
+ * `fromMonth` to today, at the start of each bill's day), stored Close records' covers into it or out of it, money
+ * moved out of what it carried over, settle-up Out of / Into ticks, moves to the Amex pot (out of a spending pot, into the Amex pot),
  * paying the card from the Amex pot (less what the buffer covered for rows waiting), covering waiting rows out of a source
  * pot at Pay and the moves that pay it back once they're sorted (audit 6, W11), and evening the Amex pot up after a check (extra out to the buffer, or a top-up).
  */
@@ -61,13 +61,13 @@ export function potFlows(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
   }
   for (const steps of Object.values(document.ticks ?? {})) for (const [key, tick] of Object.entries(steps)) if (key.endsWith(`:move:${potId}`)) flows.push({ at: tick.at, pence: tick.amountPence, flow: 'payday' })
   for (const month of Object.values(tracker.months)) for (const cover of month.covers ?? []) {
-    // Same key as Close month's cover steps (`coverKey` in monthStages).
+    // A stored Close record's cover steps are keyed `cover:<potId>`.
     const tick = month.coverTicks?.[`cover:${cover.potId}`]
     if (!tick || cover.source.kind === 'next-month') continue
     if (cover.potId === potId) flows.push({ at: tick.at, pence: tick.amountPence, flow: 'covers' })
     if (cover.source.kind === 'pot' && cover.source.potId === potId) flows.push({ at: tick.at, pence: -tick.amountPence, flow: 'covers' })
   }
-  for (const row of tracker.pots[potId]?.movedOut ?? []) flows.push({ at: row.at, pence: -row.pence, flow: 'built-up' })
+  for (const row of tracker.pots[potId]?.movedOut ?? []) flows.push({ at: row.at, pence: -row.pence, flow: 'moved-out' })
   const card = setAsideCardFor(tracker, potId)
   for (const [key, statement] of Object.entries(tracker.statements)) {
     const out = statement.ticks?.[settleOutKey(potId)], into = statement.ticks?.[settleIntoKey(potId)]

@@ -66,8 +66,8 @@ export function monthFundedState(state: PaydayMonthState): boolean {
   return all.length > 0 && all.every(step => !stepOpen(step))
 }
 
-/** The record's one line: "January funded · Thu 24 Dec · all 26". The figure is the accounts' (`paydayWent`). */
-export function fundedSummary(state: PaydayMonthState): { count: number; at?: string; /** Ticked from "Did these go?" (C10). */ confirmedLater: number } {
+/** The record's one line: "January funded · Thu 24 Dec"; `count` is the steps the fold names. */
+export function fundedSummary(state: PaydayMonthState): { count: number; at?: string; /** Ticks stored as confirmed later (C10). */ confirmedLater: number } {
   const all = [...state.people.flatMap(row => row.steps), ...state.joint.steps]
   const at = lastTickAt(all)
   return { count: all.length, ...at ? { at } : {}, confirmedLater: all.filter(step => step.ticked?.confirmedLater).length }

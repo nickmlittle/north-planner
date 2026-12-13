@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { decodeBudgetDocument, newBudgetDocument } from '../../domain/budgetDocument'
 import { budgetTransfers } from '../../domain/budgetTransfers'
 import { potKind } from '../../domain/potKinds'
-import { potSettings } from '../../domain/cardSpending'
 import { accountOptionLabels, accountOwnerGroups } from '../budgetLabels'
 import { useBudgetDocument, budgetStorageKey } from '../../state/useBudgetDocument'
 import { AccountsAndPots } from './AccountsAndPots'
@@ -39,7 +38,8 @@ function setup(initial = seed()) {
   return { current: () => current }
 }
 const rows = () => within(screen.getByRole('list', { name: 'Accounts and pots' })).getAllByRole('listitem').map(item => item.querySelector('.list-row-text')?.textContent)
-const menu = (name: string) => { fireEvent.click(screen.getByRole('button', { name: `More actions for ${name}` })); fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' })) }
+/** Each row is the button that edits it: its name starts with the row's title. */
+const edit = (title: string) => fireEvent.click(within(screen.getByRole('list', { name: 'Accounts and pots' })).getByRole('button', { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }))
 const change = (form: HTMLElement, label: string, value: string) => fireEvent.change(within(form).getByLabelText(label), { target: { value } })
 const submit = (name: RegExp | string) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
 
@@ -47,7 +47,7 @@ it('lists accounts by owner (Joint, then each adult), with their pots under them
   setup()
   expect(screen.getByText('Shared by every month.')).toBeInTheDocument()
   expect(rows()).toEqual([
-    'Nationwide JointNationwide · Mortgage · Joint', 'Monzo NickMonzo · Current account · Nick', 'BillsFunded only', 'HL ImmyHL · S&S ISA · Immy',
+    'Nationwide JointNationwide · Mortgage · Joint', 'Monzo NickMonzo · Current account · Nick', 'BillsTracked', 'HL ImmyHL · S&S ISA · Immy',
   ])
   expect(within(screen.getByRole('list')).getAllByText(/^\d+ pots?$/).map(node => node.textContent)).toEqual(['0 pots', '1 pot', '0 pots'])
 })
@@ -72,7 +72,7 @@ it('requires account details, flags a missing owner, and adds a typed account wi
 
 it('edits an account in a sheet, and the list follows the new owner', () => {
   const result = setup()
-  menu('Nationwide Joint')
+  edit('Nationwide Joint')
   const form = screen.getByRole('form', { name: 'Edit account' })
   expect(within(form).getByLabelText('Nickname (optional)')).toHaveValue('')
   change(form, 'Nickname (optional)', 'Home loan')
@@ -80,12 +80,12 @@ it('edits an account in a sheet, and the list follows the new owner', () => {
   submit('Save account')
   expect(result.current().budget.accounts[0]).toMatchObject({ name: 'Home loan', ownerPersonIds: ['nick'] })
   // Nick's accounts sort by provider: Monzo, then Nationwide.
-  expect(rows().slice(0, 3)).toEqual(['Monzo NickMonzo · Current account · Nick', 'BillsFunded only', 'Home loanNationwide · Mortgage · Nick'])
+  expect(rows().slice(0, 3)).toEqual(['Monzo NickMonzo · Current account · Nick', 'BillsTracked', 'Home loanNationwide · Mortgage · Nick'])
 })
 
 it('closes the editor with Escape without saving', () => {
   const result = setup()
-  menu('Nationwide Joint')
+  edit('Nationwide Joint')
   change(screen.getByRole('form', { name: 'Edit account' }), 'Nickname (optional)', 'Home loan')
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -139,12 +139,12 @@ it('reassigns a pot without changing its ID or budget-item destinations across m
   const item = { id: 'bill', name: 'Bill', categoryId: 'financing', entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly' as const, destination: { kind: 'pot' as const, potId: 'bills' }, funding: 'fixed' as const, contributions: [{ personId: 'nick', amountPence: 10000 }] }
   initial.budget.snapshots = { '2026-11': { items: [item] }, '2026-12': { items: [item] } }
   const result = setup(initial)
-  menu('Bills · Monzo Nick')
+  edit('Bills')
   const form = screen.getByRole('form', { name: 'Edit pot' })
   change(form, 'Parent account', 'mortgage')
   expect(within(form).getByText(/every month/)).toBeVisible()
   submit('Save pot')
-  expect(rows().slice(0, 2)).toEqual(['Nationwide JointNationwide · Mortgage · Joint', 'BillsTracked · shows pace · flags over 2 months’ worth'])
+  expect(rows().slice(0, 2)).toEqual(['Nationwide JointNationwide · Mortgage · Joint', 'BillsTracked'])
   for (const month of ['2026-11', '2026-12']) {
     const budget = result.current().budget
     expect(budget.snapshots[month]?.items[0]?.destination).toEqual({ kind: 'pot', potId: 'bills' })
@@ -152,31 +152,23 @@ it('reassigns a pot without changing its ID or budget-item destinations across m
   }
 })
 
-it('chooses a pot’s kind (Tracked, Funded only, Saving, Carries over) and its build-up limit', () => {
+it('offers a pot two kinds and saves the selected group', () => {
   const result = setup()
-  // Bills is in Nick's own account, so it starts as Funded only (P2).
-  expect(potKind(result.current(), 'bills')).toBe('funded-only')
-  menu('Bills · Monzo Nick')
+  edit('Bills')
   const form = screen.getByRole('form', { name: 'Edit pot' })
-  expect(within(form).getByRole('radio', { name: 'Funded only' })).toBeChecked()
-  expect(within(form).getByRole('radio', { name: 'Funded only' })).toHaveAccessibleDescription(/moves the money in on payday/)
-  expect(within(form).queryByLabelText('Flag a build-up over (months’ worth)')).toBeNull()
-  fireEvent.click(within(form).getByRole('radio', { name: 'Tracked' }))
-  change(form, 'Flag a build-up over (months’ worth)', '0')
-  submit('Save pot')
-  expect(within(form).getByRole('alert')).toHaveTextContent('Enter how many months’ worth can build up, like 2.')
-  fireEvent.click(within(form).getByRole('radio', { name: 'Carries over' }))
-  expect(within(form).queryByLabelText('Flag a build-up over (months’ worth)')).toBeNull()
+  const options = within(form).getAllByRole('radio')
+  expect(options).toHaveLength(2)
+  expect(within(form).getByRole('radio', { name: 'Tracked' })).toBeChecked()
+  fireEvent.click(within(form).getByRole('radio', { name: 'Bills and savings' }))
   submit('Save pot')
   expect(potKind(result.current(), 'bills')).toBe('carries-over')
-  expect(potSettings(result.current(), 'bills')).toEqual({ carriesOver: true, pace: 'none', buildUpLimit: 2 })
   expect(decodeBudgetDocument(JSON.parse(JSON.stringify(result.current())))).toEqual(result.current())
-  expect(rows()).toContain('BillsCarries over')
+  expect(rows()).toContain('BillsBills and savings')
 })
 
 it('stores a kind only when one is picked, so a pot follows its account until then', () => {
   const result = setup()
-  menu('Bills · Monzo Nick')
+  edit('Bills')
   change(screen.getByRole('form', { name: 'Edit pot' }), 'Pot name', 'Bills 2')
   submit('Save pot')
   expect(result.current().card?.pots.bills?.kind).toBeUndefined()
@@ -190,7 +182,7 @@ it('persists typed accounts and nicknames after reopening', () => {
     return <AccountsAndPots document={document} setDocument={setDocument} notify={() => {}}/>
   }
   const view = render(<PersistentHarness/>)
-  menu('Nationwide Joint')
+  edit('Nationwide Joint')
   change(screen.getByRole('form', { name: 'Edit account' }), 'Nickname (optional)', 'Home loan')
   submit('Save account')
   view.unmount(); render(<PersistentHarness/>)

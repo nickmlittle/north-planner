@@ -1,10 +1,16 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { bufferSource, destinationKey, sameDestination, type CardAccount } from '../domain/cardTracker'
+import { destinationKey } from '../domain/cardTracker'
 import { amexPotIds, sortable } from '../domain/cardSorting'
 import type { BudgetDestination } from '../domain/monthlyBudget'
-import { accountOwnerGroups, destinationLabel, shortAccountLabels } from './budgetLabels'
+import { destinationNames } from '../domain/accountNames'
+import { accountOwnerGroups, shortAccountLabels } from './budgetLabels'
 
 type Labelled = Pick<BudgetDocument, 'budget' | 'household'>
+
+/** Cardholder ending labels share one form across Settings boards; callers choose how to join multiple holders. */
+export function cardholderLabels(cardholders: readonly { personId: string; suffix: string }[], adults: readonly { id: string; name: string }[], joiner: string) {
+  return cardholders.map(row => `${adults.find(person => person.id === row.personId)?.name ?? 'Someone'} ··${row.suffix}`).join(joiner)
+}
 
 /** A pot or account in a sentence: "Holidays", "Monzo Joint Savings". */
 export function shortName(document: Labelled, destination: BudgetDestination) {
@@ -12,20 +18,9 @@ export function shortName(document: Labelled, destination: BudgetDestination) {
     : shortAccountLabels(document.budget.accounts, document.household.adults).get(destination.accountId) ?? 'the account'
 }
 
-/** Where the waiting was covered from (W11): "the buffer" for the card's buffer, else the pot or account's name. */
-export function frontSourceName(document: Labelled, card: Pick<CardAccount, 'bufferDestination' | 'payFromAccountId' | 'setAside'>, source: BudgetDestination) {
-  return sameDestination(source, bufferSource(card)) ? 'the buffer' : shortName(document, source)
-}
-
 /** One name for a pot or account, as Plan and Transfers show it: "Bills · Monzo Joint", or "Monzo Joint" for the account itself. */
 export function destinationNamer(document: Labelled) {
-  const accounts = shortAccountLabels(document.budget.accounts, document.household.adults)
-  const account = (accountId: string) => accounts.get(accountId) ?? 'Account'
-  return (destination: BudgetDestination) => {
-    if (destination.kind === 'account') return account(destination.accountId)
-    const pot = document.budget.pots.find(row => row.id === destination.potId)
-    return pot ? destinationLabel(account(pot.accountId), pot.name) : 'Pot'
-  }
+  return destinationNames(document.budget, document.household.adults)
 }
 
 export type DestinationOption = { value: string; label: string; destination: BudgetDestination }

@@ -29,13 +29,13 @@ function open(initial: BudgetDocument, id = 'asos') {
   }
   render(<Harness/>)
   const dialog = screen.getByRole('dialog')
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Receipt items' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'By item' }))
   return { dialog, latest }
 }
 
 function addItems(dialog: HTMLElement, items: Array<[string, string]>) {
   items.forEach(([name, amount], index) => {
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add an item' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '+ Add an item' }))
     const row = within(dialog).getByRole('listitem', { name: `Item ${index + 1}` })
     fireEvent.change(within(row).getByLabelText('Item'), { target: { value: name } })
     fireEvent.change(within(row).getByLabelText('Amount'), { target: { value: amount } })
@@ -78,7 +78,7 @@ it('takes a percentage off only the items it covers', () => {
   fireEvent.change(within(discount).getByLabelText('Percent off'), { target: { value: '20' } })
   // 20% of £85.00 (the coat and boots) is £17.00: £151.00 of items becomes £134.00, the charge.
   expect(within(dialog).getByText('£151.00 of items − £17.00 discount = £134.00')).toBeInTheDocument()
-  fireEvent.click(within(within(dialog).getByRole('listitem', { name: 'Item 2' })).getByRole('checkbox', { name: 'Back' }))
+  fireEvent.click(within(within(dialog).getByRole('listitem', { name: 'Item 2' })).getByRole('checkbox', { name: 'Sending back' }))
   expect(within(dialog).getByText('£151.00 of items − £17.00 discount = £134.00 · £40.00 expecting back')).toBeInTheDocument()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save 3 items' }))
   const sort = latest.document!.card!.transactions[0]!.sort!
@@ -116,6 +116,6 @@ it('refuses a discount that covers nothing, and has no discount on a refund', ()
   cleanup()
   const refund: CardTransaction = { ...asos, id: 'r', amountPence: -4500, kind: 'refund' }
   render(<SplitEditor document={household(refund)} setDocument={() => {}} transaction={refund} onClose={() => {}} onSaved={() => {}}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'Receipt items' }))
+  fireEvent.click(screen.getByRole('button', { name: 'By item' }))
   expect(screen.queryByRole('button', { name: 'Add discount' })).not.toBeInTheDocument()
 })

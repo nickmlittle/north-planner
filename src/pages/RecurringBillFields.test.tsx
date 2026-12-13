@@ -130,7 +130,7 @@ it('warns when a yearly bill’s pot doesn’t carry over, and still saves', () 
   const { dialog, save, saved } = edit('Groceries')
   fireEvent.change(within(dialog).getByLabelText('Every'), { target: { value: 'annually' } })
   fireEvent.click(within(dialog).getByRole('checkbox', { name: "Recurring bill" }))
-  expect(within(dialog).getByText(/^Bills that renew yearly need a pot that carries over\./)).toHaveTextContent('Turn on Carries over for Groceries in Settings › Accounts & pots.')
+  expect(within(dialog).getByText(/^Bills that renew yearly need a Bills and savings pot\./)).toHaveTextContent('Move Groceries to Bills and savings in Settings › Accounts & pots.')
   fireEvent.change(within(dialog).getByLabelText('Renews on'), { target: { value: '1' } })
   fireEvent.change(within(dialog).getByLabelText('Renewal month'), { target: { value: '2' } })
   save()
@@ -142,4 +142,19 @@ it('a bill straight from an account is listed, not marked paid from a pot', () =
   fireEvent.click(within(dialog).getByRole('checkbox', { name: "Recurring bill" }))
   fireEvent.change(within(dialog).getByLabelText('Comes out on'), { target: { value: '15' } })
   expect(note(dialog)).toBe('North lists £144.82 from Monzo Joint on the 15th each month.')
+})
+
+it('a monthly bill shows Comes out on', () => {
+  const { dialog } = edit('Rent')
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Recurring bill' }))
+  expect(within(dialog).getByLabelText('Comes out on')).toBeInTheDocument()
+  expect(within(dialog).queryByLabelText('Renews on')).not.toBeInTheDocument()
+  expect(within(dialog).queryByLabelText('Remind me')).not.toBeInTheDocument()
+})
+
+it('a yearly bill shows Renews on and Remind me', () => {
+  const { dialog } = edit('Car insurance')
+  expect(within(dialog).getByLabelText('Renews on')).toBeInTheDocument()
+  expect(within(dialog).getByLabelText('Remind me')).toBeInTheDocument()
+  expect(within(dialog).queryByLabelText('Comes out on')).not.toBeInTheDocument()
 })

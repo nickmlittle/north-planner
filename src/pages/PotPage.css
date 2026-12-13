@@ -1,4 +1,4 @@
-/* A pot's page (audit 3 PR 12): the lead card, one balance line, transactions. Tokens only (styles.tokens.test.ts). */
+/* The Amex pot's page: the lead card, one balance line, transactions. Tokens only (styles.tokens.test.ts). */
 .pot-detail{display:grid;gap:var(--space-5);min-width:0;max-width:880px}
 .pot-detail>.page-header{margin:0}
 .pot-lead{display:grid;gap:var(--space-1);padding:var(--space-4) var(--space-5);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
@@ -6,21 +6,16 @@
 .pot-lead-label{color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
 .pot-lead-value{color:var(--text);font-size:var(--text-2xl);font-weight:var(--weight-bold);line-height:1.2;font-variant-numeric:tabular-nums}
 .pot-lead-value small{color:var(--text-muted);font-size:var(--text-md);font-weight:var(--weight-regular)}
-.pot-lead-status{color:var(--text);font-size:var(--text-md)}
-.pot-lead-status.is-over,.pot-lead-value.is-over,.pot-lead-answer.is-over{color:var(--critical)}
-.pot-lead-status.is-ahead{color:var(--warning)}
-.pot-lead-answer{color:var(--text);font-size:var(--text-xl);font-weight:var(--weight-bold);line-height:1.3;font-variant-numeric:tabular-nums}
+.pot-lead-value.is-over{color:var(--critical)}
 .pot-lead .carry-over-sums{margin-top:var(--space-2)}
 
 /* In the pot (D2): the sum comes first, then the line that says if it's checked; Not explained is toned (P1). */
-.pot-sum{margin-bottom:var(--space-2)!important}
 .carry-over-sums>.is-different dt,.carry-over-sums>.is-different dd{color:var(--warning);font-weight:var(--weight-bold)}
 .pot-balance-how{margin-top:var(--space-2);color:var(--text-muted);font-size:var(--text-sm)}
 .pot-balance-how summary{box-sizing:border-box;min-height:44px;padding:var(--space-3) 0;color:var(--accent);font-weight:var(--weight-medium);cursor:pointer}
 .pot-balance-how .carry-over-sums,.pot-detail .ui-section .carry-over-sums{margin:var(--space-2) 0 0;border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden}
 .pot-list{margin:0;padding:0;list-style:none;overflow:hidden;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
 .pot-list>li+li>.list-row{border-top:1px solid var(--border)}
-.pot-credit{color:var(--positive)}
 .pot-none{margin:0;color:var(--text-muted);font-size:var(--text-md)}
 /* Checking the Amex pot (card-tracker-rules › Checking the Amex pot): In the Amex pot, worked out or checked. */
 .pot-check.is-extra,.pot-check.is-short{border-color:var(--warning)}
@@ -28,82 +23,3 @@
 .pot-check.is-extra .pot-check-status,.pot-check.is-short .pot-check-status{color:var(--warning);font-weight:var(--weight-bold)}
 .pot-check.is-matches .pot-check-status{color:var(--positive)}
 .pot-check:not(.is-extra):not(.is-short) .carry-over-sums>div:last-child{border-bottom:0}
-/* Recurring bills on a pot's page (recurring-bills-rules › The pot page, boards 3–4). */
-.pot-lead-bills{color:var(--text-muted);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
-.pot-bills-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
-.pot-bills-table{width:100%;border-collapse:collapse;font-size:var(--text-md);font-variant-numeric:tabular-nums}
-.pot-bills-table th,.pot-bills-table td{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
-.pot-bills-table thead th{color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
-.pot-bills-table tbody th{font-weight:var(--weight-medium)}
-.pot-bills-table td:first-child,.pot-bills-table td:nth-child(3){color:var(--text-muted)}
-.pot-bills-table .is-num{text-align:right}
-.pot-bills-table tbody tr:last-child>*{border-bottom:0}
-.pot-bills-table tr.is-tracked>*{color:var(--text-muted)}
-.pot-bills-table tr.pot-bills-today td,.pot-bills>.pot-bills-today{padding:var(--space-1) var(--space-4);background:var(--surface-selected);color:var(--accent);font-size:var(--text-sm);font-weight:var(--weight-bold)}
-.pot-bill-status{display:inline-flex;align-items:center;min-height:24px;padding:0 var(--space-2);border-radius:var(--radius-pill);background:var(--surface-sunken);color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
-.pot-bill-status.is-paid{background:var(--surface-selected);color:var(--accent)}
-.pot-bill-status.is-due{background:var(--warning-bg);color:var(--warning)}
-.pot-bills-note{margin:var(--space-2) 0 0;color:var(--text-muted);font-size:var(--text-sm)}
-.pot-bills{margin:0;padding:0;list-style:none;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);overflow:hidden}
-.pot-bills>li:not(.pot-bills-today){display:flex;align-items:center;gap:var(--space-3);min-height:56px;padding:var(--space-2) var(--space-4);border-top:1px solid var(--border)}
-.pot-bills>li:first-child{border-top:0}
-.pot-bills-date{display:grid;flex:none;width:36px;color:var(--text-muted);font-size:var(--text-sm);line-height:1.2;text-align:center}
-.pot-bills-date strong{color:var(--text);font-size:var(--text-md)}
-.pot-bills-text{display:grid;flex:1;gap:2px;min-width:0}
-.pot-bills-name{font-weight:var(--weight-medium)}
-.pot-bills-meta{color:var(--text-muted);font-size:var(--text-sm)}
-.pot-bills-end{display:grid;justify-items:end;gap:2px;font-variant-numeric:tabular-nums}
-.pot-bills-amount{font-weight:var(--weight-medium)}
-.pot-bills>li.is-tracked .pot-bills-name,.pot-bills>li.is-tracked .pot-bills-amount{color:var(--text-muted)}
-.pot-bills .pot-bill-status{min-height:0;padding:0;background:none}
-.pot-yearly{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--space-3);margin:0;padding:0;list-style:none}
-.pot-yearly li{display:grid;gap:var(--space-1);padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
-.pot-yearly-name{font-weight:var(--weight-medium)}
-.pot-yearly-when{color:var(--text-muted);font-size:var(--text-sm)}
-.pot-yearly-amounts{color:var(--text-muted);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
-.pot-yearly-amounts strong{color:var(--text)}
-.pot-bills-all{display:inline-flex;align-items:center;gap:var(--space-1);font-size:var(--text-sm)}
-.pot-bills-all svg{width:14px;height:14px}
-/* Where it went (Spending ↔ Month link F4): a pot's card spend by brand, one bar each, tap to show only those. */
-.pot-merchants{display:grid;margin:0;padding:var(--space-2) 0;list-style:none;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
-.pot-merchant{display:grid;gap:var(--space-1);width:100%;min-height:44px;margin:0;padding:var(--space-2) var(--space-4);border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
-.pot-merchant:hover{background:var(--surface-sunken)}
-.pot-merchant[aria-pressed="true"]{background:var(--surface-selected)}
-.pot-merchant-top{display:flex;justify-content:space-between;gap:var(--space-3);font-size:var(--text-md)}
-.pot-merchant-name{min-width:0;font-weight:var(--weight-medium)}
-.pot-merchant-count{color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-regular)}
-.pot-merchant-amount{flex:none;font-variant-numeric:tabular-nums}
-.pot-merchant-bar{display:block;height:6px;border-radius:var(--radius-pill);background:var(--surface-sunken);overflow:hidden}
-.pot-merchant-bar>span{display:block;height:100%;border-radius:var(--radius-pill);background:var(--accent)}
-/* Sorts itself here (Spending ↔ Month link F6): rules and "Make rule". */
-.pot-make-rule{flex:none;min-height:44px;padding:0 var(--space-3);font-size:var(--text-sm)}
-.pot-rules-message{margin:var(--space-2) 0 0;color:var(--text-muted);font-size:var(--text-sm)}
-.pot-rules-message:empty{display:none}
-/* Pot pages (sections plan §1.4): Try an amount, months, its money, checked, rules. */
-.pot-lead-shop small,.pot-lead-held small{color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-regular)}
-.pot-lead-shop,.pot-lead-held{color:var(--text);font-size:var(--text-md);font-variant-numeric:tabular-nums}
-.pot-try{display:grid;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
-.pot-try-answer{display:grid;gap:var(--space-1);min-height:44px;color:var(--text-muted);font-size:var(--text-md)}
-.pot-try-answer p{margin:0}
-.pot-try-answer.is-yes>p:first-child{color:var(--positive);font-weight:var(--weight-bold)}
-.pot-try-answer.is-over>p:first-child{color:var(--critical);font-weight:var(--weight-bold)}
-.pot-try-answer.is-check>p:first-child{color:var(--text);font-weight:var(--weight-bold)}
-.pot-afford{margin:0;color:var(--text-muted);font-size:var(--text-sm)}
-.pot-afford .text-button{min-height:44px;font-size:var(--text-md);font-weight:var(--weight-medium)}
-.pot-months>li{display:grid;grid-template-columns:1fr auto;gap:0 var(--space-3);padding:var(--space-3) var(--space-4);font-variant-numeric:tabular-nums}
-.pot-months>li+li{border-top:1px solid var(--border)}
-.pot-month-name{font-weight:var(--weight-medium)}
-.pot-month-meta{grid-column:1;color:var(--text-muted);font-size:var(--text-sm)}
-.pot-month-left{grid-column:2;grid-row:1 / span 2;align-self:center;text-align:right}
-.pot-month-left.is-over{color:var(--critical)}
-.pot-month-bar{grid-column:1 / -1;height:6px;margin-top:var(--space-1);border-radius:var(--radius-pill);background:var(--surface-selected);overflow:hidden}
-.pot-month-bar>span{display:block;height:100%;border-radius:var(--radius-pill);background:var(--accent)}
-.pot-month-bar.is-over>span{background:var(--critical)}
-.pot-money,.pot-gap,.pot-checked,.pot-rules-line{margin:0;color:var(--text);font-size:var(--text-md);font-variant-numeric:tabular-nums}
-.pot-money{font-weight:var(--weight-medium)}
-.pot-gap{margin-top:var(--space-1);color:var(--text-muted)}
-.pot-gap.is-different{color:var(--warning);font-weight:var(--weight-medium)}
-.pot-checked,.pot-rules-line{color:var(--text-muted)}
-.pot-go{display:inline-flex;align-items:center;min-height:44px;font-size:var(--text-md);font-weight:var(--weight-medium)}
-.pot-go svg{width:16px;height:16px}
-.pot-rules{display:grid;gap:var(--space-2)}

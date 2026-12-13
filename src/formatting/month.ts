@@ -11,3 +11,12 @@ export function formatEditScope(scope: MonthEditScope): string {
   if (!scope.throughMonth) return `${from} onward`
   return scope.throughMonth === scope.fromMonth ? from : `${from}–${formatMonth(scope.throughMonth)}`
 }
+
+/** "January". */
+export const monthName = (month: string): string => formatMonth(month).split(' ')[0]!
+
+/** What an edit covers, in the words a row's impact line leads with: "From January", "January only", "January–February". */
+export function editScopeLead(scope: MonthEditScope): string {
+  if (!scope.throughMonth) return `From ${monthName(scope.fromMonth)}`
+  return scope.throughMonth === scope.fromMonth ? `${monthName(scope.fromMonth)} only` : `${monthName(scope.fromMonth)}–${monthName(scope.throughMonth)}`
+}

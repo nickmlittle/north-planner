@@ -6,11 +6,22 @@ import { useState } from 'react'
 import { fireEvent, screen } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
-import type { SpendingTab as SpendingSection } from './Spending'
+import type { SpendingTab } from './Spending'
 import { SpendingScreen } from './SpendingScreen'
 import type { AppTarget } from '../state/targets'
 import { Spending } from './Spending'
+import { SortPage } from './SortPage'
 import type { SortSection } from '../domain/reviewFlow'
+import type { ComponentProps } from 'react'
+
+/** Spending › Amex's sections, plus the Sort page, which Spending's Sort button opens. */
+type SpendingSection = SpendingTab | 'sort'
+
+/** Sort's page, or Spending › Amex at a section: what the app shows for `view`. */
+export function SpendingOrSort({ view, step, onSort, onMoves = () => {}, ...props }: Omit<ComponentProps<typeof Spending>, 'view' | 'onSort'> & { view: SpendingSection; step?: SortSection; onSort?: () => void; onMoves?: () => void }) {
+  if (view === 'sort') return <SortPage document={props.document} setDocument={props.setDocument} onOpenCardSettings={props.onOpenCardSettings} onOpenRules={props.onOpenRules} onOpenMonth={props.onOpenMonth} onMoves={onMoves} sortSection={step} today={props.today}/>
+  return <Spending {...props} view={view} onSort={onSort ?? (() => props.onSelectView?.('transactions'))}/>
+}
 
 export const fixture = (name: string) => readFileSync(resolve(process.cwd(), 'docs/fixtures', name))
 
@@ -28,29 +39,25 @@ export const tx = (id: string, date: string, description: string, amountPence: n
   id, cardId: 'amex', date, description, merchant: description, amountPence, kind: amountPence < 0 ? 'refund' : 'purchase', cardSuffix: '41001', statementKey: 'amex:2026-11-24', personId: 'ada', importedAt: '2026-11-09T10:00:00Z', ...overrides,
 })
 
-export function Harness({ initial, onChange = () => {}, startView = 'sort', today = '2026-11-12', step = 'to-sort' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; startView?: SpendingSection; today?: string; step?: SortSection }) {
+export function Harness({ initial, onChange = () => {}, onMoves, startView = 'sort', today = '2026-11-12', step = 'to-sort' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; onMoves?: () => void; startView?: SpendingSection; today?: string; step?: SortSection }) {
   const [document, setDocument] = useState(initial)
   const [view, setView] = useState<SpendingSection>(startView)
-  const [statement, setStatement] = useState<string | null>(null)
   // Sort is a flow with no tabs: the test's own link stands in for going to Spending › Amex's transactions.
   return <><button type="button" onClick={() => setView('transactions')}>Test: Transactions</button>
-    <Spending sortSection={step} document={document} view={view} onSelectView={next => { setView(next); setStatement(null) }} onOpenCardSettings={() => {}} onOpenMonth={() => {}} statementKey={statement} onOpenStatement={key => { setStatement(key); setView('statements') }} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/></>
+    <SpendingOrSort step={step} onMoves={onMoves} document={document} view={view} onSort={() => setView('sort')} onSelectView={next => setView(next)} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/></>
 }
 
 export const toTransactions = () => fireEvent.click(screen.getByRole('button', { name: 'Test: Transactions' }))
 
-/** Month's pots, a pot's page and Close <Month> (they moved from Spending's This month in audit 3 PR 06). */
+/** Spending's page and the Amex pot's page. */
 export function MonthHarness({ initial, onChange = () => {}, today = '2026-11-12' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; today?: string }) {
   const [document, setDocument] = useState(initial)
   const [month, setMonth] = useState(today.slice(0, 7))
   const [pot, setPot] = useState<string | null>(null)
-  const [closing, setClosing] = useState(false)
-  // The Close flow and Spending › <Month> open each other (sections plan PR 12).
   const onOpenTarget = (target: AppTarget) => {
-    if ('flow' in target && target.flow === 'close') { setMonth(target.month); setClosing(true) }
-    if ('view' in target && target.view === 'spending' && target.month) { setMonth(target.month); setClosing(false) }
+    if ('view' in target && target.view === 'spending' && target.month) setMonth(target.month)
   }
-  return <SpendingScreen document={document} month={month} onMonthChange={next => { setMonth(next); setPot(null); setClosing(false) }} potId={pot} onOpenPot={setPot} closing={closing} onOpenTarget={onOpenTarget} onSort={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
+  return <SpendingScreen document={document} month={month} onMonthChange={next => { setMonth(next); setPot(null) }} potId={pot} onOpenPot={setPot} onOpenTarget={onOpenTarget} onSort={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
 export function sortingHousehold(): BudgetDocument {
@@ -127,20 +134,5 @@ export function statementHousehold(): BudgetDocument {
   document.card!.statements = {
     'amex:2026-10-24': { cardId: 'amex', closeDate: '2026-10-24', finalImportAt: '2026-10-27T08:00:00Z', amexSummary: { previousPence: 0, paymentsAndCreditsPence: 0, chargesPence: 4000, totalPence: 4000, at: 'x' } },
   }
-  return document
-}
-
-export function closingHousehold(): BudgetDocument {
-  const document = monthHousehold()
-  document.budget.pots.push({ id: 'car', name: 'Car', accountId: 'joint' })
-  document.budget.snapshots['2026-10'] = { items: [...document.budget.snapshots['2026-11']!.items, { id: 'c', name: 'c', categoryId: 'c', entryAmountPence: 8000, amountPence: 8000, frequency: 'monthly', destination: { kind: 'pot', potId: 'car' }, funding: 'equal' }] }
-  const sorted = (potId: string, pence: number) => ({ lines: [{ amountPence: pence, destination: { kind: 'pot' as const, potId } }], by: 'person' as const, at: 'x' })
-  document.card!.transactions = [
-    tx('o1', '2026-10-05', 'GREEN GROCER', 51180, { statementKey: 'amex:2026-10-24', sort: sorted('groceries', 51180) }),
-    tx('o2', '2026-10-10', 'CORNER CAFE', 18500, { statementKey: 'amex:2026-10-24', sort: sorted('eating', 18500) }),
-    tx('o3', '2026-10-12', 'GARAGE', 3500, { statementKey: 'amex:2026-10-24', sort: sorted('car', 3500) }),
-  ]
-  document.card!.months = { '2026-07': { closedAt: 'x', leftovers: { car: 4500 } }, '2026-08': { closedAt: 'x', leftovers: { car: 4500 } }, '2026-09': { closedAt: 'x', leftovers: { car: 4500 } } }
-  document.card!.imports = [{ at: '2026-11-04T08:00:00.000Z', cardId: 'amex', fileName: 'a.xlsx', statementKey: 'amex:2026-11-24', rows: 1, added: 1, skipped: 0, sortedByRules: 0, latestDate: '2026-11-02', matchesSummary: true }]
   return document
 }

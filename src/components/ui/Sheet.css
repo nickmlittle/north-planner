@@ -9,7 +9,7 @@
 .sheet-overlay{position:fixed;inset:0;z-index:1400;display:flex;align-items:center;justify-content:center;background:var(--scrim)}
 .sheet{box-sizing:border-box;display:flex;flex-direction:column;width:min(var(--sheet-width),calc(100% - 48px));max-height:calc(100dvh - 48px);margin:auto;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);color:var(--text);box-shadow:var(--shadow-dialog);overflow:hidden}
 .sheet-handle{display:none}
-/* Focus lands on the sheet itself only when it has no visible button (Search on a touch screen). */
+/* Focus lands on the sheet itself only when it has no visible button (a sheet that hides its header on a touch screen). */
 .sheet[tabindex="-1"]:focus{outline:none}
 .sheet-header{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-2);flex:none;margin:0;padding:var(--space-3) var(--space-3) var(--space-3) var(--space-4);border-bottom:1px solid var(--border)}
 .sheet-heading{min-width:0;padding-top:var(--space-2)}
@@ -60,3 +60,16 @@
   .sheet-overlay>.sheet{animation:none}
 }
 @keyframes sheet-up{from{transform:translateY(100%)}to{transform:none}}
+
+/* placement="panel" on desktop: in the page's panel, filling its width; the body scrolls inside the panel. */
+.sheet.sheet--panel{flex:0 1 auto;width:100%;min-height:0;max-height:none;margin:0;box-shadow:none}
+/* On a page with no panel: the same panel slides in at the right edge, over the page. */
+.sheet-overlay[data-placement=edge]{justify-content:flex-end;align-items:stretch}
+.sheet-overlay[data-placement=edge]>.sheet{width:var(--panel-width);max-height:none;margin:0;border-width:0 0 0 1px;border-radius:0;animation:sheet-in .18s ease-out}
+@media (max-width: 1099px){
+  .sheet-overlay[data-placement=edge]>.sheet{width:var(--panel-width-narrow)}
+}
+@media (prefers-reduced-motion: reduce){
+  .sheet-overlay[data-placement=edge]>.sheet{animation:none}
+}
+@keyframes sheet-in{from{transform:translateX(100%)}to{transform:none}}

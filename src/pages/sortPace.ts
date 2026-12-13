@@ -23,7 +23,6 @@ export function pickerPace(document: BudgetDocument, month: string, today: strin
     const key = destinationKey(destination)
     const row = rows.get(key)
     const kind = potKind(document, destination.potId)
-    if (kind === 'funded-only') return { text: 'Funded only' }
     if (kind === 'saving') return { text: 'Saving' }
     if (potSettings(document, destination.potId).carriesOver) return { text: optionPaceText(row, potBalance(document, destination.potId, today).freePence) }
     if (row) return { text: optionPaceText(row), ...row.status === 'over' ? { tone: 'critical' } : row.status === 'ahead' ? { tone: 'warning' } : {} }
@@ -34,7 +33,8 @@ export function pickerPace(document: BudgetDocument, month: string, today: strin
 }
 
 /** The toast's content when a placing tips a pot: "Groceries is now £110 ahead of pace", Open Groceries, Undo. */
-export type Tipped = { text: string; potId: string; potName: string; month: string; undo: (document: BudgetDocument) => BudgetDocument; undone: string }
+/** A placement's toast, with Undo: a pot it tipped (with Open <pot>), or a sorted row placed again (no pot to open). */
+export type Tipped = { text: string; potId?: string; potName?: string; month?: string; undo: (document: BudgetDocument) => BudgetDocument; undone: string }
 
 /**
  * What placing `transaction` in `destination` would do: the impact line, its tone, and the toast if it tips the pot.

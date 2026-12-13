@@ -1,0 +1,8 @@
+.plan-rest{display:grid;gap:var(--space-1);min-width:0}
+.plan-rest p{margin:0}
+.plan-rest-line{display:flex}
+/* The page's top: the answer (and, on a phone, the panel at rest under it) on one card. */
+.plan-summary{display:grid;gap:var(--space-1);min-width:0;padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--card)}
+.plan-summary .plan-rest{padding-top:var(--space-2);border-top:1px solid var(--border)}
+/* On desktop the answer is a band across the workspace and stays in view while the page body scrolls the items beneath it. The frame's summary slot is what sticks: it is as tall as the list, the card inside it is not. */
+@media (min-width:768px){.monthly-budget-page.budget-view-plan .page-frame-summary{position:sticky;top:0;z-index:2;background:var(--cream)}}

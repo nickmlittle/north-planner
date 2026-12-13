@@ -6,12 +6,11 @@ import { commitItemBatch, type BudgetItemBatch } from '../domain/budgetItemDraft
 import { PageFrameRegions } from '../components/PageFrame'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ImpactPreview } from '../components/ImpactPreview'
-import { EmptyState, useToast } from '../components/ui'
+import { EmptyState } from '../components/ui'
 import { PLAN_FILTER_MIN_ITEMS } from './planListConfig'
 import { BudgetItemEditor } from './BudgetItemEditor'
 import { PlanToolbar } from './PlanToolbar'
 import { PlanTable } from './PlanTable'
-import { PlanDates } from './PlanDates'
 import { localDate } from '../domain/cardTracker'
 import { groupPlanItems, planDestinationLabel as destinationFilterLabel, planGroupKey, planItemLabels } from './planRows'
 import { shortAccountLabels } from './budgetLabels'
@@ -19,9 +18,7 @@ import type { MonthBudget } from './budget/useMonthBudget'
 import type { PlanView } from './budget/usePlanView'
 import { formatMonth as monthLabel } from '../formatting/month'
 import type { PlanDestination } from '../state/navigation'
-import { useShortcut } from '../state/shortcuts'
 import { PlanAnswer } from './PlanAnswer'
-import { PlanIncome } from './PlanIncome'
 import { CategorySheet } from './PlanCategory'
 import { itemPeopleAmounts } from '../domain/budgetTransfers'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
@@ -30,37 +27,30 @@ import type { BudgetCategory } from '../domain/monthlyBudget'
 /** What the shared title bar can ask of Plan. */
 export type PlanPageHandle = { addItem: () => void; editIncome: () => void }
 
-type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onReturnToTransfers?: () => void; hasTransfersOrigin?: boolean; onViewAffectedTransfers?: (impact: BudgetImpact) => void; today?: string; onTryIt?: (want?: number) => void }
+type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; rest?: ReactNode; onEditIncome: () => void; notify: (text: string, action?: { label: string; onClick: () => void }) => void; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onViewPayday?: () => void; onViewAffectedTransfers?: (impact: BudgetImpact) => void; today?: string }
 
-/** Plan (§1.6): the answer, the changes line, Income, then search and filters, the grouped items, and adding and editing them. Rendered inside PlanScreen's frame. */
-export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onReturnToTransfers,hasTransfersOrigin,onViewAffectedTransfers,today=localDate(),onTryIt}:Props) {
- const {resolved,items,adults,incomes,editScopeLabel,labels,shortLabels,total,transferAccounts,ownerOrder,transfers}=budget
+/** Plan (§1.6): the answer (with, on a phone, Income, the changes line and Payday under it), then search and filters, the grouped items, and adding and editing them. Rendered inside PlanScreen's frame. */
+export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,rest,onEditIncome,notify,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onViewPayday,onViewAffectedTransfers,today=localDate()}:Props) {
+ const {resolved,items,adults,incomes,editScopeLabel,editScopeLead,labels,shortLabels,total,transferAccounts,ownerOrder,transfers}=budget
  const person=devicePerson(useStoredTransferPerson(),adults.map(adult=>adult.id))
- // Income in Plan (C3): its sheet opens from the line, the title bar's options, or a link that arrives with northEditIncome.
- const [incomeOpen,setIncomeOpen]=useState(()=>!!window.history.state?.northEditIncome)
- const openIncome=()=>setIncomeOpen(true)
  const [categorySheet,setCategorySheet]=useState<{category?:BudgetCategory}|null>(null)
  const itemPeople=itemPeopleAmounts(transfers)
  const people=transfers.people.map(row=>({personId:row.personId,name:adults.find(adult=>adult.id===row.personId)?.name??'Person'}))
  const {query,updateSearch,captureBrowseScroll,ownerFilter,setOwnerFilter,categoryFilter,setCategoryFilter,openGroups,setOpenGroups,groupsOpenByDefault,grouping,chooseGrouping,destinationItems,reviewPerson}=planView
- // ⌘K's "Add item" from another screen arrives with the editor open (history state northAddItem), and Home's
- // Renewal sheet's "Edit the item" with that item's editor open (northEditItem).
+ // Home's renewal sheet can open the item's editor (northEditItem).
  const [arrivingItem]=useState(()=>{const id=window.history.state?.northEditItem;return typeof id==='string'?items.find(row=>row.id===id):undefined})
- const [editor,setEditor]=useState(()=>!!window.history.state?.northAddItem||!!arrivingItem),[editingItem,setEditingItem]=useState<BudgetItem|undefined>(arrivingItem),[editorTemplate,setEditorTemplate]=useState<BudgetItem>(),[editorSession,setEditorSession]=useState(0)
- const {show:showToast,toast}=useToast()
+ const [editor,setEditor]=useState(()=>!!arrivingItem),[editingItem,setEditingItem]=useState<BudgetItem|undefined>(arrivingItem),[editorTemplate,setEditorTemplate]=useState<BudgetItem>(),[editorSession,setEditorSession]=useState(0)
  const planFocusItem=useRef<string|null>(planItemId??null)
- useEffect(()=>{const state=window.history.state;if(state?.northAddItem||state?.northEditItem||state?.northEditIncome){const rest={...state};delete rest.northAddItem;delete rest.northEditItem;delete rest.northEditIncome;window.history.replaceState(rest,'')}},[])
- // A later jump to an item (⌘K while on Plan) focuses it too.
+ useEffect(()=>{const state=window.history.state;if(state?.northEditItem||state?.northEditIncome){const rest={...state};delete rest.northEditItem;delete rest.northEditIncome;window.history.replaceState(rest,'')}},[])
  useLayoutEffect(()=>{if(planItemId)planFocusItem.current=planItemId},[planItemId])
  const planDestinationHeading=useRef<HTMLDivElement>(null),previousPlanDestination=useRef<string|null>(null)
  const [confirm,setConfirm]=useState<{title:string;body:ReactNode;confirmLabel:string;onConfirm:()=>void;returnFocusTo:()=>HTMLElement|null|undefined}|null>(null)
  const planDestinationLabel=destinationFilterLabel(document,planDestination,shortLabels)
  const start=(item?:BudgetItem,template?:BudgetItem)=>{setEditingItem(item);setEditorTemplate(template);setEditorSession(session=>session+1);setEditor(true)}
  const duplicate=(item:BudgetItem)=>start(undefined,item)
- useImperativeHandle(ref,()=>({addItem:()=>start(),editIncome:openIncome}))
- useShortcut({keys:'n',description:'Add item',group:'This page',run:()=>start()})
+ useImperativeHandle(ref,()=>({addItem:()=>start(),editIncome:onEditIncome}))
  /** "Groceries saved", with View affected Payday steps when the change moves money. */
- const saved=(text:string,impact:BudgetImpact|null)=>showToast(text,impact&&onViewAffectedTransfers?{label:'View affected Payday steps',onClick:()=>onViewAffectedTransfers(impact)}:undefined)
+ const saved=(text:string,impact:BudgetImpact|null)=>notify(text,impact&&onViewAffectedTransfers?{label:'View affected Payday steps',onClick:()=>onViewAffectedTransfers(impact)}:undefined)
  const saveBatch=(batch:BudgetItemBatch,{another}:{another:boolean}={another:false})=>{
   const result=commitItemBatch(document,month,batch)
   if('error' in result)return result.error
@@ -73,7 +63,7 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
   setOpenGroups(open=>({...open,...Object.fromEntries(result.items.map(row=>[planGroupKey(row,grouping,savedLabels),true]))}))
   const impact=preview&&'impact' in preview&&(preview.impact.accounts.length||preview.impact.beforeBalancePence!==preview.impact.afterBalancePence)?preview.impact:null
   saved(`${result.items[0]?.name??'Item'} ${batch.editingId?'saved':'added'}`,impact)
-  // ⌘↵ "Add and start another" keeps the editor open for the next item.
+  // Adding another item keeps the editor open.
   if(!another)setEditor(false)
  }
  const removeItem=(item:BudgetItem,menu?:HTMLElement|null)=>{const next={...document,budget:updateBudgetAtMonth(document.budget,month,old=>old.filter(i=>i.id!==item.id))};setConfirm({title:`Remove ${item.name}?`,body:<ImpactPreview label="Before removing" scopeText={`Changes apply: ${editScopeLabel}.`} result={budgetImpact(document,next,month,[])} document={next}/>,confirmLabel:'Remove item',returnFocusTo:()=>menu?.isConnected?menu:window.document.querySelector<HTMLElement>('.budget-v3-table-wrap'),onConfirm:()=>setDocument(current=>({...current,budget:updateBudgetAtMonth(current.budget,month,old=>old.filter(i=>i.id!==item.id))}))})}
@@ -94,30 +84,29 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
   else if(!items.some(row=>row.id===planFocusItem.current)){searchRef.current?.focus({preventScroll:true});planFocusItem.current=null}
  })
  const showPlanFilters=items.length>=PLAN_FILTER_MIN_ITEMS||searchMode||ownerFilter!=='All'||categoryFilter!=='All'
- const destination=planDestination?{label:planDestinationLabel,onClear:onClearPlanDestination,onBack:onReturnToTransfers,backLabel:hasTransfersOrigin?'Back to Payday':'View Payday'}:undefined
- const renderToolbar=items.length||planDestination?({count,keys,expand}:{count:string;keys?:ReactNode;expand?:{anyOpen:boolean;toggle:()=>void}})=><PlanToolbar query={query} onQueryChange={updateSearch} onSearchStart={captureBrowseScroll} inputRef={searchRef} showFilters={showPlanFilters} owner={ownerFilter} onOwnerChange={setOwnerFilter} ownerOrder={ownerOrder} category={categoryFilter} onCategoryChange={setCategoryFilter} categories={document.budget.categories} grouping={searchMode?undefined:{value:grouping,onChange:chooseGrouping}} count={count} keys={keys} expand={expand} destination={destination} destinationRef={planDestinationHeading} compact={mobilePresentation} onAdd={mobilePresentation&&!scopedPlan?()=>start():undefined}/>:undefined
- const datesCount=(()=>{const n=matchingItems.filter(item=>item.bill).length;return `${n} ${n===1?'bill':'bills'}`})()
+ const destination=planDestination?{label:planDestinationLabel,onClear:onClearPlanDestination,onBack:onViewPayday,backLabel:'View Payday'}:undefined
+ const renderToolbar=items.length||planDestination?({count,expand}:{count:string;expand?:{anyOpen:boolean;toggle:()=>void}})=><PlanToolbar query={query} onQueryChange={updateSearch} onSearchStart={captureBrowseScroll} inputRef={searchRef} showFilters={showPlanFilters} owner={ownerFilter} onOwnerChange={setOwnerFilter} ownerOrder={ownerOrder} category={categoryFilter} onCategoryChange={setCategoryFilter} categories={document.budget.categories} grouping={searchMode?undefined:{value:grouping,onChange:chooseGrouping}} count={count} expand={expand} destination={destination} destinationRef={planDestinationHeading} compact={mobilePresentation} onAdd={mobilePresentation&&!scopedPlan?()=>start():undefined}/>:undefined
  const firstRun=!Object.keys(document.budget.snapshots).length&&document.budget.importedBaseline===undefined
  const clearAll=()=>{updateSearch('');setOwnerFilter('All');setCategoryFilter('All')}
- const firstRunEmpty=<div className="budget-first-run"><EmptyState heading="h2" title="Start your plan" action={<><button type="button" className="primary-button" onClick={()=>start()}>Add your first budget item</button>{!incomes.length&&<button type="button" className="secondary-button" onClick={openIncome}>Add income</button>}</>}>Add rent, bills, savings: anything you pay each month.{!incomes.length&&<> <span className="budget-first-run-income">No income yet, so there’s nothing to split.</span></>}</EmptyState></div>
+ const firstRunEmpty=<div className="budget-first-run"><EmptyState heading="h2" title="Start your plan" action={<><button type="button" className="primary-button" onClick={()=>start()}>Add your first budget item</button>{!incomes.length&&<button type="button" className="secondary-button" onClick={onEditIncome}>Add income</button>}</>}>Add rent, bills, savings: anything you pay each month.{!incomes.length&&<> <span className="budget-first-run-income">No income yet, so there’s nothing to split.</span></>}</EmptyState></div>
  const planEmpty=!items.length&&!planDestination&&firstRun?firstRunEmpty
   :!items.length&&!planDestination?<EmptyState title={resolved.sourceMonth||resolved.importedBaseline?`No items for ${monthLabel(month)} yet`:`No budget for ${monthLabel(month)} yet`} action={<button type="button" className="primary-button" onClick={()=>start()}>Add item</button>}>{resolved.sourceMonth||resolved.importedBaseline?'This budget has no items yet.':'There is no budget for this month yet.'} Add what you pay each month.</EmptyState>
   :!matchingItems.length?planDestination&&!destinationItems.length?<EmptyState title={`No items go to ${planDestinationLabel} for ${monthLabel(month)}`}/>
    :<EmptyState title={searchMode?`No items match “${query.trim()}”`:'No items match these filters'} action={<button type="button" className="secondary-button" onClick={clearAll}>Clear filters</button>}>{searchMode?'Within the current filters.':'Within this destination and the Owner and Category filters.'}</EmptyState>:null
  return <>
  <PageFrameRegions contentWidth="wide" summary={<div className="plan-summary" role="region" aria-label="Plan summary">
-  <PlanAnswer document={document} month={month} today={today} person={person} mobile={mobilePresentation} onItems={reviewPerson} onAdd={()=>start()} onFind={want=>onTryIt?.(want)}/>
-  <PlanIncome document={document} setDocument={setDocument} month={month} notify={text=>showToast(text)} open={incomeOpen} onOpenChange={setIncomeOpen}/>
+  <PlanAnswer document={document} month={month} today={today} person={person} mobile={mobilePresentation} onItems={reviewPerson} onAdd={()=>start()}/>
+  {mobilePresentation&&rest}
  </div>}>
  <section className="budget-v3-workspace" id="budget-plan-panel" aria-label="Budget planning">
  {planItemId&&!items.some(item=>item.id===planItemId)&&<p role="status">That budget item is no longer available for {monthLabel(month)}.</p>}
- {grouping==='dates'&&!searchMode&&items.length>0?<>{renderToolbar?.({count:datesCount})}<PlanDates document={document} month={month} items={matchingItems} labels={labels} today={today} onEdit={item=>start(item)}/></>:<PlanTable document={document} setDocument={setDocument} month={month} editScopeLabel={editScopeLabel} groups={planGroups} labels={labels} query={query} planDestination={planDestination} view="plan" mobilePresentation={mobilePresentation} scoped={scopedPlan} openGroups={openGroups} onOpenGroupsChange={setOpenGroups} groupsOpenByDefault={groupsOpenByDefault} grouping={grouping} renderToolbar={renderToolbar} planTotalPence={total} filterKey={`${ownerFilter}\u0000${categoryFilter}\u0000${grouping}`} editorOpen={editor} empty={planEmpty}
+ <PlanTable document={document} setDocument={setDocument} month={month} editScopeLabel={editScopeLabel} editScopeLead={editScopeLead} groups={planGroups} labels={labels} query={query} planDestination={planDestination} view="plan" mobilePresentation={mobilePresentation} scoped={scopedPlan} openGroups={openGroups} onOpenGroupsChange={setOpenGroups} groupsOpenByDefault={groupsOpenByDefault} grouping={grouping} renderToolbar={renderToolbar} planTotalPence={total} filterKey={`${ownerFilter}\u0000${categoryFilter}\u0000${grouping}`} editorOpen={editor} empty={planEmpty}
   onEdit={(item,amountPence)=>start(amountPence===undefined?item:{...item,entryAmountPence:amountPence,amountPence})} onRemove={removeItem} onDuplicate={duplicate} onQuickEditOpen={()=>{}} onAmountSaved={(name,impact)=>saved(`${name} saved`,impact)} focusFallback={()=>searchRef.current?.focus({preventScroll:true})}
-  people={people} itemPeople={itemPeople} onRenameCategory={id=>{const category=document.budget.categories.find(row=>row.id===id);if(category)setCategorySheet({category})}} onAddCategory={()=>setCategorySheet({})}/>}
- {toast}</section>
+  people={people} itemPeople={itemPeople} onRenameCategory={id=>{const category=document.budget.categories.find(row=>row.id===id);if(category)setCategorySheet({category})}} onAddCategory={()=>setCategorySheet({})}/>
+</section>
  </PageFrameRegions>
  {confirm&&<ConfirmDialog title={confirm.title} confirmLabel={confirm.confirmLabel} danger returnFocusTo={confirm.returnFocusTo} onCancel={()=>setConfirm(null)} onConfirm={()=>{confirm.onConfirm();setConfirm(null)}}>{confirm.body}</ConfirmDialog>}
- {categorySheet&&<CategorySheet document={document} setDocument={setDocument} category={categorySheet.category} notify={text=>showToast(text)} onClose={()=>setCategorySheet(null)}/>}
+ {categorySheet&&<CategorySheet document={document} setDocument={setDocument} category={categorySheet.category} notify={text=>notify(text)} onClose={()=>setCategorySheet(null)}/>}
  {editor&&<BudgetItemEditor key={editorSession} document={document} month={month} item={editingItem} template={editorTemplate} onDuplicate={editingItem&&(()=>duplicate(editingItem))} onSave={saveBatch} onClose={()=>setEditor(false)} onRemove={editingItem&&(()=>{const id=editingItem.id;setEditor(false);setDocument(current=>({...current,budget:updateBudgetAtMonth(current.budget,month,old=>old.filter(i=>i.id!==id))}))})}/>}
  </>
 }

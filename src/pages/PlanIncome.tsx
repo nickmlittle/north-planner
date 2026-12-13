@@ -89,7 +89,7 @@ function IncomeImpactLines({ document, month, sourceId, amountPence }: { documen
   const before = new Map(impact.before.perPerson.map(row => [row.person, row.spare]))
   const resplit = impact.joint.people.filter(row => row.afterPence !== row.beforePence)
   return <section className="plan-income-impact" aria-label="What this changes">
-    <p><span>{formatMonth(month).split(' ')[0]}</span> {fitText(householdSpare(impact.before))} → <strong className={impact.after.fits ? undefined : 'is-over'}>{fitText(householdSpare(impact.after))}</strong></p>
+    <p>From <span>{formatMonth(month).split(' ')[0]}</span> · {fitText(householdSpare(impact.before))} → <strong className={impact.after.fits ? undefined : 'is-over'}>{fitText(householdSpare(impact.after))}</strong></p>
     {impact.after.perPerson.length > 1 && <ul>{impact.after.perPerson.map(row => <li key={row.person}>
       <span>{name(row.person)}</span> {fitText(before.get(row.person) ?? 0)} → <strong className={row.spare < 0 ? 'is-over' : undefined}>{fitText(row.spare)}</strong>
     </li>)}</ul>}
@@ -151,7 +151,7 @@ function IncomeSheet({ document, setDocument, month, notify, onClose }: { docume
     <button type="button" className="secondary-button" onClick={() => setEditing(null)}>Cancel</button>
     <button type="submit" form={formId} className="primary-button">{source ? 'Save income' : 'Add income'}</button>
   </> : <button type="button" className="primary-button" onClick={onClose}>Done</button>
-  return <Sheet title={sheetTitle} className="plan-income-sheet" onClose={onClose} footer={footer}>
+  return <Sheet title={sheetTitle} className="plan-income-sheet" placement="panel" onClose={onClose} footer={footer}>
     {source ? <SourceForm key={source.id} document={document} source={source} month={month} formId={formId} accounts={landingAccounts(source.personId)} onSave={(amount, payday, landsIn) => saveSource(source.id, amount, payday, landsIn)}/>
       : editing === 'new' ? <AddSourceForm document={document} month={month} formId={formId} onSave={row => { setDocument(current => ({ ...current, budget: addIncomeSource(current.budget, month, row) })); setEditing(null); notify(`${row.name} added.`) }}/>
       : <div className="settings-income">

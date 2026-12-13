@@ -1,28 +1,17 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { isEntryField, keyboardUp, onTouchScreen } from './keyboard'
+import { useMobilePresentation } from './useMobilePresentation'
 import './Sheet.css'
 
 export type SheetSize = 'sm' | 'md' | 'lg' | 'xl'
+/** Where a sheet opens on desktop: a centred dialog, or the page's panel (PageFrame's workspace shape). */
+export type SheetPlacement = 'sheet' | 'panel'
+/** The workspace page's panel slot, which a `placement="panel"` sheet renders into. */
+export const PANEL_SLOT_ID = 'workspace-panel'
 
-// Sheets can stack (a confirm over an editor) and close together, so the page scroll lock is counted, and a sheet
-// that closes records where its focus goes for a sheet opened from inside it.
-let scrollLocks = 0, savedOverflow = ''
-const closedTargets = new WeakMap<Element, HTMLElement | null | undefined>()
-/** The first button that shows (Search hides its header and Close), else the dialog itself. */
-const firstStop = (dialog: HTMLElement) => [...dialog.querySelectorAll<HTMLButtonElement>('button')].find(button => button.checkVisibility?.() ?? true) ?? dialog
-
-/**
- * Every overlay: a centred dialog on desktop and tablet, a bottom sheet on phones.
- * It portals to #root, makes the rest of the page inert, locks the page scroll, traps Tab, closes on Escape
- * and restores focus. Focus starts on a `[data-autofocus]` control when there is one, else the first visible button
- * (else the sheet itself); on a touch screen a field never takes it, so the keyboard or picker stays down until the
- * field is tapped (audit 5, N1).
- * The body scrolls on its own; `footer` holds the actions (on phones: full width, primary last, nearest the thumb).
- * On phones the overlay follows the visual viewport, so with the keyboard up the sheet sits above it (audit 5, F2).
- */
-export function Sheet({ title, onClose, children, footer, size = 'md', returnFocusTo, className = '', description, dismissOnScrim = false }: {
+type SheetProps = {
   title: string
   onClose: () => void
   children: ReactNode
@@ -35,7 +24,108 @@ export function Sheet({ title, onClose, children, footer, size = 'md', returnFoc
   description?: ReactNode
   /** Close when the scrim is clicked. Off by default, so a half-filled form isn't lost to a stray tap. */
   dismissOnScrim?: boolean
-}) {
+  /**
+   * `panel`: on desktop it takes the place of the page panel's summary (`#workspace-panel`) until it closes; on a page
+   * with no panel it slides in at the right edge, at the panel's width. On phones it is a sheet either way.
+   */
+  placement?: SheetPlacement
+}
+
+// Sheets can stack (a confirm over an editor) and close together, so the page scroll lock is counted, and a sheet
+// that closes records where its focus goes for a sheet opened from inside it.
+let scrollLocks = 0, savedOverflow = ''
+const closedTargets = new WeakMap<Element, HTMLElement | null | undefined>()
+/** The first button that shows (a sheet may hide its header and Close), else the dialog itself. */
+const firstStop = (dialog: HTMLElement) => [...dialog.querySelectorAll<HTMLButtonElement>('button')].find(button => button.checkVisibility?.() ?? true) ?? dialog
+
+/**
+ * Every overlay: a centred dialog on desktop and tablet, a bottom sheet on phones. With `placement="panel"`, desktop opens
+ * it in the page's panel instead (PanelSheet), or at the right edge on a page without one.
+ * The modal sheet portals to #root, makes the rest of the page inert, locks the page scroll, traps Tab, closes on Escape
+ * and restores focus. Focus starts on a `[data-autofocus]` control when there is one, else the first visible button
+ * (else the sheet itself); on a touch screen a field never takes it, so the keyboard or picker stays down until the
+ * field is tapped (audit 5, N1).
+ * The body scrolls on its own; `footer` holds the actions (on phones: full width, primary last, nearest the thumb).
+ * On phones the overlay follows the visual viewport, so with the keyboard up the sheet sits above it (audit 5, F2).
+ */
+export function Sheet(props: SheetProps) {
+  const mobile = useMobilePresentation()
+  const slot = usePanelSlot(props.placement === 'panel' && !mobile)
+  // Not looked for yet: the page's panel can mount in the same commit as the sheet, so wait for the layout effect.
+  if (slot === undefined) return null
+  if (slot) return <PanelSheet {...props} slot={slot}/>
+  return <ModalSheet {...props} edge={props.placement === 'panel' && !mobile}/>
+}
+
+/** The page's panel slot while `wanted`: undefined until looked for, null when the page has none. */
+function usePanelSlot(wanted: boolean): HTMLElement | null | undefined {
+  const [slot, setSlot] = useState<HTMLElement | null | undefined>(() => wanted ? window.document.getElementById(PANEL_SLOT_ID) ?? undefined : null)
+  // Looked for after the commit that mounts the page, before paint: the one extra render never shows.
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (wanted && !slot?.isConnected) setSlot(window.document.getElementById(PANEL_SLOT_ID))
+  }, [wanted, slot])
+  return wanted ? slot : null
+}
+
+// Panel sheets can stack (a split opened from the sort sheet): Escape closes the newest.
+const openPanels: symbol[] = []
+
+/**
+ * A sheet in the page's panel (desktop). The page stays usable: nothing is inert, the page scroll isn't locked, and Tab
+ * isn't trapped. It takes focus when it opens and gives it back on close; × and Escape (from anywhere on the page, unless
+ * a modal is open) close it. Its body scrolls inside the panel.
+ */
+function PanelSheet({ slot, title, onClose, children, footer, size = 'md', returnFocusTo, className = '', description }: SheetProps & { slot: HTMLElement }) {
+  const ref = useRef<HTMLElement>(null)
+  const close = useRef(onClose)
+  useLayoutEffect(() => { close.current = onClose })
+  const titleId = useId(), descriptionId = useId()
+  useLayoutEffect(() => {
+    const panel = ref.current!
+    const opener = window.document.activeElement as HTMLElement | null
+    const id = Symbol('panel')
+    openPanels.push(id)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || openPanels.at(-1) !== id) return
+      if (event.target instanceof Element && event.target.closest('[aria-modal="true"]')) return
+      event.preventDefault()
+      close.current()
+    }
+    window.document.addEventListener('keydown', onKeyDown)
+    const preferred = panel.querySelector<HTMLElement>('[data-autofocus]')
+    ;(preferred && !(onTouchScreen() && isEntryField(preferred)) ? preferred : firstStop(panel)).focus({ preventScroll: true })
+    return () => {
+      window.document.removeEventListener('keydown', onKeyDown)
+      openPanels.splice(openPanels.indexOf(id), 1)
+      // Focus goes back only if it was in the panel (a click elsewhere on the page keeps its own focus).
+      const active = window.document.activeElement
+      if (active && active !== window.document.body && !panel.contains(active)) return
+      const target = opener?.isConnected && opener !== window.document.body && !panel.contains(opener) ? opener : returnFocusTo?.()
+      target?.focus({ preventScroll: true })
+    }
+    // Runs once per open; returnFocusTo is the one passed when the sheet opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return createPortal(<section ref={ref} className={`sheet sheet--panel ${className}`.trim()} data-size={size} tabIndex={-1} role="dialog" aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}>
+    <SheetContent titleId={titleId} descriptionId={descriptionId} title={title} description={description} onClose={onClose} footer={footer}>{children}</SheetContent>
+  </section>, slot)
+}
+
+function SheetContent({ titleId, descriptionId, title, description, onClose, footer, children }: { titleId: string; descriptionId: string; title: string; description?: ReactNode; onClose: () => void; footer?: ReactNode; children: ReactNode }) {
+  return <>
+    <span className="sheet-handle" aria-hidden="true"/>
+    <header className="sheet-header">
+      <div className="sheet-heading"><h2 id={titleId}>{title}</h2>{description && <p id={descriptionId} className="sheet-description">{description}</p>}</div>
+      <button type="button" className="sheet-close" aria-label="Close" onClick={onClose}><X aria-hidden="true"/></button>
+    </header>
+    <div className="sheet-body">{children}</div>
+    {footer && <div className="sheet-footer">{footer}</div>}
+  </>
+}
+
+/** The modal sheet: centred on desktop (or at the right edge, `edge`), a bottom sheet on phones. */
+function ModalSheet({ title, onClose, children, footer, size = 'md', returnFocusTo, className = '', description, dismissOnScrim = false, edge = false }: SheetProps & { edge?: boolean }) {
   const ref = useRef<HTMLElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLElement | null>(null)
@@ -121,7 +211,7 @@ export function Sheet({ title, onClose, children, footer, size = 'md', returnFoc
     if (fallback?.isConnected) fallback.focus({ preventScroll: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  return createPortal(<div ref={overlay} className="sheet-overlay" onMouseDown={dismissOnScrim ? event => { if (event.target === event.currentTarget) onClose() } : undefined}>
+  return createPortal(<div ref={overlay} className="sheet-overlay" data-placement={edge ? 'edge' : undefined} onMouseDown={dismissOnScrim ? event => { if (event.target === event.currentTarget) onClose() } : undefined}>
     <section ref={ref} className={`sheet ${className}`.trim()} data-size={size} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
       onKeyDown={event => {
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose() }
@@ -131,13 +221,7 @@ export function Sheet({ title, onClose, children, footer, size = 'md', returnFoc
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
       }}>
-      <span className="sheet-handle" aria-hidden="true"/>
-      <header className="sheet-header">
-        <div className="sheet-heading"><h2 id={titleId}>{title}</h2>{description && <p id={descriptionId} className="sheet-description">{description}</p>}</div>
-        <button type="button" className="sheet-close" aria-label="Close" onClick={onClose}><X aria-hidden="true"/></button>
-      </header>
-      <div className="sheet-body">{children}</div>
-      {footer && <div className="sheet-footer">{footer}</div>}
+      <SheetContent titleId={titleId} descriptionId={descriptionId} title={title} description={description} onClose={onClose} footer={footer}>{children}</SheetContent>
     </section>
   </div>, document.getElementById('root') ?? document.body)
 }

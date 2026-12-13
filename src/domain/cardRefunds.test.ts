@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardTransaction, type SplitLine } from './cardTracker'
-import { cancelOut, cancelsOut, findRefundMatch, pickRefundPurchase, matchRefundOnImport, refundCandidates, refundPurchase, payments, refundPlan, refundsOf, returnedInFull, sortRefund, spreadLines } from './cardRefunds'
+import { cancelOut, cancelsOut, findRefundMatch, pickRefundPurchase, refundChoices, matchRefundOnImport, refundCandidates, refundPurchase, payments, refundPlan, refundsOf, returnedInFull, sortRefund, spreadLines } from './cardRefunds'
 import { cardTracker, merchantOf } from './cardTracker'
 import { markWaiting } from './cardSorting'
 import { countedTotals, heldOut } from './expectingBack'
 import { recordMove, toMove } from './setAside'
+import { checkPotBalance, potBalance } from './potBalances'
+import { monthSpending } from './cardSpending'
 
 const pot = (potId: string) => ({ kind: 'pot' as const, potId })
 const now = new Date('2026-11-10T09:00:00Z')
@@ -41,6 +43,18 @@ describe('finding the purchase', () => {
     expect(findRefundMatch({ transactions: [tx('past-edge', '2026-05-09', 'SHOP', 1499), refund] }, refund)).toBeUndefined()
     expect(findRefundMatch({ transactions: rows }, tx('p', '2026-11-06', 'SHOP', 1499))).toBeUndefined()
   })
+})
+
+it('refundChoices offers at most three same-shop purchases, closest amount first', () => {
+  const refund = tx('r', '2026-11-06', 'SHOP', -2000)
+  const rows = [
+    tx('far', '2026-11-01', 'SHOP', 9000), tx('near', '2026-10-01', 'SHOP', 2100), tx('exact', '2026-09-01', 'SHOP', 2000),
+    tx('mid', '2026-11-02', 'SHOP', 4000), tx('cafe', '2026-11-03', 'CAFE', 2000), tx('small', '2026-11-04', 'SHOP', 1000), refund,
+  ]
+  const { closest, rest } = refundChoices({ transactions: rows }, refund)
+  expect(closest.map(row => row.id)).toEqual(['exact', 'near', 'mid'])
+  // Everything else it could be, any shop on the card, sits behind See everything.
+  expect(rest.map(row => row.id).sort()).toEqual(['cafe', 'far'])
 })
 
 describe('where it goes back', () => {
@@ -199,5 +213,23 @@ describe('returned in full (audit 7, R-a)', () => {
     const matched = matchRefundOnImport({ transactions: [purchase] }, tx('r', '2026-11-20', 'HUDSON', -5625), 'now')
     expect(matched.refundOf).toEqual({ transactionId: 'p' })
     expect(matched.sort).toBeUndefined()
+  })
+})
+
+describe('a late refund', () => {
+  it('a late refund for a purchase on a paid bill restores its pot without restating that month’s spending', () => {
+    const purchase = tx('shop', '2026-10-10', 'SHOP', 5000, { statementKey: 'amex:2026-10-24', sort: sorted([{ amountPence: 5000, destination: pot('groceries') }]) })
+    const refund = tx('shop-back', '2026-11-05', 'SHOP', -2000)
+    const paid = (document: BudgetDocument): BudgetDocument => ({ ...document, card: { ...cardTracker(document), statements: { 'amex:2026-10-24': { cardId: 'amex', closeDate: '2026-10-24', ticks: { 'settle:pay': { amountPence: 5000, at: '2026-11-02T09:00:00Z' }, 'settle:out:groceries': { amountPence: 5000, at: '2026-11-02T09:00:00Z' } } } } } })
+    const before = checkPotBalance(paid(household([purchase])), 'groceries', 20000, new Date('2026-11-03T09:00:00Z'))
+    const after = pickRefundPurchase(paid(household([purchase, { ...refund, statementKey: 'amex:2026-11-24' }])), 'shop-back', 'shop', new Date('2026-11-06T09:00:00Z'))!.document
+    const checked = checkPotBalance(after, 'groceries', 20000, new Date('2026-11-03T09:00:00Z'))
+    expect(potBalance(checked, 'groceries', '2026-11-10').waitingPence).toBe(-2000)
+    expect(potBalance(checked, 'groceries', '2026-11-10').freePence).toBe(potBalance(before, 'groceries', '2026-11-10').freePence! + 2000)
+    // The refund lands in the month it arrived, not the purchase's: November carries the -£20, and it stays on November's bill.
+    expect(after.card!.transactions.find(row => row.id === 'shop-back')!.statementKey).toBe('amex:2026-11-24')
+    expect(monthSpending(after, '2026-11', '2026-11-10').spentPence).toBe(monthSpending(before, '2026-11', '2026-11-10').spentPence - 2000)
+    const october = (document: BudgetDocument) => ({ ...monthSpending(document, '2026-10', '2026-11-10'), sortedTo: undefined })
+    expect(october(after)).toEqual(october(before))
   })
 })

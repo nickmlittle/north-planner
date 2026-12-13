@@ -7,7 +7,7 @@ import { emptyCardTracker } from '../domain/cardTracker'
 import type { SettingsSection } from '../state/navigation'
 import { SettingsPage } from './SettingsPage'
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear() })
 
 /** Desktop: jsdom has no matchMedia, so stub one that says "not a phone". */
 const desktop = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }))
@@ -42,7 +42,7 @@ it('shows a section nav with counts on desktop, one section at a time, Household
   const onSelect = vi.fn()
   render(<SettingsPage document={household()} setDocument={() => {}} section={null} onSelectSection={onSelect} setupComplete status="Saved" warning=""/>)
   const nav = screen.getByRole('navigation', { name: 'Settings sections' })
-  expect(within(nav).getAllByRole('link').map(link => link.textContent)).toEqual(['Household', 'Accounts & pots1 · 2', 'Cards1', 'Sorting rules2', 'Account & sync'])
+  expect(within(nav).getAllByRole('link').map(link => link.textContent)).toEqual(['Household', 'Accounts & pots1 · 2', 'Cards1', 'Sorting rules2', 'Sign-in and this device'])
   expect(within(nav).getByRole('link', { name: 'Household' })).toHaveAttribute('aria-current', 'page')
   expect(screen.getByRole('heading', { level: 2, name: 'Household' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { level: 2, name: 'Cards' })).not.toBeInTheDocument()
@@ -55,7 +55,7 @@ it('lists the sections on phones; a section has a breadcrumb back to the list', 
   render(<Harness initial={household()}/>)
   const list = screen.getByRole('list', { name: 'Settings sections' })
   expect(within(list).getAllByRole('button').map(row => row.textContent)).toEqual([
-    'HouseholdAda, Ben', 'Accounts & pots1 account · 2 pots', 'Cards1 card', 'Sorting rules2 rules', 'Account & syncSaved on this device',
+    'HouseholdHome · Ada, Ben', 'Accounts & pots1 account · 2 pots', 'CardsAmex · closes on the 24th · Ada ··41001, Ben ··41009', 'Sorting rules2 rules', 'Sign-in and this deviceThis phone is Both of us',
   ])
   fireEvent.click(within(list).getByRole('button', { name: /^Cards/ }))
   expect(screen.getByRole('heading', { level: 2, name: 'Cards' })).toBeInTheDocument()
@@ -90,7 +90,7 @@ it('saves the household name on blur and Enter, with a Saved toast, and confirms
   expect(saved!.household.adults.map(person => person.name)).toEqual(['Ada', 'Ben'])
 })
 
-it('edits, reorders (from the menu and with ⌥↑) and deletes rules', () => {
+it('edits, reorders from the menu and deletes rules', () => {
   let saved: BudgetDocument | undefined
   render(<Harness initial={household()} start="rules" onChange={next => { saved = next }}/>)
   expect(screen.getByRole('heading', { name: 'Sorting rules' })).toBeInTheDocument()
@@ -105,7 +105,8 @@ it('edits, reorders (from the menu and with ⌥↑) and deletes rules', () => {
   expect(screen.getByRole('status')).toHaveTextContent('Moved “CORNER CAFE” up.')
 
   const cafeMenu = screen.getByRole('button', { name: 'More actions for the rule for CORNER CAFE' })
-  fireEvent.keyDown(cafeMenu, { key: 'ArrowDown', altKey: true })
+  fireEvent.click(cafeMenu)
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }))
   expect(saved!.card!.rules.map(rule => rule.id)).toEqual(['r-grocer', 'r-cafe'])
   expect(screen.getByRole('button', { name: 'More actions for the rule for CORNER CAFE' })).toHaveFocus()
 
@@ -136,11 +137,22 @@ it('shows empty states for no rules and no cards', () => {
 })
 
 it('shows the save status: Saved on this device, or the account with Sign out', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  render(<Harness initial={household()}/>)
+  expect(within(screen.getByRole('list', { name: 'Settings sections' })).getByRole('button', { name: /^Sign-in and this device/ })).toHaveTextContent("This phone is Ada's")
+  expect(within(screen.getByRole('list', { name: 'Settings sections' })).getByRole('button', { name: /^Sign-in and this device/ })).not.toHaveTextContent('Sign out')
+  cleanup()
+  window.localStorage.setItem('north.transferPerson', 'ada')
   render(<Harness initial={household()} start="account"/>)
   expect(screen.getByText('Saved on this device')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
   cleanup()
   const onSignOut = vi.fn()
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  render(<Harness initial={household()} onSignOut={onSignOut}/>)
+  expect(within(screen.getByRole('list', { name: 'Settings sections' })).getByRole('button', { name: /^Sign-in and this device/ })).toHaveTextContent("This phone is Ada's · Sign out")
+  cleanup()
+  window.localStorage.setItem('north.transferPerson', 'ada')
   render(<Harness initial={household()} start="account" onSignOut={onSignOut}/>)
   expect(screen.getByText('ada@example.com')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
@@ -154,11 +166,58 @@ it('has no Pay & income or Categories section: they live on Plan (D9)', () => {
   expect(within(nav).queryByRole('link', { name: /Pay & income|Categories/ })).not.toBeInTheDocument()
 })
 
-it('says whose this device is under Account & sync, Both of us until chosen (audit 9, D3)', () => {
+it('says whose this device is under Sign-in and this device, Both of us until chosen (audit 9, D3)', () => {
   render(<Harness initial={household()} start="account"/>)
   const device = screen.getByRole('group', { name: 'On this device' })
   expect(within(device).getAllByRole('button').map(button => [button.textContent, button.getAttribute('aria-pressed')])).toEqual([['Ada', 'false'], ['Ben', 'false'], ['Both of us', 'true']])
   fireEvent.click(within(device).getByRole('button', { name: 'Ben' }))
   expect(window.localStorage.getItem('north.transferPerson')).toBe('ben')
   expect(within(device).getByRole('button', { name: 'Ben' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+it('leads with who is signed in', () => {
+  render(<Harness initial={household()} onSignOut={() => {}}/>)
+  const lead = screen.getByText('Ada · ada@example.com · Saved')
+  const sections = screen.getByRole('list', { name: 'Settings sections' })
+  expect(lead.compareDocumentPosition(sections) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  cleanup()
+  // Whose this device is names the person; without an account it's saved here.
+  window.localStorage.setItem('north.transferPerson', 'ben')
+  render(<Harness initial={household()}/>)
+  expect(screen.getByText('Ben · Saved on this device')).toBeInTheDocument()
+  cleanup()
+  desktop()
+  render(<Harness initial={household()} onSignOut={() => {}}/>)
+  expect(screen.getByText('Ben · ada@example.com · Saved')).toBeInTheDocument()
+})
+
+it('names the section Sign-in and this device', () => {
+  const onSignOut = vi.fn()
+  render(<Harness initial={household()} start="account" onSignOut={onSignOut}/>)
+  expect(screen.getByRole('heading', { level: 2, name: 'Sign-in and this device' })).toBeInTheDocument()
+  expect(screen.queryByText(/Account (&|and) sync/i)).not.toBeInTheDocument()
+  expect(screen.getByText('Saved')).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'On this device' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+  expect(onSignOut).toHaveBeenCalled()
+})
+
+it('each row is its own edit button', () => {
+  render(<Harness initial={household()}/>)
+  expect(within(screen.getByRole('list', { name: 'Settings sections' })).getByRole('button', { name: /^Household/ })).toBeInTheDocument()
+  cleanup()
+
+  render(<Harness initial={household()} start="accounts"/>)
+  const accounts = screen.getByRole('list', { name: 'Accounts and pots' })
+  expect(within(accounts).queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument()
+  for (const name of [/^Joint/, /^Eating out/, /^Groceries/]) expect(within(accounts).getByRole('button', { name })).toBeInTheDocument()
+  fireEvent.click(within(accounts).getByRole('button', { name: /^Joint/ }))
+  expect(screen.getByRole('form', { name: 'Edit account' })).toBeInTheDocument()
+  cleanup()
+
+  render(<Harness initial={household()} start="cards"/>)
+  const cards = screen.getByRole('list', { name: 'Cards' })
+  expect(within(cards).queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument()
+  fireEvent.click(within(cards).getByRole('button', { name: /^Amex/ }))
+  expect(screen.getByRole('form', { name: 'Edit Amex' })).toBeInTheDocument()
 })

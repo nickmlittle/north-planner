@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { billDraft, commitItemBatch, itemDraft, newBillDraft, newItemDraft, readBillDraft, readItemDraft, type BillDraft } from './budgetItemDrafts'
 import { resolveBudget, validMonthlyBudget, validRecurringBill, type BudgetItem, type RecurringBill } from './monthlyBudget'
-import { answerRenewal, billDate, billTracked, billsAhead, billsOnCard, monthBills, renewalAfter, renewalAnswered, renewalInView, renewalPriceEditable, renewalsInView, undoRenewalAnswer, validBillsState } from './recurringBills'
+import { answerRenewal, billDate, billTracked, billsOnCard, monthBills, renewalAfter, renewalAnswered, renewalInView, renewalPriceEditable, renewalsInView, undoRenewalAnswer, validBillsState } from './recurringBills'
 import { monthSpending } from './cardSpending'
 import { potBalance, potFlows } from './potBalances'
 
@@ -374,10 +374,30 @@ describe('renewals', () => {
   })
 })
 
-describe('billsAhead', () => {
-  it('lists the next 7 days of bills across a month end', () => {
-    expect(billsAhead(seed(), '2026-11-11').map(bill => [bill.name, bill.date])).toEqual([['Electricity', '2026-11-18']])
-    expect(billsAhead(seed(), '2026-11-28').map(bill => [bill.name, bill.date])).toEqual([['Council tax', '2026-12-01'], ['Streamflix', '2026-12-02'], ['Water', '2026-12-05']])
-    expect(billsAhead(seed(), '2026-11-30').map(bill => bill.name)).toContain('Breakdown cover')
+describe('renewal asking windows', () => {
+  const bill = { day: 6, month: 12, remindWeeks: 4 } as const
+  const addDay = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
+
+  it('a renewal is never asked about twice', () => {
+    const document = seed()
+    const id = named(document, 'Breakdown cover').id
+    const answered = answerRenewal(document, id, '2026-12-06', { entryAmountPence: named(document, 'Breakdown cover').entryAmountPence, day: 20, month: 12 }, new Date('2026-11-14T10:00:00Z'))
+    // Answered, it is still in view but flagged, and never unanswered, up to the next renewal (20 Dec 2027).
+    let flagged = 0
+    for (let today = '2026-11-14'; today <= '2027-12-20'; today = addDay(today, 1)) {
+      const rows = renewalsInView(answered, today).filter(row => row.item.id === id)
+      for (const row of rows) { expect(row.answered, `${today} ${row.date}`).toBe(row.date <= '2027-06-06'); flagged += row.answered ? 1 : 0 }
+    }
+    expect(flagged).toBeGreaterThan(0)
+  })
+
+  it('an unanswered renewal stops asking 4 weeks after its date', () => {
+    expect(renewalInView(bill, addDay('2026-12-06', 28))).toEqual({ date: '2026-12-06', late: true })
+    expect(renewalInView(bill, addDay('2026-12-06', 29))).toBeUndefined()
+  })
+
+  it('one answer covers renewals within 6 months', () => {
+    expect(renewalAnswered('2026-12-06', '2027-05-06')).toBe(true)
+    expect(renewalAnswered('2026-12-06', '2027-07-06')).toBe(false)
   })
 })

@@ -44,7 +44,7 @@ export type MonthBill = {
   amountPence: number
   paidBy: BillPaidBy
   cardId?: string
-  /** On a card North tracks: its charge comes in through Bring in and Sort, so it's never assumed. */
+  /** On a card North tracks: its charge comes through Upload and Sort, so it's never assumed. */
   tracked: boolean
   state: BillState
 }
@@ -134,69 +134,17 @@ export function nextRenewal(bill: Pick<RecurringBill, 'day' | 'month'>, today: s
   return thisYear >= today ? thisYear : billDate(`${Number(today.slice(0, 4)) + 1}-${month}`, bill.day)
 }
 
-export type YearlyBill = {
-  itemId: string
-  name: string
-  /** The next renewal (YYYY-MM-DD); absent when the item has no date. */
-  renews?: string
-  paidBy?: BillPaidBy
-  cardId?: string
-  tracked: boolean
-  monthlyPence: number
-  yearlyPence: number
-}
-
-/**
- * The yearly items a pot sets money aside for, in a month's plan: each one's next renewal, the monthly set-aside and
- * the yearly price. Soonest renewal first, then the ones with no date, by name.
- */
-export function yearlyBillsFor(document: Pick<BudgetDocument, 'budget' | 'card'>, potId: string, month: string, today: string): YearlyBill[] {
-  return resolveBudget(document.budget, month).items
-    .filter(item => item.frequency === 'annually' && item.destination.kind === 'pot' && item.destination.potId === potId)
-    .map(item => ({
-      itemId: item.id, name: item.name, monthlyPence: item.amountPence, yearlyPence: item.entryAmountPence, tracked: !!item.bill && billTracked(item.bill, document),
-      ...item.bill ? { renews: nextRenewal(item.bill, today), paidBy: item.bill.paidBy, ...item.bill.cardId ? { cardId: item.bill.cardId } : {} } : {},
-    }))
-    .sort((a, b) => (a.renews ?? '9999').localeCompare(b.renews ?? '9999') || a.name.localeCompare(b.name, 'en-GB'))
-}
-
 /** When Home starts reminding about a renewal (YYYY-MM-DD), or undefined when the reminder is off. */
 export function reminderFrom(renews: string, bill: Pick<RecurringBill, 'remindWeeks'>): string | undefined {
   const weeks = bill.remindWeeks ?? DEFAULT_REMIND_WEEKS
   return weeks ? addDays(renews, -weeks * 7) : undefined
 }
 
-export type DatedItem = { item: BudgetItem; bill: RecurringBill; tracked: boolean }
-/**
- * A yearly bill's next renewal on Plan › Dates. `answer`: the renewal has been answered (sections plan §2.7, rule 8), with
- * when and whether the price stayed the same, if North knows.
- */
-export type RenewingItem = DatedItem & { renews: string; remindFrom?: string; answered?: boolean; answer?: RenewalAnswer }
-
-/**
- * Plan › Dates (board 5): the month's recurring bills by day, the yearly ones by their next renewal, and the yearly
- * items with no date (nearly every yearly item is a renewal).
- */
-export function planDates(document: Pick<BudgetDocument, 'card' | 'bills'>, items: readonly BudgetItem[], today: string): { monthly: DatedItem[]; yearly: RenewingItem[]; undated: BudgetItem[] } {
-  const dayOrder = (day: BillDay) => day === 'last' ? 29 : day
-  const monthly = items.filter(item => item.bill && item.frequency === 'monthly').map(item => ({ item, bill: item.bill!, tracked: billTracked(item.bill!, document) }))
-    .sort((a, b) => dayOrder(a.bill.day) - dayOrder(b.bill.day) || a.item.name.localeCompare(b.item.name, 'en-GB'))
-  const yearly = items.filter(item => item.bill && item.frequency === 'annually').map(item => {
-    const renews = nextRenewal(item.bill!, today)
-    const remindFrom = reminderFrom(renews, item.bill!)
-    const answered = renewalAnswered(document.bills?.renewals[item.id], renews)
-    const answer = answered ? document.bills?.answers?.[item.id] : undefined
-    return { item, bill: item.bill!, tracked: billTracked(item.bill!, document), renews, ...remindFrom ? { remindFrom } : {}, ...answered ? { answered } : {}, ...answer ? { answer } : {} }
-  }).sort((a, b) => a.renews.localeCompare(b.renews) || a.item.name.localeCompare(b.item.name, 'en-GB'))
-  const undated = items.filter(item => !item.bill && item.frequency === 'annually').sort((a, b) => a.name.localeCompare(b.name, 'en-GB'))
-  return { monthly, yearly, undated }
-}
-
 // ——— Renewals (recurring-bills-rules › Renewals) ———
 
 /** Who's answered which renewal: item id → the renewal date (YYYY-MM-DD) answered with Same price or Save new price. */
 export type BillRenewals = Record<string, string>
-/** When a renewal was answered, and whether the price stayed the same: Plan › Dates says "Checked Wed 2 Dec · same price". */
+/** When a renewal was answered, and whether the price stayed the same. */
 export type RenewalAnswer = { at: string; same: boolean }
 /** `answers` is optional and additive: older documents (and answers given before it) simply don't have it. */
 export type BillsState = { renewals: BillRenewals; answers?: Record<string, RenewalAnswer> }
@@ -246,16 +194,6 @@ export function renewalsInView(document: Pick<BudgetDocument, 'budget' | 'card' 
     rows.push({ item, bill: item.bill, ...view, tracked: billTracked(item.bill, document), answered: renewalAnswered(document.bills?.renewals[item.id], view.date) })
   }
   return rows.sort((a, b) => a.date.localeCompare(b.date) || a.item.name.localeCompare(b.item.name, 'en-GB'))
-}
-
-/** How far ahead Home's Coming up lists bills. */
-const BILLS_AHEAD_DAYS = 7
-
-/** The bills that come out from today to `days` days ahead, across a month end, by date then name. */
-export function billsAhead(document: Pick<BudgetDocument, 'budget' | 'card'>, today: string, days = BILLS_AHEAD_DAYS): MonthBill[] {
-  const until = addDays(today, days)
-  const months = [...new Set([today.slice(0, 7), until.slice(0, 7)])]
-  return months.flatMap(month => monthBills(document, month, today)).filter(bill => bill.date >= today && bill.date <= until)
 }
 
 /** A new yearly price, and optionally a new renewal day and month, from the renewal's month. */

@@ -99,9 +99,8 @@ it('opens desktop groups by default with each share of the plan, collapses and r
   render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   const card = screen.getByRole('region', { name: 'Budget items' })
   expect(document.querySelector('.plan-toolbar-count')).toHaveTextContent('5 items')
-  expect(within(card).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Item', 'Share of plan', 'Monthly', 'Actions'])
+  expect(within(card).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Item', 'Monthly', 'Actions'])
   const bills = document.querySelector('tr[data-budget-group="category"]')!
-  expect(bills.querySelector('.plan-share')).toHaveTextContent('60.0%')
   expect(bills.querySelector('.plan-group-total')).toHaveTextContent('£3.00')
   // No Total row (§1.6): the answer says it.
   expect(card.querySelector('tfoot')).toBeNull()
@@ -111,7 +110,7 @@ it('opens desktop groups by default with each share of the plan, collapses and r
   fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
   expect(itemNames()).toEqual([])
   expect(screen.getByRole('button', { name: 'Expand all' })).toBeInTheDocument()
-  fireEvent.click(bills.querySelector('.plan-share-cell')!)
+  fireEvent.click(bills.querySelector('.plan-amount-cell')!)
   expect(itemNames()).toEqual(['Rent', 'Gas', 'Phone'])
 })
 
@@ -179,6 +178,15 @@ it('puts phone filters in a sheet behind one Filter button that counts what is a
   expect(screen.getByRole('form', { name: 'Add item' })).toBeInTheDocument()
 })
 
+it('falls back to Category when this device previously saved Dates', () => {
+  desktop()
+  localStorage.setItem('north.plan.grouping', 'dates')
+  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
+  const views = within(screen.getByRole('group', { name: 'Group items by' }))
+  expect(views.getByRole('button', { name: 'Category' })).toHaveAttribute('aria-pressed', 'true')
+  expect(views.queryByRole('button', { name: 'Dates' })).not.toBeInTheDocument()
+})
+
 it('switches between Category and Destination bands, remembers the choice, and keeps each grouping’s open groups', () => {
   desktop()
   const { unmount } = render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
@@ -216,12 +224,12 @@ it('hides the grouping switch while searching', () => {
   expect(screen.queryByRole('button', { name: 'Expand all' })).not.toBeInTheDocument()
 })
 
-it('splits an open category by whose account each item goes to, with subtotals and shares', () => {
+it('splits an open category by whose account each item goes to, with subtotals', () => {
   desktop()
   render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   fireEvent.click(screen.getByRole('button', { name: /^Fun,/ }))
   const rows = [...document.querySelectorAll('.plan-card tbody tr')].map(row => row.classList.contains('plan-subgroup') ? `# ${row.textContent}` : row.classList.contains('budget-v3-item') ? `${row.querySelector('.budget-v3-item-name')!.textContent}${row.classList.contains('is-nested') ? ' (nested)' : ''}` : null).filter(Boolean)
-  expect(rows).toEqual(['# Joint accounts40.0%£2.00', 'Rent (nested)', 'Gas (nested)', '# Ada’s accounts20.0%£1.00', 'Phone (nested)'])
+  expect(rows).toEqual(['# Joint accounts£2.00', 'Rent (nested)', 'Gas (nested)', '# Ada’s accounts£1.00', 'Phone (nested)'])
   // Searching lists matches directly, without the second level.
   fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Rent' } })
   expect(document.querySelector('.plan-subgroup')).toBeNull()

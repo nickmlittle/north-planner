@@ -1,86 +1,84 @@
-import type { ReactNode } from 'react'
-import { ChevronRight } from 'lucide-react'
-import { ListRow, Section } from '../components/ui'
+import { ListRow } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { monthSpending } from '../domain/cardSpending'
-import { cardTracker, monthOf } from '../domain/cardTracker'
-import type { HouseholdState } from '../domain/householdState'
-import { potLines, sectionTarget, type PotLine } from '../domain/sectionsModel'
-import { formatMonth } from '../formatting/month'
+import { cardTracker } from '../domain/cardTracker'
+import type { HouseholdState, SpendingPot } from '../domain/householdState'
+import { formatGBP } from '../formatting/money'
+import { potLines } from '../domain/sectionsModel'
 import type { AppTarget } from '../state/targets'
-import { AmexLead } from './AmexLead'
-import { destinationNamer } from './cardLabels'
-import { HomeSpending } from './HomeSpending'
-import { endedLineText, exceptionTask, potGroups, potLineText } from './spendingPageRows'
-import { TransactionsTable } from './TransactionsTable'
 import { ledgerMovedOf } from './transactionFilters'
+import { TransactionsTable } from './TransactionsTable'
+import { destinationNamer } from './cardLabels'
+import { endedLineText, figureText } from './spendingPageRows'
 import './SpendingPage.css'
 
 type Props = {
   document: BudgetDocument
   month: string
   today: string
-  /** Home's answer, for the now month (K1). Another month reads its own pot lines. */
   state: HouseholdState
-  /** The device's person (`north.transferPerson`), or `both`. */
   person: string
-  onOpenPot: (potId: string, month?: string) => void
-  /** "How November went ›". */
-  onOpenWent: (month: string) => void
-  /** The exception line: lands where Home's task does (§2.6). */
   onOpenTarget?: (target: AppTarget) => void
-  /** The Amex: a bill's page, Paid bills, and a ledger row on Spending › Amex. */
-  onOpenBill?: (key: string) => void
-  onOpenPaidBills?: () => void
+  selectedPot: string | null
+  onOpenPot: (potId: string, month?: string) => void
   onOpenTransaction?: (transactionId: string) => void
-  onBringIn: () => void
-  /** An earlier month's What happened, between its pots and its ledger. */
-  children?: ReactNode
+  onAddTransaction: () => void
+  onUpload: () => void
+  onClearPot: () => void
+  onSort: () => void
+  hasCard: boolean
+  onOpenCardSettings?: () => void
 }
 
-/**
- * Spending's page (sections plan §1.4): Home's Spending section word for word, at most one exception line, Bills and
- * savings, your pots then the other person's, then the Amex and its ledger. Every pot shows, a quiet one as a short row.
- * An earlier month (Spending › <Month>) shows how each pot ended, from that month's figures, then What happened
- * (`children`) and the month's ledger, with no exception line and no live Amex figures.
- */
-export function SpendingBody({ document, month, today, state, person, onOpenPot, onOpenWent, onOpenTarget, onOpenBill, onOpenPaidBills, onOpenTransaction, onBringIn, children }: Props) {
-  const now = month === state.month
-  const ended = month < monthOf(today)
-  const lines = now ? state.pots : potLines(document, month, today)
-  const figures = ended ? monthSpending(document, month, today) : undefined
-  const name = destinationNamer(document)
-  const potName = (line: PotLine) => line.owner === 'joint' ? document.budget.pots.find(pot => pot.id === line.potId)?.name ?? 'Pot' : name({ kind: 'pot', potId: line.potId })
-  const text = (line: PotLine) => figures ? endedLineText(line, figures.rows.find(item => item.key === `pot:${line.potId}`), month) : potLineText(line, month, ended)
-  const row = (line: PotLine, title = potName(line)) => <li key={line.potId}>
-    <ListRow title={title} meta={text(line)} tone={line.kind === 'tracked' && (line.answer.left ?? 0) < 0 ? 'critical' : 'neutral'} onOpen={() => onOpenPot(line.potId, month)} label={`${title}: ${text(line)}`}/>
-  </li>
-  const spending = now && state.spending?.month === month ? state.spending : undefined
-  const shown = new Set(spending?.pots.map(pot => pot.potId))
-  const quiet = lines.filter(line => line.kind === 'tracked' && !shown.has(line.potId))
-  const quietList = quiet.length > 0 && <ul className="spending-page-rows" aria-label={spending ? 'Other Tracked pots' : 'Tracked pots'}>{quiet.map(line => row(line))}</ul>
-  const bills = lines.filter(line => line.kind === 'carry' || line.kind === 'saveup')
-  const adults = document.household.adults
-  const groups = potGroups(lines.filter(line => line.kind === 'funded'), person, adults)
-  const exception = now ? exceptionTask(state) : undefined
-  const card = cardTracker(document).cards[0]
-  return <div className="spending-page-body">
-    {spending ? <HomeSpending spending={spending} title="Tracked pots" onOpenPot={potId => onOpenPot(potId, month)} onOpenWent={onOpenWent}>{quietList}</HomeSpending>
-      : quiet.length > 0 && <Section title="Tracked pots">{quietList}</Section>}
-    {exception && <p className="spending-page-exception">
-      <button type="button" className="text-button" onClick={() => onOpenTarget?.(sectionTarget(exception, state.month) as AppTarget)}>{exception.title}{exception.meta && ` · ${exception.meta}`}<ChevronRight aria-hidden="true"/></button>
-    </p>}
-    {bills.length > 0 && <Section title="Bills and savings"><ul className="spending-page-rows" aria-label="Bills and savings">{bills.map(line => row(line))}</ul></Section>}
-    {groups.map(group => <Section key={group.key} title={group.title}>
-      <ul className="spending-page-rows" aria-label={group.title}>{group.lines.map(line => row(line, document.budget.pots.find(pot => pot.id === line.potId)?.name ?? 'Pot'))}</ul>
-    </Section>)}
-    {children}
-    {ended && card && <Section title={`${formatMonth(month).split(' ')[0]}’s transactions`}>
-      <TransactionsTable document={document} month={month} onOpen={id => onOpenTransaction?.(id)} onBringIn={onBringIn} movedOf={ledgerMovedOf(document, today)} onOpenMonth={onOpenPot} today={today}/>
-    </Section>}
-    {now && card && <Section title={card.name}>
-      <AmexLead document={document} today={today} onOpenBill={key => onOpenBill?.(key)} onOpenPaidBills={() => onOpenPaidBills?.()} onOpenPot={onOpenPot}/>
-      <TransactionsTable document={document} onOpen={id => onOpenTransaction?.(id)} onBringIn={onBringIn} movedOf={ledgerMovedOf(document, today)} onOpenMonth={onOpenPot} today={today}/>
-    </Section>}
+/** The card's shared work, tracked pots, and day-grouped ledger. */
+export function SpendingBody({ document, month, today, state, selectedPot, onOpenPot, onOpenTransaction, onAddTransaction, onUpload, onClearPot, onSort, hasCard, onOpenCardSettings }: Props) {
+  const loop = hasCard ? state.spending?.loop : undefined
+  const loopLines = loop && (loop.toSort > 0 || loop.toMovePence > 0) && <div className="spending-loop" aria-label="Card loop">
+    {!!loop.toSort && <button type="button" onClick={onSort}><span className="spending-loop-label">{loop.toSort} to sort</span><span>Sort ›</span></button>}
+    {!!loop.toMovePence && <button type="button" onClick={onSort}><span className="spending-loop-label">{formatGBP(loop.toMovePence / 100)} to move into the {cardTracker(document).cards.find(card => card.setAside)?.name ?? 'Amex'} pot</span><span>Move ›</span></button>}
   </div>
+  const transactions = hasCard && <TransactionsTable document={document} onOpen={id => onOpenTransaction?.(id)} onBringIn={onUpload} movedOf={ledgerMovedOf(document, today)} onOpenMonth={onOpenPot} today={today} month={month} quickFilters initialPotId={selectedPot} onClearPot={onClearPot}/>
+  const body = <div className="spending-page-body spending-v3-body">
+    {!hasCard && <p className="spending-no-card">Add your card first · <button type="button" className="text-button" onClick={onOpenCardSettings}>Set up a card</button></p>}
+    {loopLines}
+    {transactions}
+    {hasCard && <p className="spending-add-transaction"><button type="button" className="text-button" onClick={onAddTransaction}>Missing one? Add a transaction</button></p>}
+  </div>
+  return body
+}
+
+/** What a pot row needs: the now month's pots carry a figure; an earlier month's are guidance only. */
+type PotRow = Pick<SpendingPot, 'potId' | 'name' | 'guidance'> & Partial<Pick<SpendingPot, 'figure' | 'outsidePence'>>
+type PotRowGroup = { key: string; label: string; pots: PotRow[] }
+
+export function SpendingPots({ document, month, today, state, person, onOpenTarget, selectedPot, onSelectPot }: Pick<Props, 'document' | 'month' | 'today' | 'state' | 'person' | 'onOpenTarget' | 'selectedPot'> & { onSelectPot: (potId: string) => void }) {
+  const isCurrent = state.spending?.month === month
+  const name = destinationNamer(document)
+  const figures = monthSpending(document, month, today)
+  // The model's owner groups for the month in view; an earlier month has none, so its pots are one flat list.
+  const groups: PotRowGroup[] = isCurrent ? state.spending!.groups : [{ key: 'all', label: '', pots: potLines(document, month, today).filter(line => line.kind === 'tracked').map(line => ({
+    potId: line.potId,
+    name: line.owner === 'joint' ? document.budget.pots.find(pot => pot.id === line.potId)?.name ?? 'Pot' : name({ kind: 'pot', potId: line.potId }),
+    guidance: endedLineText(line, figures.rows.find(row => row.key === `pot:${line.potId}`), month),
+  })) }]
+  const headed = groups.length > 1 || groups[0]?.key === 'needs-owner'
+  const rows = (group: PotRowGroup) => group.pots.map(pot => {
+    const outside = pot.outsidePence
+    const guidance = `${pot.guidance}${outside ? ` · includes £${(outside / 100).toFixed(2)} spent outside the Amex` : ''}`
+    const figure = pot.figure ? figureText({ figure: pot.figure }) : undefined
+    const owner = group.key === 'needs-owner' || group.key === 'all' ? undefined : group.label
+    return <li key={pot.potId}><ListRow title={pot.name} meta={guidance} trailing={figure && <span className={pot.figure?.kind === 'over' ? 'spending-pot-over' : undefined}>{figure}</span>} onOpen={() => onSelectPot(pot.potId)} label={`${[pot.name, owner].filter(Boolean).join(', ')}: ${[figure, guidance].filter(Boolean).join(', ')}`} aria-current={selectedPot === pot.potId ? 'true' : undefined}/></li>
+  })
+  return <section className="spending-pots-panel" aria-labelledby="spending-pots-heading">
+    <header className="spending-pots-heading"><h2 id="spending-pots-heading">Pots</h2><button type="button" className="text-button" onClick={() => onOpenTarget?.({ flow: 'check', person })}>Check against Monzo <span aria-hidden="true">›</span></button></header>
+    {headed
+      ? groups.map(group => <div key={group.key} className="spending-pot-group">
+        <div className="spending-pot-group-head">
+          <h3 id={`spending-pots-${group.key}`}>{group.label}</h3>
+          {group.key === 'needs-owner' && onOpenTarget && <button type="button" className="text-button" onClick={() => onOpenTarget({ view: 'settings', section: 'accounts' })}>Set owner <span aria-hidden="true">›</span></button>}
+        </div>
+        <ul className="spending-page-rows" aria-labelledby={`spending-pots-${group.key}`}>{rows(group)}</ul>
+      </div>)
+      : <ul className="spending-page-rows" aria-label="Your pots">{groups.flatMap(rows)}</ul>}
+  </section>
 }

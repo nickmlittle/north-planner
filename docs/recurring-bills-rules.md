@@ -8,11 +8,11 @@ Related: [card tracker rules](card-tracker-rules.md) (Spent, Left, pace, pot bal
 
 1. **A plan item can be a recurring bill**. The item editor has a "Recurring bill" checkbox, off by default. Unticked items behave exactly as before. There's no visible "Not a bill" option.
 2. **Paid by** is **Direct debit** or **Card**. Card asks which card: each card North tracks (Amex), or **Another card**, which covers a Monzo virtual or debit card.
-3. **Assumed or seen**. A direct debit, or a payment on another card, is assumed paid on its day at the planned amount. A bill on a tracked card is never assumed: its charge comes in through Bring in and Sort, and its date is only for Due and reminders.
+3. **Assumed or seen**. A direct debit, or a payment on another card, is assumed paid on its day at the planned amount. A bill on a tracked card is never assumed: its charge comes in through Upload and Sort, and its date is only for Due and reminders.
 4. **Dates**. A monthly bill has a day: 1st–28th, or **Last day**. A yearly bill has a day and a month, and that date is its **renewal date**. There are no 29th–31st days, and weekends and bank holidays are ignored.
 5. **Renewal reminders** default to **4 weeks** before, set per item: 2, 4, 6 or 8 weeks, or off. They show on Home's status as tasks (§ Renewals).
 6. **Bills to an account** are listed by date but add nothing to Spending figures or balances.
-7. **Yearly bills need a pot that carries over**. The editor warns when the pot doesn't; saving is still allowed.
+7. **Yearly bills need a Bills and savings pot**, which keeps what's left. The editor warns when the pot doesn't; saving is still allowed.
 8. **Left keeps its meaning**: Planned − Spent − Taken. Due is shown as a part of it: “£256.54 left · £172.00 of it due”.
 9. **Pace allows for bills**.
 
@@ -61,35 +61,16 @@ In `monthSpending`, for each pot:
 - **Pace**, in a steady pot in the current month:
   - expected = the bills dated on or before today + (Planned − all this month's bills) × day ÷ days in month. Bills here are tracked and untracked; Planned − bills never goes below 0.
   - "Runs out" uses only the spending that isn't an assumed bill, (Spent − assumed bills + Taken) ÷ day, against Planned − all this month's bills.
-  - The pot's chart counts assumed bills on their day.
 - The sort sheet's “£X left” (`leftByDestination`) is unchanged.
-
-**Month › Pots** adds “£30.00 of it due” to a monthly pot's status, and “£154.17 due this month” to a carry-over pot's (in place of “No pace”).
-
-## The pot page
-
-For a pot with bills in the month (boards 3–4):
-- **This month** (carry-over pots): Planned · Spent · Left tiles. Spent says what it's made of, “£234.82 direct debits and cards, on their day · £19.99 sorted from Amex”, and Left has “£154.17 of it due” under it. A monthly pot keeps its lead card and adds the same line under it: “£30.00 of it due · £181.90 sorted from Amex”.
-- **Bills this month**: every bill by date, with how it's paid (“Direct debit”, “Card · Amex”, “Card”), the amount and its status: **Paid**, **Via Amex** (muted: listed for its date only), or **Due tomorrow**, **Due in 5 days** within a week, else **Due 22 Nov**. In the current month a **Today · Fri 13 Nov** line sits before the first bill still to come. Desktop is a table; phones list each bill with its day, name and how it's paid, then the amount and status. A note under it says Amex bills come in when you sort the statement.
-- **Yearly bills set aside here** replaces “Annual costs from the Plan”: every yearly item to the pot, soonest renewal first, with “Renews 6 Dec · Card · Amex” (or “No renewal date”), the monthly set-aside and the yearly price.
-
-## Plan › Dates
-
-A third grouping on Plan's switch, **Category | Destination | Dates**, remembered on the device like the others. It shows the month's items after Plan's filters. Searching shows the usual flat results.
-- **Every month**: each monthly bill by day (1st…28th, then Last day), with Paid by, Goes to (“Bills · Monzo Joint”) and the amount. The heading counts “£462.51 a month”.
-- **Once a year**: each yearly bill by its next renewal, with the pot under its name, Paid by, the reminder and the yearly price with “£109.17 a month” under it. The reminder tells the truth: **Asked on Home** only while Home's task is open (within its warning time and unanswered), **Checked Wed 2 Dec · same price** (or **· new price**) once that renewal is answered, **From 15 Dec** before then, or **Off**. When it was answered and whether the price changed are kept in `document.bills.answers` (optional; an answer from before it reads just **Checked**). The heading counts “£5,411.28 a year · £450.94 a month set aside”.
-- **Yearly items with no date** get a prompt above the tables, “1 yearly item has no renewal date. TV licence”, and **Add dates** opens the first in the item editor.
-- Every row opens the item editor. Phones list the same rows: “1st · Direct debit · Bills · Monzo Joint” and “Renews 6 Dec · Card · Amex · On Home now”.
-- With no bills: “No recurring bills yet. Tick Recurring bill on an item to give it a date, and it shows here.”
-- The toolbar count reads “10 bills”. ⌘K has **Bills by date**, and a pot's **Bills this month** links to it (“All dates in Plan”).
 
 ## Renewals
 
 **When Home asks.** Each yearly bill in this month's plan with its reminder on (`renewalsInView`):
-- From its reminder (2, 4, 6 or 8 weeks before the renewal) until the renewal day, Home has the task **“Has Breakdown cover's price changed?”**, meta “Renews 6 Dec · £1,395.60 a year · Card · Amex”. It's due on the renewal day, so it joins the status within 7 days of it and is Next before that (“Next: check Breakdown cover's price by Sun 6 Dec”).
-- If the day passes unanswered, the task stays for **4 weeks** (`RENEWAL_LATE_DAYS`), overdue, with “Renewed 6 Dec” in its meta. After that North stops asking, so a bill given a date long after its renewal doesn't ask about last year.
+- From its reminder (2, 4, 6 or 8 weeks before the renewal) until the renewal day, Home has the task **“Breakdown cover's price”**, meta “Renews Sun 6 Dec · now £1,395.60 a year”. It shows through the whole reminder window and is due on the renewal day.
+- If the day passes unanswered, the task stays for **4 weeks** (`RENEWAL_LATE_DAYS`), overdue, with “Renewed Sun 6 Dec” in its meta. After that North stops asking, so a bill given a date long after its renewal doesn't ask about last year.
 - A reminder set to Don't remind me never asks.
-- The task is keyed `renewal:<item>:<date>`, owned by Either of you, and ranks by its due date (Home's rank, product-design-spec).
+- Once answered, a renewal never asks again: `renewalsInView` still lists it, flagged `answered`, until the next renewal is more than six months after the answered date, and Home asks only about the unanswered rows.
+- The task is keyed `renewal:<item>:<date>`, with no owner chip, and ranks by its due date (Home's rank, product-design-spec).
 
 **Answering.** The task's action is **Same price** (answered in place, with Undo), and **New price** opens the **Renewal sheet**:
 - The sheet's title is “Breakdown cover renews” (or “renewed”), with “6 December 2026 · Card · Amex · Bills” under it.
@@ -109,10 +90,6 @@ A third grouping on Plan's switch, **Category | Destination | Dates**, remembere
 - Save new price also edits the item **from the renewal's month**, by snapshot rules (until the plan's next change, as the scope line says): the yearly price, the monthly set-aside (price ÷ 12) and the renewal day and month. The renewal's own month then counts the new price as paid.
 - Once answered, the row moves to Done as “Breakdown cover price checked”, which reopens the sheet.
 
-## Home › Coming up
-
-Recurring bills in the next **7 days** (`billsAhead`, `BILLS_AHEAD_DAYS`), today included and across a month end, join Coming up: “Electricity · £66.39”, meta “Direct debit · Bills”. Bills to an account show too. A pot's bill opens that pot's page for the bill's month. A yearly bill whose renewal Home is asking about isn't repeated here.
-
 ## Pot balances
 
 - **Bills paid** (flow `'bills'`): each untracked bill to a pot, in any month, takes its amount off the balance at the **start of its day** (local midnight). A balance checked on a bill's day already includes it, since direct debits go out early in the morning. Only bills after the check count, as for every flow, from the check's month to today.
@@ -131,7 +108,7 @@ Below Funding, a bordered section: the **Recurring bill** checkbox, described as
   - assumed, to a pot: "North marks £52.13 as paid from Bills on the 3rd each month." or "… on 3 March, and reminds you 6 weeks before.";
   - assumed, to an account: "North lists £144.82 from Monzo Joint on the 15th each month.";
   - tracked: "You'll sort the charge from the Amex statement as usual. The date only shows it as Due until then." Yearly: "The date is for the Due list and your reminder."
-- The P3 warning for a yearly bill whose pot doesn't carry over: "Bills that renew yearly need a pot that carries over. Turn on Carries over for Groceries in Settings › Accounts & pots."
+- The P3 warning for a yearly bill whose pot doesn't carry over: "Bills that renew yearly need a Bills and savings pot. Move Groceries to Bills and savings in Settings › Accounts & pots."
 
 Saving with no day says "Choose the day it comes out." (or "Choose the day it renews."). A yearly bill with no month says "Choose the month it renews." The first error takes focus.
 

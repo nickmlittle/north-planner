@@ -5,7 +5,7 @@ const TRANSFER_PERSON_KEY = 'north.transferPerson'
 const CHANGE_EVENT = 'north-transfer-person'
 
 /**
- * Whose this device is (audit 9, D3): Payday's phone switch and Settings › Account & sync › On this device both write
+ * Whose this device is (audit 9, D3): Payday's phone switch and Settings › Sign-in and this device › On this device both write
  * it, and Home reads it for "You", your tasks first and the nav badge. A per-device preference, not an identity.
  */
 

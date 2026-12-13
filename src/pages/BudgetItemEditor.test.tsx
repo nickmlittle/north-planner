@@ -27,3 +27,36 @@ it('ends a change after the chosen month (sections D1)', () => {
   expect([groceries('2027-02'), groceries('2027-08')]).toEqual([300000, 311500])
   expect(commitItemBatch(document, '2027-02', { ...batch, until: '2027-01' })).toEqual({ error: { field: 'until', message: 'Choose a month from February on.' } })
 })
+
+it('the editor opens in the panel on desktop and as a dialog on a phone', () => {
+  const document = planExample()
+  const item = resolveBudget(document.budget, '2027-02').items.find(row => row.id === 'groceries')!
+  const ui = <><div id="workspace-panel"/><BudgetItemEditor document={document} month="2027-02" item={item} onSave={() => undefined} onClose={vi.fn()}/></>
+  const { unmount } = render(ui)
+  expect(window.document.getElementById('workspace-panel')).not.toContainElement(screen.getByRole('dialog', { name: 'Edit item' }))
+  unmount()
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }))
+  try {
+    render(ui)
+    expect(window.document.getElementById('workspace-panel')).toContainElement(screen.getByRole('dialog', { name: 'Edit item' }))
+  } finally { vi.unstubAllGlobals() }
+})
+
+it('an open-ended change reads From <Month Year>, and says when the month itself does not change', () => {
+  const document = planExample()
+  const item = resolveBudget(document.budget, '2027-02').items.find(row => row.id === 'groceries')!
+  render(<BudgetItemEditor document={document} month="2027-02" item={item} onSave={vi.fn()} onClose={vi.fn()}/>)
+  expect(screen.getByText(/^From February 2027/)).toBeVisible()
+  expect(screen.queryByText(/Changes apply/)).not.toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '3000.00' } })
+  expect(screen.getByText(/^From February 2027/)).toBeVisible()
+})
+
+it('says no change to the month when the balance stays the same', () => {
+  const document = planExample()
+  document.budget.snapshots = { '2027-01': document.budget.snapshots['2027-01']! }
+  const item = resolveBudget(document.budget, '2027-02').items.find(row => row.id === 'groceries')!
+  render(<BudgetItemEditor document={document} month="2027-02" item={item} onSave={vi.fn()} onClose={vi.fn()}/>)
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Food' } })
+  expect(screen.getByText('From February 2027 · no change to February')).toBeVisible()
+})

@@ -1,41 +1,27 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, daysInMonth, localDate, DEFAULT_BUILD_UP_LIMIT, destinationKey, monthOf, shiftMonth, type CardTracker, type CardTransaction, type PacePolicy, type PotKind, withSort } from './cardTracker'
+import { cardTracker, daysInMonth, localDate, destinationKey, monthOf, shiftMonth, type CardTracker, type CardTransaction, type PacePolicy, type PotKind, withSort } from './cardTracker'
 import { resolveBudget, type BudgetDestination, type BudgetPot } from './monthlyBudget'
 import { monthBills, potBillTotals } from './recurringBills'
 import { potBalance } from './potBalances'
-import { potKind } from './potKinds'
+import { potGroup, potKind } from './potKinds'
 import { countedTotals, heldOut, type Held } from './expectingBack'
 
 /** Pace thresholds (§6.5), in one place: ahead of pace when spent − expected ≥ max(£10, 10% of Planned). */
 export const PACE_AHEAD_MIN_PENCE = 1000
 export const PACE_AHEAD_SHARE = 0.1
 
-export type PotSettings = { pace: PacePolicy; carriesOver: boolean; buildUpLimit: number }
+export type PotSettings = { pace: PacePolicy; carriesOver: boolean }
 
 /**
- * A pot's tracking settings with their defaults. Its kind decides: only a Tracked pot has pace (unless pace was switched
- * off), only a Carries over pot carries over.
+ * A pot's tracking settings with their defaults. Tracked pots have pace. The stored carries-over kind keeps its
+ * carry-over calculations.
  */
 export function potSettings(document: Pick<BudgetDocument, 'budget' | 'card'>, potId: string): PotSettings {
-  const tracking = document.card?.pots[potId]
-  const kind = potKind(document, potId)
-  return { pace: kind === 'tracked' ? tracking?.pace ?? 'steady' : 'none', carriesOver: kind === 'carries-over', buildUpLimit: tracking?.buildUpLimit ?? DEFAULT_BUILD_UP_LIMIT }
+  return { pace: potGroup(document, potId) === 'tracked' ? 'steady' : 'none', carriesOver: potKind(document, potId) === 'carries-over' }
 }
 
-/** Save a pot's settings. Values equal to the defaults are still stored, so a later default change doesn't move them. */
-export function savePotSettings<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, settings: Partial<PotSettings>): T {
-  const tracker = cardTracker(document)
-  const stored = tracker.pots[potId]
-  // The older settings and the kind must agree: turning carries-over on or off moves a chosen kind with it.
-  const kind = settings.carriesOver === undefined || !stored?.kind ? stored?.kind : settings.carriesOver ? 'carries-over' as const : stored.kind === 'carries-over' ? undefined : stored.kind
-  const rest = { ...stored }
-  delete rest.kind
-  const tracking = { ...rest, ...kind ? { kind } : {}, ...settings.pace !== undefined ? { pace: settings.pace } : {}, ...settings.carriesOver !== undefined ? { carriesOver: settings.carriesOver } : {}, ...settings.buildUpLimit !== undefined ? { buildUpLimit: settings.buildUpLimit } : {} }
-  return { ...document, card: { ...tracker, pots: { ...tracker.pots, [potId]: tracking } } }
-}
-
-/** 'funded' (a Funded only pot) and 'saving' have no Left and no pace (D3). */
-export type PaceStatus = 'over' | 'ahead' | 'on-track' | 'left' | 'one-offs' | 'funded' | 'saving'
+/** A saving pot has no Left or pace. */
+export type PaceStatus = 'over' | 'ahead' | 'on-track' | 'left' | 'one-offs' | 'saving'
 
 export type DestinationSpending = {
   destination: BudgetDestination
@@ -80,7 +66,7 @@ export type MonthSpending = {
   plannedPence: number
   spentPence: number
   needsCare: number
-  /** The latest transaction date brought in: "Sorted to 10 Nov". */
+  /** The latest transaction date uploaded: "Sorted to 10 Nov". */
   sortedTo?: string
 }
 
@@ -118,7 +104,7 @@ function groupOf(document: Pick<BudgetDocument, 'budget'>, destination: BudgetDe
   return owners.length === 1 ? owners[0]! : 'joint'
 }
 
-/** "Sorted to" date: the latest transaction date brought in (the posted lag is a few days). */
+/** "Sorted to" date: the latest transaction date uploaded (the posted lag is a few days). */
 export const sortedTo = (tracker: Pick<CardTracker, 'transactions'>) => tracker.transactions.reduce<string | undefined>((latest, row) => !latest || row.date > latest ? row.date : latest, undefined)
 
 /**
@@ -151,15 +137,12 @@ export function monthSpending(document: Pick<BudgetDocument, 'budget' | 'card' |
     const settings = destination.kind === 'pot' ? potSettings(document, destination.potId) : { pace: 'none' as const, carriesOver: false }
     // A pot shows when it's paced and planned, has a bill this month, or anything was spent or taken; accounts only with spending.
     const kind = destination.kind === 'pot' ? potKind(document, destination.potId) : undefined
-    // A Funded only pot shows what was moved in, so it's listed with a plan even before anything is spent on it.
-    const shown = spentPence !== 0 || takenPence !== 0 || !!potBills?.count || destination.kind === 'pot' && plannedPence > 0 && (settings.pace === 'steady' || kind === 'funded-only')
+    const shown = spentPence !== 0 || takenPence !== 0 || !!potBills?.count || plannedPence > 0 && settings.pace === 'steady'
     if (!shown) continue
-    // Funded only and Saving pots have no Left (D3): nothing is judged against the plan.
-    const noLeft = kind === 'funded-only' || kind === 'saving'
+    const noLeft = kind === 'saving'
     const leftPence = noLeft ? 0 : plannedPence - spentPence - takenPence
     const row: DestinationSpending = { destination, key, group: groupOf(document, destination), plannedPence, spentPence, billsPaidPence, duePence: potBills?.duePence ?? 0, takenPence, leftPence, pace: settings.pace, carriesOver: settings.carriesOver, ...kind ? { kind } : {}, status: 'left', needsCare: false }
     if (destination.kind === 'account' || plannedPence === 0 && !settings.carriesOver && !noLeft) row.status = 'one-offs'
-    else if (kind === 'funded-only') row.status = 'funded'
     else if (kind === 'saving') row.status = 'saving'
     else if (settings.carriesOver) row.status = 'left'
     else if (leftPence < 0) row.status = 'over'
@@ -191,26 +174,6 @@ export function monthSpending(document: Pick<BudgetDocument, 'budget' | 'card' |
     plannedPence: rows.filter(row => row.kind === 'tracked').reduce((sum, row) => sum + row.plannedPence, 0), spentPence: rows.filter(row => row.kind === 'tracked').reduce((sum, row) => sum + row.spentPence, 0),
     needsCare: rows.filter(row => row.needsCare).length, sortedTo: sortedTo(tracker),
   }
-}
-
-/**
- * Cumulative spend by day for a destination, for the pot chart: [day, pence] from day 1 to `throughDay`. `extra` adds
- * other spending on its date, such as the bills North assumes went out.
- */
-export function cumulativeByDay(tracker: Pick<CardTracker, 'transactions'>, month: string, destination: BudgetDestination, throughDay: number, extra: ReadonlyArray<{ date: string; destination: BudgetDestination; pence: number }> = [], held?: Held): Array<[number, number]> {
-  const key = destinationKey(destination)
-  const byDay = new Map<number, number>()
-  for (const row of extra) if (monthOf(row.date) === month && destinationKey(row.destination) === key) byDay.set(Number(row.date.slice(8)), (byDay.get(Number(row.date.slice(8))) ?? 0) + row.pence)
-  for (const transaction of monthTransactions(tracker, month)) {
-    const pence = countedTotals(transaction, held).get(key)?.pence
-    if (!pence) continue
-    const day = Number(transaction.date.slice(8))
-    byDay.set(day, (byDay.get(day) ?? 0) + pence)
-  }
-  const points: Array<[number, number]> = []
-  let total = 0
-  for (let day = 1; day <= throughDay; day++) { total += byDay.get(day) ?? 0; points.push([day, total]) }
-  return points
 }
 
 /** The document as it would be with this transaction placed whole in `destination`, for "what would this change". */
@@ -256,12 +219,6 @@ export function paceIfPlaced(document: Pick<BudgetDocument, 'budget' | 'card' | 
     if (free !== undefined) { result.freeBefore = free; result.freeAfter = potBalance(placed, destination.potId, today).freePence }
   }
   return result
-}
-
-/** A destination's transactions in a month, newest first. */
-export function destinationTransactions(tracker: Pick<CardTracker, 'transactions'>, month: string, destination: BudgetDestination): CardTransaction[] {
-  const key = destinationKey(destination)
-  return monthTransactions(tracker, month).filter(row => row.sort?.lines.some(line => destinationKey(line.destination) === key)).sort((a, b) => b.date.localeCompare(a.date))
 }
 
 /** "£X left" for every Tracked pot with a plan, for the sort sheet's options (the transaction's month). Other kinds have no Left. */

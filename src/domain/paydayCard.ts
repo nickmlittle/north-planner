@@ -1,7 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import type { budgetTransfers } from './budgetTransfers'
 import { moneyArrives } from './workingDays'
-import type { TransferAccount } from './personTransfers'
 
 type Transfers = Pick<ReturnType<typeof budgetTransfers>, 'availablePence' | 'plannedPence' | 'people'>
 
@@ -21,17 +20,3 @@ export function paydayArrivals(document: Pick<BudgetDocument, 'budget' | 'househ
     return date && person.availablePence > 0 ? [{ personId: person.personId, pence: person.availablePence, date, landed: date <= today }] : []
   }).sort((a, b) => a.date.localeCompare(b.date) || adults.indexOf(a.personId) - adults.indexOf(b.personId))
 }
-
-/** Where a month's money went: each account that gets any, with its pots (a pot's amount is what it starts the month with). */
-export type WentRow = { accountId: string; amountPence: number; parts: Array<{ potId?: string; amountPence: number }> }
-export type PaydayWent = { totalPence: number; rows: WentRow[]; unassignedPence: number }
-
-/** The Done view's figures (D8): the household total, where it went by account and pot, and what's left unassigned. */
-export function paydayWent(accounts: readonly TransferAccount[], transfers: Pick<Transfers, 'availablePence' | 'plannedPence'>): PaydayWent {
-  const rows = accounts.filter(account => account.amountPence > 0).map(account => ({
-    accountId: account.accountId, amountPence: account.amountPence,
-    parts: [...account.pots.filter(pot => pot.amountPence > 0).map(pot => ({ potId: pot.potId, amountPence: pot.amountPence })), ...account.directAmountPence > 0 ? [{ amountPence: account.directAmountPence }] : []],
-  }))
-  return { totalPence: transfers.availablePence, rows, unassignedPence: Math.max(transfers.availablePence - transfers.plannedPence, 0) }
-}
-

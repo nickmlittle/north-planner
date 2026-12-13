@@ -6,9 +6,9 @@ import { checkBuffer } from './buffer'
 import { billSum } from './billSum'
 import { allSettleSteps, SETTLE_PAY_KEY, setSettleTick, settleSteps } from './cardStatements'
 import { checkRuleSorts, markWaiting } from './cardSorting'
-import { bufferOf, type CardTransaction } from './cardTracker'
-import { billSentence, homeBadge, householdState, monthFunded, nowMonth, type HouseholdState, type HouseholdTask } from './householdState'
-import { closeMonth, monthPaydayPlans } from './monthStages'
+import { bufferOf, type CardTransaction, type MonthRecord } from './cardTracker'
+import { billSentence, homeBadge, householdState, monthFunded, nowMonth, rankTasks, type HouseholdState, type HouseholdTask, type Owner } from './householdState'
+import { monthPaydayPlans } from './monthStages'
 import { resolveBudget, type BudgetItem } from './monthlyBudget'
 import { checkPotBalance, potBalance } from './potBalances'
 import { weeklyPace } from './potSum'
@@ -23,6 +23,22 @@ import { paydaySteps } from './transferTicks'
  * Home's model (docs/product-design-spec.md, Home), on Ada and Ben's baseline with example figures. `quiet()` is §3's first
  * example: Tue 8 Dec, December funded, October and November closed, November's bill all in the Amex pot.
  */
+
+/** Stored Close records, as an earlier Close wrote them: nothing writes one now, and they still count in Carried over. */
+const OCTOBER_CLOSED: MonthRecord = {
+  closedAt: '2026-11-04T08:30:00.000Z',
+  covers: [{ potId: 'groceries', amountPence: 8858, source: { kind: 'account', accountId: 'joint' } }],
+  leftovers: { holidays: 140636 },
+  closedSpent: { 'pot:groceries': 41405, 'pot:ben-spend': 12630, 'pot:bills': 3499, 'pot:ada-spend': 2739, 'pot:holidays': 18000, 'account:joint': 4500 },
+}
+const NOVEMBER_CLOSED: MonthRecord = {
+  closedAt: '2026-12-03T08:30:00.000Z',
+  covers: [{ potId: 'groceries', amountPence: 5222, source: { kind: 'account', accountId: 'joint' } }],
+  leftovers: { holidays: 158636 },
+  closedSpent: { 'pot:groceries': 37769, 'pot:ada-spend': 1250, 'pot:bills': 1999, 'pot:ben-spend': 5820 },
+}
+const withRecord = (doc: BudgetDocument, month: string, record: MonthRecord): BudgetDocument =>
+  ({ ...doc, card: { ...doc.card!, months: { ...doc.card!.months, [month]: structuredClone(record) } } })
 
 /** The baseline as it is: £1,141.87 more than its pay. */
 const overPlan = () => {
@@ -74,10 +90,10 @@ function quiet(): BudgetDocument {
   doc = tickMonth(doc, '2026-11', '2026-10-28T09:00:00.000Z')
   doc = tickMonth(doc, '2026-12', '2026-11-30T19:00:00.000Z')
   doc = answerRenewals(doc, '2026-12', at('2026-11-30T18:00:00.000Z'))
-  doc = closeMonth(doc, '2026-10', '2026-11-04', at('2026-11-04T08:30:00.000Z'))
+  doc = withRecord(doc, '2026-10', OCTOBER_CLOSED)
   doc.card!.statements['amex:2026-11-24'] = { ...doc.card!.statements['amex:2026-11-24']!, finalImportAt: '2026-12-03T08:00:00.000Z' }
   doc = moveAndCheck(doc, '2026-12-03T08:10:00.000Z')
-  doc = closeMonth(doc, '2026-11', '2026-12-03', at('2026-12-03T08:30:00.000Z'))
+  doc = withRecord(doc, '2026-11', NOVEMBER_CLOSED)
   doc.card!.transactions.push(tx('2026-12-02', 'TESCO', 2420, 'ben', 'groceries'), tx('2026-12-05', 'SAINSBURYS', 1815, 'ada', 'groceries'), tx('2026-12-07', 'LIDL', 1605, 'ada', 'groceries'))
   doc = imported(doc, '2026-12-08T07:30:00.000Z', '2026-12-07', 3)
   return moveAndCheck(doc, '2026-12-08T07:40:00.000Z')
@@ -104,12 +120,31 @@ describe('now (§2.2)', () => {
 })
 
 describe('§3 worked examples', () => {
+  it('Spending carries the shared card loop and every tracked pot for both people', () => {
+    const result = state(base(), '2026-12-09')
+    expect(result.spending?.loop).toEqual(result.loop)
+    expect(result.spending?.loop).toEqual({ toSort: 4, toMovePence: 14059 })
+    expect(result.spending?.pots.map(pot => pot.potId)).toEqual(expect.arrayContaining(['ada-spend', 'ben-spend']))
+  })
+
+  it('freshness says Up to the newest card date and turns behind after three days', () => {
+    expect(state(quiet(), '2026-12-08').spending?.fresh).toEqual({ text: 'Up to Mon 7 Dec', stale: false })
+    expect(state(quiet(), '2026-12-11').spending?.fresh).toEqual({ text: 'Up to Mon 7 Dec · may be behind', stale: true })
+  })
+
+  it('keeps the checked spent-outside shortfall on its tracked pot', () => {
+    const doc = quiet()
+    const expected = state(doc, '2026-12-08').spending!.pots.find(row => row.potId === 'groceries')!.figure.pence
+    const checked = checkPotBalance(doc, 'groceries', expected - 1200, at('2026-12-08T09:00:00.000Z'), { reason: 'spent-outside' })
+    expect(state(checked, '2026-12-08').spending?.pots.find(row => row.potId === 'groceries')?.outsidePence).toBe(1200)
+  })
+
   it('1 · Tue 8 Dec, a quiet day: up to date, Next is paying the November bill', () => {
     const result = state(quiet(), '2026-12-08', 'ada')
     expect(result.status).toEqual({ upToDate: true, count: 0, next: 'Next: pay the November bill by Sat 19 Dec' })
     expect(homeBadge(result, 'ada', '2026-12-08')).toBe(0)
-    expect(result.spending?.fresh).toEqual({ text: 'Amex brought in today · up to date to Mon 7 Dec', stale: false })
-    expect(result.spending?.pots.map(pot => [pot.name, pot.tone, pot.guidance.split(' · ')[0]])).toEqual([['Groceries', 'on-track', 'On track'], ['Holidays', 'on-track', 'Nothing spent yet']])
+    expect(result.spending?.fresh).toEqual({ text: 'Up to Mon 7 Dec', stale: false })
+    expect(result.spending?.pots.map(pot => [pot.name, pot.tone, pot.guidance.split(' · ')[0]])).toEqual([['Groceries', 'on-track', 'On track'], ['Holidays', 'on-track', 'Nothing spent yet'], ['Spending', 'on-track', 'On track'], ['Spending', 'on-track', 'On track']])
     // K6, C9: Holidays has no spending this month or last, so it has no weekly figure.
     expect(result.spending?.pots.find(pot => pot.name === 'Holidays')?.weeklyPence).toBeUndefined()
     expect(result.rows.plan).toMatchObject({ state: 'ok', lines: [expect.stringMatching(/^December fits · £[\d,.]+ to spare$/), expect.stringMatching(/^Ada £[\d,.]+ · Ben £[\d,.]+ to spare$/)] })
@@ -118,9 +153,6 @@ describe('§3 worked examples', () => {
     // C5: one status line, then one row per bill in play.
     expect(result.rows.amex?.lines).toEqual(['Nothing to do', expect.stringMatching(/^November · £[\d,.]+ in the pot$/), expect.stringMatching(/^December · £[\d,.]+ in the pot$/)])
     expect(result.rows.amex?.short).toBe('Nothing to do')
-    // After Close, "How November went" for a week.
-    expect(result.spending?.went).toEqual({ month: '2026-11', text: 'How November went' })
-    expect(state(quiet(), '2026-12-11').spending?.went).toBeUndefined()
   })
 
   /** §3 example 2 · Wed 16 Dec: 15 new brought in (4 to sort, 11 North sorted), and 2 questions waiting on Ben. */
@@ -134,16 +166,18 @@ describe('§3 worked examples', () => {
     return imported(doc, '2026-12-16T07:30:00.000Z', '2026-12-15', 15)
   }
 
-  it('2 · Wed 16 Dec, just after a bring-in: 3 things to do, the bill due in 3 days first', () => {
+  it('2 · Wed 16 Dec, just after a bring-in: 4 things to do, the bill due in 3 days first', () => {
     const result = state(afterBringIn(), '2026-12-16', 'ada')
-    expect(result.status).toMatchObject({ upToDate: false, count: 3, urgency: { text: '1 due in 3 days', tone: 'warning' } })
+    expect(result.status).toMatchObject({ upToDate: false, count: 4, urgency: { text: '1 due in 3 days', tone: 'warning' } })
     expect(result.tasks.map(row => [row.kind, row.owner, row.title, row.meta])).toEqual([
       ['pay-bill', { kind: 'either' }, 'Pay the November bill', expect.stringMatching(/^£[\d,.]+ from the Amex pot · due Sat 19 Dec$/)],
+      // A renewal shows through its reminder window.
+      ['renewal', { kind: 'either' }, 'Home insurance’s price', 'Renews Tue 12 Jan · now £1,224.48 a year'],
+      ['card-loop', { kind: 'either' }, 'Sort 4 new transactions', 'Then move them into the Amex pot: £146.63 so far'],
       ['questions', { kind: 'person', personId: 'ben' }, 'Answer 2 Amex questions', '£64.98 · waiting since Sat 12 Dec'],
-      ['review', { kind: 'either' }, 'Review today’s transactions', '15 new · 4 to sort, 11 to check'],
     ])
     expect(result.tasks.find(row => row.kind === 'questions')?.action).toBe('Answer them')
-    // The badge counts my tasks and Either of you's: Ada has the bill and the review, Ben those and his questions.
+    // The badge counts my tasks and Either of you's, undated or due within 3 days: Ada has the bill and the card loop, Ben those and his questions.
     expect(homeBadge(result, 'ada', '2026-12-16')).toBe(2)
     expect(homeBadge(result, 'ben', '2026-12-16')).toBe(3)
     expect(homeBadge(result, 'both', '2026-12-16')).toBe(3)
@@ -164,16 +198,16 @@ describe('§3 worked examples', () => {
     return moveAndCheck(imported(doc, '2026-12-23T07:30:00.000Z', '2026-12-07', 0), '2026-12-23T07:40:00.000Z')
   }
 
-  it('3 · Thu 24 Dec, payday: Ben’s sends, with no plan task as January fits; Ada’s are Next-later', () => {
+  it('3 · Thu 24 Dec, payday: Ben’s sends first, with no plan task as January fits; Ada’s and the joint moves are due Wed 30 Dec', () => {
     const result = state(payday(), '2026-12-24', 'ada')
-    expect(kinds(result.tasks)).toEqual(['send'])
+    expect(kinds(result.tasks).filter(kind => kind !== 'renewal')).toEqual(['send', 'send', 'joint-moves'])
     expect(result.tasks[0]).toMatchObject({ owner: { kind: 'person', personId: 'ben' }, title: 'Send January’s money', meta: expect.stringMatching(/^\d steps · £[\d,.]+$/), due: '2026-12-24' })
     // Both are due because Ben's pay landed today: the line says so, in amber.
     expect(result.status.urgency).toEqual({ text: 'Ben’s pay has landed', tone: 'warning' })
     expect(state(payday(), '2026-12-24', 'ben').status.urgency).toEqual({ text: 'Your pay has landed', tone: 'warning' })
     // Not sent the next day: overdue.
     expect(state(payday(), '2026-12-25', 'ada').status.urgency).toEqual({ text: '1 overdue', tone: 'warning' })
-    expect(result.upcoming.find(row => row.kind === 'send')?.next).toBe('your January sends, when your pay lands Wed 30 Dec')
+    expect(result.tasks[1]).toMatchObject({ owner: { kind: 'person', personId: 'ada' }, due: '2026-12-30' })
     expect(result.month).toBe('2026-12')
     expect(result.rows.plan).toMatchObject({ state: 'ok', lines: [expect.stringMatching(/^January fits · /), expect.any(String)] })
     expect(result.rows.payday).toMatchObject({ state: 'wait', lines: [expect.stringMatching(/^January · 0 of \d+ steps$/), 'Ben’s pay landed today · Ada’s lands Wed 30 Dec'] })
@@ -185,8 +219,19 @@ describe('§3 worked examples', () => {
     expect(result.tasks[0]!.step).toMatchObject({ month: '2027-01', personId: 'ben' })
     expect(homeBadge(result, 'ben', '2026-12-24')).toBe(1)
     expect(homeBadge(result, 'ada', '2026-12-24')).toBe(0)
-    // With nobody's pay landed, nobody is asked to send yet.
-    expect(state(payday(), '2026-12-23').tasks.some(row => row.kind === 'send')).toBe(false)
+  })
+
+  it('payday sends show from 3 days before the first payday', () => {
+    // Ben's January pay lands Thu 24 Dec, Ada's Wed 30 Dec: both people's sends and the joint moves show from Mon 21 Dec.
+    const payKinds = (today: string) => state(payday(), today).tasks.filter(row => row.kind === 'send' || row.kind === 'joint-moves')
+    expect(payKinds('2026-12-20')).toEqual([])
+    expect(state(payday(), '2026-12-20').upcoming.find(row => row.kind === 'send')).toMatchObject({ availableFrom: '2026-12-21', next: 'payday, Thu 24 Dec' })
+    const shown = payKinds('2026-12-21')
+    expect(shown.map(row => [row.kind, row.owner, row.due])).toEqual([
+      ['send', { kind: 'person', personId: 'ben' }, '2026-12-24'],
+      ['send', { kind: 'person', personId: 'ada' }, '2026-12-30'],
+      ['joint-moves', { kind: 'either' }, '2026-12-30'],
+    ])
   })
 
   /** §3 example 4 · Fri 18 Dec: Groceries over, and £140.59 of November's bill still to move, due tomorrow. */
@@ -201,23 +246,38 @@ describe('§3 worked examples', () => {
 
   it('4 · Fri 18 Dec: “Both due tomorrow”, the move first; the pot over is Spending, not a task', () => {
     const result = state(overAndDue(), '2026-12-18')
-    expect(result.status).toMatchObject({ count: 2, urgency: { text: 'Both due tomorrow', tone: 'warning' } })
+    expect(result.status).toMatchObject({ count: 3, urgency: { text: 'Both due tomorrow', tone: 'warning' } })
     expect(result.tasks.map(row => [row.title, row.action, row.due])).toEqual([
-      ['Move £140.59 into the Amex pot', 'Move it', '2026-12-19'],
+      ['Move £140.59 into the Amex pot', 'Make the moves', '2026-12-19'],
       ['Pay the November bill', 'Open', '2026-12-19'],
+      ['Home insurance’s price', 'Same price', '2027-01-12'],
     ])
     expect(result.tasks[1]!.meta).toBe('£140.59 to move first · due tomorrow, Sat 19 Dec')
     const groceries = result.spending!.pots.find(pot => pot.name === 'Groceries')!
-    expect(groceries).toMatchObject({ figure: { kind: 'over' }, tone: 'over', guidance: 'Over · the buffer covers it when December closes' })
+    expect(groceries).toMatchObject({ figure: { kind: 'over' }, tone: 'over', guidance: '' })
     expect(groceries.spentPence - groceries.plannedPence).toBe(groceries.figure.pence)
     expect(result.rows.amex).toMatchObject({ state: 'warn', lines: ['Move £140.59 into the Amex pot', expect.stringMatching(/^November · £[\d,.]+ in the pot · £140\.59 to move$/), expect.stringMatching(/^December · £[\d,.]+ in the pot$/)] })
   })
 
-  it('4 · over is a task only when the checked buffer can’t cover it', () => {
+  it('4 · a pot over is never a task, and nothing covers it quietly', () => {
     const result = state(overAndDue(5000), '2026-12-18')
     const groceries = result.spending!.pots.find(pot => pot.name === 'Groceries')!
-    expect(groceries.guidance).toMatch(/^Over · the buffer is £[\d,.]+ short of covering it$/)
-    expect(task(result, 'buffer-short')).toMatchObject({ owner: { kind: 'either' }, title: expect.stringMatching(/^Groceries is £[\d,.]+ over and the buffer is £[\d,.]+ short$/), target: { view: 'month', potId: 'groceries' } })
+    expect(groceries).toMatchObject({ figure: { kind: 'over' }, guidance: '' })
+    expect([...result.tasks, ...result.upcoming].some(row => /over/.test(row.title))).toBe(false)
+  })
+
+  it('the card loop is one task that becomes Move £X once nothing is left to sort', () => {
+    const sorting = state(afterBringIn(), '2026-12-16')
+    const loops = (result: HouseholdState) => [...result.tasks, ...result.upcoming].filter(row => row.kind === 'card-loop')
+    expect(loops(sorting)).toHaveLength(1)
+    expect(loops(sorting)[0]).toMatchObject({ owner: { kind: 'either' }, title: 'Sort 4 new transactions', action: 'Sort 4', meta: expect.stringMatching(/^Then move them into the Amex pot: £[\d,.]+ so far$/) })
+    expect(sectionTarget(loops(sorting)[0]!, '2026-12')).toEqual({ view: 'review', step: 'sort' })
+    // Nothing left to sort: the same task is the move, due with the bill it's for.
+    const moving = state(overAndDue(), '2026-12-18')
+    expect(loops(moving)).toHaveLength(1)
+    expect(loops(moving)[0]).toMatchObject({ title: 'Move £140.59 into the Amex pot', action: 'Make the moves', due: '2026-12-19' })
+    expect(sectionTarget(loops(moving)[0]!, '2026-12')).toEqual({ view: 'move' })
+    expect([...moving.tasks, ...moving.upcoming, ...sorting.tasks, ...sorting.upcoming].some(row => !TASK_KINDS.has(row.kind))).toBe(false)
   })
 
   /** §3 example 5 · Mon 14 Dec: last brought in Wed 9 Dec. */
@@ -234,9 +294,9 @@ describe('§3 worked examples', () => {
     expect(result.status).toMatchObject({ count: 2, urgency: { text: 'Spending may be behind', tone: 'neutral' } })
     expect(result.tasks.map(row => [row.kind, row.title, row.meta])).toEqual([
       ['pay-bill', 'Pay the November bill', expect.stringMatching(/ · due Sat 19 Dec$/)],
-      ['bring-in', 'Bring in Amex transactions', 'Last brought in Wed 9 Dec, 5 days ago'],
+      ['upload', 'Upload Amex transactions', 'Last uploaded Wed 9 Dec, 5 days ago'],
     ])
-    expect(result.spending!.fresh).toEqual({ text: 'Only up to Tue 8 Dec · may be behind', stale: true })
+    expect(result.spending!.fresh).toEqual({ text: 'Up to Tue 8 Dec · may be behind', stale: true })
     for (const pot of result.spending!.pots) expect(pot).toMatchObject({ tone: 'stale', guidance: 'Looked on track on Tue 8 Dec', through: '2026-12-08', markerShare: 8 / 31 })
   })
 
@@ -261,43 +321,168 @@ describe('§3 worked examples', () => {
     // November's sends are behind us.
     expect(result.tasks.some(row => row.kind === 'send' && row.key.includes('2026-11'))).toBe(false)
   })
+
+  describe('Pots: state slot, owner groups, marker (Home and Spending read these)', () => {
+    const pot = (result: HouseholdState, potId: string) => result.spending!.pots.find(row => row.potId === potId)!
+
+    it('stateText: on track is the weekly figure, with no label', () => {
+      const result = state(quiet(), '2026-12-08')
+      expect(pot(result, 'groceries').stateText).toBe(`about ${formatPounds(weeklyPace(pot(result, 'groceries').figure.pence, '2026-12', '2026-12-08')!).replace(/\.00$/, '')} a week`)
+      expect(pot(result, 'groceries').stateText).toMatch(/^about £\d+ a week$/)
+    })
+
+    it('stateText: ahead names it, then the weekly figure', () => {
+      // Spending ahead of the steady pace, still inside the plan.
+      const doc = quiet()
+      doc.card!.transactions.push(tx('2026-12-07', 'OCADO', 20000, 'ada', 'groceries'))
+      const groceries = pot(state(imported(doc, '2026-12-08T07:50:00.000Z', '2026-12-07', 1), '2026-12-08'), 'groceries')
+      expect(groceries.tone).toBe('ahead')
+      expect(groceries.stateText).toMatch(/^Ahead · about £\d+ a week$/)
+    })
+
+    it('stateText: stale is the date it is good to and never a weekly figure', () => {
+      const result = state(behind(), '2026-12-14')
+      for (const row of result.spending!.pots) expect(row.stateText).toBe('to Tue 8 Dec')
+    })
+
+    it('stateText: a stale pot with no known last day still has no weekly figure', () => {
+      const doc = quiet()
+      doc.card!.transactions = []
+      const result = state(doc, '2026-12-14')
+      expect(result.spending!.fresh.stale).toBe(true)
+      for (const row of result.spending!.pots) expect(row.stateText).not.toMatch(/a week/)
+    })
+
+    it('stateText: a pot that is over and stale keeps the date its figure is good to', () => {
+      const result = state(overAndDue(), '2026-12-25')
+      expect(result.spending!.fresh.stale).toBe(true)
+      expect(pot(result, 'groceries')).toMatchObject({ tone: 'over', figure: { kind: 'over' }, stateText: 'to Thu 17 Dec' })
+      expect(pot(state(overAndDue(), '2026-12-18'), 'groceries').stateText).toBe('')
+    })
+
+    it('stateText: over is empty (the figure says "over")', () => {
+      expect(pot(state(overAndDue(5000), '2026-12-18'), 'groceries').stateText).toBe('')
+    })
+
+    it('stateText: turned early is where it starts and what carried over, with a deficit as a minus', () => {
+      const carried = (month: string) => {
+        let doc = tickMonth(base(), '2026-11', '2026-10-28T09:00:00.000Z')
+        for (const row of doc.card!.transactions) if (!row.sort && row.kind !== 'payment') row.sort = { lines: [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: '2026-11-10T09:00:00.000Z' }
+        doc = moveAndCheck(doc, '2026-11-30T07:00:00.000Z')
+        void month
+        return doc
+      }
+      let doc = carried('2026-12')
+      const novLeft = state(doc, '2026-11-30').spending!.pots.find(row => row.potId === 'holidays')!.figure.pence
+      doc = checkPotBalance(doc, 'holidays', novLeft, at('2026-11-30T08:00:00.000Z'))
+      doc = tickMonth(doc, '2026-12', '2026-11-30T19:00:00.000Z')
+      const result = state(doc, '2026-11-30')
+      expect(pot(result, 'holidays').stateText).toBe(`from 1 Dec · +${formatPounds(novLeft).replace(/\.00$/, '')} from Nov`)
+      // Nothing carried: just where it starts.
+      expect(pot(result, 'ada-spend').stateText).toMatch(/^from 1 Dec(?: · [+−]£[\d,.]+ from Nov)?$/)
+    })
+
+    it('stateText: a pot with nothing spent yet says so', () => {
+      expect(pot(state(quiet(), '2026-12-08'), 'holidays').stateText).toBe('Nothing spent yet')
+    })
+
+    it('groups: You, Joint, then the other person; pots keep their order; labels name the owner', () => {
+      const groups = state(quiet(), '2026-12-08', 'ada').spending!.groups
+      expect(groups.map(group => [group.key, group.label, group.pots.map(row => row.potId)])).toEqual([
+        ['ada', 'You', ['ada-spend']],
+        ['joint', 'Joint', ['groceries', 'holidays']],
+        ['ben', 'Ben', ['ben-spend']],
+      ])
+      expect(state(quiet(), '2026-12-08', 'ben').spending!.groups.map(group => group.label)).toEqual(['You', 'Joint', 'Ada'])
+    })
+
+    it('groups: with both people (no one is viewing) there is no "You": adults in household order', () => {
+      expect(state(quiet(), '2026-12-08', 'both').spending!.groups.map(group => group.label)).toEqual(['Ada', 'Joint', 'Ben'])
+    })
+
+    it('groups: an ownerless account goes last as "Needs owner"; empty groups are omitted', () => {
+      const doc = quiet()
+      doc.budget.accounts.find(account => account.id === 'ben')!.ownerPersonIds = []
+      expect(state(doc, '2026-12-08', 'ada').spending!.groups.map(group => [group.key, group.label, group.pots.map(row => row.potId)])).toEqual([
+        ['ada', 'You', ['ada-spend']],
+        ['joint', 'Joint', ['groceries', 'holidays']],
+        ['needs-owner', 'Needs owner', ['ben-spend']],
+      ])
+      doc.budget.accounts.find(account => account.id === 'ben')!.ownerPersonIds = ['ada']
+      expect(state(doc, '2026-12-08', 'ben').spending!.groups.map(group => group.label)).toEqual(['Joint', 'Ada'])
+    })
+
+    it('groups: one group only is still returned, as the one group', () => {
+      const doc = quiet()
+      for (const account of doc.budget.accounts) account.ownerPersonIds = ['ada', 'ben']
+      const groups = state(doc, '2026-12-08', 'ada').spending!.groups
+      expect(groups).toHaveLength(1)
+      expect(groups[0]).toMatchObject({ key: 'joint', label: 'Joint' })
+      expect(groups[0]!.pots.map(row => row.potId)).toEqual(state(doc, '2026-12-08', 'ada').spending!.pots.map(row => row.potId))
+    })
+
+    it('showMarker: on for a fresh pot mid-month; off for a turned-early pot and for a pot stale from before the month', () => {
+      expect(pot(state(quiet(), '2026-12-08'), 'groceries')).toMatchObject({ showMarker: true })
+      expect(state(behind(), '2026-12-14').spending!.pots.every(row => row.showMarker)).toBe(true)
+      const early = quiet()
+      early.card!.transactions = early.card!.transactions.filter(row => row.date < '2026-12-01')
+      const stale = state(early, '2026-12-14').spending!.pots
+      for (const row of stale) expect(row).toMatchObject({ markerShare: 0, showMarker: false })
+    })
+  })
 })
 
 const formatPounds = (pence: number) => `£${(pence / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 describe('each task (§2.3): available, due and owner', () => {
-  it('review: what Sort has to check or sort, Either of you; the move only for a closed bill, joining 7 days before it’s due', () => {
+  it('card-loop: Sort while anything is left to sort, then the move, dated by a closed bill 7 days before it’s due', () => {
     let doc = quiet()
     doc.card!.transactions.push(tx('2026-12-10', 'ASOS', 3000, 'ada', undefined, { kind: 'refund', amountPence: -3000 }))
-    expect(task(state(doc, '2026-12-10'), 'review')).toMatchObject({ title: 'Check 1 refund', meta: '1 to sort', owner: { kind: 'either' }, action: 'Review' })
+    expect(task(state(doc, '2026-12-10'), 'card-loop')).toMatchObject({ title: 'Sort 1 new transaction', meta: 'Then move them into the Amex pot', owner: { kind: 'either' }, action: 'Sort 1' })
     doc = quiet()
     doc.card!.transactions.push(tx('2026-12-09', 'TESCO', 2000, 'ada'), tx('2026-12-09', 'LIDL', 1500, 'ben'))
-    expect(task(state(doc, '2026-12-10'), 'review')).toMatchObject({ title: 'Review 2 Amex transactions', meta: '2 to sort' })
-    // The open bill's To move is never a task (C4): it's a figure in Sort.
+    expect(task(state(doc, '2026-12-10'), 'card-loop')).toMatchObject({ title: 'Sort 2 new transactions', action: 'Sort 2' })
+    // Sorted but not moved: the move, undated while no bill is near.
     doc = quiet()
     doc.card!.transactions.push(tx('2026-12-09', 'TESCO', 2000, 'ada', 'groceries'))
-    expect(task(state(doc, '2026-12-10'), 'review')).toBeUndefined()
-    // A closed bill's To move is, dated by the bill's due date: it joins the status 7 days before (C4).
+    const open = task(state(doc, '2026-12-10'), 'card-loop')
+    expect(open).toMatchObject({ title: 'Move £20.00 into the Amex pot', action: 'Make the moves', meta: 'Until then, your Monzo pots show more than you have' })
+    expect(open!.due).toBeUndefined()
+    // A closed bill's To move dates it, from 7 days before the bill is due.
     doc = quiet()
     doc.card!.transactions.push(tx('2026-11-20', 'TESCO', 2000, 'ada', 'groceries'))
-    const early = state(doc, '2026-12-10')
-    const move = task(early, 'review')
-    expect(move).toMatchObject({ title: 'Move £20.00 into the Amex pot', action: 'Move it', meta: 'For the November bill · due Sat 19 Dec', due: '2026-12-19' })
-    expect(early.tasks.some(row => row.key === move!.key)).toBe(false)
-    expect(state(doc, '2026-12-12').tasks.find(row => row.key === move!.key)).toBeDefined()
-    // Nothing to do beyond Bring in and Waiting: no review task.
-    expect(task(state(quiet(), '2026-12-08'), 'review')).toBeUndefined()
+    expect(task(state(doc, '2026-12-10'), 'card-loop')!.due).toBeUndefined()
+    expect(task(state(doc, '2026-12-12'), 'card-loop')).toMatchObject({ title: 'Move £20.00 into the Amex pot', meta: 'For the November bill · due Sat 19 Dec', due: '2026-12-19' })
+    // Nothing to sort or move: no card loop.
+    expect(task(state(quiet(), '2026-12-08'), 'card-loop')).toBeUndefined()
   })
 
-  it('bring-in: once the last bring-in (or the up-to-date tick) is 3 days old', () => {
-    expect(task(state(quiet(), '2026-12-10'), 'bring-in')).toBeUndefined()
-    expect(task(state(quiet(), '2026-12-11'), 'bring-in')).toMatchObject({ owner: { kind: 'either' }, meta: 'Last brought in Tue 8 Dec, 3 days ago', target: { view: 'spending', section: 'sort', bringIn: true } })
+  it('refunds: refunds North placed back to their purchase, still to check', () => {
+    const doc = quiet()
+    doc.card!.transactions.push(tx('2026-12-09', 'ASOS', 3000, 'ada', undefined, { kind: 'refund', amountPence: -3000, sort: { lines: [{ amountPence: -3000, destination: { kind: 'pot', potId: 'ada-spend' } }], by: 'rule', at: '2026-12-09T21:00:00.000Z' } }))
+    const refunds = task(state(doc, '2026-12-10'), 'refunds')
+    expect(refunds).toMatchObject({ owner: { kind: 'either' }, title: 'Check 1 refund', action: 'Check', meta: 'Placed back to its purchase' })
+    expect(sectionTarget(refunds!, '2026-12')).toEqual({ view: 'review', step: 'placed' })
+  })
+
+  it('refunds: a refund still to sort that cancels its purchase is counted, since the card loop leaves it out', () => {
+    const doc = quiet()
+    const coat = tx('2026-12-08', 'COAT', 4000, 'ada', 'ada-spend')
+    doc.card!.transactions.push(coat, tx('2026-12-09', 'COAT', -4000, 'ada', undefined, { kind: 'refund', refundOf: { transactionId: coat.id } }))
+    const result = state(doc, '2026-12-10')
+    expect(task(result, 'refunds')).toMatchObject({ title: 'Check 1 refund', meta: 'Placed back to its purchase' })
+    expect(task(result, 'card-loop')?.title ?? '').not.toMatch(/^Sort/)
+  })
+
+  it('upload: once the last upload (or the up-to-date tick) is 3 days old', () => {
+    expect(task(state(quiet(), '2026-12-10'), 'upload')).toBeUndefined()
+    expect(task(state(quiet(), '2026-12-11'), 'upload')).toMatchObject({ owner: { kind: 'either' }, title: 'Upload Amex transactions', action: 'Upload', meta: 'Last uploaded Tue 8 Dec, 3 days ago', target: { view: 'spending', section: 'sort', bringIn: true } })
     const ticked = quiet()
     ticked.card!.upToDate = { amex: '2026-12-10T09:00:00.000Z' }
-    expect(task(state(ticked, '2026-12-11'), 'bring-in')).toBeUndefined()
+    expect(task(state(ticked, '2026-12-11'), 'upload')).toBeUndefined()
   })
 
-  it('questions are the person’s; To discuss is Either of you’s', () => {
+  it('questions are the person’s; Talk it through is Either of you’s', () => {
     let doc = quiet()
     const [a, b] = [tx('2026-12-07', 'ZARA', 6800, 'ada'), tx('2026-12-07', 'PIZZA', 2000, 'ben')]
     doc.card!.transactions.push(a, b)
@@ -308,14 +493,13 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(task(result, 'discuss')).toMatchObject({ owner: { kind: 'either' }, title: 'Talk through 1 Amex row', meta: '£20.00 · waiting since today', action: 'Go through them' })
   })
 
-  it('final-export: a closed bill without its final export, due by the bill’s due date', () => {
-    const doc = quiet()
-    delete doc.card!.statements['amex:2026-11-24']!.finalImportAt
-    const result = state(doc, '2026-12-08')
-    expect(task(result, 'final-export')).toMatchObject({ owner: { kind: 'either' }, title: 'Bring in the final November export', due: '2026-12-19' })
-    // Due in 11 days: upcoming, not in the status yet.
-    expect(result.upcoming.some(row => row.kind === 'final-export')).toBe(true)
-    expect(state(doc, '2026-12-12').tasks.some(row => row.kind === 'final-export')).toBe(true)
+  it('a bill from before the Amex pot is paid outside North: no Pay task, and Pay opens the November bill', () => {
+    const doc = base()
+    const early = state(doc, '2026-11-12')
+    expect(early.tasks.concat(early.upcoming).map(task => task.key)).not.toContain('pay:amex:2026-10-24')
+    expect(early.amex!.bills.map(row => row.key)).not.toContain('amex:2026-10-24')
+    const pay = state(quiet(), '2026-12-12').tasks.find(task => task.kind === 'pay-bill')!
+    expect(sectionTarget(pay, '2026-12')).toEqual({ view: 'bill', key: 'amex:2026-11-24', step: 'pay' })
   })
 
   it('pay-bill: once ready to pay, in the status within 7 days of its due date; Next before that', () => {
@@ -348,15 +532,15 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(task(state(extra, '2026-12-08'), 'amex-gap')).toMatchObject({ owner: { kind: 'either' }, title: 'Move £5.80 extra out of the Amex pot', target: { view: 'month', potId: 'amex-pot' } })
     const short = checkPotBalance(doc, 'amex-pot', setAsideCheck(doc, 'amex', '2026-12-08')!.shouldHoldPence - 920, at('2026-12-08T09:00:00.000Z'))
     expect(task(state(short, '2026-12-08'), 'amex-gap')?.title).toBe('The Amex pot is £9.20 short')
-    // The review doesn't ask to check the pot as well.
-    expect(task(state(short, '2026-12-08'), 'review')).toBeUndefined()
+    // The card loop doesn't ask to check the pot as well.
+    expect(task(state(short, '2026-12-08'), 'card-loop')).toBeUndefined()
   })
 
   it('make-fit: from 7 days before the month’s first pay lands, only when it’s over (C12)', () => {
     // January's first pay lands Thu 24 Dec (Christmas moves Ada's).
     const doc = overPlan()
     expect(state(doc, '2026-12-16').tasks.some(row => row.kind === 'make-fit')).toBe(false)
-    expect(state(doc, '2026-12-17').tasks.find(row => row.kind === 'make-fit')).toMatchObject({ owner: { kind: 'either' }, title: 'Make January fit', action: 'Find it', meta: 'January is £1,141.87 more than your pay', due: '2026-12-24', target: { view: 'plan', month: '2027-01', tryIt: { want: 114187 } } })
+    expect(state(doc, '2026-12-17').tasks.find(row => row.kind === 'make-fit')).toMatchObject({ owner: { kind: 'either' }, title: 'Make January fit', action: 'Find it', meta: 'January is £1,141.87 more than your pay', due: '2026-12-24', target: { view: 'plan', month: '2027-01' } })
     expect(state(doc, '2026-12-17').rows.plan).toMatchObject({ state: 'warn', lines: ['January is £1,141.87 more than your pay', expect.stringMatching(/ over$/)] })
     expect(task(state(base(), '2026-12-17'), 'make-fit')).toBeUndefined()
   })
@@ -369,15 +553,12 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(task(state(doc, '2026-12-10'), 'set-pay-dates')).toBeUndefined()
   })
 
-  it('send and joint-moves: once the pay lands or a step is ticked; due the day it lands', () => {
+  it('send and joint-moves: from 3 days before the first payday; each send due the day its pay lands', () => {
     let doc = quiet()
     // Ada's January pay lands Thu 24 Dec (Christmas moves it), Ben's Tue 29 Dec.
     let result = state(doc, '2026-12-24')
-    expect(task(result, 'send')).toMatchObject({ owner: { kind: 'person', personId: 'ada' }, due: '2026-12-24' })
-    expect(result.upcoming.find(row => row.kind === 'send')).toMatchObject({ owner: { kind: 'person', personId: 'ben' }, availableFrom: '2026-12-29', next: 'Ben’s January sends, when Ben’s pay lands Tue 29 Dec' })
-    // Ada's sends unblock the joint moves.
-    expect(result.tasks.find(row => row.kind === 'send')?.unblocks).toBe(true)
-    // Ada done: the joint moves that only need her money can start.
+    expect(task(result, 'send')).toMatchObject({ owner: { kind: 'person', personId: 'ada' }, due: '2026-12-24', availableFrom: '2026-12-21' })
+    expect(result.tasks.find(row => row.kind === 'send' && row.owner.kind === 'person' && row.owner.personId === 'ben')).toMatchObject({ due: '2026-12-29', availableFrom: '2026-12-21' })
     doc = tickMonth(doc, '2027-01', '2026-12-24T10:00:00.000Z', step => step.personId === 'ada')
     result = state(doc, '2026-12-24')
     expect(result.tasks.some(row => row.kind === 'send' && row.owner.kind === 'person' && row.owner.personId === 'ada')).toBe(false)
@@ -395,8 +576,8 @@ describe('each task (§2.3): available, due and owner', () => {
     const tasks = (d: BudgetDocument) => [...state(d, '2026-12-30', 'ada').tasks, ...state(d, '2026-12-30', 'ada').upcoming].filter(row => row.kind === 'check-pots')
     // Ada's pay is the larger, so the joint accounts are hers to check; Ben's task is his own pot.
     expect(tasks(doc).map(row => [row.owner, row.title, row.meta])).toEqual([
-      [{ kind: 'person', personId: 'ada' }, 'Check your pots', expect.stringMatching(/^0 of \d+ since payday$/)],
-      [{ kind: 'person', personId: 'ben' }, 'Check Ben’s pots', '0 of 1 since payday'],
+      [{ kind: 'person', personId: 'ada' }, 'Check your pots', expect.stringMatching(/^\d+ left to check since payday$/)],
+      [{ kind: 'person', personId: 'ben' }, 'Check Ben’s pots', '1 left to check since payday'],
     ])
     expect(sectionTarget(tasks(doc)[1]!, '2027-01')).toEqual({ flow: 'check', person: 'ben' })
     doc = checkPotBalance(doc, 'ben-spend', 5000, at('2026-12-30T09:00:00.000Z'))
@@ -408,18 +589,18 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(tasks(doc)).toEqual([])
   })
 
-  it('close: from the 1st (C7), with no wait for late postings, Either of you', () => {
+  it('month end is automatic: an ended month asks for nothing (no Close)', () => {
     let doc = tickMonth(base(), '2026-11', '2026-10-28T09:00:00.000Z')
     for (const row of doc.card!.transactions) if (!row.sort && row.kind !== 'payment') row.sort = { lines: [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: '2026-11-10T09:00:00.000Z' }
-    doc = closeMonth(doc, '2026-10', '2026-11-04', at('2026-11-04T08:30:00.000Z'))
+    doc = withRecord(doc, '2026-10', OCTOBER_CLOSED)
     doc = imported(doc, '2026-11-30T07:30:00.000Z', '2026-11-30', 0)
-    expect([...state(doc, '2026-11-30').tasks, ...state(doc, '2026-11-30').upcoming].find(row => row.kind === 'close')).toBeUndefined()
-    expect(state(doc, '2026-12-01').tasks.find(row => row.kind === 'close')).toMatchObject({ owner: { kind: 'either' }, title: 'Close November', action: 'Close November', target: { view: 'month', month: '2026-11', close: true } })
+    const result = state(doc, '2026-12-01')
+    expect([...result.tasks, ...result.upcoming].some(row => /^Close /.test(row.title) || row.key.startsWith('close:'))).toBe(false)
   })
 
   it('renewal: in its reminder window until answered, by its own task only; due on the renewal day', () => {
     const doc = base()
-    expect(task(state(doc, '2026-11-20'), 'renewal')).toMatchObject({ owner: { kind: 'either' }, title: 'Has Breakdown cover’s price changed?', due: '2026-12-06', action: 'Same price', next: 'check Breakdown cover’s price by Sun 6 Dec', target: { view: 'renewal', date: '2026-12-06' } })
+    expect(task(state(doc, '2026-11-20'), 'renewal')).toMatchObject({ owner: { kind: 'either' }, title: 'Breakdown cover’s price', due: '2026-12-06', action: 'Same price', next: 'check Breakdown cover’s price by Sun 6 Dec', target: { view: 'renewal', date: '2026-12-06' } })
     expect(state(doc, '2026-11-30').tasks.some(row => row.kind === 'renewal')).toBe(true)
     expect(task(state(answerRenewal(doc, 'item-11', '2026-12-06'), '2026-11-30'), 'renewal')).toBeUndefined()
   })
@@ -430,36 +611,77 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(task(state(doc, '2026-12-08'), 'review-accounts')).toMatchObject({ owner: { kind: 'either' }, title: '1 account needs review' })
   })
 
-  it('plan: a first run asks for a plan, and has no Spending', () => {
+  it('a first run has no plan task and no Spending', () => {
     const doc = base()
     doc.budget.snapshots = {}
     const result = state(doc, '2026-11-10')
-    expect(result.tasks.map(row => row.title)).toContain('Plan November')
+    expect(result.tasks.map(row => row.title)).not.toContain('Plan November')
     expect(result.spending).toBeUndefined()
   })
 })
 
 describe('rank, status and Next (§2.3, §2.4)', () => {
-  it('ranks overdue, then due within 3 days, then unblocking, then due within 7 days, then undated; ties go to the device person', () => {
+  it('ranks the overdue bill first; ties go to the device person', () => {
     let doc = quiet()
     const asks = [tx('2026-12-20', 'ZARA', 6800, 'ada'), tx('2026-12-20', 'BOOTS', 2345, 'ben')]
     doc.card!.transactions.push(...asks, tx('2026-12-21', 'LIDL', 1200, 'ben'))
     doc = markWaiting(doc, asks[0]!.id, { kind: 'person', personId: 'ada' }, undefined, at('2026-12-21T09:00:00.000Z'))
     doc = markWaiting(doc, asks[1]!.id, { kind: 'person', personId: 'ben' }, undefined, at('2026-12-21T09:00:00.000Z'))
     doc = imported(doc, '2026-12-21T07:30:00.000Z', '2026-12-21', 3)
-    // Mon 21 Dec: the renewal of Home insurance (12 Jan) isn't in view yet; the November bill is overdue (19 Dec).
+    // Mon 21 Dec: the November bill is overdue (19 Dec).
     const asAda = state(doc, '2026-12-21', 'ada')
-    expect(kinds(asAda.tasks)).toEqual(['pay-bill', 'questions', 'questions', 'review'])
-    expect(asAda.tasks[1]!.owner).toEqual({ kind: 'person', personId: 'ada' })
-    expect(state(doc, '2026-12-21', 'ben').tasks[1]!.owner).toEqual({ kind: 'person', personId: 'ben' })
+    expect(asAda.tasks[0]!.kind).toBe('pay-bill')
+    const questions = (result: HouseholdState) => result.tasks.filter(row => row.kind === 'questions').map(row => row.owner)
+    expect(questions(asAda)).toEqual([{ kind: 'person', personId: 'ada' }, { kind: 'person', personId: 'ben' }])
+    expect(questions(state(doc, '2026-12-21', 'ben'))).toEqual([{ kind: 'person', personId: 'ben' }, { kind: 'person', personId: 'ada' }])
     expect(asAda.status.urgency).toEqual({ text: '1 overdue', tone: 'warning' })
   })
 
   it('is up to date with no tasks, and Next is the soonest upcoming; nothing ahead, no Next', () => {
     const result = state(quiet(), '2026-12-08')
     expect(result.status.upToDate).toBe(true)
-    expect(result.upcoming.map(row => row.kind)).toEqual(['pay-bill', 'send', 'send'])
+    expect(result.upcoming.map(row => row.kind)).toEqual(['pay-bill', 'send', 'send', 'joint-moves'])
     expect(result.status.next).toBe(`Next: ${result.upcoming[0]!.next}`)
+  })
+})
+
+/** Home's task kinds (Step 5): the card loop, Upload and refunds replace review, bring-in and plan. */
+const TASK_KINDS = new Set<string>(['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'send', 'joint-moves', 'set-pay-dates', 'make-fit', 'review-accounts', 'check-pots', 'amex-gap', 'renewal'])
+
+describe('the tasks (Home)', () => {
+  const ada: Owner = { kind: 'person', personId: 'ada' }
+  const ben: Owner = { kind: 'person', personId: 'ben' }
+  const either: Owner = { kind: 'either' }
+  const made = (key: string, owner: Owner, due?: string, kind: HouseholdTask['kind'] = 'renewal'): HouseholdTask =>
+    ({ key, kind, owner, title: key, meta: '', action: 'Open', next: key, target: { view: 'plan' }, ...due ? { due } : {} })
+
+  it('ranks overdue, then due within 3 days, then by date, then undated, own tasks first on ties', () => {
+    const tasks = [
+      made('undated-ben', ben), made('undated-ada', ada, undefined, 'questions'), made('in-6', either, '2026-12-15'), made('in-5', ben, '2026-12-14', 'send'),
+      made('in-2-ben', ben, '2026-12-11'), made('in-2-either', either, '2026-12-11'), made('in-2-ada', ada, '2026-12-11'), made('in-1', either, '2026-12-10'), made('overdue', ben, '2026-12-01'),
+    ]
+    expect(rankTasks(tasks, '2026-12-09', 'ada').map(row => row.key)).toEqual(['overdue', 'in-1', 'in-2-ada', 'in-2-ben', 'in-2-either', 'in-5', 'in-6', 'undated-ada', 'undated-ben'])
+    expect(rankTasks(tasks, '2026-12-09', 'ben').map(row => row.key).slice(2, 5)).toEqual(['in-2-ben', 'in-2-ada', 'in-2-either'])
+  })
+
+  it('Pay shows from 7 days before the bill is due', () => {
+    // The November bill is due Sat 19 Dec.
+    const before = state(quiet(), '2026-12-11')
+    expect(before.tasks.some(row => row.kind === 'pay-bill')).toBe(false)
+    expect(task(before, 'pay-bill')).toMatchObject({ availableFrom: '2026-12-12', due: '2026-12-19', next: 'pay the November bill by Sat 19 Dec' })
+    expect(state(quiet(), '2026-12-12').tasks.some(row => row.kind === 'pay-bill')).toBe(true)
+  })
+
+  it('has no Upload or card-loop task with no card', () => {
+    const fresh = quiet()
+    fresh.card!.imports = []
+    fresh.card!.transactions = []
+    expect(kinds(state(fresh, '2026-12-09').tasks)).toContain('upload')
+    expect(task(state(fresh, '2026-12-09'), 'upload')).toMatchObject({ title: 'Upload Amex transactions', meta: 'Nothing uploaded yet', target: { view: 'spending', section: 'sort', bringIn: true } })
+    const none = quiet()
+    none.card!.cards = []
+    const result = state(none, '2026-12-09')
+    expect([...result.tasks, ...result.upcoming].some(row => row.kind === 'upload' || row.kind === 'card-loop')).toBe(false)
   })
 })
 

@@ -20,7 +20,7 @@ function prose(source: string): string[] {
     .map(text => text.replace(/\$\{[^}]*\}/g, '${x}').replace(/[\w]+(?:-[\w]+)+/g, '').trim()).filter(Boolean)
 }
 
-const retired: Array<[RegExp, string]> = [
+const retired: Array<[RegExp, string, string[]?]> = [
   [/funding total/i, 'Funding (or Total in a table footer)'],
   [/budget balance/i, '"£X over" / "£X unassigned" / "Balanced"'],
   [/planned budget/i, 'Planned'],
@@ -59,10 +59,30 @@ const retired: Array<[RegExp, string]> = [
   // The monthly plan check is retired (sections plan C12, PR 17): the plan answers itself, and only an unfit one is a task.
   // One word for what Amex sends: a bill (sections plan PR 20).
   [/\bstatements?\b/i, '“bill”'],
+  [/paid bills|final export|settle up|settling up/i, '“Pay”, “the bill”, “Upload again”'],
   // Either of you, not Both, for a task nobody in particular owns; “Both went” is a different thing (C10).
   [/^Both$|· Both\b/, '“Either of you”'],
   [/\bto fund\b(?! this item)/i, 'nothing: Home’s row says when pay lands'],
   [/what['’]s changed|changed since you checked|’s plan checked|check \$\{[^}]+\}’s plan/i, '“3 changes since December” and “Make January fit”'],
+  // The MVP removals: no Try it, no Search North, no buffer, no Close <Month>, and pots are grouped, not kinds.
+  [/\btry it\b/i, 'nothing: Plan answers what fits, and Spending shows what’s left'],
+  [/search north/i, 'nothing: the nav and each screen’s own filters'],
+  // There are no app-wide shortcuts: a label never carries a key hint.
+  [/\((?:[A-Z]|[⌘⇧⌥]\S*|[↵/?[\]])\)$/, 'the action alone: “Add a transaction”, with no key in brackets'],
+  [/\bbuffer\b/i, '“£15.60 over”, with no guidance line', ['./pages/CardSettings.tsx']],
+  [/\bclose \$\{/i, 'nothing: a month ends by itself'],
+  [/funded only|carries over/i, '“Tracked” / “Bills and savings”'],
+  [/account (&|and) sync/i, 'Sign-in and this device'],
+  [/\bbring in\b|\bbrought in\b/i, 'Upload / uploaded'],
+  // The sort sheet and split editor (MVP Sort): Talk it through, Not sure?, By item, Sending back, "£X to place".
+  [/\bto discuss\b|not ready to sort|receipt items|left to place/i, '“Talk it through”, “Not sure?”, “By item”, “£X to place”'],
+  [/sorted by rules?/i, '“Placed for you”'],
+  // MVP Home: tasks and Pots only, and a task nobody in particular owns has no chip.
+  [/coming up|how \$\{x\} went/i, 'nothing: Home is tasks and Pots, and “Next: payday, Mon 28 Dec ›”'],
+  // MVP Check pots and Your questions: a page of questions, and no pot is topped up from a buffer.
+  [/your amex questions/i, '“Your questions”'],
+  [/mine · some is going back/i, '“Mine · sending some back”'],
+  [/either of you/i, 'no chip (a task for either of you), or the account’s name'],
 ]
 
 describe('on-screen vocabulary', () => {
@@ -70,11 +90,11 @@ describe('on-screen vocabulary', () => {
 
   it('reads some prose from every screen', () => {
     expect(files.length).toBeGreaterThan(20)
-    expect(texts.some(({ text }) => text.includes('Bring in transactions'))).toBe(true)
+    expect(texts.some(({ text }) => text.includes('Upload'))).toBe(true)
   })
 
-  it.each(retired)('does not use %s', (pattern, instead) => {
-    const hits = texts.filter(({ text }) => pattern.test(text)).map(({ file, text }) => `${file}: “${text}” → use ${instead}`)
+  it.each(retired)('does not use %s', (pattern, instead, allowed = []) => {
+    const hits = texts.filter(({ file, text }) => !allowed.includes(file) && pattern.test(text)).map(({ file, text }) => `${file}: “${text}” → use ${instead}`)
     expect(hits).toEqual([])
   })
 

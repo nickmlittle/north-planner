@@ -8,9 +8,9 @@ const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.
 
 it('counts Home’s badge for this device’s person: theirs and Either of you’s; a shared device counts them all (D9)', () => {
   const document = seed()
-  // Wed 18 Nov: each person's November sends are overdue, with Either of you's tasks besides.
-  const ada = navCounts(document, '2026-11-18', 'ada').home!, ben = navCounts(document, '2026-11-18', 'ben').home!, both = navCounts(document, '2026-11-18', 'both').home!
+  // Tue 1 Dec: each person has their December sends, with Either of you's tasks besides.
+  const ada = navCounts(document, '2026-12-01', 'ada').home!, ben = navCounts(document, '2026-12-01', 'ben').home!, both = navCounts(document, '2026-12-01', 'both').home!
   expect(ada).toBe(both - 1)
   expect(ben).toBe(both - 1)
-  expect(navCounts(document, '2026-11-18').home).toBe(both)
+  expect(navCounts(document, '2026-12-01').home).toBe(both)
 })

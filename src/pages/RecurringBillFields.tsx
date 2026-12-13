@@ -84,7 +84,7 @@ export function RecurringBillFields({ document, rowId, bill, frequency, entryAmo
         {errorText('billDay')}
       </>}
       <BillSummary bill={bill} frequency={frequency} entryAmountPence={entryAmountPence} destination={destination} destinationName={destinationName} trackedCardName={card?.name}/>
-      {needsCarryOver && <p className="item-editor-bill-note is-warning"><AlertTriangle aria-hidden="true"/><span>Bills that renew yearly need a pot that carries over. Turn on Carries over for {destinationName ?? 'this pot'} in Settings › Accounts &amp; pots.</span></p>}
+      {needsCarryOver && <p className="item-editor-bill-note is-warning"><AlertTriangle aria-hidden="true"/><span>Bills that renew yearly need a Bills and savings pot. Move {destinationName ?? 'this pot'} to Bills and savings in Settings › Accounts &amp; pots.</span></p>}
     </div>}
   </div>
 }

@@ -10,7 +10,7 @@ import { emptyCardTracker } from './domain/cardTracker'
  */
 export const preloadScreens = () => Promise.all([
   import('./pages/Home'), import('./pages/PlanScreen'), import('./pages/SpendingScreen'), import('./pages/CheckPots'), import('./pages/PaydayFlow'),
-  import('./pages/Trends'), import('./pages/TryIt'), import('./pages/Spending'), import('./pages/SettingsPage'),
+  import('./pages/Spending'), import('./pages/SortPage'), import('./pages/MovesPage'), import('./pages/SettingsPage'),
 ])
 
 export async function completeSetup() {
@@ -25,7 +25,7 @@ export async function completeSetup() {
 // A lazy page's first load can take a moment in jsdom.
 export const planHeading = () => screen.findByRole('heading', { level: 1, name: /^Plan, / }, { timeout: 5000 })
 
-export const spendingHeading = () => screen.findByRole('heading', { level: 1, name: /^Spending · / }, { timeout: 5000 })
+export const spendingHeading = async () => (await screen.findAllByRole('heading', { level: 1, name: 'Spending' }, { timeout: 5000 }))[0]!
 
 export const paydayHeading = () => screen.findByRole('heading', { level: 1, name: /^Payday · / }, { timeout: 5000 })
 

@@ -1,16 +1,18 @@
-import { OnThisDevice } from './settings/OnThisDevice'
 import type { Dispatch, MouseEvent, ReactNode, SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker } from '../domain/cardTracker'
 import { Breadcrumb, ListRow, PageHeader, Section, useMobilePresentation, useToast } from '../components/ui'
-import { useListNavigation } from '../state/useListNavigation'
-import { AccountStatusPanel } from '../components/AccountStatusPanel'
 import type { SettingsSection } from '../state/navigation'
 import { CardSettings } from './CardSettings'
 import { HouseholdFields } from './HouseholdSetup'
 import { RulesPanel } from './RulesPanel'
 import { plural } from './spendingFormat'
 import { AccountsAndPots } from './settings/AccountsAndPots'
+import { SignInAndDevice } from './settings/SignInAndDevice'
+import { savedWords, signedInLine, whoIsHere } from './settings/signedIn'
+import { cardholderLabels, ordinal } from './cardLabels'
+import { useStoredTransferPerson } from '../state/transferPerson'
+import { devicePerson } from '../state/transferPerson'
 import './SettingsPage.css'
 
 type Props = {
@@ -34,7 +36,7 @@ const SETTINGS_SECTIONS: ReadonlyArray<{ key: SettingsSection; label: string }> 
   { key: 'accounts', label: 'Accounts & pots' },
   { key: 'cards', label: 'Cards' },
   { key: 'rules', label: 'Sorting rules' },
-  { key: 'account', label: 'Account & sync' },
+  { key: 'account', label: 'Sign-in and this device' },
 ]
 
 /** `?view=settings&section=…`, keeping the month, for the section links. */
@@ -51,11 +53,24 @@ function sectionHref(section: SettingsSection) {
 export function SettingsPage({ document, setDocument, section = null, onSelectSection = () => {}, setupComplete, status, warning, email, onSignOut }: Props) {
   const mobile = useMobilePresentation()
   const { show, toast } = useToast()
-  const indexKeys = useListNavigation({ label: 'Settings', keys: { enter: 'Open the section' } })
   const tracker = cardTracker(document)
   const { budget, household } = document
   const current: SettingsSection | null = !setupComplete ? 'household' : section ?? (mobile ? null : 'household')
   const label = SETTINGS_SECTIONS.find(row => row.key === current)?.label ?? 'Settings'
+  const storedPerson = useStoredTransferPerson()
+  const currentDevicePerson = devicePerson(storedPerson, household.adults.map(person => person.id))
+  const deviceName = currentDevicePerson === 'both' ? 'Both of us' : household.adults.find(person => person.id === currentDevicePerson)?.name ?? 'Both of us'
+  const saved = savedWords(status, warning, !!onSignOut)
+  /** "Ada · ada@example.com · Saved": who's here and whether it's saved, above everything else. */
+  const lead = <p className="settings-who">{signedInLine(whoIsHere(household.adults, storedPerson, email), email, saved)}</p>
+  const adultNames = household.adults.map(person => person.name.trim()).filter(Boolean).join(', ')
+  /** "Amex · closes on the 24th · Ada ··41001, Ben ··41009" for one card; the names for several. */
+  const cardSummary = () => {
+    const [card] = tracker.cards
+    if (tracker.cards.length !== 1 || !card) return tracker.cards.map(row => row.name).join(', ')
+    const holders = cardholderLabels(card.cardholders, household.adults, ', ')
+    return [card.name, `closes on the ${ordinal(card.closeDay)}`, holders].filter(Boolean).join(' · ')
+  }
 
   /** Desktop nav counts ("4 · 7") and phone list summaries ("Ada, Ben"). */
   const counts: Partial<Record<SettingsSection, string>> = {
@@ -64,11 +79,11 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
     rules: tracker.rules.length ? String(tracker.rules.length) : '',
   }
   const summaries: Record<SettingsSection, string> = {
-    household: household.adults.map(person => person.name.trim()).filter(Boolean).join(', ') || household.name,
+    household: [household.name.trim(), adultNames].filter(Boolean).join(' · '),
     accounts: `${plural(budget.accounts.length, 'account')} · ${plural(budget.pots.length, 'pot')}`,
-    cards: tracker.cards.length ? plural(tracker.cards.length, 'card') : 'None yet',
+    cards: tracker.cards.length ? cardSummary() : 'None yet',
     rules: tracker.rules.length ? plural(tracker.rules.length, 'rule') : 'None yet',
-    account: email ?? (onSignOut ? status : 'Saved on this device'),
+    account: [`This phone is ${deviceName === 'Both of us' ? deviceName : `${deviceName}'s`}`, onSignOut && 'Sign out'].filter(Boolean).join(' · '),
   }
 
   const body = (key: SettingsSection): ReactNode => {
@@ -76,12 +91,13 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
     if (key === 'accounts') return <AccountsAndPots document={document} setDocument={setDocument} notify={show}/>
     if (key === 'cards') return <CardSettings document={document} setDocument={setDocument} notify={show}/>
     if (key === 'rules') return <RulesPanel document={document} setDocument={setDocument} notify={show}/>
-    return <div className="settings-account"><AccountStatusPanel status={!onSignOut && status === 'Saved' ? 'Saved on this device' : status} warning={warning} email={email} onSignOut={onSignOut}/><OnThisDevice document={document}/></div>
+    return <SignInAndDevice document={document} status={status} warning={warning} email={email} onSignOut={onSignOut}/>
   }
   const follow = (key: SettingsSection | null) => (event: MouseEvent) => { event.preventDefault(); onSelectSection(key) }
 
-  return <div className="page-frame household-setup-page settings-page">
+  return <div className="page-frame page-frame--reading household-setup-page settings-page">
     <PageHeader title="Settings" titleText="Settings"/>
+    {setupComplete && (!mobile || !current) && lead}
     {!mobile ? <div className={setupComplete ? 'settings-layout' : 'settings-layout is-single'}>
       {setupComplete && <nav className="settings-nav" aria-label="Settings sections"><ul>
         {SETTINGS_SECTIONS.map(row => <li key={row.key}><a href={sectionHref(row.key)} aria-current={row.key === current ? 'page' : undefined} onClick={follow(row.key)}>
@@ -94,9 +110,9 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
         {setupComplete && <Breadcrumb items={[{ label: 'Settings', onClick: () => onSelectSection(null) }, { label }]}/>}
         <Section title={label} id={`settings-${current}`}>{body(current)}</Section>
       </div>
-      : <div {...indexKeys.listProps}>{indexKeys.hint}<ul className="settings-list settings-index" aria-label="Settings sections">
-        {SETTINGS_SECTIONS.map(row => <li key={row.key}><ListRow listRow title={row.label} meta={summaries[row.key]} onOpen={() => onSelectSection(row.key)}/></li>)}
-      </ul></div>}
+      : <ul className="settings-list settings-index" aria-label="Settings sections">
+        {SETTINGS_SECTIONS.map(row => <li key={row.key}><ListRow title={row.label} meta={summaries[row.key]} onOpen={() => onSelectSection(row.key)}/></li>)}
+      </ul>}
     {toast}
   </div>
 }

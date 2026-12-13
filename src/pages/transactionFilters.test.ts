@@ -37,6 +37,12 @@ describe('transaction filters', () => {
   it('names each transaction’s statuses', () => {
     expect(rows.map(row => statusesOf(row))).toEqual([['rule'], [], ['to-sort'], ['split'], ['refund']])
   })
+  it('keeps waiting rows out of the To sort filter', () => {
+    const waiting = tx('waiting', '2026-11-09', 'CORNER CAFE', 1800, { waiting: { on: { kind: 'person', personId: 'ben' }, at: 'x' } })
+    expect(statusesOf(waiting)).toEqual(['waiting'])
+    expect(filterTransactions(document, [waiting], { ...NO_FILTERS, statuses: ['to-sort'] }, '', nameOf)).toEqual([])
+    expect(filterTransactions(document, [waiting], { ...NO_FILTERS, statuses: ['waiting'] }, '', nameOf)).toEqual([waiting])
+  })
   it('groups by month, newest first, with each month’s total', () => {
     expect(groupByMonth(rows).map(group => [group.month, ids(group.rows), group.totalPence])).toEqual([['2026-11', ['g1', 'g2', 't1'], 18731], ['2026-10', ['s1', 'r1'], 3501]])
   })

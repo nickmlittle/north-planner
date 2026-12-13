@@ -83,7 +83,7 @@ export function RenewalSheet({ document, setDocument, itemId, date, today, onClo
     <button type="button" className="secondary-button" onClick={same}>Same price</button>
     {editable && <button type="button" className="primary-button" onClick={save}>Save new price</button>}
   </>
-  return <Sheet title={`${item.name} ${date < today ? 'renewed' : 'renews'}`} description={`${longDate(date)} · ${paidByLabel({ ...bill, tracked }, cards)} · ${destination}`} size="sm" onClose={onClose} footer={footer} className="renewal-sheet">
+  return <Sheet title={`${item.name} ${date < today ? 'renewed' : 'renews'}`} description={`${longDate(date)} · ${paidByLabel({ ...bill, tracked }, cards)} · ${destination}`} size="sm" placement="panel" onClose={onClose} footer={footer} className="renewal-sheet">
     <div className="renewal-body">
       <p className="renewal-planned"><span>Planned now</span><strong>{pounds(item.entryAmountPence)} a year <small>· {pounds(item.amountPence)} a month</small></strong></p>
       {editable ? <>

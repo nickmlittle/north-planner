@@ -6,7 +6,7 @@
 }
 .payday-month-nav{display:inline-flex;align-items:center;gap:var(--space-1)}
 .payday-month-nav svg{width:16px;height:16px}
-.payday-exception,.payday-changes-line{margin:0;padding:var(--space-1) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)}
+.payday-exception{margin:0;padding:var(--space-1) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)}
 /* Lines that open the page sit on cards: on phones the top of the page is the pine band. */
 .payday-exception .text-button{display:inline-flex;align-items:center;gap:var(--space-1);min-height:44px;padding:0;color:var(--warning);font-weight:var(--weight-medium);text-align:left}
 .payday-exception svg{flex:none;width:16px;height:16px}
@@ -23,13 +23,8 @@
 .payday-next-meta{color:var(--text-muted);font-size:var(--text-sm);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .payday-next-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .payday-next-actions button{min-height:44px}
-.payday-see-items{display:inline-flex;align-items:center;gap:2px;justify-self:start;min-height:32px;padding:0;font-size:var(--text-sm)}
-.payday-see-items svg{width:14px;height:14px;flex:none}
 /* The other person, one line (K8). */
 .payday-other{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-1) var(--space-3);margin:0;padding:var(--space-2) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--text-muted);font-variant-numeric:tabular-nums}
-/* Did these go? (C10): the question and its answer on one card line. */
-.payday-behind{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding-block:var(--space-2);color:var(--text)}
-.payday-behind button{min-height:44px}
 /* Who's sending? at a desk with no device person (K8). */
 .payday-who-choices{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:0 var(--space-4)}
 .payday-who-choices button{min-width:96px;min-height:44px}
@@ -38,7 +33,10 @@
 .payday-sender .text-button{min-height:44px;padding:0}
 .payday-pay{margin:0;color:var(--text-muted);font-variant-numeric:tabular-nums}
 /* What changes from last month: rows (K5), the difference right-aligned. */
-.payday-changes-line{padding-block:var(--space-3);color:var(--text-muted)}
+.payday-changes-fold,.payday-record-fold{display:inline-flex;align-items:center;gap:var(--space-1);justify-self:start;min-height:44px;padding:0;font-size:var(--text-sm)}
+.payday-changes-fold svg,.payday-record-fold svg{width:14px;height:14px;flex:none}
+.payday-changes-fold[aria-expanded=true] svg{transform:rotate(180deg)}
+.payday-changes{display:grid;gap:var(--space-2)}
 .payday-changes-head{margin:0;padding:var(--space-2) var(--space-4);border-top:1px solid var(--border);background:var(--surface-header);font-size:var(--text-sm);font-weight:var(--weight-bold)}
 /* Needs a look: an account whose steps are withheld. */
 .payday-review .step-list>li.payday-review-account{display:grid;gap:var(--space-1);padding:var(--space-3) var(--space-4);border-top:1px solid var(--border)}
@@ -51,12 +49,3 @@
 .payday-record-line svg{flex:none;width:14px;height:14px;color:var(--pine)}
 .payday-record-next button{min-height:44px}
 .payday-record-later{color:var(--text-muted);font-size:var(--text-sm)}
-.payday-went-list{margin:0;padding:0;list-style:none}
-.payday-went-list li{display:grid;gap:2px;padding:var(--space-2) var(--space-4);border-top:1px solid var(--border)}
-.payday-went-list p{margin:0}
-.payday-went-account{display:flex;justify-content:space-between;gap:var(--space-3);font-variant-numeric:tabular-nums}
-.payday-went-account strong{font-weight:var(--weight-medium)}
-.payday-went-parts{color:var(--text-muted);font-size:var(--text-sm);line-height:1.5;font-variant-numeric:tabular-nums}
-@media (max-width:767px){
-  .payday-see-items{min-height:44px}
-}

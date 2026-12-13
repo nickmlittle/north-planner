@@ -6,15 +6,15 @@ import { pounds } from './spendingFormat'
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 
-/** Spending's tasks (K2): Close <Month> and Check pots. The first Home has is the page's one exception line. */
-const EXCEPTIONS = new Set<HouseholdTask['kind']>(['close', 'check-pots'])
+/** Spending's task (K2): Check pots. The first Home has is the page's one exception line. */
+const EXCEPTIONS = new Set<HouseholdTask['kind']>(['check-pots'])
 
-/** The one exception line, in the task's own sentence: "Close November · Groceries £97.32 over to cover". */
+/** The one exception line, in the task's own sentence: "Check Ada’s pots · 2 of 5 since payday". */
 export function exceptionTask(state: Pick<HouseholdState, 'tasks'>): HouseholdTask | undefined {
   return state.tasks.find(task => EXCEPTIONS.has(task.kind))
 }
 
-/** A pot's line in words (§1.4); `ended` for a month that's over ("nothing spent", not "yet"): what's left, spare, built up, or moved in, read from `householdState`'s pots (K1). */
+/** A pot's line in words (§1.4); `ended` for a month that's over ("nothing spent", not "yet"): what's left or over, spare, the balance, or moved in, read from `householdState`'s pots (K1). */
 export function potLineText(line: PotLine, month: string, ended = false): string {
   const { answer } = line
   if (line.kind === 'tracked') {
@@ -50,15 +50,5 @@ export function endedLineText(line: PotLine, row: DestinationSpending | undefine
   return potLineText(line, month, true)
 }
 
-/** Funded only pots by owner (K8): yours first, then joint, then the other person's. A shared desk keeps the adults' order. */
-export function potGroups(lines: readonly PotLine[], person: string, adults: ReadonlyArray<{ id: string; name: string }>): Array<{ key: string; title: string; lines: PotLine[] }> {
-  const owners = [...adults.some(adult => adult.id === person) ? [person] : [], 'joint', ...adults.map(adult => adult.id).filter(id => id !== person)]
-  return owners.map(owner => ({
-    key: owner,
-    title: owner === person ? 'Your pots' : owner === 'joint' ? 'Joint pots' : `${adults.find(adult => adult.id === owner)?.name ?? 'Someone'}’s pots`,
-    lines: lines.filter(line => line.owner === owner),
-  })).filter(group => group.lines.length)
-}
-
-/** Home's pot figure (K1): "£109.60 left", "£12.83 over", or on the overlap the new month's plan, "£420.00". A pot page leads with it too. */
+/** Home's pot figure (K1): "£109.60 left", "£12.83 over", or on the overlap the new month's plan, "£420.00". */
 export const figureText = (pot: Pick<SpendingPot, 'figure'>) => pot.figure.kind === 'over' ? `${pounds(pot.figure.pence)} over` : pot.figure.kind === 'overlap' ? pounds(pot.figure.pence) : `${pounds(pot.figure.pence)} left`

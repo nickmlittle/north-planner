@@ -23,7 +23,15 @@
 .settings-household{display:grid;gap:var(--space-5)}
 .settings-household fieldset{margin:0;padding:0;border:0;min-width:0}
 .settings-household legend{margin-bottom:var(--space-3);padding:0;color:var(--text);font-size:var(--text-md);font-weight:var(--weight-bold)}
-.settings-page .settings-account .mobile-utility-status{margin:0}
+.settings-page .settings-who{margin:0 0 var(--space-4);color:var(--text-muted);font-size:var(--text-md)}
+/* Sign-in and this device: the save status, the account with Sign out, then On this device. */
+.settings-sign-in{display:grid;gap:var(--space-3);justify-items:start}
+.settings-sign-in .settings-save-status{display:inline-flex;align-items:center;gap:var(--space-2);margin:0;font-size:var(--text-md)}
+.settings-sign-in .settings-save-status svg{width:16px;height:16px;color:var(--accent)}
+.settings-sign-in .settings-save-warning{margin:0;color:var(--critical);font-size:var(--text-sm)}
+.settings-sign-in .settings-signed-in{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
+.settings-sign-in .settings-signed-in p{margin:0}
+.settings-sign-in .settings-on-device{justify-self:stretch}
 @media(min-width:768px){
   /* The page scrolls as one; the section nav stays put. */
   .planner-app-content .settings-page.page-frame{display:block;overflow-y:auto}
@@ -35,7 +43,7 @@
   /* The breadcrumb sits on the pine band that runs on under the app header. */
   .settings-page .settings-section-page .breadcrumb,.settings-page .settings-section-page .breadcrumb li,.settings-page .settings-section-page .breadcrumb-link{color:var(--cream)}
 }
-/* Account & sync › On this device (audit 9, D3): whose this device is. */
+/* Sign-in and this device › On this device: whose this device is. */
 .settings-on-device{display:grid;gap:var(--space-2);justify-items:start;margin-top:var(--space-5);padding-top:var(--space-4);border-top:1px solid var(--border)}
 .settings-on-device h2{margin:0;font-size:var(--text-md);font-weight:var(--weight-bold)}
 .settings-on-device p{margin:0;max-width:560px;color:var(--text-muted);font-size:var(--text-sm)}

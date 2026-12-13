@@ -3,7 +3,7 @@ import { Segmented } from '../../components/ui'
 import { devicePerson, rememberTransferPerson, useStoredTransferPerson } from '../../state/transferPerson'
 
 /**
- * Settings › Account & sync › On this device (audit 9, D3): whose this device is. It writes the same per-device choice
+ * Settings › Sign-in and this device › On this device: whose this device is. It writes the same per-device choice
  * as Payday's phone switch (`north.transferPerson`); Home shows "You" and your tasks first, and the nav badge counts
  * yours. Unset is Both of us. With one adult there's nothing to choose.
  */

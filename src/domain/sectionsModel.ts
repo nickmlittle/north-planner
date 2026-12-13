@@ -1,9 +1,8 @@
 import type { BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
-import { bufferBalance } from './buffer'
 import { monthSpending } from './cardSpending'
-import { SETTLE_PAY_KEY, statementKeys, statementSummary } from './cardStatements'
+import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
 import { addDays, cardTracker, daysBetween, localDate, monthOf, shiftMonth } from './cardTracker'
 import { monthPaydayPlans } from './monthStages'
 import { floatOutstanding, floatTopUp } from './payFloat'
@@ -12,9 +11,8 @@ import { paydayArrivals } from './paydayCard'
 import { HOUSEHOLD } from './personTransfers'
 import { planChanges } from './planChanges'
 import { potBalance } from './potBalances'
-import { moneyIn, potSum, weeklyPace } from './potSum'
-import { potKind } from './potKinds'
-import { usesSetAside } from './setAside'
+import { potSum, weeklyPace } from './potSum'
+import { potGroup } from './potKinds'
 import { nextPayLands } from './recurringBills'
 import { paydaySteps, stepStatus, waitingOn, type StepTick } from './transferTicks'
 import type { HomeTarget, HouseholdTask } from './householdState'
@@ -37,10 +35,10 @@ const sum = <T>(rows: readonly T[], pick: (row: T) => number) => rows.reduce((to
 
 // ——— §2.1 Pots ———
 
-export type PotLineKind = 'tracked' | 'carry' | 'saveup' | 'funded'
+export type PotLineKind = 'tracked' | 'carry'
 export type PotTone = 'on-track' | 'ahead' | 'over' | 'not-started'
 /** What Monzo should show for the pot, as named parts that add up to it (K1, §2.1). */
-export type MonzoFigure = { expected: number; parts: { thisMonth: number; lastMonthLeft?: number; carriedOver?: number; toMove?: number; notExplained?: number } }
+export type MonzoFigure = { expected: number; parts: { thisMonth?: number; lastMonthLeft?: number; carriedOver?: number; toMove?: number; notExplained?: number } }
 export type PotLine = {
   potId: string
   kind: PotLineKind
@@ -49,14 +47,14 @@ export type PotLine = {
   tone: PotTone
   /** K6, C9: "about £X a week", only for a Tracked pot with spending this month or last. */
   weekly?: number
+  /** Tracked: what the last check found the bank short by, stored as spent outside the Amex (Check pots' default). */
+  outsidePence?: number
   monzo?: MonzoFigure
   lastCheck?: { at: string; matched: boolean }
   /** Checked since the last payday's money landed (K10). */
   checkedSincePayday: boolean
   owner: 'joint' | string
 }
-
-const LINE_KIND = { tracked: 'tracked', 'carries-over': 'carry', saving: 'saveup', 'funded-only': 'funded' } as const
 
 /** The last day any pay landed, on or before today: "since payday" starts there. */
 export function lastPayLanded(document: Pick<BudgetDocument, 'budget'>, today: string): string | undefined {
@@ -72,17 +70,28 @@ export function checkedSince(at: string, payday: string | undefined, today: stri
   return payday ? day >= payday : monthOf(day) === monthOf(today)
 }
 
+/**
+ * A Tracked pot's last check, when it was stored as spent outside the Amex: what the bank was short by on the day it was
+ * made (the pot's unexplained gap then, as a positive figure).
+ */
+export function spentOutside(document: BudgetDocument, potId: string): number | undefined {
+  const checked = cardTracker(document).pots[potId]?.checkedBalance
+  if (checked?.reason !== 'spent-outside') return undefined
+  const day = localDate(new Date(checked.at))
+  const then = potSum(document, potId, monthOf(day), day)
+  return then.expectedPence !== undefined && then.notExplainedPence !== undefined ? Math.max(0, -then.notExplainedPence) : undefined
+}
+
 /** Every pot but the Amex pot, in the plan's order, as one line each (§2.1). */
 export function potLines(document: BudgetDocument, month: string, today: string): PotLine[] {
   const tracker = cardTracker(document)
-  const amex = new Set(tracker.cards.flatMap(card => card.setAside ? [card.setAside.potId] : []))
   const figures = monthSpending(document, month, today)
   const previous = monthSpending(document, shiftMonth(month, -1), today)
   const payday = lastPayLanded(document, today)
-  return document.budget.pots.filter(pot => !amex.has(pot.id)).flatMap((pot): PotLine[] => {
-    const kind = potKind(document, pot.id)
-    if (!kind) return []
-    const lineKind = LINE_KIND[kind]
+  return document.budget.pots.flatMap((pot): PotLine[] => {
+    const group = potGroup(document, pot.id)
+    if (!group) return []
+    const lineKind: PotLineKind = group === 'tracked' ? 'tracked' : 'carry'
     const owners = document.budget.accounts.find(account => account.id === pot.accountId)?.ownerPersonIds ?? []
     const checked = tracker.pots[pot.id]?.checkedBalance
     const base = {
@@ -98,34 +107,29 @@ export function potLines(document: BudgetDocument, month: string, today: string)
       const spentLast = (previous.rows.find(item => item.key === `pot:${pot.id}`)?.spentPence ?? 0) !== 0
       const weekly = spentNow || spentLast ? weeklyPace(left, month, today) : undefined
       const tone: PotTone = row?.status === 'over' || left < 0 ? 'over' : row?.status === 'ahead' ? 'ahead' : spentNow ? 'on-track' : 'not-started'
-      const parts = { thisMonth: left, ...total.lastMonthLeftPence ? { lastMonthLeft: total.lastMonthLeftPence } : {}, ...total.carriedOverPence ? { carriedOver: total.carriedOverPence } : {}, ...total.waitingPence ? { toMove: total.waitingPence } : {}, ...total.notExplainedPence ? { notExplained: total.notExplainedPence } : {} }
-      const expected = total.inPotPence ?? sum(Object.values(parts), value => value)
-      return [{ ...base, answer: { left }, tone, ...weekly !== undefined ? { weekly } : {}, monzo: { expected, parts } }]
+      const parts = { thisMonth: left, ...total.carriedOverPence ? { carriedOver: total.carriedOverPence } : {}, ...total.waitingPence ? { toMove: total.waitingPence } : {}, ...total.notExplainedPence ? { notExplained: total.notExplainedPence } : {} }
+      const expected = total.inPotPence ?? total.expectedPence
+      const knownParts = total.expectedPence !== undefined ? parts : { ...total.waitingPence ? { toMove: total.waitingPence } : {} }
+      const outsidePence = spentOutside(document, pot.id)
+      return [{ ...base, answer: { left }, tone, ...weekly !== undefined ? { weekly } : {}, ...outsidePence ? { outsidePence } : {}, ...expected !== undefined ? { monzo: { expected, parts: knownParts } } : {} }]
     }
     const balance = potBalance(document, pot.id, today)
     const monzo = balance.balancePence === undefined ? {} : { monzo: { expected: balance.balancePence, parts: { thisMonth: balance.balancePence - balance.waitingPence, ...balance.waitingPence ? { toMove: balance.waitingPence } : {} } } }
-    if (lineKind === 'carry') return [{ ...base, answer: { ...balance.freePence !== undefined ? { spare: balance.freePence } : {}, billsDue: balance.billsDuePence }, tone: 'on-track' as const, ...monzo }]
-    if (lineKind === 'saveup') {
-      const into = moneyIn(document, pot.id, month, today)
-      return [{ ...base, answer: { ...balance.balancePence !== undefined ? { balance: balance.balancePence } : {}, inThisMonth: into.movedInPence ?? into.plannedPence }, tone: 'on-track' as const, ...monzo }]
-    }
-    const into = moneyIn(document, pot.id, month, today)
-    return [{ ...base, answer: { inThisMonth: into.movedInPence ?? into.plannedPence, onCard: into.onCardPence }, tone: 'on-track' as const, ...monzo }]
+    return [{ ...base, answer: { ...balance.freePence !== undefined ? { spare: balance.freePence } : {}, billsDue: balance.billsDuePence }, tone: 'on-track' as const, ...monzo }]
   })
 }
 
 // ——— §2.2 The Amex ———
 
 /** One bill in play (C5): "November · £1,250.00 in the pot", "December · £349.90 in the pot · £62.40 to move". */
-/** `beforePot`: a bill from before the Amex pot, paid once from the pay-from account, so it has no pot share. */
-export type AmexBillRow = { key: string; month: string; open: boolean; billPence: number; inPot: number; toMove: number; due?: string; paid?: string; beforePot?: boolean }
+export type AmexBillRow = { key: string; month: string; open: boolean; billPence: number; inPot: number; toMove: number; due?: string; paid?: string }
 
 /**
- * Covered, with the Amex pot as the float (F1): the bill less what's in the pot for it and what's still to move is its
- * Waiting, Expecting back and To sort. The pot floats that from the next bill's money; what it can't, the checked buffer
- * can; what neither can is short.
+ * Covered, with the Amex pot as the float (F1): the bill less what's in the pot for it and what's still to move is
+ * waiting on answers (its Waiting, Expecting back and To sort). The pot floats that from the next bill's money; what it
+ * can't is short. No buffer is counted on.
  */
-export type PayCover = { covered: boolean; toMovePence: number; floatPence: number; bufferPence: number; shortPence: number }
+export type PayCover = { covered: boolean; toMovePence: number; waitingPence: number; shortPence: number }
 
 export type AmexState = {
   cardName: string
@@ -136,7 +140,7 @@ export type AmexState = {
   move?: { statementKey: string; pence: number; due: string; inStatus: boolean }
 }
 
-const AMEX_TASKS = new Set<HouseholdTask['kind']>(['review', 'bring-in', 'questions', 'discuss', 'final-export', 'pay-bill', 'amex-gap'])
+const AMEX_TASKS = new Set<HouseholdTask['kind']>(['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap'])
 
 const billMonth = (bill: Pick<BillSum, 'closeDate'>) => bill.closeDate.slice(0, 7)
 
@@ -148,19 +152,17 @@ export function payCover(document: BudgetDocument, statementKey: string, today: 
   if (!card) return null
   // The pot's other money: what's in it for the other bills, less what paid bills still owe it (their float).
   const others = sum(potBills(document, card.id, today).filter(row => row.statementKey !== statementKey), row => row.inPotPence) - floatOutstanding(document, card.id)
-  return coverWith({ ...bill, inPotPence: bill.inPotPence + floatTopUp(cardTracker(document), statementKey) }, others, bufferBalance(document, today)?.balancePence)
+  return coverWith({ ...bill, inPotPence: bill.inPotPence + floatTopUp(cardTracker(document), statementKey) }, others)
 }
 
 /**
- * The float's arithmetic (F1): what the bill needs beyond what's in the pot for it and still to move is floated from the
- * pot's other money first, then the checked buffer; the rest is short. The three always add up to that gap.
+ * The float's arithmetic (F1): what the bill needs beyond what's in the pot for it and still to move is waiting on
+ * answers. The pot's other money floats it; the rest is short. Waiting less what's floated is the short.
  */
-export function coverWith(bill: Pick<BillSum, 'billPence' | 'inPotPence' | 'toMovePence'>, othersInPotPence: number, bufferPence: number | undefined): PayCover {
-  const gap = Math.max(0, bill.billPence - bill.inPotPence - bill.toMovePence)
-  const floatPence = Math.min(gap, Math.max(0, othersInPotPence))
-  const fromBuffer = Math.min(gap - floatPence, Math.max(0, bufferPence ?? 0))
-  const shortPence = gap - floatPence - fromBuffer
-  return { covered: bill.toMovePence === 0 && shortPence === 0, toMovePence: bill.toMovePence, floatPence, bufferPence: fromBuffer, shortPence }
+export function coverWith(bill: Pick<BillSum, 'billPence' | 'inPotPence' | 'toMovePence'>, othersInPotPence: number): PayCover {
+  const waitingPence = Math.max(0, bill.billPence - bill.inPotPence - bill.toMovePence)
+  const shortPence = waitingPence - Math.min(waitingPence, Math.max(0, othersInPotPence))
+  return { covered: bill.toMovePence === 0 && shortPence === 0, toMovePence: bill.toMovePence, waitingPence, shortPence }
 }
 
 export function amexState(document: BudgetDocument, today: string, tasks: readonly HouseholdTask[]): AmexState | undefined {
@@ -171,12 +173,6 @@ export function amexState(document: BudgetDocument, today: string, tasks: readon
     const due = !bill.open ? statementSummary(document, bill.statementKey, today)?.dueDate : undefined
     return { key: bill.statementKey, month: billMonth(bill), open: bill.open, billPence: bill.billPence, inPot: bill.inPotPence, toMove: bill.toMovePence, ...due ? { due } : {} }
   })
-  // A closed bill from before the Amex pot, still to pay, is in play too (it settles once).
-  const older = statementKeys(tracker).filter(key => key.startsWith(`${card.id}:`) && !usesSetAside(card, key)).sort().flatMap(key => {
-    const summary = statementSummary(document, key, today)
-    return summary && !summary.open && !summary.settled && summary.transactions > 0 ? [{ key, month: billMonth(summary), open: false, billPence: summary.totalPence, inPot: 0, toMove: 0, due: summary.dueDate, beforePot: true }] : []
-  })
-  bills.unshift(...older)
   // A bill paid in the last 7 days stays as its record line.
   for (const [key, record] of Object.entries(tracker.statements)) {
     const at = record.ticks?.[SETTLE_PAY_KEY]?.at
@@ -202,7 +198,6 @@ export const amexStatusLine = (state: Pick<AmexState, 'status'>) => state.status
 export function billRowText(row: AmexBillRow): string {
   const month = formatMonth(row.month).split(' ')[0]!
   if (row.paid) return `${month} · paid ${dayDate(row.paid)}`
-  if (row.beforePot) return `${month} · ${formatGBP(row.billPence / 100)} to pay · due ${dayDate(row.due!)}`
   return [month, `${formatGBP(row.inPot / 100)} in the pot`, ...row.toMove > 0 ? [`${formatGBP(row.toMove / 100)} to move`] : []].join(' · ')
 }
 
@@ -298,7 +293,7 @@ export type OlderUnticked = { month: string; person: string; steps: PaydayStepLi
  * Payday's one live month and what's behind it (C10, §2.3). The live month is the earliest that isn't funded and isn't
  * behind us. A person's open steps are behind 7 days after their pay landed, or once their next month's pay has landed;
  * the joint moves, 7 days after the last pay landed, or once anyone's next month's pay has landed. What's behind in the
- * month before the live one is asked about once ("Did these go?"), and never becomes a send.
+ * month before the live one stays unticked: nothing asks about it, and it never becomes a send.
  */
 export function paydayMonths(document: BudgetDocument, today: string): { live: Omit<PaydayState, 'olderUnticked'>; older: OlderUnticked[] } {
   const calendar = monthOf(today)
@@ -435,14 +430,11 @@ export type SectionTarget =
   | { view: 'bill'; key: string; step?: 'pay' }
   | { view: 'move' }
   | { view: 'questions'; person: string }
-  /** `summary`: an earlier month's "How <Month> went", open. `section: 'amex'`: Spending › Amex. */
-  | { view: 'spending'; pot?: string; month?: string; section?: 'amex'; summary?: boolean }
-  | { view: 'trends'; pot?: string }
+  | { view: 'spending'; pot?: string; month?: string }
   | { flow: 'check'; person?: string; pot?: string }
-  | { flow: 'close'; month: string }
   | { flow: 'payday'; month: string; person?: string }
   /** `editItemId`, `reviewPersonId`, `income`: what Plan opens with. */
-  | { view: 'plan'; month: string; tryIt?: { want?: number }; editItemId?: string; reviewPersonId?: string; income?: boolean }
+  | { view: 'plan'; month: string; editItemId?: string; reviewPersonId?: string; income?: boolean }
   | { view: 'settings'; section: string }
   /** Home's own sheets: a renewal's, and talking Amex rows through. */
   | { view: 'renewal'; itemId: string; date: string }
@@ -453,21 +445,19 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
   const target = task.target
   const statementKey = target.view === 'spending' ? target.statementKey : undefined
   switch (task.kind) {
-    case 'review': return { view: 'review', step: /^Move /.test(task.title) ? 'move' : /to sort/.test(task.meta) ? 'sort' : 'placed' }
-    case 'bring-in': return { view: 'review', step: 'placed', bringIn: true }
+    case 'card-loop': return /^Move /.test(task.title) ? { view: 'move' } : { view: 'review', step: 'sort' }
+    case 'upload': return { view: 'review', step: 'placed', bringIn: true }
+    case 'refunds': return { view: 'review', step: 'placed' }
     case 'questions': return { view: 'questions', person: task.owner.kind === 'person' ? task.owner.personId : '' }
     case 'discuss': return { view: 'talk-through', key: task.key.replace(/^discuss:/, '') }
-    case 'final-export': return { view: 'bill', key: statementKey ?? '' }
     case 'pay-bill': return { view: 'bill', key: statementKey ?? '', step: 'pay' }
-    case 'amex-gap': return { view: 'move' }
-    case 'buffer-short': return { view: 'spending', pot: target.view === 'month' ? target.potId : undefined }
-    case 'plan': case 'make-fit': return fromHomeTarget(target, month) as SectionTarget
+    // The Amex pot's checked extra or short is settled in Check pots: Top up, or Move back to Monzo Joint.
+    case 'amex-gap': return { flow: 'check', ...target.view === 'month' && target.potId ? { pot: target.potId } : {} }
+    case 'make-fit': return fromHomeTarget(target, month) as SectionTarget
     case 'set-pay-dates': return { view: 'plan', month, income: true }
     case 'send': { const [, sendMonth, person] = task.key.split(':'); return { flow: 'payday', month: sendMonth!, person: person! } }
     case 'joint-moves': return { flow: 'payday', month: task.key.split(':')[1]! }
-    case 'did-these-go': { const [, wentMonth, person] = task.key.split(':'); return { flow: 'payday', month: wentMonth!, ...person !== HOUSEHOLD ? { person: person! } : {} } }
     case 'check-pots': return { flow: 'check', ...task.owner.kind === 'person' ? { person: task.owner.personId } : {} }
-    case 'close': return { flow: 'close', month: task.key.split(':')[1]! }
     case 'renewal': return target.view === 'renewal' ? target : { view: 'plan', month }
     case 'review-accounts': return { view: 'settings', section: 'accounts' }
   }
@@ -481,18 +471,17 @@ export function paydayCounts(state: Pick<PaydayState, 'people' | 'joint'>) {
 }
 
 /**
- * A Home target from before §2.6 (the rows, Coming up, Spending's pots), as the step it names (K12). Home opens the
+ * A Home target from before §2.6 (the rows, Spending's pots), as the step it names (K12). Home opens the
  * renewal and go-through sheets itself, so those come back as they are.
  */
 export function fromHomeTarget(target: HomeTarget, month: string): SectionTarget | HomeTarget {
   switch (target.view) {
-    case 'plan': return { view: 'plan', month: target.month ?? month, ...target.income ? { income: true } : {}, ...target.tryIt ? { tryIt: target.tryIt } : {}, ...target.editItemId ? { editItemId: target.editItemId } : {}, ...target.reviewPersonId ? { reviewPersonId: target.reviewPersonId } : {} }
+    case 'plan': return { view: 'plan', month: target.month ?? month, ...target.income ? { income: true } : {}, ...target.editItemId ? { editItemId: target.editItemId } : {}, ...target.reviewPersonId ? { reviewPersonId: target.reviewPersonId } : {} }
     case 'month':
-      if (target.close) return { flow: 'close', month: target.month }
       if (target.checkBalances) return { flow: 'check' }
-      return { view: 'spending', month: target.month, ...target.potId ? { pot: target.potId } : {}, ...target.summary ? { summary: true } : {} }
+      return { view: 'spending', month: target.month, ...target.potId ? { pot: target.potId } : {} }
     case 'spending':
-      if (target.section === 'statements') return target.statementKey ? { view: 'bill', key: target.statementKey } : { view: 'spending', section: 'amex' }
+      if (target.section === 'statements') return target.statementKey ? { view: 'bill', key: target.statementKey } : { view: 'spending' }
       return { view: 'review', step: 'placed', ...target.bringIn ? { bringIn: true } : {} }
     case 'settings': return { view: 'settings', section: target.section }
     case 'payday': return { flow: 'payday', month: target.month, ...target.person ? { person: target.person } : {} }

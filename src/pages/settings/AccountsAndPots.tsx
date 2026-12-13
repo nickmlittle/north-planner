@@ -5,13 +5,11 @@ import type { BudgetDocument } from '../../domain/budgetDocument'
 import type { BudgetAccount, BudgetPot } from '../../domain/monthlyBudget'
 import { accountTypeLabel, isAccountTypeId } from '../../domain/accountTypes'
 import { createPotsForAccounts, planPotCreation } from '../../domain/bulkPots'
-import { potSettings, savePotSettings } from '../../domain/cardSpending'
-import { POT_KIND_HINTS, POT_KIND_LABELS, POT_KINDS, potKind, savePotKind } from '../../domain/potKinds'
+import { POT_GROUP_LABELS, potGroup, savePotGroup, type PotGroup } from '../../domain/potKinds'
 import { potBalance } from '../../domain/potBalances'
-import { cardTracker, type PotKind } from '../../domain/cardTracker'
+import { cardTracker } from '../../domain/cardTracker'
 import { formatGBP } from '../../formatting/money'
 import { AccountFields, type AccountFieldsValue } from '../AccountFields'
-import { BudgetOptionsMenu } from '../BudgetOptionsMenu'
 import { accountOptionLabels, accountOwnerGroups, accountOwnerLabel, budgetCollator, shortAccountLabels } from '../budgetLabels'
 import { billName } from '../spendingFormat'
 import './settings.css'
@@ -36,17 +34,13 @@ function AccountForm({ document, account, formId, onSave }: { document: BudgetDo
   </form>
 }
 
-/** A pot's name, account and spending settings (carries over, pace, build-up). */
-function PotForm({ document, pot, formId, onSave }: { document: BudgetDocument; pot: BudgetPot; formId: string; onSave: (next: { name: string; accountId: string; kind?: PotKind; buildUpLimit: number }) => void }) {
-  const settings = potSettings(document, pot.id)
+/** A pot's name, account and group. */
+function PotForm({ document, pot, formId, onSave }: { document: BudgetDocument; pot: BudgetPot; formId: string; onSave: (next: { name: string; accountId: string; group?: PotGroup }) => void }) {
   const [name, setName] = useState(pot.name)
   const [accountId, setAccountId] = useState(pot.accountId)
-  // The Amex pot has no kind: North moves money in and out of it by its own rules.
-  const startKind = potKind(document, pot.id)
-  const [kind, setKind] = useState<PotKind | undefined>(startKind)
-  // Only a kind someone picks is stored; until then it follows where the pot is.
+  const [group, setGroup] = useState(() => potGroup(document, pot.id))
+  // Saving the name or account alone leaves legacy settings intact.
   const [picked, setPicked] = useState(false)
-  const [buildUpLimit, setBuildUpLimit] = useState(String(settings.buildUpLimit))
   const [error, setError] = useState('')
   const { accounts } = document.budget
   const optionLabels = accountOptionLabels(accounts, document.household.adults)
@@ -55,18 +49,14 @@ function PotForm({ document, pot, formId, onSave }: { document: BudgetDocument; 
     event.preventDefault()
     if (!name.trim()) { setError('Enter a name.'); return }
     if (!accounts.some(account => account.id === accountId)) { setError('Choose an account for this pot.'); return }
-    // Only a Tracked pot is flagged for building up, so only it asks for the limit.
-    const typed = Number(buildUpLimit)
-    if (kind === 'tracked' && (!buildUpLimit.trim() || !Number.isFinite(typed) || typed <= 0)) { setError('Enter how many months’ worth can build up, like 2.'); return }
-    onSave({ name: name.trim(), accountId, ...kind && picked ? { kind } : {}, buildUpLimit: kind === 'tracked' ? typed : settings.buildUpLimit })
+    onSave({ name: name.trim(), accountId, ...group && picked ? { group } : {} })
   }
   return <form id={formId} className="settings-form" aria-label="Edit pot" onSubmit={save} noValidate>
     <label>Pot name<input data-autofocus value={name} onChange={event => setName(event.target.value)}/></label>
     <label>Parent account<select value={accountId} onChange={event => setAccountId(event.target.value)}><option value="">Choose an account</option>{groups.flatMap(group => group.accounts).map(account => <option key={account.id} value={account.id}>{optionLabels.get(account.id)}</option>)}</select></label>
     {accountId !== pot.accountId && <p className="settings-form-note">Updates funding for this pot’s items in every month.</p>}
-    {kind && <fieldset className="settings-form-group"><legend>Kind</legend>
-      {POT_KINDS.map(option => <div key={option} className="settings-form-kind"><label className="settings-form-check"><input type="radio" name="pot-kind" aria-describedby={`${formId}-${option}`} checked={kind === option} onChange={() => { setKind(option); setPicked(true); setError('') }}/>{POT_KIND_LABELS[option]}</label><small id={`${formId}-${option}`} className="settings-form-note">{POT_KIND_HINTS[option]}</small></div>)}
-      {kind === 'tracked' && <label>Flag a build-up over (months’ worth)<input inputMode="decimal" value={buildUpLimit} onChange={event => setBuildUpLimit(event.target.value)}/></label>}
+    {group && <fieldset className="settings-form-group"><legend>Kind</legend>
+      {(['tracked', 'bills-and-savings'] as const).map(option => <label key={option} className="settings-form-check"><input type="radio" name="pot-kind" checked={group === option} onChange={() => { setGroup(option); setPicked(true); setError('') }}/>{POT_GROUP_LABELS[option]}</label>)}
     </fieldset>}
     {error && <p className="input-error" role="alert">{error}</p>}
   </form>
@@ -99,7 +89,7 @@ function AddPotForm({ document, formId, onSave, onPlanChange }: { document: Budg
 
 /**
  * Settings › Accounts & pots: one list, ordered by owner (Joint, then each adult, then any needing an owner), with
- * each account's pots under it and their spending settings in words. Editors open in a Sheet.
+ * each account's pots under it and their spending settings in words. Each row is the button that edits it, in a Sheet.
  */
 export function AccountsAndPots({ document, setDocument, notify }: Props) {
   const formId = useId()
@@ -115,10 +105,8 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
   const potMeta = (pot: BudgetPot) => {
     const card = tracker.cards.find(row => row.setAside?.potId === pot.id)
     if (card) return `Set-aside pot · pays ${card.name} from the ${billName(card.setAside!.fromCloseDate)}`
-    const settings = potSettings(document, pot.id)
-    const kind = potKind(document, pot.id)
-    if (kind !== 'tracked') return kind ? POT_KIND_LABELS[kind] : ''
-    return ['Tracked', settings.pace === 'steady' ? 'shows pace' : '', `flags over ${settings.buildUpLimit} months’ worth`].filter(Boolean).join(' · ')
+    const group = potGroup(document, pot.id)
+    return group ? POT_GROUP_LABELS[group] : ''
   }
   const potTrailing = (pot: BudgetPot) => {
     const balance = potBalance(document, pot.id).balancePence
@@ -143,10 +131,10 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
       : <ul className="settings-list" aria-label="Accounts and pots">{ordered.flatMap(account => [
         <li key={account.id}>
           <ListRow icon={<Landmark/>} title={names.get(account.id)} meta={<>{accountMeta(account)}{!account.ownerPersonIds.length && <> <StatusChip tone="warning">Needs owner</StatusChip></>}</>}
-            trailing={<span className="settings-row-end"><span className="settings-row-note">{countLabel(potsOf(account.id).length, 'pot')}</span><BudgetOptionsMenu row label={`More actions for ${names.get(account.id)}`} options={[{ label: 'Edit', onSelect: () => setEditing({ kind: 'account', account }) }]}/></span>}/>
+            trailing={<span className="settings-row-note">{countLabel(potsOf(account.id).length, 'pot')}</span>} onOpen={() => setEditing({ kind: 'account', account })}/>
         </li>,
         ...potsOf(account.id).map(pot => <li key={pot.id} className="settings-pot-row">
-          <ListRow title={pot.name} meta={potMeta(pot)} trailing={<span className="settings-row-end">{potTrailing(pot) && <span className="settings-row-note">{potTrailing(pot)}</span>}<BudgetOptionsMenu row label={`More actions for ${pot.name} · ${names.get(account.id)}`} options={[{ label: 'Edit', onSelect: () => setEditing({ kind: 'pot', pot }) }]}/></span>}/>
+          <ListRow title={pot.name} meta={potMeta(pot)} trailing={potTrailing(pot) && <span className="settings-row-note">{potTrailing(pot)}</span>} onOpen={() => setEditing({ kind: 'pot', pot })}/>
         </li>),
       ])}</ul>}
     {editing && <Sheet title={sheetTitle} onClose={close} footer={<>
@@ -162,8 +150,7 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
         : editing.kind === 'pot' ? <PotForm document={document} pot={editing.pot} formId={formId} onSave={next => {
           setDocument(current => {
             const renamed = { ...current, budget: { ...current.budget, pots: current.budget.pots.map(row => row.id === editing.pot.id ? { ...row, name: next.name, accountId: next.accountId } : row) } }
-            const kinded = next.kind ? savePotKind(renamed, editing.pot.id, next.kind) : renamed
-            return savePotSettings(kinded, editing.pot.id, { buildUpLimit: next.buildUpLimit })
+            return next.group ? savePotGroup(renamed, editing.pot.id, next.group) : renamed
           })
           close(); notify('Pot saved.')
         }}/>

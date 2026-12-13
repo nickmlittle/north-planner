@@ -15,17 +15,16 @@ const seed = (payScale = 1) => {
   return document
 }
 const show = (today: string, payScale?: number) => {
-  const onAdd = vi.fn(), onFind = vi.fn()
-  const view = render(<PlanAnswer document={seed(payScale)} month="2027-01" today={today} person="both" mobile onItems={vi.fn()} onAdd={onAdd} onFind={onFind}/>)
-  return { ...view, onAdd, onFind, line: () => view.container.querySelector('.plan-answer-exception') }
+  const onAdd = vi.fn()
+  const view = render(<PlanAnswer document={seed(payScale)} month="2027-01" today={today} person="both" mobile onItems={vi.fn()} onAdd={onAdd}/>)
+  return { ...view, onAdd, line: () => view.container.querySelector('.plan-answer-exception') }
 }
 
 it('asks to make an over month fit only in the 7 days before its first pay lands', () => {
   expect(show('2026-12-16').line()).toBeNull()
-  const { line, onFind } = show('2026-12-17')
-  expect(line()).toHaveTextContent('Make January fit before Thu 24 Dec · Find £1,141.87')
-  fireEvent.click(screen.getByRole('button', { name: 'Find £1,141.87' }))
-  expect(onFind).toHaveBeenCalledWith(114187)
+  const { line } = show('2026-12-17')
+  expect(line()).toHaveTextContent('Make January fit before Thu 24 Dec')
+  expect(screen.queryByRole('button', { name: /^Find £/ })).not.toBeInTheDocument()
 })
 
 it('asks about anything new in payday week when the month fits', () => {

@@ -2,9 +2,12 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useState } from 'react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { savePotKind } from '../domain/potKinds'
+import { potLines } from '../domain/sectionsModel'
+import { potChecks } from '../domain/potChecks'
 import { cardTracker } from '../domain/cardTracker'
 import { CheckPots } from './CheckPots'
 
@@ -14,18 +17,18 @@ afterEach(cleanup)
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const TODAY = '2026-11-11'
 
-function Harness({ initial, person, potId, onChange = () => {} }: { initial: BudgetDocument; person: string; potId?: string; onChange?: (document: BudgetDocument) => void }) {
+function Harness({ initial, person, potId, today = TODAY, onMoves, onDone, onChange = () => {} }: { initial: BudgetDocument; person: string; potId?: string; today?: string; onMoves?: () => void; onDone?: () => void; onChange?: (document: BudgetDocument) => void }) {
   const [document, setDocument] = useState(initial)
-  return <CheckPots document={document} person={person} {...potId ? { potId } : {}} today={TODAY} now={() => new Date('2026-11-11T09:00:00.000Z')}
+  return <CheckPots document={document} person={person} {...potId ? { potId } : {}} {...onMoves ? { onMoves } : {}} {...onDone ? { onDone } : {}} today={today} now={() => new Date(`${today}T09:00:00.000Z`)}
     setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
 it('shows your own accounts, the other person’s as one line, and Everything matches closes an account (C8)', () => {
   let saved: BudgetDocument | undefined
-  render(<Harness initial={seed()} person="ben" onChange={next => { saved = next }}/>)
+  render(<Harness initial={savePotKind(seed(), 'ben-spend', 'carries-over')} person="ben" onChange={next => { saved = next }}/>)
   expect(screen.getByRole('heading', { level: 2, name: 'Nationwide Ben' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { level: 2, name: 'Monzo Joint' })).not.toBeInTheDocument()
-  expect(screen.getByText(/^Ada’s pots · \d+ of \d+ checked · Ada’s to check$/)).toBeInTheDocument()
+  expect(screen.getByText(/^Ada’s pots · \d+ to check$/)).toBeInTheDocument()
   // A pot North has no figure for is typed first.
   const account = screen.getByRole('region', { name: 'Nationwide Ben' })
   expect(within(account).queryByRole('button', { name: /matches/ })).not.toBeInTheDocument()
@@ -34,9 +37,34 @@ it('shows your own accounts, the other person’s as one line, and Everything ma
   fireEvent.click(within(account).getByRole('button', { name: 'Everything matches · 1' }))
   expect(cardTracker(saved!).pots['ben-spend']!.checkedBalance).toEqual({ pence: 4250, at: '2026-11-11T09:00:00.000Z', by: 'ben' })
   // Ben's pots are all checked since payday: the page is the record.
-  expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent(/^Checked Wed 11 Nov · Monzo Joint \d of 4 · Starling Ada 0 of 1 · Nationwide Ben 1 ✓ · .+/)
+  expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent(/^Checked Wed 11 Nov · all 1 match or are explained/)
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
   expect(screen.getByRole('region', { name: 'Nationwide Ben' })).toHaveTextContent(/1 pot matches Nationwide · Wed 11 Nov/)
+})
+
+it('asks for a first balance when a migrated plan has no reliable start', () => {
+  const document = seed()
+  document.budget.importedBaseline = document.budget.snapshots['2026-10']!.items
+  document.budget.snapshots = {}
+  document.card!.pots['ben-spend'] = {}
+  let saved: BudgetDocument | undefined
+  render(<Harness initial={document} person="ben" onChange={next => { saved = next }}/>)
+  const account = screen.getByRole('region', { name: 'Nationwide Ben' })
+  expect(within(account).queryByRole('button', { name: /matches/ })).not.toBeInTheDocument()
+  fireEvent.change(within(account).getByLabelText('Spending in Nationwide'), { target: { value: '42.50' } })
+  expect(within(account).getByText('First check')).toBeInTheDocument()
+  fireEvent.click(within(account).getByRole('button', { name: 'Everything matches · 1' }))
+  expect(cardTracker(saved!).pots['ben-spend']!.checkedBalance?.pence).toBe(4250)
+})
+
+it('checks a newly tracked spending pot against North’s expected balance', () => {
+  const document = seed()
+  const expected = potLines(document, '2026-11', TODAY).find(line => line.potId === 'ben-spend')!.monzo!.expected
+  let saved: BudgetDocument | undefined
+  render(<Harness initial={document} person="ben" onChange={next => { saved = next }}/>)
+  const account = screen.getByRole('region', { name: 'Nationwide Ben' })
+  fireEvent.click(within(account).getByRole('button', { name: 'Everything matches · 1' }))
+  expect(cardTracker(saved!).pots['ben-spend']!.checkedBalance).toEqual({ pence: expected, at: '2026-11-11T09:00:00.000Z', by: 'ben' })
 })
 
 it('North has includes the Amex’s share to move; a gap offers Top up, Explain and Leave it, and Explain is kept', () => {
@@ -45,17 +73,19 @@ it('North has includes the Amex’s share to move; a gap offers Top up, Explain 
   const joint = screen.getByRole('region', { name: 'Monzo Joint' })
   const groceries = within(joint).getByLabelText('Groceries in Monzo').closest<HTMLElement>('[role=row]')!
   expect(groceries.querySelector('.check-north')).toHaveTextContent(/^£[\d,.]+(£[\d,.]+ left \+ |with )£[\d,.]+ to move$/)
-  fireEvent.change(within(groceries).getByLabelText('Groceries in Monzo'), { target: { value: '1' } })
-  expect(within(groceries).getByText(/^£[\d,.]+ less in Monzo$/)).toBeInTheDocument()
-  expect(within(groceries).getByRole('button', { name: 'Top up' })).toBeInTheDocument()
-  expect(within(groceries).getByRole('button', { name: 'Leave it' })).toBeInTheDocument()
-  // Everything else matches leaves the gap and the main balance (no figure yet).
-  expect(within(joint).getByRole('button', { name: 'Everything else matches · 1' })).toBeInTheDocument()
-  fireEvent.click(within(groceries).getByRole('button', { name: 'Explain' }))
-  fireEvent.click(within(groceries).getByRole('button', { name: 'Spent from it outside the Amex' }))
-  fireEvent.click(within(groceries).getByRole('button', { name: 'Save the reason' }))
-  expect(cardTracker(saved!).pots.groceries!.checkedBalance).toEqual({ pence: 100, at: '2026-11-11T09:00:00.000Z', reason: 'spent-outside', by: 'ada' })
-  expect(within(screen.getByRole('region', { name: 'Monzo Joint' })).getByText(/Explained · Spent from it outside the Amex/)).toBeInTheDocument()
+  // Bills isn't a spending pot: its gap is to answer.
+  const bills = within(joint).getByLabelText('Bills in Monzo').closest<HTMLElement>('[role=row]')!
+  fireEvent.change(within(bills).getByLabelText('Bills in Monzo'), { target: { value: '1' } })
+  expect(within(bills).getByText(/^£[\d,.]+ less in Monzo$/)).toBeInTheDocument()
+  expect(within(bills).getByRole('button', { name: 'Top up' })).toBeInTheDocument()
+  expect(within(bills).getByRole('button', { name: 'Leave it' })).toBeInTheDocument()
+  // Everything else matches leaves the gap.
+  expect(within(joint).getByRole('button', { name: /^Everything else matches · \d+$/ })).toBeInTheDocument()
+  fireEvent.click(within(bills).getByRole('button', { name: 'Explain' }))
+  fireEvent.click(within(bills).getByRole('button', { name: 'A transfer I haven’t made' }))
+  fireEvent.click(within(bills).getByRole('button', { name: 'Save the reason' }))
+  expect(cardTracker(saved!).pots.bills!.checkedBalance).toEqual({ pence: 100, at: '2026-11-11T09:00:00.000Z', reason: 'transfer-not-made', by: 'ada' })
+  expect(within(screen.getByRole('region', { name: 'Monzo Joint' })).getByText(/Explained · A transfer I haven’t made/)).toBeInTheDocument()
 })
 
 it('a pot page’s Check › opens just that pot', () => {
@@ -64,4 +94,101 @@ it('a pot page’s Check › opens just that pot', () => {
   expect(screen.getAllByRole('row').filter(row => row.querySelector('input'))).toHaveLength(1)
   fireEvent.click(screen.getByRole('button', { name: 'All your pots' }))
   expect(screen.getByRole('heading', { level: 2, name: 'Starling Ada' })).toBeInTheDocument()
+})
+
+// Wed 9 Dec: payday was Mon 30 Nov, and £140.59 of the Amex's spending is still to move into the Amex pot.
+const DEC = '2026-12-09'
+const northOf = (document: BudgetDocument, potId: string) => potChecks(document, potLines(document, '2026-12', DEC), DEC).accounts.flatMap(account => account.rows).find(row => row.potId === potId)!.north!
+const typeIn = (region: HTMLElement, label: string, pence: number) => fireEvent.change(within(region).getByLabelText(label), { target: { value: (pence / 100).toFixed(2) } })
+
+it('one count under the title', () => {
+  render(<Harness initial={seed()} person="ada" today={DEC}/>)
+  expect(screen.getByText(/^Since payday, Mon 30 Nov · \d+ of \d+ checked$/)).toBeInTheDocument()
+  expect(screen.getAllByText(/\d+ of \d+ checked/)).toHaveLength(1)
+  expect(screen.getByText(/^Ben’s pots · \d+ to check$/)).toBeInTheDocument()
+})
+
+it('leads with the moves while any are waiting', () => {
+  const onMoves = vi.fn()
+  render(<Harness initial={seed()} person="ada" today={DEC} onMoves={onMoves}/>)
+  const lead = screen.getByText(/^Make the £140\.59 moves first, so Monzo’s figures line up/)
+  expect(lead.compareDocumentPosition(screen.getByRole('region', { name: 'Monzo Joint' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  fireEvent.click(within(lead).getByRole('button', { name: 'Move' }))
+  expect(onMoves).toHaveBeenCalled()
+  cleanup()
+  // No card, so nothing to move: no lead line.
+  const none = seed()
+  delete none.card
+  render(<Harness initial={none} person="ada" today={DEC}/>)
+  expect(screen.queryByText(/moves first/)).not.toBeInTheDocument()
+})
+
+it('Everything else matches checks the rest of the account', () => {
+  let saved: BudgetDocument | undefined
+  const document = seed()
+  render(<Harness initial={document} person="ada" today={DEC} onChange={next => { saved = next }}/>)
+  const joint = screen.getByRole('region', { name: 'Monzo Joint' })
+  typeIn(joint, 'Holidays in Monzo', northOf(document, 'holidays') + 2500)
+  expect(within(joint).getByText('£25.00 more in Monzo')).toBeInTheDocument()
+  const rest = within(joint).getByRole('button', { name: /^Everything else matches · \d+$/ })
+  fireEvent.click(rest)
+  const pots = cardTracker(saved!).pots
+  for (const potId of ['bills', 'groceries', 'amex-pot']) expect(pots[potId]!.checkedBalance).toMatchObject({ pence: northOf(document, potId), at: '2026-12-09T09:00:00.000Z' })
+  expect(pots.holidays?.checkedBalance?.at).not.toBe('2026-12-09T09:00:00.000Z')
+  // The gap is still there to answer.
+  expect(within(screen.getByRole('region', { name: 'Monzo Joint' })).getByRole('button', { name: 'Leave it' })).toBeInTheDocument()
+})
+
+it('a short spending pot reads counted as spent outside the Amex, and It’s something else changes it', () => {
+  let saved: BudgetDocument | undefined
+  const document = seed()
+  render(<Harness initial={document} person="ada" today={DEC} onChange={next => { saved = next }}/>)
+  const starling = () => screen.getByRole('region', { name: 'Starling Ada' })
+  typeIn(starling(), 'Spending in Starling', northOf(document, 'ada-spend') - 1200)
+  expect(within(starling()).getByText('Starling has £12.00 less · counted as spent outside the Amex')).toBeInTheDocument()
+  expect(within(starling()).queryByRole('button', { name: 'Top up' })).not.toBeInTheDocument()
+  fireEvent.click(within(starling()).getByRole('button', { name: 'Everything matches · 1' }))
+  expect(cardTracker(saved!).pots['ada-spend']!.checkedBalance).toMatchObject({ reason: 'spent-outside' })
+  fireEvent.click(within(starling()).getByRole('button', { name: 'Check again' }))
+  expect(within(starling()).getByText('Starling has £12.00 less · counted as spent outside the Amex')).toBeInTheDocument()
+  fireEvent.click(within(starling()).getByRole('button', { name: 'It’s something else' }))
+  expect(cardTracker(saved!).pots['ada-spend']!.checkedBalance).toMatchObject({ reason: 'other', pence: northOf(document, 'ada-spend') - 1200 })
+  expect(within(starling()).getByText(/Explained · Something else/)).toBeInTheDocument()
+})
+
+it('ends with Checked <day> · all N match or are explained', () => {
+  render(<Harness initial={seed()} person="ada" today={DEC}/>)
+  // Emergency has no figure in North yet: typed first.
+  fireEvent.change(screen.getByLabelText('Emergency in Monzo'), { target: { value: '1000.00' } })
+  for (const name of ['Monzo Joint', 'Starling Ada', 'Monzo Joint Savings']) fireEvent.click(within(screen.getByRole('region', { name })).getByRole('button', { name: /^Everything matches · \d+$/ }))
+  expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent(/^Checked Wed 9 Dec · all 6 match or are explained/)
+})
+
+it('the Amex pot short opens the top-up picker, and its extra offers Move £X back to Monzo Joint', () => {
+  let saved: BudgetDocument | undefined
+  const document = seed()
+  const north = northOf(document, 'amex-pot')
+  render(<Harness initial={document} person="ada" today={DEC} onChange={next => { saved = next }}/>)
+  const joint = () => screen.getByRole('region', { name: 'Monzo Joint' })
+  typeIn(joint(), 'Amex in Monzo', north - 580)
+  expect(within(joint()).getByText('£5.80 short')).toBeInTheDocument()
+  fireEvent.click(within(joint()).getByRole('button', { name: 'Top up' }))
+  expect(within(joint()).getByRole('group', { name: 'Where do you want to take £5.80 from?' })).toBeInTheDocument()
+  fireEvent.click(within(joint()).getByRole('button', { name: 'Take it from here' }))
+  fireEvent.click(within(joint()).getByRole('button', { name: 'Move from Monzo Joint into the Amex pot done' }))
+  expect(cardTracker(saved!).pots['amex-pot']!.checkedBalance).toMatchObject({ pence: north })
+  // The move is recorded against its source.
+  expect(cardTracker(saved!).gapMoves?.at(-1)).toMatchObject({ pence: -580, destination: { kind: 'account', accountId: 'joint' } })
+  typeIn(joint(), 'Amex in Monzo', north + 1000)
+  fireEvent.click(within(joint()).getByRole('button', { name: 'Move £10.00 back to Monzo Joint' }))
+  fireEvent.click(within(joint()).getByRole('button', { name: 'Move £10.00 back to Monzo Joint done' }))
+  expect(cardTracker(saved!).pots['amex-pot']!.checkedBalance).toMatchObject({ pence: north })
+})
+
+it('ends with Done, which returns to whatever opened the page, and the other person’s pots open with a chevron', () => {
+  const onDone = vi.fn()
+  render(<Harness initial={seed()} person="ben" onDone={onDone}/>)
+  expect(screen.getByRole('button', { name: 'Check them here' }).querySelector('svg')).not.toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(onDone).toHaveBeenCalledOnce()
 })

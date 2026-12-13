@@ -55,6 +55,8 @@ export type HeldPurchase = {
   purchase: CardTransaction
   /** The held lines, with their index in the purchase's sort. */
   lines: Array<{ index: number; line: SplitLine }>
+  /** The items still out, each net of the refunds linked to it, for each item's Not coming back. */
+  items: Array<{ index: number; line: SplitLine; outPence: number }>
   heldPence: number
   /** Refunded against the held lines so far. */
   backPence: number
@@ -70,13 +72,13 @@ export type HeldPurchase = {
 }
 
 /**
- * "Mine · some is going back" (sections F2): the whole purchase, one line, held with no item and no amount. The Amex
+ * "Mine · sending some back" (sections F2): the whole purchase, one line, held with no item and no amount. The Amex
  * pot floats it at Pay, and when the refund is linked the rest is the net that counts.
  */
 export const someGoingBack = (purchase: Pick<CardTransaction, 'kind' | 'sort'>) =>
   purchase.kind === 'purchase' && purchase.sort?.lines.length === 1 && !!purchase.sort.lines[0]!.expectingBack && !purchase.sort.lines[0]!.item
 
-/** Answer "Mine · some is going back": place the whole purchase in its pot, held as expecting back, no amount needed. */
+/** Answer "Mine · sending some back": place the whole purchase in its pot, held as expecting back, no amount needed. */
 export const someGoingBackLines = (transaction: Pick<CardTransaction, 'amountPence'>, destination: BudgetDestination): SplitLine[] =>
   [{ amountPence: transaction.amountPence, destination, expectingBack: true }]
 
@@ -89,19 +91,32 @@ function heldPurchase(tracker: Tracked, purchase: CardTransaction): HeldPurchase
   if (!lines.length) return null
   const closed = lines.every(({ line }) => !!line.notComingBackAt)
   const held: DestinationTotals = new Map(), back: DestinationTotals = new Map(), cancelled: DestinationTotals = new Map()
-  for (const { line } of lines) add(held, line.destination, line.amountPence)
+  // An item marked Not coming back on its own is spending now; the rest stay held.
+  for (const { line } of lines) if (closed || !line.notComingBackAt) add(held, line.destination, line.amountPence)
+  // A linked refund's line names its item (linkLines): it nets that item, in line order. The part that nets an item marked
+  // Not coming back on its own counts against that item alone, never against the items still out.
+  const itemKey = (line: SplitLine) => `${destinationKey(line.destination)}|${line.item ?? ''}`
+  const left = new Map(lines.map(({ index, line }) => [index, line.amountPence]))
   for (const refund of tracker.transactions) if (refund.kind === 'refund' && refund.refundOf?.transactionId === purchase.id) for (const line of refundHeldLines(refund)) {
-    add(back, line.destination, -line.amountPence)
+    let pence = -line.amountPence, alone = 0
+    for (const { index, line: own } of lines) if (pence > 0 && itemKey(own) === itemKey(line)) {
+      const take = Math.min(pence, left.get(index)!)
+      left.set(index, left.get(index)! - take)
+      pence -= take
+      if (!closed && own.notComingBackAt) alone += take
+    }
+    add(back, line.destination, -line.amountPence - alone)
     // On the same bill, the refund cancels the held money: it never moves.
-    if (refund.statementKey === purchase.statementKey) add(cancelled, line.destination, -line.amountPence)
+    if (refund.statementKey === purchase.statementKey) add(cancelled, line.destination, -line.amountPence - alone)
   }
+  const items = closed ? [] : lines.flatMap(({ index, line }) => !line.notComingBackAt && left.get(index)! > 0 ? [{ index, line, outPence: left.get(index)! }] : [])
   const byDestination = [...held.entries()].map(([key, row]) => {
     const backPence = Math.min(row.pence, back.get(key)?.pence ?? 0)
     return { destination: row.destination, heldPence: row.pence, backPence, outPence: closed ? 0 : row.pence - backPence, cancelledPence: Math.min(row.pence, cancelled.get(key)?.pence ?? 0) }
   })
   const heldPence = byDestination.reduce((sum, row) => sum + row.heldPence, 0), backPence = byDestination.reduce((sum, row) => sum + row.backPence, 0)
   const outPence = byDestination.reduce((sum, row) => sum + row.outPence, 0)
-  return { purchase, lines, heldPence, backPence, outPence, open: heldInPotNow(tracker, purchase), closed, markedAt: purchase.sort.at, byDestination }
+  return { purchase, lines, items, heldPence, backPence, outPence, open: heldInPotNow(tracker, purchase), closed, markedAt: purchase.sort.at, byDestination }
 }
 
 /**
@@ -156,12 +171,6 @@ export function countedTotals(transaction: CardTransaction, held?: Held): Destin
 /** Σ what's held for these transactions: a bill's Expecting back part. */
 export const heldPence = (held: Held, transactions: readonly Pick<CardTransaction, 'id'>[]) =>
   transactions.reduce((sum, row) => sum + [...held.get(row.id)?.values() ?? []].reduce((total, part) => total + part.pence, 0), 0)
-
-/** What's held in a pot today (purchases only): "Held £79.00 · expecting back". */
-export function heldInPot(tracker: Tracked, potId: string, today: string = localDate()): number {
-  const key = `pot:${potId}`
-  return heldPurchases(tracker, today).filter(row => row.open && row.outPence > 0).reduce((sum, row) => sum + (row.byDestination.find(part => destinationKey(part.destination) === key)?.outPence ?? 0), 0)
-}
 
 /** The tracker without one refund: what a purchase had out before that refund was linked (for relinking it). */
 const without = (tracker: Tracked, refundId: string): Tracked => ({ ...tracker, transactions: tracker.transactions.filter(row => row.id !== refundId) })
@@ -237,11 +246,11 @@ export function restoreTransactions<T extends Pick<BudgetDocument, 'card'>>(docu
   return { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => byId.get(row.id) ?? row) } }
 }
 
-/** "Not coming back" (P7): the purchase's held lines count as spending from now. */
-export function notComingBack<T extends Pick<BudgetDocument, 'card'>>(document: T, purchaseId: string, now: Date): T {
+/** "Not coming back" (P7): the purchase's held lines, or just the one at `lineIndex`, count as spending from now. */
+export function notComingBack<T extends Pick<BudgetDocument, 'card'>>(document: T, purchaseId: string, now: Date, lineIndex?: number): T {
   const tracker = cardTracker(document)
   const at = now.toISOString()
-  return { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => row.id === purchaseId && row.sort ? { ...row, sort: { ...row.sort, lines: row.sort.lines.map(line => isHeld(line) ? { ...line, notComingBackAt: at } : line) } } : row) } }
+  return { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => row.id === purchaseId && row.sort ? { ...row, sort: { ...row.sort, lines: row.sort.lines.map((line, index) => isHeld(line) && (lineIndex === undefined || index === lineIndex) ? { ...line, notComingBackAt: at } : line) } } : row) } }
 }
 
 /** Undo "Not coming back": the lines marked at `at` are expected back again. */

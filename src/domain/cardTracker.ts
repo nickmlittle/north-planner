@@ -27,7 +27,7 @@ export interface CardTracker {
   /** Bills paid with rows still waiting: what the buffer (or another source) covered for them (audit 6, W3, W11). At most one per statement. */
   fronts?: Front[]
   /**
-   * Card id → ISO: "Nothing new: Amex is up to date", ticked in the review's Bring in step (audit 7, B2). The step is done on
+   * Card id → ISO: "Nothing new: Amex is up to date", ticked in the review's Upload step (audit 7, B2). The step is done on
    * the day of this tick or of an import. Absent until the first tick.
    */
   upToDate?: Record<string, string>
@@ -96,6 +96,10 @@ export interface SetAsideMove {
   cardId: string
   /** ISO. */
   at: string
+  /** Who made it: the person whose device ticked it on Moves. Absent on older moves. */
+  by?: string
+  /** One Moves row ticked as you go: the destination key of the pot or account it moved from. Absent for Moved (all). */
+  ticked?: string
   transactions: Array<{ transactionId: string; lines: MovedLine[] }>
 }
 
@@ -132,7 +136,7 @@ export interface CardTransaction {
   waiting?: WaitingMark
 }
 
-/** Who a waiting row is waiting on: an adult ("Ask Ada") or a conversation ("To discuss"). */
+/** Who a waiting row is waiting on: an adult ("Ask Ada") or a conversation ("Talk it through"). */
 export type WaitingOn = { kind: 'person'; personId: string } | { kind: 'discuss' }
 
 export interface WaitingMark {
@@ -152,7 +156,7 @@ export interface TransactionSort {
   ruleId?: string
   /** ISO. */
   at: string
-  /** ISO: when someone checked a rule's sort ("Sorted by rules · Check"). */
+  /** ISO: when someone checked a rule's sort (Placed for you · Looks right). */
   checkedAt?: string
   /** The discount code spread over the items that carry `originalPence` (D12). Kept so the sort can be edited. */
   discount?: { pence: number; percent?: number }
@@ -211,20 +215,20 @@ export interface StatementRecord {
 export type CoverSource = BudgetDestination | { kind: 'next-month' }
 export interface MonthCover { potId: string; amountPence: number; source: CoverSource }
 
+/** A stored Close record: nothing writes new ones. Its leftovers, covers and cover ticks still count in Carried over and the pots' moves. */
 export interface MonthRecord {
   closedAt?: string
-  /** Who closed it (the device's person), for "Closed Mon 4 Jan by Ada". */
   closedBy?: string
   /** Retired with the late-posting gate (sections plan PR 12): kept so older documents still load, never read. */
   allInAt?: string
   covers?: MonthCover[]
   /** `cover:<potId>`. */
   coverTicks?: Record<string, StepTick>
-  /** potId → pence left at close (monthly pots). */
+  /** potId → pence left at close. */
   leftovers?: Record<string, number>
-  /** Destination key → spent at close, so a later re-sort shows "Changed since closed". */
+  /** Destination key → spent at close, so a later re-sort still moves that month's Left. */
   closedSpent?: Record<string, number>
-  /** ISO: "Seen it" on the month's summary (month-health P8); it stops leading Home. */
+  /** Decoded and kept, never read. */
   summarySeenAt?: string
 }
 
@@ -250,13 +254,13 @@ export interface PotTracking {
   /** Default: steady for tracked pots, none for any other kind. */
   pace?: PacePolicy
   carriesOver?: boolean
-  /** A multiple of the monthly Planned; default 2. */
+  /** Stored by earlier versions; decoded and kept, never read. */
   buildUpLimit?: number
   /** Carry-over pots, checked by hand against the bank. */
   checkedBalance?: PotCheck
-  /** Built-up money moved elsewhere (D8). */
+  /** Money moved out of the pot's carried-over amount, stored; it comes off Carried over. */
   movedOut?: Array<{ pence: number; at: string }>
-  /** "Keep it": the built-up amount when the flag was dismissed; it shows again once it grows past this. */
+  /** Stored by earlier versions; decoded and kept, never read. */
   keptBuildUpPence?: number
 }
 
@@ -274,7 +278,6 @@ export interface ImportRecord {
 }
 
 export const MAX_IMPORTS = 50
-export const DEFAULT_BUILD_UP_LIMIT = 2
 
 export function emptyCardTracker(): CardTracker {
   return { cards: [], transactions: [], rules: [], statements: {}, months: {}, pots: {}, imports: [] }
@@ -356,7 +359,7 @@ export function merchantKey(raw: string): string {
 }
 
 /**
- * The merchant to match on: rows brought in before the B-3 fix kept an order reference's letters in `merchant`, so a
+ * The merchant to match on: rows imported before the B-3 fix kept an order reference's letters in `merchant`, so a
  * description with a `*` reference is worked out again. The stored value is never rewritten.
  */
 export const merchantOf = (row: Pick<CardTransaction, 'description' | 'merchant'>) => {
@@ -515,7 +518,7 @@ const validTick = (value: unknown) => isRecord(value) && isInt(value.amountPence
 const validTicks = (value: unknown) => value === undefined || isRecord(value) && Object.values(value).every(validTick)
 const uniqueIds = (rows: Array<{ id: unknown }>) => rows.every(row => typeof row.id === 'string' && !!row.id) && new Set(rows.map(row => row.id)).size === rows.length
 
-/** A Waiting mark: on a purchase or refund with no sort, waiting on an adult or "to discuss", with an optional short note. */
+/** A Waiting mark: on a purchase or refund with no sort, waiting on an adult or "Talk it through", with an optional short note. */
 function validWaiting(value: unknown, row: Record<string, unknown>, personIds: ReadonlySet<string>): boolean {
   if (!isRecord(value) || row.kind === 'payment' || row.sort !== undefined || typeof value.at !== 'string' || !isRecord(value.on)) return false
   const on = value.on
@@ -591,6 +594,7 @@ export function validCardTracker(value: unknown, budget: Pick<MonthlyBudget, 'ac
     if (!moves.every(isRecord) || !uniqueIds(moves as Array<{ id: unknown }>)) return false
     for (const move of moves as Array<Record<string, unknown>>) {
       if (typeof move.cardId !== 'string' || !cardIds.has(move.cardId) || typeof move.at !== 'string' || !Array.isArray(move.transactions)) return false
+      if (move.by !== undefined && typeof move.by !== 'string' || move.ticked !== undefined && typeof move.ticked !== 'string') return false
       if (!move.transactions.every(row => isRecord(row) && typeof row.transactionId === 'string' && transactionIds.has(row.transactionId) && Array.isArray(row.lines)
         && row.lines.every(line => isRecord(line) && isInt(line.amountPence) && destination(line.destination)))) return false
     }

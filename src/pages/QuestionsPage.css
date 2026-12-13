@@ -1,0 +1,4 @@
+/* Your questions: one question at a time, then the end line and Make the moves. */
+.questions-page{display:grid;gap:var(--space-4);align-content:start}
+.questions-end{display:grid;gap:var(--space-3);justify-items:start}
+.questions-end p{margin:0;font-weight:var(--weight-bold)}

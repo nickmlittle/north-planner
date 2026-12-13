@@ -130,12 +130,15 @@ export function gapSteps(document: Pick<BudgetDocument, 'budget' | 'card' | 'hou
   return { steps, toAccountId: pot.accountId, destination, pence }
 }
 
-/** "Moved £42.10 to Monzo Joint" (or a top-up, negative): record it, to the card's buffer as it is now. */
-export function recordGapMove<T extends Pick<BudgetDocument, 'card'>>(document: T, cardId: string, pence: number, now: Date, id: string): T {
+/**
+ * "Moved £42.10 to Monzo Joint" (or a top-up, negative): record it, to the card's buffer as it is now, or to `destination`
+ * (a top-up's chosen source).
+ */
+export function recordGapMove<T extends Pick<BudgetDocument, 'card'>>(document: T, cardId: string, pence: number, now: Date, id: string, destination?: BudgetDestination): T {
   const tracker = cardTracker(document)
   const card = tracker.cards.find(row => row.id === cardId)
   if (!card?.setAside || !Number.isSafeInteger(pence) || !pence) return document
-  const gap: GapMove = { id, cardId, at: now.toISOString(), pence, destination: gapDestination(card) }
+  const gap: GapMove = { id, cardId, at: now.toISOString(), pence, destination: destination ?? gapDestination(card) }
   return { ...document, card: { ...tracker, gapMoves: [...tracker.gapMoves ?? [], gap] } }
 }
 

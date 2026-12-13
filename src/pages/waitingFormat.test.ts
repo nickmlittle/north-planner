@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { StatementSummary } from '../domain/cardStatements'
 import type { BillSum } from '../domain/billSum'
-import { billParts, statementStatus } from './spendingFormat'
-
-// Waiting (audit 6, W10, WP2): the statement chip says why it's held in one line. Close's reasons are the Close flow's (sections PR 12).
-describe('Waiting in the status lines', () => {
-  it('a statement with rows waiting says so instead of ready', () => {
-    const summary = { settled: false, open: false, complete: true, toSort: 0, waiting: 2, done: 0, steps: 4, closeDate: '2026-11-24', dueDate: '2026-12-19' } as unknown as StatementSummary
-    expect(statementStatus(summary)).toEqual({ text: '2 waiting', tone: 'todo' })
-    expect(statementStatus({ ...summary, toSort: 1 })).toEqual({ text: '1 to sort', tone: 'todo' })
-  })
-})
+import { billParts } from './spendingFormat'
 
 // Close and Home (waiting/6, W12): "£X waiting" joins every bill line, between To sort and Expecting back.
 describe('Waiting on the bill lines', () => {

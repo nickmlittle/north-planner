@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
-import { allSettleSteps, paymentMatchingPay, setSettleTick, settleSteps, settleWithoutFinal, statementKeys, statementSummary } from './cardStatements'
+import { readFileSync } from 'node:fs'
+import { allSettleSteps, paidOutside, wholeBillMissing, setSettleTick, settleSteps, settleWithoutFinal, statementKeys, statementSummary } from './cardStatements'
 import type { BudgetDestination } from './monthlyBudget'
 
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
@@ -97,14 +98,6 @@ describe('statement state', () => {
     expect(summary.payments.map(row => row.amountPence)).toEqual([-50000])
   })
 
-  it('offers to tick Pay when a payment row matches it, but never ticks it', () => {
-    const document = household()
-    document.card!.transactions.push(tx('2026-11-23', null, -127875, { kind: 'payment' }))
-    const summary = statementSummary(document, KEY, '2026-11-26')!
-    expect(paymentMatchingPay(summary, settleSteps(document, KEY))?.amountPence).toBe(-127875)
-    expect(summary.done).toBe(0)
-  })
-
   it('lists statements newest first', () => {
     const document = household()
     document.card!.transactions.push(tx('2026-10-01', null, 100, { statementKey: 'amex:2026-10-24' }))
@@ -151,4 +144,28 @@ it('a move into the Amex pot after Pay doesn’t unsettle the statement (section
   expect(document.card!.statements[KEY]!.settledAt).toBe('2026-12-01T09:00:00.000Z')
   document = recordMove(document, 'amex', document.card!.transactions.map(row => row.id), new Date('2026-12-02T09:00:00Z'), 'm1')
   expect(statementSummary(document, KEY, '2026-12-02')).toMatchObject({ settled: true })
+})
+
+describe('the bill Pay shows', () => {
+  const baseline = () => {
+    const document = decodeBudgetDocument(JSON.parse(readFileSync(new URL('../../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8')))
+    if (!document) throw new Error('Invalid baseline household fixture')
+    return document
+  }
+
+  it('a bill from before the Amex pot counts as paid outside North', () => {
+    const document = baseline()
+    expect(paidOutside(document, 'amex:2026-10-24')).toBe(true)
+    expect(paidOutside(document, 'amex:2026-11-24')).toBe(false)
+    // No Amex pot: nothing is paid outside.
+    expect(paidOutside(household(), KEY)).toBe(false)
+  })
+
+  it('wholeBillMissing is true when the last upload predates the close', () => {
+    const document = baseline()
+    const imports = (at: string) => ({ ...document, card: { ...document.card!, upToDate: {}, imports: [{ ...document.card!.imports.at(-1)!, cardId: 'amex', at }] } })
+    expect(wholeBillMissing(imports('2026-11-20T09:00:00Z'), 'amex:2026-11-24')).toBe(true)
+    expect(wholeBillMissing(imports('2026-11-25T09:00:00Z'), 'amex:2026-11-24')).toBe(false)
+    expect(wholeBillMissing({ ...document, card: { ...document.card!, upToDate: {}, imports: [] } }, 'amex:2026-11-24')).toBe(true)
+  })
 })
