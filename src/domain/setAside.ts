@@ -8,10 +8,10 @@ import { heldOut, type DestinationTotals } from './expectingBack'
 /**
  * Setting money aside in the card's pot (the Amex pot in Monzo) as you review, rather than once per statement.
  * Each "Move to the Amex pot" records, per transaction, what moved out of each pot or account. A transaction
- * re-sorted after it was moved shows the difference as its next move. Rules: docs/card-tracker-rules.md.
+ * re-sorted after it was moved shows the difference as its next move.
  */
 
-/** Does this statement get paid from the card's set-aside pot? Statements before `fromCloseDate` settle once (§6.8). */
+/** Does this statement get paid from the card's set-aside pot? Statements before `fromCloseDate` settle once. */
 export function usesSetAside(card: Pick<CardAccount, 'setAside'> | undefined, statementKey: string): boolean {
   const closeDate = parseStatementKey(statementKey)?.closeDate
   return !!card?.setAside && !!closeDate && closeDate >= card.setAside.fromCloseDate
@@ -37,7 +37,7 @@ export function movedByTransaction(tracker: Pick<CardTracker, 'moves'>): Map<str
 }
 
 /**
- * What still has to move for a transaction: its lines now, less what's held as expecting back (`heldOut`, D11), less
+ * What still has to move for a transaction: its lines now, less what's held as expecting back (`heldOut`), less
  * what has moved, by destination. An unsorted transaction waits until it's sorted (nothing to move yet), and payments
  * never move.
  */
@@ -53,7 +53,7 @@ function pendingLines(transaction: CardTransaction, moved: Totals | undefined, h
 export type MoveState = 'not-moved' | 'moved' | 'changed' | 'part-moved'
 /**
  * "Moved to the Amex pot"; "Part moved" when some of its pots have moved and the rest haven't yet (a split row whose other
- * person's share is still to move, audit 8 F4); or "Changed since moved" when it was re-sorted or split after moving.
+ * person's share is still to move); or "Changed since moved" when it was re-sorted or split after moving.
  */
 export function moveState(transaction: CardTransaction, moved: Totals | undefined, held?: DestinationTotals): MoveState {
   if (!moved?.size) return 'not-moved'
@@ -70,15 +70,15 @@ export type ToMoveRow = {
   pence: number
   /** Re-sorted or split after it moved: only the difference moves. */
   changed: boolean
-  /** Some of its pots have moved, the rest are still to move (F4). */
+  /** Some of its pots have moved, the rest are still to move. */
   partMoved?: boolean
-  /** Covered by the buffer when its bill was paid (W11): its money pays the Front's source back, not the Amex pot. */
+  /** Covered by the buffer when its bill was paid: its money pays the Front's source back, not the Amex pot. */
   front?: Front
 }
 
 /**
  * Transactions with money still to move to the card's set-aside pot, newest first: sorted purchases and refunds
- * on statements paid from the pot, optionally on one statement. Held money waits for its bill to close (D11).
+ * on statements paid from the pot, optionally on one statement. Held money waits for its bill to close.
  */
 export function toMove(document: Pick<BudgetDocument, 'card'>, cardId: string, statementKey?: string, today: string = localDate()): ToMoveRow[] {
   const tracker = cardTracker(document)
@@ -100,7 +100,7 @@ export function toMove(document: Pick<BudgetDocument, 'card'>, cardId: string, s
     .sort((a, b) => b.transaction.date.localeCompare(a.transaction.date) || order.get(a.transaction.id)! - order.get(b.transaction.id)!)
 }
 
-/** Paying a Front's source back (W11): what moves to it, for which bills, and the steps after the money is gathered. */
+/** Paying a Front's source back: what moves to it, for which bills, and the steps after the money is gathered. */
 export type PayBack = {
   source: BudgetDestination
   pence: number
@@ -139,7 +139,7 @@ function payBackSteps(document: Pick<BudgetDocument, 'budget'>, source: BudgetDe
 
 /**
  * The steps for moving these rows' money to the card's set-aside pot. Lines sorted to that pot itself need no step.
- * Rows the buffer covered at Pay (W11) are gathered the same way, then go to the Front's source instead of the pot; their
+ * Rows the buffer covered at Pay are gathered the same way, then go to the Front's source instead of the pot; their
  * lines already at the source need no step.
  */
 export function moveSteps(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, cardId: string, rows: readonly ToMoveRow[]): MovePlan | null {
@@ -170,13 +170,13 @@ export const partKey = (transactionId: string, destination: BudgetDestination) =
 /** A row's parts that need a move of their own: its lines from pots or accounts other than the set-aside pot. */
 const movingLines = (row: Pick<ToMoveRow, 'lines'>, setAsidePotId: string | undefined) => row.lines.filter(line => !(line.destination.kind === 'pot' && line.destination.potId === setAsidePotId))
 
-/** One source pot's move into the Amex pot (sections plan §1.3, C4): its total, the rows it covers, and whether it's a bank transfer. */
+/** One source pot's move into the Amex pot: its total, the rows it covers, and whether it's a bank transfer. */
 export type PotMove = { key: string; destination: BudgetDestination; pence: number; items: Array<{ transaction: CardTransaction; pence: number }>; transfer: boolean }
 
 /**
  * The move sheet's lines: one per pot or account the money comes from (refunds go back to theirs). Pots in the Amex
  * pot's own account come first (a move between pots); others are a bank transfer. Biggest first, money back last.
- * Rows paying the buffer back (W11) aren't pots' moves: they're left out.
+ * Rows paying the buffer back aren't pots' moves: they're left out.
  */
 export function movesByPot(document: Pick<BudgetDocument, 'budget'>, rows: readonly ToMoveRow[], setAsidePotId: string): PotMove[] {
   const accountOf = (destination: BudgetDestination) => destination.kind === 'account' ? destination.accountId : document.budget.pots.find(pot => pot.id === destination.potId)?.accountId
@@ -196,10 +196,10 @@ export function movesByPot(document: Pick<BudgetDocument, 'budget'>, rows: reado
 }
 
 /**
- * Only the lines from ticked pots (audit 8 F4): a split row moves the part whose pots were ticked and keeps the rest for
+ * Only the lines from ticked pots: a split row moves the part whose pots were ticked and keeps the rest for
  * next time. `skip` holds the destination keys left unticked (the Set aside step ticks per pot), or `partKey`s for one
  * row's part (the Move sheet ticks per transaction, and per part on a split row). Lines into the set-aside pot itself need
- * no move and always go; rows paying the buffer back (W11) always go whole. Rows with nothing left are dropped.
+ * no move and always go; rows paying the buffer back always go whole. Rows with nothing left are dropped.
  */
 export function fromTicked(rows: readonly ToMoveRow[], skip: ReadonlySet<string>, setAsidePotId: string | undefined): ToMoveRow[] {
   if (!skip.size) return [...rows]
@@ -237,7 +237,7 @@ export function undoMove<T extends Pick<BudgetDocument, 'card'>>(document: T, mo
 
 /**
  * Σ a move's lines: what went into the pot (negative: out of it). Lines to the set-aside pot itself are left out, and so
- * are rows paying the buffer back (W11): moved after the Pay tick that covered them, their money went to the Front's source.
+ * are rows paying the buffer back: moved after the Pay tick that covered them, their money went to the Front's source.
  */
 export function moveTotal(move: SetAsideMove, setAsidePotId?: string, tracker?: Pick<CardTracker, 'fronts'>): number {
   const fronted = tracker?.fronts?.length ? frontedRows(tracker) : undefined

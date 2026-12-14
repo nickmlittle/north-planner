@@ -33,7 +33,7 @@ const longDate = (date: string) => `${Number(date.slice(8))}\u00a0${MONTH_NAMES[
 const dayMonth = (date: string) => `${Number(date.slice(8))}\u00a0${MONTH_NAMES[Number(date.slice(5, 7)) - 1]}`
 
 /**
- * The Renewal sheet (board 2, recurring-bills-rules › Renewals): a yearly bill's planned price, the new price and
+ * The Renewal sheet: a yearly bill's planned price, the new price and
  * next renewal, and what the change does to the plan from the renewal's month. Same price records the answer;
  * Save new price also edits the item from that month.
  */

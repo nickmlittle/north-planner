@@ -155,7 +155,7 @@ export function groupPlanItems(items: BudgetItem[], filters: PlanFilterValues, l
 }
 
 
-/** One change (K5): the name, old → new ("new" or "gone" when there's no amount), and the difference right-aligned. */
+/** One change: the name, old → new ("new" or "gone" when there's no amount), and the difference right-aligned. */
 export type ChangeRow = { key: string; name: string; from?: number; to?: number }
 
 /** The plan's changes since the month before as rows: items, then income ("Ben’s Salary"). */

@@ -1,5 +1,5 @@
 /**
- * Registers North's service worker in production builds only (audit 3 PR 21). It never replaces a running version
+ * Registers North's service worker in production builds only. It never replaces a running version
  * by itself: when a new one has installed and is waiting, `onUpdate` gets a `reload` that hands over to it and reloads.
  */
 export const UPDATE_READY = 'north:update-ready'

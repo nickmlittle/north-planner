@@ -17,11 +17,11 @@
   /* A page's ‹ month › sits in the header's month row, below the title, with any action beside it; not over the wordmark. */
   :where(.mobile-app-header:not(.is-collapsed)) .page-header-mobile .page-header-actions:has(.budget-v3-month){grid-area:month;justify-self:stretch;display:flex;align-items:center;max-width:none;margin:var(--space-1) 0 0}
   :where(.mobile-app-header:not(.is-collapsed)) .page-header-mobile .page-header-actions:has(.budget-v3-month)>.budget-v3-month{flex:1;margin-top:0}
-  /* Actions on pine: cream outlines, and the one primary in cream. Not a ⋯ menu's items, which sit on a card (F6). */
+  /* Actions on pine: cream outlines, and the one primary in cream. Not a ⋯ menu's items, which sit on a card. */
   .page-header-mobile .page-header-actions button:where(:not([role=menuitem])){min-height:var(--control-h);border-color:var(--on-pine-strong);background:var(--on-pine-faint);color:var(--cream)}
-  /* A text action truncates rather than squeezing the wordmark or the title (F4). */
+  /* A text action truncates rather than squeezing the wordmark or the title. */
   .page-header-mobile .page-header-actions>button:not(:has(svg)){display:block;min-width:0;max-width:100%;padding-inline:var(--space-3);overflow:hidden;line-height:calc(var(--control-h) - 2 * var(--space-1) - 2px);text-overflow:ellipsis;white-space:nowrap}
-  /* The header ⋯ menu drops from the bar's top row at the screen's right edge, inside the screen (F6). */
+  /* The header ⋯ menu drops from the bar's top row at the screen's right edge, inside the screen. */
   .page-header-mobile .page-header-actions .budget-options-menu{position:static}
   .page-header-mobile .page-header-actions .budget-options-list{top:calc(var(--page-safe-top) + 44px + var(--space-1));left:auto;right:var(--page-gutter-right);width:min(320px,calc(100% - var(--page-gutter-left) - var(--page-gutter-right)));min-width:0;z-index:90}
   .page-header-mobile .page-header-actions .budget-options-list button{white-space:normal}
@@ -29,7 +29,7 @@
   .page-header-mobile .status-chip.is-positive{background:var(--cream);color:var(--accent)}
   .page-header{margin-bottom:var(--space-4)}
   /* Scrolled: the title joins the pinned bar's one row, like the app header's own. */
-  /* Pinned, the bar keeps the page name (or ‹ month ›) and ⋯: a text action stays at the top of the page (F3, F4). */
+  /* Pinned, the bar keeps the page name (or ‹ month ›) and ⋯: a text action stays at the top of the page. */
   .mobile-app-header.is-collapsed .page-header-mobile .page-header-actions>button:not(:has(svg)){display:none}
   .mobile-app-header.is-collapsed .mobile-header-page.page-header-mobile h1.page-header-title{grid-area:auto;grid-column:1;grid-row:1;overflow:hidden;margin:0;font-size:var(--text-lg);letter-spacing:0;white-space:nowrap;text-overflow:ellipsis;overflow-wrap:normal}
 }

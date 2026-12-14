@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The Payday flow (sections plan §1.5, PR 14) at the phone layout (jsdom has no matchMedia) unless a test stubs desktop:
-// one person's sitting, then the record. Ada and Ben, example figures (the baseline fixture with audit 4's pay).
+// The Payday flow at the phone layout (jsdom has no matchMedia) unless a test stubs desktop:
+// one person's sitting, then the record. Ada and Ben, example figures (the baseline fixture with separate pay accounts).
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useEffect, useState } from 'react'
@@ -16,7 +16,7 @@ beforeEach(() => { writeText.mockClear(); Object.defineProperty(navigator, 'clip
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear(); window.sessionStorage.clear() })
 
 const TODAY = '2026-11-30'
-/** Audit 4's household: pay lands in each person's own account, and Dining out has a joint Going out pot. */
+/** Household with separate pay accounts: pay lands in each person's own account, and Dining out has a joint Going out pot. */
 function household() {
   const document = decodeBudgetDocument(JSON.parse(readFileSync(resolve(__dirname, '../../docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
   document.budget.pots.splice(2, 0, { id: 'going-out', name: 'Going out', accountId: 'joint' })
@@ -41,7 +41,7 @@ it('opens with Home’s Payday row, then your steps by the account the money lea
   window.localStorage.setItem('north.transferPerson', 'ada')
   render(<Harness initial={household()}/>)
   expect(screen.getByRole('heading', { level: 1, name: 'Payday · December' })).toBeInTheDocument()
-  // K1: Home's row word for word. The count is the household's, the same on every device.
+  // Home's row word for word. The count is the household's, the same on every device.
   expect(screen.getByText(/^December · 0 of 12 steps/)).toBeInTheDocument()
   const ada = screen.getByRole('region', { name: 'Ada steps' })
   expect(bands(ada)).toEqual(['From Starling Ada3 sends · 1 move'])
@@ -59,7 +59,6 @@ it('opens with Home’s Payday row, then your steps by the account the money lea
   expect(bands(either)[0]).toBe('Joint moves · 4 moves in Monzo Joint0 of 4')
   expect(within(either).getByText('Ready once your £2,223.22 and Ben’s £1,796.27 are sent')).toBeInTheDocument()
   expect(screen.getByText('£3,036.84 of your £4,200.00 pay · £1,163.16 stays in Starling Ada')).toBeInTheDocument()
-  // Gone (§1.5): the Both tab, By account, the caveat and the person head's over line.
   expect(screen.queryByRole('group', { name: 'Whose steps' })).not.toBeInTheDocument()
   expect(screen.queryByText(/By account|Planned amounts, not payments|Review on Plan/)).not.toBeInTheDocument()
 })
@@ -95,7 +94,7 @@ it('counts the same on every device, and opens the other person’s steps from H
   const { unmount } = render(<Harness initial={ticked(household(), { 'ada:fund:joint': 222322 }, 'ada')}/>)
   expect(screen.getByText(/^December · Ada 1 of 4 · Ben 0 of 3 · Joint 0 of 5/)).toBeInTheDocument()
   expect(screen.getByRole('heading', { level: 2, name: /^Your steps0 of 3/ })).toBeInTheDocument()
-  // The other person is one line (§1.5), with nothing to open: their steps are theirs.
+  // The other person is one line, with nothing to open: their steps are theirs.
   expect(screen.getByText(/^Ada · 1 of 4 · pay landed /)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Show .*steps$/ })).not.toBeInTheDocument()
   unmount()
@@ -203,7 +202,7 @@ it('becomes the record once every step is ticked: one line, Next: check pots and
   const who = screen.getByRole('region', { name: 'Who sent what' })
   expect(fold.getAttribute('aria-controls')).toBe(who.id)
   expect(bands(who).map(band => band.split('·')[0])).toEqual(['Ada4 steps ', 'Ben3 steps ', 'Joint moves ', 'Joint moves '])
-  // Next: check pots, until Ada's pots are checked since payday (sections plan §9, from PR 11).
+  // Next: check pots, until Ada's pots are checked since payday.
   fireEvent.click(screen.getByRole('button', { name: 'Next: check your pots' }))
   expect(open).toHaveBeenCalledWith({ flow: 'check', person: 'ada' })
 })
@@ -229,7 +228,7 @@ it('asks who’s sending at a desk with no device person, copies nothing until t
   let saved: BudgetDocument | undefined
   render(<Harness initial={household()} onSave={document => { saved = document }}/>)
   const who = screen.getByRole('region', { name: 'Who’s sending?' })
-  // Nothing person-specific before the answer: no steps, no joint moves, nothing copied (K8).
+  // Nothing person-specific before the answer: no steps, no joint moves, nothing copied.
   expect(screen.queryByRole('region', { name: 'Next step' })).not.toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Joint moves' })).not.toBeInTheDocument()
   expect(writeText).not.toHaveBeenCalled()

@@ -7,14 +7,13 @@ import { setAsideCheck } from './setAsideCheck'
 import { heldOut, heldPence } from './expectingBack'
 
 /**
- * One sum per bill (month-health plan D1, D11; audit 6 W1): Bill = In the Amex pot + To move + To sort + Expecting back + Waiting.
+ * One sum per bill: Bill = In the Amex pot + To move + To sort + Expecting back + Waiting.
  * - In the Amex pot: what has moved in for the bill's purchases and refunds (lines sorted to the pot itself count).
  * - To move: sorted, not moved yet (`toMove`).
  * - To sort: purchases and refunds not sorted yet and not waiting, less anything they had moved before they were unsorted.
  * - Waiting: rows parked in Waiting, worked out the same way as To sort.
  * - Expecting back: held returns, not refunded yet, while the bill is open (`heldOut`). Closed, they're To move.
  * The parts add up to the bill by construction. Only for statements paid from the card's set-aside pot.
- * Rules: docs/card-tracker-rules.md, "Bill and pot sums".
  */
 
 /**
@@ -40,7 +39,7 @@ export type BillSum = {
   /** Rows in Waiting, less anything they had moved before they were unsorted. */
   waitingPence: number
   waiting: number
-  /** Held returns (D11), less refunds on the same bill. Once the bill has closed they're part of To move. */
+  /** Held returns, less refunds on the same bill. Once the bill has closed they're part of To move. */
   expectingBackPence: number
   /** Σ purchases and refunds. */
   billPence: number
@@ -105,7 +104,7 @@ export function potBills(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
   })
 }
 
-/** Home's bill (D1): the oldest unpaid bill until it's paid, then the open one. Null without a set-aside pot. */
+/** Home's bill: the oldest unpaid bill until it's paid, then the open one. Null without a set-aside pot. */
 export function homeBill(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, today: string = localDate()): BillSum | null {
   const card = potCard(document)
   return card ? potBills(document, card.id, today)[0] ?? null : null

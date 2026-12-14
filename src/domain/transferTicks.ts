@@ -2,14 +2,14 @@ import type { BudgetDocument } from './budgetDocument'
 import { HOUSEHOLD, isFundStep, sendPence, stepSources, type HouseholdRow, type PersonTransferPlan, type PersonTransferPlans } from './personTransfers'
 
 /**
- * Payday tick-off (transfer-calculation-rules, "Ticking off steps"). A tick belongs to one month and one step,
+ * Payday tick-off. A tick belongs to one month and one step,
  * and records the amount it was ticked at, so a later change to the plan shows as a difference rather than silently
  * reading as done. Ticks never change the plan, and the app doesn't verify them against a bank.
  */
 export type StepTick = {
   amountPence: number
   at: string
-  /** Who ticked it (sections plan §2.3): the device's person, the person chosen at a shared desk, or the person whose step it is. */
+  /** Who ticked it: the device's person, the person chosen at a shared desk, or the person whose step it is. */
   by?: string
   /** Stored: the step went, but nobody ticked it at the time. Kept and shown as "Confirmed later". */
   confirmedLater?: true
@@ -19,7 +19,7 @@ export type TransferTicks = Record<string, Record<string, StepTick>>
 
 /**
  * A step is one person's (funding an account, or a pot move they make) or the household's: a joint pot move either
- * of you makes once (D6). A household key ends in `:move:<potId>` like a person's, so anything reading moves into a
+ * of you makes once. A household key ends in `:move:<potId>` like a person's, so anything reading moves into a
  * pot by key reads both.
  */
 export const fundStepKey = (personId: string, accountId: string) => `${personId}:fund:${accountId}`
@@ -60,8 +60,8 @@ export function restoreStepTick(document: BudgetDocument, month: string, key: st
 export type PaydayStep = { key: string; kind: 'fund' | 'move'; accountId: string; potId?: string; amountPence: number; from?: string }
 
 /**
- * Every step in a person's payday plan, with its key and amount, in the order they're made (sections plan §1.5, D8): by the
- * account the money leaves (`stepSources`), the sends first. A netted transfer is its net amount (D7).
+ * Every step in a person's payday plan, with its key and amount, in the order they're made: by the
+ * account the money leaves (`stepSources`), the sends first. A netted transfer is its net amount.
  */
 export function planSteps(plan: PersonTransferPlan): PaydayStep[] {
   return stepSources(plan).flatMap(group => [
@@ -72,13 +72,13 @@ export function planSteps(plan: PersonTransferPlan): PaydayStep[] {
   ])
 }
 
-/** The household's joint pot moves (D6), in order. */
+/** The household's joint pot moves, in order. */
 function householdSteps(rows: readonly HouseholdRow[]): PaydayStep[] {
   return rows.flatMap(row => row.moves.map(move => ({ key: householdMoveKey(move.potId), kind: 'move' as const, accountId: row.accountId, potId: move.potId, amountPence: move.amountPence })))
 }
 
 /**
- * What a step waits for (P6): the transfers that bring someone else's money into the account it moves out of.
+ * What a step waits for: the transfers that bring someone else's money into the account it moves out of.
  * A household move waits for every transfer into its joint account; a person's move waits only when it includes
  * someone else's money, for their transfer into that account (after netting, so a transfer netted away is nothing to
  * wait for). Transfers wait for nothing. Keys, in plan order.
@@ -107,7 +107,7 @@ export const waitingOn = (step: { waitsFor: readonly string[] }, ticks: Readonly
 type OrderedStep = PaydayStep & { personId: string; waitsFor: readonly string[] }
 
 /**
- * D9: the step to copy next: the first of `steps`, in order, that still needs doing and isn't waiting for anyone's
+ * The step to copy next: the first of `steps`, in order, that still needs doing and isn't waiting for anyone's
  * money. `after` leaves out the step just ticked (its tick may not have landed yet); `personId` keeps to one person's
  * run, because you tick in one banking app at a time.
  */
@@ -115,7 +115,7 @@ export function nextStep<Step extends OrderedStep>(steps: readonly Step[], ticks
   return steps.find(step => step.key !== after && (!personId || step.personId === personId) && stepStatus(ticks, step.key, step.amountPence).state !== 'done' && !waitingOn(step, ticks).length)
 }
 
-/** What a step is still waiting for: the unticked steps it waits on, with whose they are and their amounts (P6). */
+/** What a step is still waiting for: the unticked steps it waits on, with whose they are and their amounts. */
 export function waitingSteps<Step extends OrderedStep>(steps: readonly Step[], step: Pick<Step, 'waitsFor'>, ticks: Readonly<Record<string, StepTick>> | undefined): Step[] {
   return waitingOn(step, ticks).flatMap(key => steps.find(row => row.key === key) ?? [])
 }
@@ -132,7 +132,7 @@ function stepsProgress(steps: readonly PaydayStep[], ticks: Readonly<Record<stri
 /** How far through their steps a person is. Changed steps don't count as done. */
 export const personProgress = (plan: PersonTransferPlan | undefined, ticks: Readonly<Record<string, StepTick>> | undefined) => stepsProgress(plan ? planSteps(plan) : [], ticks)
 
-/** How far through the household's joint pot moves the month is (D6). */
+/** How far through the household's joint pot moves the month is. */
 export const householdProgress = (plans: PersonTransferPlans, ticks: Readonly<Record<string, StepTick>> | undefined) => stepsProgress(householdSteps(plans.household), ticks)
 
 export function validTransferTicks(value: unknown): value is TransferTicks {

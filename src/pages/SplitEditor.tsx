@@ -20,7 +20,7 @@ let nextKey = 1
 /** Split one transaction: by amount (with Half each and the funding share), or item by item from the receipt. */
 export function SplitEditor({ document, setDocument, transaction, onClose, onSaved, now = () => new Date() }: Props) {
   const id = useId()
-  // Back ticks and discounts are for purchases: a return on its way (D11), a code on the order (D12).
+  // Back ticks and discounts are for purchases: a return on its way, a code on the order.
   const canHold = transaction.kind === 'purchase'
   const name = destinationNamer(document)
   const total = Math.abs(transaction.amountPence), sign = transaction.amountPence < 0 ? -1 : 1
@@ -32,7 +32,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
   const [lines, setLines] = useState<AmountLine[]>(() => existing.length
     ? existing.map(line => ({ key: nextKey++, destination: destinationKey(line.destination), amount: typed(line.amountPence), note: line.note ?? line.item ?? '' }))
     : [{ key: nextKey++, destination: first ? destinationKey(first) : '', amount: typed(total), note: '' }])
-  // Items are typed at their original price; a discount code takes its share off the items it covers (D12).
+  // Items are typed at their original price; a discount code takes its share off the items it covers.
   const [items, setItems] = useState<ItemLine[]>(() => existing.filter(line => line.item).map(line => ({ key: nextKey++, item: line.item!, amount: typed(line.originalPence ?? line.amountPence), destination: destinationKey(line.destination), back: !!line.expectingBack, covered: !!line.originalPence })))
   const saved = transaction.sort?.discount
   const [discountOn, setDiscountOn] = useState(!!saved)

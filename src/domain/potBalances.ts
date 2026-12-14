@@ -7,11 +7,10 @@ import { heldOut } from './expectingBack'
 import { frontOf, frontPence, frontedRows, paidBackBy, paidBackInto } from './fronts'
 
 /**
- * Every pot's balance, worked out (§6.6, extended for the Amex pot): the balance last checked against the bank,
+ * Every pot's balance, worked out: the balance last checked against the bank,
  * plus every move North knows about since. Card spend doesn't touch a pot until its money moves (to the Amex
  * pot, or at settle up), so what's free is the balance less the spend still waiting to move. Bills North assumes
- * are paid leave the pot on their day; the ones still due before the next payday aren't free either (recurring-bills-rules).
- * Rules: docs/card-tracker-rules.md.
+ * are paid leave the pot on their day; the ones still due before the next payday aren't free either.
  */
 
 export type BalanceFlow = 'payday' | 'bills' | 'covers' | 'moved-out' | 'settled' | 'set-aside' | 'paid' | 'gap' | 'front' | 'paid-back'
@@ -51,7 +50,7 @@ export function startOfDay(date: string): string {
  * `fromMonth` to today, at the start of each bill's day), stored Close records' covers into it or out of it, money
  * moved out of what it carried over, settle-up Out of / Into ticks, moves to the Amex pot (out of a spending pot, into the Amex pot),
  * paying the card from the Amex pot (less what the buffer covered for rows waiting), covering waiting rows out of a source
- * pot at Pay and the moves that pay it back once they're sorted (audit 6, W11), and evening the Amex pot up after a check (extra out to the buffer, or a top-up).
+ * pot at Pay and the moves that pay it back once they're sorted, and evening the Amex pot up after a check (extra out to the buffer, or a top-up).
  */
 export function potFlows(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, potId: string, today: string = localDate(), fromMonth: string = monthOf(today)): FlowEntry[] {
   const tracker = cardTracker(document)
@@ -93,7 +92,7 @@ export function potFlows(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
 
 /**
  * Card spend on a pot still to move out of it, per statement: its share, less settle-up ticks and moves to the Amex pot.
- * Held money (expecting back, D11) isn't waiting: it stays in the pot until its bill closes.
+ * Held money (expecting back) isn't waiting: it stays in the pot until its bill closes.
  */
 function waitingShares(tracker: CardTracker, potId: string, today: string = localDate()): WaitingShare[] {
   const held = heldOut(tracker, today)
@@ -126,14 +125,14 @@ export function potBalance(document: Pick<BudgetDocument, 'budget' | 'card' | 't
   const since = FLOW_ORDER.filter(flow => totals.get(flow)).map(flow => ({ flow, pence: totals.get(flow)! }))
   const waiting = setAside ? [] : waitingShares(tracker, potId, today)
   const waitingPence = waiting.reduce((sum, row) => sum + row.pence, 0)
-  // Spare runs to the next payday, not the month's end (sections plan §2.7, rule 3).
+  // Spare runs to the next payday, not the month's end.
   const billsDuePence = billsBeforePayday(document, potId, today).pence
   const balancePence = checked ? checked.pence + since.reduce((sum, row) => sum + row.pence, 0) : undefined
   return { potId, ...checked ? { checked, balancePence, freePence: balancePence! - waitingPence - billsDuePence } : {}, since, waiting, waitingPence, billsDuePence, setAside }
 }
 
 /**
- * Record what's in the pot now (Check pots). `why` is Explain (audit 8, sections plan §1.4): the figure differs from North's
+ * Record what's in the pot now (Check pots). `why` is Explain: the figure differs from North's
  * and that's explained, so the check counts as matching; `by` is who checked.
  */
 export function checkPotBalance<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, pence: number, now: Date, why?: Pick<PotCheck, 'reason' | 'note' | 'by'>): T {
@@ -169,7 +168,7 @@ export function setAsideStatements(document: Pick<BudgetDocument, 'card'>, cardI
   if (!card?.setAside) return []
   const moved = new Map<string, number>()
   const fronted = frontedRows(tracker)
-  // Rows paying the buffer back (W11) moved their money to the Front's source, not into the pot.
+  // Rows paying the buffer back moved their money to the Front's source, not into the pot.
   for (const move of tracker.moves ?? []) if (move.cardId === cardId) for (const row of move.transactions) if (!paidBackBy(fronted, row.transactionId, move.at)) moved.set(row.transactionId, (moved.get(row.transactionId) ?? 0) + row.lines.reduce((sum, line) => sum + line.amountPence, 0))
   const keys = new Set([...tracker.transactions.filter(row => row.cardId === cardId).map(row => row.statementKey), ...Object.keys(tracker.statements).filter(key => tracker.statements[key]!.cardId === cardId)])
   return [...keys].filter(key => usesSetAside(card, key)).sort().reverse().map(statementKey => {

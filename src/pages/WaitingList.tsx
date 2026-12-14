@@ -4,8 +4,8 @@ import { sameReason, waitingReason, waitingReasons } from './spendingFormat'
 import './WaitingList.css'
 
 /**
- * Who it's waiting on and an optional note (W5, W6): the reasons as toggle buttons, the cardholder first, then the note
- * box once a reason is chosen. The sort sheet uses it to change a mark (waiting/3) and to mark one (waiting/4). Enter in
+ * Who it's waiting on and an optional note: the reasons as toggle buttons, the cardholder first, then the note
+ * box once a reason is chosen. The sort sheet uses it to change a mark and to mark one. Enter in
  * the note box saves.
  */
 export function WaitingFields({ document, transaction, on, note, onChangeOn, onChangeNote, onSubmit }: {

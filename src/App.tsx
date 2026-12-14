@@ -61,20 +61,20 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   useEffect(() => rewriteLegacyLink(), [search])
   const parsed = parseNavigation(search)
   const setupComplete = householdReady(document.household) && document.workflow.setupComplete
-  // Spending and Plan open at Home's month, not the calendar month (sections plan §5 PR 3): Spending at the now month,
+  // Spending and Plan open at Home's month, not the calendar month: Spending at the now month,
   // Plan at the month Home's Plan row shows. A link that names a month keeps it.
   const today = localDate()
   const homeMonth = parsed.monthGiven || !setupComplete ? null
     : parsed.view === 'plan' ? planRowMonth(document, today) : parsed.view === 'spending' || parsed.view === 'flow' ? nowMonth(document, today) : null
   const navigation = homeMonth ? { ...parsed, month: homeMonth } : parsed
-  // Until the household is set up, Settings (its Household section) is the only screen.
+  // Route incomplete households through the setup wizard.
   const view: PlannerView = setupComplete ? navigation.view : 'settings'
   useEffect(() => setPageTitle(documentTitle(navigation, document, document.workflow.setupComplete)))
   const counts = useNavCounts(document)
   const cardWork = useCardLoop(document)
   /**
    * The nav. Another screen opens fresh, at Home's month; the current screen's own tab goes back to its top level, off a
-   * pot's page, a bill, a transaction or a Plan filter. `sort` opens the Sort flow.
+   * pot filter, a bill, a transaction or a Plan filter. `sort` opens the Sort flow.
    */
   const selectView = (next: NavDestination) => {
     if (!setupComplete && next !== 'settings') return
@@ -88,8 +88,8 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const affectedTransfers = view === 'flow' && window.history.state?.northAffectedTransfers?.month === navigation.month ? window.history.state.northAffectedTransfers as BudgetImpact : null
   const reviewPersonId = view === 'plan' && typeof window.history.state?.northReviewPerson === 'string' ? window.history.state.northReviewPerson as string : undefined
   /**
-   * Home's tasks and rows land on the step they name (sections plan §2.6, K12). Every page opened from Home carries
-   * `northFromHome` in its history state, so it shows "← Home" (audit 9).
+   * Home's tasks and rows land on the step they name. Every page opened from Home carries
+   * `northFromHome` in its history state, so it shows "← Home".
    */
   const openFromHome = (target: AppTarget) => {
     const { to, state } = targetLocation(target)
@@ -123,7 +123,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const leaveFlow = () => window.history.length > 1 && (window.history.state?.northBackTo || window.history.state?.northFromHome) ? window.history.back() : navigateTo({ view: 'spending' })
   // After Moved, the toast shows where Moves returned to: "Sorted 4 · moved £140.59", with Undo.
   const { show: showToast, toast } = useToast()
-  // Moved from Sort ends where the loop was opened, past Sort (flows §3); "← Sort" still goes to Sort.
+  // Moved from Sort ends where the loop was opened, past Sort; "← Sort" still goes to Sort.
   const leaveMoves = (done?: MovesDone) => {
     const state = window.history.state
     if (done && state?.northBackTo === 'Sort') { if (state.northPastSort) window.history.go(-2); else navigateTo({ view: 'spending' }) }
@@ -138,12 +138,11 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
     {saveLabel === 'Save failed' && <button type="button" className="secondary-button" onClick={() => setDocument(current => ({ ...current }))}>Try again</button>}
     <button type="button" className="text-button" onClick={() => navigateTo({ view: 'settings', section: 'account' })}>Details</button>
   </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Sign-in and this device.' : 'Your changes aren’t saved. Check your connection, then try again.'}</Notice>
-  // Opened from a Home task or row: "← Home" above the page (audit 9).
+  // Opened from a Home task or row: "← Home" above the page.
   const fromHome = view !== 'home' && setupComplete && !!window.history.state?.northFromHome
   // Check pots and Your questions name the page that opened them when it wasn't Home.
   const openedFrom = (view === 'flow' && (navigation.flow === 'check' || navigation.flow === 'questions' || navigation.flow === 'pay' || navigation.flow === 'payday') && typeof window.history.state?.northBackTo === 'string') ? window.history.state.northBackTo as string : undefined
-  // Spending's own page, or the Amex pot's page.
-  // Tracked pots are filters on Spending; the Amex set-aside pot keeps its existing page.
+  // Tracked pots filter the Spending workspace.
   const spendingPage = view === 'spending' && !navigation.section && (!navigation.pot || !amexPots.has(navigation.pot))
   const flow = view === 'flow' ? navigation.flow : null
   const ownHeading = view === 'home' || view === 'settings' || flow === 'check' || flow === 'payday' || flow === 'pay' || spendingPage && !navigation.pot

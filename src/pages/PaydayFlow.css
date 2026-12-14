@@ -1,4 +1,4 @@
-/* The Payday flow (sections plan §1.5, PR 14): one person's sitting, then the record. Tokens only. */
+/* The Payday flow: one person's sitting, then the record. Tokens only. */
 .payday-page{display:grid;grid-auto-rows:max-content;gap:var(--space-4);align-content:start;max-width:880px;min-width:0}
 @media (min-width:768px){
   /* The desktop shell is a fixed frame: the page scrolls itself. */
@@ -15,7 +15,7 @@
 .payday-card-title span{color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-regular);font-variant-numeric:tabular-nums}
 .payday-card .step-group-title{font-size:var(--text-md)}
 .payday-none{margin:0;padding:0 var(--space-4) var(--space-3);color:var(--text-muted)}
-/* The next step: large, its amount copied (§1.5). */
+/* The next step: large, its amount copied. */
 .payday-next{display:grid;gap:var(--space-2);margin:0 var(--space-4) var(--space-3);padding:var(--space-4);border-radius:var(--radius-md);background:var(--surface-band)}
 .payday-next p{margin:0}
 .payday-next-what{font-size:var(--text-lg);line-height:1.35;overflow-wrap:anywhere}
@@ -23,16 +23,16 @@
 .payday-next-meta{color:var(--text-muted);font-size:var(--text-sm);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .payday-next-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .payday-next-actions button{min-height:44px}
-/* The other person, one line (K8). */
+/* The other person, one line. */
 .payday-other{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-1) var(--space-3);margin:0;padding:var(--space-2) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--text-muted);font-variant-numeric:tabular-nums}
-/* Who's sending? at a desk with no device person (K8). */
+/* Who's sending? at a desk with no device person. */
 .payday-who-choices{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:0 var(--space-4)}
 .payday-who-choices button{min-width:96px;min-height:44px}
 .payday-who-note{margin:0;padding:var(--space-2) var(--space-4) var(--space-3);color:var(--text-muted);font-size:var(--text-sm)}
 .payday-sender{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);margin:0;padding:0 var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--text-muted)}
 .payday-sender .text-button{min-height:44px;padding:0}
 .payday-pay{margin:0;color:var(--text-muted);font-variant-numeric:tabular-nums}
-/* What changes from last month: rows (K5), the difference right-aligned. */
+/* What changes from last month: rows, the difference right-aligned. */
 .payday-changes-fold,.payday-record-fold{display:inline-flex;align-items:center;gap:var(--space-1);justify-self:start;min-height:44px;padding:0;font-size:var(--text-sm)}
 .payday-changes-fold svg,.payday-record-fold svg{width:14px;height:14px;flex:none}
 .payday-changes-fold[aria-expanded=true] svg{transform:rotate(180deg)}
@@ -42,7 +42,7 @@
 .payday-review .step-list>li.payday-review-account{display:grid;gap:var(--space-1);padding:var(--space-3) var(--space-4);border-top:1px solid var(--border)}
 .payday-review-account p{margin:0}
 .payday-review-name{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-1) var(--space-3);font-variant-numeric:tabular-nums}
-/* The record (K3). */
+/* The record. */
 .payday-record{display:grid;gap:var(--space-3);padding:var(--space-4)}
 .payday-record p{margin:0}
 .payday-record-line{display:flex;gap:var(--space-2);align-items:baseline;font-size:var(--text-md);font-variant-numeric:tabular-nums}

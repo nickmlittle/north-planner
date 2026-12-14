@@ -35,7 +35,7 @@ it('opens on Home unless the link names a screen', () => {
 })
 
 it.each([
-  // Month retires (sections plan §5 PR 3): every view=month link lands on its new home.
+  // Resolve view=month links to Spending.
   ['?view=month&month=2026-12', { view: 'spending', section: null, month: '2026-12', pot: null }],
   ['?view=month&month=2026-10', { view: 'spending', section: null, month: '2026-10' }],
   ['?view=month&month=2026-12&pot=groceries', { view: 'spending', section: null, pot: 'groceries' }],
@@ -91,7 +91,7 @@ it('rewrites an old link in place, keeping its history state and unrelated param
   window.history.replaceState(null, '', '/?view=plan&month=2026-11')
   rewriteLegacyLink()
   expect(window.location.search).toBe('?view=plan&month=2026-11')
-  // Pay & income moved to Plan (D9): the old link opens Plan with Income up.
+  // An income link opens the editor in Plan.
   window.history.replaceState(null, '', '/?view=settings&section=income&month=2026-11')
   rewriteLegacyLink()
   expect(window.location.search).toBe('?view=plan&month=2026-11')

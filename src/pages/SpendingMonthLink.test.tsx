@@ -10,7 +10,7 @@ type SpendingSection = SpendingTab | 'sort'
 import { SpendingScreen } from './SpendingScreen'
 import type { SortSection } from '../domain/reviewFlow'
 
-/** Links between Spending's page and the transactions (F1), and Home's freshness line on Spending's page. */
+/** Links between Spending's page and the transactions, and Home's freshness line on Spending's page. */
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/') })
 
@@ -48,8 +48,8 @@ function SpendingHarness({ initial = household(), view = 'transactions', onOpenM
   return <SpendingOrSort step={step} document={document} setDocument={setDocument} view={section} onSelectView={setSection} onSort={() => setSection('sort')} onOpenCardSettings={() => {}} onOpenMonth={onOpenMonth} transactionId={transactionId} today={TODAY}/>
 }
 
-describe('Home’s freshness line on Spending’s page (K7)', () => {
-  it('leads Spending’s page as Home’s freshness line (K7), and not on an earlier month', () => {
+describe('Home’s freshness line on Spending’s page', () => {
+  it('leads Spending’s page as Home’s freshness line, and not on an earlier month', () => {
     const month = (value: string) => <SpendingScreen document={household()} setDocument={() => {}} month={value} onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>
     const { rerender } = render(month('2026-11'))
     expect(window.document.querySelector('.page-header-context')).toHaveTextContent(/\bSat 14 Nov\b/)
@@ -65,7 +65,7 @@ describe('Home’s freshness line on Spending’s page (K7)', () => {
   })
 })
 
-describe('Month → Spending (F1)', () => {
+describe('Month → Spending', () => {
   it('opens a row of Spending’s ledger on Spending › Amex', () => {
     const onOpenTransactions = vi.fn()
     render(<SpendingScreen document={household()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} onOpenTransactions={onOpenTransactions} today={TODAY}/>)
@@ -74,7 +74,7 @@ describe('Month → Spending (F1)', () => {
   })
 })
 
-describe('Spending › Transactions, arriving from Month (F1)', () => {
+describe('Spending › Transactions, arriving from Month', () => {
   it('arrives filtered to the pot, with a chip to remove', () => {
     window.history.replaceState({ northTransactionFilter: ['pot:groceries'] }, '')
     render(<SpendingHarness/>)
@@ -100,7 +100,7 @@ describe('Spending › Transactions, arriving from Month (F1)', () => {
   })
 })
 
-describe('Spending → Month (F1)', () => {
+describe('Spending → Month', () => {
   it('links a pot in the desktop table to its transactions, without opening the sort sheet', () => {
     desktop()
     const onOpenMonth = vi.fn()
@@ -126,8 +126,8 @@ describe('Spending → Month (F1)', () => {
   })
 })
 
-/** Needs a look (F3) went with Month's pots table (sections plan PR 9). */
-describe('Needs a look (F3)', () => {
+/** Needs a look went with Month's pots table. */
+describe('Needs a look', () => {
   /** Groceries ahead and mostly Tesco; Holidays ahead with no brand at half; two Treats pots over. */
   function lookHousehold(): BudgetDocument {
     const document = household()
@@ -151,7 +151,7 @@ describe('Needs a look (F3)', () => {
   }
   const month = (props: { onOpenPot?: (potId: string | null) => void } = {}) => <SpendingScreen document={lookHousehold()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={props.onOpenPot ?? (() => {})} onSort={() => {}} today={TODAY}/>
 
-  it('has no Needs a look, stage chip or pots table on Spending’s page (sections plan PR 9)', () => {
+  it('has no Needs a look, stage chip or pots table on Spending’s page', () => {
     render(month())
     expect(screen.queryByRole('region', { name: 'Needs a look' })).toBeNull()
     expect(screen.queryByRole('table', { name: /^Pots in/ })).toBeNull()
@@ -159,7 +159,7 @@ describe('Needs a look (F3)', () => {
     expect(screen.queryByText(/more pots? with nothing spent/)).toBeNull()
   })
 
-  it('has no "so far" chips on Spending: Sort and Spending › Amex leave pace to the pots (sections plan §1.3)', () => {
+  it('has no "so far" chips on Spending: Sort and Spending › Amex leave pace to the pots', () => {
     render(<SpendingHarness initial={lookHousehold()} view="sort"/>)
     expect(screen.queryByRole('list', { name: 'November so far' })).toBeNull()
     cleanup()
@@ -168,8 +168,8 @@ describe('Needs a look (F3)', () => {
   })
 })
 
-/** PR 4: pace in the pot picker, the impact line and the toast (F5). */
-describe('Pace where you sort (F5)', () => {
+/** Pace in the pot picker, the impact line and the toast. */
+describe('Pace where you sort', () => {
   // Groceries is on track on the 14th (£208.57 of £450.00, £210.00 expected). This £60.00 shop tips it £59 ahead.
   const tipping = () => {
     const document = household()
@@ -207,7 +207,7 @@ describe('Pace where you sort (F5)', () => {
     expect(screen.getByText('TESCO STORES is back in To sort.')).toBeInTheDocument()
   })
 
-  it('puts a waiting row placed from its sheet back in Waiting with Undo (audit 6, waiting/3)', () => {
+  it('puts a waiting row placed from its sheet back in Waiting with Undo', () => {
     const document = tipping()
     const mark = { on: { kind: 'discuss' as const }, note: 'Ours?', at: '2026-11-14T09:00:00Z' }
     document.card!.transactions.find(row => row.id === 'big')!.waiting = mark
@@ -248,7 +248,7 @@ describe('Pace where you sort (F5)', () => {
   })
 })
 
-/** One tap places it (flows §4). */
+/** One tap places it. */
 describe('Tap a pot', () => {
   it('tapping the pot it’s in now changes nothing; another pot moves it', () => {
     let saved: BudgetDocument | undefined

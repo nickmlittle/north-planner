@@ -16,7 +16,7 @@ const checks = (document: BudgetDocument, today = TODAY) => potChecks(document, 
 const row = (document: BudgetDocument, key: string) => checks(document).accounts.flatMap(account => account.rows).find(item => item.key === key)!
 const at = (iso: string) => new Date(iso)
 
-describe('Check pots (sections plan §1.4, K10, C8)', () => {
+describe('Check pots', () => {
   it('the Amex pot is a row in its account', () => {
     const result = checks(seed())
     expect(result.accounts.map(account => account.accountId)).toEqual(['joint', 'ada', 'ben', 'saving'])
@@ -62,7 +62,7 @@ describe('Check pots (sections plan §1.4, K10, C8)', () => {
     expect(cardTracker(short).pots.bills!.checkedBalance!.reason).toBeUndefined()
   })
 
-  it('splits by person: your own accounts, and a joint account goes to whoever puts most into it (C8)', () => {
+  it('splits by person: your own accounts, and a joint account goes to whoever puts most into it', () => {
     const document = seed()
     expect(checksFor(checks(document), 'ada').map(account => account.accountId)).toEqual(['joint', 'ada', 'saving'])
     expect(checksFor(checks(document), 'ben').map(account => account.accountId)).toEqual(['ben'])
@@ -73,7 +73,7 @@ describe('Check pots (sections plan §1.4, K10, C8)', () => {
     expect(checksFor(checks(document), 'ada').map(account => account.accountId)).toEqual(['ada'])
   })
 
-  it('counts a check since the last payday only (K10)', () => {
+  it('counts a check since the last payday only', () => {
     const document = seed()
     // Groceries was checked Sat 31 Oct, after pay landed Wed 28 Oct.
     expect(row(document, 'groceries').since).toBe(true)
@@ -83,7 +83,7 @@ describe('Check pots (sections plan §1.4, K10, C8)', () => {
     expect(checks(document, '2026-11-30').accounts[0]!.rows.find(item => item.key === 'groceries')!.since).toBe(false)
   })
 
-  it('includes the Amex’s share still to move in North has (C4)', () => {
+  it('includes the Amex’s share still to move in North has', () => {
     const document = seed()
     const line = potLines(document, '2026-11', TODAY).find(item => item.potId === 'groceries')!
     const groceries = row(document, 'groceries')
@@ -130,7 +130,7 @@ describe('Check pots (sections plan §1.4, K10, C8)', () => {
     expect(matchingRows(joint.rows, new Map([['groceries', groceries.north! + 1200]])).map(item => item.key)).not.toContain('groceries')
   })
 
-  it('records who checked each account, naming the other person (K3)', () => {
+  it('records who checked each account, naming the other person', () => {
     let document = seed()
     for (const account of checks(document).accounts) {
       const typed = new Map(account.rows.filter(item => item.north === undefined).map(item => [item.key, 1000]))

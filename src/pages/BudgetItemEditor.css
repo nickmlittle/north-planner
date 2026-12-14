@@ -1,4 +1,4 @@
-/* The item editor (audit 3 PR 17): one short form for adding and editing. Tokens only (styles.tokens.test.ts). */
+/* The item editor: one short form for adding and editing. Tokens only (styles.tokens.test.ts). */
 .item-editor-sheet{--sheet-width:560px}
 .item-editor{display:grid;gap:var(--space-3);padding-top:var(--space-3)}
 .item-editor-field{display:grid;gap:var(--space-1);min-width:0;color:var(--text);font-size:var(--text-sm);font-weight:var(--weight-medium)}

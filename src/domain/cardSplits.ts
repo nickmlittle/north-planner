@@ -4,7 +4,7 @@ import { splitByPercent } from './cardSorting'
 import { resolveIncomeSources, type BudgetDestination } from './monthlyBudget'
 
 /**
- * Splits (D4): one transaction as lines by amount, half each, the funding share, or receipt items.
+ * Splits: one transaction as lines by amount, half each, the funding share, or receipt items.
  * Lines keep the transaction's sign and must add up to it.
  */
 
@@ -49,7 +49,7 @@ export function discountPence(coveredPrices: readonly number[], discount: { penc
 }
 
 /**
- * One discount spread over items in proportion to their prices (D12). Whole pennies by largest remainder, ties and leftovers going to
+ * One discount spread over items in proportion to their prices. Whole pennies by largest remainder, ties and leftovers going to
  * the largest items first, so the shares always add up to the discount. Null when the discount is nothing or takes the whole lot.
  */
 export function spreadDiscount(prices: readonly number[], discount: number): number[] | null {
@@ -66,7 +66,7 @@ export function spreadDiscount(prices: readonly number[], discount: number): num
 
 /**
  * Receipt items: each typed item is a line, and "Everything else" takes the remainder. Amounts are typed
- * as positive pence and given the transaction's sign. An item ticked Back is expected back (D11). A discount (D12)
+ * as positive pence and given the transaction's sign. An item ticked Back is expected back. A discount
  * is spread over the items marked `covered`: their lines hold the discounted amount and keep `originalPence`. Null when the
  * items (less the discount) come to more than the transaction, or the discount is nothing or too big.
  */

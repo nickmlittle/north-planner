@@ -1,7 +1,7 @@
 import { addDays, daysInMonth, shiftMonth } from './cardTracker'
 
 /**
- * Working days in England and Wales (plan §5.2): not a weekend or a bank holiday. Worked out here with no
+ * Working days in England and Wales: not a weekend or a bank holiday. Worked out here with no
  * network: New Year's Day, Good Friday, Easter Monday, the early May, spring and summer bank holidays,
  * Christmas Day and Boxing Day, with substitute days, plus known one-off changes.
  */
@@ -72,7 +72,7 @@ export function paydayIn(month: string, rule: PaydayRule, extra: readonly string
 }
 
 /**
- * When a month's money arrives (D1): pay at the end of a month is next month's money, so the money for
+ * When a month's money arrives: pay at the end of a month is next month's money, so the money for
  * `month` is paid in the month before. With "next working day" it can land in `month` itself
  * (28 Feb 2026 is a Saturday, so it arrives Mon 2 Mar), and it is still that month's money.
  */

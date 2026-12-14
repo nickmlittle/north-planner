@@ -86,7 +86,7 @@ it('adds a recurring source from the selected month, and shows an empty state wi
   expect(screen.getByText('Ben · Salary')).toBeInTheDocument()
 })
 
-it('shows what an income edit does to each person, with the joint items re-split by income (§3 example 10)', () => {
+it('shows what an income edit does to each person, with the joint items re-split by income', () => {
   setup(planExample(), '2027-02')
   expect(screen.getByRole('region', { name: 'Income' }).querySelector('.plan-income-line')).toHaveTextContent('£7,900.00 a month · Ben £4,500.00 (salary on the 30th → Nationwide Ben) · Ada £3,400.00 (on the 28th → Starling Ada)')
   edit('Ben · Salary')

@@ -16,7 +16,7 @@ export type BillPaidBy = 'direct-debit' | 'card'
 export type RemindWeeks = 0 | 2 | 4 | 6 | 8
 export const REMIND_WEEKS: readonly RemindWeeks[] = [2, 4, 6, 8, 0]
 export const DEFAULT_REMIND_WEEKS: RemindWeeks = 4
-/** A plan item that comes out on a set date (docs/recurring-bills-rules.md). */
+/** A plan item that comes out on a set date. */
 export interface RecurringBill {
   paidBy: BillPaidBy
   /** Card only: a tracked card's id (`card.cards[].id`). Absent, or a card no longer in North, means "Another card". */
@@ -96,7 +96,7 @@ export function resolveBudget(budget: MonthlyBudget, month: string): ResolvedBud
 }
 
 /**
- * The first month with a plan (sections plan §2.1). Months before it show spend only, "before the plan", never "over"
+ * The first month with a plan. Months before it show spend only, "before the plan", never "over"
  * against £0.00. Absent when an imported baseline plans every month, or nothing is planned yet.
  */
 export function planStartMonth(budget: MonthlyBudget): string | undefined {
@@ -134,7 +134,7 @@ export function resolveIncomeSources(budget: MonthlyBudget, month: string): Reso
 
 /**
  * Where a person's pay lands in a month: the landing account of their employment income with the largest amount that
- * month (ties: the first). Null when none is set, or the account no longer exists (transfer-calculation-rules › Source account).
+ * month (ties: the first). Null when none is set, or the account no longer exists.
  */
 export function payLandsIn(budget: Pick<MonthlyBudget, 'accounts' | 'incomeSources'>, personId: string, month: string): string | null {
   const salaries = resolveIncomeSources(budget as MonthlyBudget, month).filter(source => source.personId === personId && source.type === 'employment' && source.landsInAccountId && budget.accounts.some(account => account.id === source.landsInAccountId))
@@ -154,7 +154,7 @@ export function updateBudgetAtMonth(budget: MonthlyBudget, month: string, change
 
 /**
  * A change from `fromMonth` through `throughMonth` (null: no end), written into every saved month in the range. With an
- * end, the month after it is saved with what it has now, so the old items come back (sections D1).
+ * end, the month after it is saved with what it has now, so the old items come back.
  */
 export function changeBudgetThrough(budget: MonthlyBudget, fromMonth: string, throughMonth: string | null, change: (items: BudgetItem[]) => BudgetItem[]): MonthlyBudget {
   const snapshots = { ...budget.snapshots }
@@ -216,7 +216,7 @@ export function validMonthlyBudget(value: unknown): value is MonthlyBudget {
   }
 }
 
-/** A recurring bill's shape, for an item of this frequency (recurring-bills-rules › The item). */
+/** A recurring bill's shape, for an item of this frequency. */
 export function validRecurringBill(value: unknown, frequency: BudgetFrequency): value is RecurringBill {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const bill = value as RecurringBill

@@ -53,7 +53,7 @@ function reviewReasonText(reason: NeedsReviewReason) {
 
 /**
  * Payday as a flow: one person's sitting, then the month's record. Home's Payday row
- * word for word (K1), at most one exception line (C11), what changes from last month, your steps by the account the
+ * word for word, at most one exception line, what changes from last month, your steps by the account the
  * money leaves with the next one large and copied, the other person as one line, the joint moves with who and when, and
  * what your pay leaves. Once every step is ticked the page is the record: one line, Next: check pots, and the steps folded.
  */
@@ -62,7 +62,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const { adults, shortLabels, transfers, unfundedItems, instructions, personPlans, transferAccounts } = budget
   const ids = adults.map(adult => adult.id)
   const device = devicePerson(useStoredTransferPerson(), ids)
-  // A desk with no device person asks "Who's sending?" and remembers it on this computer (K8); "Not you?" asks again.
+  // A desk with no device person asks "Who's sending?" and remembers it on this computer; "Not you?" asks again.
   const desk = device === 'both' && ids.length > 1
   const storedSender = usePaydaySender()
   const sender = desk && storedSender && ids.includes(storedSender) ? storedSender : undefined
@@ -78,14 +78,14 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const viewer = desk ? sender : [routePerson, deviceId].find(id => id && ids.includes(id)) ?? ids[0]
   const mine = state.people.find(row => row.person === viewer)
   const you = !!viewer && viewer === deviceId
-  // One live month (C10): steps behind us stay unticked, never offered as the next send.
+  // One live month: steps behind us stay unticked, never offered as the next send.
   const behind = paydayMonths(document, today).older.filter(row => row.month === month && (row.person === viewer || row.person === HOUSEHOLD))
   const behindIds = new Set(behind.flatMap(row => row.steps.map(step => step.id)))
   const { copy, status: copied } = useStepCopy()
   const { show: showToast, toast } = useToast()
 
   const ownerOf = (step: PaydayStepLine) => step.id.split(':')[0]!
-  /** "Send" only for sends: a move inside your own account is "Move to your Spending" (§1.5, K9). */
+  /** "Send" only for sends: a move inside your own account is "Move to your Spending". */
   const potOf = (step: PaydayStepLine) => ownerOf(step) === HOUSEHOLD ? potName(step.to) : `${ownerOf(step) === deviceId ? 'your' : `${name(ownerOf(step))}’s`} ${potName(step.to)}`
   const stepName = (step: PaydayStepLine) => step.kind === 'move' ? `Move to ${potOf(step)}` : `Send to ${step.netting ? name(step.netting.personId) : label(step.to)}`
   const ownSteps = mine?.steps ?? []
@@ -119,12 +119,12 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     navigator.clipboard?.writeText(copyText(copyPenceOf(next))).then(() => setCopiedId(next.id), () => {})
   }, [month, next, copiedId])
 
-  // ——— The header: Home's Payday row, word for word (K1) ———
+  // ——— The header: Home's Payday row, word for word ———
   const row = paydayRowFor(document, month, today)
   const header = <PageHeader title={`Payday · ${monthName(month)}`} titleText={`Payday · ${monthName(month)}`} monthLabel={formatMonth(month)} context={row.lines.join(' · ')}
     actions={<MonthTitle month={month} onChange={onMonthChange}/>}/>
 
-  // ——— At most one exception line (C11) ———
+  // ——— At most one exception line ———
   const plan = planState(document, month, today)
   const exception = plan.over > 0 && onOpenTarget ? <p className="payday-exception"><button type="button" className="text-button" onClick={() => onOpenTarget({ view: 'plan', month })}>{monthName(month)}’s plan is {pounds(plan.over)} more than your pay · Plan<ChevronRight aria-hidden="true"/></button></p> : null
 
@@ -135,7 +135,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const changedFrom = new Map(changes.steps.map(row => [row.step.id, row.from]))
   const affected = affectedTransfers?.month === month ? affectedTransfers.accounts.map(account => account.accountId) : []
 
-  /** "£310.00 = your £350.00 to Ada, less Ada's £40.00 to you", once, on the netted send (§1.5). */
+  /** "£310.00 = your £350.00 to Ada, less Ada's £40.00 to you", once, on the netted send. */
   const nettingText = (step: PaydayStepLine) => {
     if (!step.netting) return undefined
     const owner = ownerOf(step), own = owner === deviceId, other = name(step.netting.personId)
@@ -164,7 +164,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const groupTitle = (group: Group) => `${group.source === 'from' ? 'From ' : group.source === 'in' ? 'In ' : ''}${label(group.accountId)}`
   const groupCount = (group: Group) => [group.sends ? plural(group.sends, 'send') : '', group.moves ? plural(group.moves, 'move') : ''].filter(Boolean).join(' · ')
 
-  /** The next step, large, its amount already copied: Sent it ticks it and copies the one after (§1.5). */
+  /** The next step, large, its amount already copied: Sent it ticks it and copies the one after. */
   const nextCard = next && <section className="payday-next" aria-label="Next step">
     <p className="payday-next-what">
       {next.kind === 'send' ? 'Send' : 'Move'} <strong className="payday-next-amount">{pounds(copyPenceOf(next))}</strong>{next.changedFrom !== undefined && next.amount > next.changedFrom ? ' more' : ''} to {next.kind === 'send' ? next.netting ? name(next.netting.personId) : label(next.to) : potOf(next)}
@@ -177,7 +177,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     </div>
   </section>
 
-  // ——— The other person, as one line (K8) ———
+  // ——— The other person, as one line ———
   const arrivals = paydayArrivals(document, transfers, month, today)
   const otherLine = (personId: string) => {
     const person = state.people.find(row => row.person === personId)!
@@ -190,7 +190,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
 
   // ——— The joint moves, ready once both have sent to the joint account ———
   const jointGroups = stepGroups(state.joint.steps)
-  /** "Ready once your £2,223.22 and Ben's £1,796.27 are sent": what an account's joint moves wait for, once (P6). */
+  /** "Ready once your £2,223.22 and Ben's £1,796.27 are sent": what an account's joint moves wait for, once. */
   const jointWaitText = (group: Group) => {
     const keys = [...new Set(group.steps.filter(stepOpen).flatMap(step => step.waitingOn ?? []))]
     const waits = keys.flatMap(key => state.people.flatMap(row => row.steps.filter(item => item.id === key).map(item => `${row.person === deviceId ? 'your' : `${name(row.person)}’s`} ${pounds(item.amount)}`)))
@@ -226,7 +226,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const home = funded ? householdState(document, today, device) : null
   const checkTask = home && [...home.tasks, ...home.upcoming].find(task => task.kind === 'check-pots' && (!deviceId || task.owner.kind === 'person' && task.owner.personId === deviceId))
 
-  /** At a desk with no device person: who's sending, before anything person-specific (K8). Start copies nothing until then. */
+  /** At a desk with no device person: who's sending, before anything person-specific. Start copies nothing until then. */
   const whoCard = <section className="payday-card payday-who" aria-labelledby="payday-who-title">
     <h2 id="payday-who-title" className="payday-card-title">Who’s sending?</h2>
     <div className="payday-who-choices">{withSteps.map(row => <button key={row.person} type="button" className="secondary-button" onClick={() => rememberPaydaySender(row.person)}>{name(row.person)}</button>)}</div>
@@ -268,7 +268,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
 
 type Names = { name: (personId: string) => string; label: (accountId: string) => string; potName: (potId: string) => string; stepName: (step: PaydayStepLine) => string }
 
-/** "N changes from December ▾" (K5): one line that folds the rows open in place, the plan's first, then the transfers'. */
+/** "N changes from December ▾": one line that folds the rows open in place, the plan's first, then the transfers'. */
 function Changes({ changes, month, names }: { changes: PaydayChanges; month: string; names: Names }) {
   const [open, setOpen] = useState(false)
   const bodyId = useId()

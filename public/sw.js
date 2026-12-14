@@ -1,4 +1,4 @@
-// North's service worker (audit 3 PR 21): opens the app shell offline, nothing more.
+// North's service worker: opens the app shell offline, nothing more.
 // - Navigations: network first, falling back to the cached shell.
 // - Same-origin hashed assets (/assets/*, all precached on install) and the icons: cache first.
 // - Google Fonts: stale while revalidate.

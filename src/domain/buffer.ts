@@ -5,11 +5,11 @@ import { frontPence, paidBackInto } from './fronts'
 import type { BudgetDestination } from './monthlyBudget'
 
 /**
- * The card's buffer (month-health P9): where overspend covers come from and where the Amex pot's extra goes.
+ * Balance of the configured buffer, including recorded covers and gap moves.
  * It's checked against the bank like a pot. A buffer pot is just a pot, so its check and worked-out balance are the pot's.
  * A buffer that is an account's main balance keeps its own check in `CardTracker.accounts`, and North works it out from
  * there: the covers ticked since, the Amex pot's extra and top-ups since, what it covered for waiting rows at Pay, and what
- * has paid it back since (W11).
+ * has paid it back since.
  */
 export type BufferBalance = {
   destination: BudgetDestination

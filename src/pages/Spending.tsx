@@ -33,7 +33,7 @@ type Props = {
   onOpenCardSettings: () => void
   /** Settings › Sorting rules. */
   onOpenRules?: () => void
-  /** A pot, for a month: the Amex pot's page, or any other pot's transactions (null: Spending's page for the month). */
+  /** A pot, for a month: filter transactions by pot (null clears the filter). */
   onOpenMonth?: (potId: string | null, month: string) => void
   /** Transactions: the row to bring into view (from Spending's page). */
   transactionId?: string | null
@@ -53,14 +53,14 @@ export function Spending({ document, setDocument, onOpenCardSettings, onOpenRule
   const [uploadFile, setUploadFile] = useState<File | null>(null)
   useEffect(() => { if (window.history.state?.northBringIn) { const rest = { ...window.history.state }; delete rest.northBringIn; window.history.replaceState(rest, '') } }, [])
   const [sorting, setSorting] = useState<string | null>(null)
-  // A refund's sheet opened on "Which purchase is this a refund of?" (audit 7).
+  // A refund's sheet opened on "Which purchase is this a refund of?".
   const [picking, setPicking] = useState(false)
   const [splitting, setSplitting] = useState<string | null>(null)
   const [message, setMessageText] = useState('')
-  // After marking a row waiting (W7): the row, for Undo, which puts it back in To sort.
+  // After marking a row waiting: the row, for Undo, which puts it back in To sort.
   const [undoWaiting, setUndoWaiting] = useState<{ id: string; description: string } | null>(null)
   const setMessage = (text: string) => { setMessageText(text); setUndoWaiting(null) }
-  // A placing that tips a pot into ahead or over gets a toast: Open the pot's transactions, or Undo (link F5).
+  // A placing that tips a pot into ahead or over gets a toast: Open the pot's transactions, or Undo.
   const { show: showToast, toast } = useToast()
   // Mounted from the first tip on, so the page keeps one status line until then.
   const [tipShown, setTipShown] = useState(false)

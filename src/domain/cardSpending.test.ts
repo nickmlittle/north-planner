@@ -79,7 +79,7 @@ describe('monthSpending', () => {
     // A savings pot with a plan but no card spending stays off the list.
     expect(month.rows.some(item => item.key === 'pot:rainy')).toBe(false)
     expect(month.rows.map(item => item.key)).toEqual(['pot:eating', 'pot:groceries', 'pot:bills', 'pot:treats', 'pot:fuel', 'account:joint'])
-    // Spending this month is the Tracked pots (D4): not Bills (carries over) or an account's one-offs. Unsorted
+    // Spending this month is the Tracked pots: not Bills (carries over) or an account's one-offs. Unsorted
     // spending and payments don't count; October's and December's rows stay in their months.
     expect(month.spentPence).toBe(33860 + 6400 + 21250 + 5820)
     expect(month.plannedPence).toBe(52000 + 15000 + 20000 + 12000)
@@ -203,7 +203,7 @@ describe('carry-over pots', () => {
   })
 })
 
-describe('pace if placed (Spending ↔ Month link F5)', () => {
+describe('pace if placed', () => {
   const today = '2026-11-12'
   const unsorted = (document: BudgetDocument) => document.card!.transactions.find(row => !row.sort && row.kind === 'purchase')!
 

@@ -84,7 +84,7 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
   if (value.card !== undefined && !validCardTracker(value.card, budget, people)) return null
   if (value.bills !== undefined && !validBillsState(value.bills)) return null
   if (value.scenarios !== undefined && !validScenarios(value.scenarios)) return null
-  // The monthly "Looks right" retired (sections PR 17, C12): a document that stored checks still loads, without them.
+  // Ignore saved monthly plan checks when decoding a budget.
   if ('planChecks' in value) {
     const rest = { ...value } as Record<string, unknown>
     delete rest.planChecks

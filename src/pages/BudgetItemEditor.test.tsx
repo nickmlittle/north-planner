@@ -9,7 +9,7 @@ import { BudgetItemEditor } from './BudgetItemEditor'
 
 afterEach(() => { cleanup(); window.localStorage.clear() })
 
-it('ends a change after the chosen month (sections D1)', () => {
+it('ends a change after the chosen month', () => {
   const document = planExample()
   const item = resolveBudget(document.budget, '2027-02').items.find(row => row.id === 'groceries')!
   const onSave = vi.fn((batch: BudgetItemBatch) => { void batch; return undefined })

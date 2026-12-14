@@ -30,7 +30,7 @@ function household(): BudgetDocument {
   return sortTransaction(document, 'asos', someGoingBackLines({ amountPence: 7298 }, treats), at('2026-11-06'))
 }
 
-describe('Mine · some is going back (sections F2)', () => {
+describe('Mine · some is going back', () => {
   it('is expecting back with no amount: the whole purchase held, not spent, not moved, floated at Pay', () => {
     const document = household()
     const purchase = cardTracker(document).transactions[0]!

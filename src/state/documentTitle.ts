@@ -4,7 +4,7 @@ import { formatMonth } from '../formatting/month'
 import type { NavigationState } from './navigation'
 
 /**
- * The browser tab's title (plan §2.1): "<Screen> · <Month> · North" where the screen follows the selected month,
+ * The browser tab's title: "<Screen> · <Month> · North" where the screen follows the selected month,
  * "<Screen> · North" where it doesn't. A pot or bill page names itself: "Groceries · November 2026 · North".
  */
 export function documentTitle(navigation: NavigationState, document: Pick<BudgetDocument, 'budget'>, setupComplete = true): string {

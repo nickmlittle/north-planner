@@ -18,7 +18,7 @@ const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
 const tx = (id: string, date: string, description: string, amountPence: number, overrides: Partial<CardTransaction> = {}): CardTransaction => ({
   id, cardId: 'amex', date, description, merchant: description, amountPence, kind: amountPence < 0 ? 'refund' : 'purchase', cardSuffix: '41001', statementKey: DEC, personId: 'ada', importedAt: '2026-11-30T10:00:00Z', ...overrides,
 })
-// The ASOS order (plan §6): Ada keeps the jeans; the coat and boots go back.
+// The ASOS order: Ada keeps the jeans; the coat and boots go back.
 const asosLines: SplitLine[] = [
   { amountPence: 6900, destination: pot('ada-spending'), item: 'Jeans' },
   { amountPence: 4500, destination: pot('ada-spending'), item: 'Coat', expectingBack: true },
@@ -86,7 +86,7 @@ it('has no Back tick on a refund', () => {
 
 it('each item offers Not coming back: it turns that item into spending, with Undo', () => {
   let saved: BudgetDocument | undefined
-  // It's no longer at the end of Sort (sections plan PR 9): it lives with the record.
+  // It's no longer at the end of Sort: it lives with the record.
   const { unmount } = render(<SpendingHarness initial={household()}/>)
   expect(screen.queryByRole('list', { name: 'Expecting back' })).not.toBeInTheDocument()
   unmount()
@@ -164,7 +164,7 @@ it('relinks a refund sorted before the Back ticks, from Transactions, and More t
   expect(within(again).getByRole('button', { name: 'Change' })).toBeInTheDocument()
 })
 
-it('Mine · some is going back has no amount: the list says so, and linking the refund shows the net (sections F2)', () => {
+it('Mine · some is going back has no amount: the list says so, and linking the refund shows the net', () => {
   let saved: BudgetDocument | undefined
   const document = household()
   // Answered "Mine · some is going back": the whole order in Ada's Spending, held, no item named.

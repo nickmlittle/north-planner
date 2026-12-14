@@ -8,7 +8,7 @@ import { potKind } from '../domain/potKinds'
 import { impactText, impactTone, optionPaceText, tippedText } from '../formatting/paceLabels'
 
 /**
- * Pace where you sort (Spending ↔ Month link F5): each option's "£130.00 left · £110 ahead", the impact line before
+ * Pace where you sort: each option's "£130.00 left · £110 ahead", the impact line before
  * placing, and the toast when a placing tips a pot. Used by the phone sort sheet and the desktop To sort table.
  */
 

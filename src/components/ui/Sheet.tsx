@@ -44,9 +44,9 @@ const firstStop = (dialog: HTMLElement) => [...dialog.querySelectorAll<HTMLButto
  * The modal sheet portals to #root, makes the rest of the page inert, locks the page scroll, traps Tab, closes on Escape
  * and restores focus. Focus starts on a `[data-autofocus]` control when there is one, else the first visible button
  * (else the sheet itself); on a touch screen a field never takes it, so the keyboard or picker stays down until the
- * field is tapped (audit 5, N1).
+ * field is tapped.
  * The body scrolls on its own; `footer` holds the actions (on phones: full width, primary last, nearest the thumb).
- * On phones the overlay follows the visual viewport, so with the keyboard up the sheet sits above it (audit 5, F2).
+ * On phones the overlay follows the visual viewport, so with the keyboard up the sheet sits above it.
  */
 export function Sheet(props: SheetProps) {
   const mobile = useMobilePresentation()

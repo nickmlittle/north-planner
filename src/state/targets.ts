@@ -8,7 +8,7 @@ export type AppTarget = Exclude<SectionTarget, { view: 'renewal' } | { view: 'ta
 export type TargetLocation = { to: Partial<NavigationState>; state: Record<string, unknown> }
 
 /**
- * Every Home target as a place in the app (sections plan §2.6, K12), so a task lands on the step it names. Each carries
+ * Every Home target as a place in the app, so a task lands on the step it names. Each carries
  * `northFromHome` so the page shows "← Home".
  */
 export function targetLocation(target: AppTarget): TargetLocation {

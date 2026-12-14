@@ -13,7 +13,7 @@ type SpendingSection = SpendingTab | 'sort'
 import type { SortSection } from '../domain/reviewFlow'
 import { waitedFor, waitingReason, waitingReasons } from './spendingFormat'
 
-// Waiting on Spending (audit 6, waiting/3): Set aside on top, then To sort, Waiting and Expecting back (W8); opening a
+// Waiting on Spending: Set aside on top, then To sort, Waiting and Expecting back; opening a
 // waiting row shows its note first, with Change and Back to To sort.
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
@@ -80,7 +80,7 @@ function GoHarness({ initial, onChange = () => {} }: { initial: BudgetDocument; 
   </>
 }
 
-describe('Go through them (waiting/5)', () => {
+describe('Go through them', () => {
   const sheet = () => screen.getByRole('dialog', { name: 'Go through with Ada' })
   const open = () => fireEvent.click(screen.getByRole('button', { name: 'Go through them: Ask Ada' }))
   const row = (document: BudgetDocument | undefined, id: string) => document!.card!.transactions.find(item => item.id === id)!
@@ -240,7 +240,7 @@ describe('Waiting labels', () => {
   })
 })
 
-describe('Not sure? in the sort sheet (waiting/4)', () => {
+describe('Not sure? in the sort sheet', () => {
   it('a note, then Ask or Talk it through moves the row to Waiting, with Undo', () => {
     let saved: BudgetDocument | undefined
     render(<Harness initial={household()} onChange={next => { saved = next }}/>)
@@ -259,7 +259,7 @@ describe('Not sure? in the sort sheet (waiting/4)', () => {
     expect(screen.getByRole('heading', { name: 'To sort · 1' })).toBeInTheDocument()
   })
 
-  it('is only on rows in To sort: not on a sorted row (WP4) or one already waiting', () => {
+  it('is only on rows in To sort: not on a sorted row or one already waiting', () => {
     const document = household()
     render(<Harness startView="transactions" initial={document}/>)
     fireEvent.click(screen.getByRole('button', { name: /^ZARA UK LONDON/ }))

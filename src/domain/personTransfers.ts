@@ -9,7 +9,7 @@ export type PersonPotMove = { potId: string; amountPence: number; fromOthers: Pe
 /** Someone else who moves part of this person's funding into pots afterwards. */
 export type MovedOnBy = { personId: string; potIds: string[]; amountPence: number }
 /**
- * Paying each other (D7): two people who each fund the other's pay account send one net transfer instead.
+ * Paying each other: two people who each fund the other's pay account send one net transfer instead.
  * `personId` is the other person, `otherPence` what they'd have sent this way, and `sendPence` what this person
  * sends now: the difference, or 0 on the side that owes less.
  */
@@ -24,11 +24,11 @@ export type PersonTransferRow = { accountId: string; fundingPence: number; alrea
 export type PersonTransferPlan = { personId: string; fundingPence: number; fundCount: number; moveCount: number; stepCount: number; rows: PersonTransferRow[] }
 export type NeedsReviewReason = 'unavailable' | 'unallocated' | 'missing-pot-owner'
 export type NeedsReviewAccount = { accountId: string; byPerson: PersonAmount[]; notCalculated: boolean; reason: NeedsReviewReason }
-/** A joint pot move made once for the household (D6): the total, and each person's part of it. */
+/** A joint pot move made once for the household: the total, and each person's part of it. */
 export type HouseholdMove = { potId: string; amountPence: number; byPerson: PersonAmount[] }
 export type HouseholdRow = { accountId: string; moves: HouseholdMove[] }
 /**
- * Which payday steps a month uses (P5). `household`: joint pot moves once for the household and one net transfer
+ * Which payday steps a month uses. `household`: joint pot moves once for the household and one net transfer
  * between people. `per-person`: each contributor moves their own share of a joint pot, and each person sends their
  * own transfer (the steps before December 2026).
  */
@@ -51,7 +51,7 @@ const isNotCalculated = (account: TransferAccount) => account.incomplete && acco
 
 const potId = (step: TransferInstruction) => step.destination.kind === 'pot' ? step.destination.potId : ''
 
-/** What a funding row actually sends: its funding, or what's left of it after netting (D7). */
+/** What a funding row actually sends: its funding, or what's left of it after netting. */
 export const sendPence = (row: PersonTransferRow) => row.net ? row.net.sendPence : row.fundingPence
 /** A funding row that is a step: something to send, and not already where the pay lands. */
 export const isFundStep = (row: PersonTransferRow) => !row.alreadyThere && row.fundingPence > 0 && sendPence(row) > 0
@@ -68,7 +68,7 @@ function contributedBy(step: TransferInstruction, exclude: string | null): Perso
 /**
  * The payday steps per person: fund an account, then the pot moves out of it.
  * Only ready accounts produce steps. Anything needing review keeps its known amounts for comparison
- * but is withheld from the steps (transfer-calculation-rules: "withhold every step for that account").
+ * but is withheld from the steps.
  * Pot moves come from the instructions, which already encode who moves money
  * (personal-account owners move everything, joint contributors their own share).
  */
@@ -130,7 +130,7 @@ export function personTransferPlans(accounts: readonly TransferAccount[], instru
 }
 
 /**
- * D7: when two people each fund the other's pay account (the account their pay lands in, owned by them alone), the
+ * When two people each fund the other's pay account (the account their pay lands in, owned by them alone), the
  * one who owes more sends the difference and the other sends nothing. Both rows keep their funding, so what each
  * person contributes is unchanged; only the transfer that carries it is. Equal amounts cancel out.
  */
@@ -156,7 +156,7 @@ function netTransfers(people: { personId: string; rows: PersonTransferRow[] }[],
 export type SourceGroup = { accountId: string; funds: PersonTransferRow[]; moves: { row: PersonTransferRow; move: PersonPotMove }[] }
 
 /**
- * D8: a person's steps grouped by the account the money leaves, so you stay in one banking app for each run of steps:
+ * A person's steps grouped by the account the money leaves, so you stay in one banking app for each run of steps:
  * the transfers they send first, then the pot moves they make in it. Pay that already lands in an account leaves from
  * that account. Groups come in the order they first appear.
  */
@@ -169,7 +169,7 @@ export function stepSources(plan: PersonTransferPlan): SourceGroup[] {
   }
   // Pay already in the account isn't something to send: it follows the transfers, before the moves.
   for (const each of groups.values()) each.funds.sort((a, b) => Number(a.alreadyThere) - Number(b.alreadyThere))
-  // The sends come first (sections plan §1.5): an account you only move within follows every account you send from.
+  // The sends come first: an account you only move within follows every account you send from.
   const sends = (each: SourceGroup) => each.funds.some(isFundStep)
   return [...groups.values()].sort((a, b) => Number(sends(b)) - Number(sends(a)))
 }
@@ -181,9 +181,8 @@ export const HOUSEHOLD = 'household'
 const PERSON_MOVE = /^([^:]+):move:(.+)$/
 
 /**
- * P5: a month uses the household layout unless it was already ticked under the per-person one, which shows as a
- * tick on a person's move into a joint pot (a key the household layout never makes). So November 2026, ticked
- * before the change, keeps its steps, and December, the first month with no ticks, starts the new ones.
+ * A month uses the household layout unless it was already ticked under the per-person one, which shows as a
+ * tick on a person's move into a joint pot (a key the household layout never makes).
  */
 export function paydayLayout(document: Pick<BudgetDocument, 'budget' | 'ticks'>, month: string): PaydayLayout {
   const joint = new Set(document.budget.accounts.filter(account => account.ownerPersonIds.length > 1).map(account => account.id))

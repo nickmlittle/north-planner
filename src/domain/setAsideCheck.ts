@@ -14,7 +14,6 @@ import { floatOutstanding, unpaidTopUps } from './payFloat'
  * - Holds = the pot's balance (`potBalance`): the last check plus every move and payment since.
  * Moves and payments shift both together, so the gap only opens with something North doesn't know about: a transfer
  * that wasn't made, a rounded-up one, money moved early, a fee. Extra goes to the card's buffer; a top-up comes from it.
- * Rules: docs/card-tracker-rules.md, "Checking the Amex pot".
  */
 
 export type SetAsideState = 'unchecked' | 'matches' | 'extra' | 'short'
@@ -66,7 +65,7 @@ export function shouldHold(document: Pick<BudgetDocument, 'card'>, cardId: strin
 }
 
 /**
- * Should hold, with the float (sections F1): moved in for unpaid bills, plus top-ups made for them at Pay, less what
+ * Should hold, with the float: moved in for unpaid bills, plus top-ups made for them at Pay, less what
  * paid bills still owe the pot (what it floated for them).
  */
 function heldFor(document: Pick<BudgetDocument, 'card'>, tracker: CardTracker, card: CardAccount): number {

@@ -149,7 +149,7 @@ describe('words', () => {
   })
 })
 
-describe('a split row part-moved (audit 8, F4)', () => {
+describe('a split row part-moved', () => {
   /** A bill split between Immy's Treats and Nick's Fuel: Nick has moved his share, Immy hasn't moved hers yet. */
   function split(): BudgetDocument {
     const document = household()
@@ -196,7 +196,7 @@ describe('a split row part-moved (audit 8, F4)', () => {
   })
 })
 
-describe('movesByPot (sections plan §1.3, C4)', () => {
+describe('movesByPot', () => {
   it('has one line per source pot: the Amex pot’s own account first, others as bank transfers, money back last', () => {
     const document = household()
     const moves = movesByPot(document, toMove(document, 'amex', undefined, '2026-11-10'), 'amex-pot')

@@ -12,7 +12,7 @@ import './ExpectingBack.css'
 function heldWhere(document: BudgetDocument, row: HeldPurchase): string {
   const name = destinationNamer(document)
   const pots = row.byDestination.filter(part => part.outPence > 0).map(part => name(part.destination))
-  // D5: paid with it still out, a Front from before the float covered it and it stays held until the refund (or Not coming back).
+  // Paid with it still out, a Front from before the float covered it and it stays held until the refund (or Not coming back).
   const front = frontOf(cardTracker(document), row.purchase.statementKey)
   if (row.open && front?.transactions.some(item => item.transactionId === row.purchase.id)) return `Held in ${pots.join(' and ')} · covered at Pay`
   if (row.open) return `Held in ${pots.join(' and ')} until the refund (or Not coming back)`
@@ -21,11 +21,11 @@ function heldWhere(document: BudgetDocument, row: HeldPurchase): string {
 }
 
 /**
- * Spending › Expecting back (D11): each purchase with items on their way back, what's still out, where it's held and how
- * long ago it was marked. Each item has **Not coming back**, which turns it into spending (P7), with Undo; an order marked
+ * Spending › Expecting back: each purchase with items on their way back, what's still out, where it's held and how
+ * long ago it was marked. Each item has **Not coming back**, which turns it into spending, with Undo; an order marked
  * "sending some back" with no items has one for the whole of it.
  */
-export function ExpectingBackList({ document, setDocument, today = localDate(), now = () => new Date(), statementKey, note }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; today?: string; now?: () => Date; /** One bill's returns only (the statement page, D5). */ statementKey?: string; note?: string }) {
+export function ExpectingBackList({ document, setDocument, today = localDate(), now = () => new Date(), statementKey, note }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; today?: string; now?: () => Date; /** One bill's returns only (the statement page). */ statementKey?: string; note?: string }) {
   const { show, toast } = useToast()
   // Mounted from the first Not coming back on, so the page keeps one status line until then.
   const [toastShown, setToastShown] = useState(false)

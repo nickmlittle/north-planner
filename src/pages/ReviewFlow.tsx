@@ -45,7 +45,7 @@ const PLACED_SHOWN = 3
 const whoOf = (document: BudgetDocument, row: CardTransaction) => document.household.adults.find(person => person.id === row.personId)?.name ?? cardLabel(document, row)
 
 /**
- * Sort (docs/card-tracker-rules.md, "Sort"): To sort, Waiting, Placed for you, then the Moves step. Every row is in one
+ * Sort: To sort, Waiting, Placed for you, then the Moves step. Every row is in one
  * state, read from the data. Placed for you already counts as sorted; Looks right is an optional check that folds it.
  * Sort everything, then move once: the Moves step offers Make the moves only when To sort is empty. On desktop the
  * Moves step is the panel's resting state (`MovesStep`), so the page leaves it out.

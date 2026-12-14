@@ -21,7 +21,7 @@ type Props = {
 }
 
 /**
- * Which purchase is it from? (flows §4): up to three purchases from the refund's own shop on the same card, closest
+ * Which purchase is it from?: up to three purchases from the refund's own shop on the same card, closest
  * amount first, with each one's pot or Waiting reason. "See everything" adds every other purchase it could be, with a
  * search. Choosing one says what linking it does (cancels out, goes back to a pot, or which part of a split) before
  * **Link to this purchase**. "Not a return" sorts it like any other row.

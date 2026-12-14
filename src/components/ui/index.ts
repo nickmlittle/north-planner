@@ -1,4 +1,4 @@
-// The shared parts every screen is built from (audit 3, plan §2.3). Each imports its own CSS.
+// The shared parts every screen is built from. Each imports its own CSS.
 export { PageHeader } from './PageHeader'
 export { MonthTitle } from './MonthTitle'
 export { Breadcrumb, type BreadcrumbItem } from './Breadcrumb'

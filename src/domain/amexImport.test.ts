@@ -160,7 +160,7 @@ describe('bringing it in', () => {
     expect(document.card!.transactions).toHaveLength(15)
   })
 
-  it('places a purchase with no rule the same as last time, for Placed for you to review (C6)', async () => {
+  it('places a purchase with no rule the same as last time, for Placed for you to review', async () => {
     const older = exportWith([row('03/11/2026', 'CORNER CAFE  BRISTOL', '-41001', 12.5, 'R1')])
     const first = await importAmexWorkbook(household(), 'amex', older, 'a.xlsx', midPeriod)
     expect(first.document.card!.transactions[0]!.sort).toBeUndefined()

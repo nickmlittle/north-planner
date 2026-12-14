@@ -30,7 +30,7 @@ export function usePlanView({ budget, month, view, planDestination, planItemId, 
  const revealGroup=view==='plan'&&!planDestination?planItemGroup:undefined
  const [revealedGroup,setRevealedGroup]=useState<string|undefined>()
  if(revealGroup!==revealedGroup){setRevealedGroup(revealGroup);if(revealGroup&&!(openGroups[revealGroup]??!mobilePresentation))setOpenGroups({...openGroups,[revealGroup]:true})}
- // Desktop opens Plan's groups unless this session closed them; phones keep them closed (D4).
+ // Desktop opens Plan's groups unless this session closed them; phones keep them closed.
  const groupsOpenByDefault=!mobilePresentation
  return {query,updateSearch,captureBrowseScroll,ownerFilter,setOwnerFilter,categoryFilter,setCategoryFilter,openGroups,setOpenGroups,groupsOpenByDefault,grouping,chooseGrouping,destinationItems,reviewPerson}
 }

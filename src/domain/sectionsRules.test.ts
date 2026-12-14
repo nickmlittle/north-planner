@@ -16,7 +16,7 @@ import { paydaySteps } from './transferTicks'
 
 const base = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 
-describe('§2.7 rule 1 · the Amex pot is never a sort destination', () => {
+describe('the Amex pot is never a sort destination', () => {
   it('is absent from every suggestion and every destination list', () => {
     const doc = base()
     expect(amexPotIds(doc)).toEqual(new Set(['amex-pot']))
@@ -50,7 +50,7 @@ describe('Automatic month end', () => {
   })
 })
 
-describe('§2.7 rule 3 · spare runs to the next payday', () => {
+describe('spare runs to the next payday', () => {
   const withBills = () => {
     const doc = base()
     // A veg box on the 20th and a gym on the 29th, both by direct debit from the Bills pot.
@@ -86,7 +86,7 @@ describe('§2.7 rule 3 · spare runs to the next payday', () => {
   })
 })
 
-describe('§2.7 rule 4 · the plan’s first month', () => {
+describe('the plan’s first month', () => {
   it('is the first month with planned items', () => {
     const doc = base()
     expect(planStartMonth(doc.budget)).toBe('2026-10')
@@ -96,7 +96,7 @@ describe('§2.7 rule 4 · the plan’s first month', () => {
   })
 })
 
-describe('§2.7 rule 7 · Home’s payday preview names every remaining step', () => {
+describe('Home’s payday preview names every remaining step', () => {
   it('lists each step after the next one, with the send to the other person', () => {
     const doc = base()
     const today = '2026-10-28'

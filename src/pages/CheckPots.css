@@ -1,4 +1,4 @@
-/* Check pots (sections plan §1.4): one flow, per account, since payday. */
+/* Check pots: one flow, per account, since payday. */
 .check-pots-page{display:grid;gap:var(--space-4);align-content:start}
 .check-pots-scope,.check-pots-none,.check-pots-others{margin:0;color:var(--text-muted);font-size:var(--text-md)}
 .check-pots-others{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)}

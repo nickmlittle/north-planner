@@ -1,6 +1,6 @@
 /* ListRow. Tokens only (styles.tokens.test.ts). --row-h is 44px, 56px in the phone layout. */
 /* The title keeps at least 6.5em; the trailing part takes at most half and wraps, so a chip or amount can't squeeze the
-   title to a letter per line (audit 5, F11). */
+   title to a letter per line. */
 .list-row{box-sizing:border-box;display:grid;grid-template-columns:28px minmax(min(6.5em,100%),1fr) fit-content(50%) 16px;align-items:center;gap:var(--space-3);width:100%;min-height:var(--row-h);margin:0;padding:var(--space-2) var(--space-4);border:0;border-top:1px solid var(--border);background:transparent;color:var(--text);font:inherit;font-weight:var(--weight-regular);text-align:left;text-decoration:none}
 .list-row.no-icon{grid-template-columns:minmax(min(6.5em,100%),1fr) fit-content(50%) 16px}
 .list-row.no-chevron{grid-template-columns:28px minmax(min(6.5em,100%),1fr) fit-content(50%)}

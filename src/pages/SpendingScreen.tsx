@@ -23,31 +23,25 @@ type Props = {
   onMonthChange: (month: string) => void
   /** "Plan for this month", from ⋯. */
   onOpenPlan?: () => void
-  /** The Amex pot's page, in place of the sections. */
+  /** The pot selected by the route. */
   potId?: string | null
-  /** A pot's row: the Amex pot's page, or the pot's transactions (null: back to Spending). */
+  /** Select or clear a pot filter. */
   onOpenPot: (potId: string | null, month?: string) => void
-  /** Spending's exception line (K2): where Home's task lands (§2.6). */
+  /** Spending's exception line: where Home's task lands. */
   onOpenTarget?: (target: AppTarget) => void
-  /** Spending › Amex's Paid bills, from the Amex on Spending's page. */
   onOpenPaidBills?: () => void
   /** Spending's To sort, from Upload's result. */
   onSort: () => void
-  /** Settings › Accounts & pots, from the Amex pot page's ⋯. */
   onOpenPotSettings?: () => void
   onOpenCardSettings?: () => void
   /** Spending › Transactions, from a ledger row. */
   onOpenTransactions?: OpenTransactions
-  /** A statement's page on Spending, from the Amex pot's page. */
   onOpenStatement?: (statementKey: string) => void
   /** Today, for pace and the month's stage; tests pass a fixed one. */
   today?: string
 }
 
-/**
- * Spending's page (sections plan §1.4, `SpendingBody`), Spending › <Month> for an earlier month (how each pot ended and
- * its ledger), and the Amex pot's page. The Payday flow is its own page (`PaydayFlow`).
- */
+/** Spending workspace with transactions and a pot filter for the selected month. */
 export function SpendingScreen({ document, setDocument, month, onMonthChange, onOpenCardSettings, onOpenTransactions, onOpenTarget, potId = null, onOpenPot, onSort, today = localDate() }: Props) {
   const [bringingIn, setBringingIn] = useState(false)
   const [uploadFile, setUploadFile] = useState<File | null>(null)
@@ -55,7 +49,7 @@ export function SpendingScreen({ document, setDocument, month, onMonthChange, on
   const [potSelection, setPotSelection] = useState<{ routePot: string | null; value: string | null }>({ routePot: potId, value: potId })
   const selectedPot = potSelection.routePot === potId ? potSelection.value : potId
   const selectPot = (value: string | null) => { setPotSelection({ routePot: potId, value }); onOpenPot(value, month) }
-  // Opening the Amex pot starts at the top; coming back lands on the pots. The page scrolls the window on
+  // Selecting a pot starts at the top. Clearing it returns to the pots. The page scrolls the window on
   // phones and its own frame on desktop.
   const frame = useRef<HTMLDivElement>(null), detail = potId ? `pot:${potId}` : null, previous = useRef(detail)
   useEffect(() => {
@@ -82,7 +76,7 @@ export function SpendingScreen({ document, setDocument, month, onMonthChange, on
   }, [detail])
   const label = formatMonth(month)
   const destination = destinationNamer(document)
-  // Home's answer (K1): Spending's page reads it, and its month is the now month.
+  // Home's answer: Spending's page reads it, and its month is the now month.
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   const state = householdState(document, today, person, { nameDestination: destination, nameAccount: id => names.get(id) ?? 'Account' })

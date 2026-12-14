@@ -33,7 +33,7 @@ export function SortTable({ document, setDocument, transactions, onSorted, onOpe
   const groups = sortDestinationGroups(document)
   const [choices, setChoices] = useState<Record<string, string>>({})
   const selects = useRef<Record<string, HTMLSelectElement | null>>({})
-  // The row about to be placed: only it works out what placing would change (Left and pace, link F5).
+  // The row about to be placed: only it works out what placing would change (Left and pace).
   const [focused, setFocused] = useState<string | null>(null)
   // Left and pace per month, worked out once for the rows that share it.
   const paceByMonth = useMemo(() => new Map([...new Set(transactions.map(transaction => monthOf(transaction.date)))].map(month => [month, pickerPace(document, month, today)] as const)), [document, transactions, today])

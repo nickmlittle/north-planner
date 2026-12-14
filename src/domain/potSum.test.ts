@@ -39,7 +39,7 @@ function household(): BudgetDocument {
   return recordMove(document, 'amex', ['tesco'], at('2026-11-05'), 'm1')
 }
 
-describe('the pot sum (D2)', () => {
+describe('the pot sum', () => {
   it('is Left this month + Waiting to move + Carried over = In the pot', () => {
     const sum = potSum(household(), 'groceries', '2026-11', '2026-11-16')
     expect(sum).toMatchObject({ kind: 'tracked', leftPence: 41000, waitingPence: 3000, carriedOverPence: 5000, inPotPence: 49000, notExplainedPence: 0, fresh: false, toSortPence: 1250, toSort: 1 })
@@ -202,7 +202,7 @@ describe('the pot sum (D2)', () => {
     expect(november.totalPence).toBe(4000)
   })
 
-  it('shows what does not add up as Not explained, until the next check (P1)', () => {
+  it('shows what does not add up as Not explained, until the next check', () => {
     const missed = household()
     missed.ticks = {}
     expect(potSum(missed, 'groceries', '2026-11', '2026-11-16').notExplainedPence).toBe(-52000)
@@ -210,7 +210,7 @@ describe('the pot sum (D2)', () => {
     expect(potSum(checked, 'groceries', '2026-11', '2026-11-16')).toMatchObject({ inPotPence: 48000, fresh: true, notExplainedPence: -1000 })
   })
 
-  it('keeps carried-over money out of Left (D13)', () => {
+  it('keeps carried-over money out of Left', () => {
     const sum = potSum(household(), 'groceries', '2026-11', '2026-11-16')
     expect(sum.leftPence).toBe(52000 - 11000)
     expect(sum.carriedOverPence).toBe(5000)

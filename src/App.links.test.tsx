@@ -76,7 +76,7 @@ it('keeps a direct Plan destination URL understandable when its pot is unavailab
 })
 
 it('keeps a scoped empty Plan state after removal and opens an empty Payday', async () => {
-  // A desk with no device person: Payday asks who's sending, and remembers it (K8).
+  // A desk with no device person: Payday asks who's sending, and remembers it.
   localStorage.setItem('north.paydaySender', 'alex')
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
@@ -96,7 +96,7 @@ it('keeps a scoped empty Plan state after removal and opens an empty Payday', as
 })
 
 it('offers View Payday for a direct filtered link in the selected month', async () => {
-  // A desk with no device person: Payday asks who's sending, and remembers it (K8).
+  // A desk with no device person: Payday asks who's sending, and remembers it.
   localStorage.setItem('north.paydaySender', 'alex')
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=plan&month=2026-02&planDestination=pot%3Abills-pot')
@@ -109,7 +109,7 @@ it('offers View Payday for a direct filtered link in the selected month', async 
 })
 
 it('has no matrix on the phone’s Payday', async () => {
-  // A desk with no device person: Payday asks who's sending, and remembers it (K8).
+  // A desk with no device person: Payday asks who's sending, and remembers it.
   localStorage.setItem('north.paydaySender', 'alex')
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
@@ -121,14 +121,14 @@ it('has no matrix on the phone’s Payday', async () => {
 })
 
 it('shows the step list for an old destination detail link', async () => {
-  // A desk with no device person: Payday asks who's sending, and remembers it (K8).
+  // A desk with no device person: Payday asks who's sending, and remembers it.
   localStorage.setItem('north.paydaySender', 'alex')
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02&transferAccount=account-1')
   render(<App />)
   expect(await screen.findByRole('region', { name: 'Alex steps' })).toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  // At a desk, Not you? asks who's sending again (K8).
+  // At a desk, Not you? asks who's sending again.
   fireEvent.click(screen.getByRole('button', { name: 'Not you?' }))
   fireEvent.click(within(screen.getByRole('region', { name: 'Who’s sending?' })).getByRole('button', { name: 'Sam' }))
   expect(screen.getByRole('region', { name: 'Sam steps' })).toHaveTextContent('Send to Monzo Alex£50.00')
@@ -149,14 +149,14 @@ it('counts Home’s tasks in the nav, opens a task’s screen with “← Home�
   localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
   render(<App />)
   const tasks = await screen.findByRole('list', { name: 'Things to do' })
-  // Bea funds her own account: her send is her task (audit 9).
+  // Bea funds her own account: her send is her task.
   const send = within(tasks).getByText(`Send ${new Date().toLocaleDateString('en-GB', { month: 'long' })}’s money`).closest('li')!
   expect(screen.queryByText(/Bring the plan back/)).toBeNull()
   fireEvent.click(within(send).getByRole('button'))
-  // It lands on Bea's Payday (sections plan §2.6).
+  // It lands on Bea's Payday.
   expect(window.location.search).toContain('flow=payday')
   expect(window.location.search).toContain('person=b')
-  // Opened from Home: "← Home" above the page goes back (audit 9).
+  // Opened from Home: "← Home" above the page goes back.
   fireEvent.click(await screen.findByRole('button', { name: 'Home' }))
   await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: /^Home(, \d+ to do)?$/ })).toHaveAttribute('aria-current', 'page'))
   expect(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: /^Home, \d+ to do$/ })).toBeInTheDocument()

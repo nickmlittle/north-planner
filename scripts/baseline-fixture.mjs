@@ -1,4 +1,4 @@
-// Deterministic, fictitious data for the item 1.3 UX audit, and the card tracker's screens.
+// Deterministic synthetic household for budgeting and card-spending tests.
 import { writeFileSync } from 'node:fs'
 
 const names = [
@@ -44,9 +44,7 @@ const items = names.map((name, i) => {
     ...(funding === 'fixed' ? { contributions: [{ personId: 'ada', amountPence: Math.floor(amountPence / 2) }, { personId: 'ben', amountPence: amountPence - Math.floor(amountPence / 2) }] } : {}),
   }
 })
-// Recurring bills (docs/recurring-bills-rules.md), in Bills. Three Bills items are renamed to match the design canvas
-// (Gas becomes the Streamflix subscription on the Amex, as sorted below), and the yearly ones keep their monthly amount,
-// so the plan's totals don't change. Amounts stay the fixture's made-up ones.
+// Monthly and annual charges for the synthetic Bills pot.
 const bills = {
   'Council tax': { paidBy: 'direct-debit', day: 1 },
   Streamflix: { paidBy: 'card', cardId: 'amex', day: 2 },

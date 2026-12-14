@@ -1,4 +1,4 @@
-/* Plan's toolbar, rows and inline amount edit (audit 3 PR 16). Tokens only (styles.tokens.test.ts). Loads after styles.css. */
+/* Plan's toolbar, rows and inline amount edit. Tokens only (styles.tokens.test.ts). Loads after styles.css. */
 .plan-toolbar{display:grid;gap:var(--space-2);margin:var(--space-3) 0}
 .plan-toolbar-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);min-width:0}
 .plan-toolbar-search{position:relative;display:flex;align-items:center;flex:1 1 240px;max-width:360px;min-width:0}

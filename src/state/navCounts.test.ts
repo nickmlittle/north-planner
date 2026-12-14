@@ -6,7 +6,7 @@ import { navCounts } from './navCounts'
 
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 
-it('counts Home’s badge for this device’s person: theirs and Either of you’s; a shared device counts them all (D9)', () => {
+it('counts Home’s badge for this device’s person: theirs and Either of you’s; a shared device counts them all', () => {
   const document = seed()
   // Tue 1 Dec: each person has their December sends, with Either of you's tasks besides.
   const ada = navCounts(document, '2026-12-01', 'ada').home!, ben = navCounts(document, '2026-12-01', 'ben').home!, both = navCounts(document, '2026-12-01', 'both').home!

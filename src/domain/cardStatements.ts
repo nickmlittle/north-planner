@@ -7,7 +7,7 @@ import { countedTotals, type Held } from './expectingBack'
 import { frontOf, removeFront } from './fronts'
 import { lastImport } from './cardSorting'
 
-/** Settle-up step keys (§6.8), shared by settling up and a carry-over pot's Free (§6.6). */
+/** Settle-up step keys, shared by settling up and a carry-over pot's Free. */
 export const settleOutKey = (potId: string) => `settle:out:${potId}`
 export const settleIntoKey = (potId: string) => `settle:into:${potId}`
 const settleSendKey = (accountId: string) => `settle:send:${accountId}`
@@ -31,11 +31,11 @@ export type StatementSummary = {
   toSort: number
   /**
    * Purchases and refunds in Waiting. On a bill paid from the Amex pot they don't block settling: the buffer covers them at
-   * Pay (W11). A statement that settles once still needs them sorted (WP3).
+   * Pay. A statement that settles once still needs them sorted.
    */
   waiting: number
   payments: CardTransaction[]
-  /** Spending on it by the month each transaction counts in (D2). */
+  /** Spending on it by the month each transaction counts in. */
   byMonth: Array<{ month: string; pence: number }>
   /** North's rows against Amex's summary, when there is one. */
   summaryCheck?: { matches: boolean; missingChargesPence: number; missingCreditsPence: number }
@@ -78,7 +78,7 @@ export type SettlePlan = {
   setAside?: { potId: string; toMovePence: number; toMove: number }
 }
 
-/** Σ split lines of a statement's transactions, by destination, less anything held as expecting back (D11). */
+/** Σ split lines of a statement's transactions, by destination, less anything held as expecting back. */
 export function statementShares(tracker: Pick<CardTracker, 'transactions'>, key: string, held?: Held): Map<string, { destination: BudgetDestination; pence: number }> {
   const shares = new Map<string, { destination: BudgetDestination; pence: number }>()
   for (const transaction of statementTransactions(tracker, key)) for (const [id, line] of countedTotals(transaction, held)) {
@@ -90,7 +90,7 @@ export function statementShares(tracker: Pick<CardTracker, 'transactions'>, key:
 }
 
 /**
- * The steps that gather these shares in one account (`hubAccountId`), shared by settling up (§6.8) and moving
+ * The steps that gather these shares in one account (`hubAccountId`), shared by settling up and moving
  * money to the set-aside pot. Accounts go owners' own first (household order), then joint, then without an
  * owner, the hub last. For each: Out of each pot with a share (Into a pot whose refunds outweigh its spend), then
  * Send the account's net share to the hub (or the hub Returns it). Spend sorted to the hub itself needs no step.
@@ -127,7 +127,7 @@ export function shareSteps(document: Pick<BudgetDocument, 'budget' | 'household'
 }
 
 /**
- * Settle-up steps (§6.8): every share on the statement gathered in the pay-from account (`shareSteps`), then
+ * Settle-up steps: every share on the statement gathered in the pay-from account (`shareSteps`), then
  * the last step pays the card the statement total from the pay-from account.
  */
 export function settleSteps(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, key: string): SettlePlan | null {
@@ -139,7 +139,7 @@ export function settleSteps(document: Pick<BudgetDocument, 'budget' | 'card' | '
   const pot = usesSetAside(card, key) ? document.budget.pots.find(row => row.id === card.setAside!.potId) : undefined
   if (pot) {
     // Paid from the Amex pot: first everything on it moves into the pot (the Move sheet), then the card is paid from it.
-    // Rows the buffer covered at Pay pay the buffer back instead (W11), so they're no part of this step.
+    // Rows the buffer covered at Pay pay the buffer back instead, so they're no part of this step.
     const fronted = new Set(frontOf(tracker, key)?.transactions.map(row => row.transactionId))
     const rows = toMove(document, card.id, key).filter(row => !fronted.has(row.transaction.id))
     return { accounts: [], pay: { key: SETTLE_PAY_KEY, kind: 'pay', accountId: pot.accountId, potId: pot.id, amountPence: totalPence }, totalPence, payFromAccountId: pot.accountId,
@@ -151,7 +151,7 @@ export function settleSteps(document: Pick<BudgetDocument, 'budget' | 'card' | '
 
 /**
  * Every step, in order, the pay step last. Paid from the Amex pot, Pay is the only step: the pot floats what isn't in
- * it yet (sections F1), so a row moved in after Pay never unsettles the bill.
+ * it yet, so a row moved in after Pay never unsettles the bill.
  */
 export const allSettleSteps = (plan: SettlePlan): SettleStep[] => [
   ...plan.accounts.flatMap(account => account.steps), ...plan.totalPence > 0 ? [plan.pay] : []]
@@ -160,7 +160,7 @@ export const allSettleSteps = (plan: SettlePlan): SettleStep[] => [
 export const settleStepDone = (_plan: SettlePlan, ticks: Readonly<Record<string, StepTick>> | undefined, step: SettleStep) =>
   stepStatus(ticks, step.key, step.amountPence).state === 'done'
 
-/** A statement's state (§6.7): open, complete, ready to settle, settled, and its figures. */
+/** A statement's state: open, complete, ready to settle, settled, and its figures. */
 export function statementSummary(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, key: string, today: string): StatementSummary | null {
   const tracker = cardTracker(document)
   const parsed = parseStatementKey(key)
@@ -180,7 +180,7 @@ export function statementSummary(document: Pick<BudgetDocument, 'budget' | 'card
   const open = today <= parsed.closeDate
   const complete = !!record?.finalImportAt || !!record?.settleWithoutFinalAt
   const toSort = spending.filter(needsSort).length, waiting = spending.filter(row => !row.sort && isWaiting(row)).length
-  // Waiting rows on a bill paid from the Amex pot are covered by the buffer at Pay (W11); one that settles once needs them sorted (WP3).
+  // Waiting rows on a bill paid from the Amex pot are covered by the buffer at Pay; one that settles once needs them sorted.
   const unsorted = toSort + (usesSetAside(card, key) ? 0 : waiting)
   return {
     key, cardId: card.id, closeDate: parsed.closeDate, from: statementWindow(parsed.closeDate, card.closeDay).from, dueDate: dueDate(parsed.closeDate, card), record,
@@ -208,7 +208,7 @@ const withStatement = <T extends Pick<BudgetDocument, 'card'>>(document: T, key:
 /**
  * Tick a settle-up step at its amount (or untick it). When every step is done the statement is settled
  * (`settledAt`); unticking or a later change clears it. Ticking Pay on a bill paid from the Amex pot records no Front:
- * the pot floats what's still waiting (sections F1). Unticking Pay removes a Front recorded before the float (WP9).
+ * the pot floats what's still waiting. Unticking Pay removes a Front recorded before the float.
  */
 export function setSettleTick<T extends Pick<BudgetDocument, 'budget' | 'card' | 'household'>>(document: T, key: string, stepKey: string, amountPence: number | null, now: Date): T {
   const fronted = stepKey === SETTLE_PAY_KEY && amountPence === null ? removeFront(document, key) : document
@@ -249,9 +249,8 @@ export function refreshSettled<T extends Pick<BudgetDocument, 'budget' | 'card' 
 /** "Settle without the final export". */
 export const settleWithoutFinal = <T extends Pick<BudgetDocument, 'card'>>(document: T, key: string, now: Date): T => withStatement(document, key, record => ({ ...record, settleWithoutFinalAt: now.toISOString() }))
 
-/** A payment row matching an open Pay step: offer to tick it, never automatically (§4.5). */
 /**
- * A payment row uploaded ticks Paid itself (sections §1.3): for each payment, the oldest bill paid from the Amex pot
+ * A payment row uploaded ticks Paid itself: for each payment, the oldest bill paid from the Amex pot
  * that closed before it, has no Pay tick, and comes to the same amount. The tick is dated the payment's day.
  */
 export function tickPaidFromPayments<T extends Pick<BudgetDocument, 'budget' | 'card' | 'household'>>(document: T, payments: readonly CardTransaction[], now: Date): T {

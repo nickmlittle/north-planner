@@ -6,9 +6,9 @@ import { monthName } from '../formatting/month'
 import './PlanAnswer.css'
 
 /**
- * Plan's answer (§1.6 rows 2 and 4): "January fits · £16.00 to spare" or "January is £118.00 more than your pay", each
+ * Plan's answer: "January fits · £16.00 to spare" or "January is £118.00 more than your pay", each
  * person's spare or over. Red only on an over.
- * Under it, at most one exception line (row 3, K2): "Make January fit before Mon 28 Dec" while Home has
+ * Under it, at most one exception line: "Make January fit before Mon 28 Dec" while Home has
  * that task, or in payday week "Anything new or one-off for January?".
  * The items link is your own on a phone ("Your items ›", never another person's), and each person's on a desktop.
  */

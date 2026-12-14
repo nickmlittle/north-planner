@@ -6,7 +6,7 @@ import { targetLocation, type AppTarget } from './targets'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
-/** Every Home target (sections plan §2.6) lands on the step it names (K12), with "← Home" (northFromHome). */
+/** Every Home target lands on the step it names, with "← Home" (northFromHome). */
 const table: Array<[AppTarget, string, Record<string, unknown>]> = [
   [{ view: 'review', step: 'sort' }, '?view=flow&flow=sort', { northStep: 'sort' }],
   [{ view: 'review', step: 'placed', bringIn: true }, '?view=flow&flow=sort', { northStep: 'placed', northBringIn: true }],

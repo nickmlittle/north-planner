@@ -1,17 +1,31 @@
 # North Planner
 
-North is a household budget planner. Set up a household, add recurring income, then plan budget items by category, funding rule and destination account or pot. North works out each person's payday transfers and pot moves, tracks Amex card spending against the plan's pots, and walks the household through each month: sorting, payday, checking pots and paying the card. A month ends by itself, and each pot keeps what's left.
+North helps a household plan its monthly budget, work out who sends money where on payday, and track Amex spending against bank pots. People move money in their banking apps and record it in North.
 
-## Documentation
+## Using North
 
-- [Product and design specification](docs/product-design-spec.md): purpose, visual identity, every screen and flow, language and glossary.
-- [Recurring and monthly budget rules](docs/recurring-monthly-budget-rules.md): how the plan and income change from month to month.
-- [Transfer calculation rules](docs/transfer-calculation-rules.md): how payday transfers and pot moves are worked out and ticked off.
-- [Card tracker rules](docs/card-tracker-rules.md): bringing in, sorting and paying the Amex, and the pots' figures (Spending).
-- [Recurring bills rules](docs/recurring-bills-rules.md): plan items that come out on a set date.
+Setup collects the household name, adults and optional pay. **Home** shows what needs doing and how pots are doing. **Plan** holds income, budget items and the Payday steps. **Spending** takes an Amex Excel upload or a manual entry. Sort transactions, resolve questions, then record the moves into the Amex pot. **Check pots** reconciles balances and **Pay** records bill payment. **Settings** holds household members, accounts, pots, cards, sorting rules and device identity.
 
-## Run locally
+## How the figures work
 
-Requires Node 22.22.2 or later. Run `npm install`, then `npm run dev`. Run `npm run check` for lint, tests and a production build.
+- **Plan.** Each saved month holds a complete item list, including an intentionally empty one. It applies until the next saved month. Income changes have separate effective dates for each source. An edit with an end month restores the prior plan after that month. Shared accounts and pots apply across months. [Monthly budgets](src/domain/monthlyBudget.ts)
+- **Funding.** Calculate shares per item in integer pence. Income ratios use employment pay. Other income adds to available money. Weighted splits distribute spare pennies by largest remainder, with ties in adult order. Annual costs contribute one twelfth each month, rounded to a penny. [Allocations](src/domain/budgetTransfers.ts)
+- **Payday.** Account funding includes the money for its pots. A pot move allocates that money inside the account. Funding already in the pay account needs no send. Mutual sends between two sole-owned pay accounts net to one transfer. Joint pot moves appear once. Incomplete accounts withhold their steps. Ticks record amounts actually confirmed, so a changed plan can show the difference. [Routing](src/domain/personTransfers.ts) · [Instructions](src/domain/transferInstructions.ts)
+- **Bills and pots.** A direct debit or untracked-card bill counts as spent on its date. A tracked-card bill counts through its sorted charge. A tracked pot carries the month's leftover or overspend forward automatically. A bills pot's spare balance allows for waiting moves and bills due before the next pay lands. [Bills](src/domain/recurringBills.ts) · [Pot figures](src/domain/potSum.ts)
+- **Amex.** Repeat uploads deduplicate rows. Sorting assigns spending to destinations. Moves account for amounts already transferred. A late refund credits the pot in the month it arrives. Pay can use money already in the Amex pot for other unpaid bills to cover waiting amounts. A shortfall needs an explicit top-up. A matching uploaded payment can mark a bill paid. [Import](src/domain/amexImport.ts) · [Refunds](src/domain/cardRefunds.ts) · [Moves](src/domain/moves.ts) · [Pay](src/domain/sectionsModel.ts)
 
-Without Supabase environment variables, budgets save in this browser under `north.budget.v3`. With `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`), the app uses sign-in and the `public.budgets` table; apply the SQL migrations in `supabase/migrations` first. Cloud saves use revision checks to detect edits from another device, with a browser pending copy when a save fails.
+## Development
+
+Use a supported Node version from [package.json](package.json). Run `npm ci`, then `npm run dev`. Run `npm run check` for lint, Vitest and the production build.
+
+[App.tsx](src/App.tsx) handles setup, storage selection and [query-string navigation](src/state/navigation.ts). Pages read models from [src/domain](src/domain) and use [shared UI controls](src/components/ui), [PageFrame](src/components/PageFrame.tsx) and [CSS tokens](src/styles.css). Page and domain tests sit alongside the implementation.
+
+Local budgets save under `north.budget.v3`. For cloud storage, apply the [Supabase migrations](supabase/migrations) in order and configure both variables in [.env.example](.env.example). Each signed-in user has one budget with revision checks, pending local drafts and conflict resolution.
+
+For browser checks, use an isolated origin with synthetic data:
+
+```sh
+VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npm run dev -- --port 5174 --strictPort --mode localonly
+```
+
+On that origin, `/scripts/baseline-seed.html` replaces the local budget with the test household. Set a date with `?today=2026-12-04` and clear it with `?today=`. [CI](.github/workflows/ci.yml) runs lint, build and sharded tests. [GitHub Pages](.github/workflows/deploy-pages.yml) publishes the build on pushes to main or manual dispatch.

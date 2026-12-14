@@ -5,12 +5,8 @@ import { movedByTransaction, toMove, usesSetAside, type ToMoveRow } from './setA
 import { heldPurchases } from './expectingBack'
 
 /**
- * Fronts, from before the float (audit 6, W3, W11). A bill paid from the Amex pot used to be paid with the buffer (or
- * another source) fronting its waiting rows, and the Pay tick recorded a Front: each waiting row and what it still owed
- * the Amex pot. Since sections F1 the Amex pot floats them and Pay records no Front (`payFloat.ts`), but a document may
- * still hold one: its rows still pay its source back when they move, and unticking Pay removes it (WP9).
- * `frontPlan` and `recordFront` describe and build one the way Pay did, for those documents' tests.
- * Rules: docs/card-tracker-rules.md, "Settle up with rows waiting".
+ * A saved Front records advances against a bill's waiting transactions. When those rows move,
+ * their shares repay the recorded source. Unticking Pay removes the advance.
  */
 
 /** A statement's Front, if its Pay tick covered waiting rows. */
@@ -26,7 +22,7 @@ export function frontedRows(tracker: Pick<CardTracker, 'fronts'>): Map<string, F
   return rows
 }
 
-/** The Front a move pays back for this row: the row was fronted, and the move came after the Pay tick (W11). */
+/** The Front a move pays back for this row: the row was fronted, and the move came after the Pay tick. */
 export function paidBackBy(fronted: ReadonlyMap<string, Front>, transactionId: string, at: string): Front | undefined {
   const front = fronted.get(transactionId)
   return front && at > front.at ? front : undefined
@@ -39,7 +35,7 @@ export const paysBack = (front: Pick<Front, 'source'>, destination: BudgetDestin
 export type PayBackLine = { front: Front; at: string; transactionId: string; destination: BudgetDestination; amountPence: number }
 
 /**
- * Every line moved for a fronted row after its Pay tick: what has paid its Front's source back (W11). Lines already at
+ * Every line moved for a fronted row after its Pay tick: what has paid its Front's source back. Lines already at
  * the source count as paid back, though no money moved for them.
  */
 function payBackLines(tracker: Pick<CardTracker, 'fronts' | 'moves'>): PayBackLine[] {
@@ -70,19 +66,19 @@ export type FrontOwed = {
   unsortedPence: number
   /** Of those, how many are still waiting. */
   waiting: number
-  /** Returns on their way the Front covered (D5): still held, waiting for the refund or Not coming back, and what they owe. */
+  /** Returns on their way the Front covered: still held, waiting for the refund or Not coming back, and what they owe. */
   returns: number
   returnsPence: number
 }
 
-/** "Pay the buffer back" (W11): what each Front is still owed, what's ready to move now, and what waits on rows still to sort. */
+/** "Pay the buffer back": what each Front is still owed, what's ready to move now, and what waits on rows still to sort. */
 export function frontsOwed(document: Pick<BudgetDocument, 'card'>, today?: string): FrontOwed[] {
   const tracker = cardTracker(document)
   if (!tracker.fronts?.length) return []
   const paid = new Map<string, number>()
   for (const line of payBackLines(tracker)) paid.set(line.transactionId, (paid.get(line.transactionId) ?? 0) + line.amountPence)
   const byId = new Map(tracker.transactions.map(row => [row.id, row]))
-  // Returns still held on their way back (D5): their pay-back waits for the refund or Not coming back.
+  // Returns still held on their way back: their pay-back waits for the refund or Not coming back.
   const held = new Set(heldPurchases(tracker).filter(row => row.open && row.outPence > 0).map(row => row.purchase.id))
   return tracker.fronts.map(front => {
     const setAsidePotId = tracker.cards.find(card => card.id === front.cardId)?.setAside?.potId
@@ -110,7 +106,7 @@ export type FrontPlan = {
   source: BudgetDestination
   /**
    * The waiting rows on the bill, each with what it still owes the Amex pot, then the returns still held on their way
-   * back (`held`, D5), each with what's still out. Rows that owe nothing are left out.
+   * back (`held`), each with what's still out. Rows that owe nothing are left out.
    */
   rows: Array<{ transaction: CardTransaction; pence: number; held?: true }>
   pence: number
@@ -118,7 +114,7 @@ export type FrontPlan = {
 
 /**
  * What the buffer would cover if Pay were ticked now: each waiting row on the bill, less anything it had moved before it
- * was unsorted (the same as `billSum`'s Waiting), and each return still held on it (D5: what's still out). Null unless
+ * was unsorted (the same as `billSum`'s Waiting), and each return still held on it. Null unless
  * the bill is paid from the Amex pot and something is waiting or held.
  */
 export function frontPlan(document: Pick<BudgetDocument, 'card'>, statementKey: string): FrontPlan | null {
@@ -153,7 +149,7 @@ export function recordFront<T extends Pick<BudgetDocument, 'card'>>(document: T,
   return withFronts(document, [...others, front])
 }
 
-/** Pay unticked (WP9): the Front goes, and its rows owe the Amex pot again. */
+/** Pay unticked: the Front goes, and its rows owe the Amex pot again. */
 export function removeFront<T extends Pick<BudgetDocument, 'card'>>(document: T, statementKey: string): T {
   const tracker = cardTracker(document)
   return tracker.fronts?.some(row => row.statementKey === statementKey) ? withFronts(document, tracker.fronts.filter(row => row.statementKey !== statementKey)) : document

@@ -33,7 +33,7 @@ export function ReturnLink({ document, setDocument, refund, today = localDate(),
   }
   const pots = (order: HeldPurchase) => order.byDestination.filter(part => part.outPence > 0).map(part => name(part.destination)).join(' and ')
 
-  // Some was going back (F2): once linked, the purchase less every refund linked to it is the net.
+  // Some was going back: once linked, the purchase less every refund linked to it is the net.
   const net = linked && someGoingBack(linked) ? linked.amountPence + tracker.transactions.filter(row => row.kind === 'refund' && row.refundOf?.transactionId === linked.id).reduce((sum, row) => sum + row.amountPence, 0) : undefined
   if (linked && !changing) return <section className="sort-return" aria-label="Return for an order">
     <p><strong>The return for {orderName(linked)}</strong>{net !== undefined ? ` · ${pounds(net)} net` : ''}{refund.sort?.lines.some(line => line.item) ? `: ${refund.sort.lines.filter(line => line.expectingBack).map(line => line.item).filter(Boolean).join(', ')}` : ''}.</p>

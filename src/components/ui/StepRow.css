@@ -1,7 +1,7 @@
 /* StepRow and StepGroup: every money move (Payday, Set aside, Settle up, covers). Tokens only (styles.tokens.test.ts). */
 
 .step-group{min-width:0}
-/* A long aside ("Alexandra-…'s · 4 items") wraps under the title rather than squeezing it (audit 5, F8). */
+/* A long aside ("Alexandra-…'s · 4 items") wraps under the title rather than squeezing it. */
 .step-group-band{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-1) var(--space-2);margin:0;padding:var(--space-3) var(--space-4) var(--space-2);border-top:1px solid var(--border);background:var(--surface-header);color:var(--text);font-size:var(--text-sm);line-height:1.35}
 .step-group-title{flex:1 1 auto;min-width:0;margin:0;color:inherit;font-size:var(--text-md);font-weight:var(--weight-bold);overflow-wrap:anywhere}
 .step-group-aside{flex:none;max-width:100%;margin-left:auto;color:var(--text-muted);font-weight:var(--weight-medium);text-align:right}
@@ -25,7 +25,7 @@ button.step-tick:focus-visible{outline-offset:-2px}
 .step-tick.is-changed .step-tick-dot{border-color:var(--warning);background:var(--warning-bg);color:var(--warning)}
 .step-tick.is-changed .step-tick-dot svg{stroke-width:2.4}
 
-/* One column that never grows past the row: a wide select or amount line can't push the row sideways (audit 5, F3). */
+/* One column that never grows past the row: a wide select or amount line can't push the row sideways. */
 .step-body{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;align-self:center;min-width:0;padding:var(--space-1) 0}
 .step-main{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-2);min-width:0;min-height:32px;margin:0}
 .step-label{min-width:0;color:var(--accent);font-size:var(--text-md);font-weight:var(--weight-medium);line-height:1.35;overflow-wrap:anywhere}
@@ -36,7 +36,7 @@ button.step-amount{display:inline-flex;align-items:center;justify-content:center
 .step-row.is-pay button.step-amount{background:var(--surface)}
 @media(hover:hover){button.step-amount:hover{background:var(--surface-band-hover)}}
 button.step-amount:active{background:var(--share-track)}
-/* Phones: the copy button is a 44px target (PR 15's iPhone 17 Pro Max check). */
+/* Phones: the copy button is a 44px target. */
 @media (max-width:767px){button.step-amount{min-height:44px}}
 .step-row.is-done button.step-amount{background:transparent;color:var(--text-muted)}
 .step-row.is-changed button.step-amount{background:var(--warning-bg);color:var(--warning)}

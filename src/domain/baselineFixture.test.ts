@@ -31,7 +31,7 @@ it('carries synthetic card data on the real 25th–24th statements', () => {
   expect(card.pots.bills?.carriesOver).toBe(true)
 })
 
-it('carries synthetic recurring bills in Bills, matching the design canvas', () => {
+it('carries synthetic recurring bills in Bills', () => {
   const document = decodeBudgetDocument(JSON.parse(readFileSync(new URL('../../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8')))!
   const bills = resolveBudget(document.budget, '2026-11').items.filter(item => item.bill)
   expect(bills.every(item => item.destination.kind === 'pot' && item.destination.potId === 'bills')).toBe(true)

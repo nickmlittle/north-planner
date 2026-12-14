@@ -80,8 +80,8 @@ const signed = (pence: number) => `${pence < 0 ? '−' : '+'}${pounds(Math.abs(p
 const householdSpare = (fit: PlanFit) => fit.fits ? fit.spare : -fit.over
 
 /**
- * What an income edit does to the month, before saving (§1.6 row 5): the household's spare, each person's, and how
- * the items split by income re-split between them (§3 example 10).
+ * What an income edit does to the month, before saving: the household's spare, each person's, and how
+ * the items split by income re-split between them.
  */
 function IncomeImpactLines({ document, month, sourceId, amountPence }: { document: BudgetDocument; month: string; sourceId: string; amountPence: number }) {
   const impact = incomeImpact(document, month, sourceId, amountPence)
@@ -98,7 +98,7 @@ function IncomeImpactLines({ document, month, sourceId, amountPence }: { documen
 }
 
 /**
- * Plan › Income (C3, moved from Settings › Pay & income): the month's income in one line with Edit. Edit opens one sheet
+ * Plan › Income: the month's income in one line with Edit. Edit opens one sheet
  * that lists each source and edits it in place: its amount from this month on (with what that does to the plan), and
  * for a salary its payday and where it lands.
  */

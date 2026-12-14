@@ -8,7 +8,7 @@ import { matchRefundOnImport } from './cardRefunds'
 import { tickPaidFromPayments } from './cardStatements'
 import { excelSerialDate, readXlsx, XlsxError, type XlsxCell, type XlsxSheets } from './xlsx'
 
-/** The Amex Excel export (plan §4): two sheets, a 6-row header, then a 13-column table. */
+/** The Amex Excel export: two sheets, a 6-row header, then a 13-column table. */
 const DETAILS_SHEET = 'Transaction Details'
 const SUMMARY_SHEET = 'Transaction Summary'
 export const AMEX_COLUMNS = ['Date', 'Description', 'Card Member', 'Account #', 'Amount', 'Extended Details', 'Appears On Your Statement As', 'Address', 'Town/City', 'Postcode', 'Country', 'Reference', 'Category'] as const
@@ -94,7 +94,7 @@ export async function readAmexExport(bytes: ArrayBuffer | Uint8Array): Promise<A
   return parseAmexSheets(sheets)
 }
 
-/** §4.5: payments to Amex are negative with a "PAYMENT RECEIVED" description, or a blank category and "PAYMENT". */
+/** payments to Amex are negative with a "PAYMENT RECEIVED" description, or a blank category and "PAYMENT". */
 export function rowKind(row: Pick<AmexRow, 'amountPence' | 'rawDescription' | 'category'>): TransactionKind {
   if (row.amountPence > 0) return 'purchase'
   if (row.amountPence < 0) return /^PAYMENT RECEIVED/i.test(row.rawDescription.trim()) || !row.category && /PAYMENT/i.test(row.rawDescription) ? 'payment' : 'refund'
@@ -135,7 +135,7 @@ export type ImportResult = {
 }
 
 /**
- * Brings an export into the document (plan §6.2). Deduplicates by Reference, applies rules to new purchases
+ * Brings an export into the document. Deduplicates by Reference, applies rules to new purchases
  * and refunds, records the summary on the statement and an ImportRecord. Pure: `now` is the import time.
  */
 export function importAmexExport(document: BudgetDocument, cardId: string, parsed: AmexExport, fileName: string, now: Date): { document: BudgetDocument; result: ImportResult } {
@@ -166,7 +166,7 @@ export function importAmexExport(document: BudgetDocument, cardId: string, parse
     else if (lastTime) transaction.sort = lastTimeSort(lastTime, transaction.amountPence, at)
     added.push(transaction)
   }
-  // Refunds first try a refund match (§6.4), against everything including this file's purchases
+  // Refunds first try a refund match, against everything including this file's purchases
   // (a file lists newest first, so a refund comes before its purchase). A match wins over the rules.
   for (const [index, row] of added.entries()) {
     if (row.kind !== 'refund') continue
@@ -196,7 +196,7 @@ export function importAmexExport(document: BudgetDocument, cardId: string, parse
   }
 }
 
-/** Reads an Excel export and brings it in: `importAmexWorkbook(document, cardId, bytes, fileName, now)` (plan §6.2). */
+/** Reads an Excel export and brings it in: `importAmexWorkbook(document, cardId, bytes, fileName, now)`. */
 export async function importAmexWorkbook(document: BudgetDocument, cardId: string, bytes: ArrayBuffer | Uint8Array, fileName: string, now: Date) {
   return importAmexExport(document, cardId, await readAmexExport(bytes), fileName, now)
 }
@@ -204,7 +204,7 @@ export async function importAmexWorkbook(document: BudgetDocument, cardId: strin
 export type ManualEntry = { cardId: string; date: string; description: string; amountPence: number; suffix: string }
 
 /**
- * A transaction added by hand (plan §6.2): anything missed after a statement closed, since the export only
+ * A transaction added by hand: anything missed after a statement closed, since the export only
  * covers the current period. Its statement comes from the date window. Rules apply as they do on import.
  */
 export function addManualTransaction(document: BudgetDocument, entry: ManualEntry, now: Date, id: string = `manual:${crypto.randomUUID()}`): BudgetDocument {

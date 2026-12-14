@@ -7,11 +7,7 @@ import { BRING_IN_AFTER_DAYS } from './monthStages'
 import { toMove, type ToMoveRow } from './setAside'
 import { setAsideCheck } from './setAsideCheck'
 
-/**
- * The Amex review (audit 7, G1–G4, B2, B3): Spending's Review tab as on-page steps, Upload → Refunds → Sort → Waiting →
- * Set aside → Check the pot. Nothing about progress is stored: every step's state comes from the document, so it reads
- * the same on every device. Rules: docs/card-tracker-rules.md, "Review flow".
- */
+/** Derive the card's outstanding work from the budget document on each device. */
 
 export type ReviewStepId = 'bring-in' | 'refunds' | 'sort' | 'waiting' | 'set-aside' | 'check-pot'
 
@@ -30,7 +26,7 @@ export type ReviewFlow = {
     /** "Nothing new: Amex is up to date" was ticked today. */
     upToDateToday: boolean
     /**
-     * Uploaded, or ticked up to date, within the last 3 days (audit 8, D8): the step is done. The same rule as Home's
+     * Uploaded, or ticked up to date, within the last 3 days: the step is done. The same rule as Home's
      * Upload row (`BRING_IN_AFTER_DAYS`), so a review finished yesterday stays done this morning.
      */
     fresh: boolean
@@ -45,7 +41,7 @@ export type ReviewFlow = {
   /** Rule sorts still to check (refunds aside); and purchases still to sort. */
   sort: { toCheck: CardTransaction[]; toSort: CardTransaction[] }
   waiting: CardTransaction[]
-  /** Null when the card doesn't set money aside in a pot. Nothing locks it (C2): placements already count. */
+  /** Null when the card doesn't set money aside in a pot. Nothing locks it: placements already count. */
   setAside: { rows: ToMoveRow[] } | null
   /** The Amex pot was checked after the last move, and it matched. Null without a set-aside pot. */
   checkPot: { done: boolean } | null
@@ -97,7 +93,7 @@ export function reviewFlow(document: Pick<BudgetDocument, 'budget' | 'card' | 'h
   return { card, steps, landing, bringIn: { ...last ? { last } : {}, importedToday, upToDateToday, fresh, ...through ? { through } : {} }, refunds, sort, waiting, setAside, checkPot }
 }
 
-// ——— Sort (sections plan §1.3) ———
+// ——— Sort ———
 
 /** Why North placed a row: a rule, the merchant's last pot, an exact refund match, or a refund that cancels its purchase. */
 export type PlacedWhy = { kind: 'rule'; contains: string } | { kind: 'last-time' } | { kind: 'exact' } | { kind: 'cancels' }
@@ -108,13 +104,13 @@ export type SortFlow = {
   card: CardAccount
   /** Rows uploaded today, when a file was. */
   added?: number
-  /** Every automatic placement nobody has looked at (C6). They already count: Looks right is a review, not a lock. */
+  /** Every automatic placement nobody has looked at. They already count: Looks right is a review, not a lock. */
   placed: Placed[]
   /** The rows that need a person, newest first. Unmatched refunds sit here too. */
   toSort: CardTransaction[]
   /** One line per person, then Talk it through. They never block. */
   questions: WaitingGroup[]
-  /** Sorted and not in the Amex pot yet: a figure, not a step (C4). Null without an Amex pot. */
+  /** Sorted and not in the Amex pot yet: a figure, not a step. Null without an Amex pot. */
   toMovePence: number | null
   allSorted: boolean
   /** Where the flow opens: Placed for you while there's any, then To sort. */

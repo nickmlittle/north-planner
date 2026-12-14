@@ -28,7 +28,7 @@ type Props = {
   document: BudgetDocument
   /** Answering a renewal (Same price, Save new price) edits the document. */
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
-  /** The app's selected month. Home shows the now month instead (audit 9, §2.2), so it's only here for the app's links. */
+  /** The app's selected month. Home shows the now month instead, so it's only here for the app's links. */
   month?: string
   /** Every row and figure opens somewhere: Plan, Spending (a pot, a statement, To sort), Payday or Settings. */
   onOpen: (target: AppTarget) => void
@@ -46,7 +46,7 @@ const longDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateStr
  */
 export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = localDate() }: Props) {
   const [renewal, setRenewal] = useState<{ itemId: string; date: string }>()
-  // Go through them (W12): a waiting group's rows over Home, so it ends back here.
+  // Go through them: a waiting group's rows over Home, so it ends back here.
   const [going, setGoing] = useState<GoThrough | null>(null)
   const { show: showToast, toast } = useToast()
   const onOpen = (target: HomeTarget, task?: HouseholdTask) => {
@@ -54,7 +54,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     // Your own questions open the Your questions page; anyone else's go through over Home.
     else if (target.view === 'go-through' && task?.kind === 'questions' && target.on.kind === 'person' && target.on.personId === person) onOpenElsewhere(sectionTarget(task, state.month) as AppTarget)
     else if (target.view === 'go-through') { const group = transactionsWaiting(document).find(row => row.key === waitingKey(target.on)); if (group) setGoing(startGoThrough(group)) }
-    // A task lands on the step it names (sections plan §2.6, K12); a row on its own place.
+    // A task lands on the step it names; a row on its own place.
     else onOpenElsewhere((task ? sectionTarget(task, state.month) : fromHomeTarget(target, state.month)) as AppTarget)
   }
   const answered = (text: string, undo: (current: BudgetDocument) => BudgetDocument) => showToast(text, { label: 'Undo', onClick: () => setDocument(undo) })
@@ -66,7 +66,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     answered(`${resolveBudget(document.budget, date.slice(0, 7)).items.find(item => item.id === itemId)?.name ?? 'Renewal'}: same price`, undoRenewalAnswer(document, itemId, date))
   }
   const { copy } = useStepCopy()
-  /** On your own device, your next payday step (§1.3): what to copy (the difference, if it changed since ticked). */
+  /** On your own device, your next payday step: what to copy (the difference, if it changed since ticked). */
   const stepPence = (month: string, key: string, amountPence: number, ticks = document.ticks?.[month]) => {
     const status = stepStatus(ticks, key, amountPence)
     return status.state === 'changed' ? status.differencePence : amountPence
@@ -95,10 +95,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   }
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => names.get(id) ?? 'Account' }
-  // Whose Home this is (D3): this device's person, from Payday's switch or Settings › On this device; unset is Both.
+  // Whose Home this is: this device's person, from Payday's switch or Settings › On this device; unset is Both.
   const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   const state = householdState(document, today, person, naming)
-  // The now month (§2.2): the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
+  // The now month: the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
   const name = monthName(state.month)
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
   return <div className="page-frame page-frame--reading home-page">

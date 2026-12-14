@@ -72,7 +72,7 @@ it('offers Check placed when the import has no rows left to sort', async () => {
   expect(onSort).toHaveBeenCalledOnce()
 })
 
-it('Home asks to sort what an upload brought, as the card loop (audit 9: Just brought in is retired)', async () => {
+it('Home asks to sort what an upload brought, as the card loop', async () => {
   const parsed = await readAmexExport(sample())
   const document = importAmexExport(seed(), seed().card!.cards[0]!.id, parsed, 'activity.xlsx', NOW).document
   const onOpen = vi.fn()

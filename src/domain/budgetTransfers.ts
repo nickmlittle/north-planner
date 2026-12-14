@@ -76,8 +76,7 @@ export function budgetTransfers(budget: MonthlyBudget, personIds: string[], mont
 }
 
 /**
- * Each item's split between the people, in `budgetTransfers`' person order: By Destination's Ben · Ada · Total columns
- * (§1.6 row 6, Payday's old By account). Every column adds up to what that person sends, and with their spare to their pay.
+ * Each item's split between the people, in `budgetTransfers`' person order: By Destination's Ben · Ada · Total columns. Every column adds up to what that person sends, and with their spare to their pay.
  */
 export function itemPeopleAmounts(transfers: { people: ReadonlyArray<{ personId: string }>; accounts: ReadonlyArray<{ items: ReadonlyArray<{ id: string; byPerson: ReadonlyArray<{ personId: string; amountPence: number }> }> }> }): Map<string, number[]> {
   const ids = transfers.people.map(person => person.personId)

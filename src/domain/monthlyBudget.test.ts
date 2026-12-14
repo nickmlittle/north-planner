@@ -45,7 +45,7 @@ it('adds a recurring income source that starts at its month', () => {
   expect(resolveIncomeSources(b, '2027-01').map(x => x.amountPence)).toEqual([250000])
 })
 
-describe('changeBudgetThrough (sections D1)', () => {
+describe('changeBudgetThrough', () => {
   const item = (pence: number): BudgetItem => ({ id: 'a', name: 'Going out', categoryId: 'c', entryAmountPence: pence, amountPence: pence, frequency: 'monthly', funding: 'equal', destination: { kind: 'account', accountId: 'x' } })
   const budget = { ...defaultMonthlyBudget(), snapshots: { '2027-01': { items: [item(40000)] }, '2027-03': { items: [item(42000)] } } }
   const cut = (items: BudgetItem[]) => items.map(row => ({ ...row, amountPence: row.amountPence - 10000, entryAmountPence: row.entryAmountPence - 10000 }))

@@ -1,4 +1,4 @@
-/* Setup's Pay step: where each person's pay lands (audit 3 PR 22b). Tokens only (styles.tokens.test.ts). */
+/* Setup's Pay step: where each person's pay lands. Tokens only (styles.tokens.test.ts). */
 .setup-pay-person{display:grid;gap:var(--space-3);padding-bottom:var(--space-4);border-bottom:1px solid var(--border)}
 .setup-pay-person:last-child{padding-bottom:0;border-bottom:0}
 .household-setup-page .setup-pay-person select{width:100%;max-width:520px;min-height:var(--control-h)}

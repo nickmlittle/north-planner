@@ -11,7 +11,7 @@ import { potBalance } from './potBalances'
 import { recordMove, toMove } from './setAside'
 
 /**
- * Returns held until the bill is paid (audit 8, D5). Ada and Ben, example figures: November's bill holds Tesco £120.00
+ * Returns held until the bill is paid. Ada and Ben, example figures: November's bill holds Tesco £120.00
  * (Groceries) and an ASOS order of £53.98 Ada is sending back (Treats, ticked Back). Joint's main balance is the buffer.
  */
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
@@ -41,7 +41,7 @@ const pay = (document: BudgetDocument, date = '2026-12-18') => setSettleTick(doc
 const heldIn = (document: BudgetDocument, id: string) => [...heldOut(cardTracker(document)).get(id)?.values() ?? []].reduce((sum, row) => sum + row.pence, 0)
 const refund = (document: BudgetDocument, statementKey: string, date: string): BudgetDocument => ({ ...document, card: { ...document.card!, transactions: [...document.card!.transactions, tx('asos-back', date, -5398, { statementKey })] } })
 
-describe('returns held until the bill is paid (D5)', () => {
+describe('returns held until the bill is paid', () => {
   it('stays held after the bill closes, until Pay: not spent, not to move', () => {
     const document = household()
     expect(heldIn(document, 'asos')).toBe(5398)
@@ -65,7 +65,7 @@ describe('returns held until the bill is paid (D5)', () => {
     expect(toMove(document, 'amex', undefined, '2026-12-03').map(row => [row.transaction.id, row.pence])).toEqual([['asos-back', -5398], ['asos', 5398]])
   })
 
-  it('Pay comes first: the Amex pot floats the return, it stays held, and the refund releases it (sections F1)', () => {
+  it('Pay comes first: the Amex pot floats the return, it stays held, and the refund releases it', () => {
     let document = pay(household())
     expect(document.card!.fronts).toBeUndefined()
     // Still held in Treats: nothing to move while it's on its way back.

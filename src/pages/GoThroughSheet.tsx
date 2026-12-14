@@ -9,7 +9,7 @@ import { goThroughEnded } from './spendingFormat'
 type Props = {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
-  /** The queue, fixed when it opened (WP8). */
+  /** The queue, fixed when it opened. */
   start: GoThrough
   today?: string
   onOpenMonth?: (potId: string | null, month: string) => void
@@ -21,7 +21,7 @@ type Props = {
 }
 
 /**
- * Go through them (W9): a queue of waiting rows, one at a time, in ONE sort sheet (remounting would replay the phone
+ * Go through them: a queue of waiting rows, one at a time, in ONE sort sheet (remounting would replay the phone
  * sheet's slide-up). Split hands over to the split editor and back, and saving the split carries on with the next row.
  * Spending, Home and Close <Month> open it over their own page, so the household ends where it started.
  */

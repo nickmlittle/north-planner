@@ -3,7 +3,7 @@ import type { StepTick } from './transferTicks'
 
 /**
  * The card tracker (Spending): where card spending actually went, and settling the bill.
- * Rules: docs/card-tracker-rules.md. Everything here is pure; the screens never recompute it.
+ * Screens consume the domain projections.
  */
 export interface CardTracker {
   /** One Amex today; the model allows more. */
@@ -22,20 +22,19 @@ export interface CardTracker {
   moves?: SetAsideMove[]
   /** Checking the Amex pot: extra moved out of it, or a top-up into it, oldest first. Absent until the first. */
   gapMoves?: GapMove[]
-  /** Account id → what its main balance showed when last checked. Only the card's buffer account uses it (month-health P9). */
+  /** Account id → what its main balance showed when last checked. */
   accounts?: Record<string, { checkedBalance?: { pence: number; at: string } }>
-  /** Bills paid with rows still waiting: what the buffer (or another source) covered for them (audit 6, W3, W11). At most one per statement. */
+  /** Bills paid with rows still waiting: what the buffer (or another source) covered for them. At most one per statement. */
   fronts?: Front[]
   /**
-   * Card id → ISO: "Nothing new: Amex is up to date", ticked in the review's Upload step (audit 7, B2). The step is done on
+   * Card id → ISO: "Nothing new: Amex is up to date", ticked in the review's Upload step. The step is done on
    * the day of this tick or of an import. Absent until the first tick.
    */
   upToDate?: Record<string, string>
 }
 
 /**
- * Covering the waiting rows at settle up (audit 6, W3, W11): written by the Pay tick on a bill paid from the Amex pot while
- * rows wait, removed by unticking it (WP9). Each row's amount is what it still owed the Amex pot then: its amount less
+ * A saved advance against waiting rows from an older payment. Unticking that payment removes the advance. Each row's amount is what it still owed the Amex pot then: its amount less
  * anything it had moved. The Amex pot pays the bill less this; the source pays this.
  */
 export interface Front {
@@ -109,20 +108,20 @@ export interface CardTransaction {
   /** The Amex Reference; manual entries `manual:<uuid>`. */
   id: string
   cardId: string
-  /** YYYY-MM-DD, the transaction date. It decides the month (D2). */
+  /** YYYY-MM-DD, the transaction date. It decides the month. */
   date: string
   /** Whitespace collapsed. */
   description: string
   /**
    * `merchantKey` of the raw description, worked out at import. The stored description is collapsed,
-   * so the run of spaces between merchant and town is gone by then (deviation from plan §5.1).
+   * so the stored description has no padding between merchant and town.
    */
   merchant: string
   /** + purchase, − refund or payment. */
   amountPence: number
   kind: TransactionKind
   cardSuffix: string
-  /** `${cardId}:${closeDate}` from the export's period (§4.1); manual entries by date window. It decides the statement. */
+  /** `${cardId}:${closeDate}` from the export's period; manual entries by date window. It decides the statement. */
   statementKey: string
   /** From the cardholders; absent while the suffix is unknown. */
   personId?: string
@@ -132,7 +131,7 @@ export interface CardTransaction {
   /** Absent = to sort. Never set on payments. */
   sort?: TransactionSort
   refundOf?: { transactionId: string; lineIndex?: number }
-  /** Waiting (audit 6, W4): parked until someone is asked or it's talked over. Only on a purchase or refund with no sort; sorting it clears it. */
+  /** Waiting: parked until someone is asked or it's talked over. Only on a purchase or refund with no sort; sorting it clears it. */
   waiting?: WaitingMark
 }
 
@@ -141,9 +140,9 @@ export type WaitingOn = { kind: 'person'; personId: string } | { kind: 'discuss'
 
 export interface WaitingMark {
   on: WaitingOn
-  /** Trimmed, one line, up to `WAITING_NOTE_MAX` characters (WP6). */
+  /** Trimmed, one line, up to `WAITING_NOTE_MAX` characters. */
   note?: string
-  /** ISO: when it was first marked. Days waited count from here (WP5). */
+  /** ISO: when it was first marked. Days waited count from here. */
   at: string
 }
 
@@ -158,7 +157,7 @@ export interface TransactionSort {
   at: string
   /** ISO: when someone checked a rule's sort (Placed for you · Looks right). */
   checkedAt?: string
-  /** The discount code spread over the items that carry `originalPence` (D12). Kept so the sort can be edited. */
+  /** The discount code spread over the items that carry `originalPence`. Kept so the sort can be edited. */
   discount?: { pence: number; percent?: number }
 }
 
@@ -170,13 +169,13 @@ export interface SplitLine {
   item?: string
   note?: string
   /**
-   * Expecting back (D11). On a purchase: a return on its way, held in its pot until the bill (not spent, not moved).
+   * Expecting back. On a purchase: a return on its way, held in its pot until the bill (not spent, not moved).
    * On a refund: the part that refunds held lines of its purchase.
    */
   expectingBack?: true
-  /** ISO: "Not coming back" (P7). The held line counts as spending from then on. */
+  /** ISO: "Not coming back". The held line counts as spending from then on. */
   notComingBackAt?: string
-  /** The item's price before the sort's discount (D12). `amountPence` is the discounted price, which is what every figure reads. */
+  /** The item's price before the sort's discount. `amountPence` is the discounted price, which is what every figure reads. */
   originalPence?: number
 }
 
@@ -188,7 +187,7 @@ export interface SortRule {
   cardSuffix?: string
   /** A simple rule. */
   destination?: BudgetDestination
-  /** D13: a split rule (percentages add up to 100). The UI comes last. */
+  /** A split rule (percentages add up to 100). The UI comes last. */
   split?: Array<{ destination: BudgetDestination; percent: number }>
   createdAt: string
 }
@@ -200,11 +199,11 @@ export interface StatementRecord {
   closeDate: string
   /** From the latest import of this period. */
   amexSummary?: AmexSummary
-  /** ISO: an export of this period, taken after it closed, matched Amex's summary (§6.7, complete). */
+  /** ISO: an export of this period, taken after it closed, matched Amex's summary. */
   finalImportAt?: string
   /** ISO: "Settle without the final export". */
   settleWithoutFinalAt?: string
-  /** Settle-up steps (§6.8). */
+  /** Settle-up steps. */
   ticks?: Record<string, StepTick>
   /** Set when every step is done. */
   settledAt?: string
@@ -219,7 +218,7 @@ export interface MonthCover { potId: string; amountPence: number; source: CoverS
 export interface MonthRecord {
   closedAt?: string
   closedBy?: string
-  /** Retired with the late-posting gate (sections plan PR 12): kept so older documents still load, never read. */
+  /** Optional for compatibility with saved statements. */
   allInAt?: string
   covers?: MonthCover[]
   /** `cover:<potId>`. */
@@ -234,11 +233,11 @@ export interface MonthRecord {
 
 export type PacePolicy = 'steady' | 'none'
 
-/** What a pot is for (month-health plan D3): see `potKinds.ts`. */
+/** What a pot is for: see `potKinds.ts`. */
 export type PotKind = 'tracked' | 'funded-only' | 'saving' | 'carries-over'
 const POT_KIND_VALUES: readonly unknown[] = ['tracked', 'funded-only', 'saving', 'carries-over']
 
-/** Why a pot's checked balance differs from North's (audit 8, Pots match Monzo): "It's right: why?". */
+/** Why a pot's checked balance differs from North's: "It's right: why?". */
 export type PotCheckReason = 'spent-outside' | 'transfer-not-made' | 'other'
 export const POT_CHECK_REASONS: readonly PotCheckReason[] = ['spent-outside', 'transfer-not-made', 'other']
 
@@ -317,7 +316,7 @@ export function localDate(now = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
-// ——— Statements (§6.7) ———
+// ——— Statements ———
 
 export const statementKey = (cardId: string, closeDate: string) => `${cardId}:${closeDate}`
 export function parseStatementKey(key: string): { cardId: string; closeDate: string } | null {
@@ -350,7 +349,7 @@ export const collapseWhitespace = (value: string) => value.replace(/\s+/g, ' ').
 /**
  * The merchant: the raw description before its first run of 2+ spaces (Amex pads merchant and town),
  * uppercase, without an order reference after `*`, digits or `*`. "B&M Retail - 10742 B&M  Dartford" → "B&M RETAIL - B&M";
- * "AMZNMKTPLACE*1C8LD7BX5" → "AMZNMKTPLACE" (audit 7, B-3: the reference's letters used to stay, so refunds never matched).
+ * "AMZNMKTPLACE*1C8LD7BX5" → "AMZNMKTPLACE".
  * A reference is a run of letters and digits with a digit in it; "PAYPAL *EBAY" keeps EBAY.
  */
 export function merchantKey(raw: string): string {
@@ -407,7 +406,7 @@ export function bufferSource(card: Pick<CardAccount, 'bufferDestination' | 'payF
   return buffer && !(buffer.kind === 'pot' && buffer.potId === card.setAside?.potId) ? buffer : { kind: 'account', accountId: card.payFromAccountId }
 }
 
-// ——— Waiting and To sort (audit 6, W1, W4) ———
+// ——— Waiting and To sort ———
 
 /** Parked in Waiting: not to sort, and counted in no pot, pace or move. */
 export const isWaiting = (row: Pick<CardTransaction, 'waiting'>) => !!row.waiting
@@ -484,7 +483,7 @@ export function saveCard<T extends { card?: CardTracker }>(document: T, card: Ca
   return { ...document, card: { ...tracker, cards, transactions } }
 }
 
-/** "Nothing new: Amex is up to date" (audit 7, B2): ticked records the time; unticked removes it. */
+/** "Nothing new: Amex is up to date": ticked records the time; unticked removes it. */
 export function setUpToDate<T extends { card?: CardTracker }>(document: T, cardId: string, at: Date | null): T {
   const tracker = cardTracker(document)
   const upToDate = { ...tracker.upToDate }

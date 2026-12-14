@@ -8,7 +8,7 @@ import { SplitEditor } from './SplitEditor'
 
 afterEach(cleanup)
 
-// Phone layout (jsdom has no matchMedia). ASOS charged £148.00 for £165.00 of items less a code (plan §6, D12).
+// Phone layout (jsdom has no matchMedia). ASOS charged £148.00 for £165.00 of items less a code.
 const asos: CardTransaction = { id: 'asos', cardId: 'amex', date: '2026-11-26', description: 'ASOS', merchant: 'ASOS', amountPence: 14800, kind: 'purchase', cardSuffix: '41001', statementKey: 'amex:2026-12-24', personId: 'ada', importedAt: '2026-11-30T10:00:00Z' }
 
 function household(transaction: CardTransaction = asos): BudgetDocument {

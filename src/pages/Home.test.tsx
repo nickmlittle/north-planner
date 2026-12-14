@@ -70,7 +70,7 @@ it('leads with the month and the date, then the household’s status and its tas
   const onOpen = renderHome(seed())
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Home, November')
   expect(screen.getByText('Wednesday 11 November')).toBeInTheDocument()
-  // No stage chip, no Start <Month>, no review card, no verdict, no To do (audit 9).
+  // No stage chip, no Start <Month>, no review card, no verdict, no To do.
   expect(screen.queryByText(/In progress/)).toBeNull()
   expect(screen.queryByRole('region', { name: 'Amex review' })).toBeNull()
   expect(screen.queryByRole('region', { name: 'How November is going' })).toBeNull()
@@ -82,10 +82,10 @@ it('leads with the month and the date, then the household’s status and its tas
   // Either of you: no chip.
   expect(rows.map(row => row.querySelector('.owner-chip'))).toEqual([null, null])
   // November's pay landed over a week ago with nothing ticked: those steps are behind us and nothing asks
-  // about them, and a month that has ended closes by itself (C10).
+  // about them, and a month that has ended closes by itself.
   expect(rows.map(row => row.querySelector('strong')!.textContent)).toEqual(['Breakdown cover’s price', 'Sort 4 new transactions'])
   expect(document.querySelectorAll('.home-page .primary-button')).toHaveLength(1)
-  // Each task lands on the step it names (sections plan §2.6).
+  // Each task lands on the step it names.
   fireEvent.click(within(rows[1]!).getByRole('button', { name: /Sort 4 new transactions/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'sort' })
   // No Coming up sheet in the header.
@@ -182,7 +182,7 @@ it('starts a first run with no Plan November task, and no claim that the plan fi
   expect(document.body).not.toHaveTextContent(/fits/)
 })
 
-it('asks for pay dates while the month start is open (D3)', () => {
+it('asks for pay dates while the month start is open', () => {
   const document = seed()
   delete document.budget.incomeSources.find(source => source.personId === 'ben')!.payday
   render(<Home document={document} setDocument={vi.fn()} month={month} today="2026-11-30" onOpen={vi.fn()}/>)
@@ -264,9 +264,9 @@ it('only offers Same price for an item split by fixed amounts', () => {
   expect(within(sheet).getByRole('button', { name: 'Same price' })).toBeInTheDocument()
 })
 
-it('goes through a waiting group over Home, and says how it went (W12)', () => {
+it('goes through a waiting group over Home, and says how it went', () => {
   const ben = { kind: 'person', personId: 'ben' } as const
-  // Reviewed but for the waiting rows: Ben's questions are his task (W12).
+  // Reviewed but for the waiting rows: Ben's questions are his task.
   let document = seed()
   document = markWaiting(document, 'AT268000000000000000018', ben, 'Which bedroom?', new Date('2026-11-03T10:00:00Z'))
   document = markWaiting(document, 'AT268000000000000000024', ben, undefined, new Date('2026-11-03T10:00:00Z'))
@@ -406,7 +406,7 @@ it('has no Coming up, How <Month> went, Plan/Payday/Amex rows or starting checkl
 /** Fri 27 Nov: November's payday is done and Ada's December pay landed today; Ben's lands Mon 30 Nov. */
 const adasPayday = () => tickMonth(seed(), '2026-11')
 
-it('on Ada’s device: You, her own next step inline with Copy and Sent it; Sent it then Undo restores the tick exactly (audit 9, D3)', () => {
+it('on Ada’s device: You, her own next step inline with Copy and Sent it; Sent it then Undo restores the tick exactly', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   let latest: BudgetDocument | undefined
   const initial = adasPayday()

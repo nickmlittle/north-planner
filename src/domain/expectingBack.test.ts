@@ -14,7 +14,7 @@ const DEC = 'amex:2026-12-24', JAN = 'amex:2027-01-24'
 const OPEN = '2026-12-01', CLOSED = '2026-12-28'
 const now = new Date('2026-12-01T10:00:00Z')
 
-// The ASOS order (plan §6): £148.00 charged; Ada keeps £69.00, and two items (£45.00 + £34.00) go back.
+// The ASOS order: £148.00 charged; Ada keeps £69.00, and two items (£45.00 + £34.00) go back.
 const asosLines: SplitLine[] = [
   { amountPence: 6900, destination: pot('going-out'), item: 'Jeans' },
   { amountPence: 4500, destination: pot('going-out'), item: 'Coat', expectingBack: true },
@@ -42,7 +42,7 @@ const spent = (document: BudgetDocument, month: string, today: string) => monthS
 const moving = (document: BudgetDocument, today: string) => toMove(document, 'amex', undefined, today).map(row => [row.transaction.id, row.pence])
 const parts = (sum: NonNullable<ReturnType<typeof billSum>>) => sum.inPotPence + sum.toMovePence + sum.toSortPence + sum.expectingBackPence
 
-describe('held lines while the bill is open (D11)', () => {
+describe('held lines while the bill is open', () => {
   it('are not spent, not moved, and are the bill’s fifth part', () => {
     const document = household()
     expect(spent(document, '2026-11', OPEN)).toBe(6900)
@@ -55,7 +55,7 @@ describe('held lines while the bill is open (D11)', () => {
   it('stay in the pot: they are not waiting to move', () => {
     const document = household(tx('pizza', '2026-11-27', 2000, { description: 'PIZZA', merchant: 'PIZZA', sort: { lines: [{ amountPence: 2000, destination: pot('going-out') }], by: 'person', at: 'x' } }))
     expect(potBalance(document, 'going-out', OPEN).waitingPence).toBe(8900)
-    // Still held once the bill has closed: until the refund or Pay (audit 8, D5).
+    // Still held once the bill has closed: until the refund or Pay.
     expect(potBalance(document, 'going-out', CLOSED).waitingPence).toBe(8900)
   })
 
@@ -112,7 +112,7 @@ describe('refunds for held lines', () => {
 })
 
 describe('settle up', () => {
-  it('keeps what is still held once the bill has closed, until Pay (audit 8, D5)', () => {
+  it('keeps what is still held once the bill has closed, until Pay', () => {
     const document = household(heldRefund('back', '2026-12-05', 4700))
     expect(moving(document, CLOSED)).toEqual([['asos', 6900]])
     expect(spent(document, '2026-11', CLOSED)).toBe(6900)
@@ -133,7 +133,7 @@ describe('settle up', () => {
   })
 })
 
-describe('not coming back (P7)', () => {
+describe('not coming back', () => {
   it('turns the held lines into spending, and can be undone', () => {
     const marked = notComingBack(household(), 'asos', now)
     expect(spent(marked, '2026-11', OPEN)).toBe(14800)

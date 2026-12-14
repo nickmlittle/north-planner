@@ -4,7 +4,7 @@ import { moneyArrives } from './workingDays'
 import { DEFAULT_REMIND_WEEKS, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, type BillDay, type BillPaidBy, type BudgetDestination, type BudgetItem, type RecurringBill } from './monthlyBudget'
 
 /**
- * Recurring bills: plan items that come out on a set date (docs/recurring-bills-rules.md). The details live on the
+ * Recurring bills: plan items that come out on a set date. The details live on the
  * item (`BudgetItem.bill`), so they follow the plan's snapshot rules. Everything here is pure.
  */
 
@@ -50,7 +50,7 @@ export type MonthBill = {
 }
 
 /**
- * The bills that come out in a month (recurring-bills-rules › A month's bills), from that month's own plan: every
+ * The bills that come out in a month, from that month's own plan: every
  * monthly bill, and each yearly bill in its renewal month. Paid when the date is on or before today, so every bill in
  * a past month is paid and every bill in a future month is due. Sorted by date, then name.
  */
@@ -71,7 +71,7 @@ export function monthBills(document: Pick<BudgetDocument, 'budget' | 'card'>, mo
 }
 
 /**
- * When the next payday's money lands (sections plan §2.1): the first pay date after today, for any month's money. Absent
+ * When the next payday's money lands: the first pay date after today, for any month's money. Absent
  * when nobody's pay has a date.
  */
 export function nextPayLands(document: Pick<BudgetDocument, 'budget'>, today: string): string | undefined {
@@ -81,7 +81,7 @@ export function nextPayLands(document: Pick<BudgetDocument, 'budget'>, today: st
 }
 
 /**
- * A pot's bills still to leave it before the next payday's money lands (Spare, sections plan §2.1 and §2.7 rule 3): every
+ * A pot's bills still to leave it before the next payday's money lands: every
  * untracked bill after today and before that day, so after a payday it includes the next month's early bills. With no
  * pay dates, it's the rest of this month's.
  */
@@ -95,7 +95,7 @@ export function billsBeforePayday(document: Pick<BudgetDocument, 'budget' | 'car
   return { pence, ...payday ? { payday } : {} }
 }
 
-/** One pot's bills in a month, as Spending counts them. Bills to an account aren't counted (P2). */
+/** One pot's bills in a month, as Spending counts them. Bills to an account aren't counted. */
 export type PotBillTotals = {
   /** Paid and not tracked: what North assumes went out. It counts as Spent and lowers the balance. */
   assumedPaidPence: number
@@ -140,7 +140,7 @@ export function reminderFrom(renews: string, bill: Pick<RecurringBill, 'remindWe
   return weeks ? addDays(renews, -weeks * 7) : undefined
 }
 
-// ——— Renewals (recurring-bills-rules › Renewals) ———
+// ——— Renewals ———
 
 /** Who's answered which renewal: item id → the renewal date (YYYY-MM-DD) answered with Same price or Save new price. */
 export type BillRenewals = Record<string, string>
@@ -200,7 +200,7 @@ export function renewalsInView(document: Pick<BudgetDocument, 'budget' | 'card' 
 export type RenewalChange = { entryAmountPence: number; day: BillDay; month: number }
 
 /**
- * Answer a renewal (recurring-bills-rules › Renewals): Same price records it; with a change, Save new price also edits
+ * Answer a renewal: Same price records it; with a change, Save new price also edits
  * the item from the renewal's month, by snapshot rules. Unchanged when the item isn't a yearly bill that month.
  */
 export function answerRenewal(document: BudgetDocument, itemId: string, date: string, change?: RenewalChange, now: Date = new Date()): BudgetDocument {

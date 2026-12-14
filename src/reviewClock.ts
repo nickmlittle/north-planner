@@ -1,6 +1,6 @@
-// The review clock: lets a local review stage any day (waiting build plan §4.1, WP1).
+// The review clock: lets a local review stage any day.
 // In `--mode localonly` only, `?today=2026-12-04` stores that day and `Date` reads it at the
-// current time of day, so Chrome and Device Hub can open Close on 4 Dec or settle up on 18 Dec.
+// current time of day, so dated tasks and payday steps can be checked against the synthetic household.
 // `?today=` with no date clears it. A pine chip shows while it's set.
 // The install at the bottom sits behind a static mode check, so a production build drops this
 // whole module; `scripts/check-review-clock.mjs` fails the build if any of it survives.

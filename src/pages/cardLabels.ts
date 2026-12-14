@@ -7,7 +7,7 @@ import { accountOwnerGroups, shortAccountLabels } from './budgetLabels'
 
 type Labelled = Pick<BudgetDocument, 'budget' | 'household'>
 
-/** Cardholder ending labels share one form across Settings boards; callers choose how to join multiple holders. */
+/** Cardholder ending labels share one form in Settings; callers choose how to join multiple holders. */
 export function cardholderLabels(cardholders: readonly { personId: string; suffix: string }[], adults: readonly { id: string; name: string }[], joiner: string) {
   return cardholders.map(row => `${adults.find(person => person.id === row.personId)?.name ?? 'Someone'} ··${row.suffix}`).join(joiner)
 }
@@ -40,7 +40,7 @@ export function destinationGroups(document: Labelled): DestinationGroup[] {
   }))
 }
 
-/** The destinations a transaction can be sorted to: every pot and account but the Amex pot (sections plan §2.7, rule 1). */
+/** The destinations a transaction can be sorted to: every pot and account but the Amex pot. */
 export function sortDestinationGroups(document: Labelled & Pick<BudgetDocument, 'card'>): DestinationGroup[] {
   const amex = amexPotIds(document)
   return destinationGroups(document).map(group => ({ ...group, options: group.options.filter(option => sortable(option.destination, amex)) })).filter(group => group.options.length)
