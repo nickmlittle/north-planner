@@ -23,21 +23,21 @@ import { formatMonth } from '../formatting/month'
 /**
  * The sections' model: pots, the Amex's bills in play, payday's one live month, the plan's
  * answer and the targets that name a step. Pure, it stores nothing, and `householdState` carries it so every section reads
- * the same answer Home gives (K1).
+ * the same answer Home gives.
  */
 
 /** A dated task joins the status this many days before it's due (Home's rule, S2). */
 const DUE_DAYS = 7
-/** A person's payday steps still open this many days after their pay landed are asked about once (C10). */
+/** A person's payday steps still open this many days after their pay landed are asked about once. */
 const OLDER_UNTICKED_DAYS = 7
 
 const sum = <T>(rows: readonly T[], pick: (row: T) => number) => rows.reduce((total, row) => total + pick(row), 0)
 
-// ——— §2.1 Pots ———
+// ——— Pots ———
 
 export type PotLineKind = 'tracked' | 'carry'
 export type PotTone = 'on-track' | 'ahead' | 'over' | 'not-started'
-/** What Monzo should show for the pot, as named parts that add up to it (K1, §2.1). */
+/** What Monzo should show for the pot, as named parts that add up to it. */
 export type MonzoFigure = { expected: number; parts: { thisMonth?: number; lastMonthLeft?: number; carriedOver?: number; toMove?: number; notExplained?: number } }
 export type PotLine = {
   potId: string
@@ -51,7 +51,7 @@ export type PotLine = {
   outsidePence?: number
   monzo?: MonzoFigure
   lastCheck?: { at: string; matched: boolean }
-  /** Checked since the last payday's money landed (K10). */
+  /** Checked since the last payday's money landed. */
   checkedSincePayday: boolean
   owner: 'joint' | string
 }
@@ -64,7 +64,7 @@ export function lastPayLanded(document: Pick<BudgetDocument, 'budget'>, today: s
   return last
 }
 
-/** "Checked since payday" (K10): on or after the day the last pay landed, or this month when no pay date is set. */
+/** "Checked since payday": on or after the day the last pay landed, or this month when no pay date is set. */
 export function checkedSince(at: string, payday: string | undefined, today: string): boolean {
   const day = localDate(new Date(at))
   return payday ? day >= payday : monthOf(day) === monthOf(today)
@@ -82,7 +82,7 @@ export function spentOutside(document: BudgetDocument, potId: string): number | 
   return then.expectedPence !== undefined && then.notExplainedPence !== undefined ? Math.max(0, -then.notExplainedPence) : undefined
 }
 
-/** Every pot but the Amex pot, in the plan's order, as one line each (§2.1). */
+/** Every pot but the Amex pot, in the plan's order, as one line each. */
 export function potLines(document: BudgetDocument, month: string, today: string): PotLine[] {
   const tracker = cardTracker(document)
   const figures = monthSpending(document, month, today)
@@ -119,13 +119,13 @@ export function potLines(document: BudgetDocument, month: string, today: string)
   })
 }
 
-// ——— §2.2 The Amex ———
+// ——— The Amex ———
 
-/** One bill in play (C5): "November · £1,250.00 in the pot", "December · £349.90 in the pot · £62.40 to move". */
+/** One bill in play: "November · £1,250.00 in the pot", "December · £349.90 in the pot · £62.40 to move". */
 export type AmexBillRow = { key: string; month: string; open: boolean; billPence: number; inPot: number; toMove: number; due?: string; paid?: string }
 
 /**
- * Covered, with the Amex pot as the float (F1): the bill less what's in the pot for it and what's still to move is
+ * Covered, with the Amex pot as the float: the bill less what's in the pot for it and what's still to move is
  * waiting on answers (its Waiting, Expecting back and To sort). The pot floats that from the next bill's money; what it
  * can't is short. No buffer is counted on.
  */
@@ -136,7 +136,7 @@ export type AmexState = {
   /** "nothing to do", or the most urgent Amex task's title. */
   status: string
   bills: AmexBillRow[]
-  /** To move becomes a task only for a closed bill (C4): due by its due date, in the status 7 days before. */
+  /** To move becomes a task only for a closed bill: due by its due date, in the status 7 days before. */
   move?: { statementKey: string; pence: number; due: string; inStatus: boolean }
 }
 
@@ -144,7 +144,7 @@ const AMEX_TASKS = new Set<HouseholdTask['kind']>(['card-loop', 'upload', 'refun
 
 const billMonth = (bill: Pick<BillSum, 'closeDate'>) => bill.closeDate.slice(0, 7)
 
-/** Whether the Amex pot can pay a bill (§2.2, F1). */
+/** Whether the Amex pot can pay a bill. */
 export function payCover(document: BudgetDocument, statementKey: string, today: string): PayCover | null {
   const bill = billSum(document, statementKey, today)
   if (!bill) return null
@@ -156,7 +156,7 @@ export function payCover(document: BudgetDocument, statementKey: string, today: 
 }
 
 /**
- * The float's arithmetic (F1): what the bill needs beyond what's in the pot for it and still to move is waiting on
+ * The float's arithmetic: what the bill needs beyond what's in the pot for it and still to move is waiting on
  * answers. The pot's other money floats it; the rest is short. Waiting less what's floated is the short.
  */
 export function coverWith(bill: Pick<BillSum, 'billPence' | 'inPotPence' | 'toMovePence'>, othersInPotPence: number): PayCover {
@@ -188,11 +188,11 @@ export function amexState(document: BudgetDocument, today: string, tasks: readon
   return { cardName: card.name, status: task ? task.title : 'nothing to do', bills, ...move ? { move } : {} }
 }
 
-/** The Amex's status line (C5): "Nothing to do", or the most urgent Amex task's title. The same on Home and Spending › Amex (K1). */
+/** The Amex's status line: "Nothing to do", or the most urgent Amex task's title. The same on Home and Spending › Amex. */
 export const amexStatusLine = (state: Pick<AmexState, 'status'>) => state.status.charAt(0).toUpperCase() + state.status.slice(1)
 
 /**
- * A bill in play as one row (C5), word for word on Home and Spending › Amex: "November · £1,250.00 in the pot",
+ * A bill in play as one row, word for word on Home and Spending › Amex: "November · £1,250.00 in the pot",
  * "December · £349.90 in the pot · £62.40 to move", or a bill paid this week, "November · paid Fri 18 Dec".
  */
 export function billRowText(row: AmexBillRow): string {
@@ -201,7 +201,7 @@ export function billRowText(row: AmexBillRow): string {
   return [month, `${formatGBP(row.inPot / 100)} in the pot`, ...row.toMove > 0 ? [`${formatGBP(row.toMove / 100)} to move`] : []].join(' · ')
 }
 
-// ——— §2.3 Payday ———
+// ——— Payday ———
 
 export type PaydayStepLine = {
   id: string
@@ -217,7 +217,7 @@ export type PaydayStepLine = {
   netting?: { ownPence: number; otherPence: number; personId: string }
   /** Who ticked it and when: the tick's own `by`, or the person whose step it is. A joint move's tick names whoever made it. */
   ticked?: { by?: string; at: string; confirmedLater?: boolean }
-  /** Steps it waits for (another person's sends) that aren't ticked yet (P6). Said, never enforced. */
+  /** Steps it waits for (another person's sends) that aren't ticked yet. Said, never enforced. */
   waitingOn?: string[]
 }
 export type PaydayPerson = { person: string; payLanded?: string; steps: PaydayStepLine[]; done: number }
@@ -227,7 +227,7 @@ export type PaydayState = {
   joint: { ready: boolean; steps: PaydayStepLine[]; done: number }
   /** Steps whose amount differs from the month before's. */
   changed: Array<{ stepId: string; from: number; to: number }>
-  /** C10: an older month's steps still open 7 days after the pay landed, or once the next month's pay has landed. */
+  /** An older month's steps still open 7 days after the pay landed, or once the next month's pay has landed. */
   olderUnticked?: OlderUnticked
 }
 
@@ -267,7 +267,7 @@ export function paydayMonth(document: BudgetDocument, month: string, today: stri
     return [{ person: adult.id, ...landed ? { payLanded: landed } : {}, steps: steps.map(strip), done: steps.filter(step => !open(step)).length }]
   })
   const jointSteps = lines.filter(step => step.personId === HOUSEHOLD)
-  // The joint moves are ready once both people have sent to Monzo Joint (§7: what they wait on is ticked).
+  // The joint moves are ready once both people have sent to Monzo Joint.
   const ticked = new Set(lines.filter(step => !open(step)).map(step => step.id))
   const ready = jointSteps.length > 0 && jointSteps.every(step => step.waitsFor.every(key => ticked.has(key)))
   const before = paydayLines(document, shiftMonth(month, -1)).lines
@@ -280,17 +280,17 @@ const funded = (state: Omit<PaydayState, 'olderUnticked'>) => {
   return all.length > 0 && all.every(step => !open(step))
 }
 
-/** A person's open steps are behind us 7 days after their pay landed, or once their next month's pay has landed (C10). */
+/** A person's open steps are behind us 7 days after their pay landed, or once their next month's pay has landed. */
 export function stepsBehind(payLanded: string | undefined, nextPayLanded: string | undefined, today: string): boolean {
   if (!payLanded) return false
   return daysBetween(payLanded, today) >= OLDER_UNTICKED_DAYS || !!nextPayLanded && nextPayLanded <= today
 }
 
-/** A month's open steps that are behind us (C10): one person's, or the joint moves (`person` is `household`). */
+/** A month's open steps that are behind us: one person's, or the joint moves (`person` is `household`). */
 export type OlderUnticked = { month: string; person: string; steps: PaydayStepLine[] }
 
 /**
- * Payday's one live month and what's behind it (C10, §2.3). The live month is the earliest that isn't funded and isn't
+ * Payday's one live month and what's behind it. The live month is the earliest that isn't funded and isn't
  * behind us. A person's open steps are behind 7 days after their pay landed, or once their next month's pay has landed;
  * the joint moves, 7 days after the last pay landed, or once anyone's next month's pay has landed. What's behind in the
  * month before the live one stays unticked: nothing asks about it, and it never becomes a send.
@@ -323,14 +323,14 @@ export function paydayMonths(document: BudgetDocument, today: string): { live: O
   return { live, older }
 }
 
-/** Payday's live month for a person (C10, §2.3), with their older open steps (or the first, on a shared device). */
+/** Payday's live month for a person, with their older open steps (or the first, on a shared device). */
 export function paydayState(document: BudgetDocument, today: string, person = 'both'): PaydayState {
   const { live, older } = paydayMonths(document, today)
   const olderUnticked = older.find(row => row.person === person) ?? (person === 'both' ? older[0] : undefined)
   return { ...live, ...olderUnticked ? { olderUnticked } : {} }
 }
 
-// ——— §2.4 Plan ———
+// ——— Plan ———
 
 export type PlanPerson = { person: string; pay: number; planned: number; /** Negative is over. */ spare: number }
 export type PlanState = {
@@ -358,7 +358,7 @@ export function planFit(document: Pick<BudgetDocument, 'budget' | 'household'>, 
   return { month, fits: spare >= 0, spare: Math.max(spare, 0), over: Math.max(-spare, 0), perPerson }
 }
 
-/** The plan's answer for a month (§2.4): whether it fits the household's pay, and each person's spare or over. */
+/** The plan's answer for a month: whether it fits the household's pay, and each person's spare or over. */
 export function planState(document: BudgetDocument, month: string, today: string): PlanState {
   const fit = planFit(document, month)
   const changes = planChanges(document, shiftMonth(month, -1), month)
@@ -371,9 +371,9 @@ export function planState(document: BudgetDocument, month: string, today: string
 }
 
 /**
- * The answer in words (§1.6 row 2), as Home's Plan row says it: "January fits · £16.00 to spare" with "Ben £9.11 · Ada
+ * The answer in words, as Home's Plan row says it: "January fits · £16.00 to spare" with "Ben £9.11 · Ada
  * £6.89 to spare", or "January is £118.00 more than your pay" with "Ben £67.21 over · Ada £50.79 over". `first` is this
- * device's person, named first (K8).
+ * device's person, named first.
  */
 export function planAnswer(plan: PlanFit, name: (personId: string) => string, first?: string): { headline: string; people: string } {
   const month = formatMonth(plan.month).split(' ')[0]!
@@ -387,7 +387,7 @@ export function planAnswer(plan: PlanFit, name: (personId: string) => string, fi
   return { headline, people }
 }
 
-/** How a change to one income source lands on a month (§1.6 row 5): each person's fit before and after, and the joint items' re-split. */
+/** How a change to one income source lands on a month: each person's fit before and after, and the joint items' re-split. */
 export type IncomeImpact = {
   before: PlanFit
   after: PlanFit
@@ -423,7 +423,7 @@ export function makeFitTask(plan: PlanState, today: string): { month: string; ov
   return { month: plan.month, over: plan.over, availableFrom, due: plan.nextPayLands, inStatus: today >= availableFrom }
 }
 
-// ——— §2.6 Targets that name a step (K12) ———
+// ——— Targets that name a step ———
 
 export type SectionTarget =
   | { view: 'review'; step: 'placed' | 'sort' | 'questions' | 'move'; bringIn?: boolean }
@@ -440,7 +440,7 @@ export type SectionTarget =
   | { view: 'renewal'; itemId: string; date: string }
   | { view: 'talk-through'; key: string }
 
-/** Where a Home task lands (K12): always on the step it names, never just a section. */
+/** Where a Home task lands: always on the step it names, never just a section. */
 export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title' | 'meta' | 'owner' | 'target'>, month: string): SectionTarget {
   const target = task.target
   const statementKey = target.view === 'spending' ? target.statementKey : undefined
@@ -463,7 +463,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
   }
 }
 
-/** Payday's live steps, counted the same on every device (§2.3). */
+/** Payday's live steps, counted the same on every device. */
 export function paydayCounts(state: Pick<PaydayState, 'people' | 'joint'>) {
   const total = sum(state.people, row => row.steps.length) + state.joint.steps.length
   const done = sum(state.people, row => row.done) + state.joint.done
@@ -471,7 +471,7 @@ export function paydayCounts(state: Pick<PaydayState, 'people' | 'joint'>) {
 }
 
 /**
- * A Home target from before §2.6 (the rows, Spending's pots), as the step it names (K12). Home opens the
+ * Resolve Home rows and spending pots to their task destinations. Home opens the
  * renewal and go-through sheets itself, so those come back as they are.
  */
 export function fromHomeTarget(target: HomeTarget, month: string): SectionTarget | HomeTarget {

@@ -39,7 +39,7 @@ type Props = {
   scoped: boolean
   /** Groups opened or closed while browsing; a group with no entry takes `groupsOpenByDefault`. A destination view starts them open and keeps its own. */
   openGroups: Readonly<Record<string, boolean>>
-  /** Desktop opens groups by default; phones keep them closed (D4). */
+  /** Desktop opens groups by default; phones keep them closed. */
   groupsOpenByDefault: boolean
   onOpenGroupsChange: Dispatch<SetStateAction<Record<string, boolean>>>
   /** Bands by category or by destination; each keeps its own open groups. */
@@ -65,12 +65,12 @@ type Props = {
   /** By Destination on a desktop: a column per person (Ben · Ada · Total), from each item's split (`itemPeopleAmounts`). */
   people?: ReadonlyArray<{ personId: string; name: string }>
   itemPeople?: ReadonlyMap<string, readonly number[]>
-  /** A category group's ⋯: rename it, or add a category (C3: Categories live in Plan). */
+  /** A category group's ⋯: rename it, or add a category. */
   onRenameCategory?: (categoryId: string) => void
   onAddCategory?: () => void
 }
 
-/** The Plan's items in one card: collapsible groups with their share of the plan (or, by Destination, each person's part), the row menu and the quick amount edit. No Total row (§1.6): the answer above says it. */
+/** The Plan's items in one card: collapsible groups with their share of the plan (or, by Destination, each person's part), the row menu and the quick amount edit. No Total row: the answer above says it. */
 export function PlanTable({ document, setDocument, month, editScopeLabel, editScopeLead, groups, labels, query, planDestination, view, mobilePresentation, scoped, openGroups, onOpenGroupsChange, groupsOpenByDefault, grouping, renderToolbar, planTotalPence, filterKey, editorOpen, empty, onEdit, onRemove, onDuplicate, onQuickEditOpen, onAmountSaved, focusFallback, people = [], itemPeople, onRenameCategory, onAddCategory }: Props) {
   const [destinationClosed, setDestinationClosed] = useState<Record<string, boolean>>({})
   const [inlineId, setInlineId] = useState<string | null>(null), [inlineValue, setInlineValue] = useState(''), [formError, setFormError] = useState('')
@@ -88,7 +88,7 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, editSc
   const desktop = !mobilePresentation
   const singleScope = scoped && groups.length === 1
   const banded = !searchMode && !singleScope
-  // By Destination, each person's part of every row (§1.6 row 6): desktop columns, a phone band's meta line.
+  // By Destination, each person's part of every row: desktop columns, a phone band's meta line.
   const byPerson = grouping === 'destination' && banded && people.length > 1 && !!itemPeople
   const personCols = byPerson && desktop
   const peopleOf = (items: readonly BudgetItem[]) => people.map((_, index) => items.reduce((total, item) => total + (itemPeople?.get(item.id)?.[index] ?? 0), 0))

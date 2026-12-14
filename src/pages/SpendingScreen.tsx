@@ -27,7 +27,7 @@ type Props = {
   potId?: string | null
   /** Select or clear a pot filter. */
   onOpenPot: (potId: string | null, month?: string) => void
-  /** Spending's exception line (K2): where Home's task lands (§2.6). */
+  /** Spending's exception line: where Home's task lands. */
   onOpenTarget?: (target: AppTarget) => void
   onOpenPaidBills?: () => void
   /** Spending's To sort, from Upload's result. */
@@ -76,7 +76,7 @@ export function SpendingScreen({ document, setDocument, month, onMonthChange, on
   }, [detail])
   const label = formatMonth(month)
   const destination = destinationNamer(document)
-  // Home's answer (K1): Spending's page reads it, and its month is the now month.
+  // Home's answer: Spending's page reads it, and its month is the now month.
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   const state = householdState(document, today, person, { nameDestination: destination, nameAccount: id => names.get(id) ?? 'Account' })

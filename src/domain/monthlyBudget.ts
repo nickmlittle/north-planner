@@ -96,7 +96,7 @@ export function resolveBudget(budget: MonthlyBudget, month: string): ResolvedBud
 }
 
 /**
- * The first month with a plan (sections plan §2.1). Months before it show spend only, "before the plan", never "over"
+ * The first month with a plan. Months before it show spend only, "before the plan", never "over"
  * against £0.00. Absent when an imported baseline plans every month, or nothing is planned yet.
  */
 export function planStartMonth(budget: MonthlyBudget): string | undefined {
@@ -154,7 +154,7 @@ export function updateBudgetAtMonth(budget: MonthlyBudget, month: string, change
 
 /**
  * A change from `fromMonth` through `throughMonth` (null: no end), written into every saved month in the range. With an
- * end, the month after it is saved with what it has now, so the old items come back (sections D1).
+ * end, the month after it is saved with what it has now, so the old items come back.
  */
 export function changeBudgetThrough(budget: MonthlyBudget, fromMonth: string, throughMonth: string | null, change: (items: BudgetItem[]) => BudgetItem[]): MonthlyBudget {
   const snapshots = { ...budget.snapshots }

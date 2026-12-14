@@ -6,7 +6,7 @@ import { pounds } from './spendingFormat'
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 
-/** Spending's task (K2): Check pots. The first Home has is the page's one exception line. */
+/** Spending's task: Check pots. The first Home has is the page's one exception line. */
 const EXCEPTIONS = new Set<HouseholdTask['kind']>(['check-pots'])
 
 /** The one exception line, in the task's own sentence: "Check Ada’s pots · 2 of 5 since payday". */
@@ -14,7 +14,7 @@ export function exceptionTask(state: Pick<HouseholdState, 'tasks'>): HouseholdTa
   return state.tasks.find(task => EXCEPTIONS.has(task.kind))
 }
 
-/** A pot's line in words (§1.4); `ended` for a month that's over ("nothing spent", not "yet"): what's left or over, spare, the balance, or moved in, read from `householdState`'s pots (K1). */
+/** A pot's line in words; `ended` for a month that's over ("nothing spent", not "yet"): what's left or over, spare, the balance, or moved in, read from `householdState`'s pots. */
 export function potLineText(line: PotLine, month: string, ended = false): string {
   const { answer } = line
   if (line.kind === 'tracked') {
@@ -36,7 +36,7 @@ export function potLineText(line: PotLine, month: string, ended = false): string
 }
 
 /**
- * How a pot ended an earlier month (Spending › <Month>, §1.4), from that month's figures, never today's balances:
+ * How a pot ended an earlier month, from that month's figures, never today's balances:
  * "£474.10 of £450.00 · £24.10 over", "£414.00 of £450.00 went out", "+£400.00 in November", "£280.00 in · £12.99 on the Amex".
  */
 export function endedLineText(line: PotLine, row: DestinationSpending | undefined, month: string): string {
@@ -50,5 +50,5 @@ export function endedLineText(line: PotLine, row: DestinationSpending | undefine
   return potLineText(line, month, true)
 }
 
-/** Home's pot figure (K1): "£109.60 left", "£12.83 over", or on the overlap the new month's plan, "£420.00". */
+/** Home's pot figure: "£109.60 left", "£12.83 over", or on the overlap the new month's plan, "£420.00". */
 export const figureText = (pot: Pick<SpendingPot, 'figure'>) => pot.figure.kind === 'over' ? `${pounds(pot.figure.pence)} over` : pot.figure.kind === 'overlap' ? pounds(pot.figure.pence) : `${pounds(pot.figure.pence)} left`

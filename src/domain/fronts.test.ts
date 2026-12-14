@@ -49,13 +49,13 @@ function household(): BudgetDocument {
   next = markWaiting(next, 'pizza', discuss, undefined, at('2026-11-21'))
   return settleWithoutFinal(next, NOV, at('2026-11-30'))
 }
-/** Pay as it was before the float (sections F1): the tick, and the Front it recorded. Documents may still hold one. */
+/** Saved payment tick with an advance against waiting rows. */
 const pay = (document: BudgetDocument, when = at('2026-12-18')) => recordFront(setSettleTick(document, NOV, 'settle:pay', 20000, when), NOV, when)
 /** A cover source chosen before the float, as stored. */
 const setFrontSource = (document: BudgetDocument, key: string, source: BudgetDestination): BudgetDocument =>
   ({ ...document, card: { ...document.card!, statements: { ...document.card!.statements, [key]: { ...document.card!.statements[key]!, frontSource: source } } } })
 
-describe('what the buffer would cover (W3, W11)', () => {
+describe('what the buffer would cover', () => {
   it('is every waiting row on the bill, from the buffer by default', () => {
     const plan = frontPlan(household(), NOV)!
     expect(plan.source).toEqual(joint)
@@ -85,13 +85,13 @@ describe('what the buffer would cover (W3, W11)', () => {
 })
 
 describe('ticking Pay with rows waiting', () => {
-  it('records no Front now: the Amex pot floats them (sections F1)', () => {
+  it('floats waiting rows within the Amex pot', () => {
     const document = setSettleTick(household(), NOV, 'settle:pay', 20000, at('2026-12-18'))
     expect(document.card!.fronts).toBeUndefined()
     expect(statementSummary(document, NOV, '2026-12-18')).toMatchObject({ waiting: 2, ready: true, settled: true })
   })
 
-  it('a Front recorded before the float still reads and settles the bill (W11)', () => {
+  it('honours a saved Front when settling the bill', () => {
     const document = pay(household())
     expect(frontOf(document.card!, NOV)).toEqual({ id: `front:${NOV}`, cardId: 'amex', statementKey: NOV, at: at('2026-12-18').toISOString(), source: joint,
       transactions: [{ transactionId: 'zara', pence: 5000 }, { transactionId: 'pizza', pence: 3000 }] })
@@ -104,7 +104,7 @@ describe('ticking Pay with rows waiting', () => {
     expect(frontOf(pay(setFrontSource(household(), NOV, pot('buffer-pot'))).card!, NOV)!.source).toEqual(pot('buffer-pot'))
   })
 
-  it('unticking removes a Front from before the float (WP9)', () => {
+  it('unticking removes the saved Front', () => {
     const document = setSettleTick(pay(household()), NOV, 'settle:pay', null, at('2026-12-18', 10))
     expect(document.card!.fronts).toBeUndefined()
     expect(document.card!.statements[NOV]!.settledAt).toBeUndefined()

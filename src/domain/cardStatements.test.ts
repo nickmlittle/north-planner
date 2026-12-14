@@ -13,7 +13,7 @@ const tx = (date: string, destination: BudgetDestination | null, amountPence: nu
   ...destination ? { sort: { lines: [{ amountPence, destination }], by: 'person' as const, at: 'x' } } : {}, ...overrides,
 })
 
-/** Board 5's October statement, on the real 25th–24th dates. */
+/** October statement with a cycle from the 25th to the 24th. */
 function household(): BudgetDocument {
   const document = newBudgetDocument()
   document.household = { name: 'Home', adults: [{ id: 'immy', name: 'Immy' }, { id: 'nick', name: 'Nick' }] }
@@ -114,7 +114,7 @@ describe('settling up from the Amex pot', () => {
     return document
   }
 
-  it('pays the card from the pot: Pay is the only step, and the pot floats what isn’t moved yet (sections F1)', () => {
+  it('pays the card from the pot: Pay is the only step, and the pot floats what isn’t moved yet', () => {
     let document = withPot()
     const plan = settleSteps(document, KEY)!
     expect(plan.accounts).toEqual([])
@@ -134,7 +134,7 @@ describe('settling up from the Amex pot', () => {
   })
 })
 
-it('a move into the Amex pot after Pay doesn’t unsettle the statement (sections F1)', async () => {
+it('a move into the Amex pot after Pay doesn’t unsettle the statement', async () => {
   const { recordMove } = await import('./setAside')
   let document = household()
   document.budget.pots.push({ id: 'amex-pot', name: 'Amex', accountId: 'joint', kind: 'credit-card' })

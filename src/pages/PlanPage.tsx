@@ -29,7 +29,7 @@ export type PlanPageHandle = { addItem: () => void; editIncome: () => void }
 
 type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; rest?: ReactNode; onEditIncome: () => void; notify: (text: string, action?: { label: string; onClick: () => void }) => void; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onViewPayday?: () => void; onViewAffectedTransfers?: (impact: BudgetImpact) => void; today?: string }
 
-/** Plan (§1.6): the answer (with, on a phone, Income, the changes line and Payday under it), then search and filters, the grouped items, and adding and editing them. Rendered inside PlanScreen's frame. */
+/** Plan: the answer (with, on a phone, Income, the changes line and Payday under it), then search and filters, the grouped items, and adding and editing them. Rendered inside PlanScreen's frame. */
 export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,rest,onEditIncome,notify,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onViewPayday,onViewAffectedTransfers,today=localDate()}:Props) {
  const {resolved,items,adults,incomes,editScopeLabel,editScopeLead,labels,shortLabels,total,transferAccounts,ownerOrder,transfers}=budget
  const person=devicePerson(useStoredTransferPerson(),adults.map(adult=>adult.id))

@@ -102,7 +102,7 @@ it('lists payments apart, newest first', () => {
   expect(payments({ transactions: rows }).map(row => row.id)).toEqual(['b', 'a'])
 })
 
-describe('returned in full (audit 7, R-a)', () => {
+describe('returned in full', () => {
   // Brought in before the B-3 fix: the purchase's stored merchant kept the order reference's letters.
   const amazon = (id: string, date: string, pence: number, extra: Partial<CardTransaction> = {}) => tx(id, date, 'AMZNMKTPLACECLDBX', pence, { description: 'AMZNMKTPLACE*1C8LD7BX5 AMAZON.CO.UK', ...extra })
   const back = (id: string, date: string, pence: number) => tx(id, date, 'AMZNMKTPLACE', pence, { description: 'AMZNMKTPLACE AMAZON.CO.UK' })

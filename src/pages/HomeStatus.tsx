@@ -7,14 +7,14 @@ import './HomeStatus.css'
 
 type Props = {
   state: Pick<HouseholdState, 'status' | 'tasks'>
-  /** The device's person (`north.transferPerson`), or `both` on a shared device: no "You" then (§2.6). */
+  /** The device's person (`north.transferPerson`), or `both` on a shared device: no "You" then. */
   person: string
   nameOf: (personId: string) => string
-  /** Opens a task's target; the task comes along so the app can land on the step it names (sections plan §2.6). */
+  /** Opens a task's target; the task comes along so the app can land on the step it names. */
   onOpen: (target: HomeTarget, task?: HouseholdTask) => void
   /** Up to date: "Next: payday, Mon 28 Dec ›" opens what comes next. */
   onNext?: () => void
-  /** A renewal's Same price, answered in place with Undo (§1.3). */
+  /** A renewal's Same price, answered in place with Undo. */
   onSamePrice: (task: HouseholdTask) => void
   /** Your own next payday step, on your device: Copy its amount, and Sent it (tick, copy the next, Undo). */
   onCopyStep?: (task: HouseholdTask) => void

@@ -1,4 +1,4 @@
-/* Expecting back (month-health PR 9): held returns. Tokens only (styles.tokens.test.ts). */
+/* Expecting back: held returns. Tokens only (styles.tokens.test.ts). */
 .expecting-list{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
 .expecting-row{display:grid;gap:var(--space-1);padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--card)}
 .expecting-row p{margin:0}

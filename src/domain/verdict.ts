@@ -6,9 +6,8 @@ import { formatGBP } from '../formatting/money'
 import { formatMonth } from '../formatting/month'
 
 /**
- * The month in one line, from its Tracked pots (§3): the pots over first (worst first), then those ahead of pace, then
- * the rest together as on track: "Groceries £12.83 over. Going out and Dining on track." Home no longer shows it (audit
- * 9: Spending does that job); the Upload result says it after an import. On an overlap day (`named`) it opens with
+ * The month in one line, from its Tracked pots: the pots over first (worst first), then those ahead of pace, then
+ * the rest together as on track: "Groceries £12.83 over. Going out and Dining on track." The Upload result shows this after an import. On an overlap day (`named`) it opens with
  * the month and gives each remaining pot's Left. A future month, or no Tracked pot with anything planned or spent: none.
  */
 export function verdict(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, month: string, today: string, nameDestination: (destination: BudgetDestination) => string, named = false): string | undefined {

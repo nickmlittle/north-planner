@@ -23,7 +23,7 @@ function CategoryForm({ document, category, formId, onSave }: { document: Budget
 }
 
 /**
- * Rename a category or add one, from a group's ⋯ on Plan (C3, moved from Settings › Categories). Categories group the
+ * Rename a category or add one, from a group's ⋯ on Plan. Categories group the
  * plan's items and are shared by every month.
  */
 export function CategorySheet({ document, setDocument, category, notify, onClose }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; category?: BudgetCategory; notify: (message: string) => void; onClose: () => void }) {

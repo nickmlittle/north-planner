@@ -27,7 +27,7 @@ type Props = {
   onClose: () => void
   /** After placing it: what to announce, and the toast's content when it tipped a pot into ahead or over. */
   onSorted: (message: string, tipped?: Tipped) => void
-  /** After marking it waiting from To sort (W7): what to announce, and the row, for Undo. Changing a mark uses onSorted. */
+  /** After marking it waiting from To sort: what to announce, and the row, for Undo. Changing a mark uses onSorted. */
   onMarked?: (message: string, id: string) => void
   /** "Split across pots": open the split editor instead. */
   onSplit?: () => void
@@ -37,7 +37,7 @@ type Props = {
   /** A placed transaction's pot, on Month, for the transaction's month (Spending ↔ Month link F1). */
   onOpenMonth?: (potId: string, month: string) => void
   /**
-   * Go through them (audit 6, W9): the sheet steps through a waiting group, one row at a time. Placing, a new reason or
+   * Go through them: the sheet steps through a waiting group, one row at a time. Placing, a new reason or
    * note, Back to To sort and Skip each move on; the parent passes the next row as `transaction`.
    */
   goThrough?: { state: GoThrough; step: GoThroughStep; onSkip: () => void }
@@ -51,7 +51,7 @@ type Props = {
 const SHOWN = 6
 
 /**
- * Sort one transaction (flows §4): tapping a pot places it; each pot shows its Left and pace. "Always put" makes a rule
+ * Sort one transaction: tapping a pot places it; each pot shows its Left and pace. "Always put" makes a rule
  * from the tap. Not sure? asks the other person, or Talk it through, with an optional note: either moves the row to
  * Waiting. A split refund's parts place with one tap too.
  */
@@ -59,7 +59,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const compact = useMobilePresentation()
   // Who this device is: Not sure? offers only the other person (Ada's phone: Ask Ben); a shared device offers everyone.
   const storedPerson = useStoredTransferPerson()
-  // Left and pace for each pot in the transaction's month, so the choice shows its consequence (link F5).
+  // Left and pace for each pot in the transaction's month, so the choice shows its consequence.
   const pace = pickerPace(document, transaction.date.slice(0, 7), today)
   const id = useId()
   const name = destinationNamer(document)
@@ -75,13 +75,13 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const [showAll, setShowAll] = useState(false)
   const [filter, setFilter] = useState('')
   const [picked, setPicked] = useState<BudgetDestination | undefined>()
-  // Which purchase is this a refund of? (audit 7): the picker is open, or "None of these" was chosen, so it's sorted
+  // Which purchase is this a refund of?: the picker is open, or "None of these" was chosen, so it's sorted
   // to a pot by hand with no purchase.
-  // A refund leads with its purchase (flows §4): with no sure match, the sheet opens on Which purchase is it from?
+  // A refund leads with its purchase: with no sure match, the sheet opens on Which purchase is it from?
   const leadsWithPurchase = (row: CardTransaction) => row.kind === 'refund' && (pickPurchase || (!row.sort && !row.waiting && !refundPurchase(tracker, row)))
   const [picking, setPicking] = useState(() => leadsWithPurchase(transaction))
   const [unlinked, setUnlinked] = useState(false)
-  // Change on a waiting row (audit 6, waiting/3), or Not sure? on a row in To sort (waiting/4): the reason
+  // Change on a waiting row, or Not sure? on a row in To sort: the reason
   // being chosen. Choosing one swaps the footer to Mark waiting; a pot is placed by tapping it.
   const waiting = transaction.waiting
   const canWait = !waiting && !transaction.sort && transaction.kind !== 'payment'
@@ -115,7 +115,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const backToSort = () => { setDocument(latest => clearWaiting(latest, transaction.id)); onSorted(`${transaction.description} is back in To sort.`) }
   const reason = (value: SuggestionReason) => value === 'last-used' ? 'Used last time' : value === 'own' ? `${person ?? 'Their'}’s card` : value === 'joint' ? 'Joint' : value === 'joint-account' ? 'One-offs' : 'Buffer'
   const merchant = transaction.merchant || normaliseDescription(transaction.description)
-  // A refund goes back against its purchase (§6.4): the same pot, the matching line of a split, or spread across it.
+  // A refund goes back against its purchase: the same pot, the matching line of a split, or spread across it.
   const purchase = transaction.kind === 'refund' && !unlinked ? refundPurchase(tracker, transaction) : undefined
   const pickable = transaction.kind === 'refund' && !returnedInFull(tracker, transaction)
   const plan = purchase ? refundPlan(purchase, transaction) : undefined
@@ -154,7 +154,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const options = suggestions(document, transaction).filter(row => !sameDestination(row.destination, refundBack)).slice(0, refundBack ? SHOWN - 1 : SHOWN)
   // The pot ticked: where it is now, else, on a row not sorted yet, the suggestion. A split row ticks none.
   const chosen = picked ?? current ?? (transaction.sort ? undefined : refundBack ?? options[0]?.destination)
-  // What placing the suggestion would change, under the pots (link F5); every pot shows its Left and pace too.
+  // What placing the suggestion would change, under the pots; every pot shows its Left and pace too.
   const impact = chosen && !sameDestination(chosen, current) ? placeImpact(document, transaction, chosen, today) : undefined
 
   const place = (destination: BudgetDestination) => {
@@ -179,7 +179,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   }
   const option = (destination: BudgetDestination, sub?: string) => {
     const selected = sameDestination(destination, chosen)
-    // One tap places it (flows §4); the pot it's in now does nothing unless a rule is being made or changed.
+    // One tap places it; the pot it's in now does nothing unless a rule is being made or changed.
     const tap = () => { if (waitOn) setWaitOn(null); if (!(sameDestination(destination, current) && transaction.sort?.lines.length === 1 && !always && !(rule && changeRule))) place(destination); else setPicked(destination) }
     return <li key={`${destination.kind}:${destination.kind === 'pot' ? destination.potId : destination.accountId}`}><button type="button" className="sort-option" aria-pressed={selected && !waitOn} onClick={tap} data-autofocus={goThrough && selected ? true : undefined}>
       <span className="sort-option-text"><span className="sort-option-name">{name(destination)}</span>{sub && <span className="sort-option-sub">{sub}</span>}</span>
@@ -191,7 +191,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
 
   const next = goThrough?.step.next
   const footer = waitOn ? <button type="button" className="primary-button sort-place" disabled={waitUnchanged} onClick={saveWaiting}>{waitUnchanged ? `Already waiting · ${waitingReason(document, waitOn)}` : `Mark waiting · ${waitingReason(document, waitOn)}`}</button>
-    // Go through them (board 3): tapping a pot places the row; Skip and the next row sit under them. Back to To sort stays by Change.
+    // Go through them: tapping a pot places the row; Skip and the next row sit under them. Back to To sort stays by Change.
     : goThrough ? <div className="sort-go-footer">
       <div className="sort-go-actions">
         <button ref={skipRef} type="button" className="secondary-button sort-go-skip" aria-label="Skip, still waiting" onClick={goThrough.onSkip}>{compact ? 'Skip' : 'Skip · still waiting'}</button>

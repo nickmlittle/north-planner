@@ -102,10 +102,10 @@ it('puts unowned accounts last and marks accounts the instructions flag for revi
   expect(ordered.map(account => [account.accountId, account.incomplete])).toEqual([['joint', false], ['solo', true], ['none', false]])
 })
 
-// ——— The household layout (D6, D7, P5, P6) ———
+// ——— The household layout ———
 
-/** Audit 4's household: pay lands in each person's own account, salaries cover the plan, and Dining out has a joint Going out pot. */
-function audit4() {
+/** Household with separate pay accounts: pay lands in each person's own account, salaries cover the plan, and Dining out has a joint Going out pot. */
+function householdWithPayAccounts() {
   const document = baseline()
   document.budget.pots.splice(2, 0, { id: 'going-out', name: 'Going out', accountId: 'joint' })
   for (const snapshot of Object.values(document.budget.snapshots)) for (const item of snapshot.items) if (item.name === 'Dining out') item.destination = { kind: 'pot', potId: 'going-out' }
@@ -121,16 +121,16 @@ const steps = (plans: PersonTransferPlans) => paydaySteps(plans).map(step => [st
 const ticked = (...keys: string[]) => Object.fromEntries(keys.map(key => [key, { amountPence: 1, at: '2026-11-27T09:00:00.000Z' }]))
 
 it('makes December’s payday 12 steps: Ada 4 with one net transfer, Ben 3, and 5 joint pot moves once for the household', () => {
-  const plans = payday(audit4())
+  const plans = payday(householdWithPayAccounts())
   expect(plans.layout).toBe('household')
   expect(steps(plans)).toEqual([
     ['ada:fund:joint', 222322, []], ['ada:fund:saving', 51898, []],
-    // Ada's £810.74 to Ben and Ben's £516.10 to Ada become one £294.64 transfer (D7). Her sends come before her move (§1.5).
+    // Ada's £810.74 to Ben and Ben's £516.10 to Ada become one £294.64 transfer. Her sends come before her move.
     ['ada:fund:ben', 29464, []], ['ada:move:ada-spend', 113542, []],
     ['ben:fund:joint', 179627, []], ['ben:fund:saving', 71848, []],
-    // Ben's Spending includes Ada's money, so it waits for her net transfer (P6).
+    // Ben's Spending includes Ada's money, so it waits for her net transfer.
     ['ben:move:ben-spend', 124950, ['ada:fund:ben']],
-    // Joint pot moves wait for both fundings of their account (D6, P6).
+    // Joint pot moves wait for both fundings of their account.
     ['household:move:bills', 96558, ['ada:fund:joint', 'ben:fund:joint']], ['household:move:groceries', 32547, ['ada:fund:joint', 'ben:fund:joint']],
     ['household:move:going-out', 25177, ['ada:fund:joint', 'ben:fund:joint']], ['household:move:holidays', 158636, ['ada:fund:joint', 'ben:fund:joint']],
     ['household:move:emergency', 123746, ['ada:fund:saving', 'ben:fund:saving']],
@@ -159,7 +159,7 @@ function flows(plans: PersonTransferPlans, transfer: (row: PersonTransferPlans['
 it('gives every account and pot the same money as the per-person steps, for every fixture month', () => {
   const months = Array.from({ length: 10 }, (_, index) => `${index < 4 ? 2026 : 2027}-${String((index + 8) % 12 + 1).padStart(2, '0')}`)
   expect(months).toEqual(['2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06'])
-  for (const document of [baseline(), audit4()]) for (const month of months) {
+  for (const document of [baseline(), householdWithPayAccounts()]) for (const month of months) {
     const ids = document.household.adults.map(person => person.id)
     const instructions = buildTransferInstructions(document, month)
     const accounts = orderTransferAccounts(budgetTransfers(document.budget, ids, month, resolveBudget(document.budget, month).items).accounts, instructions, document.budget.accounts, ids, new Map())
@@ -173,7 +173,7 @@ it('gives every account and pot the same money as the per-person steps, for ever
 })
 
 it('cancels out two equal transfers: nobody sends, and nothing waits for them', () => {
-  const document = audit4()
+  const document = householdWithPayAccounts()
   // Each puts £200.00 into the other's Spending.
   const fixed = (id: string, potId: string, mine: number, theirs: number, owner: string, other: string) => ({ id, name: id, categoryId: 'c1', entryAmountPence: mine + theirs, amountPence: mine + theirs, frequency: 'monthly' as const, destination: { kind: 'pot' as const, potId }, funding: 'fixed' as const, contributions: [{ personId: owner, amountPence: mine }, { personId: other, amountPence: theirs }] })
   for (const snapshot of Object.values(document.budget.snapshots)) {
@@ -194,17 +194,17 @@ it('nets only between two pay accounts: not without a landing account, one way, 
   expect(noSources.people.flatMap(plan => plan.rows).some(row => row.net)).toBe(false)
   expect(steps(noSources).filter(([key]) => key === 'ada:fund:ben' || key === 'ben:fund:ada').map(([key, pence]) => [key, pence])).toEqual([['ada:fund:ben', 81074], ['ben:fund:ada', 43670]])
   // One way only: Ben no longer funds Ada's Spending, so Ada sends her full share.
-  const oneWay = audit4()
+  const oneWay = householdWithPayAccounts()
   for (const snapshot of Object.values(oneWay.budget.snapshots)) for (const item of snapshot.items) if (item.destination?.kind === 'pot' && item.destination.potId === 'ada-spend') { item.funding = 'single'; item.singleFunderId = 'ada' }
   expect(steps(payday(oneWay)).find(([key]) => key === 'ada:fund:ben')?.[1]).toBe(81074)
   // Ben's pay lands in Monzo Joint: Ada's transfer to Nationwide Ben isn't to his pay account, so nothing nets.
-  const joint = audit4()
+  const joint = householdWithPayAccounts()
   joint.budget.incomeSources.find(source => source.personId === 'ben')!.landsInAccountId = 'joint'
   expect(payday(joint).people.flatMap(plan => plan.rows).some(row => row.net)).toBe(false)
 })
 
 it('waits for late pay: the household moves wait until both fundings are ticked, at any amount', () => {
-  const plans = payday(audit4())
+  const plans = payday(householdWithPayAccounts())
   const bills = paydaySteps(plans).find(step => step.key === 'household:move:bills')!
   expect(waitingOn(bills, undefined)).toEqual(['ada:fund:joint', 'ben:fund:joint'])
   expect(waitingOn(bills, ticked('ada:fund:joint'))).toEqual(['ben:fund:joint'])
@@ -212,8 +212,8 @@ it('waits for late pay: the household moves wait until both fundings are ticked,
   expect(waitingOn(bills, ticked('ada:fund:joint', 'ben:fund:joint'))).toEqual([])
 })
 
-it('keeps a month ticked under the per-person steps on them (P5), and starts every other month on the household ones', () => {
-  const document = audit4()
+it('keeps a month ticked under the per-person steps on them, and starts every other month on the household ones', () => {
+  const document = householdWithPayAccounts()
   expect(paydayLayout(document, '2026-11')).toBe('household')
   // A tick on a fund step or a personal pot move is the same in both layouts, so it doesn't decide.
   expect(paydayLayout({ ...document, ticks: { '2026-11': ticked('ada:fund:joint', 'ada:move:ada-spend') } }, '2026-11')).toBe('household')
@@ -246,17 +246,17 @@ it('changes nothing for one adult', () => {
 })
 
 it('withholds a joint account’s household moves while it needs review', () => {
-  const document = audit4()
+  const document = householdWithPayAccounts()
   for (const snapshot of Object.values(document.budget.snapshots)) snapshot.items.push({ id: 'x', name: 'Unknown', categoryId: snapshot.items[0]!.categoryId, entryAmountPence: 1000, amountPence: 1000, frequency: 'monthly', destination: { kind: 'pot', potId: 'groceries' }, funding: 'single' })
   const plans = payday(document)
   expect(plans.needsReview.map(row => row.accountId)).toEqual(['joint'])
   expect(plans.household.map(row => row.accountId)).toEqual(['saving'])
 })
 
-// ——— Steps by the account the money leaves, the next step, and undo (month-health PR 2: D8, D9) ———
+// ——— Steps by the account the money leaves, the next step, and undo ———
 
 it('groups each person’s steps by the account the money leaves: transfers first, pay already there after them, then the moves', () => {
-  const plans = payday(audit4())
+  const plans = payday(householdWithPayAccounts())
   const [ada, ben] = plans.people.map(stepSources)
   // Ada's pay lands in Starling, so all of her steps leave it.
   expect(ada!.map(group => group.accountId)).toEqual(['ada'])
@@ -267,7 +267,7 @@ it('groups each person’s steps by the account the money leaves: transfers firs
 })
 
 it('groups by the destination when the pay lands nowhere in particular', () => {
-  const document = audit4()
+  const document = householdWithPayAccounts()
   for (const source of document.budget.incomeSources) delete source.landsInAccountId
   for (const plan of payday(document).people) {
     const groups = stepSources(plan)
@@ -278,7 +278,7 @@ it('groups by the destination when the pay lands nowhere in particular', () => {
 })
 
 it('copies the first step that still needs doing, skipping ticked and waiting steps and the one just ticked', () => {
-  const all = paydaySteps(payday(audit4()))
+  const all = paydaySteps(payday(householdWithPayAccounts()))
   /** Ticks at each step's current amount. */
   const done = (...keys: string[]) => Object.fromEntries(keys.map(key => [key, { amountPence: all.find(step => step.key === key)!.amountPence, at: '2026-11-27T09:00:00.000Z' }]))
   expect(nextStep(all, undefined)?.key).toBe('ada:fund:joint')
@@ -296,7 +296,7 @@ it('copies the first step that still needs doing, skipping ticked and waiting st
 })
 
 it('says what a step is waiting for until each is ticked, so one person’s late pay holds up the household moves', () => {
-  const all = paydaySteps(payday(audit4()))
+  const all = paydaySteps(payday(householdWithPayAccounts()))
   const bills = all.find(step => step.key === 'household:move:bills')!
   expect(waitingSteps(all, bills, undefined).map(step => [step.personId, step.amountPence])).toEqual([['ada', 222322], ['ben', 179627]])
   expect(waitingSteps(all, bills, ticked('ada:fund:joint')).map(step => [step.personId, step.amountPence])).toEqual([['ben', 179627]])
@@ -306,7 +306,7 @@ it('says what a step is waiting for until each is ticked, so one person’s late
 })
 
 it('undoes a tick or an untick by putting the tick back as it was', () => {
-  const document = audit4(), month = '2026-12'
+  const document = householdWithPayAccounts(), month = '2026-12'
   const ticked1 = setStepTick(document, month, 'ada:fund:joint', 222322, new Date('2026-11-27T09:00:00.000Z'))
   // Undo a first tick: no ticks at all again.
   expect(restoreStepTick(ticked1, month, 'ada:fund:joint', undefined).ticks).toBeUndefined()

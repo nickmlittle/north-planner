@@ -221,7 +221,7 @@ describe('Spent, Due and pace with bills', () => {
     expect(january.billsPaidPence).toBe(5926 + 8065 + 9491 + 122448)
   })
 
-  it('ignores bills to an account (P2)', () => {
+  it('ignores bills to an account', () => {
     const document = everyMonth(seed(), items => items.map(item => item.name === 'Streaming' ? { ...item, bill: { paidBy: 'direct-debit', day: 3 } } : item))
     expect(monthBills(document, '2026-11', '2026-11-11').some(bill => bill.name === 'Streaming')).toBe(true)
     const figures = monthSpending(document, '2026-11', '2026-11-11')
@@ -238,7 +238,7 @@ describe('Spent, Due and pace with bills', () => {
     expect(monthSpending(seed(), '2026-11', '2026-11-11').rows.some(row => row.key === 'pot:cover')).toBe(false)
   })
 
-  it('paces a steady pot with bills on their days (P4)', () => {
+  it('paces a steady pot with bills on their days', () => {
     const document = everyMonth(seed(), items => [...items, { ...items.find(item => item.name === 'Groceries')!, id: 'veg', name: 'Veg box', entryAmountPence: 3000, amountPence: 3000, funding: 'equal', bill: { paidBy: 'direct-debit', day: 5 } }])
     const groceries = (today: string) => monthSpending(document, '2026-11', today).rows.find(row => row.key === 'pot:groceries')!
     // Planned £355.47, of which the £30.00 veg box comes out on the 5th; the other £325.47 is steady.

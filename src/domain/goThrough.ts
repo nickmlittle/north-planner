@@ -3,8 +3,8 @@ import type { WaitingGroup } from './cardSorting'
 import { cardTracker, type CardTransaction, type WaitingOn } from './cardTracker'
 
 /**
- * Go through them (audit 6, W9): one waiting group's rows, one at a time, in the sort sheet. The queue is fixed when it
- * opens (WP8), so "1 of 4" never shifts: rows marked later join the next go-through, and a row sorted elsewhere drops
+ * Go through them: one waiting group's rows, one at a time, in the sort sheet. The queue is fixed when it
+ * opens, so "1 of 4" never shifts: rows marked later join the next go-through, and a row sorted elsewhere drops
  * out. Only which rows have been dealt with is kept; what happened to each is read from the document.
  */
 export type GoThrough = {

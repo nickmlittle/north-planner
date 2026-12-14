@@ -23,7 +23,7 @@ function Harness({ initial, person, potId, today = TODAY, onMoves, onDone, onCha
     setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
-it('shows your own accounts, the other person’s as one line, and Everything matches closes an account (C8)', () => {
+it('shows your own accounts, the other person’s as one line, and Everything matches closes an account', () => {
   let saved: BudgetDocument | undefined
   render(<Harness initial={savePotKind(seed(), 'ben-spend', 'carries-over')} person="ben" onChange={next => { saved = next }}/>)
   expect(screen.getByRole('heading', { level: 2, name: 'Nationwide Ben' })).toBeInTheDocument()

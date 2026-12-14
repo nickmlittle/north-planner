@@ -28,13 +28,13 @@ const tx = (id: string, date: string, amountPence: number, overrides: Partial<Ca
 const ruleSorted = (amountPence: number) => ({ sort: { lines: [{ amountPence, destination: pot('groceries') }], by: 'rule' as const, ruleId: 'r', at: 'x' } })
 
 describe('reviewFlow', () => {
-  it('opens on Bring in until a file is brought in today or Amex is ticked up to date (B2)', () => {
+  it('opens on Bring in until a file is brought in today or Amex is ticked up to date', () => {
     const document = household()
     expect(reviewFlow(document, TODAY)!.landing).toBe('bring-in')
     const ticked = setUpToDate(document, 'amex', new Date('2026-11-29T18:00:00'))
     expect(reviewFlow(ticked, TODAY)!.bringIn.upToDateToday).toBe(true)
     expect(reviewFlow(ticked, TODAY)!.steps[0]).toEqual({ id: 'bring-in', state: 'done' })
-    // A tick or a bring-in counts for 3 days (audit 8, D8): one rule with Home's Bring in row.
+    // A tick or a bring-in counts for 3 days: one rule with Home's Bring in row.
     expect(reviewFlow(ticked, '2026-12-01')!.bringIn).toMatchObject({ fresh: true, upToDateToday: false })
     expect(reviewFlow(ticked, '2026-12-01')!.steps[0]!.state).toBe('done')
     expect(reviewFlow(ticked, '2026-12-02')!.landing).toBe('bring-in')
@@ -44,7 +44,7 @@ describe('reviewFlow', () => {
     expect(reviewFlow(document, TODAY)!.bringIn.importedToday).toBe(true)
   })
 
-  it('splits refunds from Sort, and never locks Set aside behind unchecked placements (C2)', () => {
+  it('splits refunds from Sort, and never locks Set aside behind unchecked placements', () => {
     const document = setUpToDate(household(), 'amex', new Date('2026-11-29T12:00:00'))
     document.card!.transactions = [
       tx('tesco', '2026-11-27', 6717, ruleSorted(6717)),
@@ -100,7 +100,7 @@ describe('reviewFlow', () => {
   })
 })
 
-describe('sortFlow (sections plan §1.3)', () => {
+describe('sortFlow', () => {
   const placedDocument = () => {
     const document = setUpToDate(household(), 'amex', new Date('2026-11-29T12:00:00'))
     document.card!.rules = [{ id: 'r', contains: 'TESCO', destination: pot('groceries'), createdAt: '2026-11-01T00:00:00Z' }]
@@ -152,7 +152,7 @@ describe('sortFlow (sections plan §1.3)', () => {
   })
 })
 
-describe('sameAsLastTime (C6)', () => {
+describe('sameAsLastTime', () => {
   it('places a purchase where the merchant last went, never in the Amex pot or a pot that has gone', () => {
     const document = household()
     document.budget.pots.push({ id: 'treats', name: 'Treats', accountId: 'joint' })

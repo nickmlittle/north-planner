@@ -34,7 +34,7 @@ function isSavingsPot(document: Pick<BudgetDocument, 'budget'>, potId: string): 
 /** The pot a card's money is set aside in (the Amex pot). It's special and has no kind. */
 export const isSetAsidePot = (document: Pick<BudgetDocument, 'card'>, potId: string) => cardTracker(document).cards.some(card => card.setAside?.potId === potId)
 
-/** The kind North would pick when nobody has chosen (P2): carries over, else saving, else funded only in one person's account, else tracked. */
+/** The kind North would pick when nobody has chosen: carries over, else saving, else funded only in one person's account, else tracked. */
 export function defaultPotKind(document: Pick<BudgetDocument, 'budget' | 'card'>, potId: string): PotKind {
   if (cardTracker(document).pots[potId]?.carriesOver) return 'carries-over'
   if (isSavingsPot(document, potId)) return 'saving'

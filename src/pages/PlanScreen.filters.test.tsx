@@ -71,7 +71,7 @@ it('groups the desktop Plan by category only, across owners', () => {
   expect(screen.getByRole('table', { name: 'Budget items by category' })).toBeInTheDocument()
   expect(bandNames('owner')).toEqual([])
   expect(bandNames('category')).toEqual(['Bills', 'Fun'])
-  // Desktop opens every group by default (D4).
+  // Desktop opens every group by default.
   expect(itemNames()).toEqual(['Rent', 'Gas', 'Phone', 'Cinema', 'Books'])
 })
 
@@ -102,7 +102,7 @@ it('opens desktop groups by default with each share of the plan, collapses and r
   expect(within(card).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Item', 'Monthly', 'Actions'])
   const bills = document.querySelector('tr[data-budget-group="category"]')!
   expect(bills.querySelector('.plan-group-total')).toHaveTextContent('£3.00')
-  // No Total row (§1.6): the answer says it.
+  // No Total row: the answer says it.
   expect(card.querySelector('tfoot')).toBeNull()
   expect(itemNames()).toEqual(['Rent', 'Gas', 'Phone', 'Cinema', 'Books'])
   fireEvent.click(screen.getByRole('button', { name: /^Fun,/ }))
@@ -199,7 +199,7 @@ it('switches between Category and Destination bands, remembers the choice, and k
   expect(screen.getByRole('table', { name: 'Budget items by destination' })).toBeInTheDocument()
   expect(bandNames('destination')).toHaveLength(2)
   expect(itemNames()).toEqual(['Rent', 'Gas', 'Cinema', 'Phone', 'Books'])
-  // Each person's part of every row, then the Total (Payday's old By account, §1.6 row 6).
+  // Each person's part of every row, then the Total.
   const card = screen.getByRole('region', { name: 'Budget items' })
   expect(within(card).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Item', 'Ada', 'Ben', 'Total', 'Actions'])
   const joint = document.querySelector('tr[data-budget-group="destination"]')!
@@ -235,7 +235,7 @@ it('splits an open category by whose account each item goes to, with subtotals',
   expect(document.querySelector('.plan-subgroup')).toBeNull()
 })
 
-it('renames a category, or adds one, from a group’s ⋯ (C3)', () => {
+it('renames a category, or adds one, from a group’s ⋯', () => {
   desktop()
   let saved: BudgetDocument | undefined
   function Live() { const [document, setDocument] = useState(household()); saved = document; return <PlanScreen document={document} setDocument={setDocument} month="2026-11"/> }

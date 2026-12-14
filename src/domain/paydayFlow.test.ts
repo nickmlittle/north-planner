@@ -6,7 +6,7 @@ import { copyPenceOf, fundedSummary, monthFundedState, nextStepOf, paydayChanges
 import { paydayMonth, type PaydayStepLine } from './sectionsModel'
 import { restoreStepTick, setStepTick, validTransferTicks } from './transferTicks'
 
-/** The baseline fixture with audit 4's pay landing in each person's own account (example figures). */
+/** The baseline fixture with pay landing in each person's own account (example figures). */
 function household(): BudgetDocument {
   const document = decodeBudgetDocument(JSON.parse(readFileSync(resolve(__dirname, '../../docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
   for (const source of document.budget.incomeSources) { source.baseAmountPence = source.personId === 'ada' ? 420000 : 350000; source.landsInAccountId = source.personId }
@@ -35,7 +35,7 @@ it('counts December the same for everyone, and adds a person’s sends against t
   expect(state.people.map(row => [row.person, row.steps.length])).toEqual([['ada', 4], ['ben', 3]])
   expect(state.joint.steps).toHaveLength(4)
   const ada = state.people[0]!
-  // Ada's £810.74 to Ben less his £516.10 to her: one £294.64 send, explained once (D7).
+  // Ada's £810.74 to Ben less his £516.10 to her: one £294.64 send, explained once.
   expect(ada.steps.filter(row => row.netting)).toEqual([expect.objectContaining({ amount: 29464, netting: { ownPence: 81074, otherPence: 51610, personId: 'ben' } })])
   expect(paySitting(ada, 420000)).toEqual({ sent: 303684, pay: 420000, stays: 116316, from: 'ada' })
   expect(monthFundedState(state)).toBe(false)

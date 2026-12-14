@@ -7,7 +7,7 @@ import { destinationGroups, sortDestinationGroups } from './cardLabels'
 const base = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const isAmexPot = (option: { destination: { kind: string; potId?: string } }) => option.destination.kind === 'pot' && option.destination.potId === 'amex-pot'
 
-it('never offers the Amex pot as a sort destination, though filters still list it (sections plan §2.7, rule 1)', () => {
+it('never offers the Amex pot as a sort destination, though filters still list it', () => {
   const doc = base()
   const sortable = sortDestinationGroups(doc).flatMap(group => group.options)
   expect(sortable.some(isAmexPot)).toBe(false)

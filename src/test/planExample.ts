@@ -5,7 +5,7 @@ const item = (id: string, name: string, pence: number, destination: BudgetItem['
   ({ id, name, categoryId, entryAmountPence: pence, amountPence: pence, frequency: 'monthly', destination, ...funding })
 
 /**
- * The sections plan's §3 examples 8 and 10 (example figures): Ben £4,500.00 on the 30th into Nationwide Ben, Ada
+ * Example household: Ben £4,500.00 on the 30th into Nationwide Ben, Ada
  * £3,400.00 on the 28th into Starling Ada, and £7,884.00 planned, of which £6,230.00 is joint and split by income
  * (Ben 56.96%). So January fits with £16.00 to spare: Ben £9.11 and Ada £6.89.
  */

@@ -16,7 +16,7 @@ const TODAY = '2026-11-11'
 const page = (props: { onOpenTarget?: (target: unknown) => void; onOpenPot?: (potId: string | null, month?: string) => void; onSort?: () => void } = {}) =>
   <SpendingScreen document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={props.onOpenPot ?? (() => {})} onSort={props.onSort ?? (() => {})} onOpenTarget={props.onOpenTarget} today={TODAY}/>
 
-describe('Spending’s page (sections plan §1.4, PR 9)', () => {
+describe('Spending’s page', () => {
   it('shows the two loop lines only when there is something to do', () => {
     render(<SpendingScreen document={seed()} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-12-09"/>)
     expect(screen.getByText('4 to sort')).toBeInTheDocument()
@@ -186,7 +186,7 @@ describe('Spending’s pots by owner', () => {
   })
 })
 
-describe('a pot’s line (§1.4)', () => {
+describe('a pot’s line', () => {
   const line = (kind: PotLine['kind'], answer: PotLine['answer'], tone: PotLine['tone'] = 'on-track'): PotLine => ({ potId: 'p', kind, answer, tone, checkedSincePayday: false, owner: 'joint' })
   it('says spare after the bills due before payday, what a save-up pot holds and got, and a funded pot’s money in', () => {
     expect(potLineText(line('carry', { spare: 34840, billsDue: 41400 }), '2026-12')).toBe('£348.40 spare after £414.00 due before payday')

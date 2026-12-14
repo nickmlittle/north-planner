@@ -9,7 +9,7 @@
 .pot-lead-value.is-over{color:var(--critical)}
 .pot-lead .carry-over-sums{margin-top:var(--space-2)}
 
-/* In the pot (D2): the sum comes first, then the line that says if it's checked; Not explained is toned (P1). */
+/* In the pot: the sum comes first, then the line that says if it's checked; Not explained is toned. */
 .carry-over-sums>.is-different dt,.carry-over-sums>.is-different dd{color:var(--warning);font-weight:var(--weight-bold)}
 .pot-balance-how{margin-top:var(--space-2);color:var(--text-muted);font-size:var(--text-sm)}
 .pot-balance-how summary{box-sizing:border-box;min-height:44px;padding:var(--space-3) 0;color:var(--accent);font-weight:var(--weight-medium);cursor:pointer}

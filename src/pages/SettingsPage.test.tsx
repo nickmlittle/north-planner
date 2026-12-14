@@ -159,14 +159,14 @@ it('shows the save status: Saved on this device, or the account with Sign out', 
   expect(onSignOut).toHaveBeenCalled()
 })
 
-it('has no Pay & income or Categories section: they live on Plan (D9)', () => {
+it('has no Pay & income or Categories section: they live on Plan', () => {
   desktop()
   render(<SettingsPage document={household()} setDocument={() => {}} section={null} setupComplete status="Saved" warning=""/>)
   const nav = screen.getByRole('navigation', { name: 'Settings sections' })
   expect(within(nav).queryByRole('link', { name: /Pay & income|Categories/ })).not.toBeInTheDocument()
 })
 
-it('says whose this device is under Sign-in and this device, Both of us until chosen (audit 9, D3)', () => {
+it('says whose this device is under Sign-in and this device, Both of us until chosen', () => {
   render(<Harness initial={household()} start="account"/>)
   const device = screen.getByRole('group', { name: 'On this device' })
   expect(within(device).getAllByRole('button').map(button => [button.textContent, button.getAttribute('aria-pressed')])).toEqual([['Ada', 'false'], ['Ben', 'false'], ['Both of us', 'true']])

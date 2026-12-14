@@ -16,7 +16,7 @@ export function monthPaydayPlans(document: Pick<BudgetDocument, 'budget' | 'hous
   return { items, transfers, plans }
 }
 
-/** When a month's money arrives: each employment source's payday, in the month before (D1). */
+/** When a month's money arrives: each employment source's payday, in the month before. */
 export function moneyArrivesDates(document: Pick<BudgetDocument, 'budget' | 'household'>, month: string): string[] {
   const adults = new Set(document.household.adults.map(person => person.id))
   const dates = document.budget.incomeSources.filter(source => source.type === 'employment' && source.payday && adults.has(source.personId)).map(source => moneyArrives(month, source.payday!))

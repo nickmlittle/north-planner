@@ -63,7 +63,7 @@ type StepRowProps = {
   /** What to say when the amount changed after the tick. Defaults to Payday's "send £X more". */
   changedNote?: (tickedPence: number, differencePence: number) => ReactNode
   caption?: ReactNode
-  /** Payday (P6): who this step is waiting on ("Waiting for Ada’s £294.64"), shown until it's done. `true`: it waits, and the band says for what. */
+  /** Payday: who this step is waiting on ("Waiting for Ada’s £294.64"), shown until it's done. `true`: it waits, and the band says for what. */
   waiting?: ReactNode | true
   /** The account it belongs to, for scrolling to an edited account's steps. */
   account?: string

@@ -1,4 +1,4 @@
-/* The Renewal sheet (recurring bills, board 2). Tokens only (styles.tokens.test.ts). */
+/* The Renewal sheet. Tokens only (styles.tokens.test.ts). */
 .renewal-body{display:grid;gap:var(--space-4)}
 .renewal-body p{margin:0}
 .renewal-planned{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:var(--space-2);padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface-field)}

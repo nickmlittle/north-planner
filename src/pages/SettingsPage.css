@@ -1,4 +1,4 @@
-/* Settings (audit 3 PR 08): a section nav and one section on desktop; a list of sections on phones. Tokens only (styles.tokens.test.ts). */
+/* Settings: a section nav and one section on desktop; a list of sections on phones. Tokens only (styles.tokens.test.ts). */
 .settings-page .settings-layout{display:grid;gap:var(--space-6);align-items:start}
 .settings-page .settings-layout>.ui-section,.settings-page .settings-section-page{min-width:0;width:min(720px,100%)}
 .settings-page .settings-section-page{display:grid;gap:var(--space-3)}

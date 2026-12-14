@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-// Phones and the on-screen keyboard (audit 5, F2, F13 and N1). iOS doesn't resize the page when the keyboard opens:
+// Phones and the on-screen keyboard. iOS doesn't resize the page when the keyboard opens:
 // the visual viewport shrinks (and the layout viewport sometimes does, sometimes not), and anything fixed or low on
 // the page can end up under the keyboard or floating mid-screen.
 

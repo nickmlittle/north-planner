@@ -32,7 +32,7 @@ export const expandAll = () => { const direct = screen.queryByRole('button', { n
 /** Income, accounts, pots and categories are edited in Settings; the budget only asks to go there. */
 export const openSettings=vi.fn()
 
-/** `view="month"` is Spending's page (sections plan PR 9, split out in PR 20); anything else is Plan. */
+/** `view="month"` is Spending's page; anything else is Plan. */
 export function Screen({document,setDocument,month,view='plan'}:{document:BudgetDocument;setDocument:React.Dispatch<React.SetStateAction<BudgetDocument>>;month?:string;view?:'plan'|'month'}){
   // The app keeps the month, and Plan's search and filters, while you visit Spending.
   const [picked,setPicked]=useState(()=>month??`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`)
@@ -84,7 +84,7 @@ export function seededDocument() {
   return d
 }
 
-/** `view="month"` is Spending's page (sections plan PR 9); the Payday flow is its own page (PaydayFlow.test.tsx). */
+/** `view="month"` is Spending's page; the Payday flow is its own page (PaydayFlow.test.tsx). */
 export function SeededHarness({ initial, view = 'plan' }: { initial: BudgetDocument; view?: 'month' | 'plan' }) {
   const [document, setDocument] = useState(initial)
   return <><Screen document={document} setDocument={setDocument} view={view}/><output data-testid="saved-budget">{JSON.stringify(document.budget)}</output></>

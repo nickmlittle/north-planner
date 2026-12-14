@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { BillSum } from '../domain/billSum'
 import { billParts } from './spendingFormat'
 
-// Close and Home (waiting/6, W12): "£X waiting" joins every bill line, between To sort and Expecting back.
+// Close and Home: "£X waiting" joins every bill line, between To sort and Expecting back.
 describe('Waiting on the bill lines', () => {
   const bill = { inPotPence: 81206, toMovePence: 17220, toMove: 6, toSortPence: 5820, toSort: 3, waitingPence: 21240, waiting: 6, expectingBackPence: 0, billPence: 125486, covered: false } as unknown as BillSum
 

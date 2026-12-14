@@ -1,4 +1,4 @@
-/* Moves (boards Moves, DesktopMoves): one centred column on every width. Each row is a tick, the pot's name and a large
+/* Moves: one centred column on every width. Each row is a tick, the pot's name and a large
    amount that copies; what it covers folds open beneath. On a computer people often read the amount and move it on their
    phone, so the amounts and ticks are large. */
 .moves-page{display:grid;gap:var(--space-4);align-content:start}

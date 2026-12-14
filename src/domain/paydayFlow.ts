@@ -4,7 +4,7 @@ import { planChanges, type PlanChanges } from './planChanges'
 import { paydayMonth, type PaydayPerson, type PaydayStepLine } from './sectionsModel'
 
 /**
- * The Payday flow (sections plan §1.5, PR 14): one person's sitting, read from the §2.3 model (`paydayMonth`). Pure. It
+ * The Payday flow: one person's sitting, read from the model (`paydayMonth`). Pure. It
  * groups a person's steps by the account the money leaves, picks the next step, and adds up the sitting and the record.
  */
 
@@ -31,7 +31,7 @@ export function stepGroups(steps: readonly PaydayStepLine[]): StepGroup[] {
   return [...groups.values()]
 }
 
-/** The next step to make: the first still open that isn't waiting for someone else's money (D9, P6). */
+/** The next step to make: the first still open that isn't waiting for someone else's money. */
 export const nextStepOf = (steps: readonly PaydayStepLine[], after?: string) => steps.find(step => step.id !== after && stepOpen(step) && !step.waitingOn?.length)
 
 /** What to copy for a step: its amount, or only the difference when it changed since it was ticked. */
@@ -49,7 +49,7 @@ export function paySitting(person: PaydayPerson, payPence: number): { sent: numb
   return { sent, pay: payPence, stays: payPence - sent, ...from ? { from } : {} }
 }
 
-/** What changes from the month before (K5, rows): the plan's items and pay, and the steps whose amount moved. */
+/** What changes from the month before: the plan's items and pay, and the steps whose amount moved. */
 export type PaydayChanges = { plan: PlanChanges; steps: Array<{ step: PaydayStepLine; from: number; to: number }>; of: number }
 
 /** The changes a person's sitting shows: the plan's, and their own steps' and the joint moves' (`of` counts those steps). */
@@ -66,7 +66,7 @@ export function monthFundedState(state: PaydayMonthState): boolean {
 }
 
 /** The record's one line: "January funded · Thu 24 Dec"; `count` is the steps the fold names. */
-export function fundedSummary(state: PaydayMonthState): { count: number; at?: string; /** Ticks stored as confirmed later (C10). */ confirmedLater: number } {
+export function fundedSummary(state: PaydayMonthState): { count: number; at?: string; /** Ticks stored as confirmed later. */ confirmedLater: number } {
   const all = [...state.people.flatMap(row => row.steps), ...state.joint.steps]
   const at = lastTickAt(all)
   return { count: all.length, ...at ? { at } : {}, confirmedLater: all.filter(step => step.ticked?.confirmedLater).length }

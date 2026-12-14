@@ -33,7 +33,7 @@ it('lists what is left to sort, newest first, with card and person, and leaves p
   render(<Harness initial={document}/>)
   // Phones: rows are the tap target (no Choose pill), with who and any suggestion in the meta.
   const list = screen.getByRole('list', { name: 'To sort' })
-  // An unmatched refund sits in To sort with the purchases (sections plan §1.3).
+  // An unmatched refund sits in To sort with the purchases.
   expect(within(list).getAllByRole('listitem').map(item => item.textContent)).toEqual([
     'TRAIN TICKETS ONLINESun 8 Nov · Ada£112.81',
     'HOMEWARE HUT LEEDSThu 5 Nov · which order?−£24.99',
@@ -160,13 +160,13 @@ it('places a transaction with one tap on a suggestion', () => {
   const dialog = screen.getByRole('dialog', { name: 'Sort TRAIN TICKETS ONLINE' })
   const options = within(within(dialog).getByRole('list', { name: 'Suggested pots and accounts' })).getAllByRole('button')
   expect(options.map(option => option.textContent)).toEqual([
-    // No plan this month in this household, so each pot says so (Spending ↔ Month link F5).
+    // No plan this month in this household, so each pot says so.
     'Treats · AdaSuggested · Used last timenothing planned',
     'Eating out · JointJointnothing planned',
     'Groceries · JointJointnothing planned',
     'JointOne-offs',
   ])
-  // One tap places it (flows §4), and the next row opens straight away.
+  // One tap places it, and the next row opens straight away.
   fireEvent.click(options[1]!)
   expect(screen.getByRole('dialog', { name: 'Sort TRAIN TICKETS ONLINE' })).toHaveTextContent('£9.00')
   expect(saved!.card!.transactions.find(row => row.id === 'new')!.sort).toMatchObject({ lines: [{ amountPence: 11281, destination: { kind: 'pot', potId: 'eating' } }], by: 'person' })
@@ -383,7 +383,7 @@ it('lists payments to Amex apart, and never as something to sort', () => {
   expect(within(section).queryByRole('button')).not.toBeInTheDocument()
 })
 
-it('leads Spending’s page with Home’s Tracked pots and puts the rest in their places (sections plan PR 9)', () => {
+it('leads Spending’s page with Home’s Tracked pots and puts the rest in their places', () => {
   render(<MonthHarness initial={monthHousehold()}/>)
   expect(screen.getByRole('heading', { level: 1, name: 'Spending' })).toBeInTheDocument()
   // No header sum, Needs a look, stage chip or "N more pots with nothing spent".
@@ -394,7 +394,7 @@ it('leads Spending’s page with Home’s Tracked pots and puts the rest in thei
   expect(screen.getByRole('button', { name: /^Eating out/ })).toBeInTheDocument()
 })
 
-it('shows a steady pot as Home’s line, and opens it as its transactions (K1, K6)', () => {
+it('shows a steady pot as Home’s line, and opens it as its transactions', () => {
   const onOpenPot = vi.fn()
   render(<SpendingScreen document={monthHousehold()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={onOpenPot} onSort={() => {}} today="2026-11-12"/>)
   fireEvent.click(screen.getByRole('button', { name: /^Groceries/ }))

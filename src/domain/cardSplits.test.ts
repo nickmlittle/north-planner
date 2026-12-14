@@ -71,7 +71,7 @@ describe('receipt items', () => {
   })
 })
 
-describe('discounts (D12)', () => {
+describe('discounts', () => {
   it('spreads a discount in proportion to price, always adding up to it', () => {
     expect(spreadDiscount([5000, 3000, 2000], 1000)).toEqual([500, 300, 200])
     const shares = spreadDiscount([999, 999, 1002], 1000)!

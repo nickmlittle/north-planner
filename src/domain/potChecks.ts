@@ -7,9 +7,9 @@ import { checkedSince, lastPayLanded, spentOutside, type PotLine } from './secti
 import { setAsideCheck } from './setAsideCheck'
 
 /**
- * Check pots (sections plan §1.4, §2.5, K10, C8): one flow, per account, since payday, each person their own. Every pot is
+ * Check pots: one flow, per account, since payday, each person their own. Every pot is
  * in it, the Amex pot a row in its account like any other, and no main balance (there is no buffer). **North has** is what
- * the bank should show, moves into the Amex pot not made yet included (C4), so after-move balances still match; for the
+ * the bank should show, moves into the Amex pot not made yet included, so after-move balances still match; for the
  * Amex pot, what it should hold (`setAsideCheck`).
  */
 
@@ -26,13 +26,13 @@ export type CheckRow = {
   name?: string
   /** What the bank should show; absent when North can't say until a first check. */
   north?: number
-  /** The part of `north` that is the Amex's, to move into the Amex pot (C4). */
+  /** The part of `north` that is the Amex's, to move into the Amex pot. */
   toMove?: number
   /** A Tracked pot's left this month, when that and To move are all of North's figure. */
   left?: number
   /** The last check, whenever it was. */
   check?: PotCheck
-  /** Checked since the last payday (K10). */
+  /** Checked since the last payday. */
   since: boolean
   /** A spending pot checked since payday with less in the bank, counted as spent outside the Amex: how much (0 when North can't say). */
   outsidePence?: number
@@ -40,7 +40,7 @@ export type CheckRow = {
 
 export type CheckAccount = {
   accountId: string
-  /** Whose it is to check (C8): the owner, or for a joint account whoever puts most into it. */
+  /** Whose it is to check: the owner, or for a joint account whoever puts most into it. */
   checker: string
   rows: CheckRow[]
   /** Rows checked since payday. */
@@ -57,7 +57,7 @@ export type PotChecks = {
 }
 
 /**
- * Whose an account's checks are (C8): an account's owner. A joint account is checked by whoever puts most into it (the
+ * Whose an account's checks are: an account's owner. A joint account is checked by whoever puts most into it (the
  * larger share of pay), so one person's task covers it; the first adult when the shares tie or nobody has pay set.
  */
 export function checkerOf(document: Pick<BudgetDocument, 'budget' | 'household'>, account: Pick<BudgetAccount, 'ownerPersonIds'>, month: string): string | undefined {
@@ -69,7 +69,7 @@ export function checkerOf(document: Pick<BudgetDocument, 'budget' | 'household'>
 }
 
 /**
- * Every account's checks, in the accounts' order: each pot in the plan's order, from Home's pot lines (`lines`, K1) with
+ * Every account's checks, in the accounts' order: each pot in the plan's order, from Home's pot lines (`lines`) with
  * North's figure, and the card's Amex pot with what it should hold.
  */
 export function potChecks(document: BudgetDocument, lines: readonly PotLine[], today: string): PotChecks {
@@ -108,7 +108,7 @@ export function potChecks(document: BudgetDocument, lines: readonly PotLine[], t
   return { ...since ? { since } : {}, accounts }
 }
 
-/** One person's accounts (C8). */
+/** One person's accounts. */
 export const checksFor = (checks: PotChecks, personId: string) => checks.accounts.filter(account => account.checker === personId)
 
 /** A row's gap: what the bank shows less North's figure (+ more in the bank, − less). Absent without North's figure. */

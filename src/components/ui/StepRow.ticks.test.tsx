@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-// Ticked steps are stored under keys; moving the rows onto StepRow must not change them, or saved ticks would be lost.
-// The expected keys were recorded on main before StepRow (audit 3 PR 04) by ticking every step of the baseline fixture.
+// Saved ticks must keep their step keys across renders.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useState } from 'react'
@@ -36,7 +35,7 @@ function tickMonth(month: string, start: (document: BudgetDocument) => BudgetDoc
 }
 
 it('stores November’s payday ticks under the same keys', () => {
-  // A month already ticked under the per-person steps keeps them (P5): one of its old joint pot moves is ticked.
+  // A month already ticked under the per-person steps keeps them: one of its old joint pot moves is ticked.
   expect(tickMonth('2026-11', document => ({ ...document, ticks: { '2026-11': { 'ada:move:bills': { amountPence: 51962, at: '2026-11-01T09:00:00.000Z' } } } }))).toEqual(PAYDAY_KEYS)
 })
 
@@ -46,7 +45,7 @@ it('stores a new month’s payday ticks with the joint pot moves once for the ho
 
 const PAYDAY_KEYS = ['ada:fund:ada', 'ada:fund:ben', 'ada:fund:joint', 'ada:fund:saving', 'ada:move:ada-spend', 'ada:move:bills', 'ada:move:emergency', 'ada:move:groceries', 'ada:move:holidays',
   'ben:fund:ada', 'ben:fund:ben', 'ben:fund:joint', 'ben:fund:saving', 'ben:move:ben-spend', 'ben:move:bills', 'ben:move:emergency', 'ben:move:groceries', 'ben:move:holidays']
-// D6: the household layout's joint pot moves end in `:move:<potId>` like a person's, so balances read them unchanged.
+// The household layout's joint pot moves end in `:move:<potId>` like a person's, so balances read them unchanged.
 const HOUSEHOLD_KEYS = ['ada:fund:ada', 'ada:fund:ben', 'ada:fund:joint', 'ada:fund:saving', 'ada:move:ada-spend',
   'ben:fund:ada', 'ben:fund:ben', 'ben:fund:joint', 'ben:fund:saving', 'ben:move:ben-spend',
   'household:move:bills', 'household:move:emergency', 'household:move:groceries', 'household:move:holidays']

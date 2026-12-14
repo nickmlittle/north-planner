@@ -51,7 +51,7 @@ describe('planChanges', () => {
   })
 })
 
-describe('replaced items and tidy-ups (audit 8 follow-up)', () => {
+describe('replaced items and tidy-ups', () => {
   /** November as Ada and Ben had it; December re-added Prime, renamed Joint's Spending, and moved Ada's to a new pot. */
   function reorganised() {
     const document = household()
@@ -87,7 +87,7 @@ describe('replaced items and tidy-ups (audit 8 follow-up)', () => {
   })
 })
 
-describe('the retired Looks right (C12)', () => {
+describe('documents containing monthly plan checks', () => {
   it('a document that stored monthly checks still loads, without them, and a renewal stays unanswered', () => {
     const document = household()
     const yearly = item('breakdown', 10000, { name: 'Breakdown cover', entryAmountPence: 120000, frequency: 'annually', bill: { day: 6, month: 12, paidBy: 'direct-debit' } })

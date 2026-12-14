@@ -3,9 +3,9 @@ import { cardTracker, destinationKey, localDate, merchantOf, type CardTracker, t
 import type { BudgetDestination } from './monthlyBudget'
 
 /**
- * Expecting back (month-health plan D11, P7). A receipt item ticked **Back** is a return on its way:
- * - **Held** until the refund is linked or Not coming back (audit 8, D5): not spent, not moved to the Amex pot. It's the
- *   bill's fifth part. At Pay the Amex pot floats it (sections F1) and it stays held; then the refund, or Not coming
+ * Expecting back. A receipt item ticked **Back** is a return on its way:
+ * - **Held** until the refund is linked or Not coming back: not spent, not moved to the Amex pot. It's the
+ *   bill's fifth part. At Pay the Amex pot floats it and it stays held; then the refund, or Not coming
  *   back, releases it.
  * - **Linking** (`linkRefund`, health 9b): when the refund lands, you link it to the order. On the same bill the refund
  *   cancels what it covers: neither is spent nor moved, ever. **That's everything back** closes the order, so any
@@ -41,7 +41,7 @@ type Tracked = Pick<CardTracker, 'transactions'> & Partial<Pick<CardTracker, 'st
 const PAY_KEY = 'settle:pay'
 
 /**
- * Held money stays in its pot (D5) until the refund or Not coming back, through Pay: the Amex pot floats it (sections F1).
+ * Held money stays in its pot until the refund or Not coming back, through Pay: the Amex pot floats it.
  * A bill paid with a Front from before the float: held after Pay only if the Front covered it.
  */
 const heldInPotNow = (tracker: Tracked, transaction: Pick<CardTransaction, 'id' | 'statementKey'>) => {
@@ -61,7 +61,7 @@ export type HeldPurchase = {
   backPence: number
   /** Still expected back: held − refunded. */
   outPence: number
-  /** Held in its pot: no Pay tick on its bill yet, or the Pay tick's Front covered it (D5). */
+  /** Held in its pot: no Pay tick on its bill yet, or the Pay tick's Front covered it. */
   open: boolean
   /** Nothing more is coming back (That's everything back, or Not coming back). */
   closed: boolean
@@ -71,7 +71,7 @@ export type HeldPurchase = {
 }
 
 /**
- * "Mine · sending some back" (sections F2): the whole purchase, one line, held with no item and no amount. The Amex
+ * "Mine · sending some back": the whole purchase, one line, held with no item and no amount. The Amex
  * pot floats it at Pay, and when the refund is linked the rest is the net that counts.
  */
 export const someGoingBack = (purchase: Pick<CardTransaction, 'kind' | 'sort'>) =>
@@ -119,7 +119,7 @@ function heldPurchase(tracker: Tracked, purchase: CardTransaction): HeldPurchase
 }
 
 /**
- * Every purchase with lines ticked Back, newest first. `today` stays for callers: since D5 heldness follows the Pay tick,
+ * Every purchase with lines ticked Back, newest first. `today` stays for callers: heldness follows the Pay tick,
  * not the date.
  */
 export function heldPurchases(tracker: Tracked, today: string = localDate()): HeldPurchase[] {
@@ -133,7 +133,7 @@ export const expectingBack = (tracker: Tracked, today: string = localDate()) => 
 
 /**
  * What North leaves out of spending and moves today, per transaction. A purchase: all its held lines until its bill's
- * Pay tick (and after, while the Front covers them: D5), then only the part a refund on the same bill cancelled. That
+ * Pay tick (and after, while the Front covers them), then only the part a refund on the same bill cancelled. That
  * refund: the part it cancelled.
  */
 export function heldOut(tracker: Tracked, today: string = localDate()): Held {
@@ -245,7 +245,7 @@ export function restoreTransactions<T extends Pick<BudgetDocument, 'card'>>(docu
   return { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => byId.get(row.id) ?? row) } }
 }
 
-/** "Not coming back" (P7): the purchase's held lines, or just the one at `lineIndex`, count as spending from now. */
+/** "Not coming back": the purchase's held lines, or just the one at `lineIndex`, count as spending from now. */
 export function notComingBack<T extends Pick<BudgetDocument, 'card'>>(document: T, purchaseId: string, now: Date, lineIndex?: number): T {
   const tracker = cardTracker(document)
   const at = now.toISOString()

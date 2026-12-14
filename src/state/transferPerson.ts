@@ -5,7 +5,7 @@ const TRANSFER_PERSON_KEY = 'north.transferPerson'
 const CHANGE_EVENT = 'north-transfer-person'
 
 /**
- * Whose this device is (audit 9, D3): Payday's phone switch and Settings › Sign-in and this device › On this device both write
+ * Whose this device is: Payday's phone switch and Settings › Sign-in and this device › On this device both write
  * it, and Home reads it for "You", your tasks first and the nav badge. A per-device preference, not an identity.
  */
 
@@ -43,7 +43,7 @@ export function useStoredTransferPerson(): string | null {
 const PAYDAY_SENDER_KEY = 'north.paydaySender'
 
 /**
- * Who's sending at a shared desk (sections plan §1.5, K8): asked by Payday on a device with no person, then remembered on
+ * Who's sending at a shared desk: asked by Payday on a device with no person, then remembered on
  * this computer until "Not you?". It never sets the device's person (Home stays shared).
  */
 function readPaydaySender(): string | null {

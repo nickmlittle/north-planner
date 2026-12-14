@@ -6,7 +6,7 @@ import { potBalance } from './potBalances'
 import { potGroup, potKind } from './potKinds'
 import { countedTotals, heldOut, type Held } from './expectingBack'
 
-/** Pace thresholds (§6.5), in one place: ahead of pace when spent − expected ≥ max(£10, 10% of Planned). */
+/** Pace thresholds, in one place: ahead of pace when spent − expected ≥ max(£10, 10% of Planned). */
 export const PACE_AHEAD_MIN_PENCE = 1000
 export const PACE_AHEAD_SHARE = 0.1
 
@@ -41,7 +41,7 @@ export type DestinationSpending = {
   leftPence: number
   pace: PacePolicy
   carriesOver: boolean
-  /** The pot's kind (D3). Absent for an account's one-offs. */
+  /** The pot's kind. Absent for an account's one-offs. */
   kind?: PotKind
   status: PaceStatus
   /** Steady pots in the current month. */
@@ -70,10 +70,10 @@ export type MonthSpending = {
   sortedTo?: string
 }
 
-/** Transactions that count in a month: purchases and refunds dated in it (D2). Payments never count. */
+/** Transactions that count in a month: purchases and refunds dated in it. Payments never count. */
 export const monthTransactions = (tracker: Pick<CardTracker, 'transactions'>, month: string) => tracker.transactions.filter(row => row.kind !== 'payment' && monthOf(row.date) === month)
 
-/** Σ split lines by destination for these transactions, less anything held as expecting back (`heldOut`, D11). */
+/** Σ split lines by destination for these transactions, less anything held as expecting back (`heldOut`). */
 export function spentByDestination(transactions: readonly CardTransaction[], held?: Held): Map<string, { destination: BudgetDestination; pence: number }> {
   const spent = new Map<string, { destination: BudgetDestination; pence: number }>()
   for (const transaction of transactions) for (const [key, line] of countedTotals(transaction, held)) {
@@ -108,7 +108,7 @@ function groupOf(document: Pick<BudgetDocument, 'budget'>, destination: BudgetDe
 export const sortedTo = (tracker: Pick<CardTracker, 'transactions'>) => tracker.transactions.reduce<string | undefined>((latest, row) => !latest || row.date > latest ? row.date : latest, undefined)
 
 /**
- * Planned vs spent for each destination in a month (§6.5), with pace for steady pots in the current month.
+ * Planned vs spent for each destination in a month, with pace for steady pots in the current month.
  * Shows pots with a plan that are paced, pots with a bill this month, and anything with spending; accounts show only
  * what was spent on them. A pot's Spent includes the bills North assumes went out; its Due is the bills still to come.
  */
@@ -146,7 +146,7 @@ export function monthSpending(document: Pick<BudgetDocument, 'budget' | 'card' |
     else if (settings.carriesOver) row.status = 'left'
     else if (leftPence < 0) row.status = 'over'
     else if (settings.pace === 'steady' && when === 'current') {
-      // Bills come out on their day, not steadily (P4): expect the ones so far, plus the rest of Planned at a steady pace.
+      // Bills come out on their day, not steadily: expect the ones so far, plus the rest of Planned at a steady pace.
       const billsSoFar = potBills?.soFarPence ?? 0, billsAll = potBills?.allPence ?? 0
       const steadyPlanned = Math.max(0, plannedPence - billsAll)
       const expected = billsSoFar + Math.round(steadyPlanned * day / length)
@@ -169,7 +169,7 @@ export function monthSpending(document: Pick<BudgetDocument, 'budget' | 'card' |
   rows.sort((a, b) => groupOrder.indexOf(a.group) - groupOrder.indexOf(b.group) || Number(a.carriesOver) - Number(b.carriesOver) || name(a).localeCompare(name(b), 'en-GB') || a.key.localeCompare(b.key))
   return {
     month, today, when, day, daysInMonth: length, daysLeft: when === 'current' ? length - day : when === 'future' ? length : 0, rows,
-    // Spending this month counts Tracked pots only (D4): bills, saving and a person's own pot are not part of it.
+    // Spending this month counts Tracked pots only: bills, saving and a person's own pot are not part of it.
     plannedPence: rows.filter(row => row.kind === 'tracked').reduce((sum, row) => sum + row.plannedPence, 0), spentPence: rows.filter(row => row.kind === 'tracked').reduce((sum, row) => sum + row.spentPence, 0),
     needsCare: rows.filter(row => row.needsCare).length, sortedTo: sortedTo(tracker),
   }
@@ -183,7 +183,7 @@ function withPlaced<T extends Pick<BudgetDocument, 'card'>>(document: T, transac
 
 export type PlacedPace = {
   destination: BudgetDestination
-  /** The transaction's month, where it counts (D2). */
+  /** The transaction's month, where it counts. */
   figures: Pick<MonthSpending, 'month' | 'when'>
   /** The destination's row now and with the transaction in it. `before` is absent for a pot the month doesn't list yet. */
   before?: DestinationSpending
@@ -193,12 +193,12 @@ export type PlacedPace = {
   freeAfter?: number
   /** Already there: placing it changes nothing. */
   same: boolean
-  /** Placing it tips the pot into ahead or over (Spending ↔ Month link F5): the toast's cue. */
+  /** Placing it tips the pot into ahead or over: the toast's cue. */
   tipped: boolean
 }
 
 /**
- * What placing a transaction in a destination would do to its pace (Spending ↔ Month link F5): the destination's row
+ * What placing a transaction in a destination would do to its pace: the destination's row
  * in the transaction's month before and after. A refund lowers Spent, so it never tips a pot.
  */
 export function paceIfPlaced(document: Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>, transaction: CardTransaction, destination: BudgetDestination, today: string): PlacedPace {
@@ -236,7 +236,7 @@ export function leftByDestination(document: Pick<BudgetDocument, 'budget' | 'car
 
 export const potName = (pots: readonly BudgetPot[], destination: BudgetDestination) => destination.kind === 'pot' ? pots.find(pot => pot.id === destination.potId)?.name : undefined
 
-// ——— Carry-over pots (§6.6): balances and what's free are in potBalances.ts ———
+// ——— Carry-over pots: balances and what's free are in potBalances.ts ———
 
 /** The annual costs a carry-over pot saves for: the month's Plan items to it that are entered yearly. */
 export function annualCosts(document: Pick<BudgetDocument, 'budget'>, potId: string, month: string) {

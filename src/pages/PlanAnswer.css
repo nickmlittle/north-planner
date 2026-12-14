@@ -1,4 +1,4 @@
-/* Plan's answer (§1.6): Home's Plan row word for word. Red only on an over, and only here. */
+/* Plan's answer: Home's Plan row word for word. Red only on an over, and only here. */
 .plan-answer{display:grid;gap:0;min-width:0}
 .plan-answer p{margin:0}
 .plan-answer-headline{color:var(--pine);font-size:var(--text-xl);font-weight:var(--weight-bold);line-height:1.25}

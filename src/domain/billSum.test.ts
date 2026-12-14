@@ -40,7 +40,7 @@ function household(): BudgetDocument {
 }
 const parts = (sum: NonNullable<ReturnType<typeof billSum>>) => sum.inPotPence + sum.toMovePence + sum.toSortPence + sum.expectingBackPence
 
-describe('the bill sum (D1)', () => {
+describe('the bill sum', () => {
   it('is In the Amex pot + To move + To sort, and adds up to the bill', () => {
     const document = recordMove(household(), 'amex', ['tesco', 'pizza'], at('2026-11-10'), 'm1')
     const sum = billSum(document, NOV, '2026-11-20')!

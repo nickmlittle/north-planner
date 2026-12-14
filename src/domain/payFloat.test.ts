@@ -22,7 +22,7 @@ const tx = (id: string, date: string, amountPence: number, destination: BudgetDe
 })
 
 /**
- * §3 example 4 (Ada and Ben, example figures). The November bill is £1,250.00: Tesco £1,160.00 (moved in), Ada's
+ * The November bill is £1,250.00: Tesco £1,160.00 (moved in), Ada's
  * question £36.00 (waiting on Ada) and a return of £54.00 on its way back. December so far is £412.30, moved in.
  */
 function household(decemberPence = 41230): BudgetDocument {
@@ -52,8 +52,8 @@ function household(decemberPence = 41230): BudgetDocument {
 const pay = (document: BudgetDocument) => setSettleTick(document, NOV, SETTLE_PAY_KEY, 125000, at('2026-12-18', 11))
 const checked = (document: BudgetDocument, pence: number) => checkPotBalance(document, 'amex-pot', pence, at('2026-12-18'))
 
-describe('Pay with the Amex pot as the float (§1.3, F1)', () => {
-  it('§3 example 4 end to end: covered with £90.00 floated, the check, Pay, and what it leaves', () => {
+describe('Pay with the Amex pot as the float', () => {
+  it('covers a bill with £90.00 floated, the check, Pay, and what it leaves', () => {
     const before = checked(household(), 157230)
     // The pot floats Ada's question and the return from December's money.
     expect(payCover(before, NOV, '2026-12-18')).toEqual({ covered: true, toMovePence: 0, waitingPence: 9000, shortPence: 0 })

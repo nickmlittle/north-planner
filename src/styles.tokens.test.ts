@@ -4,7 +4,6 @@ import { MOBILE_QUERY } from './breakpoints'
 
 // Keeps every stylesheet on the design tokens: raw values live only in the :root block at the top of
 // styles.css, and everything else, including component stylesheets, goes through var(--…).
-// See the token pass in UX review §6.5 and the design system in audit 3 (plan §2.3).
 const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '')
 const css = stripComments(readFileSync(new URL('./styles.css', import.meta.url), 'utf8'))
 const rootEnd = css.indexOf('\n}\n')

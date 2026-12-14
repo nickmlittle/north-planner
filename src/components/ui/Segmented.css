@@ -1,5 +1,5 @@
 /* Segmented. Tokens only (styles.tokens.test.ts). */
-/* Fits its line: a long label is capped and truncates, its detail (0/5) stays; options shrink only as a last resort (audit 5, F8). */
+/* Fits its line: a long label is capped and truncates, its detail (0/5) stays; options shrink only as a last resort. */
 .segmented{display:inline-flex;max-width:100%;min-width:0;gap:2px;padding:2px;border-radius:var(--radius-md);background:var(--surface-sunken)}
 .segmented-label{min-width:0;max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .segmented-detail{flex:none}

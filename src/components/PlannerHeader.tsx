@@ -101,7 +101,7 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
   const accountName = setupComplete ? deviceName ?? email ?? 'Account' : 'Settings'
   const ownHeading = pageHeading ?? (selected === 'home' || selected === 'settings')
   const pageTitle = selected === 'home' ? homeTitle ?? 'Home' : selected === 'plan' ? 'Plan' : selected === 'spending' ? 'Spending' : 'Settings'
-  // Home · Spending · Plan (sections plan §1.2, C1).
+  // Home · Spending · Plan.
   const destinations = [
     { id: 'home', label: 'Home', Icon: House, count: counts.home, countLabel: 'to do' },
     { id: 'spending', label: 'Spending', Icon: CreditCard, count: counts.spending, countLabel: 'to sort' },

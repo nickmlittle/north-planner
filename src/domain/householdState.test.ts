@@ -72,14 +72,14 @@ const moveAndCheck = (doc: BudgetDocument, iso: string, only?: (row: CardTransac
   return checkPotBalance(moved, 'amex-pot', setAsideCheck(moved, 'amex', today)!.shouldHoldPence, new Date(Date.parse(iso) + 5 * 60_000))
 }
 
-/** A month's renewals, answered "Same price" on their own Home task (C12: nothing else answers them). */
+/** A month's renewals, answered "Same price" on their own Home task. */
 const answerRenewals = (doc: BudgetDocument, month: string, now: Date) => resolveBudget(doc.budget, month).items.reduce((next, item) => {
   if (!item.bill || item.frequency !== 'annually' || item.bill.month === undefined) return next
   const date = nextRenewal(item.bill, `${month}-01`)
   return date.startsWith(month) ? answerRenewal(next, item.id, date, undefined, now) : next
 }, doc)
 
-/** §3 example 1 · Tue 8 Dec, a quiet day. */
+/** Tue 8 Dec, a quiet day. */
 function quiet(): BudgetDocument {
   let doc = base()
   for (const row of doc.card!.transactions) if (!row.sort && row.kind !== 'payment') row.sort = { lines: [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: '2026-11-10T09:00:00.000Z' }
@@ -102,7 +102,7 @@ const state = (doc: BudgetDocument, today: string, person = 'both') => household
 const kinds = (tasks: readonly HouseholdTask[]) => tasks.map(task => task.kind)
 const task = (result: HouseholdState, kind: HouseholdTask['kind']) => [...result.tasks, ...result.upcoming].find(row => row.kind === kind)
 
-describe('now (§2.2)', () => {
+describe('now', () => {
   it('is the calendar month until the next month’s payday is all ticked, then the next month (turned early)', () => {
     let doc = tickMonth(base(), '2026-11', '2026-10-28T09:00:00.000Z')
     expect(nowMonth(doc, '2026-11-30')).toBe('2026-11')
@@ -118,7 +118,7 @@ describe('now (§2.2)', () => {
   })
 })
 
-describe('§3 worked examples', () => {
+describe('worked examples', () => {
   it('Spending carries the shared card loop and every tracked pot for both people', () => {
     const result = state(base(), '2026-12-09')
     expect(result.spending?.loop).toEqual(result.loop)
@@ -144,17 +144,17 @@ describe('§3 worked examples', () => {
     expect(homeBadge(result, 'ada', '2026-12-08')).toBe(0)
     expect(result.spending?.fresh).toEqual({ text: 'Up to Mon 7 Dec', stale: false })
     expect(result.spending?.pots.map(pot => [pot.name, pot.tone, pot.guidance.split(' · ')[0]])).toEqual([['Groceries', 'on-track', 'On track'], ['Holidays', 'on-track', 'Nothing spent yet'], ['Spending', 'on-track', 'On track'], ['Spending', 'on-track', 'On track']])
-    // K6, C9: Holidays has no spending this month or last, so it has no weekly figure.
+    // Holidays has no spending this month or last, so it has no weekly figure.
     expect(result.spending?.pots.find(pot => pot.name === 'Holidays')?.weeklyPence).toBeUndefined()
     expect(result.rows.plan).toMatchObject({ state: 'ok', lines: [expect.stringMatching(/^December fits · £[\d,.]+ to spare$/), expect.stringMatching(/^Ada £[\d,.]+ · Ben £[\d,.]+ to spare$/)] })
     expect(result.rows.payday).toMatchObject({ state: 'ok', lines: ['December funded', expect.stringMatching(/^All \d+ steps ticked Mon 30 Nov$/)] })
     expect(result.rows.amex?.state).toBe('ok')
-    // C5: one status line, then one row per bill in play.
+    // One status line, then one row per bill in play.
     expect(result.rows.amex?.lines).toEqual(['Nothing to do', expect.stringMatching(/^November · £[\d,.]+ in the pot$/), expect.stringMatching(/^December · £[\d,.]+ in the pot$/)])
     expect(result.rows.amex?.short).toBe('Nothing to do')
   })
 
-  /** §3 example 2 · Wed 16 Dec: 15 new brought in (4 to sort, 11 North sorted), and 2 questions waiting on Ben. */
+  /** Wed 16 Dec: 15 new brought in (4 to sort, 11 North sorted), and 2 questions waiting on Ben. */
   function afterBringIn() {
     let doc = quiet()
     const rows = Array.from({ length: 15 }, (_, index) => tx(`2026-12-${String(9 + Math.floor(index / 3)).padStart(2, '0')}`, `SHOP ${index}`, 1000 + index * 37, index % 2 ? 'ada' : 'ben'))
@@ -182,7 +182,7 @@ describe('§3 worked examples', () => {
     expect(homeBadge(result, 'both', '2026-12-16')).toBe(3)
   })
 
-  /** §3 example 3 · Thu 24 Dec: Ben's pay landed today, Ada's lands Wed 30 Dec; January's plan has 2 changes and fits. */
+  /** Thu 24 Dec: Ben's pay landed today, Ada's lands Wed 30 Dec; January's plan has 2 changes and fits. */
   function payday() {
     const doc = quiet()
     for (const source of doc.budget.incomeSources) source.payday = source.personId === 'ben' ? { day: 24, ifNotWorkingDay: 'previous' } : { day: 30, ifNotWorkingDay: 'previous' }
@@ -233,7 +233,7 @@ describe('§3 worked examples', () => {
     ])
   })
 
-  /** §3 example 4 · Fri 18 Dec: Groceries over, and £140.59 of November's bill still to move, due tomorrow. */
+  /** Fri 18 Dec: Groceries over, and £140.59 of November's bill still to move, due tomorrow. */
   function overAndDue(buffer = 50000) {
     let doc = quiet()
     doc.card!.transactions.push(tx('2026-12-10', 'TESCO', 12890, 'ben', 'groceries'), tx('2026-12-13', 'WAITROSE', 15440, 'ada', 'groceries'), tx('2026-12-15', 'M AND S', 9875, 'ada', 'groceries'), tx('2026-12-17', 'TESCO', 8120, 'ben', 'groceries'))
@@ -279,7 +279,7 @@ describe('§3 worked examples', () => {
     expect([...moving.tasks, ...moving.upcoming, ...sorting.tasks, ...sorting.upcoming].some(row => !TASK_KINDS.has(row.kind))).toBe(false)
   })
 
-  /** §3 example 5 · Mon 14 Dec: last brought in Wed 9 Dec. */
+  /** Mon 14 Dec: last brought in Wed 9 Dec. */
   function behind() {
     const doc = quiet()
     doc.card!.imports = doc.card!.imports.slice(0, -1)
@@ -433,7 +433,7 @@ describe('§3 worked examples', () => {
 
 const formatPounds = (pence: number) => `£${(pence / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-describe('each task (§2.3): available, due and owner', () => {
+describe('each task: available, due and owner', () => {
   it('card-loop: Sort while anything is left to sort, then the move, dated by a closed bill 7 days before it’s due', () => {
     let doc = quiet()
     doc.card!.transactions.push(tx('2026-12-10', 'ASOS', 3000, 'ada', undefined, { kind: 'refund', amountPence: -3000 }))
@@ -513,7 +513,7 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(state(paid, '2026-12-26').rows.amex?.lines.join(' ')).not.toMatch(/paid/)
   })
 
-  it('no pay-back: rows the Amex pot floated at Pay just move in once sorted (F1)', () => {
+  it('no pay-back: rows the Amex pot floated at Pay just move in once sorted', () => {
     let doc = quiet()
     const late = tx('2026-11-20', 'ZARA', 6800, 'ada')
     doc.card!.transactions.push(late)
@@ -535,7 +535,7 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(task(state(short, '2026-12-08'), 'card-loop')).toBeUndefined()
   })
 
-  it('make-fit: from 7 days before the month’s first pay lands, only when it’s over (C12)', () => {
+  it('make-fit: from 7 days before the month’s first pay lands, only when it’s over', () => {
     // January's first pay lands Thu 24 Dec (Christmas moves Ada's).
     const doc = overPlan()
     expect(state(doc, '2026-12-16').tasks.some(row => row.kind === 'make-fit')).toBe(false)
@@ -570,7 +570,7 @@ describe('each task (§2.3): available, due and owner', () => {
     expect(result.tasks.some(row => row.kind === 'send' || row.kind === 'joint-moves')).toBe(false)
   })
 
-  it('check-pots: after payday, one task each, until each person’s pots are checked since (C8, K10)', () => {
+  it('check-pots: after payday, one task each, until each person’s pots are checked since', () => {
     let doc = tickMonth(quiet(), '2027-01', '2026-12-29T11:00:00.000Z')
     const tasks = (d: BudgetDocument) => [...state(d, '2026-12-30', 'ada').tasks, ...state(d, '2026-12-30', 'ada').upcoming].filter(row => row.kind === 'check-pots')
     // Ada's pay is the larger, so the joint accounts are hers to check; Ben's task is his own pot.
@@ -619,7 +619,7 @@ describe('each task (§2.3): available, due and owner', () => {
   })
 })
 
-describe('rank, status and Next (§2.3, §2.4)', () => {
+describe('rank, status and Next', () => {
   it('ranks the overdue bill first; ties go to the device person', () => {
     let doc = quiet()
     const asks = [tx('2026-12-20', 'ZARA', 6800, 'ada'), tx('2026-12-20', 'BOOTS', 2345, 'ben')]

@@ -56,7 +56,7 @@ describe('should hold', () => {
     document = recordMove(document, 'amex', ['xmas'], at('2026-12-01'), 'm2')
     expect(shouldHold(document, 'amex')).toBe(9720 + 4000)
     // Paying November takes its money out of what the pot should hold; December's stays, less what November still
-    // owed the pot (Fuel and the unsorted £9.99): the pot floated that from December's money (sections F1).
+    // owed the pot (Fuel and the unsorted £9.99): the pot floated that from December's money.
     document = setSettleTick(document, NOV, 'settle:pay', 16719, at('2026-12-10'))
     expect(shouldHold(document, 'amex')).toBe(4000 - 6999)
     document = recordMove(document, 'amex', ['fuel'], at('2026-12-11'), 'm3')
@@ -95,7 +95,7 @@ describe('checking the Amex pot', () => {
     expect(setAsideCheck(document, 'amex', '2026-12-11')).toMatchObject({ shouldHoldPence: 0, holdsPence: 500, gapPence: 500 })
   })
 
-  it('paying more than was moved in floats the rest: not short, and it matches once it moves in (sections F1)', () => {
+  it('paying more than was moved in floats the rest: not short, and it matches once it moves in', () => {
     let document = checkPotBalance(household(), 'amex-pot', 0, at('2026-11-01'))
     document = recordMove(document, 'amex', NOV_SORTED, at('2026-11-10'), 'm1')
     document = setSettleTick(document, NOV, 'settle:pay', 16719, at('2026-12-10'))

@@ -23,7 +23,7 @@ function household(): BudgetDocument {
   return document
 }
 
-describe('pot kinds (P2)', () => {
+describe('pot kinds', () => {
   it('defaults from where the pot is', () => {
     const document = household()
     expect(['groceries', 'bills', 'holidays', 'emergency', 'spend'].map(id => potKind(document, id))).toEqual(['tracked', 'carries-over', 'saving', 'saving', 'funded-only'])

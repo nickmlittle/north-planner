@@ -21,7 +21,7 @@ const REASON_TEXT: Record<PotCheckReason, string> = { 'spent-outside': 'Spent fr
 type Props = {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
-  /** Whose pots: the link's person, else this device's (K8). */
+  /** Whose pots: the link's person, else this device's. */
   person?: string | null
   /** A link's pot: only that pot. */
   potId?: string | null

@@ -5,7 +5,7 @@ import type { BudgetDestination } from './monthlyBudget'
 import { isHeld, ordersWithReturns } from './expectingBack'
 
 /**
- * Refunds (D5, §6.4): a refund goes back to the pot of the purchase it refunds, in the month it arrives,
+ * Refunds: a refund goes back to the pot of the purchase it refunds, in the month it arrives,
  * and lowers that pot's share of the next statement.
  */
 const REFUND_LOOKBACK_DAYS = 180
@@ -47,7 +47,7 @@ export function refundChoices(tracker: Pick<CardTracker, 'transactions'>, refund
 /**
  * The purchase a refund refunds, when North can tell: the same card ending and merchant, within 180 days, with enough
  * not refunded already. An exact amount wins (the most recent if there are several); otherwise only a single possible
- * purchase. When several could be it and none is exact, North doesn't guess (audit 7): someone picks it in "Which
+ * purchase. When several could be it and none is exact, North doesn't guess: someone picks it in "Which
  * purchase is this a refund of?".
  */
 export function findRefundMatch(tracker: Pick<CardTracker, 'transactions'>, refund: CardTransaction): CardTransaction | undefined {
@@ -97,7 +97,7 @@ export function sortRefund<T extends Pick<BudgetDocument, 'card'>>(document: T, 
   } else if ('lineIndex' in choice) {
     const line = purchaseLines[choice.lineIndex]
     if (!line) return document
-    // Back to a line that's expected back: the refund cancels it (D11).
+    // Back to a line that's expected back: the refund cancels it.
     lines = [{ amountPence: refund.amountPence, destination: line.destination, ...(line.item ? { item: line.item } : {}), ...isHeld(line) ? { expectingBack: true as const } : {} }]
     lineIndex = choice.lineIndex
   } else lines = [{ amountPence: refund.amountPence, destination: choice.destination }]
@@ -106,7 +106,7 @@ export function sortRefund<T extends Pick<BudgetDocument, 'card'>>(document: T, 
 }
 
 /**
- * On import (§6.2 step 6): a new refund first tries a refund match. While the same shop has an order with returns still
+ * On import: a new refund first tries a refund match. While the same shop has an order with returns still
  * out, it's left to sort, unlinked, for someone to link to its order (health 9b): North never guesses which. Otherwise a
  * plain or exactly matching purchase sorts it straight back (shown under Placed for you), or it's linked
  * and left to sort.
@@ -115,7 +115,7 @@ export function matchRefundOnImport(tracker: Pick<CardTracker, 'transactions'> &
   if (refund.kind === 'refund' && ordersWithReturns(tracker, refund, '').some(row => merchantOf(row.purchase) === merchantOf(refund))) return refund
   const purchase = findRefundMatch(tracker, refund)
   if (!purchase) return refund
-  // Returned in full (audit 7, R-a): linked but left to sort, so the Refunds step offers "cancels out", ticked, to check (G4).
+  // Returned in full: linked but left to sort, so the Refunds step offers "cancels out", ticked, to check.
   if (cancelsOut(tracker, purchase, refund)) return { ...refund, refundOf: { transactionId: purchase.id } }
   const plan = refundPlan(purchase, refund)
   const refundOf = { transactionId: purchase.id, ...(plan.kind === 'single' && plan.lineIndex !== undefined ? { lineIndex: plan.lineIndex } : {}) }
@@ -132,7 +132,7 @@ export function payments(tracker: Pick<CardTracker, 'transactions'>): CardTransa
   return tracker.transactions.filter(row => row.kind === 'payment').sort((a, b) => byNewest(a, b, order))
 }
 
-// ——— Returned in full (audit 7, R-a) ———
+// ——— Returned in full ———
 
 /**
  * An exact refund cancels its purchase out (R-a): no pot, nothing moves, and neither counts as spending. It must be the
@@ -187,7 +187,7 @@ export function returnedInFull(tracker: Pick<CardTracker, 'transactions'>, row: 
   return back === purchase.amountPence
 }
 
-// ——— Which purchase is this a refund of? (audit 7) ———
+// ——— Which purchase is this a refund of? ———
 
 export type PickResult = 'cancelled' | 'sorted' | 'linked'
 

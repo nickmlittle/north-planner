@@ -53,7 +53,7 @@ function parked(): BudgetDocument {
   return markWaiting(document, 'amazon', discuss, '  Order 204-77,\n gift or ours? ', now)
 }
 
-describe('the Waiting mark (W4–W6)', () => {
+describe('the Waiting mark', () => {
   it('marks a row in To sort with a reason and a trimmed one-line note, and it stays valid', () => {
     const document = parked()
     expect(row(document, 'zara').waiting).toEqual({ on: askAda, note: 'Which jumper was it?', at: now.toISOString() })
@@ -62,12 +62,12 @@ describe('the Waiting mark (W4–W6)', () => {
     expect(decodeBudgetDocument(JSON.parse(JSON.stringify(document)))).not.toBeNull()
   })
 
-  it('changing the mark keeps when it was first marked (WP5)', () => {
+  it('changing the mark keeps when it was first marked', () => {
     const changed = markWaiting(parked(), 'zara', discuss, '', later)
     expect(row(changed, 'zara').waiting).toEqual({ on: discuss, at: now.toISOString() })
   })
 
-  it('only marks a purchase or refund in To sort, for an adult, with a note up to 140 characters (WP4, WP6)', () => {
+  it('only marks a purchase or refund in To sort, for an adult, with a note up to 140 characters', () => {
     const document = household()
     expect(markWaiting(document, 'tesco', askAda, '', now)).toBe(document)
     expect(markWaiting(document, 'paid', askAda, '', now)).toBe(document)
@@ -131,7 +131,7 @@ describe('every write that sorts a row drops its mark', () => {
     expect(row(linked, 'return').waiting).toBeUndefined()
   })
 
-  it('a rule never sorts a waiting row, even one made later (WP7)', () => {
+  it('a rule never sorts a waiting row, even one made later', () => {
     const { document, alsoSorted } = addRule(parked(), { contains: 'ZARA', destination: pot('going-out') }, later)
     expect(alsoSorted).toBe(0)
     expect(row(document, 'zara')).toMatchObject({ waiting: { on: askAda } })
@@ -174,7 +174,7 @@ describe('To sort and Waiting', () => {
     expect(waitingNetPence(cardTracker(document), row(document, 'zara'))).toBe(4999 - 1604)
   })
 
-  it('counts in no pot, pace or move (W1)', () => {
+  it('counts in no pot, pace or move', () => {
     const document = parked()
     const spent = monthSpending(document, '2026-11', '2026-11-23').rows.reduce((sum, item) => sum + item.spentPence, 0)
     expect(spent).toBe(monthSpending(household(), '2026-11', '2026-11-23').rows.reduce((sum, item) => sum + item.spentPence, 0))
@@ -182,7 +182,7 @@ describe('To sort and Waiting', () => {
   })
 })
 
-describe('the bill (W1)', () => {
+describe('the bill', () => {
   it('Bill = In the Amex pot + To move + To sort + Expecting back + Waiting', () => {
     const document = parked()
     const bill = billSum(document, NOV, '2026-11-23')!
@@ -209,14 +209,14 @@ describe('the bill (W1)', () => {
   })
 })
 
-describe('Settle up (W11, WP3)', () => {
+describe('Settle up', () => {
   const allSorted = () => {
     let document = household()
     for (const id of ['zara', 'boots', 'amazon', 'pizza']) document = sortTransaction(document, id, [{ amountPence: row(document, id).amountPence, destination: pot('going-out') }], now)
     return document
   }
 
-  it('a bill paid from the Amex pot is ready to settle with rows waiting: the buffer covers them (W11)', () => {
+  it('a bill paid from the Amex pot is ready to settle with rows waiting: the buffer covers them', () => {
     const complete = settleWithoutFinal(allSorted(), NOV, later)
     expect(statementSummary(complete, NOV, '2026-12-04')).toMatchObject({ toSort: 0, waiting: 0, ready: true })
     const waiting = markWaiting(restoreSort(complete, 'pizza', undefined), 'pizza', discuss, '', now)
@@ -225,7 +225,7 @@ describe('Settle up (W11, WP3)', () => {
     expect(statementSummary(restoreSort(complete, 'pizza', undefined), NOV, '2026-12-04')).toMatchObject({ toSort: 1, ready: false })
   })
 
-  it('a statement that settles once still needs every row sorted, waiting ones included (WP3)', () => {
+  it('a statement that settles once still needs every row sorted, waiting ones included', () => {
     const OCT = 'amex:2026-10-24'
     let document = household()
     document.card!.transactions.push(tx('oct', '2026-10-10', 1500, { statementKey: OCT }))

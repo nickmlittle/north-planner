@@ -417,7 +417,7 @@ it.each([
   {income:2000,text:'fits · £10.00 to spare'},
   {income:1000,text:'fits · £0.00 to spare'},
   {income:0,text:'is £10.00 more than your pay'},
-])('leads Plan with its answer: $text (§1.6 row 2)',({income,text})=>{
+])('leads Plan with its answer: $text',({income,text})=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.incomeSources=[{id:'job',personId:'nick',name:'Job',type:'employment',baseAmountPence:income,changes:{}}]
   initial.budget.snapshots[month]={items:[{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:1000,amountPence:1000,frequency:'monthly',funding:'single',singleFunderId:'nick'}]}
@@ -640,7 +640,7 @@ it('moves the month and ⋯ into the app header on phones', () => {
   } finally { slot.remove() }
 })
 
-it('says each person’s spare or over, and opens your own items on a phone, never another person’s (§1.6)',()=>{
+it('says each person’s spare or over, and opens your own items on a phone, never another person’s',()=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   const other=initial.household.adults[1]!
   initial.budget.incomeSources=[{id:'nick-job',personId:'nick',name:'Job',type:'employment',baseAmountPence:300000,changes:{}},{id:'other-job',personId:other.id,name:'Job',type:'employment',baseAmountPence:100000,changes:{}}]

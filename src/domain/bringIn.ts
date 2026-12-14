@@ -7,7 +7,7 @@ import { potKind } from './potKinds'
 import { aheadText, overText } from '../formatting/paceLabels'
 
 /**
- * What a bring-in changed (month-health PR 7): the rows it added, where the rules sorted them, which belong to an
+ * What a bring-in changed: the rows it added, where the rules sorted them, which belong to an
  * earlier month, how each Tracked pot's pace moved, the bills that went out, the refunds, and the bill's sum.
  * Worked out from `importedAt`, so it needs no stored result: the document without the rows an import added is
  * "before", the document as it is now is "after". Pure.

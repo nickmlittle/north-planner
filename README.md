@@ -1,40 +1,31 @@
 # North Planner
 
-North helps a household answer three questions. What can we plan for each month? Who needs to send money where on payday? After card spending, how much is left in each pot? People make the transfers in their banking app and record them in North.
+North helps a household plan its monthly budget, work out who sends money where on payday, and track Amex spending against bank pots. People move money in their banking apps and record it in North.
 
 ## Using North
 
-Setup collects the household name and adults. Monthly pay and the account it lands in can be entered during setup or later. Finishing setup opens Home.
+Setup collects the household name, adults and optional pay. **Home** shows what needs doing and how pots are doing. **Plan** holds income, budget items and the Payday steps. **Spending** takes an Amex Excel upload or a manual entry. Sort transactions, resolve questions, then record the moves into the Amex pot. **Check pots** reconciles balances and **Pay** records bill payment. **Settings** holds household members, accounts, pots, cards, sorting rules and device identity.
 
-| Destination | What people do there |
-| --- | --- |
-| Home | See the household's next task, who can act, outstanding questions and how tracked pots are doing. Tasks come from the budget and today's date. |
-| Plan | Select a month, compare planned costs with available income, edit income and items, and inspect the months and figures an edit affects. Open Payday to follow each person's sends and the joint pot moves. |
-| Spending | Upload an Amex Excel export or enter a transaction. Sort purchases and refunds, ask the other adult about a row, then record the moves into the Amex pot. Selecting a spending pot filters the transactions. |
-| Settings | Manage the household, accounts, pots, cards, sorting rules, sign-in and the person using this device. |
+## How the figures work
 
-Sort, Moves, Your questions, Check pots, Pay and Payday open as task pages with a return path. Check pots compares North's figures with observed balances. Pay shows what the Amex bill needs and records payment. Month end is automatic. For edit scope, routing, refunds or reconciliation, read the relevant section of the [financial rules](docs/financial-rules.md).
+- **Plan.** Each saved month holds a complete item list, including an intentionally empty one. It applies until the next saved month. Income changes have separate effective dates for each source. An edit with an end month restores the prior plan after that month. Shared accounts and pots apply across months. [Monthly budgets](src/domain/monthlyBudget.ts)
+- **Funding.** Calculate shares per item in integer pence. Income ratios use employment pay. Other income adds to available money. Weighted splits distribute spare pennies by largest remainder, with ties in adult order. Annual costs contribute one twelfth each month, rounded to a penny. [Allocations](src/domain/budgetTransfers.ts)
+- **Payday.** Account funding includes the money for its pots. A pot move allocates that money inside the account. Funding already in the pay account needs no send. Mutual sends between two sole-owned pay accounts net to one transfer. Joint pot moves appear once. Incomplete accounts withhold their steps. Ticks record amounts actually confirmed, so a changed plan can show the difference. [Routing](src/domain/personTransfers.ts) · [Instructions](src/domain/transferInstructions.ts)
+- **Bills and pots.** A direct debit or untracked-card bill counts as spent on its date. A tracked-card bill counts through its sorted charge. A tracked pot carries the month's leftover or overspend forward automatically. A bills pot's spare balance allows for waiting moves and bills due before the next pay lands. [Bills](src/domain/recurringBills.ts) · [Pot figures](src/domain/potSum.ts)
+- **Amex.** Repeat uploads deduplicate rows. Sorting assigns spending to destinations. Moves account for amounts already transferred. A late refund credits the pot in the month it arrives. Pay can use money already in the Amex pot for other unpaid bills to cover waiting amounts. A shortfall needs an explicit top-up. A matching uploaded payment can mark a bill paid. [Import](src/domain/amexImport.ts) · [Refunds](src/domain/cardRefunds.ts) · [Moves](src/domain/moves.ts) · [Pay](src/domain/sectionsModel.ts)
 
-## Code map
+## Development
 
-- [App.tsx](src/App.tsx) selects local or signed-in storage, gates setup and mounts the active page. [Navigation](src/state/navigation.ts) parses query parameters, browser history and older links. An explicit month in a link takes precedence over Home's default for that destination.
-- [BudgetDocument](src/domain/budgetDocument.ts) validates the versioned household document. [Local storage](src/state/useBudgetDocument.ts) saves it under `north.budget.v3` and handles v2 migration and recovery. [Cloud storage](src/state/useCloudBudget.ts) saves one document per signed-in user to Supabase with revision checks, a user-specific pending draft and a choice of versions on conflict. Stored scenarios, close records, pot settings and payment history can outlive the screens that created them. The adult selected on a device is distinct from the signed-in account.
-- [Domain modules](src/domain) calculate money and project it into views. Start with [householdState](src/domain/householdState.ts) for Home and [sectionsModel](src/domain/sectionsModel.ts) for shared page figures. Follow their domain dependencies for the underlying calculation. [Pages](src/pages) present the models and apply edits to the document.
-- [AppLayout](src/components/AppLayout.tsx) provides navigation. [PageFrame](src/components/PageFrame.tsx) supports reading and workspace layouts. Reuse the [shared controls](src/components/ui) for headers, rows, sheets and feedback. Workspace editors can occupy the desktop side panel and open as sheets on phones. [Breakpoints](src/breakpoints.ts) define presentation queries. The development-only `?view=ui-gallery` shows the components.
-- Use the semantic tokens in [styles.css](src/styles.css) for the pine navigation, cream canvas, typography, spacing and focus states. Keep the answer, amount, person and next action clear on both layouts. Use text alongside colour to explain status. Plan calls income **Available**, item costs **Planned** and a person's contribution to an account **Funding**. Payday uses **Send** between accounts and **Move** into a pot. A pot shows **Left** or **Spare**. The [vocabulary test](src/copy.vocabulary.test.ts), token tests and contrast tests guard these conventions.
+Use a supported Node version from [package.json](package.json). Run `npm ci`, then `npm run dev`. Run `npm run check` for lint, Vitest and the production build.
 
-## Development and deployment
+[App.tsx](src/App.tsx) handles setup, storage selection and [query-string navigation](src/state/navigation.ts). Pages read models from [src/domain](src/domain) and use [shared UI controls](src/components/ui), [PageFrame](src/components/PageFrame.tsx) and [CSS tokens](src/styles.css). Page and domain tests sit alongside the implementation.
 
-Use a Node version supported by [package.json](package.json), for example Node 24.15 or later in the 24.x series. Install with `npm ci`, run Vite with `npm run dev`, and run `npm run check` for ESLint, Vitest and the production build. The build includes TypeScript and checks that the local review clock is absent. Behaviour tests sit beside their modules. The [baseline figures test](src/domain/baselineFigures.test.ts) pins financial projections against the synthetic household.
+Local budgets save under `north.budget.v3`. For cloud storage, apply the [Supabase migrations](supabase/migrations) in order and configure both variables in [.env.example](.env.example). Each signed-in user has one budget with revision checks, pending local drafts and conflict resolution.
 
-With both Supabase variables in [.env.example](.env.example) configured, apply the [SQL migrations](supabase/migrations) in order and sign in. Without the pair, North uses browser storage. For a synthetic browser check, start an isolated server:
+For browser checks, use an isolated origin with synthetic data:
 
 ```sh
 VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npm run dev -- --port 5174 --strictPort --mode localonly
 ```
 
-On that test origin, opening `/scripts/baseline-seed.html` **replaces the local budget** with the fixture and opens Plan. In localonly mode, `?today=2026-12-04` sets a persistent review date and `?today=` clears it.
-
-[CI](.github/workflows/ci.yml) runs lint, build and eight balanced test shards behind the CI check. Pull requests confined to Markdown or non-fixture documentation skip those jobs' validation steps. [Pages deployment](.github/workflows/deploy-pages.yml) builds on pushes to main or manual dispatch, reads the Supabase repository variables and publishes `dist/`. Vite emits the asset manifest used by the service worker.
-
-Project working instructions are in [AGENTS.md](AGENTS.md).
+On that origin, `/scripts/baseline-seed.html` replaces the local budget with the test household. Set a date with `?today=2026-12-04` and clear it with `?today=`. [CI](.github/workflows/ci.yml) runs lint, build and sharded tests. [GitHub Pages](.github/workflows/deploy-pages.yml) publishes the build on pushes to main or manual dispatch.

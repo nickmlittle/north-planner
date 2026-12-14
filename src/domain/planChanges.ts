@@ -4,9 +4,9 @@ import { resolveBudget, resolveIncomeSources, type BudgetItem } from './monthlyB
 import { sameDestination } from './cardTracker'
 
 /**
- * What changed in a month's plan since the month before (audit 8, D6, F3): the source of Plan's "N changes since <Month>"
+ * What changed in a month's plan since the month before: the source of Plan's "N changes since <Month>"
  * rows and Payday's In the plan. Both months come from `resolveBudget`, so a month with no snapshot of its own compares as
- * its source month. The monthly "Looks right" and its stored checks retired in sections PR 17 (C12).
+ * its source month.
  */
 
 export type ItemChangeField = 'amount' | 'destination' | 'funding' | 'name'

@@ -4,7 +4,7 @@ import { clearWaiting, markWaiting, sortTransaction, transactionsWaiting } from 
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import { goThroughCounts, goThroughStep, handleRow, startGoThrough, type GoThrough } from './goThrough'
 
-// Go through them (audit 6, W9, WP8): a waiting group, one row at a time, with the queue fixed when it opens.
+// Go through them: a waiting group, one row at a time, with the queue fixed when it opens.
 const NOV = 'amex:2026-11-24'
 const now = new Date('2026-11-23T10:00:00Z')
 const askAda = { kind: 'person', personId: 'ada' } as const, discuss = { kind: 'discuss' } as const
@@ -63,7 +63,7 @@ describe('the go-through queue', () => {
     expect(goThroughStep(document, handleRow(state, 'zara'))).toMatchObject({ current: { id: 'works' }, position: 3 })
   })
 
-  it('rows marked after it opens wait for the next go-through (WP8)', () => {
+  it('rows marked after it opens wait for the next go-through', () => {
     let document = household()
     const state = adaGroup(document)
     document = markWaiting(document, 'tesco', askAda, undefined, now)

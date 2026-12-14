@@ -41,7 +41,7 @@ export function ruleSort(rule: SortRule, amountPence: number, at: string): Trans
 }
 
 /**
- * "Same as last time" (sections plan §1.3, C6): a purchase with no rule goes where this merchant's last sorted purchase
+ * "Same as last time": a purchase with no rule goes where this merchant's last sorted purchase
  * went on the same cardholder's card (so Ben's café never lands in Ada's own pot), when that was one pot or account that
  * still exists and isn't the Amex pot. It's an automatic placement, so it
  * waits in Placed for you like a rule's: `by: 'rule'` with no `ruleId` and no `refundOf`.
@@ -71,7 +71,7 @@ export function transactionsToSort(tracker: Pick<CardTracker, 'transactions'>): 
   return tracker.transactions.filter(needsSort).sort((a, b) => byNewest(a, b, order))
 }
 
-// ——— Waiting (audit 6, W4–W6) ———
+// ——— Waiting ———
 
 export type WaitingGroup = {
   /** `person:<id>` or `discuss`. */
@@ -122,9 +122,9 @@ export function statementWaitingGroups(document: Pick<BudgetDocument, 'card' | '
 export const waitingRows = (document: Pick<BudgetDocument, 'card' | 'household'>) => transactionsWaiting(document).flatMap(group => group.rows)
 
 /**
- * Mark a row Waiting, or change its mark. Only a purchase or refund in To sort (WP4), waiting on an adult or Talk it through
- * (W5), with a reason always and a note if there is one (W6): one line, up to 140 characters (WP6). Changing the mark keeps
- * when it was first marked, so days waited carry on (WP5). Anything else leaves the document unchanged.
+ * Mark a row Waiting, or change its mark. Only a purchase or refund in To sort, waiting on an adult or Talk it through
+ *, with a reason always and a note if there is one: one line, up to 140 characters. Changing the mark keeps
+ * when it was first marked, so days waited carry on. Anything else leaves the document unchanged.
  */
 export function markWaiting<T extends Pick<BudgetDocument, 'card' | 'household'>>(document: T, id: string, on: WaitingOn, note: string | undefined, now: Date): T {
   const transaction = cardTracker(document).transactions.find(row => row.id === id)
@@ -150,10 +150,10 @@ export function amexPotIds(document: Pick<BudgetDocument, 'card'>): Set<string> 
   return new Set(cardTracker(document).cards.flatMap(card => card.setAside ? [card.setAside.potId] : []))
 }
 
-/** A destination a transaction can be sorted to: anything but the Amex pot (sections plan §2.7, rule 1). */
+/** A destination a transaction can be sorted to: anything but the Amex pot. */
 export const sortable = (destination: BudgetDestination, amex: ReadonlySet<string>) => !(destination.kind === 'pot' && amex.has(destination.potId))
 
-// ——— Suggestions (§6.3) ———
+// ——— Suggestions ———
 
 export type SuggestionReason = 'last-used' | 'own' | 'joint' | 'joint-account' | 'buffer'
 export type Suggestion = { destination: BudgetDestination; reason: SuggestionReason }
@@ -239,7 +239,7 @@ const withRules = <T extends Pick<BudgetDocument, 'card'>>(document: T, rules: S
 /**
  * "Always put <merchant> in this pot": a new rule at the end of the list. It also sorts anything still to sort that
  * it matches, so the same merchant doesn't have to be placed twice. Waiting rows are left alone: a rule never undoes
- * a person's hold (WP7).
+ * a person's hold.
  */
 export function addRule<T extends Pick<BudgetDocument, 'card'>>(document: T, draft: RuleDraft, now: Date, id: string = crypto.randomUUID()): { document: T; rule: SortRule; alsoSorted: number } {
   const rule: SortRule = { id, contains: normaliseDescription(draft.contains), ...(draft.cardSuffix ? { cardSuffix: draft.cardSuffix } : {}), destination: draft.destination, createdAt: now.toISOString() }

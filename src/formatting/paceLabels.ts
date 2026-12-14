@@ -34,7 +34,7 @@ function paceDetail(row: Pick<DestinationSpending, 'status' | 'runsOut'>): strin
 /** Sentence case for the start of a line: "Runs out ~Sat 21 Nov". */
 export const capitalise = (text: string) => text ? `${text[0]!.toUpperCase()}${text.slice(1)}` : text
 
-// ——— Sorting (Spending ↔ Month link F5): the picker, the impact line and the toast ———
+// ——— Sorting: the picker, the impact line and the toast ———
 
 const leftText = (pence: number) => pence < 0 ? overText(-pence) : `${pounds(pence)} left`
 const spareText = (pence: number) => `${pence < 0 ? '−' : ''}${pounds(Math.abs(pence))} spare`

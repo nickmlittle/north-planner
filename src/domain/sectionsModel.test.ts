@@ -26,7 +26,7 @@ const tickMonth = (doc: BudgetDocument, month: string, iso: string, keep: (step:
 }
 const days = (from: string, count: number) => Array.from({ length: count }, (_, index) => addDays(from, index))
 
-describe('§2.1 pots', () => {
+describe('pots', () => {
   it('answers both pot groups from their spending or bank figures', () => {
     const doc = savePotKind(base(), 'emergency', 'saving')
     const lines = potLines(doc, '2026-11', '2026-11-11')
@@ -40,7 +40,7 @@ describe('§2.1 pots', () => {
     expect(byId('ben-spend').owner).toBe('ben')
   })
 
-  it('gives the weekly figure only to a Tracked pot with spending this month or last (K6, C9)', () => {
+  it('gives the weekly figure only to a Tracked pot with spending this month or last', () => {
     const doc = base()
     expect(potLines(doc, '2026-11', '2026-11-11').find(line => line.potId === 'groceries')!.weekly).toBeGreaterThan(0)
     // Holidays with nothing spent in October or November: no weekly figure, though it has money left.
@@ -67,7 +67,7 @@ describe('§2.1 pots', () => {
   })
 })
 
-describe('§2.2 the Amex', () => {
+describe('the Amex', () => {
   it('has one row per bill in play, each read from the bill’s own sum', () => {
     const doc = base()
     const amex = amexState(doc, '2026-12-10', [])!
@@ -95,7 +95,7 @@ describe('§2.2 the Amex', () => {
     expect(amexState(doc, '2026-12-26', [])!.bills.find(row => row.key === 'amex:2026-11-24')).toBeUndefined()
   })
 
-  it('makes To move a task only for a closed bill, in the status 7 days before it’s due (C4)', () => {
+  it('makes To move a task only for a closed bill, in the status 7 days before it’s due', () => {
     const doc = base()
     // The open bill's To move is a figure, never a task.
     expect(amexState(doc, '2026-11-11', [])!.bills.find(row => row.open)!.toMove).toBeGreaterThan(0)
@@ -118,7 +118,7 @@ describe('§2.2 the Amex', () => {
     expect(coverWith(bill, 0)).toEqual({ covered: false, toMovePence: 0, waitingPence: 9000, shortPence: 9000 })
   })
 
-  it('words each bill in play as one row (C5), the same on Home and Spending › Amex', () => {
+  it('words each bill in play as one row, the same on Home and Spending › Amex', () => {
     expect(billRowText({ key: 'amex:2026-11-24', month: '2026-11', open: false, billPence: 125000, inPot: 125000, toMove: 0, due: '2026-12-19' })).toBe('November · £1,250.00 in the pot')
     expect(billRowText({ key: 'amex:2026-12-24', month: '2026-12', open: true, billPence: 41230, inPot: 34990, toMove: 6240 })).toBe('December · £349.90 in the pot · £62.40 to move')
     expect(billRowText({ key: 'amex:2026-11-24', month: '2026-11', open: false, billPence: 125000, inPot: 125000, toMove: 0, paid: '2026-12-18' })).toBe('November · paid Fri 18 Dec')
@@ -149,7 +149,7 @@ describe('K11 the pot palette', () => {
   })
 })
 
-describe('§2.3 payday', () => {
+describe('payday', () => {
   const octoberDone = () => tickMonth(base(), '2026-10', '2026-09-28T09:00:00.000Z')
 
   it('counts the same on every device', () => {
@@ -159,7 +159,7 @@ describe('§2.3 payday', () => {
     expect(counts[0]!.done).toBeGreaterThan(0)
   })
 
-  it('moves on from a month 7 days after the pay landed, and asks once about the steps left (C10)', () => {
+  it('moves on from a month 7 days after the pay landed, and asks once about the steps left', () => {
     const doc = octoberDone()
     // November's money landed Wed 28 Oct.
     expect(paydayState(doc, '2026-11-03')).toMatchObject({ month: '2026-11' })
@@ -178,7 +178,7 @@ describe('§2.3 payday', () => {
     expect(stepsBehind(undefined, undefined, '2026-12-01')).toBe(false)
   })
 
-  it('leaves steps 7 days behind unticked, with no question and never a second send (C10)', () => {
+  it('leaves steps 7 days behind unticked, with no question and never a second send', () => {
     const doc = octoberDone()
     const keys = (day: string, person = 'both') => householdState(doc, day, person).tasks.map(task => task.key).filter(key => /^(send|joint|went):/.test(key)).sort()
     // Six days after November's pay landed (Wed 28 Oct), the sends are still sends.
@@ -211,7 +211,7 @@ describe('§2.3 payday', () => {
   })
 })
 
-describe('§2.4 plan', () => {
+describe('plan', () => {
   const fitting = () => {
     const doc = base()
     for (const source of doc.budget.incomeSources) source.baseAmountPence += 100000
@@ -233,7 +233,7 @@ describe('§2.4 plan', () => {
     }
   })
 
-  it('asks to make a month fit 7 days before its first pay lands, only when it’s over (C12)', () => {
+  it('asks to make a month fit 7 days before its first pay lands, only when it’s over', () => {
     const plan = planState(base(), '2027-01', '2026-12-02')
     expect(plan.nextPayLands).toBe('2026-12-24')
     expect(makeFitTask(plan, '2026-12-02')).toMatchObject({ month: '2027-01', availableFrom: '2026-12-17', due: '2026-12-24', inStatus: false })
@@ -244,7 +244,7 @@ describe('§2.4 plan', () => {
     expect(planState(base(), '2027-01', '2026-12-02').anythingNewDue).toBe(false)
   })
 
-  it('answers per person, in Home’s Plan row’s words, your own first (§1.6 row 2, §3 example 8)', () => {
+  it('answers per person, in Home’s Plan row’s words, your own first', () => {
     const doc = planExample()
     const name = (id: string) => doc.household.adults.find(adult => adult.id === id)!.name
     const fit = planFit(doc, '2027-01')
@@ -257,12 +257,12 @@ describe('§2.4 plan', () => {
     Object.assign(groceries, { entryAmountPence: 314500, amountPence: 314500 })
     january.push({ ...groceries, id: 'gym', name: 'Gym', entryAmountPence: 3600, amountPence: 3600 }, { ...groceries, id: 'album', name: 'Photo album', entryAmountPence: 6800, amountPence: 6800 })
     const over = planFit(doc, '2027-01')
-    // The penny split by item puts Ben at £67.22 where §3's illustrative figure says £67.21.
+    // The penny split by item puts Ben at £67.22 after rounding each item separately.
     expect(planAnswer(over, name)).toEqual({ headline: 'January is £118.00 more than your pay', people: 'Ben £67.22 over · Ada £50.78 over' })
     expect(planAnswer({ ...over, perPerson: [{ ...over.perPerson[0]!, spare: -500 }, { ...over.perPerson[1]!, spare: 300 }] }, name).people).toBe('Ben £5.00 over · Ada £3.00 to spare')
   })
 
-  it('re-splits the joint items on an income change, and shows each person’s spare after (§3 example 10)', () => {
+  it('re-splits the joint items on an income change, and shows each person’s spare after', () => {
     const doc = planExample()
     const impact = incomeImpact(doc, '2027-02', 'ben-pay', 465000)
     expect(impact.before).toMatchObject({ fits: true, spare: 1600 })
@@ -275,7 +275,7 @@ describe('§2.4 plan', () => {
     expect(planFit(doc, '2027-01').spare).toBe(1600)
   })
 
-  it('has the Destination columns add up to what each person sends, and with their spare to their pay (§1.6 row 6)', () => {
+  it('has the Destination columns add up to what each person sends, and with their spare to their pay', () => {
     for (const [doc, month] of [[planExample(), '2027-01'], [base(), '2026-12'], [base(), '2027-01']] as const) {
       const transfers = budgetTransfers(doc.budget, doc.household.adults.map(adult => adult.id), month, resolveBudget(doc.budget, month).items)
       const columns = itemPeopleAmounts(transfers)
@@ -295,7 +295,7 @@ describe('§2.4 plan', () => {
   })
 })
 
-describe('§2.6 targets name the step (K12)', () => {
+describe('targets name the step', () => {
   const task = (kind: TaskKind, extra: Partial<HouseholdTask> = {}): HouseholdTask => ({ key: kind, kind, owner: { kind: 'either' }, title: '', meta: '', action: '', next: '', target: { view: 'month', month: '2026-12' }, ...extra })
   const bill = { view: 'spending' as const, section: 'statements' as const, statementKey: 'amex:2026-11-24' }
   const table: Array<[HouseholdTask, SectionTarget]> = [

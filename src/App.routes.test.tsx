@@ -53,7 +53,7 @@ it('keeps the selected mobile destination and month in the URL and browser histo
   fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
   const selectedMonth = new URLSearchParams(window.location.search).get('month')
   expect(selectedMonth).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/)
-  // Another tab opens at Home's month, not the month last viewed on Plan (sections plan PR 3).
+  // Another tab opens at Home's month, not the month last viewed on Plan.
   fireEvent.click(spending)
   expect(window.location.search).toBe('?view=spending')
   expect(spending).toHaveAttribute('aria-current', 'page')
@@ -185,7 +185,7 @@ it('walks setup one step at a time: Household, Adults, then Pay', async () => {
   expect(screen.getByRole('heading', { name: 'Monthly pay' })).toBeVisible()
   fireEvent.change(screen.getByLabelText('Ada’s monthly take-home pay'), { target: { value: '2,450.50' } })
   fireEvent.change(screen.getByLabelText('Ben’s monthly take-home pay'), { target: { value: '1800' } })
-  // Where Ada's pay lands: a new account, added here (D10); incomplete, it asks for the bank first.
+  // Where Ada's pay lands: a new account, added here; incomplete, it asks for the bank first.
   const landing = screen.getAllByLabelText(/^Where does it land\?/)
   fireEvent.change(landing[0]!, { target: { value: '__new__' } })
   fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }))

@@ -6,13 +6,13 @@ import { potGroup, potKind } from './potKinds'
 import { planStartMonth } from './monthlyBudget'
 
 /**
- * One sum per pot (month-health plan D2, D13, P1): In the pot = Left this month + Waiting to move + Carried over.
+ * One sum per pot: In the pot = Left this month + Waiting to move + Carried over.
  * - Left this month: the month's Left (Tracked pots only).
  * - Waiting to move: card spend on the pot that hasn't moved out of it yet (to the Amex pot, or at settle up).
  * - Carried over: ended months' leftovers still in the pot, after subtracting money moved out.
  * - Expected: current Left, Waiting to move and Carried over.
  * - In the pot: the balance worked out from the last check (`potBalance`).
- * - Not explained: In the pot − Expected, once checked (P1).
+ * - Not explained: In the pot − Expected, once checked.
  * Carries over pots show Spare instead: In the pot − waiting to move − bills still due (what "free" was).
  */
 
@@ -42,7 +42,7 @@ export type PotSum = {
   billsDuePence: number
 }
 
-/** A pot's sum for a month (D2). The parts that need a check are absent until the pot has one. */
+/** A pot's sum for a month. The parts that need a check are absent until the pot has one. */
 export function potSum(document: Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>, potId: string, month: string, today: string = localDate()): PotSum {
   const tracker = cardTracker(document)
   const kind = potKind(document, potId)
@@ -67,7 +67,7 @@ export function potSum(document: Pick<BudgetDocument, 'budget' | 'card' | 'house
 }
 
 /**
- * Home's guidance (audit 9, §1.4): "about £96 a week" = Left × 7 ÷ the days left in the month, counting today, to the
+ * Home's guidance: "about £96 a week" = Left × 7 ÷ the days left in the month, counting today, to the
  * pound. In the month's last week it's all of Left (a week can't spend more than is left). Only while there's something
  * left and the month is still going (today within it).
  */

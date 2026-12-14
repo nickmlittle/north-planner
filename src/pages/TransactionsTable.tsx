@@ -23,9 +23,9 @@ type Props = {
   onOpen: (transactionId: string) => void
   onBringIn: () => void
   movedOf: (transaction: CardTransaction) => MoveState | undefined
-  /** A transaction to bring into view and focus: one opened from Spending's page (F1). */
+  /** A transaction to bring into view and focus: one opened from Spending's page. */
   focusId?: string | null
-  /** A pot's transactions, from the row's pot cell (F1). */
+  /** A pot's transactions, from the row's pot cell. */
   onOpenMonth?: (potId: string, month: string) => void
   /** Today: which bills have gone out. Tests pass a fixed one. */
   today?: string
@@ -38,16 +38,16 @@ type Props = {
 
 const MOVED_WORDS: Record<MoveState, string> = { 'not-moved': 'to move', moved: 'moved', 'part-moved': 'part moved', changed: 'changed since moved' }
 
-/** The merchant's initial on its pot's colour at 14% (K11). */
+/** The merchant's initial on its pot's colour at 14%. */
 function Avatar({ name, colour }: { name: string; colour: string }) {
   return <span className="ledger-avatar" aria-hidden="true" style={{ background: tintOf(colour), boxShadow: `inset 0 0 0 1.5px ${colour}` }}>{name.replace(/[^A-Za-z0-9]/g, '').charAt(0).toUpperCase() || '·'}</span>
 }
 
 /**
- * Spending › Amex's ledger (sections plan §1.3): full width, by month and then by day, each row an avatar in its pot's
- * colour (K11), the merchant, pot · who (and rule), the amount, and *moved* / *to move*. All accounts adds the bills that
+ * Spending › Amex's ledger: full width, by month and then by day, each row an avatar in its pot's
+ * colour, the merchant, pot · who (and rule), the amount, and *moved* / *to move*. All accounts adds the bills that
  * on the card's rows. Search and filters narrow it. It scrolls
- * (K4), and any card row re-sorts.
+ *, and any card row re-sorts.
  */
 export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusId = null, onOpenMonth, month, quickFilters = false, initialPotId = null, onClearPot }: Props) {
   const mobile = useMobilePresentation()
@@ -95,7 +95,7 @@ export function TransactionsTable({ document, onOpen, onBringIn, movedOf, focusI
   const label = (transaction: CardTransaction) => [transaction.description, signedPounds(transaction.amountPence), transactionMeta(document, transaction), link(transaction), where(transaction), ...tagsOf(transaction).map(tag => tag.text.toLowerCase())].filter(Boolean).join(', ')
   const splitLines = (transaction: CardTransaction) => transaction.sort && transaction.sort.lines.length > 1 ? transaction.sort.lines : []
   const lineName = (line: NonNullable<CardTransaction['sort']>['lines'][number]) => `${name(line.destination)}${line.item ? ` · ${line.item}` : ''}${line.note ? ` · ${line.note}` : ''}${isHeld(line) && line.amountPence > 0 ? ' · expecting back' : ''}`
-  /** The Pot or account cell: a pot links to its page on Month (F1); the row's own click still opens the sort sheet. */
+  /** The Pot or account cell: a pot links to its page on Month; the row's own click still opens the sort sheet. */
   const pot = (transaction: CardTransaction) => {
     if (!transaction.sort) return <StatusChip tone="warning">To sort</StatusChip>
     const destination = sortDestination(transaction.sort)

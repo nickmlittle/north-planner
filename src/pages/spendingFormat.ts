@@ -18,12 +18,12 @@ export function cardLabel(document: Pick<BudgetDocument, 'household'>, transacti
   return `${name ?? 'Card'} ··${transaction.cardSuffix}`
 }
 
-/** A Waiting reason (W2, W5): "Ask Ada" or "Talk it through". */
+/** A Waiting reason: "Ask Ada" or "Talk it through". */
 export function waitingReason(document: Pick<BudgetDocument, 'household'>, on: WaitingOn): string {
   return on.kind === 'discuss' ? 'Talk it through' : `Ask ${document.household.adults.find(person => person.id === on.personId)?.name ?? 'them'}`
 }
 
-/** The reasons a row can wait on: its cardholder first, then the other adults in household order, then Talk it through (W5). */
+/** The reasons a row can wait on: its cardholder first, then the other adults in household order, then Talk it through. */
 export function waitingReasons(document: Pick<BudgetDocument, 'household'>, transaction: Pick<CardTransaction, 'personId'>): WaitingOn[] {
   const adults = [...document.household.adults].sort((a, b) => Number(b.id === transaction.personId) - Number(a.id === transaction.personId))
   return [...adults.map(person => ({ kind: 'person' as const, personId: person.id })), { kind: 'discuss' }]
@@ -31,7 +31,7 @@ export function waitingReasons(document: Pick<BudgetDocument, 'household'>, tran
 
 export const sameReason = (a: WaitingOn | undefined, b: WaitingOn | undefined) => !!a && !!b && a.kind === b.kind && (a.kind === 'discuss' || a.personId === (b as { personId: string }).personId)
 
-/** Who a go-through is with (W9): "with Ada", or "to talk through". */
+/** Who a go-through is with: "with Ada", or "to talk through". */
 const goThroughWho = (document: Pick<BudgetDocument, 'household'>, on: WaitingOn) =>
   on.kind === 'discuss' ? 'to talk through' : `with ${document.household.adults.find(person => person.id === on.personId)?.name ?? 'them'}`
 
@@ -50,7 +50,7 @@ export function goThroughEnded(document: Pick<BudgetDocument, 'household'>, scop
   return `Gone through ${what}: ${parts.join(', ')}.`
 }
 
-/** How long a row has waited, from when it was marked (WP5): "today", "1 day", "8 days". */
+/** How long a row has waited, from when it was marked: "today", "1 day", "8 days". */
 export function waitedFor(at: string, today: string): string {
   const days = Math.max(0, daysBetween(localDate(new Date(at)), today))
   return days === 0 ? 'today' : plural(days, 'day')
@@ -98,7 +98,7 @@ export function monthHeads(rows: ReadonlyArray<Pick<CardTransaction, 'id' | 'dat
 }
 
 /**
- * "Copy the list for Ada" (audit 7, B4): plain text for WhatsApp or Messages. A lead line, then one line per row with its
+ * "Copy the list for Ada": plain text for WhatsApp or Messages. A lead line, then one line per row with its
  * date, a short merchant, the amount and any note in quotes.
  */
 export function waitingListText(rows: ReadonlyArray<Pick<CardTransaction, 'date' | 'description' | 'amountPence' | 'waiting'>>, cardName = 'Amex'): string {

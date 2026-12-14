@@ -86,7 +86,7 @@ describe('text and money', () => {
     expect(merchantKey('B&M Retail - 10742 B&M  Dartford')).toBe('B&M RETAIL - B&M')
     expect(merchantKey('SQ *CORNER CAFE 0042        BRISTOL')).toBe('SQ CORNER CAFE')
     expect(merchantKey('Corner shop')).toBe('CORNER SHOP')
-    // Audit 7, B-3: an order reference after * goes, letters and all; a word after * stays.
+    // An order reference after * goes, letters and all; a word after * stays.
     expect(merchantKey('AMZNMKTPLACE*1C8LD7BX5')).toBe('AMZNMKTPLACE')
     expect(merchantKey('AMZNMKTPLACE  AMAZON.CO.UK')).toBe('AMZNMKTPLACE')
     expect(merchantKey('AMAZON.CO.UK*2K4RT  LONDON')).toBe('AMAZON.CO.UK')

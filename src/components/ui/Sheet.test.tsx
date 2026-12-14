@@ -104,7 +104,7 @@ it('starts focus on a [data-autofocus] control when there is one', () => {
   expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
 })
 
-describe('on a touch screen (audit 5)', () => {
+describe('on a touch screen', () => {
   const touch = () => vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ matches: query === '(pointer: coarse)', media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList)
   beforeEach(() => { if (!window.matchMedia) window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia })
   afterEach(() => { vi.restoreAllMocks(); Reflect.deleteProperty(window, 'visualViewport'); Reflect.deleteProperty(window, 'matchMedia') })

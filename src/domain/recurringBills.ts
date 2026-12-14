@@ -71,7 +71,7 @@ export function monthBills(document: Pick<BudgetDocument, 'budget' | 'card'>, mo
 }
 
 /**
- * When the next payday's money lands (sections plan §2.1): the first pay date after today, for any month's money. Absent
+ * When the next payday's money lands: the first pay date after today, for any month's money. Absent
  * when nobody's pay has a date.
  */
 export function nextPayLands(document: Pick<BudgetDocument, 'budget'>, today: string): string | undefined {
@@ -81,7 +81,7 @@ export function nextPayLands(document: Pick<BudgetDocument, 'budget'>, today: st
 }
 
 /**
- * A pot's bills still to leave it before the next payday's money lands (Spare, sections plan §2.1 and §2.7 rule 3): every
+ * A pot's bills still to leave it before the next payday's money lands: every
  * untracked bill after today and before that day, so after a payday it includes the next month's early bills. With no
  * pay dates, it's the rest of this month's.
  */
@@ -95,7 +95,7 @@ export function billsBeforePayday(document: Pick<BudgetDocument, 'budget' | 'car
   return { pence, ...payday ? { payday } : {} }
 }
 
-/** One pot's bills in a month, as Spending counts them. Bills to an account aren't counted (P2). */
+/** One pot's bills in a month, as Spending counts them. Bills to an account aren't counted. */
 export type PotBillTotals = {
   /** Paid and not tracked: what North assumes went out. It counts as Spent and lowers the balance. */
   assumedPaidPence: number

@@ -8,7 +8,7 @@ type Transfers = Pick<ReturnType<typeof budgetTransfers>, 'availablePence' | 'pl
 export type Arrival = { personId: string; pence: number; date: string; landed: boolean }
 
 /**
- * What has landed for a month (D10, P6): each person's pay and the day it arrives, the working day before their
+ * What has landed for a month: each person's pay and the day it arrives, the working day before their
  * payday in the month before. Someone with several salaries has landed once the last one has; someone with no salary
  * date (or no pay) has no row. Ordered by date, then household order.
  */

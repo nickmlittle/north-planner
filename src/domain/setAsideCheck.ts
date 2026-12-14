@@ -65,7 +65,7 @@ export function shouldHold(document: Pick<BudgetDocument, 'card'>, cardId: strin
 }
 
 /**
- * Should hold, with the float (sections F1): moved in for unpaid bills, plus top-ups made for them at Pay, less what
+ * Should hold, with the float: moved in for unpaid bills, plus top-ups made for them at Pay, less what
  * paid bills still owe the pot (what it floated for them).
  */
 function heldFor(document: Pick<BudgetDocument, 'card'>, tracker: CardTracker, card: CardAccount): number {

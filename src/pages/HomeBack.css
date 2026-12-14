@@ -1,4 +1,4 @@
-/* "← Home", above a page opened from a Home task or row (audit 9). */
+/* "← Home", above a page opened from a Home task or row. */
 .home-back{box-sizing:border-box;width:min(var(--page-content-max),100%);margin-inline:auto;padding:var(--space-3) var(--page-gutter-right) 0 var(--page-gutter-left)}
 .home-back .text-button{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;padding:0;font-size:var(--text-sm)}
 .home-back svg{width:14px;height:14px}
