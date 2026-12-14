@@ -12,12 +12,8 @@ export type SpendingSection = 'transactions'
 /** Settings' areas; `section` scrolls to one. */
 export type SettingsSection = 'household' | 'accounts' | 'cards' | 'rules' | 'account'
 export type PlanDestination = { kind: 'account' | 'direct' | 'pot'; id: string }
-/**
- * Where the app is. `section`: Spending › Amex's tab or a Settings area (none on Spending's own page). `pot`: a pot's
- * page on Spending. `statement`: a bill's page under Spending › Amex. `transaction`: the row Spending › Amex's
- * transaction focus. `flow` and `person`: the work open (Sort, Payday, Check pots), and whose.
- * `monthGiven`: the link names a month; without one, Spending and Plan open at Home's month. `planDestination`: Plan
- * filtered to one destination.
+/** The URL selects a page or flow, with optional month, filters, focused transaction, bill or person.
+ * Without an explicit month App resolves the appropriate month for the destination.
  */
 export type NavigationState = { view: PlannerView; month: string; monthGiven: boolean; section: SpendingSection | SettingsSection | null; pot: string | null; statement: string | null; transaction: string | null; flow: Flow | null; person: string | null; planDestination: PlanDestination | null }
 const spendingSections: readonly SpendingSection[] = ['transactions']
@@ -64,7 +60,7 @@ const none: Omit<Location, 'view'> = { section: null, pot: null, statement: null
 /** Month's old links: the month goes to Spending and `pot=` to Spending's pot; the payday steps (Transfers) go to Payday. */
 const monthLink = (pot: string | null): Location => ({ ...none, view: 'spending', pot })
 
-/** A link's screen and its details, from today's params or any older form (plan §2.1's redirect table). */
+/** A link's screen and its details, from today's params or any older form. */
 function parseLocation(params: URLSearchParams): Location {
   const view = params.get('view')
   const spendingView = params.get('spendingView')

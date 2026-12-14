@@ -5,12 +5,11 @@ import { movedByTransaction, toMove, usesSetAside, type ToMoveRow } from './setA
 import { heldPurchases } from './expectingBack'
 
 /**
- * Fronts, from before the float (audit 6, W3, W11). A bill paid from the Amex pot used to be paid with the buffer (or
+ * Fronts, from before the float. A bill paid from the Amex pot used to be paid with the buffer (or
  * another source) fronting its waiting rows, and the Pay tick recorded a Front: each waiting row and what it still owed
- * the Amex pot. Since sections F1 the Amex pot floats them and Pay records no Front (`payFloat.ts`), but a document may
+ * the Amex pot. The Amex pot can float them and Pay records no Front (`payFloat.ts`), but a document may
  * still hold one: its rows still pay its source back when they move, and unticking Pay removes it (WP9).
  * `frontPlan` and `recordFront` describe and build one the way Pay did, for those documents' tests.
- * Rules: docs/card-tracker-rules.md, "Settle up with rows waiting".
  */
 
 /** A statement's Front, if its Pay tick covered waiting rows. */

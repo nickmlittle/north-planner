@@ -8,7 +8,7 @@ import { heldOut, type DestinationTotals } from './expectingBack'
 /**
  * Setting money aside in the card's pot (the Amex pot in Monzo) as you review, rather than once per statement.
  * Each "Move to the Amex pot" records, per transaction, what moved out of each pot or account. A transaction
- * re-sorted after it was moved shows the difference as its next move. Rules: docs/card-tracker-rules.md.
+ * re-sorted after it was moved shows the difference as its next move.
  */
 
 /** Does this statement get paid from the card's set-aside pot? Statements before `fromCloseDate` settle once (§6.8). */

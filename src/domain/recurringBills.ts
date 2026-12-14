@@ -4,7 +4,7 @@ import { moneyArrives } from './workingDays'
 import { DEFAULT_REMIND_WEEKS, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, type BillDay, type BillPaidBy, type BudgetDestination, type BudgetItem, type RecurringBill } from './monthlyBudget'
 
 /**
- * Recurring bills: plan items that come out on a set date (docs/recurring-bills-rules.md). The details live on the
+ * Recurring bills: plan items that come out on a set date. The details live on the
  * item (`BudgetItem.bill`), so they follow the plan's snapshot rules. Everything here is pure.
  */
 
@@ -50,7 +50,7 @@ export type MonthBill = {
 }
 
 /**
- * The bills that come out in a month (recurring-bills-rules › A month's bills), from that month's own plan: every
+ * The bills that come out in a month, from that month's own plan: every
  * monthly bill, and each yearly bill in its renewal month. Paid when the date is on or before today, so every bill in
  * a past month is paid and every bill in a future month is due. Sorted by date, then name.
  */
@@ -140,7 +140,7 @@ export function reminderFrom(renews: string, bill: Pick<RecurringBill, 'remindWe
   return weeks ? addDays(renews, -weeks * 7) : undefined
 }
 
-// ——— Renewals (recurring-bills-rules › Renewals) ———
+// ——— Renewals ———
 
 /** Who's answered which renewal: item id → the renewal date (YYYY-MM-DD) answered with Same price or Save new price. */
 export type BillRenewals = Record<string, string>
@@ -200,7 +200,7 @@ export function renewalsInView(document: Pick<BudgetDocument, 'budget' | 'card' 
 export type RenewalChange = { entryAmountPence: number; day: BillDay; month: number }
 
 /**
- * Answer a renewal (recurring-bills-rules › Renewals): Same price records it; with a change, Save new price also edits
+ * Answer a renewal: Same price records it; with a change, Save new price also edits
  * the item from the renewal's month, by snapshot rules. Unchanged when the item isn't a yearly bill that month.
  */
 export function answerRenewal(document: BudgetDocument, itemId: string, date: string, change?: RenewalChange, now: Date = new Date()): BudgetDocument {

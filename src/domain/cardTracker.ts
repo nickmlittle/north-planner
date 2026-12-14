@@ -3,7 +3,7 @@ import type { StepTick } from './transferTicks'
 
 /**
  * The card tracker (Spending): where card spending actually went, and settling the bill.
- * Rules: docs/card-tracker-rules.md. Everything here is pure; the screens never recompute it.
+ * Screens consume the domain projections.
  */
 export interface CardTracker {
   /** One Amex today; the model allows more. */
@@ -24,7 +24,7 @@ export interface CardTracker {
   gapMoves?: GapMove[]
   /** Account id → what its main balance showed when last checked. Only the card's buffer account uses it (month-health P9). */
   accounts?: Record<string, { checkedBalance?: { pence: number; at: string } }>
-  /** Bills paid with rows still waiting: what the buffer (or another source) covered for them (audit 6, W3, W11). At most one per statement. */
+  /** Bills paid with rows still waiting: what the buffer (or another source) covered for them. At most one per statement. */
   fronts?: Front[]
   /**
    * Card id → ISO: "Nothing new: Amex is up to date", ticked in the review's Upload step (audit 7, B2). The step is done on
@@ -34,8 +34,7 @@ export interface CardTracker {
 }
 
 /**
- * Covering the waiting rows at settle up (audit 6, W3, W11): written by the Pay tick on a bill paid from the Amex pot while
- * rows wait, removed by unticking it (WP9). Each row's amount is what it still owed the Amex pot then: its amount less
+ * A saved advance against waiting rows from an older payment. Unticking that payment removes the advance. Each row's amount is what it still owed the Amex pot then: its amount less
  * anything it had moved. The Amex pot pays the bill less this; the source pays this.
  */
 export interface Front {

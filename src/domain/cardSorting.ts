@@ -109,7 +109,7 @@ export function transactionsWaiting(document: Pick<BudgetDocument, 'card' | 'hou
   })
 }
 
-/** One statement's waiting rows, grouped as `transactionsWaiting` does: the statement page's "Waiting on this bill". */
+/** Group one bill's waiting rows in the same way as `transactionsWaiting`. */
 export function statementWaitingGroups(document: Pick<BudgetDocument, 'card' | 'household'>, statementKey: string): WaitingGroup[] {
   const tracker = cardTracker(document)
   return transactionsWaiting(document).flatMap(group => {

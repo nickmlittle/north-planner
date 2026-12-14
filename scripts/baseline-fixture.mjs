@@ -44,7 +44,7 @@ const items = names.map((name, i) => {
     ...(funding === 'fixed' ? { contributions: [{ personId: 'ada', amountPence: Math.floor(amountPence / 2) }, { personId: 'ben', amountPence: amountPence - Math.floor(amountPence / 2) }] } : {}),
   }
 })
-// Recurring bills (docs/recurring-bills-rules.md), in Bills. Three Bills items are renamed to match the design canvas
+// Recurring bills, in Bills. Three Bills items are renamed to match the design canvas
 // (Gas becomes the Streamflix subscription on the Amex, as sorted below), and the yearly ones keep their monthly amount,
 // so the plan's totals don't change. Amounts stay the fixture's made-up ones.
 const bills = {

@@ -15,7 +15,6 @@ import type { BudgetDestination } from './monthlyBudget'
  *   released, moves in, so the two net to nothing.
  * - **Not coming back** / **That's everything back:** one stored mark, `notComingBackAt`: nothing more is coming back.
  *   What linked refunds cancelled stays cancelled; the rest counts as spending from then on.
- * Rules: docs/card-tracker-rules.md, "Expecting back".
  */
 
 export type DestinationTotals = Map<string, { destination: BudgetDestination; pence: number }>

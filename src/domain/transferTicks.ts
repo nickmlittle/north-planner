@@ -2,7 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { HOUSEHOLD, isFundStep, sendPence, stepSources, type HouseholdRow, type PersonTransferPlan, type PersonTransferPlans } from './personTransfers'
 
 /**
- * Payday tick-off (transfer-calculation-rules, "Ticking off steps"). A tick belongs to one month and one step,
+ * Payday tick-off. A tick belongs to one month and one step,
  * and records the amount it was ticked at, so a later change to the plan shows as a difference rather than silently
  * reading as done. Ticks never change the plan, and the app doesn't verify them against a bank.
  */

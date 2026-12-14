@@ -14,7 +14,6 @@ import { planStartMonth } from './monthlyBudget'
  * - In the pot: the balance worked out from the last check (`potBalance`).
  * - Not explained: In the pot − Expected, once checked (P1).
  * Carries over pots show Spare instead: In the pot − waiting to move − bills still due (what "free" was).
- * Rules: docs/card-tracker-rules.md, "Bill and pot sums".
  */
 
 export type PotSum = {

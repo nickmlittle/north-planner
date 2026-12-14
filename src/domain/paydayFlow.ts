@@ -6,7 +6,6 @@ import { paydayMonth, type PaydayPerson, type PaydayStepLine } from './sectionsM
 /**
  * The Payday flow (sections plan §1.5, PR 14): one person's sitting, read from the §2.3 model (`paydayMonth`). Pure. It
  * groups a person's steps by the account the money leaves, picks the next step, and adds up the sitting and the record.
- * Rules: docs/transfer-calculation-rules.md, "Reading the steps".
  */
 
 export type PaydayMonthState = ReturnType<typeof paydayMonth>

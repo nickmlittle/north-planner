@@ -7,11 +7,7 @@ import { BRING_IN_AFTER_DAYS } from './monthStages'
 import { toMove, type ToMoveRow } from './setAside'
 import { setAsideCheck } from './setAsideCheck'
 
-/**
- * The Amex review (audit 7, G1–G4, B2, B3): Spending's Review tab as on-page steps, Upload → Refunds → Sort → Waiting →
- * Set aside → Check the pot. Nothing about progress is stored: every step's state comes from the document, so it reads
- * the same on every device. Rules: docs/card-tracker-rules.md, "Review flow".
- */
+/** Derive the card's outstanding work from the budget document on each device. */
 
 export type ReviewStepId = 'bring-in' | 'refunds' | 'sort' | 'waiting' | 'set-aside' | 'check-pot'
 

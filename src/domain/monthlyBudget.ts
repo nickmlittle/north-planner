@@ -16,7 +16,7 @@ export type BillPaidBy = 'direct-debit' | 'card'
 export type RemindWeeks = 0 | 2 | 4 | 6 | 8
 export const REMIND_WEEKS: readonly RemindWeeks[] = [2, 4, 6, 8, 0]
 export const DEFAULT_REMIND_WEEKS: RemindWeeks = 4
-/** A plan item that comes out on a set date (docs/recurring-bills-rules.md). */
+/** A plan item that comes out on a set date. */
 export interface RecurringBill {
   paidBy: BillPaidBy
   /** Card only: a tracked card's id (`card.cards[].id`). Absent, or a card no longer in North, means "Another card". */
@@ -134,7 +134,7 @@ export function resolveIncomeSources(budget: MonthlyBudget, month: string): Reso
 
 /**
  * Where a person's pay lands in a month: the landing account of their employment income with the largest amount that
- * month (ties: the first). Null when none is set, or the account no longer exists (transfer-calculation-rules › Source account).
+ * month (ties: the first). Null when none is set, or the account no longer exists.
  */
 export function payLandsIn(budget: Pick<MonthlyBudget, 'accounts' | 'incomeSources'>, personId: string, month: string): string | null {
   const salaries = resolveIncomeSources(budget as MonthlyBudget, month).filter(source => source.personId === personId && source.type === 'employment' && source.landsInAccountId && budget.accounts.some(account => account.id === source.landsInAccountId))
@@ -216,7 +216,7 @@ export function validMonthlyBudget(value: unknown): value is MonthlyBudget {
   }
 }
 
-/** A recurring bill's shape, for an item of this frequency (recurring-bills-rules › The item). */
+/** A recurring bill's shape, for an item of this frequency. */
 export function validRecurringBill(value: unknown, frequency: BudgetFrequency): value is RecurringBill {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const bill = value as RecurringBill

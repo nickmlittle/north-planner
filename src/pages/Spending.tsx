@@ -33,7 +33,7 @@ type Props = {
   onOpenCardSettings: () => void
   /** Settings › Sorting rules. */
   onOpenRules?: () => void
-  /** A pot, for a month: the Amex pot's page, or any other pot's transactions (null: Spending's page for the month). */
+  /** A pot, for a month: filter transactions by pot (null clears the filter). */
   onOpenMonth?: (potId: string | null, month: string) => void
   /** Transactions: the row to bring into view (from Spending's page). */
   transactionId?: string | null

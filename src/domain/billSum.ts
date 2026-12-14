@@ -14,7 +14,6 @@ import { heldOut, heldPence } from './expectingBack'
  * - Waiting: rows parked in Waiting, worked out the same way as To sort.
  * - Expecting back: held returns, not refunded yet, while the bill is open (`heldOut`). Closed, they're To move.
  * The parts add up to the bill by construction. Only for statements paid from the card's set-aside pot.
- * Rules: docs/card-tracker-rules.md, "Bill and pot sums".
  */
 
 /**

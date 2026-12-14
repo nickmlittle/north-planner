@@ -29,7 +29,7 @@ export type DestinationSpending = {
   /** 'joint', a person's id, or 'accounts' (spend sorted straight to an account). */
   group: string
   plannedPence: number
-  /** Card spend sorted here, plus the bills North assumes went out (recurring-bills-rules › Spent). */
+  /** Card spend sorted here, plus the bills North assumes went out. */
   spentPence: number
   /** The part of Spent that's assumed bills: direct debits and payments on another card whose day has come. */
   billsPaidPence: number
@@ -110,8 +110,7 @@ export const sortedTo = (tracker: Pick<CardTracker, 'transactions'>) => tracker.
 /**
  * Planned vs spent for each destination in a month (§6.5), with pace for steady pots in the current month.
  * Shows pots with a plan that are paced, pots with a bill this month, and anything with spending; accounts show only
- * what was spent on them. A pot's Spent includes the bills North assumes went out; its Due is the bills still to come
- * (recurring-bills-rules › Spent, Due and pace).
+ * what was spent on them. A pot's Spent includes the bills North assumes went out; its Due is the bills still to come.
  */
 export function monthSpending(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, month: string, today: string): MonthSpending {
   const tracker = cardTracker(document)

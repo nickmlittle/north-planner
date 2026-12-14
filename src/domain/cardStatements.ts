@@ -249,7 +249,6 @@ export function refreshSettled<T extends Pick<BudgetDocument, 'budget' | 'card' 
 /** "Settle without the final export". */
 export const settleWithoutFinal = <T extends Pick<BudgetDocument, 'card'>>(document: T, key: string, now: Date): T => withStatement(document, key, record => ({ ...record, settleWithoutFinalAt: now.toISOString() }))
 
-/** A payment row matching an open Pay step: offer to tick it, never automatically (§4.5). */
 /**
  * A payment row uploaded ticks Paid itself (sections §1.3): for each payment, the oldest bill paid from the Amex pot
  * that closed before it, has no Pay tick, and comes to the same amount. The tick is dated the payment's day.

@@ -1,4 +1,4 @@
-/* Spending's page and the Amex pot's page. Tokens only (styles.tokens.test.ts). */
+/* Spending workspace. Tokens only (styles.tokens.test.ts). */
 .month-page .ui-section+.ui-section{margin-top:var(--space-6)}
 
 .month-page .spending-page-exception{margin:0 0 var(--space-4)}
@@ -14,7 +14,7 @@
   .month-page>.ui-section:first-child .ui-section-title{color:var(--cream)}
   /* A folded section is a card, so its title keeps the text colour. */
   .month-page>.ui-section.is-collapsed:first-child .ui-section-title{color:var(--text)}
-  /* The Amex pot page's way back: the breadcrumb, on the pine band (the header moves into the app header). */
+  /* Keep breadcrumb links legible on the pine header. */
   .month-page .pot-detail>nav .breadcrumb,.month-page .pot-detail>nav .breadcrumb li,.month-page .pot-detail>nav .breadcrumb-link{color:var(--cream)}
 }
 /* 768–1099px: styles.css lets Plan's page grow and the document scroll, but the document is overflow:hidden there, so a

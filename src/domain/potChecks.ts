@@ -11,7 +11,6 @@ import { setAsideCheck } from './setAsideCheck'
  * in it, the Amex pot a row in its account like any other, and no main balance (there is no buffer). **North has** is what
  * the bank should show, moves into the Amex pot not made yet included (C4), so after-move balances still match; for the
  * Amex pot, what it should hold (`setAsideCheck`).
- * Rules: docs/card-tracker-rules.md, "Checking pots".
  */
 
 /** A spending (Tracked) pot, where less in the bank counts as spent outside the Amex; the Amex pot; or any other pot. */

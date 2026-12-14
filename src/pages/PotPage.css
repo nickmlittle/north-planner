@@ -1,4 +1,4 @@
-/* The Amex pot's page: the lead card, one balance line, transactions. Tokens only (styles.tokens.test.ts). */
+/* Amex pot balance and transaction styles. Tokens only (styles.tokens.test.ts). */
 .pot-detail{display:grid;gap:var(--space-5);min-width:0;max-width:880px}
 .pot-detail>.page-header{margin:0}
 .pot-lead{display:grid;gap:var(--space-1);padding:var(--space-4) var(--space-5);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
@@ -17,7 +17,7 @@
 .pot-list{margin:0;padding:0;list-style:none;overflow:hidden;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
 .pot-list>li+li>.list-row{border-top:1px solid var(--border)}
 .pot-none{margin:0;color:var(--text-muted);font-size:var(--text-md)}
-/* Checking the Amex pot (card-tracker-rules › Checking the Amex pot): In the Amex pot, worked out or checked. */
+/* Checking the Amex pot: In the Amex pot, worked out or checked. */
 .pot-check.is-extra,.pot-check.is-short{border-color:var(--warning)}
 .pot-check-status{margin:0;color:var(--text-muted);font-size:var(--text-sm)}
 .pot-check.is-extra .pot-check-status,.pot-check.is-short .pot-check-status{color:var(--warning);font-weight:var(--weight-bold)}

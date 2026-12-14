@@ -24,7 +24,7 @@ type Props = {
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 /**
- * Moves (docs/card-tracker-rules.md, "Moves"): the money to move into the Amex pot, one row per pot it comes from, grouped
+ * Moves: the money to move into the Amex pot, one row per pot it comes from, grouped
  * by account with the Amex pot's own account first, and any money going back out ("Back to"). Each amount is a copy
  * button; a tick records who and when. Moved ticks the rest, and Moves returns to what opened it with the toast.
  */

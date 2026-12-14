@@ -20,8 +20,7 @@ import { setAsideCheck } from './setAsideCheck'
 import { paydaySteps } from './transferTicks'
 
 /**
- * Home's model (docs/product-design-spec.md, Home), on Ada and Ben's baseline with example figures. `quiet()` is §3's first
- * example: Tue 8 Dec, December funded, October and November closed, November's bill all in the Amex pot.
+ * Home's model, on Ada and Ben's baseline with example figures. `quiet()` represents Tue 8 Dec, December funded, October and November closed, November's bill all in the Amex pot.
  */
 
 /** Stored Close records, as an earlier Close wrote them: nothing writes one now, and they still count in Carried over. */

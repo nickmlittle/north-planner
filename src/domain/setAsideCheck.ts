@@ -14,7 +14,6 @@ import { floatOutstanding, unpaidTopUps } from './payFloat'
  * - Holds = the pot's balance (`potBalance`): the last check plus every move and payment since.
  * Moves and payments shift both together, so the gap only opens with something North doesn't know about: a transfer
  * that wasn't made, a rounded-up one, money moved early, a fee. Extra goes to the card's buffer; a top-up comes from it.
- * Rules: docs/card-tracker-rules.md, "Checking the Amex pot".
  */
 
 export type SetAsideState = 'unchecked' | 'matches' | 'extra' | 'short'

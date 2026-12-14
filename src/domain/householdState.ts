@@ -22,7 +22,7 @@ import { formatGBP } from '../formatting/money'
 import { formatMonth } from '../formatting/month'
 
 /**
- * Home's one answer (docs/product-design-spec.md, Home): whether the household is up to date, the things to do (each
+ * Home's one answer: whether the household is up to date, the things to do (each
  * with an owner), Spending (the Tracked pots, with guidance), and the Plan, Payday and Amex rows. Pure, and it stores
  * nothing new: every task comes from a rule that already exists (`reviewFlow`, `transactionsWaiting`, `billSum`,
  * `paydayPlans`, `planState`, `renewalsInView`…). It never recomputes stage, settle, pace or

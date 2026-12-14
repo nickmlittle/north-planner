@@ -68,7 +68,7 @@ function contributedBy(step: TransferInstruction, exclude: string | null): Perso
 /**
  * The payday steps per person: fund an account, then the pot moves out of it.
  * Only ready accounts produce steps. Anything needing review keeps its known amounts for comparison
- * but is withheld from the steps (transfer-calculation-rules: "withhold every step for that account").
+ * but is withheld from the steps.
  * Pot moves come from the instructions, which already encode who moves money
  * (personal-account owners move everything, joint contributors their own share).
  */

@@ -78,7 +78,7 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
   const adults = document.household.adults
   const formId = useId()
   const source = item ?? template
-  // A card no longer in North counts as Another card (recurring-bills-rules › Which card is tracked).
+  // A card no longer in North counts as Another card.
   const knownCard = (draft: BudgetItemDraft): BudgetItemDraft => draft.bill.cardId && !document.card?.cards.some(card => card.id === draft.bill.cardId) ? { ...draft, bill: { ...draft.bill, cardId: '' } } : draft
   const firstDraft = () => {
     if (item) return knownCard(itemDraft(item))

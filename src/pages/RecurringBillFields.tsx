@@ -28,7 +28,7 @@ const DAYS = Array.from({ length: 28 }, (_, index) => index + 1)
 const pounds = (pence: number) => formatGBP(pence / 100)
 
 /**
- * The item editor's "Recurring bill" section (recurring-bills-rules › The item editor): a checkbox, off by default,
+ * The item editor's "Recurring bill" section: a checkbox, off by default,
  * that reveals Paid by, the card, the day (and for a yearly item the renewal month and reminder), and one line of
  * what North will do with it.
  */

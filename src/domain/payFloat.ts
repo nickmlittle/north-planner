@@ -5,17 +5,9 @@ import { frontOf } from './fronts'
 import { heldPurchases } from './expectingBack'
 import { movedByTransaction, usesSetAside } from './setAside'
 
-/**
- * Pay, with the Amex pot as the float (sections plan §1.3, F1).
- * - A bill is paid in full from the Amex pot. What it needs beyond what has moved in for it (its Waiting, Expecting back,
- *   and anything still to sort) the pot **floats** from the next bill's money. No Front is recorded and nothing is paid
- *   back: when those rows are answered, they move into the Amex pot like any other.
- * - **Outstanding:** for each bill paid from the pot without a Front, what Pay took out less what has moved in for its
- *   rows. It's what the pot is under for the bills still in it, so the check at Pay expects that much less.
- * - When the pot can't float it all, the buffer tops it up before Pay: a top-up recorded against the bill (a gap move
- *   whose id is `float:<statementKey>:…`). It counts towards the bill until Pay, and comes off the bill's outstanding
- *   after; once the floated rows move in, the extra goes back to the buffer through the Amex pot's extra.
- * Rules: docs/card-tracker-rules.md, "Pay, with the Amex pot as the float".
+/** A paid bill can draw on other bills' money in the Amex pot. Track its outstanding amount,
+ * bill-specific top-ups from the chosen sources and repayments under saved Front records.
+ * Current cover is calculated by payCover in sectionsModel.ts.
  */
 
 const TOP_UP = 'float:'

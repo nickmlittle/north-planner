@@ -10,8 +10,7 @@ import { frontOf, frontPence, frontedRows, paidBackBy, paidBackInto } from './fr
  * Every pot's balance, worked out (§6.6, extended for the Amex pot): the balance last checked against the bank,
  * plus every move North knows about since. Card spend doesn't touch a pot until its money moves (to the Amex
  * pot, or at settle up), so what's free is the balance less the spend still waiting to move. Bills North assumes
- * are paid leave the pot on their day; the ones still due before the next payday aren't free either (recurring-bills-rules).
- * Rules: docs/card-tracker-rules.md.
+ * are paid leave the pot on their day; the ones still due before the next payday aren't free either.
  */
 
 export type BalanceFlow = 'payday' | 'bills' | 'covers' | 'moved-out' | 'settled' | 'set-aside' | 'paid' | 'gap' | 'front' | 'paid-back'

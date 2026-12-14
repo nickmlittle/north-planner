@@ -6,7 +6,7 @@ import type { BudgetDestination } from './monthlyBudget'
 import { movesByPot, recordMove, undoMove } from './setAside'
 
 /**
- * Moves (docs/card-tracker-rules.md, "Moves"): the money to move into the Amex pot, one row per pot or account it comes
+ * Moves: the money to move into the Amex pot, one row per pot or account it comes
  * from, grouped by account with the Amex pot's own account first, and any money going back out of the pot ("Back to").
  * Built on `toMove`, `movesByPot` and `recordMove`: a tick is a set-aside move of that row's pot, and Moved records the
  * rest in one move. Who ticked it and when ride on the move.

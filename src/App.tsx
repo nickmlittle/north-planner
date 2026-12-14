@@ -67,14 +67,14 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const homeMonth = parsed.monthGiven || !setupComplete ? null
     : parsed.view === 'plan' ? planRowMonth(document, today) : parsed.view === 'spending' || parsed.view === 'flow' ? nowMonth(document, today) : null
   const navigation = homeMonth ? { ...parsed, month: homeMonth } : parsed
-  // Until the household is set up, Settings (its Household section) is the only screen.
+  // Route incomplete households through the setup wizard.
   const view: PlannerView = setupComplete ? navigation.view : 'settings'
   useEffect(() => setPageTitle(documentTitle(navigation, document, document.workflow.setupComplete)))
   const counts = useNavCounts(document)
   const cardWork = useCardLoop(document)
   /**
    * The nav. Another screen opens fresh, at Home's month; the current screen's own tab goes back to its top level, off a
-   * pot's page, a bill, a transaction or a Plan filter. `sort` opens the Sort flow.
+   * pot filter, a bill, a transaction or a Plan filter. `sort` opens the Sort flow.
    */
   const selectView = (next: NavDestination) => {
     if (!setupComplete && next !== 'settings') return
@@ -142,8 +142,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const fromHome = view !== 'home' && setupComplete && !!window.history.state?.northFromHome
   // Check pots and Your questions name the page that opened them when it wasn't Home.
   const openedFrom = (view === 'flow' && (navigation.flow === 'check' || navigation.flow === 'questions' || navigation.flow === 'pay' || navigation.flow === 'payday') && typeof window.history.state?.northBackTo === 'string') ? window.history.state.northBackTo as string : undefined
-  // Spending's own page, or the Amex pot's page.
-  // Tracked pots are filters on Spending; the Amex set-aside pot keeps its existing page.
+  // Tracked pots filter the Spending workspace.
   const spendingPage = view === 'spending' && !navigation.section && (!navigation.pot || !amexPots.has(navigation.pot))
   const flow = view === 'flow' ? navigation.flow : null
   const ownHeading = view === 'home' || view === 'settings' || flow === 'check' || flow === 'payday' || flow === 'pay' || spendingPage && !navigation.pot

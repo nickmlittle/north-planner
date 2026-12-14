@@ -49,7 +49,7 @@ export function Harness({ initial, onChange = () => {}, onMoves, startView = 'so
 
 export const toTransactions = () => fireEvent.click(screen.getByRole('button', { name: 'Test: Transactions' }))
 
-/** Spending's page and the Amex pot's page. */
+/** Spending workspace. */
 export function MonthHarness({ initial, onChange = () => {}, today = '2026-11-12' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; today?: string }) {
   const [document, setDocument] = useState(initial)
   const [month, setMonth] = useState(today.slice(0, 7))

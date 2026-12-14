@@ -39,7 +39,7 @@ type Props = {
 }
 
 /**
- * Sort (docs/card-tracker-rules.md, "Sort"): the card loop's second step, its own page. What's left to sort, what's waiting,
+ * Sort: the card loop's second step, its own page. What's left to sort, what's waiting,
  * what North placed for you, then the Moves step (the panel's resting state on desktop). A row opens the sort sheet (the
  * panel on desktop); placing it, or asking about it, opens the next row. Opened from Spending, Home or Upload.
  */
