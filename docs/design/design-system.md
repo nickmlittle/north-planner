@@ -55,18 +55,25 @@ Combine a quietly functional main financial view with a little editorial charact
 
 ### Colour
 
-Build the light theme around these candidate colours:
+The agreed direction is **limewash, oak and hedgerow**: plaster-like walls, paper surfaces, stone borders, oak for progress and a deep bottle green for the navigation, like painted joinery. An all-beige palette reads as a generic “tasteful” default, so the contrast between light walls and dark joinery is what makes North recognisable. The values are candidates to validate in context:
 
-| Role | Colour | Value |
-| --- | --- | --- |
-| Page | Limestone | `#F7F5EF` |
-| Surface | Chalk | `#FDFCF9` |
-| Subtle separation | Mushroom | `#D8D0C2` |
-| Warm neutral | Stone | `#B5AA98` |
-| Grounding | Smoked oak | `#594D40` |
-| Primary typography | Espresso | `#302C26` |
+| Role | Colour | Value | Use |
+| --- | --- | --- | --- |
+| Page | Limewash | `#F0EFEA` | Page background |
+| Surface | Paper | `#FDFDFA` | Cards and panels |
+| Subtle surface | Linen | `#E7E5DE` | Progress tracks, dividers inside a list, selected items on light surfaces |
+| Separation | Lichen | `#D0D0C7` | Card and section borders |
+| Control boundary | Pebble | `#808179` | Field and control borders that must reach 3:1 |
+| Supporting text | Moss | `#61655B` | Supporting lines (5.2:1 on Limewash) |
+| Primary text | Ink | `#1F241F` | Main text (13.7:1 on Limewash) |
+| Progress | Oak | `#7E5B3B` | Progress fills and count badges on light surfaces |
+| Anchor | Hedgerow | `#1C3929` | Navigation surfaces; text on it uses Paper (12.4:1) |
+| Anchor, raised | Hedgerow raised | `#304C3C` | Selected navigation item on Hedgerow |
+| Anchor, muted text | Hedgerow muted | `#B4C2B6` | Secondary text on Hedgerow (6.8:1) |
 
-Use neutral surfaces as the base and restrained botanical and heritage accents for meaning and emphasis. Candidate status colours are woodland green `#465740` for positive or on-track status, terracotta `#914E46` for a shortfall, ochre `#88682E` for attention, and slate blue `#526A76` for information. Reserve stronger red `#B42318` for genuinely urgent or actionable problems. Colour intensity reflects urgency, not simply whether a number is positive or negative. Pair status colours with words and, where useful, icons.
+Give Hedgerow one deliberate region, the navigation, rather than scattering it as small accents. The current app’s pine header (`#203E32`) is the same idea.
+
+Use neutral surfaces as the base and restrained botanical and heritage accents for meaning and emphasis. Candidate status colours are fern `#376441` for positive or on-track status, terracotta `#914E46` for a shortfall, ochre `#88682E` for attention, and slate blue `#526A76` for information. Reserve stronger red `#B42318` for genuinely urgent or actionable problems. Colour intensity reflects urgency, not simply whether a number is positive or negative. Pair status colours with words and, where useful, icons.
 
 ### Charts and visualised data
 
@@ -103,10 +110,7 @@ Use spacing in steps of **4, 8, 12, 16, 24, 32 and 48px**:
 
 Tappable rows and links are at least 44px tall. Cards use an 8px radius, and controls and navigation items use 6px.
 
-Two candidate neutrals join the palette:
-
-- **Linen** `#ECE7DD`, between Limestone and Mushroom: progress tracks, dividers inside a list, and the selected navigation item.
-- **Driftwood** `#6B5F51`: supporting text. It reaches 5.7:1 on Limestone and 5.0:1 on Linen, and is lighter than Espresso so hierarchy doesn’t rest on size alone. Smoked oak stays for progress fills and count badges.
+Colours and their roles are in [Colour](#colour).
 
 Layout widths: below **768px** the phone shell has a bottom bar and one column. From 768px a 232px sidebar replaces the bottom bar. From **1180px**, content that has a side panel gains a 320px column. Desktop content is at most 1112px wide, inside 48px gutters.
 
@@ -155,7 +159,7 @@ Don’t add a separate label or a “View” link that repeats the heading. Add 
 A status pairs an icon with a word, such as ✓ **On track** or ✓ **Covered**. Never rely on colour alone.
 
 - **Section status**, beside a section heading, uses the status colour from [Colour](#colour).
-- **Item status**, inside a tracker, uses Espresso. Only the assessment of a whole picture carries colour, so colour stays meaningful when something changes.
+- **Item status**, inside a tracker, uses Ink. Only the assessment of a whole picture carries colour, so colour stays meaningful when something changes.
 
 ### Tracker
 
@@ -175,7 +179,7 @@ A task link is a whole row with an action-led title, a supporting line that give
 
 **Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar and a header with the **north.** wordmark. Desktop uses a sidebar with the same destinations, which can collapse to icons. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
 
-**Proposal:** on the phone, the selected destination gains a Linen shape behind its icon as well as a bolder label, so it doesn’t rely on weight alone. The desktop sidebar already uses Linen for the selected item.
+**Proposal:** on the phone, the selected destination gains a Hedgerow raised shape behind its icon as well as a bolder label, so it doesn’t rely on weight alone. The desktop sidebar uses the same shape for its selected item.
 
 ## Product patterns
 

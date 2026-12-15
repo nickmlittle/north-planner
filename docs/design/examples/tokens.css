@@ -1,30 +1,43 @@
 /* Provisional North tokens for design examples. See docs/design/design-system.md. */
 :root {
-  /* Palette */
-  --limestone: #f7f5ef;
-  --chalk: #fdfcf9;
-  --linen: #ece7dd;
-  --mushroom: #d8d0c2;
-  --stone: #b5aa98;
-  --driftwood: #6b5f51;
-  --smoked-oak: #594d40;
-  --espresso: #302c26;
-  --woodland: #465740;
+  /* Palette: limewash, oak and hedgerow */
+  --limewash: #f0efea;
+  --paper: #fdfdfa;
+  --linen: #e7e5de;
+  --lichen: #d0d0c7;
+  --pebble: #808179;
+  --moss: #61655b;
+  --ink: #1f241f;
+  --oak: #7e5b3b;
+  --hedgerow: #1c3929;
+  --hedgerow-raised: #304c3c;
+  --hedgerow-muted: #b4c2b6;
+  --fern: #376441;
 
   /* Semantic roles */
-  --surface-page: var(--limestone);
-  --surface: var(--chalk);
+  --surface-page: var(--limewash);
+  --surface: var(--paper);
   --surface-selected: var(--linen);
-  --border: var(--mushroom);
+  --border: var(--lichen);
   --divider: var(--linen);
   --track: var(--linen);
-  --progress: var(--smoked-oak);
-  --text: var(--espresso);
-  --text-muted: var(--driftwood);
-  --badge: var(--smoked-oak);
-  --on-badge: var(--chalk);
-  --status-positive: var(--woodland);
-  --focus: var(--espresso);
+  --progress: var(--oak);
+  --text: var(--ink);
+  --text-muted: var(--moss);
+  --badge: var(--oak);
+  --on-badge: var(--paper);
+  --status-positive: var(--fern);
+  --focus: var(--ink);
+
+  /* Navigation region */
+  --nav-surface: var(--hedgerow);
+  --nav-border: var(--hedgerow);
+  --nav-text: var(--paper);
+  --nav-text-muted: var(--hedgerow-muted);
+  --nav-selected: var(--hedgerow-raised);
+  --nav-badge: var(--paper);
+  --on-nav-badge: var(--hedgerow);
+  --nav-focus: var(--paper);
 
   /* Type: size / line height */
   --font-sans: 'Manrope', system-ui, sans-serif;
