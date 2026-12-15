@@ -32,7 +32,7 @@ North is a **helpful financial coach**. It gives people a clear picture of how t
 - **Interpret with evidence.** A statement such as “You’re on track this month” needs figures and a time period to support it. Explain meaningful uncertainty alongside the affected figure, including what is missing and its possible effect when known.
 - **Encourage real progress.** Praise specific positive outcomes when the evidence supports them: “Nice work—you spent £85 less than planned.” Don’t assume spending less is always a success.
 - **Offer practical help.** Highlight a useful option and its consequence, while leaving room for other choices. For example: “Moving £50 from eating out would cover the difference and leave £30 for eating out.” Leave the decision to the person; don’t assume North knows their priorities.
-- **Keep a quick check focused.** Group routine items into a concise summary, such as “3 transactions need sorting.” Surface an urgent financial consequence with its amount and timing.
+- **Keep a quick check focused.** Group routine items into a concise, action-led summary, such as **Sort 3 transactions**. Surface an urgent financial consequence with its amount and timing.
 - **Use personality with care.** The main financial picture stays friendly and focused. Reviews can be more playful: “Pub trips added up to £80. That’s a lot of beers!” Avoid humour where it could feel judgemental or obscure a concern.
 - **Address people naturally.** Use “you” and “your” for personal and shared views. Make the scope of a figure clear when it could otherwise be misunderstood.
 - **Name where a link goes.** Link text describes its destination and makes sense out of context, such as **View household plan** rather than “See all”. Use the same words for the same kind of link everywhere.
@@ -74,11 +74,34 @@ Use one main colour against a neutral background for a single measure. Where cat
 
 ### Spacing and layout
 
-Create calm through hierarchy, organisation and consistency. Separate distinct sections generously; keep related figures compact and consistently spaced. Avoid oversized cards, excess padding and headings that add little. Make effective use of the desktop canvas; on mobile, prioritise a glanceable picture and minimise unnecessary scrolling.
+Create calm through hierarchy, organisation and consistency. Separate distinct sections generously; keep related figures compact and consistently spaced. Avoid oversized cards, excess padding and headings that add little. Say each thing once: don’t stack a label, a heading and a link that repeat the same words.
+
+**Design for the phone first.** On the phone, prioritise a glanceable picture and minimise unnecessary scrolling. Desktop shows the same content in the same reading order, with the same type and spacing scales. It uses the extra space by arranging that content, for example into columns or a side panel, not by adding different content.
 
 ### Shape and elevation
 
 Use tailored shapes with subtle rounding: explore **6–8px for cards** and **4–6px for controls**. Prefer thin warm-toned borders and minimal shadows. Reserve stronger elevation for elements that need to appear above content. Avoid excessive pills and overly rounded cards.
+
+### Provisional scales
+
+**Proposal needing validation.** These values come from the quiet mid-month Home example. Test them against the other Home scenarios and a second workflow before they become design tokens.
+
+| Type style | Size / line height | Weight | Use |
+| --- | --- | --- | --- |
+| Heading | 20 / 28 | 700 | Section headings and the main figure in a desktop tracker |
+| Body | 15 / 22 | 400; 600 for names, figures and statuses | Main text, tracker rows and task links |
+| Small | 13 / 18 | 400; 600 for quiet headings | Supporting lines, dates and the Things to do heading |
+| Caption | 12 / 16 | 500; 700 when selected | Phone navigation labels |
+
+Use spacing in steps of **4, 8, 12, 16, 24, 32 and 48px**:
+
+- 8 between a heading and its content, and inside a tracker.
+- 12 × 16 inside a phone tracker row, and 16 inside a desktop tracker.
+- 16 for phone page gutters and between desktop trackers.
+- 32 between sections on the phone.
+- 48 between sections and columns on desktop, and for desktop page gutters.
+
+Tappable rows and links are at least 44px tall. Cards use an 8px radius, and controls and navigation items use 6px. **Linen** `#ECE7DD` is a candidate neutral between Limestone and Mushroom, used for progress tracks, dividers inside a list, and the selected navigation item.
 
 ### Validation and themes
 
@@ -106,6 +129,37 @@ Explain what a status is based on and be honest about uncertainty. When recorded
 
 A future forecast could use spending frequency and typical amounts, or planned events, to estimate the rest of a period. These are future capabilities to design and validate, including the evidence needed for a useful forecast and how its uncertainty is explained.
 
+## Components
+
+**Proposals needing validation.** These components come from the quiet mid-month Home example. They are not yet implemented, and the Needs attention scenario will test them next.
+
+### Section heading
+
+Use a section heading to introduce a financial picture, such as **Household plan** or **Your plan**. The heading links to the full view, shown by a chevron. A status sits on the right. Use the heading level that fits the page outline, independently of its visual size.
+
+Don’t add a separate label or a “View” link that repeats the heading. Add one sentence of explanation underneath only when it says something the content below doesn’t.
+
+### Status
+
+A status pairs an icon with a word, such as ✓ **On track** or ✓ **Covered**, in the matching status colour. Never rely on colour alone. Status colours follow the meanings in [Colour](#colour).
+
+### Tracker
+
+A tracker shows a short name, one main figure, a progress bar where it helps, and one supporting line. A commitment that is accounted for shows a status in place of the main figure and progress bar.
+
+- **Phone:** trackers are rows in one card, divided by Linen hairlines. The main figure sits on the name row, in Body weight 600.
+- **Desktop:** each tracker is its own card in a two-column grid. The main figure sits under the name, in the Heading style.
+
+The content and order are the same at both widths. The progress bar supports the figures and never replaces them.
+
+### Task link
+
+A task link is a whole row that starts with its action, such as **Sort 2 transactions**, followed by a chevron. Rows in a list are divided by Linen hairlines and are at least 44px tall. Use task links in **Things to do**.
+
+### Navigation
+
+There are four destinations: Home, Plan, Spending and Settings. Phone uses a bottom bar with an icon and label for each. Desktop uses a sidebar with the household name, the same four destinations and the current person at the bottom. The selected destination uses Linen and a bolder label, and is marked as the current page for assistive technology.
+
 ## Product patterns
 
 ### Home: financial overview
@@ -118,11 +172,9 @@ Help someone quickly understand how their household plan is doing, then see thei
 
 #### Lead with the household assessment
 
-The first headline answers **“How is the household doing?”** It covers shared commitments and shared spending, not another person’s personal spending.
+The first section answers **“How is the household doing?”** It covers shared commitments and shared spending, not another person’s personal spending.
 
-> **Your household plan is on track**
->
-> Shared commitments are accounted for, and shared spending is within plan.
+Lead with a heading and a status: **Household plan · On track**. The heading links to the full plan, and the trackers underneath give the evidence. Add a sentence of explanation only when it says something the trackers don’t, such as a shortfall, a forecast or missing information. Don’t restate the trackers in words.
 
 Base the assessment on the household’s agreed plan and the activity it tracks. Choosing not to track a person’s spending is a normal arrangement, not missing admin. Make the scope of the assessment clear in the details when needed.
 
@@ -138,9 +190,9 @@ Show a person’s own details in their view. Other household members’ personal
 
 #### Explain attention and uncertainty
 
-When the household plan needs attention, lead with the overall assessment and explain the issues underneath:
+When the household plan needs attention, the status changes and a sentence explains the issues underneath:
 
-> **Things need attention**
+> **Household plan** · Needs attention
 >
 > Two upcoming commitments may be short, including one due Friday.
 
@@ -178,7 +230,7 @@ Home should answer both **“Does anything need attention?”** and **“How are
 - Avoid relying on an overall amount that could hide a shortfall in an individual category.
 - Let people explore the full breakdown without putting every category on Home.
 
-Each tracker shows a short name, one main figure, a progress bar where it helps, and one supporting line. A commitment that is accounted for can show a status, such as **Covered**, in place of a progress bar.
+Show trackers with the [Tracker](#tracker) component.
 
 For example:
 
@@ -196,7 +248,7 @@ For example:
 
 #### Tasks and reviews
 
-Group routine admin in one quieter **Things to do** list for the page, such as “2 transactions need sorting.” Most admin is shared: either adult can complete it for the household, so it needs no owner label. When a task belongs to one person, say so in its wording, such as “1 transaction on your Monzo card needs sorting.”
+Group routine admin in one quieter **Things to do** list for the page. Each task starts with its action, such as **Sort 2 transactions**. Most admin is shared: either adult can complete it for the household, so it needs no owner label. When a task belongs to one person, say so in its wording, such as **Sort 1 transaction on your Monzo card**.
 
 Keep Things to do visibly separate from both the household and personal pictures so it doesn’t read as part of either. If missing or outdated information materially affects a financial assessment, explain the uncertainty beside that assessment as well.
 
@@ -236,5 +288,5 @@ The figures are illustrative and do not describe current calculations.
 
 ### Layout being tested
 
-- **Phone:** the household picture, then the personal picture, then Things to do after a full-width divider.
-- **Desktop:** the household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do sits in a separate side panel beside them.
+- **Phone:** the date, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling.
+- **Desktop:** the same content in the same order. The household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do sits in a separate side panel, aligned with the first section heading.
