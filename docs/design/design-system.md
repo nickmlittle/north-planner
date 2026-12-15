@@ -85,6 +85,26 @@ Validate proposed colours, typography, spacing, shapes and reusable patterns in 
 
 Establish the light theme first. Use semantic design tokens rather than hardcoded component colours so a future dark theme can be a cohesive warm interpretation of North, not an inversion of the light theme. The current implementation and its token definitions live in [styles.css](../../src/styles.css); they do not yet represent all of the direction above.
 
+## Financial language and meaning
+
+### Spending against a plan
+
+“£120 left” can mean the amount remaining in a spending plan when the surrounding context makes that clear. It does not necessarily mean that £120 is available in an account. Distinguish planned spending from money actually available.
+
+When recorded spending exceeds the plan, lead with a plain explanation such as **“£20 over plan”**, supported by the amount spent and the planned amount. Avoid making people interpret a negative amount as the explanation.
+
+### Refunds
+
+Link a refund to its original purchase. Once linked, automatically update the original purchase month’s net spending and trends; do not ask for another confirmation to revise the month. If North cannot confidently match the refund, ask the person to link it.
+
+Account for the money when it actually arrives, separately from the purchase-month spending view. Explain any resulting funding adjustment when it can be calculated. After linking, briefly confirm what changed, such as the effect on the original month and any current funding adjustment. Do not count the same refund twice.
+
+### Forecasts and uncertainty
+
+Explain what a status is based on and be honest about uncertainty. When recorded spending is within plan but there is no useful forecast, “within plan so far” can describe the known position. A simple straight-line projection may be misleading for irregular or weekly spending; do not present it as a certain outcome.
+
+A future forecast could use spending frequency and typical amounts, or planned events, to estimate the rest of a period. These are future capabilities to design and validate, including the evidence needed for a useful forecast and how its uncertainty is explained.
+
 ## Product patterns
 
 ### Home: financial overview
