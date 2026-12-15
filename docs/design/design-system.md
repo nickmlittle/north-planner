@@ -23,3 +23,125 @@ North should make keeping that picture accurate as effortless as possible. Where
 **Adapt to real financial lives.** Support different household arrangements, accounts and ways of paying. Use familiar names for a person’s own setup, and avoid assuming everyone uses the same bank, card or budgeting method.
 
 **Be clear without judgement.** Treat financial information with care. Be warm when there is room for personality, and calm and precise when the stakes or uncertainty call for it.
+
+## Personality and voice
+
+North is a **helpful financial coach**. It gives people a clear picture of how they’re doing, explains what the figures mean and helps them consider what to do next.
+
+- **Speak naturally and directly.** Use conversational, plain language. Be clear about difficult news without softening the facts or assigning blame.
+- **Interpret with evidence.** A statement such as “You’re on track this month” needs figures and a time period to support it. Explain meaningful uncertainty alongside the affected figure, including what is missing and its possible effect when known.
+- **Encourage real progress.** Praise specific positive outcomes when the evidence supports them: “Nice work—you spent £85 less than planned.” Don’t assume spending less is always a success.
+- **Offer practical help.** Highlight a useful option and its consequence, while leaving room for other choices. For example: “Moving £50 from eating out would cover the difference and leave £30 for eating out.” Leave the decision to the person; don’t assume North knows their priorities.
+- **Keep a quick check focused.** Group routine items into a concise summary, such as “3 transactions need sorting.” Surface an urgent financial consequence with its amount and timing.
+- **Use personality with care.** The main financial picture stays friendly and focused. Reviews can be more playful: “Pub trips added up to £80. That’s a lot of beers!” Avoid humour where it could feel judgemental or obscure a concern.
+- **Address people naturally.** Use “you” and “your” for personal and shared views. Make the scope of a figure clear when it could otherwise be misunderstood.
+
+These examples describe the intended experience. Specific recommendations and reviews depend on North having the information and capabilities to support them; they are not a claim that those capabilities exist today.
+
+## Visual foundations
+
+North’s visual direction is a **design hypothesis to validate against real workflows** on desktop and mobile before formalising the component system or undertaking widespread implementation. The direction below is agreed; the proposed values, type choices and patterns need testing in context.
+
+### Character and restraint
+
+North feels like a premium lifestyle application with a sophisticated financial engine underneath: clean, warm, refined and understated. It draws on contemporary Daylesford and Cotswolds interiors without looking rustic. Avoid cool greys, stark whites and saturated software-dashboard colours.
+
+Not everything needs a card, icon, badge or container. Use typography, alignment and spacing to create structure. Reuse visual patterns across workflows so North feels like one cohesive application.
+
+### Typography
+
+Combine a quietly functional main financial view with a little editorial character in selected headings and reviews. Explore modern typography with a hint of character; keep figures, labels and controls highly legible. Use tabular numerals and a consistent typographic hierarchy for financial information. Align comparable amounts and allow them to reflow without losing meaning. The current Manrope typeface is a candidate, not a settled choice.
+
+### Colour
+
+Build the light theme around these candidate colours:
+
+| Role | Colour | Value |
+| --- | --- | --- |
+| Page | Limestone | `#F7F5EF` |
+| Surface | Chalk | `#FDFCF9` |
+| Subtle separation | Mushroom | `#D8D0C2` |
+| Warm neutral | Stone | `#B5AA98` |
+| Grounding | Smoked oak | `#594D40` |
+| Primary typography | Espresso | `#302C26` |
+
+Use neutral surfaces as the base and restrained botanical and heritage accents for meaning and emphasis. Candidate status colours are woodland green `#465740` for positive or on-track status, terracotta `#914E46` for a shortfall, ochre `#88682E` for attention, and slate blue `#526A76` for information. Reserve stronger red `#B42318` for genuinely urgent or actionable problems. Colour intensity reflects urgency, not simply whether a number is positive or negative. Pair status colours with words and, where useful, icons.
+
+### Charts and visualised data
+
+Use one main colour against a neutral background for a single measure. Where categories benefit from colour, explore a coordinated heritage palette: olive `#737A59`, mushroom `#B5AA98`, slate blue `#76858B`, terracotta `#AB7760`, antique brass `#B29A6B`, heather `#8C7C85` and smoked oak `#594D40`. Keep category colours consistent across North, label the data and use other distinctions where needed so colour is never the sole means of interpretation. Avoid rainbow palettes, unnecessary gradients and decoration.
+
+### Spacing and layout
+
+Create calm through hierarchy, organisation and consistency. Separate distinct sections generously; keep related figures compact and consistently spaced. Avoid oversized cards, excess padding and headings that add little. Make effective use of the desktop canvas; on mobile, prioritise a glanceable picture and minimise unnecessary scrolling.
+
+### Shape and elevation
+
+Use tailored shapes with subtle rounding: explore **6–8px for cards** and **4–6px for controls**. Prefer thin warm-toned borders and minimal shadows. Reserve stronger elevation for elements that need to appear above content. Avoid excessive pills and overly rounded cards.
+
+### Validation and themes
+
+Validate proposed colours, typography, spacing, shapes and reusable patterns in real North workflows at phone and desktop sizes, including 375 × 812 and 1440 × 900. Check actual foreground and background combinations, adjacent chart colours, keyboard focus, text scaling, long labels and meaningful financial states. Adjust values where necessary for accessibility and clarity.
+
+Establish the light theme first. Use semantic design tokens rather than hardcoded component colours so a future dark theme can be a cohesive warm interpretation of North, not an inversion of the light theme. The current implementation and its token definitions live in [styles.css](../../src/styles.css); they do not yet represent all of the direction above.
+
+## Product patterns
+
+### Home: financial overview
+
+This pattern describes the agreed intended experience. Forecasting, reminders and person-specific views may require capabilities North does not yet have. The figures, calculation rules and layouts still need design and validation against real workflows with synthetic data on desktop and mobile.
+
+#### Purpose
+
+Help someone quickly understand how their household plan is doing, then see their own personal position and any useful actions or reviews.
+
+#### Lead with the household assessment
+
+The first headline answers **“How is the household doing?”** It covers shared commitments and shared spending, not another person’s personal spending.
+
+> **Your household plan is on track**
+>
+> Shared commitments are accounted for, and shared spending is within plan.
+
+Base the assessment on the household’s agreed plan and the activity it tracks. Choosing not to track a person’s spending is a normal arrangement, not missing admin. Make the scope of the assessment clear in the details when needed.
+
+A commitment is accounted for when the money to cover it is available where it is needed, or expected to arrive in time. Consider known future commitments as well as the current month. Explain what is available and what is expected in the details.
+
+#### Show a separate personal picture
+
+A person’s income supports their personal commitments and their contributions to shared commitments. Their personal assessment can consider their own tracked spending and future commitments without changing the household headline.
+
+For example, a personal tax bill due on 16 February might be **on pace** if the existing balance and planned monthly savings are expected to reach the required amount by 1 February.
+
+Show a person’s own details in their view. Other household members’ personal spending does not need to appear there. This is a relevance and clutter decision, not a security boundary.
+
+#### Explain attention and uncertainty
+
+When the household plan needs attention, lead with the overall assessment and explain the issues underneath:
+
+> **Things need attention**
+>
+> Two upcoming commitments may be short, including one due Friday.
+
+A forecast that spending is likely to exceed the plan can also prompt attention before an overrun happens. If important information is too uncertain to assess the position confidently, say what is missing and why it matters.
+
+Keep routine admin visible without letting it take over the financial picture. A small unsorted transaction, for example, need not prevent an on-track assessment if North can reliably determine that it would not change it.
+
+#### Let people acknowledge a forecast
+
+Someone can acknowledge a forecast they’ve reviewed. Stop repeatedly demanding attention for the same situation while still describing it accurately:
+
+> **You’ve reviewed your spending**
+>
+> At the current pace, shared spending could be £80 over plan this month. You’ve acknowledged this.
+
+Return to “on track” when the underlying assessment supports it, for example after a plan change. Re-surface an acknowledged warning if it gets materially worse; the threshold still needs to be defined and tested.
+
+#### Keep reviews calm
+
+Put routine prompts in **Things to review**. A renewal can appear around one month before its date, when it may be time to get quotes:
+
+> **Home insurance renews in a month**  
+> It might be time to get some quotes.
+
+Offer **dismiss** and **snooze**. Dismissing a review prompt should not hide a separate funding shortfall. If the renewal amount or date is uncertain, make that clear.
