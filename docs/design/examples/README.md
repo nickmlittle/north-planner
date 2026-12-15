@@ -7,6 +7,7 @@ Each page is responsive, so one file shows a state at every width. [tokens.css](
 | Page | Scenario |
 | --- | --- |
 | [home/quiet.html](home/quiet.html) | Home, quiet mid-month |
+| [home/attention.html](home/attention.html) | Home, needs attention: a bill short before Friday and a grocery forecast over plan |
 
 Serve this folder locally and check each page at 375 × 812 and 1440 × 900:
 

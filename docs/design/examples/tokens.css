@@ -13,6 +13,7 @@
   --hedgerow-raised: #304c3c;
   --hedgerow-muted: #b4c2b6;
   --fern: #376441;
+  --ochre: #84652b;
 
   /* Semantic roles */
   --surface-page: var(--limewash);
@@ -27,6 +28,7 @@
   --badge: var(--oak);
   --on-badge: var(--paper);
   --status-positive: var(--fern);
+  --status-attention: var(--ochre);
   --focus: var(--ink);
 
   /* Navigation region */

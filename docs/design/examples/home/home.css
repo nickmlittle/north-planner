@@ -76,19 +76,26 @@ svg { flex: none; }
 .section { display: flex; flex-direction: column; gap: var(--space-2); }
 /* Gaps are measured from the 28px heading line, so the 44px target overhangs it by 8px each side.
    The status sits on the same right edge as the values inside the cards: card padding plus its border. */
+/* Heading and status never break inside; when they can't share a line, the status wraps below and stays on the right edge. */
 .section-head {
-  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4);
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--space-2);
   min-height: var(--target); margin-block: calc((var(--heading-line) - var(--target)) / 2);
   padding-inline-end: var(--card-inset);
 }
-.section-title { font: var(--type-heading); }
+.section-title { font: var(--type-heading); white-space: nowrap; }
+/* The padding fits inside the 44px row; when the status wraps, it keeps the 8px gap to the content below. */
+.section-head .status { margin-inline-start: auto; padding-block-end: var(--space-2); white-space: nowrap; }
 .section-title a { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target); text-decoration: none; color: var(--text); }
 .section-title a:hover { text-decoration: underline; }
 
 /* Status: section level is coloured; item level is neutral. The word sets the baseline; the icon centres on its line. */
 .status { display: inline-flex; align-items: baseline; gap: var(--space-2); font-weight: 600; color: var(--status-positive); }
 .status svg { align-self: center; }
+.status--attention { color: var(--status-attention); }
 .status--item { color: var(--text); }
+
+/* Section note: one sentence under the heading, only when it says something the trackers don't. */
+.section-note { max-width: 60ch; }
 
 /* Tracker: one layout at every width */
 .trackers { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); overflow: hidden; }
@@ -111,6 +118,20 @@ svg { flex: none; }
 /* The marker overhangs the bar into the 8px row gaps. */
 .tracker__pace { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; border-radius: 1px; background: var(--text); }
 .tracker__meta { grid-area: meta; font: var(--type-small); color: var(--text-muted); }
+/* A forecast or explanation under the supporting line, in Ink because it interprets the figures. */
+.tracker__note { grid-column: 1 / -1; font: var(--type-small); }
+
+/* Card action: the next step for a tracker that needs attention, as its own row inside the card. */
+.tracker-card { display: flex; flex-direction: column; }
+.card-action {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
+  min-height: var(--target); padding-inline: var(--card-padding-inline);
+  border-top: 1px solid var(--divider);
+  font-weight: 600; color: var(--text); text-decoration: none;
+}
+.card-action:hover { text-decoration: underline; }
+.card-action:focus-visible { outline-offset: -2px; border-radius: 0; }
+.card-action .chevron { margin-inline-end: calc(-1 * var(--space-1)); }
 
 /* Things to do */
 .tasks {
@@ -160,6 +181,7 @@ svg { flex: none; }
   .trackers { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(280px, calc((100% - var(--space-4)) / 2)), 1fr)); gap: var(--space-4); background: none; border: 0; border-radius: 0; overflow: visible; }
   .trackers li, .trackers li + li { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); overflow: hidden; }
   .tracker { height: 100%; }
+  .tracker-card .tracker { height: auto; flex: 1 1 auto; }
   .tasks { margin-inline: 0; padding-inline: 0; }
 }
 
