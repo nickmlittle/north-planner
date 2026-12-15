@@ -47,11 +47,17 @@ North’s visual direction is a **design hypothesis to validate against real wor
 
 North feels like a premium lifestyle application with a sophisticated financial engine underneath: clean, warm, refined and understated. It draws on contemporary Daylesford and Cotswolds interiors without looking rustic. Avoid cool greys, stark whites and saturated software-dashboard colours.
 
+**A financial planning app first.** The lifestyle references bring calm from nature and the ease of a relaxed day out, so North feels approachable rather than like a stuffy finance app. They are not a heritage or country-pub theme: avoid nostalgic serifs, menu-board styling and rustic decoration.
+
 Not everything needs a card, icon, badge or container. Use typography, alignment and spacing to create structure. Reuse visual patterns across workflows so North feels like one cohesive application.
 
 ### Typography
 
-Combine a quietly functional main financial view with a little editorial character in selected headings and reviews. Explore modern typography with a hint of character; keep figures, labels and controls highly legible. Use tabular numerals and a consistent typographic hierarchy for financial information. Align comparable amounts and allow them to reflow without losing meaning. The current Manrope typeface is a candidate, not a settled choice.
+Use one modern, open sans-serif family for the whole interface, including the wordmark. Character comes from warm, open letterforms and a little editorial voice in the words of headings and reviews, not from a second, heritage display face; a serif trial for headings read as too country-pub. Keep figures, labels and controls highly legible, and choose only a family whose figures can be tabular. Use tabular numerals and a consistent typographic hierarchy for financial information. Align comparable amounts and allow them to reflow without losing meaning.
+
+The agreed direction is **[Onest](https://fonts.google.com/specimen/Onest)**. Its open shapes and rounded “a” keep it friendly, and its sturdy figures stay clear at small sizes. Its figures are proportional by default, so set `font-variant-numeric: tabular-nums` on every amount. It replaces Manrope, whose wide geometric shapes are common in templated fintech and SaaS designs. Self-host it as a variable WOFF2 file with `font-display: swap` and a system-ui fallback, as the [design examples](examples/fonts/fonts.css) do. The app still uses Manrope until a change moves it over.
+
+On the dark navigation, set light labels one weight step heavier than on light surfaces (600 rather than 500) so they hold their weight against Hedgerow.
 
 ### Colour
 
@@ -95,10 +101,10 @@ Use tailored shapes with subtle rounding: explore **6–8px for cards** and **4�
 
 | Type style | Size / line height | Weight | Use |
 | --- | --- | --- | --- |
-| Heading | 20 / 28 | 700 | Section headings |
-| Body | 15 / 22 | 400; 600 for names, figures and statuses | Main text, trackers and task links |
+| Heading | 20 / 28 | 700 | Section headings and the wordmark |
+| Body | 16 / 24 | 400; 600 for names, figures and statuses | Main text, trackers and task links |
 | Small | 13 / 18 | 400; 600 for the date and quiet headings | Supporting lines and the Things to do heading |
-| Caption | 12 / 16 | 500; 700 when selected | Phone navigation labels and count badges |
+| Caption | 12 / 16 | 600 on the navigation; 700 when selected | Phone navigation labels and count badges |
 
 Use spacing in steps of **4, 8, 12, 16, 24, 32 and 48px**:
 

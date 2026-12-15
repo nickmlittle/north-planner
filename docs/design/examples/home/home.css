@@ -40,7 +40,7 @@ svg { flex: none; }
 .tabbar, .sidebar { --focus: var(--nav-focus); --badge: var(--nav-badge); --on-badge: var(--on-nav-badge); }
 .tabbar a {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1);
-  font: var(--type-caption); color: var(--nav-text-muted); text-decoration: none;
+  font: var(--type-caption); font-weight: 600; color: var(--nav-text-muted); text-decoration: none; letter-spacing: 0.01em;
 }
 .tab-icon {
   position: relative; display: flex; align-items: center; justify-content: center;
@@ -135,7 +135,7 @@ svg { flex: none; }
   .sidebar a {
     display: flex; align-items: center; gap: var(--space-3);
     min-height: var(--target); padding-inline: var(--space-3); border-radius: var(--radius-control);
-    color: var(--nav-text-muted); text-decoration: none; font-weight: 500;
+    color: var(--nav-text-muted); text-decoration: none; font-weight: 600;
   }
   .sidebar a:hover { color: var(--nav-text); }
   .sidebar a .badge { margin-left: auto; }
