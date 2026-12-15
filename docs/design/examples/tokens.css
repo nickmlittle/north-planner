@@ -1,0 +1,50 @@
+/* Provisional North tokens for design examples. See docs/design/design-system.md. */
+:root {
+  /* Palette */
+  --limestone: #f7f5ef;
+  --chalk: #fdfcf9;
+  --linen: #ece7dd;
+  --mushroom: #d8d0c2;
+  --stone: #b5aa98;
+  --driftwood: #6b5f51;
+  --smoked-oak: #594d40;
+  --espresso: #302c26;
+  --woodland: #465740;
+
+  /* Semantic roles */
+  --surface-page: var(--limestone);
+  --surface: var(--chalk);
+  --surface-selected: var(--linen);
+  --border: var(--mushroom);
+  --divider: var(--linen);
+  --track: var(--linen);
+  --progress: var(--smoked-oak);
+  --text: var(--espresso);
+  --text-muted: var(--driftwood);
+  --badge: var(--smoked-oak);
+  --on-badge: var(--chalk);
+  --status-positive: var(--woodland);
+  --focus: var(--espresso);
+
+  /* Type: size / line height */
+  --font-sans: 'Manrope', system-ui, sans-serif;
+  --type-heading: 700 20px/28px var(--font-sans);
+  --type-body: 400 15px/22px var(--font-sans);
+  --type-small: 400 13px/18px var(--font-sans);
+  --type-caption: 500 12px/16px var(--font-sans);
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Shape */
+  --radius-card: 8px;
+  --radius-control: 6px;
+  --radius-bar: 2px;
+  --target: 44px;
+}

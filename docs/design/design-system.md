@@ -84,24 +84,31 @@ Use tailored shapes with subtle rounding: explore **6–8px for cards** and **4�
 
 ### Provisional scales
 
-**Proposal needing validation.** These values come from the quiet mid-month Home example. Test them against the other Home scenarios and a second workflow before they become design tokens.
+**Proposal needing validation.** These values come from the quiet mid-month Home example, and the [design examples](examples/README.md) apply them through [tokens.css](examples/tokens.css). Test them against the other Home scenarios and a second workflow before they become app tokens.
 
 | Type style | Size / line height | Weight | Use |
 | --- | --- | --- | --- |
-| Heading | 20 / 28 | 700 | Section headings and the main figure in a desktop tracker |
-| Body | 15 / 22 | 400; 600 for names, figures and statuses | Main text, tracker rows and task links |
-| Small | 13 / 18 | 400; 600 for quiet headings | Supporting lines, dates and the Things to do heading |
-| Caption | 12 / 16 | 500; 700 when selected | Phone navigation labels |
+| Heading | 20 / 28 | 700 | Section headings |
+| Body | 15 / 22 | 400; 600 for names, figures and statuses | Main text, trackers and task links |
+| Small | 13 / 18 | 400; 600 for the date and quiet headings | Supporting lines and the Things to do heading |
+| Caption | 12 / 16 | 500; 700 when selected | Phone navigation labels and count badges |
 
 Use spacing in steps of **4, 8, 12, 16, 24, 32 and 48px**:
 
 - 8 between a heading and its content, and inside a tracker.
-- 12 × 16 inside a phone tracker row, and 16 inside a desktop tracker.
+- 12 × 16 inside a tracker.
 - 16 for phone page gutters and between desktop trackers.
 - 32 between sections on the phone.
 - 48 between sections and columns on desktop, and for desktop page gutters.
 
-Tappable rows and links are at least 44px tall. Cards use an 8px radius, and controls and navigation items use 6px. **Linen** `#ECE7DD` is a candidate neutral between Limestone and Mushroom, used for progress tracks, dividers inside a list, and the selected navigation item.
+Tappable rows and links are at least 44px tall. Cards use an 8px radius, and controls and navigation items use 6px.
+
+Two candidate neutrals join the palette:
+
+- **Linen** `#ECE7DD`, between Limestone and Mushroom: progress tracks, dividers inside a list, and the selected navigation item.
+- **Driftwood** `#6B5F51`: supporting text. It reaches 5.7:1 on Limestone and 5.0:1 on Linen, and is lighter than Espresso so hierarchy doesn’t rest on size alone. Smoked oak stays for progress fills and count badges.
+
+Layout widths: below **768px** the phone shell has a bottom bar and one column. From 768px a 232px sidebar replaces the bottom bar. From **1180px**, content that has a side panel gains a 320px column. Desktop content is at most 1112px wide, inside 48px gutters.
 
 ### Validation and themes
 
@@ -131,34 +138,44 @@ A future forecast could use spending frequency and typical amounts, or planned e
 
 ## Components
 
-**Proposals needing validation.** These components come from the quiet mid-month Home example. They are not yet implemented, and the Needs attention scenario will test them next.
+**Proposals needing validation**, except where marked as current behaviour. These components come from the quiet mid-month Home example, which shows each one in use: [home/quiet.html](examples/home/quiet.html). The Needs attention scenario will test them next.
+
+### Page header
+
+Show the date and what the figures are based on, such as **Tuesday 8 December** and “Spending recorded to 7 December”. On the phone, the person’s initial on the right links to account and settings, with a 44px target.
 
 ### Section heading
 
-Use a section heading to introduce a financial picture, such as **Household plan** or **Your plan**. The heading links to the full view, shown by a chevron. A status sits on the right. Use the heading level that fits the page outline, independently of its visual size.
+Use a section heading to introduce a financial picture: **Household plan** or **Personal plan**. The heading links to the full view, shown by a chevron. A status sits on the right. Use the heading level that fits the page outline, independently of its visual size.
 
 Don’t add a separate label or a “View” link that repeats the heading. Add one sentence of explanation underneath only when it says something the content below doesn’t.
 
 ### Status
 
-A status pairs an icon with a word, such as ✓ **On track** or ✓ **Covered**, in the matching status colour. Never rely on colour alone. Status colours follow the meanings in [Colour](#colour).
+A status pairs an icon with a word, such as ✓ **On track** or ✓ **Covered**. Never rely on colour alone.
+
+- **Section status**, beside a section heading, uses the status colour from [Colour](#colour).
+- **Item status**, inside a tracker, uses Espresso. Only the assessment of a whole picture carries colour, so colour stays meaningful when something changes.
 
 ### Tracker
 
-A tracker shows a short name, one main figure, a progress bar where it helps, and one supporting line. A commitment that is accounted for shows a status in place of the main figure and progress bar.
+A tracker is one row: a short name and the main figure, then a progress bar, then a supporting line. The whole row links to that category or goal.
 
-- **Phone:** trackers are rows in one card, divided by Linen hairlines. The main figure sits on the name row, in Body weight 600.
-- **Desktop:** each tracker is its own card in a two-column grid. The main figure sits under the name, in the Heading style.
+- **The bar shows the main figure** as a share of the total: what’s left of a spending plan, or what’s saved towards a goal. A short marker shows where an even pace would be today. The bar supports the figures and never replaces them, and its text alternative says the same thing in words.
+- **The supporting line adds what the figure doesn’t,** usually the total and the period: “of £300 · 23 days left”. Don’t repeat the main figure in other words.
+- **A commitment that is accounted for** shows an item status, such as ✓ Covered, in place of the figure and bar. Its supporting line says what covers it: “The bills pot holds £1,240 for 3 bills due this month”.
 
-The content and order are the same at both widths. The progress bar supports the figures and never replaces them.
+The layout is the same at every width. On the phone, trackers in a section share one card, divided by Linen hairlines. On wider screens, each tracker is its own card in a two-column grid.
 
 ### Task link
 
-A task link is a whole row that starts with its action, such as **Sort 2 transactions**, followed by a chevron. Rows in a list are divided by Linen hairlines and are at least 44px tall. Use task links in **Things to do**.
+A task link is a whole row with an action-led title, a supporting line that gives the reason or benefit, and a chevron. Name the card or account, such as **Sort 2 Amex transactions**, and say when it’s personal: “Your card · keeps your plan accurate”. Rows are divided by Linen hairlines and are at least 44px tall. Use task links in **Things to do**.
 
 ### Navigation
 
-There are four destinations: Home, Plan, Spending and Settings. Phone uses a bottom bar with an icon and label for each. Desktop uses a sidebar with the household name, the same four destinations and the current person at the bottom. The selected destination uses Linen and a bolder label, and is marked as the current page for assistive technology.
+**Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar and a header with the **north.** wordmark. Desktop uses a sidebar with the same destinations, which can collapse to icons. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
+
+**Proposal:** on the phone, the selected destination gains a Linen shape behind its icon as well as a bolder label, so it doesn’t rely on weight alone. The desktop sidebar already uses Linen for the selected item.
 
 ## Product patterns
 
@@ -236,19 +253,19 @@ For example:
 
 > **Household plan** · On track
 >
-> **Groceries**
+> **Groceries** · £220 left
 >
-> £180 spent · £120 left of £300
+> of £300 · 23 days left
 >
 > **Personal plan** · On track
 >
-> **Tax savings**
+> **Tax savings** · £1,650 saved
 >
-> On pace for your 1 February target
+> of £2,400 · on pace for 1 February
 
 #### Tasks and reviews
 
-Group routine admin in one quieter **Things to do** list for the page. Each task starts with its action, such as **Sort 2 transactions**. Most admin is shared: either adult can complete it for the household, so it needs no owner label. When a task belongs to one person, say so in its wording, such as **Sort 1 transaction on your Monzo card**.
+Group routine admin in one quieter **Things to do** list for the page, using [task links](#task-link). Each task starts with its action and names the card or account, such as **Sort 2 Amex transactions**, so separate tasks can’t be mistaken for the same work. Its supporting line gives the benefit. Most admin is shared: either adult can complete it for the household. When a task belongs to one person, say so: “Your card · keeps your plan accurate”.
 
 Keep Things to do visibly separate from both the household and personal pictures so it doesn’t read as part of either. If missing or outdated information materially affects a financial assessment, explain the uncertainty beside that assessment as well.
 
@@ -271,7 +288,7 @@ Test the hierarchy and examples against real household and personal workflows on
 
 ## Applied examples
 
-Applied examples test the hierarchy and visual foundations against realistic situations before they become component guidance. They use synthetic data and are drawn at 375 × 812 and 1440 × 900.
+Applied examples test the hierarchy and visual foundations against realistic situations before they become component guidance. They are responsive HTML pages in [examples](examples/README.md), with synthetic data, checked at 375 × 812 and 1440 × 900.
 
 ### Home validation scenarios
 
@@ -279,7 +296,7 @@ These agreed scenarios are the first test of Home. Each shows one household, Ada
 
 | Scenario | Situation | What it tests |
 | --- | --- | --- |
-| Quiet mid-month | 8 December. The household plan is on track; groceries have £120 left of £300. Ada’s tax savings are on pace. Two transactions need sorting. | Whether an on-track Home is still useful, and whether routine admin stays quiet. |
+| [Quiet mid-month](examples/home/quiet.html) | Tuesday 8 December, spending recorded to the 7th. The household plan is on track; groceries have £220 left of £300, close to an even pace. Ada’s tax savings are on pace. Two Amex transactions and one of Ada’s Monzo transactions need sorting. | Whether an on-track Home is still useful, and whether routine admin stays quiet. |
 | Needs attention | Council tax is due Friday and the bills pot is £45 short. Grocery spending is forecast to exceed the plan. | How two issues of different urgency stack without alarm, and how each explains its consequence and options. |
 | Payday expected today | Ada’s pay is expected today. Ben is paid on the 28th. | Whether the payday journey can lead Home while the household and personal pictures stay easy to reach, and whether pay is confirmed per person. |
 | Uncertain picture | Card spending has not been imported for 12 days. | Whether Home explains what is missing and its possible effect beside the affected figures, without overstating confidence. |
@@ -288,5 +305,6 @@ The figures are illustrative and do not describe current calculations.
 
 ### Layout being tested
 
-- **Phone:** the date, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling.
-- **Desktop:** the same content in the same order. The household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do sits in a separate side panel, aligned with the first section heading.
+- **Phone:** the page header, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling.
+- **From 768px:** the same content in the same order, with the sidebar. The household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do follows them.
+- **From 1180px:** Things to do moves to a separate side panel, aligned with the first section heading.
