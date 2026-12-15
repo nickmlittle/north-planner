@@ -35,6 +35,7 @@ North is a **helpful financial coach**. It gives people a clear picture of how t
 - **Keep a quick check focused.** Group routine items into a concise summary, such as “3 transactions need sorting.” Surface an urgent financial consequence with its amount and timing.
 - **Use personality with care.** The main financial picture stays friendly and focused. Reviews can be more playful: “Pub trips added up to £80. That’s a lot of beers!” Avoid humour where it could feel judgemental or obscure a concern.
 - **Address people naturally.** Use “you” and “your” for personal and shared views. Make the scope of a figure clear when it could otherwise be misunderstood.
+- **Name where a link goes.** Link text describes its destination and makes sense out of context, such as **View household plan** rather than “See all”. Use the same words for the same kind of link everywhere.
 
 These examples describe the intended experience. Specific recommendations and reviews depend on North having the information and capabilities to support them; they are not a claim that those capabilities exist today.
 
@@ -177,6 +178,8 @@ Home should answer both **“Does anything need attention?”** and **“How are
 - Avoid relying on an overall amount that could hide a shortfall in an individual category.
 - Let people explore the full breakdown without putting every category on Home.
 
+Each tracker shows a short name, one main figure, a progress bar where it helps, and one supporting line. A commitment that is accounted for can show a status, such as **Covered**, in place of a progress bar.
+
 For example:
 
 > **Household plan** · On track
@@ -193,7 +196,9 @@ For example:
 
 #### Tasks and reviews
 
-Group routine admin in a quieter **Things to do** area, such as “2 transactions need sorting.” If missing or outdated information materially affects a financial assessment, explain the uncertainty beside that assessment as well.
+Group routine admin in one quieter **Things to do** list for the page, such as “2 transactions need sorting.” Most admin is shared: either adult can complete it for the household, so it needs no owner label. When a task belongs to one person, say so in its wording, such as “1 transaction on your Monzo card needs sorting.”
+
+Keep Things to do visibly separate from both the household and personal pictures so it doesn’t read as part of either. If missing or outdated information materially affects a financial assessment, explain the uncertainty beside that assessment as well.
 
 Use **Things to review** for calmer prompts, such as an upcoming renewal. Keep a financial issue visible separately if it needs attention.
 
@@ -211,3 +216,25 @@ People may be paid on different dates or cadences. Confirm pay separately; one p
 If delayed funding puts a commitment at risk, surface that financial consequence separately—even when the payday prompt itself is quiet.
 
 Test the hierarchy and examples against real household and personal workflows on phone and desktop. The exact tracker presentation, payday timing, calculations and transfer flow still need design and validation.
+
+## Applied examples
+
+Applied examples test the hierarchy and visual foundations against realistic situations before they become component guidance. They use synthetic data and are drawn at 375 × 812 and 1440 × 900.
+
+### Home validation scenarios
+
+These agreed scenarios are the first test of Home. Each shows one household, Ada and Ben, from Ada’s view. Shared bills and groceries are tracked; Ben’s personal spending is not.
+
+| Scenario | Situation | What it tests |
+| --- | --- | --- |
+| Quiet mid-month | 8 December. The household plan is on track; groceries have £120 left of £300. Ada’s tax savings are on pace. Two transactions need sorting. | Whether an on-track Home is still useful, and whether routine admin stays quiet. |
+| Needs attention | Council tax is due Friday and the bills pot is £45 short. Grocery spending is forecast to exceed the plan. | How two issues of different urgency stack without alarm, and how each explains its consequence and options. |
+| Payday expected today | Ada’s pay is expected today. Ben is paid on the 28th. | Whether the payday journey can lead Home while the household and personal pictures stay easy to reach, and whether pay is confirmed per person. |
+| Uncertain picture | Card spending has not been imported for 12 days. | Whether Home explains what is missing and its possible effect beside the affected figures, without overstating confidence. |
+
+The figures are illustrative and do not describe current calculations.
+
+### Layout being tested
+
+- **Phone:** the household picture, then the personal picture, then Things to do after a full-width divider.
+- **Desktop:** the household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do sits in a separate side panel beside them.
