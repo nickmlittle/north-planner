@@ -59,11 +59,13 @@ svg { flex: none; }
 .basis { font: var(--type-small); color: var(--text-muted); }
 .account {
   display: inline-flex; align-items: center; justify-content: center;
-  width: var(--target); height: var(--target); margin-right: calc(-1 * var(--space-1));
+  /* The 44px target overhangs the gutter and the two header lines, so the 32px circle ends on the gutter. */
+  width: var(--target); height: var(--target); margin-block: calc((2 * var(--small-line) - var(--target)) / 2);
+  margin-right: calc((var(--avatar) - var(--target)) / 2);
   border-radius: 50%; text-decoration: none;
 }
 .avatar {
-  width: 32px; height: 32px; border-radius: 50%;
+  width: var(--avatar); height: var(--avatar); border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid var(--border); background: var(--surface);
   font: var(--type-small); font-weight: 600;
@@ -72,34 +74,41 @@ svg { flex: none; }
 
 /* Section heading */
 .section { display: flex; flex-direction: column; gap: var(--space-2); }
-/* The status sits on the same right edge as the values inside the cards: card padding plus its border. */
-.section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--target); padding-inline-end: calc(var(--space-4) + 1px); }
+/* Gaps are measured from the 28px heading line, so the 44px target overhangs it by 8px each side.
+   The status sits on the same right edge as the values inside the cards: card padding plus its border. */
+.section-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4);
+  min-height: var(--target); margin-block: calc((var(--heading-line) - var(--target)) / 2);
+  padding-inline-end: var(--card-inset);
+}
 .section-title { font: var(--type-heading); }
 .section-title a { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target); text-decoration: none; color: var(--text); }
 .section-title a:hover { text-decoration: underline; }
 
-/* Status: section level is coloured; item level is neutral */
-.status { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; color: var(--status-positive); }
+/* Status: section level is coloured; item level is neutral. The word sets the baseline; the icon centres on its line. */
+.status { display: inline-flex; align-items: baseline; gap: var(--space-2); font-weight: 600; color: var(--status-positive); }
+.status svg { align-self: center; }
 .status--item { color: var(--text); }
 
 /* Tracker: one layout at every width */
-.trackers { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); overflow: hidden; }
+.trackers { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); overflow: hidden; }
 .trackers li + li { border-top: 1px solid var(--divider); }
 .tracker {
   display: grid; grid-template-columns: 1fr auto;
   grid-template-areas: "name figure" "bar bar" "meta meta";
   row-gap: var(--space-2); column-gap: var(--space-4);
   align-content: start; align-items: center;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--card-padding-block) var(--card-padding-inline);
   color: var(--text); text-decoration: none;
 }
 .tracker:hover { background: var(--surface-page); }
 .tracker:focus-visible { outline-offset: -2px; border-radius: 0; }
 .tracker--status { grid-template-areas: "name figure" "meta meta"; }
 .tracker__name { grid-area: name; font-weight: 600; }
-.tracker__figure { grid-area: figure; font-weight: 600; }
-.tracker__bar { grid-area: bar; position: relative; height: 4px; margin-block: 3px; border-radius: var(--radius-bar); background: var(--track); }
+.tracker__figure { grid-area: figure; font-weight: 600; white-space: nowrap; }
+.tracker__bar { grid-area: bar; position: relative; height: 4px; border-radius: var(--radius-bar); background: var(--track); }
 .tracker__fill { position: absolute; inset: 0 auto 0 0; border-radius: var(--radius-bar); background: var(--progress); }
+/* The marker overhangs the bar into the 8px row gaps. */
 .tracker__pace { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; border-radius: 1px; background: var(--text); }
 .tracker__meta { grid-area: meta; font: var(--type-small); color: var(--text-muted); }
 
@@ -117,6 +126,8 @@ svg { flex: none; }
   text-decoration: none; color: var(--text);
 }
 .task-link + .task-link { border-top: 1px solid var(--divider); }
+/* Task rows are unboxed, so the chevron's stroke ends on the content edge, not its 16px box. */
+.task-link .chevron { margin-inline-end: calc(-1 * var(--space-1)); }
 .task-link:hover .task-title { text-decoration: underline; }
 .task-text { display: flex; flex-direction: column; }
 .task-meta { font: var(--type-small); color: var(--text-muted); }
@@ -143,10 +154,11 @@ svg { flex: none; }
   .sidebar a[aria-current="page"] { background: var(--nav-selected); color: var(--nav-text); font-weight: 700; }
   .sidebar .sidebar-account { margin-top: auto; color: var(--nav-text); font-weight: 600; }
   main { flex: 1 1 auto; min-width: 0; }
-  .page { max-width: 1208px; padding: var(--space-6) var(--space-7); gap: var(--space-5); }
+  .page { max-width: 1208px; padding: var(--space-6) var(--space-7); }
   .home-grid, .pictures { gap: var(--space-7); }
-  .trackers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); background: none; border: 0; border-radius: 0; overflow: visible; }
-  .trackers li, .trackers li + li { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); overflow: hidden; }
+  /* Two columns only when each card is at least 280px; a lone card fills the row. */
+  .trackers { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(280px, calc((100% - var(--space-4)) / 2)), 1fr)); gap: var(--space-4); background: none; border: 0; border-radius: 0; overflow: visible; }
+  .trackers li, .trackers li + li { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); overflow: hidden; }
   .tracker { height: 100%; }
   .tasks { margin-inline: 0; padding-inline: 0; }
 }
@@ -155,5 +167,6 @@ svg { flex: none; }
 @media (min-width: 1180px) {
   .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: stretch; }
   .tasks { padding: 0 0 0 var(--space-6); border-top: 0; border-left: 1px solid var(--border); }
-  .tasks h2 { display: flex; align-items: center; min-height: var(--target); margin-bottom: var(--space-2); }
+  /* Centres the 18px small line on the 28px line of the first section heading. */
+  .tasks h2 { margin-top: calc((var(--heading-line) - var(--small-line)) / 2); }
 }

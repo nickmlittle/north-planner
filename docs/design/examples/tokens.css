@@ -41,9 +41,11 @@
 
   /* Type: size / line height */
   --font-ui: 'Onest', system-ui, sans-serif;
-  --type-heading: 700 20px/28px var(--font-ui);
+  --heading-line: 28px;
+  --small-line: 18px;
+  --type-heading: 700 20px/var(--heading-line) var(--font-ui);
   --type-body: 400 16px/24px var(--font-ui);
-  --type-small: 400 13px/18px var(--font-ui);
+  --type-small: 400 13px/var(--small-line) var(--font-ui);
   --type-caption: 500 12px/16px var(--font-ui);
 
   /* Spacing */
@@ -60,4 +62,11 @@
   --radius-control: 6px;
   --radius-bar: 2px;
   --target: 44px;
+  --avatar: 32px;
+
+  /* Cards: padding is measured inside the border, so content sits --card-inset from the outer edge. */
+  --card-border: 1px;
+  --card-padding-block: var(--space-3);
+  --card-padding-inline: var(--space-4);
+  --card-inset: calc(var(--card-padding-inline) + var(--card-border));
 }

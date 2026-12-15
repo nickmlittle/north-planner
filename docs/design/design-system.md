@@ -106,15 +106,16 @@ Use tailored shapes with subtle rounding: explore **6–8px for cards** and **4�
 | Small | 13 / 18 | 400; 600 for the date and quiet headings | Supporting lines and the Things to do heading |
 | Caption | 12 / 16 | 600 on the navigation; 700 when selected | Phone navigation labels and count badges |
 
-Use spacing in steps of **4, 8, 12, 16, 24, 32 and 48px**:
+Use spacing in steps of **4, 8, 12, 16, 24, 32 and 48px**. Measure a gap between things people can see: a line of text, at its line height, or a card’s edge. A 44px tap target can be taller than its text; its spare height overlaps the gap rather than adding to it, so a heading on its 28px line still sits 8px above its card.
 
-- 8 between a heading and its content, and inside a tracker.
-- 12 × 16 inside a tracker.
-- 16 for phone page gutters and between desktop trackers.
-- 32 between sections on the phone.
-- 48 between sections and columns on desktop, and for desktop page gutters.
+- 4 between a link’s text and its trailing chevron.
+- 8 between a heading and its content, between the rows inside a tracker, and between a status icon and its word.
+- 12 × 16 inside a tracker, measured inside the card’s 1px border, so card content sits 17px in from the card’s edge.
+- 16 for phone page gutters, including above the page header, and between desktop trackers.
+- 32 from the page header to the first section at every width, between sections on the phone, above the page header on desktop, and inside the side panel’s divider.
+- 48 between sections and columns on desktop, and for desktop side gutters.
 
-Tappable rows and links are at least 44px tall. Cards use an 8px radius, and controls and navigation items use 6px.
+Tappable rows and links are at least 44px tall. Cards use an 8px radius, and controls and navigation items use 6px. Icons in content are 16px. Align an icon by its visible mark: where a chevron ends a row, its stroke, not its box, ends on the edge.
 
 Colours and their roles are in [Colour](#colour).
 
@@ -152,11 +153,11 @@ A future forecast could use spending frequency and typical amounts, or planned e
 
 ### Page header
 
-Show the date and what the figures are based on, such as **Tuesday 8 December** and “Spending recorded to 7 December”. On the phone, the person’s initial on the right links to account and settings, with a 44px target.
+Show the date and what the figures are based on, such as **Tuesday 8 December** and “Spending recorded to 7 December”. On the phone, the person’s initial on the right links to account and settings, with a 44px target. The circle ends on the page gutter; its target overhangs the gutter and the header’s two lines.
 
 ### Section heading
 
-Use a section heading to introduce a financial picture: **Household plan** or **Personal plan**. The heading links to the full view, shown by a chevron. A status sits on the right. The heading text starts on the page’s left edge, in line with the page header and Things to do. The status ends on the same right edge as the figures and statuses inside the cards below, inset by the card’s padding and border, so every right-aligned value forms one column. Use the heading level that fits the page outline, independently of its visual size.
+Use a section heading to introduce a financial picture: **Household plan** or **Personal plan**. The heading links to the full view, shown by a chevron. A status sits on the right. The heading text starts on the page’s left edge, in line with the page header and, below 1180px, Things to do. The status shares the heading’s baseline and ends on the same right edge as the figures and statuses inside the cards below, inset by the card’s padding and border, so every right-aligned value forms one column. In a two-column card grid that edge is the right-hand card’s, and a section with one tracker gives it the whole row, so a status never sits above an empty column. Use the heading level that fits the page outline, independently of its visual size.
 
 Don’t add a separate label or a “View” link that repeats the heading. Add one sentence of explanation underneath only when it says something the content below doesn’t.
 
@@ -175,11 +176,11 @@ A tracker is one row: a short name and the main figure, then a progress bar, the
 - **The supporting line adds what the figure doesn’t,** usually the total and the period: “of £300 · 23 days left”. Don’t repeat the main figure in other words.
 - **A commitment that is accounted for** shows an item status, such as ✓ Covered, in place of the figure and bar. Its supporting line says what covers it: “The bills pot holds £1,240 for 3 bills due this month”.
 
-The layout is the same at every width. On the phone, trackers in a section share one card, divided by Linen hairlines. On wider screens, each tracker is its own card in a two-column grid.
+The layout is the same at every width. On the phone, trackers in a section share one card, divided by Linen hairlines. On wider screens, each tracker is its own card: in two columns when each card can be at least 280px wide, otherwise in one. A section with one tracker spans the row. Figures don’t wrap; a long name wraps instead.
 
 ### Task link
 
-A task link is a whole row with an action-led title, a supporting line that gives the reason or benefit, and a chevron. Name the card or account, such as **Sort 2 Amex transactions**, and say when it’s personal: “Your card · keeps your plan accurate”. Rows are divided by Linen hairlines and are at least 44px tall. Use task links in **Things to do**.
+A task link is a whole row with an action-led title, a supporting line that gives the reason or benefit, and a chevron. Name the card or account, such as **Sort 2 Amex transactions**, and say when it’s personal: “Your card · keeps your plan accurate”. Rows are divided by Linen hairlines and are at least 44px tall. They sit on the page rather than in a card, so they span the content edges: the text starts on the left edge and the chevron’s stroke ends on the right. Use task links in **Things to do**.
 
 ### Navigation
 
@@ -317,4 +318,4 @@ The figures are illustrative and do not describe current calculations.
 
 - **Phone:** the page header, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling.
 - **From 768px:** the same content in the same order, with the sidebar. The household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do follows them.
-- **From 1180px:** Things to do moves to a separate side panel, aligned with the first section heading.
+- **From 1180px:** Things to do moves to a separate side panel: 48px from the cards, then a Lichen divider and 32px inside it. Its heading is centred on the first section heading’s line.
