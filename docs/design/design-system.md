@@ -156,7 +156,7 @@ Show the date and what the figures are based on, such as **Tuesday 8 December** 
 
 ### Section heading
 
-Use a section heading to introduce a financial picture: **Household plan** or **Personal plan**. The heading links to the full view, shown by a chevron. A status sits on the right. Use the heading level that fits the page outline, independently of its visual size.
+Use a section heading to introduce a financial picture: **Household plan** or **Personal plan**. The heading links to the full view, shown by a chevron. A status sits on the right. The heading text starts on the page’s left edge, in line with the page header and Things to do. The status ends on the same right edge as the figures and statuses inside the cards below, inset by the card’s padding and border, so every right-aligned value forms one column. Use the heading level that fits the page outline, independently of its visual size.
 
 Don’t add a separate label or a “View” link that repeats the heading. Add one sentence of explanation underneath only when it says something the content below doesn’t.
 
