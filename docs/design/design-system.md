@@ -145,3 +145,49 @@ Put routine prompts in **Things to review**. A renewal can appear around one mon
 > It might be time to get some quotes.
 
 Offer **dismiss** and **snooze**. Dismissing a review prompt should not hide a separate funding shortfall. If the renewal amount or date is uncertain, make that clear.
+
+#### Home content and hierarchy
+
+Home starts with the **household picture**, followed by the current person’s **personal picture**. Each has its own assessment and relevant figures. Personal spending does not change the household assessment.
+
+Home should answer both **“Does anything need attention?”** and **“How are the things I care about doing?”** A category can be useful to see even when it’s on track.
+
+- Surface important issues without requiring someone to inspect every category.
+- Give people a concise view of relevant trackers, including ones that are doing fine. Pinned trackers are one possible approach to explore.
+- Avoid relying on an overall amount that could hide a shortfall in an individual category.
+- Let people explore the full breakdown without putting every category on Home.
+
+For example:
+
+> **Household plan** · On track
+>
+> **Groceries**
+>
+> £180 spent · £120 left of £300
+>
+> **Personal plan** · On track
+>
+> **Tax savings**
+>
+> On pace for your 1 February target
+
+#### Tasks and reviews
+
+Group routine admin in a quieter **Things to do** area, such as “2 transactions need sorting.” If missing or outdated information materially affects a financial assessment, explain the uncertainty beside that assessment as well.
+
+Use **Things to review** for calmer prompts, such as an upcoming renewal. Keep a financial issue visible separately if it needs attention.
+
+#### Payday on Home
+
+Home adapts as payday approaches:
+
+1. **Coming up:** Around two or three days before expected pay, show a gentle payday transition while the usual financial picture remains prominent.
+2. **Expected today:** Temporarily let the payday journey lead Home, asking whether the relevant pay has arrived. Household and personal pictures remain easy to find.
+3. **Not yet received:** Return to the standard Home view with a quiet way to confirm when pay arrives. Don’t repeatedly interrupt.
+4. **One person paid:** Offer a choice to continue with the available payday steps or wait and complete the household’s steps together. If someone chooses to wait, return to Home with a quiet way back into payday.
+
+People may be paid on different dates or cadences. Confirm pay separately; one person’s pay arriving does not imply that another’s has arrived. The journey must account for steps already completed so that money isn’t moved twice.
+
+If delayed funding puts a commitment at risk, surface that financial consequence separately—even when the payday prompt itself is quiet.
+
+Test the hierarchy and examples against real household and personal workflows on phone and desktop. The exact tracker presentation, payday timing, calculations and transfer flow still need design and validation.
