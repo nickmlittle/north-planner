@@ -156,7 +156,7 @@ svg { flex: none; }
 /* Payday card: one card whose rows are divided by Linen hairlines, like the phone tracker card. */
 .payday-card { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); }
 .pay-row {
-  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name figure" "meta meta" "form form";
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name figure" "meta meta";
   row-gap: var(--space-2); column-gap: var(--space-4); align-items: baseline;
   padding: var(--card-padding-block) var(--card-padding-inline);
 }
@@ -166,11 +166,26 @@ svg { flex: none; }
 .pay-row__meta { grid-area: meta; font: var(--type-small); color: var(--text-muted); }
 /* Another person's pay is information, not an action: no link, chevron or status. */
 .pay-row--other { grid-template-areas: "name figure"; }
-.pay-row--other .pay-row__figure { font-weight: 400; color: var(--text-muted); }
+.pay-row--other .pay-row__figure, .payday-waiting .pay-row__figure { font-weight: 400; color: var(--text-muted); }
+
+/* Payday steps: a sequence, so each state has a marker and a word as well as its weight and colour.
+   Only the next step offers actions. */
+.steps { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; }
+.step {
+  display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--space-3);
+  grid-template-areas: "marker text" ". state";
+}
+.step__marker { grid-area: marker; display: flex; height: 24px; align-items: center; color: var(--control-border); }
+.step__text { grid-area: text; }
+.step__state { grid-area: state; font: var(--type-small); color: var(--text-muted); }
+.step--done .step__text, .step--done .step__marker { color: var(--text-muted); }
+.step--next .step__marker { color: var(--text); }
+.step--next .step__text { font-weight: 600; }
+.step__actions { grid-area: state; display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
 
 /* Amount form: a labelled field with Confirm beside it; Not yet sits underneath on the phone. */
 .amount-form {
-  grid-area: form; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "label label" "field confirm" "later later";
   column-gap: var(--space-2); row-gap: var(--space-1); align-items: center;
   margin-block-start: var(--space-1);
