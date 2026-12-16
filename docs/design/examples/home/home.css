@@ -138,6 +138,60 @@ svg { flex: none; }
 .card-action:hover { text-decoration: underline; }
 .card-action:focus-visible { outline-offset: -2px; border-radius: 0; }
 
+/* Buttons: Confirm and Sent it are the only filled buttons on Home. Hedgerow stays in the navigation. */
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1);
+  min-height: var(--target); padding-inline: var(--space-4);
+  border: 1px solid transparent; border-radius: var(--radius-control);
+  font: inherit; font-weight: 600; color: var(--text); background: none; cursor: pointer; white-space: nowrap;
+}
+.button--primary { background: var(--text); color: var(--surface); }
+.button--primary:hover { background: color-mix(in srgb, var(--text) 85%, var(--surface)); }
+.button--outline { background: var(--surface); border-color: var(--control-border); }
+.button--outline:hover { background: var(--surface-page); }
+/* A quiet button is text that acts: its 44px target overhangs the text, so it starts on the content edge. */
+.button--quiet { padding-inline: 0; border: 0; }
+.button--quiet:hover { text-decoration: underline; }
+
+/* Payday card: one card whose rows are divided by Linen hairlines, like the phone tracker card. */
+.payday-card { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); }
+.pay-row {
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name figure" "meta meta" "form form";
+  row-gap: var(--space-2); column-gap: var(--space-4); align-items: baseline;
+  padding: var(--card-padding-block) var(--card-padding-inline);
+}
+.pay-row + .pay-row { border-top: 1px solid var(--divider); }
+.pay-row__name { grid-area: name; font-weight: 600; }
+.pay-row__figure { grid-area: figure; font-weight: 600; white-space: nowrap; }
+.pay-row__meta { grid-area: meta; font: var(--type-small); color: var(--text-muted); }
+/* Another person's pay is information, not an action: no link, chevron or status. */
+.pay-row--other { grid-template-areas: "name figure"; }
+.pay-row--other .pay-row__figure { font-weight: 400; color: var(--text-muted); }
+
+/* Amount form: a labelled field with Confirm beside it; Not yet sits underneath on the phone. */
+.amount-form {
+  grid-area: form; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "label label" "field confirm" "later later";
+  column-gap: var(--space-2); row-gap: var(--space-1); align-items: center;
+  margin-block-start: var(--space-1);
+}
+.amount-form label { grid-area: label; font: var(--type-small); font-weight: 600; }
+.amount-form .button--primary { grid-area: confirm; }
+/* Not yet's text sits 8px under the field and 12px above the card's edge; its target overhangs both. */
+.amount-form .button--quiet { grid-area: later; justify-self: start; margin-block: calc(var(--space-2) - var(--space-1) - (var(--target) - 24px) / 2) calc(-1 * (var(--target) - 24px) / 2); }
+.amount-field {
+  grid-area: field; display: flex; align-items: stretch; gap: var(--space-1);
+  height: var(--target); padding-inline: var(--space-3); cursor: text;
+  background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius-control);
+}
+.amount-field:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.amount-field__prefix { align-self: center; color: var(--text-muted); font-weight: 600; }
+.amount-field input {
+  flex: 1 1 auto; min-width: 0; padding: 0; border: 0; background: none;
+  font: inherit; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums lining-nums; caret-color: var(--text);
+}
+.amount-field input:focus { outline: none; }
+
 /* Things to do */
 .tasks {
   margin-inline: calc(-1 * var(--space-4));
@@ -188,6 +242,9 @@ svg { flex: none; }
   .tracker { height: 100%; }
   .tracker-card .tracker { height: auto; flex: 1 1 auto; }
   .tasks { margin-inline: 0; padding-inline: 0; }
+  /* The label, field, Confirm and Not yet share one line. */
+  .amount-form { grid-template-columns: auto 160px auto auto; grid-template-areas: "label field confirm later"; justify-content: start; column-gap: var(--space-3); }
+  .amount-form .button--quiet { margin: 0; padding-inline: var(--space-2); }
 }
 
 /* Side panel */

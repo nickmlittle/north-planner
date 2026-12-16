@@ -20,6 +20,7 @@
   --surface: var(--paper);
   --surface-selected: var(--linen);
   --border: var(--lichen);
+  --control-border: var(--pebble);
   --divider: var(--linen);
   --track: var(--linen);
   --progress: var(--oak);
