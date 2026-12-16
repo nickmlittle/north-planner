@@ -154,7 +154,7 @@ svg { flex: none; }
 .button--quiet { padding-inline: 0; border: 0; }
 .button--quiet:hover { text-decoration: underline; }
 
-/* Payday card: one card whose rows are divided by Linen hairlines, like the phone tracker card. */
+/* Payday card: one pay row per person, you first, in every state. Linen hairlines divide people, never parts of one person's pay. */
 .payday-card { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); }
 .pay-row {
   display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name figure" "meta meta";
@@ -162,6 +162,8 @@ svg { flex: none; }
   padding: var(--card-padding-block) var(--card-padding-inline);
 }
 .pay-row + .pay-row { border-top: 1px solid var(--divider); }
+/* The body holds the one thing to do now: the amount form while pay is expected, the steps once it is confirmed. */
+.pay-row__body { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-2); margin-block-start: var(--space-1); }
 .pay-row:not(:has(.pay-row__meta)) { grid-template-areas: "name figure"; }
 .pay-row__name { grid-area: name; font-weight: 600; }
 .pay-row__figure { grid-area: figure; font-weight: 600; white-space: nowrap; }
@@ -169,14 +171,13 @@ svg { flex: none; }
 /* Another person's pay is information, not an action: no link, chevron or status. */
 .pay-row--other .pay-row__figure { font-weight: 400; color: var(--text-muted); }
 /* What the amount will do, in Ink because it interprets the figure. */
-.pay-row__note { grid-column: 1 / -1; font: var(--type-small); text-wrap: pretty; }
+.pay-row__note { font: var(--type-small); text-wrap: pretty; }
 /* Change follows the supporting line's text, next to the figures it changes, in Ink so it reads as the action. Its target overhangs the line. */
 .pay-row__meta--action { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
 .pay-row__meta--action .button { font: inherit; font-weight: 600; color: var(--text); margin-block: calc((var(--small-line) - var(--target)) / 2); }
 
 /* Payday steps: a sequence, so each state has a marker and a word as well as its weight and colour.
    Only the next step offers actions. */
-.pay-row--steps { display: flex; flex-direction: column; gap: var(--space-3); }
 .steps { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; }
 .step { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--space-3); }
 .step > * { grid-column: 2; }
@@ -189,13 +190,12 @@ svg { flex: none; }
 .step--next .step__text { font-weight: 600; }
 .step__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
 
-/* Amount form: a labelled field with Confirm beside it; Not yet sits underneath on the phone. */
+/* Amount form: a labelled field with Confirm and Not yet beside it. */
 .amount-form {
-  grid-column: 1 / -1; display: grid;
+  display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   grid-template-areas: "label label label" "field confirm later";
   column-gap: var(--space-2); row-gap: var(--space-1); align-items: center;
-  margin-block-start: var(--space-1);
 }
 .amount-form label { grid-area: label; font: var(--type-small); font-weight: 600; }
 .amount-form .button--primary { grid-area: confirm; }

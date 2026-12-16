@@ -46,13 +46,15 @@
               <p class="pay-row__name" id="your-pay">Your pay</p>
               <p class="pay-row__figure">Due today</p>
               <p class="pay-row__meta pay-row__meta--action"><span id="live-on">You live on £2,850</span><button class="button button--quiet" type="button" aria-describedby="live-on">Change</button></p>
-              <form class="amount-form" action="#" aria-labelledby="your-pay">
-                <label for="amount-in">Amount in<span class="visually-hidden">, in pounds</span></label>
-                <span class="amount-field"><span class="amount-field__prefix" aria-hidden="true">£</span><input id="amount-in" name="amount" inputmode="decimal" autocomplete="off" value="5,400"></span>
-                <button class="button button--primary" type="submit">Confirm</button>
-                <button class="button button--quiet" type="button">Not yet</button>
-              </form>
-              <p class="pay-row__note">£2,550 above what you live on goes to Contractor savings</p>
+              <div class="pay-row__body">
+                <form class="amount-form" action="#" aria-labelledby="your-pay">
+                  <label for="amount-in">Amount in<span class="visually-hidden">, in pounds</span></label>
+                  <span class="amount-field"><span class="amount-field__prefix" aria-hidden="true">£</span><input id="amount-in" name="amount" inputmode="decimal" autocomplete="off" value="5,400"></span>
+                  <button class="button button--primary" type="submit">Confirm</button>
+                  <button class="button button--quiet" type="button">Not yet</button>
+                </form>
+                <p class="pay-row__note">£2,550 above what you live on goes to Contractor savings</p>
+              </div>
             </div>
             <div class="pay-row pay-row--other">
               <p class="pay-row__name">Ben’s pay</p>

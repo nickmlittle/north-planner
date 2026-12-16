@@ -206,13 +206,27 @@ Keep the visible label as the accessible name, so people using voice control can
 
 An amount field has a visible label above it on the phone and beside it from 768px, such as **Amount in**. The £ sits inside the field, in Moss, outside the value, so the value can be edited on its own. It uses `inputmode="decimal"`, tabular figures at 600, a Pebble border at 3:1, a 6px radius and a 44px height. Its focus ring wraps the whole field. Pre-fill it with the likeliest amount, such as last month’s pay, so the usual case is one tap, and say underneath what confirming will do, in Ink because it interprets the figure: “£2,550 above what you live on goes to Contractor savings”. A pre-filled figure is never confirmed without its effect in view. The field itself shows the pre-filled amount, so don’t repeat it in a line nearby.
 
+### Payday card
+
+The payday card is the one component payday puts on Home. It is built from the expected state, and every later state reuses that structure, changing only what fills each part.
+
+The card holds one [pay row](#pay-row) per person, yours first, in every state. Linen hairlines divide people, never parts of one person’s pay, so Ben’s row stays in place while your steps are in progress. Each pay row has three parts:
+
+| Part | Holds | Expected today | One person paid | Someone else’s pay |
+| --- | --- | --- | --- | --- |
+| **Head** | The name and one figure | Your pay · **Due today** | Your pay · ✓ **£5,600 in** | Ben’s pay · Due Thu 24 Dec, in Moss |
+| **Line** | What the pay is measured against, with **Change** after it | “You live on £2,850” · **Change** | “£2,750 above the £2,850 you live on” · **Change** | None |
+| **Body** | The one thing to do now | The [amount field](#amount-field), **Confirm**, **Not yet**, and what confirming will do | Your [payday steps](#payday-steps), with **Show all 4 steps** under them | None |
+
+A new state fills these parts rather than adding rows or sections. **Change** always reopens what that row has closed: in the expected state that is the live-on amount, and once pay is confirmed it is the whole expected body, with the live-on line. Someone else’s row keeps only its head on your Home, before and after their pay arrives: their line, body and steps belong on their own Home. For someone with fixed pay, the expected body is the expected amount with **Confirm** and **It’s a different amount**, and there is no live-on line.
+
 ### Pay row
 
-A pay row shows one person’s pay in the [payday card](#payday-on-home). It uses the tracker’s layout: a name and a figure on the first line, then a supporting line. When something on the row can be changed, a quiet **Change** in Ink follows the supporting line’s text on the same line, next to the figures it changes, never at the far edge of the card. It is the same control in every state.
+A pay row shows one person’s pay in the [payday card](#payday-card). Its head and line use the tracker’s layout: a name and a figure on the first line, then a supporting line. Its body starts 12px under the line and spans the row. When something on the row can be changed, a quiet **Change** in Ink follows the supporting line’s text on the same line, next to the figures it changes, never at the far edge of the card. It is the same control in every state.
 
-- **Your pay, expected:** **Due today**, with “You live on £2,850” underneath. Its **Change** edits that amount, for the rare month it moves. Then the amount field, **Confirm** and **Not yet**. Someone with fixed pay has no live-on line.
-- **Your pay, confirmed:** an item status, ✓ **£5,600 in**, with what it means underneath: “£2,750 above the £2,850 you live on”. Its **Change** reopens the expected state, with the amount field and the live-on line; a new amount changes only the savings or top-up step.
-- **Someone else’s pay:** their name and date in Moss, such as **Ben’s pay** · Due Thu 24 Dec. It isn’t a link and has no status or chevron, so it never reads as received or as something you can act on. It has no supporting line: why their date moved belongs in the payday flow, not on your Home.
+- **Your pay, expected:** **Due today**, with “You live on £2,850” underneath. Its **Change** edits that amount, for the rare month it moves. Its body holds the amount field, **Confirm** and **Not yet**. Someone with fixed pay has no live-on line.
+- **Your pay, confirmed:** an item status, ✓ **£5,600 in**, with what it means underneath: “£2,750 above the £2,850 you live on”. Its **Change** reopens the expected body and live-on line; a new amount changes only the savings or top-up step. Its body holds your steps.
+- **Someone else’s pay:** their name and date in Moss, such as **Ben’s pay** · Due Thu 24 Dec. It isn’t a link and has no status or chevron, so it never reads as received or as something you can act on. It has no line and no body: why their date moved belongs in the payday flow, and their steps belong on their Home.
 
 ### Payday steps
 
@@ -221,9 +235,9 @@ Payday steps are the moves one person makes, in order. Each step has a 16px mark
 - **Done:** a check in a circle, text in Moss, and “Done”.
 - **Next:** a filled Ink circle and text at 600, with its actions underneath: **Copy** the amount (outline) and **Sent it** (filled). Only the next step has actions.
 - **Later:** an open Pebble circle and “Later”, for a step that only follows in order.
-- **Waiting:** a dashed Pebble circle and what it waits for, for a step that needs someone else first: **Joint pot moves** · “Waiting for Ben’s share, due Thu 24 Dec”. Name the real trigger, the other person’s share arriving, not just their payday. A waiting step stays in view.
+- **Waiting:** a dashed Pebble circle and what it waits for, for a step that needs someone else first: **Joint pot moves** · “Waiting for Ben’s share”. Name the real trigger, the other person’s share arriving, not just their payday; their row below already shows the date. A waiting step stays in view.
 
-Steps sit 12px apart inside one card row, without hairlines, because they are one sequence. On Home, done and later steps fold into one quiet button under the list, **Show all 4 steps**, which opens them in place. The next and waiting steps stay in view, so the card stays short enough for both pictures to reach the phone’s first screen.
+Steps sit 12px apart in the body of your pay row, without hairlines, because they are one sequence and part of your pay. On Home, done and later steps fold into one quiet button under the list, **Show all 4 steps**, which opens them in place. The next and waiting steps stay in view, so the card stays short enough for both pictures to reach the phone’s first screen.
 
 ### Navigation
 
@@ -371,6 +385,6 @@ The figures are illustrative and do not describe current calculations.
 
 ### Layout being tested
 
-- **Phone:** the page header, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling. Needs attention scrolls: its explanation, notes and card action push the second task below the bottom bar. On payday, the payday card comes first, and the Household plan and Personal plan headings stay above the bottom bar in both payday states; on one person paid, the personal heading clears it by 8px, so the card has no room to grow.
+- **Phone:** the page header, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling. Needs attention scrolls: its explanation, notes and card action push the second task below the bottom bar. On payday, the payday card comes first, and the Household plan and Personal plan headings stay above the bottom bar in both payday states; on one person paid, the personal heading clears it by 12px, so the card has no room to grow.
 - **From 768px:** the same content in the same order, with the sidebar. The household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do follows them. The payday card spans that grid above them, and its amount label, field and buttons share one line.
 - **From 1180px:** Things to do moves to a separate side panel: 48px from the cards, then a Lichen divider and 32px inside it. Its heading is centred on the first section heading’s line.
