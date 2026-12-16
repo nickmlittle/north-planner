@@ -8,11 +8,12 @@ body {
   font: var(--type-body);
   font-variant-numeric: tabular-nums lining-nums;
 }
-h1, h2, p, ul { margin: 0; }
-ul { padding: 0; list-style: none; }
+h1, h2, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
 a { color: inherit; text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-control); }
 svg { flex: none; }
+[hidden] { display: none !important; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
@@ -165,35 +166,41 @@ svg { flex: none; }
 .pay-row__figure { grid-area: figure; font-weight: 600; white-space: nowrap; }
 .pay-row__meta { grid-area: meta; font: var(--type-small); color: var(--text-muted); }
 /* Another person's pay is information, not an action: no link, chevron or status. */
-.pay-row--other { grid-template-areas: "name figure"; }
-.pay-row--other .pay-row__figure, .payday-waiting .pay-row__figure { font-weight: 400; color: var(--text-muted); }
+.pay-row--other .pay-row__figure { font-weight: 400; color: var(--text-muted); }
+/* What the amount will do, in Ink because it interprets the figure. */
+.pay-row__note { grid-column: 1 / -1; font: var(--type-small); text-wrap: pretty; }
+/* Change sits beside the supporting line; its target overhangs the line and the card's edge. */
+.pay-row:has(.pay-row__change) { grid-template-areas: "name figure" "meta change"; }
+.pay-row__change { grid-area: change; justify-self: end; align-self: start; margin-block: calc((var(--small-line) - var(--target)) / 2); }
 
 /* Payday steps: a sequence, so each state has a marker and a word as well as its weight and colour.
    Only the next step offers actions. */
+.pay-row--steps { display: flex; flex-direction: column; gap: var(--space-3); }
 .steps { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; }
-.step {
-  display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--space-3);
-  grid-template-areas: "marker text" ". state";
-}
-.step__marker { grid-area: marker; display: flex; height: 24px; align-items: center; color: var(--control-border); }
-.step__text { grid-area: text; }
-.step__state { grid-area: state; font: var(--type-small); color: var(--text-muted); }
+.step { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--space-3); }
+.step > * { grid-column: 2; }
+.step__marker { grid-column: 1; grid-row: 1; display: flex; height: 24px; align-items: center; color: var(--control-border); }
+.step__state { font: var(--type-small); color: var(--text-muted); }
+/* Steps that aren't next fold into one control, so both pictures stay on the phone's first screen. */
+.steps-toggle { justify-content: start; align-self: start; margin-block: calc((24px - var(--target)) / 2); }
+.steps-toggle__meta { font: var(--type-small); font-weight: 400; color: var(--text-muted); margin-inline-start: var(--space-2); }
 .step--done .step__text, .step--done .step__marker { color: var(--text-muted); }
 .step--next .step__marker { color: var(--text); }
 .step--next .step__text { font-weight: 600; }
-.step__actions { grid-area: state; display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
+.step__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
 
 /* Amount form: a labelled field with Confirm beside it; Not yet sits underneath on the phone. */
 .amount-form {
-  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "label label" "field confirm" "later later";
+  grid-column: 1 / -1; display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "label label label" "field confirm later";
   column-gap: var(--space-2); row-gap: var(--space-1); align-items: center;
   margin-block-start: var(--space-1);
 }
 .amount-form label { grid-area: label; font: var(--type-small); font-weight: 600; }
 .amount-form .button--primary { grid-area: confirm; }
-/* Not yet's text sits 8px under the field and 12px above the card's edge; its target overhangs both. */
-.amount-form .button--quiet { grid-area: later; justify-self: start; margin-block: calc(var(--space-2) - var(--space-1) - (var(--target) - 24px) / 2) calc(-1 * (var(--target) - 24px) / 2); }
+/* Not yet shares Confirm's row; its text ends on the content edge and its target overhangs it. */
+.amount-form .button--quiet { grid-area: later; padding-inline: var(--space-2); margin-inline-end: calc(-1 * var(--space-2)); }
 .amount-field {
   grid-area: field; display: flex; align-items: stretch; gap: var(--space-1);
   height: var(--target); padding-inline: var(--space-3); cursor: text;
@@ -259,7 +266,6 @@ svg { flex: none; }
   .tasks { margin-inline: 0; padding-inline: 0; }
   /* The label, field, Confirm and Not yet share one line. */
   .amount-form { grid-template-columns: auto 160px auto auto; grid-template-areas: "label field confirm later"; justify-content: start; column-gap: var(--space-3); }
-  .amount-form .button--quiet { margin: 0; padding-inline: var(--space-2); }
 }
 
 /* Side panel */
