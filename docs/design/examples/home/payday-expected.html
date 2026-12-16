@@ -45,7 +45,8 @@
             <div class="pay-row">
               <p class="pay-row__name" id="your-pay">Your pay</p>
               <p class="pay-row__figure">Due today</p>
-              <p class="pay-row__meta">Last month £5,400 · you live on £2,850</p>
+              <p class="pay-row__meta" id="live-on">You live on £2,850</p>
+              <button class="button button--quiet pay-row__change" type="button" aria-describedby="live-on">Change</button>
               <form class="amount-form" action="#" aria-labelledby="your-pay">
                 <label for="amount-in">Amount in<span class="visually-hidden">, in pounds</span></label>
                 <span class="amount-field"><span class="amount-field__prefix" aria-hidden="true">£</span><input id="amount-in" name="amount" inputmode="decimal" autocomplete="off" value="5,400"></span>
@@ -57,7 +58,6 @@
             <div class="pay-row pay-row--other">
               <p class="pay-row__name">Ben’s pay</p>
               <p class="pay-row__figure">Due Thu 24 Dec</p>
-              <p class="pay-row__meta">Paid early for the bank holiday</p>
             </div>
           </div>
         </section>

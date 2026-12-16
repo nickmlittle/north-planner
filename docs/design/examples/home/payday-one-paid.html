@@ -46,11 +46,10 @@
             <div class="pay-row">
               <p class="pay-row__name">Your pay</p>
               <p class="pay-row__figure status status--item"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>£5,600 in</p>
-              <p class="pay-row__meta">£2,750 above the £2,850 you live on · £1,250 stays with you</p>
+              <p class="pay-row__meta">£2,750 above the £2,850 you live on</p>
               <button class="button button--quiet pay-row__change" type="button">Change</button>
             </div>
             <div class="pay-row pay-row--steps">
-              <button class="button button--quiet steps-toggle" type="button" aria-expanded="false" aria-controls="payday-steps">Show all 4 steps<span class="steps-toggle__meta">1 done · 1 later</span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg></button>
               <ol class="steps" id="payday-steps" aria-label="Your payday steps">
                 <li class="step step--done" hidden>
                   <span class="step__marker"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
@@ -60,7 +59,6 @@
                 <li class="step step--next" aria-current="step">
                   <span class="step__marker"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5" fill="currentColor" stroke="none"/></svg></span>
                   <span class="step__text" id="step-joint">Send £1,400 to Joint</span>
-                  <span class="step__state">You can send this now</span>
                   <span class="step__actions"><button class="button button--outline" type="button">Copy £1,400</button><button class="button button--primary" type="button" aria-describedby="step-joint">Sent it</button></span>
                 </li>
                 <li class="step step--later" hidden>
@@ -74,6 +72,7 @@
                   <span class="step__state">Waiting for Ben’s share, due Thu 24 Dec</span>
                 </li>
               </ol>
+              <button class="button button--quiet steps-toggle" type="button" aria-expanded="false" aria-controls="payday-steps">Show all 4 steps<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg></button>
             </div>
           </div>
         </section>

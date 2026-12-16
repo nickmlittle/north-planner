@@ -162,9 +162,10 @@ svg { flex: none; }
   padding: var(--card-padding-block) var(--card-padding-inline);
 }
 .pay-row + .pay-row { border-top: 1px solid var(--divider); }
+.pay-row:not(:has(.pay-row__meta)) { grid-template-areas: "name figure"; }
 .pay-row__name { grid-area: name; font-weight: 600; }
 .pay-row__figure { grid-area: figure; font-weight: 600; white-space: nowrap; }
-.pay-row__meta { grid-area: meta; font: var(--type-small); color: var(--text-muted); }
+.pay-row__meta { grid-area: meta; font: var(--type-small); color: var(--text-muted); text-wrap: pretty; }
 /* Another person's pay is information, not an action: no link, chevron or status. */
 .pay-row--other .pay-row__figure { font-weight: 400; color: var(--text-muted); }
 /* What the amount will do, in Ink because it interprets the figure. */
@@ -181,9 +182,8 @@ svg { flex: none; }
 .step > * { grid-column: 2; }
 .step__marker { grid-column: 1; grid-row: 1; display: flex; height: 24px; align-items: center; color: var(--control-border); }
 .step__state { font: var(--type-small); color: var(--text-muted); }
-/* Steps that aren't next fold into one control, so both pictures stay on the phone's first screen. */
+/* Steps that aren't next fold into one control under the list, so both pictures stay on the phone's first screen. */
 .steps-toggle { justify-content: start; align-self: start; margin-block: calc((24px - var(--target)) / 2); }
-.steps-toggle__meta { font: var(--type-small); font-weight: 400; color: var(--text-muted); margin-inline-start: var(--space-2); }
 .step--done .step__text, .step--done .step__marker { color: var(--text-muted); }
 .step--next .step__marker { color: var(--text); }
 .step--next .step__text { font-weight: 600; }
