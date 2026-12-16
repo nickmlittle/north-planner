@@ -20,6 +20,7 @@
   --surface: var(--paper);
   --surface-selected: var(--linen);
   --border: var(--lichen);
+  --control-border: var(--pebble);
   --divider: var(--linen);
   --track: var(--linen);
   --progress: var(--oak);
@@ -43,12 +44,14 @@
 
   /* Type: size / line height */
   --font-ui: 'Onest', system-ui, sans-serif;
+  /* The font shorthand resets font-variant-numeric, so set tabular figures after it where they're needed. */
   --heading-line: 28px;
+  --body-line: 24px;
   --small-line: 18px;
   --type-heading: 700 20px/var(--heading-line) var(--font-ui);
-  --type-body: 400 16px/24px var(--font-ui);
+  --type-body: 400 16px/var(--body-line) var(--font-ui);
   --type-small: 400 13px/var(--small-line) var(--font-ui);
-  --type-caption: 500 12px/16px var(--font-ui);
+  --type-caption: 600 12px/16px var(--font-ui);
 
   /* Spacing */
   --space-1: 4px;
@@ -66,9 +69,15 @@
   --target: 44px;
   --avatar: 32px;
 
+  /* Focus: a ring outside the control. A row that fills a card insets it by its width instead. */
+  --focus-width: 2px;
+  --focus-offset: 2px;
+
   /* Cards: padding is measured inside the border, so content sits --card-inset from the outer edge. */
   --card-border: 1px;
   --card-padding-block: var(--space-3);
   --card-padding-inline: var(--space-4);
   --card-inset: calc(var(--card-padding-inline) + var(--card-border));
+  /* The corners of anything that fills a card, inside its border. */
+  --radius-card-inner: calc(var(--radius-card) - var(--card-border));
 }

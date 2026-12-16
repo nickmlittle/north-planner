@@ -8,6 +8,8 @@ Each page is responsive, so one file shows a state at every width. [tokens.css](
 | --- | --- |
 | [home/quiet.html](home/quiet.html) | Home, quiet mid-month |
 | [home/attention.html](home/attention.html) | Home, needs attention: a bill short before Friday and a grocery forecast over plan |
+| [home/payday-expected.html](home/payday-expected.html) | Home, payday expected today: Ada confirms how much of her varying pay arrived |
+| [home/payday-one-paid.html](home/payday-one-paid.html) | Home, one person paid: Ada’s steps in progress while the joint pot moves wait for Ben |
 
 Serve this folder locally and check each page at 375 × 812 and 1440 × 900:
 
