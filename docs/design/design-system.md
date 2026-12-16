@@ -53,9 +53,9 @@ Not everything needs a card, icon, badge or container. Use typography, alignment
 
 ### Typography
 
-Use one modern, open sans-serif family for the whole interface, including the wordmark. Character comes from warm, open letterforms and a little editorial voice in the words of headings and reviews, not from a second, heritage display face; a serif trial for headings read as too country-pub. Keep figures, labels and controls highly legible, and choose only a family whose figures can be tabular. Use tabular numerals and a consistent typographic hierarchy for financial information. Align comparable amounts and allow them to reflow without losing meaning.
+Use one modern, open sans-serif family for the whole interface, including the wordmark. Character comes from warm, open letterforms and a little editorial voice in the words of headings and reviews, not from a second, heritage display face; a serif trial for headings read as too country-pub. Keep figures, labels and controls highly legible, and choose only a family whose figures can be tabular. Use tabular numerals where amounts line up for comparison, and a consistent typographic hierarchy for financial information. Align comparable amounts and allow them to reflow without losing meaning.
 
-The agreed direction is **[Onest](https://fonts.google.com/specimen/Onest)**. Its open shapes and rounded “a” keep it friendly, and its sturdy figures stay clear at small sizes. Its figures are proportional by default, so set `font-variant-numeric: tabular-nums` on every amount. It replaces Manrope, whose wide geometric shapes are common in templated fintech and SaaS designs. Self-host it as a variable WOFF2 file with `font-display: swap` and a system-ui fallback, as the [design examples](examples/fonts/fonts.css) do. The app still uses Manrope until a change moves it over.
+The agreed direction is **[Onest](https://fonts.google.com/specimen/Onest)**. Its open shapes and rounded “a” keep it friendly, and its sturdy figures stay clear at small sizes. Its figures are proportional by default, and its tabular “1” is padded so wide that a standalone amount reads with a gap (“£1 72”). Use the default lining figures for amounts that stand alone, in sentences, tracker figures and buttons. Set `font-variant-numeric: tabular-nums` only where amounts change in place or line up in a column, such as the amount field or a table of transactions, and set it after any `font` shorthand, which resets it. It replaces Manrope, whose wide geometric shapes are common in templated fintech and SaaS designs. Self-host it as a variable WOFF2 file with `font-display: swap` and a system-ui fallback, as the [design examples](examples/fonts/fonts.css) do. The app still uses Manrope until a change moves it over.
 
 On the dark navigation, set light labels one weight step heavier than on light surfaces (600 rather than 500) so they hold their weight against Hedgerow.
 
@@ -117,6 +117,8 @@ Use spacing in steps of **4, 8, 12, 16, 24, 32 and 48px**. Measure a gap between
 
 Tappable rows and links are at least 44px tall. Cards use an 8px radius, and controls and navigation items use 6px. Icons in content are 16px. Align an icon by its visible mark: where a chevron ends a row, its stroke, not its box, ends on the edge.
 
+Keyboard focus is a 2px ring in Ink, or Paper in the navigation, 2px outside the control and following its corners. A row that fills a card, such as a tracker or a card action, has its ring just inside its own edge instead, with the card’s inner corners (its radius less the 1px border), so the card never clips it. A quiet button’s ring sits on the edge of its target, which already clears its text, so the ring stays clear of the text beside it.
+
 Colours and their roles are in [Colour](#colour).
 
 Layout widths: below **768px** the phone shell has a bottom bar and one column. From 768px a 232px sidebar replaces the bottom bar. From **1180px**, content that has a side panel gains a 320px column. Desktop content is at most 1112px wide, inside 48px gutters.
@@ -132,6 +134,17 @@ Establish the light theme first. Use semantic design tokens rather than hardcode
 ### Spending against a plan
 
 “£120 left” can mean the amount remaining in a spending plan when the surrounding context makes that clear. It does not necessarily mean that £120 is available in an account. Distinguish planned spending from money actually available.
+
+### Dates and time left
+
+Write a date the way people say it, and never abbreviate days or months.
+
+- **Within the next six days,** use the day: “Due today”, “due tomorrow”, “due Friday”.
+- **Otherwise,** use the day and month: “24 December”, “Spending recorded to 7 December”. Add the year only when the date would otherwise be ambiguous.
+- **The page header** adds the weekday to today’s date: **Tuesday 8 December**.
+- **A day that repeats every month,** such as a payday, is “the 28th” when describing the schedule: “Ben is paid on the 28th”. A particular upcoming payday is still a date: “Payday tops it up on 24 December”.
+
+**Days left** count today. On 8 December a 31-day month has 24 days left, and an even pace spreads what’s left of the plan over those 24 days.
 
 When recorded spending exceeds the plan, lead with a plain explanation such as **“£20 over plan”**, supported by the amount spent and the planned amount. Avoid making people interpret a negative amount as the explanation.
 
@@ -173,10 +186,10 @@ A status pairs an icon with a word, such as ✓ **On track**, ✓ **Covered**, o
 A tracker is one row: a short name and the main figure, then a progress bar, then a supporting line. The whole row links to that category or goal.
 
 - **The bar shows the main figure** as a share of the total: what’s left of a spending plan, or what’s saved towards a goal. A short marker shows where an even pace would be today. The bar supports the figures and never replaces them, and its text alternative says the same thing in words.
-- **The supporting line adds what the figure doesn’t,** usually the total and the period: “of £300 · 23 days left”. Don’t repeat the main figure in other words.
+- **The supporting line adds what the figure doesn’t,** usually the total and the period: “of £300 · 24 days left”. Don’t repeat the main figure in other words.
 - **A commitment that is accounted for** shows an item status, such as ✓ Covered, in place of the figure and bar. Its supporting line says what covers it: “The bills pot holds £1,240 for 3 bills due this month”.
-- **A commitment that is short** shows the shortfall as its item status, an alert icon with **£45 short**, with the bill and its timing in the supporting line: “£185 council tax due Friday · £140 in the pot”. A note says why it’s short and when that changes: “Payday tops it up on the 28th, after the bill”. A [card action](#card-action) underneath names the next step: **Find £45 for council tax**.
-- **A forecast** goes in a note under the supporting line, in Ink because it interprets the figures. It says what it’s based on: “At £75 a week, about £35 over plan this month”. The figure still shows what’s left today.
+- **A commitment that is short** shows the shortfall as its item status, an alert icon with **£45 short**, with the bill and its timing in the supporting line: “£185 council tax due Friday · £140 in the pot”. A note says why it’s short and when that changes: “Payday tops it up on 24 December, after the bill”. A [card action](#card-action) underneath names the next step: **Find £45 for council tax**.
+- **A forecast** goes in a note under the supporting line, in Ink because it interprets the figures. It says what it’s based on: “At £70 a week, about £30 over plan this month”. The figure still shows what’s left today.
 
 The layout is the same at every width. On the phone, trackers in a section share one card, divided by Linen hairlines. On wider screens, each tracker is its own card: in two columns when each card can be at least 280px wide, otherwise in one. A section with one tracker spans the row. Figures don’t wrap; a long name wraps instead.
 
@@ -194,11 +207,11 @@ A task link is a whole row with an action-led title, a supporting line that give
 
 ### Button
 
-A button does something on the spot, such as **Confirm** or **Sent it**; a link goes somewhere. Buttons are at least 44px tall, use body type at 600 and a 6px radius, and their label names the action.
+A button does something on the spot, such as **Confirm** or **Sent it**; a link goes somewhere. Buttons are at least 44px tall, with text at 600 and a 6px radius, and their label names the action. Filled and outline buttons use body type; quiet buttons take the type of their line.
 
 - **Filled** buttons are Ink with Paper text. Use one per step, for the action that moves it on. Hedgerow stays in the navigation.
 - **Outline** buttons are Paper with a Pebble border, for a helpful secondary action such as **Copy £1,400**.
-- **Quiet** buttons are text in Ink at 600, for a way out such as **Not yet** or a small change such as **Change**. Put a way out on the same row as the action it declines, so its position shows it’s a choice. Its text ends on the content edge and the 44px target overhangs it.
+- **Quiet** buttons are text in Ink at 600, in the type of the line they sit in, for a way out such as **Not yet** or a small change such as **Change**. Put a way out on the same row as the action it declines, so its position shows it’s a choice. Every quiet button has one shape: its 44px target overhangs the text by 8px at each side and fills the rest of the 44px above and below the line, so the text sits where plain text would, on the content edge where it starts or ends a row, and its focus ring has room.
 
 Keep the visible label as the accessible name, so people using voice control can say what they see. When a short label relies on its row, describe it with that row’s text instead: **Sent it** is described by “Send £1,400 to Joint”.
 
@@ -214,7 +227,7 @@ The card holds one [pay row](#pay-row) per person, yours first, in every state. 
 
 | Part | Holds | Expected today | One person paid | Someone else’s pay |
 | --- | --- | --- | --- | --- |
-| **Head** | The name and one figure | Your pay · **Due today** | Your pay · ✓ **£5,600 in** | Ben’s pay · Due Thu 24 Dec, in Moss |
+| **Head** | The name and one figure | Your pay · **Due today** | Your pay · ✓ **£5,600 in** | Ben’s pay · Due 24 December, in Moss |
 | **Line** | What the pay is measured against, with **Change** after it | “You live on £2,850” · **Change** | “£2,750 above the £2,850 you live on” · **Change** | None |
 | **Body** | The one thing to do now | The [amount field](#amount-field), **Confirm**, **Not yet**, and what confirming will do | Your [payday steps](#payday-steps), with **Show all 4 steps** under them | None |
 
@@ -226,7 +239,7 @@ A pay row shows one person’s pay in the [payday card](#payday-card). Its head 
 
 - **Your pay, expected:** **Due today**, with “You live on £2,850” underneath. Its **Change** edits that amount, for the rare month it moves. Its body holds the amount field, **Confirm** and **Not yet**. Someone with fixed pay has no live-on line.
 - **Your pay, confirmed:** an item status, ✓ **£5,600 in**, with what it means underneath: “£2,750 above the £2,850 you live on”. Its **Change** reopens the expected body and live-on line; a new amount changes only the savings or top-up step. Its body holds your steps.
-- **Someone else’s pay:** their name and date in Moss, such as **Ben’s pay** · Due Thu 24 Dec. It isn’t a link and has no status or chevron, so it never reads as received or as something you can act on. It has no line and no body: why their date moved belongs in the payday flow, and their steps belong on their Home.
+- **Someone else’s pay:** their name and date in Moss, such as **Ben’s pay** · Due 24 December. It isn’t a link and has no status or chevron, so it never reads as received or as something you can act on. It has no line and no body: why their date moved belongs in the payday flow, and their steps belong on their Home.
 
 ### Payday steps
 
@@ -323,7 +336,7 @@ For example:
 >
 > **Groceries** · £220 left
 >
-> of £300 · 23 days left
+> of £300 · 24 days left
 >
 > **Personal plan** · On track
 >

@@ -6,12 +6,15 @@ body {
   background: var(--surface-page);
   color: var(--text);
   font: var(--type-body);
-  font-variant-numeric: tabular-nums lining-nums;
 }
+/* Amounts use Onest's default lining figures; its tabular 1 leaves a gap, as in "£1 72". Tabular figures are only for
+   amounts that change in place or line up in a column, such as the amount field. */
 h1, h2, p, ul, ol { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 a { color: inherit; text-underline-offset: 3px; }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-control); }
+:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); border-radius: var(--radius-control); }
+/* A row that fills a card has its ring just inside its own edge, with the card's inner corners, so the card never clips it. */
+.tracker:focus-visible, .card-action:focus-visible { outline-offset: calc(-1 * var(--focus-width)); border-radius: var(--radius-card-inner); }
 svg { flex: none; }
 [hidden] { display: none !important; }
 .visually-hidden {
@@ -41,7 +44,7 @@ svg { flex: none; }
 .tabbar, .sidebar { --focus: var(--nav-focus); --badge: var(--nav-badge); --on-badge: var(--on-nav-badge); }
 .tabbar a {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1);
-  font: var(--type-caption); font-weight: 600; color: var(--nav-text-muted); text-decoration: none; letter-spacing: 0.01em;
+  font: var(--type-caption); color: var(--nav-text-muted); text-decoration: none; letter-spacing: 0.01em;
 }
 .tab-icon {
   position: relative; display: flex; align-items: center; justify-content: center;
@@ -110,7 +113,6 @@ svg { flex: none; }
   color: var(--text); text-decoration: none;
 }
 .tracker:hover { background: var(--surface-page); }
-.tracker:focus-visible { outline-offset: -2px; border-radius: 0; }
 .tracker--status { grid-template-areas: "name figure" "meta meta"; }
 .tracker__name { grid-area: name; font-weight: 600; }
 .tracker__figure { grid-area: figure; font-weight: 600; white-space: nowrap; }
@@ -137,12 +139,11 @@ svg { flex: none; }
   font-weight: 600; color: var(--text); text-decoration: none;
 }
 .card-action:hover { text-decoration: underline; }
-.card-action:focus-visible { outline-offset: -2px; border-radius: 0; }
 
 /* Buttons: Confirm and Sent it are the only filled buttons on Home. Hedgerow stays in the navigation. */
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1);
-  min-height: var(--target); padding-inline: var(--space-4);
+  min-height: var(--target); padding: 0 var(--space-4);
   border: 1px solid transparent; border-radius: var(--radius-control);
   font: inherit; font-weight: 600; color: var(--text); background: none; cursor: pointer; white-space: nowrap;
 }
@@ -150,9 +151,18 @@ svg { flex: none; }
 .button--primary:hover { background: color-mix(in srgb, var(--text) 85%, var(--surface)); }
 .button--outline { background: var(--surface); border-color: var(--control-border); }
 .button--outline:hover { background: var(--surface-page); }
-/* A quiet button is text that acts: its 44px target overhangs the text, so it starts on the content edge. */
-.button--quiet { padding-inline: 0; border: 0; }
+/* A quiet button is text that acts, in the type of the line it sits in. Its 44px target overhangs the text by 8px at
+   each side and fills the rest of the 44px above and below the line, so the text sits where plain text would and the
+   focus ring has room. Set --line to the line height of the text around it. */
+.button--quiet {
+  --line: var(--body-line);
+  padding-inline: var(--space-2); margin-inline: calc(-1 * var(--space-2));
+  margin-block: calc((var(--line) - var(--target)) / 2);
+  border: 0;
+}
 .button--quiet:hover { text-decoration: underline; }
+/* The target already clears the text, so the ring sits on its edge rather than outside it, clear of the text beside it. */
+.button--quiet:focus-visible { outline-offset: 0; }
 
 /* Payday card: one pay row per person, you first, in every state. Linen hairlines divide people, never parts of one person's pay. */
 .payday-card { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); }
@@ -174,20 +184,21 @@ svg { flex: none; }
 .pay-row__note { font: var(--type-small); text-wrap: pretty; }
 /* Change follows the supporting line's text, next to the figures it changes, in Ink so it reads as the action. Its target overhangs the line. */
 .pay-row__meta--action { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
-.pay-row__meta--action .button { font: inherit; font-weight: 600; color: var(--text); margin-block: calc((var(--small-line) - var(--target)) / 2); }
+.pay-row__meta--action .button { --line: var(--small-line); }
 
 /* Payday steps: a sequence, so each state has a marker and a word as well as its weight and colour.
    Only the next step offers actions. */
 .steps { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; }
 .step { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--space-3); }
 .step > * { grid-column: 2; }
-.step__marker { grid-column: 1; grid-row: 1; display: flex; height: 24px; align-items: center; color: var(--control-border); }
+.step__marker { grid-column: 1; grid-row: 1; display: flex; height: var(--body-line); align-items: center; }
 .step__state { font: var(--type-small); color: var(--text-muted); }
 /* Steps that aren't next fold into one control under the list, so both pictures stay on the phone's first screen. */
-.steps-toggle { justify-content: start; align-self: start; margin-block: calc((24px - var(--target)) / 2); }
+.steps-toggle { justify-content: start; align-self: start; }
 .step--done .step__text, .step--done .step__marker { color: var(--text-muted); }
 .step--next .step__marker { color: var(--text); }
 .step--next .step__text { font-weight: 600; }
+.step--later .step__marker, .step--waiting .step__marker { color: var(--control-border); }
 .step__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
 
 /* Amount form: a labelled field with Confirm and Not yet beside it. */
@@ -195,18 +206,18 @@ svg { flex: none; }
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   grid-template-areas: "label label label" "field confirm later";
-  column-gap: var(--space-2); row-gap: var(--space-1); align-items: center;
+  column-gap: var(--space-3); row-gap: var(--space-1); align-items: center;
 }
 .amount-form label { grid-area: label; font: var(--type-small); font-weight: 600; }
 .amount-form .button--primary { grid-area: confirm; }
-/* Not yet shares Confirm's row; its text ends on the content edge and its target overhangs it. */
-.amount-form .button--quiet { grid-area: later; padding-inline: var(--space-2); margin-inline-end: calc(-1 * var(--space-2)); }
+/* Not yet shares Confirm's row; its text ends on the content edge. */
+.amount-form .button--quiet { grid-area: later; }
 .amount-field {
   grid-area: field; display: flex; align-items: stretch; gap: var(--space-1);
   height: var(--target); padding-inline: var(--space-3); cursor: text;
   background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius-control);
 }
-.amount-field:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.amount-field:focus-within { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
 .amount-field__prefix { align-self: center; color: var(--text-muted); font-weight: 600; }
 .amount-field input {
   flex: 1 1 auto; min-width: 0; padding: 0; border: 0; background: none;
@@ -265,7 +276,7 @@ svg { flex: none; }
   .tracker-card .tracker { height: auto; flex: 1 1 auto; }
   .tasks { margin-inline: 0; padding-inline: 0; }
   /* The label, field, Confirm and Not yet share one line. */
-  .amount-form { grid-template-columns: auto 160px auto auto; grid-template-areas: "label field confirm later"; justify-content: start; column-gap: var(--space-3); }
+  .amount-form { grid-template-columns: auto 160px auto auto; grid-template-areas: "label field confirm later"; justify-content: start; }
 }
 
 /* Side panel */
