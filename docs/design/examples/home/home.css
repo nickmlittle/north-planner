@@ -94,7 +94,7 @@ svg { flex: none; }
 .status--attention { color: var(--status-attention); }
 .status--item { color: var(--text); }
 
-/* Section note: one sentence under the heading, only when it says something the trackers don't. */
+/* Section note: one sentence under the heading naming the issues, most urgent first, and when each matters. */
 .section-note { max-width: 60ch; }
 
 /* Tracker: one layout at every width */
@@ -119,19 +119,24 @@ svg { flex: none; }
 .tracker__pace { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; border-radius: 1px; background: var(--text); }
 .tracker__meta { grid-area: meta; font: var(--type-small); color: var(--text-muted); }
 /* A forecast or explanation under the supporting line, in Ink because it interprets the figures. */
-.tracker__note { grid-column: 1 / -1; font: var(--type-small); }
+.tracker__note { grid-column: 1 / -1; font: var(--type-small); text-wrap: pretty; }
 
-/* Card action: the next step for a tracker that needs attention, as its own row inside the card. */
+/* Card action: the next step for a tracker that needs attention. It hangs from its tracker with
+   no hairline: 8px under the tracker's last line, like the rows inside it, and 12px above the card's
+   edge, so the 44px target is 8 + 24 + 12. Its chevron follows the text, as a heading link's does,
+   so it doesn't read as another row. The target reaches 4px up into the tracker, so the tracker's
+   hover tint ends halfway between the two. */
 .tracker-card { display: flex; flex-direction: column; }
+.tracker-card .tracker { padding-block-end: var(--space-1); }
 .card-action {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
-  min-height: var(--target); padding-inline: var(--card-padding-inline);
-  border-top: 1px solid var(--divider);
+  display: flex; align-items: center; gap: var(--space-1);
+  min-height: var(--target);
+  margin-block-start: calc(-1 * var(--space-1));
+  padding: var(--space-2) var(--card-padding-inline) var(--card-padding-block);
   font-weight: 600; color: var(--text); text-decoration: none;
 }
 .card-action:hover { text-decoration: underline; }
 .card-action:focus-visible { outline-offset: -2px; border-radius: 0; }
-.card-action .chevron { margin-inline-end: calc(-1 * var(--space-1)); }
 
 /* Things to do */
 .tasks {

@@ -79,7 +79,7 @@ The agreed direction is **limewash, oak and hedgerow**: plaster-like walls, pape
 
 Give Hedgerow one deliberate region, the navigation, rather than scattering it as small accents. The current app’s pine header (`#203E32`) is the same idea.
 
-Use neutral surfaces as the base and restrained botanical and heritage accents for meaning and emphasis. Candidate status colours are fern `#376441` for positive or on-track status, terracotta `#914E46` for a shortfall, ochre `#84652B` for attention (darkened from `#88682E` to reach 4.5:1 on Limewash), and slate blue `#526A76` for information. Reserve stronger red `#B42318` for genuinely urgent or actionable problems. Colour intensity reflects urgency, not simply whether a number is positive or negative. Pair status colours with words and, where useful, icons.
+Use neutral surfaces as the base and restrained botanical and heritage accents for meaning and emphasis. Candidate status colours are fern `#376441` for positive or on-track status, ochre `#84652B` for attention (darkened from `#88682E` to reach 4.5:1 on Limewash), and slate blue `#526A76` for information. Terracotta `#914E46` is held in reserve: a shortfall is an attention status, ochre on the section and Ink on the item (see [Status](#status)). Reserve stronger red `#B42318` for genuinely urgent or actionable problems. Colour intensity reflects urgency, not simply whether a number is positive or negative. Pair status colours with words and, where useful, icons.
 
 ### Charts and visualised data
 
@@ -109,7 +109,7 @@ Use tailored shapes with subtle rounding: explore **6–8px for cards** and **4�
 Use spacing in steps of **4, 8, 12, 16, 24, 32 and 48px**. Measure a gap between things people can see: a line of text, at its line height, or a card’s edge. A 44px tap target can be taller than its text; its spare height overlaps the gap rather than adding to it, so a heading on its 28px line still sits 8px above its card.
 
 - 4 between a link’s text and its trailing chevron.
-- 8 between a heading and its content, between the rows inside a tracker, and between a status icon and its word.
+- 8 between a heading and its content, between the rows inside a tracker, above a card action, and between a status icon and its word.
 - 12 × 16 inside a tracker, measured inside the card’s 1px border, so card content sits 17px in from the card’s edge.
 - 16 for phone page gutters, including above the page header, and between desktop trackers.
 - 32 from the page header to the first section at every width, between sections on the phone, above the page header on desktop, and inside the side panel’s divider.
@@ -175,10 +175,18 @@ A tracker is one row: a short name and the main figure, then a progress bar, the
 - **The bar shows the main figure** as a share of the total: what’s left of a spending plan, or what’s saved towards a goal. A short marker shows where an even pace would be today. The bar supports the figures and never replaces them, and its text alternative says the same thing in words.
 - **The supporting line adds what the figure doesn’t,** usually the total and the period: “of £300 · 23 days left”. Don’t repeat the main figure in other words.
 - **A commitment that is accounted for** shows an item status, such as ✓ Covered, in place of the figure and bar. Its supporting line says what covers it: “The bills pot holds £1,240 for 3 bills due this month”.
-- **A commitment that is short** shows the shortfall as its item status, an alert icon with **£45 short**, with the bill and its timing in the supporting line: “£185 council tax due Friday · £140 in the pot”. A card action underneath names the next step: **Cover the £45 shortfall**. It is a separate row in the card, with its own link and a Linen hairline, so the tracker row still links to the category.
+- **A commitment that is short** shows the shortfall as its item status, an alert icon with **£45 short**, with the bill and its timing in the supporting line: “£185 council tax due Friday · £140 in the pot”. A note says why it’s short and when that changes: “Payday tops it up on the 28th, after the bill”. A [card action](#card-action) underneath names the next step: **Find £45 for council tax**.
 - **A forecast** goes in a note under the supporting line, in Ink because it interprets the figures. It says what it’s based on: “At £75 a week, about £35 over plan this month”. The figure still shows what’s left today.
 
 The layout is the same at every width. On the phone, trackers in a section share one card, divided by Linen hairlines. On wider screens, each tracker is its own card: in two columns when each card can be at least 280px wide, otherwise in one. A section with one tracker spans the row. Figures don’t wrap; a long name wraps instead.
+
+Put a tracker that needs attention first, the soonest due first. Otherwise keep the person’s usual order, so trackers move only when something changes: Groceries leads when all is well, and Bills moves ahead of it when it’s short.
+
+### Card action
+
+A card action is the next step for a tracker that needs attention, such as **Find £45 for council tax**. Its label starts with a verb and names the amount and the thing it’s for, so it makes sense read on its own or by a screen reader. Don’t use a label that only makes sense beside its tracker, such as “Cover the shortfall”. It leads to the choice, such as where the money comes from, and leaves the decision with the person.
+
+It hangs from its tracker inside the same card, with its own link, so the tracker row still links to the category. There is no hairline above it: it sits 8px under the tracker’s last line, like the rows inside a tracker, and 12px above the card’s edge, so its 44px target is 8 + 24 + 12. It uses body type at 600 in Ink, and its chevron follows the text 4px after it, as a section heading’s does, so it doesn’t read as another tracker or a task.
 
 ### Task link
 
@@ -204,7 +212,7 @@ Help someone quickly understand how their household plan is doing, then see thei
 
 The first section answers **“How is the household doing?”** It covers shared commitments and shared spending, not another person’s personal spending.
 
-Lead with a heading and a status: **Household plan · On track**. The heading links to the full plan, and the trackers underneath give the evidence. Add a sentence of explanation only when it says something the trackers don’t, such as a shortfall, a forecast or missing information. Don’t restate the trackers in words.
+Lead with a heading and a status: **Household plan · On track**. The heading links to the full plan, and the trackers underneath give the evidence. When the picture isn’t on track, add one sentence that names the issues, the most urgent first, and when each matters, as described under [Section heading](#section-heading). Leave the amounts and figures to the trackers.
 
 Base the assessment on the household’s agreed plan and the activity it tracks. Choosing not to track a person’s spending is a normal arrangement, not missing admin. Make the scope of the assessment clear in the details when needed.
 
@@ -282,7 +290,7 @@ Group routine admin in one quieter **Things to do** list for the page, using [ta
 
 Keep Things to do visibly separate from both the household and personal pictures so it doesn’t read as part of either. If missing or outdated information materially affects a financial assessment, explain the uncertainty beside that assessment as well.
 
-Use **Things to review** for calmer prompts, such as an upcoming renewal. Keep a financial issue visible separately if it needs attention.
+Use **Things to review** for calmer prompts, such as an upcoming renewal. Keep a financial issue visible separately if it needs attention. It stays on its tracker, with its [card action](#card-action), and isn’t repeated as a task, so each thing is said once.
 
 #### Payday on Home
 
@@ -318,6 +326,6 @@ The figures are illustrative and do not describe current calculations.
 
 ### Layout being tested
 
-- **Phone:** the page header, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling. Needs attention scrolls: its explanation, card action and forecast push the second task below the bottom bar.
+- **Phone:** the page header, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling. Needs attention scrolls: its explanation, notes and card action push the second task below the bottom bar.
 - **From 768px:** the same content in the same order, with the sidebar. The household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do follows them.
 - **From 1180px:** Things to do moves to a separate side panel: 48px from the cards, then a Lichen divider and 32px inside it. Its heading is centred on the first section heading’s line.
