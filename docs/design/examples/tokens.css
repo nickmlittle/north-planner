@@ -1,0 +1,74 @@
+/* Provisional North tokens for design examples. See docs/design/design-system.md. */
+:root {
+  /* Palette: limewash, oak and hedgerow */
+  --limewash: #f0efea;
+  --paper: #fdfdfa;
+  --linen: #e7e5de;
+  --lichen: #d0d0c7;
+  --pebble: #808179;
+  --moss: #61655b;
+  --ink: #1f241f;
+  --oak: #7e5b3b;
+  --hedgerow: #1c3929;
+  --hedgerow-raised: #304c3c;
+  --hedgerow-muted: #b4c2b6;
+  --fern: #376441;
+  --ochre: #84652b;
+
+  /* Semantic roles */
+  --surface-page: var(--limewash);
+  --surface: var(--paper);
+  --surface-selected: var(--linen);
+  --border: var(--lichen);
+  --divider: var(--linen);
+  --track: var(--linen);
+  --progress: var(--oak);
+  --text: var(--ink);
+  --text-muted: var(--moss);
+  --badge: var(--oak);
+  --on-badge: var(--paper);
+  --status-positive: var(--fern);
+  --status-attention: var(--ochre);
+  --focus: var(--ink);
+
+  /* Navigation region */
+  --nav-surface: var(--hedgerow);
+  --nav-border: var(--hedgerow);
+  --nav-text: var(--paper);
+  --nav-text-muted: var(--hedgerow-muted);
+  --nav-selected: var(--hedgerow-raised);
+  --nav-badge: var(--paper);
+  --on-nav-badge: var(--hedgerow);
+  --nav-focus: var(--paper);
+
+  /* Type: size / line height */
+  --font-ui: 'Onest', system-ui, sans-serif;
+  --heading-line: 28px;
+  --small-line: 18px;
+  --type-heading: 700 20px/var(--heading-line) var(--font-ui);
+  --type-body: 400 16px/24px var(--font-ui);
+  --type-small: 400 13px/var(--small-line) var(--font-ui);
+  --type-caption: 500 12px/16px var(--font-ui);
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Shape */
+  --radius-card: 8px;
+  --radius-control: 6px;
+  --radius-bar: 2px;
+  --target: 44px;
+  --avatar: 32px;
+
+  /* Cards: padding is measured inside the border, so content sits --card-inset from the outer edge. */
+  --card-border: 1px;
+  --card-padding-block: var(--space-3);
+  --card-padding-inline: var(--space-4);
+  --card-inset: calc(var(--card-padding-inline) + var(--card-border));
+}

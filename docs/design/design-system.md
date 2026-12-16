@@ -32,7 +32,7 @@ North is a **helpful financial coach**. It gives people a clear picture of how t
 - **Interpret with evidence.** A statement such as “You’re on track this month” needs figures and a time period to support it. Explain meaningful uncertainty alongside the affected figure, including what is missing and its possible effect when known.
 - **Encourage real progress.** Praise specific positive outcomes when the evidence supports them: “Nice work—you spent £85 less than planned.” Don’t assume spending less is always a success.
 - **Offer practical help.** Highlight a useful option and its consequence, while leaving room for other choices. For example: “Moving £50 from eating out would cover the difference and leave £30 for eating out.” Leave the decision to the person; don’t assume North knows their priorities.
-- **Keep a quick check focused.** Group routine items into a concise summary, such as “3 transactions need sorting.” Surface an urgent financial consequence with its amount and timing.
+- **Keep a quick check focused.** Group routine items into a concise, action-led summary, such as **Sort 3 transactions**. Surface an urgent financial consequence with its amount and timing.
 - **Use personality with care.** The main financial picture stays friendly and focused. Reviews can be more playful: “Pub trips added up to £80. That’s a lot of beers!” Avoid humour where it could feel judgemental or obscure a concern.
 - **Address people naturally.** Use “you” and “your” for personal and shared views. Make the scope of a figure clear when it could otherwise be misunderstood.
 - **Name where a link goes.** Link text describes its destination and makes sense out of context, such as **View household plan** rather than “See all”. Use the same words for the same kind of link everywhere.
@@ -47,26 +47,39 @@ North’s visual direction is a **design hypothesis to validate against real wor
 
 North feels like a premium lifestyle application with a sophisticated financial engine underneath: clean, warm, refined and understated. It draws on contemporary Daylesford and Cotswolds interiors without looking rustic. Avoid cool greys, stark whites and saturated software-dashboard colours.
 
+**A financial planning app first.** The lifestyle references bring calm from nature and the ease of a relaxed day out, so North feels approachable rather than like a stuffy finance app. They are not a heritage or country-pub theme: avoid nostalgic serifs, menu-board styling and rustic decoration.
+
 Not everything needs a card, icon, badge or container. Use typography, alignment and spacing to create structure. Reuse visual patterns across workflows so North feels like one cohesive application.
 
 ### Typography
 
-Combine a quietly functional main financial view with a little editorial character in selected headings and reviews. Explore modern typography with a hint of character; keep figures, labels and controls highly legible. Use tabular numerals and a consistent typographic hierarchy for financial information. Align comparable amounts and allow them to reflow without losing meaning. The current Manrope typeface is a candidate, not a settled choice.
+Use one modern, open sans-serif family for the whole interface, including the wordmark. Character comes from warm, open letterforms and a little editorial voice in the words of headings and reviews, not from a second, heritage display face; a serif trial for headings read as too country-pub. Keep figures, labels and controls highly legible, and choose only a family whose figures can be tabular. Use tabular numerals and a consistent typographic hierarchy for financial information. Align comparable amounts and allow them to reflow without losing meaning.
+
+The agreed direction is **[Onest](https://fonts.google.com/specimen/Onest)**. Its open shapes and rounded “a” keep it friendly, and its sturdy figures stay clear at small sizes. Its figures are proportional by default, so set `font-variant-numeric: tabular-nums` on every amount. It replaces Manrope, whose wide geometric shapes are common in templated fintech and SaaS designs. Self-host it as a variable WOFF2 file with `font-display: swap` and a system-ui fallback, as the [design examples](examples/fonts/fonts.css) do. The app still uses Manrope until a change moves it over.
+
+On the dark navigation, set light labels one weight step heavier than on light surfaces (600 rather than 500) so they hold their weight against Hedgerow.
 
 ### Colour
 
-Build the light theme around these candidate colours:
+The agreed direction is **limewash, oak and hedgerow**: plaster-like walls, paper surfaces, stone borders, oak for progress and a deep bottle green for the navigation, like painted joinery. An all-beige palette reads as a generic “tasteful” default, so the contrast between light walls and dark joinery is what makes North recognisable. The values are candidates to validate in context:
 
-| Role | Colour | Value |
-| --- | --- | --- |
-| Page | Limestone | `#F7F5EF` |
-| Surface | Chalk | `#FDFCF9` |
-| Subtle separation | Mushroom | `#D8D0C2` |
-| Warm neutral | Stone | `#B5AA98` |
-| Grounding | Smoked oak | `#594D40` |
-| Primary typography | Espresso | `#302C26` |
+| Role | Colour | Value | Use |
+| --- | --- | --- | --- |
+| Page | Limewash | `#F0EFEA` | Page background |
+| Surface | Paper | `#FDFDFA` | Cards and panels |
+| Subtle surface | Linen | `#E7E5DE` | Progress tracks, dividers inside a list, selected items on light surfaces |
+| Separation | Lichen | `#D0D0C7` | Card and section borders |
+| Control boundary | Pebble | `#808179` | Field and control borders that must reach 3:1 |
+| Supporting text | Moss | `#61655B` | Supporting lines (5.2:1 on Limewash) |
+| Primary text | Ink | `#1F241F` | Main text (13.7:1 on Limewash) |
+| Progress | Oak | `#7E5B3B` | Progress fills and count badges on light surfaces |
+| Anchor | Hedgerow | `#1C3929` | Navigation surfaces; text on it uses Paper (12.4:1) |
+| Anchor, raised | Hedgerow raised | `#304C3C` | Selected navigation item on Hedgerow |
+| Anchor, muted text | Hedgerow muted | `#B4C2B6` | Secondary text on Hedgerow (6.8:1) |
 
-Use neutral surfaces as the base and restrained botanical and heritage accents for meaning and emphasis. Candidate status colours are woodland green `#465740` for positive or on-track status, terracotta `#914E46` for a shortfall, ochre `#88682E` for attention, and slate blue `#526A76` for information. Reserve stronger red `#B42318` for genuinely urgent or actionable problems. Colour intensity reflects urgency, not simply whether a number is positive or negative. Pair status colours with words and, where useful, icons.
+Give Hedgerow one deliberate region, the navigation, rather than scattering it as small accents. The current app’s pine header (`#203E32`) is the same idea.
+
+Use neutral surfaces as the base and restrained botanical and heritage accents for meaning and emphasis. Candidate status colours are fern `#376441` for positive or on-track status, ochre `#84652B` for attention (darkened from `#88682E` to reach 4.5:1 on Limewash), and slate blue `#526A76` for information. Terracotta `#914E46` is held in reserve: a shortfall is an attention status, ochre on the section and Ink on the item (see [Status](#status)). Reserve stronger red `#B42318` for genuinely urgent or actionable problems. Colour intensity reflects urgency, not simply whether a number is positive or negative. Pair status colours with words and, where useful, icons.
 
 ### Charts and visualised data
 
@@ -74,11 +87,39 @@ Use one main colour against a neutral background for a single measure. Where cat
 
 ### Spacing and layout
 
-Create calm through hierarchy, organisation and consistency. Separate distinct sections generously; keep related figures compact and consistently spaced. Avoid oversized cards, excess padding and headings that add little. Make effective use of the desktop canvas; on mobile, prioritise a glanceable picture and minimise unnecessary scrolling.
+Create calm through hierarchy, organisation and consistency. Separate distinct sections generously; keep related figures compact and consistently spaced. Avoid oversized cards, excess padding and headings that add little. Say each thing once: don’t stack a label, a heading and a link that repeat the same words.
+
+**Design for the phone first.** On the phone, prioritise a glanceable picture and minimise unnecessary scrolling. Desktop shows the same content in the same reading order, with the same type and spacing scales. It uses the extra space by arranging that content, for example into columns or a side panel, not by adding different content.
 
 ### Shape and elevation
 
 Use tailored shapes with subtle rounding: explore **6–8px for cards** and **4–6px for controls**. Prefer thin warm-toned borders and minimal shadows. Reserve stronger elevation for elements that need to appear above content. Avoid excessive pills and overly rounded cards.
+
+### Provisional scales
+
+**Proposal needing validation.** These values come from the quiet mid-month Home example, and the [design examples](examples/README.md) apply them through [tokens.css](examples/tokens.css). Test them against the other Home scenarios and a second workflow before they become app tokens.
+
+| Type style | Size / line height | Weight | Use |
+| --- | --- | --- | --- |
+| Heading | 20 / 28 | 700 | Section headings and the wordmark |
+| Body | 16 / 24 | 400; 600 for names, figures and statuses | Main text, trackers and task links |
+| Small | 13 / 18 | 400; 600 for the date and quiet headings | Supporting lines and the Things to do heading |
+| Caption | 12 / 16 | 600 on the navigation; 700 when selected | Phone navigation labels and count badges |
+
+Use spacing in steps of **4, 8, 12, 16, 24, 32 and 48px**. Measure a gap between things people can see: a line of text, at its line height, or a card’s edge. A 44px tap target can be taller than its text; its spare height overlaps the gap rather than adding to it, so a heading on its 28px line still sits 8px above its card.
+
+- 4 between a link’s text and its trailing chevron.
+- 8 between a heading and its content, between the rows inside a tracker, above a card action, and between a status icon and its word.
+- 12 × 16 inside a tracker, measured inside the card’s 1px border, so card content sits 17px in from the card’s edge.
+- 16 for phone page gutters, including above the page header, and between desktop trackers.
+- 32 from the page header to the first section at every width, between sections on the phone, above the page header on desktop, and inside the side panel’s divider.
+- 48 between sections and columns on desktop, and for desktop side gutters.
+
+Tappable rows and links are at least 44px tall. Cards use an 8px radius, and controls and navigation items use 6px. Icons in content are 16px. Align an icon by its visible mark: where a chevron ends a row, its stroke, not its box, ends on the edge.
+
+Colours and their roles are in [Colour](#colour).
+
+Layout widths: below **768px** the phone shell has a bottom bar and one column. From 768px a 232px sidebar replaces the bottom bar. From **1180px**, content that has a side panel gains a 320px column. Desktop content is at most 1112px wide, inside 48px gutters.
 
 ### Validation and themes
 
@@ -106,6 +147,57 @@ Explain what a status is based on and be honest about uncertainty. When recorded
 
 A future forecast could use spending frequency and typical amounts, or planned events, to estimate the rest of a period. These are future capabilities to design and validate, including the evidence needed for a useful forecast and how its uncertainty is explained.
 
+## Components
+
+**Proposals needing validation**, except where marked as current behaviour. These components come from the Home examples, which show each one in use: [quiet mid-month](examples/home/quiet.html) and [needs attention](examples/home/attention.html).
+
+### Page header
+
+Show the date and what the figures are based on, such as **Tuesday 8 December** and “Spending recorded to 7 December”. On the phone, the person’s initial on the right links to account and settings, with a 44px target. The circle ends on the page gutter; its target overhangs the gutter and the header’s two lines.
+
+### Section heading
+
+Use a section heading to introduce a financial picture: **Household plan** or **Personal plan**. The heading links to the full view, shown by a chevron. A status sits on the right. The heading text starts on the page’s left edge, in line with the page header and, below 1180px, Things to do. The status shares the heading’s baseline and ends on the same right edge as the figures and statuses inside the cards below, inset by the card’s padding and border, so every right-aligned value forms one column. In a two-column card grid that edge is the right-hand card’s, and a section with one tracker gives it the whole row, so a status never sits above an empty column. Heading and status never break inside; when they can’t share a line, as with **Household plan** and **Needs attention** below 375px, the status wraps underneath and stays on the right edge. Use the heading level that fits the page outline, independently of its visual size.
+
+Don’t add a separate label or a “View” link that repeats the heading. Add one sentence of explanation underneath only when it says something the content below doesn’t, such as which issues need attention and when: “Council tax is due Friday and the bills pot is short. Groceries could go over plan.” Leave the amounts to the trackers.
+
+### Status
+
+A status pairs an icon with a word, such as ✓ **On track**, ✓ **Covered**, or an alert icon with **Needs attention**. Never rely on colour alone.
+
+- **Section status**, beside a section heading, uses the status colour from [Colour](#colour): fern when on track, ochre when it needs attention.
+- **Item status**, inside a tracker, uses Ink. Only the assessment of a whole picture carries colour, so colour stays meaningful when something changes.
+
+### Tracker
+
+A tracker is one row: a short name and the main figure, then a progress bar, then a supporting line. The whole row links to that category or goal.
+
+- **The bar shows the main figure** as a share of the total: what’s left of a spending plan, or what’s saved towards a goal. A short marker shows where an even pace would be today. The bar supports the figures and never replaces them, and its text alternative says the same thing in words.
+- **The supporting line adds what the figure doesn’t,** usually the total and the period: “of £300 · 23 days left”. Don’t repeat the main figure in other words.
+- **A commitment that is accounted for** shows an item status, such as ✓ Covered, in place of the figure and bar. Its supporting line says what covers it: “The bills pot holds £1,240 for 3 bills due this month”.
+- **A commitment that is short** shows the shortfall as its item status, an alert icon with **£45 short**, with the bill and its timing in the supporting line: “£185 council tax due Friday · £140 in the pot”. A note says why it’s short and when that changes: “Payday tops it up on the 28th, after the bill”. A [card action](#card-action) underneath names the next step: **Find £45 for council tax**.
+- **A forecast** goes in a note under the supporting line, in Ink because it interprets the figures. It says what it’s based on: “At £75 a week, about £35 over plan this month”. The figure still shows what’s left today.
+
+The layout is the same at every width. On the phone, trackers in a section share one card, divided by Linen hairlines. On wider screens, each tracker is its own card: in two columns when each card can be at least 280px wide, otherwise in one. A section with one tracker spans the row. Figures don’t wrap; a long name wraps instead.
+
+Put a tracker that needs attention first, the soonest due first. Otherwise keep the person’s usual order, so trackers move only when something changes: Groceries leads when all is well, and Bills moves ahead of it when it’s short.
+
+### Card action
+
+A card action is the next step for a tracker that needs attention, such as **Find £45 for council tax**. Its label starts with a verb and names the amount and the thing it’s for, so it makes sense read on its own or by a screen reader. Don’t use a label that only makes sense beside its tracker, such as “Cover the shortfall”. It leads to the choice, such as where the money comes from, and leaves the decision with the person.
+
+It hangs from its tracker inside the same card, with its own link, so the tracker row still links to the category. There is no hairline above it: it sits 8px under the tracker’s last line, like the rows inside a tracker, and 12px above the card’s edge, so its 44px target is 8 + 24 + 12. It uses body type at 600 in Ink, and its chevron follows the text 4px after it, as a section heading’s does, so it doesn’t read as another tracker or a task.
+
+### Task link
+
+A task link is a whole row with an action-led title, a supporting line that gives the reason or benefit, and a chevron. Name the card or account, such as **Sort 2 Amex transactions**, and say when it’s personal: “Your card · keeps your plan accurate”. Rows are divided by Linen hairlines and are at least 44px tall. They sit on the page rather than in a card, so they span the content edges: the text starts on the left edge and the chevron’s stroke ends on the right. Use task links in **Things to do**.
+
+### Navigation
+
+**Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar and a header with the **north.** wordmark. Desktop uses a sidebar with the same destinations, which can collapse to icons. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
+
+**Proposal:** on the phone, the selected destination gains a Hedgerow raised shape behind its icon as well as a bolder label, so it doesn’t rely on weight alone. The desktop sidebar uses the same shape for its selected item.
+
 ## Product patterns
 
 ### Home: financial overview
@@ -118,11 +210,9 @@ Help someone quickly understand how their household plan is doing, then see thei
 
 #### Lead with the household assessment
 
-The first headline answers **“How is the household doing?”** It covers shared commitments and shared spending, not another person’s personal spending.
+The first section answers **“How is the household doing?”** It covers shared commitments and shared spending, not another person’s personal spending.
 
-> **Your household plan is on track**
->
-> Shared commitments are accounted for, and shared spending is within plan.
+Lead with a heading and a status: **Household plan · On track**. The heading links to the full plan, and the trackers underneath give the evidence. When the picture isn’t on track, add one sentence that names the issues, the most urgent first, and when each matters, as described under [Section heading](#section-heading). Leave the amounts and figures to the trackers.
 
 Base the assessment on the household’s agreed plan and the activity it tracks. Choosing not to track a person’s spending is a normal arrangement, not missing admin. Make the scope of the assessment clear in the details when needed.
 
@@ -138,9 +228,9 @@ Show a person’s own details in their view. Other household members’ personal
 
 #### Explain attention and uncertainty
 
-When the household plan needs attention, lead with the overall assessment and explain the issues underneath:
+When the household plan needs attention, the status changes and a sentence explains the issues underneath:
 
-> **Things need attention**
+> **Household plan** · Needs attention
 >
 > Two upcoming commitments may be short, including one due Friday.
 
@@ -178,29 +268,29 @@ Home should answer both **“Does anything need attention?”** and **“How are
 - Avoid relying on an overall amount that could hide a shortfall in an individual category.
 - Let people explore the full breakdown without putting every category on Home.
 
-Each tracker shows a short name, one main figure, a progress bar where it helps, and one supporting line. A commitment that is accounted for can show a status, such as **Covered**, in place of a progress bar.
+Show trackers with the [Tracker](#tracker) component.
 
 For example:
 
 > **Household plan** · On track
 >
-> **Groceries**
+> **Groceries** · £220 left
 >
-> £180 spent · £120 left of £300
+> of £300 · 23 days left
 >
 > **Personal plan** · On track
 >
-> **Tax savings**
+> **Tax savings** · £1,650 saved
 >
-> On pace for your 1 February target
+> of £2,400 · on pace for 1 February
 
 #### Tasks and reviews
 
-Group routine admin in one quieter **Things to do** list for the page, such as “2 transactions need sorting.” Most admin is shared: either adult can complete it for the household, so it needs no owner label. When a task belongs to one person, say so in its wording, such as “1 transaction on your Monzo card needs sorting.”
+Group routine admin in one quieter **Things to do** list for the page, using [task links](#task-link). Each task starts with its action and names the card or account, such as **Sort 2 Amex transactions**, so separate tasks can’t be mistaken for the same work. Its supporting line gives the benefit. Most admin is shared: either adult can complete it for the household. When a task belongs to one person, say so: “Your card · keeps your plan accurate”.
 
 Keep Things to do visibly separate from both the household and personal pictures so it doesn’t read as part of either. If missing or outdated information materially affects a financial assessment, explain the uncertainty beside that assessment as well.
 
-Use **Things to review** for calmer prompts, such as an upcoming renewal. Keep a financial issue visible separately if it needs attention.
+Use **Things to review** for calmer prompts, such as an upcoming renewal. Keep a financial issue visible separately if it needs attention. It stays on its tracker, with its [card action](#card-action), and isn’t repeated as a task, so each thing is said once.
 
 #### Payday on Home
 
@@ -219,7 +309,7 @@ Test the hierarchy and examples against real household and personal workflows on
 
 ## Applied examples
 
-Applied examples test the hierarchy and visual foundations against realistic situations before they become component guidance. They use synthetic data and are drawn at 375 × 812 and 1440 × 900.
+Applied examples test the hierarchy and visual foundations against realistic situations before they become component guidance. They are responsive HTML pages in [examples](examples/README.md), with synthetic data, checked at 375 × 812 and 1440 × 900.
 
 ### Home validation scenarios
 
@@ -227,8 +317,8 @@ These agreed scenarios are the first test of Home. Each shows one household, Ada
 
 | Scenario | Situation | What it tests |
 | --- | --- | --- |
-| Quiet mid-month | 8 December. The household plan is on track; groceries have £120 left of £300. Ada’s tax savings are on pace. Two transactions need sorting. | Whether an on-track Home is still useful, and whether routine admin stays quiet. |
-| Needs attention | Council tax is due Friday and the bills pot is £45 short. Grocery spending is forecast to exceed the plan. | How two issues of different urgency stack without alarm, and how each explains its consequence and options. |
+| [Quiet mid-month](examples/home/quiet.html) | Tuesday 8 December, spending recorded to the 7th. The household plan is on track; groceries have £220 left of £300, close to an even pace. Ada’s tax savings are on pace. Two Amex transactions and one of Ada’s Monzo transactions need sorting. | Whether an on-track Home is still useful, and whether routine admin stays quiet. |
+| [Needs attention](examples/home/attention.html) | Council tax is due Friday and the bills pot is £45 short. Grocery spending is forecast to exceed the plan. | How two issues of different urgency stack without alarm, and how each explains its consequence and options. |
 | Payday expected today | Ada’s pay is expected today. Ben is paid on the 28th. | Whether the payday journey can lead Home while the household and personal pictures stay easy to reach, and whether pay is confirmed per person. |
 | Uncertain picture | Card spending has not been imported for 12 days. | Whether Home explains what is missing and its possible effect beside the affected figures, without overstating confidence. |
 
@@ -236,5 +326,6 @@ The figures are illustrative and do not describe current calculations.
 
 ### Layout being tested
 
-- **Phone:** the household picture, then the personal picture, then Things to do after a full-width divider.
-- **Desktop:** the household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do sits in a separate side panel beside them.
+- **Phone:** the page header, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling. Needs attention scrolls: its explanation, notes and card action push the second task below the bottom bar.
+- **From 768px:** the same content in the same order, with the sidebar. The household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do follows them.
+- **From 1180px:** Things to do moves to a separate side panel: 48px from the cards, then a Lichen divider and 32px inside it. Its heading is centred on the first section heading’s line.

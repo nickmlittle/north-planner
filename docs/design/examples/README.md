@@ -1,0 +1,18 @@
+# Design examples
+
+Static HTML pages that apply the [design system](../design-system.md) to real North workflows with synthetic data. They are design proposals, not the app: figures are illustrative and nothing here ships.
+
+Each page is responsive, so one file shows a state at every width. [tokens.css](tokens.css) holds the provisional tokens the examples share.
+
+| Page | Scenario |
+| --- | --- |
+| [home/quiet.html](home/quiet.html) | Home, quiet mid-month |
+| [home/attention.html](home/attention.html) | Home, needs attention: a bill short before Friday and a grocery forecast over plan |
+
+Serve this folder locally and check each page at 375 × 812 and 1440 × 900:
+
+```sh
+python3 -m http.server 5180 --directory docs/design/examples
+```
+
+Then open `http://localhost:5180/home/quiet.html`.
