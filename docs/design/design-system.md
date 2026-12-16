@@ -216,7 +216,7 @@ A pay row shows one person’s pay in the [payday card](#payday-on-home). It use
 
 ### Payday steps
 
-Payday steps are the moves one person makes, in order. Each step has a 16px marker and, unless it is next, a word, so its state never relies on colour or weight:
+Payday steps are the moves one person makes, in order. Each step has a 16px marker and a word, so its state never relies on colour or weight:
 
 - **Done:** a check in a circle, text in Moss, and “Done”.
 - **Next:** a filled Ink circle and text at 600, with “You can send this now” and its actions underneath: **Copy** the amount (outline) and **Sent it** (filled). Only the next step has actions.
