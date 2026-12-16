@@ -149,7 +149,7 @@ A future forecast could use spending frequency and typical amounts, or planned e
 
 ## Components
 
-**Proposals needing validation**, except where marked as current behaviour. These components come from the Home examples, which show each one in use: [quiet mid-month](examples/home/quiet.html) and [needs attention](examples/home/attention.html).
+**Proposals needing validation**, except where marked as current behaviour. These components come from the Home examples, which show each one in use: [quiet mid-month](examples/home/quiet.html), [needs attention](examples/home/attention.html), [payday expected](examples/home/payday-expected.html) and [one person paid](examples/home/payday-one-paid.html).
 
 ### Page header
 
@@ -191,6 +191,38 @@ It hangs from its tracker inside the same card, with its own link, so the tracke
 ### Task link
 
 A task link is a whole row with an action-led title, a supporting line that gives the reason or benefit, and a chevron. Name the card or account, such as **Sort 2 Amex transactions**, and say when it’s personal: “Your card · keeps your plan accurate”. Rows are divided by Linen hairlines and are at least 44px tall. They sit on the page rather than in a card, so they span the content edges: the text starts on the left edge and the chevron’s stroke ends on the right. Use task links in **Things to do**.
+
+### Button
+
+A button does something on the spot, such as **Confirm** or **Sent it**; a link goes somewhere. Buttons are at least 44px tall, use body type at 600 and a 6px radius, and their label names the action.
+
+- **Filled** buttons are Ink with Paper text. Use one per step, for the action that moves it on. Hedgerow stays in the navigation.
+- **Outline** buttons are Paper with a Pebble border, for a helpful secondary action such as **Copy £1,400**.
+- **Quiet** buttons are text in Ink at 600, for a way out such as **Not yet**. The text starts on the content edge and the 44px target overhangs it.
+
+When a short label relies on its row, give it a full accessible name: **Sent it** is announced as “Sent £1,400 to Joint”.
+
+### Amount field
+
+An amount field has a visible label above it on the phone and beside it from 768px, such as **Amount in**. The £ sits inside the field, in Moss, outside the value, so the value can be edited on its own. It uses `inputmode="decimal"`, tabular figures at 600, a Pebble border at 3:1, a 6px radius and a 44px height. Its focus ring wraps the whole field. Pre-fill it with the likeliest amount, such as last month’s pay, so the usual case is one tap.
+
+### Pay row
+
+A pay row shows one person’s pay in the [payday card](#payday-on-home). It uses the tracker’s layout: a name and a figure on the first line, then a supporting line.
+
+- **Your pay, expected:** **Due today**, with last month’s amount and what you live on underneath, then the amount field, **Confirm** and **Not yet**.
+- **Your pay, confirmed:** an item status, ✓ **£5,600 in**, with the difference from what you live on underneath: “£2,750 above the £2,850 you live on”.
+- **Someone else’s pay:** their name and date in Moss, such as **Ben’s pay** · Due Thu 24 Dec. It isn’t a link and has no status or chevron, so it never reads as received or as something you can act on.
+
+### Payday steps
+
+Payday steps are the moves one person makes, in order. Each step has a 16px marker and, unless it is next, a word, so its state never relies on colour or weight:
+
+- **Done:** a check in a circle, text in Moss, and “Done”.
+- **Next:** a filled Ink circle and text at 600, with its actions underneath: **Copy** the amount (outline) and **Sent it** (filled). Only the next step has actions.
+- **Later:** an open Pebble circle and “Later”.
+
+Steps sit 12px apart inside one card row, without hairlines, because they are one sequence. Something that waits on another person, such as **Joint pot moves** · After Ben’s share, gets its own row underneath, with the reason as its supporting line: “Ben’s pay is due Thu 24 Dec”.
 
 ### Navigation
 
@@ -299,9 +331,20 @@ Home adapts as payday approaches:
 1. **Coming up:** Around two or three days before expected pay, show a gentle payday transition while the usual financial picture remains prominent.
 2. **Expected today:** Temporarily let the payday journey lead Home, asking whether the relevant pay has arrived. Household and personal pictures remain easy to find.
 3. **Not yet received:** Return to the standard Home view with a quiet way to confirm when pay arrives. Don’t repeatedly interrupt.
-4. **One person paid:** Offer a choice to continue with the available payday steps or wait and complete the household’s steps together. If someone chooses to wait, return to Home with a quiet way back into payday.
+4. **One person paid:** That person carries on with their own steps. Steps that need someone else’s money wait for it and say so.
 
-People may be paid on different dates or cadences. Confirm pay separately; one person’s pay arriving does not imply that another’s has arrived. The journey must account for steps already completed so that money isn’t moved twice.
+On the days it leads, payday is the first section on Home, introduced by a [section heading](#section-heading) that names the month it funds, such as **January payday**, and links to the Payday flow. It leads by position, not colour: it has no section status, because it is a journey rather than an assessment, and its progress lives in the card. The household and personal pictures follow unchanged. On the phone, the Household plan heading stays on the first screen in both states.
+
+**Proposals needing validation.** The rules below describe intended behaviour. Today the app counts pay as landed once its date passes, keeps a “live on” setting without using it, and doesn’t hold joint pot moves back until both shares are in.
+
+- **Pay funds the following month.** Pay on 15 December or the 28th is January money, as the app already works it out.
+- **Confirm pay separately.** Each person confirms their own pay, and confirming unlocks only their own steps. One person’s pay arriving says nothing about anyone else’s. Show someone else’s pay as a date, never as a status.
+- **Fixed pay** is confirmed in one tap: the prompt shows the expected amount, with **It’s a different amount** as the way out.
+- **Varying pay** asks what arrived, pre-filled with last month’s figure.
+- **The amount someone lives on sets the split.** A person whose pay varies can set a monthly amount to live on. Their share of joint items and their steps use that amount, not what arrived. Pay above it becomes a step of its own into a savings pot, such as Contractor savings. Pay below it becomes a top-up step from a source they choose, with that pot as the default. A different amount changes only that step, never the split.
+- **Joint pot moves wait for every share.** Each person sends their share to the joint account on their own payday and ticks it. The joint pot moves unlock once every share is ticked, not when pay is confirmed, and either owner makes them once. The journey accounts for steps already completed so that money isn’t moved twice.
+- **Ring-fence next month’s money.** Money that arrives early for next month is left out of this month’s picture. A shortfall this month may offer it only as a named choice that says what it does to next month, such as “Use £45 of Ada’s January share. January’s bills will be £45 short until it’s topped up.”
+- **Not yet** collapses the prompt to a quiet line, “Pay expected today · Confirm when it arrives”, and Home returns to its usual order. It doesn’t ask again that day.
 
 If delayed funding puts a commitment at risk, surface that financial consequence separately—even when the payday prompt itself is quiet.
 
@@ -319,13 +362,14 @@ These agreed scenarios are the first test of Home. Each shows one household, Ada
 | --- | --- | --- |
 | [Quiet mid-month](examples/home/quiet.html) | Tuesday 8 December, spending recorded to the 7th. The household plan is on track; groceries have £220 left of £300, close to an even pace. Ada’s tax savings are on pace. Two Amex transactions and one of Ada’s Monzo transactions need sorting. | Whether an on-track Home is still useful, and whether routine admin stays quiet. |
 | [Needs attention](examples/home/attention.html) | Council tax is due Friday and the bills pot is £45 short. Grocery spending is forecast to exceed the plan. | How two issues of different urgency stack without alarm, and how each explains its consequence and options. |
-| Payday expected today | Ada’s pay is expected today. Ben is paid on the 28th. | Whether the payday journey can lead Home while the household and personal pictures stay easy to reach, and whether pay is confirmed per person. |
+| [Payday expected today](examples/home/payday-expected.html) | Tuesday 15 December. Ada’s pay varies and is expected today; she lives on £2,850 and last month £5,400 arrived. Ben is paid on the 28th, a bank holiday in 2026, so his pay lands on Thursday 24 December. | Whether the payday journey can lead Home while the household and personal pictures stay easy to reach, and whether pay is confirmed per person. |
+| [One person paid](examples/home/payday-one-paid.html) | Ada has confirmed £5,600 and moved £2,750 above what she lives on to Contractor savings. Her send to Joint is next, and the joint pot moves wait for Ben. | Whether a payday in progress still leaves the household and personal pictures in reach, and whether waiting steps read as waiting, not overdue. |
 | Uncertain picture | Card spending has not been imported for 12 days. | Whether Home explains what is missing and its possible effect beside the affected figures, without overstating confidence. |
 
 The figures are illustrative and do not describe current calculations.
 
 ### Layout being tested
 
-- **Phone:** the page header, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling. Needs attention scrolls: its explanation, notes and card action push the second task below the bottom bar.
-- **From 768px:** the same content in the same order, with the sidebar. The household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do follows them.
+- **Phone:** the page header, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling. Needs attention scrolls: its explanation, notes and card action push the second task below the bottom bar. On payday, the payday card comes first, and the Household plan heading stays above the bottom bar in both payday states.
+- **From 768px:** the same content in the same order, with the sidebar. The household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do follows them. The payday card spans that grid above them, and its amount label, field and buttons share one line.
 - **From 1180px:** Things to do moves to a separate side panel: 48px from the cards, then a Lichen divider and 32px inside it. Its heading is centred on the first section heading’s line.
