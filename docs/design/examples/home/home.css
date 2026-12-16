@@ -170,12 +170,9 @@ svg { flex: none; }
 .pay-row--other .pay-row__figure { font-weight: 400; color: var(--text-muted); }
 /* What the amount will do, in Ink because it interprets the figure. */
 .pay-row__note { grid-column: 1 / -1; font: var(--type-small); text-wrap: pretty; }
-/* Change sits beside the supporting line; its target overhangs the line and the card's edge. */
-.pay-row:has(.pay-row__change) { grid-template-areas: "name figure" "meta change"; }
-/* A Change that edits one figure follows that figure on its line, in Ink so it reads as the action. */
+/* Change follows the supporting line's text, next to the figures it changes, in Ink so it reads as the action. Its target overhangs the line. */
 .pay-row__meta--action { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
 .pay-row__meta--action .button { font: inherit; font-weight: 600; color: var(--text); margin-block: calc((var(--small-line) - var(--target)) / 2); }
-.pay-row__change { grid-area: change; justify-self: end; align-self: start; margin-block: calc((var(--small-line) - var(--target)) / 2); }
 
 /* Payday steps: a sequence, so each state has a marker and a word as well as its weight and colour.
    Only the next step offers actions. */
