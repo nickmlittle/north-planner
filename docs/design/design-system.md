@@ -210,7 +210,7 @@ An amount field has a visible label above it on the phone and beside it from 768
 
 A pay row shows one person’s pay in the [payday card](#payday-on-home). It uses the tracker’s layout: a name and a figure on the first line, then a supporting line.
 
-- **Your pay, expected:** **Due today**, with “You live on £2,850” underneath and a quiet **Change** beside it for the rare month that amount moves. Then the amount field, **Confirm** and **Not yet**. Someone with fixed pay has no live-on line.
+- **Your pay, expected:** **Due today**, with “You live on £2,850” underneath. A quiet **Change**, in Ink, follows the figure on the same line, for the rare month that amount moves; a control that edits one figure sits next to it, not at the far edge of the card. Then the amount field, **Confirm** and **Not yet**. Someone with fixed pay has no live-on line.
 - **Your pay, confirmed:** an item status, ✓ **£5,600 in**, with what it means underneath: “£2,750 above the £2,850 you live on”. A quiet **Change** button beside that line reopens the amount; a new amount changes only the savings or top-up step.
 - **Someone else’s pay:** their name and date in Moss, such as **Ben’s pay** · Due Thu 24 Dec. It isn’t a link and has no status or chevron, so it never reads as received or as something you can act on. It has no supporting line: why their date moved belongs in the payday flow, not on your Home.
 
