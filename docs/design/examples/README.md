@@ -19,6 +19,8 @@ Each page is responsive, so one file shows a state at every width. [home/payday.
 | [home/uncertain.html](home/uncertain.html) | Home, uncertain picture: the Amex statement is 12 days out of date, so the household plan is “Not up to date”, Groceries shows “Up to £202 left” without a pace marker and with the likely figure, and Things to do, led by Upload the Amex statement, comes before the finished payday card |
 | [sort/just-uploaded.html](sort/just-uploaded.html) | Sort, just uploaded: the Amex statement was added on 20 December, North placed 28 rows and left 4 (one from Ada’s Monzo), each with a one-tap “Place in” or “Choose a pot” while the side panel shows Groceries, Eating out and Household as they’d be once those are placed, with a bar for each and Eating out £9 over, above the Moves figure |
 | [sort/sorting-a-row.html](sort/sorting-a-row.html) | Sort, sorting a row: the Gardener’s Arms is placed (Eating out · Joint, £9 over), Amazon is open with four ranked pots and Treats · Yours chosen, and the side panel groups Joint and Yours pots with Amazon previewed in Treats. |
+| [sort/all-sorted.html](sort/all-sorted.html) | Sort, all sorted: every row is placed, so Moves leads as one payday step (Move £724.86 into the Amex pot, Copy and Sent it) with the final Joint and Yours pots beside it. |
+| [sort/moved.html](sort/moved.html) | Sort, moved: Ada has sent the money, so the status says £724.86 moved into the Amex pot, the Amex pot is up to date, and the Moves step is done with an Undo. |
 
 Serve this folder locally and check each page at 375 × 812 and 1440 × 900:
 
