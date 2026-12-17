@@ -5,6 +5,7 @@
 .page-header-title{margin:0;color:var(--accent);font-size:var(--text-2xl);font-weight:var(--weight-bold);letter-spacing:-.5px;line-height:1.2;overflow-wrap:anywhere}
 .page-header-context{min-width:0;margin:0;color:var(--text-muted);font-size:var(--text-md)}
 .page-header-actions{display:flex;align-items:center;gap:var(--space-2);margin-left:auto}
+.mobile-status-background{display:none}
 
 /* The rebuilt screens' header: the date over what the figures are based on, at every width. */
 .page-header--date{margin:0}
@@ -55,7 +56,7 @@
   .mobile-app-header:has(.page-header-date) .mobile-utility-mark[data-initial]::after{content:attr(data-initial)}
   .mobile-app-header:has(.page-header-date)~.planner-app-content{background:none}
   @media (display-mode: standalone) and (orientation: portrait){
-    /* WebKit can extend this opaque, viewport-wide header into the system status area. */
-    .mobile-app-header:has(.page-header-date):has(~ .planner-app-content .home-page){position:sticky;inset-block-start:0;z-index:80}
+    /* Give WebKit an opaque top edge while the date and account controls scroll with the page. */
+    .mobile-app-header:has(.page-header-date)>.mobile-status-background{display:block;position:fixed;inset:0 0 auto;block-size:max(env(safe-area-inset-top,0px),var(--space-4));z-index:80;background:var(--surface-page);pointer-events:none}
   }
 }
