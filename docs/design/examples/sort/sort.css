@@ -113,6 +113,17 @@ a.button--quiet:hover { text-decoration: underline; }
 
 /* With nothing left to sort, Moves leads the panel and holds the move as a payday step. */
 
-.move-card { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); padding: var(--card-padding-block) var(--card-padding-inline); }
+/* The move is what the page is for, so it takes room and a heading-size figure; the line above says where the money comes from. */
+.move-card { display: flex; flex-direction: column; gap: var(--space-3); background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); padding: var(--space-5); }
+.move-card__why { margin: 0; font: var(--type-small); color: var(--text-muted); }
 .move-card .steps { margin: 0; }
+.move-card .step__text { font: var(--type-heading); }
+.move-card .step__marker { height: var(--heading-line); }
+.move-card .step__sent { align-self: center; }
 .section > .steps-toggle { margin-block-start: var(--space-2); }
+
+/* The owner labels in the panel sit under the panel's own heading, so they are lighter than it. */
+.tasks .pot-group { font-weight: 400; }
+/* A done step in the move card reads in Moss at the card's size; its Undo sits where Sent it was. */
+.move-card .step--done .step__text { font: var(--type-body); font-weight: 600; }
+.move-card .step--done .step__marker { height: var(--body-line); }
