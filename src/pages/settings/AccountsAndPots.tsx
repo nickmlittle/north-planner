@@ -1,6 +1,6 @@
 import { useId, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { Landmark, Plus } from 'lucide-react'
-import { EmptyState, ListRow, Sheet, StatusChip } from '../../components/ui'
+import { EmptyState, FieldError, ListRow, Sheet, StatusChip } from '../../components/ui'
 import type { BudgetDocument } from '../../domain/budgetDocument'
 import type { BudgetAccount, BudgetPot } from '../../domain/monthlyBudget'
 import { accountTypeLabel, isAccountTypeId } from '../../domain/accountTypes'
@@ -30,7 +30,7 @@ function AccountForm({ document, account, formId, onSave }: { document: BudgetDo
   }
   return <form id={formId} className="settings-form" aria-label={account ? 'Edit account' : 'Add account'} onSubmit={save} noValidate>
     <AccountFields value={value} adults={document.household.adults} onChange={next => { setValue(next); setError('') }}/>
-    {error && <p className="input-error" role="alert">{error}</p>}
+    {error && <FieldError alert>{error}</FieldError>}
   </form>
 }
 
@@ -58,7 +58,7 @@ function PotForm({ document, pot, formId, onSave }: { document: BudgetDocument; 
     {group && <fieldset className="settings-form-group"><legend>Kind</legend>
       {(['tracked', 'bills-and-savings'] as const).map(option => <label key={option} className="settings-form-check"><input type="radio" name="pot-kind" checked={group === option} onChange={() => { setGroup(option); setPicked(true); setError('') }}/>{POT_GROUP_LABELS[option]}</label>)}
     </fieldset>}
-    {error && <p className="input-error" role="alert">{error}</p>}
+    {error && <FieldError alert>{error}</FieldError>}
   </form>
 }
 

@@ -148,6 +148,9 @@ button.pay-row:hover { background: var(--surface-page); }
 .button--primary:hover { background: color-mix(in srgb, var(--text) 85%, var(--surface)); }
 .button--outline { background: var(--surface); border-color: var(--control-border); }
 .button--outline:hover { background: var(--surface-page); }
+/* The chosen one of a set of outline buttons: a 2px Ink border, taken from its padding so nothing moves. Never an
+   outline, which is the focus ring. */
+.button--outline[aria-pressed="true"] { padding-inline: calc(var(--space-4) - var(--hairline)); border: 2px solid var(--text); }
 /* A small outline button sits in a row of a list, in small type, keeping its 44px height. */
 .button--small { font: var(--type-small); font-weight: var(--weight-medium); padding-inline: var(--space-3); }
 /* A quiet button is text that acts, in the type of the line it sits in. Its 44px target overhangs the text by 8px at
@@ -160,8 +163,30 @@ button.pay-row:hover { background: var(--surface-page); }
   border: 0;
 }
 .button--quiet:hover { text-decoration: underline; }
+.button--primary:disabled { background: var(--track); color: var(--text-muted); cursor: default; }
+.button--outline:disabled { background: none; color: var(--text-muted); cursor: default; }
+.button--quiet:disabled { color: var(--text-muted); text-decoration: none; cursor: default; }
 /* The target already clears the text, so the ring sits on its edge rather than outside it, clear of the text beside it. */
 .button--quiet:focus-visible { outline-offset: 0; }
+
+/* A form's fields: the label above, a Pebble border and 44px. The border and colour only, never the background shorthand,
+   which would wipe a select's arrow. */
+.spending-form { display: grid; gap: var(--space-4); }
+.spending-field-wrap { display: grid; gap: var(--space-1); }
+:is(.spending-field, .bring-in-field) { display: grid; gap: var(--space-2); color: var(--text); font: var(--type-body); font-weight: var(--weight-medium); }
+:is(.setup-field, .setup-new-account, .spending-field, .bring-in-field, .budget-v3-filter, .card-settings-form, .settings-form, .check-input, .check-note) :is(input:not([type="checkbox"], [type="radio"]), select) {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--target); margin: 0;
+  border: var(--hairline) solid var(--control-border); border-radius: var(--radius-control);
+  background-color: var(--surface); color: var(--text); font: var(--type-body);
+}
+/* An error marks the field with a 2px ochre border, so it doesn't rely on colour, and the focus ring sits on it. Not red: a
+   slip in a field isn't urgent. The message says what to do (FieldError). */
+:is(.setup-field, .setup-new-account, .spending-field, .bring-in-field, .budget-v3-filter, .card-settings-form, .settings-form, .check-input, .check-note) :is(input, select)[aria-invalid="true"] {
+  border: 2px solid var(--status-attention); outline-offset: 0;
+}
+&.sheet input[type="checkbox"] { accent-color: var(--text); }
+.field-error { display: flex; gap: var(--space-2); font: var(--type-small); font-weight: var(--weight-medium); color: var(--text); }
+.field-error svg { height: var(--small-line); color: var(--status-attention); }
 
 /* Payday steps: one person's moves. Each state has a marker and a word or its actions, as well as weight and colour.
    Every move of your own money can be made now, in any order, so each carries its own Copy and Sent it. */

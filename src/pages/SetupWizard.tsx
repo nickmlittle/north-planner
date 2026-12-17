@@ -8,7 +8,7 @@ import { householdReady } from '../domain/budgetDocument'
 import { addIncomeSource } from '../domain/monthlyBudget'
 import { localDate } from '../domain/cardTracker'
 import { longDayDate } from '../formatting/date'
-import { PageHeader } from '../components/ui'
+import { FieldError, PageHeader } from '../components/ui'
 import { PageFrame } from '../components/PageFrame'
 import { AdultsFields } from './AdultsFields'
 
@@ -99,7 +99,7 @@ export function SetupWizard({ document, setDocument, month, today = localDate(),
       <section className="setup-card card">
         <label className="setup-field">Household name<input aria-label="Household name" value={household.name} onChange={event => setDocument(state => ({ ...state, household: { ...state.household, name: event.target.value } }))} aria-invalid={attempted && !household.name.trim()} placeholder="e.g. Alex + Sam" /></label>
       </section>
-      {attempted && !household.name.trim() && <p role="alert" className="input-error">Enter a household name.</p>}
+      {attempted && !household.name.trim() && <FieldError alert>Enter a household name.</FieldError>}
       <div className="setup-actions"><button className="button button--primary">Continue</button></div>
     </form>}
     {step === 2 && <form onSubmit={continueFromAdults} noValidate>
@@ -107,7 +107,7 @@ export function SetupWizard({ document, setDocument, month, today = localDate(),
         <p className="setup-intro">Shared items are split between the adults, equally or by pay.</p>
         <AdultsFields document={document} setDocument={setDocument} attempted={attempted} />
       </section>
-      {attempted && !householdReady(household) && <p role="alert" className="input-error">Add at least one adult and give each a name.</p>}
+      {attempted && !householdReady(household) && <FieldError alert>Add at least one adult and give each a name.</FieldError>}
       <div className="setup-actions">{back(1)}<button className="button button--primary">Continue</button></div>
     </form>}
     {step === 3 && <form onSubmit={finish} noValidate>
@@ -122,11 +122,11 @@ export function SetupWizard({ document, setDocument, month, today = localDate(),
           </select></label>
           {landing[person.id] === '__new__' && <div className="setup-new-account card" role="group" aria-label={`${person.name}’s pay account`}>
             <AccountFields adults={adults} value={draftFor(person.id)} onChange={value => setNewAccount(state => ({ ...state, [person.id]: value }))}/>
-            {attempted && incompleteAccount(person.id) && <p role="alert" className="input-error">Enter the bank and account type, or choose Not set.</p>}
+            {attempted && incompleteAccount(person.id) && <FieldError alert>Enter the bank and account type, or choose Not set.</FieldError>}
           </div>}
         </div>)}
       </section>
-      {attempted && adults.some(person => !validAmount(pay[person.id] ?? '')) && <p role="alert" className="input-error">Enter pay as an amount in pounds, like 2450 or 2450.50.</p>}
+      {attempted && adults.some(person => !validAmount(pay[person.id] ?? '')) && <FieldError alert>Enter pay as an amount in pounds, like 2450 or 2450.50.</FieldError>}
       <div className="setup-actions">{back(2)}<button type="button" className="button button--quiet" onClick={skip}>Skip for now</button><button className="button button--primary">Finish setup</button></div>
     </form>}
   </PageFrame>

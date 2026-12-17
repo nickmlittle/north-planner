@@ -28,4 +28,3 @@
 }
 .answer-buttons .button--primary small { color: inherit; }
 .answer-buttons .button--quiet { justify-self: start; }
-.answer-buttons .button--outline:disabled { color: var(--text-muted); cursor: default; }

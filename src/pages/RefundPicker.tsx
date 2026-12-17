@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, merchantOf, type CardTransaction } from '../domain/cardTracker'
 import { sortDestination } from '../domain/cardSorting'
@@ -50,10 +50,11 @@ export function RefundPicker({ document, refund, current, onPick, onNone, onCanc
     <p>{showAll ? 'Every purchase on this card in the last 180 days that’s big enough.' : `${merchantOf(refund)} only, closest amount first`}</p>
     {showAll && <label className="spending-field">Find a purchase<input type="search" value={filter} onChange={event => setFilter(event.target.value)}/></label>}
     {rows.length ? <ul className="sort-options" aria-label="Purchases it could be">{rows.map(row => <li key={row.id}>
-      <button type="button" className="sort-option" aria-pressed={chosen === row.id} onClick={() => setChosen(row.id)}>
+      <button type="button" className="pot-option sort-option" aria-pressed={chosen === row.id} onClick={() => setChosen(row.id)}>
         <span className="sort-option-text"><span className="sort-option-name">{row.description}</span>
           <span className="sort-option-sub">{[`Bought ${dayDate(row.date)}`, where(row), row.amountPence === -refund.amountPence ? 'Exact amount' : '', row.id === current?.id ? 'Matched now' : ''].filter(Boolean).join(' · ')}</span></span>
         <span className="sort-option-amount">{pounds(row.amountPence)}</span>
+        {chosen === row.id && <Check aria-hidden="true"/>}
       </button>
     </li>)}</ul> : <p className="sort-return-hint">{showAll && query ? `No purchase matches “${filter.trim()}”.` : 'No purchase it could be.'}</p>}
     {chosen && <div className="sort-return-link" aria-live="polite">

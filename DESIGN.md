@@ -32,3 +32,5 @@ The examples and their [scenario descriptions](docs/design/examples/README.md) d
 Pay, Check pots and Your questions use the dated page header with the spending basis. Their task titles stay visible in the content. Settings and Setup use the same header with the date. Payment steps, reconciliation rows, transaction details, Settings lists and Setup fields use Paper cards and the same Ink and Moss text hierarchy as Spending.
 
 The full sort panel shares the in-row pot choice styling and keeps its existing one-tap placement. Split, Upload, Spending and Plan filters, and Add a transaction share the Paper sheet, Ink primary actions and Pebble field borders. Desktop placement and phone bottom sheets follow the existing entry points.
+
+Fields, field errors, and disabled and chosen buttons are styled once in `src/foundation-components.css`, which every screen loads. `FieldError` shows a field’s message and `Segmented` switches between views of a form. Lists on task pages use the main column’s width, `--main-column-width`; Check pots switches between a table and stacked rows by its card’s width.

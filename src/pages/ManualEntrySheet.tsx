@@ -1,6 +1,7 @@
 import './SpendingPanels.css'
 import { useId, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { ModalDialog } from '../components/ModalDialog'
+import { FieldError } from '../components/ui'
 import { addManualTransaction } from '../domain/amexImport'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate, parsePence, validIsoDate } from '../domain/cardTracker'
@@ -36,7 +37,7 @@ export function ManualEntrySheet({ document, setDocument, onClose, onAdded, toda
     onAdded(description.trim())
   }
   const describedBy = (key: keyof Errors) => errors[key] ? `${id}-${key}` : undefined
-  const error = (key: keyof Errors) => errors[key] && <span id={`${id}-${key}`} className="input-error spending-field-error">{errors[key]}</span>
+  const error = (key: keyof Errors) => errors[key] && <FieldError id={`${id}-${key}`}>{errors[key]}</FieldError>
 
   return <ModalDialog title="Add a transaction" onClose={onClose} className="north-foundation manual-entry-sheet" placement={placement}>
     <form className="spending-form" onSubmit={save} noValidate aria-label="Add a transaction">

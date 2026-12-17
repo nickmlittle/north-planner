@@ -1,7 +1,7 @@
 import { useId, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { Plus, X } from 'lucide-react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { EmptyState, ListRow, Sheet } from '../components/ui'
+import { EmptyState, FieldError, ListRow, Sheet } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { addDays, cardDraftErrors, cardFromDraft, cardRemovable, cardTracker, closeDateFor, draftFromCard, localDate, removeCard, saveCard, shiftMonth, type CardAccount, type CardDraft, type CardDraftErrors } from '../domain/cardTracker'
 import { potPhrase } from '../domain/setAside'
@@ -53,7 +53,7 @@ function CardForm({ document, card, today, formId, title, onSaved }: { document:
   /** Editing a field clears its error until the next save. */
   const update = (next: Partial<CardDraft>, name: keyof CardDraftErrors) => { setDraft({ ...draft, ...next }); if (errors[name]) setErrors(current => { const rest = { ...current }; delete rest[name]; return rest }) }
   const field = (name: keyof CardDraftErrors) => ({ 'aria-invalid': !!errors[name] || undefined, 'aria-describedby': errors[name] ? `${id}-${name}-error` : undefined })
-  const error = (name: keyof CardDraftErrors) => errors[name] && <span id={`${id}-${name}-error`} className="input-error card-settings-error">{errors[name]}</span>
+  const error = (name: keyof CardDraftErrors) => errors[name] && <FieldError id={`${id}-${name}-error`}>{errors[name]}</FieldError>
   const payFrom = accountNames.get(draft.payFromAccountId)
 
   return <form id={formId} className="card-settings-form" aria-label={title} onSubmit={save} noValidate>

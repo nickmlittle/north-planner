@@ -81,5 +81,3 @@
 .north-foundation.sheet .sheet-body { font: inherit; }
 .north-foundation.sheet .sheet-body p { margin-block: 0; }
 .north-foundation.sheet .button { white-space: normal; }
-.north-foundation.sheet .button--quiet:disabled,
-.north-foundation.sheet .button--outline:disabled { color: var(--text-muted); cursor: default; }

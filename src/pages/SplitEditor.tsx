@@ -2,6 +2,7 @@ import './SpendingPanels.css'
 import { useId, useState, type Dispatch, type SetStateAction } from 'react'
 import { Plus, X } from 'lucide-react'
 import { ModalDialog } from '../components/ModalDialog'
+import { Segmented } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { byFundingShare, discountPence, fundingShares, halfEach, receiptLines, shareLabel, splitLabel, totalsByDestination } from '../domain/cardSplits'
 import { suggestions, sortTransaction } from '../domain/cardSorting'
@@ -85,10 +86,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
 
   return <ModalDialog title={`Split ${transaction.description}`} placement="panel" onClose={onClose} className="north-foundation split-sheet">
     <p className="sort-sheet-summary"><strong>{signedPounds(transaction.amountPence)}</strong><span>{transactionMeta(document, transaction)}{transaction.kind === 'refund' ? ' · refund' : ''}</span></p>
-    <div className="split-modes" role="group" aria-label="Split by">
-      <button type="button" className="button button--outline" aria-pressed={mode === 'amount'} onClick={() => setMode('amount')} data-autofocus>By amount</button>
-      <button type="button" className="button button--outline" aria-pressed={mode === 'items'} onClick={() => setMode('items')}>By item</button>
-    </div>
+    <Segmented label="Split by" value={mode} onChange={value => setMode(value as typeof mode)} autoFocus options={[{ value: 'amount', label: 'By amount' }, { value: 'items', label: 'By item' }]}/>
     {mode === 'amount' ? <>
       {document.household.adults.length > 1 && fallback && <div className="split-shortcuts">
         <button type="button" className="button button--outline" onClick={() => fromLines(halfEach(document, transaction, fallback))}>Half each</button>
@@ -116,10 +114,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
             <h3>Discount</h3>
             <button type="button" className="button button--quiet" onClick={() => { setDiscountOn(false); setDiscountValue('') }}>Remove discount</button>
           </div>
-          <div className="split-modes" role="group" aria-label="Discount is">
-            <button type="button" className="button button--outline" aria-pressed={discountUnit === 'amount'} onClick={() => { setDiscountUnit('amount'); setDiscountValue('') }}>An amount</button>
-            <button type="button" className="button button--outline" aria-pressed={discountUnit === 'percent'} onClick={() => { setDiscountUnit('percent'); setDiscountValue('') }}>A percentage</button>
-          </div>
+          <Segmented label="Discount is" value={discountUnit} onChange={value => { setDiscountUnit(value as typeof discountUnit); setDiscountValue('') }} options={[{ value: 'amount', label: 'An amount' }, { value: 'percent', label: 'A percentage' }]}/>
           <label className="spending-field split-amount">{discountUnit === 'percent' ? 'Percent off' : 'Amount off'}<input inputMode="decimal" value={discountValue} placeholder={discountUnit === 'percent' ? '20' : '0.00'} onChange={event => setDiscountValue(event.target.value)}/></label>
           <fieldset className="split-covers">
             <legend>The code covers</legend>

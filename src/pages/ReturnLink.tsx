@@ -1,4 +1,5 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
+import { Check } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate, type CardTransaction } from '../domain/cardTracker'
 import { linkedOrder, linkRefund, ordersWithReturns, someGoingBack, type HeldPurchase } from '../domain/expectingBack'
@@ -44,9 +45,10 @@ export function ReturnLink({ document, setDocument, refund, today = localDate(),
     <h3 id="sort-return-heading">Is this a return?</h3>
     <p>Link it to the order it’s for. How much came back doesn’t have to match.</p>
     <ul className="sort-options" aria-label="Orders with returns out">{orders.map(order => <li key={order.purchase.id}>
-      <button type="button" className="sort-option" aria-pressed={chosen?.purchase.id === order.purchase.id} onClick={() => setChosen(order)}>
+      <button type="button" className="pot-option sort-option" aria-pressed={chosen?.purchase.id === order.purchase.id} onClick={() => setChosen(order)}>
         <span className="sort-option-text"><span className="sort-option-name">{order.purchase.description}</span><span className="sort-option-sub">{someGoingBack(order.purchase) ? 'Some going back' : `${pounds(order.outPence)} expected back`} · bought {dayDate(order.purchase.date)}</span></span>
         <span className="sort-option-amount">{pounds(order.purchase.amountPence)}</span>
+        {chosen?.purchase.id === order.purchase.id && <Check aria-hidden="true"/>}
       </button>
     </li>)}</ul>
     {chosen && (() => {

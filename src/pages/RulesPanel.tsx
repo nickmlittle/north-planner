@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { EmptyState, ListRow, Sheet } from '../components/ui'
+import { EmptyState, FieldError, ListRow, Sheet } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, destinationKey, parseDestinationValue, type SortRule } from '../domain/cardTracker'
 import { deleteRule, moveRule, ruleUses, updateRule } from '../domain/cardSorting'
@@ -68,7 +68,7 @@ export function RulesPanel({ document, setDocument, notify = () => {} }: Props) 
         <label className="spending-field">Sort to<select value={editing.destination} onChange={event => setEditing({ ...editing, destination: event.target.value })}>
           {sortDestinationGroups(document).map(group => <optgroup key={group.key} label={group.label}>{group.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>)}
         </select></label>
-        {editing.error && <p className="input-error" role="alert">{editing.error}</p>}
+        {editing.error && <FieldError alert>{editing.error}</FieldError>}
       </form>
     </Sheet>}
     {deleting && <ConfirmDialog title={`Delete the rule for “${deleting.contains}”?`} confirmLabel="Delete rule" danger onCancel={() => setDeleting(null)} onConfirm={() => { setDocument(current => deleteRule(current, deleting.id)); setDeleting(null); notify('Rule deleted.') }}>

@@ -70,7 +70,6 @@
 .sort-panel__effect { font: var(--type-small); }
 .sort-panel__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .north-foundation .sort-panel__actions .button--primary { max-width: 100%; white-space: normal; text-align: start; overflow-wrap: anywhere; }
-.north-foundation .button--primary:disabled { background: var(--track); color: var(--text-muted); cursor: default; }
 @container (min-width: 560px) {
   .txn--open { grid-template-areas: "name amount ." "meta amount ." "panel panel panel"; }
 }

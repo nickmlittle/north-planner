@@ -18,12 +18,7 @@
 .bring-in-owners{display:grid;gap:var(--space-3);margin:0;padding:var(--space-3);border:1px solid var(--divider);border-radius:var(--radius-card)}
 .bring-in-owners legend{padding:0 var(--space-1);color:var(--text);font-weight:var(--weight-medium)}
 .bring-in-owners .button{justify-self:start;min-height:var(--target)}
-.bring-in-field,.spending-field{display:grid;gap:var(--space-2);color:var(--text);font-size:var(--text-md);font-weight:var(--weight-medium)}
-.bring-in-field select,.spending-field select,.spending-field input{width:100%;min-height:var(--target);margin:0;box-sizing:border-box;background:var(--surface);color:var(--charcoal)}
 .bring-in-actions,.spending-form-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-2)}
-.spending-form{display:grid;gap:var(--space-4)}
-.spending-field-wrap{display:grid;gap:var(--space-1)}
-.spending-field-error{font-size:var(--text-sm);font-weight:var(--weight-regular)}
 .spending-check{display:flex;align-items:center;gap:var(--space-2);min-height:var(--target);font-weight:var(--weight-medium)}
 .spending-check input{width:20px;height:20px;margin:0}
 @media(max-width:640px){.bring-in-actions,.spending-form-actions{flex-direction:column}.bring-in-actions button,.spending-form-actions button,.bring-in-file{width:100%}}
@@ -45,7 +40,7 @@
 .sort-option svg{width:18px;height:18px;color:var(--text)}
 .sort-option-text{display:grid;gap:2px;min-width:0}
 .sort-option-name{font-weight:var(--weight-medium);overflow-wrap:anywhere}
-.sort-option-sub{color:var(--muted);font-size:var(--text-sm)}
+.sort-option-sub{color:var(--text-muted);font:var(--type-small)}
 .sort-all-toggle{display:inline-flex;align-items:center;gap:var(--space-1);justify-self:start;min-height:var(--target)}
 .sort-all{display:grid;gap:var(--space-3)}
 .sort-group-heading{margin:0 0 var(--space-2);color:var(--muted);font-size:var(--text-sm);font-weight:var(--weight-bold)}
@@ -55,8 +50,6 @@
 .sort-split svg{width:18px;height:18px}
 .split-sheet{--sheet-width:640px}
 .split-sheet .sheet-body{display:grid;gap:var(--space-3);padding-top:var(--space-2)}
-.split-modes{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-1);padding:var(--space-1);border-radius:var(--radius-card);background:var(--surface-page)}
-.split-modes .button[aria-pressed=true], .waiting-reason[aria-pressed=true]{border-color:var(--text);outline:var(--hairline) solid var(--text);outline-offset:calc(-2 * var(--hairline))}
 .split-shortcuts{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .split-lines{display:grid;gap:var(--space-3);margin:0;padding:0;list-style:none}
 .split-line{display:grid;grid-template-columns:minmax(0,1.5fr) 110px minmax(0,1fr) 44px;align-items:end;gap:var(--space-2);padding:var(--space-3)}
@@ -94,7 +87,8 @@
 .sort-refund-pick .button--quiet{display:inline-flex;align-items:center;gap:var(--space-1)}
 .sort-refund-pick-actions{display:flex;flex-wrap:wrap;gap:var(--space-3)}
 .sort-option-amount{flex:none;font-weight:var(--weight-bold);font-variant-numeric:tabular-nums}
-.sort-option-left{max-width:40%;text-align:end;margin-left:auto;color:var(--muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
+/* A long pot name wraps before its figure does. */
+.sort-option-left{flex:none;margin-left:auto;color:var(--muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
 .sort-option-left.is-warning{color:var(--status-attention)}
 .sort-option-left.is-critical{color:var(--status-attention)}
 /* The impact line: what placing it would change, toned once it tips. */
@@ -102,17 +96,6 @@
 .sort-impact.is-warning{background:var(--surface-page);color:var(--status-attention)}
 .sort-impact.is-critical{background:var(--surface-page);color:var(--status-attention)}
 
-.north-foundation.sheet :is(.spending-field, .bring-in-field, .budget-v3-filter) :is(input, select) {
-  border: var(--hairline) solid var(--control-border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--text);
-  font: var(--type-body);
-  min-height: var(--target);
-  min-width: 0;
-}
-.north-foundation.sheet .spending-field [aria-invalid=true] { border-color: var(--status-attention); }
-.north-foundation.sheet input[type=checkbox] { accent-color: var(--text); }
 .bring-in-check.is-ok { color: var(--status-positive); }
 .bring-in-check.is-warn .button--quiet { color: inherit; }
 .split-left.is-ok { color: var(--status-positive); }

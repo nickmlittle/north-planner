@@ -1,6 +1,6 @@
-import { Check, ChevronRight } from 'lucide-react'
-import { useState, type Dispatch, type SetStateAction } from 'react'
-import { PageHeader, StepRow } from '../components/ui'
+import { Check, ChevronRight, CircleAlert } from 'lucide-react'
+import { useId, useState, type Dispatch, type SetStateAction } from 'react'
+import { contentIcon, FieldError, PageHeader, StepRow } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardLoop, loopCard } from '../domain/cardLoop'
@@ -83,8 +83,8 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
     <PageHeader title="Check pots" titleText="Check pots" showTitle date={longDayDate(today)} basis={spendingBasis(reviewFlow(document, today)?.bringIn.through)}/>
     <div className="check-pots-body">
       <p className="supporting">{record ? sinceText : `${sinceText} · ${done} of ${rows.length} checked`}</p>
-      {!!loop?.toMovePence && <p className="check-pots-lead">Make the {pounds(loop.toMovePence)} moves first, so {card ? names.bank(card.payFromAccountId) : 'the bank'}’s figures line up
-        {onMoves && <> · <button type="button" className="button button--quiet" onClick={onMoves}>Move<ChevronRight aria-hidden="true"/></button></>}</p>}
+      {!!loop?.toMovePence && <p className="check-pots-lead"><CircleAlert {...contentIcon}/><span>Make the {pounds(loop.toMovePence)} moves first, so {card ? names.bank(card.payFromAccountId) : 'the bank'}’s figures line up
+        {onMoves && <> · <button type="button" className="button button--quiet" onClick={onMoves}>Move<ChevronRight aria-hidden="true"/></button></>}</span></p>}
       {record ? <CheckRecord latest={latest} count={rows.length} onAgain={() => setAgain(true)}/> : <>
         {scoped.length > 0 && <p className="check-pots-scope">Just {names.row(scoped[0]!.rows[0]!)} · <button type="button" className="button button--quiet" onClick={() => setScope(null)}>All {own ? 'your' : ''} pots</button></p>}
         {!rows.length && <p className="check-pots-none">No pots to check.</p>}
@@ -122,6 +122,7 @@ type Open = { key: string; kind: 'top-up' | 'explain' | 'back' } | null
 
 /** One account: its pots against the bank, then Everything matches · N. A checked account folds to one line. */
 function AccountCheck({ document, setDocument, account, names, by, today, now, onSaved }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; account: CheckAccount; names: Names; by?: string; today: string; now: () => Date; onSaved: (text: string) => void }) {
+  const id = useId()
   const [typed, setTyped] = useState<Record<string, string>>({})
   const [open, setOpen] = useState<Open>(null)
   const [reason, setReason] = useState<PotCheckReason | null>(null)
@@ -168,7 +169,8 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
     </header>
     <div className="check-table" role="table" aria-label={`${label} against ${bank}`}>
       <div className="check-table-head" role="row"><span role="columnheader">Pot</span><span role="columnheader">North has</span><span role="columnheader">{bank} shows</span><span role="columnheader">Result</span></div>
-      {account.rows.map(row => {
+      {account.rows.map((row, index) => {
+        const fieldId = `${id}-${index}`
         const name = names.row(row)
         const text = typed[row.key] ?? ''
         const shows = parsed.get(row.key)
@@ -176,7 +178,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
         const opened = open?.key === row.key ? open.kind : null
         const back = row.kind === 'amex' && gap && gap > 0 ? extraBack(document, gap) : undefined
         const elseButton = (onClick: () => void) => <button type="button" className="button button--quiet" onClick={onClick}>It’s something else</button>
-        const result = invalid.has(row.key) ? <span className="check-bad">Enter it like 1240.00</span>
+        const result = invalid.has(row.key) ? <FieldError id={`${fieldId}-error`}>Enter it like 1240.00</FieldError>
           : gap && spentOutsideGap(row, gap) ? <span className="check-gap is-counted"><span className="check-ok"><Check aria-hidden="true"/>{bank} has {pounds(-gap)} less · counted as spent outside the Amex</span>
             <span className="check-actions">{elseButton(() => save(row, shows!, `${name}: something else. North follows ${bank} from here.`, { reason: 'other' }))}</span></span>
           : gap ? <span className="check-gap"><strong>{row.kind === 'amex' && gap < 0 ? `${pounds(-gap)} short` : `${pounds(Math.abs(gap))} ${gap > 0 ? 'more' : 'less'} in ${bank}`}</strong>
@@ -196,7 +198,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
           <span role="cell" className="check-name">{name}</span>
           <span role="cell" className="check-north">{row.north === undefined ? '—' : pounds(row.north)}
             {!!row.toMove && <small>{row.left !== undefined ? `${pounds(row.left)} left + ` : 'with '}{pounds(row.toMove)} to move</small>}</span>
-          <span role="cell" className="check-input"><input aria-label={`${name} in ${bank}`} inputMode="decimal" value={text} aria-invalid={invalid.has(row.key) || undefined}
+          <span role="cell" className="check-input"><input aria-label={`${name} in ${bank}`} inputMode="decimal" value={text} aria-invalid={invalid.has(row.key) || undefined} aria-describedby={invalid.has(row.key) ? `${fieldId}-error` : undefined}
             onChange={event => { setTyped({ ...typed, [row.key]: event.target.value }); if (open?.key === row.key) close() }}/></span>
           <span role="cell" className="check-result" aria-live="polite">{result}</span>
           {opened === 'top-up' && gap && gap < 0 && <div className="check-panel card" role="cell">

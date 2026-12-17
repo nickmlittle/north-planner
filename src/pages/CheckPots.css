@@ -1,6 +1,8 @@
 .check-pots-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
+  max-width: var(--main-column-width);
 }
 
 .check-pots-scope, .check-pots-none, .check-pots-others { color: var(--text-muted); }
@@ -10,13 +12,19 @@
   align-items: center;
   gap: var(--space-2) var(--space-4);
 }
-.check-pots-lead { max-width: var(--note-measure); }
-.check-pots-lead svg, .check-pots-others svg { width: 16px; height: 16px; }
+/* What to do first: the alert icon and a sentence, as a warning beside a figure is. */
+.check-pots-lead { display: flex; gap: var(--space-2); max-width: var(--note-measure); }
+.check-pots-lead > svg { height: var(--body-line); color: var(--status-attention); }
+.check-pots-page .button svg { width: 16px; height: 16px; }
+/* Account, pot and bank names are the person's own, so a button or heading that holds one wraps. */
+.check-pots-body .button { white-space: normal; text-align: start; }
 .check-pots-others, .check-pots-record, .check-account, .check-panel {
   padding: var(--card-padding-block) var(--card-padding-inline);
 }
 .check-pots-record, .check-account, .check-panel { display: grid; gap: var(--space-2); }
+.check-account { container-type: inline-size; }
 .check-account-head { padding: 0; border: 0; }
+.check-account-head .section-title { white-space: normal; overflow-wrap: anywhere; }
 .check-account-done span {
   display: inline-flex;
   align-items: center;
@@ -24,35 +32,22 @@
   color: var(--text-muted);
 }
 .check-account-done .button { margin-inline-start: auto; }
-.check-table-head, .check-row {
+/* Stacked: the pot and what North has, the field beside them, the result under both. A table once the card has room. */
+.check-table-head { display: none; }
+.check-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 190px) 140px minmax(0, 320px);
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) 120px;
+  gap: var(--space-1) var(--space-3);
   align-items: center;
-}
-.check-table-head {
   padding-block: var(--space-2);
-  color: var(--text-muted);
-  font: var(--type-small);
-  font-weight: var(--weight-medium);
 }
-.check-table-head > span:nth-child(2), .check-north { text-align: end; font-variant-numeric: tabular-nums; }
-.check-row { padding-block: var(--space-2); border-top: var(--hairline) solid var(--divider); }
+.check-north { display: grid; grid-column: 1; color: var(--text-muted); font: var(--type-small); font-variant-numeric: tabular-nums; }
+.check-input { grid-row: 1 / span 2; grid-column: 2; }
+.check-result { grid-column: 1 / -1; }
+.check-row + .check-row { border-top: var(--hairline) solid var(--divider); }
 .check-name { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
-.check-north { display: grid; }
 .check-north small, .check-todo, .check-account-foot span { color: var(--text-muted); font: var(--type-small); }
-.check-input input, .check-note input {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: var(--target);
-  padding-inline: var(--space-2);
-  border: var(--hairline) solid var(--control-border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  font: inherit;
-}
 .check-input input { text-align: end; font-variant-numeric: tabular-nums; }
-.check-input input[aria-invalid=true] { border-color: var(--status-attention); }
 .check-ok {
   display: inline-flex;
   align-items: center;
@@ -60,20 +55,29 @@
   font-weight: var(--weight-medium);
 }
 .check-ok svg, .check-account-done svg, .check-pots-record svg { width: 16px; height: 16px; }
-.check-bad, .check-gap strong { color: var(--status-attention); }
-.check-bad { font: var(--type-small); }
+.check-gap strong { color: var(--status-attention); }
 .check-gap { display: grid; gap: var(--space-1); }
 .check-actions, .check-reasons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .check-panel { grid-column: 1 / -1; }
-.check-reason[aria-pressed=true] { border-color: var(--text); background: var(--surface-page); }
 .check-note { display: grid; gap: var(--space-1); max-width: var(--note-measure); font: var(--type-small); }
 .check-account-foot { padding-block-start: var(--space-3); border-top: var(--hairline) solid var(--divider); }
 
-@media (max-width: 1099px) {
-  .check-table-head { display: none; }
-  .check-table-head + .check-row { border-top: 0; }
-  .check-row { grid-template-columns: minmax(0, 1fr) 120px; gap: var(--space-1) var(--space-3); }
-  .check-north { grid-column: 1; text-align: start; color: var(--text-muted); font: var(--type-small); }
-  .check-input { grid-row: 1 / span 2; grid-column: 2; }
-  .check-result { grid-column: 1 / -1; }
+/* The card's own width decides, not the screen's. */
+@container (min-width: 600px) {
+  .check-table-head, .check-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 136px 112px minmax(216px, 1.6fr);
+    gap: var(--space-3);
+  }
+  .check-table-head {
+    padding-block: var(--space-2);
+    color: var(--text-muted);
+    font: var(--type-small);
+    font-weight: var(--weight-medium);
+  }
+  .check-table-head + .check-row { border-top: var(--hairline) solid var(--divider); }
+  .check-table-head > span:nth-child(2), .check-north { text-align: end; }
+  .check-north { grid-column: auto; color: var(--text); font: var(--type-body); font-variant-numeric: tabular-nums; }
+  .check-input { grid-row: auto; grid-column: auto; }
+  .check-result { grid-column: auto; }
 }

@@ -51,8 +51,8 @@ it('requires the closing day and the days until due, then saves the card', () =>
 
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save card' }))
   expect(saved).toBeUndefined()
-  expect(within(form).getByLabelText('Bill closes on day')).toHaveAccessibleDescription('Enter a day from 1 to 28.')
-  expect(within(form).getByLabelText('Days until payment is due')).toHaveAccessibleDescription('Enter a number of days from 1 to 60.')
+  expect(within(form).getByLabelText('Bill closes on day')).toHaveAccessibleDescription('Error: Enter a day from 1 to 28.')
+  expect(within(form).getByLabelText('Days until payment is due')).toHaveAccessibleDescription('Error: Enter a number of days from 1 to 60.')
 
   fireEvent.change(within(form).getByLabelText('Bill closes on day'), { target: { value: '24' } })
   fireEvent.change(within(form).getByLabelText('Days until payment is due'), { target: { value: '25' } })
