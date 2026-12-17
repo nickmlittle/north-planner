@@ -1,7 +1,7 @@
 /* North wireframe tokens. See docs/design/design-system.md. */
 :root {
-  /* Palette: limewash, oak and hedgerow */
-  --limewash: #f0efea;
+  /* Palette: pale pebble, oak and hedgerow */
+  --pale-pebble: #efeeeb;
   --paper: #fdfdfa;
   --linen: #e7e5de;
   --lichen: #d0d0c7;
@@ -16,7 +16,7 @@
   --ochre: #84652b;
 
   /* Semantic roles */
-  --surface-page: var(--limewash);
+  --surface-page: var(--pale-pebble);
   --surface: var(--paper);
   --surface-selected: var(--linen);
   --border: var(--lichen);

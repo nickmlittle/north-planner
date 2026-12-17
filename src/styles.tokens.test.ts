@@ -78,7 +78,7 @@ describe('design tokens', () => {
 
   it('uses the three weight tokens; only the wordmark may use 800', () => {
     const weight = /^(inherit|var\(--weight-(regular|medium|bold)\))$/
-    expect(offenders(d => d.property === 'font-weight' && !weight.test(d.value) && !(d.value === '800' && /brand/.test(d.selector)))).toEqual([])
+    expect(offenders(d => d.property === 'font-weight' && d.selector !== '@font-face' && !weight.test(d.value) && !(d.value === '800' && /brand/.test(d.selector)))).toEqual([])
     expect(offenders(d => d.property === 'font' && /\b\d00\b|\b\d50\b/.test(d.value.replace(/var\(--[\w-]+\)/g, '')))).toEqual([])
   })
 

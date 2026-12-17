@@ -1,15 +1,98 @@
 :root {
-  --pine: #203e32;
+  /* Agreed example foundation; legacy app geometry remains in place until each screen is rebuilt. */
+  /* Palette: pale pebble, oak and hedgerow */
+  --pale-pebble: #efeeeb;
+  --paper: #fdfdfa;
+  --linen: #e7e5de;
+  --lichen: #d0d0c7;
+  --pebble: #808179;
+  --moss: #61655b;
+  --ink: #1f241f;
+  --oak: #7e5b3b;
+  --hedgerow: #1c3929;
+  --hedgerow-raised: #304c3c;
+  --hedgerow-muted: #b4c2b6;
+  --ochre: #84652b;
+
+  /* Semantic roles */
+  --surface-page: var(--pale-pebble);
+  --control-border: var(--pebble);
+  --divider: var(--linen);
+  --track: var(--linen);
+  --progress: var(--oak);
+  --badge: var(--oak);
+  --on-badge: var(--paper);
+  --status-positive: var(--fern);
+  --status-attention: var(--ochre);
+
+  /* Navigation region */
+  --nav-surface: var(--hedgerow);
+  --nav-border: var(--hedgerow);
+  --nav-text: var(--paper);
+  --nav-text-muted: var(--hedgerow-muted);
+  --nav-selected: var(--hedgerow-raised);
+  --nav-badge: var(--paper);
+  --on-nav-badge: var(--hedgerow);
+  --nav-focus: var(--paper);
+
+  /* Type: size / line height */
+  --font-ui: 'Onest', system-ui, sans-serif;
+  /* The font shorthand resets font-variant-numeric, so set tabular figures after it where they're needed. */
+  --heading-line: 28px;
+  --body-line: 24px;
+  --small-line: 18px;
+  --type-heading: 700 20px/var(--heading-line) var(--font-ui);
+  --type-body: 400 16px/var(--body-line) var(--font-ui);
+  --type-small: 400 13px/var(--small-line) var(--font-ui);
+  --type-caption: 600 12px/16px var(--font-ui);
+
+  /* Shell and content widths */
+  --tabbar-height: 64px;
+  --sidebar-width: 232px;
+  --page-width: 1208px;
+  --tracker-min-width: 280px;
+  --amount-field-width: 160px;
+  --note-measure: 60ch;
+
+  /* Navigation badges and tracker marks */
+  --badge-height: 18px;
+  --badge-padding: 5px;
+  --tab-icon-width: 56px;
+  --tab-icon-height: 28px;
+  --track-height: 4px;
+  --pace-width: 2px;
+  --pace-height: 10px;
+
+  /* Shape */
+  --hairline: 1px;
+  --radius-card: 8px;
+  --radius-control: 6px;
+  --radius-bar: 2px;
+  --target: 44px;
+  --avatar: 32px;
+
+  /* Focus: a ring outside the control. A row that fills a card insets it by its width instead. */
+  --focus-width: 2px;
+  --focus-offset: 2px;
+
+  /* Cards: padding is measured inside the border, so content sits --card-inset from the outer edge. */
+  --card-border: var(--hairline);
+  --card-padding-block: var(--space-3);
+  --card-padding-inline: var(--space-4);
+  --card-inset: calc(var(--card-padding-inline) + var(--card-border));
+  /* The corners of anything that fills a card, inside its border. */
+  --radius-card-inner: calc(var(--radius-card) - var(--card-border));
+  --pine: var(--hedgerow);
   --pine-strong: #152d24;
-  --cream: #f3eedf;
-  --fern: #70836a;
-  --charcoal: #29312a;
+  --cream: var(--pale-pebble);
+  --fern: #376441;
+  --charcoal: var(--ink);
   --orange: #bc653d;
-  --card: #fbf8ef;
-  --line: #d6d2c3;
-  --line-strong: #929b89;
-  --soft-fern: #e7e9dc;
-  --muted: #59665a;
+  --card: var(--paper);
+  --line: var(--lichen);
+  --line-strong: var(--pebble);
+  --soft-fern: var(--linen);
+  --muted: var(--moss);
   --link: #365840;
   --white: #ffffff;
   --surface-field: #fffdf8;
@@ -22,7 +105,7 @@
   --on-pine-hover: #ffffff2b;
   --on-pine-line: #ffffff33;
   --on-pine-strong: #ffffff66;
-  --on-pine-muted: #bcc0b2;
+  --on-pine-muted: var(--hedgerow-muted);
   --status-ok: #203e32;
   --status-review: #8a5a14;
   --status-review-bg: #fff3db;
@@ -50,15 +133,15 @@
   --accent: var(--pine);
   --border: var(--line);
   /* A field's edge: 3:1 or more on cream, card, white and the field surface (WCAG 1.4.11). */
-  --border-field: #80887a;
+  --border-field: var(--pebble);
   --critical: var(--status-error);
   --critical-bg: var(--status-error-bg);
   --warning: var(--status-review);
   --warning-bg: var(--status-review-bg);
   --positive: var(--pine);
   /* The one focus ring. Pine surfaces (sidebar, phone header and tab bar) switch it to cream. */
-  --focus: var(--pine);
-  --focus-on-pine: var(--cream);
+  --focus: var(--ink);
+  --focus-on-pine: var(--paper);
   /* Three type weights. The wordmark alone may use 800. */
   --weight-regular: 400;
   --weight-medium: 600;
@@ -81,7 +164,7 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-pill: 999px;
-  --font-family: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-family: var(--font-ui);
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -110,7 +193,7 @@
   background: var(--cream);
   line-height: 1.55;
   font-synthesis: none;
-  font-variant-numeric: tabular-nums lining-nums;
+  font-variant-numeric: lining-nums;
 }
 /* Height of whatever is pinned to the top of the page on phones (the header bar); 0 elsewhere. A length, so script reads it in px. */
 @property --page-sticky-top{syntax:'<length>';inherits:true;initial-value:0px}

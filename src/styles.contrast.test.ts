@@ -34,6 +34,11 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
       it(`${foreground} on ${background}`, () => expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(4.5))
     }
   }
+  for (const foreground of ['text', 'text-muted', 'status-positive', 'status-attention']) {
+    for (const background of ['surface-page', 'surface']) {
+      it(`${foreground} on ${background} (foundation)`, () => expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(4.5))
+    }
+  }
   it('white on pine (primary buttons)', () => expect(contrast(token('white'), token('pine'))).toBeGreaterThanOrEqual(4.5))
   it('white on pine-strong (primary hover)', () => expect(contrast(token('white'), token('pine-strong'))).toBeGreaterThanOrEqual(4.5))
   it('white on danger (destructive buttons)', () => expect(contrast(token('white'), token('danger'))).toBeGreaterThanOrEqual(4.5))
