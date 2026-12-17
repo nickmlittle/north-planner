@@ -104,27 +104,23 @@ svg { flex: none; }
 .section-note { max-width: 60ch; text-wrap: pretty; }
 
 /* Tracker: one layout at every width */
-.trackers { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); overflow: hidden; }
+.trackers { overflow: hidden; }
 .trackers li + li { border-top: 1px solid var(--divider); }
 .tracker {
-  display: grid; grid-template-columns: 1fr auto;
   grid-template-areas: "name figure" "bar bar" "meta meta";
-  row-gap: var(--space-2); column-gap: var(--space-4);
   align-content: start; align-items: center;
-  padding: var(--card-padding-block) var(--card-padding-inline);
   color: var(--text); text-decoration: none;
 }
 .tracker:hover { background: var(--surface-page); }
 .tracker--status { grid-template-areas: "name figure" "meta meta"; }
-.tracker__name { grid-area: name; font-weight: 600; }
-.tracker__figure { grid-area: figure; font-weight: 600; white-space: nowrap; }
+
 .tracker__bar { grid-area: bar; position: relative; height: 4px; border-radius: var(--radius-bar); background: var(--track); }
 .tracker__fill { position: absolute; inset: 0 auto 0 0; border-radius: var(--radius-bar); background: var(--progress); }
 /* The marker overhangs the bar into the 8px row gaps. */
 .tracker__pace { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; border-radius: 1px; background: var(--text); }
-.tracker__meta { grid-area: meta; font: var(--type-small); color: var(--text-muted); }
+
 /* A forecast or explanation under the supporting line, in Ink because it interprets the figures. */
-.tracker__note { grid-column: 1 / -1; font: var(--type-small); text-wrap: pretty; }
+.tracker__note { grid-column: 1 / -1; }
 
 /* Card action: the next step for a tracker that needs attention. It hangs from its tracker with
    no hairline: 8px under the tracker's last line, like the rows inside it, and 12px above the card's
@@ -170,19 +166,15 @@ svg { flex: none; }
 
 /* Payday card: one pay row per person, you first, in every state. Linen hairlines divide people, never parts of one person's pay. */
 /* Once the month is funded, an outcome row leads the card: a fern status over how it happened. It reuses the pay row with no figure. */
-.payday-card { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); }
 .pay-row {
-  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name figure" "meta meta";
-  row-gap: var(--space-2); column-gap: var(--space-4); align-items: baseline;
-  padding: var(--card-padding-block) var(--card-padding-inline);
+  grid-template-areas: "name figure" "meta meta";
+  align-items: baseline;
 }
 .pay-row + .pay-row { border-top: 1px solid var(--divider); }
 /* The body holds the one thing to do now: the amount form while pay is expected, the steps once it is confirmed. */
 .pay-row__body { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-2); margin-block-start: var(--space-1); }
 .pay-row:not(:has(.pay-row__meta)) { grid-template-areas: "name figure"; }
-.pay-row__name { grid-area: name; font-weight: 600; }
-.pay-row__figure { grid-area: figure; font-weight: 600; white-space: nowrap; }
-.pay-row__meta { grid-area: meta; font: var(--type-small); color: var(--text-muted); text-wrap: pretty; }
+.pay-row__meta { text-wrap: pretty; }
 /* Another person's pay is information, not an action: no link, chevron or status. */
 .pay-row--other .pay-row__figure { font-weight: 400; color: var(--text-muted); }
 /* Once the month is funded both rows are receipts: your amount in Ink, then the date in Moss, as on the other person's row. No tick: the outcome is the card's only check. */
@@ -194,7 +186,7 @@ svg { flex: none; }
   .pay-row__sep { display: none; }
 }
 /* What the amount will do, in Ink because it interprets the figure. Its messages replace it in place. */
-.pay-row__note { font: var(--type-small); text-wrap: pretty; }
+
 /* The figure to move, which Ada carries to her bank, at the weight of the other figures. */
 .pay-row__note strong { font-weight: 600; }
 /* Where a pre-filled figure came from, until it's edited. */

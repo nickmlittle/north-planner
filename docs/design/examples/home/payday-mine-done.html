@@ -7,6 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
 <link rel="stylesheet" href="home.css">
 </head>
 <body>
@@ -43,11 +44,11 @@
           <div class="section-head">
             <h2 class="section-title" id="payday"><a href="#payday-flow">Payday for January<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a></h2>
           </div>
-          <div class="payday-card">
-            <div class="pay-row" role="group" aria-labelledby="your-pay">
+          <div class="payday-card card">
+            <div class="pay-row figure-row" role="group" aria-labelledby="your-pay">
               <p class="pay-row__name" id="your-pay">Your pay</p>
               <p class="pay-row__figure status status--item"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>£5,600 in</p>
-              <p class="pay-row__meta pay-row__meta--action"><span id="pay-effect">£2,750 above the £2,850 you live on</span><button class="button button--quiet" type="button" aria-describedby="pay-effect">Change</button></p>
+              <p class="pay-row__meta pay-row__meta--action supporting"><span id="pay-effect">£2,750 above the £2,850 you live on</span><button class="button button--quiet" type="button" aria-describedby="pay-effect">Change</button></p>
               <div class="pay-row__body">
                 <button class="button button--quiet steps-toggle" id="steps-progress" type="button" aria-expanded="false" aria-controls="payday-steps" data-all-done><svg class="steps-toggle__check" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg><span class="steps-toggle__label">All 3 moves done</span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg></button>
                 <ol class="steps" id="payday-steps" aria-label="Your payday steps" aria-describedby="steps-progress">
@@ -79,7 +80,7 @@
                 </ol>
               </div>
             </div>
-            <div class="pay-row pay-row--other" role="group" aria-labelledby="their-pay">
+            <div class="pay-row pay-row--other figure-row" role="group" aria-labelledby="their-pay">
               <p class="pay-row__name" id="their-pay">Ben’s pay</p>
               <p class="pay-row__figure">Due 24 December</p>
             </div>
@@ -91,17 +92,17 @@
             <h2 class="section-title" id="household"><a href="#household-plan">Household plan<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a></h2>
             <p class="status"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>On track</p>
           </div>
-          <ul class="trackers">
-            <li><a class="tracker" href="#groceries">
+          <ul class="trackers card">
+            <li><a class="tracker figure-row" href="#groceries">
               <span class="tracker__name">Groceries</span>
               <span class="tracker__figure">£172 left</span>
               <span class="tracker__bar" role="img" aria-label="£172 of £300 left. About £165 would be left at an even pace."><span class="tracker__fill" style="width: 57%"></span><span class="tracker__pace" style="left: 55%"></span></span>
-              <span class="tracker__meta">of £300 · 17 days left</span>
+              <span class="tracker__meta supporting">of £300 · 17 days left</span>
             </a></li>
-            <li><a class="tracker tracker--status" href="#bills">
+            <li><a class="tracker tracker--status figure-row" href="#bills">
               <span class="tracker__name">Bills</span>
               <span class="tracker__figure status status--item"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>Covered</span>
-              <span class="tracker__meta">The bills pot holds £720 for 2 bills still due this month</span>
+              <span class="tracker__meta supporting">The bills pot holds £720 for 2 bills still due this month</span>
             </a></li>
           </ul>
         </section>
@@ -111,12 +112,12 @@
             <h2 class="section-title" id="personal"><a href="#personal-plan">Personal plan<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a></h2>
             <p class="status"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>On track</p>
           </div>
-          <ul class="trackers">
-            <li><a class="tracker" href="#tax-savings">
+          <ul class="trackers card">
+            <li><a class="tracker figure-row" href="#tax-savings">
               <span class="tracker__name">Tax savings</span>
               <span class="tracker__figure">£1,650 saved</span>
               <span class="tracker__bar" role="img" aria-label="£1,650 of £2,400 saved, on pace for 1 February."><span class="tracker__fill" style="width: 69%"></span><span class="tracker__pace" style="left: 68%"></span></span>
-              <span class="tracker__meta">of £2,400 · on pace for 1 February</span>
+              <span class="tracker__meta supporting">of £2,400 · on pace for 1 February</span>
             </a></li>
           </ul>
         </section>
