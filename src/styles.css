@@ -516,10 +516,6 @@ main[tabindex="-1"]:focus{outline:none}
   .page-frame{padding-top:var(--space-4)}
 }
 /* Plan and Transfers are separate screens at every width: one URL, one screen. */
-
-.budget-v3-transfer-warning{margin:var(--space-2) 0;border-left:3px solid var(--status-error);background:var(--status-error-bg);color:var(--charcoal);line-height:1.45}
-.budget-v3-panel{display:grid;align-content:start;gap:var(--space-3);width:min(460px,100%);height:100%;box-sizing:border-box;overflow:auto;padding:var(--space-5);background:var(--card);box-shadow:-10px 0 35px var(--shadow-edge)}
-.budget-v3-panel h2{margin:0;color:var(--pine);font-size:var(--text-xl)}.budget-v3-panel>label,.budget-v3-panel fieldset label{display:grid;gap:var(--space-1);color:var(--charcoal);font-size:var(--text-sm);font-weight:var(--weight-medium)}.budget-v3-panel fieldset{display:grid;gap:var(--space-2);margin:0;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-md)}.budget-v3-panel legend{padding:0 var(--space-1);color:var(--muted);font-size:var(--text-sm)}.budget-v3-panel select[multiple]{min-height:86px}
 .budget-manage-message{margin:0;padding:var(--space-2) var(--space-3);border-radius:var(--radius-md);background:var(--surface-band);color:var(--pine);font-size:var(--text-sm)}
 
 /* Shared page frame contract: persistent context above one bounded content region. */
@@ -556,40 +552,6 @@ main[tabindex="-1"]:focus{outline:none}
 .budget-options-list button{min-height:44px;margin:0;padding:var(--space-2) var(--space-3);border:0;white-space:nowrap;border-radius:var(--radius-md);background:transparent;color:var(--charcoal);font:var(--weight-regular) var(--text-md) var(--font-family);text-align:left;cursor:pointer}
 .budget-options-list button:hover{background:var(--soft-fern)}
 .budget-options-list button:focus-visible{outline-offset:-2px}
-@media(max-width:1099px){
-  .monthly-budget-page>.page-frame-controls{order:4}
-  .monthly-budget-page>.page-frame-body{order:6}
-}
-@media(max-width:640px){
-  .monthly-budget-page .budget-v3-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .monthly-budget-page .budget-v3-tools>.primary-button{grid-column:1/-1}
-}
-
-@media(max-width:767px), (min-width:768px) and (max-width:980px) and (max-height:480px) and (orientation:landscape) and (hover:none) and (pointer:coarse){
-  .monthly-budget-page>.budget-page-titlebar{order:2;margin-bottom:var(--space-3)}
-  .monthly-budget-page .budget-v3-month-caret{display:none}
-  .monthly-budget-page>.page-frame-summary{order:3;display:block;width:100%}
-  .monthly-budget-page>.page-frame-controls{order:4}
-  .monthly-budget-page>.page-frame-body{order:6}
-  .monthly-budget-page .budget-v3-tools{width:100%;min-width:0}
-  .monthly-budget-page .budget-v3-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch}
-  .monthly-budget-page .budget-v3-tools>button{width:100%;min-width:0;padding:var(--space-2);box-sizing:border-box;line-height:1.25;overflow-wrap:anywhere}
-  .monthly-budget-page .budget-v3-tools>.primary-button{grid-column:1/-1}
-  .monthly-budget-page>.page-frame-heading{margin-bottom:var(--space-2)}
-  .monthly-budget-page .budget-v3-date-selector{display:grid;gap:var(--space-1);width:100%;min-width:0;margin:0}
-  .monthly-budget-page .budget-v3-month{display:flex;width:100%;gap:var(--space-2)}
-  .monthly-budget-page .budget-v3-month>button{margin:0}
-  .monthly-budget-page .budget-v3-month>button:first-child,.monthly-budget-page .budget-v3-month>button:last-of-type{flex:0 0 44px}
-  .monthly-budget-page .budget-v3-month>button:nth-child(2){flex:1;min-width:0}
-  .monthly-budget-page .budget-v3-date-context{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:44px}
-  .monthly-budget-page .budget-v3-date-note{margin:0}
-
-  
-
-  .monthly-budget-page .budget-v3-filter{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-width:0}
-  .monthly-budget-page .budget-v3-filter-select{width:100%;min-width:0;margin:0}
-  .budget-v3-transfer-warning button{display:inline-flex;min-height:44px;align-items:center;padding:0;border:0;background:none;color:var(--pine);font:var(--weight-medium) var(--text-sm) var(--font-family);cursor:pointer}
-}
 /* Grouped table presentation: headings and active groups share one scroll surface. */
 .grouped-table-wrap{scroll-padding-top:calc(var(--grouped-header-height,0px) + var(--grouped-level-0-height,0px) + var(--grouped-level-1-height,0px) + 8px)}
 .grouped-table tr,.grouped-table button,.grouped-table summary{scroll-margin-top:calc(var(--page-sticky-top) + var(--grouped-header-height,0px) + var(--grouped-sticky-height,calc(var(--grouped-level-0-height,0px) + var(--grouped-level-1-height,0px))) + 8px)}
@@ -616,23 +578,7 @@ main[tabindex="-1"]:focus{outline:none}
   .planner-app-shell{min-height:100dvh}
   .planner-app-content{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
   .page-frame{padding-top:var(--space-4)}
-  .monthly-budget-page .budget-desktop-toolbar{display:none}
-  .monthly-budget-page>.page-frame-summary{padding:0;margin-bottom:var(--space-3)}
-  .monthly-budget-page .budget-v3-date-note{flex:1;min-width:0;font-size:var(--text-sm);text-align:left;overflow-wrap:anywhere}
-  .monthly-budget-page .budget-v3-month>button{min-height:44px}
-  .budget-allocation-incomplete{color:var(--status-error)}
-  .monthly-budget-page .budget-v3-filter-select{font-size:var(--text-md)}
-  .monthly-budget-page.budget-view-plan .budget-v3-filter{gap:2px;font-size:var(--text-sm)}
 }
-/* Payday: needs-review accounts. The person cards and bands are in pages/month/PaydaySection.css. */
-
-.payday-review{min-width:0}
-
-.payday-review ul{margin:0;padding:0;list-style:none}
-.payday-review-account{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-1);margin:0;padding:var(--space-2) var(--space-4) var(--space-2) var(--space-2);border-top:1px solid var(--line)}
-.payday-review-account{grid-template-columns:minmax(0,1fr);gap:var(--space-1);padding:var(--space-3) var(--space-4)}
-
-.payday .budget-affected-label{font-size:var(--text-sm)}
 
 /* Effective-month context is visible before an edit is committed. */
 
@@ -645,49 +591,7 @@ main[tabindex="-1"]:focus{outline:none}
 .transfer-calculation-note>p{margin:0}
 .transfer-calculation-note>p+p{margin-top:var(--space-1)}
 
-.budget-v3-transfer-warning details{margin-top:2px}
-.budget-v3-transfer-warning summary{align-items:center}
-.budget-v3-transfer-warning ul{margin:var(--space-1) 0 0;padding-left:var(--space-4);columns:2;column-gap:var(--space-5)}
-
-/* Plan rows: the whole row opens the editor; the amount reads as an editable field. */
-.budget-v3-item{cursor:pointer}
-.budget-v3-table .budget-v3-item .budget-v3-item-name,.budget-v3-table .budget-v3-item .budget-v3-amount{margin:0}
-.budget-v3-amount{display:inline-flex;align-items:center;gap:var(--space-1);padding:2px var(--space-2);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card);text-decoration:none}
-.budget-v3-amount:hover,.budget-v3-amount:focus-visible{border-color:var(--fern)}
-.budget-v3-amount-icon{flex:none;width:12px;height:12px;color:var(--muted)}
-/* Fixed and annual amounts sit in the same chip shape, without the pencil, so every amount lines up. */
-.budget-v3-amount.is-static{border-color:transparent;background:transparent;color:var(--charcoal);cursor:default}
-.budget-v3-amount.is-static:hover{background:transparent}
-.confirm-dialog-body p{margin:var(--space-3) 0 0}
-
 /* Keep quick-edit Save clear of the fixed mobile nav when the form scrolls into view. */
-@media(max-width:767px){.budget-v3-inline-row form{scroll-margin-bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
-/* Unfunded-items warning: one compact block, text-link action at every width, a visible disclosure marker. */
-.budget-v3-transfer-warning{padding:var(--space-2) var(--space-3);font-size:var(--text-sm)}
-.budget-v3-transfer-warning>p{margin:0}
-/* Link-styled controls underline on hover only, like links. */
-.budget-v3-row-menu summary:hover,.budget-v3-item-name:hover,.budget-v3-transfer-warning button:hover{text-decoration:underline;text-underline-offset:3px}
-.budget-v3-transfer-warning button{display:inline-flex;align-items:center;min-height:44px;margin:-12px 0;padding:0 var(--space-1);border:0;background:none;color:var(--pine);font:var(--weight-medium) var(--text-sm) var(--font-family);cursor:pointer}
-.budget-v3-transfer-warning details{margin:var(--space-1) 0 0}
-.budget-v3-transfer-warning summary{display:list-item;min-height:0;padding:2px 0;color:var(--pine);font-weight:var(--weight-medium);cursor:pointer}
-.budget-not-calculated{color:var(--status-error);font-size:var(--text-sm);font-weight:var(--weight-medium)}
-/* Plan items: one card like Transfers' "Funding by account", with collapsible groups, each group's share of the plan and a Total row. */
-.plan-card{box-sizing:border-box;min-width:0;padding:var(--space-4) var(--space-3) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--card)}
-.plan-card .budget-v3-table{table-layout:fixed}
-.plan-card .budget-v3-table thead th{background:var(--card)}
-.plan-card .budget-v3-table-wrap.is-flat thead th:nth-child(2){width:220px;text-align:left}
-.plan-card .budget-v3-table-wrap.is-flat thead th:nth-child(3){width:150px;text-align:right}
-.plan-card .budget-v3-table-wrap.is-flat thead th:nth-child(4){width:56px}
-@media(min-width:768px) and (max-width:1099px){
-  .plan-card .budget-v3-table-wrap.is-flat thead th:nth-child(2){width:120px}
-  .plan-card .budget-v3-table-wrap.is-flat thead th:nth-child(3){width:72px}
-}
-/* By Destination: a column per person, then Total. */
-.plan-card .budget-v3-table-wrap.is-people thead th:not(:first-child){width:130px;text-align:right}
-.plan-card .budget-v3-table-wrap.is-people thead th:last-child{width:56px}
-.plan-card .budget-v3-table .plan-person-cell{text-align:right;font-variant-numeric:tabular-nums}
-.plan-group .plan-person-cell,.plan-sticky-band .plan-person-cell{font-weight:var(--weight-bold)}
-.plan-group-people{flex:1 1 auto;min-width:0;color:var(--muted);font-size:var(--text-sm);font-weight:var(--weight-medium);font-variant-numeric:tabular-nums;text-align:right}
 /* A phone category band: its heading, then its ⋯. */
 /* Card tracker: Household → Cards */
 .card-settings .text-button{justify-self:start}
@@ -749,9 +653,6 @@ main[tabindex="-1"]:focus{outline:none}
 .move-summary{display:grid;gap:var(--space-1)}
 .move-summary .spending-big,.move-summary .spending-eyebrow{margin:0}
 .move-steps{display:grid;gap:var(--space-2)}
-.move-steps .step-group{border:1px solid var(--line);border-radius:var(--radius-md);background:var(--card);overflow:hidden}
-.move-steps .step-group-band{border-top:0}
-.move-steps .step-copy-hint{padding:0}
 /* The move sheet: one line per pot, Copy and a tick; what it covers folds under it. */
 .move-pots{display:grid;margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--card);overflow:hidden}
 .move-pot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-3);align-items:center;padding:var(--space-2) var(--space-3)}

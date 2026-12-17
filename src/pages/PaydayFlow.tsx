@@ -1,28 +1,27 @@
 import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Check, ChevronDown, ChevronRight } from 'lucide-react'
+import { Check, ChevronDown, CircleAlert } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { BudgetImpact } from '../domain/budgetImpact'
 import { localDate, shiftMonth } from '../domain/cardTracker'
-import { householdState, paydayRowFor } from '../domain/householdState'
+import { householdState } from '../domain/householdState'
 import { paydayArrivals } from '../domain/paydayCard'
-import { copyPenceOf, fundedSummary, lastTickAt, monthFundedState, nextStepOf, paydayChanges, paySitting, stepGroups, stepOpen, type PaydayChanges, type StepGroup as Group } from '../domain/paydayFlow'
-import { paydayMonth, paydayMonths, planState, type PaydayStepLine } from '../domain/sectionsModel'
+import { copyPenceOf, fundedSummary, monthFundedState, nextStepOf, paydayChanges, paySitting, stepGroups, stepOpen, type PaydayChanges, type StepGroup } from '../domain/paydayFlow'
+import { paydayMonth, paydayMonths, planState, type PaydayPerson, type PaydayStepLine } from '../domain/sectionsModel'
 import { HOUSEHOLD } from '../domain/personTransfers'
 import { restoreStepTick, setStepTick } from '../domain/transferTicks'
 import type { NeedsReviewReason } from '../domain/personTransfers'
-import { EmptyState, MonthTitle, PageHeader, useStepCopy } from '../components/ui'
-import { StepGroup, StepRow } from '../components/ui/StepRow'
+import { contentIcon, EmptyState, MoveStep, PageHeader, useStepCopy } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
-import { dayDate } from '../formatting/date'
-import { formatMonth } from '../formatting/month'
+import { longDay, longDayDate } from '../formatting/date'
+import { formatMonth, monthName, nearMonth } from '../formatting/month'
 import { devicePerson, rememberPaydaySender, usePaydaySender, useStoredTransferPerson } from '../state/transferPerson'
 import type { AppTarget } from '../state/targets'
 import { useMonthBudget } from './budget/useMonthBudget'
 import { ChangeRows } from './ChangeRows'
+import { MonthHeading } from './MonthHeading'
 import { planChangeRows } from './planRows'
 import { copyText } from './copyHint'
 import { dayOf, plural, pounds } from './spendingFormat'
-import './PaydayFlow.css'
 
 type Props = {
   document: BudgetDocument
@@ -39,7 +38,6 @@ type Props = {
   today?: string
 }
 
-const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 /** "09:41" today, "Wed 23 Dec 09:41" another day. */
 const whenOf = (iso: string, today: string) => localDate(new Date(iso)) === today ? timeOf(iso) : `${dayOf(iso)} ${timeOf(iso)}`
@@ -52,10 +50,9 @@ function reviewReasonText(reason: NeedsReviewReason) {
 }
 
 /**
- * Payday as a flow: one person's sitting, then the month's record. Home's Payday row
- * word for word, at most one exception line, what changes from last month, your steps by the account the
- * money leaves with the next one large and copied, the other person as one line, the joint moves with who and when, and
- * what your pay leaves. Once every step is ticked the page is the record: one line, Next: check pots, and the steps folded.
+ * Payday: one card with every move. Yours first, each with its own Copy and Sent it and the next amount already copied;
+ * the other person as one line; then the moves out of each joint account, dashed until the money they need has arrived.
+ * Once every move is ticked the card is the month's receipt, with Check your pots and each person's moves folded.
  */
 export function PaydayFlow({ document, setDocument, month, person: routePerson, onMonthChange, onOpenTarget, onEditIncome, affectedTransfers, today = localDate() }: Props) {
   const budget = useMonthBudget(document, month)
@@ -92,6 +89,8 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   // Nobody's run until someone is sending: Start never copies someone else's step.
   const run = viewer ? [...ownSteps, ...state.joint.ready ? state.joint.steps : []].filter(step => !behindIds.has(step.id)) : []
   const next = nextStepOf(run)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const copyStep = (step: PaydayStepLine) => { setCopiedId(null); void copy(copyPenceOf(step), false).then(done => { if (done) setCopiedId(step.id) }) }
   /** Sent it: ticks the step (recording who), copies the next in your run, and toasts with Undo. */
   const tick = (step: PaydayStepLine, amountPence: number | null) => {
     const before = ticks?.[step.id]
@@ -101,17 +100,11 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     if (amountPence === null) { showToast(`${stepName(step)} unticked`, undo); return }
     const following = nextStepOf(run, step.id)
     if (!following) { showToast(`${stepName(step)} ticked`, undo); return }
-    void copy(copyPenceOf(following), false)
-    setCopiedId(following.id)
+    copyStep(following)
     showToast(`${stepName(step)} ticked. ${pounds(copyPenceOf(following))} copied for ${stepName(following)}`, undo)
-  }
-  const onRowTick = (key: string, amountPence: number | null) => {
-    const step = [...state.people.flatMap(row => row.steps), ...state.joint.steps].find(row => row.id === key)
-    if (step) tick(step, amountPence)
   }
 
   // The next amount is copied as the page opens, when the browser allows it; otherwise its Copy button is there.
-  const [copiedId, setCopiedId] = useState<string | null>(null)
   const firstCopy = useRef<string | null>(null)
   useEffect(() => {
     if (!next || firstCopy.current === `${month}:${next.id}` || copiedId) return
@@ -119,15 +112,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     navigator.clipboard?.writeText(copyText(copyPenceOf(next))).then(() => setCopiedId(next.id), () => {})
   }, [month, next, copiedId])
 
-  // ——— The header: Home's Payday row, word for word ———
-  const row = paydayRowFor(document, month, today)
-  const header = <PageHeader title={`Payday · ${monthName(month)}`} titleText={`Payday · ${monthName(month)}`} monthLabel={formatMonth(month)} context={row.lines.join(' · ')}
-    actions={<MonthTitle month={month} onChange={onMonthChange}/>}/>
-
-  // ——— At most one exception line ———
   const plan = planState(document, month, today)
-  const exception = plan.over > 0 && onOpenTarget ? <p className="payday-exception"><button type="button" className="text-button" onClick={() => onOpenTarget({ view: 'plan', month })}>{monthName(month)}’s plan is {pounds(plan.over)} more than your pay · Plan<ChevronRight aria-hidden="true"/></button></p> : null
-
   const hasSteps = transferAccounts.length > 0
   const funded = monthFundedState(state)
   const changes = paydayChanges(document, state, viewer)
@@ -153,159 +138,151 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     if (joint) return `${step.ticked.by ? name(step.ticked.by) : 'Ticked'} · ${when}`
     return `${step.kind === 'send' ? 'Sent' : 'Moved'} ${when}${step.ticked.by && step.ticked.by !== ownerOf(step) ? ` · ticked by ${name(step.ticked.by)}` : ''}`
   }
+  /** "Send £1,400.00 to Monzo Joint". One sent at another amount since asks for the rest: "Send £50.00 more to Monzo Joint". */
+  const stepText = (step: PaydayStepLine) => {
+    const to = step.kind === 'move' ? potName(step.to) : step.netting ? name(step.netting.personId) : label(step.to)
+    const more = step.changedFrom !== undefined && step.amount > step.changedFrom
+    return `${step.kind === 'send' ? 'Send' : 'Move'} ${pounds(more ? copyPenceOf(step) : step.amount)}${more ? ' more' : ''} to ${to}`
+  }
+  /** One move: Copy and Sent it until it's made, then when it was and Undo. Early is before the money it needs has arrived. */
   const stepRow = (step: PaydayStepLine, joint = false) => {
-    const was = changedFrom.get(step.id)
-    const captions = [nettingText(step), was !== undefined && sitting && stepOpen(step) ? `changed · was ${pounds(was)}` : undefined, tickedText(step, joint)].filter(Boolean)
-    return <StepRow key={step.id} stepKey={step.id} name={stepName(step)} amountPence={step.amount} ticks={ticks} onTick={onRowTick} onCopy={pence => void copy(pence)} account={step.kind === 'send' ? step.to : step.from}
-      caption={captions.length ? captions.join(' · ') : undefined} waiting={!joint ? waitingText(step) : undefined}>
-      {step.kind === 'send' && affected.includes(step.to) && <span className="budget-affected-label">Changed by recent edit</span>}
-    </StepRow>
+    const was = changedFrom.get(step.id), open = stepOpen(step), early = open && !!step.waitingOn?.length
+    const notes = [nettingText(step), !joint && early ? waitingText(step) : undefined, affected.includes(step.to) && step.kind === 'send' ? 'Changed by recent edit' : undefined,
+      step.changedFrom !== undefined ? `Changed, ${pounds(step.changedFrom)} already sent${step.amount < step.changedFrom ? `, ${pounds(copyPenceOf(step))} less is needed` : ''}` : was !== undefined && sitting && open ? `Changed, was ${pounds(was)}` : undefined]
+    return <MoveStep key={step.id} text={stepText(step)} notes={notes} copyPence={copyPenceOf(step)} done={!open} state={tickedText(step, joint)} early={early} copied={copiedId === step.id} onCopy={() => copyStep(step)} onSent={() => tick(step, step.amount)} onUndo={() => tick(step, null)}/>
   }
-  const groupTitle = (group: Group) => `${group.source === 'from' ? 'From ' : group.source === 'in' ? 'In ' : ''}${label(group.accountId)}`
-  const groupCount = (group: Group) => [group.sends ? plural(group.sends, 'send') : '', group.moves ? plural(group.moves, 'move') : ''].filter(Boolean).join(' · ')
+  const doneOf = (steps: readonly PaydayStepLine[]) => steps.filter(step => !stepOpen(step)).length
+  const groupTitle = (group: StepGroup) => `${group.source === 'from' ? 'From ' : group.source === 'in' ? 'In ' : ''}${label(group.accountId)}`
+  /** A person's moves. Only when their money leaves from more than one account is each named. */
+  const personSteps = (row: PaydayPerson) => {
+    const groups = stepGroups(row.steps), whose = row.person === deviceId ? 'Your' : `${name(row.person)}’s`
+    return groups.map(group => <div key={group.key}>
+      {groups.length > 1 && <p className="pot-group">{groupTitle(group)}</p>}
+      <ol className="steps" aria-label={groups.length > 1 ? `${whose} moves, ${groupTitle(group).toLowerCase()}` : `${whose} payday moves`}>{group.steps.map(step => stepRow(step))}</ol>
+    </div>)
+  }
 
-  /** The next step, large, its amount already copied: Sent it ticks it and copies the one after. */
-  const nextCard = next && <section className="payday-next" aria-label="Next step">
-    <p className="payday-next-what">
-      {next.kind === 'send' ? 'Send' : 'Move'} <strong className="payday-next-amount">{pounds(copyPenceOf(next))}</strong>{next.changedFrom !== undefined && next.amount > next.changedFrom ? ' more' : ''} to {next.kind === 'send' ? next.netting ? name(next.netting.personId) : label(next.to) : potOf(next)}
-    </p>
-    <p className="payday-next-meta">{[next.kind === 'send' ? next.from ? `from ${label(next.from)}` : '' : `in ${label(next.from)}`, state.joint.steps.includes(next) ? 'joint move' : '', changedFrom.has(next.id) ? `changed · was ${pounds(changedFrom.get(next.id)!)}` : '', copiedId === next.id ? 'copied' : ''].filter(Boolean).join(' · ')}</p>
-    {nettingText(next) && <p className="payday-next-meta">{nettingText(next)}</p>}
-    <div className="payday-next-actions">
-      <button type="button" className="primary-button" onClick={() => tick(next, next.amount)}>{next.kind === 'send' ? 'Sent it' : 'Moved it'}</button>
-      {copiedId !== next.id && <button type="button" className="secondary-button" onClick={() => { void copy(copyPenceOf(next)); setCopiedId(next.id) }}>Copy {pounds(copyPenceOf(next))}</button>}
-    </div>
-  </section>
-
-  // ——— The other person, as one line ———
+  // ——— Whose pay each row is, and when it arrives ———
   const arrivals = paydayArrivals(document, transfers, month, today)
-  const otherLine = (personId: string) => {
-    const person = state.people.find(row => row.person === personId)!
-    const at = person.done === person.steps.length ? lastTickAt(person.steps) : undefined
-    const arrival = arrivals.find(item => item.personId === personId)
-    const pay = at ? dayOf(at) : arrival ? `pay ${arrival.landed ? 'landed' : 'lands'} ${dayDate(arrival.date)}` : ''
-    return <p key={personId} className="payday-other">{[name(personId), `${person.done} of ${person.steps.length}`, pay].filter(Boolean).join(' · ')}</p>
-  }
-  const others = withSteps.filter(row => row.person !== viewer).map(row => row.person)
+  const payOf = (personId: string) => transfers.people.find(row => row.personId === personId)?.availablePence ?? 0
+  const payTitle = (personId: string) => personId === deviceId ? 'Your pay' : `${name(personId)}’s pay`
+  const payDate = (personId: string, paid = 'Paid') => { const arrival = arrivals.find(item => item.personId === personId); return arrival ? `${arrival.landed ? paid : 'Due'} ${longDay(arrival.date)}` : '' }
+  const row = (id: string, title: string, figure: ReactNode, meta: ReactNode, children?: ReactNode, other = false) => <li key={id}><div className={`pay-row figure-row${other ? ' pay-row--other' : ''}`} role="group" aria-labelledby={`payday-row-${id}`}>
+    <p className="pay-row__name" id={`payday-row-${id}`}>{title}</p>
+    {figure && <p className="pay-row__figure">{figure}</p>}
+    {meta && <p className="pay-row__meta supporting">{meta}</p>}
+    {children && <div className="pay-row__body">{children}</div>}
+  </div></li>
 
-  // ——— The joint moves, ready once both have sent to the joint account ———
-  const jointGroups = stepGroups(state.joint.steps)
+  const pay = mine && viewer ? paySitting(mine, payOf(viewer)) : undefined
+  const mineRow = viewer && (() => {
+    const landed = arrivals.find(item => item.personId === viewer)?.landed
+    return row(viewer, payTitle(viewer),
+      landed ? <span className="status status--item"><Check {...contentIcon}/>{pounds(payOf(viewer))} in</span> : <span className="pay-row__date">{payDate(viewer)}</span>,
+      pay && `${pounds(pay.sent)} to send${pay.stays > 0 ? ` · ${pounds(pay.stays)} stays${pay.from ? ` in ${label(pay.from)}` : ''}` : pay.stays < 0 ? ` · ${pounds(-pay.stays)} more than the pay` : ''}`,
+      mine?.steps.length ? <><p className="note step-count">{doneOf(mine.steps)} of {mine.steps.length} done</p>{personSteps(mine)}</> : <p className="note">{you ? 'Nothing for you to send this month.' : `${name(viewer)} has nothing to send this month.`}</p>)
+  })()
+  const othersRows = withSteps.filter(item => item.person !== viewer).map(item => row(item.person, payTitle(item.person), payDate(item.person), `${doneOf(item.steps)} of ${plural(item.steps.length, 'move')} made`, undefined, true))
+
   /** "Ready once your £2,223.22 and Ben's £1,796.27 are sent": what an account's joint moves wait for, once. */
-  const jointWaitText = (group: Group) => {
+  const jointWaitText = (group: StepGroup) => {
     const keys = [...new Set(group.steps.filter(stepOpen).flatMap(step => step.waitingOn ?? []))]
     const waits = keys.flatMap(key => state.people.flatMap(row => row.steps.filter(item => item.id === key).map(item => `${row.person === deviceId ? 'your' : `${name(row.person)}’s`} ${pounds(item.amount)}`)))
     return waits.length ? `Ready once ${list(waits)} ${waits.length === 1 ? 'is' : 'are'} sent` : undefined
   }
-  const joint = state.joint.steps.length > 0 && <section className="payday-card payday-joint" aria-label="Joint moves">
-    {jointGroups.map(group => <StepGroup key={group.key} heading="h3" title={`Joint moves · ${plural(group.moves, 'move')} in ${label(group.accountId)}`} aside={`${group.steps.filter(step => !stepOpen(step)).length} of ${group.steps.length}`}
-      footer={jointWaitText(group) ? <span className="step-waiting">{jointWaitText(group)}</span> : undefined}>
-      {group.steps.map(step => stepRow(step, true))}
-    </StepGroup>)}
-  </section>
+  const totalOf = (steps: readonly PaydayStepLine[]) => steps.reduce((sum, step) => sum + step.amount, 0)
+  const jointRows = stepGroups(state.joint.steps).map(group => {
+    const wait = jointWaitText(group), made = doneOf(group.steps)
+    return row(`joint-${group.key}`, `From ${label(group.accountId)}`, pounds(totalOf(group.steps)), wait, <>
+      {(!wait || made > 0) && <p className="note step-count">{made} of {group.steps.length} done</p>}
+      <ol className="steps" aria-label={`Moves from ${label(group.accountId)}`}>{group.steps.map(step => stepRow(step, true))}</ol>
+    </>)
+  })
 
-  const pay = mine && viewer ? paySitting(mine, transfers.people.find(row => row.personId === viewer)?.availablePence ?? 0) : undefined
-  const payLine = pay && <p className="payday-pay">{pounds(pay.sent)} of {you ? 'your' : `${name(viewer!)}’s`} {pounds(pay.pay)} pay{pay.stays > 0 ? ` · ${pounds(pay.stays)} stays${pay.from ? ` in ${label(pay.from)}` : ''}` : pay.stays < 0 ? ` · ${pounds(-pay.stays)} more than the pay` : ''}</p>
-
-  const warnings = <>
-    {affectedTransfers && affected.length > 0 && <div className="budget-affected-banner" role="status"><strong>Changed by recent edit</strong>{affectedTransfers.accounts.map(account => <p key={account.accountId}>{label(account.accountId)}: {pounds(account.beforePence)} → {pounds(account.afterPence)}</p>)}</div>}
-    {unfundedItems.length > 0 && <div className="budget-v3-transfer-warning" role="status"><p><strong>{plural(unfundedItems.length, 'item')} can’t be funded yet.</strong> {onEditIncome && <button type="button" onClick={onEditIncome}>Edit income</button>}</p><details><summary>Show items</summary><ul>{unfundedItems.map(item => <li key={item.id}>{item.name}</li>)}</ul></details></div>}
-    {!instructions && <p className="budget-v3-transfer-warning" role="alert">Can’t work out funding. Check the plan before moving money.</p>}
-  </>
-
-  const needsReview = personPlans.needsReview.length > 0 && <section className="payday-card payday-review" aria-label="Needs review">
-    <StepGroup heading="h3" title="Needs a look before moving money" aside={plural(personPlans.needsReview.length, 'account')}>
-      {personPlans.needsReview.map(account => <li key={account.accountId} className="payday-review-account" data-payday-account={account.accountId}>
-        <p className="payday-review-name"><strong>{label(account.accountId)}</strong>{account.notCalculated ? <span className="budget-not-calculated">Not calculated</span>
-          : <span>{account.byPerson.map(row => `${name(row.personId)} so far ${pounds(row.amountPence)}`).join(' · ')}</span>}</p>
-        <p className="step-caption budget-allocation-incomplete">{reviewReasonText(account.reason)}</p>
-      </li>)}
-    </StepGroup>
-  </section>
-
-  // Next: check pots, until this device's person's pots are checked since payday (Home's own task reads `potChecks`).
+  // Check your pots, until this device's person's pots are checked since payday (Home's own task reads `potChecks`).
   const home = funded ? householdState(document, today, device) : null
   const checkTask = home && [...home.tasks, ...home.upcoming].find(task => task.kind === 'check-pots' && (!deviceId || task.owner.kind === 'person' && task.owner.personId === deviceId))
 
-  /** At a desk with no device person: who's sending, before anything person-specific. Start copies nothing until then. */
-  const whoCard = <section className="payday-card payday-who" aria-labelledby="payday-who-title">
-    <h2 id="payday-who-title" className="payday-card-title">Who’s sending?</h2>
-    <div className="payday-who-choices">{withSteps.map(row => <button key={row.person} type="button" className="secondary-button" onClick={() => rememberPaydaySender(row.person)}>{name(row.person)}</button>)}</div>
-    <p className="payday-who-note">Remembered on this computer</p>
+  // ——— Once every move is made: the receipt ———
+  const summary = fundedSummary(state)
+  const receipt = () => <ul className="payday-card card">
+    <li><div className="pay-row pay-row--outcome figure-row" role="group" aria-labelledby="payday-funded">
+      <p className="pay-row__name status" id="payday-funded"><Check {...contentIcon}/>{monthName(month)} is funded</p>
+      <p className="pay-row__meta supporting">{summary.count === 1 ? 'The one move is made' : `All ${summary.count} moves are made`}{summary.confirmedLater > 0 && ` · ${summary.confirmedLater} confirmed later`}</p>
+      {checkTask && onOpenTarget && <div className="pay-row__body"><button type="button" className="button button--primary" onClick={() => onOpenTarget({ flow: 'check', ...checkTask.owner.kind === 'person' ? { person: checkTask.owner.personId } : {} })}>Check your pots</button></div>}
+    </div></li>
+    {[...withSteps].sort((a, b) => Number(b.person === viewer) - Number(a.person === viewer)).map(item => row(item.person, payTitle(item.person),
+      item.person === deviceId ? <>{pounds(payOf(item.person))}{payDate(item.person) && <span className="pay-row__date"> · {payDate(item.person)}</span>}</> : <span className="pay-row__date">{payDate(item.person)}</span>, undefined,
+      <Fold label={`${item.person === deviceId ? 'Your' : `${name(item.person)}’s`} ${plural(item.steps.length, 'move')}`}>{personSteps(item)}</Fold>))}
+    {state.joint.steps.length > 0 && row('joint', 'Joint pot moves', pounds(totalOf(state.joint.steps)), undefined,
+      <Fold label={plural(state.joint.steps.length, 'move')}><ol className="steps" aria-label="Joint pot moves">{state.joint.steps.map(step => stepRow(step, true))}</ol></Fold>)}
+  </ul>
+
+  /** At a desk with no device person: who's sending, before anything person-specific. Nothing is copied until then. */
+  const whoCard = <section className="card payday-who" aria-labelledby="payday-who-title">
+    <h3 id="payday-who-title">Who’s sending?</h3>
+    <div className="form-actions">{withSteps.map(row => <button key={row.person} type="button" className="button button--outline" onClick={() => rememberPaydaySender(row.person)}>{name(row.person)}</button>)}</div>
+    <p className="supporting">Remembered on this computer</p>
   </section>
-  const senderLine = desk && viewer && <p className="payday-sender">{name(viewer)} is sending<button type="button" className="text-button" onClick={() => rememberPaydaySender(null)}>Not you?</button></p>
 
-  const body = !hasSteps ? <EmptyState title="Nothing to send yet" action={onOpenTarget && <button type="button" className="secondary-button" onClick={() => onOpenTarget({ view: 'plan', month })}>Open Plan</button>}>Add items on the Plan and each person’s payday steps appear here.</EmptyState>
-    : funded ? <Record month={month} state={state} names={{ name, label, potName, stepName }} stepRow={stepRow}
-      next={checkTask && onOpenTarget ? () => onOpenTarget({ flow: 'check', ...checkTask.owner.kind === 'person' ? { person: checkTask.owner.personId } : {} }) : undefined}/>
-    : desk && !viewer ? <>
-      {whoCard}
-      {withSteps.map(row => otherLine(row.person))}
-    </>
-    : <>
-      {senderLine}
-      <Changes changes={changes} month={month} names={{ name, label, potName, stepName }}/>
-      <section className="payday-card payday-mine" aria-label={viewer ? `${name(viewer)} steps` : 'Your steps'}>
-        <h2 className="payday-card-title">{you ? 'Your steps' : `${viewer ? name(viewer) : 'Your'}’s steps`}<span>{mine ? `${mine.done} of ${mine.steps.length}` : ''}</span></h2>
-        {nextCard}
-        {!mine?.steps.length ? <p className="payday-none">{you ? 'Nothing for you to send this month.' : `${viewer ? name(viewer) : 'Nobody'} has nothing to send this month.`}</p>
-          : <>{stepGroups(mine.steps).map(group => <StepGroup key={group.key} heading="h3" title={groupTitle(group)} aside={groupCount(group)}>{group.steps.map(step => stepRow(step))}</StepGroup>)}</>}
-      </section>
-      {others.map(otherLine)}
-      {joint}
-      {payLine}
-    </>
+  const warnings = <>
+    {plan.over > 0 && onOpenTarget && <div className="payday-note"><p className="section-note">{monthName(month)}’s plan is {pounds(plan.over)} over your pay.</p><button type="button" className="button button--outline" onClick={() => onOpenTarget({ view: 'plan', month })}>Make the plan fit</button></div>}
+    {affectedTransfers && affected.length > 0 && <div className="payday-note" role="status"><p className="section-note">Changed by recent edit</p><ul className="note">{affectedTransfers.accounts.map(account => <li key={account.accountId}>{label(account.accountId)}: {pounds(account.beforePence)} → {pounds(account.afterPence)}</li>)}</ul></div>}
+    {unfundedItems.length > 0 && <div className="payday-note">
+      <p className="section-note" role="status">{plural(unfundedItems.length, 'item')} can’t be funded yet.</p>
+      <Fold label="Show items"><ul className="note">{unfundedItems.map(item => <li key={item.id}>{item.name}</li>)}</ul></Fold>
+      {onEditIncome && <button type="button" className="button button--outline" onClick={onEditIncome}>Edit income</button>}
+    </div>}
+    {!instructions && <p className="section-note form-warning" role="alert"><CircleAlert {...contentIcon}/>Can’t work out funding. Check the plan before moving money.</p>}
+  </>
 
-  return <div className="page-frame page-frame--reading payday-page">
-    {header}
+  const needsReview = personPlans.needsReview.length > 0 && <section className="section" aria-labelledby="payday-review">
+    <div className="section-head"><h2 className="section-title payday-review-title" id="payday-review">Check before moving money</h2></div>
+    <ul className="payday-card card">{personPlans.needsReview.map(account => row(`review-${account.accountId}`, label(account.accountId), account.notCalculated ? <span className="status status--item"><CircleAlert {...contentIcon}/>Not calculated</span> : undefined,
+      <>{!account.notCalculated && <>{account.byPerson.map(item => `${name(item.personId)} so far ${pounds(item.amountPence)}`).join(' · ')}<br/></>}{reviewReasonText(account.reason)}</>))}</ul>
+  </section>
+
+  const sending = hasSteps && !funded && !(desk && !viewer)
+  const copiedStep = run.find(step => step.id === copiedId)
+  return <div className="page-frame page-frame--reading payday-page north-foundation">
+    <PageHeader title={`Payday, ${formatMonth(month)}`} titleText="Payday" monthLabel={formatMonth(month)} date={longDayDate(today)}/>
     {copied}
-    {exception}
-    {warnings}
-    {body}
-    {needsReview}
+    <p className="visually-hidden" role="status">{copiedStep ? `${pounds(copyPenceOf(copiedStep))} copied` : ''}</p>
+    <div className="home-grid payday-grid">
+      <section className="section" aria-labelledby="payday-month">
+        <div className="section-head"><MonthHeading id="payday-month" text={`Payday for ${nearMonth(month, today)}`} month={month} today={today} onChange={onMonthChange}/></div>
+        {warnings}
+        {sending && desk && viewer && <p className="supporting payday-sender">{name(viewer)} is sending<button type="button" className="button button--quiet" onClick={() => rememberPaydaySender(null)}>Not you?</button></p>}
+        {sending && <Changes changes={changes} month={month} name={name} stepName={stepName}/>}
+        {!hasSteps ? <EmptyState heading="h3" title="Nothing to send yet" action={onOpenTarget && <button type="button" className="button button--outline" onClick={() => onOpenTarget({ view: 'plan', month })}>Open Plan</button>}>Add items to the plan and each person’s moves appear here.</EmptyState>
+          : funded ? receipt()
+          : !sending ? whoCard
+          : <ul className="payday-card card">{mineRow}{othersRows}{jointRows}</ul>}
+      </section>
+      {needsReview}
+    </div>
     {toast}
   </div>
 }
 
-type Names = { name: (personId: string) => string; label: (accountId: string) => string; potName: (potId: string) => string; stepName: (step: PaydayStepLine) => string }
-
-/** "N changes from December ▾": one line that folds the rows open in place, the plan's first, then the transfers'. */
-function Changes({ changes, month, names }: { changes: PaydayChanges; month: string; names: Names }) {
+/** A quiet button that shows and hides what it names, in place. */
+function Fold({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
-  const bodyId = useId()
-  const previous = monthName(shiftMonth(month, -1))
-  const planRows = planChangeRows(changes.plan, names.name)
-  const count = planRows.length + changes.steps.length
-  if (!count) return null
-  return <section className="payday-changes">
-    <button type="button" className="text-button payday-changes-fold" aria-expanded={open} aria-controls={open ? bodyId : undefined} onClick={() => setOpen(value => !value)}>{plural(count, 'change')} from {previous}<ChevronDown aria-hidden="true"/></button>
-    {open && <div className="payday-card" id={bodyId} role="region" aria-label={`What changes from ${previous}`}>
-      {planRows.length > 0 && <><h3 className="payday-changes-head">In the plan</h3>
-        <ChangeRows rows={planRows}/></>}
-      {changes.steps.length > 0 && <><h3 className="payday-changes-head">In the transfers · {changes.steps.length} of {changes.of}</h3>
-        <ChangeRows rows={changes.steps.map(row => ({ key: row.step.id, name: names.stepName(row.step), from: row.from, to: row.to }))}/></>}
-    </div>}
-  </section>
+  const id = useId()
+  return <>
+    <button type="button" className="button button--quiet steps-toggle" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(value => !value)}>{label}<ChevronDown className="chevron" {...contentIcon}/></button>
+    {open && <div id={id} className="payday-fold">{children}</div>}
+  </>
 }
 
-/** The record, cut down: "January funded · Sat 28 Nov", Next: check pots, and "12 steps" folding who sent what open in place. */
-function Record({ month, state, names, stepRow, next }: {
-  month: string; state: ReturnType<typeof paydayMonth>; names: Names
-  stepRow: (step: PaydayStepLine, joint?: boolean) => ReactNode; next?: () => void
-}) {
-  const [open, setOpen] = useState(false)
-  const bodyId = useId()
-  const summary = fundedSummary(state)
-  const people = state.people.filter(row => row.steps.length)
-  return <>
-    <section className="payday-card payday-record" aria-label={`${monthName(month)} funded`}>
-      <p className="payday-record-line"><Check aria-hidden="true"/>{[`${monthName(month)} funded`, summary.at ? dayOf(summary.at) : ''].filter(Boolean).join(' · ')}</p>
-      {summary.confirmedLater > 0 && <p className="payday-record-later">{plural(summary.confirmedLater, 'step')} confirmed later</p>}
-      {next && <p className="payday-record-next"><button type="button" className="primary-button" onClick={next}>Next: check your pots</button></p>}
-      <button type="button" className="text-button payday-record-fold" aria-expanded={open} aria-controls={open ? bodyId : undefined} onClick={() => setOpen(value => !value)}>{plural(summary.count, 'step')}{open ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}</button>
-    </section>
-    {open && <section className="payday-card" id={bodyId} aria-label="Who sent what">
-      {people.map(row => { const at = lastTickAt(row.steps); return <StepGroup key={row.person} heading="h3" title={names.name(row.person)} aside={[plural(row.steps.length, 'step'), at ? dayOf(at) : ''].filter(Boolean).join(' · ')}>{row.steps.map(step => stepRow(step))}</StepGroup> })}
-      {stepGroups(state.joint.steps).map(group => <StepGroup key={group.key} heading="h3" title={`Joint moves · ${plural(group.moves, 'move')} in ${names.label(group.accountId)}`}>{group.steps.map(step => stepRow(step, true))}</StepGroup>)}
-    </section>}
-  </>
+/** "N changes since December ⌄": the plan's changes, then the moves' own. */
+function Changes({ changes, month, name, stepName }: { changes: PaydayChanges; month: string; name: (personId: string) => string; stepName: (step: PaydayStepLine) => string }) {
+  const previous = monthName(shiftMonth(month, -1))
+  const planRows = planChangeRows(changes.plan, name)
+  const count = planRows.length + changes.steps.length
+  if (!count) return null
+  return <div className="payday-changes"><Fold label={`${plural(count, 'change')} since ${previous}`}><section className="card" aria-label={`Changes since ${previous}`}>
+    {planRows.length > 0 && <><h3 className="pot-group">In the plan</h3><ChangeRows rows={planRows}/></>}
+    {changes.steps.length > 0 && <><h3 className="pot-group">In the moves</h3><ChangeRows rows={changes.steps.map(row => ({ key: row.step.id, name: stepName(row.step), from: row.from, to: row.to }))}/></>}
+  </section></Fold></div>
 }

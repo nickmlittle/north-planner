@@ -491,9 +491,46 @@ button.budget-v3-amount:is(:hover, :focus-visible) .budget-v3-amount-icon { opac
    acknowledged while folded and the words line up with the steps under them. */
 .steps-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 
+/* Payday: every move in one card, with a wider gap because each row can hold a list. */
+.payday-grid > .section { grid-column: 1; min-width: 0; }
+.payday-grid .pay-row { padding-block: var(--space-4); }
+.payday-grid .pay-row:not(:has(.pay-row__meta)) { grid-template-areas: "name figure"; }
+.payday-grid .pay-row__body { margin-block-start: var(--space-3); }
+.payday-grid .pay-row__body > .button--primary { align-self: flex-start; }
+.pay-row__date { font-weight: var(--weight-regular); color: var(--text-muted); }
+.step-count { font-weight: var(--weight-medium); }
+.payday-grid .steps + .steps, .payday-grid .pay-row__body > div + div { margin-block-start: var(--space-2); }
+.payday-grid .steps .step__note { overflow-wrap: anywhere; }
+.payday-grid .pot-group + .steps { margin-block-start: var(--space-1); }
+/* A move before the money it needs is in: its ring is dashed and its words are regular, but it can still be ticked. */
+.step--early.step--todo .step__marker { color: var(--control-border); }
+.step--early.step--todo .step__text { font-weight: var(--weight-regular); }
+.payday-note { display: grid; justify-items: start; gap: var(--space-2); }
+.payday-fold { width: 100%; }
+.payday-changes { display: grid; justify-items: start; gap: var(--space-2); }
+.payday-changes .card { padding-block: var(--space-3) var(--space-1); }
+.payday-changes .pot-group { padding-inline: var(--card-padding-inline); }
+.payday-changes .records { border: 0; border-radius: 0; background: none; }
+.payday-changes .records > li + li { border: 0; }
+.payday-changes .records + .pot-group { margin-block-start: var(--space-2); }
+.payday-changes .change { padding-block: var(--space-2); }
+.payday-sender { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
+.payday-sender .button--quiet { --line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); }
+.payday-who { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-4) var(--card-padding-inline); }
+.payday-who h3 { font-weight: var(--weight-medium); }
+.payday-review-title { white-space: normal; }
+
 /* Whether a copy worked, where no step says so itself: one line over the page, above the tab bar. */
 .step-copied { position: fixed; z-index: 90; inset-inline-start: 50%; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); padding: var(--space-2) var(--space-4); border-radius: var(--radius-card); background: var(--text); color: var(--surface); font: var(--type-small); font-weight: var(--weight-medium); white-space: nowrap; transform: translateX(-50%); box-shadow: var(--shadow-pop); pointer-events: none; }
 .step-copied:empty { padding: 0; background: none; box-shadow: none; }
+
+/* Topping up a short pot, on Pay and Check pots: the moves so far, then where the rest comes from. */
+.top-up { display: grid; gap: var(--space-4); }
+.top-up__left { font-weight: var(--weight-medium); }
+.top-up__sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: var(--space-2); }
+.top-up__amount { max-width: 12rem; }
+.top-up .figure-nowrap { white-space: nowrap; }
+.pay-body .top-up { margin-block-end: var(--space-3); }
 
 /* The amount a page is about, leading its card: what to move, or what was moved. */
 .move-card__amount { font: var(--type-heading); text-wrap: balance; }

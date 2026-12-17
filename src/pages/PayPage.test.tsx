@@ -174,7 +174,7 @@ describe('Pay', () => {
     open(uploaded(household(3000)))
     fireEvent.click(screen.getByRole('button', { name: 'Top up ›' }))
     fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
-    fireEvent.click(screen.getByRole('button', { name: /^Move from .* into the Amex pot done$/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
     expect(screen.getByText(/^Moved £60\.00 into the Amex pot/)).toBeInTheDocument()
     vi.unstubAllGlobals()
   })

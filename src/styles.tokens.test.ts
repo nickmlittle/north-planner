@@ -84,8 +84,8 @@ describe('design tokens', () => {
 
   it('has one focus ring: no outline removal except on programmatic focus targets', () => {
     // A heading or region focused by script (h1, the error summary, tabindex -1) needs no ring.
-    // The Plan filter pills and Spending's search draw the ring around the whole control, so the field inside has none.
-    const allowed = /^(h1:focus|\.error-summary:focus|.*\[tabindex="-1"\].*|\.monthly-budget-page \.budget-v3-filter-select:focus-visible|\.spending-page \.find__field input:focus)$/
+    // Search and money fields draw the ring around the whole control, and an item's whole cell takes it, so the part inside has none.
+    const allowed = /^(h1:focus|\.error-summary:focus|.*\[tabindex="-1"\].*|\.plan-destination:focus|\.destination-picker h3:focus|\.find__field input:focus|\.budget-money-field input:focus|\.budget-v3-item-name:focus-visible)$/
     expect(offenders(d => d.property === 'outline' && /^(none|0)$/.test(d.value) && !d.selector.split(',').every(s => allowed.test(s.trim())))).toEqual([])
     expect(offenders(d => d.property === 'outline' && /var\(--orange\)/.test(d.value))).toEqual([])
   })

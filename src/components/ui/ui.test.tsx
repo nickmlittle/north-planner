@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
-import { Breadcrumb, EmptyState, ListRow, Meter, MonthTitle, PageHeader, Section, StatStrip, StatTile, StatusChip, Tabs, useToast } from '.'
+import { Breadcrumb, EmptyState, ListRow, Meter, PageHeader, Section, StatStrip, StatTile, StatusChip, Tabs, useToast } from '.'
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 it('PageHeader is the page’s only h1, and names the document', () => {
@@ -11,18 +11,10 @@ it('PageHeader is the page’s only h1, and names the document', () => {
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Settings')
   expect(document.title).toBe('Settings · North')
   unmount()
-  render(<PageHeader title={<MonthTitle month="2026-11" onChange={() => {}}/>} titleText="Month" monthLabel="November 2026"/>)
+  render(<PageHeader title="Payday" titleText="Payday" monthLabel="November 2026"/>)
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Month, November 2026')
-  expect(screen.getByRole('button', { name: /November 2026/ })).toBeInTheDocument()
-  expect(document.title).toBe('Month · November 2026 · North')
-})
-
-it('MonthTitle steps the month with its arrows', () => {
-  function Harness() { const [month, setMonth] = useState('2026-11'); return <MonthTitle month={month} onChange={setMonth}/> }
-  render(<Harness/>)
-  fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
-  expect(screen.getByRole('button', { name: /December 2026/ })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Payday')
+  expect(document.title).toBe('Payday · November 2026 · North')
 })
 
 it('Breadcrumb links back and marks the current page', () => {

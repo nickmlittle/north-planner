@@ -1,0 +1,41 @@
+import { useId, useState } from 'react'
+import { Check, Circle, CircleCheck, CircleDashed } from 'lucide-react'
+import { formatGBP } from '../../formatting/money'
+import { contentIcon } from './contentIcon'
+import { useStepCopy } from './useStepCopy'
+
+/**
+ * One money move in a `.steps` list, as Payday, Moves and a top-up show it: what to send, Copy and Sent it until it's
+ * made, then when it was and Undo. `early` is a move whose money hasn't arrived: dashed, and still tickable.
+ */
+export function MoveStep({ text, notes = [], copyPence, done, state, early = false, copied, onCopy, onSent, onUndo }: {
+  /** "Send £1,400.00 to Monzo Joint". It names the buttons. */
+  text: string
+  notes?: readonly (string | undefined)[]
+  copyPence: number
+  done: boolean
+  /** Once done: "Sent 09:41". */
+  state?: string
+  early?: boolean
+  /** With onCopy, the page copies and says which step's amount is copied; without, the step copies its own. */
+  copied?: boolean
+  onCopy?: () => void
+  onSent: () => void
+  onUndo?: () => void
+}) {
+  const id = useId(), amount = formatGBP(copyPence / 100)
+  const { copy } = useStepCopy()
+  const [own, setOwn] = useState<'Copied' | 'Couldn’t copy' | ''>('')
+  const result = onCopy ? copied ? 'Copied' : '' : own
+  return <li className={`step step--${done ? 'done' : 'todo'}${early && !done ? ' step--early' : ''}`}>
+    <span className="step__marker">{done ? <CircleCheck {...contentIcon}/> : early ? <CircleDashed {...contentIcon}/> : <Circle {...contentIcon}/>}</span>
+    <span className="step__line"><span className="step__text" id={id}>{text}</span>{notes.filter(Boolean).map(note => <span key={note} className="step__note supporting">{note}</span>)}{done && state && <span className="step__state supporting">{state}</span>}</span>
+    {done ? onUndo && <button type="button" className="button button--quiet step__undo" aria-describedby={id} onClick={onUndo}>Undo</button> : <>
+      <span className="step__actions">
+        <button type="button" className="button button--quiet" onClick={onCopy ?? (() => void copy(copyPence, false).then(worked => setOwn(worked ? 'Copied' : 'Couldn’t copy')))}>Copy {amount}</button>
+        <span className="step__copy-state" role={onCopy ? undefined : 'status'}>{result && <>{result === 'Copied' && <Check {...contentIcon}/>}{result}</>}</span>
+      </span>
+      <button type="button" className="button button--outline button--small step__sent" aria-describedby={id} onClick={onSent}>Sent it</button>
+    </>}
+  </li>
+}

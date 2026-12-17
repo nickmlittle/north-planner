@@ -15,7 +15,7 @@ it('previews an edit and routes its saved account change to the same month’s P
   window.history.replaceState(null, '', '/?view=plan&month=2026-02')
   render(<App />)
   expect(await planHeading()).toHaveTextContent('Plan, February 2026')
-  fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Rent' } })
+  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   fireEvent.click(screen.getByRole('button', { name: 'Rent' }))
   const form = screen.getByRole('dialog', { name: 'Edit item' })
   fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: '101' } })
@@ -62,21 +62,20 @@ it('has no keyboard shortcuts or search palette', async () => {
   expect(within(navigation).getByRole('button', { name: /^Home/ }).tabIndex).toBe(0)
 })
 
-it("gives Plan and Payday one header with month controls and no more menu", async () => {
+it("gives Plan and Payday a month heading that opens the picker, and no options menu", async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(withCard()))
   const { unmount } = render(<App />)
   for (const [route, headingName] of [
     ['/?view=plan&month=2026-01', /^Plan, /],
-    ['/?view=flow&flow=payday&month=2026-01', /^Payday · /],
+    ['/?view=flow&flow=payday&month=2026-01', /^Payday, /],
   ] as const) {
     unmount()
     window.history.replaceState(null, '', route)
     const view = render(<App />)
     await screen.findByRole('heading', { level: 1, name: headingName }, { timeout: 5000 })
-    const header = await screen.findByRole('heading', { level: 1, name: headingName }).then(heading => heading.closest<HTMLElement>('.page-header, .page-header-mobile')!)
-    expect(within(header).getByRole('button', { name: 'Previous month' })).toBeInTheDocument()
-    expect(within(header).getByRole('button', { name: 'Next month' })).toBeInTheDocument()
-    expect(within(header).queryByRole('button', { name: /more|⋯/i })).toBeNull()
+    const month = screen.getByRole('heading', { level: 2, name: /^(Payday for )?January 2026$/ })
+    expect(within(month).getByRole('button')).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(screen.queryByRole('button', { name: 'Plan options' })).toBeNull()
     view.unmount()
   }
 })
@@ -86,16 +85,16 @@ it('Plan’s search and filters survive a visit to Spending', async () => {
   window.history.replaceState(null, '', '/?view=plan&month=2026-02')
   render(<App />)
   await planHeading()
-  fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Rent' } })
+  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   const visit = async (search: string) => {
     window.history.pushState(null, '', search)
     fireEvent(window, new PopStateEvent('popstate'))
-    await waitFor(() => expect(screen.queryByPlaceholderText('Search items')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByLabelText('Search items')).not.toBeInTheDocument())
   }
   for (const search of ['/?view=spending&month=2026-02', '/?view=spending&month=2026-02&pot=groceries', '/?view=flow&flow=sort&month=2026-02']) {
     await visit(search)
     window.history.pushState(null, '', '/?view=plan&month=2026-02')
     fireEvent(window, new PopStateEvent('popstate'))
-    expect((await screen.findByPlaceholderText('Search items') as HTMLInputElement).value, search).toBe('Rent')
+    expect((await screen.findByLabelText('Search items') as HTMLInputElement).value, search).toBe('Rent')
   }
 })

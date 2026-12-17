@@ -34,47 +34,59 @@ function Harness({ initial, month = '2026-12', person, onSave, onOpenTarget = ()
   useEffect(() => onSave?.(document), [document, onSave])
   return <PaydayFlow document={document} setDocument={setDocument} month={month} person={person} onMonthChange={() => {}} onOpenTarget={onOpenTarget} onEditIncome={() => {}} today={TODAY}/>
 }
-const rows = (region: HTMLElement) => within(region).getAllByRole('listitem').map(row => row.textContent)
-const bands = (region: HTMLElement) => [...region.querySelectorAll('.step-group-band')].map(band => band.textContent)
+/** One row of the card: "Your pay", "Ben’s pay", "From Monzo Joint". */
+const part = (name: string) => screen.getByRole('group', { name })
+const moves = (region: HTMLElement) => [...region.querySelectorAll('.step__text')].map(row => row.textContent)
+const stepOf = (text: string) => screen.getByText(text).closest('li')!
+const button = (text: string, name: string | RegExp) => within(stepOf(text)).getByRole('button', { name })
 
-it('opens with Home’s Payday row, then your steps by the account the money leaves, the next one large and copied', async () => {
+it('opens on your moves, the next amount copied, then the other person in one line and the joint moves waiting', async () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   render(<Harness initial={household()}/>)
-  expect(screen.getByRole('heading', { level: 1, name: 'Payday · December' })).toBeInTheDocument()
-  // Home's row word for word. The count is the household's, the same on every device.
-  expect(screen.getByText(/^December · 0 of 12 steps/)).toBeInTheDocument()
-  const ada = screen.getByRole('region', { name: 'Ada steps' })
-  expect(bands(ada)).toEqual(['From Starling Ada3 sends · 1 move'])
+  expect(screen.getByRole('heading', { level: 1, name: 'Payday, December 2026' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 2, name: 'Payday for December' })).toBeInTheDocument()
+  const mine = part('Your pay')
+  expect(mine).toHaveTextContent(/£4,200\.00 in/)
+  expect(mine).toHaveTextContent('£3,036.84 to send · £1,163.16 stays in Starling Ada')
+  expect(mine).toHaveTextContent('0 of 4 done')
   // The sends first, then the move; a netted send is explained once, on its row.
-  expect(rows(ada).map(row => row?.split('£')[0])).toEqual(['Send to Monzo Joint', 'Send to Monzo Joint Savings', 'Send to Ben', 'Move to your Spending'])
-  expect(within(ada).getByText('£294.64 = your £810.74 to Ben, less Ben’s £516.10 to you')).toBeInTheDocument()
-  expect(screen.getAllByText(/= your £810\.74 to Ben/)).toHaveLength(1)
-  const next = within(ada).getByRole('region', { name: 'Next step' })
-  expect(next).toHaveTextContent('Send £2,223.22 to Monzo Joint')
+  expect(moves(mine)).toEqual(['Send £2,223.22 to Monzo Joint', 'Send £518.98 to Monzo Joint Savings', 'Send £294.64 to Ben', 'Move £1,135.42 to Spending'])
+  expect(screen.getAllByText('£294.64 = your £810.74 to Ben, less Ben’s £516.10 to you')).toHaveLength(1)
   expect(writeText).toHaveBeenCalledWith('2223.22')
-  expect(await within(next).findByText('from Starling Ada · copied')).toBeInTheDocument()
-  // The other person, as one line; the joint moves wait for both sends to Monzo Joint.
-  expect(screen.getByText(/^Ben · 0 of 3 · pay landed /)).toBeInTheDocument()
-  const either = screen.getByRole('region', { name: 'Joint moves' })
-  expect(bands(either)[0]).toBe('Joint moves · 4 moves in Monzo Joint0 of 4')
-  expect(within(either).getByText('Ready once your £2,223.22 and Ben’s £1,796.27 are sent')).toBeInTheDocument()
-  expect(screen.getByText('£3,036.84 of your £4,200.00 pay · £1,163.16 stays in Starling Ada')).toBeInTheDocument()
-  expect(screen.queryByRole('group', { name: 'Whose steps' })).not.toBeInTheDocument()
-  expect(screen.queryByText(/By account|Planned amounts, not payments|Review on Plan/)).not.toBeInTheDocument()
+  expect(await within(stepOf('Send £2,223.22 to Monzo Joint')).findByText('Copied')).toBeInTheDocument()
+  expect(screen.getAllByText('Copied')).toHaveLength(1)
+  // The other person, as one line with nothing to tick; the joint moves wait for both sends to Monzo Joint.
+  const ben = part('Ben’s pay')
+  expect(ben).toHaveTextContent('0 of 3 moves made')
+  expect(within(ben).queryByRole('button')).not.toBeInTheDocument()
+  const joint = part('From Monzo Joint')
+  expect(joint).toHaveTextContent('Ready once your £2,223.22 and Ben’s £1,796.27 are sent')
+  expect(joint.querySelectorAll('.step--early')).toHaveLength(moves(joint).length)
+  expect(screen.queryByRole('button', { name: /^See \d+ items? for/ })).not.toBeInTheDocument()
 })
 
-it('Sent it ticks the step with who and when, copies the next, and undoes', async () => {
+it('Copy on any move copies its amount and moves the Copied mark to it', async () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  render(<Harness initial={household()}/>)
+  await within(stepOf('Send £2,223.22 to Monzo Joint')).findByText('Copied')
+  fireEvent.click(button('Send £518.98 to Monzo Joint Savings', 'Copy £518.98'))
+  expect(writeText).toHaveBeenLastCalledWith('518.98')
+  expect(await within(stepOf('Send £518.98 to Monzo Joint Savings')).findByText('Copied')).toBeInTheDocument()
+  expect(screen.getAllByText('Copied')).toHaveLength(1)
+})
+
+it('Sent it ticks the move with who and when, copies the next, and undoes', async () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   let saved: BudgetDocument | undefined
   render(<Harness initial={household()} onSave={document => { saved = document }}/>)
-  fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+  fireEvent.click(button('Send £2,223.22 to Monzo Joint', 'Sent it'))
   expect(saved!.ticks?.['2026-12']).toEqual({ 'ada:fund:joint': { amountPence: 222322, at: expect.any(String), by: 'ada' } })
   expect(await screen.findByText('Send to Monzo Joint ticked. £518.98 copied for Send to Monzo Joint Savings')).toBeInTheDocument()
   expect(writeText).toHaveBeenLastCalledWith('518.98')
-  expect(screen.getByRole('region', { name: 'Next step' })).toHaveTextContent('Send £518.98 to Monzo Joint Savings')
-  // The ticked step shows its time.
-  expect(within(screen.getByRole('region', { name: 'Ada steps' })).getByText(/^Sent (?!it)/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(part('Your pay')).toHaveTextContent('1 of 4 done')
+  // The ticked move shows its time.
+  expect(within(stepOf('Send £2,223.22 to Monzo Joint')).getByText(/^Sent /)).toBeInTheDocument()
+  fireEvent.click(button('Send £2,223.22 to Monzo Joint', 'Undo'))
   expect(saved!.ticks?.['2026-12']).toBeUndefined()
 })
 
@@ -85,23 +97,21 @@ it('requires activating Sent it to record the next send', () => {
   render(<Harness initial={household()} onSave={document => { saved = document }}/>)
   fireEvent.keyDown(document.body, { key: ' ' })
   expect(saved!.ticks).toBeUndefined()
-  fireEvent.click(screen.getByRole('button', { name: /Sent it$/ }))
+  fireEvent.click(within(part('Your pay')).getAllByRole('button', { name: 'Sent it' })[0]!)
   expect(Object.keys(saved!.ticks!['2026-12']!)).toEqual(['ben:fund:joint'])
 })
 
-it('counts the same on every device, and opens the other person’s steps from Home’s task', () => {
+it('opens the other person’s moves from Home’s task', () => {
   window.localStorage.setItem('north.transferPerson', 'ben')
   const { unmount } = render(<Harness initial={ticked(household(), { 'ada:fund:joint': 222322 }, 'ada')}/>)
-  expect(screen.getByText(/^December · Ada 1 of 4 · Ben 0 of 3 · Joint 0 of 5/)).toBeInTheDocument()
-  expect(screen.getByRole('heading', { level: 2, name: /^Your steps0 of 3/ })).toBeInTheDocument()
-  // The other person is one line, with nothing to open: their steps are theirs.
-  expect(screen.getByText(/^Ada · 1 of 4 · pay landed /)).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /^Show .*steps$/ })).not.toBeInTheDocument()
+  expect(part('Your pay')).toHaveTextContent('0 of 3 done')
+  expect(part('Ada’s pay')).toHaveTextContent('1 of 4 moves made')
   unmount()
-  // Home's task for Ada's sends names her, so it opens on her steps.
+  // Home's task for Ada's sends names her, so it opens on her moves.
   render(<Harness initial={ticked(household(), { 'ada:fund:joint': 222322 }, 'ada')} person="ada"/>)
-  const ada = screen.getByRole('region', { name: 'Ada steps' })
-  expect(within(ada).getByRole('button', { name: 'Send to Monzo Joint done' })).toHaveAttribute('aria-pressed', 'true')
+  const ada = part('Ada’s pay')
+  expect(ada).toHaveTextContent('1 of 4 done')
+  expect(button('Send £2,223.22 to Monzo Joint', 'Undo')).toBeInTheDocument()
   // Ada's netted send, read from Ben's device: names, not "your".
   expect(within(ada).getByText('£294.64 = Ada’s £810.74 to Ben, less Ben’s £516.10 to Ada')).toBeInTheDocument()
 })
@@ -110,67 +120,69 @@ it('makes the joint moves ready once both have sent to Monzo Joint, and each tic
   window.localStorage.setItem('north.transferPerson', 'ben')
   let saved: BudgetDocument | undefined
   const { unmount } = render(<Harness initial={ticked(household(), { 'ada:fund:joint': 222322 }, 'ada')}/>)
-  expect(within(screen.getByRole('region', { name: 'Joint moves' })).getByText('Ready once your £1,796.27 is sent')).toBeInTheDocument()
+  expect(part('From Monzo Joint')).toHaveTextContent('Ready once your £1,796.27 is sent')
   unmount()
   render(<Harness initial={ticked(household(), { 'ada:fund:joint': 222322, 'ben:fund:joint': 179627, 'ben:fund:saving': 71848 }, 'ben')} onSave={document => { saved = document }}/>)
-  const either = screen.getByRole('region', { name: 'Joint moves' })
-  expect(within(either).queryByText(/^Ready once .* Monzo Joint/)).not.toBeInTheDocument()
-  expect(within(either).queryByText(/your £1,796\.27/)).not.toBeInTheDocument()
-  fireEvent.click(within(either).getByRole('button', { name: 'Move to Groceries done' }))
+  const joint = part('From Monzo Joint')
+  expect(joint).not.toHaveTextContent('Ready once')
+  expect(joint.querySelector('.step--early')).toBeNull()
+  fireEvent.click(button('Move £325.47 to Groceries', 'Sent it'))
   expect(saved!.ticks!['2026-12']!['household:move:groceries']).toMatchObject({ amountPence: 32547, by: 'ben' })
-  expect(within(screen.getByRole('region', { name: 'Joint moves' })).getByText(/^Ben · (\w{3} \d+ \w{3} )?\d\d:\d\d$/)).toBeInTheDocument()
+  expect(within(stepOf('Move £325.47 to Groceries')).getByText(/^Ben · (\w{3} \d+ \w{3} )?\d\d:\d\d$/)).toBeInTheDocument()
 })
 
-it('N changes from <last month> folds open in place', () => {
+it('a joint move can still be ticked before the money is in', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  let saved: BudgetDocument | undefined
+  render(<Harness initial={household()} onSave={document => { saved = document }}/>)
+  expect(stepOf('Move £325.47 to Groceries')).toHaveClass('step--early')
+  fireEvent.click(button('Move £325.47 to Groceries', 'Sent it'))
+  expect(Object.keys(saved!.ticks!['2026-12']!)).toEqual(['household:move:groceries'])
+})
+
+it('N changes since <last month> folds open in place', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   const document = household()
   document.budget.snapshots['2026-12'] = { items: document.budget.snapshots['2026-10']!.items.map(item => item.name === 'Groceries' ? { ...item, amountPence: item.amountPence + 3000, entryAmountPence: item.amountPence + 3000 } : item) }
   const { unmount } = render(<Harness initial={document}/>)
   // One line, folded: the rows open in place and fold shut again.
-  expect(screen.queryByRole('region', { name: 'What changes from November' })).not.toBeInTheDocument()
-  const fold = screen.getByRole('button', { name: /^\d+ changes? from November$/ })
+  expect(screen.queryByRole('region', { name: 'Changes since November' })).not.toBeInTheDocument()
+  const fold = screen.getByRole('button', { name: /^\d+ changes? since November$/ })
   expect(fold).toHaveAttribute('aria-expanded', 'false')
   fireEvent.click(fold)
   expect(fold).toHaveAttribute('aria-expanded', 'true')
-  const changes = screen.getByRole('region', { name: 'What changes from November' })
-  expect(fold.getAttribute('aria-controls')).toBe(changes.id)
-  expect(rows(changes)[0]).toBe('Groceries£325.47 → £355.47+£30.00')
-  expect(within(changes).getByRole('heading', { name: /^In the transfers · \d of 9$/ })).toBeInTheDocument()
+  const changes = screen.getByRole('region', { name: 'Changes since November' })
+  expect(window.document.getElementById(fold.getAttribute('aria-controls')!)).toContainElement(changes)
+  const first = within(changes).getAllByRole('listitem')[0]!
+  expect(first).toHaveTextContent('Groceries')
+  expect(first).toHaveTextContent('£325.47 → £355.47')
+  expect(first).toHaveTextContent('+£30.00')
+  expect(within(changes).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['In the plan', 'In the moves'])
   fireEvent.click(fold)
-  expect(screen.queryByRole('region', { name: 'What changes from November' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Changes since November' })).not.toBeInTheDocument()
   unmount()
-  // The same line during the sitting, with the changed steps marked.
+  // The same line during the sitting, with the changed moves marked.
   render(<Harness initial={ticked(document, { 'ada:fund:saving': 51898 }, 'ada')}/>)
-  expect(screen.getByRole('button', { name: /^\d+ changes? from November$/ })).toBeInTheDocument()
-  expect(within(screen.getByRole('region', { name: 'Ada steps' })).getAllByText(/changed · was £/).length).toBeGreaterThan(0)
+  expect(screen.getByRole('button', { name: /^\d+ changes? since November$/ })).toBeInTheDocument()
+  expect(within(part('Your pay')).getAllByText(/^Changed, was £/).length).toBeGreaterThan(0)
 })
 
-it('has no 26 items link', () => {
+it('a move whose amount grew after it was sent asks for the rest', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
-  render(<Harness initial={household()}/>)
-  expect(screen.getByRole('region', { name: 'Ada steps' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /^See \d+ items? for/ })).not.toBeInTheDocument()
-  expect(screen.queryByText(/^\d+ items?$/)).not.toBeInTheDocument()
+  let saved: BudgetDocument | undefined
+  render(<Harness initial={ticked(household(), { 'ada:fund:joint': 222222 }, 'ada')} onSave={document => { saved = document }}/>)
+  const text = 'Send £1.00 more to Monzo Joint'
+  expect(stepOf(text)).toHaveTextContent('Changed, £2,222.22 already sent')
+  expect(writeText).toHaveBeenCalledWith('1.00')
+  fireEvent.click(button(text, 'Sent it'))
+  expect(saved!.ticks!['2026-12']!['ada:fund:joint']).toMatchObject({ amountPence: 222322 })
 })
 
-it('a shared device asks Who’s sending? first', () => {
-  render(<Harness initial={household()}/>)
-  expect(screen.getByRole('region', { name: 'Who’s sending?' })).toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Next step' })).not.toBeInTheDocument()
-})
-
-it('the other person’s progress is one line', () => {
+it('a move whose amount shrank after it was sent says how much less is needed', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
-  render(<Harness initial={household()}/>)
-  expect(screen.getAllByText(/^Ben · 0 of 3/)).toHaveLength(1)
-  expect(screen.queryByRole('region', { name: 'Ben steps' })).not.toBeInTheDocument()
-})
-
-it('a step changed after it was ticked says Changed since ticked: send £X more', () => {
-  window.localStorage.setItem('north.transferPerson', 'ada')
-  render(<Harness initial={ticked(household(), { 'ada:fund:joint': 222222 }, 'ada')}/>)
-  expect(screen.getByRole('region', { name: 'Next step' })).toHaveTextContent('Send £1.00 more to Monzo Joint')
-  expect(screen.getByRole('region', { name: 'Ada steps' })).toHaveTextContent('Changed since ticked: send £1.00 more')
+  render(<Harness initial={ticked(household(), { 'ada:fund:joint': 222422 }, 'ada')}/>)
+  expect(stepOf('Send £2,223.22 to Monzo Joint')).toHaveTextContent('Changed, £2,224.22 already sent, £1.00 less is needed')
+  expect(button('Send £2,223.22 to Monzo Joint', 'Copy £1.00')).toBeInTheDocument()
 })
 
 it('says when the plan is more than the pay, once, opening Plan', () => {
@@ -179,31 +191,25 @@ it('says when the plan is more than the pay, once, opening Plan', () => {
   document.budget.incomeSources[0]!.baseAmountPence = 300000
   const open = vi.fn()
   render(<Harness initial={document} onOpenTarget={open}/>)
-  const line = screen.getByRole('button', { name: /^December’s plan is £[\d,.]+ more than your pay · Plan$/ })
-  fireEvent.click(line)
+  expect(screen.getByText(/^December’s plan is £[\d,.]+ over your pay\.$/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Make the plan fit' }))
   expect(open).toHaveBeenCalledWith({ view: 'plan', month: '2026-12' })
 })
 
-it('becomes the record once every step is ticked: one line, Next: check pots and the steps folded', () => {
+it('becomes the receipt once every move is made: funded, Check your pots and each person’s moves folded', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   const open = vi.fn()
   render(<Harness initial={ticked(household(), ALL, 'ada')} onOpenTarget={open}/>)
-  const line = screen.getByRole('region', { name: 'December funded' }).querySelector('.payday-record-line')!.textContent!
-  expect(line).toBe('December funded · Sat 28 Nov')
-  // The record is the line, Next and the steps fold: no changes fold under it, and the fold points right until it opens.
-  expect(screen.queryByRole('button', { name: /changes? from/ })).not.toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'What each account got' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Who sent what' })).not.toBeInTheDocument()
-  const fold = screen.getByRole('button', { name: '12 steps' })
-  expect(fold).toHaveAttribute('aria-expanded', 'false')
-  expect(fold.querySelector('.lucide-chevron-right')).not.toBeNull()
-  fireEvent.click(fold)
-  expect(fold.querySelector('.lucide-chevron-down')).not.toBeNull()
-  const who = screen.getByRole('region', { name: 'Who sent what' })
-  expect(fold.getAttribute('aria-controls')).toBe(who.id)
-  expect(bands(who).map(band => band.split('·')[0])).toEqual(['Ada4 steps ', 'Ben3 steps ', 'Joint moves ', 'Joint moves '])
-  // Next: check pots, until Ada's pots are checked since payday.
-  fireEvent.click(screen.getByRole('button', { name: 'Next: check your pots' }))
+  expect(part('December is funded')).toHaveTextContent('All 12 moves are made')
+  expect(screen.queryByRole('button', { name: /changes? since/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('list', { name: /moves$/ })).not.toBeInTheDocument()
+  const folds = ['Your 4 moves', 'Ben’s 3 moves', '5 moves'].map(name => screen.getByRole('button', { name }))
+  for (const fold of folds) { expect(fold).toHaveAttribute('aria-expanded', 'false'); fireEvent.click(fold); expect(fold).toHaveAttribute('aria-expanded', 'true') }
+  expect(moves(part('Your pay'))).toHaveLength(4)
+  expect(moves(part('Ben’s pay'))).toHaveLength(3)
+  expect(moves(part('Joint pot moves'))).toHaveLength(5)
+  // Check your pots, until Ada's pots are checked since payday.
+  fireEvent.click(screen.getByRole('button', { name: 'Check your pots' }))
   expect(open).toHaveBeenCalledWith({ flow: 'check', person: 'ada' })
 })
 
@@ -219,7 +225,7 @@ it('keeps warnings actionable, withholds an account that needs a look, and has a
   render(<Harness initial={document}/>)
   expect(screen.getByText(/1 item can’t be funded yet/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Edit income' })).toBeInTheDocument()
-  const review = screen.getByRole('region', { name: 'Needs review' })
+  const review = screen.getByRole('region', { name: 'Check before moving money' })
   expect(review).toHaveTextContent('Not calculated')
   expect(review).toHaveTextContent('Some items here can’t be funded yet.')
 })
@@ -229,23 +235,22 @@ it('asks who’s sending at a desk with no device person, copies nothing until t
   render(<Harness initial={household()} onSave={document => { saved = document }}/>)
   const who = screen.getByRole('region', { name: 'Who’s sending?' })
   // Nothing person-specific before the answer: no steps, no joint moves, nothing copied.
-  expect(screen.queryByRole('region', { name: 'Next step' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Joint moves' })).not.toBeInTheDocument()
+  expect(window.document.querySelector('.step')).toBeNull()
   expect(writeText).not.toHaveBeenCalled()
   fireEvent.click(within(who).getByRole('button', { name: 'Ben' }))
   // Remembered on this computer, without making it Ben's device.
   expect(window.localStorage.getItem('north.paydaySender')).toBe('ben')
   expect(window.localStorage.getItem('north.transferPerson')).toBeNull()
   expect(screen.getByText(/^Ben is sending/)).toBeInTheDocument()
-  expect(screen.getByRole('heading', { level: 2, name: /^Your steps0 of 3/ })).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+  expect(part('Your pay')).toHaveTextContent('0 of 3 done')
+  fireEvent.click(within(part('Your pay')).getAllByRole('button', { name: 'Sent it' })[0]!)
   expect(saved!.ticks?.['2026-12']?.['ben:fund:joint']).toMatchObject({ amountPence: 179627, by: 'ben' })
   // Not you? asks again and keeps the ticks.
   fireEvent.click(screen.getByRole('button', { name: 'Not you?' }))
   fireEvent.click(within(screen.getByRole('region', { name: 'Who’s sending?' })).getByRole('button', { name: 'Ada' }))
   expect(saved!.ticks?.['2026-12']?.['ben:fund:joint']).toBeDefined()
-  expect(screen.getByRole('region', { name: 'Next step' })).toHaveTextContent('Send £2,223.22 to Monzo Joint')
-  expect(screen.getByText(/^Ben · 1 of 3/)).toBeInTheDocument()
+  expect(moves(part('Your pay'))[0]).toBe('Send £2,223.22 to Monzo Joint')
+  expect(part('Ben’s pay')).toHaveTextContent('1 of 3 moves made')
 })
 
 it('leaves a month behind us as it is: no next send, no question, and a stored confirmed-later tick still shows in the record', () => {
@@ -256,7 +261,7 @@ it('leaves a month behind us as it is: no next send, no question, and a stored c
   const ben = steps.filter(step => step.personId === 'ben')
   initial.ticks = { '2026-11': Object.fromEntries(ben.map(step => [step.key, { amountPence: step.amountPence, at: '2026-10-28T19:00:00.000Z', by: 'ben' }])) }
   const { unmount } = render(<Harness initial={initial} month="2026-11"/>)
-  expect(screen.queryByRole('region', { name: 'Next step' })).not.toBeInTheDocument()
+  expect(screen.queryByText('Copied')).not.toBeInTheDocument()
   expect(writeText).not.toHaveBeenCalled()
   expect(screen.queryByText(/Did these go\?/)).toBeNull()
   expect(screen.queryByRole('button', { name: 'All went' })).toBeNull()
@@ -266,7 +271,7 @@ it('leaves a month behind us as it is: no next send, no question, and a stored c
   const done = household()
   done.ticks = { '2026-11': { ...initial.ticks['2026-11'], ...Object.fromEntries(others.map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-11T09:00:00.000Z', by: 'ada', confirmedLater: true }])) } }
   render(<Harness initial={done} month="2026-11"/>)
-  expect(screen.getByText(`${others.length} steps confirmed later`)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /^\d+ steps$/ }))
-  expect(within(screen.getByRole('region', { name: 'Who sent what' })).getAllByText(/Confirmed later · Ada · /).length).toBe(others.length)
+  expect(part('November is funded')).toHaveTextContent(`${others.length} confirmed later`)
+  for (const fold of screen.getAllByRole('button', { name: /moves$/ })) fireEvent.click(fold)
+  expect(screen.getAllByText(/Confirmed later · Ada · /).length).toBe(others.length)
 })

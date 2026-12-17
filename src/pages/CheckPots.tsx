@@ -1,6 +1,6 @@
 import { Check, ChevronRight, CircleAlert } from 'lucide-react'
 import { useId, useState, type Dispatch, type SetStateAction } from 'react'
-import { contentIcon, FieldError, PageHeader, StepRow } from '../components/ui'
+import { contentIcon, FieldError, MoveStep, PageHeader } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardLoop, loopCard } from '../domain/cardLoop'
@@ -211,7 +211,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
             <span className="check-actions"><button type="button" className="button button--quiet" onClick={close}>Cancel</button></span>
           </div>}
           {opened === 'back' && back && <div className="check-panel card" role="cell">
-            <ol className="step-list"><StepRow stepKey={`back:${row.key}`} name={back.text} amountPence={back.pence} caption="Tick once it’s moved" onTick={() => save(row, row.north!, `${name}: moved ${pounds(back.pence)} back. It matches ${bank} now.`)}/></ol>
+            <ol className="steps"><MoveStep text={back.text} copyPence={back.pence} done={false} onSent={() => save(row, row.north!, `${name}: moved ${pounds(back.pence)} back. It matches ${bank} now.`)}/></ol>
             <span className="check-actions"><button type="button" className="button button--quiet" onClick={close}>Cancel</button></span>
           </div>}
           {opened === 'explain' && gap && <div className="check-panel card" role="cell">
