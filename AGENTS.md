@@ -1,5 +1,6 @@
 # Working on North
 
+- Design transition in progress: start at [docs/design/transition-plan.md](docs/design/transition-plan.md) for design work and update its Status and Log before stopping.
 - Start with the relevant [README](README.md) section and the tests beside the code. Document current behaviour. Keep implementation plans and review history out of project guidance.
 - Keep money calculations in the domain layer. Preserve saved budgets, tick keys and deep links. Reuse shared UI controls, vocabulary and CSS tokens.
 - Use the isolated browser setup in the README and synthetic data. Check layout changes on desktop (1440×900) and phone (375×812).

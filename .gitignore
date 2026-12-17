@@ -8,3 +8,7 @@ coverage/
 .vscode/
 *.tsbuildinfo
 .claude/settings.local.json
+.impeccable/critique/
+.impeccable/live/
+.impeccable/hook.cache.json
+.impeccable/config.local.json
