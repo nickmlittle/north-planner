@@ -1,4 +1,4 @@
-/* global document, location, navigator, sessionStorage, setTimeout */
+/* global clearTimeout, document, location, navigator, sessionStorage, setTimeout, URLSearchParams */
 // Shared behaviour for the payday examples. Markup opts in with data attributes; nothing here holds figures.
 (() => {
   const announcer = document.querySelector('[data-announcer]');
@@ -84,6 +84,103 @@
   document.querySelectorAll('[data-not-yet]').forEach((button) => {
     button.addEventListener('click', () => { remember('north:not-yet', 'moved'); location.href = button.dataset.notYet; });
   });
+  // Amount field: the line under it always says what confirming will do, and its messages replace that line in place.
+  // Until the figure is edited, “From last month” says where the pre-fill came from; it goes at the first keystroke.
+  // Errors (empty, not a number) show only on Confirm, which they stop; once shown they update as the figure is fixed.
+  // Less than half or more than double last month is a warning that still allows Confirm. Below what you live on isn't a
+  // mistake: the effect becomes a top-up from the pot. Confirm never goes on past a line you haven't seen: if the line
+  // would change, it changes and waits for a second Confirm.
+  // The figures come from the form's data attributes; the app works them out in the domain layer.
+  const alert = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.75v3.75"/><path d="M8 11.25h.01"/></svg>';
+  const pounds = (n) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+  const safe = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  document.querySelectorAll('[data-amount-form]').forEach((form) => {
+    const input = form.querySelector('input');
+    const field = input.closest('.amount-field');
+    const effect = document.getElementById(input.getAttribute('aria-describedby'));
+    const liveOn = Number(form.dataset.liveOn);
+    const last = Number(form.dataset.last);
+    const pot = form.dataset.pot;
+    const prefill = input.value;
+    let checked = false;
+    let edited = false;
+    let shown = null;
+    const read = () => {
+      const text = input.value.trim().replace(/^£\s*/, '').replace(/\s/g, '');
+      if (text === '' || /^0*(\.0*)?$/.test(text)) return { error: 'Enter the amount that came in, or choose Not yet' };
+      // Name the letter rather than repeat the figure: in Onest a letter O looks like a zero, so “5,6OO” would read as 5,600.
+      const letters = [...new Set(text.match(/[a-z]/gi) ?? [])];
+      if (letters.length && letters.every((letter) => /o/i.test(letter))) return { error: 'Use numbers only: there’s a letter O where a zero should be' };
+      if (letters.length) return { error: `Use numbers only: “${safe(letters[0])}” is a letter` };
+      // Commas only where thousands are grouped, so 5,4 or 5,40,0 isn't read as a figure nobody meant.
+      if (!/^(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(text)) return { error: `Enter the amount in pounds, such as ${last}` };
+      return { amount: Number(text.replace(/,/g, '')) };
+    };
+    const says = ({ amount }) => {
+      const gap = Math.abs(amount - liveOn);
+      // The figure to carry to the bank is bold. Ada makes the move, and the pot is her own setting, so the line says so.
+      if (amount > liveOn) return `<strong>${pounds(gap)}</strong> above what you live on: you’ll move it to ${pot}`;
+      if (amount < liveOn) return `<strong>${pounds(gap)}</strong> below what you live on: you’ll move it from ${pot}`;
+      return `That’s what you live on, so there’s nothing to move`;
+    };
+    // What the line should say for the figure now in the field.
+    const line = (result) => {
+      if (result.error && checked) return ['error', `${alert}<span><span class="visually-hidden">Error: </span>${result.error}</span>`];
+      // Before Confirm the same words are a hint in Moss.
+      if (result.error) return ['hint', result.error];
+      if (result.amount > last * 2) return ['warning', `${alert}<span>More than double last month’s ${pounds(last)}. If it’s right, ${says(result)}</span>`];
+      if (result.amount < last / 2) return ['warning', `${alert}<span>Less than half of last month’s ${pounds(last)}. If it’s right, ${says(result)}</span>`];
+      if (!edited) return ['', `<span class="pay-row__source">From last month · </span>${says(result)}`];
+      return ['', says(result)];
+    };
+    const show = () => {
+      const result = read();
+      const invalid = Boolean(result.error) && checked;
+      if (invalid) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+      form.toggleAttribute('data-invalid', invalid);
+      const [state, html] = line(result);
+      effect.className = state ? `pay-row__note pay-row__note--${state}` : 'pay-row__note';
+      effect.innerHTML = html;
+      shown = html;
+      return result;
+    };
+    // The pre-fill is a guess to replace, so the first tap selects it all. The whole field is the target, £ included.
+    field.addEventListener('click', (event) => { if (event.target !== input) input.focus(); });
+    input.addEventListener('focus', () => { if (!edited) setTimeout(() => input.select(), 0); });
+    // Typing updates the line after a pause, so a screen reader hears the result once, not every keystroke. The source
+    // goes at once, so the line never credits last month for a figure Ada typed.
+    let pause;
+    input.addEventListener('input', () => {
+      edited = input.value !== prefill;
+      effect.querySelector('.pay-row__source')?.remove();
+      shown = null;
+      clearTimeout(pause);
+      pause = setTimeout(show, 400);
+    });
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      clearTimeout(pause);
+      checked = true;
+      const result = read();
+      const [, html] = line(result);
+      if (result.error || html !== shown) {
+        show();
+        if (result.error) input.focus();
+        return;
+      }
+      location.href = form.action;
+    });
+    show();
+    // Review links: ?amount=… opens the page with that figure, as if typed and confirmed when it can't be.
+    const asked = new URLSearchParams(location.search).get('amount');
+    if (asked !== null) {
+      input.value = asked;
+      edited = asked !== prefill;
+      checked = Boolean(read().error);
+      show();
+    }
+  });
+
   const moved = document.querySelector('[data-moved-task]');
   if (moved && recall('north:not-yet') === 'moved') {
     remember('north:not-yet', '');

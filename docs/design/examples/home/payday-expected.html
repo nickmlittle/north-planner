@@ -47,13 +47,13 @@
               <p class="pay-row__figure">Due today</p>
               <p class="pay-row__meta pay-row__meta--action"><span id="live-on">You live on £2,850</span><button class="button button--quiet" type="button" aria-describedby="live-on">Change</button></p>
               <div class="pay-row__body">
-                <form class="amount-form" action="#" aria-labelledby="your-pay">
+                <form class="amount-form" action="payday-one-paid.html" novalidate data-amount-form data-live-on="2850" data-last="5400" data-pot="Contractor savings">
                   <label for="amount-in">Amount in<span class="visually-hidden">, in pounds</span></label>
-                  <span class="amount-field"><span class="amount-field__prefix" aria-hidden="true">£</span><input id="amount-in" name="amount" inputmode="decimal" autocomplete="off" value="5,400"></span>
-                  <button class="button button--primary" type="submit">Confirm</button>
+                  <span class="amount-field"><span class="amount-field__prefix" aria-hidden="true">£</span><input id="amount-in" name="amount" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="5,400" aria-describedby="amount-effect"></span>
+                  <button class="button button--primary" type="submit" aria-describedby="amount-effect">Confirm</button>
                   <button class="button button--quiet" type="button" data-not-yet="payday-not-yet.html">Not yet</button>
                 </form>
-                <p class="pay-row__note">£2,550 above what you live on goes to Contractor savings</p>
+                <p class="pay-row__note" id="amount-effect" aria-live="polite"><span class="pay-row__source">From last month · </span><strong>£2,550</strong> above what you live on: you’ll move it to Contractor savings</p>
               </div>
             </div>
             <div class="pay-row pay-row--other" role="group" aria-labelledby="their-pay">
