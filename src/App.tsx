@@ -162,7 +162,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
     {UiGallery && new URLSearchParams(search).get('view') === 'ui-gallery'
       ? <Suspense fallback={null}><UiGallery/></Suspense>
       : !document.workflow.setupComplete
-      ? <SetupWizard document={document} setDocument={setDocument} month={navigation.month} onFinish={() => navigateTo({ view: 'home' })} />
+      ? <SetupWizard document={document} setDocument={setDocument} month={navigation.month} today={today} onFinish={() => navigateTo({ view: 'home' })} />
       : view === 'settings'
       ? <Suspense fallback={loading()}><SettingsPage document={document} setDocument={setDocument} section={setupComplete ? navigation.section as SettingsSection | null : 'household'} onSelectSection={section => navigateTo({ view: 'settings', section })} setupComplete={setupComplete} today={today} status={status} warning={error} email={email} onSignOut={onSignOut}/></Suspense>
       : view === 'home'

@@ -1,11 +1,55 @@
-/* Setup's Pay step: where each person's pay lands. Tokens only (styles.tokens.test.ts). */
-.setup-pay-person{display:grid;gap:var(--space-3);padding-bottom:var(--space-4);border-bottom:1px solid var(--border)}
-.setup-pay-person:last-child{padding-bottom:0;border-bottom:0}
-.household-setup-page .setup-pay-person select{width:100%;max-width:520px;min-height:var(--control-h)}
-.setup-optional{color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-regular)}
-.setup-new-account{display:grid;gap:var(--space-3);max-width:520px;padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-sunken)}
-.setup-new-account label{display:grid;gap:var(--space-1);color:var(--text);font-size:var(--text-sm);font-weight:var(--weight-medium)}
-.setup-new-account input:not([type=checkbox]),.setup-new-account select{width:100%;min-height:var(--control-h)}
-.setup-new-account fieldset{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:0;padding:0;border:0}
-.setup-new-account fieldset legend{margin-bottom:var(--space-1);padding:0;font-size:var(--text-sm);font-weight:var(--weight-medium)}
-.setup-new-account fieldset label{display:flex;align-items:center;gap:var(--space-2);font-weight:var(--weight-regular)}
+.setup-wizard .setup-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-block-end: var(--space-4);
+  color: var(--text-muted);
+  font: var(--type-small);
+}
+.setup-progress li { display: flex; align-items: center; gap: var(--space-2); }
+.setup-progress-number {
+  display: grid;
+  place-items: center;
+  width: var(--body-line);
+  height: var(--body-line);
+  border: var(--hairline) solid var(--control-border);
+  border-radius: var(--radius-pill);
+  font-variant-numeric: tabular-nums;
+}
+.setup-progress .is-current { color: var(--text); font-weight: var(--weight-medium); }
+.setup-progress .is-current .setup-progress-number { border-color: var(--text); background: var(--text); color: var(--surface); }
+.setup-progress .is-done { color: var(--text); }
+
+.setup-wizard .page-frame-body { max-width: var(--note-measure); }
+.setup-card { padding: var(--card-padding-block) var(--card-padding-inline); }
+.setup-wizard form { display: grid; gap: var(--space-4); }
+.setup-intro { color: var(--text-muted); font: var(--type-small); margin-block-end: var(--space-4); }
+.setup-pay, .setup-pay-person { display: grid; gap: var(--space-3); }
+.setup-pay .setup-intro { margin: 0; }
+.setup-pay-person + .setup-pay-person { padding-block-start: var(--space-3); border-top: var(--hairline) solid var(--divider); }
+.setup-optional { color: var(--text-muted); font: var(--type-small); }
+.setup-wizard :is(.setup-field, .setup-new-account) :is(input:not([type=checkbox]), select) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--target);
+  border: var(--hairline) solid var(--control-border);
+  border-radius: var(--radius-control);
+  background-color: var(--surface);
+  color: var(--text);
+  font: var(--type-body);
+}
+.setup-wizard :is(input, select)[aria-invalid=true] { border-color: var(--status-attention); }
+.setup-new-account { display: grid; gap: var(--space-3); padding: var(--card-padding-block) var(--card-padding-inline); }
+.setup-new-account label { display: grid; gap: var(--space-1); font: var(--type-small); font-weight: var(--weight-medium); }
+.setup-new-account fieldset { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; padding: 0; border: 0; }
+.setup-new-account legend { margin-block-end: var(--space-1); padding: 0; font: var(--type-small); font-weight: var(--weight-medium); }
+.setup-new-account fieldset label { display: flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-regular); }
+.setup-new-account input[type=checkbox] { accent-color: var(--text); }
+
+.setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.setup-actions .button--primary { margin-inline-start: auto; }
+@media (max-width: 640px) {
+  .setup-actions { flex-direction: column; align-items: stretch; }
+  .setup-actions .button--quiet { align-self: center; }
+  .setup-actions .button--primary { margin-inline-start: 0; }
+}

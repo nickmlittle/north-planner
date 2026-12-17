@@ -6,6 +6,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { householdReady } from '../domain/budgetDocument'
 import { addIncomeSource } from '../domain/monthlyBudget'
+import { localDate } from '../domain/cardTracker'
+import { longDayDate } from '../formatting/date'
+import { PageHeader } from '../components/ui'
 import { PageFrame } from '../components/PageFrame'
 import { AdultsFields } from './AdultsFields'
 
@@ -26,10 +29,11 @@ const validAmount = (value: string) => !value.trim() || /^\d+(\.\d{1,2})?$/.test
 const pence = (value: string) => Math.round(Number(value.trim().replace(/,/g, '') || 0) * 100)
 
 /** First-run setup: Household → Adults → Pay, then the Plan. */
-export function SetupWizard({ document, setDocument, month, onFinish }: {
+export function SetupWizard({ document, setDocument, month, today = localDate(), onFinish }: {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
   month: string
+  today?: string
   onFinish: () => void
 }) {
   const [step, setStep] = useState<Step>(() => firstStep(document))
@@ -87,26 +91,27 @@ export function SetupWizard({ document, setDocument, month, onFinish }: {
   const progress = <ol className="setup-progress" aria-label="Setup steps">
     {STEPS.map(row => <li key={row.step} className={row.step < step ? 'is-done' : row.step === step ? 'is-current' : ''} aria-current={row.step === step ? 'step' : undefined}><span className="setup-progress-number" aria-hidden="true">{row.step}</span>{row.label}</li>)}
   </ol>
-  const back = (to: Step) => <button type="button" className="secondary-button" onClick={() => go(to)}>Back</button>
+  const back = (to: Step) => <button type="button" className="button button--outline" onClick={() => go(to)}>Back</button>
 
-  return <PageFrame className="household-setup-page setup-wizard" title={current.title} headingRef={heading} beforeHeading={progress}>
+  return <PageFrame className="household-setup-page setup-wizard north-foundation" title={current.title} hideHeading
+    beforeHeading={<PageHeader title={current.title} titleText="Set up" showTitle date={longDayDate(today)} headingRef={heading}/>} afterHeading={progress}>
     {step === 1 && <form onSubmit={continueFromHousehold} noValidate>
-      <section className="setup-card">
+      <section className="setup-card card">
         <label className="setup-field">Household name<input aria-label="Household name" value={household.name} onChange={event => setDocument(state => ({ ...state, household: { ...state.household, name: event.target.value } }))} aria-invalid={attempted && !household.name.trim()} placeholder="e.g. Alex + Sam" /></label>
       </section>
       {attempted && !household.name.trim() && <p role="alert" className="input-error">Enter a household name.</p>}
-      <div className="setup-actions"><button className="primary-button">Continue</button></div>
+      <div className="setup-actions"><button className="button button--primary">Continue</button></div>
     </form>}
     {step === 2 && <form onSubmit={continueFromAdults} noValidate>
-      <section className="setup-card">
+      <section className="setup-card card">
         <p className="setup-intro">Shared items are split between the adults, equally or by pay.</p>
         <AdultsFields document={document} setDocument={setDocument} attempted={attempted} />
       </section>
       {attempted && !householdReady(household) && <p role="alert" className="input-error">Add at least one adult and give each a name.</p>}
-      <div className="setup-actions">{back(1)}<button className="primary-button">Continue</button></div>
+      <div className="setup-actions">{back(1)}<button className="button button--primary">Continue</button></div>
     </form>}
     {step === 3 && <form onSubmit={finish} noValidate>
-      <section className="setup-card setup-pay">
+      <section className="setup-card card setup-pay">
         <p className="setup-intro">Take-home pay sets each adult’s share of items split by pay.</p>
         {adults.map(person => <div className="setup-pay-person" key={person.id}>
           <label className="setup-field">{person.name}’s monthly take-home pay<span className="budget-money-field"><input inputMode="decimal" value={pay[person.id] ?? ''} onChange={event => setPay(state => ({ ...state, [person.id]: event.target.value }))} aria-invalid={attempted && !validAmount(pay[person.id] ?? '')} /></span></label>
@@ -115,14 +120,14 @@ export function SetupWizard({ document, setDocument, month, onFinish }: {
             {document.budget.accounts.filter(account => account.ownerPersonIds.includes(person.id)).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
             <option value="__new__">Add the account…</option>
           </select></label>
-          {landing[person.id] === '__new__' && <div className="setup-new-account" role="group" aria-label={`${person.name}’s pay account`}>
+          {landing[person.id] === '__new__' && <div className="setup-new-account card" role="group" aria-label={`${person.name}’s pay account`}>
             <AccountFields adults={adults} value={draftFor(person.id)} onChange={value => setNewAccount(state => ({ ...state, [person.id]: value }))}/>
             {attempted && incompleteAccount(person.id) && <p role="alert" className="input-error">Enter the bank and account type, or choose Not set.</p>}
           </div>}
         </div>)}
       </section>
       {attempted && adults.some(person => !validAmount(pay[person.id] ?? '')) && <p role="alert" className="input-error">Enter pay as an amount in pounds, like 2450 or 2450.50.</p>}
-      <div className="setup-actions">{back(2)}<button type="button" className="text-button" onClick={skip}>Skip for now</button><button className="primary-button">Finish setup</button></div>
+      <div className="setup-actions">{back(2)}<button type="button" className="button button--quiet" onClick={skip}>Skip for now</button><button className="button button--primary">Finish setup</button></div>
     </form>}
   </PageFrame>
 }

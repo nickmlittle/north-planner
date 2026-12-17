@@ -166,7 +166,7 @@ A future forecast could use spending frequency and typical amounts, or planned e
 
 The examples use the following component rules. Current app behaviour is marked separately.
 
-- **Shell.** Home, Sort and Moves share the page header, navigation, main column and side panel. The phone tab bar sets the clearance for page content and sticky actions. The desktop sidebar carries the wordmark. Side-panel headings use small semibold type in Moss. [Shell styles](examples/shell.css)
+- **Shell.** Home, Sort, Moves and Spending share the page header, navigation, main column and side panel. The phone tab bar sets the clearance for page content and sticky actions. The desktop sidebar carries the wordmark. Side-panel headings use small semibold type in Moss. [Shell styles](examples/shell.css)
 - **Cards and rows.** Tracker groups, payday cards, transaction lists and Moves cards use the Paper surface, Lichen border and 8px corners. A 1px Linen hairline divides adjacent records. Tracker and pay rows share the same padded grid. The name and figure occupy the first line, and supporting text spans both columns. [Component styles](examples/components.css)
 - **Supporting text and notes.** Use small type in Moss for context such as the source date, amount basis or move state. Use a small Ink note to explain what a figure means or what confirming it will do. A sentence introducing a whole section uses body type. [Tracker](#tracker) · [Pay row](#pay-row)
 - **Figures.** Standalone amounts use proportional numerals. Use tabular numerals for an amount being edited or a column of transaction amounts. Apply the numeric variant after the font shorthand, which resets it. [Typography](#typography)
@@ -177,6 +177,8 @@ These components come from the Home examples, which show each one in use: [quiet
 ### Page header
 
 Show the date and what the figures are based on, such as **Tuesday 8 December** and “Spending recorded to 7 December”. When one source lags the rest, name it after the shared date: “Spending recorded to 18 December · Amex to 7 December”. This is the one place the lagging date is given. The line breaks only at the “·”, never inside a part. On the phone, the person’s initial on the right links to account and settings, with a 44px target. The circle ends on the page gutter; its target overhangs the gutter and the header’s two lines.
+
+Pay, Check pots and Your questions use the same dated header with the spending basis and keep their task titles visible below it. Settings and Setup use the date and keep their titles visible.
 
 A page opened from another starts with a **back link** that names it, ← **Sort**: a [quiet button](#button) in small type on the page’s left edge, 8px above the date. On the phone it follows the header instead, above the first section.
 
@@ -343,6 +345,12 @@ Moves opens Sort’s one amount into the transfers that make it up, so it keeps 
 **Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar and a header with the **north.** wordmark. Desktop uses a sidebar with the same destinations, which can collapse to icons. On Home, Spending, Sort and Moves, the phone header is the [page header](#page-header) instead; the other screens keep the wordmark header until they’re rebuilt. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
 
 **Proposal:** on the phone, the selected destination gains a Hedgerow raised shape behind its icon as well as a bolder label, so it doesn’t rely on weight alone. The desktop sidebar uses the same shape for its selected item.
+
+### Task pages and shared panels
+
+Pay puts the existing payment step in a Paper card, with the copied amount and due date above it. Check pots keeps editable balances beside their expected amounts and groups the rows by account in Paper cards. A tracker opens a spending view, so reconciliation rows use labelled fields and keep their existing controls. Your questions uses the shared transaction row for the merchant, amount and context, followed by its existing answer actions.
+
+The full sort panel uses the same outlined pot choices as the in-row picker. It keeps its one-tap placement and shows the existing tick and Ink border on the chosen pot. Split, Upload, Filter and Add a transaction use the shared sheet shell, button treatments and input borders. Spending and Plan each keep the controls appropriate to their own filters. Settings groups lists in cards with Linen dividers. Setup uses the same card and form styling across Household, Adults and Pay.
 
 ## Product patterns
 

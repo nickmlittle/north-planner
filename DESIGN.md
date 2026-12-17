@@ -1,6 +1,6 @@
 # Design system
 
-This records the system present in the [Home and Sort examples](docs/design/examples/README.md), not the current app. The examples use synthetic data and explore proposed workflows; their figures and interactions are not evidence of shipped capabilities. For current product behaviour see [README](README.md) and [PRODUCT.md](PRODUCT.md). The examples' [tokens](docs/design/examples/tokens.css), [shell](docs/design/examples/shell.css) and [shared components](docs/design/examples/components.css) are the precise source for these values.
+The foundations and shared patterns below come from the [Home and Sort examples](docs/design/examples/README.md). The app task pages and sheets are documented separately below. The examples use synthetic data and explore proposed workflows; their figures and interactions are not evidence of shipped capabilities. For current product behaviour see [README](README.md) and [PRODUCT.md](PRODUCT.md). The examples' [tokens](docs/design/examples/tokens.css), [shell](docs/design/examples/shell.css) and [shared components](docs/design/examples/components.css) are the precise source for these values.
 
 ## Foundations
 
@@ -26,3 +26,9 @@ Below 768px the examples use a fixed bottom navigation and one content column, w
 - **Transactions and pots.** Group transactions in a card, align the amounts and give each row an action to place it or choose a pot. In the open row, distinguish pots with the same name by owner and mark the selected radio option with a border and tick. In the pots panel, preview a proposed placement with a separate bar segment and label its effect. For Moves, lead with the amount from rows placed so far and label the projected total with its condition, such as “£724.86 once the 2 Amex rows are placed”. [Sort with a placement preview](docs/design/examples/sort/sorting-a-row.html)
 
 The examples and their [scenario descriptions](docs/design/examples/README.md) define the states represented here. The broader [design system](docs/design/design-system.md) explains rationale and intended product language; it also contains proposals that have not yet been implemented in the app.
+
+## App task pages and sheets
+
+Pay, Check pots and Your questions use the dated page header with the spending basis. Their task titles stay visible in the content. Settings and Setup use the same header with the date. Payment steps, reconciliation rows, transaction details, Settings lists and Setup fields use Paper cards and the same Ink and Moss text hierarchy as Spending.
+
+The full sort panel shares the in-row pot choice styling and keeps its existing one-tap placement. Split, Upload, Spending and Plan filters, and Add a transaction share the Paper sheet, Ink primary actions and Pebble field borders. Desktop placement and phone bottom sheets follow the existing entry points.
