@@ -16,6 +16,7 @@ Each page is responsive, so one file shows a state at every width. [home/payday.
 | [home/payday-one-paid.html](home/payday-one-paid.html) | Home, one person paid: Ada’s two remaining moves, each with Copy and Sent it, while the joint pot moves wait for Ben. The done step folds |
 | [home/payday-mine-done.html](home/payday-mine-done.html) | Home, your moves done: all three of Ada’s moves ticked and folded behind “All 3 moves done”, each with Undo, while the joint pot moves wait for Ben |
 | [home/payday-complete.html](home/payday-complete.html) | Home, payday complete: on Ben’s payday, “January is funded” leads and the card becomes a receipt, Ada’s pay and Ben’s written the same way, with no other checks or controls. The card leaves Home the next morning |
+| [home/uncertain.html](home/uncertain.html) | Home, uncertain picture: the Amex statement is 12 days out of date, so the household plan is “Not up to date”, Groceries shows “Up to £202 left” without a pace marker and with the likely figure, and Things to do, led by Upload the Amex statement, comes before the finished payday card |
 
 Serve this folder locally and check each page at 375 × 812 and 1440 × 900:
 

@@ -96,10 +96,12 @@ svg { flex: none; }
 .status { display: inline-flex; align-items: baseline; gap: var(--space-2); font-weight: 600; color: var(--status-positive); }
 .status svg { align-self: center; }
 .status--attention { color: var(--status-attention); }
+/* A picture North can't assess because information is missing: Ink, with a clock, so it claims neither on track nor a problem. */
+.status--incomplete { color: var(--text); }
 .status--item { color: var(--text); }
 
 /* Section note: one sentence under the heading naming the issues, most urgent first, and when each matters. */
-.section-note { max-width: 60ch; }
+.section-note { max-width: 60ch; text-wrap: pretty; }
 
 /* Tracker: one layout at every width */
 .trackers { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); overflow: hidden; }
@@ -302,7 +304,7 @@ svg { flex: none; }
 .task-link .chevron { margin-inline-end: calc(-1 * var(--space-1)); }
 .task-link:hover .task-title { text-decoration: underline; }
 .task-text { display: flex; flex-direction: column; }
-.task-meta { font: var(--type-small); color: var(--text-muted); }
+.task-meta { font: var(--type-small); color: var(--text-muted); text-wrap: pretty; }
 
 /* Sidebar shell */
 @media (min-width: 768px) {
@@ -341,6 +343,10 @@ svg { flex: none; }
 /* Side panel */
 @media (min-width: 1180px) {
   .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: stretch; }
+  /* A section placed after Things to do, such as a finished payday card while the picture isn't up to date,
+     stays in the main column under the pictures; the side panel spans both rows. */
+  .home-grid > .section { grid-column: 1; }
+  .home-grid:has(> .section) > .tasks { grid-column: 2; grid-row: 1 / span 2; }
   .tasks { padding: 0 0 0 var(--space-6); border-top: 0; border-left: 1px solid var(--border); }
   /* Centres the 18px small line on the 28px line of the first section heading. */
   .tasks h2 { margin-top: calc((var(--heading-line) - var(--small-line)) / 2); }
