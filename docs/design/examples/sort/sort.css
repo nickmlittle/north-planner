@@ -110,3 +110,9 @@ a.button--quiet:hover { text-decoration: underline; }
 }
 /* A long pot name wraps in the button rather than clipping. */
 .sort-panel__actions .button--primary { max-width: 100%; height: auto; white-space: normal; text-align: start; }
+
+/* With nothing left to sort, Moves leads the panel and holds the move as a payday step. */
+
+.move-card { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); padding: var(--card-padding-block) var(--card-padding-inline); }
+.move-card .steps { margin: 0; }
+.section > .steps-toggle { margin-block-start: var(--space-2); }
