@@ -6,6 +6,8 @@ North helps a household plan its monthly budget, work out who sends money where 
 
 Setup collects the household name, adults and optional pay. **Home** shows what needs doing and how pots are doing. **Plan** holds income, budget items and the Payday steps. **Spending** takes an Amex Excel upload or a manual entry. Sort transactions, resolve questions, then record the moves into the Amex pot. **Check pots** reconciles balances and **Pay** records bill payment. **Settings** holds household members, accounts, pots, cards, sorting rules and device identity.
 
+Home groups tracked pots and bills and savings pots under the household and personal plans, with a separate named personal plan for each adult on a shared device. Its pot status covers the figures shown there. A stale card upload marks affected pictures as not up to date. Payday shows the current transfer tasks and lets a person copy or tick their own next step. Dates are scheduled pay dates, and the existing Payday flow holds the full transfer list.
+
 ## How the figures work
 
 - **Plan.** Each saved month holds a complete item list, including an intentionally empty one. It applies until the next saved month. Income changes have separate effective dates for each source. An edit with an end month restores the prior plan after that month. Shared accounts and pots apply across months. [Monthly budgets](src/domain/monthlyBudget.ts)

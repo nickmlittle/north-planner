@@ -1,11 +1,13 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { dayDate } from '../formatting/date'
 import { PageHeader } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
-import { householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
+import { monthFunded, householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
 import { fromHomeTarget, sectionTarget } from '../domain/sectionsModel'
 import type { AppTarget } from '../state/targets'
 import { resolveBudget } from '../domain/monthlyBudget'
@@ -71,11 +73,11 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     const status = stepStatus(ticks, key, amountPence)
     return status.state === 'changed' ? status.differencePence : amountPence
   }
-  const copyStep = (task: HouseholdTask) => {
+  const copyStep = async (task: HouseholdTask) => {
     if (!task.step) return
     const pence = stepPence(task.step.month, task.step.key, task.step.amountPence)
-    void copy(pence, false)
-    showToast(`${pounds(pence)} copied`)
+    const copied = await copy(pence, false)
+    showToast(copied ? `${pounds(pence)} copied` : `Couldn’t copy ${pounds(pence)}. Type it in your banking app.`)
   }
   /** Sent it: ticks the step and copies the next one in your run, with Undo (the same functions as Payday). */
   const sentStep = (task: HouseholdTask) => {
@@ -89,9 +91,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     const done = task.title.split(' · ')[0]
     if (!next) { showToast(`${done}: ticked`, undo); return }
     const nextPence = stepPence(stepMonth, next.key, next.amountPence, after)
-    void copy(nextPence, false)
     const nextName = next.kind === 'fund' ? `Send to ${naming.nameAccount(next.accountId)}` : `Move to your ${naming.nameDestination({ kind: 'pot', potId: next.potId! }).split(' · ')[0]}`
-    showToast(`${done}: ticked. ${pounds(nextPence)} copied for ${nextName}`, undo)
+    void copy(nextPence, false).then(copied => showToast(copied ? `${done}: ticked. ${pounds(nextPence)} copied for ${nextName}` : `${done}: ticked. Couldn’t copy ${pounds(nextPence)} for ${nextName}; type it in your banking app.`, undo))
   }
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => names.get(id) ?? 'Account' }
@@ -101,12 +102,34 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // The now month: the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
   const name = monthName(state.month)
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
-  return <div className="page-frame page-frame--reading home-page">
+  const paydayTasks = state.tasks.filter(task => task.kind === 'send' || task.kind === 'joint-moves')
+  const routine = state.tasks.filter(task => !paydayTasks.includes(task))
+  const paydayMonths = [...new Set(paydayTasks.flatMap(task => task.target.view === 'payday' ? [task.target.month] : []))]
+  const receipt = !paydayMonths.includes(state.month) && monthFunded(document, state.month)
+    && Object.values(document.ticks?.[state.month] ?? {}).some(tick => localDate(new Date(tick.at)) === today)
+  return <div className="page-frame page-frame--reading home-page north-foundation">
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} context={longDate(today)}/>
-    <HomeStatus state={state} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice} onCopyStep={copyStep} onSentStep={sentStep}
-      onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}/>
-    {state.spending && <HomeSpending spending={state.spending} onOpenPot={potId => onOpen({ view: 'month', month: state.spending!.month, potId })}
-      onUpload={() => onOpen({ view: 'spending', section: 'sort', bringIn: true })} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })}/>}
+    <div className="home-pictures">
+      {paydayMonths.map(payMonth => <section className="section" key={payMonth} aria-label={'Payday for ' + monthName(payMonth)}>
+        <h2 className="section-title"><button className="home-section-link" onClick={() => onOpen({ view: 'payday', month: payMonth })}>Payday for {monthName(payMonth)}<ChevronRight size={16}/></button></h2>
+        <ul className="home-payday card">{paydayTasks.filter(task => task.target.view === 'payday' && task.target.month === payMonth).map(task => {
+          const own = task.step && task.owner.kind === 'person' && task.owner.personId === person
+          return <li key={task.key}>
+            <div className="home-task-title">{task.owner.kind === 'person' && <span className={'owner-chip' + (own ? ' is-you' : '')}>{own ? 'You' : nameOf(task.owner.personId)}</span>}<strong>{task.title}</strong></div>
+            <span className="supporting">{task.owner.kind === 'person' && task.due && <>Pay due {dayDate(task.due)} · </>}{task.meta}</span>
+            {own && task.step ? <div className="home-payday-actions">
+              <button className="button button--quiet" onClick={() => copyStep(task)}>Copy {pounds(stepPence(payMonth, task.step.key, task.step.amountPence))}</button>
+              <button className="button button--outline" onClick={() => sentStep(task)} aria-label={'Sent it: ' + task.title}>Sent it</button>
+            </div> : <button className="text-button home-upload" onClick={() => onOpen(task.target, task)}>Open payday<ChevronRight size={16}/></button>}
+          </li>
+        })}</ul>
+      </section>)}
+      {receipt && <section className="section"><h2 className="section-title"><button className="home-section-link" onClick={() => onOpen({ view: 'payday', month: state.month })}>Payday for {name}<ChevronRight size={16}/></button></h2>
+        <p className="card home-receipt">{name} is funded · All moves ticked</p></section>}
+      <HomeSpending state={state} document={document} person={person} onOpen={onOpen}/>
+    </div>
+    {(routine.length > 0 || state.status.upToDate) && <HomeStatus state={{ tasks: routine, status: { ...state.status, urgency: paydayTasks.length ? undefined : state.status.urgency } }} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice}
+      onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}/>}
     {toast}
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}
     {renewal && <RenewalSheet document={document} setDocument={setDocument} itemId={renewal.itemId} date={renewal.date} today={today} onClose={() => setRenewal(undefined)}

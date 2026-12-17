@@ -38,7 +38,14 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 ## Status and log
 
-Current step: **5**. Newest entry first; one line each, with date, who or what tool, and the next action.
+Current step: **5, Home in progress**. Newest entry first; one line each, with date, who or what tool, and the next action.
+
+- 17 Dec 2026, Codex: prepared the Home draft for review using existing payday actions, added scoped pot statuses and copy failure feedback, and passed npm run check. Next: critique and polish Home against all examples, including the wider household assessment and review grouping.
+- 17 Dec 2026, Codex: limited positive wording to the displayed pots and added stale and attention explanations; npm run check passed. Next: complete the household assessment, Home states and review grouping before critique and polish.
+- 17 Dec 2026, Codex: fixed the Home phone header overlap and stale-status precedence, updated the navigation regression, and passed npm run check; captured three Home states at both requested sizes. Next: review financial assessment accuracy and remaining example states, finish the Home audit and PR, then build Sort.
+- 17 Dec 2026, Codex: stopped mid-transition at the user's request after 1,364 of 1,365 tests passed and desktop and phone captures. Next: finish Home against its example, fix the App.links regression, run the full check and visual audit, then make its PR.
+- 17 Dec 2026, Codex: recorded the Sort constraint that actual transfers remain individually ticked in Moves. Next: build Sort in its own PR after Home.
+- 17 Dec 2026, Codex: chose existing payday dates and transfer ticks for Home, and separate named personal plans on shared devices. Next: build the Home screen.
 
 - 17 Dec 2026, Codex: prepared the visual foundation for review after local checks and Safari viewport inspection. Next: build Home against its example once the foundation lands.
 

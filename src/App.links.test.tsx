@@ -148,9 +148,9 @@ it('counts Home’s tasks in the nav, opens a task’s screen with “← Home�
   saved.budget.snapshots[month] = { items: [{ id: 'gym', name: 'Gym', categoryId: 'bills', destination: { kind: 'account', accountId: 'bea' }, entryAmountPence: 14000, amountPence: 14000, frequency: 'monthly', funding: 'single', singleFunderId: 'b' }] }
   localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
   render(<App />)
-  const tasks = await screen.findByRole('list', { name: 'Things to do' })
-  // Bea funds her own account: her send is her task.
-  const send = within(tasks).getByText(`Send ${new Date().toLocaleDateString('en-GB', { month: 'long' })}’s money`).closest('li')!
+  const payday = await screen.findByRole('region', { name: /^Payday for / })
+  // Bea funds her own account: her send is shown in Payday.
+  const send = within(payday).getByText(`Send ${new Date().toLocaleDateString('en-GB', { month: 'long' })}’s money`).closest('li')!
   expect(screen.queryByText(/Bring the plan back/)).toBeNull()
   fireEvent.click(within(send).getByRole('button'))
   // It lands on Bea's Payday.

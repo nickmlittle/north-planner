@@ -1,19 +1,13 @@
-/* Home: the tasks, then the Pots; two columns from 1,180px wide (tasks left, pots right). Tokens only (styles.tokens.test.ts). */
-.home-page{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:calc(var(--space-4) + var(--space-1))}
-/* One centred column below 1,180px, tasks first. */
-.home-page>*{box-sizing:border-box;width:100%;max-width:var(--home-column);justify-self:center}
-.home-page.page-frame--reading{max-width:var(--home-reading)}
-/* Rows take their content's height. In the fixed-height desktop frame a taller page scrolls. */
-.home-page{grid-auto-rows:max-content}
-.home-page>.page-header{margin:0}
-@media(min-width:1180px){
-  .home-page.page-frame--reading{max-width:var(--page-workspace)}
-  .home-page{grid-template-columns:minmax(0,6fr) minmax(320px,4fr);column-gap:var(--space-5);row-gap:var(--space-4);align-items:start}
-  .home-page>*{max-width:none}
-  .home-page>.page-header{grid-column:1/-1}
-  .home-page>.home-status{grid-column:1;grid-row:2}
-  .home-page>.home-spending{grid-column:2;grid-row:2}
+.home-page.page-frame { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; gap: var(--space-6); max-width: var(--page-width); font: var(--type-body); }
+.home-page > .page-header { margin: 0; }
+.home-pictures { min-width: 0; display: grid; gap: var(--space-6); }
+@media (max-width: 767px) {
+  .home-page.page-frame { padding-top: calc(var(--page-header-overlap) + var(--space-4)); }
 }
-@media(min-width:768px){
-  .planner-app-content .home-page.page-frame{overflow-y:auto}
+@media (min-width: 768px) {
+  .planner-app-content .home-page.page-frame { overflow-y: auto; }
+}
+@media (min-width: 1180px) {
+  .home-page.page-frame { grid-template-columns: minmax(0, 1fr) 320px; }
+  .home-page > .page-header { grid-column: 1 / -1; }
 }
