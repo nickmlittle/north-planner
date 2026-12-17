@@ -9,6 +9,7 @@
 /* A rebuilt screen's frame: 32px to the page header and from it to the first section, at every width. */
 .north-foundation.page-frame { display: block; max-width: var(--page-width); padding-block: var(--space-6); font: var(--type-body); }
 .north-foundation > .page-header { margin-block-end: var(--space-6); }
+.north-foundation > .page-header-title { color: var(--text); font: var(--type-heading); letter-spacing: normal; margin-block-end: var(--space-2); }
 @media (min-width: 768px) {
   .planner-app-content .north-foundation.page-frame { overflow-y: auto; }
 }
