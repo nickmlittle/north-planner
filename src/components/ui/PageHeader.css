@@ -42,10 +42,8 @@
   .mobile-app-header.is-collapsed .page-header-mobile .page-header-actions>button:not(:has(svg)){display:none}
   .mobile-app-header.is-collapsed .mobile-header-page.page-header-mobile h1.page-header-title{grid-area:auto;grid-column:1;grid-row:1;overflow:hidden;margin:0;font-size:var(--text-lg);letter-spacing:0;white-space:nowrap;text-overflow:ellipsis;overflow-wrap:normal}
 
-  /* The date header sits on the page, not on pine, with the account as a circle at the gutter. It scrolls away rather
-     than pinning; only a pine strip stays behind the status bar, whose text is white in the Home Screen app. */
+  /* The scrolling date header shares the page surface with the system status area. */
   .mobile-app-header:has(.page-header-date){background:var(--surface-page);color:var(--ink)}
-  .mobile-app-header:has(.page-header-date)::before{content:"";position:fixed;z-index:80;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--pine)}
   .mobile-app-header:has(.page-header-date) .mobile-header-bar{grid-template:"date account" auto / minmax(0,1fr) auto;column-gap:var(--space-4);padding-block:calc(env(safe-area-inset-top,0px) + var(--space-4)) 0;background:none;color:inherit}
   .mobile-app-header:has(.page-header-date) .mobile-header-brand{display:none}
   .page-header-date{grid-area:date}
