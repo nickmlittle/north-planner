@@ -5,21 +5,20 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { decodeBudgetDocument } from '../domain/budgetDocument'
 import { PlanScreen } from './PlanScreen'
-import { Harness, SeededHarness, desktop, addItem, filterBy, filterValue, seededDocument } from './PlanScreen.testkit'
+import { Harness, SeededHarness, goToMonth, desktop, addItem, filterBy, filterValue, seededDocument } from './PlanScreen.testkit'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
 afterEach(()=>{cleanup();vi.useRealTimers();vi.restoreAllMocks();vi.unstubAllGlobals();window.sessionStorage.clear();window.localStorage.clear()})
 
-it('starts with no budget records and adds a categorized item with a staged account',()=>{render(<Harness/>);expect(screen.getByRole('heading',{name:'Start your plan'})).toBeVisible();addItem();expect(screen.getByText('Apple TV')).toBeVisible();expect(document.querySelector('.budget-v3-table')).toHaveTextContent('Nick');expect(document.querySelector('.budget-v3-table')).toHaveTextContent('Subscriptions');expect(document.querySelector('.budget-v3-table')).toHaveTextContent('Monzo Nick')})
+it('starts with no budget records and adds a categorized item with a staged account',()=>{render(<Harness/>);expect(screen.getByRole('heading',{name:'Start your plan'})).toBeVisible();addItem();expect(screen.getByRole('button',{name:'Apple TV'})).toBeVisible();expect(document.querySelector('.budget-v3-table')).toHaveTextContent('Nick');expect(document.querySelector('.budget-v3-table')).toHaveTextContent('Subscriptions');expect(document.querySelector('.budget-v3-table')).toHaveTextContent('Monzo Nick')})
 
 it('prompts for the first item, and for income only while there is none',()=>{
   render(<Harness/>)
   const prompt=document.querySelector<HTMLElement>('.budget-first-run')!
-  expect(within(prompt).getByText('No income yet, so there’s nothing to split.')).toBeVisible()
   fireEvent.click(within(prompt).getByRole('button',{name:'Add income'}))
   fireEvent.click(within(screen.getByRole('dialog',{name:/^Income, /})).getByRole('button',{name:'Done'}))
-  fireEvent.click(within(prompt).getByRole('button',{name:'Add your first budget item'}))
+  fireEvent.click(within(prompt).getByRole('button',{name:'Add your first item'}))
   expect(screen.getByRole('dialog',{name:'Add item'})).toBeVisible()
   cleanup()
   const withIncome=seededDocument()
@@ -39,11 +38,11 @@ it('keeps mobile Plan headings and funding context in a semantic two-column tabl
   expect(screen.queryByLabelText('More actions for Apple TV')).not.toBeInTheDocument()
 })
 
-it('shows annual entry frequency and the monthly equivalent',()=>{render(<Harness/>);fireEvent.click(screen.getAllByRole('button',{name:'Add item'})[0]!);const dialog=screen.getByRole('dialog',{name:'Add item'});fireEvent.change(within(dialog).getByLabelText('Amount'),{target:{value:'720'}});fireEvent.change(within(dialog).getByLabelText('Every'),{target:{value:'annually'}});expect(within(dialog).getByText(/Monthly equivalent:/)).toHaveTextContent('£60.00')})
+it('shows annual entry frequency and the monthly equivalent',()=>{render(<Harness/>);fireEvent.click(screen.getAllByRole('button',{name:'Add item'})[0]!);const dialog=screen.getByRole('dialog',{name:'Add item'});fireEvent.change(within(dialog).getByLabelText('Amount'),{target:{value:'720'}});fireEvent.change(within(dialog).getByLabelText('Every'),{target:{value:'annually'}});expect(within(dialog).getByText('£60.00 a month')).toBeVisible()})
 
-it('searches destination details in flat results with owner and category context',()=>{render(<Harness/>);addItem();fireEvent.change(screen.getByPlaceholderText('Search items'),{target:{value:'Monzo'}});expect(screen.getByRole('button',{name:'Apple TV'})).toBeVisible();expect(document.querySelector('.budget-v3-result-context')).toHaveTextContent('Nick · Subscriptions');expect(screen.getByText('1 item · £8.99')).toBeVisible();expect(document.querySelector('.plan-group')).not.toBeInTheDocument()})
+it('searches destination details in flat results with owner and category context',()=>{render(<Harness/>);addItem();fireEvent.change(screen.getByLabelText('Search items'),{target:{value:'Monzo'}});expect(screen.getByRole('button',{name:'Apple TV'})).toBeVisible();expect(document.querySelector('.budget-v3-result-context')).toHaveTextContent('Nick · Subscriptions');expect(document.querySelector('.month-figure')).toHaveTextContent('1 item, £8.99 a month');expect(document.querySelector('.plan-group')).not.toBeInTheDocument()})
 
-it('filters by owner and expands or collapses category groups',()=>{render(<Harness/>);addItem();expect(screen.getByText('Apple TV')).toBeVisible();fireEvent.click(screen.getByRole('button',{name:/^Subscriptions,/}));expect(screen.queryByText('Apple TV')).not.toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:/^Subscriptions,/}));filterBy('Owner','Immy');expect(screen.queryByText('Apple TV')).not.toBeInTheDocument();expect(screen.getByText(/No items match/)).toBeVisible()})
+it('filters by owner and expands or collapses category groups',()=>{render(<Harness/>);addItem();expect(screen.getByRole('button',{name:'Apple TV'})).toBeVisible();fireEvent.click(screen.getByRole('button',{name:/^Subscriptions,/}));expect(screen.queryByRole('button',{name:'Apple TV'})).not.toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:/^Subscriptions,/}));filterBy('Owner','Immy');expect(screen.queryByRole('button',{name:'Apple TV'})).not.toBeInTheDocument();expect(screen.getByText(/No items match/)).toBeVisible()})
 
 it('starts groups closed and keeps the open ones across filters, months and remounts',()=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
@@ -51,37 +50,37 @@ it('starts groups closed and keeps the open ones across filters, months and remo
   const {unmount}=render(<SeededHarness initial={initial}/>)
   const category=screen.getByRole('button',{name:/^Bills,/})
   expect(category).toHaveAttribute('aria-expanded','false')
-  expect(screen.queryByText('Groceries')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'Groceries'})).not.toBeInTheDocument()
   fireEvent.click(category)
-  expect(screen.getByText('Groceries')).toBeVisible()
+  expect(screen.getByRole('button',{name:'Groceries'})).toBeVisible()
   filterBy('Owner','Immy')
   filterBy('Owner','All')
-  fireEvent.click(screen.getByRole('button',{name:/Next month/}))
-  fireEvent.click(screen.getByRole('button',{name:/Previous month/}))
+  goToMonth('March',1)
+  goToMonth(new Date().toLocaleString('en-GB',{month:'long'}),-1)
   expect(screen.getByRole('button',{name:/^Bills,/})).toHaveAttribute('aria-expanded','true')
   unmount()
   render(<SeededHarness initial={initial}/>)
   expect(screen.getByRole('button',{name:/^Bills,/})).toHaveAttribute('aria-expanded','true')
   fireEvent.click(screen.getByRole('button',{name:/^Bills,/}))
-  expect(screen.queryByText('Groceries')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'Groceries'})).not.toBeInTheDocument()
 })
 
 it('shows direct search matches and restores the saved group state when cleared',()=>{
   render(<Harness/>);addItem()
   fireEvent.click(screen.getByRole('button',{name:/^Subscriptions,/}))
-  expect(screen.queryByText('Apple TV')).not.toBeInTheDocument()
-  const search=screen.getByPlaceholderText('Search items')
+  expect(screen.queryByRole('button',{name:'Apple TV'})).not.toBeInTheDocument()
+  const search=screen.getByLabelText('Search items')
   fireEvent.change(search,{target:{value:'Apple TV'}})
-  expect(screen.getByText('Apple TV')).toBeVisible()
+  expect(screen.getByRole('button',{name:'Apple TV'})).toBeVisible()
   expect(screen.queryByRole('button',{name:/^Subscriptions,/})).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button',{name:'Clear search'}))
-  expect(screen.queryByText('Apple TV')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'Apple TV'})).not.toBeInTheDocument()
   expect(screen.getByRole('button',{name:/^Subscriptions,/})).toHaveAttribute('aria-expanded','false')
 })
 
 it('clears the search with Escape while it has text, and leaves Escape alone when empty',()=>{
   render(<Harness/>);addItem()
-  const search=screen.getByPlaceholderText('Search items')
+  const search=screen.getByLabelText('Search items')
   fireEvent.change(search,{target:{value:'Apple TV'}})
   expect(fireEvent.keyDown(search,{key:'Escape'})).toBe(false)
   expect(search).toHaveValue('')
@@ -93,7 +92,7 @@ it('restores browsing scroll and keeps changed filters after clearing search',()
   const scrollTo=vi.spyOn(window,'scrollTo').mockImplementation(()=>{})
   vi.spyOn(window,'requestAnimationFrame').mockImplementation(callback=>{callback(0);return 1})
   render(<Harness/>);addItem()
-  const search=screen.getByPlaceholderText('Search items')
+  const search=screen.getByLabelText('Search items')
   fireEvent.pointerDown(search)
   fireEvent.change(search,{target:{value:'  Apple TV  '}})
   expect(screen.getByRole('button',{name:'Apple TV'})).toBeVisible()
@@ -104,7 +103,7 @@ it('restores browsing scroll and keeps changed filters after clearing search',()
   expect(scrollTo).toHaveBeenCalledWith(0,420)
 })
 
-it('shows the balance and people and transfers summary',()=>{render(<Harness/>);addItem('Deficit item','10');expect(screen.getByRole('region',{name:'Plan’s answer'})).toHaveTextContent(/is £10\.00 more than your pay/);expect(screen.queryByText('Monthly plan by person')).not.toBeInTheDocument()})
+it('shows the balance and people and transfers summary',()=>{render(<Harness/>);addItem('Deficit item','10');expect(screen.getByText(/£10\.00 over your pay/)).toBeVisible();expect(screen.queryByText('Monthly plan by person')).not.toBeInTheDocument()})
 
 it('omits the page subtitle and places the page heading before the month selector',()=>{render(<Harness/>);const heading=screen.getByRole('heading',{level:1,name:/^Plan, /}),month=screen.getByRole('button',{name:/November|December|January|February|March|April|May|June|July|August|September|October/});expect(screen.queryByText('Plan the items you want to fund and where the money goes.')).not.toBeInTheDocument();expect(heading.compareDocumentPosition(month)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()})
 
@@ -121,40 +120,48 @@ const showPlan = (payScale?: number, onOpenPayday = vi.fn(), raise = 0) => {
   return { ...view, onOpenPayday }
 }
 
-it('the answer reads January is £X more than your pay with each person’s figure',()=>{
+it('the answer says how far over January is, then each person’s part and pay',()=>{
   showPlan()
-  const answer=screen.getByRole('region',{name:'Plan’s answer'})
-  expect(within(answer).getByText('January is £1,141.87 more than your pay')).toBeVisible()
-  expect(answer).toHaveTextContent(/Ada £\d[\d,.]+ over/)
-  expect(answer).toHaveTextContent(/Ben £\d[\d,.]+ over/)
+  expect(screen.getByRole('heading',{level:2,name:'January'})).toBeVisible()
+  expect(screen.getByText('£1,141.87 over your pay')).toBeVisible()
+  for(const name of ['Ada','Ben']){
+    const row=screen.getByRole('group',{name})
+    expect(row).toHaveTextContent(/£\d[\d,.]+ over/)
+    expect(row).toHaveTextContent(/£[\d,.]+ planned of £[\d,.]+ pay/)
+  }
 })
 
-it('Your items shows only when the plan is over',()=>{
+it('Change opens the month’s income',()=>{
   showPlan()
-  expect(screen.getAllByRole('button',{name:/items$/}).filter(button=>/^(Your|Ada’s|Ben’s) items/.test(button.textContent??'')).length).toBeGreaterThan(0)
+  fireEvent.click(within(screen.getByRole('group',{name:'Ada'})).getByRole('button',{name:'Change'}))
+  expect(screen.getByRole('dialog',{name:/^Income, January 2027/})).toBeVisible()
+})
+
+it('Show someone’s items shows only when the plan is over',()=>{
+  showPlan()
+  expect(screen.getAllByRole('button',{name:/^Show (Ada|Ben)’s items$/}).length).toBeGreaterThan(0)
   cleanup()
   showPlan(2)
-  expect(screen.getByText(/January fits/)).toBeVisible()
+  expect(screen.getAllByText(/to spare$/).length).toBeGreaterThan(0)
   expect(screen.queryByRole('button',{name:/items$/})).not.toBeInTheDocument()
 })
 
-it('the panel at rest has Income, N changes since December and Payday for January',()=>{
+it('the links beside the list have the changes since December and Payday for January',()=>{
   desktop()
   const { onOpenPayday } = showPlan(1, vi.fn(), 10000)
-  const panel=screen.getByRole('complementary',{name:'Workspace panel'})
-  expect(within(panel).getByRole('region',{name:'Income'})).toHaveTextContent('Income £')
-  expect(within(panel).getByRole('button',{name:/^\d+ changes? since December/})).toBeVisible()
-  fireEvent.click(within(panel).getByRole('button',{name:'Payday for January'}))
+  const panel=screen.getByRole('complementary',{name:'More for January'})
+  fireEvent.click(within(panel).getByRole('button',{name:/^\d+ changes? since December/}))
+  fireEvent.click(within(screen.getByRole('dialog',{name:'Changes since December'})).getByRole('button',{name:'Done'}))
+  fireEvent.click(within(panel).getByRole('button',{name:/^Payday for January/}))
   expect(onOpenPayday).toHaveBeenCalledWith('2027-01')
-  expect(within(screen.getByRole('region',{name:'Plan’s answer'})).queryByRole('button',{name:/changes? since/})).not.toBeInTheDocument()
 })
 
-it('on a phone the same three lines sit under the answer',()=>{
+it('on a phone the same links come after the items',()=>{
   const { onOpenPayday } = showPlan(1, vi.fn(), 10000)
-  const summary=screen.getByRole('region',{name:'Plan summary'})
-  expect(within(summary).getByRole('region',{name:'Income'})).toBeVisible()
-  expect(within(summary).getByRole('button',{name:/^\d+ changes? since December/})).toBeVisible()
-  fireEvent.click(within(summary).getByRole('button',{name:'Payday for January'}))
+  const links=screen.getByRole('complementary',{name:'More for January'}),items=screen.getByRole('region',{name:'Budget items'})
+  expect(items.compareDocumentPosition(links)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(within(links).getByRole('button',{name:/^\d+ changes? since December/})).toBeVisible()
+  fireEvent.click(within(links).getByRole('button',{name:/^Payday for January/}))
   expect(onOpenPayday).toHaveBeenCalledWith('2027-01')
 })
 
@@ -189,12 +196,9 @@ it('editing an amount in place shows the months it covers · £X over → £Y ov
   expect(line.textContent).toMatch(/January–February · £1,141\.87 over → £[\d,.]+ over/)
 })
 
-it('⋯ on a row shows on hover or focus, and Remove asks first',()=>{
+it('⋯ on a row offers Remove, which asks first',()=>{
   desktop()
   showPlan()
-  const css=readFileSync(resolve(process.cwd(),'src/pages/plan.css'),'utf8')
-  expect(css).toMatch(/row-menu summary\{opacity:0\}/)
-  expect(css).toMatch(/budget-v3-item:hover .budget-v3-row-menu summary[^{]*focus-visible/)
   const menu=screen.getAllByLabelText(/^More actions for /).find(button=>button.closest('.budget-v3-item'))!
   const name=menu.getAttribute('aria-label')!.replace('More actions for ','')
   fireEvent.click(menu)
@@ -221,37 +225,16 @@ it('Plan has one toast host, shared by the page and the panel',()=>{
   expect(document.querySelectorAll('.toast')).toHaveLength(1)
 })
 
-it('on desktop the workspace body scrolls (the answer band sticks to it), not clipped by the list’s own frame',()=>{
-  const css=readFileSync(resolve(process.cwd(),'src/styles.css'),'utf8')
-  expect(css).toMatch(/\.monthly-budget-page>\.page-frame-body:not\(\.page-frame-body--workspace\)\{[^}]*overflow:hidden/)
-  expect(css).not.toMatch(/\.monthly-budget-page>\.page-frame-body\{[^}]*overflow:hidden/)
-})
-
-it('the answer band sticks as the frame’s summary slot, which is as tall as the list, and the list does not trap the wheel',()=>{
-  const css=readFileSync(resolve(process.cwd(),'src/pages/PlanRest.css'),'utf8'),styles=readFileSync(resolve(process.cwd(),'src/styles.css'),'utf8')
-  expect(css).toMatch(/budget-view-plan \.page-frame-summary\{position:sticky;top:0/)
-  expect(css).not.toMatch(/\.plan-summary\{position:sticky/)
-  expect(styles).toMatch(/\.workspace-main>\.page-frame-body\{overflow:visible\}/)
-  expect(styles).toMatch(/\.monthly-budget-page \.budget-v3-table-wrap\{flex:1 1 auto;min-height:0;overflow:visible/)
-})
-
-it('on a phone the header has no Add item beside the month: the list’s + is the one, and the month row sits under the title',()=>{
+it('on a phone + in the header is the one Add item',()=>{
   render(<Harness/>)
-  expect(screen.getAllByRole('button',{name:'Add item'})).toHaveLength(1) // an empty plan has no list, so the header keeps its Add item
+  expect(screen.getAllByRole('button',{name:'Add item'})).toHaveLength(1)
   addItem()
   const adds=screen.getAllByRole('button',{name:'Add item'})
   expect(adds).toHaveLength(1)
-  expect(adds[0]).toHaveClass('plan-toolbar-add')
-  const css=readFileSync(resolve(process.cwd(),'src/components/ui/PageHeader.css'),'utf8')
-  expect(css).toMatch(/\.page-header-actions:has\(\.budget-v3-month\)\{grid-area:month/)
+  expect(adds[0]).toHaveClass('page-header-icon')
 })
 
-it('from 768 to 1099px Plan keeps the desktop frame: the page does not grow, so the workspace body scrolls and the panel has a height to pin to',()=>{
-  const css=readFileSync(resolve(process.cwd(),'src/styles.css'),'utf8')
-  expect(css).not.toMatch(/@media\(min-width:768px\) and \(max-width:1099px\)\{\s*html:has\(\.monthly-budget-page\)/)
-})
-
-it('on a tablet the flat list narrows its amount columns so the item names keep room',()=>{
-  const css=readFileSync(resolve(process.cwd(),'src/styles.css'),'utf8')
-  expect(css).toMatch(/@media\(min-width:768px\) and \(max-width:1099px\)\{\s*\.plan-card \.budget-v3-table-wrap\.is-flat thead th:nth-child\(2\)\{width:120px/)
+it('keeps Plan’s styles where every page loads them, so a direct link is never missing any',()=>{
+  const css=readFileSync(resolve(process.cwd(),'src/foundation-components.css'),'utf8')
+  for(const part of ['.plan-grid','.month-picker','.pot-option','.budget-v3-row-menu']) expect(css).toContain(part)
 })

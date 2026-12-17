@@ -8,11 +8,11 @@ const subscribeNothing = () => () => {}
 const findHeaderSlot = () => window.document.getElementById('mobile-header-page-slot')
 
 /**
- * Every page's header and its only h1: title (or a MonthTitle), context, a status chip, a breadcrumb back, and
+ * Every page's header and its only h1: title (or a control), context, a status chip, a breadcrumb back, and
  * actions (a ⋯ plus at most one primary). It sets the document title. On phones it moves into the pine app header.
  */
 export function PageHeader({ title, titleText, titlePrefix, headingRef, monthLabel, context, chip, breadcrumb, actions, date, basis, showTitle, menu, portal = true }: {
-  /** The visible title. A string is the h1; a control (MonthTitle) shows as is, with titleText as a hidden h1. */
+  /** The visible title. A string is the h1; a control shows as is, with titleText as a hidden h1. */
   title: ReactNode
   /** The title in words, for the h1 and the document title. */
   titleText: string
@@ -45,7 +45,7 @@ export function PageHeader({ title, titleText, titlePrefix, headingRef, monthLab
   const mobile = useMobilePresentation()
   // The app header's slot on phones; absent when a page renders on its own (tests, setup).
   const headerSlot = useSyncExternalStore(subscribeNothing, findHeaderSlot, () => null)
-  // A control as the title (MonthTitle) gets a hidden h1 that names the page too: "Month, November 2026".
+  // A control as the title gets a hidden h1 that names the page too: "Month, November 2026".
   const heading = typeof title === 'string' ? <h1 className="page-header-title" ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{titlePrefix && <span className="visually-hidden">{titlePrefix}</span>}{title}</h1> : <><h1 className="visually-hidden">{monthLabel ? `${titleText}, ${monthLabel}` : titleText}</h1>{title}</>
   if (date) {
     const options = menu && <div className="page-header-menu">{menu}</div>

@@ -2,8 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { newBudgetDocument } from '../domain/budgetDocument'
-import { PlanScreen } from './PlanScreen'
-import { Harness, MonthRulesHarness, SeededHarness, addAnother, addItem, createAccountInPicker, desktop, expandAll, fillItem, filterBy, filterValue, monthRulesDocument, openOtherDestination, openSeededEditor, openSettings, savedBudget, seededDocument } from './PlanScreen.testkit'
+import { Harness, MonthRulesHarness, SeededHarness, addAnother, addItem, createAccountInPicker, desktop, expandAll, goToMonth, fillItem, filterBy, filterValue, monthRulesDocument, openOtherDestination, openSeededEditor, openSettings, savedBudget, seededDocument } from './PlanScreen.testkit'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
@@ -27,14 +26,14 @@ it('duplicates from the editor, confirming that unsaved changes are left behind'
   expect(screen.getByLabelText('Name')).toHaveValue('Apple TV (copy)')
 })
 
-it('creates an account and its pot with an item in one save',()=>{render(<Harness/>);fireEvent.click(screen.getAllByRole('button',{name:'Add item'})[0]!);const form=screen.getByRole('dialog',{name:'Add item'});fireEvent.change(within(form).getByLabelText('Name'),{target:{value:'Council tax'}});fireEvent.change(within(form).getByLabelText('Amount'),{target:{value:'150'}});fireEvent.change(within(form).getByLabelText('New category'),{target:{value:'Housing'}});createAccountInPicker(form);fireEvent.click(within(form).getByRole('button',{name:'+ Add pot'}));fireEvent.change(within(form).getByLabelText('Pot name'),{target:{value:'Bills'}});fireEvent.click(within(form).getByRole('button',{name:'Use new pot'}));fireEvent.click(within(form).getByRole('button',{name:'Add item'}));expect(screen.getByText('Council tax')).toBeVisible();expect(document.querySelector('.budget-v3-table')).toHaveTextContent('Bills · Monzo Nick')})
+it('creates an account and its pot with an item in one save',()=>{render(<Harness/>);fireEvent.click(screen.getAllByRole('button',{name:'Add item'})[0]!);const form=screen.getByRole('dialog',{name:'Add item'});fireEvent.change(within(form).getByLabelText('Name'),{target:{value:'Council tax'}});fireEvent.change(within(form).getByLabelText('Amount'),{target:{value:'150'}});fireEvent.change(within(form).getByLabelText('New category'),{target:{value:'Housing'}});createAccountInPicker(form);fireEvent.click(within(form).getByRole('button',{name:'Add a pot'}));fireEvent.change(within(form).getByLabelText('Pot name'),{target:{value:'Bills'}});fireEvent.click(within(form).getByRole('button',{name:'Use new pot'}));fireEvent.click(within(form).getByRole('button',{name:'Add item'}));expect(screen.getByRole('button',{name:'Council tax'})).toBeVisible();expect(document.querySelector('.budget-v3-table')).toHaveTextContent('Bills · Monzo Nick')})
 
-it('searches the account type when its stored name is a custom nickname',()=>{render(<Harness/>);addItem('Groceries','100','Everyday');fireEvent.change(screen.getByPlaceholderText('Search items'),{target:{value:'Current account'}});expect(screen.getByText('Groceries')).toBeVisible();expect(document.querySelector('.budget-v3-table')).toHaveTextContent('Everyday')})
+it('searches the account type when its stored name is a custom nickname',()=>{render(<Harness/>);addItem('Groceries','100','Everyday');fireEvent.change(screen.getByLabelText('Search items'),{target:{value:'Current account'}});expect(screen.getByRole('button',{name:'Groceries'})).toBeVisible();expect(document.querySelector('.budget-v3-table')).toHaveTextContent('Everyday')})
 
 it('gives Spending (Month’s content) and Plan one h1 each, naming the screen and the month they share',()=>{
   const initial=seededDocument()
   const {rerender}=render(<SeededHarness initial={initial}/>)
-  const month=document.querySelector('.budget-v3-month>button:nth-child(2)')!.textContent!
+  const month=new Date().toLocaleString('en-GB',{month:'long',year:'numeric'})
   // Spending names the screen, with its pots under the shared h1.
   rerender(<SeededHarness initial={initial} view="month"/>)
   expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual(['Spending'])
@@ -81,7 +80,7 @@ it('keeps the saved destination while changing branches and asks to finish or ke
   expect(within(form).getByLabelText('Name')).toHaveValue('Groceries')
   expect(within(form).getByLabelText('Amount')).toHaveValue('120.00')
   expect(within(form).getByLabelText('Funding')).toHaveValue('equal')
-  fireEvent.click(within(form).getByRole('button', { name: 'Use account directly' }))
+  fireEvent.click(within(form).getByRole('button', { name: 'The account itself' }))
   fireEvent.click(within(form).getByRole('button', { name: 'Save item' }))
   expect(savedBudget().snapshots[month]!.items[0]!.destination).toEqual({ kind: 'account', accountId: 'a2' })
   expect(savedBudget().snapshots[month]!.items[0]!.funding).toBe('equal')
@@ -92,7 +91,7 @@ it('does not persist a staged account or pot when the item is cancelled', () => 
   fireEvent.click(screen.getAllByRole('button', { name: 'Add item' })[0]!)
   const form = screen.getByRole('dialog', { name: 'Add item' })
   createAccountInPicker(form, 'Nick', 'Starling')
-  fireEvent.click(within(form).getByRole('button', { name: '+ Add pot' }))
+  fireEvent.click(within(form).getByRole('button', { name: 'Add a pot' }))
   fireEvent.change(within(form).getByLabelText('Pot name'), { target: { value: 'Holiday' } })
   fireEvent.click(within(form).getByRole('button', { name: 'Use new pot' }))
   expect(savedBudget().accounts).toHaveLength(2)
@@ -112,7 +111,7 @@ it('creates a pot under an existing account only when the item is saved', () => 
   fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: '50' } })
   openOtherDestination(form);fireEvent.click(within(form).getByRole('button', { name: 'Nick' }))
   fireEvent.click(within(form).getByRole('button', { name: 'Monzo · Current account' }))
-  fireEvent.click(within(form).getByRole('button', { name: '+ Add pot' }))
+  fireEvent.click(within(form).getByRole('button', { name: 'Add a pot' }))
   fireEvent.change(within(form).getByLabelText('Pot name'), { target: { value: ' Fuel ' } })
   fireEvent.click(within(form).getByRole('button', { name: 'Use new pot' }))
   expect(savedBudget().pots).toHaveLength(1)
@@ -127,19 +126,19 @@ it('prioritises name, amount, where it goes, then category and funding in the si
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.snapshots[month]={items:[{id:'item1',name:'Groceries',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:12000,amountPence:12000,frequency:'monthly',funding:'equal'}]}
   render(<SeededHarness initial={initial}/>)
-  fireEvent.change(screen.getByPlaceholderText('Search items'),{target:{value:'Groceries'}})
+  fireEvent.change(screen.getByLabelText('Search items'),{target:{value:'Groceries'}})
   fireEvent.click(screen.getByRole('button',{name:'Groceries'}))
   const form=screen.getByRole('dialog',{name:'Edit item'})
   expect(within(form).getByLabelText('Name')).toHaveValue('Groceries')
   expect(within(form).getByLabelText('Amount')).toHaveValue('120.00')
   expect(within(form).getByLabelText('Every')).toHaveValue('monthly')
-  // The item's own destination is the pressed chip; Other… opens the full picker.
+  // The item's own destination is the pressed choice; Somewhere else opens the full picker.
   expect(within(form).getByRole('button',{name:'Monzo Nick'})).toHaveAttribute('aria-pressed','true')
-  expect(within(form).getByRole('button',{name:'Other…'})).toHaveAttribute('aria-expanded','false')
+  expect(within(form).getByRole('button',{name:'Somewhere else'})).toHaveAttribute('aria-expanded','false')
   expect(within(form).getByLabelText('Category')).toHaveValue('bills')
   expect(within(form).getByLabelText('Funding')).toHaveValue('equal')
-  const order=[...form.querySelectorAll('input,select,button.item-editor-chip')].map(element=>element.getAttribute('aria-label')??element.closest('label')?.firstChild?.textContent??element.textContent)
-  expect(order.slice(0,6)).toEqual(['Name','Amount','Every','Monzo Nick','Other…','Category'])
+  const order=[...form.querySelectorAll('input,select,button.pot-option')].map(element=>element.getAttribute('aria-label')??element.closest('label')?.firstChild?.textContent??element.textContent)
+  expect(order.slice(0,6)).toEqual(['Name','Amount','Every','Monzo Nick','Category','Funding'])
   expect(form).not.toHaveTextContent('Destination')
 })
 
@@ -149,11 +148,12 @@ it('adds one item and starts another, keeping where it goes, the category and th
   render(<SeededHarness initial={initial}/>)
   fireEvent.click(screen.getAllByRole('button', { name: 'Add item' })[0]!)
   const form = screen.getByRole('dialog', { name: 'Add item' })
-  // A first run has no accounts: Goes to offers only Add an account….
-  expect(within(form).getAllByRole('button').filter(button => button.classList.contains('item-editor-chip')).map(button => button.textContent)).toEqual(['Add an account…'])
+  // A first run has no accounts: Goes to offers only Add an account.
+  expect(form.querySelector('.pot-option')).toBeNull()
+  expect(within(form).getByRole('button', { name: 'Add an account' })).toHaveAttribute('aria-expanded', 'false')
   fireEvent.change(within(form).getByLabelText('New category'), { target: { value: 'Subscriptions' } })
   createAccountInPicker(form)
-  fireEvent.click(within(form).getByRole('button', { name: '+ Add pot' }))
+  fireEvent.click(within(form).getByRole('button', { name: 'Add a pot' }))
   fireEvent.change(within(form).getByLabelText('Pot name'), { target: { value: 'Bills' } })
   fireEvent.click(within(form).getByRole('button', { name: 'Use new pot' }))
   expect(within(form).getByRole('button', { name: 'Bills · Monzo Nick' })).toHaveAttribute('aria-pressed', 'true')
@@ -283,7 +283,7 @@ it('protects unfinished inline destination details and traps Tab within the dial
   fireEvent.click(screen.getAllByRole('button', { name: 'Add item' })[0]!)
   const form = screen.getByRole('dialog', { name: 'Add item' })
   openOtherDestination(form);fireEvent.click(within(form).getByRole('button', { name: 'Nick' }))
-  fireEvent.click(within(form).getByRole('button', { name: '+ Add account' }))
+  fireEvent.click(within(form).getByRole('button', { name: 'Add an account' }))
   fireEvent.change(within(form).getByLabelText('Bank / provider'), { target: { value: 'Unfinished bank' } })
   fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Draft' } })
   const save = within(form).getByRole('button', { name: 'Add item' })
@@ -312,7 +312,7 @@ it('changes the category and destination without losing what was entered', () =>
   fireEvent.click(within(form).getByRole('button', { name: 'Add item' }))
   expect(within(form).getByRole('alert')).toHaveTextContent('Finish choosing a destination, or keep the current one.')
   expect(within(form).getByLabelText('Amount')).toHaveValue('12')
-  fireEvent.click(within(form).getByRole('button', { name: 'Use account directly' }))
+  fireEvent.click(within(form).getByRole('button', { name: 'The account itself' }))
   fireEvent.click(within(form).getByRole('button', { name: 'Add item' }))
   const items = Object.values(savedBudget().snapshots).flatMap(snapshot => snapshot.items)
   expect(items.map(item => item.name)).toEqual(['First'])
@@ -326,7 +326,7 @@ it('defaults a personal account, and the next item, to its owner rather than the
   fillItem(form, 'Personal bill', '20')
   openOtherDestination(form);fireEvent.click(within(form).getByRole('button', { name: 'Immy' }))
   fireEvent.click(within(form).getByRole('button', { name: 'Nationwide · Mortgage' }))
-  fireEvent.click(within(form).getByRole('button', { name: 'Use account directly' }))
+  fireEvent.click(within(form).getByRole('button', { name: 'The account itself' }))
   expect(within(form).getByLabelText('Funding')).toHaveValue('single')
   expect(within(form).getByLabelText('Person')).toHaveValue('immy')
   addAnother(form)
@@ -351,14 +351,14 @@ it('updates automatic defaults between personal and Joint destinations while pre
     fireEvent.click(within(form).getByRole('button', { name: 'Owners' }))
     fireEvent.click(within(form).getByRole('button', { name: 'Joint' }))
     fireEvent.click(within(form).getByRole('button', { name: 'Joint bank · Current account' }))
-    fireEvent.click(within(form).getByRole('button', { name: 'Use account directly' }))
+    fireEvent.click(within(form).getByRole('button', { name: 'The account itself' }))
   }
   const toNick = () => {
     openOtherDestination(form)
     fireEvent.click(within(form).getByRole('button', { name: 'Owners' }))
     fireEvent.click(within(form).getByRole('button', { name: 'Nick' }))
     fireEvent.click(within(form).getByRole('button', { name: 'Monzo · Current account' }))
-    fireEvent.click(within(form).getByRole('button', { name: 'Use account directly' }))
+    fireEvent.click(within(form).getByRole('button', { name: 'The account itself' }))
   }
   toJoint()
   expect(within(form).getByLabelText('Funding')).toHaveValue('proportional')
@@ -406,27 +406,27 @@ it('keeps an open group heading in view, operable, as boundaries cross and resul
   billsTop=40;otherTop=120
   fireEvent.scroll(wrap)
   await waitFor(()=>expect(wrap.querySelector('.plan-sticky-band')).not.toBeInTheDocument())
-  fireEvent.change(screen.getByPlaceholderText('Search items'),{target:{value:'Groceries'}})
-  expect(screen.getByText('1 item · £120.00')).toBeVisible()
-  fireEvent.change(screen.getByPlaceholderText('Search items'),{target:{value:'no match'}})
+  fireEvent.change(screen.getByLabelText('Search items'),{target:{value:'Groceries'}})
+  expect(document.querySelector('.month-figure')).toHaveTextContent('1 item, £120.00 a month')
+  fireEvent.change(screen.getByLabelText('Search items'),{target:{value:'no match'}})
   expect(screen.getByText(/No items match/)).toBeVisible()
   expect(document.querySelector('.budget-v3-sticky-context')).not.toBeInTheDocument()
 })
 
 it.each([
-  {income:2000,text:'fits · £10.00 to spare'},
-  {income:1000,text:'fits · £0.00 to spare'},
-  {income:0,text:'is £10.00 more than your pay'},
+  {income:2000,text:'£10.00 to spare'},
+  {income:1000,text:'£0.00 to spare'},
+  {income:0,text:'£10.00 over your pay'},
 ])('leads Plan with its answer: $text',({income,text})=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.incomeSources=[{id:'job',personId:'nick',name:'Job',type:'employment',baseAmountPence:income,changes:{}}]
   initial.budget.snapshots[month]={items:[{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:1000,amountPence:1000,frequency:'monthly',funding:'single',singleFunderId:'nick'}]}
   render(<SeededHarness initial={initial}/>)
-  const answer=screen.getByRole('region',{name:'Plan’s answer'})
-  expect(answer.querySelector('.plan-answer-headline')).toHaveTextContent(text)
-  // Red only when over.
-  expect(answer.classList.contains('is-over')).toBe(income===0)
-  fireEvent.click(within(screen.getByRole('region',{name:'Income'})).getByRole('button',{name:'Edit income'}))
+  const status=document.querySelector('.section-head .status')!
+  expect(status).toHaveTextContent(text)
+  // The attention colour only when over.
+  expect(status.classList.contains('status--attention')).toBe(income===0)
+  fireEvent.click(screen.getAllByRole('button',{name:'Change'})[0]!)
   expect(screen.getByRole('dialog',{name:/^Income, /})).toBeInTheDocument()
 })
 
@@ -441,7 +441,7 @@ it('shows mobile items under category groups and filters them by owner',()=>{
   render(<SeededHarness initial={initial}/>)
   const table=screen.getByRole('table',{name:'Budget items by category'})
   expect(table.querySelectorAll('.plan-group')).toHaveLength(1)
-  expect(within(table).getByRole('button',{name:'Bills, 2 items, £920.00, 100.0% of plan'})).toBeVisible()
+  expect(within(table).getByRole('button',{name:'Bills, 2 items, £920.00'})).toBeVisible()
   expandAll()
   expect(within(table).getByRole('button',{name:'Groceries'})).toBeVisible()
   expect(within(table).getByRole('button',{name:'Mortgage'})).toBeVisible()
@@ -456,21 +456,21 @@ it('preserves a budget when its removal from the month picker is cancelled',()=>
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.snapshots[month]={items:[]}
   render(<SeededHarness initial={initial}/>)
-  const trigger=screen.getByRole('button',{name:/\d{4}/})
+  const trigger=document.querySelector<HTMLElement>('.month-heading button')!
   trigger.focus();fireEvent.click(trigger)
-  const dialog=screen.getByRole('dialog',{name:'Choose budget month'})
+  const dialog=screen.getByRole('dialog',{name:'Choose a month'})
   const remove=within(dialog).getByRole('button',{name:/^(Go back to|Clear) the .* budget$/})
   fireEvent.click(remove)
   fireEvent.click(within(screen.getByRole('dialog',{name:/budget\?$/})).getByRole('button',{name:'Cancel'}))
   expect(savedBudget().snapshots[month]).toBeDefined()
-  expect(screen.queryByRole('dialog',{name:'Choose budget month'})).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog',{name:'Choose a month'})).not.toBeInTheDocument()
 })
 
 it('keeps income editing on Plan without a page overflow menu',()=>{
   render(<SeededHarness initial={seededDocument()}/>)
   openSettings.mockClear()
   expect(screen.queryByRole('button',{name:/more|⋯/i})).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button',{name:'Add income source'}))
+  fireEvent.click(screen.getAllByRole('button',{name:'Add income'})[0]!)
   fireEvent.click(within(screen.getByRole('dialog',{name:/^Income, /})).getByRole('button',{name:'Done'}))
   expect(openSettings).not.toHaveBeenCalledWith('income')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -480,35 +480,35 @@ it('preserves month, search and owner when switching views',()=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.snapshots[month]={items:[{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'pot',potId:'p1'},entryAmountPence:1000,amountPence:1000,frequency:'monthly',funding:'equal'}]}
   const {rerender}=render(<SeededHarness initial={initial}/>)
-  fireEvent.click(screen.getByRole('button',{name:'Next month'}))
-  const selectedMonth=document.querySelector('.budget-v3-month>button:nth-child(2)')!.textContent
-  fireEvent.change(screen.getByPlaceholderText('Search items'),{target:{value:'Bill'}})
+  goToMonth('March',1)
+  const selectedMonth=document.querySelector('.month-heading')!.textContent
+  fireEvent.change(screen.getByLabelText('Search items'),{target:{value:'Bill'}})
   filterBy('Owner','Nick')
   rerender(<SeededHarness initial={initial} view="month"/>)
   expect(screen.getAllByRole('heading',{level:1})[0]).toHaveTextContent(/^Spending$/)
   rerender(<SeededHarness initial={initial}/>)
-  expect(screen.getByPlaceholderText('Search items')).toHaveValue('Bill')
+  expect(screen.getByLabelText('Search items')).toHaveValue('Bill')
   expect(filterValue('Owner')).toBe('Nick')
-  expect(document.querySelector('.budget-v3-month>button:nth-child(2)')).toHaveTextContent(selectedMonth!)
+  expect(document.querySelector('.month-heading')).toHaveTextContent(selectedMonth!)
 })
 
 it('identifies inherited months and hides going back in Plan', () => {
   render(<MonthRulesHarness/>)
-  expect(screen.getByText('Carried over from November')).toBeInTheDocument()
+  expect(screen.getByText('Plan carried over from November')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^(Go back to|Clear) the/ })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'December 2026' }))
-  expect(within(screen.getByRole('dialog', { name: 'Choose budget month' })).queryByRole('button', { name: /^(Go back to|Clear) the/ })).not.toBeInTheDocument()
-  fireEvent.click(screen.getAllByRole('button', { name: 'December 2026' })[0]!)
+  fireEvent.click(document.querySelector<HTMLElement>('.month-heading button')!)
+  expect(within(screen.getByRole('dialog', { name: 'Choose a month' })).queryByRole('button', { name: /^(Go back to|Clear) the/ })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^December 2026/ }))
   expect(screen.queryByRole('button', { name: /^(Go back to|Clear) the/ })).not.toBeInTheDocument()
 })
 
 it('says nothing under the month when it has its own budget, and offers going back from the month picker', () => {
   render(<MonthRulesHarness month="2027-03"/>)
-  expect(screen.queryByText(/^Carried over from/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/carried over from/i)).not.toBeInTheDocument()
   expect(screen.queryByText(/Budget set|Income updated/)).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'March 2027' }))
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose budget month' })).getByRole('button', { name: 'Go back to the November 2026 budget' }))
-  expect(screen.queryByRole('dialog', { name: 'Choose budget month' })).not.toBeInTheDocument()
+  fireEvent.click(document.querySelector<HTMLElement>('.month-heading button')!)
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose a month' })).getByRole('button', { name: 'Go back to the November 2026 budget' }))
+  expect(screen.queryByRole('dialog', { name: 'Choose a month' })).not.toBeInTheDocument()
   const dialog = screen.getByRole('dialog', { name: 'Go back to the November 2026 budget?' })
   expect(dialog).toHaveTextContent('will use the budget from November 2026.')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Go back to the November 2026 budget' }))
@@ -518,7 +518,7 @@ it('says nothing under the month when it has its own budget, and offers going ba
 
 it('shows scope before full and inline edits and preserves later saved budgets', () => {
   render(<MonthRulesHarness/>)
-  fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Rent' } })
+  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   fireEvent.click(screen.getByRole('button', { name: 'Rent' }))
   const form = screen.getByRole('dialog', { name: 'Edit item' })
   expect(form).toHaveTextContent('Changes apply: December 2026–February 2027.')
@@ -536,11 +536,11 @@ it('shows scope before full and inline edits and preserves later saved budgets',
 it('confirms the exact item-removal range', () => {
   desktop()
   render(<MonthRulesHarness/>)
-  fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Rent' } })
+  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   fireEvent.click(screen.getByLabelText('More actions for Rent'))
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
   const dialog = screen.getByRole('dialog', { name: 'Remove Rent?' })
-  expect(dialog).toHaveTextContent('Changes apply: December 2026–February 2027.')
+  expect(dialog).toHaveTextContent('December 2026–February 2027: ')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Remove item' }))
   expect(savedBudget().snapshots['2026-12']?.items).toEqual([])
   expect(savedBudget().snapshots['2027-03']?.items).toHaveLength(1)
@@ -548,8 +548,8 @@ it('confirms the exact item-removal range', () => {
 
 it('explains what replaces a cleared budget, including when there is no previous budget', () => {
   render(<MonthRulesHarness month="2026-11"/>)
-  fireEvent.click(screen.getByRole('button', { name: 'November 2026' }))
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose budget month' })).getByRole('button', { name: 'Clear the November 2026 budget' }))
+  fireEvent.click(document.querySelector<HTMLElement>('.month-heading button')!)
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose a month' })).getByRole('button', { name: 'Clear the November 2026 budget' }))
   const dialog = screen.getByRole('dialog', { name: 'Clear the November 2026 budget?' })
   expect(dialog).toHaveTextContent('November 2026–February 2027 will use no budget.')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Clear the November 2026 budget' }))
@@ -560,30 +560,29 @@ it('explains what replaces a cleared budget, including when there is no previous
 it('shows the balance change of a removal directly above its confirm button', () => {
   desktop()
   render(<MonthRulesHarness/>)
-  fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Rent' } })
+  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   fireEvent.click(screen.getByLabelText('More actions for Rent'))
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
   const dialog = screen.getByRole('dialog', { name: 'Remove Rent?' })
   const impact = within(dialog).getByRole('region', { name: 'Impact preview' })
-  expect(impact).toHaveTextContent('Before removing')
-  expect(impact).toHaveTextContent('Changes apply: December 2026–February 2027.')
-  expect(impact).toHaveTextContent('£2,000.00 unassigned → £2,100.00 unassigned')
+  expect(impact).toHaveTextContent('December 2026–February 2027: ')
+  expect(impact).toHaveTextContent('£2,000.00 to spare → £2,100.00 to spare')
   expect(impact.compareDocumentPosition(within(dialog).getByRole('button', { name: 'Remove item' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
 it('shows the balance change of clearing a month budget', () => {
   render(<MonthRulesHarness month="2026-11"/>)
-  fireEvent.click(screen.getByRole('button', { name: 'November 2026' }))
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose budget month' })).getByRole('button', { name: 'Clear the November 2026 budget' }))
+  fireEvent.click(document.querySelector<HTMLElement>('.month-heading button')!)
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose a month' })).getByRole('button', { name: 'Clear the November 2026 budget' }))
   const dialog = screen.getByRole('dialog', { name: 'Clear the November 2026 budget?' })
   const impact = within(dialog).getByRole('region', { name: 'Impact preview' })
   expect(impact).toHaveTextContent('November 2026–February 2027 will use no budget.')
-  expect(impact).toHaveTextContent('£2,000.00 unassigned → £2,100.00 unassigned')
+  expect(impact).toHaveTextContent('£2,000.00 to spare → £2,100.00 to spare')
 })
 
 it('puts the full editor’s scope and impact in the footer, directly above Save', () => {
   render(<MonthRulesHarness/>)
-  fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Rent' } })
+  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   fireEvent.click(screen.getByRole('button', { name: 'Rent' }))
   const form = screen.getByRole('dialog', { name: 'Edit item' })
   const body = form.querySelector<HTMLElement>('.sheet-body')!, footer = form.querySelector<HTMLElement>('.sheet-footer')!
@@ -592,7 +591,7 @@ it('puts the full editor’s scope and impact in the footer, directly above Save
   expect(footer).not.toHaveTextContent('1 item')
   fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: '150' } })
   const impact = within(footer).getByRole('region', { name: 'Impact preview' })
-  expect(impact).toHaveTextContent('£2,000.00 unassigned → £1,950.00 unassigned')
+  expect(impact).toHaveTextContent('£2,000.00 to spare → £1,950.00 to spare')
   expect(within(body).queryByRole('region', { name: 'Impact preview' })).not.toBeInTheDocument()
   expect(impact.compareDocumentPosition(within(footer).getByRole('button', { name: 'Save item' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
@@ -601,13 +600,13 @@ it('distinguishes an inherited empty snapshot from a missing budget', () => {
   const initial = monthRulesDocument()
   initial.budget.snapshots['2026-11'] = { items: [] }
   render(<MonthRulesHarness initial={initial}/>)
-  expect(screen.getByText(/This budget has no items yet\./)).toBeVisible()
-  expect(screen.queryByText('There is no budget for this month yet.')).not.toBeInTheDocument()
+  expect(screen.getByText('No items for December 2026 yet')).toBeVisible()
+  expect(screen.queryByText('No plan for December 2026 yet')).not.toBeInTheDocument()
 })
 
 it('does not create a new budget boundary when an inherited amount is left unchanged', () => {
   render(<MonthRulesHarness/>)
-  fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Rent' } })
+  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   fireEvent.click(screen.getByRole('button', { name: 'Edit amount for Rent' }))
   fireEvent.blur(screen.getByRole('textbox', { name: 'Monthly amount for Rent' }))
   expect(Object.keys(savedBudget().snapshots)).toEqual(['2026-11', '2027-03'])
@@ -617,27 +616,9 @@ it('keeps Plan actions in their sections and has no page header overflow menu', 
   render(<SeededHarness initial={seededDocument()}/> )
   const header = document.querySelector<HTMLElement>('.page-header')!
   expect(within(header).getByRole('button', { name: 'Add item' })).toBeInTheDocument()
-  expect(within(header).getByRole('button', { name: 'Previous month' })).toBeInTheDocument()
   expect(within(header).queryByRole('button', { name: /more|⋯/i })).not.toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'Plan summary' })).toBeInTheDocument()
-})
-
-it('puts the shared month control in Plan’s app header on phones', () => {
-  render(<PlanScreen document={seededDocument()} setDocument={vi.fn()} saveStatus="Saving…"/>)
-  expect(screen.getByRole('button', { name: 'Previous month' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Plan options' })).not.toBeInTheDocument()
-})
-
-it('moves the month and ⋯ into the app header on phones', () => {
-  const slot = document.createElement('div')
-  slot.id = 'mobile-header-page-slot'
-  document.body.append(slot)
-  try {
-    render(<SeededHarness initial={seededDocument()}/>)
-    expect(within(slot).getByRole('button', { name: 'Previous month' })).toBeInTheDocument()
-    expect(within(slot).queryByRole('button', { name: 'Plan options' })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Previous month' })).toHaveLength(1)
-  } finally { slot.remove() }
+  const monthName = new Date().toLocaleString('en-GB', { month: 'long' })
+  expect(within(screen.getByRole('heading', { level: 2, name: monthName })).getByRole('button')).toHaveAttribute('aria-haspopup', 'dialog')
 })
 
 it('says each person’s spare or over, and opens your own items on a phone, never another person’s',()=>{
@@ -647,15 +628,15 @@ it('says each person’s spare or over, and opens your own items on a phone, nev
   initial.budget.snapshots[month]={items:[{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:150000,amountPence:150000,frequency:'monthly',funding:'single',singleFunderId:'nick'},{id:'treat',name:'Treats',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:400000,amountPence:400000,frequency:'monthly',funding:'single',singleFunderId:'nick'}]}
   localStorage.setItem('north.transferPerson',other.id)
   const view=render(<SeededHarness initial={initial}/>)
-  let answer=screen.getByRole('region',{name:'Plan’s answer'})
-  expect(answer).toHaveTextContent(`is £1,500.00 more than your pay${other.name} £1,000.00 to spare · Nick £2,500.00 over`)
-  // On the other person's phone: no "Nick's items".
-  expect(within(answer).queryByRole('button',{name:/items/})).not.toBeInTheDocument()
+  expect(screen.getByText('£1,500.00 over your pay')).toBeVisible()
+  // Your own row comes first.
+  expect([...document.querySelectorAll('.payday-card .pay-row')].map(row=>`${row.querySelector('.pay-row__name')!.textContent} ${row.querySelector('.pay-row__figure')!.textContent}`)).toEqual([`${other.name} £1,000.00 to spare`,'Nick £2,500.00 over'])
+  // On the other person's phone: no "Show Nick's items".
+  expect(screen.queryByRole('button',{name:/items$/})).not.toBeInTheDocument()
   view.unmount()
   localStorage.setItem('north.transferPerson','nick')
   render(<SeededHarness initial={initial}/>)
-  answer=screen.getByRole('region',{name:'Plan’s answer'})
-  fireEvent.click(within(answer).getByRole('button',{name:'Your items'}))
+  fireEvent.click(screen.getByRole('button',{name:'Show Nick’s items'}))
   expect(screen.getByRole('button',{name:/^Remove filter: /})).toBeInTheDocument()
   localStorage.removeItem('north.transferPerson')
 })

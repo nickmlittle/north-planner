@@ -1,30 +1,35 @@
-import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { shiftMonth } from '../domain/cardTracker'
 import { planChanges } from '../domain/planChanges'
-import { Sheet } from '../components/ui'
+import { planState } from '../domain/sectionsModel'
+import { contentIcon, Sheet } from '../components/ui'
 import { monthName } from '../formatting/month'
 import { ChangeRows } from './ChangeRows'
-import { PlanIncome } from './PlanIncome'
 import { planChangeRows } from './planRows'
-import './PlanRest.css'
 
-/**
- * Plan's panel at rest: Income, "3 changes since December ›" (which opens the change rows) and "Payday for January ›".
- * On desktop it is the workspace panel; on a phone it sits under the answer.
- */
-export function PlanRest({ document, setDocument, month, incomeOpen, onIncomeOpenChange, onOpenPayday, notify }: { notify: (message: string) => void; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; incomeOpen: boolean; onIncomeOpenChange: (open: boolean) => void; onOpenPayday?: (month: string) => void }) {
+const named = (names: string[]) => names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? ''
+
+/** Plan's links: what changed since last month, the month's payday, and in payday week a reminder to add anything new. */
+export function PlanRest({ document, month, today, onAdd, onOpenPayday }: { document: BudgetDocument; month: string; today: string; onAdd: () => void; onOpenPayday?: (month: string) => void }) {
   const [changesOpen, setChangesOpen] = useState(false)
   const name = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
-  const previous = shiftMonth(month, -1)
-  const rows = planChangeRows(planChanges(document, previous, month), name)
-  return <div className="plan-rest">
-    <PlanIncome document={document} setDocument={setDocument} month={month} notify={notify} open={incomeOpen} onOpenChange={onIncomeOpenChange}/>
-    {rows.length > 0 && <p className="plan-rest-line"><button type="button" className="text-button plan-answer-link" aria-haspopup="dialog" onClick={() => setChangesOpen(true)}>{rows.length} {rows.length === 1 ? 'change' : 'changes'} since {monthName(previous)}<ChevronRight aria-hidden="true"/></button></p>}
-    {onOpenPayday && <p className="plan-rest-line"><button type="button" className="text-button plan-answer-link" onClick={() => onOpenPayday(month)}>Payday for {monthName(month)}<ChevronRight aria-hidden="true"/></button></p>}
-    {changesOpen && <Sheet title={`${monthName(month)}: what changed since ${monthName(previous)}`} onClose={() => setChangesOpen(false)} dismissOnScrim footer={<button type="button" className="primary-button" onClick={() => setChangesOpen(false)}>Done</button>}>
-      <ChangeRows rows={rows} label={`Changes since ${monthName(previous)}`}/>
+  const previous = monthName(shiftMonth(month, -1))
+  const rows = planChangeRows(planChanges(document, shiftMonth(month, -1), month), name)
+  const fit = planState(document, month, today)
+  const link = (title: string, meta: string, onClick: () => void, opensDialog = false) => <button type="button" className="task-link" aria-haspopup={opensDialog ? 'dialog' : undefined} onClick={onClick}>
+    <span className="task-text"><span className="task-title">{title}</span><span className="task-meta supporting">{meta}</span></span><ChevronRight className="chevron" {...contentIcon}/>
+  </button>
+  return <>
+    <h2 className="quiet-heading">More for {monthName(month)}</h2>
+    <ul>
+      {fit.anythingNewDue && fit.fits && <li className="task">{link('Anything new or one-off?', 'Add it before payday', onAdd, true)}</li>}
+      {rows.length > 0 && <li className="task">{link(`${rows.length} ${rows.length === 1 ? 'change' : 'changes'} since ${previous}`, named([...new Set(rows.map(row => row.name))]), () => setChangesOpen(true), true)}</li>}
+      {onOpenPayday && <li className="task">{link(`Payday for ${monthName(month)}`, 'Who sends what, and where', () => onOpenPayday(month))}</li>}
+    </ul>
+    {changesOpen && <Sheet title={`Changes since ${previous}`} size="sm" className="north-foundation plan-sheet" onClose={() => setChangesOpen(false)} dismissOnScrim footer={<button type="button" className="button button--primary" onClick={() => setChangesOpen(false)}>Done</button>}>
+      <ChangeRows rows={rows} label={`Changes since ${previous}`}/>
     </Sheet>}
-  </div>
+  </>
 }

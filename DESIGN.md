@@ -1,6 +1,6 @@
 # Design system
 
-The foundations and shared patterns below come from the [Home and Sort examples](docs/design/examples/README.md). The app task pages and sheets are documented separately below. The examples use synthetic data and explore proposed workflows; their figures and interactions are not evidence of shipped capabilities. For current product behaviour see [README](README.md) and [PRODUCT.md](PRODUCT.md). The examples' [tokens](docs/design/examples/tokens.css), [shell](docs/design/examples/shell.css) and [shared components](docs/design/examples/components.css) are the precise source for these values.
+The foundations and shared patterns below come from the [examples](docs/design/examples/README.md). The app task pages and sheets are documented separately below. The examples use synthetic data and explore proposed workflows; their figures and interactions are not evidence of shipped capabilities. For current product behaviour see [README](README.md) and [PRODUCT.md](PRODUCT.md). The examples' [tokens](docs/design/examples/tokens.css), [shell](docs/design/examples/shell.css) and [shared components](docs/design/examples/components.css) are the precise source for these values.
 
 ## Foundations
 
@@ -25,6 +25,11 @@ Below 768px the examples use a fixed bottom navigation and one content column, w
 - **Move steps.** Mark available, waiting and completed steps with words and markers. Available moves offer **Copy** and **Sent it**. An editable list offers **Undo** on completed moves, even when those moves sit behind a disclosure. In the final payday receipt, **Your 3 moves** opens a read-only history. On Moves, group the steps by the account the money leaves, keep done steps in place and end with one filled button for the rest, such as **Sent the other 4**. [Grouped moves](docs/design/examples/moves/making-the-moves.html) · [Editable completed moves](docs/design/examples/home/payday-mine-done.html) · [Final receipt](docs/design/examples/home/payday-complete.html)
 - **Transactions and pots.** Group transactions in a card, align the amounts and give each row an action to place it or choose a pot. In the open row, distinguish pots with the same name by owner and mark the selected radio option with a border and tick. In the pots panel, preview a proposed placement with a separate bar segment and label its effect. For Moves, lead with the amount from rows placed so far and label the projected total with its condition, such as “£724.86 once the 2 Amex rows are placed”. [Sort with a placement preview](docs/design/examples/sort/sorting-a-row.html)
 
+- **Month picker.** The month in the section heading opens a year of months; there are no arrows beside it. `MonthHeading` serves Plan and Payday. [Plan, choosing a month](docs/design/examples/plan/the-month.html?open=months)
+- **Grouped list.** One card with a heading row for each group, holding its count and subtotal in the items’ amount column. Destination groups add a column for each person from 768px and say the same in words on phones. [Plan by destination](docs/design/examples/plan/the-month.html?group=destination)
+- **Editing beside a list.** From 1180px the form takes the side panel’s place and leaves the page usable. From 768px it slides over the right edge, and on phones it rises from the bottom. [Editing an item](docs/design/examples/plan/the-month.html?open=edit)
+- **Payday list.** One card lists every move, with your own first, other people’s as one line, and joint moves marked as waiting until each share is sent. [Your moves](docs/design/examples/payday/your-moves.html)
+
 The examples and their [scenario descriptions](docs/design/examples/README.md) define the states represented here. The broader [design system](docs/design/design-system.md) explains rationale and intended product language; it also contains proposals that have not yet been implemented in the app.
 
 ## App task pages and sheets
@@ -33,4 +38,6 @@ Pay, Check pots and Your questions use the dated page header with the spending b
 
 The full sort panel shares the in-row pot choice styling and keeps its existing one-tap placement. Split, Upload, Spending and Plan filters, and Add a transaction share the Paper sheet, Ink primary actions and Pebble field borders. Desktop placement and phone bottom sheets follow the existing entry points.
 
-Fields, field errors, and disabled and chosen buttons are styled once in `src/foundation-components.css`, which every screen loads. `FieldError` shows a field’s message and `Segmented` switches between views of a form. Lists on task pages use the main column’s width, `--main-column-width`; Check pots switches between a table and stacked rows by its card’s width.
+Confirmations are small Paper sheets with an Ink main button, including for removing and discarding, and a quiet way out. Pay and Check pots share the top-up picker, which uses the same pot choices, amount field and move step as everywhere else.
+
+Fields, field errors, and disabled and chosen buttons are styled once in `src/foundation-components.css`, which every screen loads. `FieldError` shows a field’s message, `Segmented` switches between views of a form, and `MoveStep` is the row for a transfer someone copies and ticks. Lists on task pages use the main column’s width, `--main-column-width`; Check pots switches between a table and stacked rows by its card’s width.

@@ -27,7 +27,7 @@ it('removes an item from inside its editor after the same confirm, and keeps the
   remove.focus();fireEvent.click(remove)
   fireEvent.click(within(screen.getByRole('dialog',{name:'Remove Apple TV?'})).getByRole('button',{name:'Remove item'}))
   expect(screen.queryByRole('dialog',{name:'Edit item'})).not.toBeInTheDocument()
-  expect(screen.queryByText('Apple TV')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'Apple TV'})).not.toBeInTheDocument()
   expect(document.querySelector('.budget-v3-table-wrap')).toHaveFocus()
 })
 
@@ -48,14 +48,14 @@ it('confirms removal from the selected budget month and returns focus to the row
   expect(within(dialog).getByRole('button',{name:'Cancel'})).toHaveFocus()
   fireEvent.keyDown(dialog,{key:'Escape'})
   expect(screen.queryByRole('dialog',{name:'Remove Apple TV?'})).not.toBeInTheDocument()
-  expect(screen.getByText('Apple TV')).toBeVisible()
+  expect(screen.getByRole('button',{name:'Apple TV'})).toBeVisible()
   expect(menu).toHaveFocus()
   fireEvent.click(menu);fireEvent.click(screen.getByRole('button',{name:'Remove'}))
   fireEvent.click(within(screen.getByRole('dialog',{name:'Remove Apple TV?'})).getByRole('button',{name:'Remove item'}))
-  expect(screen.queryByText('Apple TV')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'Apple TV'})).not.toBeInTheDocument()
 })
 
-it('shows explicit budget and income change markers in the month picker',()=>{vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date('2026-11-15T12:00:00Z'));render(<Harness/>);addItem('Bill');fireEvent.click(screen.getByRole('button',{name:'November 2026'}));const picker=screen.getByRole('dialog',{name:'Choose budget month'});expect(picker).toBeVisible();const current=within(picker).getByRole('button',{current:true});expect(current).toHaveAccessibleName(/^November 2026/);expect(current).toHaveClass('is-selected');expect(within(picker).getByRole('button',{name:/November 2026.*budget updated/})).toBe(current);fireEvent.keyDown(picker,{key:'Escape'});expect(screen.queryByRole('dialog',{name:'Choose budget month'})).not.toBeInTheDocument()})
+it('shows explicit budget and income change markers in the month picker',()=>{vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date('2026-11-15T12:00:00Z'));render(<Harness/>);addItem('Bill');fireEvent.click(screen.getByRole('button',{name:'November'}));const picker=screen.getByRole('dialog',{name:'Choose a month'});expect(picker).toBeVisible();const current=within(picker).getByRole('button',{current:true});expect(current).toHaveAccessibleName(/^November 2026/);expect(within(picker).getByRole('button',{name:/November 2026, this month, plan changed/})).toBe(current);fireEvent.keyDown(picker,{key:'Escape'});expect(screen.queryByRole('dialog',{name:'Choose a month'})).not.toBeInTheDocument()})
 
 it('saves a quick amount only after explicit confirmation',()=>{render(<Harness/>);addItem('Phone', '10', '', 'proportional');fireEvent.click(screen.getByRole('button',{name:'Edit amount for Phone'}));let form=screen.getByRole('form',{name:'Quick edit amount for Phone'}),input=screen.getByRole('textbox',{name:'Monthly amount for Phone'});expect(input).toHaveValue('10.00');fireEvent.change(input,{target:{value:'15'}});
   // Moving to Save keeps the edit; leaving the row without Enter cancels it.
@@ -66,7 +66,7 @@ it('saves a quick amount only after explicit confirmation',()=>{render(<Harness/
 
 it('cancels and validates quick edits without changing the amount',()=>{render(<Harness/>);addItem('Phone','10','','equal');fireEvent.click(screen.getByRole('button',{name:'Edit amount for Phone'}));let form=screen.getByRole('form',{name:'Quick edit amount for Phone'});fireEvent.change(screen.getByRole('textbox',{name:'Monthly amount for Phone'}),{target:{value:'-1'}});fireEvent.click(within(form).getByRole('button',{name:'Save'}));expect(within(form).getByRole('alert')).toHaveTextContent('£0 or more');fireEvent.click(within(form).getByRole('button',{name:'Cancel'}));expect(screen.getByRole('button',{name:'Edit amount for Phone'})).toHaveTextContent('£10.00');fireEvent.click(screen.getByRole('button',{name:'Edit amount for Phone'}));form=screen.getByRole('form',{name:'Quick edit amount for Phone'});fireEvent.change(screen.getByRole('textbox',{name:'Monthly amount for Phone'}),{target:{value:'0'}});fireEvent.click(within(form).getByRole('button',{name:'Save'}));expect(screen.getByRole('button',{name:'Edit amount for Phone'})).toHaveTextContent('£0.00')})
 
-it('uses the full editor for annual amounts and fixed contributions',()=>{const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`;initial.budget.snapshots[month]={items:[{id:'annual',name:'Annual bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:12000,amountPence:1000,frequency:'annually',funding:'equal'},{id:'fixed',name:'Fixed bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:1000,amountPence:1000,frequency:'monthly',funding:'fixed',contributions:[{personId:'nick',amountPence:1000}]}]};render(<SeededHarness initial={initial}/>);fireEvent.change(screen.getByPlaceholderText('Search items'),{target:{value:'bill'}});expect(screen.queryByRole('button',{name:'Edit amount for Annual bill'})).not.toBeInTheDocument();expect(screen.queryByRole('button',{name:'Edit amount for Fixed bill'})).not.toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:'Annual bill'}));expect(screen.getByRole('dialog',{name:'Edit item'})).toBeVisible()})
+it('uses the full editor for annual amounts and fixed contributions',()=>{const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`;initial.budget.snapshots[month]={items:[{id:'annual',name:'Annual bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:12000,amountPence:1000,frequency:'annually',funding:'equal'},{id:'fixed',name:'Fixed bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:1000,amountPence:1000,frequency:'monthly',funding:'fixed',contributions:[{personId:'nick',amountPence:1000}]}]};render(<SeededHarness initial={initial}/>);fireEvent.change(screen.getByLabelText('Search items'),{target:{value:'bill'}});expect(screen.queryByRole('button',{name:'Edit amount for Annual bill'})).not.toBeInTheDocument();expect(screen.queryByRole('button',{name:'Edit amount for Fixed bill'})).not.toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:'Annual bill'}));expect(screen.getByRole('dialog',{name:'Edit item'})).toBeVisible()})
 
 it('opens item editing from the name and dismisses the actions menu with Escape',()=>{
   desktop()
@@ -99,7 +99,7 @@ it('keeps compact destination details on phones and removes from the editor the 
   const form=screen.getByRole('dialog',{name:'Edit item'})
   fireEvent.click(within(form).getByRole('button',{name:'Remove item'}))
   fireEvent.click(within(screen.getByRole('dialog',{name:'Remove Apple TV?'})).getByRole('button',{name:'Remove item'}))
-  expect(screen.queryByText('Apple TV')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'Apple TV'})).not.toBeInTheDocument()
 })
 
 it('duplicates from the desktop row menu into a prefilled new item',()=>{

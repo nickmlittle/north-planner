@@ -3,12 +3,13 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { isEntryField, keyboardUp, onTouchScreen } from './keyboard'
 import { useMobilePresentation } from './useMobilePresentation'
+import { useSidePanel } from './useSidePanel'
 import './Sheet.css'
 
 export type SheetSize = 'sm' | 'md' | 'lg' | 'xl'
-/** Where a sheet opens on desktop: a centred dialog, or the page's panel (PageFrame's workspace shape). */
+/** Where a sheet opens on desktop: a centred dialog, or the page's side panel. */
 export type SheetPlacement = 'sheet' | 'panel'
-/** The workspace page's panel slot, which a `placement="panel"` sheet renders into. */
+/** The id of a page's side panel, which a `placement="panel"` sheet renders into. */
 export const PANEL_SLOT_ID = 'workspace-panel'
 
 type SheetProps = {
@@ -25,8 +26,8 @@ type SheetProps = {
   /** Close when the scrim is clicked. Off by default, so a half-filled form isn't lost to a stray tap. */
   dismissOnScrim?: boolean
   /**
-   * `panel`: on desktop it takes the place of the page panel's summary (`#workspace-panel`) until it closes; on a page
-   * with no panel it slides in at the right edge, at the panel's width. On phones it is a sheet either way.
+   * `panel`: where the page has a side panel (`#workspace-panel`, from 1,180px) it takes its place until it closes;
+   * otherwise it slides in at the right edge. On phones it is a sheet either way.
    */
   placement?: SheetPlacement
 }
@@ -50,7 +51,8 @@ const firstStop = (dialog: HTMLElement) => [...dialog.querySelectorAll<HTMLButto
  */
 export function Sheet(props: SheetProps) {
   const mobile = useMobilePresentation()
-  const slot = usePanelSlot(props.placement === 'panel' && !mobile)
+  const wide = useSidePanel()
+  const slot = usePanelSlot(props.placement === 'panel' && wide && !mobile)
   // Not looked for yet: the page's panel can mount in the same commit as the sheet, so wait for the layout effect.
   if (slot === undefined) return null
   if (slot) return <PanelSheet {...props} slot={slot}/>

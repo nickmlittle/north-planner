@@ -39,23 +39,6 @@
 .txn--open, .txn--open:hover { background: var(--surface-page); }
 .txn--open { grid-template-areas: "name amount" "meta meta" "panel panel"; }
 .sort-panel { grid-area: panel; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); margin-block-start: var(--space-2); }
-.pot-options { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--space-2); }
-.pot-options legend { padding: 0; margin-block-end: var(--space-2); }
-/* A pot is a radio drawn as a button. The chosen one has an Ink border and a tick, not colour alone. */
-.pot-option {
-  --edge: var(--hairline);
-  position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
-  min-width: 0; min-height: var(--target); padding: calc(var(--space-2) - var(--edge)) calc(var(--space-3) - var(--edge));
-  border: var(--edge) solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); cursor: pointer;
-}
-.pot-option > span { min-width: 0; overflow-wrap: anywhere; }
-.pot-option:hover { background: var(--linen); }
-.pot-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.pot-option__tick { visibility: hidden; }
-.pot-option:is(:has(input:checked), [aria-pressed=true]) { --edge: 2px; border-color: var(--text); background: var(--surface); font-weight: var(--weight-medium); }
-.pot-option:has(input:checked) .pot-option__tick { visibility: visible; }
-.pot-option:has(input:focus-visible) { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
-
 .more-pots { margin: 0; }
 .more-pots summary { list-style: none; width: max-content; }
 .more-pots summary::-webkit-details-marker { display: none; }
@@ -79,12 +62,3 @@
   .north-foundation .sort-panel :is(input, summary, .more-pots button) { scroll-margin-bottom: calc(var(--tabbar-height) + 100px + env(safe-area-inset-bottom, 0px)); }
   .sort-panel__commit { position: sticky; z-index: 1; bottom: calc(60px + env(safe-area-inset-bottom, 0px)); padding-block: var(--space-2); border-top: var(--hairline) solid var(--divider); background: var(--surface-page); }
 }
-
-/* The full panel uses buttons because a choice places the transaction immediately. */
-button.pot-option {
-  width: 100%;
-  font: inherit;
-  color: var(--text);
-  text-align: start;
-}
-button.pot-option[aria-pressed=true] { font-weight: var(--weight-medium); }

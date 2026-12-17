@@ -1,0 +1,28 @@
+/* Payday: Home's payday card with every move open. The card, pay rows and steps are Home's, and the month heading and its
+   picker are Plan's. New here: the fold of changes, and Who's sending on a shared computer. */
+@import url("../plan/plan.css");
+
+.payday-page .card { container-type: normal; }
+.payday-page .pay-row { grid-template-areas: "name figure" "meta meta"; padding-block: var(--space-4); }
+.payday-page .pay-row:not(:has(.pay-row__meta)) { grid-template-areas: "name figure"; }
+.payday-page .pay-row + .pay-row { border-top: var(--hairline) solid var(--divider); }
+.payday-page [hidden] + .pay-row { border-top: 0; }
+.payday-page .pay-row:not([hidden]) ~ .pay-row:not([hidden]) { border-top: var(--hairline) solid var(--divider); }
+.payday-page .pay-row__body { margin-block-start: var(--space-3); }
+.payday-page .pay-row__body > .button--primary, .payday-fix { align-self: flex-start; }
+.payday-page .step__actions { row-gap: var(--space-1); }
+.step-count { font-weight: 600; }
+
+/* A joint move before both shares are in: its ring is dashed and its words are regular, but it can still be ticked. */
+.step--early.step--todo .step__marker { color: var(--control-border); }
+.step--early.step--todo .step__text { font-weight: 400; }
+.step--done .step__icon--waiting { display: none; }
+
+.payday-changes { display: flex; flex-direction: column; gap: var(--space-2); }
+.changes { padding-block: var(--space-3) var(--space-2); }
+.changes .pot-group { padding-inline: var(--card-padding-inline); }
+.changes ul + .pot-group { margin-block-start: var(--space-3); }
+.changes .change { padding-block: var(--space-2); }
+
+.payday-who { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) var(--card-padding-inline); }
+.payday-who__choices { display: flex; flex-wrap: wrap; gap: var(--space-3); }

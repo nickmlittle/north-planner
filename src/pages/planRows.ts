@@ -3,12 +3,7 @@ import type { BudgetItem } from '../domain/monthlyBudget'
 import type { PlanChanges } from '../domain/planChanges'
 import { accountTypeLabel } from '../domain/accountTypes'
 import type { PlanDestination } from '../state/navigation'
-import { destinationLabel, shortAccountLabels } from './budgetLabels'
-import { resolveIncomeSources } from '../domain/monthlyBudget'
-import { formatGBP } from '../formatting/money'
-import { ordinal } from './cardLabels'
-
-const pounds = (pence: number) => formatGBP(pence / 100)
+import { destinationLabel } from './budgetLabels'
 
 /** A second level inside a group: whose account (by Category), or Direct / a pot (by Destination). */
 export type PlanSubgroup = { name: string; key: string; items: BudgetItem[] }
@@ -166,18 +161,4 @@ export function planChangeRows(changes: Pick<PlanChanges, 'items' | 'income'>, n
       to: change.kind === 'removed' ? undefined : change.item.amountPence })),
     ...changes.income.map(row => ({ key: `income:${row.sourceId}`, name: `${name(row.personId)}’s ${row.name}`, from: row.beforePence, to: row.afterPence })),
   ]
-}
-
-/** "£7,900.00 a month · Ben £4,500.00 (salary on the 30th → Nationwide Ben) · Ada £3,400.00 (on the 28th → Starling Ada)". */
-export function incomeLine(document: BudgetDocument, month: string): string {
-  const sources = resolveIncomeSources(document.budget, month)
-  const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
-  const total = sources.reduce((sum, row) => sum + row.amountPence, 0)
-  const people = document.household.adults.filter(adult => sources.some(row => row.personId === adult.id)).map((adult, index) => {
-    const mine = sources.filter(row => row.personId === adult.id)
-    const salary = mine.find(row => row.type === 'employment' && row.payday)
-    const where = salary ? `${index === 0 ? 'salary ' : ''}on the ${ordinal(salary.payday!.day)}${salary.landsInAccountId && labels.get(salary.landsInAccountId) ? ` → ${labels.get(salary.landsInAccountId)}` : ''}` : ''
-    return `${adult.name} ${pounds(mine.reduce((sum, row) => sum + row.amountPence, 0))}${where ? ` (${where})` : ''}`
-  })
-  return [`${pounds(total)} a month`, ...people].join(' · ')
 }

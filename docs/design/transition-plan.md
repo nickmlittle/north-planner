@@ -9,7 +9,7 @@ Moves North from the wireframes in `docs/design/examples/` to a design system an
 | What | Where |
 | --- | --- |
 | Rationale, principles, voice, components, patterns | `docs/design/design-system.md` |
-| Drawn states (Home 10, Sort 4, Moves 1, Spending 1) | `docs/design/examples/` and its README |
+| Drawn states (Home 10, Sort 4, Moves 1, Spending 1, Plan 1, Payday 1) | `docs/design/examples/` and its README |
 | Wireframe tokens | `docs/design/examples/tokens.css` (moves to the app in step 4) |
 | Product truth | `PRODUCT.md` (step 1) |
 | Design system as shipped | `DESIGN.md` (step 3) |
@@ -26,11 +26,20 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 - [x] **5. Build Home, then Sort.** One PR per screen: brief from the example, build to it, critique, polish, audit at 375×812 and 1440×900. Domain code untouched; saved budgets, tick keys and deep links preserved. [`shape`, `critique`, `polish`, `audit`]
 - [ ] **6. Remaining screens.** Moves and Spending are done. The rest go in two bundles, each one branch and one PR with a commit per screen. The owner reviews the running screens locally with synthetic data, and nothing merges until they approve it, so leave auto-merge off. [`adapt`, `harden` for edge cases]
   - [x] **Bundle 1, restyle without drawings:** Pay, Check pots, Your questions, Settings, Setup, and the shared panels (Upload, Filter, Split, Add a transaction and the full sort panel). Reuse what Home, Sort, Moves and Spending already use. Add no new patterns, and don’t change behaviour or money logic. If a screen can’t be done that way, leave it and say so in the log.
-  - [ ] **Bundle 2, draw first:** Plan, then Payday. Draw one example of each for the owner to approve before building, because Plan needs new layout decisions and both carry the main money figures.
+  - [x] **Bundle 2, draw first:** Plan, then Payday. Draw one example of each for the owner to approve before building, because Plan needs new layout decisions and both carry the main money figures.
 - [ ] **7. Final pass.** Audit and polish the whole app, remove the old CSS aliases and per-page leftovers, then delete this file and its pointer in `AGENTS.md`.
 
 ## Decisions
 
+- 17 Dec 2026: on Plan, the answer and income are one card with a row for each person. The payday date and the account pay lands in move into the income sheet.
+- 17 Dec 2026: Plan and Payday’s month heading opens a year of months, and the ‹ › arrows go.
+- 17 Dec 2026: Plan’s answer scrolls away with the page instead of staying fixed on desktop.
+- 17 Dec 2026: on the phone, Plan’s items come before the links to changes and Payday, and by destination each person’s amounts in words replace the share bar and percentages.
+- 17 Dec 2026: the item editor opens beside the list from 1180px, over the right edge from 768px and from the bottom on phones. Duplicate and Remove are at the end of the form.
+- 17 Dec 2026: the button that confirms removing or discarding is Ink, not red.
+- 17 Dec 2026: Payday is one card with every move, each with Copy and **Sent it**, and no green box for the next one. The next amount is still copied.
+- 17 Dec 2026: joint moves that wait for someone’s share have dashed circles and regular weight, and can still be ticked early.
+- 17 Dec 2026: Payday’s moves lead with the amount, “Send £1,400.00 to Monzo Joint”.
 - 17 Dec 2026: the remaining screens go in two bundles. Bundle 1 skips the drawn examples, because its screens reuse agreed components; the owner reviews the built screens instead.
 - 17 Dec 2026: Spending is one page. The separate Amex page is merged into it, its links land on the right month and row, and the pots fold above the list below 1180px.
 - 17 Dec 2026: Moves keeps one tick per transfer and one button for the rest, as payday steps in a single card grouped by account, with the pots beside it.
@@ -47,8 +56,15 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 ## Status and log
 
-Current step: **6, remaining screens**. Home, Sort, Moves and Spending are built, approved and live. Bundle 1 (Pay, Check pots, the shared panels, Your questions, Settings and Setup) is built and approved. Plan and Payday are next, in Bundle 2. Newest entry first; one line each, with date, who or what tool, and the next action.
+Current step: **7, final pass**, once Bundle 2 is merged. Every screen is built. Bundle 2 (Plan, Payday, the top-up picker and the confirmations) is on `design-bundle-2-plan-payday`, with auto-merge off, waiting for the owner’s review of the running app. Newest entry first; one line each, with date, who or what tool, and the next action.
 
+- 17 Dec 2026, Claude Code: built Plan and Payday as drawn, and restyled the top-up picker and confirmations. Compared production builds of main and the branch at 1440, 820 and 375, opening each page by its link and its main sheets from there; the other pages match main, apart from their confirmations, menus and empty states. npm run check passed; no independent critique was run. Next: owner reviews the PR locally, then step 7. For step 7 to pick up:
+  - **Old aliases:** `--pine`, `--cream`, `--charcoal`, `--card`, `--line`, `--line-strong`, `--soft-fern`, `--muted` and the names built on them, such as `--bg`, `--text`, `--accent` and `--border`.
+  - **Unused styles:** 31 classes in `styles.css` (`pot-chart*`, `move-pot-*`, `budget-mobile-*`, `budget-month-actions`, `spending-*` and others), most of `PotPage.css`, the `wait-menu*` rules in `WaitingList.css`, and `PageFrame`’s workspace shape.
+  - **Old-style parts:** the renewal sheet, `BudgetInfoDialog`, account sign-in, the save conflict screen, and everything else still using `primary-button`, `secondary-button` or `text-button`; “›” typed as text on Pay where other links have the chevron icon.
+  - **Wording:** Home’s payday step still says “Send to Monzo Joint · £1,400.00”, because the sentence comes from the domain layer; short dates on Pay, Check pots and ticked steps, such as “Sat 19 Dec”; “Within the current filters” when a search finds nothing and no filter is set; “Remembered on this computer” on a phone.
+  - **Layout:** the sidebar is 216px, not 232px; the phone tab bar leaves room for a fourth destination; the selected item’s shape differs from the examples; Filter’s way out is an outline button on Spending and a quiet one on Plan.
+- 17 Dec 2026, Claude Code: drew Plan, [the-month.html](examples/plan/the-month.html), and Payday, [your-moves.html](examples/payday/your-moves.html), with figures worked out by the app’s own code from a synthetic household, and checked them at 320, 375, 820 and 1440. Owner approved both, with the decisions above.
 - 17 Dec 2026, Claude Code: reviewed Bundle 1 against main and fixed what it found: moved fields, errors, and disabled and chosen buttons into the foundation, because pages opened directly were missing them; restored the refund and return choices, select arrows and focus rings; and gave Check pots and Settings the main column’s width, with Check pots’ table back on tablets. Left: the top-up picker, shared with Pay and Check pots, keeps its green button and old fields. Owner approved it for merging. Next: Bundle 2, Plan and Payday.
 - 17 Dec 2026, Codex: restyled Pay, Check pots, the shared panels, Your questions, Settings and Setup, and checked the covered entry points at 375 × 812 and 1440 × 900 against Spending. The editable Check pots table keeps its layout, and shared top-up and confirmation dialogs retain their existing treatment. Next: owner reviews Bundle 1 locally before any merge.
 - 17 Dec 2026, Claude Code: added the screens this plan had missed (Plan, Payday, Your questions and the shared panels) and split what’s left into two bundles, as the owner agreed. Next: bundle 1, starting with Pay.

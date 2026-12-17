@@ -27,7 +27,7 @@ export const planHeading = () => screen.findByRole('heading', { level: 1, name: 
 
 export const spendingHeading = async () => (await screen.findAllByRole('heading', { level: 1, name: 'Spending' }, { timeout: 5000 }))[0]!
 
-export const paydayHeading = () => screen.findByRole('heading', { level: 1, name: /^Payday · / }, { timeout: 5000 })
+export const paydayHeading = () => screen.findByRole('heading', { level: 1, name: /^Payday, / }, { timeout: 5000 })
 
 export function expectNoBudgetNavigation() {
   expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument()

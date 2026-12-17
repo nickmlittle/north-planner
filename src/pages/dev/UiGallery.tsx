@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import './UiGallery.css'
 import { CalendarClock, Ellipsis, FileUp, PiggyBank, Plus, TriangleAlert } from 'lucide-react'
-import { EmptyState, ListRow, Meter, MonthTitle, PageHeader, Section, StatStrip, StatTile, StatusChip, Tabs, useToast } from '../../components/ui'
+import { EmptyState, ListRow, Meter, PageHeader, Section, StatStrip, StatTile, StatusChip, Tabs, useToast } from '../../components/ui'
 
 /** Dev only (?view=ui-gallery): every shared part in each state, for screenshots against the design-system mockup. */
 export default function UiGallery() {
-  const [month, setMonth] = useState('2026-11')
   const [tab, setTab] = useState('sort')
   const [payday, setPayday] = useState(false)
   const { show, toast } = useToast()
@@ -14,9 +13,6 @@ export default function UiGallery() {
       actions={<><button type="button" className="secondary-button" aria-label="More actions"><Ellipsis aria-hidden="true"/></button><button type="button" className="primary-button" onClick={() => show('Copied £2,215.45')}><Plus aria-hidden="true"/>Show a toast</button></>}/>
     {toast}
     <div className="ui-gallery-grid">
-      <Section title="MonthTitle">
-        <MonthTitle month={month} onChange={setMonth}/>
-      </Section>
       <Section title="StatusChip" count={4}>
         <p className="ui-gallery-row"><StatusChip>Sorted to 8 Nov</StatusChip><StatusChip tone="positive" dot>In progress · 18 days left</StatusChip><StatusChip tone="warning" dot>Ahead of pace</StatusChip><StatusChip tone="critical">£429.66 over</StatusChip></p>
       </Section>

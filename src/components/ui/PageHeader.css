@@ -15,9 +15,9 @@
 .page-header-date .page-header-today{color:var(--ink);font-weight:var(--weight-medium)}
 .page-header-date .page-header-basis{color:var(--muted)}
 .page-header-actions:has(>.page-header-menu){gap:var(--space-3)}
-/* The header's ⋯: an outline icon button, with its menu hanging from its right edge. */
-.page-header-menu .budget-options-trigger{display:inline-flex;align-items:center;justify-content:center;width:var(--target);min-height:var(--target);border:var(--hairline) solid var(--control-border);border-radius:var(--radius-control);background:var(--card);color:var(--ink)}
-.page-header-menu .budget-options-trigger:hover{background:var(--surface-page)}
+/* The header's ⋯ (its menu hangs from its right edge), or Plan's + on a phone: an outline icon button. */
+:is(.page-header-menu .budget-options-trigger,.page-header-icon){margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;width:var(--target);min-height:var(--target);border:var(--hairline) solid var(--control-border);border-radius:var(--radius-control);background:var(--card);color:var(--ink)}
+:is(.page-header-menu .budget-options-trigger,.page-header-icon):hover{background:var(--surface-page)}
 .page-header-menu .budget-options-trigger svg{width:16px;height:16px}
 
 @media (max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse){
@@ -26,9 +26,6 @@
   .mobile-app-header .mobile-header-page.page-header-mobile h1.page-header-title{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal;grid-area:title;margin:var(--space-1) 0 0;color:var(--cream);font-size:var(--text-2xl);letter-spacing:-.6px;line-height:1.15}
   .page-header-mobile .page-header-context{grid-area:note;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:var(--space-1) 0 0;color:var(--on-pine-muted);font-size:var(--text-sm)}
   .page-header-mobile .page-header-actions{grid-area:actions;justify-self:end;min-width:0;max-width:100%;margin:0 0 0 var(--space-2)}
-  /* A page's ‹ month › sits in the header's month row, below the title, with any action beside it; not over the wordmark. */
-  :where(.mobile-app-header:not(.is-collapsed)) .page-header-mobile .page-header-actions:has(.budget-v3-month){grid-area:month;justify-self:stretch;display:flex;align-items:center;max-width:none;margin:var(--space-1) 0 0}
-  :where(.mobile-app-header:not(.is-collapsed)) .page-header-mobile .page-header-actions:has(.budget-v3-month)>.budget-v3-month{flex:1;margin-top:0}
   /* Actions on pine: cream outlines, and the one primary in cream. Not a ⋯ menu's items, which sit on a card. */
   .page-header-mobile .page-header-actions button:where(:not([role=menuitem])){min-height:var(--control-h);border-color:var(--on-pine-strong);background:var(--on-pine-faint);color:var(--cream)}
   /* A text action truncates rather than squeezing the wordmark or the title. */

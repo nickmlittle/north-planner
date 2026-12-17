@@ -166,7 +166,7 @@ A future forecast could use spending frequency and typical amounts, or planned e
 
 The examples use the following component rules. Current app behaviour is marked separately.
 
-- **Shell.** Home, Sort, Moves and Spending share the page header, navigation, main column and side panel. The phone tab bar sets the clearance for page content and sticky actions. The desktop sidebar carries the wordmark. Side-panel headings use small semibold type in Moss. [Shell styles](examples/shell.css)
+- **Shell.** Every page shares the page header, navigation, main column and side panel. The phone tab bar sets the clearance for page content and sticky actions. The desktop sidebar carries the wordmark. Side-panel headings use small semibold type in Moss. [Shell styles](examples/shell.css)
 - **Cards and rows.** Tracker groups, payday cards, transaction lists and Moves cards use the Paper surface, Lichen border and 8px corners. A 1px Linen hairline divides adjacent records. Tracker and pay rows share the same padded grid. The name and figure occupy the first line, and supporting text spans both columns. [Component styles](examples/components.css)
 - **Supporting text and notes.** Use small type in Moss for context such as the source date, amount basis or move state. Use a small Ink note to explain what a figure means or what confirming it will do. A sentence introducing a whole section uses body type. [Tracker](#tracker) · [Pay row](#pay-row)
 - **Figures.** Standalone amounts use proportional numerals. Use tabular numerals for an amount being edited or a column of transaction amounts. Apply the numeric variant after the font shorthand, which resets it. [Typography](#typography)
@@ -190,7 +190,7 @@ Use a section heading to introduce a financial picture: **Household plan** or **
 
 Don’t add a separate label or a “View” link that repeats the heading. Add one sentence of explanation underneath only when it says something the content below doesn’t, such as which issues need attention and when: “Council tax is due Friday and the bills pot is short. Groceries could go over plan.” Leave the amounts to the trackers. The exception is an amount no tracker shows, such as a plan that costs more than the household’s pay: “December is £1,141.87 more than your pay.”
 
-When the whole picture needs the next step, not one tracker, put it under the sentence as a **section action**, such as **Make the plan fit**: a [quiet button](#button) in body type with its chevron 4px after the text, 8px under the sentence. Use one per section, and don’t repeat it in Things to do. A step for one tracker stays on that tracker as a [card action](#card-action). **Current behaviour:** Home shows this when a plan doesn’t fit; the examples don’t draw it yet.
+When the whole picture needs the next step, not one tracker, put it under the sentence as a **section action**, such as **Make the plan fit**: a [quiet button](#button) in body type with its chevron 4px after the text, 8px under the sentence. Use one per section, and don’t repeat it in Things to do. A step for one tracker stays on that tracker as a [card action](#card-action). **Current behaviour:** Home shows this when a plan doesn’t fit. On Payday the same action is an outline button, because the page has no tracker or task link to carry it.
 
 A section that shows one month at a time has the month as its heading, **December ⌄**, which opens a menu of the months with something in them, newest first, with the current one at 600. It names the year only when it isn’t this one. What the month came to sits on the right, where a status would: “£918.66 spent”. When the list is narrowed it counts what’s showing instead: “14 transactions · £225.60”.
 
@@ -236,7 +236,7 @@ A task link is a whole row with an action-led title, a supporting line that give
 
 A button does something on the spot, such as **Confirm** or **Sent it**; a link goes somewhere. Buttons are at least 44px tall, with text at 600 and a 6px radius, and their label names the action. Filled and outline buttons use body type, except a small outline button in a row of a list; quiet buttons take the type of their line.
 
-- **Filled** buttons are Ink with Paper text. Use one per step, for the action that moves it on, such as **Confirm**. Hedgerow stays in the navigation.
+- **Filled** buttons are Ink with Paper text. Use one per step, for the action that moves it on, such as **Confirm**. One that removes or discards is Ink too: the question above it says what will go, so red would only repeat it. Hedgerow stays in the navigation.
 - **Outline** buttons are Paper with a Pebble border, for a helpful secondary action beside a filled one. In a row of a list where each row records something, such as a payday step’s **Sent it**, a small outline button in small type, still 44px tall, sits at the row’s right edge, so the tap that records stands apart from the row’s quiet actions and its target is well clear of theirs.
 - **Quiet** buttons are text in Ink at 600, in the type of the line they sit in, for a way out such as **Not yet**, a small change such as **Change**, or a helper in a row of a list, such as a payday step’s **Copy £1,400**, where several rows each have their own. Put a way out on the same row as the action it declines, so its position shows it’s a choice. Every quiet button has one shape: its 44px target overhangs the text by 8px at each side and fills the rest of the 44px above and below the line, so the text sits where plain text would, on the content edge where it starts or ends a row, and its focus ring has room.
 
@@ -344,15 +344,46 @@ Moves opens Sort’s one amount into the transfers that make it up, so it keeps 
 
 ### Navigation
 
-**Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar and a header with the **north.** wordmark. Desktop uses a sidebar with the same destinations, which can collapse to icons. The phone header is the [page header](#page-header) instead, except on Plan and Payday, which keep the wordmark header until they’re rebuilt. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
+**Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar. Desktop uses a sidebar with the same destinations, which can collapse to icons. The phone header is the [page header](#page-header) instead, on every page. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
 
 **Proposal:** on the phone, the selected destination gains a Hedgerow raised shape behind its icon as well as a bolder label, so it doesn’t rely on weight alone. The desktop sidebar uses the same shape for its selected item.
+
+### Month picker
+
+The month in a [section heading](#section-heading) is the control that changes it: **January** with a chevron pointing down opens a year of months in a small Paper panel, with arrows for the year. A dot marks a month whose plan changed and a ring one whose income changed, with a key underneath. The month shown has a 2px Ink border. Plan and Payday share it, because a plan can reach any month; Spending keeps its short list of months with transactions. On Plan, going back to an earlier budget is the panel’s last line. There are no arrows beside the heading.
+
+### Plan
+
+Plan answers “does the month fit?” first, then lists what is in it. [The month](examples/plan/the-month.html)
+
+- **The answer and the income are one card,** with a [pay row](#pay-row) for each person: the name and **£783.60 to spare**, or the alert icon and **£98.24 over**, then “£2,066.40 planned of £2,850.00 pay” with a quiet **Change**. The household’s figure is the heading’s status. **Change** opens income, which also holds the payday and the account pay lands in. The card scrolls away with the page; the effect line shows the balance while someone edits.
+- **The items are a grouped list,** one card with a heading row for each group: a chevron, the name at 600, its count, and its subtotal in the column the items’ amounts use. Items are indented to the group’s name, with the funding and destination in small Moss. Groups start folded on the phone. By destination, desktop adds a column for each person; on the phone each group says the same amounts in words, “Ada £1,400.00 · Ben £1,143.84”. Use it only where rows have groups and subtotals; a plain list is a card of rows.
+- **Search and Filter** sit above the list, in the same line as on Spending. An empty result says what was searched for and offers **Clear filters**.
+- **More for January,** the side panel, holds [task links](#task-link) to the month’s changes and Payday. Below 1180px it follows the items, because the items are what the page is for.
+- **Adding** is **Add item** in the page header, and a + button with that name on the phone, so the header stays one line.
+
+**Editing an item or income** opens beside the list from 1180px, in the side panel’s place and without dimming the page, so the list stays readable and usable. From 768px to 1179px the same panel slides over the page’s right edge, and on the phone it comes up from the bottom. The main button and the effect line stay in view at its foot. **Duplicate** and **Remove item** come at the end of the form rather than beside **Save item**. An amount can also be changed in its row.
+
+### Payday page
+
+Payday is one card in the [payday card](#payday-card)’s layout, under **Payday for January**, and lists every move. [Your moves](examples/payday/your-moves.html)
+
+- **Your pay** comes first with all its [payday steps](#payday-steps), done ones in place. The next amount is copied as the last one is ticked, and ✓ “Copied” shows beside that step, so no separate box repeats it. Each step leads with its verb and amount, “Send £1,400.00 to Monzo Joint”.
+- **Another person’s pay** is one line: the date, and how many of their moves are made.
+- **Joint moves** follow, under the account the money leaves. Until every share is in, they have the waiting marker and regular weight, and the row says what they wait for: “Ready once Ben’s £1,143.84 is sent”. They can still be ticked early, because North can’t see the bank.
+- **A changed amount** says so on its step: “Changed, was £280.00”, or “Send £20.00 more to Monzo Joint” with “Changed, £1,380.00 already sent”.
+- **Once funded,** the card leads with ✓ **January is funded** and **Check your pots**, and folds each set of moves. **Current behaviour:** they keep their **Undo** there.
+- **On a computer nobody has claimed,** the card asks **Who’s sending?** first.
+
+### Confirmation
+
+A confirmation is a small sheet whose title asks the question, “Remove Mortgage?”, over what will change in the plan’s own figures. The filled button repeats the verb, **Remove item**, and the quiet one keeps things as they are. On the phone they share one line, the filled one taking the space left.
 
 ### Task pages and shared panels
 
 Task pages start on the same left edge as Home and Spending. A list, such as Check pots’ accounts or Settings with its section nav, is as wide as the main column beside a side panel, 744px, so a name is never far from its figure; a single step, as on Pay, Your questions and Setup, keeps to the 60-character measure.
 
-Pay puts the existing payment step in a Paper card, with the copied amount and due date above it. Check pots keeps editable balances beside their expected amounts and groups the rows by account in Paper cards. A tracker opens a spending view, so reconciliation rows use labelled fields and keep their existing controls. An account’s rows are a table once its card has 600px inside, and stack below that: the pot and what North has, the field beside them, the result underneath. The card’s own width decides, not the screen’s. When moves should come first, a sentence says so, led by the alert icon in ochre, with a quiet **Move**; it is not a banner. Your questions uses the shared transaction row for the merchant, amount and context, followed by its existing answer actions.
+Pay puts the existing payment step in a Paper card, with the copied amount and due date above it. Check pots keeps editable balances beside their expected amounts and groups the rows by account in Paper cards. A top-up opens in place on both: where the money comes from as outlined pot choices, the amount, and then a [payday step](#payday-steps) to copy and tick. A tracker opens a spending view, so reconciliation rows use labelled fields and keep their existing controls. An account’s rows are a table once its card has 600px inside, and stack below that: the pot and what North has, the field beside them, the result underneath. The card’s own width decides, not the screen’s. When moves should come first, a sentence says so, led by the alert icon in ochre, with a quiet **Move**; it is not a banner. Your questions uses the shared transaction row for the merchant, amount and context, followed by its existing answer actions.
 
 The full sort panel uses the same outlined pot choices as the in-row picker. It keeps its one-tap placement and shows the existing tick and Ink border on the chosen pot. A refund’s purchases and the orders it could be a return for are the same choices. A long pot name wraps before its figure does. Split, Upload, Filter and Add a transaction use the shared sheet shell, button treatments and input borders. Spending and Plan each keep the controls appropriate to their own filters. Settings groups lists in cards with Linen dividers. Setup uses the same card and form styling across Household, Adults and Pay.
 
@@ -537,6 +568,13 @@ These scenarios test the Upload, Sort and Moves loop for the Amex, from Ada’s 
 | Scenario | Situation | What it tests |
 | --- | --- | --- |
 | [This month](examples/spending/this-month.html) | Sunday 20 December, just after the upload. December has 41 transactions, £918.66 spent, with 4 still to sort. The task and the pots sit beside the list, and fold above it below 1180px. | Whether one list answers “where did it go?” without a second page for the card, whether a pot is an obvious way to narrow it, and whether a transaction in the wrong pot can be moved where it’s found. |
+
+### Plan and Payday validation scenarios
+
+| Scenario | Situation | What it tests |
+| --- | --- | --- |
+| [Plan, the month](examples/plan/the-month.html) | Sunday 13 December, two days before payday. January has 19 items and £1,541.76 to spare. | Whether each person’s answer reads before the items, and whether an item can be edited without losing the list. |
+| [Payday, your moves](examples/payday/your-moves.html) | Tuesday 15 December. Ada’s pay is in and one of five moves is sent; Ben is paid on 24 December. | Whether one list is enough to work from in a banking app, and whether waiting joint moves read as later rather than blocked. |
 
 ### Layout being tested
 

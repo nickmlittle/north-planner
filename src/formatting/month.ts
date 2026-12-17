@@ -20,3 +20,9 @@ export function editScopeLead(scope: MonthEditScope): string {
   if (!scope.throughMonth) return `From ${monthName(scope.fromMonth)}`
   return scope.throughMonth === scope.fromMonth ? `${monthName(scope.fromMonth)} only` : `${monthName(scope.fromMonth)}–${monthName(scope.throughMonth)}`
 }
+
+/** "January" when it can only mean one January (within six months of today), otherwise "January 2028". */
+export function nearMonth(month: string, today: string): string {
+  const index = (value: string) => Number(value.slice(0, 4)) * 12 + Number(value.slice(5, 7))
+  return Math.abs(index(month) - index(today)) <= 6 ? monthName(month) : formatMonth(month)
+}

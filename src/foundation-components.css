@@ -173,20 +173,287 @@ button.pay-row:hover { background: var(--surface-page); }
    which would wipe a select's arrow. */
 .spending-form { display: grid; gap: var(--space-4); }
 .spending-field-wrap { display: grid; gap: var(--space-1); }
-:is(.spending-field, .bring-in-field) { display: grid; gap: var(--space-2); color: var(--text); font: var(--type-body); font-weight: var(--weight-medium); }
-:is(.setup-field, .setup-new-account, .spending-field, .bring-in-field, .budget-v3-filter, .card-settings-form, .settings-form, .check-input, .check-note) :is(input:not([type="checkbox"], [type="radio"]), select) {
+:is(.spending-field, .bring-in-field, .destination-create > label) { display: grid; gap: var(--space-2); color: var(--text); font: var(--type-body); font-weight: var(--weight-medium); }
+:is(.setup-field, .setup-new-account, .spending-field, .bring-in-field, .card-settings-form, .settings-form, .check-input, .check-note, .destination-create) :is(input:not([type="checkbox"], [type="radio"]), select) {
   box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--target); margin: 0;
   border: var(--hairline) solid var(--control-border); border-radius: var(--radius-control);
   background-color: var(--surface); color: var(--text); font: var(--type-body);
 }
 /* An error marks the field with a 2px ochre border, so it doesn't rely on colour, and the focus ring sits on it. Not red: a
    slip in a field isn't urgent. The message says what to do (FieldError). */
-:is(.setup-field, .setup-new-account, .spending-field, .bring-in-field, .budget-v3-filter, .card-settings-form, .settings-form, .check-input, .check-note) :is(input, select)[aria-invalid="true"] {
+:is(.setup-field, .setup-new-account, .spending-field, .bring-in-field, .card-settings-form, .settings-form, .check-input, .check-note, .destination-create) :is(input, select)[aria-invalid="true"] {
   border: 2px solid var(--status-attention); outline-offset: 0;
 }
 &.sheet input[type="checkbox"] { accent-color: var(--text); }
 .field-error { display: flex; gap: var(--space-2); font: var(--type-small); font-weight: var(--weight-medium); color: var(--text); }
 .field-error svg { height: var(--small-line); color: var(--status-attention); }
+
+/* Choosing a pot: from a fieldset of radios, or from buttons where the choice acts at once. */
+.pot-options { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--space-2); }
+.pot-options legend { padding: 0; margin-block-end: var(--space-2); }
+/* A pot is a radio drawn as a button. The chosen one has an Ink border and a tick, not colour alone. */
+.pot-option {
+  --edge: var(--hairline);
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  min-width: 0; min-height: var(--target); padding: calc(var(--space-2) - var(--edge)) calc(var(--space-3) - var(--edge));
+  border: var(--edge) solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); cursor: pointer;
+}
+.pot-option > span { min-width: 0; overflow-wrap: anywhere; }
+.pot-option:hover { background: var(--linen); }
+.pot-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pot-option__tick { visibility: hidden; }
+.pot-option:is(:has(input:checked), [aria-pressed="true"], [aria-current="true"]) { --edge: 2px; border-color: var(--text); background: var(--surface); font-weight: var(--weight-medium); }
+.pot-option:is(:has(input:checked), [aria-pressed="true"]) .pot-option__tick { visibility: visible; }
+.pot-option:has(input:focus-visible) { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+button.pot-option {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  text-align: start;
+}
+
+/* Parts of a longer form: a set of fields under one label, two short fields on a line, choices at full width, a check with
+   its explanation, and a hairline before what's optional. */
+.form-part { display: grid; gap: var(--space-3); min-width: 0; margin: 0; padding: 0; border: 0; }
+.form-part legend { margin-block-end: var(--space-2); padding: 0; font-weight: var(--weight-medium); }
+.form-part[tabindex="-1"]:focus, .form-part > [tabindex="-1"]:focus { outline: none; }
+.form-part:has(> legend + .spending-field) { gap: var(--space-4); padding-block-start: var(--space-4); border-block-start: var(--hairline) solid var(--divider); }
+/* A legend sits on its fieldset's border, so a divided part draws its label inside instead. */
+.form-part:has(> legend + .spending-field) legend { float: inline-start; width: 100%; margin-block-end: 0; }
+.form-part:has(> legend + .spending-field) legend + * { clear: both; }
+.form-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); align-items: start; }
+.form-choices { display: grid; gap: var(--space-2); }
+.form-start { justify-self: start; }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
+.form-divided { display: grid; gap: var(--space-4); padding-block-start: var(--space-4); border-block-start: var(--hairline) solid var(--divider); }
+.form-divided.form-actions { display: flex; }
+.form-check { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: var(--space-3); align-items: start; }
+.form-check input { width: 20px; height: 20px; margin: 2px 0 0; }
+.form-check label { position: relative; display: block; font-weight: var(--weight-medium); cursor: pointer; }
+.form-check .supporting { display: block; }
+.destination-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.destination-crumbs .button--quiet { --line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); }
+.destination-picker h3:focus { outline: none; }
+.budget-account-owners { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); margin: 0; padding: 0; border: 0; }
+.destination-create .budget-account-owners legend { padding: 0; font-weight: var(--weight-medium); }
+.destination-create .budget-account-owners label { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target); }
+.destination-create .budget-account-owners input { width: 20px; height: 20px; margin: 0; }
+.spending-field-wrap:has(> .supporting) { gap: var(--space-2); }
+.form-warning { display: flex; gap: var(--space-2); }
+.form-warning svg { height: var(--small-line); color: var(--status-attention); }
+
+/* Money: a £ in the field and figures that line up. */
+.budget-money-field { display: flex; align-items: center; gap: var(--space-1); min-width: 0; min-height: var(--target); box-sizing: border-box; padding-inline: var(--space-3); border: var(--hairline) solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); font: var(--type-body); }
+.budget-money-field::before { position: static; transform: none; color: var(--text-muted); font-weight: var(--weight-medium); }
+.budget-money-field input:not([type="checkbox"], [type="radio"]) { flex: 1; width: 0; min-width: 8ch; min-height: 0; height: auto; margin: 0; padding: 0 !important; border: 0; border-radius: 0; background: none; color: var(--text); font: var(--type-body); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums lining-nums; }
+.budget-money-field input:focus { outline: none; }
+.budget-money-field:focus-within { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+.budget-money-field:has([aria-invalid="true"]) { border: 2px solid var(--status-attention); }
+.budget-money-field input[aria-invalid="true"] { border: 0; }
+
+/* What a change does, over the button that makes it: when it applies and the spare money before and after, then who pays
+   more or less. In a sheet's footer it's small, so the buttons stay near. */
+.impact { display: grid; gap: var(--space-1); margin: 0; font-variant-numeric: tabular-nums lining-nums; }
+.impact ul { display: grid; gap: var(--space-1); }
+.impact strong { font-weight: var(--weight-medium); }
+.sheet-footer .impact, .spending-form .impact { font: var(--type-small); }
+.sheet-footer .impact { flex-basis: 100%; }
+
+/* Records in a card: rows that open, or what changed and by how much. */
+.records { margin: 0; }
+.records > li + li { border-block-start: var(--hairline) solid var(--divider); }
+.records .task-link { padding: var(--space-3) var(--card-padding-inline); }
+.records .task-link .chevron { margin-inline-end: 0; }
+.records .task-title { font-weight: var(--weight-medium); }
+.records .task-link:focus-visible { outline-offset: calc(-1 * var(--focus-width)); border-radius: var(--radius-card-inner); }
+.change { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-4); padding: var(--space-3) var(--card-padding-inline); overflow-wrap: anywhere; }
+.change > .supporting { grid-column: 1 / -1; }
+.change__by { font-weight: var(--weight-medium); font-variant-numeric: tabular-nums lining-nums; }
+
+/* Nothing here yet: what's missing, a line on what to do, and the action. */
+.empty-state { gap: var(--space-2); padding: var(--space-5) var(--card-padding-inline); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.empty-state-title { font: var(--type-body); font-weight: var(--weight-medium); }
+:is(h2, h3).empty-state-title { font: var(--type-heading); }
+.empty-state-text { max-width: var(--note-measure); color: var(--text); font: var(--type-body); text-wrap: pretty; }
+.empty-state-action { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); margin-block-start: var(--space-2); }
+
+/* An icon alone in a 44px button. */
+.button--icon { width: var(--target); padding: 0; flex: none; }
+.button--quiet.button--icon { margin-block: 0; }
+
+/* A menu: a card of choices under its button. */
+.budget-options-list { border-color: var(--border); border-radius: var(--radius-card); }
+.budget-options-list button { border-radius: var(--radius-control); color: var(--text); font: var(--type-body); }
+.budget-options-list button:hover { background: var(--surface-page); }
+.budget-options-menu.is-row .budget-options-trigger { width: var(--target); height: var(--target); color: var(--text-muted); border-radius: var(--radius-control); }
+.budget-options-menu.is-row .budget-options-trigger:is(:hover, [aria-expanded="true"]) { background: var(--surface-page); color: var(--text); }
+.budget-options-menu.is-row .budget-options-trigger svg { width: 16px; height: 16px; }
+
+/* The month and what it came to. The figure ends on the edge the amounts below it share. */
+.month-figure { margin-inline-start: auto; font-weight: var(--weight-medium); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.budget-options-menu.is-heading [aria-current] { font-weight: var(--weight-medium); }
+.budget-options-menu.is-heading .budget-options-list { left: 0; right: auto; }
+
+/* Find a transaction: one field and the rest of the filters behind a button. */
+.find { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); }
+.find__field { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target); padding-inline: var(--space-3); background: var(--surface); border: var(--hairline) solid var(--control-border); border-radius: var(--radius-control); }
+.find__field:focus-within { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+.find__field svg { color: var(--text-muted); }
+.find__field input { flex: 1; min-width: 0; min-height: 0; width: auto; height: 100%; margin: 0; border: 0; border-radius: 0; padding: 0; background: none; box-shadow: none; color: var(--text); font: inherit; }
+.find__field input:focus { outline: none; }
+.find__field input::placeholder { color: var(--text-muted); opacity: 1; }
+.find__field input::-webkit-search-cancel-button { display: none; }
+.find__on { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.find--alone { grid-template-columns: auto; justify-content: start; }
+.find__label { flex: 1; align-self: stretch; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.find__field .button--icon { margin-inline: calc(-1 * var(--space-3)); }
+
+/* The month as a heading that opens a year of months, because a plan reaches any month. */
+.month-heading { position: relative; }
+.month-picker { position: absolute; z-index: 30; inset-block-start: calc(100% + var(--space-1)); inset-inline-start: 0; box-sizing: border-box; width: 304px; max-width: calc(100vw - 2 * var(--space-4)); padding: var(--space-3) var(--space-4) var(--space-4); border: var(--hairline) solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-pop); }
+.month-picker__year { display: flex; align-items: center; justify-content: space-between; font-weight: var(--weight-medium); }
+.month-picker__year .button--icon { margin-inline: calc(-1 * var(--space-3)); }
+.month-picker__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); }
+.month-picker__grid button { position: relative; min-height: var(--target); margin: 0; padding: 0; border: 2px solid transparent; border-radius: var(--radius-control); background: none; color: var(--text); font: inherit; cursor: pointer; }
+.month-picker__grid button:hover { background: var(--surface-page); }
+.month-picker__grid [data-now] { border-width: 1px; border-color: var(--border); }
+.month-picker__grid [aria-current="true"] { border: 2px solid var(--text); font-weight: var(--weight-medium); }
+.month-picker__marks { position: absolute; inset-inline: 0; inset-block-end: 2px; display: flex; justify-content: center; gap: 2px; }
+.mark { box-sizing: border-box; display: inline-block; width: 6px; height: 6px; border: 1.5px solid var(--progress); border-radius: 50%; }
+.mark--plan { background: var(--progress); }
+.month-picker__key { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin-block-start: var(--space-3); }
+.month-picker__key span { display: inline-flex; align-items: center; gap: var(--space-1); }
+.button--quiet.month-picker__revert { --line: var(--small-line); margin-block-start: var(--space-2); margin-block-end: calc(-1 * var(--space-2)); font: var(--type-small); font-weight: var(--weight-medium); text-align: start; white-space: normal; }
+
+/* A pay row's figures with the action that changes them, and a pay row with its own next step under it. */
+.pay-row__meta--action { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
+.pay-row__meta--action .button { --line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); }
+.pay-row:has(+ .card-action) { padding-block-end: var(--space-1); }
+button.card-action { width: 100%; border: 0; background: none; font: inherit; font-weight: var(--weight-medium); text-align: start; cursor: pointer; }
+
+/* Plan: the answer, its items, and the links, which follow the items where they don't sit beside them. */
+&.plan-page { --amount-column: 7rem; --actions-column: 48px; }
+.plan-grid > .section { min-width: 0; }
+.plan-items { scroll-margin-block-start: var(--space-4); }
+/* An empty plan is its month and how to start it, so the two sit together. */
+.plan-grid:has(.budget-first-run):not(:has(.payday-card)) { row-gap: var(--space-2); }
+.plan-panel:empty { border: 0; }
+.plan-arrange { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.plan-arrange .button--quiet, .plan-destination .button--quiet { --line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); }
+.plan-destination { display: grid; justify-items: start; gap: var(--space-4); margin-block-end: var(--space-4); }
+.plan-destination:focus { outline: none; }
+.plan-panel .quiet-heading { margin-block-start: 0; }
+.plan-panel:has(> .sheet--panel) > .plan-panel__rest, .plan-panel > .sheet--panel:has(~ .sheet--panel) { display: none; }
+
+/* The items: one card. A group's row is the only bold line, with its total over its items' amounts, and a Lichen line starts
+   the next group. The last column holds ⋯, so amounts keep one edge whether or not a row has one. */
+.plan-card { min-width: 0; }
+.budget-v3-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: var(--type-body); }
+.budget-v3-table :is(th, td) { padding: 0; border: 0; font: inherit; text-align: start; vertical-align: top; white-space: normal; }
+.budget-v3-table .budget-v3-item > *, .budget-v3-table .plan-subgroup > * { border-block-start: var(--hairline) solid var(--divider); }
+.budget-v3-table .plan-group > * { border-block-start: var(--hairline) solid var(--border); font-weight: var(--weight-medium); vertical-align: middle; }
+.budget-v3-table tbody tr:first-child > * { border-block-start: 0; }
+.budget-v3-table thead th:nth-last-child(2) { width: var(--amount-column); }
+.budget-v3-table thead th:last-child { width: var(--actions-column); }
+.budget-v3-table :is(.plan-amount-cell, .plan-person-cell) { padding-inline-start: var(--space-2); text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.plan-group { cursor: pointer; }
+:is(.plan-group, .budget-v3-item):hover, .budget-v3-item.is-editing, .budget-v3-inline-row { background: var(--surface-page); }
+/* The hover tint follows the card's own corners. */
+.budget-v3-table tbody tr:first-child > :first-child { border-start-start-radius: var(--radius-card-inner); }
+.budget-v3-table tbody tr:first-child > :last-child { border-start-end-radius: var(--radius-card-inner); }
+.budget-v3-table tbody tr:last-child > :first-child { border-end-start-radius: var(--radius-card-inner); }
+.budget-v3-table tbody tr:last-child > :last-child { border-end-end-radius: var(--radius-card-inner); }
+
+.budget-v3-table-wrap button[data-group-control] { display: block; width: 100%; padding: var(--space-3) 0 var(--space-3) var(--card-padding-inline); border: 0; border-radius: var(--radius-card-inner); background: none; color: var(--text); font: inherit; font-weight: var(--weight-medium); text-align: start; cursor: pointer; }
+.budget-v3-table-wrap button[data-group-control]:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
+.plan-group-line { display: flex; align-items: center; gap: var(--space-2); }
+.plan-group-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.plan-group-total { font-variant-numeric: tabular-nums lining-nums; }
+.plan-group-people { display: block; padding-inline-start: var(--space-5); }
+.plan-group .plan-actions-cell .budget-options-menu, .budget-v3-row-menu { width: var(--target); margin-inline-start: 2px; }
+
+.budget-v3-table .plan-subgroup > * { padding-block-start: var(--space-3); font: var(--type-small); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums lining-nums; color: var(--text-muted); }
+.budget-v3-table :is(.budget-v3-item, .plan-subgroup) > th { padding-inline-start: 40px; }
+.budget-v3-table-wrap:not(:has(.plan-group)) .budget-v3-item > th { padding-inline-start: var(--card-padding-inline); }
+.budget-v3-item { cursor: pointer; }
+.budget-v3-table .budget-v3-item > * { padding-block: var(--space-3); }
+.budget-v3-table .plan-subgroup + .budget-v3-item > * { border-block-start: 0; padding-block-start: var(--space-2); }
+.budget-v3-item-name { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.budget-v3-item > th { position: relative; }
+.budget-v3-item-name:focus-visible { outline: none; }
+.budget-v3-item:has(> th .budget-v3-item-name:focus-visible) { outline: var(--focus-width) solid var(--focus); outline-offset: calc(-1px - var(--focus-width)); border-radius: var(--radius-card-inner); }
+/* Who pays and where it goes run under the amount, so a phone's row stays two lines. */
+:is(.budget-v3-item-meta, .budget-v3-result-context) { display: block; overflow-wrap: anywhere; }
+:not(.is-people, .is-editing) > th > :is(.budget-v3-item-meta, .budget-v3-result-context) { margin-inline-end: calc(-1 * var(--amount-column)); }
+.is-people .budget-v3-item > th > .supporting { margin-inline-end: 0; }
+/* An amount that can be changed where it is: a quiet button above the row's own link. */
+button.budget-v3-amount { position: relative; z-index: 1; min-height: var(--target); margin-block: calc((var(--body-line) - var(--target)) / 2); margin-inline-end: calc(-1 * var(--space-2)); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; font-variant-numeric: inherit; cursor: pointer; }
+button.budget-v3-amount:hover { text-decoration: underline; }
+button.budget-v3-amount:focus-visible { outline-offset: 0; }
+.budget-v3-amount.is-static { position: relative; }
+.budget-v3-amount-icon { position: absolute; inset-inline-end: 100%; inset-block-start: calc(50% - 8px); color: var(--text-muted); }
+button.budget-v3-amount .budget-v3-amount-icon { opacity: 0; }
+button.budget-v3-amount:is(:hover, :focus-visible) .budget-v3-amount-icon { opacity: 1; }
+
+.budget-v3-row-menu { position: relative; margin-block: calc((var(--body-line) - var(--target)) / 2); }
+.budget-v3-row-menu[open] { z-index: 3; }
+.budget-v3-row-menu summary { display: grid; place-items: center; height: var(--target); border-radius: var(--radius-control); color: var(--text-muted); list-style: none; cursor: pointer; }
+.budget-v3-row-menu summary::-webkit-details-marker { display: none; }
+.budget-v3-row-menu:is([open], :hover) summary { background: var(--surface-page); color: var(--text); }
+.budget-v3-item:hover .budget-v3-row-menu summary:hover { background: var(--track); }
+.budget-v3-menu-actions { position: absolute; z-index: 5; inset-block-start: 100%; inset-inline-end: 0; min-width: 160px; padding: var(--space-1); border: var(--hairline) solid var(--border); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-pop); }
+.budget-v3-row-menu[data-open-up=true] .budget-v3-menu-actions { inset-block: auto 100%; }
+.budget-v3-menu-actions button { display: block; width: 100%; min-height: var(--target); margin: 0; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-control); background: none; color: var(--text); font: var(--type-body); text-align: start; cursor: pointer; }
+.budget-v3-menu-actions button:hover { background: var(--surface-page); }
+@media (hover: hover) {
+  .budget-v3-row-menu:not([open]) summary:not(:focus-visible) { opacity: 0; }
+  .budget-v3-item:is(:hover, :focus-within) .budget-v3-row-menu summary { opacity: 1; }
+}
+
+/* By destination, each person's part has a column where there's room. */
+.is-people thead th { padding-block: var(--space-2); border-block-end: var(--hairline) solid var(--divider); color: var(--text-muted); font: var(--type-small); text-align: end; }
+.is-people thead th:first-child { width: auto; padding-inline-start: var(--card-padding-inline); text-align: start; }
+.is-people thead th:not(:first-child, :last-child) { width: var(--amount-column); }
+
+/* Changing an amount in place: the field takes the amount's column, and what it does sits under the row. */
+.budget-v3-item.is-editing .budget-money-field { width: 9rem; margin-block: -10px; margin-inline: auto var(--card-padding-inline); }
+.budget-v3-table .budget-v3-inline-row > td { padding: 0 var(--card-padding-inline) var(--space-4) 40px; }
+.plan-inline-form { display: grid; gap: var(--space-3); }
+.plan-inline-impact strong { font-weight: var(--weight-medium); }
+.plan-inline-error { font: var(--type-small); }
+.plan-inline-keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
+
+/* An open group's row stays in view while its items scroll under it. */
+.plan-sticky-band { display: flex; align-items: center; min-height: 48px; border-block-end: var(--hairline) solid var(--border); background: var(--surface); font-weight: var(--weight-medium); cursor: pointer; }
+.plan-sticky-band.is-desktop { display: grid; grid-template-columns: var(--grouped-column-widths); }
+.plan-sticky-band > * { min-width: 0; }
+.plan-sticky-band .plan-amount-cell, .plan-sticky-band .plan-person-cell { padding-inline-start: var(--space-2); text-align: end; font-variant-numeric: tabular-nums lining-nums; }
+
+@media (max-width: 767px) {
+  /* The date header scrolls away, so a group's row stays at the very top. */
+  &.plan-page { --page-sticky-top: env(safe-area-inset-top, 0px); }
+  /* A phone's row opens the editor, which holds Duplicate and Remove, so it has no ⋯; the amounts keep the same edge. */
+  .budget-v3-table thead th:last-child { width: calc(var(--amount-column) + var(--actions-column)); }
+  .budget-v3-table thead th:first-child { width: auto; }
+  .budget-v3-table .plan-amount-cell { padding-inline-end: var(--actions-column); }
+  .budget-v3-table .is-editing .plan-amount-cell { padding-inline-end: 0; }
+  .plan-group-head { display: flex; align-items: center; }
+  .plan-group-head > button { flex: 1; min-width: 0; }
+  .plan-group-head .budget-options-menu { width: var(--target); margin-inline: 2px; }
+  .budget-v3-table-wrap button[data-group-control] { padding-inline-end: 0; }
+  .budget-v3-table-wrap .plan-group > th > button[data-group-control], .plan-sticky-band > button[data-group-control] { padding-inline-end: var(--actions-column); }
+}
+
+@media (min-width: 1180px) {
+  .plan-grid { grid-template-rows: auto 1fr; }
+  .plan-grid:not(:has(.budget-first-run)) { row-gap: var(--space-7); }
+  .plan-grid > .section { grid-column: 1; }
+  .plan-grid > .plan-panel { grid-column: 2; grid-row: 1 / span 2; }
+  .plan-panel .quiet-heading { margin-block-start: calc((var(--heading-line) - var(--small-line)) / 2); }
+}
+@media not all and (min-width: 1180px) {
+  .plan-grid > .plan-panel { margin-inline: 0; padding-inline: 0; }
+}
 
 /* Payday steps: one person's moves. Each state has a marker and a word or its actions, as well as weight and colour.
    Every move of your own money can be made now, in any order, so each carries its own Copy and Sent it. */
@@ -222,9 +489,48 @@ button.pay-row:hover { background: var(--surface-page); }
 .steps-toggle .chevron { color: currentColor; }
 /* When every move of your own is done, the progress leads with a check in the marker column, so the moves are
    acknowledged while folded and the words line up with the steps under them. */
-.steps-toggle__check { display: none; margin-inline-end: var(--space-2); }
-.steps-toggle[data-all-done] .steps-toggle__check { display: block; }
 .steps-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+
+/* Payday: every move in one card, with a wider gap because each row can hold a list. */
+.payday-grid > .section { grid-column: 1; min-width: 0; }
+.payday-grid .pay-row { padding-block: var(--space-4); }
+.payday-grid .pay-row:not(:has(.pay-row__meta)) { grid-template-areas: "name figure"; }
+.payday-grid .pay-row__body { margin-block-start: var(--space-3); }
+.payday-grid .pay-row__body > .button--primary { align-self: flex-start; }
+.pay-row__date { font-weight: var(--weight-regular); color: var(--text-muted); }
+.step-count { font-weight: var(--weight-medium); }
+.payday-grid .steps + .steps, .payday-grid .pay-row__body > div + div { margin-block-start: var(--space-2); }
+.payday-grid .steps .step__note { overflow-wrap: anywhere; }
+.payday-grid .pot-group + .steps { margin-block-start: var(--space-1); }
+/* A move before the money it needs is in: its ring is dashed and its words are regular, but it can still be ticked. */
+.step--early.step--todo .step__marker { color: var(--control-border); }
+.step--early.step--todo .step__text { font-weight: var(--weight-regular); }
+.payday-note { display: grid; justify-items: start; gap: var(--space-2); }
+.payday-fold { width: 100%; }
+.payday-changes { display: grid; justify-items: start; gap: var(--space-2); }
+.payday-changes .card { padding-block: var(--space-3) var(--space-1); }
+.payday-changes .pot-group { padding-inline: var(--card-padding-inline); }
+.payday-changes .records { border: 0; border-radius: 0; background: none; }
+.payday-changes .records > li + li { border: 0; }
+.payday-changes .records + .pot-group { margin-block-start: var(--space-2); }
+.payday-changes .change { padding-block: var(--space-2); }
+.payday-sender { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
+.payday-sender .button--quiet { --line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); }
+.payday-who { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-4) var(--card-padding-inline); }
+.payday-who h3 { font-weight: var(--weight-medium); }
+.payday-review-title { white-space: normal; }
+
+/* Whether a copy worked, where no step says so itself: one line over the page, above the tab bar. */
+.step-copied { position: fixed; z-index: 90; inset-inline-start: 50%; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); padding: var(--space-2) var(--space-4); border-radius: var(--radius-card); background: var(--text); color: var(--surface); font: var(--type-small); font-weight: var(--weight-medium); white-space: nowrap; transform: translateX(-50%); box-shadow: var(--shadow-pop); pointer-events: none; }
+.step-copied:empty { padding: 0; background: none; box-shadow: none; }
+
+/* Topping up a short pot, on Pay and Check pots: the moves so far, then where the rest comes from. */
+.top-up { display: grid; gap: var(--space-4); }
+.top-up__left { font-weight: var(--weight-medium); }
+.top-up__sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: var(--space-2); }
+.top-up__amount { max-width: 12rem; }
+.top-up .figure-nowrap { white-space: nowrap; }
+.pay-body .top-up { margin-block-end: var(--space-3); }
 
 /* The amount a page is about, leading its card: what to move, or what was moved. */
 .move-card__amount { font: var(--type-heading); text-wrap: balance; }

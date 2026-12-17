@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronRight } from 'lucide-react'
+import { contentIcon, FieldError } from '../components/ui'
 import type { BudgetAccount, BudgetDestination, BudgetPot, MonthlyBudget } from '../domain/monthlyBudget'
 import { accountTypeLabel, isAccountTypeId } from '../domain/accountTypes'
 import { AccountFields, type AccountFieldsValue } from './AccountFields'
@@ -17,14 +19,22 @@ type Props = {
   onDraftChange?: () => void
   /** True while a saved destination is being changed but no replacement is confirmed yet. */
   onBrowsingChange?: (browsing: boolean) => void
-  /** Open already browsing (the item editor's "Other…"): at the current account's pots, or at the owners. */
+  /** Open already browsing (the item editor's "Somewhere else"): at the current account's pots, or at the owners. */
   startBrowsing?: boolean
-  /** "← Keep current" was chosen. */
+  /** "Keep Bills" was chosen. */
   onKeep?: () => void
 }
 
 const newId = () => crypto.randomUUID()
 const normalized = (name: string) => name.trim().toLocaleLowerCase('en-GB')
+
+/** One choice, full width; the one the item goes to now has the chosen border and a tick. */
+function Option({ label, current, onClick }: { label: string; current: boolean; onClick: () => void }) {
+  return <button type="button" className="pot-option" aria-current={current ? 'true' : undefined} onClick={onClick}><span>{label}</span>{current && <Check {...contentIcon}/>}</button>
+}
+function Crumb({ label, onClick }: { label: string; onClick: () => void }) {
+  return <><button type="button" className="button button--quiet" onClick={onClick}>{label}</button><ChevronRight {...contentIcon}/></>
+}
 
 export function DestinationPicker({ budget, adults, value, onChange, onDraftChange, onBrowsingChange, startBrowsing = false, onKeep }: Props) {
   // The saved selection (`value`) is only replaced when a new destination is confirmed.
@@ -44,12 +54,12 @@ export function DestinationPicker({ budget, adults, value, onChange, onDraftChan
   const [potName, setPotName] = useState('')
   const [error, setError] = useState('')
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const moved = useRef(false)
+  const [moved, setMoved] = useState(false)
 
-  useEffect(() => { if (moved.current) headingRef.current?.focus() }, [step, creation, ownerKey, accountId])
+  useEffect(() => { if (moved) headingRef.current?.focus() }, [moved, step, creation, ownerKey, accountId])
   const browsing = !!value.destination && step !== 'selected'
   useEffect(() => { onBrowsingChange?.(browsing) }, [browsing, onBrowsingChange])
-  const move = (next: Step) => { moved.current = true; setStep(next); setError('') }
+  const move = (next: Step) => { setMoved(true); setStep(next); setError('') }
   const groups = accountOwnerGroups(accounts, adults)
   const group = groups.find(row => row.key === ownerKey)
   const account = accounts.find(row => row.id === accountId)
@@ -75,7 +85,6 @@ export function DestinationPicker({ budget, adults, value, onChange, onDraftChan
   const currentPotLabel = namedPotsFor(currentAccountId).find(row => row.pot.id === currentPotId)?.label ?? currentPot?.name
   const currentLabel = value.destination ? destinationLabel((currentAccount && shortLabels.get(currentAccount.id)) ?? 'Account', currentPotLabel) : ''
   const isCurrent = (destination: BudgetDestination) => !!value.destination && (destination.kind === 'pot' ? currentPotId === destination.potId : value.destination.kind === 'account' && value.destination.accountId === destination.accountId)
-  const currentMark = (current: boolean) => current ? { 'aria-current': 'true' as const, className: 'destination-bubble destination-current' } : { className: 'destination-bubble' }
 
   const chooseOwner = (key: string) => {
     setOwnerKey(key); setAccountId(''); setCreation(null); move('account')
@@ -94,7 +103,7 @@ export function DestinationPicker({ budget, adults, value, onChange, onDraftChan
   }
   const startAccount = () => {
     setAccountDraft({ name: '', provider: '', accountTypeId: '', ownerPersonIds: ownerKey === 'joint' ? adults.map(person => person.id) : ownerKey.startsWith('person:') ? [ownerKey.slice(7)] : [] })
-    setCreation('account'); setError(''); moved.current = true
+    setCreation('account'); setError(''); setMoved(true)
   }
   const continueAccount = () => {
     if (!accountDraft.ownerPersonIds.length || !accountDraft.provider.trim() || !isAccountTypeId(accountDraft.accountTypeId)) {
@@ -123,14 +132,42 @@ export function DestinationPicker({ budget, adults, value, onChange, onDraftChan
     ...(groups.some(row => row.key === 'unassigned') ? [{ key: 'unassigned', label: 'Needs owner' }] : []),
   ]
 
-  return <section className={`destination-picker${step === 'selected' ? ' destination-picker-selected' : ''}`} aria-label="Destination" onChangeCapture={onDraftChange}>
-    {step === 'selected' ? <div className="destination-picked"><strong>{currentLabel}</strong><span aria-hidden="true"> · </span><button type="button" className="text-button" onClick={() => { setOwnerKey(currentOwnerKey); setAccountId(currentAccountId ?? ''); move('pot') }}>Change</button></div> : <>
-      <h3 ref={headingRef} tabIndex={-1}>{step === 'owner' ? 'Choose an owner' : step === 'account' ? 'Choose an account' : 'Choose an account or pot'}</h3>
-      {value.destination && <div className="destination-keep"><button type="button" className="text-button" onClick={keepCurrent}>← Keep current</button><span>{currentLabel}</span></div>}
-      {step !== 'owner' && <nav className="destination-crumbs" aria-label="Destination path"><button type="button" onClick={() => { setAccountId(''); setCreation(null); move('owner') }}>Owners</button><span aria-hidden="true">›</span>{step === 'account' ? <strong>{ownerLabel}</strong> : <><button type="button" onClick={() => { setAccountId(''); setCreation(null); move('account') }}>{ownerLabel}</button><span aria-hidden="true">›</span><strong>{account ? labels.get(account.id) : 'Account'}</strong></>}</nav>}
-      {step === 'owner' && <div className="destination-bubbles">{ownerChoices.map(choice => <button type="button" {...currentMark(!!value.destination && choice.key === currentOwnerKey)} key={choice.key} onClick={() => chooseOwner(choice.key)}>{choice.label}</button>)}</div>}
-      {step === 'account' && <>{!group?.accounts.length && <p>No accounts for this owner yet.</p>}<div className="destination-bubbles">{group?.accounts.map(row => <button type="button" {...currentMark(!!value.destination && row.id === currentAccountId)} key={row.id} onClick={() => chooseAccount(row.id)}>{labels.get(row.id)}</button>)}{creation !== 'account' && <button type="button" className="destination-bubble destination-add" onClick={startAccount}>+ Add account</button>}</div>{creation === 'account' && <div className="destination-create"><AccountFields adults={adults} value={accountDraft} onChange={setAccountDraft}/>{error && <p role="alert">{error}</p>}<div className="destination-create-actions"><button type="button" className="secondary-button" onClick={() => { setCreation(null); setError('') }}>Cancel</button><button type="button" className="primary-button" onClick={continueAccount}>Continue</button></div></div>}</>}
-      {step === 'pot' && <><div className="destination-bubbles"><button type="button" {...(isCurrent({ kind: 'account', accountId }) ? { 'aria-current': 'true' as const } : {})} className={`destination-bubble destination-direct${isCurrent({ kind: 'account', accountId }) ? ' destination-current' : ''}`} onClick={() => selectDestination({ kind: 'account', accountId })}>Use account directly</button>{namedPots.map(({ pot, label }) => <button type="button" {...currentMark(isCurrent({ kind: 'pot', potId: pot.id }))} key={pot.id} onClick={() => selectDestination({ kind: 'pot', potId: pot.id })}>{label}</button>)}{creation !== 'pot' && <button type="button" className="destination-bubble destination-add" onClick={() => { setPotName(''); setCreation('pot'); moved.current = true }}>+ Add pot</button>}</div>{!activePots.length && <p>No pots in this account yet.</p>}{creation === 'pot' && <div className="destination-create"><label>Pot name<input value={potName} onChange={event => { setPotName(event.target.value); setError('') }}/></label>{duplicate && <p className="destination-duplicate">Already exists in this account. Select the existing pot above.</p>}{error && <p role="alert">{error}</p>}<div className="destination-create-actions"><button type="button" className="secondary-button" onClick={() => { setCreation(null); setPotName(''); setError('') }}>Cancel</button><button type="button" className="primary-button" disabled={!potName.trim() || !!duplicate} onClick={useNewPot}>Use new pot</button></div></div>}</>}
+  const keep = value.destination && <button type="button" className="button button--quiet" aria-label={`Keep ${currentLabel}`} onClick={keepCurrent}>Keep {currentPotLabel ?? currentLabel}</button>
+  const cancelCreation = () => { setCreation(null); setPotName(''); setError('') }
+
+  if (step === 'selected') return <section className="destination-picker form-actions" aria-label="Destination"><strong>{currentLabel}</strong><button type="button" className="button button--quiet" onClick={() => { setOwnerKey(currentOwnerKey); setAccountId(currentAccountId ?? ''); move('pot') }}>Change</button></section>
+  return <section className="destination-picker form-choices" aria-label="Destination" onChangeCapture={onDraftChange}>
+    <h3 ref={headingRef} tabIndex={-1} className={step === 'owner' ? undefined : 'visually-hidden'}>{step === 'owner' ? 'Choose an owner' : step === 'account' ? 'Choose an account' : 'Choose an account or pot'}</h3>
+    {step !== 'owner' && <nav className="destination-crumbs supporting" aria-label="Destination path">
+      <Crumb label="Owners" onClick={() => { setAccountId(''); setCreation(null); move('owner') }}/>
+      {step === 'account' ? <span>{ownerLabel}</span> : <><Crumb label={ownerLabel} onClick={() => { setAccountId(''); setCreation(null); move('account') }}/><span>{account ? labels.get(account.id) : 'Account'}</span></>}
+    </nav>}
+    {step === 'owner' && ownerChoices.map(choice => <Option key={choice.key} label={choice.label} current={!!value.destination && choice.key === currentOwnerKey} onClick={() => chooseOwner(choice.key)}/>)}
+    {step === 'account' && <>
+      {!group?.accounts.length && <p className="supporting">No accounts for this owner yet.</p>}
+      {group?.accounts.map(row => <Option key={row.id} label={labels.get(row.id) ?? row.name} current={!!value.destination && row.id === currentAccountId} onClick={() => chooseAccount(row.id)}/>)}
+      {creation === 'account' && <div className="destination-create spending-form">
+        <AccountFields adults={adults} value={accountDraft} onChange={setAccountDraft}/>
+        {error && <FieldError alert>{error}</FieldError>}
+        <div className="form-actions"><button type="button" className="button button--outline" onClick={continueAccount}>Continue</button><button type="button" className="button button--quiet" onClick={cancelCreation}>Cancel</button></div>
+      </div>}
     </>}
+    {step === 'pot' && <>
+      <Option label="The account itself" current={isCurrent({ kind: 'account', accountId })} onClick={() => selectDestination({ kind: 'account', accountId })}/>
+      {namedPots.map(({ pot, label }) => <Option key={pot.id} label={label} current={isCurrent({ kind: 'pot', potId: pot.id })} onClick={() => selectDestination({ kind: 'pot', potId: pot.id })}/>)}
+      {!activePots.length && <p className="supporting">No pots in this account yet.</p>}
+      {creation === 'pot' && <div className="destination-create spending-form">
+        <div className="spending-field-wrap">
+          <label className="spending-field">Pot name<input value={potName} aria-invalid={!!duplicate || !!error || undefined} onChange={event => { setPotName(event.target.value); setError('') }}/></label>
+          {(duplicate || error) && <FieldError alert>{duplicate ? 'Already exists in this account. Select the existing pot above.' : error}</FieldError>}
+        </div>
+        <div className="form-actions"><button type="button" className="button button--outline" disabled={!potName.trim() || !!duplicate} onClick={useNewPot}>Use new pot</button><button type="button" className="button button--quiet" onClick={cancelCreation}>Cancel</button></div>
+      </div>}
+    </>}
+    <div className="form-actions">
+      {step === 'account' && creation !== 'account' && <button type="button" className="button button--quiet" onClick={startAccount}>Add an account</button>}
+      {step === 'pot' && creation !== 'pot' && <button type="button" className="button button--quiet" onClick={() => { setPotName(''); setCreation('pot'); setMoved(true) }}>Add a pot</button>}
+      {keep}
+    </div>
   </section>
 }

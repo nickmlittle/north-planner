@@ -1,13 +1,13 @@
 import { useId, useState } from 'react'
-import { StepRow } from '../components/ui'
+import { Check } from 'lucide-react'
+import { contentIcon, MoveStep } from '../components/ui'
 import { destinationNames } from '../domain/accountNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { destinationKey, parsePence, sameDestination } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { topUpPlan, topUpSources, type TopUpStep } from '../domain/topUp'
 import type { StepTick } from '../domain/transferTicks'
-import { pounds } from './spendingFormat'
-import './TopUpPicker.css'
+import { dayOf, pounds } from './spendingFormat'
 
 type Props = {
   document: BudgetDocument
@@ -24,8 +24,8 @@ type Props = {
 /**
  * Topping up a short pot (no buffer): "Where do you want to take £X from?", Monzo Joint's main balance first and chosen,
  * then every other account and pot with what North has in it where it knows. The whole amount comes from the choice
- * unless it's lowered; while it doesn't cover everything, "£Y still to find" asks again. Each source becomes one step row,
- * ticked once the move is made. Check pots uses it, and Pay's "£X to move first".
+ * unless it's lowered; while it doesn't cover everything, "£Y still to find" asks again. Each source becomes one move,
+ * ticked with Sent it. Check pots uses it, and Pay's "£X to move first".
  */
 export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onSteps }: Props) {
   const id = useId()
@@ -42,7 +42,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
   const amountText = amount ?? (plan.stillToFindPence / 100).toFixed(2)
   const typed = parsePence(amountText)
   const valid = typed !== null && typed > 0
-  const stepName = (step: TopUpStep) => `Move from ${name(step.source)} into ${targetName}`
+  const stepText = (step: TopUpStep) => `Move ${pounds(step.pence)} from ${name(step.source)} into ${targetName}`
   const keyOf = (step: TopUpStep) => destinationKey(step.source)
 
   const take = () => {
@@ -59,27 +59,26 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
   }
 
   return <div className="top-up">
-    {plan.steps.length > 0 && <ol className="step-list top-up-steps">
-      {plan.steps.map(step => <StepRow key={keyOf(step)} stepKey={keyOf(step)} name={stepName(step)} amountPence={step.pence} ticks={ticks} onTick={tick} showTickedDay caption="Tick once it’s moved"/>)}
+    {plan.steps.length > 0 && <ol className="steps" aria-label="Moves for the top-up">
+      {plan.steps.map(step => { const made = ticks[keyOf(step)]; return <MoveStep key={keyOf(step)} text={stepText(step)} copyPence={step.pence} done={!!made} state={made && `Sent ${dayOf(made.at)}`} onSent={() => tick(keyOf(step), step.pence)} onUndo={() => tick(keyOf(step), null)}/> })}
     </ol>}
-    {plan.stillToFindPence > 0 && plan.steps.length > 0 && <p className="top-up-left">{pounds(plan.stillToFindPence)} still to find</p>}
-    {plan.stillToFindPence > 0 && sources.length > 0 && <fieldset className="top-up-question">
+    {plan.stillToFindPence > 0 && plan.steps.length > 0 && <p className="top-up__left">{pounds(plan.stillToFindPence)} still to find</p>}
+    {plan.stillToFindPence > 0 && sources.length > 0 && <fieldset className="form-part top-up__question">
       <legend>Where do you want to take {pounds(plan.stillToFindPence)} from?</legend>
-      <div className="top-up-sources">
+      <div className="top-up__sources">
         {sources.map(row => {
           const key = destinationKey(row.source)
-          return <label key={key} className="top-up-source">
+          return <label key={key} className="pot-option">
             <input type="radio" name={`${id}-source`} checked={selected === row} onChange={() => setPick(key)}/>
-            <span>{row.label}{row.northHasPence !== undefined ? ` · North has ${pounds(row.northHasPence)}` : ''}</span>
+            <span>{row.label}{row.northHasPence !== undefined && <>{' '}<span className="supporting">· North has <span className="figure-nowrap">{pounds(row.northHasPence)}</span></span></>}</span><Check className="pot-option__tick" {...contentIcon}/>
           </label>
         })}
       </div>
-      <label className="top-up-amount">Amount<input inputMode="decimal" value={amountText} aria-invalid={!valid || undefined} onChange={event => setAmount(event.target.value)}/></label>
-      <button type="button" className="primary-button" disabled={!valid} onClick={take}>Take it from here</button>
+      <label className="spending-field top-up__amount">Amount<span className="budget-money-field"><input inputMode="decimal" value={amountText} aria-invalid={!valid || undefined} onChange={event => setAmount(event.target.value)}/></span></label>
+      <button type="button" className="button button--outline form-start" disabled={!valid} onClick={take}>Take it from here</button>
     </fieldset>}
     {plan.stillToFindPence > 0 && !sources.length && (plan.steps.length
-      ? <p className="top-up-none">Every account and pot is in a step. Start again to take more from one of them.
-        <button type="button" className="text-button" onClick={() => { setChosen([]); setTicks({}); setPick(null); setAmount(null) }}>Start again</button></p>
-      : <p className="top-up-none">There’s no other account or pot to take {pounds(plan.stillToFindPence)} from.</p>)}
+      ? <><p>Every account and pot is in a step. Start again to take more from one of them.</p><button type="button" className="button button--outline form-start" onClick={() => { setChosen([]); setTicks({}); setPick(null); setAmount(null) }}>Start again</button></>
+      : <p>There’s no other account or pot to take {pounds(plan.stillToFindPence)} from.</p>)}
   </div>
 }

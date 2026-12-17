@@ -50,7 +50,10 @@ it('keeps the selected mobile destination and month in the URL and browser histo
   const firstLength = window.history.length
   fireEvent.click(plan)
   expect(window.history.length).toBe(firstLength)
-  fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+  const heading = document.querySelector<HTMLElement>('.month-heading button')!
+  fireEvent.click(heading)
+  fireEvent.click(screen.getByRole('button', { name: 'Next year' }))
+  fireEvent.click(screen.getByRole('button', { name: /^March \d{4}/ }))
   const selectedMonth = new URLSearchParams(window.location.search).get('month')
   expect(selectedMonth).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/)
   // Another tab opens at Home's month, not the month last viewed on Plan.
@@ -127,14 +130,14 @@ it('opens old Transfers links on the Payday flow, and keeps Plan’s search acro
   await paydayHeading()
   expect(window.location.search).toBe('?view=flow&month=2026-02&flow=payday')
   const nav = screen.getByRole('navigation', { name: 'Mobile navigation' })
-  expect(screen.getByRole('heading', { level: 1, name: 'Payday · February' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: 'Payday, February 2026' })).toBeInTheDocument()
   fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
   await planHeading()
-  fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Groceries' } })
+  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Groceries' } })
   fireEvent.click(within(nav).getByRole('button', { name: /^Spending/ }))
   await spendingHeading()
   fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
-  expect(screen.getByPlaceholderText('Search items')).toHaveValue('Groceries')
+  expect(screen.getByLabelText('Search items')).toHaveValue('Groceries')
 })
 
 it('gates direct budget URLs until household setup is complete', () => {
@@ -221,7 +224,7 @@ it('resumes setup at the first unfinished step and saves no income when pay is s
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: 'Plan' }))
   await planHeading()
   expect(screen.getByRole('heading', { name: 'Start your plan' })).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Add your first budget item' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Add your first item' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Add income' })).toBeVisible()
 })
 

@@ -37,7 +37,7 @@ it('shows £Y still to find and asks again', () => {
   expect(within(again).getByLabelText('Amount')).toHaveValue('3.80')
 })
 
-it('each source becomes one step row ticked once made', () => {
+it('each source becomes one move ticked once made', () => {
   const onSteps = vi.fn()
   render(<TopUpPicker document={seed()} target={AMEX_POT} shortPence={580} today={TODAY} now={() => new Date('2026-12-09T09:00:00.000Z')} onSteps={onSteps}/>)
   fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '2.00' } })
@@ -47,13 +47,13 @@ it('each source becomes one step row ticked once made', () => {
   // Nothing still to find: no more questions, one step row per source.
   expect(screen.queryByRole('group', { name: /^Where do you want/ })).not.toBeInTheDocument()
   const steps = screen.getAllByRole('listitem')
-  expect(steps.map(step => step.textContent)).toEqual([expect.stringMatching(/^Move from Monzo Joint into the Amex pot£2\.00/), expect.stringMatching(/^Move from Holidays · Monzo Joint into the Amex pot£3\.80/)])
-  fireEvent.click(screen.getByRole('button', { name: 'Move from Monzo Joint into the Amex pot done' }))
+  expect(steps.map(step => step.textContent)).toEqual([expect.stringMatching(/^Move £2\.00 from Monzo Joint into the Amex pot/), expect.stringMatching(/^Move £3\.80 from Holidays · Monzo Joint into the Amex pot/)])
+  fireEvent.click(within(steps[0]!).getByRole('button', { name: 'Sent it' }))
   expect(onSteps).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Move from Holidays · Monzo Joint into the Amex pot done' }))
-  expect(screen.getByRole('button', { name: 'Move from Holidays · Monzo Joint into the Amex pot done' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(within(steps[1]!).getByRole('button', { name: 'Sent it' }))
+  expect(within(steps[1]!).getByRole('button', { name: 'Undo' })).toBeInTheDocument()
   // Ticked on the page's day, not the clock's.
-  expect(screen.getAllByText('Ticked Wed 9 Dec')).toHaveLength(2)
+  expect(screen.getAllByText('Sent Wed 9 Dec')).toHaveLength(2)
   expect(onSteps).toHaveBeenCalledWith([{ source: { kind: 'account', accountId: 'joint' }, pence: 200 }, { source: { kind: 'pot', potId: 'holidays' }, pence: 380 }])
 })
 
@@ -66,13 +66,13 @@ it('a source with no known balance can be chosen and typed into, and £Y still t
   fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1.00' } })
   fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
   expect(screen.getByText('£4.80 still to find')).toBeInTheDocument()
-  fireEvent.click(screen.getAllByRole('button', { name: / done$/ })[0]!)
+  fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
   expect(onSteps).not.toHaveBeenCalled()
   expect(screen.getByText('£4.80 still to find')).toBeInTheDocument()
   // The rest from the next source: the line goes, and the top-up is made once both steps are ticked.
   fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
   expect(screen.queryByText(/still to find/)).not.toBeInTheDocument()
-  for (const button of screen.getAllByRole('button', { name: / done$/ })) if (button.getAttribute('aria-pressed') !== 'true') fireEvent.click(button)
+  for (const button of screen.getAllByRole('button', { name: 'Sent it' })) fireEvent.click(button)
   expect(onSteps).toHaveBeenCalledTimes(1)
   expect(onSteps.mock.calls[0]![0].reduce((sum: number, step: { pence: number }) => sum + step.pence, 0)).toBe(580)
 })

@@ -16,6 +16,14 @@ export function filterBy(label: 'Owner' | 'Category', value: string) {
   fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }))
 }
 
+/** The month heading's picker: choose a month of the year it shows, or `years` after it. */
+export function goToMonth(name: string, years = 0) {
+  fireEvent.click(within(document.querySelector<HTMLElement>('.month-heading')!).getByRole('button'))
+  const picker = screen.getByRole('dialog', { name: 'Choose a month' })
+  for (let step = 0; step < Math.abs(years); step++) fireEvent.click(within(picker).getByRole('button', { name: years > 0 ? 'Next year' : 'Previous year' }))
+  fireEvent.click(within(picker).getByRole('button', { name: new RegExp(`^${name} `) }))
+}
+
 export function filterValue(label: 'Owner' | 'Category') {
   fireEvent.click(screen.getByRole('button', { name: /^Filter/ }))
   const sheet = screen.getByRole('dialog', { name: 'Filter' })
@@ -44,16 +52,17 @@ export function Screen({document,setDocument,month,view='plan'}:{document:Budget
 
 export function Harness({ view }: { view?: 'plan' | 'month' } = {}){const [document,setDocument]=useState<BudgetDocument>(()=>{const d=newBudgetDocument();d.household={name:'Home',adults:[{id:'nick',name:'Nick'},{id:'immy',name:'Immy'}]};return d});return <Screen document={document} setDocument={setDocument} view={view}/>}
 
-/** Goes to › Other… (or Add an account… on a first run), then a new account for the owner. */
+/** Goes to › Somewhere else (or Add an account on a first run), then a new account for the owner. */
 export function openOtherDestination(form: HTMLElement) {
-  const other = within(form).queryByRole('button',{name:/^(Other…|Add an account…)$/})
+  const other = within(form).queryAllByRole('button',{name:/^(Somewhere else|Add an account)$/})[0]
   if (other && other.getAttribute('aria-expanded') !== 'true') fireEvent.click(other)
 }
 
 export function createAccountInPicker(form: HTMLElement, owner='Nick', provider='Monzo', nickname='') {
   openOtherDestination(form)
   fireEvent.click(within(form).getByRole('button',{name:owner}))
-  fireEvent.click(within(form).getByRole('button',{name:'+ Add account'}))
+  // On a first run the choice that opened the picker says the same.
+  fireEvent.click(within(form).getAllByRole('button',{name:'Add an account'}).at(-1)!)
   fireEvent.change(within(form).getByLabelText('Account type'),{target:{value:'current-account'}})
   fireEvent.change(within(form).getByLabelText('Nickname (optional)'),{target:{value:nickname}})
   fireEvent.change(within(form).getByLabelText('Bank / provider'),{target:{value:provider}})
@@ -67,7 +76,7 @@ export function addItem(name='Apple TV',amount='8.99',nickname='',funding?:strin
   fireEvent.change(within(dialog).getByLabelText('Amount'),{target:{value:amount}})
   fireEvent.change(within(dialog).getByLabelText('New category'),{target:{value:'Subscriptions'}})
   createAccountInPicker(dialog,'Nick','Monzo',nickname)
-  fireEvent.click(within(dialog).getByRole('button',{name:'Use account directly'}))
+  fireEvent.click(within(dialog).getByRole('button',{name:'The account itself'}))
   if(funding)fireEvent.change(within(dialog).getByLabelText('Funding'),{target:{value:funding}})
   fireEvent.click(within(dialog).getByRole('button',{name:'Add item'}))
 }
@@ -97,7 +106,7 @@ export function openSeededEditor() {
   const form = screen.getByRole('dialog', { name: 'Add item' })
   openOtherDestination(form);fireEvent.click(within(form).getByRole('button', { name: 'Nick' }))
   fireEvent.click(within(form).getByRole('button', { name: 'Monzo · Current account' }))
-  fireEvent.click(within(form).getByRole('button', { name: 'Use account directly' }))
+  fireEvent.click(within(form).getByRole('button', { name: 'The account itself' }))
   return form
 }
 

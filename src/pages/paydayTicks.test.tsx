@@ -5,13 +5,13 @@ import { resolve } from 'node:path'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { decodeBudgetDocument, type BudgetDocument } from '../../domain/budgetDocument'
-import { PaydayFlow } from '../../pages/PaydayFlow'
+import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { PaydayFlow } from './PaydayFlow'
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear(); window.sessionStorage.clear() })
 
-const fixture = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(__dirname, '../../../docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+const fixture = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(__dirname, '../../docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
-const tickEverything = () => { for (let round = 0; round < 3; round++) for (const tick of screen.queryAllByRole('button', { name: / done$/, pressed: false })) fireEvent.click(tick) }
+const tickEverything = () => { for (let round = 0; round < 3; round++) for (const tick of screen.queryAllByRole('button', { name: 'Sent it' })) fireEvent.click(tick) }
 
 function tickMonth(month: string, start: (document: BudgetDocument) => BudgetDocument = document => document) {
   desktop()

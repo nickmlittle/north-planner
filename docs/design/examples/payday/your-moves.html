@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Payday, January · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<link rel="stylesheet" href="../home/home.css">
+<link rel="stylesheet" href="../sort/sort.css">
+<link rel="stylesheet" href="../spending/spending.css">
+<link rel="stylesheet" href="../moves/moves.css">
+<link rel="stylesheet" href="payday.css">
+</head>
+<body>
+<!-- Scenario: Payday for January 2027 on Tuesday 15 December 2026, Ada's view, opened from Home. Synthetic figures from the Plan example, worked out by the app's own code.
+     Ada's £2,850.00 is in and the first of 5 steps is sent. Ben is paid on Thursday 24 December, because Monday 28 December is a bank holiday. Joint moves wait for both shares.
+     ?state=changed (a move changed since the last visit), over (the note only: the card keeps its figures), waiting (before Ada's pay), funded, who (a shared computer, nobody chosen) and empty. -->
+<nav class="sidebar" aria-label="Main">
+  <p class="wordmark">north.</p>
+  <ul>
+    <li><a href="#home" aria-current="page"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg>Home</a></li>
+    <li><a href="#spending" aria-label="Spending, 3 to sort"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Spending<span class="badge" aria-hidden="true">3</span></a></li>
+    <li><a href="#plan"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Plan</a></li>
+  </ul>
+  <a class="sidebar-account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span>Ada</a>
+</nav>
+
+<main>
+  <div class="page">
+    <h1 class="visually-hidden">Payday</h1>
+    <a class="button button--quiet back-link" href="../home/payday-one-paid.html"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3M7 4L3 8l4 4"/></svg>Home</a>
+    <div class="page-head">
+      <div>
+        <p class="date"><span data-when="mine changed over who">Tuesday 15 December</span><span data-when="waiting empty">Sunday 13 December</span><span data-when="funded">Thursday 24 December</span></p>
+      </div>
+      <div class="page-head__actions"><a class="account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span></a></div>
+    </div>
+
+    <div class="home-grid payday-page">
+      <section class="section" aria-labelledby="payday">
+        <div class="section-head">
+          <div class="menu">
+            <h2 class="section-title" id="payday"><button type="button" aria-expanded="false" data-opens="months">Payday for January<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg></button></h2>
+            <div class="menu__list month-picker" id="months" role="dialog" aria-label="Choose a month" hidden>
+              <div class="month-picker__year"><button class="button button--quiet button--icon" type="button" aria-label="Previous year"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button><span>2027</span><button class="button button--quiet button--icon" type="button" aria-label="Next year"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></div>
+              <div class="month-picker__grid"><button type="button" aria-current="true" aria-label="January 2027, plan changed">Jan</button><button type="button">Feb</button><button type="button">Mar</button><button type="button">Apr</button><button type="button">May</button><button type="button">Jun</button><button type="button">Jul</button><button type="button">Aug</button><button type="button">Sep</button><button type="button">Oct</button><button type="button">Nov</button><button type="button">Dec</button></div>
+              
+            </div>
+          </div>
+        </div>
+        <p class="section-note" data-when="over">January’s plan is £98.24 over your pay.</p>
+        <a class="button button--outline payday-fix" href="../plan/the-month.html?month=over" data-when="over">Make the plan fit</a>
+        <div class="payday-changes" data-when="mine changed waiting">
+          <button class="button button--quiet steps-toggle" type="button" aria-expanded="false" aria-controls="changes" data-fold>4 changes since December<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg></button>
+          <div class="card changes" id="changes" hidden>
+            <h3 class="pot-group">In the plan</h3>
+            <ul>
+              <li class="change"><span>Summer holiday</span><span class="change__by">+£250.00</span><span class="supporting">New, £250.00</span></li>
+              <li class="change"><span>Groceries</span><span class="change__by">+£20.00</span><span class="supporting">£280.00 → £300.00</span></li>
+            </ul>
+            <h3 class="pot-group">In the moves</h3>
+            <ul>
+              <li class="change"><span>Send to Monzo Joint</span><span class="change__by">+£149.42</span><span class="supporting">£1,250.58 → £1,400.00</span></li>
+              <li class="change"><span>Move to Groceries</span><span class="change__by">+£20.00</span><span class="supporting">£280.00 → £300.00</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="payday-card card" data-when="mine changed over waiting funded">
+            <div class="pay-row pay-row--outcome figure-row" data-when="funded">
+              <p class="pay-row__name status"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>January is funded</p>
+              <p class="pay-row__meta supporting">All 14 moves are made</p>
+              <div class="pay-row__body"><a class="button button--primary" href="#check-pots">Check your pots</a></div>
+            </div>
+            <div class="pay-row figure-row" role="group" aria-labelledby="your-pay" data-when="mine changed over">
+              <p class="pay-row__name" id="your-pay">Your pay</p>
+              <p class="pay-row__figure status status--item"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>£2,850.00 in</p>
+              <p class="pay-row__meta supporting">£1,880.00 to move · £970.00 stays in Starling Ada</p>
+              <div class="pay-row__body">
+                <p class="note step-count" data-count>1 of 5 done</p>
+                <ol class="steps" aria-label="Your payday moves">
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-1">Send £1,400.00 to Monzo Joint</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="1400.00" data-copied="£1,400.00 copied" data-copy-failed="Couldn’t copy £1,400.00. Type 1400.00 in your banking app.">Copy £1,400.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-1" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-1" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--todo" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-2">Send £100.00 to Monzo Joint Savings</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="100.00" data-copied="£100.00 copied" data-copy-failed="Couldn’t copy £100.00. Type 100.00 in your banking app.">Copy £100.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-2" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-2" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--todo" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-3">Move £60.00 to Eating out</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="60.00" data-copied="£60.00 copied" data-copy-failed="Couldn’t copy £60.00. Type 60.00 in your banking app.">Copy £60.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-3" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-3" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--todo" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-4">Move £120.00 to Treats</span><span class="supporting" data-when="changed">Changed, was £100.00</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="120.00" data-copied="£120.00 copied" data-copy-failed="Couldn’t copy £120.00. Type 120.00 in your banking app.">Copy £120.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-4" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-4" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--todo" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-5">Move £200.00 to Tax savings</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="200.00" data-copied="£200.00 copied" data-copy-failed="Couldn’t copy £200.00. Type 200.00 in your banking app.">Copy £200.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-5" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-5" data-undo>Undo</button>
+                  </li>
+                </ol>
+              </div>
+            </div>
+            <div class="pay-row figure-row" role="group" aria-labelledby="your-pay-waiting" data-when="waiting">
+              <p class="pay-row__name" id="your-pay-waiting">Your pay</p>
+              <p class="pay-row__figure pay-row__date">Due 15 December</p>
+              <p class="pay-row__meta supporting">£1,880.00 to move · £970.00 stays in Starling Ada</p>
+              <div class="pay-row__body">
+                <p class="note step-count" data-count>0 of 5 done</p>
+                <ol class="steps" aria-label="Your payday moves">
+                  <li class="step step--todo" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-6">Send £1,400.00 to Monzo Joint</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="1400.00" data-copied="£1,400.00 copied" data-copy-failed="Couldn’t copy £1,400.00. Type 1400.00 in your banking app.">Copy £1,400.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-6" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-6" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--todo" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-7">Send £100.00 to Monzo Joint Savings</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="100.00" data-copied="£100.00 copied" data-copy-failed="Couldn’t copy £100.00. Type 100.00 in your banking app.">Copy £100.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-7" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-7" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--todo" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-8">Move £60.00 to Eating out</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="60.00" data-copied="£60.00 copied" data-copy-failed="Couldn’t copy £60.00. Type 60.00 in your banking app.">Copy £60.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-8" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-8" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--todo" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-9">Move £120.00 to Treats</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="120.00" data-copied="£120.00 copied" data-copy-failed="Couldn’t copy £120.00. Type 120.00 in your banking app.">Copy £120.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-9" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-9" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--todo" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-10">Move £200.00 to Tax savings</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="200.00" data-copied="£200.00 copied" data-copy-failed="Couldn’t copy £200.00. Type 200.00 in your banking app.">Copy £200.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-10" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-10" data-undo>Undo</button>
+                  </li>
+                </ol>
+              </div>
+            </div>
+            <div class="pay-row figure-row" role="group" aria-labelledby="your-receipt" data-when="funded">
+              <p class="pay-row__name" id="your-receipt">Your pay</p>
+              <p class="pay-row__figure">£2,850.00 <span class="pay-row__date"><span class="pay-row__sep" aria-hidden="true">· </span>Paid 15 December</span></p>
+              <div class="pay-row__body">
+                <button class="button button--quiet steps-toggle" type="button" aria-expanded="false" aria-controls="yours" data-fold>Your 5 moves<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg></button>
+                <div id="yours" hidden><ol class="steps" aria-label="Your payday moves">
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-11">Send £1,400.00 to Monzo Joint</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="1400.00" data-copied="£1,400.00 copied" data-copy-failed="Couldn’t copy £1,400.00. Type 1400.00 in your banking app.">Copy £1,400.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-11" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-11" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-12">Send £100.00 to Monzo Joint Savings</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="100.00" data-copied="£100.00 copied" data-copy-failed="Couldn’t copy £100.00. Type 100.00 in your banking app.">Copy £100.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-12" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-12" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-13">Move £60.00 to Eating out</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="60.00" data-copied="£60.00 copied" data-copy-failed="Couldn’t copy £60.00. Type 60.00 in your banking app.">Copy £60.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-13" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-13" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-14">Move £120.00 to Treats</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="120.00" data-copied="£120.00 copied" data-copy-failed="Couldn’t copy £120.00. Type 120.00 in your banking app.">Copy £120.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-14" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-14" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-15">Move £200.00 to Tax savings</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="200.00" data-copied="£200.00 copied" data-copy-failed="Couldn’t copy £200.00. Type 200.00 in your banking app.">Copy £200.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-15" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-15" data-undo>Undo</button>
+                  </li>
+                </ol></div>
+              </div>
+            </div>
+            <div class="pay-row figure-row pay-row--other" role="group" aria-labelledby="ben-pay" data-when="mine changed over waiting">
+              <p class="pay-row__name" id="ben-pay">Ben’s pay</p>
+              <p class="pay-row__figure">Due 24 December</p>
+              <p class="pay-row__meta supporting">0 of 3 moves made</p>
+            </div>
+            <div class="pay-row figure-row pay-row--other" role="group" aria-labelledby="ben-receipt" data-when="funded">
+              <p class="pay-row__name" id="ben-receipt">Ben’s pay</p>
+              <p class="pay-row__figure">Paid 24 December</p>
+              <div class="pay-row__body">
+                <button class="button button--quiet steps-toggle" type="button" aria-expanded="false" aria-controls="bens" data-fold>Ben’s 3 moves<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg></button>
+                <div id="bens" hidden><ol class="steps" aria-label="Ben’s payday moves">
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-16">Send £1,143.84 to Monzo Joint</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="1143.84" data-copied="£1,143.84 copied" data-copy-failed="Couldn’t copy £1,143.84. Type 1143.84 in your banking app.">Copy £1,143.84</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-16" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-16" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-17">Send £100.00 to Monzo Joint Savings</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="100.00" data-copied="£100.00 copied" data-copy-failed="Couldn’t copy £100.00. Type 100.00 in your banking app.">Copy £100.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-17" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-17" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-18">Move £260.00 to Spending</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="260.00" data-copied="£260.00 copied" data-copy-failed="Couldn’t copy £260.00. Type 260.00 in your banking app.">Copy £260.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-18" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-18" data-undo>Undo</button>
+                  </li>
+                </ol></div>
+              </div>
+            </div>
+            <div class="pay-row figure-row" role="group" aria-labelledby="joint" data-when="mine changed over waiting">
+              <p class="pay-row__name" id="joint">From Monzo Joint</p>
+              <p class="pay-row__figure">£2,423.84</p>
+              <p class="pay-row__meta supporting"><span data-when="mine changed over">Ready once Ben’s £1,143.84 is sent</span><span data-when="waiting">Ready once your £1,400.00 and Ben’s £1,143.84 are sent</span></p>
+              <div class="pay-row__body">
+                <ol class="steps" aria-label="Moves from Monzo Joint">
+                  <li class="step step--todo step--early" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--waiting" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25" stroke-dasharray="2.5 2.5"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-19">Move £1,623.84 to Bills</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="1623.84" data-copied="£1,623.84 copied" data-copy-failed="Couldn’t copy £1,623.84. Type 1623.84 in your banking app.">Copy £1,623.84</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-19" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-19" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--todo step--early" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--waiting" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25" stroke-dasharray="2.5 2.5"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-20">Move £300.00 to Groceries</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="300.00" data-copied="£300.00 copied" data-copy-failed="Couldn’t copy £300.00. Type 300.00 in your banking app.">Copy £300.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-20" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-20" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--todo step--early" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--waiting" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25" stroke-dasharray="2.5 2.5"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-21">Move £150.00 to Eating out</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="150.00" data-copied="£150.00 copied" data-copy-failed="Couldn’t copy £150.00. Type 150.00 in your banking app.">Copy £150.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-21" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-21" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--todo step--early" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--waiting" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25" stroke-dasharray="2.5 2.5"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-22">Move £100.00 to Household</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="100.00" data-copied="£100.00 copied" data-copy-failed="Couldn’t copy £100.00. Type 100.00 in your banking app.">Copy £100.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-22" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-22" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--todo step--early" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--waiting" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25" stroke-dasharray="2.5 2.5"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-23">Move £250.00 to Cornwall with the cousins</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="250.00" data-copied="£250.00 copied" data-copy-failed="Couldn’t copy £250.00. Type 250.00 in your banking app.">Copy £250.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-23" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-23" data-undo>Undo</button>
+                  </li>
+                </ol>
+              </div>
+            </div>
+            <div class="pay-row figure-row" role="group" aria-labelledby="joint-savings" data-when="mine changed over waiting">
+              <p class="pay-row__name" id="joint-savings">From Monzo Joint Savings</p>
+              <p class="pay-row__figure">£200.00</p>
+              <p class="pay-row__meta supporting">Ready once your £100.00 and Ben’s £100.00 are sent</p>
+              <div class="pay-row__body">
+                <ol class="steps" aria-label="Moves from Monzo Joint Savings">
+                  <li class="step step--todo step--early" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--waiting" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25" stroke-dasharray="2.5 2.5"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-24">Move £200.00 to Emergency</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="200.00" data-copied="£200.00 copied" data-copy-failed="Couldn’t copy £200.00. Type 200.00 in your banking app.">Copy £200.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-24" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-24" data-undo>Undo</button>
+                  </li>
+                </ol>
+              </div>
+            </div>
+            <div class="pay-row figure-row" role="group" aria-labelledby="joint-receipt" data-when="funded">
+              <p class="pay-row__name" id="joint-receipt">Joint pot moves</p>
+              <p class="pay-row__figure">£2,623.84</p>
+              <div class="pay-row__body">
+                <button class="button button--quiet steps-toggle" type="button" aria-expanded="false" aria-controls="joints" data-fold>6 moves<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg></button>
+                <div id="joints" hidden><ol class="steps" aria-label="Joint pot moves">
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-25">Move £1,623.84 to Bills</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="1623.84" data-copied="£1,623.84 copied" data-copy-failed="Couldn’t copy £1,623.84. Type 1623.84 in your banking app.">Copy £1,623.84</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-25" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-25" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-26">Move £300.00 to Groceries</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="300.00" data-copied="£300.00 copied" data-copy-failed="Couldn’t copy £300.00. Type 300.00 in your banking app.">Copy £300.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-26" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-26" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-27">Move £150.00 to Eating out</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="150.00" data-copied="£150.00 copied" data-copy-failed="Couldn’t copy £150.00. Type 150.00 in your banking app.">Copy £150.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-27" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-27" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-28">Move £100.00 to Household</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="100.00" data-copied="£100.00 copied" data-copy-failed="Couldn’t copy £100.00. Type 100.00 in your banking app.">Copy £100.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-28" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-28" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-29">Move £250.00 to Cornwall with the cousins</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="250.00" data-copied="£250.00 copied" data-copy-failed="Couldn’t copy £250.00. Type 250.00 in your banking app.">Copy £250.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-29" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-29" data-undo>Undo</button>
+                  </li>
+                  <li class="step step--done" data-step>
+                    <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text" id="step-30">Move £200.00 to Emergency</span><span class="step__state supporting">Done</span></span>
+                    <span class="step__actions"><button class="button button--quiet" type="button" data-copy="200.00" data-copied="£200.00 copied" data-copy-failed="Couldn’t copy £200.00. Type 200.00 in your banking app.">Copy £200.00</button><span class="step__copy-state" data-copy-state></span></span>
+                    <button class="button button--outline button--small step__sent" type="button" aria-describedby="step-30" data-sent>Sent it</button>
+                    <button class="button button--quiet step__undo" type="button" aria-describedby="step-30" data-undo>Undo</button>
+                  </li>
+                </ol></div>
+              </div>
+            </div>
+        </div>
+
+        <div class="card payday-who" data-when="who">
+          <p class="pay-row__name">Who’s sending?</p>
+          <div class="payday-who__choices"><a class="button button--outline" href="your-moves.html">Ada</a><a class="button button--outline" href="your-moves.html">Ben</a></div>
+          <p class="supporting">Remembered on this computer</p>
+        </div>
+
+        <div class="card empty" data-when="empty">
+          <h2>Nothing to send yet</h2>
+          <p>Add items to the plan and each person’s moves appear here.</p>
+          <a class="button button--outline" href="../plan/the-month.html?month=empty">Open Plan</a>
+        </div>
+      </section>
+    </div>
+  </div>
+  <p class="visually-hidden" role="status" data-announcer></p>
+</main>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#home" aria-current="page"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg></span>Home</a>
+  <a href="#spending" aria-label="Spending, 3 to sort"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span class="badge" aria-hidden="true">3</span></span>Spending</a>
+  <a href="#plan"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>Plan</a>
+</nav>
+<script src="your-moves.js" defer></script>
+<script src="../home/payday.js" defer></script>
+</body>
+</html>

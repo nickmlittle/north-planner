@@ -23,6 +23,11 @@ Each page is responsive, so one file shows a state at every width. [home/payday.
 | [sort/moved.html](sort/moved.html) | Sort, moved: Ada has sent the money, so the status says £724.86 moved into the Amex pot, the Amex pot is up to date, and the Moves step is done with an Undo. |
 | [moves/making-the-moves.html](moves/making-the-moves.html) | Moves, making the moves: the £724.86 is five transfers, grouped by the account they leave, each with Copy, Sent it and the rows it covers. Groceries is done, Eating out’s rows are open, and Sent the other 4 ticks the rest |
 | [spending/this-month.html](spending/this-month.html) | Spending, this month: December’s 41 transactions with 4 still to sort, the task and the pots beside them. Choosing a pot or searching narrows the list in place, and a row opens its pot choices under it; placing one changes no figures here |
+| [plan/the-month.html](plan/the-month.html) | Plan, the month: January two days before payday, £1,541.76 to spare, with each person’s part, the 19 items by category and the links beside them. Items search, filter, fold and open; saving only closes the editor |
+| [plan/the-month.html?month=over](plan/the-month.html?month=over), [?month=carried](plan/the-month.html?month=carried) and [?month=empty](plan/the-month.html?month=empty) | Plan over the pay, carried over from an earlier month, and with nothing in it |
+| [plan/the-month.html?group=destination](plan/the-month.html?group=destination) and [?open=edit](plan/the-month.html?open=edit) | Items by destination, and Plan with a sheet open: `edit`, `add`, `yearly`, `other`, `quick`, `income`, `pay`, `filter`, `changes`, `remove` or `months` |
+| [payday/your-moves.html](payday/your-moves.html) | Payday, your moves: Ada’s pay is in and one of five moves is sent; Ben is paid on 24 December, so the joint moves wait. Same household as Plan |
+| [payday/your-moves.html?state=funded](payday/your-moves.html?state=funded) | Payday in its other states: `funded`, `waiting`, `changed`, `over`, `who` (a shared computer) and `empty` |
 
 Serve this folder locally and check each page at 375 × 812 and 1440 × 900:
 
