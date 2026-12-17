@@ -25,17 +25,17 @@ it('hides search and filters while the month has fewer than five items', () => {
   render(<PlanScreen document={withItems(4)} setDocument={vi.fn()} month="2026-11"/>)
   expandAll()
   expect(screen.getByText('Item 3')).toBeVisible()
-  expect(screen.queryByPlaceholderText('Search items')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Search items')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Owner')).not.toBeInTheDocument()
 })
 
 it('shows search with matching owner and category filters from five items', () => {
   render(<PlanScreen document={withItems(5)} setDocument={vi.fn()} month="2026-11"/>)
-  expect(screen.getByPlaceholderText('Search items')).toBeInTheDocument()
+  expect(screen.getByLabelText('Search items')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
   const owner = screen.getByLabelText('Owner'), category = screen.getByLabelText('Category')
-  expect(owner).toHaveClass('budget-v3-filter-select')
-  expect(category).toHaveClass('budget-v3-filter-select')
+  expect(owner).toHaveDisplayValue('All')
+  expect(category).toHaveDisplayValue('All')
 })
 
 /** Two adults, a joint and a personal account, two categories: enough to tell owner grouping from category grouping. */
@@ -55,7 +55,7 @@ function household(): BudgetDocument {
   return document
 }
 const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
-const bandNames = (dataGroup: string) => [...document.querySelectorAll(`tr[data-budget-group="${dataGroup}"] .plan-group-name`)].map(name => name.textContent)
+const bandNames = (dataGroup: string) => [...document.querySelectorAll(`tr[data-budget-group="${dataGroup}"] .plan-group-name`)].map(name => name.firstChild!.textContent!.trim())
 const itemNames = () => [...document.querySelectorAll('.budget-v3-item-name')].map(button => button.textContent)
 
 /** Desktop: Owner and Category live in the Filter sheet. */
@@ -91,14 +91,14 @@ it('groups phones by category too, with Owner left to the filter', () => {
   vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   expect(bandNames('category')).toEqual(['Bills', 'Fun'])
-  expect(screen.getByRole('button', { name: 'Bills, 3 items, £3.00, 60.0% of plan' })).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.getByRole('button', { name: 'Bills, 3 items, £3.00' })).toHaveAttribute('aria-expanded', 'false')
 })
 
-it('opens desktop groups by default with each share of the plan, collapses and reopens them, and totals what is shown', () => {
+it('opens desktop groups by default with each total, collapses and reopens them, and totals what is shown', () => {
   desktop()
   render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
   const card = screen.getByRole('region', { name: 'Budget items' })
-  expect(document.querySelector('.plan-toolbar-count')).toHaveTextContent('5 items')
+  expect(screen.getByRole('heading', { level: 2, name: '5 items' })).toBeVisible()
   expect(within(card).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Item', 'Monthly', 'Actions'])
   const bills = document.querySelector('tr[data-budget-group="category"]')!
   expect(bills.querySelector('.plan-group-total')).toHaveTextContent('£3.00')
@@ -130,7 +130,7 @@ it('keeps groups closed for the rest of the session, and opens them again in a n
 it('names the owner and category of each desktop search result', () => {
   desktop()
   render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  const contexts = (query: string) => { fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: query } }); return [...document.querySelectorAll('.budget-v3-result-context')].map(context => context.textContent) }
+  const contexts = (query: string) => { fireEvent.change(screen.getByLabelText('Search items'), { target: { value: query } }); return [...document.querySelectorAll('.budget-v3-result-context')].map(context => context.textContent) }
   expect(contexts('Phone')).toEqual(['Ada · Bills'])
   expect(contexts('Cinema')).toEqual(['Joint · Fun'])
 })
@@ -142,18 +142,20 @@ it('puts Owner and Category in one Filter sheet on desktop, with a count, remova
   expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
   filterDesktop('Owner', 'Ada')
   expect(screen.getByRole('button', { name: 'Filter · 1' })).toHaveAttribute('aria-expanded', 'false')
-  expect(within(screen.getByRole('group', { name: 'Active filters' })).getByRole('button', { name: 'Remove filter: Ada’s accounts' })).toBeInTheDocument()
+  expect(within(screen.getByRole('group', { name: 'Filters on' })).getByRole('button', { name: 'Remove filter: Ada’s accounts' })).toBeInTheDocument()
   expect(itemNames()).toEqual(['Phone', 'Books'])
   filterDesktop('Category', 'fun')
   expect(itemNames()).toEqual(['Books'])
   fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Fun' }))
   expect(itemNames()).toEqual(['Phone', 'Books'])
+  fireEvent.click(screen.getByRole('button', { name: /^Filter/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   expect(itemNames()).toEqual(['Rent', 'Gas', 'Phone', 'Cinema', 'Books'])
-  expect(screen.queryByRole('group', { name: 'Active filters' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Filters on' })).not.toBeInTheDocument()
 })
 
-it('puts phone filters in a sheet behind one Filter button that counts what is active, next to +', () => {
+it('puts phone filters in a sheet behind one Filter button that counts what is active, with + in the header', () => {
   const onChange = vi.fn()
   render(<PlanScreen document={household()} setDocument={onChange} month="2026-11"/>)
   expect(screen.queryByLabelText('Owner')).not.toBeInTheDocument()
@@ -172,7 +174,7 @@ it('puts phone filters in a sheet behind one Filter button that counts what is a
   fireEvent.click(within(sheet).getByRole('button', { name: 'Clear filters' }))
   fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }))
   expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
-  const add = document.querySelector<HTMLElement>('.plan-toolbar .plan-toolbar-add')!
+  const add = document.querySelector<HTMLElement>('.page-header-icon')!
   expect(add).toHaveAccessibleName('Add item')
   fireEvent.click(add)
   expect(screen.getByRole('form', { name: 'Add item' })).toBeInTheDocument()
@@ -219,7 +221,7 @@ it('switches between Category and Destination bands, remembers the choice, and k
 it('hides the grouping switch while searching', () => {
   desktop()
   render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Rent' } })
+  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   expect(screen.queryByRole('group', { name: 'Group items by' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Expand all' })).not.toBeInTheDocument()
 })
@@ -231,7 +233,7 @@ it('splits an open category by whose account each item goes to, with subtotals',
   const rows = [...document.querySelectorAll('.plan-card tbody tr')].map(row => row.classList.contains('plan-subgroup') ? `# ${row.textContent}` : row.classList.contains('budget-v3-item') ? `${row.querySelector('.budget-v3-item-name')!.textContent}${row.classList.contains('is-nested') ? ' (nested)' : ''}` : null).filter(Boolean)
   expect(rows).toEqual(['# Joint accounts£2.00', 'Rent (nested)', 'Gas (nested)', '# Ada’s accounts£1.00', 'Phone (nested)'])
   // Searching lists matches directly, without the second level.
-  fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'Rent' } })
+  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   expect(document.querySelector('.plan-subgroup')).toBeNull()
 })
 

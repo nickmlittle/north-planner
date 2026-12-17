@@ -126,7 +126,8 @@ export function GroupedTable({ columns, groups, renderStickyGroup, focusFallback
     }
     update()
     wrap.addEventListener('scroll', update, { passive: true })
-    window.addEventListener('scroll', update, { passive: true })
+    // Captured, because on a desktop the page scrolls inside its own frame and scroll events don't bubble.
+    window.addEventListener('scroll', update, { passive: true, capture: true })
     window.addEventListener('resize', update)
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
     observer?.observe(wrap)
@@ -136,7 +137,7 @@ export function GroupedTable({ columns, groups, renderStickyGroup, focusFallback
       cancelAnimationFrame(frame)
       observer?.disconnect()
       wrap.removeEventListener('scroll', update)
-      window.removeEventListener('scroll', update)
+      window.removeEventListener('scroll', update, { capture: true })
       window.removeEventListener('resize', update)
     }
   }, [groups, onOverflowChange])

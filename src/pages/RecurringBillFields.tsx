@@ -1,12 +1,12 @@
 import { useId } from 'react'
-import { AlertTriangle, CalendarDays } from 'lucide-react'
+import { CircleAlert } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { BatchError, BillDraft } from '../domain/budgetItemDrafts'
 import { potSettings } from '../domain/cardSpending'
 import { readBillDraft } from '../domain/budgetItemDrafts'
 import { REMIND_WEEKS, type BudgetDestination, type BudgetFrequency } from '../domain/monthlyBudget'
 import { formatGBP } from '../formatting/money'
-import { Segmented } from '../components/ui'
+import { contentIcon, FieldError, Segmented } from '../components/ui'
 import { MONTH_NAMES, monthlyBillDay, remindLabel, yearlyBillDate } from './billLabels'
 import { ordinal } from './cardLabels'
 
@@ -38,54 +38,54 @@ export function RecurringBillFields({ document, rowId, bill, frequency, entryAmo
   const yearly = frequency === 'annually'
   const card = bill.paidBy === 'card' ? cards.find(row => row.id === bill.cardId) : undefined
   const fieldError = (field: 'billDay' | 'billMonth') => error?.rowId === rowId && error.field === field
-  const errorText = (field: 'billDay' | 'billMonth') => fieldError(field) ? <p id={`${id}-${field}`} className="item-editor-error" role="alert">{error!.message}</p> : null
+  const errorText = (field: 'billDay' | 'billMonth') => fieldError(field) ? <FieldError id={`${id}-${field}`} alert>{error!.message}</FieldError> : null
   const describedBy = (field: 'billDay' | 'billMonth') => fieldError(field) ? `${id}-${field}` : undefined
   const choosePaidBy = (value: string) => onChange(value === 'card'
     ? { paidBy: 'card', ...bill.paidBy !== 'card' && !bill.cardId && cards[0] ? { cardId: cards[0].id } : {} }
     : { paidBy: 'direct-debit' })
   const needsCarryOver = bill.on && yearly && destination?.kind === 'pot' && !potSettings(document, destination.potId).carriesOver
 
-  return <div className={`item-editor-bill${bill.on ? ' is-on' : ''}`}>
-    <div className="item-editor-bill-toggle">
+  return <div className="form-divided">
+    <div className="form-check">
       <input id={`${id}-on`} type="checkbox" checked={bill.on} aria-describedby={`${id}-hint`} onChange={event => onChange({ on: event.target.checked })}/>
-      <span><label htmlFor={`${id}-on`}>Recurring bill</label><small id={`${id}-hint`}>Comes out on a set date, like council tax, insurance or a subscription.</small></span>
+      <span><label htmlFor={`${id}-on`}>Recurring bill</label><span id={`${id}-hint`} className="supporting">Comes out on a set date, like council tax, insurance or a subscription.</span></span>
     </div>
-    {bill.on && <div className="item-editor-bill-fields">
-      <div className="item-editor-field">
+    {bill.on && <>
+      <div className="spending-field">
         <span aria-hidden="true">Paid by</span>
         <Segmented label="Paid by" value={bill.paidBy} onChange={choosePaidBy} options={[{ value: 'direct-debit', label: 'Direct debit' }, { value: 'card', label: 'Card' }]}/>
       </div>
-      {bill.paidBy === 'card' && cards.length > 0 && <label className="item-editor-field">Card<select value={card ? card.id : ''} onChange={event => onChange({ cardId: event.target.value })}>
+      {bill.paidBy === 'card' && cards.length > 0 && <label className="spending-field">Card<select value={card ? card.id : ''} onChange={event => onChange({ cardId: event.target.value })}>
         {cards.map(row => <option key={row.id} value={row.id}>{row.name} (tracked in Spending)</option>)}
         <option value="">Another card</option>
       </select></label>}
       {yearly ? <>
-        <div className="item-editor-bill-date">
-          <label className="item-editor-field">Renews on<select data-error-key={`${rowId}:billDay`} value={bill.day} aria-invalid={fieldError('billDay')} aria-describedby={describedBy('billDay')} onChange={event => onChange({ day: event.target.value })}>
+        <div className="spending-field-wrap"><div className="form-pair">
+          <label className="spending-field">Renews on<select data-error-key={`${rowId}:billDay`} value={bill.day} aria-invalid={fieldError('billDay')} aria-describedby={describedBy('billDay')} onChange={event => onChange({ day: event.target.value })}>
             <option value="">Day</option>
             {DAYS.map(day => <option key={day} value={String(day)}>{day}</option>)}
             <option value="last">Last day</option>
           </select></label>
-          <label className="item-editor-field"><span aria-hidden="true">&nbsp;</span><select aria-label="Renewal month" data-error-key={`${rowId}:billMonth`} value={bill.month} aria-invalid={fieldError('billMonth')} aria-describedby={describedBy('billMonth')} onChange={event => onChange({ month: event.target.value })}>
+          <label className="spending-field"><span aria-hidden="true">Month</span><select aria-label="Renewal month" data-error-key={`${rowId}:billMonth`} value={bill.month} aria-invalid={fieldError('billMonth')} aria-describedby={describedBy('billMonth')} onChange={event => onChange({ month: event.target.value })}>
             <option value="">Month</option>
             {MONTH_NAMES.map((name, index) => <option key={name} value={String(index + 1)}>{name}</option>)}
           </select></label>
         </div>
-        {errorText('billDay')}{errorText('billMonth')}
-        <label className="item-editor-field">Remind me<select value={bill.remindWeeks} onChange={event => onChange({ remindWeeks: event.target.value })}>
+        {errorText('billDay')}{errorText('billMonth')}</div>
+        <label className="spending-field">Remind me<select value={bill.remindWeeks} onChange={event => onChange({ remindWeeks: event.target.value })}>
           {REMIND_WEEKS.map(weeks => <option key={weeks} value={String(weeks)}>{remindLabel(weeks)}</option>)}
         </select></label>
       </> : <>
-        <label className="item-editor-field">Comes out on<select data-error-key={`${rowId}:billDay`} value={bill.day} aria-invalid={fieldError('billDay')} aria-describedby={describedBy('billDay')} onChange={event => onChange({ day: event.target.value })}>
+        <div className="spending-field-wrap"><label className="spending-field">Comes out on<select data-error-key={`${rowId}:billDay`} value={bill.day} aria-invalid={fieldError('billDay')} aria-describedby={describedBy('billDay')} onChange={event => onChange({ day: event.target.value })}>
           <option value="">Choose a day</option>
           {DAYS.map(day => <option key={day} value={String(day)}>{ordinal(day)}</option>)}
           <option value="last">Last day</option>
         </select></label>
-        {errorText('billDay')}
+        {errorText('billDay')}</div>
       </>}
       <BillSummary bill={bill} frequency={frequency} entryAmountPence={entryAmountPence} destination={destination} destinationName={destinationName} trackedCardName={card?.name}/>
-      {needsCarryOver && <p className="item-editor-bill-note is-warning"><AlertTriangle aria-hidden="true"/><span>Bills that renew yearly need a Bills and savings pot. Move {destinationName ?? 'this pot'} to Bills and savings in Settings › Accounts &amp; pots.</span></p>}
-    </div>}
+      {needsCarryOver && <p className="note form-warning"><CircleAlert {...contentIcon}/><span>Bills that renew yearly need a Bills and savings pot. Move {destinationName ?? 'this pot'} to Bills and savings in Settings › Accounts &amp; pots.</span></p>}
+    </>}
   </div>
 }
 
@@ -108,5 +108,5 @@ function BillSummary({ bill, frequency, entryAmountPence, destination, destinati
       ? `North lists ${amount}${from} on ${when}${reminder}.`
       : `North marks ${amount} as paid${from} on ${when}${reminder}.`
   }
-  return <p className="item-editor-bill-note"><CalendarDays aria-hidden="true"/><span>{text}</span></p>
+  return <p className="note">{text}</p>
 }

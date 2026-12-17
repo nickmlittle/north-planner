@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Check, ChevronDown } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { budgetTransfers } from '../domain/budgetTransfers'
 import { commitItemBatch, itemDraft, moneyPence, newBillDraft, newItemDraft, readItemDraft, type BatchError, type BillDraft, type BudgetItemBatch, type BudgetItemDraft, type DestinationSelection } from '../domain/budgetItemDrafts'
@@ -10,11 +11,10 @@ import { budgetImpact } from '../domain/budgetImpact'
 import { ImpactPreview } from '../components/ImpactPreview'
 import { PHONE_QUERY } from '../breakpoints'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { Sheet } from '../components/ui'
+import { contentIcon, FieldError, Sheet } from '../components/ui'
 import { destinationLabel, shortAccountLabels } from './budgetLabels'
 import { shiftMonth } from '../domain/cardTracker'
 import { RecurringBillFields } from './RecurringBillFields'
-import './BudgetItemEditor.css'
 
 type Props = {
   document: BudgetDocument
@@ -71,8 +71,9 @@ function frequentDestinations(document: BudgetDocument, month: string): BudgetDe
 
 /**
  * One editor for adding and editing an item, in the order people think: name, amount and how often, where it goes
- * (the destinations used most as chips, then Other… for the full picker), then category and funding. Adding offers
- * "Add and start another", which keeps where it goes, the category and the funding.
+ * (the destinations used most, then Somewhere else for the full picker), then category and funding. Adding offers
+ * "Add and start another", which keeps where it goes, the category and the funding. Beside the list where the page has a
+ * side panel, at the right edge on a tablet, from the bottom on a phone.
  */
 export function BudgetItemEditor({ document, month, item, onSave, onClose, onRemove, onDuplicate, template }: Props) {
   const adults = document.household.adults
@@ -181,7 +182,7 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
   }
   const chips = destination.destination && !frequent.some(row => sameDestination(row, destination.destination)) ? [...frequent, destination.destination] : frequent
   const fieldError = (field: string) => error?.rowId === row.id && error.field === field
-  const errorText = (field: string) => fieldError(field) ? <p id={`${row.id}-${field}-error`} className="item-editor-error" role="alert">{error!.message}</p> : null
+  const errorText = (field: string) => fieldError(field) ? <FieldError id={`${row.id}-${field}-error`} alert>{error!.message}</FieldError> : null
   const describedBy = (field: string) => fieldError(field) ? `${row.id}-${field}-error` : undefined
   // A recurring bill moves no money, so the previews read the item without it: an unfinished date doesn't hide them.
   const moneyRow = { ...row, bill: { ...row.bill, on: false } }
@@ -209,66 +210,79 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
     : scope.throughMonth ? `Changes apply: ${formatEditScope(scope)}.`
     : `From ${formatMonth(month)}${unchanged ? ` · no change to ${monthName(month)}` : ''}`
 
+  const blocked = !!draftImpact && 'error' in draftImpact
   const footer = <>
     <ImpactPreview compact scopeText={scopeText} result={draftImpact} document={draftResult && 'document' in draftResult ? draftResult.document : document} onRetry={() => setRow(current => ({ ...current }))}/>
-    <div className="item-editor-actions">
-      {item ? <span className="item-editor-secondary">{onDuplicate && <button type="button" className="text-button" onClick={duplicate}>Duplicate</button>}{onRemove && <button type="button" className="text-button item-editor-remove" onClick={() => setRemoving(true)}>Remove item</button>}</span>
-        : <button type="button" className="text-button item-editor-another" disabled={!entered || (!!draftImpact && 'error' in draftImpact)} onClick={() => save(true)}>Add and start another</button>}
-      <button type="button" className="secondary-button" onClick={close}>Cancel</button>
-      <button type="submit" form={formId} className="primary-button" disabled={(!item && !entered) || (!!draftImpact && 'error' in draftImpact)}>{item ? 'Save item' : 'Add item'}</button>
-    </div>
+    {!item && <button type="button" className="button button--quiet" disabled={!entered || blocked} onClick={() => save(true)}>Add and start another</button>}
+    <button type="button" className="button button--quiet" onClick={close}>Cancel</button>
+    <button type="submit" form={formId} className="button button--primary" disabled={(!item && !entered) || blocked}>{item ? 'Save item' : 'Add item'}</button>
   </>
-
   return <>
-    <Sheet title={item ? 'Edit item' : 'Add item'} description={formatMonth(month)} placement="panel" onClose={close} dismissOnScrim className="item-editor-sheet" footer={footer} returnFocusTo={() => globalThis.document.querySelector<HTMLElement>('.budget-v3-table-wrap')}>
-      <form ref={formRef} id={formId} className="item-editor budget-v3-panel" aria-label={item ? 'Edit item' : 'Add item'} noValidate onSubmit={onSubmit}>
-        <label className="item-editor-field">Name<input data-autofocus data-error-key={`${row.id}:name`} value={row.name} aria-invalid={fieldError('name')} aria-describedby={describedBy('name')} onChange={event => update({ name: event.target.value })}/></label>{errorText('name')}
-        <div className="item-editor-pair is-amount">
-          <label className="item-editor-field">Amount<span className="budget-money-field"><input inputMode="decimal" data-error-key={`${row.id}:amount`} value={row.amount} aria-invalid={fieldError('amount')} aria-describedby={describedBy('amount')} onChange={event => update({ amount: event.target.value })}/></span></label>
-          <label className="item-editor-field">Every<select data-error-key={`${row.id}:frequency`} value={row.frequency} onChange={event => update({ frequency: event.target.value as BudgetItemDraft['frequency'] })}><option value="monthly">Month</option><option value="annually">Year</option></select></label>
-        </div>
-        {row.frequency === 'annually' && <small className="item-editor-hint">{moneyPence(row.amount) !== undefined ? `Monthly equivalent: ${pounds(monthly)}` : 'Enter the yearly amount'}</small>}
-        {errorText('amount')}{errorText('frequency')}
-
-        <fieldset className="item-editor-goes" data-error-key="destination" tabIndex={-1}>
-          <legend>Goes to</legend>
-          <div className="item-editor-chips">
-            {chips.map(value => { const selected = sameDestination(value, destination.destination); return <button key={destinationKey(value)} type="button" className="item-editor-chip" aria-pressed={selected} onClick={() => chooseChip(value)}>{chipLabel(value)}</button> })}
-            <button type="button" className="item-editor-chip is-other" aria-expanded={otherOpen} onClick={() => otherOpen ? setOtherOpen(false) : openOther()}>{noAccounts ? 'Add an account…' : 'Other…'}</button>
+    <Sheet title={item ? 'Edit item' : 'Add item'} description={formatMonth(month)} placement="panel" onClose={close} dismissOnScrim className="north-foundation plan-sheet item-editor-sheet" footer={footer} returnFocusTo={() => globalThis.document.querySelector<HTMLElement>('.budget-v3-table-wrap')}>
+      <form ref={formRef} id={formId} className="item-editor spending-form" aria-label={item ? 'Edit item' : 'Add item'} noValidate onSubmit={onSubmit}>
+        <div className="spending-field-wrap"><label className="spending-field">Name<input data-autofocus data-error-key={`${row.id}:name`} value={row.name} aria-invalid={fieldError('name')} aria-describedby={describedBy('name')} onChange={event => update({ name: event.target.value })}/></label>{errorText('name')}</div>
+        <div className="spending-field-wrap">
+          <div className="form-pair">
+            <label className="spending-field">Amount<span className="budget-money-field"><input inputMode="decimal" data-error-key={`${row.id}:amount`} value={row.amount} aria-invalid={fieldError('amount')} aria-describedby={describedBy('amount')} onChange={event => update({ amount: event.target.value })}/></span></label>
+            <label className="spending-field">Every<select data-error-key={`${row.id}:frequency`} value={row.frequency} onChange={event => update({ frequency: event.target.value as BudgetItemDraft['frequency'] })}><option value="monthly">Month</option><option value="annually">Year</option></select></label>
           </div>
-          {otherOpen && <div className="item-editor-picker" data-error-key="destination-picker" tabIndex={-1}><DestinationPicker key={pickerSession} budget={document.budget} adults={adults} value={destination} startBrowsing onChange={value => { changeDestination(value); setOtherOpen(false) }} onKeep={() => setOtherOpen(false)} onDraftChange={() => setDestinationTouched(true)} onBrowsingChange={setDestinationBrowsing}/></div>}
-          {error?.field === 'destination' && <p className="item-editor-error" role="alert">{error.message}</p>}
+          {row.frequency === 'annually' && <p className="note">{moneyPence(row.amount) !== undefined ? `${pounds(monthly)} a month` : 'Enter the yearly amount'}</p>}
+          {errorText('amount')}{errorText('frequency')}
+        </div>
+
+        <fieldset className="form-part item-editor-goes" data-error-key="destination" tabIndex={-1}>
+          <legend>Goes to</legend>
+          {error?.field === 'destination' && <FieldError alert>{error.message}</FieldError>}
+          <div className="form-choices">
+            {chips.map(value => { const selected = sameDestination(value, destination.destination); return <button key={destinationKey(value)} type="button" className="pot-option" aria-pressed={selected} onClick={() => chooseChip(value)}><span>{chipLabel(value)}</span><Check className="pot-option__tick" {...contentIcon}/></button> })}
+          </div>
+          <button type="button" className="button button--quiet form-start" aria-expanded={otherOpen} onClick={() => otherOpen ? setOtherOpen(false) : openOther()}>{noAccounts ? 'Add an account' : 'Somewhere else'}<ChevronDown className="chevron" {...contentIcon}/></button>
+          {otherOpen && <div data-error-key="destination-picker" tabIndex={-1}><DestinationPicker key={pickerSession} budget={document.budget} adults={adults} value={destination} startBrowsing onChange={value => { changeDestination(value); setOtherOpen(false) }} onKeep={() => setOtherOpen(false)} onDraftChange={() => setDestinationTouched(true)} onBrowsingChange={setDestinationBrowsing}/></div>}
         </fieldset>
 
-        <div className="item-editor-pair">
-          <div className="item-editor-category">
-            <label className="item-editor-field">Category<select data-error-key="category" value={categoryId} aria-invalid={error?.field === 'category'} aria-describedby={error?.field === 'category' ? `${formId}-category-error` : undefined} onChange={event => { setCategoryId(event.target.value); setError(undefined) }}><option value="">Choose a category</option>{document.budget.categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}<option value="__new__">Create a category…</option></select></label>
-            {categoryId === '__new__' && <label className="item-editor-field">New category<input value={newCategoryName} onChange={event => { setNewCategoryName(event.target.value); setError(undefined) }}/></label>}
-            {error?.field === 'category' && <p id={`${formId}-category-error`} className="item-editor-error" role="alert">{error.message}</p>}
+        <div className="form-pair form-pair--words">
+          <div className="spending-field-wrap">
+            <label className="spending-field">Category<select data-error-key="category" value={categoryId} aria-invalid={error?.field === 'category'} aria-describedby={error?.field === 'category' ? `${formId}-category-error` : undefined} onChange={event => { setCategoryId(event.target.value); setError(undefined) }}><option value="">Choose a category</option>{document.budget.categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}<option value="__new__">Create a category…</option></select></label>
+            {categoryId === '__new__' && <label className="spending-field">New category<input value={newCategoryName} onChange={event => { setNewCategoryName(event.target.value); setError(undefined) }}/></label>}
+            {error?.field === 'category' && <FieldError id={`${formId}-category-error`} alert>{error.message}</FieldError>}
           </div>
-          <label className="item-editor-field">Funding<select data-error-key={`${row.id}:funding`} value={row.funding} onChange={event => update({ funding: event.target.value as FundingRule })}>{fundingOptions.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
+          <div className="spending-field-wrap">
+            <label className="spending-field">Funding<select data-error-key={`${row.id}:funding`} value={row.funding} onChange={event => update({ funding: event.target.value as FundingRule })}>{fundingOptions.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
+            {errorText('funding')}
+          </div>
         </div>
-        {errorText('funding')}
-        <div className="item-editor-pair">
-          <label className="item-editor-field">Until<select data-error-key="until" value={until} aria-invalid={error?.field === 'until'} onChange={event => { setUntil(event.target.value); setError(undefined) }}><option value="">No end</option>{Array.from({ length: 24 }, (_, index) => shiftMonth(month, index)).map(value => <option key={value} value={value}>{formatMonth(value)}</option>)}</select></label>
+        {row.funding === 'single' && <div className="spending-field-wrap"><label className="spending-field">Person<select data-error-key={`${row.id}:singleFunderId`} value={row.singleFunderId} aria-invalid={fieldError('singleFunderId')} aria-describedby={describedBy('singleFunderId')} onChange={event => update({ singleFunderId: event.target.value })}><option value="">Choose a person</option>{adults.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>{errorText('singleFunderId')}</div>}
+        {row.funding === 'fixed' && <SplitFields title="Fixed amounts" what="fixed amount" field="contributions" adults={adults} row={row} errorId={describedBy('contributions')} error={errorText('contributions')} onChange={contributions => update({ contributions })}><p className="supporting">{fixedTotal > monthly ? `${pounds(fixedTotal - monthly)} over` : `${pounds(monthly - fixedTotal)} unassigned`}</p></SplitFields>}
+        {row.funding === 'custom' && <SplitFields title="Relative weights" what="relative weight" field="customShares" adults={adults} row={row} errorId={describedBy('customShares')} error={errorText('customShares')} onChange={customShares => update({ customShares })}/>}
+        <p className="note item-editor-split">{preview?.unresolvedItemIds.length ? 'Add employment income to work out funding.' : adults.map((person, index) => <span key={person.id}>{index > 0 && ' · '}{person.name} <span>{preview ? pounds(preview.people.find(entry => entry.personId === person.id)?.plannedPence ?? 0) : '—'}</span></span>)}</p>
+        <div className="spending-field-wrap">
+          <label className="spending-field">Until<select data-error-key="until" value={until} aria-invalid={error?.field === 'until'} onChange={event => { setUntil(event.target.value); setError(undefined) }}><option value="">No end</option>{Array.from({ length: 24 }, (_, index) => shiftMonth(month, index)).map(value => <option key={value} value={value}>{formatMonth(value)}</option>)}</select></label>
+          {error?.field === 'until' && <FieldError alert>{error.message}</FieldError>}
         </div>
-        {error?.field === 'until' && <p className="item-editor-error" role="alert">{error.message}</p>}
-        {row.funding === 'single' && <label className="item-editor-field">Person<select data-error-key={`${row.id}:singleFunderId`} value={row.singleFunderId} aria-invalid={fieldError('singleFunderId')} aria-describedby={describedBy('singleFunderId')} onChange={event => update({ singleFunderId: event.target.value })}><option value="">Choose a person</option>{adults.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
-        {row.funding === 'fixed' && <div className="item-editor-allocation"><strong>Fixed amounts</strong>{adults.map(person => <label key={person.id}>{person.name}<input inputMode="decimal" aria-label={`${person.name} fixed amount`} data-error-key={`${row.id}:contributions`} value={row.contributions[person.id] ?? ''} aria-invalid={fieldError('contributions')} aria-describedby={describedBy('contributions')} onChange={event => update({ contributions: { ...row.contributions, [person.id]: event.target.value } })}/></label>)}<small>{fixedTotal > monthly ? `${pounds(fixedTotal - monthly)} over` : `${pounds(monthly - fixedTotal)} unassigned`}</small></div>}
-        {row.funding === 'custom' && <div className="item-editor-allocation"><strong>Relative weights</strong>{adults.map(person => <label key={person.id}>{person.name}<input inputMode="decimal" aria-label={`${person.name} relative weight`} data-error-key={`${row.id}:customShares`} value={row.customShares[person.id] ?? ''} aria-invalid={fieldError('customShares')} aria-describedby={describedBy('customShares')} onChange={event => update({ customShares: { ...row.customShares, [person.id]: event.target.value } })}/></label>)}</div>}
-        {errorText('singleFunderId')}{errorText('contributions')}{errorText('customShares')}
-        <p className="item-editor-split">{preview?.unresolvedItemIds.length ? 'Add employment income to work out funding.' : adults.map((person, index) => <span key={person.id}>{index > 0 && ' · '}{person.name} <span>{preview ? pounds(preview.people.find(entry => entry.personId === person.id)?.plannedPence ?? 0) : '—'}</span></span>)}</p>
         <RecurringBillFields document={document} rowId={row.id} bill={row.bill} frequency={row.frequency} entryAmountPence={moneyPence(row.amount)} destination={destination.destination} destinationName={destinationName} error={error} onChange={updateBill}/>
+        {item && (onDuplicate || onRemove) && <div className="form-divided form-actions">
+          {onDuplicate && <button type="button" className="button button--quiet" onClick={duplicate}>Duplicate</button>}
+          {onRemove && <button type="button" className="button button--quiet" onClick={() => setRemoving(true)}>Remove item</button>}
+        </div>}
       </form>
     </Sheet>
-    {discarding && <ConfirmDialog title={item ? 'Discard changes to this item?' : 'Discard this item?'} confirmLabel="Discard" cancelLabel="Keep editing" danger onCancel={() => setDiscarding(false)} onConfirm={() => { const next = discarding; setDiscarding(false); if (next === 'duplicate') onDuplicate?.(); else onClose() }}><p>{discarding === 'duplicate' ? 'Your changes haven’t been saved. The copy starts from the saved item.' : 'Your changes haven’t been saved.'}</p></ConfirmDialog>}
+    {discarding && <ConfirmDialog title={item ? 'Discard changes to this item?' : 'Discard this item?'} confirmLabel="Discard" cancelLabel="Keep editing" onCancel={() => setDiscarding(false)} onConfirm={() => { const next = discarding; setDiscarding(false); if (next === 'duplicate') onDuplicate?.(); else onClose() }}><p>{discarding === 'duplicate' ? 'Your changes haven’t been saved. The copy starts from the saved item.' : 'Your changes haven’t been saved.'}</p></ConfirmDialog>}
     {removing && item && onRemove && <RemoveConfirm document={document} month={month} item={item} onCancel={() => setRemoving(false)} onConfirm={onRemove}/>}
   </>
 }
 
+/** One field per person: what each pays, or each one's weight. */
+function SplitFields({ title, what, field, adults, row, errorId, error, onChange, children }: { title: string; what: string; field: 'contributions' | 'customShares'; adults: ReadonlyArray<{ id: string; name: string }>; row: BudgetItemDraft; errorId: string | undefined; error: ReactNode; onChange: (value: Record<string, string>) => void; children?: ReactNode }) {
+  return <fieldset className="form-part"><legend>{title}</legend>
+    <div className="form-pair">{adults.map(person => <label key={person.id} className="spending-field">{person.name}<input inputMode="decimal" aria-label={`${person.name} ${what}`} data-error-key={`${row.id}:${field}`} value={row[field][person.id] ?? ''} aria-invalid={!!error} aria-describedby={errorId} onChange={event => onChange({ ...row[field], [person.id]: event.target.value })}/></label>)}</div>
+    {children}
+    {error}
+  </fieldset>
+}
+
 function RemoveConfirm({ document, month, item, onCancel, onConfirm }: { document: BudgetDocument; month: string; item: BudgetItem; onCancel: () => void; onConfirm: () => void }) {
   const next = { ...document, budget: updateBudgetAtMonth(document.budget, month, items => items.filter(row => row.id !== item.id)) }
-  return <ConfirmDialog title={`Remove ${item.name}?`} confirmLabel="Remove item" danger onCancel={onCancel} onConfirm={onConfirm} returnFocusTo={() => globalThis.document.querySelector<HTMLElement>('.budget-v3-table-wrap')}>
-    <ImpactPreview label="Before removing" scopeText={`Changes apply: ${formatEditScope(budgetEditScope(document.budget, month))}.`} result={budgetImpact(document, next, month, [])} document={next}/>
+  return <ConfirmDialog title={`Remove ${item.name}?`} confirmLabel="Remove item" onCancel={onCancel} onConfirm={onConfirm} returnFocusTo={() => globalThis.document.querySelector<HTMLElement>('.budget-v3-table-wrap')}>
+    <ImpactPreview scopeText={formatEditScope(budgetEditScope(document.budget, month))} result={budgetImpact(document, next, month, [])} document={next}/>
   </ConfirmDialog>
 }

@@ -71,7 +71,7 @@ export function RulesPanel({ document, setDocument, notify = () => {} }: Props) 
         {editing.error && <FieldError alert>{editing.error}</FieldError>}
       </form>
     </Sheet>}
-    {deleting && <ConfirmDialog title={`Delete the rule for “${deleting.contains}”?`} confirmLabel="Delete rule" danger onCancel={() => setDeleting(null)} onConfirm={() => { setDocument(current => deleteRule(current, deleting.id)); setDeleting(null); notify('Rule deleted.') }}>
+    {deleting && <ConfirmDialog title={`Delete the rule for “${deleting.contains}”?`} confirmLabel="Delete rule" onCancel={() => setDeleting(null)} onConfirm={() => { setDocument(current => deleteRule(current, deleting.id)); setDeleting(null); notify('Rule deleted.') }}>
       <p>Transactions it already sorted stay where they are.</p>
     </ConfirmDialog>}
   </div>

@@ -26,7 +26,7 @@ function edit(name: string, document = seed()) {
   const dialog = screen.getByRole('dialog', { name: 'Edit item' })
   return { dialog, saved: () => saved, save: () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save item' })) }
 }
-const note = (dialog: HTMLElement) => dialog.querySelector('.item-editor-bill-note:not(.is-warning)')?.textContent
+const note = (dialog: HTMLElement) => dialog.querySelector('.form-check ~ .note:not(.form-warning)')?.textContent
 
 it('starts unticked, with nothing else shown, and saves no bill', () => {
   const { dialog, save, saved } = edit('Rent')
@@ -97,7 +97,7 @@ it('a yearly bill: renewal day and month, the reminder, and its line', () => {
   fireEvent.change(within(dialog).getByLabelText('Remind me'), { target: { value: '0' } })
   expect(note(dialog)).toBe('North marks £1,310.04 as paid from Bills on 3\u00a0March.')
   // Bills carries over, so there's no warning.
-  expect(dialog.querySelector('.item-editor-bill-note.is-warning')).toBeNull()
+  expect(dialog.querySelector('.form-warning')).toBeNull()
   save()
   expect(saved()?.bill).toEqual({ paidBy: 'direct-debit', day: 3, month: 3, remindWeeks: 0 })
 })

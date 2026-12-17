@@ -16,7 +16,6 @@
 .renewal-impact>strong{color:var(--accent);font-size:var(--text-sm)}
 .renewal-impact-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2);font-size:var(--text-md);font-variant-numeric:tabular-nums}
 .renewal-impact-row s{color:var(--text-muted)}
-.renewal-impact .budget-impact,.renewal-impact .budget-impact-plain{margin:0;padding:0;border:0;background:none}
 .renewal-note{display:flex;gap:var(--space-2);align-items:flex-start;color:var(--text-muted);font-size:var(--text-sm);line-height:1.5}
 .renewal-note svg{flex:none;width:16px;height:16px;margin-top:2px}
 .renewal-edit{justify-self:start;min-height:var(--control-h);padding:0;border:0;background:none;font-size:var(--text-sm);cursor:pointer}

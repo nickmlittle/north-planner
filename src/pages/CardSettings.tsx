@@ -126,7 +126,7 @@ export function CardSettings({ document, setDocument, today = localDate(), notif
     </>}>
       <CardForm document={document} card={editing === 'new' ? undefined : editing} today={today} formId={formId} title={title} onSaved={card => { setDocument(current => saveCard(current, card)); setEditing(null); notify(`${card.name} saved.`) }}/>
     </Sheet>}
-    {removing && <ConfirmDialog title={`Remove ${removing.name}?`} confirmLabel="Remove card" danger onCancel={() => setRemoving(null)} onConfirm={() => { setDocument(current => removeCard(current, removing.id)); setRemoving(null); notify(`${removing.name} removed.`) }}>
+    {removing && <ConfirmDialog title={`Remove ${removing.name}?`} confirmLabel="Remove card" onCancel={() => setRemoving(null)} onConfirm={() => { setDocument(current => removeCard(current, removing.id)); setRemoving(null); notify(`${removing.name} removed.`) }}>
       <RemoveCardNote names={billsOnCard(document, removing.id)} card={removing.name}/>
     </ConfirmDialog>}
   </div>

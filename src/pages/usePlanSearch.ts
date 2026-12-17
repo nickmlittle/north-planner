@@ -3,7 +3,7 @@ import type { PlanDestination } from '../state/navigation'
 
 type BrowsePosition = { top: number; left: number; page: boolean; month: string; destination: string }
 
-const pageBody = () => window.document.querySelector<HTMLElement>('.monthly-budget-page>.page-frame-body')
+const pageBody = () => window.document.querySelector<HTMLElement>('.plan-page')
 
 /**
  * The Plan search text. Starting a search remembers where you were browsing; clearing it
