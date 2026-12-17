@@ -21,7 +21,7 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 - [x] **1. Product context.** Write `PRODUCT.md` from the design doc's Purpose, Principles and Voice. Product truth only, no visual decisions. [`/impeccable init`]
 - [x] **2. Componentise.** Extract the repeated patterns from the examples (`.card`, shared tracker and pay row, `.supporting` / `.note`) into shared CSS, promote `tokens.css` to real tokens, and update `design-system.md`'s component rules to match. Use the Home critique as the checklist. [`/impeccable extract`]
-- [ ] **3. Record the system.** Generate `DESIGN.md` from the finished examples, not from intentions. [`/impeccable document`]
+- [x] **3. Record the system.** Generate `DESIGN.md` from the finished examples, not from intentions. [`/impeccable document`]
 - [ ] **4. Foundation PR in the app.** Swap the token layer in `src/styles.css`, keeping old variable names as aliases. Add shared component styles and fonts. No layout changes. `npm run check`, token and contrast tests stay green.
 - [ ] **5. Build Home, then Sort.** One PR per screen: brief from the example, build to it, critique, polish, audit at 375×812 and 1440×900. Domain code untouched; saved budgets, tick keys and deep links preserved. [`shape`, `critique`, `polish`, `audit`]
 - [ ] **6. Remaining screens.** For each of Spending, Moves, Pay, Pots, Settings and Setup: draw one example, build it, review it. Order by how often they are opened. [`adapt`, `harden` for edge cases]
@@ -36,8 +36,12 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 ## Status and log
 
-Current step: **3**. Newest entry first; one line each, with date, who or what tool, and the next action.
+Current step: **4**. Newest entry first; one line each, with date, who or what tool, and the next action.
 
+- 17 Dec 2026, Codex: corrected the remaining Amex row count in the Sort example and DESIGN.md. Next: step 4, foundation PR in the app.
+- 17 Dec 2026, Codex: clarified tracker figures, Home actions, button emphasis, amount validation and move receipts in DESIGN.md. Next: step 4, foundation PR in the app.
+- 17 Dec 2026, Codex: reviewed DESIGN.md against the examples. Next: clarify the reusable state and interaction rules before the foundation PR.
+- 17 Dec 2026, Codex: recorded the system used by the finished Home and Sort examples in DESIGN.md, distinguishing proposals from current product behaviour. Next: step 4, foundation PR in the app.
 - 17 Dec 2026, Codex: rechecked step 2 against the Home critique, shared the shell and controls across Home and Sort, and verified 34 matching phone and desktop renders. Next: step 3, record the system from the finished examples.
 - 17 Dec 2026, Codex: extracted the existing wireframe components and tokens without changing their appearance. Next: step 3, record the system from the finished examples.
 - 17 Dec 2026, Codex: clarified product boundaries and the longer-term planning and integration direction in PRODUCT.md. Next: step 2, componentise the examples.
