@@ -8,6 +8,7 @@ import { potGroup } from '../domain/potKinds'
 import { accountOwnerKey, budgetCollator, shortAccountLabels } from './budgetLabels'
 import { dayDate, destinationNamer } from './cardLabels'
 import { signedPounds } from './spendingFormat'
+import './SortRows.css'
 import './AnswerQuestion.css'
 
 type Labelled = Pick<BudgetDocument, 'budget' | 'household' | 'card'>
@@ -105,26 +106,26 @@ export function AnswerQuestion({ document, setDocument, transaction, personId, o
   }
 
   return <section className="answer-question" aria-label={transaction.description}>
-    <div className="answer-row">
-      <p className="answer-merchant">{transaction.description}</p>
-      <p className="answer-amount">{signedPounds(transaction.amountPence)}</p>
-      <p className="answer-meta">{dayDate(transaction.date)} · your card ··{transaction.cardSuffix}</p>
-      {note && <p className="answer-note">“{note}”{asker ? ` · ${asker}` : ''}</p>}
+    <div className="answer-row txn card">
+      <p className="txn__name">{transaction.description}</p>
+      <p className="txn__amount">{signedPounds(transaction.amountPence)}</p>
+      <p className="txn__meta supporting">{dayDate(transaction.date)} · your card ··{transaction.cardSuffix}</p>
+      {note && <p className="answer-note note">“{note}”{asker ? ` · ${asker}` : ''}</p>}
     </div>
     {!choosing ? <div className="answer-buttons" role="group" aria-label="Your answer">
-      <button type="button" className="primary-button" disabled={!mine} onClick={() => mine && place(mine.destination)}>
+      <button type="button" className="button button--primary" disabled={!mine} onClick={() => mine && place(mine.destination)}>
         <span>Mine</span>{' '}<small>Into {mine?.label ?? 'your own pot'}</small>
       </button>
-      <button type="button" className="secondary-button" disabled={!mine} onClick={() => mine && place(mine.destination, true)}>
+      <button type="button" className="button button--outline" disabled={!mine} onClick={() => mine && place(mine.destination, true)}>
         <span>Mine · sending some back</span>{' '}<small>No amount needed</small>
       </button>
-      <button type="button" className="secondary-button" onClick={() => setChoosing(true)}><span>Not mine</span>{' '}<small>Pick a pot, or talk it through</small></button>
-      <button type="button" className="secondary-button" onClick={onSplit}><span>Split it</span></button>
+      <button type="button" className="button button--outline" onClick={() => setChoosing(true)}><span>Not mine</span>{' '}<small>Pick a pot, or talk it through</small></button>
+      <button type="button" className="button button--outline" onClick={onSplit}><span>Split it</span></button>
     </div> : <div className="answer-buttons" role="group" aria-label="Whose is it?">
-      {others.map(choice => <button key={destinationKey(choice.destination)} type="button" className="secondary-button" onClick={() => place(choice.destination)}>{choice.label}</button>)}
-      <button type="button" className="secondary-button" onClick={talk}>Talk it through</button>
-      <button type="button" className="text-button" onClick={() => setChoosing(false)}>Back</button>
+      {others.map(choice => <button key={destinationKey(choice.destination)} type="button" className="button button--outline" onClick={() => place(choice.destination)}>{choice.label}</button>)}
+      <button type="button" className="button button--outline" onClick={talk}>Talk it through</button>
+      <button type="button" className="button button--quiet" onClick={() => setChoosing(false)}>Back</button>
     </div>}
-    <p className="answer-skip"><button type="button" className="text-button" onClick={onSkip}>Skip for now</button></p>
+    <p className="answer-skip"><button type="button" className="button button--quiet" onClick={onSkip}>Skip for now</button></p>
   </section>
 }
