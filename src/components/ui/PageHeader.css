@@ -54,4 +54,8 @@
   .mobile-app-header:has(.page-header-date) .mobile-utility-mark[data-initial] svg{display:none}
   .mobile-app-header:has(.page-header-date) .mobile-utility-mark[data-initial]::after{content:attr(data-initial)}
   .mobile-app-header:has(.page-header-date)~.planner-app-content{background:none}
+  @media (display-mode: standalone) and (orientation: portrait){
+    /* WebKit can extend this opaque, viewport-wide header into the system status area. */
+    .mobile-app-header:has(.page-header-date):has(~ .planner-app-content .home-page){position:sticky;inset-block-start:0;z-index:80}
+  }
 }

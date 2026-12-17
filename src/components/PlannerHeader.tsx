@@ -72,7 +72,7 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
     const update = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        // A date header (PageHeader's `date`) scrolls away with its page instead of pinning.
+        // Date headers keep their full layout. CSS pins Home's date header in portrait standalone mode.
         const phone = (!window.matchMedia || window.matchMedia(MOBILE_QUERY).matches) && !header.querySelector('.page-header-date')
         const height = frozenHeight.current ?? header.offsetHeight
         // The pinned bar is the safe area plus one row; it takes over once the rows above that line have scrolled under it.
