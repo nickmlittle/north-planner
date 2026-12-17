@@ -22,14 +22,19 @@
     const steps = [...list.querySelectorAll('[data-step]')];
     const key = `north:steps-open:${location.pathname}#${list.id}`;
     const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
+    // A receipt, once the month is funded, keeps its own label and no tick: the outcome above is the card's only check.
     const count = () => {
+      if (toggle.hasAttribute('data-receipt')) return;
       const done = steps.filter((step) => step.classList.contains('step--done')).length;
       const all = done === steps.length;
       label.textContent = all ? `All ${steps.length} moves done` : `${done} of ${steps.length} done`;
       toggle.toggleAttribute('data-all-done', all);
     };
+    // A step someone else made, such as the joint pot moves, folds with yours but isn't counted or undone here.
+    const theirs = [...list.querySelectorAll('.step--done:not([data-step])')];
     const fold = (open) => {
       steps.forEach((step) => { step.hidden = !open && step.classList.contains('step--done'); });
+      theirs.forEach((step) => { step.hidden = !open; });
       toggle.setAttribute('aria-expanded', String(open));
     };
     count();

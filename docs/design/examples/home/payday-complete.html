@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home, payday complete · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<!-- Scenario: payday complete, Thursday 24 December 2026, Ada's view. Synthetic figures.
+     Ada confirmed £5,600 on 15 December and made her three moves: £2,750 to Contractor savings, £1,400 to Joint, £200 to Tax savings.
+     Ben is paid on the 28th; 28 December 2026 is a bank holiday, so his pay landed today. He sent his share to Joint and made the joint pot moves,
+     so January is funded. The card is now a receipt: no ticks but the outcome, no Change or Undo; those stay in the Payday flow.
+     It stays first today and leaves Home tomorrow morning.
+     January's money is ring-fenced, so the trackers show December: Tax savings still shows £1,650.
+     Groceries: £214 spent of £300 with spending recorded to 23 December (23 of 31 days), so about £77 would be left at an even pace. -->
+<nav class="sidebar" aria-label="Main">
+  <p class="wordmark">north.</p>
+  <ul>
+    <li><a href="#home" aria-current="page"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg>Home</a></li>
+    <li><a href="#spending" aria-label="Spending, 3 to sort"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Spending<span class="badge" aria-hidden="true">3</span></a></li>
+    <li><a href="#plan"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Plan</a></li>
+  </ul>
+  <a class="sidebar-account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span>Ada</a>
+</nav>
+
+<main>
+  <div class="page">
+    <h1 class="visually-hidden">Home</h1>
+    <div class="page-head">
+      <div>
+        <p class="date">Thursday 24 December</p>
+        <p class="basis">Spending recorded to 23 December</p>
+      </div>
+      <a class="account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span></a>
+    </div>
+
+    <div class="home-grid">
+      <div class="pictures">
+        <section class="section" aria-labelledby="payday">
+          <div class="section-head">
+            <h2 class="section-title" id="payday"><a href="#payday-flow">Payday for January<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a></h2>
+          </div>
+          <div class="payday-card">
+            <div class="pay-row pay-row--outcome">
+              <p class="pay-row__name status"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>January is funded</p>
+              <p class="pay-row__meta">Your £1,400 and Ben’s share are both in Joint. Ben made the pot moves.</p>
+            </div>
+            <div class="pay-row" role="group" aria-labelledby="your-pay">
+              <p class="pay-row__name" id="your-pay">Your pay</p>
+              <p class="pay-row__figure">£5,600 <span class="pay-row__date"><span class="pay-row__sep" aria-hidden="true">· </span>Paid 15 December</span></p>
+              <div class="pay-row__body">
+                <button class="button button--quiet steps-toggle" id="steps-progress" type="button" aria-expanded="false" aria-controls="payday-steps" data-receipt><span class="steps-toggle__label">Your 3 moves</span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg></button>
+                <ol class="steps" id="payday-steps" aria-label="Your payday moves" aria-describedby="steps-progress">
+                  <li class="step step--done" hidden>
+                    <span class="step__marker"><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text">Move £2,750 to Contractor savings</span><span class="step__state">Done</span></span>
+                  </li>
+                  <li class="step step--done" hidden>
+                    <span class="step__marker"><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text">Send £1,400 to Joint</span><span class="step__state">Done</span></span>
+                  </li>
+                  <li class="step step--done" hidden>
+                    <span class="step__marker"><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text">Move £200 to Tax savings</span><span class="step__state">Done</span></span>
+                  </li>
+                  <li class="step step--done" hidden>
+                    <span class="step__marker"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                    <span class="step__line"><span class="step__text">Joint pot moves</span><span class="step__state">Made by Ben</span></span>
+                  </li>
+                </ol>
+              </div>
+            </div>
+            <div class="pay-row pay-row--other" role="group" aria-labelledby="their-pay">
+              <p class="pay-row__name" id="their-pay">Ben’s pay</p>
+              <p class="pay-row__figure">Paid today</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" aria-labelledby="household">
+          <div class="section-head">
+            <h2 class="section-title" id="household"><a href="#household-plan">Household plan<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a></h2>
+            <p class="status"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>On track</p>
+          </div>
+          <ul class="trackers">
+            <li><a class="tracker" href="#groceries">
+              <span class="tracker__name">Groceries</span>
+              <span class="tracker__figure">£86 left</span>
+              <span class="tracker__bar" role="img" aria-label="£86 of £300 left. About £77 would be left at an even pace."><span class="tracker__fill" style="width: 29%"></span><span class="tracker__pace" style="left: 26%"></span></span>
+              <span class="tracker__meta">of £300 · 8 days left</span>
+            </a></li>
+            <li><a class="tracker tracker--status" href="#bills">
+              <span class="tracker__name">Bills</span>
+              <span class="tracker__figure status status--item"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>Covered</span>
+              <span class="tracker__meta">The bills pot holds £360 for 1 bill still due this month</span>
+            </a></li>
+          </ul>
+        </section>
+
+        <section class="section" aria-labelledby="personal">
+          <div class="section-head">
+            <h2 class="section-title" id="personal"><a href="#personal-plan">Personal plan<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a></h2>
+            <p class="status"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>On track</p>
+          </div>
+          <ul class="trackers">
+            <li><a class="tracker" href="#tax-savings">
+              <span class="tracker__name">Tax savings</span>
+              <span class="tracker__figure">£1,650 saved</span>
+              <span class="tracker__bar" role="img" aria-label="£1,650 of £2,400 saved, on pace for 1 February."><span class="tracker__fill" style="width: 69%"></span><span class="tracker__pace" style="left: 68%"></span></span>
+              <span class="tracker__meta">of £2,400 · on pace for 1 February</span>
+            </a></li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="tasks" aria-labelledby="todo">
+        <h2 id="todo">Things to do</h2>
+        <a class="task-link" href="#sort-amex"><span class="task-text"><span class="task-title">Sort 2 Amex transactions</span><span class="task-meta">Keeps the household plan accurate</span></span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
+        <a class="task-link" href="#sort-monzo"><span class="task-text"><span class="task-title">Sort 1 Monzo transaction</span><span class="task-meta">Your card · keeps your plan accurate</span></span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
+      </section>
+    </div>
+  </div>
+</main>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#home" aria-current="page"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg></span>Home</a>
+  <a href="#spending" aria-label="Spending, 3 to sort"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span class="badge" aria-hidden="true">3</span></span>Spending</a>
+  <a href="#plan"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>Plan</a>
+</nav>
+<p class="visually-hidden" role="status" data-announcer></p>
+<script src="payday.js" defer></script>
+</body>
+</html>
