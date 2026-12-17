@@ -40,6 +40,8 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 Current step: **5, Home in progress**. Newest entry first; one line each, with date, who or what tool, and the next action.
 
+- 17 Dec 2026, Codex: addressed the nine Home critique findings, checked synthetic Home at phone and desktop sizes, and passed npm run check. Next: review the changes and finish the Home polish and audit.
+- 17 Dec 2026, Codex: ran an independent Impeccable critique of Home at phone and desktop sizes; the local snapshot records three major and six minor findings. Next: address the review findings and polish Home.
 - 17 Dec 2026, Codex: prepared the Home draft for review using existing payday actions, added scoped pot statuses and copy failure feedback, and passed npm run check. Next: critique and polish Home against all examples, including the wider household assessment and review grouping.
 - 17 Dec 2026, Codex: limited positive wording to the displayed pots and added stale and attention explanations; npm run check passed. Next: complete the household assessment, Home states and review grouping before critique and polish.
 - 17 Dec 2026, Codex: fixed the Home phone header overlap and stale-status precedence, updated the navigation regression, and passed npm run check; captured three Home states at both requested sizes. Next: review financial assessment accuracy and remaining example states, finish the Home audit and PR, then build Sort.

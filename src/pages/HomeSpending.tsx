@@ -1,6 +1,7 @@
 import { Check, ChevronRight, Clock, TriangleAlert } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { HouseholdState, HomeTarget, SpendingPot } from '../domain/householdState'
+import { dayDate } from '../formatting/date'
 import { figureText, potLineText } from './spendingPageRows'
 import { pounds } from './spendingFormat'
 import './HomeSpending.css'
@@ -29,6 +30,7 @@ export function HomeSpending({ state, document, person, onOpen }: Props) {
     })),
     { key: 'needs-owner', title: 'Needs owner' },
   ]
+  const firstStaleGroup = spending?.fresh.stale ? sections.find(section => spending.groups.some(group => group.key === section.key && group.pots.some(pot => pot.tone === 'stale' || pot.through)))?.key : undefined
   const openPot = (potId: string) => onOpen({ view: 'month', month, potId })
   return <div className="home-spending" role="region" aria-label="Pots">
     {sections.map(({ key, title }) => {
@@ -39,7 +41,7 @@ export function HomeSpending({ state, document, person, onOpen }: Props) {
       const unassigned = key === 'needs-owner'
       if (!shared && !tracked.length && !bills.length) return null
       const attention = tracked.some(pot => pot.tone === 'ahead' || pot.tone === 'over') || bills.some(line => (line.answer.spare ?? 0) < 0)
-      const stale = !!tracked.length && !!spending?.fresh.stale
+      const stale = tracked.some(pot => pot.tone === 'stale' || !!pot.through)
       const unknown = stale || bills.some(line => line.answer.spare === undefined)
       const Icon = stale ? Clock : attention ? TriangleAlert : unknown ? Clock : Check
       const openPlan = () => onOpen(unassigned ? { view: 'settings', section: 'accounts' } : { view: 'plan', month, ...shared ? {} : { reviewPersonId: key } })
@@ -48,7 +50,10 @@ export function HomeSpending({ state, document, person, onOpen }: Props) {
           <h2 className="section-title" id={'home-pots-' + key}><button className="home-section-link" onClick={openPlan}>{title}<ChevronRight size={16}/></button></h2>
           {(tracked.length > 0 || bills.length > 0) && !unassigned && <span className={'status ' + (stale ? 'status--incomplete' : attention ? 'status--attention' : unknown ? 'status--incomplete' : '')}><Icon size={16}/>{stale ? 'Not up to date' : attention ? 'Needs attention' : unknown ? 'Balance unknown' : 'Pots on track'}</span>}
         </div>
-        {stale && <p className="section-note">Some card spending may be missing. {spending?.fresh.text}. Figures may change when it is added.</p>}
+        {stale && key === firstStaleGroup && <div className="home-stale-note">
+          <p className="section-note">Some card spending may be missing. {spending?.fresh.text}. Figures may change when it is added.</p>
+          <button className="text-button home-upload" onClick={() => onOpen({ view: 'spending', section: 'sort', bringIn: true })}>Upload<ChevronRight size={16}/></button>
+        </div>}
         {attention && <p className="section-note">{[
           ...bills.filter(line => (line.answer.spare ?? 0) < 0).map(line => `${pots.get(line.potId)?.name ?? 'A pot'} is short`),
           ...tracked.filter(pot => pot.tone === 'over').map(pot => `${pot.name} is over`),
@@ -65,7 +70,7 @@ export function HomeSpending({ state, document, person, onOpen }: Props) {
         {unassigned && <button className="text-button home-upload" onClick={openPlan}>Set owner<ChevronRight size={16}/></button>}
       </section>
     })}
-    {spending && <div className="home-spending-fresh supporting"><span className={'home-fresh' + (spending.fresh.stale ? ' is-stale' : '')}>{spending.fresh.text}</span>
+    {spending && !firstStaleGroup && <div className="home-spending-fresh supporting"><span className={'home-fresh' + (spending.fresh.stale ? ' is-stale' : '')}>{spending.fresh.text}</span>
       <button className="text-button home-upload" onClick={() => onOpen({ view: 'spending', section: 'sort', bringIn: true })}>Upload<ChevronRight size={16}/></button></div>}
   </div>
 }
@@ -73,13 +78,15 @@ export function HomeSpending({ state, document, person, onOpen }: Props) {
 function PotEntry({ pot, owner, stale, onOpen }: { pot: SpendingPot; owner?: string; stale: boolean; onOpen: (id: string) => void }) {
   const remaining = pot.plannedPence > 0 ? Math.max(0, Math.min(1, 1 - pot.spentPence / pot.plannedPence)) : 0
   const figure = figureText(pot)
-  const name = ['Open ' + pot.name, owner, figure, pot.stateText].filter(Boolean).join(', ')
+  const staleNote = stale ? pot.through ? `Recorded to ${dayDate(pot.through)}; may change` : 'Recorded spending may be incomplete' : ''
+  const pace = !stale && pot.showMarker ? `${Math.round(pot.markerShare * 100)}% of the month gone` : ''
+  const name = ['Open ' + pot.name, owner, figure, `of ${pounds(pot.plannedPence)}`, stale ? '' : pot.stateText, staleNote, pace].filter(Boolean).join(', ')
   return <li className={'home-pot is-' + pot.tone}><button className="tracker figure-row" onClick={() => onOpen(pot.potId)} aria-label={name}>
     <span className="tracker__name home-pot-name">{pot.name}</span>
-    <span className={'tracker__figure home-pot-figure' + (pot.tone === 'over' ? ' is-over' : '')}>{figure}</span>
+    <span className={'tracker__figure home-pot-figure' + (pot.tone === 'over' ? ' is-over' : '')}>{figure}{stale && <span className="home-recorded">Recorded</span>}</span>
     <span className="tracker__bar" aria-hidden="true"><span className="tracker__fill" style={{ width: remaining * 100 + '%' }}/>
       {!stale && pot.showMarker && <span className="tracker__pace home-pot-marker" style={{ left: (1 - pot.markerShare) * 100 + '%' }}/>}
     </span>
-    <span className="tracker__meta supporting">of {pounds(pot.plannedPence)}{pot.stateText && <> · <span className="home-pot-state">{pot.stateText}</span></>}</span>
+    <span className="tracker__meta supporting">of {pounds(pot.plannedPence)}{!stale && pot.stateText && <> · <span className="home-pot-state">{pot.stateText}</span></>}{stale && <> · <span className="home-pot-state">{staleNote}</span></>}</span>
   </button></li>
 }

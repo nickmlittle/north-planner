@@ -7,7 +7,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
-import { monthFunded, householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
+import { monthFunded, homeBadge, householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
 import { fromHomeTarget, sectionTarget } from '../domain/sectionsModel'
 import type { AppTarget } from '../state/targets'
 import { resolveBudget } from '../domain/monthlyBudget'
@@ -105,22 +105,28 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const paydayTasks = state.tasks.filter(task => task.kind === 'send' || task.kind === 'joint-moves')
   const routine = state.tasks.filter(task => !paydayTasks.includes(task))
   const paydayMonths = [...new Set(paydayTasks.flatMap(task => task.target.view === 'payday' ? [task.target.month] : []))]
+  const plan = state.rows.plan
+  const planShortfall = plan.state === 'warn' && plan.short.includes('more than')
   const receipt = !paydayMonths.includes(state.month) && monthFunded(document, state.month)
     && Object.values(document.ticks?.[state.month] ?? {}).some(tick => localDate(new Date(tick.at)) === today)
   return <div className="page-frame page-frame--reading home-page north-foundation">
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} context={longDate(today)}/>
     <div className="home-pictures">
+      {<section className="section home-plan-warning" aria-label={planShortfall ? "Plan needs attention" : "Plan summary"}>
+        <p>{plan.short}</p>
+        <button className="text-button home-upload" onClick={() => onOpen(plan.target)}>{planShortfall ? "Make the plan fit" : "Open plan"}<ChevronRight size={16}/></button>
+      </section>}
       {paydayMonths.map(payMonth => <section className="section" key={payMonth} aria-label={'Payday for ' + monthName(payMonth)}>
         <h2 className="section-title"><button className="home-section-link" onClick={() => onOpen({ view: 'payday', month: payMonth })}>Payday for {monthName(payMonth)}<ChevronRight size={16}/></button></h2>
         <ul className="home-payday card">{paydayTasks.filter(task => task.target.view === 'payday' && task.target.month === payMonth).map(task => {
           const own = task.step && task.owner.kind === 'person' && task.owner.personId === person
           return <li key={task.key}>
             <div className="home-task-title">{task.owner.kind === 'person' && <span className={'owner-chip' + (own ? ' is-you' : '')}>{own ? 'You' : nameOf(task.owner.personId)}</span>}<strong>{task.title}</strong></div>
-            <span className="supporting">{task.owner.kind === 'person' && task.due && <>Pay due {dayDate(task.due)} · </>}{task.meta}</span>
+            <span className="supporting">{task.owner.kind === 'person' && task.due && <>Pay due {dayDate(task.due)} · </>}{own ? task.meta.split(' · then ')[0] : task.meta}</span>
             {own && task.step ? <div className="home-payday-actions">
               <button className="button button--quiet" onClick={() => copyStep(task)}>Copy {pounds(stepPence(payMonth, task.step.key, task.step.amountPence))}</button>
               <button className="button button--outline" onClick={() => sentStep(task)} aria-label={'Sent it: ' + task.title}>Sent it</button>
-            </div> : <button className="text-button home-upload" onClick={() => onOpen(task.target, task)}>Open payday<ChevronRight size={16}/></button>}
+            </div> : <button className="text-button home-upload" aria-label={`Open payday: ${task.owner.kind === 'person' ? nameOf(task.owner.personId) : 'Joint'} · ${task.title}`} onClick={() => onOpen(task.target, task)}>Open payday<ChevronRight size={16}/></button>}
           </li>
         })}</ul>
       </section>)}
@@ -128,7 +134,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
         <p className="card home-receipt">{name} is funded · All moves ticked</p></section>}
       <HomeSpending state={state} document={document} person={person} onOpen={onOpen}/>
     </div>
-    {(routine.length > 0 || state.status.upToDate) && <HomeStatus state={{ tasks: routine, status: { ...state.status, urgency: paydayTasks.length ? undefined : state.status.urgency } }} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice}
+    {(routine.length > 0 || state.status.upToDate) && <HomeStatus state={{ tasks: routine, status: { ...state.status, urgency: paydayTasks.length ? undefined : state.status.urgency } }} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice} badgeCount={homeBadge(state, person, today)}
       onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}/>}
     {toast}
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}

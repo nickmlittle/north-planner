@@ -117,9 +117,10 @@ it('phone shows three tasks, then Show N more', () => {
   const more = screen.getByRole('button', { name: /^Show 1 more/ })
   // It names what's under it.
   expect(more).toHaveTextContent('Upload Amex transactions')
+  more.focus()
   fireEvent.click(more)
   expect(shown()).toHaveLength(4)
-  expect(screen.queryByRole('button', { name: /^Show \d+ more/ })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Show less' })).toHaveFocus()
   cleanup()
   // Desktop: every task, no Show more.
   desktop()
@@ -323,7 +324,7 @@ it('names each pot button with its owner, figure and state, so two Spending pots
   expect(names).toHaveLength(4)
   expect(new Set(names).size).toBe(4)
   const groceries = names.find(name => name.startsWith('Open Groceries'))!
-  expect(groceries).toMatch(/^Open Groceries, (You|Joint|Ada|Ben), £143\.57 left, Ahead · about £48 a week$/)
+  expect(groceries).toMatch(/^Open Groceries, (You|Joint|Ada|Ben), £143\.57 left, of £325\.47, Ahead · about £48 a week, 33% of the month gone$/)
 })
 
 it('shows shared pots once, then named personal plans on a shared device', () => {
@@ -354,11 +355,11 @@ it('shows a pot over in red with how much, no state slot, and never as a task', 
 it('greys a stale pot out with the date it was last right, no weekly figure and no today marker', () => {
   renderHome(seed(), '2026-11-17')
   const spending = screen.getByRole('region', { name: 'Pots' })
-  expect(spending.querySelector('.home-fresh')).toHaveClass('is-stale')
+  expect(spending).toHaveTextContent('Some card spending may be missing')
   expect(spending).toHaveTextContent('Up to Sun 8 Nov · may be behind')
   const groceries = within(spending).getAllByRole('listitem').find(row => row.textContent!.startsWith('Groceries'))!
   expect(groceries).toHaveClass('is-stale')
-  expect(groceries.querySelector('.home-pot-state')).toHaveTextContent('to Sun 8 Nov')
+  expect(groceries.querySelector('.home-pot-state')).toHaveTextContent('Recorded to Sun 8 Nov; may change')
   expect(groceries).not.toHaveTextContent(/a week/)
   expect(status()).toHaveTextContent('3 things to do')
 })
@@ -410,7 +411,7 @@ it('on Ada’s device: You, her own next step inline with Copy and Sent it; Sent
   expect(mine).toHaveTextContent('Pay due Fri 27 Nov')
   expect(mine.querySelector('.owner-chip')).toHaveClass('is-you')
   expect(mine.querySelector('strong')).toHaveTextContent(/^Send to .+ · £[\d,.]+$/)
-  expect(mine).toHaveTextContent(/1 of \d December steps · then /)
+  expect(mine).toHaveTextContent(/1 of \d December steps/)
   expect(within(mine).getByRole('button', { name: /^Copy £[\d,.]+$/ })).toBeInTheDocument()
   // Nobody else's chip says You; the other person's task carries their name.
   expect(rows.filter(row => row.querySelector('.owner-chip')?.textContent === 'You')).toHaveLength(1)
@@ -503,6 +504,18 @@ it('a pot that is over and stale still shows the date its figure is good to', ()
   renderHome(document, '2026-11-17')
   const groceries = within(screen.getByRole('region', { name: 'Pots' })).getAllByRole('listitem').find(row => row.textContent!.startsWith('Groceries'))!
   expect(groceries).toHaveClass('is-over')
-  expect(groceries.querySelector('.home-pot-state')).toHaveTextContent('to Sun 8 Nov')
-  expect(within(groceries).getByRole('button')).toHaveAccessibleName(/over, to Sun 8 Nov$/)
+  expect(groceries.querySelector('.home-pot-state')).toHaveTextContent('Recorded to Sun 8 Nov; may change')
+  expect(within(groceries).getByRole('button')).toHaveAccessibleName(/over, of £325.47, Recorded to Sun 8 Nov; may change$/)
+})
+
+it('places the plan shortfall before payday actions and names shared-device payday links', () => {
+  window.localStorage.setItem('north.transferPerson', 'both')
+  renderHome(adasPayday(), '2026-11-27')
+  const warning = screen.getByRole('region', { name: 'Plan needs attention' })
+  const payday = screen.getByRole('region', { name: 'Payday for December' })
+  expect(warning).toHaveTextContent('December is £1,141.87 more than your pay')
+  expect(warning.compareDocumentPosition(payday) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  const names = within(payday).getAllByRole('button', { name: /^Open payday:/ }).map(button => button.getAttribute('aria-label'))
+  expect(names.length).toBeGreaterThan(1)
+  expect(new Set(names).size).toBe(names.length)
 })

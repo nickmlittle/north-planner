@@ -12,3 +12,5 @@
 .home-page .is-over .tracker__figure, .home-page .is-ahead .home-pot-state { color: var(--status-attention); }
 .home-spending-fresh { display: flex; align-items: center; gap: var(--space-2); }
 .home-upload { justify-self: start; }
+
+.home-recorded { display: block; color: var(--text-muted); font: var(--type-small); text-align: end; }
