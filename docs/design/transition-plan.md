@@ -56,8 +56,12 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 ## Status and log
 
-Current step: **7, final pass**, once Bundle 2 is merged. Every screen is built. Bundle 2 (Plan, Payday, the top-up picker and the confirmations) is on `design-bundle-2-plan-payday`, with auto-merge off, waiting for the owner’s review of the running app. Newest entry first; one line each, with date, who or what tool, and the next action.
+Current step is **7, final pass**. Every screen is built and Bundle 2 has merged. Newest entry first, with date, who or what tool, and the next action.
 
+The iPhone Home Screen treatment is implemented on `codex/iphone-home-status-bar` and awaits a physical device check.
+
+- 17 Dec 2026, Codex (Impeccable adapt): removed the translucent status bar setting and fixed pine strip, and matched the mobile theme and launch colours to Pale pebble. Checked synthetic Home in Chromium at 375 × 812 and 1440 × 900, including phone scrolling and bottom navigation. `npm run check` passed. Next, verify the status bar on a physical iPhone with an existing Home Screen icon and a fresh install.
+- 17 Dec 2026, Codex (Impeccable adapt): revised the status bar proposal using the Monzo reference. Match the iOS status bar to Home’s Pale pebble background and remove the translucent setting and Home’s fixed pine strip in the candidate. Check that the date and account button remain sharp and clear of the Dynamic Island, with no visible colour seam on launch or scroll. Verify on a physical iPhone with synthetic data before shipping.
 - 17 Dec 2026, Claude Code: built Plan and Payday as drawn, and restyled the top-up picker and confirmations. Compared production builds of main and the branch at 1440, 820 and 375, opening each page by its link and its main sheets from there; the other pages match main, apart from their confirmations, menus and empty states. npm run check passed; no independent critique was run. Next: owner reviews the PR locally, then step 7. For step 7 to pick up:
   - **Old aliases:** `--pine`, `--cream`, `--charcoal`, `--card`, `--line`, `--line-strong`, `--soft-fern`, `--muted` and the names built on them, such as `--bg`, `--text`, `--accent` and `--border`.
   - **Unused styles:** 31 classes in `styles.css` (`pot-chart*`, `move-pot-*`, `budget-mobile-*`, `budget-month-actions`, `spending-*` and others), most of `PotPage.css`, the `wait-menu*` rules in `WaitingList.css`, and `PageFrame`’s workspace shape.
