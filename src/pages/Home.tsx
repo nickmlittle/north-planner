@@ -1,5 +1,5 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
-import { longDay, longDayDate } from '../formatting/date'
+import { longDayDate } from '../formatting/date'
 import { PageHeader } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
@@ -16,7 +16,7 @@ import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { GoThroughSheet } from './GoThroughSheet'
 import { RenewalSheet } from './RenewalSheet'
-import { pounds } from './spendingFormat'
+import { pounds, spendingBasis } from './spendingFormat'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { monthPaydayPlans } from '../domain/monthStages'
 import { nextStep, paydaySteps, restoreStepTick, setStepTick, stepStatus } from '../domain/transferTicks'
@@ -111,7 +111,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const receipt = !paydayMonths.includes(state.month) && monthFunded(document, state.month)
     && Object.values(document.ticks?.[state.month] ?? {}).some(tick => localDate(new Date(tick.at)) === today)
   const fresh = state.spending?.fresh
-  const basis = fresh && (fresh.through ? `Spending recorded to ${longDay(fresh.through)}` : 'No spending recorded yet')
+  const basis = fresh && spendingBasis(fresh.through)
   return <div className="page-frame page-frame--reading home-page north-foundation">
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} date={longDayDate(today)} basis={basis}/>
     <div className="home-grid">

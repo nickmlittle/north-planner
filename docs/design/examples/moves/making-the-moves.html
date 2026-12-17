@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Moves, making the moves · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<link rel="stylesheet" href="../sort/sort.css">
+<link rel="stylesheet" href="moves.css">
+</head>
+<body>
+<!-- Scenario: Moves, making the moves, Sunday 20 December 2026, Ada's view. Synthetic figures. Follows "all sorted": Ada pressed Make the moves.
+     £724.86 is five transfers: Joint Bills £319.67 (6 rows), Groceries £127.60 (9), Eating out £118.40 (3) and Household £64.20 (9), then Ada's Treats £94.99 (4), by bank transfer because the Amex pot is in Joint. 31 rows in all.
+     Groceries is done. Eating out's rows are open. The pots are the ones Sort left beside the move. -->
+<nav class="sidebar" aria-label="Main">
+  <p class="wordmark">north.</p>
+  <ul>
+    <li><a href="#home"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg>Home</a></li>
+    <li><a href="#spending" aria-current="page" aria-label="Spending"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Spending</a></li>
+    <li><a href="#plan"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Plan</a></li>
+  </ul>
+  <a class="sidebar-account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span>Ada</a>
+</nav>
+
+
+<main>
+  <div class="page">
+    <h1 class="visually-hidden">Moves</h1>
+    <a class="button button--quiet back-link" href="../sort/all-sorted.html"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3M7 4L3 8l4 4"/></svg>Sort</a>
+    <div class="page-head">
+      <div>
+        <p class="date">Sunday 20 December</p>
+        <p class="supporting">Spending recorded to 19 December</p>
+      </div>
+      <div class="page-head__actions">
+        <a class="account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span></a>
+      </div>
+    </div>
+
+    <div class="home-grid">
+      <section class="section" aria-labelledby="moves">
+        <div class="section-head">
+          <h2 class="section-title" id="moves">Moves</h2>
+        </div>
+        <ul class="moves-card card">
+          <li class="moves-lead">
+            <p class="move-card__amount">Move £724.86 into the Amex pot</p>
+            <p class="supporting">What 31 Amex rows took from your pots</p>
+          </li>
+          <li><div class="pay-row figure-row" role="group" aria-labelledby="from-joint">
+            <p class="pay-row__name" id="from-joint">Joint</p>
+            <p class="pay-row__meta supporting">Same account as the Amex pot</p>
+            <ol class="steps pay-row__body" aria-labelledby="from-joint">
+              <li class="step step--todo" data-step>
+                <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                <span class="step__line"><span class="step__text" id="move-bills">£319.67 from Bills</span><span class="step__state supporting">Done</span></span>
+                <span class="step__actions"><button class="button button--quiet" type="button" data-copy="319.67" data-copied="£319.67 copied" data-copy-failed="Couldn’t copy £319.67. Type 319.67 in your banking app.">Copy £319.67</button><span class="step__copy-state" data-copy-state></span><button class="button button--quiet step__covers" type="button" aria-expanded="false" aria-describedby="move-bills">6 rows<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></span>
+                <button class="button button--outline button--small step__sent" type="button" aria-describedby="move-bills" data-sent>Sent it</button>
+                <button class="button button--quiet step__undo" type="button" aria-describedby="move-bills" data-undo>Undo</button>
+              </li>
+              <li class="step step--done" data-step>
+                <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                <span class="step__line"><span class="step__text" id="move-groceries">£127.60 from Groceries</span><span class="step__state supporting">Done</span></span>
+                <span class="step__actions"><button class="button button--quiet" type="button" data-copy="127.60" data-copied="£127.60 copied" data-copy-failed="Couldn’t copy £127.60. Type 127.60 in your banking app.">Copy £127.60</button><span class="step__copy-state" data-copy-state></span><button class="button button--quiet step__covers" type="button" aria-expanded="false" aria-describedby="move-groceries">9 rows<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></span>
+                <button class="button button--outline button--small step__sent" type="button" aria-describedby="move-groceries" data-sent>Sent it</button>
+                <button class="button button--quiet step__undo" type="button" aria-describedby="move-groceries" data-undo>Undo</button>
+              </li>
+              <li class="step step--todo" data-step>
+                <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                <span class="step__line"><span class="step__text" id="move-eating">£118.40 from Eating out</span><span class="step__state supporting">Done</span></span>
+                <span class="step__actions"><button class="button button--quiet" type="button" data-copy="118.40" data-copied="£118.40 copied" data-copy-failed="Couldn’t copy £118.40. Type 118.40 in your banking app.">Copy £118.40</button><span class="step__copy-state" data-copy-state></span><button class="button button--quiet step__covers" type="button" aria-expanded="true" aria-controls="move-eating-rows" aria-describedby="move-eating">3 rows<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></span>
+                <button class="button button--outline button--small step__sent" type="button" aria-describedby="move-eating" data-sent>Sent it</button>
+                <button class="button button--quiet step__undo" type="button" aria-describedby="move-eating" data-undo>Undo</button>
+                <ul class="step__rows supporting" id="move-eating-rows">
+                  <li><span>The Gardener’s Arms</span><span>£62.50</span></li>
+                  <li><span>Dishoom</span><span>£31.40</span></li>
+                  <li><span>Franco Manca</span><span>£24.50</span></li>
+                </ul>
+              </li>
+              <li class="step step--todo" data-step>
+                <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                <span class="step__line"><span class="step__text" id="move-household">£64.20 from Household</span><span class="step__state supporting">Done</span></span>
+                <span class="step__actions"><button class="button button--quiet" type="button" data-copy="64.20" data-copied="£64.20 copied" data-copy-failed="Couldn’t copy £64.20. Type 64.20 in your banking app.">Copy £64.20</button><span class="step__copy-state" data-copy-state></span><button class="button button--quiet step__covers" type="button" aria-expanded="false" aria-describedby="move-household">9 rows<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></span>
+                <button class="button button--outline button--small step__sent" type="button" aria-describedby="move-household" data-sent>Sent it</button>
+                <button class="button button--quiet step__undo" type="button" aria-describedby="move-household" data-undo>Undo</button>
+              </li>
+            </ol>
+          </div></li>
+          <li><div class="pay-row figure-row" role="group" aria-labelledby="from-yours">
+            <p class="pay-row__name" id="from-yours">Your Monzo</p>
+            <p class="pay-row__meta supporting">By bank transfer to Joint</p>
+            <ol class="steps pay-row__body" aria-labelledby="from-yours">
+              <li class="step step--todo" data-step>
+                <span class="step__marker"><svg class="step__icon step__icon--todo" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.25"/></svg><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
+                <span class="step__line"><span class="step__text" id="move-treats">£94.99 from Treats</span><span class="step__state supporting">Done</span></span>
+                <span class="step__actions"><button class="button button--quiet" type="button" data-copy="94.99" data-copied="£94.99 copied" data-copy-failed="Couldn’t copy £94.99. Type 94.99 in your banking app.">Copy £94.99</button><span class="step__copy-state" data-copy-state></span><button class="button button--quiet step__covers" type="button" aria-expanded="false" aria-controls="move-treats-rows" aria-describedby="move-treats">4 rows<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></span>
+                <button class="button button--outline button--small step__sent" type="button" aria-describedby="move-treats" data-sent>Sent it</button>
+                <button class="button button--quiet step__undo" type="button" aria-describedby="move-treats" data-undo>Undo</button>
+                <ul class="step__rows supporting" id="move-treats-rows" hidden>
+                  <li><span>Amazon</span><span>£52.99</span></li>
+                  <li><span>Waterstones</span><span>£18.00</span></li>
+                  <li><span>Paperchase</span><span>£14.50</span></li>
+                  <li><span>Etsy</span><span>£9.50</span></li>
+                </ul>
+              </li>
+            </ol>
+          </div></li>
+          <li class="moves-all">
+            <button class="button button--primary" type="button">Sent the other 4</button>
+          </li>
+        </ul>
+      </section>
+
+      <aside class="tasks" aria-label="Pots and where they stand">
+                <section aria-labelledby="pots">
+          <h2 class="quiet-heading" id="pots">Pots</h2>
+          <h3 class="pot-group">Joint</h3>
+          <ul class="trackers card">
+            <li><a class="tracker figure-row" href="#groceries">
+              <span class="tracker__name">Groceries</span>
+              <span class="tracker__figure">£74 left</span>
+              <span class="tracker__bar" role="img" aria-label="£74 of £300 left, behind an even pace of about £116." style="--value: 24.8%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
+              <span class="tracker__meta supporting">of £300 · 12 days left</span>
+            </a></li>
+            <li><a class="tracker figure-row" href="#eating-out">
+              <span class="tracker__name">Eating out</span>
+              <span class="tracker__figure status status--item"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.75v3.75"/><path d="M8 11.25h.01"/></svg>£9 over</span>
+              <span class="tracker__bar" role="img" aria-label="£9 over the £150 plan." style="--pace: 38.7%"><span class="tracker__pace"></span></span>
+              <span class="tracker__meta supporting">of £150 · 12 days left</span>
+            </a></li>
+            <li><a class="tracker figure-row" href="#household">
+              <span class="tracker__name">Household</span>
+              <span class="tracker__figure">£8 left</span>
+              <span class="tracker__bar" role="img" aria-label="£8 of £100 left, behind an even pace of about £39." style="--value: 7.8%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
+              <span class="tracker__meta supporting">of £100 · 12 days left</span>
+            </a></li>
+          </ul>
+          <h3 class="pot-group">Yours</h3>
+          <ul class="trackers card">
+            <li><a class="tracker figure-row" href="#yours-treats">
+              <span class="tracker__name">Treats</span>
+              <span class="tracker__figure">£25 left</span>
+              <span class="tracker__bar" role="img" aria-label="£25 of £120 left, behind an even pace of about £46." style="--value: 20.8%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
+              <span class="tracker__meta supporting">of £120 · 12 days left</span>
+            </a></li>
+            <li><a class="tracker figure-row" href="#yours-eating-out">
+              <span class="tracker__name">Eating out</span>
+              <span class="tracker__figure">£33 left</span>
+              <span class="tracker__bar" role="img" aria-label="£33 of £60 left, ahead of an even pace of about £23." style="--value: 54.7%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
+              <span class="tracker__meta supporting">of £60 · 12 days left</span>
+            </a></li>
+          </ul>
+        </section>
+      </aside>
+
+    </div>
+  </div>
+</main>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#home"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg></span>Home</a>
+  <a href="#spending" aria-current="page" aria-label="Spending"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span>Spending</a>
+  <a href="#plan"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>Plan</a>
+</nav>
+<p class="visually-hidden" role="status" data-announcer></p>
+<script src="../home/payday.js" defer></script>
+<script src="moves.js" defer></script>
+</body>
+</html>

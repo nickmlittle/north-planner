@@ -1,95 +1,154 @@
-import { useState, type Dispatch, type SetStateAction } from 'react'
-import { EmptyState, PageHeader } from '../components/ui'
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { Check, ChevronRight, Circle, CircleCheck } from 'lucide-react'
+import { contentIcon, EmptyState, PageHeader } from '../components/ui'
 import { useStepCopy } from '../components/ui/useStepCopy'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
-import { movesModel, tickAllMoves, tickMove, untickMove, type MoveRow } from '../domain/moves'
+import { freshness } from '../domain/householdState'
+import { movesModel, tickAllMoves, tickMove, untickMove, type MoveRow, type MovesModel } from '../domain/moves'
+import { reviewFlow } from '../domain/reviewFlow'
+import { sortPots } from '../domain/sortPreview'
+import { longDayDate } from '../formatting/date'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
-import { plural, pounds } from './spendingFormat'
+import { copyText } from './copyHint'
+import { sortNames } from './sortDestinations'
+import { SortPots } from './SortPots'
+import { direction } from './sortText'
+import { plural, pounds, spendingBasis } from './spendingFormat'
 import './MovesPage.css'
 
-/** What Moved did, for the toast where Moves returns to: "Sorted 4 · moved £140.59", and its Undo. */
+/** What sending the moves did, for the toast where Moves returns to: "Sorted 4 · moved £140.59", and its Undo. */
 export type MovesDone = { text: string; undo?: (current: BudgetDocument) => BudgetDocument }
 
 type Props = {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
-  /** Back to whatever opened Moves; after Moved, with the toast to show there. */
-  onDone: (done?: MovesDone) => void
+  /** Every move is sent: back to whatever opened Moves, with the toast to show there. */
+  onDone: (done: MovesDone) => void
+  /** A pot's transactions on Spending, for a month. */
+  onOpenMonth?: (potId: string | null, month: string) => void
   today?: string
   now?: () => Date
 }
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-
-/**
- * Moves: the money to move into the Amex pot, one row per pot it comes from, grouped
- * by account with the Amex pot's own account first, and any money going back out ("Back to"). Each amount is a copy
- * button; a tick records who and when. Moved ticks the rest, and Moves returns to what opened it with the toast.
- */
-export function MovesPage({ document, setDocument, onDone, today = localDate(), now = () => new Date() }: Props) {
-  const model = movesModel(document, today)
-  const { copy, status } = useStepCopy()
-  const stored = useStoredTransferPerson()
-  const me = devicePerson(stored, document.household.adults.map(adult => adult.id))
-  const by = me === 'both' ? '' : me
-  const nameOf = (id?: string) => document.household.adults.find(adult => adult.id === id)?.name
-  const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
-  // Read once: what opened Moves, and how many rows were sorted on the way (Sort passes it).
-  const [opener] = useState(() => ({ backTo: window.history.state?.northBackTo as string | undefined, sorted: Number(window.history.state?.northSorted) || 0 }))
-  const homeAccount = model.accounts[0] && !model.accounts[0].rows.some(row => row.transfer) ? model.accounts[0].accountId : undefined
-  const title = model.totalPence > 0 ? `Move ${pounds(model.totalPence)} into the Amex pot` : model.totalPence < 0 ? `Move ${pounds(-model.totalPence)} back out of the Amex pot` : 'Moves'
-  const empty = !model.accounts.length && !model.backTo.length
-
-  const tick = (row: MoveRow) => setDocument(current => row.tickId ? untickMove(current, row.tickId) : tickMove(current, row.key, by, now(), today))
-  const moved = () => {
-    const result = tickAllMoves(document, by, now(), today)
-    setDocument(result.document)
-    const amount = pounds(Math.abs(model.totalPence))
-    // Every row already ticked: Moved records nothing, so there's nothing to undo.
-    onDone({ text: opener.sorted ? `Sorted ${opener.sorted} · moved ${amount}` : `Moved ${amount}`, ...result.document !== document ? { undo: result.undo } : {} })
+/** The amount the page is about and what's behind it: to move, or moved once every step is done. */
+function lead({ totalPence, intoPence, backPence }: MovesModel, rows: number, done: boolean): { amount: string; why: string } {
+  const amount = pounds(Math.abs(totalPence)), amex = plural(rows, 'Amex row')
+  if (!totalPence) return { amount: done ? 'All moves made' : 'These moves cancel out', why: `${pounds(intoPence)} goes into the Amex pot and ${pounds(backPence)} comes back out` }
+  return {
+    amount: done ? `${amount} moved ${direction(totalPence)}` : `Move ${amount} ${direction(totalPence)}`,
+    why: totalPence < 0 ? `What ${amex} gave back to your pots${intoPence ? `, less ${pounds(intoPence)} going in` : ''}`
+      : `What ${amex} took from your pots${backPence ? `, less ${pounds(backPence)} going back` : ''}`,
   }
-
-  const row = (move: MoveRow, back = false) => {
-    const label = back ? `Back to ${move.label}` : ownerLabel(document, move)
-    const covers = move.items.length === 1 ? `${move.items[0]!.transaction.description} · 1 transaction` : plural(move.items.length, 'transaction')
-    return <li key={move.tickId ?? move.key} className={`moves-row${move.tickId ? ' is-ticked' : ''}`}>
-      <label className="moves-row-tick"><input type="checkbox" checked={!!move.tickId} onChange={() => tick(move)}/><span className="moves-row-name">{label}</span></label>
-      <button type="button" className="secondary-button moves-row-copy" aria-label={`Copy ${pounds(move.pence)} for ${label}`} onClick={() => void copy(move.pence)}>{pounds(move.pence)}</button>
-      {move.tickedAt && <p className="moves-row-ticked">Ticked {clock(move.tickedAt)}{nameOf(move.tickedBy) ? ` · ${nameOf(move.tickedBy)}` : ''}</p>}
-      {back && move.items.length === 1 ? <p className="moves-row-covers">{move.items[0]!.transaction.description}</p>
-        : <details className="moves-row-covers"><summary>{covers}</summary>
-          <ul>{move.items.map(item => <li key={item.transaction.id}><span>{item.transaction.description}</span><span>{pounds(item.pence)}</span></li>)}</ul>
-        </details>}
-    </li>
-  }
-
-  return <div className="page-frame page-frame--reading moves-page">
-    {opener.backTo && <button type="button" className="text-button moves-back" onClick={() => onDone()}>← {opener.backTo}</button>}
-    <PageHeader title={title} titleText={title}/>
-    {status}
-    {empty ? <EmptyState title="Nothing to move">Everything sorted is already in the Amex pot.</EmptyState> : <>
-      {model.accounts.map(account => <section key={account.accountId} className="moves-account" aria-labelledby={`moves-${account.accountId}`}>
-        <h2 id={`moves-${account.accountId}`}>{account.accountId === homeAccount ? `In ${labels.get(account.accountId) ?? account.name}` : `${labels.get(account.accountId) ?? account.name} · by bank transfer`}</h2>
-        <ul className="moves-rows">{account.rows.map(move => row(move))}{account.accountId === homeAccount && model.backTo.map(move => row(move, true))}</ul>
-      </section>)}
-      {!homeAccount && model.backTo.length > 0 && <section className="moves-account" aria-labelledby="moves-back">
-        <h2 id="moves-back">Back out of the Amex pot</h2>
-        <ul className="moves-rows">{model.backTo.map(move => row(move, true))}</ul>
-      </section>}
-      <p className="moves-hint">Tick each as you go, or Moved ticks them all. An unticked one stays to move.</p>
-      <button type="button" className="primary-button moves-moved" onClick={moved}>Moved {pounds(Math.abs(model.totalPence))}</button>
-    </>}
-  </div>
 }
 
-/** "Ben’s Spending" for a pot in one person's account, else the pot's name. */
-function ownerLabel(document: BudgetDocument, move: MoveRow): string {
-  if (move.destination.kind !== 'pot') return move.label
-  const potId = move.destination.potId
-  const accountId = document.budget.pots.find(pot => pot.id === potId)?.accountId
-  const owners = document.budget.accounts.find(account => account.id === accountId)?.ownerPersonIds ?? []
-  const owner = owners.length === 1 ? document.household.adults.find(adult => adult.id === owners[0])?.name : undefined
-  return owner && !move.label.includes(owner) ? `${owner}’s ${move.label}` : move.label
+const sendAll = (left: number, total: number) => left < total ? left === 1 ? 'Sent the last one' : `Sent the other ${left}` : left === 2 ? 'Sent both' : `Sent all ${left}`
+
+/**
+ * Moves: the transfers behind Sort's one amount, as steps grouped by the account they leave, the Amex pot's own first,
+ * then any money going back out of it. Sent it ticks one and records who and when; the last button ticks the rest and
+ * returns to what opened Moves, with the toast.
+ */
+export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = localDate(), now = () => new Date() }: Props) {
+  const model = movesModel(document, today)
+  const { copy } = useStepCopy()
+  const me = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const by = me === 'both' ? '' : me
+  const names = sortNames(document, me)
+  const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
+  // Read once: how many rows were sorted on the way (Sort passes it).
+  const [sorted] = useState(() => Number(window.history.state?.northSorted) || 0)
+  const [said, setSaid] = useState('')
+  // Whether the last copy worked stays beside its button until another, so it's still there after a trip to the bank.
+  const [copied, setCopied] = useState<{ key: string; worked: boolean } | null>(null)
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  // A ticked step swaps Sent it for Undo, so focus follows to the button in its place.
+  const steps = useRef(new Map<string, HTMLLIElement>())
+  const focusStep = useRef<string | null>(null)
+  useEffect(() => {
+    if (!focusStep.current) return
+    steps.current.get(focusStep.current)?.querySelector<HTMLElement>('.step__sent, .step__undo')?.focus()
+    focusStep.current = null
+  })
+
+  const review = reviewFlow(document, today)
+  const rows = [...model.accounts.flatMap(account => account.rows), ...model.backTo]
+  const left = rows.filter(row => !row.tickId).length
+  const ids = [...new Set(rows.flatMap(row => row.items.map(item => item.transaction.id)))]
+  const { amount, why } = lead(model, ids.length, !left)
+  // Only the pots the moves come from or go back to: Sort's watched pot isn't part of them unless it is one.
+  const moving = new Set(rows.map(row => row.destination.kind === 'pot' ? row.destination.potId : ''))
+  const pots = sortPots(document, { placements: [], placed: [], moving: ids, person: me, today }).filter(pot => moving.has(pot.potId))
+
+  const tick = (move: MoveRow, text: string) => {
+    setDocument(current => move.tickId ? untickMove(current, move.tickId) : tickMove(current, move.key, by, now(), today))
+    setSaid(move.tickId ? `${text}: back to do. No money was moved.` : `${text}: done`)
+    focusStep.current = move.key
+  }
+  const copyAmount = async (move: MoveRow) => {
+    const worked = await copy(move.pence, false)
+    setCopied({ key: move.key, worked })
+    setSaid(worked ? `${pounds(move.pence)} copied` : `Couldn’t copy ${pounds(move.pence)}. Type ${copyText(move.pence)} in your banking app.`)
+  }
+  const finish = () => {
+    const result = tickAllMoves(document, by, now(), today)
+    setDocument(result.document)
+    const text = pounds(Math.abs(model.totalPence))
+    // Every step already done: this records nothing, so there's nothing to undo.
+    onDone({ text: sorted ? `Sorted ${sorted} · moved ${text}` : `Moved ${text}`, ...result.document !== document ? { undo: result.undo } : {} })
+  }
+
+  const step = (move: MoveRow, text: string) => {
+    const id = `move-${move.key.replace(/[^\w-]/g, '-')}`, shown = open.has(move.key)
+    const name = document.household.adults.find(adult => adult.id === move.tickedBy)?.name
+    return <li key={move.key} className={`step step--${move.tickId ? 'done' : 'todo'}`} ref={node => { if (node) steps.current.set(move.key, node); else steps.current.delete(move.key) }}>
+      <span className="step__marker">{move.tickId ? <CircleCheck {...contentIcon}/> : <Circle {...contentIcon}/>}</span>
+      <span className="step__line"><span className="step__text" id={id}>{text}</span>{move.tickId && <span className="step__state supporting">{name && move.tickedBy !== me ? `Made by ${name}` : 'Done'}</span>}</span>
+      {move.tickId ? <button type="button" className="button button--quiet step__undo" aria-describedby={id} onClick={() => tick(move, text)}>Undo</button> : <>
+        <span className="step__actions">
+          <button type="button" className="button button--quiet" onClick={() => void copyAmount(move)}>Copy {pounds(move.pence)}</button>
+          {copied?.key === move.key && <span className="step__copy-state">{copied.worked ? <><Check {...contentIcon}/>Copied</> : 'Couldn’t copy'}</span>}
+          {move.items.length === 1 ? <span className="step__row supporting">{move.items[0]!.transaction.description}</span>
+            : <button type="button" className="button button--quiet step__covers" aria-expanded={shown} aria-describedby={id} onClick={() => setOpen(current => { const next = new Set(current); if (!next.delete(move.key)) next.add(move.key); return next })}>{plural(move.items.length, 'row')}<ChevronRight className="chevron" {...contentIcon}/></button>}
+        </span>
+        <button type="button" className="button button--outline button--small step__sent" aria-describedby={id} onClick={() => tick(move, text)}>Sent it</button>
+        {shown && move.items.length > 1 && <ul className="step__rows supporting" aria-label={`Rows in ${text}`}>{move.items.map(item => <li key={item.transaction.id}><span>{item.transaction.description}</span><span>{pounds(item.pence)}</span></li>)}</ul>}
+      </>}
+    </li>
+  }
+  const group = (id: string, name: string, meta: string, moves: MoveRow[], text: (move: MoveRow) => string) => <li key={id}>
+    <div className="pay-row figure-row" role="group" aria-labelledby={`moves-${id}`}>
+      <h3 className="pay-row__name" id={`moves-${id}`}>{name}</h3>
+      <p className="pay-row__meta supporting">{meta}</p>
+      <ol className="steps pay-row__body" aria-labelledby={`moves-${id}`}>{moves.map(move => step(move, text(move)))}</ol>
+    </div>
+  </li>
+  // Under its account a pot is its plain name; on its own, the owner follows when two pots share it.
+  const from = (move: MoveRow) => `${pounds(move.pence)} from ${move.destination.kind === 'pot' ? move.label : names.name(move.destination)}`
+  const back = (move: MoveRow) => `${pounds(move.pence)} back to ${names.name(move.destination).replace(' ·', '\u00a0·')}`
+
+  return <div className="page-frame page-frame--reading moves-page north-foundation">
+    <PageHeader title="Moves" titleText="Moves" date={longDayDate(today)} basis={spendingBasis(review?.bringIn.through)}/>
+    <p className="visually-hidden" role="status">{said}</p>
+    {!rows.length ? <EmptyState title="Nothing to move">Everything sorted is already in the Amex pot.</EmptyState> : <div className="home-grid">
+      <section className="section" aria-labelledby="moves-title">
+        <div className="section-head"><h2 className="section-title" id="moves-title">Moves</h2></div>
+        <ul className="moves-card card">
+          <li className="moves-lead">
+            <p className={`move-card__amount${left ? '' : ' status status--item'}`}>{!left && <Check {...contentIcon}/>}{amount}</p>
+            <p className="supporting">{why}</p>
+          </li>
+          {model.accounts.map(account => group(account.accountId, labels.get(account.accountId) ?? account.name,
+            account.accountId === model.homeAccountId ? 'Same account as the Amex pot' : `By bank transfer${model.homeAccountId ? ` to ${labels.get(model.homeAccountId)}` : ''}`, account.rows, from))}
+          {model.backTo.length > 0 && group('back', 'Back out of the Amex pot', 'What it no longer needs', model.backTo, back)}
+          {/* A lone step has its own Sent it, so there's nothing to send together. */}
+          {(!left || rows.length > 1) && <li className="moves-all"><button type="button" className="button button--primary" onClick={finish}>{left ? sendAll(left, rows.length) : 'Done'}</button></li>}
+        </ul>
+      </section>
+      {pots.length > 0 && <aside className="tasks" aria-label="Pots and where they stand">
+        <SortPots pots={pots} title="Pots" undecided={[]} stale={!!review && freshness(review).stale} names={names} onOpen={pot => onOpenMonth?.(pot.potId, pot.month)}/>
+      </aside>}
+    </div>}
+  </div>
 }

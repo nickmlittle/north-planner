@@ -3,7 +3,7 @@ import { contentIcon } from '../components/ui'
 import type { MoveRound, SortMove, SortPot } from '../domain/sortPreview'
 import { PotTracker } from './PotTracker'
 import type { SortNames } from './sortDestinations'
-import { monthName, potFigure } from './sortText'
+import { direction, monthName, potFigure } from './sortText'
 import { plural, pounds } from './spendingFormat'
 
 const isOver = (pot: SortPot) => pot.kind === 'plan' ? pot.leftPence < 0 : pot.kind === 'held' && (pot.sparePence ?? 0) < 0
@@ -47,9 +47,6 @@ export function SortPots({ pots, title, undecided, stale, names, onOpen }: {
     })}
   </section>
 }
-
-/** "£591.37 to move into the Amex pot", or back out of it when refunds outweigh the spending. */
-const direction = (pence: number) => pence < 0 ? 'back out of the Amex pot' : 'into the Amex pot'
 
 /** While rows are left: the move so far, and what it will be. Read-only, because it's made once, when they're all placed. */
 export function MovesSoFar({ move, left, onSplit }: { move: SortMove; left: number; onSplit: () => void }) {

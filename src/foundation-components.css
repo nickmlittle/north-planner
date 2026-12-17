@@ -1,9 +1,17 @@
 /* Scoped until screens adopt the shared example components. */
 /* styles.css gives every button a margin and every heading and list the browser's own. Both would add to the
    measured gaps below, so a rebuilt screen starts from none. One type selector's weight: any class still wins. */
-:where(.north-foundation) :is(button, h2, p, ul, ol) { margin: 0; }
+:where(.north-foundation) :is(button, h2, h3, p, ul, ol) { margin: 0; }
 :where(.north-foundation) :is(ul, ol) { padding: 0; list-style: none; }
+:where(.north-foundation) h3 { font: inherit; }
 :where(.north-foundation) svg { flex: none; }
+
+/* A rebuilt screen's frame: 32px to the page header and from it to the first section, at every width. */
+.north-foundation.page-frame { display: block; max-width: var(--page-width); padding-block: var(--space-6); font: var(--type-body); }
+.north-foundation > .page-header { margin-block-end: var(--space-6); }
+@media (min-width: 768px) {
+  .planner-app-content .north-foundation.page-frame { overflow-y: auto; }
+}
 
 .north-foundation {
 /* Cards, rows and controls shared by Home and Sort. */
@@ -22,6 +30,8 @@
 }
 .tracker__name, .pay-row__name { grid-area: name; font-weight: var(--weight-medium); }
 .tracker__figure, .pay-row__figure { grid-area: figure; font-weight: var(--weight-medium); white-space: nowrap; }
+/* A long name wraps first; a figure wraps only where its name can't give way, as in the side panel, rather than be cut off. */
+.tracker__figure { white-space: normal; text-align: end; }
 .tracker__meta, .pay-row__meta { grid-area: meta; }
 .supporting { font: var(--type-small); color: var(--text-muted); }
 .note { font: var(--type-small); text-wrap: pretty; }
@@ -189,6 +199,17 @@ button.pay-row:hover { background: var(--surface-page); }
 .steps-toggle__check { display: none; margin-inline-end: var(--space-2); }
 .steps-toggle[data-all-done] .steps-toggle__check { display: block; }
 .steps-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+
+/* The amount a page is about, leading its card: what to move, or what was moved. */
+.move-card__amount { font: var(--type-heading); text-wrap: balance; }
+
+/* The pots the rows affect, beside Sort and Moves. Their owner labels are lighter than the panel's heading. */
+.pot-group { padding: 0; font: var(--type-small); font-weight: var(--weight-medium); color: var(--text-muted); }
+.tasks > section + section { margin-block-start: var(--space-6); }
+.tasks .trackers { margin-block-start: var(--space-2); }
+.tasks .pot-group { margin-block: var(--space-3) var(--space-1); font-weight: var(--weight-regular); }
+/* What rows still to place would take of what's left now. Pebble, not a tint of the fill, so it reads against the track. */
+.tracker__ghost { position: absolute; inset-block: 0; left: var(--value, 0%); width: var(--suggested); border-radius: var(--radius-bar); background: var(--control-border); }
 
 @media (min-width: 768px) {
   /* Two columns only when each card is at least 280px; a lone card fills the row. */

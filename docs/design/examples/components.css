@@ -14,6 +14,8 @@
 }
 .tracker__name, .pay-row__name { grid-area: name; font-weight: 600; }
 .tracker__figure, .pay-row__figure { grid-area: figure; font-weight: 600; white-space: nowrap; }
+/* A long name wraps first; a figure wraps only where its name can't give way, as in the side panel, rather than be cut off. */
+.tracker__figure { white-space: normal; text-align: end; }
 .tracker__meta, .pay-row__meta { grid-area: meta; }
 .supporting { font: var(--type-small); color: var(--text-muted); }
 .note { font: var(--type-small); text-wrap: pretty; }

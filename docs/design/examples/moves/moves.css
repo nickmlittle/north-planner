@@ -1,0 +1,38 @@
+/* Moves: the transfers behind Sort's one amount, as payday steps grouped by the account they leave. */
+
+/* Pay-row layout, from Home: the account, how its money gets there, then its steps. */
+.pay-row { grid-template-areas: "name figure" "meta meta"; align-items: baseline; }
+.pay-row__body { grid-column: 1 / -1; }
+.moves-card > li + li { border-top: var(--hairline) solid var(--divider); }
+
+/* The amount leads the card, as it does on Sort. */
+.moves-lead { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--card-padding-inline); }
+.move-card__amount { font: var(--type-heading); text-wrap: balance; }
+.moves-card .pay-row { padding-block: var(--space-4); row-gap: 0; }
+.moves-card .steps { gap: var(--space-4); margin-block-start: var(--space-3); }
+.moves-all { padding: var(--space-4) var(--card-padding-inline); }
+
+/* On the phone the rows keep their place beside Copy, so Copied goes under them. */
+.moves-card .step__actions { row-gap: var(--space-1); }
+@media (max-width: 767px) { .moves-card .step__copy-state { order: 1; } }
+
+/* The rows a step covers open under it, across its full width, with their amounts in one column. */
+.step__covers .chevron { color: currentColor; }
+.step__covers[aria-expanded="true"] .chevron { transform: rotate(90deg); }
+.step > .step__rows { grid-column: 2 / -1; display: grid; gap: var(--space-1); margin-block-start: var(--space-3); }
+.step--done .step__rows { display: none; }
+.step__rows li { display: flex; justify-content: space-between; gap: var(--space-4); }
+.step__rows li span:last-child { font-variant-numeric: tabular-nums lining-nums; }
+
+/* Back link: names the page that opened this one, in small type above the header. On the phone it follows the header. */
+.back-link { --line: var(--small-line); align-self: flex-start; font: var(--type-small); font-weight: 600; margin-block-end: calc((var(--line) - var(--target)) / 2 - var(--space-5)); }
+@media (max-width: 767px) {
+  .page-head { order: -1; }
+  .home-grid { order: 1; }
+  .back-link { margin-block: calc((var(--line) - var(--target)) / 2 - var(--space-4)) calc((var(--line) - var(--target)) / 2 - var(--space-2)); }
+}
+
+@media (min-width: 1180px) {
+  .home-grid { grid-template-rows: auto; }
+  .home-grid:has(> .section) > .tasks { grid-row: 1; }
+}
