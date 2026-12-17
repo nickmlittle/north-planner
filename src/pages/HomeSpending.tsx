@@ -1,69 +1,146 @@
-import { ChevronRight } from 'lucide-react'
-import type { HouseholdSpending, SpendingGroup, SpendingPot } from '../domain/householdState'
-import { dayDate } from '../formatting/date'
-import { figureText } from './spendingPageRows'
-import './HomeSpending.css'
+import type { CSSProperties, ReactNode } from 'react'
+import { Check, ChevronRight, CircleAlert, Clock } from 'lucide-react'
+import { contentIcon } from '../components/ui'
+import type { BudgetDocument } from '../domain/budgetDocument'
+import { daysBetween, lastDayOf } from '../domain/cardTracker'
+import type { HouseholdState, HomeTarget, SpendingPot } from '../domain/householdState'
+import type { PotLine } from '../domain/sectionsModel'
+import { longDay } from '../formatting/date'
+import { figureText, potLineText } from './spendingPageRows'
+import { pounds } from './spendingFormat'
 
-const percent = (share: number) => Math.round(Math.max(0, share) * 100)
-
-/** "74% spent, 52% of the month gone": the bar in words. */
-function barLabel(pot: SpendingPot) {
-  if (pot.figure.kind === 'overlap') return 'Nothing spent yet'
-  const spent = pot.plannedPence > 0 ? pot.spentPence / pot.plannedPence : 0
-  return `${percent(spent)}% spent, ${percent(pot.markerShare)}% of the month gone${pot.through ? ` (to ${dayDate(pot.through)})` : ''}`
+type Props = {
+  state: HouseholdState
+  document: BudgetDocument
+  person: string
+  today: string
+  onOpen: (target: HomeTarget) => void
 }
+
+type Status = 'attention' | 'incomplete' | 'on-track'
+const plural = (count: number, word: string) => `${count} ${count === 1 ? word : `${word}s`}`
 
 /**
- * Home's Pots: "Up to <date> · Upload ›", then the things we watch, beside the tasks. The model's owner groups ("You", "Joint",
- * the other person), each a labelled list with a heading when there is more than one. One entry per Tracked pot of the now
- * month: its name, a short state slot in the bar's tone, its figure, and a bar of spent against planned with a marker at
- * today's share of the month when the model says it means something. Each opens the pot's transactions. Built by
- * `householdState`; it never groups, words or makes a task.
+ * Home's pictures: the household plan, then each personal plan. Each has one status, at most one sentence that says
+ * what its trackers don't, and the trackers, with any that need attention first.
  */
-export function HomeSpending({ spending, onOpenPot, onUpload, onSetOwner, title = 'Pots' }: { spending: HouseholdSpending; onOpenPot: (potId: string) => void
-  /** Upload, beside how fresh the figures are: "Up to Mon 7 Dec · Upload ›". */
-  onUpload?: () => void
-  /** Pots whose account has no owner sit under "Needs owner", with this link to the accounts. */
-  onSetOwner?: () => void
-  title?: string }) {
-  const headed = spending.groups.length > 1 || spending.groups[0]?.key === 'needs-owner'
-  const entries = (group: SpendingGroup) => group.pots.map(pot => <PotEntry key={pot.potId} pot={pot} owner={group.key === 'needs-owner' ? undefined : group.label} onOpen={onOpenPot}/>)
-  return <section className="home-spending" aria-labelledby="home-spending-title">
-    <header className="home-spending-head">
-      <h2 id="home-spending-title">{title}</h2>
-      <span className="home-spending-fresh">
-        <span className={`home-fresh${spending.fresh.stale ? ' is-stale' : ''}`}>{spending.fresh.text}</span>
-        {onUpload && <> · <button type="button" className="text-button home-upload" onClick={onUpload}>Upload<ChevronRight aria-hidden="true"/></button></>}
-      </span>
-    </header>
-    {headed
-      ? spending.groups.map(group => <div key={group.key} className="home-pot-group">
-        <div className="home-pot-group-head">
-          <h3 id={`home-pots-${group.key}`}>{group.label}</h3>
-          {group.key === 'needs-owner' && onSetOwner && <button type="button" className="text-button home-upload" onClick={onSetOwner}>Set owner<ChevronRight aria-hidden="true"/></button>}
+export function HomeSpending({ state, document, person, today, onOpen }: Props) {
+  const { spending, month } = state
+  const accounts = new Map(document.budget.accounts.map(account => [account.id, account]))
+  const pots = new Map(document.budget.pots.map(pot => [pot.id, pot]))
+  const adults = document.household.adults
+  const ownerOf = (id: string) => {
+    const owners = accounts.get(pots.get(id)?.accountId ?? '')?.ownerPersonIds ?? []
+    if (owners.length > 1) return 'joint'
+    return adults.some(adult => adult.id === owners[0]) ? owners[0] : 'needs-owner'
+  }
+  const potName = (id: string) => pots.get(id)?.name ?? 'A pot'
+  const sections = [
+    { key: 'joint', title: 'Household plan' },
+    ...adults.filter(adult => person === 'both' || person === adult.id).map(adult => ({
+      key: adult.id, title: person === adult.id ? 'Personal plan' : adult.name + '’s plan',
+    })),
+    { key: 'needs-owner', title: 'Needs owner' },
+  ].map(section => ({
+    ...section,
+    tracked: spending?.groups.find(group => group.key === section.key)?.pots ?? [],
+    owner: section.key === 'needs-owner' ? undefined : spending?.groups.find(group => group.key === section.key)?.label,
+    bills: state.pots.filter(line => line.kind === 'carry' && ownerOf(line.potId) === section.key),
+  }))
+  // The missing spending is explained once, in the first picture it touches.
+  const explained = spending?.fresh.stale ? sections.find(section => section.tracked.length)?.key : undefined
+  const plan = state.rows.plan
+  const unplanned = plan.state === 'warn' && state.plan.fits
+  const openPot = (potId: string) => onOpen({ view: 'month', month, potId })
+  return <div className="pictures" role="region" aria-label="Pots">
+    {sections.map(({ key, title, tracked, owner, bills }) => {
+      const shared = key === 'joint', unassigned = key === 'needs-owner'
+      if (!shared && !tracked.length && !bills.length) return null
+      const short = bills.filter(line => (line.answer.spare ?? 0) < 0)
+      const over = tracked.filter(pot => pot.tone === 'over'), ahead = tracked.filter(pot => pot.tone === 'ahead')
+      const unchecked = bills.filter(line => line.answer.spare === undefined)
+      const stale = !!spending?.fresh.stale && tracked.length > 0
+      const shortfall = shared && !state.plan.fits
+      // A plan that doesn't fit is certain whatever spending is missing; a pot's pace isn't.
+      const status: Status = shortfall ? 'attention' : stale ? 'incomplete' : short.length || over.length || ahead.length ? 'attention' : unchecked.length ? 'incomplete' : 'on-track'
+      const sentences = unassigned ? ['The accounts these pots are in have no owner'] : [
+        ...shared && (shortfall || unplanned) ? [plan.short] : [],
+        ...short.map(line => `${potName(line.potId)} is short`),
+        ...over.map(pot => `${pot.name} is over plan`),
+        ...ahead.map(pot => `${pot.name} is being spent faster than planned`),
+        ...key === explained ? [missingSpending(spending!.fresh, today)] : [],
+        ...status === 'incomplete' && !stale ? [`${unchecked.map(line => potName(line.potId)).join(' and ')} ${unchecked.length === 1 ? 'needs its' : 'need their'} balance checked`] : [],
+      ]
+      const openPlan = () => onOpen(unassigned ? { view: 'settings', section: 'accounts' } : { view: 'plan', month, ...shared ? {} : { reviewPersonId: key } })
+      const action = unassigned ? { label: 'Set owner', open: openPlan } : shared && shortfall ? { label: 'Make the plan fit', open: () => onOpen(plan.target) } : shared && unplanned ? { label: 'Open plan', open: () => onOpen(plan.target) } : undefined
+      const bill = (line: PotLine) => <BillEntry key={line.potId} name={potName(line.potId)} line={line} month={month} onOpen={() => openPot(line.potId)}/>
+      const pot = (row: SpendingPot) => <PotEntry key={row.potId} pot={row} stale={stale} owner={owner} month={month} today={today} onOpen={openPot}/>
+      return <section className="section" key={key} aria-labelledby={'home-pots-' + key}>
+        <div className="section-head">
+          <h2 className="section-title" id={'home-pots-' + key}><button type="button" onClick={openPlan}>{title}<ChevronRight className="chevron" {...contentIcon}/></button></h2>
+          {!unassigned && (shortfall || tracked.length > 0 || bills.length > 0) && <SectionStatus status={status} fits={state.plan.fits}/>}
         </div>
-        <ul className="home-pots" aria-labelledby={`home-pots-${group.key}`}>{entries(group)}</ul>
-      </div>)
-      : <ul className="home-pots" aria-label={title}>{spending.groups.flatMap(group => entries(group))}</ul>}
-  </section>
+        {sentences.length > 0 && <p className="section-note">{sentences.join('. ')}.</p>}
+        {action && <button type="button" className="button button--quiet section-action" onClick={action.open}>{action.label}<ChevronRight className="chevron" {...contentIcon}/></button>}
+        {tracked.length || bills.length ? <ul className="trackers card" aria-label={title}>
+          {short.map(bill)}
+          {[...over, ...ahead].map(pot)}
+          {tracked.filter(row => row.tone !== 'over' && row.tone !== 'ahead').map(pot)}
+          {bills.filter(line => !short.includes(line)).map(bill)}
+        </ul> : <p className="supporting">No shared pots to show this month.</p>}
+      </section>
+    })}
+  </div>
 }
 
-function PotEntry({ pot, owner, onOpen }: { pot: SpendingPot; owner?: string; onOpen: (potId: string) => void }) {
-  const fill = pot.figure.kind === 'overlap' || pot.plannedPence <= 0 ? 0 : Math.min(1, pot.spentPence / pot.plannedPence)
-  const figure = figureText(pot)
-  // The whole entry opens the pot (the name's button, stretched over it); the bar stays an image with its words.
-  const name = ['Open ' + pot.name, owner, figure, pot.stateText].filter(Boolean).join(', ')
-  return <li className={`home-pot is-${pot.tone}`}>
-    <div className="home-pot-line">
-      <span className="home-pot-text">
-        <button type="button" className="home-pot-name" onClick={() => onOpen(pot.potId)} aria-label={name}>{pot.name}</button>
-        {pot.stateText && <span className="home-pot-state" aria-hidden="true">{pot.stateText}</span>}
-      </span>
-      <span className={`home-pot-figure${pot.figure.kind === 'over' ? ' is-over' : ''}`} aria-hidden="true">{figure}</span>
-    </div>
-    <span className="home-pot-bar" role="img" aria-label={barLabel(pot)}>
-      <span className="home-pot-fill" style={{ width: `${fill * 100}%` }}/>
-      {pot.showMarker && <span className="home-pot-marker" style={{ left: `${pot.markerShare * 100}%` }}/>}
+/** "9 days of Amex spending aren’t in yet, so pots may have less left". */
+function missingSpending(fresh: { through?: string; source: string }, today: string) {
+  if (!fresh.through) return `No ${fresh.source} spending is in yet, so pots may have less left`
+  const days = daysBetween(fresh.through, today)
+  return `${plural(days, 'day')} of ${fresh.source} spending ${days === 1 ? 'isn’t' : 'aren’t'} in yet, so pots may have less left`
+}
+
+/** "On track" only when the plan fits too; otherwise it claims no more than the pots it can see. */
+function SectionStatus({ status, fits }: { status: Status; fits: boolean }) {
+  if (status === 'attention') return <p className="status status--attention"><CircleAlert {...contentIcon}/>Needs attention</p>
+  if (status === 'incomplete') return <p className="status status--incomplete"><Clock {...contentIcon}/>Not up to date</p>
+  return <p className="status"><Check {...contentIcon}/>{fits ? 'On track' : 'Pots on track'}</p>
+}
+
+/** An item's figure: a status with its icon, or the plain amount. */
+const Figure = ({ icon, children }: { icon?: ReactNode; children: ReactNode }) => <span className={'tracker__figure' + (icon ? ' status status--item' : '')}>{icon}{children}</span>
+
+function PotEntry({ pot, owner, stale, month, today, onOpen }: { pot: SpendingPot; owner?: string; stale: boolean; month: string; today: string; onOpen: (id: string) => void }) {
+  const remaining = pot.plannedPence > 0 ? Math.max(0, Math.min(1, 1 - pot.spentPence / pot.plannedPence)) : 0
+  const over = pot.tone === 'over'
+  // With spending missing, what's left is a ceiling and what's over is a floor.
+  const figure = stale && pot.figure.kind === 'over' ? `At least ${figureText(pot)}` : stale && pot.figure.kind === 'left' ? `Up to ${figureText(pot)}` : figureText(pot)
+  const marker = !stale && pot.showMarker
+  const meta = pot.figure.kind === 'overlap' ? pot.stateText : `of ${pounds(pot.plannedPence)} · ${plural(daysBetween(today, lastDayOf(month)) + 1, 'day')} left`
+  const note = pot.tone !== 'ahead' ? '' : pot.weeklyPence === undefined ? 'Ahead of an even pace' : `About ${pounds(pot.weeklyPence).replace(/\.00$/, '')} a week keeps it on plan`
+  const name = ['Open ' + pot.name, owner, figure, meta, note, stale && pot.through ? `recorded to ${longDay(pot.through)}` : '', marker ? `${Math.round(pot.markerShare * 100)}% of the month gone` : ''].filter(Boolean).join(', ')
+  return <li className={'is-' + pot.tone}><button type="button" className="tracker figure-row" onClick={() => onOpen(pot.potId)} aria-label={name}>
+    <span className="tracker__name">{pot.name}</span>
+    <Figure icon={over && <CircleAlert {...contentIcon}/>}>{figure}</Figure>
+    <span className="tracker__bar" aria-hidden="true" style={{ '--value': `${remaining * 100}%`, '--pace': `${(1 - pot.markerShare) * 100}%` } as CSSProperties}>
+      <span className="tracker__fill"/>{marker && <span className="tracker__pace"/>}
     </span>
-  </li>
+    <span className="tracker__meta supporting">{meta}</span>
+    {note && <span className="tracker__note note">{note}</span>}
+  </button></li>
+}
+
+/** A pot that holds money for bills: covered, short, or what it has spare when nothing is due before payday. */
+function BillEntry({ name, line, month, onOpen }: { name: string; line: PotLine; month: string; onOpen: () => void }) {
+  const { spare, billsDue = 0 } = line.answer
+  const due = `${pounds(billsDue)} due before payday`
+  const [icon, figure, meta] = spare === undefined ? [<Clock key="icon" {...contentIcon}/>, 'Not checked', billsDue ? due : 'Check its balance to see what’s spare']
+    : spare < 0 ? [<CircleAlert key="icon" {...contentIcon}/>, `${pounds(-spare)} short`, due]
+    : billsDue ? [<Check key="icon" {...contentIcon}/>, 'Covered', potLineText(line, month)]
+    : [undefined, `${pounds(spare)} spare`, 'Nothing due before payday']
+  return <li><button type="button" className="tracker tracker--status figure-row" onClick={onOpen} aria-label={`Open ${name}, ${figure}, ${meta}`}>
+    <span className="tracker__name">{name}</span>
+    <Figure icon={icon}>{figure}</Figure>
+    <span className="tracker__meta supporting">{meta}</span>
+  </button></li>
 }

@@ -103,7 +103,8 @@ export type SpendingPot = {
 export type SpendingGroup = { key: string; label: string; pots: SpendingPot[] }
 export type HouseholdSpending = {
   month: string
-  fresh: { text: string; stale: boolean }
+  /** `through`: the last day with spending (YYYY-MM-DD), absent before the first upload; `source` names the card. */
+  fresh: { text: string; stale: boolean; through?: string; source: string }
   pots: SpendingPot[]
   /** Owner groups, in order: You (the viewing person), Joint, the other person, Needs owner. Empty groups are omitted. */
   groups: SpendingGroup[]
@@ -567,7 +568,7 @@ function spendingFor(document: BudgetDocument, month: string, today: string, tur
   const figures = monthSpending(document, month, today)
   const tracked = figures.rows.filter(row => row.destination.kind === 'pot' && potGroup(document, row.destination.potId) === 'tracked' && (turnedEarly ? row.plannedPence > 0 : ['over', 'ahead', 'on-track', 'left'].includes(row.status)))
   const through = flow.bringIn.through
-  const fresh = freshness(flow)
+  const fresh = { ...freshness(flow), ...through ? { through } : {}, source: flow.card.name }
   const days = daysInMonth(month)
   const previous = monthSpending(document, shiftMonth(month, -1), today)
   let past: ReturnType<typeof monthSpending> | undefined

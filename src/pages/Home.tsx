@@ -1,11 +1,12 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
+import { longDay, longDayDate } from '../formatting/date'
 import { PageHeader } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
-import { householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
+import { monthFunded, householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
 import { fromHomeTarget, sectionTarget } from '../domain/sectionsModel'
 import type { AppTarget } from '../state/targets'
 import { resolveBudget } from '../domain/monthlyBudget'
@@ -20,6 +21,7 @@ import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { monthPaydayPlans } from '../domain/monthStages'
 import { nextStep, paydaySteps, restoreStepTick, setStepTick, stepStatus } from '../domain/transferTicks'
 import { useStepCopy } from '../components/ui'
+import { HomePayday } from './HomePayday'
 import { HomeSpending } from './HomeSpending'
 import { HomeStatus } from './HomeStatus'
 import './Home.css'
@@ -37,12 +39,10 @@ type Props = {
 }
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
-/** "Wednesday 11 November". */
-const longDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 
 /**
- * Home: the household's tasks (or "We’re up to date" and Next), then the Pots, all from `householdState`. Desktop puts
- * them in two columns from 1,180px wide.
+ * Home: payday while it has steps, the household and personal pictures, then Things to do, all from `householdState`.
+ * From 1,180px wide Things to do is a side panel.
  */
 export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = localDate() }: Props) {
   const [renewal, setRenewal] = useState<{ itemId: string; date: string }>()
@@ -71,11 +71,11 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     const status = stepStatus(ticks, key, amountPence)
     return status.state === 'changed' ? status.differencePence : amountPence
   }
-  const copyStep = (task: HouseholdTask) => {
+  const copyStep = async (task: HouseholdTask) => {
     if (!task.step) return
     const pence = stepPence(task.step.month, task.step.key, task.step.amountPence)
-    void copy(pence, false)
-    showToast(`${pounds(pence)} copied`)
+    const copied = await copy(pence, false)
+    showToast(copied ? `${pounds(pence)} copied` : `Couldn’t copy ${pounds(pence)}. Type it in your banking app.`)
   }
   /** Sent it: ticks the step and copies the next one in your run, with Undo (the same functions as Payday). */
   const sentStep = (task: HouseholdTask) => {
@@ -89,9 +89,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     const done = task.title.split(' · ')[0]
     if (!next) { showToast(`${done}: ticked`, undo); return }
     const nextPence = stepPence(stepMonth, next.key, next.amountPence, after)
-    void copy(nextPence, false)
     const nextName = next.kind === 'fund' ? `Send to ${naming.nameAccount(next.accountId)}` : `Move to your ${naming.nameDestination({ kind: 'pot', potId: next.potId! }).split(' · ')[0]}`
-    showToast(`${done}: ticked. ${pounds(nextPence)} copied for ${nextName}`, undo)
+    void copy(nextPence, false).then(copied => showToast(copied ? `${done}: ticked. ${pounds(nextPence)} copied for ${nextName}` : `${done}: ticked. Couldn’t copy ${pounds(nextPence)} for ${nextName}; type it in your banking app.`, undo))
   }
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => names.get(id) ?? 'Account' }
@@ -101,12 +100,29 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // The now month: the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
   const name = monthName(state.month)
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
-  return <div className="page-frame page-frame--reading home-page">
-    <PageHeader titleText="Home" titlePrefix="Home, " title={name} context={longDate(today)}/>
-    <HomeStatus state={state} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice} onCopyStep={copyStep} onSentStep={sentStep}
-      onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}/>
-    {state.spending && <HomeSpending spending={state.spending} onOpenPot={potId => onOpen({ view: 'month', month: state.spending!.month, potId })}
-      onUpload={() => onOpen({ view: 'spending', section: 'sort', bringIn: true })} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })}/>}
+  const isPayday = (task: HouseholdTask) => task.kind === 'send' || task.kind === 'joint-moves'
+  const paydayTasks = state.tasks.filter(isPayday)
+  const paydayMonths = [...new Set(paydayTasks.flatMap(task => task.target.view === 'payday' ? [task.target.month] : []))]
+  const paydayFor = (month: string) => paydayTasks.filter(task => task.target.view === 'payday' && task.target.month === month)
+  // A plan that doesn't fit is said once, in the Household plan, so its task isn't repeated here.
+  const saidAbove = (task: HouseholdTask) => task.kind === 'make-fit' && !state.plan.fits && task.target.view === 'plan' && task.target.month === state.plan.month
+  // While spending is missing, the upload that brings it in comes first.
+  const routine = state.tasks.filter(task => !isPayday(task) && !saidAbove(task)).sort((a, b) => Number(b.kind === 'upload') - Number(a.kind === 'upload'))
+  const receipt = !paydayMonths.includes(state.month) && monthFunded(document, state.month)
+    && Object.values(document.ticks?.[state.month] ?? {}).some(tick => localDate(new Date(tick.at)) === today)
+  const fresh = state.spending?.fresh
+  const basis = fresh && (fresh.through ? `Spending recorded to ${longDay(fresh.through)}` : 'No spending recorded yet')
+  return <div className="page-frame page-frame--reading home-page north-foundation">
+    <PageHeader titleText="Home" titlePrefix="Home, " title={name} date={longDayDate(today)} basis={basis}/>
+    <div className="home-grid">
+      <div className="pictures">
+        {[...paydayMonths, ...receipt ? [state.month] : []].map(payMonth => <HomePayday key={payMonth} month={payMonth} tasks={paydayFor(payMonth)} person={person} today={today} nameOf={nameOf} onOpen={onOpen}
+          copyPence={task => task.step ? stepPence(task.step.month, task.step.key, task.step.amountPence) : 0} onCopy={task => void copyStep(task)} onSent={sentStep}/>)}
+        <HomeSpending state={state} document={document} person={person} today={today} onOpen={onOpen}/>
+      </div>
+      {(routine.length > 0 || state.status.upToDate) && <HomeStatus state={{ tasks: routine, status: state.status }} person={person} today={today} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice}
+        onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}/>}
+    </div>
     {toast}
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}
     {renewal && <RenewalSheet document={document} setDocument={setDocument} itemId={renewal.itemId} date={renewal.date} today={today} onClose={() => setRenewal(undefined)}

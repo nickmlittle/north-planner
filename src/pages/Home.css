@@ -1,19 +1,12 @@
-/* Home: the tasks, then the Pots; two columns from 1,180px wide (tasks left, pots right). Tokens only (styles.tokens.test.ts). */
-.home-page{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:calc(var(--space-4) + var(--space-1))}
-/* One centred column below 1,180px, tasks first. */
-.home-page>*{box-sizing:border-box;width:100%;max-width:var(--home-column);justify-self:center}
-.home-page.page-frame--reading{max-width:var(--home-reading)}
-/* Rows take their content's height. In the fixed-height desktop frame a taller page scrolls. */
-.home-page{grid-auto-rows:max-content}
-.home-page>.page-header{margin:0}
-@media(min-width:1180px){
-  .home-page.page-frame--reading{max-width:var(--page-workspace)}
-  .home-page{grid-template-columns:minmax(0,6fr) minmax(320px,4fr);column-gap:var(--space-5);row-gap:var(--space-4);align-items:start}
-  .home-page>*{max-width:none}
-  .home-page>.page-header{grid-column:1/-1}
-  .home-page>.home-status{grid-column:1;grid-row:2}
-  .home-page>.home-spending{grid-column:2;grid-row:2}
-}
-@media(min-width:768px){
-  .planner-app-content .home-page.page-frame{overflow-y:auto}
+/* Home's own frame. Its cards, rows, panel and controls are the shared foundation's. */
+.home-page.page-frame { display: block; max-width: var(--page-width); padding-block: var(--space-6); font: var(--type-body); }
+/* 32px from the page header to the first section, at every width. */
+.home-page > .page-header { margin-block-end: var(--space-6); }
+.home-up-to-date { display: flex; align-items: center; gap: var(--space-2); padding-block: var(--space-2); }
+/* Same price belongs to the renewal above it: 8px under its supporting line, inside the same hairlines. */
+.home-page .home-task-quick { --line: var(--small-line); position: relative; display: flex; width: max-content; margin-block-end: calc((var(--line) - var(--target)) / 2 + var(--space-2)); }
+.home-page .home-task-more { align-self: start; margin-block: 0; }
+.home-task-more[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+@media (min-width: 768px) {
+  .planner-app-content .home-page.page-frame { overflow-y: auto; }
 }

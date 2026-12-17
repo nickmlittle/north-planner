@@ -16,11 +16,13 @@ export function useStepCopy() {
   /** `announce: false` when the caller says so itself (a toast), so the status line stays quiet. */
   const copy = async (pence: number, announce = true) => {
     let message = `Copied ${pounds(pence)}`
-    try { await navigator.clipboard.writeText(copyText(pence)) } catch { message = 'Couldn’t copy' }
+    let succeeded = true
+    try { await navigator.clipboard.writeText(copyText(pence)) } catch { message = 'Couldn’t copy'; succeeded = false }
     setCopied(announce || message === 'Couldn’t copy' ? message : '')
     if (!hintSeen) { rememberCopyHint(); setHintSeen(true) }
     clearTimeout(clear.current)
     clear.current = setTimeout(() => setCopied(''), 2500)
+    return succeeded
   }
   return { copy, hintSeen, status: <p className="step-copied" role="status">{copied}</p> }
 }

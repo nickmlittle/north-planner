@@ -1,84 +1,57 @@
 import { useState } from 'react'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
-import { useMobilePresentation } from '../components/ui'
-import type { HomeTarget, HouseholdState, HouseholdTask, Owner } from '../domain/householdState'
-import { pounds } from './spendingFormat'
-import './HomeStatus.css'
+import { contentIcon, useMobilePresentation } from '../components/ui'
+import type { HomeTarget, HouseholdState, HouseholdTask } from '../domain/householdState'
 
 type Props = {
   state: Pick<HouseholdState, 'status' | 'tasks'>
-  /** The device's person (`north.transferPerson`), or `both` on a shared device: no "You" then. */
+  /** The device's person (`north.transferPerson`), or `both` on a shared device. */
   person: string
+  /** Today (YYYY-MM-DD): a bill past its date says so. */
+  today: string
   nameOf: (personId: string) => string
   /** Opens a task's target; the task comes along so the app can land on the step it names. */
   onOpen: (target: HomeTarget, task?: HouseholdTask) => void
-  /** Up to date: "Next: payday, Mon 28 Dec ›" opens what comes next. */
+  /** Up to date: "Next: payday, Mon 28 Dec" opens what comes next. */
   onNext?: () => void
   /** A renewal's Same price, answered in place with Undo. */
   onSamePrice: (task: HouseholdTask) => void
-  /** Your own next payday step, on your device: Copy its amount, and Sent it (tick, copy the next, Undo). */
-  onCopyStep?: (task: HouseholdTask) => void
-  onSentStep?: (task: HouseholdTask) => void
 }
 
-/** Phones show this many tasks, then Show N more. */
+/** Phones show this many tasks, then Show N more; one more than this is shown rather than hidden behind a row as tall. */
 const PHONE_TASKS = 3
 
-/** The owner chip: You (filled pine) on your own device, else the person's name; none for either of you. */
-function OwnerChip({ owner, person, nameOf }: { owner: Owner; person: string; nameOf: (personId: string) => string }) {
-  if (owner.kind === 'either') return null
-  const you = owner.personId === person
-  return <span className={`owner-chip${you ? ' is-you' : ''}`}>{you ? 'You' : nameOf(owner.personId)}</span>
-}
-
 /**
- * Home's tasks: "We’re up to date" with Next, or "N things to do" and the tasks, each with its owner chip (none for
- * either of you). The first task's action is Home's only primary button; the rest are rows that open their task (a
- * renewal's row keeps a small Same price). Phones show the first three, then Show N more; desktop shows them all.
+ * Home's quiet Things to do: task links, or "We’re up to date" with what comes next. A task that belongs to one person
+ * says whose it is in its supporting line. A renewal keeps a small Same price inside its row.
  */
-export function HomeStatus({ state, person, nameOf, onOpen, onNext, onSamePrice, onCopyStep, onSentStep }: Props) {
+export function HomeStatus({ state, person, today, nameOf, onOpen, onNext, onSamePrice }: Props) {
   const mobile = useMobilePresentation()
   const [expanded, setExpanded] = useState(false)
   const { status, tasks } = state
-  const title = status.upToDate ? 'We’re up to date' : tasks.length === 1 ? '1 thing to do' : `${tasks.length} things to do`
-  const shown = mobile && !expanded ? tasks.slice(0, PHONE_TASKS) : tasks
-  const hidden = tasks.slice(shown.length)
-  // Your own payday step, on your device: it shows the step itself with Copy and Sent it.
-  const own = (task: HouseholdTask) => task.kind === 'send' && !!task.step && task.owner.kind === 'person' && task.owner.personId === person && !!onSentStep
-  const act = (task: HouseholdTask) => task.kind === 'renewal' ? onSamePrice(task) : onOpen(task.target, task)
-  return <section className={`home-status${status.upToDate ? ' is-up-to-date' : ''}`} aria-labelledby="home-status-title">
-    <header className="home-status-head">
-      {status.upToDate && <span className="home-status-check" aria-hidden="true"><Check/></span>}
-      <h2 id="home-status-title" className="home-status-title">{title}</h2>
-      {status.urgency && <span className={`home-status-urgency is-${status.urgency.tone}`}>{status.urgency.text}</span>}
-    </header>
-    {status.upToDate && status.next && <button type="button" className="text-button home-status-next" onClick={onNext}>{status.next}<ChevronRight aria-hidden="true"/></button>}
-    {tasks.length > 0 && <ul className="home-tasks" aria-label="Things to do">
-      {shown.map((task, index) => {
-        const first = index === 0
-        const chip = <OwnerChip owner={task.owner} person={person} nameOf={nameOf}/>
-        // After the first, each task is a row that opens it (a renewal's row opens its New price sheet).
-        if (!first && !own(task)) return <li key={task.key} className={`home-task is-row${task.kind === 'renewal' ? ' has-quick' : ''}`}>
-          <button type="button" className="home-task-open" onClick={() => onOpen(task.target, task)}>
-            <span className="home-task-text"><span className="home-task-title">{chip}<strong>{task.title}</strong></span><span className="home-task-meta">{task.meta}</span></span>
-            <ChevronRight aria-hidden="true" className="home-task-chevron"/>
-          </button>
-          {task.kind === 'renewal' && <button type="button" className="secondary-button home-task-quick" onClick={() => onSamePrice(task)} aria-label={`${task.action}: ${task.title}`}>{task.action}</button>}
-        </li>
-        return <li key={task.key} className={`home-task${first ? ' is-first' : ''}${own(task) ? ' is-own' : ''}`}>
-          <span className="home-task-text"><span className="home-task-title">{chip}<strong>{task.title}</strong></span><span className="home-task-meta">{task.meta}</span></span>
-          {own(task) ? <span className="home-task-actions">
-            <button type="button" className={first ? 'primary-button' : 'secondary-button'} onClick={() => onCopyStep?.(task)}>Copy {pounds(task.step!.amountPence)}</button>
-            <button type="button" className="secondary-button" onClick={() => onSentStep?.(task)} aria-label={`Sent it: ${task.title}`}>Sent it</button>
-          </span> : <span className="home-task-actions">
-            <button type="button" className="primary-button" onClick={() => act(task)} {...task.title.startsWith(task.action) ? {} : { 'aria-label': `${task.action}: ${task.title}` }}>{task.action}</button>
-            {task.kind === 'renewal' && <button type="button" className="text-button" onClick={() => onOpen(task.target, task)}>New price</button>}
-          </span>}
-        </li>
-      })}
+  const canExpand = mobile && tasks.length > PHONE_TASKS + 1
+  const shown = canExpand && !expanded ? tasks.slice(0, PHONE_TASKS) : tasks
+  const meta = (task: HouseholdTask) => [
+    // Check pots names its person in its title.
+    task.owner.kind === 'person' && task.kind !== 'check-pots' ? task.owner.personId === person ? 'Yours' : `${nameOf(task.owner.personId)}’s` : '',
+    task.meta,
+    task.kind === 'pay-bill' && task.due && task.due < today ? 'overdue' : '',
+  ].filter(Boolean).join(' · ')
+  return <section className="tasks" aria-labelledby="home-tasks-title">
+    <h2 className="quiet-heading" id="home-tasks-title">Things to do</h2>
+    {status.upToDate && <p className="home-up-to-date"><Check {...contentIcon}/>We’re up to date</p>}
+    {status.upToDate && status.next && <button type="button" className="task-link" onClick={onNext}><span className="task-title">{status.next}</span><ChevronRight className="chevron" {...contentIcon}/></button>}
+    {tasks.length > 0 && <ul id="home-task-list" aria-label="Things to do">
+      {shown.map(task => <li key={task.key} className="task">
+        <button type="button" className="task-link" onClick={() => onOpen(task.target, task)}>
+          <span className="task-text"><span className="task-title">{task.title}</span><span className="task-meta supporting">{meta(task)}</span></span>
+          <ChevronRight className="chevron" {...contentIcon}/>
+        </button>
+        {task.kind === 'renewal' && <button type="button" className="button button--quiet button--small home-task-quick" onClick={() => onSamePrice(task)} aria-label={`${task.action}: ${task.title}`}>{task.action}</button>}
+      </li>)}
     </ul>}
-    {hidden.length > 0 && <button type="button" className="home-task-more" onClick={() => setExpanded(true)}>
-      <strong>Show {hidden.length} more</strong><span className="home-task-meta">{hidden.map(task => task.title).join(' · ')}</span><ChevronDown aria-hidden="true" className="home-task-chevron"/>
+    {canExpand && <button type="button" className="button button--quiet button--small home-task-more" aria-expanded={expanded} aria-controls="home-task-list" onClick={() => setExpanded(!expanded)}>
+      {expanded ? 'Show less' : `Show ${tasks.length - PHONE_TASKS} more`}<ChevronDown className="chevron" {...contentIcon}/>
     </button>}
   </section>
 }

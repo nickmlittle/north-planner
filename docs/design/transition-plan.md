@@ -29,6 +29,8 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 ## Decisions
 
+- 17 Dec 2026: Home takes the example’s date header now; other screens keep the pine header until their turn in step 6.
+- 17 Dec 2026: a plan shortfall is the Household plan’s sentence with one **Make the plan fit** action, not a banner or a task.
 - 17 Dec 2026: page colour is Pale pebble `#EFEEEB`, replacing Limewash; keep existing ochre and hedgerow green.
 
 - 15 Dec 2026: page colour is Limewash `#F0EFEA` against hedgerow-green navigation (`design-system.md`, Colour).
@@ -38,7 +40,17 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 ## Status and log
 
-Current step: **5**. Newest entry first; one line each, with date, who or what tool, and the next action.
+Current step: **5, Sort next**. Home is built and approved. Newest entry first; one line each, with date, who or what tool, and the next action.
+
+- 17 Dec 2026, Claude Code: a second critique found Home had drifted from the examples (26/40), so rebuilt it on the shared cards, pay rows, steps, task links and side panel, reset the old global button and header styles inside the foundation, and checked phone, tablet and desktop. Left: the sidebar is still 216px (232px in the examples), the Home nav badge, and short dates in task lines. Owner approved Home for its PR. Next: build Sort against its examples in its own PR.
+- 17 Dec 2026, Codex: addressed the nine Home critique findings, checked synthetic Home at phone and desktop sizes, and passed npm run check. Next: review the changes and finish the Home polish and audit.
+- 17 Dec 2026, Codex: ran an independent Impeccable critique of Home at phone and desktop sizes; the local snapshot records three major and six minor findings. Next: address the review findings and polish Home.
+- 17 Dec 2026, Codex: prepared the Home draft for review using existing payday actions, added scoped pot statuses and copy failure feedback, and passed npm run check. Next: critique and polish Home against all examples, including the wider household assessment and review grouping.
+- 17 Dec 2026, Codex: limited positive wording to the displayed pots and added stale and attention explanations; npm run check passed. Next: complete the household assessment, Home states and review grouping before critique and polish.
+- 17 Dec 2026, Codex: fixed the Home phone header overlap and stale-status precedence, updated the navigation regression, and passed npm run check; captured three Home states at both requested sizes. Next: review financial assessment accuracy and remaining example states, finish the Home audit and PR, then build Sort.
+- 17 Dec 2026, Codex: stopped mid-transition at the user's request after 1,364 of 1,365 tests passed and desktop and phone captures. Next: finish Home against its example, fix the App.links regression, run the full check and visual audit, then make its PR.
+- 17 Dec 2026, Codex: recorded the Sort constraint that actual transfers remain individually ticked in Moves. Next: build Sort in its own PR after Home.
+- 17 Dec 2026, Codex: chose existing payday dates and transfer ticks for Home, and separate named personal plans on shared devices. Next: build the Home screen.
 
 - 17 Dec 2026, Codex: prepared the visual foundation for review after local checks and Safari viewport inspection. Next: build Home against its example once the foundation lands.
 
