@@ -162,11 +162,11 @@ A future forecast could use spending frequency and typical amounts, or planned e
 
 ## Components
 
-**Proposals needing validation**, except where marked as current behaviour. These components come from the Home examples, which show each one in use: [quiet mid-month](examples/home/quiet.html), [needs attention](examples/home/attention.html), [payday expected](examples/home/payday-expected.html) and [one person paid](examples/home/payday-one-paid.html).
+**Proposals needing validation**, except where marked as current behaviour. These components come from the Home examples, which show each one in use: [quiet mid-month](examples/home/quiet.html), [needs attention](examples/home/attention.html), [payday expected](examples/home/payday-expected.html), [one person paid](examples/home/payday-one-paid.html) and [uncertain picture](examples/home/uncertain.html).
 
 ### Page header
 
-Show the date and what the figures are based on, such as **Tuesday 8 December** and “Spending recorded to 7 December”. On the phone, the person’s initial on the right links to account and settings, with a 44px target. The circle ends on the page gutter; its target overhangs the gutter and the header’s two lines.
+Show the date and what the figures are based on, such as **Tuesday 8 December** and “Spending recorded to 7 December”. When one source lags the rest, name it after the shared date: “Spending recorded to 18 December · Amex to 7 December”. This is the one place the lagging date is given. The line breaks only at the “·”, never inside a part. On the phone, the person’s initial on the right links to account and settings, with a 44px target. The circle ends on the page gutter; its target overhangs the gutter and the header’s two lines.
 
 ### Section heading
 
@@ -179,6 +179,7 @@ Don’t add a separate label or a “View” link that repeats the heading. Add 
 A status pairs an icon with a word, such as ✓ **On track**, ✓ **Covered**, or an alert icon with **Needs attention**. Never rely on colour alone.
 
 - **Section status**, beside a section heading, uses the status colour from [Colour](#colour): fern when on track, ochre when it needs attention.
+- **Not up to date**, with a clock icon, is the section status when missing information could change the assessment, such as 12 days of Amex spending not yet uploaded. It is Ink, like an item status, because it claims neither that the picture is on track nor that it has a problem. It stays Ink even when the likely answer is worse, because the assessment can’t be made yet; the section’s sentence carries the weight instead. It says how much is missing, what it probably does and what it doesn’t touch, without repeating the date the page header gives: “12 days of Amex spending aren’t in yet, so groceries probably has less left. Bills don’t depend on the Amex.” The affected tracker says by how much. A section whose figures don’t depend on the missing information keeps its own status.
 - **Item status**, inside a tracker, uses Ink. Only the assessment of a whole picture carries colour, so colour stays meaningful when something changes.
 - **Outcome**, leading a card, such as the [payday card](#payday-card)’s ✓ **January is funded**, assesses a whole month, so it uses fern like a section status. It is then the card’s only check: the rows under it drop theirs, so the one verdict stands alone.
 
@@ -186,11 +187,12 @@ A status pairs an icon with a word, such as ✓ **On track**, ✓ **Covered**, o
 
 A tracker is one row: a short name and the main figure, then a progress bar, then a supporting line. The whole row links to that category or goal.
 
-- **The bar shows the main figure** as a share of the total: what’s left of a spending plan, or what’s saved towards a goal. A short marker shows where an even pace would be today. The bar supports the figures and never replaces them, and its text alternative says the same thing in words.
+- **The bar shows the main figure** as a share of the total: what’s left of a spending plan, or what’s saved towards a goal. A short marker shows where an even pace would be today, unless the figure is a ceiling (see below). The bar supports the figures and never replaces them, and its text alternative says the same thing in words.
 - **The supporting line adds what the figure doesn’t,** usually the total and the period: “of £300 · 24 days left”. Don’t repeat the main figure in other words.
 - **A commitment that is accounted for** shows an item status, such as ✓ Covered, in place of the figure and bar. Its supporting line says what covers it: “The bills pot holds £1,240 for 3 bills due this month”.
 - **A commitment that is short** shows the shortfall as its item status, an alert icon with **£45 short**, with the bill and its timing in the supporting line: “£185 council tax due Friday · £140 in the pot”. A note says why it’s short and when that changes: “Payday tops it up on 24 December, after the bill”. A [card action](#card-action) underneath names the next step: **Find £45 for council tax**.
 - **A forecast** goes in a note under the supporting line, in Ink because it interprets the figures. It says what it’s based on: “At £70 a week, about £30 over plan this month”. The figure still shows what’s left today.
+- **A figure missing spending** says it is a ceiling, **Up to £202 left**. Its bar and supporting line stay as recorded, but the even-pace marker goes, because a ceiling can’t be compared with a pace: left in, it makes a likely shortfall look ahead. A note leads with the likely figure and what it means, then what the estimate is based on: “Likely about £70 left once the Amex is in, behind an even pace. Based on the last 3 months.” With no useful estimate, the note says only what is missing. The bar’s text alternative says the same: “Up to £202 of £300 left before the Amex since 7 December. Likely about £70 left, behind an even pace of about £126.” A tracker whose figure doesn’t depend on the missing source, such as a pot balance, is unchanged. The row still links to the category, whose own view starts with what is missing and since when.
 
 The layout is the same at every width. On the phone, trackers in a section share one card, divided by Linen hairlines. On wider screens, each tracker is its own card: in two columns when each card can be at least 280px wide, otherwise in one. A section with one tracker spans the row. Figures don’t wrap; a long name wraps instead.
 
@@ -204,7 +206,7 @@ It hangs from its tracker inside the same card, with its own link, so the tracke
 
 ### Task link
 
-A task link is a whole row with an action-led title, a supporting line that gives the reason or benefit, and a chevron. Name the card or account, such as **Sort 2 Amex transactions**, and say when it’s personal: “Your card · keeps your plan accurate”. Rows are divided by Linen hairlines and are at least 44px tall. They sit on the page rather than in a card, so they span the content edges: the text starts on the left edge and the chevron’s stroke ends on the right. Use task links in **Things to do**.
+A task link is a whole row with an action-led title, a supporting line that gives the reason or benefit, and a chevron. Name the card or account, such as **Sort 2 Amex transactions**, and say when it’s personal: “Your card · keeps your plan accurate”. Rows are divided by Linen hairlines and are at least 44px tall. They sit on the page rather than in a card, so they span the content edges: the text starts on the left edge and the chevron’s stroke ends on the right. Use task links in **Things to do**. A task that brings in missing information, such as **Upload the Amex statement**, comes first while a picture is not up to date. Its supporting line gives anything the person needs to know to do it, then the benefit: “Needs a computer · updates groceries”. The section’s sentence has already said how much is missing. Only Home and the category’s own view say a source is out of date: Spending’s badge counts only transactions to sort, so the badge never mixes a count with a warning.
 
 ### Button
 
@@ -309,7 +311,15 @@ When the household plan needs attention, the status changes and a sentence expla
 >
 > Two upcoming commitments may be short, including one due Friday.
 
-A forecast that spending is likely to exceed the plan can also prompt attention before an overrun happens. If important information is too uncertain to assess the position confidently, say what is missing and why it matters.
+A forecast that spending is likely to exceed the plan can also prompt attention before an overrun happens. If important information is too uncertain to assess the position confidently, say what is missing and why it matters:
+
+> **Household plan** · Not up to date
+>
+> 12 days of Amex spending aren’t in yet, so groceries probably has less left. Bills don’t depend on the Amex.
+
+The status is **Not up to date**, never “On track so far”, because the missing spending could change the answer.
+
+While a picture is not up to date, the task that fixes it must be easy to reach. Below 1180px, where Things to do follows the pictures, it comes before a payday card that has nothing left for this person to do, such as **Your moves done** on a later day, so the upload is on the phone’s first screen. A payday card that still asks something of the person keeps its place.
 
 Keep routine admin visible without letting it take over the financial picture. A small unsorted transaction, for example, need not prevent an on-track assessment if North can reliably determine that it would not change it.
 
@@ -375,7 +385,7 @@ Home adapts as payday approaches:
 2. **Expected today:** Temporarily let the payday journey lead Home, asking whether the relevant pay has arrived. Household and personal pictures remain easy to find.
 3. **Not yet received:** Return to the standard Home view with a quiet way to confirm when pay arrives. Don’t repeatedly interrupt. The payday card leaves Home for the rest of the day, and the way back is the first [task link](#task-link) in Things to do: **Confirm your pay** · “Due today · then your payday moves”, which opens the Payday flow. Confirming doesn’t make the moves; it lets you make them, so the line says what comes next rather than “starts”. It isn’t counted in Spending’s badge, which counts only transactions to sort. It sits with the admin because, until the pay arrives, confirming it is admin: nothing is late and no figure depends on it yet. Don’t make it louder that day with a badge, a header line or a coloured row: the person has just said “not yet”, and the next morning’s card is the reminder. **Not yet** says once where the prompt went: Home opens with focus on that task and a polite status, “Moved to Things to do”. If the pay still hasn’t been confirmed the next morning, the card leads Home again and asks once more.
 4. **One person paid:** That person carries on with their own steps, in any order. Steps that need someone else’s money wait for it and say so.
-5. **Your moves done:** the card keeps your pay, **All 3 moves done** with your done steps folded behind it, the waiting step and the other person’s date. It stays first on Home for the rest of that day. From the next day it follows the personal picture until the waiting step can be made, because there is nothing for you to do until then.
+5. **Your moves done:** the card keeps your pay, **All 3 moves done** with your done steps folded behind it, the waiting step and the other person’s date. It stays first on Home for the rest of that day. From the next day it follows the personal picture until the waiting step can be made, because there is nothing for you to do until then; while a picture is [not up to date](#explain-attention-and-uncertainty), it also follows Things to do below 1180px.
 6. **Complete:** once the waiting step is made, the card leads with ✓ **January is funded** and how it happened, and becomes a receipt: **Your pay** · **£5,600** · Paid 15 December over **Your 3 moves**, folded, then **Ben’s pay** · Paid today. It stays first on Home for the rest of that day, so whoever didn’t make the last move sees it’s finished, and leaves Home the next morning. The Payday flow keeps the record.
 
 On the days it leads, payday is the first section on Home, introduced by a [section heading](#section-heading) that names the month it funds, **Payday for January**, and links to the Payday flow. Say “for”: pay that arrives in December funds January, so “January payday” would read as a payday that happens in January. It is the name Plan already gives the same flow. It leads by position, not colour: it has no section status, because it is a journey rather than an assessment, and its progress lives in the card. The household and personal pictures follow unchanged. On the phone, the Household plan and Personal plan headings both stay on the first screen in both states.
@@ -414,7 +424,7 @@ These agreed scenarios are the first test of Home. Each shows one household, Ada
 | [One person paid](examples/home/payday-one-paid.html) | Ada has confirmed £5,600 and moved £2,750 above what she lives on to Contractor savings. Her send to Joint and her move to Tax savings are both still to make, in any order, each with **Copy** and **Sent it**; the joint pot moves wait for Ben’s share. Her done step is folded behind “1 of 3 done” and opens in place. | Whether a payday in progress still leaves the household and personal pictures in reach, whether waiting steps read as waiting, not overdue, and whether every transfer still to make can be read and copied while switching to a banking app. |
 | [Your moves done](examples/home/payday-mine-done.html) | Still 15 December. Ada has ticked all three of her moves, £4,350 in all; the joint pot moves wait for Ben’s share. **All 3 moves done** folds her steps, and each can be undone. | Whether finished moves are acknowledged while folded, whether a mistaken tick is easy to see and undo, and whether a card with nothing to do still earns its place. |
 | [Payday complete](examples/home/payday-complete.html) | Thursday 24 December, Ben’s payday. Ben sent his share and made the joint pot moves. The card leads with **January is funded** and becomes a receipt: Ada’s pay reads **£5,600** · Paid 15 December and Ben’s **Paid today**, with no other checks or controls. The trackers still show December, because January’s money is ring-fenced. | Whether the end of payday is acknowledged as an outcome, not just a last tick, whether two people’s pay reads at a glance as two matching facts under one verdict, and whether a finished card stays calm enough to leave Home the next day. |
-| Uncertain picture | Card spending has not been imported for 12 days. | Whether Home explains what is missing and its possible effect beside the affected figures, without overstating confidence. |
+| [Uncertain picture](examples/home/uncertain.html) | Saturday 19 December. The Amex statement was last uploaded on 7 December, 12 days ago, and only comes from the Amex site on a computer; Monzo is recorded to the 18th. The household plan is **Not up to date** and Groceries shows **Up to £202 left**, with no pace marker, and “Likely about £70 left once the Amex is in, behind an even pace”. Bills and Ada’s tax savings don’t depend on the Amex and keep their status. **Upload the Amex statement** · “Needs a computer · updates groceries” leads Things to do, which comes before Ada’s finished payday card while it waits for Ben. | Whether Home explains what is missing and its possible effect beside the affected figures, without overstating confidence, and whether figures that don’t depend on it still read as reliable. |
 
 The figures are illustrative and do not describe current calculations.
 
