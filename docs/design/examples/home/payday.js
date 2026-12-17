@@ -79,4 +79,15 @@
       announce(copied ? button.dataset.copied : button.dataset.copyFailed);
     });
   });
+  // Not yet: Home returns to its usual order and the prompt becomes the first task in Things to do.
+  // The move is said once, where it lands: focus goes to that task and a polite status says where the prompt went.
+  document.querySelectorAll('[data-not-yet]').forEach((button) => {
+    button.addEventListener('click', () => { remember('north:not-yet', 'moved'); location.href = button.dataset.notYet; });
+  });
+  const moved = document.querySelector('[data-moved-task]');
+  if (moved && recall('north:not-yet') === 'moved') {
+    remember('north:not-yet', '');
+    moved.focus();
+    announce('Moved to Things to do');
+  }
 })();
