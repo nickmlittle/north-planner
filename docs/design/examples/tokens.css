@@ -62,7 +62,26 @@
   --space-6: 32px;
   --space-7: 48px;
 
+  /* Shell and content widths */
+  --tabbar-height: 64px;
+  --sidebar-width: 232px;
+  --panel-width: 320px;
+  --page-width: 1208px;
+  --tracker-min-width: 280px;
+  --amount-field-width: 160px;
+  --note-measure: 60ch;
+
+  /* Navigation badges and tracker marks */
+  --badge-height: 18px;
+  --badge-padding: 5px;
+  --tab-icon-width: 56px;
+  --tab-icon-height: 28px;
+  --track-height: 4px;
+  --pace-width: 2px;
+  --pace-height: 10px;
+
   /* Shape */
+  --hairline: 1px;
   --radius-card: 8px;
   --radius-control: 6px;
   --radius-bar: 2px;
@@ -74,7 +93,7 @@
   --focus-offset: 2px;
 
   /* Cards: padding is measured inside the border, so content sits --card-inset from the outer edge. */
-  --card-border: 1px;
+  --card-border: var(--hairline);
   --card-padding-block: var(--space-3);
   --card-padding-inline: var(--space-4);
   --card-inset: calc(var(--card-padding-inline) + var(--card-border));

@@ -1,176 +1,10 @@
-/* Home example: phone first, sidebar from 768px, side panel from 1180px. */
-*, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body {
-  margin: 0;
-  background: var(--surface-page);
-  color: var(--text);
-  font: var(--type-body);
-}
-/* Amounts use Onest's default lining figures; its tabular 1 leaves a gap, as in "£1 72". Tabular figures are only for
-   amounts that change in place or line up in a column, such as the amount field. */
-h1, h2, p, ul, ol { margin: 0; }
-ul, ol { padding: 0; list-style: none; }
-a { color: inherit; text-underline-offset: 3px; }
-:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); border-radius: var(--radius-control); }
-/* A row that fills a card has its ring just inside its own edge, with the card's inner corners, so the card never clips it. */
-.tracker:focus-visible, .card-action:focus-visible { outline-offset: calc(-1 * var(--focus-width)); border-radius: var(--radius-card-inner); }
-svg { flex: none; }
-[hidden] { display: none !important; }
-.visually-hidden {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap;
-}
-.chevron { color: var(--text-muted); }
-
-/* Count badge */
-.badge {
-  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--badge); color: var(--on-badge);
-  font: var(--type-caption); font-weight: 700;
-}
-
-/* Shell: phone */
-.sidebar { display: none; }
-.tabbar {
-  position: fixed; inset: auto 0 0 0;
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  height: calc(64px + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--nav-surface);
-  border-top: 1px solid var(--nav-border);
-}
-.tabbar, .sidebar { --focus: var(--nav-focus); --badge: var(--nav-badge); --on-badge: var(--on-nav-badge); }
-.tabbar a {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1);
-  font: var(--type-caption); color: var(--nav-text-muted); text-decoration: none; letter-spacing: 0.01em;
-}
-.tab-icon {
-  position: relative; display: flex; align-items: center; justify-content: center;
-  width: 56px; height: 28px; border-radius: var(--radius-control);
-}
-.tab-icon .badge { position: absolute; top: -4px; left: 32px; }
-.tabbar a[aria-current="page"] { color: var(--nav-text); font-weight: 700; }
-.tabbar a[aria-current="page"] .tab-icon { background: var(--nav-selected); }
-
-.page {
-  padding: var(--space-4) var(--space-4) calc(64px + var(--space-6) + env(safe-area-inset-bottom));
-  display: flex; flex-direction: column; gap: var(--space-6);
-}
-.page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
-.date { font: var(--type-small); font-weight: 600; }
-.basis { font: var(--type-small); color: var(--text-muted); }
-.account {
-  display: inline-flex; align-items: center; justify-content: center;
-  /* The 44px target overhangs the gutter and the two header lines, so the 32px circle ends on the gutter. */
-  width: var(--target); height: var(--target); margin-block: calc((2 * var(--small-line) - var(--target)) / 2);
-  margin-right: calc((var(--avatar) - var(--target)) / 2);
-  border-radius: 50%; text-decoration: none;
-}
-.avatar {
-  width: var(--avatar); height: var(--avatar); border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid var(--border); background: var(--surface);
-  font: var(--type-small); font-weight: 600;
-}
-.home-grid, .pictures { display: flex; flex-direction: column; gap: var(--space-6); }
-
-/* Section heading */
-.section { display: flex; flex-direction: column; gap: var(--space-2); }
-/* Gaps are measured from the 28px heading line, so the 44px target overhangs it by 8px each side.
-   The status sits on the same right edge as the values inside the cards: card padding plus its border. */
-/* Heading and status never break inside; when they can't share a line, the status wraps below and stays on the right edge. */
-.section-head {
-  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--space-2);
-  min-height: var(--target); margin-block: calc((var(--heading-line) - var(--target)) / 2);
-  padding-inline-end: var(--card-inset);
-}
-.section-title { font: var(--type-heading); white-space: nowrap; }
-/* The padding fits inside the 44px row; when the status wraps, it keeps the 8px gap to the content below. */
-.section-head .status { margin-inline-start: auto; padding-block-end: var(--space-2); white-space: nowrap; }
-.section-title a { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target); text-decoration: none; color: var(--text); }
-.section-title a:hover { text-decoration: underline; }
-
-/* Status: section level is coloured; item level is neutral. The word sets the baseline; the icon centres on its line. */
-.status { display: inline-flex; align-items: baseline; gap: var(--space-2); font-weight: 600; color: var(--status-positive); }
-.status svg { align-self: center; }
-.status--attention { color: var(--status-attention); }
-/* A picture North can't assess because information is missing: Ink, with a clock, so it claims neither on track nor a problem. */
-.status--incomplete { color: var(--text); }
-.status--item { color: var(--text); }
-
-/* Section note: one sentence under the heading naming the issues, most urgent first, and when each matters. */
-.section-note { max-width: 60ch; text-wrap: pretty; }
-
-/* Tracker: one layout at every width */
-.trackers { overflow: hidden; }
-.trackers li + li { border-top: 1px solid var(--divider); }
-.tracker {
-  grid-template-areas: "name figure" "bar bar" "meta meta";
-  align-content: start; align-items: center;
-  color: var(--text); text-decoration: none;
-}
-.tracker:hover { background: var(--surface-page); }
-.tracker--status { grid-template-areas: "name figure" "meta meta"; }
-
-.tracker__bar { grid-area: bar; position: relative; height: 4px; border-radius: var(--radius-bar); background: var(--track); }
-.tracker__fill { position: absolute; inset: 0 auto 0 0; border-radius: var(--radius-bar); background: var(--progress); }
-/* The marker overhangs the bar into the 8px row gaps. */
-.tracker__pace { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; border-radius: 1px; background: var(--text); }
-
-/* A forecast or explanation under the supporting line, in Ink because it interprets the figures. */
-.tracker__note { grid-column: 1 / -1; }
-
-/* Card action: the next step for a tracker that needs attention. It hangs from its tracker with
-   no hairline: 8px under the tracker's last line, like the rows inside it, and 12px above the card's
-   edge, so the 44px target is 8 + 24 + 12. Its chevron follows the text, as a heading link's does,
-   so it doesn't read as another row. The target reaches 4px up into the tracker, so the tracker's
-   hover tint ends halfway between the two. */
-.tracker-card { display: flex; flex-direction: column; }
-.tracker-card .tracker { padding-block-end: var(--space-1); }
-.card-action {
-  display: flex; align-items: center; gap: var(--space-1);
-  min-height: var(--target);
-  margin-block-start: calc(-1 * var(--space-1));
-  padding: var(--space-2) var(--card-padding-inline) var(--card-padding-block);
-  font-weight: 600; color: var(--text); text-decoration: none;
-}
-.card-action:hover { text-decoration: underline; }
-
-/* Buttons: Confirm is the only filled button on Home. Hedgerow stays in the navigation. */
-.button {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1);
-  min-height: var(--target); padding: 0 var(--space-4);
-  border: 1px solid transparent; border-radius: var(--radius-control);
-  font: inherit; font-weight: 600; color: var(--text); background: none; cursor: pointer; white-space: nowrap;
-}
-.button--primary { background: var(--text); color: var(--surface); }
-.button--primary:hover { background: color-mix(in srgb, var(--text) 85%, var(--surface)); }
-.button--outline { background: var(--surface); border-color: var(--control-border); }
-.button--outline:hover { background: var(--surface-page); }
-/* A small outline button sits in a row of a list, in small type, keeping its 44px height. */
-.button--small { font: var(--type-small); font-weight: 600; padding-inline: var(--space-3); }
-/* A quiet button is text that acts, in the type of the line it sits in. Its 44px target overhangs the text by 8px at
-   each side and fills the rest of the 44px above and below the line, so the text sits where plain text would and the
-   focus ring has room. Set --line to the line height of the text around it. */
-.button--quiet {
-  --line: var(--body-line);
-  padding-inline: var(--space-2); margin-inline: calc(-1 * var(--space-2));
-  margin-block: calc((var(--line) - var(--target)) / 2);
-  border: 0;
-}
-.button--quiet:hover { text-decoration: underline; }
-/* The target already clears the text, so the ring sits on its edge rather than outside it, clear of the text beside it. */
-.button--quiet:focus-visible { outline-offset: 0; }
-
 /* Payday card: one pay row per person, you first, in every state. Linen hairlines divide people, never parts of one person's pay. */
 /* Once the month is funded, an outcome row leads the card: a fern status over how it happened. It reuses the pay row with no figure. */
 .pay-row {
   grid-template-areas: "name figure" "meta meta";
   align-items: baseline;
 }
-.pay-row + .pay-row { border-top: 1px solid var(--divider); }
+.pay-row + .pay-row { border-top: var(--hairline) solid var(--divider); }
 /* The body holds the one thing to do now: the amount form while pay is expected, the steps once it is confirmed. */
 .pay-row__body { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-2); margin-block-start: var(--space-1); }
 .pay-row:not(:has(.pay-row__meta)) { grid-template-areas: "name figure"; }
@@ -199,45 +33,6 @@ svg { flex: none; }
 /* Change follows the supporting line's text, next to the figures it changes, in Ink so it reads as the action. Its target overhangs the line. */
 .pay-row__meta--action { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
 .pay-row__meta--action .button { --line: var(--small-line); }
-
-/* Payday steps: one person's moves. Each state has a marker and a word or its actions, as well as weight and colour.
-   Every move of your own money can be made now, in any order, so each carries its own Copy and Sent it. */
-.steps { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; }
-.step { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--space-3); }
-.step > * { grid-column: 2; }
-.step__marker { grid-column: 1; grid-row: 1; display: flex; height: var(--body-line); align-items: center; }
-/* A step with no actions reads on one line, its word after its text, and wraps when it has to. */
-.step__line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
-.step__state { font: var(--type-small); color: var(--text-muted); }
-.step--done .step__text, .step--done .step__marker { color: var(--text-muted); }
-.step--todo .step__marker { color: var(--text); }
-.step--todo .step__text { font-weight: 600; }
-.step--waiting .step__marker { color: var(--control-border); }
-/* A step carries both states' parts; its state shows one set. A tick or an undo only changes the class. */
-.step--todo :is(.step__icon--done, .step__state, .step__undo),
-.step--done :is(.step__icon--todo, .step__actions, .step__sent) { display: none; }
-
-/* A move still to make: its text, then Copy underneath, in the column of its word. Sent it, the tap that records the move,
-   is an outline button at the row's right edge, spanning both lines, so it has its own form and its target is well clear
-   of Copy's. */
-.step--todo, .step--done { grid-template-columns: 16px minmax(0, 1fr) auto; }
-.step__sent { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
-/* A done step's Undo takes Sent it's place at the right edge, quiet, because it only removes the tick. */
-.step__undo { --line: var(--body-line); grid-column: 3; grid-row: 1; align-self: start; font: var(--type-small); font-weight: 600; }
-.step__actions { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-4); font: var(--type-small); }
-.step__actions .button { --line: var(--small-line); }
-/* Whether the last copy worked stays beside its Copy until another copy, so it's still there after a trip to the bank. */
-.step__copy-state { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-muted); }
-.step__copy-state:empty { display: none; }
-/* The list starts with its progress, which is also the button that shows the done steps: what it holds names it, and its
-   chevron and expanded state say it opens. */
-.steps-toggle { --line: var(--small-line); font: var(--type-small); font-weight: 600; align-self: start; }
-.steps-toggle .chevron { color: currentColor; }
-/* When every move of your own is done, the progress leads with a check in the marker column, so the moves are
-   acknowledged while folded and the words line up with the steps under them. */
-.steps-toggle__check { display: none; margin-inline-end: var(--space-2); }
-.steps-toggle[data-all-done] .steps-toggle__check { display: block; }
-.steps-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 
 /* Amount form: a labelled field with Confirm and Not yet beside it. */
 .amount-form {
@@ -278,68 +73,19 @@ svg { flex: none; }
   .amount-form .button--quiet { justify-self: end; }
 }
 
-/* Things to do */
-.tasks {
-  margin-inline: calc(-1 * var(--space-4));
-  padding: var(--space-4) var(--space-4) 0;
-  border-top: 1px solid var(--border);
-  display: flex; flex-direction: column;
-}
-.tasks h2 { font: var(--type-small); font-weight: 600; color: var(--text-muted); margin-bottom: var(--space-1); }
 .task-link {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
   min-height: var(--target); padding-block: var(--space-2);
   text-decoration: none; color: var(--text);
 }
-.task-link + .task-link { border-top: 1px solid var(--divider); }
+.task-link + .task-link { border-top: var(--hairline) solid var(--divider); }
 /* Task rows are unboxed, so the chevron's stroke ends on the content edge, not its 16px box. */
 .task-link .chevron { margin-inline-end: calc(-1 * var(--space-1)); }
 .task-link:hover .task-title { text-decoration: underline; }
 .task-text { display: flex; flex-direction: column; }
-.task-meta { font: var(--type-small); color: var(--text-muted); text-wrap: pretty; }
 
-/* Sidebar shell */
+
 @media (min-width: 768px) {
-  body { display: flex; min-height: 100vh; }
-  .tabbar, .page-head .account { display: none; }
-  .sidebar {
-    display: flex; flex-direction: column; gap: var(--space-6);
-    flex: 0 0 232px; padding: var(--space-6) var(--space-4);
-    background: var(--nav-surface); border-right: 1px solid var(--nav-border); color: var(--nav-text);
-  }
-  .wordmark { padding-inline: var(--space-3); font: var(--type-heading); }
-  .sidebar .avatar { background: transparent; border-color: var(--nav-text-muted); }
-  .sidebar ul { display: flex; flex-direction: column; gap: var(--space-1); }
-  .sidebar a {
-    display: flex; align-items: center; gap: var(--space-3);
-    min-height: var(--target); padding-inline: var(--space-3); border-radius: var(--radius-control);
-    color: var(--nav-text-muted); text-decoration: none; font-weight: 600;
-  }
-  .sidebar a:hover { color: var(--nav-text); }
-  .sidebar a .badge { margin-left: auto; }
-  .sidebar a[aria-current="page"] { background: var(--nav-selected); color: var(--nav-text); font-weight: 700; }
-  .sidebar .sidebar-account { margin-top: auto; color: var(--nav-text); font-weight: 600; }
-  main { flex: 1 1 auto; min-width: 0; }
-  .page { max-width: 1208px; padding: var(--space-6) var(--space-7); }
-  .home-grid, .pictures { gap: var(--space-7); }
-  /* Two columns only when each card is at least 280px; a lone card fills the row. */
-  .trackers { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(280px, calc((100% - var(--space-4)) / 2)), 1fr)); gap: var(--space-4); background: none; border: 0; border-radius: 0; overflow: visible; }
-  .trackers li, .trackers li + li { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); overflow: hidden; }
-  .tracker { height: 100%; }
-  .tracker-card .tracker { height: auto; flex: 1 1 auto; }
-  .tasks { margin-inline: 0; padding-inline: 0; }
   /* The label, field, Confirm and Not yet share one line. */
-  .amount-form { grid-template-columns: auto 160px auto auto; grid-template-areas: "label field confirm later"; justify-content: start; }
-}
-
-/* Side panel */
-@media (min-width: 1180px) {
-  .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: stretch; }
-  /* A section placed after Things to do, such as a finished payday card while the picture isn't up to date,
-     stays in the main column under the pictures; the side panel spans both rows. */
-  .home-grid > .section { grid-column: 1; }
-  .home-grid:has(> .section) > .tasks { grid-column: 2; grid-row: 1 / span 2; }
-  .tasks { padding: 0 0 0 var(--space-6); border-top: 0; border-left: 1px solid var(--border); }
-  /* Centres the 18px small line on the 28px line of the first section heading. */
-  .tasks h2 { margin-top: calc((var(--heading-line) - var(--small-line)) / 2); }
+  .amount-form { grid-template-columns: auto var(--amount-field-width) auto auto; grid-template-areas: "label field confirm later"; justify-content: start; }
 }

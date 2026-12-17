@@ -1,4 +1,4 @@
-/* Sort examples: home.css plus what Sort adds, the transaction row and the Moves panel's figure. */
+/* Sort transaction rows and Moves panel. */
 /* A button that is a link keeps the button's plain text. */
 a.button { text-decoration: none; }
 a.button--quiet:hover { text-decoration: underline; }
@@ -19,7 +19,7 @@ a.button--quiet:hover { text-decoration: underline; }
   row-gap: var(--space-1); column-gap: var(--space-4); align-items: baseline;
   padding: var(--card-padding-block) var(--card-padding-inline);
 }
-.txn + .txn { border-top: 1px solid var(--divider); }
+.txn + .txn { border-top: var(--hairline) solid var(--divider); }
 .txn:hover { background: var(--surface-page); }
 .txn__name { grid-area: name; font-weight: 600; }
 .txn__name a { color: var(--text); text-decoration: none; }
@@ -51,7 +51,7 @@ a.button--quiet:hover { text-decoration: underline; }
 
 /* A pot's bar once the suggestions are placed: the fill is what would be left, and the ghost is what the suggestions take of
    what is left now. Pebble, not a tint of the fill, so it reads against the track; the words say the same thing. */
-.tracker__ghost { position: absolute; inset-block: 0; border-radius: var(--radius-bar); background: var(--control-border); }
+.tracker__ghost { position: absolute; inset-block: 0; left: var(--value, 0%); width: var(--suggested); border-radius: var(--radius-bar); background: var(--control-border); }
 
 /* The side panel holds two blocks, a gap of one section apart; the panel is the third row of the grid, beside the rows to sort. */
 .tasks > section + section { margin-block-start: var(--space-6); }
@@ -89,7 +89,7 @@ a.button--quiet:hover { text-decoration: underline; }
 /* Owner labels: a small heading over the pots of one owner, in the picker and in the panel. */
 .pot-group { font: var(--type-small); font-weight: 600; color: var(--text-muted); padding: 0; margin: 0; }
 .tasks .pot-group { margin-block: var(--space-3) var(--space-1); }
-.tasks h2 + .pot-group { margin-block-start: var(--space-2); }
+.quiet-heading + .pot-group { margin-block-start: var(--space-2); }
 /* More pots: a quiet disclosure under the likely pots, holding the rest by owner and Split across pots. */
 .more-pots summary { list-style: none; display: inline-flex; align-items: center; gap: var(--space-1); cursor: pointer; }
 .more-pots summary::-webkit-details-marker { display: none; }
@@ -106,7 +106,7 @@ a.button--quiet:hover { text-decoration: underline; }
 .sort-panel__effect { margin: 0; font: var(--type-small); }
 @media (min-width: 1180px) { .sort-panel__effect { display: none; } }
 @media (max-width: 767px) {
-  .sort-panel__commit { position: sticky; bottom: calc(var(--tabbar-height, 64px) + env(safe-area-inset-bottom, 0px)); background: var(--surface-page); padding-block: var(--space-2); box-shadow: 0 -1px 0 var(--divider); z-index: 1; }
+  .sort-panel__commit { position: sticky; bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px)); background: var(--surface-page); padding-block: var(--space-2); box-shadow: 0 -1px 0 var(--divider); z-index: 1; }
 }
 /* A long pot name wraps in the button rather than clipping. */
 .sort-panel__actions .button--primary { max-width: 100%; height: auto; white-space: normal; text-align: start; }
@@ -115,7 +115,6 @@ a.button--quiet:hover { text-decoration: underline; }
 
 /* The move is what the page is for, so it takes room and a heading-size figure; the line above says where the money comes from. */
 .move-card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5); }
-.move-card__why { margin: 0; font: var(--type-small); color: var(--text-muted); }
 .move-card .steps { margin: 0; }
 .move-card .step__text { font: var(--type-heading); }
 .move-card .step__marker { height: var(--heading-line); }

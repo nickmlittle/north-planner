@@ -7,6 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
 <link rel="stylesheet" href="../components.css">
 <link rel="stylesheet" href="home.css">
 </head>
@@ -34,7 +35,7 @@
     <div class="page-head">
       <div>
         <p class="date">Thursday 24 December</p>
-        <p class="basis">Spending recorded to 23 December</p>
+        <p class="supporting">Spending recorded to 23 December</p>
       </div>
       <a class="account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span></a>
     </div>
@@ -58,19 +59,19 @@
                 <ol class="steps" id="payday-steps" aria-label="Your payday moves" aria-describedby="steps-progress">
                   <li class="step step--done" hidden>
                     <span class="step__marker"><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
-                    <span class="step__line"><span class="step__text">Move £2,750 to Contractor savings</span><span class="step__state">Done</span></span>
+                    <span class="step__line"><span class="step__text">Move £2,750 to Contractor savings</span><span class="step__state supporting">Done</span></span>
                   </li>
                   <li class="step step--done" hidden>
                     <span class="step__marker"><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
-                    <span class="step__line"><span class="step__text">Send £1,400 to Joint</span><span class="step__state">Done</span></span>
+                    <span class="step__line"><span class="step__text">Send £1,400 to Joint</span><span class="step__state supporting">Done</span></span>
                   </li>
                   <li class="step step--done" hidden>
                     <span class="step__marker"><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
-                    <span class="step__line"><span class="step__text">Move £200 to Tax savings</span><span class="step__state">Done</span></span>
+                    <span class="step__line"><span class="step__text">Move £200 to Tax savings</span><span class="step__state supporting">Done</span></span>
                   </li>
                   <li class="step step--done" hidden>
                     <span class="step__marker"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
-                    <span class="step__line"><span class="step__text">Joint pot moves</span><span class="step__state">Made by Ben</span></span>
+                    <span class="step__line"><span class="step__text">Joint pot moves</span><span class="step__state supporting">Made by Ben</span></span>
                   </li>
                 </ol>
               </div>
@@ -91,7 +92,7 @@
             <li><a class="tracker figure-row" href="#groceries">
               <span class="tracker__name">Groceries</span>
               <span class="tracker__figure">£86 left</span>
-              <span class="tracker__bar" role="img" aria-label="£86 of £300 left. About £77 would be left at an even pace."><span class="tracker__fill" style="width: 29%"></span><span class="tracker__pace" style="left: 26%"></span></span>
+              <span class="tracker__bar" role="img" aria-label="£86 of £300 left. About £77 would be left at an even pace." style="--value: 29%; --pace: 26%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
               <span class="tracker__meta supporting">of £300 · 8 days left</span>
             </a></li>
             <li><a class="tracker tracker--status figure-row" href="#bills">
@@ -111,7 +112,7 @@
             <li><a class="tracker figure-row" href="#tax-savings">
               <span class="tracker__name">Tax savings</span>
               <span class="tracker__figure">£1,650 saved</span>
-              <span class="tracker__bar" role="img" aria-label="£1,650 of £2,400 saved, on pace for 1 February."><span class="tracker__fill" style="width: 69%"></span><span class="tracker__pace" style="left: 68%"></span></span>
+              <span class="tracker__bar" role="img" aria-label="£1,650 of £2,400 saved, on pace for 1 February." style="--value: 69%; --pace: 68%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
               <span class="tracker__meta supporting">of £2,400 · on pace for 1 February</span>
             </a></li>
           </ul>
@@ -119,9 +120,9 @@
       </div>
 
       <section class="tasks" aria-labelledby="todo">
-        <h2 id="todo">Things to do</h2>
-        <a class="task-link" href="#sort-amex"><span class="task-text"><span class="task-title">Sort 2 Amex transactions</span><span class="task-meta">Keeps the household plan accurate</span></span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
-        <a class="task-link" href="#sort-monzo"><span class="task-text"><span class="task-title">Sort 1 Monzo transaction</span><span class="task-meta">Your card · keeps your plan accurate</span></span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
+        <h2 class="quiet-heading" id="todo">Things to do</h2>
+        <a class="task-link" href="#sort-amex"><span class="task-text"><span class="task-title">Sort 2 Amex transactions</span><span class="task-meta supporting">Keeps the household plan accurate</span></span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
+        <a class="task-link" href="#sort-monzo"><span class="task-text"><span class="task-title">Sort 1 Monzo transaction</span><span class="task-meta supporting">Your card · keeps your plan accurate</span></span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
       </section>
     </div>
   </div>

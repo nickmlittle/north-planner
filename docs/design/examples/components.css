@@ -1,4 +1,4 @@
-/* Shared wireframe components. Variants stay with the workflow that uses them. */
+/* Cards, rows and controls shared by Home and Sort. */
 .card {
   background: var(--surface);
   border: var(--card-border) solid var(--border);
@@ -17,3 +17,139 @@
 .tracker__meta, .pay-row__meta { grid-area: meta; }
 .supporting { font: var(--type-small); color: var(--text-muted); }
 .note { font: var(--type-small); text-wrap: pretty; }
+
+.task-meta { text-wrap: pretty; }
+
+/* Section heading */
+.section { display: flex; flex-direction: column; gap: var(--space-2); }
+/* Gaps are measured from the 28px heading line, so the 44px target overhangs it by 8px each side.
+   The status sits on the same right edge as the values inside the cards: card padding plus its border. */
+/* Heading and status never break inside; when they can't share a line, the status wraps below and stays on the right edge. */
+.section-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--space-2);
+  min-height: var(--target); margin-block: calc((var(--heading-line) - var(--target)) / 2);
+  padding-inline-end: var(--card-inset);
+}
+.section-title { font: var(--type-heading); white-space: nowrap; }
+/* The padding fits inside the 44px row; when the status wraps, it keeps the 8px gap to the content below. */
+.section-head .status { margin-inline-start: auto; padding-block-end: var(--space-2); white-space: nowrap; }
+.section-title a { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target); text-decoration: none; color: var(--text); }
+.section-title a:hover { text-decoration: underline; }
+
+/* Status: section level is coloured; item level is neutral. The word sets the baseline; the icon centres on its line. */
+.status { display: inline-flex; align-items: baseline; gap: var(--space-2); font-weight: 600; color: var(--status-positive); }
+.status svg { align-self: center; }
+.status--attention { color: var(--status-attention); }
+/* A picture North can't assess because information is missing: Ink, with a clock, so it claims neither on track nor a problem. */
+.status--incomplete { color: var(--text); }
+.status--item { color: var(--text); }
+
+/* Section note: one sentence under the heading naming the issues, most urgent first, and when each matters. */
+.section-note { max-width: var(--note-measure); text-wrap: pretty; }
+
+/* Tracker: one layout at every width */
+.trackers { overflow: hidden; }
+.trackers li + li { border-top: var(--hairline) solid var(--divider); }
+.tracker {
+  grid-template-areas: "name figure" "bar bar" "meta meta";
+  align-content: start; align-items: center;
+  color: var(--text); text-decoration: none;
+}
+.tracker:hover { background: var(--surface-page); }
+.tracker--status { grid-template-areas: "name figure" "meta meta"; }
+
+.tracker__bar { grid-area: bar; position: relative; height: var(--track-height); border-radius: var(--radius-bar); background: var(--track); }
+.tracker__fill { position: absolute; inset: 0 auto 0 0; width: var(--value); border-radius: var(--radius-bar); background: var(--progress); }
+/* The marker overhangs the bar into the 8px row gaps. */
+.tracker__pace { position: absolute; top: 50%; left: var(--pace); width: var(--pace-width); height: var(--pace-height); transform: translate(-50%, -50%); border-radius: 1px; background: var(--text); }
+
+/* A forecast or explanation under the supporting line, in Ink because it interprets the figures. */
+.tracker__note { grid-column: 1 / -1; }
+
+/* Card action: the next step for a tracker that needs attention. It hangs from its tracker with
+   no hairline: 8px under the tracker's last line, like the rows inside it, and 12px above the card's
+   edge, so the 44px target is 8 + 24 + 12. Its chevron follows the text, as a heading link's does,
+   so it doesn't read as another row. The target reaches 4px up into the tracker, so the tracker's
+   hover tint ends halfway between the two. */
+.tracker-card { display: flex; flex-direction: column; }
+.tracker-card .tracker { padding-block-end: var(--space-1); }
+.card-action {
+  display: flex; align-items: center; gap: var(--space-1);
+  min-height: var(--target);
+  margin-block-start: calc(-1 * var(--space-1));
+  padding: var(--space-2) var(--card-padding-inline) var(--card-padding-block);
+  font-weight: 600; color: var(--text); text-decoration: none;
+}
+.card-action:hover { text-decoration: underline; }
+
+/* Buttons: Confirm is the only filled button on Home. Hedgerow stays in the navigation. */
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1);
+  min-height: var(--target); padding: 0 var(--space-4);
+  border: 1px solid transparent; border-radius: var(--radius-control);
+  font: inherit; font-weight: 600; color: var(--text); background: none; cursor: pointer; white-space: nowrap;
+}
+.button--primary { background: var(--text); color: var(--surface); }
+.button--primary:hover { background: color-mix(in srgb, var(--text) 85%, var(--surface)); }
+.button--outline { background: var(--surface); border-color: var(--control-border); }
+.button--outline:hover { background: var(--surface-page); }
+/* A small outline button sits in a row of a list, in small type, keeping its 44px height. */
+.button--small { font: var(--type-small); font-weight: 600; padding-inline: var(--space-3); }
+/* A quiet button is text that acts, in the type of the line it sits in. Its 44px target overhangs the text by 8px at
+   each side and fills the rest of the 44px above and below the line, so the text sits where plain text would and the
+   focus ring has room. Set --line to the line height of the text around it. */
+.button--quiet {
+  --line: var(--body-line);
+  padding-inline: var(--space-2); margin-inline: calc(-1 * var(--space-2));
+  margin-block: calc((var(--line) - var(--target)) / 2);
+  border: 0;
+}
+.button--quiet:hover { text-decoration: underline; }
+/* The target already clears the text, so the ring sits on its edge rather than outside it, clear of the text beside it. */
+.button--quiet:focus-visible { outline-offset: 0; }
+
+/* Payday steps: one person's moves. Each state has a marker and a word or its actions, as well as weight and colour.
+   Every move of your own money can be made now, in any order, so each carries its own Copy and Sent it. */
+.steps { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; }
+.step { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--space-3); }
+.step > * { grid-column: 2; }
+.step__marker { grid-column: 1; grid-row: 1; display: flex; height: var(--body-line); align-items: center; }
+/* A step with no actions reads on one line, its word after its text, and wraps when it has to. */
+.step__line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
+.step--done .step__text, .step--done .step__marker { color: var(--text-muted); }
+.step--todo .step__marker { color: var(--text); }
+.step--todo .step__text { font-weight: 600; }
+.step--waiting .step__marker { color: var(--control-border); }
+/* A step carries both states' parts; its state shows one set. A tick or an undo only changes the class. */
+.step--todo :is(.step__icon--done, .step__state, .step__undo),
+.step--done :is(.step__icon--todo, .step__actions, .step__sent) { display: none; }
+
+/* A move still to make: its text, then Copy underneath, in the column of its word. Sent it, the tap that records the move,
+   is an outline button at the row's right edge, spanning both lines, so it has its own form and its target is well clear
+   of Copy's. */
+.step--todo, .step--done { grid-template-columns: 16px minmax(0, 1fr) auto; }
+.step__sent { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+/* A done step's Undo takes Sent it's place at the right edge, quiet, because it only removes the tick. */
+.step__undo { --line: var(--body-line); grid-column: 3; grid-row: 1; align-self: start; font: var(--type-small); font-weight: 600; }
+.step__actions { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-4); font: var(--type-small); }
+.step__actions .button { --line: var(--small-line); }
+/* Whether the last copy worked stays beside its Copy until another copy, so it's still there after a trip to the bank. */
+.step__copy-state { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-muted); }
+.step__copy-state:empty { display: none; }
+/* The list starts with its progress, which is also the button that shows the done steps: what it holds names it, and its
+   chevron and expanded state say it opens. */
+.steps-toggle { --line: var(--small-line); font: var(--type-small); font-weight: 600; align-self: start; }
+.steps-toggle .chevron { color: currentColor; }
+/* When every move of your own is done, the progress leads with a check in the marker column, so the moves are
+   acknowledged while folded and the words line up with the steps under them. */
+.steps-toggle__check { display: none; margin-inline-end: var(--space-2); }
+.steps-toggle[data-all-done] .steps-toggle__check { display: block; }
+.steps-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+
+@media (min-width: 768px) {
+  /* Two columns only when each card is at least 280px; a lone card fills the row. */
+  .trackers { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(var(--tracker-min-width), calc((100% - var(--space-4)) / 2)), 1fr)); gap: var(--space-4); background: none; border: 0; border-radius: 0; overflow: visible; }
+  .trackers li, .trackers li + li { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); overflow: hidden; }
+  .tracker { height: 100%; }
+  .tracker-card .tracker { height: auto; flex: 1 1 auto; }
+}

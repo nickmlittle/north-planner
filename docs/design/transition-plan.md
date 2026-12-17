@@ -15,7 +15,7 @@ Moves North from the wireframes in `docs/design/examples/` to a design system an
 | Design system as shipped | `DESIGN.md` (step 3) |
 | App behaviour and working rules | `README.md`, `AGENTS.md`, tests beside the code |
 
-Critique snapshots in `.impeccable/critique/` are local only and not committed. The Home critique (62 findings, 16 Dec 2026) is the extract checklist. Whoever runs step 2 first summarises its rules into `design-system.md` so it survives.
+Critique snapshots in `.impeccable/critique/` are local only and not committed. The Home critique (62 findings, 16 Dec 2026) is the extract checklist. Its reusable rules are recorded in [Components](design-system.md#components) and [Wireframe scales](design-system.md#wireframe-scales).
 
 ## Steps
 
@@ -38,6 +38,8 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 Current step: **3**. Newest entry first; one line each, with date, who or what tool, and the next action.
 
+- 17 Dec 2026, Codex: rechecked step 2 against the Home critique, shared the shell and controls across Home and Sort, and verified 34 matching phone and desktop renders. Next: step 3, record the system from the finished examples.
 - 17 Dec 2026, Codex: extracted the existing wireframe components and tokens without changing their appearance. Next: step 3, record the system from the finished examples.
+- 17 Dec 2026, Codex: clarified product boundaries and the longer-term planning and integration direction in PRODUCT.md. Next: step 2, componentise the examples.
 - 17 Dec 2026, Codex: captured product context with both individuals and households as primary users. Next: step 2, componentise the examples.
 - 17 Dec 2026, Claude: wrote this plan. Next: step 1.

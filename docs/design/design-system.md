@@ -121,7 +121,9 @@ Keyboard focus is a 2px ring in Ink, or Paper in the navigation, 2px outside the
 
 Colours and their roles are in [Colour](#colour).
 
-Layout widths: below **768px** the phone shell has a bottom bar and one column. From 768px a 232px sidebar replaces the bottom bar. From **1180px**, content that has a side panel gains a 320px column. Desktop content is at most 1112px wide, inside 48px gutters.
+The shell and components take their dimensions from the wireframe tokens, including the tab bar, sidebar, panel, card grid, badge, bar and pace marker. Tracker examples supply the fill and pace as percentages on the bar. Sort previews can also supply the share that a suggested transaction would take.
+
+Below **768px** the phone shell has a bottom bar and one column. From 768px a 232px sidebar replaces the bottom bar. From **1180px**, content that has a side panel gains a 320px column. Desktop content is at most 1112px wide, inside 48px gutters.
 
 ### Validation and themes
 
@@ -162,7 +164,13 @@ A future forecast could use spending frequency and typical amounts, or planned e
 
 ## Components
 
-**Proposals needing validation**, except where marked as current behaviour. Shared wireframe declarations live in [components.css](examples/components.css), with workflow-specific variants in the Home and Sort stylesheets. The card surface is shared by tracker groups, payday cards, transaction lists and Moves cards; tracker and pay rows share their grid, padding, name, figure and supporting text. Supporting text is small and muted; explanatory notes use small text in Ink. The shared quiet button and focus tokens preserve the controls and focus treatments described below. Standalone figures use proportional numerals; aligned or changing figures use tabular numerals. These rules reflect the Home critique and the examples as drawn, rather than introducing new visual choices.
+The examples use the following component rules. Current app behaviour is marked separately.
+
+- **Shell.** Home and Sort share the page header, navigation, main column and side panel. The phone tab bar sets the clearance for page content and sticky actions. The desktop sidebar carries the wordmark. Side-panel headings use small semibold type in Moss. [Shell styles](examples/shell.css)
+- **Cards and rows.** Tracker groups, payday cards, transaction lists and Moves cards use the Paper surface, Lichen border and 8px corners. A 1px Linen hairline divides adjacent records. Tracker and pay rows share the same padded grid. The name and figure occupy the first line, and supporting text spans both columns. [Component styles](examples/components.css)
+- **Supporting text and notes.** Use small type in Moss for context such as the source date, amount basis or move state. Use a small Ink note to explain what a figure means or what confirming it will do. A sentence introducing a whole section uses body type. [Tracker](#tracker) · [Pay row](#pay-row)
+- **Figures.** Standalone amounts use proportional numerals. Use tabular numerals for an amount being edited or a column of transaction amounts. Apply the numeric variant after the font shorthand, which resets it. [Typography](#typography)
+- **Controls and focus.** A quiet button shares the type of the surrounding line and uses that line’s height to position its 44px target. Its focus ring sits on the target edge. A row filling a card brings its ring inside the border. Other controls use the shared outer ring. [Button](#button) · [Wireframe scales](#wireframe-scales)
 
 These components come from the Home examples, which show each one in use: [quiet mid-month](examples/home/quiet.html), [needs attention](examples/home/attention.html), [payday expected](examples/home/payday-expected.html), [one person paid](examples/home/payday-one-paid.html) and [uncertain picture](examples/home/uncertain.html).
 

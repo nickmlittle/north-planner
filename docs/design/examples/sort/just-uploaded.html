@@ -7,8 +7,8 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
 <link rel="stylesheet" href="../components.css">
-<link rel="stylesheet" href="../home/home.css">
 <link rel="stylesheet" href="sort.css">
 </head>
 <body>
@@ -35,7 +35,7 @@
     <div class="page-head">
       <div>
         <p class="date">Sunday 20 December</p>
-        <p class="basis">Spending recorded to 19 December</p>
+        <p class="supporting">Spending recorded to 19 December</p>
       </div>
       <div class="page-head__actions">
         <a class="button button--outline page-head__upload" href="#upload"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2H4.75a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h6.5a1 1 0 0 0 1-1V4.5z"/><path d="M9.5 2v2.5h2.75M6 8.5h4M6 11h4"/></svg>Upload</a>
@@ -46,7 +46,7 @@
     <div class="home-grid">
       <div class="upload-result">
         <p class="status status--item"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>Amex statement added</p>
-        <p class="basis">31 new rows · 3 were already in</p>
+        <p class="supporting">31 new rows · 3 were already in</p>
       </div>
 
       <section class="section" aria-labelledby="to-sort">
@@ -83,34 +83,34 @@
 
       <aside class="tasks" aria-label="Pots and moves">
         <section aria-labelledby="pots">
-          <h2 id="pots">Pots after placing</h2>
+          <h2 class="quiet-heading" id="pots">Pots after placing</h2>
           <ul class="trackers card">
             <li><a class="tracker figure-row" href="#groceries">
               <span class="tracker__name">Groceries</span>
               <span class="tracker__figure">£74 left</span>
-              <span class="tracker__bar" role="img" aria-label="£74 of £300 left, behind an even pace of about £116."><span class="tracker__fill" style="width: 24.8%"></span><span class="tracker__pace" style="left: 38.7%"></span></span>
+              <span class="tracker__bar" role="img" aria-label="£74 of £300 left, behind an even pace of about £116." style="--value: 24.8%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
               <span class="tracker__meta supporting">of £300 · 12 days left</span>
               <span class="tracker__note note">Amazon isn’t placed yet, so this may change.</span>
             </a></li>
             <li><a class="tracker figure-row" href="#eating-out">
               <span class="tracker__name">Eating out</span>
               <span class="tracker__figure status status--item"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.75v3.75"/><path d="M8 11.25h.01"/></svg>£9 over</span>
-              <span class="tracker__bar" role="img" aria-label="£9 over the £150 plan after The Gardener’s Arms takes £62.50 of the £53.50 left."><span class="tracker__ghost" style="left: 0; width: 35.7%"></span><span class="tracker__pace" style="left: 38.7%"></span></span>
+              <span class="tracker__bar" role="img" aria-label="£9 over the £150 plan after The Gardener’s Arms takes £62.50 of the £53.50 left." style="--suggested: 35.7%; --pace: 38.7%"><span class="tracker__ghost"></span><span class="tracker__pace"></span></span>
               <span class="tracker__meta supporting">of £150 · The Gardener’s Arms takes £62.50</span>
             </a></li>
             <li><a class="tracker figure-row" href="#household">
               <span class="tracker__name">Household</span>
               <span class="tracker__figure">£8 left</span>
-              <span class="tracker__bar" role="img" aria-label="£8 of £100 left after Boots takes £18, behind an even pace of about £39."><span class="tracker__fill" style="width: 7.8%"></span><span class="tracker__ghost" style="left: 7.8%; width: 18%"></span><span class="tracker__pace" style="left: 38.7%"></span></span>
+              <span class="tracker__bar" role="img" aria-label="£8 of £100 left after Boots takes £18, behind an even pace of about £39." style="--value: 7.8%; --suggested: 18%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__ghost"></span><span class="tracker__pace"></span></span>
               <span class="tracker__meta supporting">of £100 · 12 days left</span>
             </a></li>
           </ul>
         </section>
         <section aria-labelledby="moves">
-          <h2 id="moves">Moves</h2>
+          <h2 class="quiet-heading" id="moves">Moves</h2>
           <div class="task-text moves">
             <p class="task-title moves__figure">£591.37 to move into the Amex pot</p>
-            <p class="task-meta">£724.86 once the 3 Amex rows are placed</p>
+            <p class="task-meta supporting">£724.86 once the 3 Amex rows are placed</p>
           </div>
           <a class="button button--quiet steps-toggle" href="#split">See the split by pot<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
         </section>
