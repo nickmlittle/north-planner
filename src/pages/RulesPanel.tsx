@@ -47,7 +47,7 @@ export function RulesPanel({ document, setDocument, notify = () => {} }: Props) 
   if (!tracker.rules.length) return <EmptyState title="No sorting rules yet">Tick “Always put … in this pot” when you sort a transaction to make one.</EmptyState>
   return <div className="rules-panel">
     <p className="settings-lead">The first rule that matches sorts a transaction.</p>
-    <ul ref={list} className="settings-list" aria-label="Sorting rules">{tracker.rules.map((rule, index) => <li key={rule.id} data-rule={rule.id}>
+    <ul ref={list} className="settings-list card" aria-label="Sorting rules">{tracker.rules.map((rule, index) => <li key={rule.id} data-rule={rule.id}>
       <ListRow title={`“${rule.contains}” → ${where(rule)}`} meta={`${rule.cardSuffix ? `Only ${person(rule.cardSuffix) ?? 'card'} ··${rule.cardSuffix} · ` : ''}Sorted ${plural(ruleUses(tracker, rule.id), 'transaction')}`}
         trailing={<BudgetOptionsMenu row label={`More actions for the rule for ${rule.contains}`} options={[
           ...rule.destination ? [{ label: 'Edit', onSelect: () => edit(rule) }] : [],
@@ -56,9 +56,9 @@ export function RulesPanel({ document, setDocument, notify = () => {} }: Props) 
           { label: 'Delete', onSelect: () => setDeleting(rule) },
         ]}/>}/>
     </li>)}</ul>
-    {editing && <Sheet title={`Edit the rule for ${tracker.rules.find(rule => rule.id === editing.id)?.contains ?? editing.contains}`} onClose={() => setEditing(null)} footer={<>
-      <button type="button" className="secondary-button" onClick={() => setEditing(null)}>Cancel</button>
-      <button type="submit" form={formId} className="primary-button">Save rule</button>
+    {editing && <Sheet className="north-foundation settings-editor" title={`Edit the rule for ${tracker.rules.find(rule => rule.id === editing.id)?.contains ?? editing.contains}`} onClose={() => setEditing(null)} footer={<>
+      <button type="button" className="button button--outline" onClick={() => setEditing(null)}>Cancel</button>
+      <button type="submit" form={formId} className="button button--primary">Save rule</button>
     </>}>
       <form id={formId} className="spending-form rule-form" onSubmit={save} aria-label={`Edit the rule for ${tracker.rules.find(rule => rule.id === editing.id)?.contains ?? editing.contains}`}>
         <label className="spending-field">Matching text<input data-autofocus value={editing.contains} onChange={event => setEditing({ ...editing, contains: event.target.value })}/></label>

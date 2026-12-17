@@ -19,7 +19,7 @@ export function SignInAndDevice({ document, status, warning, email, onSignOut }:
   return <div className="settings-sign-in">
     <p className="settings-save-status">{saved === 'Saved' || saved === 'Saved on this device' ? <Check aria-hidden="true"/> : <span aria-hidden="true">{statusMark(saved)}</span>}{saved}</p>
     {warning && <p role="alert" className="settings-save-warning">{warning}</p>}
-    {onSignOut && <div className="settings-signed-in"><p>{email ?? 'Signed in'}</p><button type="button" className="secondary-button" onClick={onSignOut}>Sign out</button></div>}
+    {onSignOut && <div className="settings-signed-in"><p>{email ?? 'Signed in'}</p><button type="button" className="button button--outline" onClick={onSignOut}>Sign out</button></div>}
     <OnThisDevice document={document}/>
   </div>
 }

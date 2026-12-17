@@ -990,7 +990,6 @@ main[tabindex="-1"]:focus{outline:none}
 .card-settings-remove{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);border-radius:var(--radius-md);background:transparent;color:var(--muted)}
 .card-settings-remove svg{width:18px;height:18px}
 
-.card-settings .secondary-button{gap:var(--space-2)}.card-settings .secondary-button svg{width:18px;height:18px}
 @media(max-width:640px){.card-settings-days{grid-template-columns:minmax(0,1fr)}.card-settings-holder{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}}
 .card-settings-field{display:grid;gap:var(--space-1)}
 .card-settings-form select,.card-settings-form button{margin:0}

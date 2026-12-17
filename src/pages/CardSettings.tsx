@@ -90,7 +90,7 @@ function CardForm({ document, card, today, formId, title, onSaved }: { document:
         <button type="button" className="card-settings-remove" aria-label={`Remove card ending ${row.suffix || index + 1}`} onClick={() => setDraft({ ...draft, cardholders: draft.cardholders.filter((_, at) => at !== index) })}><X aria-hidden="true"/></button>
       </div>)}
       {error('cardholders')}
-      <button type="button" className="text-button" onClick={() => setDraft({ ...draft, cardholders: [...draft.cardholders, { suffix: '', personId: '' }] })}>Add a card ending</button>
+      <button type="button" className="button button--quiet" onClick={() => setDraft({ ...draft, cardholders: [...draft.cardholders, { suffix: '', personId: '' }] })}>Add a card ending</button>
     </fieldset>
   </form>
 }
@@ -115,14 +115,14 @@ export function CardSettings({ document, setDocument, today = localDate(), notif
 
   if (!accounts.length) return <EmptyState title="No accounts yet">Add an account first. A card is paid from one of them.</EmptyState>
   return <div className="card-settings">
-    {tracker.cards.length > 0 ? <ul className="settings-list" aria-label="Cards">{tracker.cards.map(card => <li key={card.id}>
+    {tracker.cards.length > 0 ? <ul className="settings-list card" aria-label="Cards">{tracker.cards.map(card => <li key={card.id}>
       <ListRow title={card.name} meta={`${summary(card)} · ${holders(card)}`} onOpen={() => setEditing(card)}/>
     </li>)}</ul> : <EmptyState title="No cards yet">Add a credit card to upload its transactions and pay its bills.</EmptyState>}
-    <div className="settings-list-actions"><button type="button" className="secondary-button" onClick={() => setEditing('new')}><Plus aria-hidden="true"/>Add a card</button></div>
-    {editing && <Sheet title={title} size="lg" onClose={() => setEditing(null)} footer={<>
-      {editing !== 'new' && cardRemovable(tracker, editing.id) && <button type="button" className="text-button card-settings-remove-card" onClick={() => { setRemoving(editing); setEditing(null) }}>Remove card</button>}
-      <button type="button" className="secondary-button" onClick={() => setEditing(null)}>Cancel</button>
-      <button type="submit" form={formId} className="primary-button">Save card</button>
+    <div className="settings-list-actions"><button type="button" className="button button--outline" onClick={() => setEditing('new')}><Plus aria-hidden="true"/>Add a card</button></div>
+    {editing && <Sheet className="north-foundation settings-editor" title={title} size="lg" onClose={() => setEditing(null)} footer={<>
+      {editing !== 'new' && cardRemovable(tracker, editing.id) && <button type="button" className="button button--quiet card-settings-remove-card" onClick={() => { setRemoving(editing); setEditing(null) }}>Remove card</button>}
+      <button type="button" className="button button--outline" onClick={() => setEditing(null)}>Cancel</button>
+      <button type="submit" form={formId} className="button button--primary">Save card</button>
     </>}>
       <CardForm document={document} card={editing === 'new' ? undefined : editing} today={today} formId={formId} title={title} onSaved={card => { setDocument(current => saveCard(current, card)); setEditing(null); notify(`${card.name} saved.`) }}/>
     </Sheet>}
