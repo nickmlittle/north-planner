@@ -191,8 +191,17 @@ svg { flex: none; }
   .pay-row__date { display: block; }
   .pay-row__sep { display: none; }
 }
-/* What the amount will do, in Ink because it interprets the figure. */
+/* What the amount will do, in Ink because it interprets the figure. Its messages replace it in place. */
 .pay-row__note { font: var(--type-small); text-wrap: pretty; }
+/* The figure to move, which Ada carries to her bank, at the weight of the other figures. */
+.pay-row__note strong { font-weight: 600; }
+/* Where a pre-filled figure came from, until it's edited. */
+.pay-row__source, .pay-row__note--hint { color: var(--text-muted); }
+/* A warning or an error leads with the alert icon in ochre; an error is also bold and stops Confirm. Not red: a slip in a
+   field isn't urgent. */
+.pay-row__note--warning, .pay-row__note--error { display: flex; gap: var(--space-2); }
+.pay-row__note--warning svg, .pay-row__note--error svg { flex: none; height: var(--small-line); color: var(--status-attention); }
+.pay-row__note--error { font-weight: 600; }
 /* Change follows the supporting line's text, next to the figures it changes, in Ink so it reads as the action. Its target overhangs the line. */
 .pay-row__meta--action { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
 .pay-row__meta--action .button { --line: var(--small-line); }
@@ -253,12 +262,27 @@ svg { flex: none; }
   background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius-control);
 }
 .amount-field:focus-within { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+/* An error also marks the field: an ochre border, 2px so it doesn't rely on colour. */
+.amount-form[data-invalid] .amount-field { border: 2px solid var(--status-attention); padding-inline: calc(var(--space-3) - 1px); }
 .amount-field__prefix { align-self: center; color: var(--text-muted); font-weight: 600; }
 .amount-field input {
-  flex: 1 1 auto; min-width: 0; padding: 0; border: 0; background: none;
+  /* Room for £10,800.00 in full, so the figure is never clipped. */
+  flex: 1 1 auto; min-width: 9ch; width: 0; padding: 0; border: 0; background: none;
   font: inherit; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums lining-nums; caret-color: var(--text);
 }
 .amount-field input:focus { outline: none; }
+.amount-field input::selection { background: var(--surface-selected); color: var(--text); }
+/* In an error the focus ring sits on the ochre border, not a gap away, so the two don't read as a double ring. */
+.amount-form[data-invalid] .amount-field:focus-within { outline-offset: 0; }
+/* On the phone the line keeps room for two lines, so the hint becoming an error on Confirm doesn't move the card. */
+@media (max-width: 767px) {
+  .amount-form + .pay-row__note { min-height: calc(2 * var(--small-line)); }
+}
+/* Too narrow for all three: Not yet wraps under Confirm, its text still on the content edge. */
+@media (max-width: 359px) {
+  .amount-form { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label label" "field confirm" ". later"; }
+  .amount-form .button--quiet { justify-self: end; }
+}
 
 /* Things to do */
 .tasks {
