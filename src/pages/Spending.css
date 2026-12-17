@@ -6,7 +6,7 @@
 
 /* Pots fold where the panel isn't beside the list, so the list stays within reach. */
 .pots-fold { margin-block: calc((var(--heading-line) - var(--target)) / 2); }
-.spending-page .pots-body > .button--quiet { --line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); margin-block-start: var(--space-3); }
+.spending-page .pots-body > .button--quiet { --button-line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); margin-block-start: var(--space-3); }
 @media not all and (min-width: 1180px) {
   .pots-panel .quiet-heading { display: none; }
   .pots-body:not(.is-open) { display: none; }
@@ -20,11 +20,11 @@
 }
 /* A pot whose account has no owner yet: the way to set one ends on the cards' edge. */
 .pots-owner { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
-.spending-page .pots-owner .button--quiet { --line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); }
+.spending-page .pots-owner .button--quiet { --button-line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); }
 
 /* Choosing a pot shows its rows. The chosen one has an Ink border, as a chosen pot does on Sort. */
-.trackers li:has([aria-pressed="true"]) { outline: 2px solid var(--text); outline-offset: -2px; }
-@media (min-width: 768px) { .spending-page .trackers li:has([aria-pressed="true"]) { border-color: var(--text); outline-width: 1px; outline-offset: -2px; border-radius: var(--radius-card); } }
+.trackers li:has([aria-pressed="true"]) { outline: 2px solid var(--ink); outline-offset: -2px; }
+@media (min-width: 768px) { .spending-page .trackers li:has([aria-pressed="true"]) { border-color: var(--ink); outline-width: 1px; outline-offset: -2px; border-radius: var(--radius-card); } }
 
 .record-head { display: flex; flex-direction: column; gap: var(--space-2); }
 .spending-page .section .txns { margin-block-start: var(--space-1); }
@@ -52,5 +52,5 @@
 .returns { display: grid; gap: var(--space-2); grid-column: 1 / -1; }
 .returns li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: var(--space-4); }
 .returns li span:nth-child(2) { font-variant-numeric: tabular-nums lining-nums; }
-.spending-page .fold-rows .button--quiet { --line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); justify-self: start; }
+.spending-page .fold-rows .button--quiet { --button-line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); justify-self: start; }
 .spending-page .returns .button--quiet { margin-inline-start: 0; }

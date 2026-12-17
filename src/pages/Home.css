@@ -1,6 +1,6 @@
 /* Home's own parts. Its frame, cards, rows, panel and controls are the shared foundation's. */
 .home-up-to-date { display: flex; align-items: center; gap: var(--space-2); padding-block: var(--space-2); }
 /* Same price belongs to the renewal above it: 8px under its supporting line, inside the same hairlines. */
-.home-page .home-task-quick { --line: var(--small-line); position: relative; display: flex; width: max-content; margin-block-end: calc((var(--line) - var(--target)) / 2 + var(--space-2)); }
+.home-page .home-task-quick { --button-line: var(--small-line); position: relative; display: flex; width: max-content; margin-block-end: calc((var(--button-line) - var(--target)) / 2 + var(--space-2)); }
 .home-page .home-task-more { align-self: start; margin-block: 0; }
 .home-task-more[aria-expanded="true"] .chevron { transform: rotate(180deg); }

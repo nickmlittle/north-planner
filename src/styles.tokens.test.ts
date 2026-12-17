@@ -95,7 +95,7 @@ describe('design tokens', () => {
   })
 
   it('uses shadow tokens', () => {
-    expect(offenders(d => d.property === 'box-shadow' && d.value !== 'none' && !/var\(--shadow-/.test(d.value) && !/var\(--line\)/.test(d.value))).toEqual([])
+    expect(offenders(d => d.property === 'box-shadow' && d.value !== 'none' && !/var\(--shadow-/.test(d.value) && !/var\(--lichen\)/.test(d.value))).toEqual([])
   })
 
   it('keeps fields at 16px or more on touch devices, so iOS does not zoom when one takes focus', () => {

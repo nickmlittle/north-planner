@@ -3,24 +3,24 @@
 .settings-toolbar-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .empty-state-action .primary-button svg{width:16px;height:16px}
 .settings-row-end{display:inline-flex;align-items:center;gap:var(--space-2)}
-.settings-row-note{color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-regular)}
+.settings-row-note{color:var(--moss);font-size:var(--text-sm);font-weight:var(--weight-regular)}
 /* Pots sit under their account, lined up with its title. */
 .settings-pot-row .list-row{padding-left:calc(var(--space-6) + var(--space-5))}
 .settings-pot-row .list-row-title{font-weight:var(--weight-regular)}
 /* Forms inside a Sheet (they portal out of the page, so these aren't scoped to it). */
 .settings-form{display:grid;gap:var(--space-4);padding-top:var(--space-3)}
-.settings-form label{display:grid;gap:var(--space-2);color:var(--accent);font-size:var(--text-md);font-weight:var(--weight-medium)}
-.settings-form input:not([type=checkbox]),.settings-form select{width:100%;min-height:var(--control-h);margin:0;background-color:var(--surface-field);color:var(--charcoal)}
-.settings-form fieldset{display:grid;gap:var(--space-3);min-width:0;margin:0;padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-md)}
-.settings-form legend{padding:0 var(--space-1);color:var(--accent);font-weight:var(--weight-medium)}
-.settings-form .settings-form-check{display:flex;align-items:center;gap:var(--space-2);min-height:44px;color:var(--text);font-weight:var(--weight-regular)}
+.settings-form label{display:grid;gap:var(--space-2);color:var(--hedgerow);font-size:var(--text-md);font-weight:var(--weight-medium)}
+.settings-form input:not([type=checkbox]),.settings-form select{width:100%;min-height:var(--control-h);margin:0;background-color:var(--surface-field);color:var(--ink)}
+.settings-form fieldset{display:grid;gap:var(--space-3);min-width:0;margin:0;padding:var(--space-3);border:1px solid var(--lichen);border-radius:var(--radius-md)}
+.settings-form legend{padding:0 var(--space-1);color:var(--hedgerow);font-weight:var(--weight-medium)}
+.settings-form .settings-form-check{display:flex;align-items:center;gap:var(--space-2);min-height:44px;color:var(--ink);font-weight:var(--weight-regular)}
 .settings-form .settings-form-check input{width:20px;height:20px;margin:0;flex:none}
-.settings-form .settings-form-check small{color:var(--text-muted);font-size:var(--text-sm)}
-.sheet-body .settings-form-note{margin:0;color:var(--text-muted);font-size:var(--text-sm);line-height:1.5}
+.settings-form .settings-form-check small{color:var(--moss);font-size:var(--text-sm)}
+.sheet-body .settings-form-note{margin:0;color:var(--moss);font-size:var(--text-sm);line-height:1.5}
 .settings-form-link{justify-self:start}
 .settings-form .budget-account-owners{display:flex;flex-wrap:wrap;gap:var(--space-4)}
 .settings-form .budget-account-owners legend{width:100%}
-.settings-form .budget-account-owners label{display:flex;align-items:center;gap:var(--space-2);min-height:44px;color:var(--text);font-weight:var(--weight-regular)}
+.settings-form .budget-account-owners label{display:flex;align-items:center;gap:var(--space-2);min-height:44px;color:var(--ink);font-weight:var(--weight-regular)}
 .settings-form .budget-account-owners input[type=checkbox]{width:20px;height:20px;margin:0}
 /* Cards: Remove sits apart from Cancel and Save, at the footer's start. */
 .sheet-footer .card-settings-remove-card{margin-right:auto;color:var(--danger)}

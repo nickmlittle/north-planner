@@ -1,5 +1,5 @@
 /* Toast: bottom right on desktop, clear of the header's actions. Tokens only (styles.tokens.test.ts). */
-.toast{position:fixed;z-index:1500;bottom:var(--space-5);right:var(--space-5);margin:0;padding:var(--space-2) var(--space-4);border-radius:var(--radius-lg);background:var(--accent);color:var(--white);font-size:var(--text-sm);font-weight:var(--weight-medium);box-shadow:var(--shadow-pop);pointer-events:none}
+.toast{position:fixed;z-index:1500;bottom:var(--space-5);right:var(--space-5);margin:0;padding:var(--space-2) var(--space-4);border-radius:var(--radius-lg);background:var(--hedgerow);color:var(--white);font-size:var(--text-sm);font-weight:var(--weight-medium);box-shadow:var(--shadow-pop);pointer-events:none}
 .toast.has-action{display:flex;align-items:center;gap:var(--space-3);pointer-events:auto}
 .toast-action{min-height:0;margin:0;padding:0;border:0;background:transparent;color:var(--white);font:inherit;font-weight:var(--weight-bold);text-decoration:underline;cursor:pointer}
 .toast:empty{padding:0;background:transparent;box-shadow:none}

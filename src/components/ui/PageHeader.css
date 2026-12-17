@@ -2,8 +2,8 @@
 .page-header{display:grid;gap:var(--space-1);margin:0 0 var(--space-5)}
 .page-header-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);min-height:44px}
 .page-header-heading{display:flex;align-items:center;gap:var(--space-3);min-width:0}
-.page-header-title{margin:0;color:var(--accent);font-size:var(--text-2xl);font-weight:var(--weight-bold);letter-spacing:-.5px;line-height:1.2;overflow-wrap:anywhere}
-.page-header-context{min-width:0;margin:0;color:var(--text-muted);font-size:var(--text-md)}
+.page-header-title{margin:0;color:var(--hedgerow);font-size:var(--text-2xl);font-weight:var(--weight-bold);letter-spacing:-.5px;line-height:1.2;overflow-wrap:anywhere}
+.page-header-context{min-width:0;margin:0;color:var(--moss);font-size:var(--text-md)}
 .page-header-actions{display:flex;align-items:center;gap:var(--space-2);margin-left:auto}
 .mobile-status-background{display:none}
 
@@ -14,29 +14,29 @@
 .page-header--date .page-header-actions{margin-block:calc((2 * var(--small-line) - var(--target)) / 2)}
 .page-header-date p{margin:0;font:var(--type-small)}
 .page-header-date .page-header-today{color:var(--ink);font-weight:var(--weight-medium)}
-.page-header-date .page-header-basis{color:var(--muted)}
+.page-header-date .page-header-basis{color:var(--moss)}
 .page-header-actions:has(>.page-header-menu){gap:var(--space-3)}
 /* The header's ⋯ (its menu hangs from its right edge), or Plan's + on a phone: an outline icon button. */
-:is(.page-header-menu .budget-options-trigger,.page-header-icon){margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;width:var(--target);min-height:var(--target);border:var(--hairline) solid var(--control-border);border-radius:var(--radius-control);background:var(--card);color:var(--ink)}
+:is(.page-header-menu .budget-options-trigger,.page-header-icon){margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;width:var(--target);min-height:var(--target);border:var(--hairline) solid var(--control-border);border-radius:var(--radius-control);background:var(--paper);color:var(--ink)}
 :is(.page-header-menu .budget-options-trigger,.page-header-icon):hover{background:var(--surface-page)}
 .page-header-menu .budget-options-trigger svg{width:16px;height:16px}
 
 @media (max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse){
   /* In the pine app header: the title row, then context. Actions take the ⋯ spot. */
   /* The app header hides its own h1 while a page fills the slot; this one is the page's title, so it shows. */
-  .mobile-app-header .mobile-header-page.page-header-mobile h1.page-header-title{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal;grid-area:title;margin:var(--space-1) 0 0;color:var(--cream);font-size:var(--text-2xl);letter-spacing:-.6px;line-height:1.15}
+  .mobile-app-header .mobile-header-page.page-header-mobile h1.page-header-title{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal;grid-area:title;margin:var(--space-1) 0 0;color:var(--pale-pebble);font-size:var(--text-2xl);letter-spacing:-.6px;line-height:1.15}
   .page-header-mobile .page-header-context{grid-area:note;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:var(--space-1) 0 0;color:var(--on-pine-muted);font-size:var(--text-sm)}
   .page-header-mobile .page-header-actions{grid-area:actions;justify-self:end;min-width:0;max-width:100%;margin:0 0 0 var(--space-2)}
   /* Actions on pine: cream outlines, and the one primary in cream. Not a ⋯ menu's items, which sit on a card. */
-  .page-header-mobile .page-header-actions button:where(:not([role=menuitem])){min-height:var(--control-h);border-color:var(--on-pine-strong);background:var(--on-pine-faint);color:var(--cream)}
+  .page-header-mobile .page-header-actions button:where(:not([role=menuitem])){min-height:var(--control-h);border-color:var(--on-pine-strong);background:var(--on-pine-faint);color:var(--pale-pebble)}
   /* A text action truncates rather than squeezing the wordmark or the title. */
   .page-header-mobile .page-header-actions>button:not(:has(svg)){display:block;min-width:0;max-width:100%;padding-inline:var(--space-3);overflow:hidden;line-height:calc(var(--control-h) - 2 * var(--space-1) - 2px);text-overflow:ellipsis;white-space:nowrap}
   /* The header ⋯ menu drops from the bar's top row at the screen's right edge, inside the screen. */
   .page-header-mobile .page-header-actions .budget-options-menu{position:static}
   .page-header-mobile .page-header-actions .budget-options-list{top:calc(var(--page-safe-top) + 44px + var(--space-1));left:auto;right:var(--page-gutter-right);width:min(320px,calc(100% - var(--page-gutter-left) - var(--page-gutter-right)));min-width:0;z-index:90}
   .page-header-mobile .page-header-actions .budget-options-list button{white-space:normal}
-  .page-header-mobile .page-header-actions .primary-button{border-color:var(--cream);background:var(--cream);color:var(--accent)}
-  .page-header-mobile .status-chip.is-positive{background:var(--cream);color:var(--accent)}
+  .page-header-mobile .page-header-actions .primary-button{border-color:var(--pale-pebble);background:var(--pale-pebble);color:var(--hedgerow)}
+  .page-header-mobile .status-chip.is-positive{background:var(--pale-pebble);color:var(--hedgerow)}
   .page-header{margin-bottom:var(--space-4)}
   /* Scrolled: the title joins the pinned bar's one row, like the app header's own. */
   /* Pinned, the bar keeps the page name (or ‹ month ›) and ⋯: a text action stays at the top of the page. */
@@ -51,7 +51,7 @@
   .mobile-app-header:has(.page-header-menu) .mobile-header-bar{grid-template:"date menu account" auto / minmax(0,1fr) auto auto;column-gap:var(--space-3)}
   .page-header-menu{grid-area:menu;margin-block:calc((2 * var(--small-line) - var(--target)) / 2)}
   .mobile-app-header:has(.page-header-date) .mobile-utility-trigger{grid-area:account;min-width:var(--target);margin-block:calc((2 * var(--small-line) - var(--target)) / 2);margin-inline-end:calc((var(--avatar) - var(--target)) / 2);padding:0;border-radius:50%;color:var(--ink)}
-  .mobile-app-header:has(.page-header-date) .mobile-utility-mark{box-sizing:border-box;width:var(--avatar);height:var(--avatar);border:var(--hairline) solid var(--border);border-radius:50%;background:var(--card);font:var(--type-small);font-weight:var(--weight-medium)}
+  .mobile-app-header:has(.page-header-date) .mobile-utility-mark{box-sizing:border-box;width:var(--avatar);height:var(--avatar);border:var(--hairline) solid var(--lichen);border-radius:50%;background:var(--paper);font:var(--type-small);font-weight:var(--weight-medium)}
   .mobile-app-header:has(.page-header-date) .mobile-utility-mark[data-initial] svg{display:none}
   .mobile-app-header:has(.page-header-date) .mobile-utility-mark[data-initial]::after{content:attr(data-initial)}
   .mobile-app-header:has(.page-header-date)~.planner-app-content{background:none}

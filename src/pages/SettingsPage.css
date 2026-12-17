@@ -2,12 +2,12 @@
 .settings-page .settings-layout{display:grid;gap:var(--space-6);align-items:start;max-width:var(--main-column-width)}
 .settings-page .settings-layout>.ui-section,.settings-page .settings-section-page{min-width:0}
 .settings-page .settings-section-page{display:grid;gap:var(--space-3)}
-.settings-page .settings-lead{font:var(--type-small);color:var(--text-muted)}
+.settings-page .settings-lead{font:var(--type-small);color:var(--moss)}
 .settings-nav ul{display:grid;gap:2px;margin:0;padding:0;list-style:none}
-.settings-nav a{display:flex;align-items:center;gap:var(--space-2);min-height:var(--target);padding:0 var(--space-3);border-radius:var(--radius-control);color:var(--text);font:var(--type-body);font-weight:var(--weight-medium)}
-.settings-nav a:hover{background:var(--surface)}
-.settings-nav a[aria-current="page"]{background:var(--surface);box-shadow:var(--shadow-control)}
-.settings-nav-count{margin-left:auto;color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-regular);font-variant-numeric:tabular-nums}
+.settings-nav a{display:flex;align-items:center;gap:var(--space-2);min-height:var(--target);padding:0 var(--space-3);border-radius:var(--radius-control);color:var(--ink);font:var(--type-body);font-weight:var(--weight-medium)}
+.settings-nav a:hover{background:var(--paper)}
+.settings-nav a[aria-current="page"]{background:var(--paper);box-shadow:var(--shadow-control)}
+.settings-nav-count{margin-left:auto;color:var(--moss);font-size:var(--text-sm);font-weight:var(--weight-regular);font-variant-numeric:tabular-nums}
 /* A list of rows in one card: cards, rules, and the phone index. */
 .settings-page .settings-list>li+li .list-row{border-top:var(--hairline) solid var(--divider)}
 .settings-page .settings-list>li:first-child .list-row{border-radius:var(--radius-card-inner) var(--radius-card-inner) 0 0}
@@ -17,12 +17,12 @@
 .settings-page .settings-list-actions{margin-top:var(--space-3)}
 .settings-page .card-settings,.settings-page .rules-panel{display:grid;gap:var(--space-3)}
 .settings-page .card-settings .settings-list-actions{margin:0}
-.settings-page .budget-options-list button:disabled{color:var(--text-muted);cursor:default;background:transparent}
+.settings-page .budget-options-list button:disabled{color:var(--moss);cursor:default;background:transparent}
 /* Household: the name, then the adults. */
 .settings-household{display:grid;gap:var(--space-5)}
 .settings-household fieldset{margin:0;padding:0;border:0;min-width:0}
-.settings-household legend{margin-bottom:var(--space-3);padding:0;color:var(--text);font-size:var(--text-md);font-weight:var(--weight-bold)}
-.settings-page .settings-who{margin:0 0 var(--space-4);font:var(--type-small);color:var(--text-muted)}
+.settings-household legend{margin-bottom:var(--space-3);padding:0;color:var(--ink);font-size:var(--text-md);font-weight:var(--weight-bold)}
+.settings-page .settings-who{margin:0 0 var(--space-4);font:var(--type-small);color:var(--moss)}
 /* Sign-in and this device: the save status, the account with Sign out, then On this device. */
 .settings-sign-in{display:grid;gap:var(--space-3);justify-items:start}
 .settings-sign-in .settings-save-status{display:inline-flex;align-items:center;gap:var(--space-2);margin:0;font-size:var(--text-md)}
@@ -40,9 +40,9 @@
 /* Sign-in and this device › On this device: whose this device is. */
 .settings-on-device{display:grid;gap:var(--space-2);justify-items:start;margin-top:var(--space-5);padding-top:var(--space-4);border-top:var(--hairline) solid var(--divider)}
 .settings-on-device h2{margin:0;font-size:var(--text-md);font-weight:var(--weight-bold)}
-.settings-on-device p{margin:0;max-width:560px;color:var(--text-muted);font-size:var(--text-sm)}
+.settings-on-device p{margin:0;max-width:560px;color:var(--moss);font-size:var(--text-sm)}
 .settings-page .settings-index { margin-block-start: var(--space-4); }
-.settings-page .ui-section-title { font: var(--type-heading); color: var(--text); }
+.settings-page .ui-section-title { font: var(--type-heading); color: var(--ink); }
 .settings-page .settings-list .list-row:hover { background: var(--surface-page); }
 .settings-page .settings-list .list-row:focus-visible { background: var(--surface-page); }
 .settings-page .settings-list .list-row-meta { font: var(--type-small); }
@@ -50,13 +50,13 @@
 
 .settings-editor :is(.setup-field, .settings-form label, .settings-form legend),
 .settings-page .settings-household .setup-field {
-  color: var(--text);
+  color: var(--ink);
   font: var(--type-body);
   font-weight: var(--weight-medium);
   min-width: 0;
 }
-.settings-editor :is(input[type=checkbox], input[type=radio]) { accent-color: var(--text); }
-.settings-page .household-person-remove { color: var(--text); margin-block-end: 0; }
+.settings-editor :is(input[type=checkbox], input[type=radio]) { accent-color: var(--ink); }
+.settings-page .household-person-remove { color: var(--ink); margin-block-end: 0; }
 .settings-page .settings-toolbar-actions .button svg,
 .settings-page .settings-list-actions .button svg { width: 16px; height: 16px; }
 .settings-editor .settings-form .settings-form-check { font-weight: var(--weight-regular); }
