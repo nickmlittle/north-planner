@@ -7,8 +7,8 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
 <link rel="stylesheet" href="../components.css">
-<link rel="stylesheet" href="../home/home.css">
 <link rel="stylesheet" href="sort.css">
 </head>
 <body>
@@ -31,7 +31,7 @@
     <div class="page-head">
       <div>
         <p class="date">Sunday 20 December</p>
-        <p class="basis">Spending recorded to 19 December</p>
+        <p class="supporting">Spending recorded to 19 December</p>
       </div>
       <div class="page-head__actions">
         <a class="button button--outline page-head__upload" href="#upload"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2H4.75a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h6.5a1 1 0 0 0 1-1V4.5z"/><path d="M9.5 2v2.5h2.75M6 8.5h4M6 11h4"/></svg>Upload</a>
@@ -44,7 +44,7 @@
         <p class="placed-notice" role="status">
           <span class="status status--item"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>£724.86 moved into the Amex pot</span>
         </p>
-        <p class="basis">The Amex pot is up to date.</p>
+        <p class="supporting">The Amex pot is up to date.</p>
       </div>
 
       <section class="section" aria-labelledby="moves">
@@ -52,11 +52,11 @@
           <h2 class="section-title" id="moves">Moves</h2>
         </div>
         <div class="move-card card">
-          <p class="move-card__why" id="move-why">What the 31 new Amex rows took from your pots</p>
+          <p class="supporting" id="move-why">What the 31 new Amex rows took from your pots</p>
           <ol class="steps moves-step" aria-label="Your moves" aria-describedby="move-why">
             <li class="step step--done">
               <span class="step__marker"><svg class="step__icon step__icon--done" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/></svg></span>
-              <span class="step__line"><span class="step__text" id="step-amex">Move £724.86 into the Amex pot</span><span class="step__state">Done</span></span>
+              <span class="step__line"><span class="step__text" id="step-amex">Move £724.86 into the Amex pot</span><span class="step__state supporting">Done</span></span>
               <button class="button button--quiet step__undo" type="button" aria-describedby="step-amex">Undo</button>
             </li>
           </ol>
@@ -66,25 +66,25 @@
 
       <aside class="tasks" aria-label="Pots and where they stand">
                 <section aria-labelledby="pots">
-          <h2 id="pots">Pots</h2>
+          <h2 class="quiet-heading" id="pots">Pots</h2>
           <h3 class="pot-group">Joint</h3>
           <ul class="trackers card">
             <li><a class="tracker figure-row" href="#groceries">
               <span class="tracker__name">Groceries</span>
               <span class="tracker__figure">£74 left</span>
-              <span class="tracker__bar" role="img" aria-label="£74 of £300 left, behind an even pace of about £116."><span class="tracker__fill" style="width: 24.8%"></span><span class="tracker__pace" style="left: 38.7%"></span></span>
+              <span class="tracker__bar" role="img" aria-label="£74 of £300 left, behind an even pace of about £116." style="--value: 24.8%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
               <span class="tracker__meta supporting">of £300 · 12 days left</span>
             </a></li>
             <li><a class="tracker figure-row" href="#eating-out">
               <span class="tracker__name">Eating out</span>
               <span class="tracker__figure status status--item"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.75v3.75"/><path d="M8 11.25h.01"/></svg>£9 over</span>
-              <span class="tracker__bar" role="img" aria-label="£9 over the £150 plan."><span class="tracker__pace" style="left: 38.7%"></span></span>
+              <span class="tracker__bar" role="img" aria-label="£9 over the £150 plan." style="--pace: 38.7%"><span class="tracker__pace"></span></span>
               <span class="tracker__meta supporting">of £150 · 12 days left</span>
             </a></li>
             <li><a class="tracker figure-row" href="#household">
               <span class="tracker__name">Household</span>
               <span class="tracker__figure">£8 left</span>
-              <span class="tracker__bar" role="img" aria-label="£8 of £100 left, behind an even pace of about £39."><span class="tracker__fill" style="width: 7.8%"></span><span class="tracker__pace" style="left: 38.7%"></span></span>
+              <span class="tracker__bar" role="img" aria-label="£8 of £100 left, behind an even pace of about £39." style="--value: 7.8%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
               <span class="tracker__meta supporting">of £100 · 12 days left</span>
             </a></li>
           </ul>
@@ -93,13 +93,13 @@
             <li><a class="tracker figure-row" href="#yours-treats">
               <span class="tracker__name">Treats</span>
               <span class="tracker__figure">£25 left</span>
-              <span class="tracker__bar" role="img" aria-label="£25 of £120 left, behind an even pace of about £46."><span class="tracker__fill" style="width: 20.8%"></span><span class="tracker__pace" style="left: 38.7%"></span></span>
+              <span class="tracker__bar" role="img" aria-label="£25 of £120 left, behind an even pace of about £46." style="--value: 20.8%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
               <span class="tracker__meta supporting">of £120 · 12 days left</span>
             </a></li>
             <li><a class="tracker figure-row" href="#yours-eating-out">
               <span class="tracker__name">Eating out</span>
               <span class="tracker__figure">£33 left</span>
-              <span class="tracker__bar" role="img" aria-label="£33 of £60 left, ahead of an even pace of about £23."><span class="tracker__fill" style="width: 54.7%"></span><span class="tracker__pace" style="left: 38.7%"></span></span>
+              <span class="tracker__bar" role="img" aria-label="£33 of £60 left, ahead of an even pace of about £23." style="--value: 54.7%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
               <span class="tracker__meta supporting">of £60 · 12 days left</span>
             </a></li>
           </ul>
