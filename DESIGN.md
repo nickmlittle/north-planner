@@ -4,7 +4,7 @@ This records the system present in the [Home and Sort examples](docs/design/exam
 
 ## Foundations
 
-- **Colour:** Limewash `#F0EFEA` page, Paper `#FDFDFA` surfaces, Linen `#E7E5DE` dividers and tracks, Lichen `#D0D0C7` borders, Pebble `#808179` control boundaries, Moss `#61655B` supporting text, Ink `#1F241F` text, Oak `#7E5B3B` progress, and Hedgerow `#1C3929` navigation. Selected navigation uses `#304C3C`, muted navigation text `#B4C2B6`, positive status Fern `#376441`, and attention Ochre `#84652B`.
+- **Colour:** Pale pebble `#EFEEEB` page, Paper `#FDFDFA` surfaces, Linen `#E7E5DE` dividers and tracks, Lichen `#D0D0C7` borders, Pebble `#808179` control boundaries, Moss `#61655B` supporting text, Ink `#1F241F` text, Oak `#7E5B3B` progress, and Hedgerow `#1C3929` navigation. Selected navigation uses `#304C3C`, muted navigation text `#B4C2B6`, positive status Fern `#376441`, and attention Ochre `#84652B`.
 - **Type:** self-hosted Onest with system sans-serif fallback. Heading is 20/28px at 700; body 16/24px at 400, with 600 for emphasis; small 13/18px; caption 12/16px at 600. Amounts normally use lining figures; changing fields and aligned transaction amounts use tabular figures.
 - **Spacing and shape:** spacing steps are 4, 8, 12, 16, 24, 32 and 48px. Cards have a 1px border and 8px radius; controls have a 6px radius. Standard card padding is 12px vertically and 16px horizontally. Interactive targets are at least 44px high.
 - **Focus:** a 2px ring, offset 2px, uses Ink on light surfaces and Paper in navigation. Full-card rows inset the ring to avoid clipping; quiet buttons place it on the target edge.

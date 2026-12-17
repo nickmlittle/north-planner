@@ -55,23 +55,23 @@ Not everything needs a card, icon, badge or container. Use typography, alignment
 
 Use one modern, open sans-serif family for the whole interface, including the wordmark. Character comes from warm, open letterforms and a little editorial voice in the words of headings and reviews, not from a second, heritage display face; a serif trial for headings read as too country-pub. Keep figures, labels and controls highly legible, and choose only a family whose figures can be tabular. Use tabular numerals where amounts line up for comparison, and a consistent typographic hierarchy for financial information. Align comparable amounts and allow them to reflow without losing meaning.
 
-The agreed direction is **[Onest](https://fonts.google.com/specimen/Onest)**. Its open shapes and rounded “a” keep it friendly, and its sturdy figures stay clear at small sizes. Its figures are proportional by default, and its tabular “1” is padded so wide that a standalone amount reads with a gap (“£1 72”). Use the default lining figures for amounts that stand alone, in sentences, tracker figures and buttons. Set `font-variant-numeric: tabular-nums` only where amounts change in place or line up in a column, such as the amount field or a table of transactions, and set it after any `font` shorthand, which resets it. It replaces Manrope, whose wide geometric shapes are common in templated fintech and SaaS designs. Self-host it as a variable WOFF2 file with `font-display: swap` and a system-ui fallback, as the [design examples](examples/fonts/fonts.css) do. The app still uses Manrope until a change moves it over.
+The agreed direction is **[Onest](https://fonts.google.com/specimen/Onest)**. Its open shapes and rounded “a” keep it friendly, and its sturdy figures stay clear at small sizes. Its figures are proportional by default, and its tabular “1” is padded so wide that a standalone amount reads with a gap (“£1 72”). Use the default lining figures for amounts that stand alone, in sentences, tracker figures and buttons. Set `font-variant-numeric: tabular-nums` only where amounts change in place or line up in a column, such as the amount field or a table of transactions, and set it after any `font` shorthand, which resets it. It replaces Manrope, whose wide geometric shapes are common in templated fintech and SaaS designs. Self-host it as a variable WOFF2 file with `font-display: swap` and a system-ui fallback, as the [design examples](examples/fonts/fonts.css) do. The app also self-hosts Onest.
 
 On the dark navigation, set light labels one weight step heavier than on light surfaces (600 rather than 500) so they hold their weight against Hedgerow.
 
 ### Colour
 
-The agreed direction is **limewash, oak and hedgerow**: plaster-like walls, paper surfaces, stone borders, oak for progress and a deep bottle green for the navigation, like painted joinery. An all-beige palette reads as a generic “tasteful” default, so the contrast between light walls and dark joinery is what makes North recognisable. The values are candidates to validate in context:
+The agreed direction is **pale pebble, oak and hedgerow**: plaster-like walls, paper surfaces, stone borders, oak for progress and a deep bottle green for the navigation, like painted joinery. An all-beige palette reads as a generic “tasteful” default, so the contrast between light walls and dark joinery is what makes North recognisable. The values are candidates to validate in context:
 
 | Role | Colour | Value | Use |
 | --- | --- | --- | --- |
-| Page | Limewash | `#F0EFEA` | Page background |
+| Page | Pale pebble | `#EFEEEB` | Page background |
 | Surface | Paper | `#FDFDFA` | Cards and panels |
 | Subtle surface | Linen | `#E7E5DE` | Progress tracks, dividers inside a list, selected items on light surfaces |
 | Separation | Lichen | `#D0D0C7` | Card and section borders |
 | Control boundary | Pebble | `#808179` | Field and control borders that must reach 3:1 |
-| Supporting text | Moss | `#61655B` | Supporting lines (5.2:1 on Limewash) |
-| Primary text | Ink | `#1F241F` | Main text (13.7:1 on Limewash) |
+| Supporting text | Moss | `#61655B` | Supporting lines (5.14:1 on Pale pebble) |
+| Primary text | Ink | `#1F241F` | Main text (13.60:1 on Pale pebble) |
 | Progress | Oak | `#7E5B3B` | Progress fills and count badges on light surfaces |
 | Anchor | Hedgerow | `#1C3929` | Navigation surfaces; text on it uses Paper (12.4:1) |
 | Anchor, raised | Hedgerow raised | `#304C3C` | Selected navigation item on Hedgerow |
@@ -79,7 +79,7 @@ The agreed direction is **limewash, oak and hedgerow**: plaster-like walls, pape
 
 Give Hedgerow one deliberate region, the navigation, rather than scattering it as small accents. The current app’s pine header (`#203E32`) is the same idea.
 
-Use neutral surfaces as the base and restrained botanical and heritage accents for meaning and emphasis. Candidate status colours are fern `#376441` for positive or on-track status, ochre `#84652B` for attention (darkened from `#88682E` to reach 4.5:1 on Limewash), and slate blue `#526A76` for information. Terracotta `#914E46` is held in reserve: a shortfall is an attention status, ochre on the section and Ink on the item (see [Status](#status)). Reserve stronger red `#B42318` for genuinely urgent or actionable problems. Colour intensity reflects urgency, not simply whether a number is positive or negative. Pair status colours with words and, where useful, icons.
+Use neutral surfaces as the base and restrained botanical and heritage accents for meaning and emphasis. Candidate status colours are fern `#376441` for positive or on-track status, ochre `#84652B` for attention (4.67:1 on Pale pebble), and slate blue `#526A76` for information. Terracotta `#914E46` is held in reserve: a shortfall is an attention status, ochre on the section and Ink on the item (see [Status](#status)). Reserve stronger red `#B42318` for genuinely urgent or actionable problems. Colour intensity reflects urgency, not simply whether a number is positive or negative. Pair status colours with words and, where useful, icons.
 
 ### Charts and visualised data
 
