@@ -212,9 +212,9 @@ describe('worked examples', () => {
     expect(result.rows.payday).toMatchObject({ state: 'wait', lines: [expect.stringMatching(/^January · 0 of \d+ steps$/), 'Ben’s pay landed today · Ada’s lands Wed 30 Dec'] })
   })
 
-  it('3 · on Ben’s own device his next step leads: “Send to … · £…”, with the step to tick', () => {
+  it('3 · on Ben’s own device his next step leads: “Send £… to …”, with the step to tick', () => {
     const result = state(payday(), '2026-12-24', 'ben')
-    expect(result.tasks[0]).toMatchObject({ kind: 'send', owner: { kind: 'person', personId: 'ben' }, title: expect.stringMatching(/^Send to .+ · £[\d,.]+$/), meta: expect.stringMatching(/^1 of \d January steps · then /) })
+    expect(result.tasks[0]).toMatchObject({ kind: 'send', owner: { kind: 'person', personId: 'ben' }, title: expect.stringMatching(/^Send £[\d,.]+ to .+$/), meta: expect.stringMatching(/^1 of \d January steps · then /) })
     expect(result.tasks[0]!.step).toMatchObject({ month: '2027-01', personId: 'ben' })
     expect(homeBadge(result, 'ben', '2026-12-24')).toBe(1)
     expect(homeBadge(result, 'ada', '2026-12-24')).toBe(0)

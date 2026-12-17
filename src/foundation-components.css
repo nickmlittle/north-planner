@@ -103,8 +103,6 @@
    edge, so the 44px target is 8 + 24 + 12. Its chevron follows the text, as a heading link's does,
    so it doesn't read as another row. The target reaches 4px up into the tracker, so the tracker's
    hover tint ends halfway between the two. */
-.tracker-card { display: flex; flex-direction: column; }
-.tracker-card .tracker { padding-block-end: var(--space-1); }
 .card-action {
   display: flex; align-items: center; gap: var(--space-1);
   min-height: var(--target);
@@ -224,6 +222,8 @@ button.pot-option {
 .form-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); align-items: start; }
 .form-choices { display: grid; gap: var(--space-2); }
 .form-start { justify-self: start; }
+/* A sheet whose form starts at the top gives it the 12px the other sheets' bodies give theirs. */
+.renewal-sheet .sheet-body { padding-block-start: var(--space-3); }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
 .form-divided { display: grid; gap: var(--space-4); padding-block-start: var(--space-4); border-block-start: var(--hairline) solid var(--divider); }
 .form-divided.form-actions { display: flex; }
@@ -466,10 +466,9 @@ button.budget-v3-amount:is(:hover, :focus-visible) .budget-v3-amount-icon { opac
 .step--done .step__text, .step--done .step__marker { color: var(--moss); }
 .step--todo .step__marker { color: var(--ink); }
 .step--todo .step__text { font-weight: var(--weight-medium); }
-.step--waiting .step__marker { color: var(--control-border); }
 /* A step carries both states' parts; its state shows one set. A tick or an undo only changes the class. */
-.step--todo :is(.step__icon--done, .step__state, .step__undo),
-.step--done :is(.step__icon--todo, .step__actions, .step__sent) { display: none; }
+.step--todo :is(.step__state, .step__undo),
+.step--done :is(.step__actions, .step__sent) { display: none; }
 
 /* A move still to make: its text, then Copy underneath, in the column of its word. Sent it, the tap that records the move,
    is an outline button at the row's right edge, spanning both lines, so it has its own form and its target is well clear
@@ -548,7 +547,6 @@ button.budget-v3-amount:is(:hover, :focus-visible) .budget-v3-amount-icon { opac
   .trackers { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(var(--tracker-min-width), calc((100% - var(--space-4)) / 2)), 1fr)); gap: var(--space-4); background: none; border: 0; border-radius: 0; overflow: visible; }
   .trackers li, .trackers li + li { background: var(--paper); border: var(--card-border) solid var(--lichen); border-radius: var(--radius-card); overflow: hidden; }
   .tracker { height: 100%; }
-  .tracker-card .tracker { height: auto; flex: 1 1 auto; }
   .home-grid, .pictures { gap: var(--space-7); }
   .tasks { margin-inline: 0; padding-inline: 0; }
 }

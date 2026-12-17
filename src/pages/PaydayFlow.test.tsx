@@ -128,7 +128,7 @@ it('makes the joint moves ready once both have sent to Monzo Joint, and each tic
   expect(joint.querySelector('.step--early')).toBeNull()
   fireEvent.click(button('Move £325.47 to Groceries', 'Sent it'))
   expect(saved!.ticks!['2026-12']!['household:move:groceries']).toMatchObject({ amountPence: 32547, by: 'ben' })
-  expect(within(stepOf('Move £325.47 to Groceries')).getByText(/^Ben · (\w{3} \d+ \w{3} )?\d\d:\d\d$/)).toBeInTheDocument()
+  expect(within(stepOf('Move £325.47 to Groceries')).getByText(/^Ben · (\d+ \w+, )?\d\d:\d\d$/)).toBeInTheDocument()
 })
 
 it('a joint move can still be ticked before the money is in', () => {
@@ -234,6 +234,8 @@ it('asks who’s sending at a desk with no device person, copies nothing until t
   let saved: BudgetDocument | undefined
   render(<Harness initial={household()} onSave={document => { saved = document }}/>)
   const who = screen.getByRole('region', { name: 'Who’s sending?' })
+  // jsdom has no matchMedia, so this is a phone.
+  expect(within(who).getByText('Remembered on this phone')).toBeInTheDocument()
   // Nothing person-specific before the answer: no steps, no joint moves, nothing copied.
   expect(window.document.querySelector('.step')).toBeNull()
   expect(writeText).not.toHaveBeenCalled()

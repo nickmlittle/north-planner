@@ -1,8 +1,7 @@
 /* "← Home", above a page opened from a Home task or row. */
 .home-back{box-sizing:border-box;width:min(var(--page-content-max),100%);margin-inline:auto;padding:var(--space-3) var(--page-gutter-right) 0 var(--page-gutter-left)}
-.home-back .text-button{display:inline-flex;align-items:center;gap:var(--space-1);min-height:32px;padding:0;font-size:var(--text-sm)}
 .home-back svg{width:14px;height:14px}
-@media (max-width:767px){.home-back{position:relative;z-index:1;padding:0 var(--space-4)}.home-back .text-button{min-height:44px;color:var(--white)}}
+@media (max-width:767px){.home-back{position:relative;z-index:1;padding:0 var(--space-4)}}
 /* Desktop pages are exactly the window's height, so the back link sits in the frame's top inset instead of adding height
    (it pushed the page's bottom off screen). */
 @media (min-width:768px) and (min-height:481px), (min-width:981px), (min-width:768px) and (hover:hover), (min-width:768px) and (pointer:fine){
@@ -13,7 +12,7 @@
 /* Above a rebuilt screen: small Ink type on the page's left edge. The page makes room for it over the header, so it's clear of the
    date; on a phone, where the header is the app's, it follows the header. */
 .home-back:has(+ .north-foundation){--back:calc((var(--small-line) - var(--target)) / 2);width:min(var(--page-width),100%)}
-.home-back:has(+ .north-foundation) .text-button{gap:var(--space-1);min-height:var(--target);margin-block:var(--back);color:var(--ink);font:var(--type-small);font-weight:var(--weight-medium)}
+.home-back:has(+ .north-foundation) .button--quiet{gap:var(--space-1);min-height:var(--target);margin-block:var(--back);color:var(--ink);font:var(--type-small);font-weight:var(--weight-medium)}
 .home-back:has(+ .north-foundation) svg{width:16px;height:16px}
 @media (min-width:768px){
   .home-back:has(+ .north-foundation){top:var(--space-6)}

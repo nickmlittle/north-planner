@@ -8,7 +8,7 @@ export function StatTile({ label, value, detail, tone = 'neutral', onOpen, openL
     <p className="stat-tile-label">{label}</p>
     <p className="stat-tile-value">{value}</p>
     {detail && <p className="stat-tile-detail">{detail}</p>}
-    {onOpen && <button type="button" className="text-button stat-tile-open" onClick={onOpen}>{openLabel ?? `Open ${label}`}<ChevronRight aria-hidden="true"/></button>}
+    {onOpen && <button type="button" className="button button--quiet stat-tile-open" onClick={onOpen}>{openLabel ?? `Open ${label}`}<ChevronRight aria-hidden="true"/></button>}
   </div>
 }
 

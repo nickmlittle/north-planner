@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from '../state/supabase'
+import { AccountScreen } from './AccountScreen'
+import { Notice } from './ui'
 
 function supportsPasskeys() {
   return typeof window !== 'undefined' && 'PublicKeyCredential' in window
@@ -54,26 +56,27 @@ export function AccountAccess() {
     }
   }
 
-  return <main className="account-screen">
-    <p className="eyebrow">North Planner</p><h1>Save your budget</h1>
+  return <AccountScreen>
+    <p className="supporting">North Planner</p><h1>Save your budget</h1>
     <div className="account-options">
-      <button className="primary-button" type="button" onClick={() => void signInWithPasskey()} disabled={busy || !supportsPasskeys()}>
+      <button className="button button--primary" type="button" onClick={() => void signInWithPasskey()} disabled={busy || !supportsPasskeys()}>
         {busy ? 'Please wait…' : 'Sign in with a passkey'}
       </button>
-      {!supportsPasskeys() && <p className="account-hint">Passkeys aren’t supported in this browser. Continue with Google or use an email link.</p>}
-      <button className="secondary-button" type="button" onClick={() => void continueWithGoogle()} disabled={busy}>
+      {!supportsPasskeys() && <p className="supporting">Passkeys aren’t supported in this browser. Continue with Google or use an email link.</p>}
+      <button className="button button--outline" type="button" onClick={() => void continueWithGoogle()} disabled={busy}>
         Continue with Google
       </button>
-      <p className="account-hint">New here? Continue with Google, then add a passkey.</p>
-      <button className="text-button" type="button" onClick={() => { setShowEmail(value => !value); setMessage('') }} aria-expanded={showEmail}>
+      <p className="supporting">New here? Continue with Google, then add a passkey.</p>
+      <button className="button button--quiet" type="button" onClick={() => { setShowEmail(value => !value); setMessage('') }} aria-expanded={showEmail}>
         {showEmail ? 'Hide email sign-in' : 'Use an email sign-in link'}
       </button>
     </div>
-    {showEmail && <form className="account-form" onSubmit={sendLink}>
-      <label htmlFor="account-email">Email address</label>
-      <input id="account-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} />
-      <button className="secondary-button" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
+    {showEmail && <form className="spending-form" onSubmit={sendLink}>
+      <label className="spending-field">Email address
+        <input id="account-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} />
+      </label>
+      <button className="button button--outline" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
     </form>}
-    {message && <p role="status" className="context-note">{message}</p>}
-  </main>
+    {message && <Notice>{message}</Notice>}
+  </AccountScreen>
 }

@@ -1,6 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
-import { Copy } from 'lucide-react'
-import { EmptyState, PageHeader } from '../components/ui'
+import { ChevronRight, Copy } from 'lucide-react'
+import { contentIcon, EmptyState, PageHeader } from '../components/ui'
 import { useStepCopy } from '../components/ui/useStepCopy'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
@@ -14,11 +14,10 @@ import { potPhrase } from '../domain/setAside'
 import { recordGapMove } from '../domain/setAsideCheck'
 import { topUpPlan, type TopUpStep } from '../domain/topUp'
 import { reviewFlow } from '../domain/reviewFlow'
-import { longDayDate } from '../formatting/date'
+import { dueDay, longDay, longDayDate } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
-import { dayDate, shortDate } from './cardLabels'
 import { dayOf, pounds, spendingBasis } from './spendingFormat'
 import { TopUpPicker } from './TopUpPicker'
 import { UploadSheet } from './UploadSheet'
@@ -31,9 +30,9 @@ type Props = {
   statementKey: string | null
   today: string
   now?: () => Date
-  /** "£X to move first · Move ›". */
+  /** "£X to move first · Move" and its chevron. */
   onMove: () => void
-  /** "Answer N ›": Your questions for that person. */
+  /** "Answer N" and its chevron: Your questions for that person. */
   onAnswer: (personId: string | null) => void
   /** After an upload, to Sort. */
   onSort: () => void
@@ -121,7 +120,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
     <div className="pay-body section">
       <p className="pay-amount-line">
         <button type="button" className="pay-amount button button--quiet" aria-label={`Copy ${pounds(bill.billPence)}`} onClick={() => void copy(bill.billPence)}><span>{pounds(bill.billPence)}</span><Copy aria-hidden="true"/></button>
-        <span className="supporting"> · due {dayDate(summary.dueDate)}</span>
+        <span className="supporting"> · due {dueDay(summary.dueDate, today)}</span>
       </p>
       {copied}
     </div>
@@ -156,7 +155,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   const count = (list: readonly FloatPart[]) => list.reduce((sum, part) => sum + part.count, 0)
   const askFor = (part: FloatPart, name: string) => {
     const rows = tracker.transactions.filter(row => row.statementKey === key && !row.sort && row.waiting?.on.kind === 'person' && row.waiting.on.personId === asked(part))
-    const text = [`${name}, a few ${card.name} rows need your answer:`, ...rows.map(row => `${shortDate(row.date)} · ${row.merchant || row.description} · ${pounds(row.amountPence)}${row.waiting?.note ? ` · ${row.waiting.note}` : ''}`)].join('\n')
+    const text = [`${name}, a few ${card.name} rows need your answer:`, ...rows.map(row => `${longDay(row.date)} · ${row.merchant || row.description} · ${pounds(row.amountPence)}${row.waiting?.note ? ` · ${row.waiting.note}` : ''}`)].join('\n')
     void (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('No clipboard'))).then(() => show(`Copied the list for ${name}.`), () => show('Couldn’t copy'))
   }
   const payment = summary.payments[0]
@@ -165,25 +164,25 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
     {head}
     <div className="pay-body section">
       {cover.covered ? <p className="status">✓ {capitalFirst(phrase)} covers it</p>
-        : cover.shortPence > 0 ? <p className="status status--attention pay-short">{capitalFirst(phrase)} is {pounds(cover.shortPence)} short · <button type="button" className="button button--quiet" aria-expanded={topping} onClick={() => setTopping(open => !open)}>Top up ›</button></p> : null}
+        : cover.shortPence > 0 ? <p className="status status--attention pay-short">{capitalFirst(phrase)} is {pounds(cover.shortPence)} short · <button type="button" className="button button--quiet" aria-expanded={topping} onClick={() => setTopping(open => !open)}>Top up<ChevronRight className="chevron" {...contentIcon}/></button></p> : null}
       {topping && cover.shortPence > 0 && <TopUpPicker document={document} target={{ kind: 'pot', potId: pot.id }} shortPence={cover.shortPence} today={today} now={now} onSteps={toppedUp}/>}
 
       <div className="pay-step card">
         <p className="pay-step-name">Pay {card.name}</p>
         <p className="supporting">from {phrase} · {payFrom}</p>
         <button type="button" className="button button--primary" onClick={paidIt}>Paid it</button>
-        <p className="supporting">{payment ? `${card.name} shows a payment of ${pounds(-payment.amountPence)} on ${shortDate(payment.date)}.` : 'The next Amex upload marks this Paid by itself.'}</p>
+        <p className="supporting">{payment ? `${card.name} shows a payment of ${pounds(-payment.amountPence)} on ${longDay(payment.date)}.` : 'The next Amex upload marks this Paid by itself.'}</p>
       </div>
 
       <section className="section" aria-label="The other answers">
         <div className="section-head"><h2 className="section-title">The other answers</h2></div>
-        {cover.toMovePence > 0 && <p>{pounds(cover.toMovePence)} to move first · <button type="button" className="button button--quiet" onClick={onMove}>Move ›</button></p>}
-        {mine.length > 0 && <p>{pounds(total(mine))} is waiting on your answers · <button type="button" className="button button--quiet" onClick={() => onAnswer(answerer)}>Answer {count(mine)} ›</button></p>}
+        {cover.toMovePence > 0 && <p>{pounds(cover.toMovePence)} to move first · <button type="button" className="button button--quiet" onClick={onMove}>Move<ChevronRight className="chevron" {...contentIcon}/></button></p>}
+        {mine.length > 0 && <p>{pounds(total(mine))} is waiting on your answers · <button type="button" className="button button--quiet" onClick={() => onAnswer(answerer)}>Answer {count(mine)}<ChevronRight className="chevron" {...contentIcon}/></button></p>}
         {theirs.map(part => { const name = document.household.adults.find(adult => adult.id === asked(part))?.name ?? 'them'
-          return <p key={part.key}>{pounds(part.pence)} is waiting on {name} · <button type="button" className="button button--quiet" onClick={() => askFor(part, name)}>Ask {name} ›</button></p> })}
-        {unsorted.length > 0 && <p>{pounds(total(unsorted))} to sort · <button type="button" className="button button--quiet" onClick={onSort}>Sort ›</button></p>}
+          return <p key={part.key}>{pounds(part.pence)} is waiting on {name} · <button type="button" className="button button--quiet" onClick={() => askFor(part, name)}>Ask {name}<ChevronRight className="chevron" {...contentIcon}/></button></p> })}
+        {unsorted.length > 0 && <p>{pounds(total(unsorted))} to sort · <button type="button" className="button button--quiet" onClick={onSort}>Sort<ChevronRight className="chevron" {...contentIcon}/></button></p>}
         {returning.length > 0 && <p>{pounds(total(returning))} is on its way back as a refund</p>}
-        {wholeBillMissing(document, key) && <p>Upload again to see the whole bill · <button type="button" className="button button--quiet" onClick={() => setUploading(true)}>Upload ›</button></p>}
+        {wholeBillMissing(document, key) && <p>Upload again to see the whole bill · <button type="button" className="button button--quiet" onClick={() => setUploading(true)}>Upload<ChevronRight className="chevron" {...contentIcon}/></button></p>}
       </section>
     </div>
     {uploading && <UploadSheet document={document} setDocument={setDocument} file={null} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onSort() }}/>}

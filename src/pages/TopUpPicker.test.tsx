@@ -53,7 +53,7 @@ it('each source becomes one move ticked once made', () => {
   fireEvent.click(within(steps[1]!).getByRole('button', { name: 'Sent it' }))
   expect(within(steps[1]!).getByRole('button', { name: 'Undo' })).toBeInTheDocument()
   // Ticked on the page's day, not the clock's.
-  expect(screen.getAllByText('Sent Wed 9 Dec')).toHaveLength(2)
+  expect(screen.getAllByText('Sent 9 December')).toHaveLength(2)
   expect(onSteps).toHaveBeenCalledWith([{ source: { kind: 'account', accountId: 'joint' }, pence: 200 }, { source: { kind: 'pot', potId: 'holidays' }, pence: 380 }])
 })
 

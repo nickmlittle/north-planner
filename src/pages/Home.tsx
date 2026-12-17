@@ -86,7 +86,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     const undo = { label: 'Undo', onClick: () => setDocument(current => restoreStepTick(current, stepMonth, key, before)) }
     const after = { ...document.ticks?.[stepMonth], [key]: { amountPence, at: '' } }
     const next = nextStep(paydaySteps(monthPaydayPlans(document, stepMonth).plans), after, { after: key, personId })
-    const done = task.title.split(' · ')[0]
+    // The toast names the step without its amount: "Send to Monzo Joint: ticked".
+    const done = task.title.replace(` ${pounds(amountPence)}`, '')
     if (!next) { showToast(`${done}: ticked`, undo); return }
     const nextPence = stepPence(stepMonth, next.key, next.amountPence, after)
     const nextName = next.kind === 'fund' ? `Send to ${naming.nameAccount(next.accountId)}` : `Move to your ${naming.nameDestination({ kind: 'pot', potId: next.potId! }).split(' · ')[0]}`

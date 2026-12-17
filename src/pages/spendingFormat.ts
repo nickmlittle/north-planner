@@ -63,8 +63,8 @@ export function waitedFor(at: string, today: string): string {
 /** "Sun 8 Nov · Ada ··41001". */
 export const transactionMeta = (document: Pick<BudgetDocument, 'household'>, transaction: CardTransaction) => `${dayDate(transaction.date)} · ${cardLabel(document, transaction)}`
 
-/** "Mon 9 Nov" for an ISO time, on the device's calendar. */
-export const dayOf = (iso: string) => dayDate(localDate(new Date(iso)))
+/** "9 November" for an ISO time, on the device's calendar. */
+export const dayOf = (iso: string) => longDay(localDate(new Date(iso)))
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 /** Bills are named by the month they close in (the 25 Oct – 24 Nov bill is November's), D1: "November bill", or "November bill so far" while it's open. */

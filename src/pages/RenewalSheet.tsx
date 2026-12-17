@@ -1,5 +1,5 @@
 import { useId, useState, type Dispatch, type SetStateAction } from 'react'
-import { CalendarDays } from 'lucide-react'
+import { FieldError } from '../components/ui/FieldError'
 import { Sheet } from '../components/ui/Sheet'
 import { ImpactPreview } from '../components/ImpactPreview'
 import type { BudgetDocument } from '../domain/budgetDocument'
@@ -11,7 +11,6 @@ import { formatEditScope } from '../formatting/month'
 import { MONTH_NAMES, paidByLabel } from './billLabels'
 import { destinationNamer } from './cardLabels'
 import { pounds } from './spendingFormat'
-import './RenewalSheet.css'
 
 type Props = {
   document: BudgetDocument
@@ -80,36 +79,39 @@ export function RenewalSheet({ document, setDocument, itemId, date, today, onClo
       : `North marks ${pounds(thisYear)} as paid from ${destination} on ${dayMonth(date)}.`
 
   const footer = <>
-    <button type="button" className="secondary-button" onClick={same}>Same price</button>
-    {editable && <button type="button" className="primary-button" onClick={save}>Save new price</button>}
+    <button type="button" className="button button--outline" onClick={same}>Same price</button>
+    {editable && <button type="button" className="button button--primary" onClick={save}>Save new price</button>}
   </>
-  return <Sheet title={`${item.name} ${date < today ? 'renewed' : 'renews'}`} description={`${longDate(date)} · ${paidByLabel({ ...bill, tracked }, cards)} · ${destination}`} size="sm" placement="panel" onClose={onClose} footer={footer} className="renewal-sheet">
-    <div className="renewal-body">
-      <p className="renewal-planned"><span>Planned now</span><strong>{pounds(item.entryAmountPence)} a year <small>· {pounds(item.amountPence)} a month</small></strong></p>
+  return <Sheet title={`${item.name} ${date < today ? 'renewed' : 'renews'}`} description={`${longDate(date)} · ${paidByLabel({ ...bill, tracked }, cards)} · ${destination}`} size="sm" placement="panel" onClose={onClose} footer={footer} className="north-foundation renewal-sheet">
+    <div className="spending-form">
+      <div className="card figure-row pay-row"><span className="pay-row__name">Planned now</span><span className="pay-row__figure">{pounds(item.entryAmountPence)} a year</span><span className="pay-row__meta supporting">{pounds(item.amountPence)} a month</span></div>
       {editable ? <>
-        <label className="renewal-field">New price
-          <input data-autofocus inputMode="decimal" value={price} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : `${id}-price-hint`} onChange={event => { setPrice(event.target.value); setError(undefined) }}/>
-          <small id={`${id}-price-hint`}>The yearly price on the renewal letter or email.</small>
-        </label>
-        {error && <p id={`${id}-error`} className="renewal-error" role="alert">{error}</p>}
-        <div className="renewal-when"><div className="renewal-date">
-          <label className="renewal-field">Next renewal<select value={day} onChange={event => setDay(event.target.value)}>
-            {DAYS.map(value => <option key={value} value={String(value)}>{value}</option>)}
-            <option value="last">Last day</option>
-          </select></label>
-          <label className="renewal-field"><span aria-hidden="true">&nbsp;</span><select aria-label="Renewal month" value={renewMonth} onChange={event => setRenewMonth(event.target.value)}>
-            {MONTH_NAMES.map((name, index) => <option key={name} value={String(index + 1)}>{name}</option>)}
-          </select></label>
+        <div className="spending-field-wrap">
+          <label className="spending-field">New price
+            <input data-autofocus inputMode="decimal" value={price} aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-error` : `${id}-price-hint`} onChange={event => { setPrice(event.target.value); setError(undefined) }}/>
+          </label>
+          {error ? <FieldError id={`${id}-error`} alert>{error}</FieldError> : <span id={`${id}-price-hint`} className="supporting">The yearly price on the renewal letter or email.</span>}
         </div>
-        <p className="renewal-next">{longDate(renewalAfter(date, chosenDay, Number(renewMonth)))}</p></div>
-      </> : <p className="renewal-note">{item.name} is split by fixed amounts, so change its price in the item editor.</p>}
-      {changed && <section className="renewal-impact" aria-label={`From ${monthName}`}>
-        <strong>From {monthName}</strong>
-        <p className="renewal-impact-row"><span>{destination} {item.destination.kind === 'pot' ? 'sets aside' : 'gets'}</span><span><s>{pounds(item.amountPence)}</s> → <strong>{pounds(newMonthly)} a month</strong></span></p>
+        <div className="spending-field-wrap">
+          <div className="form-pair">
+            <label className="spending-field">Next renewal<select value={day} onChange={event => setDay(event.target.value)}>
+              {DAYS.map(value => <option key={value} value={String(value)}>{value}</option>)}
+              <option value="last">Last day</option>
+            </select></label>
+            <label className="spending-field"><span aria-hidden="true">&nbsp;</span><select aria-label="Renewal month" value={renewMonth} onChange={event => setRenewMonth(event.target.value)}>
+              {MONTH_NAMES.map((name, index) => <option key={name} value={String(index + 1)}>{name}</option>)}
+            </select></label>
+          </div>
+          <span className="supporting">{longDate(renewalAfter(date, chosenDay, Number(renewMonth)))}</span>
+        </div>
+      </> : <p className="supporting">{item.name} is split by fixed amounts, so change its price in the item editor.</p>}
+      {changed && <section className="impact" aria-label={`From ${monthName}`}>
+        <p><strong>From {monthName}</strong></p>
+        <p>{destination} {item.destination.kind === 'pot' ? 'sets aside' : 'gets'} <s>{pounds(item.amountPence)}</s> → <strong>{pounds(newMonthly)} a month</strong></p>
         <ImpactPreview compact scopeText={`Changes apply: ${formatEditScope(budgetEditScope(after.budget, month))}.`} result={impact} document={after}/>
       </section>}
-      <p className="renewal-note"><CalendarDays aria-hidden="true"/><span>{what}</span></p>
-      <button type="button" className="text-button renewal-edit" onClick={() => onEditItem(itemId, month)}>Switched provider? Edit the item</button>
+      <p className="supporting">{what}</p>
+      <button type="button" className="button button--quiet form-start" onClick={() => onEditItem(itemId, month)}>Switched provider? Edit the item</button>
     </div>
   </Sheet>
 }

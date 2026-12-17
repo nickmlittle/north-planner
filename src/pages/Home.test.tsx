@@ -88,7 +88,7 @@ it('leads with the month and the date, then the household and personal pictures 
   // November's pay landed over a week ago with nothing ticked: those steps are behind us and nothing asks
   // about them, and a month that has ended closes by itself.
   expect(rows.map(row => row.querySelector('.task-title')!.textContent)).toEqual(['Breakdown cover’s price', 'Sort 4 new transactions'])
-  expect(document.querySelectorAll('.home-page .primary-button')).toHaveLength(0)
+  expect(document.querySelectorAll('.home-page .button--primary')).toHaveLength(0)
   // Each task lands on the step it names.
   fireEvent.click(within(rows[1]!).getByRole('button', { name: /Sort 4 new transactions/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'sort' })
@@ -105,7 +105,7 @@ it('keeps tasks quiet and offers the renewal shortcut', () => {
   // Desktop shows every task.
   const items = within(tasks()).getAllByRole('listitem')
   expect(items).toHaveLength(2)
-  expect(document.querySelectorAll('.home-page .primary-button')).toHaveLength(0)
+  expect(document.querySelectorAll('.home-page .button--primary')).toHaveLength(0)
   expect(items[0]!.querySelector('.home-task-quick')).toHaveTextContent('Same price')
   // The card loop's row opens To sort (an unmatched refund waits there).
   fireEvent.click(within(items[1]!).getByRole('button', { name: /Sort 4 new transactions/ }))
@@ -225,12 +225,12 @@ it('opens the Renewal sheet, previews a new price from the renewal’s month and
   openRenewal('Home insurance’s price')
   const sheet = screen.getByRole('dialog', { name: 'Home insurance renews' })
   expect(sheet).toHaveTextContent('12 January 2027 · Direct debit · Bills')
-  expect(sheet).toHaveTextContent('Planned now£1,224.48 a year · £102.04 a month')
+  expect(sheet).toHaveTextContent('Planned now£1,224.48 a year£102.04 a month')
   expect(sheet).toHaveTextContent('North marks £1,224.48 as paid from Bills on 12 January.')
   expect(within(sheet).queryByRole('region', { name: 'From January' })).not.toBeInTheDocument()
   fireEvent.change(within(sheet).getByLabelText(/New price/), { target: { value: '1300.00' } })
   const impact = within(sheet).getByRole('region', { name: 'From January' })
-  expect(impact).toHaveTextContent('Bills sets aside£102.04 → £108.33 a month')
+  expect(impact).toHaveTextContent('Bills sets aside £102.04 → £108.33 a month')
   expect(impact).toHaveTextContent('Changes apply: January 2027–February 2027.')
   expect(sheet).toHaveTextContent('12 January 2028')
   fireEvent.click(within(sheet).getByRole('button', { name: 'Save new price' }))
@@ -413,12 +413,12 @@ it('on Ada’s device: You, her own next step inline with Copy and Sent it; Sent
   render(<Live initial={initial} today="2026-11-27" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
   const mine = screen.getByRole('group', { name: 'Your pay' })
   expect(mine).toHaveTextContent('Due today')
-  expect(mine.querySelector('.step__text')).toHaveTextContent(/^Send to .+ · £[\d,.]+$/)
+  expect(mine.querySelector('.step__text')).toHaveTextContent(/^Send £[\d,.]+ to .+$/)
   expect(mine).toHaveTextContent(/1 of \d December steps/)
   expect(within(mine).getByRole('button', { name: /^Copy £[\d,.]+$/ })).toBeInTheDocument()
   // The button is named by its label and described by its step.
   const sent = within(mine).getByRole('button', { name: 'Sent it' })
-  expect(sent).toHaveAccessibleDescription(/^Send to /)
+  expect(sent).toHaveAccessibleDescription(/^Send £/)
   fireEvent.click(sent)
   const ticked = Object.keys(latest!.ticks!['2026-12'] ?? {})
   expect(ticked).toHaveLength(1)

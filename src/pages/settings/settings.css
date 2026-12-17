@@ -1,8 +1,6 @@
 /* Settings sections' lists and Sheet forms. Tokens only (styles.tokens.test.ts). */
 .settings-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-3)}
 .settings-toolbar-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-.empty-state-action .primary-button svg{width:16px;height:16px}
-.settings-row-end{display:inline-flex;align-items:center;gap:var(--space-2)}
 .settings-row-note{color:var(--moss);font-size:var(--text-sm);font-weight:var(--weight-regular)}
 /* Pots sit under their account, lined up with its title. */
 .settings-pot-row .list-row{padding-left:calc(var(--space-6) + var(--space-5))}

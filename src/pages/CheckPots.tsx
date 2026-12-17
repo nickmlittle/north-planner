@@ -7,12 +7,12 @@ import { cardLoop, loopCard } from '../domain/cardLoop'
 import { cardTracker, localDate, parsePence, POT_CHECK_REASONS, type PotCheckReason } from '../domain/cardTracker'
 import { householdState } from '../domain/householdState'
 import { checkMatching, checkRow, checksFor, gapOf, matchingRows, potChecks, somethingElse, spentOutsideGap, type CheckAccount, type CheckRow } from '../domain/potChecks'
-import { longDayDate } from '../formatting/date'
+import { longDay, longDayDate } from '../formatting/date'
 import { reviewFlow } from '../domain/reviewFlow'
 import { extraBack, recordTopUp } from '../domain/topUp'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
-import { dayDate, destinationNamer } from './cardLabels'
+import { destinationNamer } from './cardLabels'
 import { TopUpPicker } from './TopUpPicker'
 import { dayOf, plural, pounds, spendingBasis } from './spendingFormat'
 import './CheckPots.css'
@@ -74,7 +74,7 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
   const done = rows.filter(row => row.since).length
   const record = !scoped.length && rows.length > 0 && done === rows.length && !again
   const by = own ? person : undefined
-  const sinceText = checks.since ? `Since payday, ${dayDate(checks.since)}` : 'This month'
+  const sinceText = checks.since ? `Since payday, ${longDay(checks.since)}` : 'This month'
   const loop = cardLoop(document, today)
   const card = loopCard(cardTracker(document))
   const latest = shown.map(account => account.lastAt).filter((at): at is string => !!at).sort().at(-1)

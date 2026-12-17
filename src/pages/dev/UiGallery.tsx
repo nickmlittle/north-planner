@@ -8,9 +8,9 @@ export default function UiGallery() {
   const [tab, setTab] = useState('sort')
   const [payday, setPayday] = useState(false)
   const { show, toast } = useToast()
-  return <div className="page-frame ui-gallery">
+  return <div className="page-frame ui-gallery north-foundation">
     <PageHeader title="Components" titleText="Components" breadcrumb={[{ label: 'Settings', onClick: () => {} }, { label: 'Components' }]} chip={<StatusChip tone="positive">Dev only</StatusChip>} context="Every shared part, each state"
-      actions={<><button type="button" className="secondary-button" aria-label="More actions"><Ellipsis aria-hidden="true"/></button><button type="button" className="primary-button" onClick={() => show('Copied £2,215.45')}><Plus aria-hidden="true"/>Show a toast</button></>}/>
+      actions={<><button type="button" className="button button--outline button--icon" aria-label="More actions"><Ellipsis aria-hidden="true"/></button><button type="button" className="button button--primary" onClick={() => show('Copied £2,215.45')}><Plus aria-hidden="true"/>Show a toast</button></>}/>
     {toast}
     <div className="ui-gallery-grid">
       <Section title="StatusChip" count={4}>
@@ -45,11 +45,11 @@ export default function UiGallery() {
         </Tabs>
       </Section>
       <Section title="Section, collapsed">
-        {payday ? <Section title="Payday" count="18 of 18" aside={<button type="button" className="text-button" onClick={() => setPayday(false)}>Fold</button>}><p className="ui-gallery-note">Every payday step is ticked.</p></Section>
+        {payday ? <Section title="Payday" count="18 of 18" aside={<button type="button" className="button button--quiet" onClick={() => setPayday(false)}>Fold</button>}><p className="ui-gallery-note">Every payday step is ticked.</p></Section>
           : <Section title="Payday" collapsed={{ summary: 'Done · 18 of 18 ticked', onExpand: () => setPayday(true) }}/>}
       </Section>
       <Section title="EmptyState">
-        <EmptyState title="Nothing to sort" action={<button type="button" className="secondary-button">Upload</button>}>Upload the latest Amex export to see what's new.</EmptyState>
+        <EmptyState title="Nothing to sort" action={<button type="button" className="button button--outline">Upload</button>}>Upload the latest Amex export to see what's new.</EmptyState>
       </Section>
     </div>
   </div>
