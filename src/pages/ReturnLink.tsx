@@ -37,7 +37,7 @@ export function ReturnLink({ document, setDocument, refund, today = localDate(),
   const net = linked && someGoingBack(linked) ? linked.amountPence + tracker.transactions.filter(row => row.kind === 'refund' && row.refundOf?.transactionId === linked.id).reduce((sum, row) => sum + row.amountPence, 0) : undefined
   if (linked && !changing) return <section className="sort-return" aria-label="Return for an order">
     <p><strong>The return for {orderName(linked)}</strong>{net !== undefined ? ` · ${pounds(net)} net` : ''}{refund.sort?.lines.some(line => line.item) ? `: ${refund.sort.lines.filter(line => line.expectingBack).map(line => line.item).filter(Boolean).join(', ')}` : ''}.</p>
-    {orders.length > 0 && <button type="button" className="text-button" onClick={() => setChanging(true)}>Change</button>}
+    {orders.length > 0 && <button type="button" className="button button--quiet" onClick={() => setChanging(true)}>Change</button>}
   </section>
 
   return <section className="sort-return" aria-labelledby="sort-return-heading">
@@ -55,12 +55,12 @@ export function ReturnLink({ document, setDocument, refund, today = localDate(),
       return <div className="sort-return-link" aria-live="polite">
         <p>{some ? `${pounds(chosen.purchase.amountPence)} bought · ${pounds(back)} came back · ${pounds(Math.max(0, gap))} net` : `${pounds(chosen.outPence)} expected · ${pounds(back)} came back`}</p>
         {gap > 0 ? <>
-          <button type="button" className="primary-button" onClick={() => link(chosen, true)}>That’s everything back</button>
+          <button type="button" className="button button--primary" onClick={() => link(chosen, true)}>That’s everything back</button>
           <p className="sort-return-hint">{some ? `${pounds(gap)} is the net, counted in ${pots(chosen)}, and the order is done.` : `${pounds(gap)} counts as spending in ${pots(chosen)}, and the order is done.`}</p>
-          <button type="button" className="secondary-button" onClick={() => link(chosen, false)}>More to come</button>
+          <button type="button" className="button button--outline" onClick={() => link(chosen, false)}>More to come</button>
           <p className="sort-return-hint">{pounds(gap)} stays expecting back.</p>
         </> : <>
-          <button type="button" className="primary-button" onClick={() => link(chosen, true)}>Link it</button>
+          <button type="button" className="button button--primary" onClick={() => link(chosen, true)}>Link it</button>
           {gap < 0 && <p className="sort-return-hint">{pounds(-gap)} more than expected goes back as an ordinary refund.</p>}
         </>}
       </div>

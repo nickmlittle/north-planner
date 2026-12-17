@@ -1,3 +1,4 @@
+import './SpendingPanels.css'
 import { useId, useState, type Dispatch, type SetStateAction } from 'react'
 import { Plus, X } from 'lucide-react'
 import { ModalDialog } from '../components/ModalDialog'
@@ -82,42 +83,42 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
   </select></label>
   const totals = result.lines ? totalsByDestination(result.lines) : []
 
-  return <ModalDialog title={`Split ${transaction.description}`} placement="panel" onClose={onClose} className="split-sheet">
+  return <ModalDialog title={`Split ${transaction.description}`} placement="panel" onClose={onClose} className="north-foundation split-sheet">
     <p className="sort-sheet-summary"><strong>{signedPounds(transaction.amountPence)}</strong><span>{transactionMeta(document, transaction)}{transaction.kind === 'refund' ? ' · refund' : ''}</span></p>
     <div className="split-modes" role="group" aria-label="Split by">
-      <button type="button" aria-pressed={mode === 'amount'} onClick={() => setMode('amount')} data-autofocus>By amount</button>
-      <button type="button" aria-pressed={mode === 'items'} onClick={() => setMode('items')}>By item</button>
+      <button type="button" className="button button--outline" aria-pressed={mode === 'amount'} onClick={() => setMode('amount')} data-autofocus>By amount</button>
+      <button type="button" className="button button--outline" aria-pressed={mode === 'items'} onClick={() => setMode('items')}>By item</button>
     </div>
     {mode === 'amount' ? <>
       {document.household.adults.length > 1 && fallback && <div className="split-shortcuts">
-        <button type="button" className="secondary-button" onClick={() => fromLines(halfEach(document, transaction, fallback))}>Half each</button>
-        {shares && <button type="button" className="secondary-button" onClick={() => { const next = byFundingShare(document, transaction, fallback); if (next) fromLines(next) }}>Split by your {shareLabel(shares)} share</button>}
+        <button type="button" className="button button--outline" onClick={() => fromLines(halfEach(document, transaction, fallback))}>Half each</button>
+        {shares && <button type="button" className="button button--outline" onClick={() => { const next = byFundingShare(document, transaction, fallback); if (next) fromLines(next) }}>Split by your {shareLabel(shares)} share</button>}
       </div>}
-      <ol className="split-lines">{lines.map((line, index) => <li key={line.key} className="split-line" aria-label={`Line ${index + 1}`}>
+      <ol className="split-lines">{lines.map((line, index) => <li key={line.key} className="card split-line" aria-label={`Line ${index + 1}`}>
         {select(line.destination, value => setLines(lines.map(row => row.key === line.key ? { ...row, destination: value } : row)), 'Pot or account')}
         <label className="spending-field split-amount">Amount<input inputMode="decimal" value={line.amount} onChange={event => setLines(lines.map(row => row.key === line.key ? { ...row, amount: event.target.value } : row))}/></label>
         <label className="spending-field split-note">Note<input value={line.note} placeholder="Optional" onChange={event => setLines(lines.map(row => row.key === line.key ? { ...row, note: event.target.value } : row))}/></label>
         {lines.length > 1 && <button type="button" className="icon-button split-remove" aria-label={`Remove line ${index + 1}`} onClick={() => setLines(lines.filter(row => row.key !== line.key))}><X aria-hidden="true"/></button>}
       </li>)}</ol>
-      <button type="button" className="text-button split-add" onClick={() => setLines([...lines, { key: nextKey++, destination: '', amount: amountResult.left > 0 ? typed(amountResult.left) : '', note: '' }])}>+ Add a line</button>
+      <button type="button" className="button button--quiet split-add" onClick={() => setLines([...lines, { key: nextKey++, destination: '', amount: amountResult.left > 0 ? typed(amountResult.left) : '', note: '' }])}>+ Add a line</button>
     </> : <>
-      <ol className="split-lines">{items.map((row, index) => <li key={row.key} className={`split-line is-item${canHold ? ' can-hold' : ''}`} aria-label={`Item ${index + 1}`}>
+      <ol className="split-lines">{items.map((row, index) => <li key={row.key} className={`card split-line is-item${canHold ? ' can-hold' : ''}`} aria-label={`Item ${index + 1}`}>
         <label className="spending-field split-note">Item<input value={row.item} onChange={event => setItems(items.map(other => other.key === row.key ? { ...other, item: event.target.value } : other))}/></label>
         <label className="spending-field split-amount">Amount<input inputMode="decimal" value={row.amount} onChange={event => setItems(items.map(other => other.key === row.key ? { ...other, amount: event.target.value } : other))}/></label>
         {select(row.destination, value => setItems(items.map(other => other.key === row.key ? { ...other, destination: value } : other)), 'Pot or account')}
         {canHold && <label className="split-back"><input type="checkbox" checked={row.back} onChange={event => setItems(items.map(other => other.key === row.key ? { ...other, back: event.target.checked } : other))}/>Sending back</label>}
         <button type="button" className="icon-button split-remove" aria-label={`Remove item ${index + 1}`} onClick={() => setItems(items.filter(other => other.key !== row.key))}><X aria-hidden="true"/></button>
       </li>)}</ol>
-      <button type="button" className="text-button split-add" onClick={() => setItems([...items, { key: nextKey++, item: '', amount: '', destination: rest, back: false, covered: true }])}>+ Add an item</button>
+      <button type="button" className="button button--quiet split-add" onClick={() => setItems([...items, { key: nextKey++, item: '', amount: '', destination: rest, back: false, covered: true }])}>+ Add an item</button>
       {canHold && (discountOn
-        ? <section className="split-discount" aria-label="Discount">
+        ? <section className="split-discount card" aria-label="Discount">
           <div className="split-discount-head">
             <h3>Discount</h3>
-            <button type="button" className="text-button" onClick={() => { setDiscountOn(false); setDiscountValue('') }}>Remove discount</button>
+            <button type="button" className="button button--quiet" onClick={() => { setDiscountOn(false); setDiscountValue('') }}>Remove discount</button>
           </div>
           <div className="split-modes" role="group" aria-label="Discount is">
-            <button type="button" aria-pressed={discountUnit === 'amount'} onClick={() => { setDiscountUnit('amount'); setDiscountValue('') }}>An amount</button>
-            <button type="button" aria-pressed={discountUnit === 'percent'} onClick={() => { setDiscountUnit('percent'); setDiscountValue('') }}>A percentage</button>
+            <button type="button" className="button button--outline" aria-pressed={discountUnit === 'amount'} onClick={() => { setDiscountUnit('amount'); setDiscountValue('') }}>An amount</button>
+            <button type="button" className="button button--outline" aria-pressed={discountUnit === 'percent'} onClick={() => { setDiscountUnit('percent'); setDiscountValue('') }}>A percentage</button>
           </div>
           <label className="spending-field split-amount">{discountUnit === 'percent' ? 'Percent off' : 'Amount off'}<input inputMode="decimal" value={discountValue} placeholder={discountUnit === 'percent' ? '20' : '0.00'} onChange={event => setDiscountValue(event.target.value)}/></label>
           <fieldset className="split-covers">
@@ -126,7 +127,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
           </fieldset>
           <p className="split-back-hint">{itemResult.off > 0 ? `${pounds(itemResult.off)} off, spread over the items it covers by price. They save at the discounted price.` : 'Enter what the code took off, and tick the items it covers.'}</p>
         </section>
-        : <button type="button" className="text-button split-add" onClick={() => setDiscountOn(true)}><Plus aria-hidden="true"/>Add discount</button>)}
+        : <button type="button" className="button button--quiet split-add" onClick={() => setDiscountOn(true)}><Plus aria-hidden="true"/>Add discount</button>)}
       <div className="split-rest">
         <p><strong>Everything else</strong><span>{itemResult.left >= 0 ? pounds(itemResult.left) : '—'}</span></p>
         {select(rest, setRest, 'Everything else goes to')}
@@ -141,8 +142,8 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
       <ul>{totals.map(row => <li key={destinationKey(row.destination)}><span>{name(row.destination)}</span><span>{signedPounds(row.amountPence)}</span></li>)}</ul>
     </section>}
     <div className="spending-form-actions">
-      <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
-      <button type="button" className="primary-button" disabled={!ready} aria-describedby={`${id}-left`} onClick={save}>{mode === 'items' && items.length ? `Save ${items.length} ${items.length === 1 ? 'item' : 'items'}` : 'Save the split'}</button>
+      <button type="button" className="button button--outline" onClick={onClose}>Cancel</button>
+      <button type="button" className="button button--primary" disabled={!ready} aria-describedby={`${id}-left`} onClick={save}>{mode === 'items' && items.length ? `Save ${items.length} ${items.length === 1 ? 'item' : 'items'}` : 'Save the split'}</button>
     </div>
   </ModalDialog>
 }

@@ -73,3 +73,13 @@
   .sheet-overlay[data-placement=edge]>.sheet{animation:none}
 }
 @keyframes sheet-in{from{transform:translateX(100%)}to{transform:none}}
+
+.north-foundation.sheet { font: var(--type-body); }
+.north-foundation.sheet .sheet-header h2 { color: var(--text); font: var(--type-heading); }
+.north-foundation.sheet .sheet-close { color: var(--text); border-radius: var(--radius-control); }
+.north-foundation.sheet .sheet-close:hover { background: var(--surface-page); }
+.north-foundation.sheet .sheet-body { font: inherit; }
+.north-foundation.sheet .sheet-body p { margin-block: 0; }
+.north-foundation.sheet .button { white-space: normal; }
+.north-foundation.sheet .button--quiet:disabled,
+.north-foundation.sheet .button--outline:disabled { color: var(--text-muted); cursor: default; }

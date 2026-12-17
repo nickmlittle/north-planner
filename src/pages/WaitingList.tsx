@@ -19,7 +19,7 @@ export function WaitingFields({ document, transaction, on, note, onChangeOn, onC
 }) {
   return <div className="waiting-fields">
     <div className="waiting-reasons" role="group" aria-label="Waiting on">
-      {waitingReasons(document, transaction).map(reason => <button key={reason.kind === 'person' ? reason.personId : 'discuss'} type="button" className="waiting-reason" aria-pressed={sameReason(reason, on)} onClick={() => onChangeOn(reason)}>{waitingReason(document, reason)}</button>)}
+      {waitingReasons(document, transaction).map(reason => <button key={reason.kind === 'person' ? reason.personId : 'discuss'} type="button" className="waiting-reason button button--outline" aria-pressed={sameReason(reason, on)} onClick={() => onChangeOn(reason)}>{waitingReason(document, reason)}</button>)}
     </div>
     {on && <label className="spending-field">Note (optional)<input className="waiting-note-input" value={note} maxLength={WAITING_NOTE_MAX} onChange={event => onChangeNote(event.target.value)} enterKeyHint="done"
       onKeyDown={event => { if (event.key === 'Enter' && onSubmit) { event.preventDefault(); onSubmit() } }}/></label>}

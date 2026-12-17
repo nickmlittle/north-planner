@@ -61,9 +61,9 @@ export function PlanToolbar({ query, onQueryChange, onSearchStart, inputRef, sho
   const filter = (showFilters || compact) && <button ref={filterButton} type="button" className={`${compact ? 'icon-button' : 'secondary-button'} plan-toolbar-filter${activeCount ? ' is-active' : ''}`} aria-label={filterLabel} aria-haspopup="dialog" aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}>
     <SlidersHorizontal aria-hidden="true"/>{!compact && <>Filter{activeCount > 0 && <span className="plan-toolbar-badge">{activeCount}</span>}</>}
   </button>
-  const sheet = sheetOpen && <Sheet title="Filter" className="budget-filter-sheet" onClose={() => setSheetOpen(false)} returnFocusTo={() => filterButton.current} footer={<>
-    <button type="button" className="text-button" disabled={!activeCount} onClick={clearFilters}>Clear filters</button>
-    <button type="button" className="primary-button" onClick={() => setSheetOpen(false)}>Done</button>
+  const sheet = sheetOpen && <Sheet title="Filter" className="budget-filter-sheet north-foundation" onClose={() => setSheetOpen(false)} returnFocusTo={() => filterButton.current} footer={<>
+    <button type="button" className="button button--quiet" disabled={!activeCount} onClick={clearFilters}>Clear filters</button>
+    <button type="button" className="button button--primary" onClick={() => setSheetOpen(false)}>Done</button>
   </>}>
     <div className="budget-filter-sheet-fields">
       {showFilters && <>
@@ -78,7 +78,7 @@ export function PlanToolbar({ query, onQueryChange, onSearchStart, inputRef, sho
         </select></label>
       </>}
       {compact && switcher && <div className="budget-v3-filter"><span className="budget-v3-filter-label">Group by</span>{switcher}</div>}
-      {compact && expand && <button type="button" className="text-button plan-toolbar-expand" onClick={() => { expand.toggle(); setSheetOpen(false) }}>{expand.anyOpen ? 'Collapse all' : 'Expand all'}</button>}
+      {compact && expand && <button type="button" className="button button--quiet plan-toolbar-expand" onClick={() => { expand.toggle(); setSheetOpen(false) }}>{expand.anyOpen ? 'Collapse all' : 'Expand all'}</button>}
     </div>
   </Sheet>
   const back = destination && <div ref={destinationRef} className="plan-toolbar-destination" role="region" aria-label="Plan destination filter" tabIndex={-1}>

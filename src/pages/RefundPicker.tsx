@@ -58,12 +58,12 @@ export function RefundPicker({ document, refund, current, onPick, onNone, onCanc
     </li>)}</ul> : <p className="sort-return-hint">{showAll && query ? `No purchase matches “${filter.trim()}”.` : 'No purchase it could be.'}</p>}
     {chosen && <div className="sort-return-link" aria-live="polite">
       <p>{outcome(chosen)}</p>
-      <button type="button" className="primary-button" onClick={() => onPick(chosen)}>Link to this purchase</button>
+      <button type="button" className="button button--primary" onClick={() => onPick(chosen)}>Link to this purchase</button>
     </div>}
-    {(choices.rest.length > 0 || showAll) && <button type="button" className="text-button" aria-expanded={showAll} onClick={() => { setShowAll(value => !value); setChosen(undefined) }}>{showAll ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}{showAll ? `Only ${merchantOf(refund)}` : 'See everything'}</button>}
+    {(choices.rest.length > 0 || showAll) && <button type="button" className="button button--quiet" aria-expanded={showAll} onClick={() => { setShowAll(value => !value); setChosen(undefined) }}>{showAll ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}{showAll ? `Only ${merchantOf(refund)}` : 'See everything'}</button>}
     <div className="sort-refund-pick-actions">
-      <button type="button" className="text-button" onClick={onNone}>Not a return: sort it like any other</button>
-      <button type="button" className="text-button" onClick={onCancel}>Cancel</button>
+      <button type="button" className="button button--quiet" onClick={onNone}>Not a return: sort it like any other</button>
+      <button type="button" className="button button--quiet" onClick={onCancel}>Cancel</button>
     </div>
   </section>
 }

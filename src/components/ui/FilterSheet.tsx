@@ -8,9 +8,9 @@ export type FilterGroup = { key: string; label: string; options: Array<{ value: 
  * Changes apply as they're ticked; Clear empties every group.
  */
 export function FilterSheet({ title = 'Filter', groups, selected, onChange, onClear, onClose }: { title?: string; groups: FilterGroup[]; selected: Record<string, string[]>; onChange: (key: string, values: string[]) => void; onClear: () => void; onClose: () => void }) {
-  return <Sheet title={title} onClose={onClose} dismissOnScrim footer={<>
-    <button type="button" className="secondary-button" onClick={onClear}>Clear</button>
-    <button type="button" className="primary-button" data-autofocus onClick={onClose}>Done</button>
+  return <Sheet title={title} className="north-foundation" onClose={onClose} dismissOnScrim footer={<>
+    <button type="button" className="button button--outline" onClick={onClear}>Clear</button>
+    <button type="button" className="button button--primary" data-autofocus onClick={onClose}>Done</button>
   </>}>
     <div className="filter-sheet">{groups.filter(group => group.options.length).map(group => <fieldset key={group.key} className="filter-sheet-group">
       <legend>{group.label}</legend>

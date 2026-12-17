@@ -1,5 +1,7 @@
 import { isHeld, linkedOrder, ordersWithReturns } from '../domain/expectingBack'
 import { ReturnLink } from './ReturnLink'
+import './SpendingPanels.css'
+import './SortRows.css'
 import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { Check, ChevronDown, ChevronRight, Split } from 'lucide-react'
 import { ModalDialog } from '../components/ModalDialog'
@@ -177,7 +179,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     const selected = sameDestination(destination, chosen)
     // One tap places it; the pot it's in now does nothing unless a rule is being made or changed.
     const tap = () => { if (waitOn) setWaitOn(null); if (!(sameDestination(destination, current) && transaction.sort?.lines.length === 1 && !always && !(rule && changeRule))) place(destination); else setPicked(destination) }
-    return <li key={`${destination.kind}:${destination.kind === 'pot' ? destination.potId : destination.accountId}`}><button type="button" className="sort-option" aria-pressed={selected && !waitOn} onClick={tap} data-autofocus={goThrough && selected ? true : undefined}>
+    return <li key={`${destination.kind}:${destination.kind === 'pot' ? destination.potId : destination.accountId}`}><button type="button" className="pot-option sort-option" aria-pressed={selected && !waitOn} onClick={tap} data-autofocus={goThrough && selected ? true : undefined}>
       <span className="sort-option-text"><span className="sort-option-name">{name(destination)}</span>{sub && <span className="sort-option-sub">{sub}</span>}</span>
       {(() => { const { text, tone } = pace(destination); return text && <span className={`sort-option-left${tone ? ` is-${tone}` : ''}`}>{text}</span> })()}
       {selected && !waitOn && <Check aria-hidden="true"/>}
@@ -186,11 +188,11 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const groups = sortDestinationGroups(document).map(group => ({ ...group, options: group.options.filter(row => !filter.trim() || row.label.toLocaleLowerCase('en-GB').includes(filter.trim().toLocaleLowerCase('en-GB'))) })).filter(group => group.options.length)
 
   const next = goThrough?.step.next
-  const footer = waitOn ? <button type="button" className="primary-button sort-place" disabled={waitUnchanged} onClick={saveWaiting}>{waitUnchanged ? `Already waiting · ${waitingReason(document, waitOn)}` : `Mark waiting · ${waitingReason(document, waitOn)}`}</button>
+  const footer = waitOn ? <button type="button" className="button button--primary sort-place" disabled={waitUnchanged} onClick={saveWaiting}>{waitUnchanged ? `Already waiting · ${waitingReason(document, waitOn)}` : `Mark waiting · ${waitingReason(document, waitOn)}`}</button>
     // Go through them: tapping a pot places the row; Skip and the next row sit under them. Back to To sort stays by Change.
     : goThrough ? <div className="sort-go-footer">
       <div className="sort-go-actions">
-        <button ref={skipRef} type="button" className="secondary-button sort-go-skip" aria-label="Skip, still waiting" onClick={goThrough.onSkip}>{compact ? 'Skip' : 'Skip · still waiting'}</button>
+        <button ref={skipRef} type="button" className="button button--outline sort-go-skip" aria-label="Skip, still waiting" onClick={goThrough.onSkip}>{compact ? 'Skip' : 'Skip · still waiting'}</button>
       </div>
       {next && <p className="sort-go-next">Next: {[next.description, signedPounds(next.amountPence), !compact && next.waiting?.note ? `“${next.waiting.note}”` : ''].filter(Boolean).join(' · ')}</p>}
     </div>
@@ -198,25 +200,25 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
 
   const count = goThrough?.state.ids.length ?? 0
   const position = goThrough?.step.position ?? 0
-  return <ModalDialog title={goThrough ? goThroughTitle(document, goThrough.state.scope) : `Sort ${transaction.description}`} placement="panel" onClose={onClose} returnFocusTo={returnFocusTo} className={`sort-sheet${goThrough ? ' sort-go-sheet' : ''}`} footer={choosingPurchase ? undefined : footer}
+  return <ModalDialog title={goThrough ? goThroughTitle(document, goThrough.state.scope) : `Sort ${transaction.description}`} placement="panel" onClose={onClose} returnFocusTo={returnFocusTo} className={`north-foundation sort-sheet${goThrough ? ' sort-go-sheet' : ''}`} footer={choosingPurchase ? undefined : footer}
     description={goThrough && `${position} of ${count}${compact ? '' : ` · ${pounds(goThrough.state.totalPence)}`}`}>
     {goThrough && <div className={`sort-go-progress${count > 12 ? ' is-continuous' : ''}`} aria-hidden="true">
       {count > 12 ? <span className="is-on" style={{ width: `${(position / count) * 100}%` }}/> : goThrough.state.ids.map((row, index) => <span key={row} className={index < position ? 'is-on' : undefined}/>)}
     </div>}
     <p className="sort-sheet-summary">{goThrough && <span className="sort-go-name">{transaction.description}</span>}<strong>{signedPounds(transaction.amountPence)}</strong><span>{transactionMeta(document, transaction)}{transaction.kind === 'refund' ? ' · refund' : ''}</span></p>
-    {waiting && <section className="sort-waiting" aria-label="Waiting">
+    {waiting && <section className="sort-waiting card" aria-label="Waiting">
       <p className="sort-waiting-head"><strong>Waiting · {waitingReason(document, waiting.on)}</strong><span>{(waited => waited === 'today' ? 'Marked today' : `For ${waited}`)(waitedFor(waiting.at, today))}</span></p>
       {waiting.note && !waitOn && <p className="sort-waiting-note">“{waiting.note}”</p>}
       {!waitOn && waitingNetPence(tracker, transaction) !== transaction.amountPence && <p className="sort-waiting-note">{pounds(transaction.amountPence)} bought · {pounds(transaction.amountPence - waitingNetPence(tracker, transaction))} came back · {pounds(waitingNetPence(tracker, transaction))} net</p>}
       {waitOn ? <>
         <WaitingFields document={document} transaction={transaction} on={waitOn} note={waitNote} onChangeOn={setWaitOn} onChangeNote={setWaitNote} onSubmit={saveWaiting}/>
-        <button type="button" className="text-button sort-waiting-cancel" onClick={() => { setWaitOn(null); setWaitNote(waiting.note ?? '') }}>Cancel</button>
+        <button type="button" className="button button--quiet sort-waiting-cancel" onClick={() => { setWaitOn(null); setWaitNote(waiting.note ?? '') }}>Cancel</button>
       </> : <div className="sort-waiting-actions">
-        <button type="button" className="secondary-button" onClick={() => setWaitOn(waiting.on)} data-autofocus={goThrough ? undefined : true}>Change</button>
-        <button type="button" className="text-button" onClick={backToSort}>Back to To sort</button>
+        <button type="button" className="button button--outline" onClick={() => setWaitOn(waiting.on)} data-autofocus={goThrough ? undefined : true}>Change</button>
+        <button type="button" className="button button--quiet" onClick={backToSort}>Back to To sort</button>
       </div>}
     </section>}
-    {placedPot && onOpenMonth && <button type="button" className="text-button sort-open-month" onClick={() => onOpenMonth(placedPot.id, transaction.date.slice(0, 7))}>{placedPot.name} transactions<ChevronRight aria-hidden="true"/></button>}
+    {placedPot && onOpenMonth && <button type="button" className="button button--quiet sort-open-month" onClick={() => onOpenMonth(placedPot.id, transaction.date.slice(0, 7))}>{placedPot.name} transactions<ChevronRight aria-hidden="true"/></button>}
     {purchase || choosingPurchase ? null : rule ? <div className="sort-rule-note">
       <p>Sorted by your rule “{rule.contains}”{rule.cardSuffix ? ` on ${person ?? 'this'}’s card` : ''}.</p>
       {rule.destination && <label className="spending-check"><input type="checkbox" checked={changeRule} onChange={event => setChangeRule(event.target.checked)}/>Change the rule too</label>}
@@ -233,43 +235,43 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
       onNone={() => { setUnlinked(true); setPicking(false) }} onCancel={() => setPicking(false)}/>}
     {!picking && pickable && !isReturn && !purchase && !unlinked && <div className="sort-refund">
       <p>No purchase matched this refund for sure. Link it to the one it’s for, or put it in a pot below.</p>
-      <button type="button" className="secondary-button sort-refund-choose" onClick={() => setPicking(true)}>Which purchase is it from?</button>
+      <button type="button" className="button button--outline sort-refund-choose" onClick={() => setPicking(true)}>Which purchase is it from?</button>
     </div>}
     {!picking && purchase && !isReturn && <div className="sort-refund">
       <p>{plan?.kind === 'split' ? `Matches the ${purchase.description} purchase on ${shortDate(purchase.date)}, which was split. Which part came back?`
         : `Matches ${purchase.description} ${pounds(purchase.amountPence)} on ${shortDate(purchase.date)}${plan?.kind === 'unsorted' ? ', which isn’t sorted yet' : ''}.`} It counts in {formatMonth(transaction.date.slice(0, 7)).split(' ')[0]}, the month it arrived.</p>
       {!transaction.sort && cancelsOut(tracker, purchase, transaction) && <>
         <p>It’s the whole amount, so they cancel out: no pot, and neither counts as spending.</p>
-        <button type="button" className="primary-button sort-refund-cancel" onClick={() => pick(purchase.id)}>Returned in full · cancel them out</button>
+        <button type="button" className="button button--primary sort-refund-cancel" onClick={() => pick(purchase.id)}>Returned in full · cancel them out</button>
       </>}
-      {pickable && <button type="button" className="text-button sort-refund-change" onClick={() => setPicking(true)}>Not this purchase…</button>}
+      {pickable && <button type="button" className="button button--quiet sort-refund-change" onClick={() => setPicking(true)}>Not this purchase…</button>}
       {plan?.kind === 'split' && <ul className="sort-options" aria-label="Parts of the purchase">
-        {purchase.sort!.lines.map((line, index) => <li key={index}><button type="button" className="sort-option" onClick={() => placeRefund({ lineIndex: index }, name(line.destination))}>
+        {purchase.sort!.lines.map((line, index) => <li key={index}><button type="button" className="pot-option sort-option" onClick={() => placeRefund({ lineIndex: index }, name(line.destination))}>
           <span className="sort-option-text"><span className="sort-option-name">{line.item ?? line.note ?? name(line.destination)}</span>{(() => { const sub = [line.amountPence === -transaction.amountPence ? 'Exact match' : '', line.item ?? line.note ? name(line.destination) : '', isHeld(line) ? 'Expecting back' : ''].filter(Boolean).join(' · '); return sub && <span className="sort-option-sub">{sub}</span> })()}</span><span className="sort-option-amount">{pounds(line.amountPence)}</span>
         </button></li>)}
-        <li><button type="button" className="sort-option" onClick={() => placeRefund({ spread: true }, 'each part of the split')}><span className="sort-option-text"><span className="sort-option-name">Spread across the split</span><span className="sort-option-sub">In proportion to each line</span></span></button></li>
+        <li><button type="button" className="pot-option sort-option" onClick={() => placeRefund({ spread: true }, 'each part of the split')}><span className="sort-option-text"><span className="sort-option-name">Spread across the split</span><span className="sort-option-sub">In proportion to each line</span></span></button></li>
       </ul>}
     </div>}
     {!choosingPurchase && <>
-    <h3 className="sort-sheet-question">Where did it go?</h3>
+    <h3 className="sort-sheet-question section-title">Where did it go?</h3>
     <ul className="sort-options" aria-label="Suggested pots and accounts">{refundBack && option(refundBack, 'Suggested · Where the purchase went')}{options.map((row, index) => option(row.destination, `${index === 0 && !refundBack ? 'Suggested · ' : ''}${reason(row.reason)}`))}</ul>
     {impact?.text && <p className={`sort-impact${impact.tone ? ` is-${impact.tone}` : ''}`}>{impact.text}</p>}
-    <button type="button" className="text-button sort-all-toggle" aria-expanded={showAll} aria-controls={`${id}-all`} onClick={() => setShowAll(value => !value)}>{showAll ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}All pots and accounts</button>
+    <button type="button" className="button button--quiet sort-all-toggle" aria-expanded={showAll} aria-controls={`${id}-all`} onClick={() => setShowAll(value => !value)}>{showAll ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}All pots and accounts</button>
     {showAll && <div id={`${id}-all`} className="sort-all">
       <label className="spending-field">Find a pot or account<input type="search" value={filter} onChange={event => setFilter(event.target.value)}/></label>
       {groups.map(group => <section key={group.key} aria-label={group.label}><h3 className="sort-group-heading">{group.label}</h3><ul className="sort-options">{group.options.map(row => option(row.destination))}</ul></section>)}
       {!groups.length && <p className="spending-none">No pot or account matches “{filter.trim()}”.</p>}
     </div>}
-    {onSplit && <button type="button" className="secondary-button sort-split" onClick={onSplit}><Split aria-hidden="true"/>{transaction.sort && transaction.sort.lines.length > 1 ? 'Change the split' : 'Split across pots'}</button>}
+    {onSplit && <button type="button" className="button button--outline sort-split" onClick={onSplit}><Split aria-hidden="true"/>{transaction.sort && transaction.sort.lines.length > 1 ? 'Change the split' : 'Split across pots'}</button>}
     {canWait && <section className="sort-not-ready" aria-labelledby={`${id}-not-ready`}>
       <h3 className="sort-not-ready-title" id={`${id}-not-ready`}>Not sure?</h3>
       <label className="spending-field">Note (optional)<input className="waiting-note-input" value={waitNote} maxLength={WAITING_NOTE_MAX} onChange={event => setWaitNote(event.target.value)}/></label>
       <div className="sort-not-ready-actions">
-        {askable.map(adult => <button key={adult.id} type="button" className="secondary-button" onClick={() => ask({ kind: 'person', personId: adult.id })}>Ask {adult.name}</button>)}
-        <button type="button" className="secondary-button" onClick={() => ask({ kind: 'discuss' })}>Talk it through</button>
+        {askable.map(adult => <button key={adult.id} type="button" className="button button--outline" onClick={() => ask({ kind: 'person', personId: adult.id })}>Ask {adult.name}</button>)}
+        <button type="button" className="button button--outline" onClick={() => ask({ kind: 'discuss' })}>Talk it through</button>
       </div>
     </section>}
     </>}
-    {transaction.sort && <button type="button" className="text-button sort-unsort" onClick={() => { setDocument(latest => unsortTransaction(latest, transaction.id)); onSorted(`${transaction.description} is back in To sort.`) }}>Move back to To sort</button>}
+    {transaction.sort && <button type="button" className="button button--quiet sort-unsort" onClick={() => { setDocument(latest => unsortTransaction(latest, transaction.id)); onSorted(`${transaction.description} is back in To sort.`) }}>Move back to To sort</button>}
   </ModalDialog>
 }
