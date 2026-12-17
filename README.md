@@ -10,6 +10,8 @@ Home groups tracked pots and bills and savings pots under the household and pers
 
 Spending shows one month at a time. Its total leaves out payments to the card and anything still expected back. Choosing a tracked pot shows only its transactions, and counts only its share of a split. A search or filter covers every month and puts matches from other months under their own heading. A purchase opens in place to move it to another pot. A refund, a split or a waiting transaction opens its full panel. Earlier months show how each pot ended. Old links to a transaction open Spending on its month with that row marked.
 
+Plan leads with what each adult has to spare or is over by, with **Change** for their income, payday and landing account. Items are listed by category or destination, can be searched and filtered, and open in an editor beside the list. The month in the heading opens a year of months. Payday lists your moves, how many the other adult has made, and the joint pot moves, and copies the next amount as each is ticked.
+
 ## How the figures work
 
 - **Plan.** Each saved month holds a complete item list, including an intentionally empty one. It applies until the next saved month. Income changes have separate effective dates for each source. An edit with an end month restores the prior plan after that month. Shared accounts and pots apply across months. [Monthly budgets](src/domain/monthlyBudget.ts)
