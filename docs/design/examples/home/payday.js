@@ -139,7 +139,7 @@
       if (invalid) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
       form.toggleAttribute('data-invalid', invalid);
       const [state, html] = line(result);
-      effect.className = state ? `pay-row__note pay-row__note--${state}` : 'pay-row__note';
+      effect.className = state ? `pay-row__note note pay-row__note--${state}` : 'pay-row__note note';
       effect.innerHTML = html;
       shown = html;
       return result;

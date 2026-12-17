@@ -7,6 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
 <link rel="stylesheet" href="../home/home.css">
 <link rel="stylesheet" href="sort.css">
 </head>
@@ -50,17 +51,17 @@
           <span class="status status--item"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>The Gardener’s Arms placed in Eating out · Joint</span>
           <button class="button button--quiet" type="button">Undo</button>
         </p>
-        <ul class="txns" aria-labelledby="to-sort">
+        <ul class="txns card" aria-labelledby="to-sort">
           <li class="txn">
             <p class="txn__name"><a href="#pret" id="pret-name">Pret A Manger</a></p>
             <p class="txn__amount">£4.80</p>
-            <p class="txn__meta">19 December · Your Monzo</p>
+            <p class="txn__meta supporting">19 December · Your Monzo</p>
             <a class="button button--outline button--small txn__action" href="#pret" aria-describedby="pret-name">Choose a pot</a>
           </li>
           <li class="txn txn--open">
             <p class="txn__name" id="amazon-name">Amazon</p>
             <p class="txn__amount">£52.99</p>
-            <p class="txn__meta">18 December · Your card</p>
+            <p class="txn__meta supporting">18 December · Your card</p>
             <form class="sort-panel" aria-labelledby="amazon-name">
               <fieldset class="pot-options">
                 <legend class="visually-hidden">Place Amazon in</legend>
@@ -97,7 +98,7 @@
           <li class="txn">
             <p class="txn__name"><a href="#boots" id="boots-name">Boots</a></p>
             <p class="txn__amount">£18.00</p>
-            <p class="txn__meta">15 December · Ben’s card · Same as last time</p>
+            <p class="txn__meta supporting">15 December · Ben’s card · Same as last time</p>
             <button class="button button--outline button--small txn__action" type="button" aria-describedby="boots-name">Place in Household</button>
           </li>
         </ul>
@@ -107,33 +108,33 @@
         <section aria-labelledby="pots">
           <h2 id="pots">Pots after placing</h2>
           <h3 class="pot-group">Joint</h3>
-          <ul class="trackers">
-            <li><a class="tracker" href="#groceries">
+          <ul class="trackers card">
+            <li><a class="tracker figure-row" href="#groceries">
               <span class="tracker__name">Groceries</span>
               <span class="tracker__figure">£74 left</span>
               <span class="tracker__bar" role="img" aria-label="£74 of £300 left, behind an even pace of about £116."><span class="tracker__fill" style="width: 24.8%"></span><span class="tracker__pace" style="left: 38.7%"></span></span>
-              <span class="tracker__meta">of £300 · 12 days left</span>
+              <span class="tracker__meta supporting">of £300 · 12 days left</span>
             </a></li>
-            <li><a class="tracker" href="#eating-out">
+            <li><a class="tracker figure-row" href="#eating-out">
               <span class="tracker__name">Eating out</span>
               <span class="tracker__figure status status--item"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.75v3.75"/><path d="M8 11.25h.01"/></svg>£9 over</span>
               <span class="tracker__bar" role="img" aria-label="£9 over the £150 plan, with the even pace at about £58 left."><span class="tracker__pace" style="left: 38.7%"></span></span>
-              <span class="tracker__meta">of £150 · 12 days left</span>
+              <span class="tracker__meta supporting">of £150 · 12 days left</span>
             </a></li>
-            <li><a class="tracker" href="#household">
+            <li><a class="tracker figure-row" href="#household">
               <span class="tracker__name">Household</span>
               <span class="tracker__figure">£8 left</span>
               <span class="tracker__bar" role="img" aria-label="£8 of £100 left after Boots takes £18, behind an even pace of about £39."><span class="tracker__fill" style="width: 7.8%"></span><span class="tracker__ghost" style="left: 7.8%; width: 18%"></span><span class="tracker__pace" style="left: 38.7%"></span></span>
-              <span class="tracker__meta">of £100 · 12 days left</span>
+              <span class="tracker__meta supporting">of £100 · 12 days left</span>
             </a></li>
           </ul>
           <h3 class="pot-group">Yours</h3>
-          <ul class="trackers">
-            <li><a class="tracker" href="#yours-treats">
+          <ul class="trackers card">
+            <li><a class="tracker figure-row" href="#yours-treats">
               <span class="tracker__name">Treats</span>
               <span class="tracker__figure">£25 left</span>
               <span class="tracker__bar" role="img" aria-label="£25 of £120 left after Amazon takes £52.99, behind an even pace of about £46."><span class="tracker__fill" style="width: 20.8%"></span><span class="tracker__ghost" style="left: 20.8%; width: 44.2%"></span><span class="tracker__pace" style="left: 38.7%"></span></span>
-              <span class="tracker__meta">of £120 · 12 days left</span>
+              <span class="tracker__meta supporting">of £120 · 12 days left</span>
             </a></li>
           </ul>
         </section>

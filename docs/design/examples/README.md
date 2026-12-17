@@ -2,7 +2,7 @@
 
 Static HTML pages that apply the [design system](../design-system.md) to real North workflows with synthetic data. They are design proposals, not the app: figures are illustrative and nothing here ships.
 
-Each page is responsive, so one file shows a state at every width. [home/payday.js](home/payday.js) is the one shared script: it shows and hides done steps, including one someone else made, remembering that for the session, ticks and unticks steps with Sent it and Undo, confirms a copy or says it failed, after Not yet opens Home with focus on Confirm your pay, and says what an amount will do, or what’s wrong with it, in place of the line under the field, for any page whose markup opts in. `?amount=` on payday-expected opens it with that figure, as if typed and, when it’s wrong, confirmed. [tokens.css](tokens.css) holds the provisional tokens the examples share.
+Each page is responsive, so one file shows a state at every width. [home/payday.js](home/payday.js) is the one shared script: it shows and hides done steps, including one someone else made, remembering that for the session, ticks and unticks steps with Sent it and Undo, confirms a copy or says it failed, after Not yet opens Home with focus on Confirm your pay, and says what an amount will do, or what’s wrong with it, in place of the line under the field, for any page whose markup opts in. `?amount=` on payday-expected opens it with that figure, as if typed and, when it’s wrong, confirmed. [tokens.css](tokens.css) holds the wireframe tokens; [components.css](components.css) holds the shared card, row and text declarations. Home and Sort keep their workflow-specific styles in their own stylesheets.
 
 | Page | Scenario |
 | --- | --- |

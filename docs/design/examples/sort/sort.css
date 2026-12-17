@@ -11,7 +11,7 @@ a.button--quiet:hover { text-decoration: underline; }
 
 /* Transaction row: a card of rows divided by Linen hairlines, as the trackers share one card on the phone. The name is the
    row's link and stretches over the row; the row's own action sits above it, at the row's right edge. */
-.txns { container-type: inline-size; background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); overflow: clip; }
+.txns { container-type: inline-size; overflow: clip; }
 .txn {
   position: relative;
   display: grid; grid-template-columns: minmax(0, 1fr) auto;
@@ -28,7 +28,7 @@ a.button--quiet:hover { text-decoration: underline; }
 .txn:has(.txn__name a:focus-visible) { outline: var(--focus-width) solid var(--focus); outline-offset: calc(-1 * var(--focus-width)); border-radius: var(--radius-card-inner); }
 /* The amounts of a list line up in one column, so their figures are tabular. */
 .txn__amount { grid-area: amount; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; text-align: end; }
-.txn__meta { grid-area: meta; font: var(--type-small); color: var(--text-muted); text-wrap: pretty; }
+.txn__meta { grid-area: meta; text-wrap: pretty; }
 .txn__action { grid-area: action; position: relative; justify-self: start; margin-block-start: var(--space-1); }
 .button--quiet.txn__action { --line: var(--small-line); font: var(--type-small); font-weight: 600; margin-block-start: 0; }
 
@@ -114,7 +114,7 @@ a.button--quiet:hover { text-decoration: underline; }
 /* With nothing left to sort, Moves leads the panel and holds the move as a payday step. */
 
 /* The move is what the page is for, so it takes room and a heading-size figure; the line above says where the money comes from. */
-.move-card { display: flex; flex-direction: column; gap: var(--space-3); background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); padding: var(--space-5); }
+.move-card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5); }
 .move-card__why { margin: 0; font: var(--type-small); color: var(--text-muted); }
 .move-card .steps { margin: 0; }
 .move-card .step__text { font: var(--type-heading); }

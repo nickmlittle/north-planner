@@ -95,9 +95,9 @@ Create calm through hierarchy, organisation and consistency. Separate distinct s
 
 Use tailored shapes with subtle rounding: explore **6–8px for cards** and **4–6px for controls**. Prefer thin warm-toned borders and minimal shadows. Reserve stronger elevation for elements that need to appear above content. Avoid excessive pills and overly rounded cards.
 
-### Provisional scales
+### Wireframe scales
 
-**Proposal needing validation.** These values come from the quiet mid-month Home example, and the [design examples](examples/README.md) apply them through [tokens.css](examples/tokens.css). Test them against the other Home scenarios and a second workflow before they become app tokens.
+These values are shared by the Home and Sort wireframes through [tokens.css](examples/tokens.css). They are the tokens for the examples; applying them to the app is a later step. Continue to validate them against real workflows.
 
 | Type style | Size / line height | Weight | Use |
 | --- | --- | --- | --- |
@@ -162,7 +162,9 @@ A future forecast could use spending frequency and typical amounts, or planned e
 
 ## Components
 
-**Proposals needing validation**, except where marked as current behaviour. These components come from the Home examples, which show each one in use: [quiet mid-month](examples/home/quiet.html), [needs attention](examples/home/attention.html), [payday expected](examples/home/payday-expected.html), [one person paid](examples/home/payday-one-paid.html) and [uncertain picture](examples/home/uncertain.html).
+**Proposals needing validation**, except where marked as current behaviour. Shared wireframe declarations live in [components.css](examples/components.css), with workflow-specific variants in the Home and Sort stylesheets. The card surface is shared by tracker groups, payday cards, transaction lists and Moves cards; tracker and pay rows share their grid, padding, name, figure and supporting text. Supporting text is small and muted; explanatory notes use small text in Ink. The shared quiet button and focus tokens preserve the controls and focus treatments described below. Standalone figures use proportional numerals; aligned or changing figures use tabular numerals. These rules reflect the Home critique and the examples as drawn, rather than introducing new visual choices.
+
+These components come from the Home examples, which show each one in use: [quiet mid-month](examples/home/quiet.html), [needs attention](examples/home/attention.html), [payday expected](examples/home/payday-expected.html), [one person paid](examples/home/payday-one-paid.html) and [uncertain picture](examples/home/uncertain.html).
 
 ### Page header
 
