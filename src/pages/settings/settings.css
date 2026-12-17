@@ -1,7 +1,7 @@
 /* Settings sections' lists and Sheet forms. Tokens only (styles.tokens.test.ts). */
 .settings-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-3)}
 .settings-toolbar-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-.settings-toolbar-actions .secondary-button svg,.settings-list-actions .secondary-button svg,.empty-state-action .primary-button svg{width:16px;height:16px}
+.empty-state-action .primary-button svg{width:16px;height:16px}
 .settings-income{display:grid;gap:var(--space-3)}
 .settings-income .month-title{justify-self:start}
 .settings-row-end{display:inline-flex;align-items:center;gap:var(--space-2)}
@@ -21,7 +21,7 @@
 .settings-form-pair{grid-template-columns:minmax(0,120px) minmax(0,1fr)}
 .settings-form-pair legend{grid-column:1/-1}
 .sheet-body .settings-form-note{margin:0;color:var(--text-muted);font-size:var(--text-sm);line-height:1.5}
-.settings-form-link{justify-self:start;min-height:32px;padding:0}
+.settings-form-link{justify-self:start}
 .settings-form .budget-account-owners{display:flex;flex-wrap:wrap;gap:var(--space-4)}
 .settings-form .budget-account-owners legend{width:100%}
 .settings-form .budget-account-owners label{display:flex;align-items:center;gap:var(--space-2);min-height:44px;color:var(--text);font-weight:var(--weight-regular)}

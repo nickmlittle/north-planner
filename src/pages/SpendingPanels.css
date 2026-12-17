@@ -1,0 +1,104 @@
+/* Upload, entry and sorting sheets share the foundation controls across their entry points. */
+.bring-in-file svg{width:18px;height:18px}
+.spending-none{margin:0;padding:var(--space-5);border:1px dashed var(--divider);border-radius:var(--radius-card);color:var(--muted)}
+.bring-in-sheet,.manual-entry-sheet{--sheet-width:520px}
+.bring-in-sheet .sheet-body,.manual-entry-sheet .sheet-body{display:grid;gap:var(--space-4);padding-top:var(--space-3)}
+.bring-in-lead{margin:0;color:var(--muted)}
+.bring-in-file{gap:var(--space-2);justify-self:start;cursor:pointer}
+.bring-in-file:has(:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
+.bring-in-status{margin:0;color:var(--muted)}
+.bring-in-check{display:flex;align-items:flex-start;gap:var(--space-2);margin:0;padding:var(--space-3);border-radius:var(--radius-card);font-size:var(--text-md)}
+.bring-in-check.is-ok{background:var(--surface-page);color:var(--text)}
+.bring-in-check.is-warn{background:var(--surface-page);color:var(--status-attention)}
+.bring-in-check svg{margin-top:2px}
+.bring-in-result{display:grid;gap:var(--space-3)}
+.bring-in-file-name{display:grid;gap:2px;margin:0}
+.bring-in-file-name span{color:var(--muted);font-size:var(--text-sm)}
+.bring-in-count-line{margin:0;color:var(--text);font-weight:var(--weight-medium)}
+.bring-in-owners{display:grid;gap:var(--space-3);margin:0;padding:var(--space-3);border:1px solid var(--divider);border-radius:var(--radius-card)}
+.bring-in-owners legend{padding:0 var(--space-1);color:var(--text);font-weight:var(--weight-medium)}
+.bring-in-owners .button{justify-self:start;min-height:var(--target)}
+.bring-in-actions,.spending-form-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-2)}
+.spending-check{display:flex;align-items:center;gap:var(--space-2);min-height:var(--target);font-weight:var(--weight-medium)}
+.spending-check input{width:20px;height:20px;margin:0}
+@media(max-width:640px){.bring-in-actions,.spending-form-actions{flex-direction:column}.bring-in-actions button,.spending-form-actions button,.bring-in-file{width:100%}}
+
+.sort-all-toggle svg{width:18px;height:18px}
+
+.sort-sheet{--sheet-width:520px}
+.sort-sheet .sheet-body{display:grid;gap:var(--space-3);padding-top:var(--space-2)}
+.sort-sheet-summary{display:grid;gap:2px;margin:0}
+.sort-sheet-summary strong{font:var(--type-heading)}
+.sort-sheet-summary span{color:var(--muted);font-size:var(--text-sm)}
+.sort-open-month{display:inline-flex;align-items:center;gap:2px;justify-self:start;font-size:var(--text-sm)}
+.sort-open-month svg{width:16px;height:16px}
+.sort-rule-note,.sort-always{display:grid;gap:var(--space-1);padding:var(--space-2) var(--space-3);border-radius:var(--radius-card);background:var(--surface-page)}
+.sort-rule-note p{margin:0;color:var(--text)}
+.sort-always-fields{display:grid;gap:var(--space-2);padding-bottom:var(--space-2)}
+.sort-always-hint{color:var(--muted);font-size:var(--text-sm)}
+.sort-options{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
+.sort-option svg{width:18px;height:18px;color:var(--text)}
+.sort-option-text{display:grid;gap:2px;min-width:0}
+.sort-option-name{font-weight:var(--weight-medium);overflow-wrap:anywhere}
+.sort-option-sub{color:var(--text-muted);font:var(--type-small)}
+.sort-all-toggle{display:inline-flex;align-items:center;gap:var(--space-1);justify-self:start;min-height:var(--target)}
+.sort-all{display:grid;gap:var(--space-3)}
+.sort-group-heading{margin:0 0 var(--space-2);color:var(--muted);font-size:var(--text-sm);font-weight:var(--weight-bold)}
+.sort-unsort{justify-self:start;min-height:var(--target)}
+
+.sort-split{gap:var(--space-2);justify-self:start;min-height:var(--target);margin:0}
+.sort-split svg{width:18px;height:18px}
+.split-sheet{--sheet-width:640px}
+.split-sheet .sheet-body{display:grid;gap:var(--space-3);padding-top:var(--space-2)}
+.split-shortcuts{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.split-lines{display:grid;gap:var(--space-3);margin:0;padding:0;list-style:none}
+.split-line{display:grid;grid-template-columns:minmax(0,1.5fr) 110px minmax(0,1fr) 44px;align-items:end;gap:var(--space-2);padding:var(--space-3)}
+.split-line.is-item{grid-template-columns:minmax(0,1fr) 110px minmax(0,1.5fr) 44px}
+.split-line.is-item.can-hold{grid-template-columns:minmax(0,1fr) 110px minmax(0,1.5fr) auto 44px}
+.split-back{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--target);color:var(--charcoal);font-weight:var(--weight-medium)}
+.split-back input{width:20px;height:20px;margin:0;accent-color:var(--text)}
+.split-discount{display:grid;gap:var(--space-2);padding:var(--space-3)}
+.split-discount-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.split-discount-head h3{margin:0;font-size:var(--text-md)}
+.split-covers{display:flex;flex-wrap:wrap;gap:0 var(--space-4);margin:0;padding:0;border:0}
+.split-covers legend{width:100%}
+.split-covers legend{padding:0;color:var(--muted);font-size:var(--text-sm)}
+.split-back-hint{margin:0;color:var(--muted);font-size:var(--text-sm)}
+.split-add{display:inline-flex;align-items:center;gap:var(--space-1);justify-self:start;min-height:var(--target)}
+.split-add svg{width:18px;height:18px}
+.split-rest{display:grid;gap:var(--space-2);padding:var(--space-3);border-radius:var(--radius-card);background:var(--surface-page)}
+.split-rest p{display:flex;justify-content:space-between;margin:0;color:var(--text)}
+.split-left{margin:0;padding:var(--space-2) var(--space-3);border-radius:var(--radius-card);background:var(--surface-page);color:var(--status-attention);font-weight:var(--weight-bold)}
+.split-left.is-ok{background:var(--surface-page);color:var(--text)}
+.split-totals h3{margin:0 0 var(--space-2);color:var(--muted);font-size:var(--text-sm);font-weight:var(--weight-bold)}
+.split-totals ul{display:grid;gap:var(--space-1);margin:0;padding:0;list-style:none}
+.split-totals li{display:flex;justify-content:space-between;gap:var(--space-3)}
+/* Narrow (a phone, or the desktop sort panel): the pot and note take their own rows. */
+.split-sheet .sheet-body{container-type:inline-size}
+@container (max-width:560px){.split-line,.split-line.is-item{grid-template-columns:minmax(0,1fr) 110px;grid-auto-flow:dense}.split-line .split-destination,.split-line .split-note{grid-column:1/-1}.split-remove{grid-column:2;justify-self:end}.split-line.is-item.can-hold{grid-template-columns:minmax(0,1fr) 110px}.split-back{grid-column:1}}
+
+.sort-refund{display:grid;gap:var(--space-2);padding:var(--space-3);border-radius:var(--radius-card);background:var(--surface-page)}
+.sort-refund p{margin:0;color:var(--text)}
+.sort-return{display:grid;gap:var(--space-2);padding:var(--space-3);border-radius:var(--radius-card);background:var(--surface-page)}
+.sort-return h3{margin:0;color:var(--text);font-size:var(--text-md);font-weight:var(--weight-bold)}
+.sort-return p{margin:0;color:var(--text)}
+.sort-return-link{display:grid;gap:var(--space-2);padding-top:var(--space-2)}
+.sort-return p.sort-return-hint{color:var(--text-muted);font-size:var(--text-sm)}
+.sort-refund-pick .button--quiet{display:inline-flex;align-items:center;gap:var(--space-1)}
+.sort-refund-pick-actions{display:flex;flex-wrap:wrap;gap:var(--space-3)}
+.sort-option-amount{flex:none;font-weight:var(--weight-bold);font-variant-numeric:tabular-nums}
+/* A long pot name wraps before its figure does. */
+.sort-option-left{flex:none;margin-left:auto;color:var(--muted);font-size:var(--text-sm);font-weight:var(--weight-medium)}
+.sort-option-left.is-warning{color:var(--status-attention)}
+.sort-option-left.is-critical{color:var(--status-attention)}
+/* The impact line: what placing it would change, toned once it tips. */
+.sort-impact{margin:0;padding:var(--space-2) var(--space-3);border-radius:var(--radius-card);background:var(--surface-page);color:var(--text);font-size:var(--text-sm);font-weight:var(--weight-medium)}
+.sort-impact.is-warning{background:var(--surface-page);color:var(--status-attention)}
+.sort-impact.is-critical{background:var(--surface-page);color:var(--status-attention)}
+
+.bring-in-check.is-ok { color: var(--status-positive); }
+.bring-in-check.is-warn .button--quiet { color: inherit; }
+.split-left.is-ok { color: var(--status-positive); }
+.sort-sheet :is(.sort-all-toggle, .sort-open-month, .sort-unsort, .sort-return .button--quiet) { justify-self: start; }
+:is(.sort-sheet, .split-sheet, .manual-entry-sheet, .bring-in-sheet) .sheet-body { align-content: start; }
+.split-left:empty { display: none; }

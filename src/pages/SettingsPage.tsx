@@ -1,7 +1,8 @@
 import type { Dispatch, MouseEvent, ReactNode, SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { cardTracker } from '../domain/cardTracker'
+import { cardTracker, localDate } from '../domain/cardTracker'
 import { Breadcrumb, ListRow, PageHeader, Section, useMobilePresentation, useToast } from '../components/ui'
+import { longDayDate } from '../formatting/date'
 import type { SettingsSection } from '../state/navigation'
 import { CardSettings } from './CardSettings'
 import { HouseholdFields } from './HouseholdSetup'
@@ -24,6 +25,7 @@ type Props = {
   onSelectSection?: (section: SettingsSection | null) => void
   /** Until the household is set up, Settings shows only Household. */
   setupComplete: boolean
+  today?: string
   status: string
   warning: string
   email?: string
@@ -50,7 +52,7 @@ function sectionHref(section: SettingsSection) {
  * Settings: everything that sets the budget up, in one place. Desktop: a section nav on the left and one section
  * on the right. Phones: a list of sections, each its own page with a breadcrumb back. Editors open in a Sheet.
  */
-export function SettingsPage({ document, setDocument, section = null, onSelectSection = () => {}, setupComplete, status, warning, email, onSignOut }: Props) {
+export function SettingsPage({ document, setDocument, section = null, onSelectSection = () => {}, setupComplete, today = localDate(), status, warning, email, onSignOut }: Props) {
   const mobile = useMobilePresentation()
   const { show, toast } = useToast()
   const tracker = cardTracker(document)
@@ -95,8 +97,8 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
   }
   const follow = (key: SettingsSection | null) => (event: MouseEvent) => { event.preventDefault(); onSelectSection(key) }
 
-  return <div className="page-frame page-frame--reading household-setup-page settings-page">
-    <PageHeader title="Settings" titleText="Settings"/>
+  return <div className="page-frame page-frame--reading household-setup-page settings-page north-foundation">
+    <PageHeader title="Settings" titleText="Settings" showTitle date={longDayDate(today)}/>
     {setupComplete && (!mobile || !current) && lead}
     {!mobile ? <div className={setupComplete ? 'settings-layout' : 'settings-layout is-single'}>
       {setupComplete && <nav className="settings-nav" aria-label="Settings sections"><ul>
@@ -110,7 +112,7 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
         {setupComplete && <Breadcrumb items={[{ label: 'Settings', onClick: () => onSelectSection(null) }, { label }]}/>}
         <Section title={label} id={`settings-${current}`}>{body(current)}</Section>
       </div>
-      : <ul className="settings-list settings-index" aria-label="Settings sections">
+      : <ul className="settings-list settings-index card" aria-label="Settings sections">
         {SETTINGS_SECTIONS.map(row => <li key={row.key}><ListRow title={row.label} meta={summaries[row.key]} onOpen={() => onSelectSection(row.key)}/></li>)}
       </ul>}
     {toast}

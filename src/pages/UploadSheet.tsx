@@ -1,3 +1,4 @@
+import './SpendingPanels.css'
 import { Notice } from '../components/ui'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type Dispatch, type SetStateAction } from 'react'
 import { Check, FileSpreadsheet, TriangleAlert } from 'lucide-react'
@@ -87,14 +88,14 @@ export function UploadSheet({ document, setDocument, onClose, onSort, now = actu
   const unknown = result && card ? result.unknownSuffixes.filter(suffix => !card.cardholders.some(row => row.suffix === suffix)) : []
   const mismatchDay = result?.closeDayMismatch !== undefined && card && card.closeDay !== result.closeDayMismatch ? result.closeDayMismatch : undefined
 
-  return <ModalDialog title="Upload" onClose={onClose} className="bring-in-sheet" footer={result && <div className="bring-in-actions">
-    <button type="button" className="secondary-button" onClick={() => setState({ kind: 'idle' })}>Upload another file</button>
-    {result.toSort > 0 ? <button type="button" className="primary-button" onClick={onSort}>Sort {plural(result.toSort, 'transaction')}</button> : result.sortedByRules > 0 ? <button type="button" className="primary-button" onClick={onSort}>Check {result.sortedByRules} placed</button> : <button type="button" className="primary-button" onClick={onClose}>Done</button>}
+  return <ModalDialog title="Upload" onClose={onClose} className="north-foundation bring-in-sheet" footer={result && <div className="bring-in-actions">
+    <button type="button" className="button button--outline" onClick={() => setState({ kind: 'idle' })}>Upload another file</button>
+    {result.toSort > 0 ? <button type="button" className="button button--primary" onClick={onSort}>Sort {plural(result.toSort, 'transaction')}</button> : result.sortedByRules > 0 ? <button type="button" className="button button--primary" onClick={onSort}>Check {result.sortedByRules} placed</button> : <button type="button" className="button button--primary" onClick={onClose}>Done</button>}
   </div>}>
     {!result && <>
       <p className="bring-in-lead">Download the Excel version of your transactions from Amex online, then choose the file here.</p>
       {cards.length > 1 && <label className="bring-in-field">Card<select value={cardId} onChange={event => setCardId(event.target.value)}>{cards.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}
-      <label className="primary-button bring-in-file">
+      <label className="button button--primary bring-in-file">
         <FileSpreadsheet aria-hidden="true"/>Choose the Excel file
         <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="visually-hidden" data-autofocus onChange={event => void choose(event)}/>
       </label>
@@ -107,9 +108,9 @@ export function UploadSheet({ document, setDocument, onClose, onSort, now = actu
       <p className={`bring-in-check${result.summary.matches ? ' is-ok' : ' is-warn'}`}>{result.summary.matches ? <Check aria-hidden="true"/> : <TriangleAlert aria-hidden="true"/>}<span>{summaryText(result)}</span></p>
       {unknown.length > 0 && <fieldset className="bring-in-owners"><legend>Whose {unknown.length === 1 ? 'card is this' : 'cards are these'}?</legend>
         {unknown.map(suffix => <label key={suffix} className="bring-in-field">Whose card ends {suffix}?<select value={owners[suffix] ?? ''} onChange={event => setOwners({ ...owners, [suffix]: event.target.value })}><option value="">Choose</option>{document.household.adults.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>)}
-        <button type="button" className="secondary-button" disabled={!unknown.some(suffix => owners[suffix])} onClick={() => saveOwners(card, unknown)}>Save</button>
+        <button type="button" className="button button--outline" disabled={!unknown.some(suffix => owners[suffix])} onClick={() => saveOwners(card, unknown)}>Save</button>
       </fieldset>}
-      {mismatchDay !== undefined && <div className="bring-in-check is-warn"><TriangleAlert aria-hidden="true"/><span>This export’s statement ends on the {ordinal(mismatchDay)}, but {card.name} is set to close on the {ordinal(card.closeDay)}. <button type="button" className="text-button" onClick={() => changeCloseDay(card, mismatchDay)}>Change it to the {ordinal(mismatchDay)}</button></span></div>}
+      {mismatchDay !== undefined && <div className="bring-in-check is-warn"><TriangleAlert aria-hidden="true"/><span>This export’s statement ends on the {ordinal(mismatchDay)}, but {card.name} is set to close on the {ordinal(card.closeDay)}. <button type="button" className="button button--quiet" onClick={() => changeCloseDay(card, mismatchDay)}>Change it to the {ordinal(mismatchDay)}</button></span></div>}
     </div>}
   </ModalDialog>
 }

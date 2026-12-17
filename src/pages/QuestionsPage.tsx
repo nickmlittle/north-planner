@@ -5,10 +5,12 @@ import { cardLoop } from '../domain/cardLoop'
 import { transactionsWaiting } from '../domain/cardSorting'
 import { cardTracker, localDate } from '../domain/cardTracker'
 import { goThroughStep, handleRow, startGoThrough, type GoThrough } from '../domain/goThrough'
+import { reviewFlow } from '../domain/reviewFlow'
+import { longDayDate } from '../formatting/date'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { AnswerQuestion } from './AnswerQuestion'
 import { SplitEditor } from './SplitEditor'
-import { pounds } from './spendingFormat'
+import { pounds, spendingBasis } from './spendingFormat'
 import './QuestionsPage.css'
 
 type Props = {
@@ -53,14 +55,14 @@ export function QuestionsPage({ document, setDocument, person, today = localDate
     // As Sort's Moves step: the moves once nothing is left to sort, either way into or out of the Amex pot.
     const amount = total >= 0 ? `${pounds(total)} to move` : `${pounds(-total)} to move back out of the Amex pot`
     const toSort = loop?.toSort ?? 0
-    return <div className="questions-end">
+    return <div className="questions-end section">
       <p>{!total ? lead : toSort ? `${lead} · ${amount} so far. Sort the last ${toSort}, then make the moves.` : `${lead} · ${amount}`}</p>
-      {!!total && !toSort && <button type="button" className="primary-button" onClick={onMoves}>Make the moves</button>}
+      {!!total && !toSort && <button type="button" className="button button--primary" onClick={onMoves}>Make the moves</button>}
     </div>
   }
 
-  return <div className="page-frame page-frame--reading questions-page">
-    <PageHeader title={title} titleText={title}/>
+  return <div className="page-frame page-frame--reading questions-page north-foundation">
+    <PageHeader title={title} titleText={title} showTitle date={longDayDate(today)} basis={spendingBasis(reviewFlow(document, today)?.bringIn.through)}/>
     {!going ? <EmptyState title="Nothing to answer">No questions for you.</EmptyState>
       : step ? <AnswerQuestion key={step.current.id} document={document} setDocument={setDocument} transaction={step.current} personId={personId} now={now}
         onAnswered={() => goOn(step.current.id)} onSkip={() => goOn(step.current.id)} onSplit={() => setSplitting(step.current.id)}/>

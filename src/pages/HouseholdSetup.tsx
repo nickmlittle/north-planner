@@ -1,6 +1,7 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { householdReady } from '../domain/budgetDocument'
+import { FieldError } from '../components/ui'
 import { AdultsFields } from './AdultsFields'
 
 /**
@@ -32,6 +33,6 @@ export function HouseholdFields({ document, setDocument, notify }: {
       <legend>Adults</legend>
       <AdultsFields document={document} setDocument={setDocument} attempted />
     </fieldset>
-    {!ready && <p role="alert" className="input-error">Enter a household name and at least one adult name.</p>}
+    {!ready && <FieldError alert>Enter a household name and at least one adult name.</FieldError>}
   </div>
 }

@@ -1,12 +1,30 @@
-/* Your questions: one row, answered with full-width buttons in place. */
-.answer-row{display:grid;grid-template-columns:1fr auto;gap:var(--space-1) var(--space-3);margin-bottom:var(--space-4)}
-.answer-row p{margin:0}
-.answer-merchant{font-size:var(--text-lg);font-weight:var(--weight-bold);overflow-wrap:break-word;min-width:0}
-.answer-amount{font-size:var(--text-lg);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums}
-.answer-meta,.answer-note{grid-column:1 / -1;color:var(--text-muted)}
-.answer-note{font-style:italic}
-.answer-buttons{display:grid;gap:var(--space-2)}
-.answer-buttons button{display:grid;justify-content:stretch;justify-items:start;align-content:center;gap:2px;width:100%;min-height:52px;padding-inline:var(--space-4);text-align:left}
-.answer-buttons small{color:inherit;font-weight:var(--weight-regular);opacity:.85}
-.answer-buttons .text-button{width:auto;min-height:var(--control-h-touch)}
-.answer-skip{margin:var(--space-3) 0 0}
+.answer-question {
+  display: grid;
+  gap: var(--space-3);
+  max-width: var(--note-measure);
+}
+.answer-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name amount" "meta meta";
+}
+.answer-row:hover { background: var(--surface); }
+.answer-note { grid-column: 1 / -1; }
+.answer-buttons {
+  display: grid;
+  gap: var(--space-2);
+}
+.answer-buttons .button:not(.button--quiet) {
+  display: grid;
+  justify-content: start;
+  justify-items: start;
+  align-content: center;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  white-space: normal;
+  text-align: start;
+}
+.answer-buttons small {
+  font: var(--type-small);
+}
+.answer-buttons .button--primary small { color: inherit; }
+.answer-buttons .button--quiet { justify-self: start; }

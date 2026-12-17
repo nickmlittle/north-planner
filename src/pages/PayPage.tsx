@@ -13,11 +13,13 @@ import { payCover } from '../domain/sectionsModel'
 import { potPhrase } from '../domain/setAside'
 import { recordGapMove } from '../domain/setAsideCheck'
 import { topUpPlan, type TopUpStep } from '../domain/topUp'
+import { reviewFlow } from '../domain/reviewFlow'
+import { longDayDate } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { dayDate, shortDate } from './cardLabels'
-import { dayOf, pounds } from './spendingFormat'
+import { dayOf, pounds, spendingBasis } from './spendingFormat'
 import { TopUpPicker } from './TopUpPicker'
 import { UploadSheet } from './UploadSheet'
 import './PayPage.css'
@@ -86,9 +88,10 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   const pot = document.budget.pots.find(row => row.id === card?.setAside?.potId)
   const bill = key ? billSum(document, key, today) : null
   const cover = key ? payCover(document, key, today) : null
+  const header = (title: string) => <PageHeader title={title} titleText={title} showTitle date={longDayDate(today)} basis={spendingBasis(reviewFlow(document, today)?.bringIn.through)}/>
   if (!key || !summary || !card || !pot || !bill || !cover) {
-    return <div className="page-frame page-frame--reading pay-page">
-      <PageHeader title="Pay" titleText="Pay"/>
+    return <div className="page-frame page-frame--reading pay-page north-foundation">
+      {header('Pay')}
       <EmptyState title="Nothing to pay">No bill is waiting to be paid.</EmptyState>
     </div>
   }
@@ -114,12 +117,14 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   }
 
   const head = <>
-    <PageHeader title={title} titleText={title}/>
-    <p className="pay-amount-line">
-      <button type="button" className="pay-amount" aria-label={`Copy ${pounds(bill.billPence)}`} onClick={() => void copy(bill.billPence)}><span>{pounds(bill.billPence)}</span><Copy aria-hidden="true"/></button>
-      <span> · due {dayDate(summary.dueDate)}</span>
-    </p>
-    {copied}
+    {header(title)}
+    <div className="pay-body section">
+      <p className="pay-amount-line">
+        <button type="button" className="pay-amount button button--quiet" aria-label={`Copy ${pounds(bill.billPence)}`} onClick={() => void copy(bill.billPence)}><span>{pounds(bill.billPence)}</span><Copy aria-hidden="true"/></button>
+        <span className="supporting"> · due {dayDate(summary.dueDate)}</span>
+      </p>
+      {copied}
+    </div>
   </>
 
   if (record) {
@@ -127,11 +132,13 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
     const still = outstanding > 0 ? floatParts(document, key) : []
     const parts = [`Paid ${dayOf(record.at)}`, `${pounds(record.pence)} from ${phrase}`, record.floatedPence ? `${pounds(record.floatedPence)} floated` : '',
       record.topUpPence ? `${pounds(record.topUpPence)} topped up` : ''].filter(Boolean)
-    return <div className="page-frame page-frame--reading pay-page is-paid">
+    return <div className="page-frame page-frame--reading pay-page north-foundation is-paid">
       {head}
-      <p className="pay-record">{parts.join(' · ')}</p>
-      {outstanding > 0 && still.length > 0 && <p className="pay-note">{pounds(outstanding)} still floated: {still.map(part => part.kind === 'waiting' && part.on?.kind === 'person' ? partName(document, part) : partName(document, part).toLowerCase()).join(', ')}. It moves into {phrase} once {until(document, still)}.</p>}
-      <p><button type="button" className="text-button" onClick={() => tickPaid(null)}>Untick Paid</button></p>
+      <div className="pay-body section">
+        <p className="pay-record">{parts.join(' · ')}</p>
+        {outstanding > 0 && still.length > 0 && <p className="note">{pounds(outstanding)} still floated: {still.map(part => part.kind === 'waiting' && part.on?.kind === 'person' ? partName(document, part) : partName(document, part).toLowerCase()).join(', ')}. It moves into {phrase} once {until(document, still)}.</p>}
+        <p><button type="button" className="button button--quiet" onClick={() => tickPaid(null)}>Untick Paid</button></p>
+      </div>
       {toast}
     </div>
   }
@@ -154,29 +161,31 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   }
   const payment = summary.payments[0]
 
-  return <div className="page-frame page-frame--reading pay-page">
+  return <div className="page-frame page-frame--reading pay-page north-foundation">
     {head}
-    {cover.covered ? <p className="pay-cover is-covered">✓ {capitalFirst(phrase)} covers it</p>
-      : cover.shortPence > 0 ? <p className="pay-cover is-short">{capitalFirst(phrase)} is {pounds(cover.shortPence)} short · <button type="button" className="text-button" aria-expanded={topping} onClick={() => setTopping(open => !open)}>Top up ›</button></p> : null}
-    {topping && cover.shortPence > 0 && <TopUpPicker document={document} target={{ kind: 'pot', potId: pot.id }} shortPence={cover.shortPence} today={today} now={now} onSteps={toppedUp}/>}
+    <div className="pay-body section">
+      {cover.covered ? <p className="status">✓ {capitalFirst(phrase)} covers it</p>
+        : cover.shortPence > 0 ? <p className="status status--attention pay-short">{capitalFirst(phrase)} is {pounds(cover.shortPence)} short · <button type="button" className="button button--quiet" aria-expanded={topping} onClick={() => setTopping(open => !open)}>Top up ›</button></p> : null}
+      {topping && cover.shortPence > 0 && <TopUpPicker document={document} target={{ kind: 'pot', potId: pot.id }} shortPence={cover.shortPence} today={today} now={now} onSteps={toppedUp}/>}
 
-    <div className="pay-step">
-      <p className="pay-step-name">Pay {card.name}</p>
-      <p className="pay-step-from">from {phrase} · {payFrom}</p>
-      <button type="button" className="primary-button" onClick={paidIt}>Paid it</button>
-      <p className="pay-step-note">{payment ? `${card.name} shows a payment of ${pounds(-payment.amountPence)} on ${shortDate(payment.date)}.` : 'The next Amex upload marks this Paid by itself.'}</p>
+      <div className="pay-step card">
+        <p className="pay-step-name">Pay {card.name}</p>
+        <p className="supporting">from {phrase} · {payFrom}</p>
+        <button type="button" className="button button--primary" onClick={paidIt}>Paid it</button>
+        <p className="supporting">{payment ? `${card.name} shows a payment of ${pounds(-payment.amountPence)} on ${shortDate(payment.date)}.` : 'The next Amex upload marks this Paid by itself.'}</p>
+      </div>
+
+      <section className="section" aria-label="The other answers">
+        <div className="section-head"><h2 className="section-title">The other answers</h2></div>
+        {cover.toMovePence > 0 && <p>{pounds(cover.toMovePence)} to move first · <button type="button" className="button button--quiet" onClick={onMove}>Move ›</button></p>}
+        {mine.length > 0 && <p>{pounds(total(mine))} is waiting on your answers · <button type="button" className="button button--quiet" onClick={() => onAnswer(answerer)}>Answer {count(mine)} ›</button></p>}
+        {theirs.map(part => { const name = document.household.adults.find(adult => adult.id === asked(part))?.name ?? 'them'
+          return <p key={part.key}>{pounds(part.pence)} is waiting on {name} · <button type="button" className="button button--quiet" onClick={() => askFor(part, name)}>Ask {name} ›</button></p> })}
+        {unsorted.length > 0 && <p>{pounds(total(unsorted))} to sort · <button type="button" className="button button--quiet" onClick={onSort}>Sort ›</button></p>}
+        {returning.length > 0 && <p>{pounds(total(returning))} is on its way back as a refund</p>}
+        {wholeBillMissing(document, key) && <p>Upload again to see the whole bill · <button type="button" className="button button--quiet" onClick={() => setUploading(true)}>Upload ›</button></p>}
+      </section>
     </div>
-
-    <section className="pay-others" aria-label="The other answers">
-      <h2>The other answers</h2>
-      {cover.toMovePence > 0 && <p>{pounds(cover.toMovePence)} to move first · <button type="button" className="text-button" onClick={onMove}>Move ›</button></p>}
-      {mine.length > 0 && <p>{pounds(total(mine))} is waiting on your answers · <button type="button" className="text-button" onClick={() => onAnswer(answerer)}>Answer {count(mine)} ›</button></p>}
-      {theirs.map(part => { const name = document.household.adults.find(adult => adult.id === asked(part))?.name ?? 'them'
-        return <p key={part.key}>{pounds(part.pence)} is waiting on {name} · <button type="button" className="text-button" onClick={() => askFor(part, name)}>Ask {name} ›</button></p> })}
-      {unsorted.length > 0 && <p>{pounds(total(unsorted))} to sort · <button type="button" className="text-button" onClick={onSort}>Sort ›</button></p>}
-      {returning.length > 0 && <p>{pounds(total(returning))} is on its way back as a refund</p>}
-      {wholeBillMissing(document, key) && <p>Upload again to see the whole bill · <button type="button" className="text-button" onClick={() => setUploading(true)}>Upload ›</button></p>}
-    </section>
     {uploading && <UploadSheet document={document} setDocument={setDocument} file={null} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onSort() }}/>}
     {toast}
   </div>

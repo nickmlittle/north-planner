@@ -166,7 +166,7 @@ A future forecast could use spending frequency and typical amounts, or planned e
 
 The examples use the following component rules. Current app behaviour is marked separately.
 
-- **Shell.** Home, Sort and Moves share the page header, navigation, main column and side panel. The phone tab bar sets the clearance for page content and sticky actions. The desktop sidebar carries the wordmark. Side-panel headings use small semibold type in Moss. [Shell styles](examples/shell.css)
+- **Shell.** Home, Sort, Moves and Spending share the page header, navigation, main column and side panel. The phone tab bar sets the clearance for page content and sticky actions. The desktop sidebar carries the wordmark. Side-panel headings use small semibold type in Moss. [Shell styles](examples/shell.css)
 - **Cards and rows.** Tracker groups, payday cards, transaction lists and Moves cards use the Paper surface, Lichen border and 8px corners. A 1px Linen hairline divides adjacent records. Tracker and pay rows share the same padded grid. The name and figure occupy the first line, and supporting text spans both columns. [Component styles](examples/components.css)
 - **Supporting text and notes.** Use small type in Moss for context such as the source date, amount basis or move state. Use a small Ink note to explain what a figure means or what confirming it will do. A sentence introducing a whole section uses body type. [Tracker](#tracker) · [Pay row](#pay-row)
 - **Figures.** Standalone amounts use proportional numerals. Use tabular numerals for an amount being edited or a column of transaction amounts. Apply the numeric variant after the font shorthand, which resets it. [Typography](#typography)
@@ -177,6 +177,8 @@ These components come from the Home examples, which show each one in use: [quiet
 ### Page header
 
 Show the date and what the figures are based on, such as **Tuesday 8 December** and “Spending recorded to 7 December”. When one source lags the rest, name it after the shared date: “Spending recorded to 18 December · Amex to 7 December”. This is the one place the lagging date is given. The line breaks only at the “·”, never inside a part. On the phone, the person’s initial on the right links to account and settings, with a 44px target. The circle ends on the page gutter; its target overhangs the gutter and the header’s two lines.
+
+Pay, Check pots and Your questions use the same dated header with the spending basis and keep their task titles visible below it. Settings and Setup use the date and keep their titles visible.
 
 A page opened from another starts with a **back link** that names it, ← **Sort**: a [quiet button](#button) in small type on the page’s left edge, 8px above the date. On the phone it follows the header instead, above the first section.
 
@@ -239,6 +241,8 @@ A button does something on the spot, such as **Confirm** or **Sent it**; a link 
 - **Quiet** buttons are text in Ink at 600, in the type of the line they sit in, for a way out such as **Not yet**, a small change such as **Change**, or a helper in a row of a list, such as a payday step’s **Copy £1,400**, where several rows each have their own. Put a way out on the same row as the action it declines, so its position shows it’s a choice. Every quiet button has one shape: its 44px target overhangs the text by 8px at each side and fills the rest of the 44px above and below the line, so the text sits where plain text would, on the content edge where it starts or ends a row, and its focus ring has room.
 
 A button that copies, such as **Copy £1,400**, keeps its label, so its name never changes. It copies the figure alone, 1400, so it pastes into a bank’s amount field. The result shows beside it in Moss, ✓ “Copied”, and stays until the next copy, so after a trip to a banking app it still says which figure is on the clipboard; only the last copy shows. A polite status says it once: “£1,400 copied”. If the browser refuses, the result says “Couldn’t copy” and the status says what to do instead, “Couldn’t copy £1,400. Type 1,400 in your banking app.”, so nobody pastes an old figure thinking it’s this one.
+
+A **disabled** button looks it: a filled one turns Linen with Moss text, an outline one keeps its border and turns its text Moss, and a quiet one turns Moss. Where a set of outline buttons offers one answer, such as why a pot is different, the chosen one has a 2px Ink border. Both belong to the button itself, so they are the same on every screen.
 
 Keep the visible label as the accessible name, so people using voice control can say what they see. A button that shows and hides content may be named by what it holds, such as “1 of 3 done”, when its chevron and `aria-expanded` say it opens. When a short label relies on its row, describe it with that row’s text instead: **Sent it** is described by “Send £1,400 to Joint”.
 
@@ -340,9 +344,21 @@ Moves opens Sort’s one amount into the transfers that make it up, so it keeps 
 
 ### Navigation
 
-**Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar and a header with the **north.** wordmark. Desktop uses a sidebar with the same destinations, which can collapse to icons. On Home, Spending, Sort and Moves, the phone header is the [page header](#page-header) instead; the other screens keep the wordmark header until they’re rebuilt. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
+**Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar and a header with the **north.** wordmark. Desktop uses a sidebar with the same destinations, which can collapse to icons. The phone header is the [page header](#page-header) instead, except on Plan and Payday, which keep the wordmark header until they’re rebuilt. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
 
 **Proposal:** on the phone, the selected destination gains a Hedgerow raised shape behind its icon as well as a bolder label, so it doesn’t rely on weight alone. The desktop sidebar uses the same shape for its selected item.
+
+### Task pages and shared panels
+
+Task pages start on the same left edge as Home and Spending. A list, such as Check pots’ accounts or Settings with its section nav, is as wide as the main column beside a side panel, 744px, so a name is never far from its figure; a single step, as on Pay, Your questions and Setup, keeps to the 60-character measure.
+
+Pay puts the existing payment step in a Paper card, with the copied amount and due date above it. Check pots keeps editable balances beside their expected amounts and groups the rows by account in Paper cards. A tracker opens a spending view, so reconciliation rows use labelled fields and keep their existing controls. An account’s rows are a table once its card has 600px inside, and stack below that: the pot and what North has, the field beside them, the result underneath. The card’s own width decides, not the screen’s. When moves should come first, a sentence says so, led by the alert icon in ochre, with a quiet **Move**; it is not a banner. Your questions uses the shared transaction row for the merchant, amount and context, followed by its existing answer actions.
+
+The full sort panel uses the same outlined pot choices as the in-row picker. It keeps its one-tap placement and shows the existing tick and Ink border on the chosen pot. A refund’s purchases and the orders it could be a return for are the same choices. A long pot name wraps before its figure does. Split, Upload, Filter and Add a transaction use the shared sheet shell, button treatments and input borders. Spending and Plan each keep the controls appropriate to their own filters. Settings groups lists in cards with Linen dividers. Setup uses the same card and form styling across Household, Adults and Pay.
+
+**Fields** in forms and sheets have a label above, body type, a Pebble border and a 44px height, and a select keeps its arrow. An error follows the [amount field](#amount-field): a 2px ochre border, and under it the ochre alert icon and the message at 600 in small type.
+
+**A switch between two or three views of the same form,** such as **By amount** and **By item**, is one Linen tray with the chosen option raised on Paper, not a pair of outline buttons.
 
 ## Product patterns
 

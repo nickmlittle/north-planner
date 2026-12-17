@@ -11,3 +11,7 @@
 @media (max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse){
   .segmented-option{min-height:36px}
 }
+/* On a rebuilt screen: body type, 44px options and a Linen tray. It fits its options, in a grid too. */
+.north-foundation .segmented{justify-self:start;border-radius:var(--radius-control);background:var(--track)}
+.north-foundation .segmented-label{max-width:none}
+.north-foundation .segmented-option{min-height:var(--target);font:var(--type-body);font-weight:var(--weight-medium)}

@@ -1,6 +1,6 @@
 import { useId, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { Landmark, Plus } from 'lucide-react'
-import { EmptyState, ListRow, Sheet, StatusChip } from '../../components/ui'
+import { EmptyState, FieldError, ListRow, Sheet, StatusChip } from '../../components/ui'
 import type { BudgetDocument } from '../../domain/budgetDocument'
 import type { BudgetAccount, BudgetPot } from '../../domain/monthlyBudget'
 import { accountTypeLabel, isAccountTypeId } from '../../domain/accountTypes'
@@ -30,7 +30,7 @@ function AccountForm({ document, account, formId, onSave }: { document: BudgetDo
   }
   return <form id={formId} className="settings-form" aria-label={account ? 'Edit account' : 'Add account'} onSubmit={save} noValidate>
     <AccountFields value={value} adults={document.household.adults} onChange={next => { setValue(next); setError('') }}/>
-    {error && <p className="input-error" role="alert">{error}</p>}
+    {error && <FieldError alert>{error}</FieldError>}
   </form>
 }
 
@@ -58,7 +58,7 @@ function PotForm({ document, pot, formId, onSave }: { document: BudgetDocument; 
     {group && <fieldset className="settings-form-group"><legend>Kind</legend>
       {(['tracked', 'bills-and-savings'] as const).map(option => <label key={option} className="settings-form-check"><input type="radio" name="pot-kind" checked={group === option} onChange={() => { setGroup(option); setPicked(true); setError('') }}/>{POT_GROUP_LABELS[option]}</label>)}
     </fieldset>}
-    {error && <p className="input-error" role="alert">{error}</p>}
+    {error && <FieldError alert>{error}</FieldError>}
   </form>
 }
 
@@ -74,11 +74,11 @@ function AddPotForm({ document, formId, onSave, onPlanChange }: { document: Budg
   const update = (nextName: string, nextIds: string[]) => { setName(nextName); setAccountIds(nextIds); onPlanChange(nextName.trim() ? planPotCreation(document.budget, nextName, nextIds).create.length : 0) }
   return <form id={formId} className="settings-form" aria-label="Add pot" onSubmit={event => { event.preventDefault(); if (name.trim() && preview.create.length) onSave(name, accountIds) }}>
     <label>Pot name<input data-autofocus value={name} onChange={event => update(event.target.value, accountIds)}/></label>
-    <button type="button" className="text-button settings-form-link" onClick={() => update(name, accountIds.length === accounts.length ? [] : accounts.map(account => account.id))}>{accountIds.length === accounts.length ? 'Clear all accounts' : 'Select all accounts'}</button>
+    <button type="button" className="button button--quiet settings-form-link" onClick={() => update(name, accountIds.length === accounts.length ? [] : accounts.map(account => account.id))}>{accountIds.length === accounts.length ? 'Clear all accounts' : 'Select all accounts'}</button>
     {groups.map(group => {
       const allSelected = group.accounts.every(account => accountIds.includes(account.id))
       return <fieldset key={group.key} className="settings-form-group"><legend>{group.label}</legend>
-        <button type="button" className="text-button settings-form-link" onClick={() => update(name, allSelected ? accountIds.filter(id => !group.accounts.some(account => account.id === id)) : [...new Set([...accountIds, ...group.accounts.map(account => account.id)])])}>{allSelected ? 'Clear all' : 'Select all'} {group.label} accounts</button>
+        <button type="button" className="button button--quiet settings-form-link" onClick={() => update(name, allSelected ? accountIds.filter(id => !group.accounts.some(account => account.id === id)) : [...new Set([...accountIds, ...group.accounts.map(account => account.id)])])}>{allSelected ? 'Clear all' : 'Select all'} {group.label} accounts</button>
         {group.accounts.map(account => <label key={account.id} className="settings-form-check"><input type="checkbox" checked={accountIds.includes(account.id)} onChange={event => update(name, event.target.checked ? [...accountIds, account.id] : accountIds.filter(id => id !== account.id))}/><span>{rowLabels.get(account.id)}{name.trim() && preview.skip.some(row => row.id === account.id) && <small> Already exists — will be skipped</small>}</span></label>)}
       </fieldset>
     })}
@@ -123,12 +123,12 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
     <div className="settings-toolbar">
       <p className="settings-lead">Shared by every month.</p>
       <div className="settings-toolbar-actions">
-        <button type="button" className="secondary-button" onClick={() => setEditing({ kind: 'account' })}><Plus aria-hidden="true"/>Add account</button>
-        <button type="button" className="secondary-button" disabled={!accounts.length} onClick={() => setEditing({ kind: 'add-pot' })}><Plus aria-hidden="true"/>Add pot</button>
+        <button type="button" className="button button--outline" onClick={() => setEditing({ kind: 'account' })}><Plus aria-hidden="true"/>Add account</button>
+        <button type="button" className="button button--outline" disabled={!accounts.length} onClick={() => setEditing({ kind: 'add-pot' })}><Plus aria-hidden="true"/>Add pot</button>
       </div>
     </div>
-    {!accounts.length ? <EmptyState title="No accounts yet" action={<button type="button" className="primary-button" onClick={() => setEditing({ kind: 'account' })}>Add account</button>}>Add the accounts your money moves between. Pots sit inside them.</EmptyState>
-      : <ul className="settings-list" aria-label="Accounts and pots">{ordered.flatMap(account => [
+    {!accounts.length ? <EmptyState title="No accounts yet" action={<button type="button" className="button button--primary" onClick={() => setEditing({ kind: 'account' })}>Add account</button>}>Add the accounts your money moves between. Pots sit inside them.</EmptyState>
+      : <ul className="settings-list card" aria-label="Accounts and pots">{ordered.flatMap(account => [
         <li key={account.id}>
           <ListRow icon={<Landmark/>} title={names.get(account.id)} meta={<>{accountMeta(account)}{!account.ownerPersonIds.length && <> <StatusChip tone="warning">Needs owner</StatusChip></>}</>}
             trailing={<span className="settings-row-note">{countLabel(potsOf(account.id).length, 'pot')}</span>} onOpen={() => setEditing({ kind: 'account', account })}/>
@@ -137,9 +137,9 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
           <ListRow title={pot.name} meta={potMeta(pot)} trailing={potTrailing(pot) && <span className="settings-row-note">{potTrailing(pot)}</span>} onOpen={() => setEditing({ kind: 'pot', pot })}/>
         </li>),
       ])}</ul>}
-    {editing && <Sheet title={sheetTitle} onClose={close} footer={<>
-      <button type="button" className="secondary-button" onClick={close}>Cancel</button>
-      <button type="submit" form={formId} className="primary-button" disabled={editing.kind === 'add-pot' && !creates}>{submitLabel}</button>
+    {editing && <Sheet className="north-foundation settings-editor" title={sheetTitle} onClose={close} footer={<>
+      <button type="button" className="button button--outline" onClick={close}>Cancel</button>
+      <button type="submit" form={formId} className="button button--primary" disabled={editing.kind === 'add-pot' && !creates}>{submitLabel}</button>
     </>}>
       {editing.kind === 'account' ? <AccountForm document={document} account={editing.account} formId={formId} onSave={account => {
         setDocument(current => ({ ...current, budget: { ...current.budget, accounts: editing.account

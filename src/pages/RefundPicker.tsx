@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, merchantOf, type CardTransaction } from '../domain/cardTracker'
 import { sortDestination } from '../domain/cardSorting'
@@ -50,20 +50,21 @@ export function RefundPicker({ document, refund, current, onPick, onNone, onCanc
     <p>{showAll ? 'Every purchase on this card in the last 180 days that’s big enough.' : `${merchantOf(refund)} only, closest amount first`}</p>
     {showAll && <label className="spending-field">Find a purchase<input type="search" value={filter} onChange={event => setFilter(event.target.value)}/></label>}
     {rows.length ? <ul className="sort-options" aria-label="Purchases it could be">{rows.map(row => <li key={row.id}>
-      <button type="button" className="sort-option" aria-pressed={chosen === row.id} onClick={() => setChosen(row.id)}>
+      <button type="button" className="pot-option sort-option" aria-pressed={chosen === row.id} onClick={() => setChosen(row.id)}>
         <span className="sort-option-text"><span className="sort-option-name">{row.description}</span>
           <span className="sort-option-sub">{[`Bought ${dayDate(row.date)}`, where(row), row.amountPence === -refund.amountPence ? 'Exact amount' : '', row.id === current?.id ? 'Matched now' : ''].filter(Boolean).join(' · ')}</span></span>
         <span className="sort-option-amount">{pounds(row.amountPence)}</span>
+        {chosen === row.id && <Check aria-hidden="true"/>}
       </button>
     </li>)}</ul> : <p className="sort-return-hint">{showAll && query ? `No purchase matches “${filter.trim()}”.` : 'No purchase it could be.'}</p>}
     {chosen && <div className="sort-return-link" aria-live="polite">
       <p>{outcome(chosen)}</p>
-      <button type="button" className="primary-button" onClick={() => onPick(chosen)}>Link to this purchase</button>
+      <button type="button" className="button button--primary" onClick={() => onPick(chosen)}>Link to this purchase</button>
     </div>}
-    {(choices.rest.length > 0 || showAll) && <button type="button" className="text-button" aria-expanded={showAll} onClick={() => { setShowAll(value => !value); setChosen(undefined) }}>{showAll ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}{showAll ? `Only ${merchantOf(refund)}` : 'See everything'}</button>}
+    {(choices.rest.length > 0 || showAll) && <button type="button" className="button button--quiet" aria-expanded={showAll} onClick={() => { setShowAll(value => !value); setChosen(undefined) }}>{showAll ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}{showAll ? `Only ${merchantOf(refund)}` : 'See everything'}</button>}
     <div className="sort-refund-pick-actions">
-      <button type="button" className="text-button" onClick={onNone}>Not a return: sort it like any other</button>
-      <button type="button" className="text-button" onClick={onCancel}>Cancel</button>
+      <button type="button" className="button button--quiet" onClick={onNone}>Not a return: sort it like any other</button>
+      <button type="button" className="button button--quiet" onClick={onCancel}>Cancel</button>
     </div>
   </section>
 }

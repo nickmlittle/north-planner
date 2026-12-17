@@ -2,20 +2,14 @@
 .waiting-go{margin-left:auto}
 
 /* The sort sheet: what it's waiting on and its note first, then Change and Back to To sort. */
-.sort-waiting{display:grid;gap:var(--space-2);padding:var(--space-3);border-radius:var(--radius-md);background:var(--surface-band)}
-.sort-waiting p{margin:0}
+.sort-waiting{display:grid;gap:var(--space-2);padding:var(--space-3);}
 .sort-waiting-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-1) var(--space-3)}
-.sort-waiting-head strong{color:var(--pine)}
 .sort-waiting-head span{color:var(--text-muted);font-size:var(--text-sm)}
 .sort-waiting-note{color:var(--text);overflow-wrap:anywhere}
 .sort-waiting-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4)}
-.sort-waiting-actions button,.sort-waiting-cancel{min-height:var(--control-h-touch)}
 .sort-waiting-cancel{justify-self:start}
 .waiting-fields{display:grid;gap:var(--space-3)}
 .waiting-reasons{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-.waiting-reason{min-height:var(--control-h-touch);margin:0;padding:0 var(--space-4);border:1px solid var(--line-strong);border-radius:var(--radius-pill);background:var(--surface-field);color:var(--text);font:inherit;font-weight:var(--weight-medium);cursor:pointer}
-.waiting-reason:hover{border-color:var(--pine)}
-.waiting-reason[aria-pressed=true]{border-color:var(--pine);background:var(--pine);color:var(--cream)}
 /* Desktop's Wait menu: fixed to the viewport under the row's clock, or over it near the bottom. */
 .wait-menu{position:fixed;z-index:90;display:grid;gap:var(--space-3);width:min(340px,calc(100vw - var(--space-4)));padding:var(--space-4);border:1px solid var(--line-strong);border-radius:var(--radius-lg);background:var(--surface);color:var(--text);box-shadow:var(--shadow-pop);font-size:var(--text-md);white-space:normal;text-align:left}
 .wait-menu p{margin:0}
@@ -34,7 +28,7 @@
    with the next row under them. */
 .sort-go-progress{display:flex;gap:var(--space-1);margin-top:var(--space-1)}
 .sort-go-progress span{flex:1;height:4px;border-radius:var(--radius-pill);background:var(--border)}
-.sort-go-progress span.is-on{background:var(--pine)}
+.sort-go-progress span.is-on{background:var(--text)}
 .sort-go-progress.is-continuous{overflow:hidden;border-radius:var(--radius-pill);background:var(--border)}
 .sort-go-progress.is-continuous span{flex:none}
 .sort-sheet-summary .sort-go-name{color:var(--text);font-size:var(--text-md);font-weight:var(--weight-bold)}
@@ -42,14 +36,10 @@
 .sort-go-actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-3);min-width:0}
 .sort-go-sheet{--sheet-width:600px}
 .sort-go-skip{white-space:nowrap}
-.sort-go-actions .sort-place{min-width:0;white-space:normal;line-height:1.25;text-align:center}
 .sort-go-next{overflow:hidden;margin:0;color:var(--text-muted);font-size:var(--text-sm);text-overflow:ellipsis;white-space:nowrap}
 @media (max-width: 767px){
   /* Phones: Skip and Place side by side, Place taking the room. */
   .sort-go-actions{gap:var(--space-2)}
   .sort-go-skip{flex:none}
-  .sort-go-actions .sort-place{flex:1 1 0}
 }
 .sort-not-ready-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-.sort-not-ready-actions .secondary-button{min-height:var(--control-h-touch)}
-.sort-sheet-question{margin:var(--space-2) 0 0;color:var(--text);font-size:var(--text-md);font-weight:var(--weight-bold)}

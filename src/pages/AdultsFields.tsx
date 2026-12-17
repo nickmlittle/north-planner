@@ -19,7 +19,7 @@ export function AdultsFields({ document, setDocument, attempted }: {
       <label className="setup-field">Adult {index + 1} name<input aria-label={`Adult ${index + 1} name`} value={person.name} onChange={event => setDocument(current => ({ ...current, household: { ...current.household, adults: current.household.adults.map(row => row.id === person.id ? { ...row, name: event.target.value } : row) } }))} onBlur={() => { if (person.name.trim()) setDocument(current => renameAdult(current, person.id, person.name.trim())) }} aria-invalid={attempted && !person.name.trim()} /></label>
       <button type="button" className="icon-button household-person-remove" aria-label={`Remove ${person.name.trim() || `adult ${index + 1}`}`} onClick={() => setRemoving(person.id)}><X aria-hidden="true"/></button>
     </div>)}
-    <button type="button" className="secondary-button" onClick={() => setDocument(current => ({ ...current, household: { ...current.household, adults: [...current.household.adults, { id: crypto.randomUUID(), name: '' }] } }))}>+ Add an adult</button>
+    <button type="button" className="button button--outline" onClick={() => setDocument(current => ({ ...current, household: { ...current.household, adults: [...current.household.adults, { id: crypto.randomUUID(), name: '' }] } }))}>+ Add an adult</button>
     {removing && <ConfirmDialog title={`Remove ${removingName || 'this adult'}?`} confirmLabel="Remove adult" cancelLabel="Keep adult" danger onCancel={() => setRemoving(null)} onConfirm={() => { setDocument(current => removeAdult(current, removing)); setRemoving(null) }}>
       <p>Anyone who owns an account, has income or pays a fixed amount can’t be removed until that is reassigned.</p>
     </ConfirmDialog>}

@@ -1,5 +1,7 @@
+import './SpendingPanels.css'
 import { useId, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { ModalDialog } from '../components/ModalDialog'
+import { FieldError } from '../components/ui'
 import { addManualTransaction } from '../domain/amexImport'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate, parsePence, validIsoDate } from '../domain/cardTracker'
@@ -35,9 +37,9 @@ export function ManualEntrySheet({ document, setDocument, onClose, onAdded, toda
     onAdded(description.trim())
   }
   const describedBy = (key: keyof Errors) => errors[key] ? `${id}-${key}` : undefined
-  const error = (key: keyof Errors) => errors[key] && <span id={`${id}-${key}`} className="input-error spending-field-error">{errors[key]}</span>
+  const error = (key: keyof Errors) => errors[key] && <FieldError id={`${id}-${key}`}>{errors[key]}</FieldError>
 
-  return <ModalDialog title="Add a transaction" onClose={onClose} className="manual-entry-sheet" placement={placement}>
+  return <ModalDialog title="Add a transaction" onClose={onClose} className="north-foundation manual-entry-sheet" placement={placement}>
     <form className="spending-form" onSubmit={save} noValidate aria-label="Add a transaction">
       {cards.length > 1 && <label className="spending-field">Card<select value={cardId} onChange={event => { setCardId(event.target.value); setSuffix(cards.find(row => row.id === event.target.value)?.cardholders[0]?.suffix ?? '') }}>{cards.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}
       <div className="spending-field-wrap"><label className="spending-field">Date<input type="date" value={date} max={today} data-autofocus onChange={event => setDate(event.target.value)} aria-invalid={!!errors.date || undefined} aria-describedby={describedBy('date')}/></label>{error('date')}</div>
@@ -47,7 +49,7 @@ export function ManualEntrySheet({ document, setDocument, onClose, onAdded, toda
       <div className="spending-field-wrap">{card && card.cardholders.length > 0
         ? <label className="spending-field">Whose card<select value={suffix} onChange={event => setSuffix(event.target.value)} aria-invalid={!!errors.suffix || undefined} aria-describedby={describedBy('suffix')}>{card.cardholders.map(row => <option key={row.suffix} value={row.suffix}>{name(row.personId)} ··{row.suffix}</option>)}</select></label>
         : <label className="spending-field">Card ending<input inputMode="numeric" value={suffix} onChange={event => setSuffix(event.target.value)} aria-invalid={!!errors.suffix || undefined} aria-describedby={describedBy('suffix')}/></label>}{error('suffix')}</div>
-      <div className="spending-form-actions"><button type="button" className="secondary-button" onClick={onClose}>Cancel</button><button type="submit" className="primary-button">Add transaction</button></div>
+      <div className="spending-form-actions"><button type="button" className="button button--outline" onClick={onClose}>Cancel</button><button type="submit" className="button button--primary">Add transaction</button></div>
     </form>
   </ModalDialog>
 }
