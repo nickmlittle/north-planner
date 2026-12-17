@@ -19,7 +19,7 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 ## Steps
 
-- [ ] **1. Product context.** Write `PRODUCT.md` from the design doc's Purpose, Principles and Voice. Product truth only, no visual decisions. [`/impeccable init`]
+- [x] **1. Product context.** Write `PRODUCT.md` from the design doc's Purpose, Principles and Voice. Product truth only, no visual decisions. [`/impeccable init`]
 - [ ] **2. Componentise.** Extract the repeated patterns from the examples (`.card`, shared tracker and pay row, `.supporting` / `.note`) into shared CSS, promote `tokens.css` to real tokens, and update `design-system.md`'s component rules to match. Use the Home critique as the checklist. [`/impeccable extract`]
 - [ ] **3. Record the system.** Generate `DESIGN.md` from the finished examples, not from intentions. [`/impeccable document`]
 - [ ] **4. Foundation PR in the app.** Swap the token layer in `src/styles.css`, keeping old variable names as aliases. Add shared component styles and fonts. No layout changes. `npm run check`, token and contrast tests stay green.
@@ -36,6 +36,7 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 ## Status and log
 
-Current step: **1**. Newest entry first; one line each, with date, who or what tool, and the next action.
+Current step: **2**. Newest entry first; one line each, with date, who or what tool, and the next action.
 
+- 17 Dec 2026, Codex: captured product context with both individuals and households as primary users. Next: step 2, componentise the examples.
 - 17 Dec 2026, Claude: wrote this plan. Next: step 1.
