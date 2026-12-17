@@ -35,7 +35,6 @@
   .page-header-mobile .page-header-actions .budget-options-menu{position:static}
   .page-header-mobile .page-header-actions .budget-options-list{top:calc(var(--page-safe-top) + 44px + var(--space-1));left:auto;right:var(--page-gutter-right);width:min(320px,calc(100% - var(--page-gutter-left) - var(--page-gutter-right)));min-width:0;z-index:90}
   .page-header-mobile .page-header-actions .budget-options-list button{white-space:normal}
-  .page-header-mobile .page-header-actions .primary-button{border-color:var(--pale-pebble);background:var(--pale-pebble);color:var(--hedgerow)}
   .page-header-mobile .status-chip.is-positive{background:var(--pale-pebble);color:var(--hedgerow)}
   .page-header{margin-bottom:var(--space-4)}
   /* Scrolled: the title joins the pinned bar's one row, like the app header's own. */

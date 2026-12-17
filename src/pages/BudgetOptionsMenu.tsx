@@ -31,7 +31,7 @@ export function BudgetOptionsMenu({ options, label = 'More budget options', row 
   }}>
     {heading
       ? <h2 className="section-title" id={heading.id}><button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onClick={() => setOpen(value => !value)}>{heading.text}<ChevronDown className="chevron" {...contentIcon}/></button></h2>
-      : <button ref={trigger} type="button" className={row ? 'icon-button budget-options-trigger' : 'secondary-button budget-options-trigger'} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onClick={() => setOpen(value => !value)}><Ellipsis aria-hidden="true"/></button>}
+      : <button ref={trigger} type="button" className={row ? 'icon-button budget-options-trigger' : 'button button--outline button--icon budget-options-trigger'} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onClick={() => setOpen(value => !value)}><Ellipsis aria-hidden="true"/></button>}
     {open && <div id={menuId} className="budget-options-list" role="menu" aria-label={label}>
       {options.map(option => <button key={option.label} type="button" role="menuitem" disabled={option.disabled} aria-current={option.current || undefined} onClick={() => { setOpen(false); trigger.current?.focus(); option.onSelect() }}>{option.label}</button>)}
     </div>}

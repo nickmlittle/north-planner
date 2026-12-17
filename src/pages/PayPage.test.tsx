@@ -73,38 +73,38 @@ describe('Pay', () => {
     expect(writeText).toHaveBeenCalledWith('1250.00')
   })
 
-  it('offers £X to move first · Move › and £X is waiting on your answers · Answer N ›', () => {
+  it('offers £X to move first · Move and £X is waiting on your answers · Answer N', () => {
     rememberTransferPerson('ada')
     const document = uploaded(household())
     document.card!.transactions.push(tx('boots', '2026-11-20', 1250, pot('groceries')))
     open(document)
     const first = screen.getByText(/£12\.50 to move first/)
-    expect(first).toHaveTextContent('£12.50 to move first · Move ›')
-    fireEvent.click(within(first.closest('p')!).getByRole('button', { name: 'Move ›' }))
+    expect(first).toHaveTextContent('£12.50 to move first · Move')
+    fireEvent.click(within(first.closest('p')!).getByRole('button', { name: 'Move' }))
     expect(onMove).toHaveBeenCalled()
     const waiting = screen.getByText(/is waiting on your answers/)
-    expect(waiting.closest('p')).toHaveTextContent('£36.00 is waiting on your answers · Answer 1 ›')
-    fireEvent.click(within(waiting.closest('p')!).getByRole('button', { name: 'Answer 1 ›' }))
+    expect(waiting.closest('p')).toHaveTextContent('£36.00 is waiting on your answers · Answer 1')
+    fireEvent.click(within(waiting.closest('p')!).getByRole('button', { name: 'Answer 1' }))
     expect(onAnswer).toHaveBeenCalledWith('ada')
   })
 
-  it('on Ben’s device a wait on Ada reads £X is waiting on Ada · Ask Ada ›', () => {
+  it('on Ben’s device a wait on Ada reads £X is waiting on Ada · Ask Ada', () => {
     rememberTransferPerson('ben')
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText } })
     open(uploaded(household()))
     const line = screen.getByText(/is waiting on Ada/).closest('p')!
-    expect(line).toHaveTextContent('£36.00 is waiting on Ada · Ask Ada ›')
+    expect(line).toHaveTextContent('£36.00 is waiting on Ada · Ask Ada')
     expect(screen.queryByText(/waiting on your answers/)).toBeNull()
-    fireEvent.click(within(line).getByRole('button', { name: 'Ask Ada ›' }))
+    fireEvent.click(within(line).getByRole('button', { name: 'Ask Ada' }))
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Which jumper?'))
   })
 
   it('when the last upload predates the close it asks Upload again to see the whole bill', () => {
     open(household())
     const line = screen.getByText(/Upload again to see the whole bill/).closest('p')!
-    expect(line).toHaveTextContent('Upload again to see the whole bill · Upload ›')
-    fireEvent.click(within(line).getByRole('button', { name: 'Upload ›' }))
+    expect(line).toHaveTextContent('Upload again to see the whole bill · Upload')
+    fireEvent.click(within(line).getByRole('button', { name: 'Upload' }))
     expect(screen.getByRole('dialog', { name: 'Upload' })).toBeInTheDocument()
     cleanup()
     open(uploaded(household()))
@@ -114,8 +114,8 @@ describe('Pay', () => {
   it('a short Amex pot offers the top-up picker', () => {
     open(uploaded(household(3000)))
     const line = screen.getByText(/The Amex pot is £60\.00 short/).closest('p')!
-    expect(line).toHaveTextContent('The Amex pot is £60.00 short · Top up ›')
-    fireEvent.click(within(line).getByRole('button', { name: 'Top up ›' }))
+    expect(line).toHaveTextContent('The Amex pot is £60.00 short · Top up')
+    fireEvent.click(within(line).getByRole('button', { name: 'Top up' }))
     expect(screen.getByText('Where do you want to take £60.00 from?')).toBeInTheDocument()
   })
 
@@ -123,7 +123,7 @@ describe('Pay', () => {
     open(uploaded(household()))
     fireEvent.click(screen.getByRole('button', { name: 'Paid it' }))
     expect(latest.card!.statements[NOV]!.ticks![SETTLE_PAY_KEY]).toMatchObject({ amountPence: 125000 })
-    expect(screen.getByText('Paid Fri 18 Dec · £1,250.00 from the Amex pot · £90.00 floated')).toBeInTheDocument()
+    expect(screen.getByText('Paid 18 December · £1,250.00 from the Amex pot · £90.00 floated')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(latest.card!.statements[NOV]?.ticks?.[SETTLE_PAY_KEY]).toBeUndefined()
     expect(screen.getByRole('button', { name: 'Paid it' })).toBeInTheDocument()
@@ -133,7 +133,7 @@ describe('Pay', () => {
     const payment = tx('payment', '2026-12-17', -125000, null, { kind: 'payment', statementKey: DEC })
     const document = tickPaidFromPayments(uploaded(household()), [payment], new Date('2026-12-18T12:00:00Z'))
     open(document)
-    expect(screen.getByText(/^Paid Thu 17 Dec · £1,250\.00 from the Amex pot/)).toBeInTheDocument()
+    expect(screen.getByText(/^Paid 17 December · £1,250\.00 from the Amex pot/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Paid it' })).toBeNull()
   })
 
@@ -155,9 +155,9 @@ describe('Pay', () => {
     document.card!.transactions.push(tx('ben-q', '2026-11-15', 1000, null, { personId: 'ben', cardSuffix: '41009' }))
     open(markWaiting(document, 'ben-q', { kind: 'person', personId: 'ben' }, 'Which one?', new Date('2026-11-21T09:00:00Z')))
     const line = screen.getByText(/is waiting on your answers/).closest('p')!
-    expect(line).toHaveTextContent('£36.00 is waiting on your answers · Answer 1 ›')
-    expect(screen.getByText(/is waiting on Ben/).closest('p')).toHaveTextContent('£10.00 is waiting on Ben · Ask Ben ›')
-    fireEvent.click(within(line).getByRole('button', { name: 'Answer 1 ›' }))
+    expect(line).toHaveTextContent('£36.00 is waiting on your answers · Answer 1')
+    expect(screen.getByText(/is waiting on Ben/).closest('p')).toHaveTextContent('£10.00 is waiting on Ben · Ask Ben')
+    fireEvent.click(within(line).getByRole('button', { name: 'Answer 1' }))
     expect(onAnswer).toHaveBeenCalledWith('ada')
   })
 
@@ -165,14 +165,14 @@ describe('Pay', () => {
     rememberTransferPerson('ben')
     Object.assign(navigator, { clipboard: undefined })
     open(uploaded(household()))
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Ada ›' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask Ada' }))
     expect(await screen.findByText('Couldn’t copy')).toBeInTheDocument()
   })
 
   it('a top-up works where crypto.randomUUID is missing', () => {
     vi.stubGlobal('crypto', {})
     open(uploaded(household(3000)))
-    fireEvent.click(screen.getByRole('button', { name: 'Top up ›' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Top up' }))
     fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
     expect(screen.getByText(/^Moved £60\.00 into the Amex pot/)).toBeInTheDocument()

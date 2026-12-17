@@ -37,9 +37,9 @@ it('shows your own accounts, the other person’s as one line, and Everything ma
   fireEvent.click(within(account).getByRole('button', { name: 'Everything matches · 1' }))
   expect(cardTracker(saved!).pots['ben-spend']!.checkedBalance).toEqual({ pence: 4250, at: '2026-11-11T09:00:00.000Z', by: 'ben' })
   // Ben's pots are all checked since payday: the page is the record.
-  expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent(/^Checked Wed 11 Nov · all 1 match or are explained/)
+  expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent(/^Checked 11 November · all 1 match or are explained/)
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
-  expect(screen.getByRole('region', { name: 'Nationwide Ben' })).toHaveTextContent(/1 pot matches Nationwide · Wed 11 Nov/)
+  expect(screen.getByRole('region', { name: 'Nationwide Ben' })).toHaveTextContent(/1 pot matches Nationwide · 11 November/)
 })
 
 it('asks for a first balance when a migrated plan has no reliable start', () => {
@@ -103,7 +103,7 @@ const typeIn = (region: HTMLElement, label: string, pence: number) => fireEvent.
 
 it('one count under the title', () => {
   render(<Harness initial={seed()} person="ada" today={DEC}/>)
-  expect(screen.getByText(/^Since payday, Mon 30 Nov · \d+ of \d+ checked$/)).toBeInTheDocument()
+  expect(screen.getByText(/^Since payday, 30 November · \d+ of \d+ checked$/)).toBeInTheDocument()
   expect(screen.getAllByText(/\d+ of \d+ checked/)).toHaveLength(1)
   expect(screen.getByText(/^Ben’s pots · \d+ to check$/)).toBeInTheDocument()
 })
@@ -161,7 +161,7 @@ it('ends with Checked <day> · all N match or are explained', () => {
   // Emergency has no figure in North yet: typed first.
   fireEvent.change(screen.getByLabelText('Emergency in Monzo'), { target: { value: '1000.00' } })
   for (const name of ['Monzo Joint', 'Starling Ada', 'Monzo Joint Savings']) fireEvent.click(within(screen.getByRole('region', { name })).getByRole('button', { name: /^Everything matches · \d+$/ }))
-  expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent(/^Checked Wed 9 Dec · all 6 match or are explained/)
+  expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent(/^Checked 9 December · all 6 match or are explained/)
 })
 
 it('the Amex pot short opens the top-up picker, and its extra offers Move £X back to Monzo Joint', () => {

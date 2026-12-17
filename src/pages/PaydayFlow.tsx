@@ -10,7 +10,7 @@ import { paydayMonth, paydayMonths, planState, type PaydayPerson, type PaydaySte
 import { HOUSEHOLD } from '../domain/personTransfers'
 import { restoreStepTick, setStepTick } from '../domain/transferTicks'
 import type { NeedsReviewReason } from '../domain/personTransfers'
-import { contentIcon, EmptyState, MoveStep, PageHeader, useStepCopy } from '../components/ui'
+import { contentIcon, EmptyState, MoveStep, PageHeader, useMobilePresentation, useStepCopy } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth, monthName, nearMonth } from '../formatting/month'
@@ -39,8 +39,8 @@ type Props = {
 }
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-/** "09:41" today, "Wed 23 Dec 09:41" another day. */
-const whenOf = (iso: string, today: string) => localDate(new Date(iso)) === today ? timeOf(iso) : `${dayOf(iso)} ${timeOf(iso)}`
+/** "09:41" today, "23 December, 09:41" another day. */
+const whenOf = (iso: string, today: string) => localDate(new Date(iso)) === today ? timeOf(iso) : `${dayOf(iso)}, ${timeOf(iso)}`
 const list = (values: string[]) => values.length < 2 ? values.join('') : `${values.slice(0, -1).join(', ')} and ${values.at(-1)}`
 
 function reviewReasonText(reason: NeedsReviewReason) {
@@ -58,6 +58,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const budget = useMonthBudget(document, month)
   const { adults, shortLabels, transfers, unfundedItems, instructions, personPlans, transferAccounts } = budget
   const ids = adults.map(adult => adult.id)
+  const mobile = useMobilePresentation()
   const device = devicePerson(useStoredTransferPerson(), ids)
   // A desk with no device person asks "Who's sending?" and remembers it on this computer; "Not you?" asks again.
   const desk = device === 'both' && ids.length > 1
@@ -222,7 +223,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const whoCard = <section className="card payday-who" aria-labelledby="payday-who-title">
     <h3 id="payday-who-title">Who’s sending?</h3>
     <div className="form-actions">{withSteps.map(row => <button key={row.person} type="button" className="button button--outline" onClick={() => rememberPaydaySender(row.person)}>{name(row.person)}</button>)}</div>
-    <p className="supporting">Remembered on this computer</p>
+    <p className="supporting">Remembered on this {mobile ? 'phone' : 'computer'}</p>
   </section>
 
   const warnings = <>

@@ -10,6 +10,7 @@ import { useBudgetDocument } from './state/useBudgetDocument'
 import { useCloudBudget } from './state/useCloudBudget'
 import { supabase } from './state/supabase'
 import { AccountAccess } from './components/AccountAccess'
+import { AccountScreen } from './components/AccountScreen'
 import { DocumentConflict } from './components/DocumentConflict'
 import { AppLayout } from './components/AppLayout'
 import { UpdateToast } from './components/UpdateToast'
@@ -129,10 +130,10 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const loading = () => <PageSkeleton/>
   // A save that failed (or a conflict to resolve) is news on every screen, not only in the sidebar. Local-only never shows it.
   const saveLabel = saveStatusLabel(status, error)
-  const saveNotice = onSignOut && (saveLabel === 'Save failed' || saveLabel === 'Choose a version') && <Notice tone="critical" actions={<>
-    {saveLabel === 'Save failed' && <button type="button" className="secondary-button" onClick={() => setDocument(current => ({ ...current }))}>Try again</button>}
-    <button type="button" className="text-button" onClick={() => navigateTo({ view: 'settings', section: 'account' })}>Details</button>
-  </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Sign-in and this device.' : 'Your changes aren’t saved. Check your connection, then try again.'}</Notice>
+  const saveNotice = onSignOut && (saveLabel === 'Save failed' || saveLabel === 'Choose a version') && <div className="north-foundation"><Notice tone="critical" actions={<>
+    {saveLabel === 'Save failed' && <button type="button" className="button button--outline" onClick={() => setDocument(current => ({ ...current }))}>Try again</button>}
+    <button type="button" className="button button--quiet" onClick={() => navigateTo({ view: 'settings', section: 'account' })}>Details</button>
+  </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Sign-in and this device.' : 'Your changes aren’t saved. Check your connection, then try again.'}</Notice></div>
   // Opened from a Home task or row: "← Home" above the page.
   const fromHome = view !== 'home' && setupComplete && !!window.history.state?.northFromHome
   // Moves, Check pots and Your questions name the page that opened them when it wasn't Home.
@@ -189,7 +190,7 @@ function CloudApp({ session }: { session: Session }) {
   const state = useCloudBudget(session.user)
   const signOut = () => { void supabase?.auth.signOut() }
   if (state.conflict) return <DocumentConflict onChoose={state.chooseConflict} />
-  if (!state.document) return <main className="account-screen"><h1>{state.status || 'Budget unavailable'}</h1>{state.error && <p role="alert" className="error-summary">{state.error}</p>}<div className="button-row"><button className="secondary-button" onClick={() => window.location.reload()}>Try again</button><button className="text-button" onClick={signOut}>Sign out</button></div></main>
+  if (!state.document) return <AccountScreen><h1>{state.status || 'Budget unavailable'}</h1>{state.error && <Notice tone="critical">{state.error}</Notice>}<div className="form-actions"><button className="button button--outline" onClick={() => window.location.reload()}>Try again</button><button className="button button--quiet" onClick={signOut}>Sign out</button></div></AccountScreen>
   return <BudgetApp document={state.document} setDocument={state.setDocument} status={state.status} error={state.error} email={session.user.email ?? undefined} onSignOut={signOut} />
 }
 
@@ -202,7 +203,7 @@ export default function App() {
     void supabase.auth.getSession().then(({ data, error }) => { if (!error) setSession(data.session); setLoading(false) })
     return () => subscription.unsubscribe()
   }, [])
-  const screen = !supabase ? <LocalApp /> : loading ? <main className="account-screen"><p role="status">Checking your account…</p></main>
+  const screen = !supabase ? <LocalApp /> : loading ? <AccountScreen><p role="status">Checking your account…</p></AccountScreen>
     : session ? <CloudApp key={session.user.id} session={session} /> : <AccountAccess />
   return <>{screen}<UpdateToast/></>
 }

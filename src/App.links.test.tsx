@@ -371,7 +371,7 @@ it('Pay → Sort → Moves → Moved comes back to Pay, and its back link names 
   render(<App />)
   await screen.findByRole('heading', { name: 'Pay the November bill' }, { timeout: 5000 })
   expect(outsideNav(/^(← )?Spending$/)).toHaveLength(1)
-  fireEvent.click(screen.getByRole('button', { name: 'Sort ›' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sort' }))
   await waitFor(() => expect(window.location.search).toBe('?view=flow&flow=sort'))
   const row = within(await screen.findByRole('list', { name: 'To sort' }))
   fireEvent.click(row.getAllByRole('button')[0]!)

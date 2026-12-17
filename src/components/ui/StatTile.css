@@ -8,7 +8,7 @@
 .stat-tile.is-critical .stat-tile-value{color:var(--critical)}
 .stat-tile.is-warning .stat-tile-value{color:var(--warning)}
 .stat-tile-detail{color:var(--moss);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
-.stat-tile-open{display:inline-flex;align-items:center;gap:2px;justify-self:start;min-height:32px;margin-top:var(--space-1);padding:0;font-size:var(--text-sm)}
+.stat-tile-open{--button-line:var(--small-line);gap:2px;justify-self:start;font:var(--type-small);font-weight:var(--weight-medium)}
 .stat-tile-open svg{width:14px;height:14px}
 
 @media (max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse){

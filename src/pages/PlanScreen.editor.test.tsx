@@ -410,6 +410,11 @@ it('keeps an open group heading in view, operable, as boundaries cross and resul
   expect(document.querySelector('.month-figure')).toHaveTextContent('1 item, £120.00 a month')
   fireEvent.change(screen.getByLabelText('Search items'),{target:{value:'no match'}})
   expect(screen.getByText(/No items match/)).toBeVisible()
+  // No filter is set, so the empty state doesn't talk about filters.
+  expect(screen.queryByText(/Within the current filters/)).not.toBeInTheDocument()
+  // The search field's own Clear search is the way out.
+  expect(screen.getByRole('button',{name:'Clear search'})).toBeVisible()
+  expect(screen.queryByRole('button',{name:'Clear filters'})).not.toBeInTheDocument()
   expect(document.querySelector('.budget-v3-sticky-context')).not.toBeInTheDocument()
 })
 
@@ -450,6 +455,8 @@ it('shows mobile items under category groups and filters them by owner',()=>{
   expect(within(table).getByRole('button',{name:'Mortgage'})).toBeVisible()
   filterBy('Category','other')
   expect(screen.getByText(/No items match/)).toBeVisible()
+  expect(screen.getByText(/Within this destination and the Owner and Category filters/)).toBeVisible()
+  expect(screen.getByRole('button',{name:'Clear filters'})).toBeVisible()
 })
 
 it('preserves a budget when its removal from the month picker is cancelled',()=>{
