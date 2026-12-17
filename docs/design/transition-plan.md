@@ -24,7 +24,7 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 - [x] **3. Record the system.** Generate `DESIGN.md` from the finished examples, not from intentions. [`/impeccable document`]
 - [x] **4. Foundation PR in the app.** Swap the token layer in `src/styles.css`, keeping old variable names as aliases. Add shared component styles and fonts. No layout changes. `npm run check`, token and contrast tests stay green.
 - [x] **5. Build Home, then Sort.** One PR per screen: brief from the example, build to it, critique, polish, audit at 375×812 and 1440×900. Domain code untouched; saved budgets, tick keys and deep links preserved. [`shape`, `critique`, `polish`, `audit`]
-- [ ] **6. Remaining screens.** For each of Moves (built, waiting for approval), Spending, Pay, Pots, Settings and Setup: draw one example, build it, review it. Order by how often they are opened. [`adapt`, `harden` for edge cases]
+- [ ] **6. Remaining screens.** For each of Moves (done), Spending, Pay, Pots, Settings and Setup: draw one example, build it, review it. Order by how often they are opened. [`adapt`, `harden` for edge cases]
 - [ ] **7. Final pass.** Audit and polish the whole app, remove the old CSS aliases and per-page leftovers, then delete this file and its pointer in `AGENTS.md`.
 
 ## Decisions
@@ -43,9 +43,9 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 ## Status and log
 
-Current step: **6, remaining screens**. Home and Sort are built and approved. Moves is built and waiting for the owner’s approval. Newest entry first; one line each, with date, who or what tool, and the next action.
+Current step: **6, remaining screens**. Home, Sort and Moves are built and approved. Newest entry first; one line each, with date, who or what tool, and the next action.
 
-- 17 Dec 2026, Claude Code: drew Moves and built it to the example, moved the shared frame and pots panel styles into the foundation, and redrew the back link, which was white on the pale page on phone Sort. Compared it with the example at 1440 and 375 and checked 320, 820 and 1200; no independent critique was run. Next: owner approves Moves, then draw Spending.
+- 17 Dec 2026, Claude Code: drew Moves and built it to the example, moved the shared frame and pots panel styles into the foundation, and redrew the back link, which was white on the pale page on phone Sort. Compared it with the example at 1440 and 375 and checked 320, 820 and 1200; no independent critique was run. Owner approved it for merging. Next: draw one example for Spending.
 - 17 Dec 2026, Claude Code: built Sort from its four examples, with a read-only preview of the pots and the move in the domain layer; critiqued it (32/40, no major findings), fixed what it found, and checked it at 320, 375, 820 and 1440. npm run check passed. Left: the sort, split and upload sheets keep the old look until step 6, and whether another adult’s pots belong in More pots is the owner’s call. Owner approved it for merging. Next: step 6, starting with one drawn example for the screen opened most often.
 - 17 Dec 2026, Claude Code: a second critique found Home had drifted from the examples (26/40), so rebuilt it on the shared cards, pay rows, steps, task links and side panel, reset the old global button and header styles inside the foundation, and checked phone, tablet and desktop. Left: the sidebar is still 216px (232px in the examples), the Home nav badge, and short dates in task lines. Owner approved Home for its PR. Next: build Sort against its examples in its own PR.
 - 17 Dec 2026, Codex: addressed the nine Home critique findings, checked synthetic Home at phone and desktop sizes, and passed npm run check. Next: review the changes and finish the Home polish and audit.
