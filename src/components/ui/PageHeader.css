@@ -54,4 +54,8 @@
   .mobile-app-header:has(.page-header-date) .mobile-utility-mark[data-initial] svg{display:none}
   .mobile-app-header:has(.page-header-date) .mobile-utility-mark[data-initial]::after{content:attr(data-initial)}
   .mobile-app-header:has(.page-header-date)~.planner-app-content{background:none}
+  @media (display-mode: standalone) and (orientation: portrait){
+    /* The iOS status-bar blur can reach past the reported top inset. */
+    .mobile-app-header:has(.page-header-date) .mobile-header-bar{padding-block-start:calc(env(safe-area-inset-top,0px) + var(--space-4) + var(--space-5))}
+  }
 }
