@@ -24,11 +24,14 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 - [x] **3. Record the system.** Generate `DESIGN.md` from the finished examples, not from intentions. [`/impeccable document`]
 - [x] **4. Foundation PR in the app.** Swap the token layer in `src/styles.css`, keeping old variable names as aliases. Add shared component styles and fonts. No layout changes. `npm run check`, token and contrast tests stay green.
 - [x] **5. Build Home, then Sort.** One PR per screen: brief from the example, build to it, critique, polish, audit at 375×812 and 1440×900. Domain code untouched; saved budgets, tick keys and deep links preserved. [`shape`, `critique`, `polish`, `audit`]
-- [ ] **6. Remaining screens.** For each of Moves (done), Spending (done), Pay, Pots, Settings and Setup: draw one example, build it, review it. Order by how often they are opened. [`adapt`, `harden` for edge cases]
+- [ ] **6. Remaining screens.** Moves and Spending are done. The rest go in two bundles, each one branch and one PR with a commit per screen. The owner reviews the running screens locally with synthetic data, and nothing merges until they approve it, so leave auto-merge off. [`adapt`, `harden` for edge cases]
+  - [ ] **Bundle 1, restyle without drawings:** Pay, Check pots, Your questions, Settings, Setup, and the shared panels (Upload, Filter, Split, Add a transaction and the full sort panel). Reuse what Home, Sort, Moves and Spending already use. Add no new patterns, and don’t change behaviour or money logic. If a screen can’t be done that way, leave it and say so in the log.
+  - [ ] **Bundle 2, draw first:** Plan, then Payday. Draw one example of each for the owner to approve before building, because Plan needs new layout decisions and both carry the main money figures.
 - [ ] **7. Final pass.** Audit and polish the whole app, remove the old CSS aliases and per-page leftovers, then delete this file and its pointer in `AGENTS.md`.
 
 ## Decisions
 
+- 17 Dec 2026: the remaining screens go in two bundles. Bundle 1 skips the drawn examples, because its screens reuse agreed components; the owner reviews the built screens instead.
 - 17 Dec 2026: Spending is one page. The separate Amex page is merged into it, its links land on the right month and row, and the pots fold above the list below 1180px.
 - 17 Dec 2026: Moves keeps one tick per transfer and one button for the rest, as payday steps in a single card grouped by account, with the pots beside it.
 - 17 Dec 2026: on Sort, waiting rows sit under a folded **Waiting** heading like Placed; asking, notes and rules are under **More pots**; **Placed** opens in place; the ⋯ menu goes (it stays on Spending).
@@ -44,8 +47,9 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 ## Status and log
 
-Current step: **6, remaining screens**. Home, Sort, Moves and Spending are built and approved. Pay is next. Newest entry first; one line each, with date, who or what tool, and the next action.
+Current step: **6, remaining screens**. Home, Sort, Moves and Spending are built, approved and live. Bundle 1 is next. Newest entry first; one line each, with date, who or what tool, and the next action.
 
+- 17 Dec 2026, Claude Code: added the screens this plan had missed (Plan, Payday, Your questions and the shared panels) and split what’s left into two bundles, as the owner agreed. Next: bundle 1, starting with Pay.
 - 17 Dec 2026, Claude Code: built Spending as drawn, which the owner approved, and removed the Amex page with its table, day bands, avatars and toast. Added what the drawing left open: an Undo notice, folded Other months and Expecting back, and Upload in the phone ⋯ menu. Compared it with the example at 1440 and 375 and checked 320, 820 and 1180; no independent critique was run. Left: the filter, upload, manual entry and split panels keep the old look. Next: draw one example for Pay.
 - 17 Dec 2026, Claude Code: drew Spending as one page, [this-month.html](examples/spending/this-month.html), with the month’s list in the main column and the task and pots beside it, folded above the list below 1180px; checked it at 320, 375, 820, 1180 and 1440. Proposed, not agreed: rows open in place, so the separate Amex page goes and its links land here. Next: owner approves or changes the drawing, then record its rules in design-system.md and build it.
 - 17 Dec 2026, Claude Code: drew Moves and built it to the example, moved the shared frame and pots panel styles into the foundation, and redrew the back link, which was white on the pale page on phone Sort. Compared it with the example at 1440 and 375 and checked 320, 820 and 1200; no independent critique was run. Owner approved it for merging. Next: draw one example for Spending.
