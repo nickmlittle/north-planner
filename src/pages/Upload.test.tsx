@@ -9,8 +9,6 @@ import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocum
 import { UploadSheet } from './UploadSheet'
 import { fileFromDrop } from './uploadFiles'
 import { Home } from './Home'
-import { monthHeads } from './spendingFormat'
-import { SortPage } from './SortPage'
 
 afterEach(cleanup)
 
@@ -82,23 +80,4 @@ it('Home asks to sort what an upload brought, as the card loop', async () => {
   const row = within(screen.getByRole('list', { name: 'Things to do' })).getByText(/^Sort \d+ new transactions$/).closest('li')!
   fireEvent.click(within(row).getByRole('button'))
   expect(onOpen).toHaveBeenCalledWith({ view: 'review', step: 'sort' })
-})
-
-it('To sort lists earlier-month rows under their own month, only when there is more than one', async () => {
-  const parsed = await readAmexExport(sample())
-  // No history and no rules, so nothing is placed for you and October's rows are left to sort.
-  const start = seed()
-  start.card!.transactions = []
-  start.card!.rules = []
-  const document = importAmexExport(start, start.card!.cards[0]!.id, parsed, 'activity.xlsx', NOW).document
-  render(<SortPage sortSection="to-sort" document={document} setDocument={vi.fn()} onOpenCardSettings={() => {}} onOpenMonth={() => {}} onMoves={() => {}} today="2026-11-12"/>)
-  const list = screen.getByRole('list', { name: 'To sort' })
-  const heads = [...list.querySelectorAll('.spending-month-head')].map(node => node.textContent)
-  expect(heads).toEqual(['November', 'October · earlier month'])
-})
-
-it('monthHeads: no headings for one month; a heading where each month starts', () => {
-  const rows = [{ id: 'a', date: '2026-11-10' }, { id: 'b', date: '2026-11-02' }, { id: 'c', date: '2026-10-28' }]
-  expect(monthHeads(rows.slice(0, 2), '2026-11-12').size).toBe(0)
-  expect([...monthHeads(rows, '2026-11-12')]).toEqual([['a', { month: '2026-11', name: 'November', earlier: false }], ['c', { month: '2026-10', name: 'October', earlier: true }]])
 })

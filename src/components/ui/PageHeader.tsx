@@ -24,7 +24,8 @@ export function PageHeader({ title, titleText, titlePrefix, monthLabel, context,
   chip?: ReactNode
   breadcrumb?: BreadcrumbItem[]
   actions?: ReactNode
-  /** The rebuilt screens' header: today's date shows in place of the title, which stays as a hidden h1. */
+  /** The rebuilt screens' header: today's date shows in place of the title, which stays as a hidden h1. Its actions show
+      from tablet up; a phone's header keeps only the date and the account. */
   date?: string
   /** Under the date, what the figures are based on: "Spending recorded to 7 December". */
   basis?: string
@@ -46,7 +47,7 @@ export function PageHeader({ title, titleText, titlePrefix, monthLabel, context,
       <h1 className="visually-hidden">{titlePrefix}{title}</h1>
       <div className="page-header-date"><p className="page-header-today">{date}</p>{basis && <p className="page-header-basis">{basis}</p>}</div>
     </>
-    return portal && mobile && headerSlot ? createPortal(<div className="mobile-header-page">{dated}</div>, headerSlot) : <div className="page-header page-header--date">{dated}</div>
+    return portal && mobile && headerSlot ? createPortal(<div className="mobile-header-page">{dated}</div>, headerSlot) : <div className="page-header page-header--date">{dated}{actions && !mobile && <div className="page-header-actions">{actions}</div>}</div>
   }
   if (portal && mobile && headerSlot) return createPortal(<div className="mobile-header-page page-header-mobile">
     {heading}

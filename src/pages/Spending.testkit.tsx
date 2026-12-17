@@ -19,7 +19,7 @@ type SpendingSection = SpendingTab | 'sort'
 
 /** Sort's page, or Spending › Amex at a section: what the app shows for `view`. */
 export function SpendingOrSort({ view, step, onSort, onMoves = () => {}, ...props }: Omit<ComponentProps<typeof Spending>, 'view' | 'onSort'> & { view: SpendingSection; step?: SortSection; onSort?: () => void; onMoves?: () => void }) {
-  if (view === 'sort') return <SortPage document={props.document} setDocument={props.setDocument} onOpenCardSettings={props.onOpenCardSettings} onOpenRules={props.onOpenRules} onOpenMonth={props.onOpenMonth} onMoves={onMoves} sortSection={step} today={props.today}/>
+  if (view === 'sort') return <SortPage document={props.document} setDocument={props.setDocument} onOpenCardSettings={props.onOpenCardSettings} onOpenMonth={props.onOpenMonth} onMoves={onMoves} sortSection={step} today={props.today}/>
   return <Spending {...props} view={view} onSort={onSort ?? (() => props.onSelectView?.('transactions'))}/>
 }
 

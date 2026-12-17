@@ -58,7 +58,8 @@ const retired: Array<[RegExp, string, string[]?]> = [
   [/planned amounts, not payments|money arrives/i, 'nothing: the steps are what you send, and Home’s row says when pay lands'],
   // Home offers a task when the plan exceeds available income.
   // One word for what Amex sends: a bill.
-  [/\bstatements?\b/i, '“bill”'],
+  // Sort's upload result names the file that came in.
+  [/\bstatements?\b/i, '“bill”', ['./pages/SortPage.tsx']],
   [/paid bills|final export|settle up|settling up/i, '“Pay”, “the bill”, “Upload again”'],
   // Either of you, not Both, for a task nobody in particular owns; “Both went” is a different thing.
   [/^Both$|· Both\b/, '“Either of you”'],

@@ -8,6 +8,9 @@
 
 /* The rebuilt screens' header: the date over what the figures are based on, at every width. */
 .page-header--date{margin:0}
+/* Actions centre on the header's two lines, overhanging them, so a page with one starts its content where the others do. */
+.page-header--date:has(.page-header-actions){grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:var(--space-4)}
+.page-header--date .page-header-actions{margin-block:calc((2 * var(--small-line) - var(--target)) / 2)}
 .page-header-date p{margin:0;font:var(--type-small)}
 .page-header-date .page-header-today{color:var(--ink);font-weight:var(--weight-medium)}
 .page-header-date .page-header-basis{color:var(--muted)}

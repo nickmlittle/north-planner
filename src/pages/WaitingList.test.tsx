@@ -54,15 +54,16 @@ describe('Sort’s Waiting', () => {
   it('keeps waiting rows out of To sort, as one group per person (cardholder first) and then Talk it through', () => {
     render(<Harness initial={household()}/>)
     expect(within(screen.getByRole('list', { name: 'To sort' })).getAllByRole('listitem')).toHaveLength(1)
-    const groups = [...screen.getByRole('region', { name: 'Waiting · 4' }).querySelectorAll('.sort-wait-head')].map(head => head.textContent)
-    expect(groups).toEqual(['Ask Ada · 3 · £112.44', 'Talk it through · 1'])
+    fireEvent.click(screen.getByRole('button', { name: 'Waiting · 4' }))
+    const region = within(screen.getByRole('region', { name: 'Waiting · 4' }))
+    expect(region.getAllByRole('list').map(list => `${list.getAttribute('aria-label')} · ${within(list).getAllByRole('listitem').length}`)).toEqual(['Ask Ada · 3', 'Talk it through · 1'])
   })
 
   it('says Nothing left to sort when only waiting rows are left: they never block', () => {
     const document = household()
     document.card!.transactions = document.card!.transactions.filter(row => row.id !== 'tesco')
     render(<Harness initial={document}/>)
-    expect(screen.getByRole('region', { name: 'To sort' })).toHaveTextContent('✓ Nothing left to sort')
+    expect(screen.getByText('Nothing left to sort')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Waiting · 4' })).toBeInTheDocument()
   })
 })
@@ -243,7 +244,7 @@ describe('Waiting labels', () => {
 describe('Not sure? in the sort sheet', () => {
   it('a note, then Ask or Talk it through moves the row to Waiting, with Undo', () => {
     let saved: BudgetDocument | undefined
-    render(<Harness initial={household()} onChange={next => { saved = next }}/>)
+    render(<Harness startView="transactions" initial={household()} onChange={next => { saved = next }}/>)
     fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES 3180/ }))
     const dialog = screen.getByRole('dialog', { name: 'Sort TESCO STORES 3180' })
     const section = within(dialog).getByRole('region', { name: 'Not sure?' })
@@ -256,7 +257,6 @@ describe('Not sure? in the sort sheet', () => {
     expect(screen.getByRole('status')).toHaveTextContent('TESCO STORES 3180 is waiting: Ask Ada. Undo')
     fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }))
     expect(saved!.card!.transactions.find(row => row.id === 'tesco')!.waiting).toBeUndefined()
-    expect(screen.getByRole('heading', { name: 'To sort · 1' })).toBeInTheDocument()
   })
 
   it('is only on rows in To sort: not on a sorted row or one already waiting', () => {

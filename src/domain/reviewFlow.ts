@@ -117,7 +117,8 @@ export type SortFlow = {
   opens: 'placed' | 'to-sort'
 }
 
-function placedWhy(tracker: Pick<CardTracker, 'rules'>, row: CardTransaction): PlacedWhy {
+/** Why a row is where it is, read from its sort. */
+export function placedWhy(tracker: Pick<CardTracker, 'rules'>, row: CardTransaction): PlacedWhy {
   const rule = row.sort?.ruleId ? tracker.rules.find(item => item.id === row.sort!.ruleId) : undefined
   if (rule) return { kind: 'rule', contains: rule.contains }
   return row.refundOf ? { kind: 'exact' } : { kind: 'last-time' }

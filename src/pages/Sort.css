@@ -1,0 +1,122 @@
+/* Sort: transaction rows, the pot picker and the pots and moves beside them. Its cards, headings, trackers, steps and
+   buttons are the shared foundation's. */
+.sort-page.page-frame { display: block; max-width: var(--page-width); padding-block: var(--space-6); font: var(--type-body); }
+.sort-page > .page-header { margin-block-end: var(--space-6); }
+.sort-page h3 { margin: 0; }
+
+/* One ✓ status above the rows: what the upload did, what was just placed, or that nothing is left. */
+.upload-result { display: flex; flex-direction: column; gap: var(--space-1); }
+.placed-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.placed-notice .status { min-width: 0; overflow-wrap: anywhere; }
+.sort-page .placed-notice .button--quiet { flex: none; margin-inline-end: calc(-1 * var(--space-2)); }
+.section > .placed-notice { margin-block-end: var(--space-2); }
+
+/* A card of rows divided by Linen hairlines. The name is the row's button and its target covers the row; the row's own
+   action sits above it. The card's own width decides the layout, because it's narrower beside the pots. */
+.txns { --action: 9.5rem; container-type: inline-size; overflow: clip; }
+.sort-grid--wide .txns { --action: 12rem; }
+.txn {
+  position: relative;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name amount" "meta meta" "action action";
+  row-gap: var(--space-1); column-gap: var(--space-4); align-items: start;
+  padding: var(--card-padding-block) var(--card-padding-inline);
+}
+.txn + .txn { border-top: var(--hairline) solid var(--divider); }
+.txn:hover { background: var(--surface-page); }
+.txn__name { grid-area: name; min-width: 0; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.txn__name button { display: block; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.txn__name button::after { content: ""; position: absolute; inset: 0; }
+/* The ring follows the target: it's drawn just inside the row, not round the words. */
+.txn__name button:focus-visible { outline-color: transparent; }
+.txn__name button:focus-visible::after { outline: var(--focus-width) solid var(--focus); outline-offset: calc(-1 * var(--focus-width)); border-radius: var(--radius-card-inner); }
+.txn__amount { grid-area: amount; font-weight: var(--weight-medium); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; text-align: end; }
+.txn__meta { grid-area: meta; min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.sort-page .txn__action { grid-area: action; position: relative; justify-self: start; max-width: 100%; margin-block-start: var(--space-1); white-space: normal; text-align: start; }
+.sort-page .button--quiet.txn__action { --line: var(--small-line); margin-block: calc((var(--line) - var(--target)) / 2); font: var(--type-small); font-weight: var(--weight-medium); }
+
+@container (min-width: 560px) {
+  .txn { grid-template-columns: minmax(0, 1fr) 5rem var(--action); grid-template-areas: "name amount action" "meta amount action"; }
+  .sort-page .txn__action { align-self: center; justify-self: end; margin-block-start: 0; }
+  .sort-page .button--quiet.txn__action { margin-inline-end: calc(-1 * var(--space-2)); }
+}
+
+/* A row open in place: its name is plain text and the pots sit under its supporting line. */
+.txn--open, .txn--open:hover { background: var(--surface-page); }
+.txn--open { grid-template-areas: "name amount" "meta meta" "panel panel"; }
+.sort-panel { grid-area: panel; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); margin-block-start: var(--space-2); }
+.pot-options { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--space-2); }
+.pot-options legend { padding: 0; margin-block-end: var(--space-2); }
+/* A pot is a radio drawn as a button. The chosen one has an Ink border and a tick, not colour alone. */
+.pot-option {
+  --edge: var(--hairline);
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  min-width: 0; min-height: var(--target); padding: calc(var(--space-2) - var(--edge)) calc(var(--space-3) - var(--edge));
+  border: var(--edge) solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); cursor: pointer;
+}
+.pot-option > span { min-width: 0; overflow-wrap: anywhere; }
+.pot-option:hover { background: var(--linen); }
+.pot-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pot-option__tick { visibility: hidden; }
+.pot-option:has(input:checked) { --edge: 2px; border-color: var(--text); background: var(--surface); font-weight: var(--weight-medium); }
+.pot-option:has(input:checked) .pot-option__tick { visibility: visible; }
+.pot-option:has(input:focus-visible) { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+.pot-group { padding: 0; font: var(--type-small); font-weight: var(--weight-medium); color: var(--text-muted); }
+
+.more-pots { margin: 0; }
+.more-pots summary { list-style: none; width: max-content; }
+.more-pots summary::-webkit-details-marker { display: none; }
+.more-pots[open] summary .chevron, .section-title [aria-expanded="true"] .chevron { transform: rotate(90deg); }
+.more-pots .pot-options { margin-block-start: var(--space-3); }
+.more-pots .pot-options ~ .pot-options { margin-block-start: var(--space-5); }
+.more-pots__links { display: flex; flex-wrap: wrap; column-gap: var(--space-6); row-gap: var(--space-5); margin-block-start: var(--space-5); }
+
+/* What the chosen pot does is one line above the button, where the pots aren't beside the row. On the phone the line and
+   the buttons stay above the tab bar, so a long list of pots never takes them off screen. */
+.sort-panel__commit { display: flex; flex-direction: column; gap: var(--space-2); }
+.sort-panel__effect { font: var(--type-small); }
+.sort-panel__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.sort-page .sort-panel__actions .button--primary { max-width: 100%; white-space: normal; text-align: start; overflow-wrap: anywhere; }
+.sort-page .button--primary:disabled { background: var(--track); color: var(--text-muted); cursor: default; }
+@container (min-width: 560px) {
+  .txn--open { grid-template-areas: "name amount ." "meta amount ." "panel panel panel"; }
+}
+@media (max-width: 767px) {
+  /* Tabbing scrolls a control clear of the tab bar, and a pot clear of the row's own buttons above it. */
+  .sort-page :is(button, summary, input) { scroll-margin-bottom: calc(var(--tabbar-height) + var(--space-3) + env(safe-area-inset-bottom, 0px)); }
+  .sort-page .sort-panel :is(input, summary, .more-pots button) { scroll-margin-bottom: calc(var(--tabbar-height) + 100px + env(safe-area-inset-bottom, 0px)); }
+  .sort-panel__commit { position: sticky; z-index: 1; bottom: calc(60px + env(safe-area-inset-bottom, 0px)); padding-block: var(--space-2); border-top: var(--hairline) solid var(--divider); background: var(--surface-page); }
+}
+
+/* The pots the rows affect, then the move. */
+.tasks > section + section { margin-block-start: var(--space-6); }
+.tasks .trackers { margin-block-start: var(--space-2); }
+.tasks .pot-group { margin-block: var(--space-3) var(--space-1); font-weight: var(--weight-regular); }
+/* What the suggestions would take of what's left now. Pebble, not a tint of the fill, so it reads against the track. */
+.tracker__ghost { position: absolute; inset-block: 0; left: var(--value, 0%); width: var(--suggested); border-radius: var(--radius-bar); background: var(--control-border); }
+.moves { padding-block: var(--space-2); }
+.moves__figure { font-weight: var(--weight-medium); }
+
+/* Nothing left to sort: the move is what the page is for. */
+.move-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-5); }
+.move-card__amount { font: var(--type-heading); }
+.move-card .steps { align-self: stretch; }
+.move-card .step--done .step__text { font-weight: var(--weight-medium); }
+
+/* Waiting and Placed open in place. */
+.sort-groups { display: flex; flex-direction: column; gap: var(--space-5); }
+.sort-group { display: flex; flex-direction: column; gap: var(--space-2); }
+.sort-group__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.sort-page .sort-group__actions .button--quiet { margin-inline: 0; font: var(--type-small); font-weight: var(--weight-medium); }
+.sort-looks-right { align-self: flex-start; margin-block-start: var(--space-2); }
+
+@media (min-width: 768px) {
+  .planner-app-content .sort-page.page-frame { overflow-y: auto; }
+}
+@media (min-width: 1180px) {
+  .sort-panel__effect { display: none; }
+  /* The panel spans every row beside it, so the last takes any height it needs rather than spreading it over the rest. */
+  .sort-grid { grid-template-rows: var(--rows); }
+  .sort-grid > :is(.upload-result, .section) { grid-column: 1; }
+  .sort-grid > .tasks { grid-column: 2; grid-row: 1 / span var(--sections); }
+}

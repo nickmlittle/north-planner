@@ -82,22 +82,6 @@ export function billParts(bill: BillSum, phrase: string): string {
 }
 
 /**
- * To sort lists rows under their own month once they span more than one (a bring-in can carry last month's late rows):
- * the heading each row starts under, or none for a row that continues its month. Rows come newest first.
- */
-export function monthHeads(rows: ReadonlyArray<Pick<CardTransaction, 'id' | 'date'>>, today: string): Map<string, { month: string; name: string; earlier: boolean }> {
-  const heads = new Map<string, { month: string; name: string; earlier: boolean }>()
-  if (new Set(rows.map(row => row.date.slice(0, 7))).size < 2) return heads
-  let last = ''
-  for (const row of rows) {
-    const month = row.date.slice(0, 7)
-    if (month !== last) heads.set(row.id, { month, name: monthName(month), earlier: month < today.slice(0, 7) })
-    last = month
-  }
-  return heads
-}
-
-/**
  * "Copy the list for Ada": plain text for WhatsApp or Messages. A lead line, then one line per row with its
  * date, a short merchant, the amount and any note in quotes.
  */
