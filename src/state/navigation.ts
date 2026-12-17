@@ -7,7 +7,7 @@ export type PlannerView = 'home' | 'spending' | 'plan' | 'settings' | 'flow'
 export type NavDestination = 'home' | 'spending' | 'plan' | 'settings' | 'sort'
 /** Work opened from a task or a line: Sort, Moves, Payday, Check pots, Your questions and Pay. */
 export type Flow = 'sort' | 'moves' | 'payday' | 'check' | 'questions' | 'pay'
-/** Spending's one section: the transactions. Spending's own page has none. */
+/** An old link to Spending's transactions, which had a page of their own. It opens Spending, on the row it names. */
 export type SpendingSection = 'transactions'
 /** Settings' areas; `section` scrolls to one. */
 export type SettingsSection = 'household' | 'accounts' | 'cards' | 'rules' | 'account'
@@ -134,16 +134,6 @@ export function navigateTo(next: Partial<NavigationState>, { replace = false, hi
   if (target === `${window.location.pathname}${window.location.search}${window.location.hash}` && historyState === null) return
   window.history[replace ? 'replaceState' : 'pushState'](historyState, '', target)
   window.dispatchEvent(new PopStateEvent('popstate'))
-}
-
-/**
- * Spending › Transactions opened already filtered (Month's "See in Spending" and its account rows): the pot or
- * account keys (`destinationKey`) ride in history state, so Back and Forward keep them and a shared link doesn't.
- */
-export const transactionFilterState = (destinationKeys: string[]) => ({ northTransactionFilter: destinationKeys })
-export function transactionFilterFromState(): string[] {
-  const value = window.history.state?.northTransactionFilter as unknown
-  return Array.isArray(value) ? value.filter((key): key is string => typeof key === 'string') : []
 }
 
 /** An old link, rewritten in place to today's params; history state (Back to Payday, the review person) is kept. */

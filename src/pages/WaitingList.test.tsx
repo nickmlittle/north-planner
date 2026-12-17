@@ -4,12 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction, type WaitingMark } from '../domain/cardTracker'
-import type { SpendingTab } from './Spending'
-import { SpendingOrSort } from './Spending.testkit'
+import { openPanel, SpendingOrSort, type SpendingSection } from './Spending.testkit'
 import { GoThroughSheet } from './GoThroughSheet'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
 import { transactionsWaiting } from '../domain/cardSorting'
-type SpendingSection = SpendingTab | 'sort'
 import type { SortSection } from '../domain/reviewFlow'
 import { waitedFor, waitingReason, waitingReasons } from './spendingFormat'
 
@@ -47,7 +45,7 @@ function household(): BudgetDocument {
 function Harness({ initial, onChange = () => {}, today = '2026-11-23', step = 'to-sort', startView = 'sort' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; today?: string; step?: SortSection; startView?: SpendingSection }) {
   const [document, setDocument] = useState(initial)
   const [view, setView] = useState<SpendingSection>(startView)
-  return <SpendingOrSort step={step} document={document} view={view} onSelectView={setView} onSort={() => setView('sort')} onOpenCardSettings={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
+  return <SpendingOrSort step={step} document={document} view={view} onSort={() => setView('sort')} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
 describe('Sort’s Waiting', () => {
@@ -245,8 +243,7 @@ describe('Not sure? in the sort sheet', () => {
   it('a note, then Ask or Talk it through moves the row to Waiting, with Undo', () => {
     let saved: BudgetDocument | undefined
     render(<Harness startView="transactions" initial={household()} onChange={next => { saved = next }}/>)
-    fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES 3180/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Sort TESCO STORES 3180' })
+    const dialog = openPanel(/^TESCO STORES 3180/)
     const section = within(dialog).getByRole('region', { name: 'Not sure?' })
     // A device nobody has claimed is shared: it offers everyone.
     expect(within(section).getAllByRole('button').map(button => button.textContent)).toEqual(['Ask Ada', 'Ask Ben', 'Talk it through'])
@@ -254,8 +251,8 @@ describe('Not sure? in the sort sheet', () => {
     fireEvent.click(within(section).getByRole('button', { name: 'Ask Ada' }))
     expect(saved!.card!.transactions.find(row => row.id === 'tesco')!.waiting).toMatchObject({ on: { kind: 'person', personId: 'ada' }, note: 'Ben’s lunch?' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('TESCO STORES 3180 is waiting: Ask Ada. Undo')
-    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('status')).toHaveTextContent('TESCO STORES 3180 is waiting: Ask Ada.')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(saved!.card!.transactions.find(row => row.id === 'tesco')!.waiting).toBeUndefined()
   })
 
@@ -265,7 +262,6 @@ describe('Not sure? in the sort sheet', () => {
     fireEvent.click(screen.getByRole('button', { name: /^ZARA UK LONDON/ }))
     expect(within(screen.getByRole('dialog')).queryByRole('region', { name: 'Not sure?' })).not.toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Close/ }))
-    fireEvent.click(screen.getByRole('button', { name: /^GREEN GROCER/ }))
-    expect(within(screen.getByRole('dialog')).queryByRole('region', { name: 'Not sure?' })).not.toBeInTheDocument()
+    expect(within(openPanel(/^GREEN GROCER/)).queryByRole('region', { name: 'Not sure?' })).not.toBeInTheDocument()
   })
 })

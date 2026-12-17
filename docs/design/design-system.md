@@ -180,6 +180,8 @@ Show the date and what the figures are based on, such as **Tuesday 8 December** 
 
 A page opened from another starts with a **back link** that names it, ← **Sort**: a [quiet button](#button) in small type on the page’s left edge, 8px above the date. On the phone it follows the header instead, above the first section.
 
+Less frequent actions go behind one **⋯** button at the right end of the header, 12px from the action beside it. On the phone it sits before the person’s initial, and it also holds the header’s other actions, such as **Upload**, so the header stays on one line.
+
 ### Section heading
 
 Use a section heading to introduce a financial picture: **Household plan** or **Personal plan**. The heading links to the full view, shown by a chevron. A status sits on the right. The heading text starts on the page’s left edge, in line with the page header and, below 1180px, Things to do. The status shares the heading’s baseline and ends on the same right edge as the figures and statuses inside the cards below, inset by the card’s padding and border, so every right-aligned value forms one column. In a two-column card grid that edge is the right-hand card’s, and a section with one tracker gives it the whole row, so a status never sits above an empty column. Heading and status never break inside; when they can’t share a line, as with **Household plan** and **Needs attention** below 375px, the status wraps underneath and stays on the right edge. Use the heading level that fits the page outline, independently of its visual size.
@@ -187,6 +189,10 @@ Use a section heading to introduce a financial picture: **Household plan** or **
 Don’t add a separate label or a “View” link that repeats the heading. Add one sentence of explanation underneath only when it says something the content below doesn’t, such as which issues need attention and when: “Council tax is due Friday and the bills pot is short. Groceries could go over plan.” Leave the amounts to the trackers. The exception is an amount no tracker shows, such as a plan that costs more than the household’s pay: “December is £1,141.87 more than your pay.”
 
 When the whole picture needs the next step, not one tracker, put it under the sentence as a **section action**, such as **Make the plan fit**: a [quiet button](#button) in body type with its chevron 4px after the text, 8px under the sentence. Use one per section, and don’t repeat it in Things to do. A step for one tracker stays on that tracker as a [card action](#card-action). **Current behaviour:** Home shows this when a plan doesn’t fit; the examples don’t draw it yet.
+
+A section that shows one month at a time has the month as its heading, **December ⌄**, which opens a menu of the months with something in them, newest first, with the current one at 600. It names the year only when it isn’t this one. What the month came to sits on the right, where a status would: “£918.66 spent”. When the list is narrowed it counts what’s showing instead: “14 transactions · £225.60”.
+
+Content that isn’t needed every time folds under its heading: closed, the chevron points right, and the heading gives the count, **Payments to Amex · 1**.
 
 ### Status
 
@@ -211,6 +217,8 @@ A tracker is one row: a short name and the main figure, then a progress bar, the
 The layout is the same at every width. On the phone, trackers in a section share one card, divided by Linen hairlines. On wider screens, each tracker is its own card: in two columns when each card can be at least 280px wide, otherwise in one. A section with one tracker spans the row. A long name wraps before a figure does; a figure wraps only where the name can’t give way, as in the side panel, rather than be cut off.
 
 Put a tracker that needs attention first, the soonest due first. Otherwise keep the person’s usual order, so trackers move only when something changes: Groceries leads when all is well, and Bills moves ahead of it when it’s short.
+
+**As a filter:** on Spending, a tracker is a button that shows only its pot’s transactions. The chosen one has an Ink border, as a chosen pot does on Sort, and choosing it again shows everything. For an earlier month the figure is how the pot ended, “£24.10 over”, with “£474.10 of £450.00 spent” under it and no pace marker.
 
 ### Card action
 
@@ -295,6 +303,10 @@ A transaction row is one Amex row in a list of rows to sort or already placed, i
 - **After placing,** the row leaves To sort for Placed, the heading counts, the Spending badge and the Moves figures change, and a polite status above the list says what happened, ✓ “The Gardener’s Arms placed in Eating out · Joint”, with a quiet **Undo** at its right edge. Focus moves to the next row to sort.
 - **A list shows every row to sort,** from every account, so its heading’s count matches the Spending badge. The supporting line says which card the row is on: “Your card”, “Ben’s card”, “Your Monzo”.
 
+**In the record,** on Spending, a row has no action of its own. It shows the pot the transaction is in, or **To sort** at 600, under the amount on the phone and in its own column from 768px. A split says “Split across 2” and lists its parts under the row. Opening a row adds why it’s there and whether it has moved, “Your rule · Not moved yet”, then the same pot choices as Sort, starting on the pot it’s in, with the filled button disabled until another is chosen. Placing it keeps the row where it is, and focus returns to it. A refund, a split or a waiting row opens the full sort panel instead, because one pot can’t answer it.
+
+**Finding one:** a search field and a **Filter** button sit above the list. Each filter that’s on is a small outline button with a ✕, under them. The list shows the month; matches from other months go under a folded **Other months · 5**, opened for the person when the month has none.
+
 ### Upload result
 
 After an upload, the page opens with an item status, ✓ **Amex statement added**, and one line in small Moss: how many rows came in and how many were already there. “31 new rows · 3 were already in”. The dates are the header’s: “Spending recorded to 19 December”. There is one ✓ status above the rows, so the newest event replaces the older: the upload result on arrival, then the placed notice once a row is placed. **Up to date** describes only whether a source is current, as in the [status](#status) rule; a figure that rows still to sort could change says so beside the figure, as the pot’s note does.
@@ -328,7 +340,7 @@ Moves opens Sort’s one amount into the transfers that make it up, so it keeps 
 
 ### Navigation
 
-**Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar and a header with the **north.** wordmark. Desktop uses a sidebar with the same destinations, which can collapse to icons. On Home, Sort and Moves, the phone header is the [page header](#page-header) instead; the other screens keep the wordmark header until they’re rebuilt. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
+**Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar and a header with the **north.** wordmark. Desktop uses a sidebar with the same destinations, which can collapse to icons. On Home, Spending, Sort and Moves, the phone header is the [page header](#page-header) instead; the other screens keep the wordmark header until they’re rebuilt. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
 
 **Proposal:** on the phone, the selected destination gains a Hedgerow raised shape behind its icon as well as a bolder label, so it doesn’t rely on weight alone. The desktop sidebar uses the same shape for its selected item.
 
@@ -503,6 +515,12 @@ These scenarios test the Upload, Sort and Moves loop for the Amex, from Ada’s 
 | Scenario | Situation | What it tests |
 | --- | --- | --- |
 | [Making the moves](examples/moves/making-the-moves.html) | Sunday 20 December, after All sorted. Ada pressed **Make the moves**. The £724.86 is five transfers: Bills £319.67, Groceries £127.60, Eating out £118.40 and Household £64.20 between pots in Joint, then Treats £94.99 from her Monzo by bank transfer. She has made the Groceries one and opened the rows behind Eating out. | Whether the page reads as Sort’s amount opened up, whether each transfer can be read, copied and ticked while switching to a banking app, and whether it’s clear which money needs a bank transfer. |
+
+### Spending validation scenario
+
+| Scenario | Situation | What it tests |
+| --- | --- | --- |
+| [This month](examples/spending/this-month.html) | Sunday 20 December, just after the upload. December has 41 transactions, £918.66 spent, with 4 still to sort. The task and the pots sit beside the list, and fold above it below 1180px. | Whether one list answers “where did it go?” without a second page for the card, whether a pot is an obvious way to narrow it, and whether a transaction in the wrong pot can be moved where it’s found. |
 
 ### Layout being tested
 

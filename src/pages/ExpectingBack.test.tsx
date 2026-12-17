@@ -6,7 +6,7 @@ import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument
 import { emptyCardTracker, type CardTransaction, type SplitLine } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import type { SortSection } from '../domain/reviewFlow'
-import { SpendingOrSort } from './Spending.testkit'
+import { SpendingOrSort, toMonth } from './Spending.testkit'
 import { SplitEditor } from './SplitEditor'
 
 afterEach(cleanup)
@@ -15,6 +15,9 @@ afterEach(cleanup)
 const TODAY = '2026-12-01'
 const DEC = 'amex:2026-12-24'
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
+const expecting = () => screen.getByRole('list', { name: 'Expecting back' })
+const items = () => [...expecting().querySelectorAll('.returns li')].map(item => item.textContent)
+const unfold = (name = 'Expecting back · 1') => fireEvent.click(screen.getByRole('button', { name }))
 const tx = (id: string, date: string, description: string, amountPence: number, overrides: Partial<CardTransaction> = {}): CardTransaction => ({
   id, cardId: 'amex', date, description, merchant: description, amountPence, kind: amountPence < 0 ? 'refund' : 'purchase', cardSuffix: '41001', statementKey: DEC, personId: 'ada', importedAt: '2026-11-30T10:00:00Z', ...overrides,
 })
@@ -44,7 +47,7 @@ function household(held = true): BudgetDocument {
 
 function SpendingHarness({ initial, onChange = () => {}, view = 'sort', step = 'placed' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; view?: 'sort' | 'transactions'; step?: SortSection }) {
   const [document, setDocument] = useState(initial)
-  return <SpendingOrSort step={step} document={document} view={view} onSelectView={() => {}} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today={TODAY} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
+  return <SpendingOrSort step={step} document={document} view={view} today={TODAY} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
 it('ticks Back on receipt items: they are saved as expecting back, and the sheet says what is held', () => {
@@ -91,19 +94,18 @@ it('each item offers Not coming back: it turns that item into spending, with Und
   expect(screen.queryByRole('list', { name: 'Expecting back' })).not.toBeInTheDocument()
   unmount()
   render(<SpendingHarness view="transactions" initial={household()} onChange={next => { saved = next }}/>)
-  const list = screen.getByRole('list', { name: 'Expecting back' })
-  expect(screen.getByRole('heading', { name: 'Expecting back£79.00' })).toBeInTheDocument()
-  expect(list.querySelector('.expecting-row')).toHaveTextContent('ASOS£79.00Bought Thu 26 Nov · marked Back 4 days agoHeld in Spending · Ada until the refund (or Not coming back)')
-  expect(within(list).getAllByRole('listitem').filter(item => item.classList.contains('expecting-item')).map(item => item.textContent)).toEqual(['Coat£45.00Not coming back', 'Boots£34.00Not coming back'])
-  fireEvent.click(within(list).getByRole('button', { name: 'Coat: not coming back' }))
+  unfold()
+  expect(expecting()).toHaveTextContent(/^ASOS£79.00Bought 26 November · Ada’s card · Marked 4 days ago · Held in Spending until the refund/)
+  expect(items()).toEqual(['Coat£45.00Not coming back', 'Boots£34.00Not coming back'])
+  fireEvent.click(screen.getByRole('button', { name: 'Coat: not coming back' }))
   expect(saved!.card!.transactions[0]!.sort!.lines.filter(line => line.notComingBackAt).map(line => line.item)).toEqual(['Coat'])
-  expect(screen.getByText('ASOS · Coat: £45.00 now counts as spending.')).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: 'Expecting back£34.00' })).toBeInTheDocument()
+  expect(screen.getByText('ASOS · Coat: £45.00 now counts as spending')).toBeInTheDocument()
+  expect(items()).toEqual(['Boots£34.00Not coming back'])
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
   expect(saved!.card!.transactions[0]!.sort!.lines.some(line => line.notComingBackAt)).toBe(false)
-  fireEvent.click(within(screen.getByRole('list', { name: 'Expecting back' })).getByRole('button', { name: 'Boots: not coming back' }))
-  fireEvent.click(within(screen.getByRole('list', { name: 'Expecting back' })).getByRole('button', { name: 'Coat: not coming back' }))
-  expect(screen.queryByRole('list', { name: 'Expecting back' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Boots: not coming back' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Coat: not coming back' }))
+  expect(screen.queryByRole('button', { name: /^Expecting back/ })).not.toBeInTheDocument()
 })
 
 it('offers Not coming back only on items still out, at what is still out', () => {
@@ -114,10 +116,10 @@ it('offers Not coming back only on items still out, at what is still out', () =>
     tx('boots-part', '2026-11-30', 'ASOS', -1000, { refundOf: { transactionId: 'asos', lineIndex: 2 }, sort: { lines: [{ amountPence: -1000, destination: pot('ada-spending'), item: 'Boots', expectingBack: true }], by: 'person', at: 'x' } }),
   )
   render(<SpendingHarness view="transactions" initial={document}/>)
-  const list = screen.getByRole('list', { name: 'Expecting back' })
-  expect(within(list).getAllByRole('listitem').filter(item => item.classList.contains('expecting-item')).map(item => item.textContent)).toEqual(['Boots£24.00Not coming back'])
-  fireEvent.click(within(list).getByRole('button', { name: 'Boots: not coming back' }))
-  expect(screen.getByText('ASOS · Boots: £24.00 now counts as spending.')).toBeInTheDocument()
+  unfold()
+  expect(items()).toEqual(['Boots£24.00Not coming back'])
+  fireEvent.click(screen.getByRole('button', { name: 'Boots: not coming back' }))
+  expect(screen.getByText('ASOS · Boots: £24.00 now counts as spending')).toBeInTheDocument()
 })
 
 it('links a refund to its order from To sort: That’s everything back settles it, whatever came back', () => {
@@ -145,12 +147,13 @@ it('relinks a refund sorted before the Back ticks, from Transactions, and More t
   const document = household()
   document.card!.transactions.push(tx('refund', '2026-11-30', 'ASOS', -4500, { refundOf: { transactionId: 'asos' }, sort: { lines: [{ amountPence: -4500, destination: pot('ada-spending') }], by: 'person', at: 'x' } }))
   render(<SpendingHarness initial={document} view="transactions" onChange={next => { saved = next }}/>)
+  toMonth('November 2026')
   fireEvent.click(screen.getByRole('button', { name: /^ASOS, −£45.00/ }))
   const dialog = screen.getByRole('dialog')
   fireEvent.click(within(dialog).getByRole('button', { name: /^ASOS£79.00 expected back/ }))
   fireEvent.click(within(dialog).getByRole('button', { name: 'More to come' }))
   expect(saved!.card!.transactions.find(row => row.id === 'refund')!.sort!.lines).toEqual([{ amountPence: -4500, destination: pot('ada-spending'), item: 'Coat', expectingBack: true }])
-  expect(screen.getByText('Linked to ASOS · 26 Nov. £34.00 still expecting back.')).toBeInTheDocument()
+  expect(screen.getByText('Linked to ASOS · 26 Nov. £34.00 still expecting back')).toBeInTheDocument()
   // Opened again, it says which order it's the return for, with Change.
   fireEvent.click(screen.getByRole('button', { name: /^ASOS, −£45.00/ }))
   const again = screen.getByRole('dialog')
@@ -165,7 +168,8 @@ it('Mine · some is going back has no amount: the list says so, and linking the 
   document.card!.transactions[0]!.sort = { lines: [{ amountPence: 14800, destination: pot('ada-spending'), expectingBack: true }], by: 'person', at: '2026-11-27T12:00:00Z' }
   document.card!.transactions.push(tx('refund', '2026-11-30', 'ASOS', -4500))
   const { unmount } = render(<SpendingHarness view="transactions" initial={document}/>)
-  expect(screen.getByRole('list', { name: 'Expecting back' })).toHaveTextContent('Some is going back · the net shows once the refund is linked')
+  unfold()
+  expect(expecting()).toHaveTextContent('Some is going back, and the net shows once the refund is linked')
   unmount()
   render(<SpendingHarness step="to-sort" initial={document} onChange={next => { saved = next }}/>)
   fireEvent.click(within(screen.getByRole('list', { name: 'To sort' })).getByRole('button', { name: 'Choose a purchase' }))

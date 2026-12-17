@@ -1,10 +1,10 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { destinationsOf } from '../domain/cardSorting'
-import { cardTracker, destinationKey, monthOf, type CardTransaction } from '../domain/cardTracker'
+import { cardTracker, destinationKey, type CardTransaction } from '../domain/cardTracker'
 import { movedByTransaction, moveState, usesSetAside, type MoveState } from '../domain/setAside'
 import { heldOut, isHeld } from '../domain/expectingBack'
 
-/** Spending › Transactions: what the filters can pick, and the search. Pure, so it's tested on its own. */
+/** Spending's record: what the filters can pick, and the search. Pure, so it's tested on its own. */
 export type TransactionStatus = 'to-sort' | 'rule' | 'moved' | 'split' | 'refund' | 'waiting' | 'expecting-back'
 export type TransactionFilters = { destinations: string[]; people: string[]; statements: string[]; statuses: TransactionStatus[] }
 export const NO_FILTERS: TransactionFilters = { destinations: [], people: [], statements: [], statuses: [] }
@@ -44,23 +44,7 @@ export function filterTransactions(document: Pick<BudgetDocument, 'household'>, 
   })
 }
 
-/** Newest month first, keeping each month's rows in the order given. */
-export function groupByMonth(rows: readonly CardTransaction[]): Array<{ month: string; rows: CardTransaction[]; totalPence: number }> {
-  const groups = new Map<string, CardTransaction[]>()
-  for (const row of rows) groups.set(monthOf(row.date), [...groups.get(monthOf(row.date)) ?? [], row])
-  return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([month, list]) => ({ month, rows: list, totalPence: list.reduce((sum, row) => sum + row.amountPence, 0) }))
-}
-
-export type LedgerEntry = { kind: 'card'; date: string; row: CardTransaction }
-
-/** Newest day first, preserving card row order within each day. */
-export function groupByDay(entries: readonly LedgerEntry[]): Array<{ date: string; entries: LedgerEntry[] }> {
-  const groups = new Map<string, LedgerEntry[]>()
-  for (const entry of entries) groups.set(entry.date, [...groups.get(entry.date) ?? [], entry])
-  return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([date, rows]) => ({ date, entries: rows }))
-}
-
-/** Each card row's move state into the Amex pot (moved, part moved, to move…), for the ledger's *moved* / *to move*. */
+/** Each card row's move state into the Amex pot (moved, part moved, to move…), for the open row. */
 export function ledgerMovedOf(document: BudgetDocument, today: string): (transaction: CardTransaction) => MoveState | undefined {
   const tracker = cardTracker(document)
   const moves = movedByTransaction(tracker)

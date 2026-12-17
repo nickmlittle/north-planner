@@ -3,8 +3,8 @@ import { Check, FileText } from 'lucide-react'
 import { contentIcon, EmptyState, PageHeader } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cancelOut, returnedInFull } from '../domain/cardRefunds'
-import { byNewest, checkRuleSorts, clearWaiting, restoreSort, sortTransaction } from '../domain/cardSorting'
-import { cardTracker, localDate, monthOf, sameDestination, type CardTransaction } from '../domain/cardTracker'
+import { byNewest, checkRuleSorts, clearWaiting, sortTransaction } from '../domain/cardSorting'
+import { cardTracker, localDate, type CardTransaction } from '../domain/cardTracker'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
 import { freshness } from '../domain/householdState'
 import type { BudgetDestination } from '../domain/monthlyBudget'
@@ -13,12 +13,13 @@ import { lastMoveRound, placesInOne, sortMove, sortPots, type Placement, type So
 import { longDayDate } from '../formatting/date'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { GoThroughSheet } from './GoThroughSheet'
+import { restoring, undoable, withoutStop, type RowEvent } from './placing'
 import { lastTimeSuggestion, sortNames } from './sortDestinations'
 import { MoveCard, MovedCard, MovesSoFar, SortPots } from './SortPots'
-import { PotForm, TransactionRow } from './SortRows'
+import { RowForm, TransactionRow } from './SortRows'
 import { Disclosure, LooksRight, WaitingRows } from './SortSections'
 import { SortSheet } from './SortSheet'
-import { placedText, potEffect, potFigure, rowButton, type PlacedRow } from './sortText'
+import { placedText, potFigure, rowButton, type PlacedRow } from './sortText'
 import { plural, pounds, spendingBasis } from './spendingFormat'
 import { SplitEditor } from './SplitEditor'
 import { UploadSheet } from './UploadSheet'
@@ -42,23 +43,11 @@ type Props = {
   today?: string
 }
 
-/** The newest thing that happened, above the rows. A placement has its Undo. */
-type Event = {
-  text: string
-  undo?: (current: BudgetDocument) => BudgetDocument
-  /** The row Undo puts back, to say so and to return to it. */
-  row?: { id: string; undone: string }
-  /** The rules when it happened: one made with the placement would outlive its Undo, so it has none. */
-  rules?: string
-}
-
 /** A pot name longer than this needs more room in its row's button: "Eating out · Joint". */
 const LONG_POT = 14
 
 /** The local day a time falls on. */
 const dayOf = (at: string | undefined) => at && localDate(new Date(at))
-
-const without = (text: string) => text.replace(/\.$/, '')
 
 /**
  * Sort: the card loop's second step, its own page. The rows to sort, what placing them does to the pots and to the move
@@ -81,9 +70,9 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
   const [sheet, setSheet] = useState<{ id: string; pick?: boolean } | null>(null)
   const [splitting, setSplitting] = useState<{ id: string; from: 'row' | 'sheet' } | null>(null)
   const [going, setGoing] = useState<GoThrough | null>(null)
-  const [event, setEvent] = useState<Event | null>(null)
+  const [event, setEvent] = useState<RowEvent | null>(null)
   const [said, setSaid] = useState('')
-  const happened = (next: Event) => { setEvent(next); setSaid(next.text) }
+  const happened = (next: RowEvent) => { setEvent(next); setSaid(next.text) }
 
   const flow = sortFlow(document, today)
   const toSort = flow?.toSort ?? []
@@ -166,7 +155,7 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
   const waitingCount = flow.questions.reduce((sum, group) => sum + group.rows.length, 0)
 
   const rulesNow = JSON.stringify(tracker.rules)
-  const canUndo = !!event?.undo && (event.rules === undefined || event.rules === rulesNow)
+  const canUndo = undoable(event, rulesNow)
   const undo = () => {
     if (!event?.undo) return
     setDocument(event.undo)
@@ -174,17 +163,12 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
     if (event.row) happened({ text: event.row.undone })
     else setEvent(null)
   }
-  /** Undo for a row as it is now: back where it was, in To sort or still waiting. */
-  const restoring = (row: CardTransaction): Pick<Event, 'undo' | 'row' | 'rules'> => row.kind !== 'purchase' ? {} : {
-    undo: current => restoreSort(current, row.id, row.sort, row.waiting),
-    row: { id: row.id, undone: `${row.description} is back ${row.sort ? 'where it was' : row.waiting ? 'in Waiting' : 'in To sort'}` }, rules: rulesNow,
-  }
   const place = (row: CardTransaction, destination: BudgetDestination) => {
     const at = new Date()
     setDocument(current => sortTransaction(current, row.id, [{ amountPence: row.amountPence, destination }], at))
     setOpen(null)
     focusNext.current = nextAfter(row.id)
-    happened({ text: `${row.description} placed in ${names.name(destination)}`, ...restoring(row) })
+    happened({ text: `${row.description} placed in ${names.name(destination)}`, ...restoring(row, rulesNow) })
   }
   const closeRow = () => { if (open) focusNext.current = [open.id]; setOpen(null) }
   /** A row's name or its Choose a pot: in place for a purchase in one pot; a refund or a split needs the full panel. */
@@ -193,14 +177,9 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
     const destination = row.sort?.lines[0]?.destination ?? suggestionFor(row)
     setOpen({ id: row.id, ...destination ? { choice: destination } : {} })
   }
-  const form = (row: CardTransaction) => {
-    const choice = open?.choice, current = row.sort?.lines[0]?.destination
-    const effect = choice?.kind === 'pot' && !sameDestination(choice, current) ? sortPots(document, { placements: [{ id: row.id, destination: choice }], person, today }).find(pot => pot.potId === choice.potId && pot.month === monthOf(row.date)) : undefined
-    return <PotForm key={row.id} document={document} transaction={row} names={names} chosen={choice} current={current} effect={effect && potEffect(effect, names.name(choice!), stale)}
-      more={!row.sort ? 'Ask or make a rule' : row.sort.ruleId ? 'Change the rule' : 'Make a rule'}
-      onChoose={destination => setOpen({ id: row.id, choice: destination })} onPlace={destination => place(row, destination)} onCancel={closeRow}
-      onSplit={() => setSplitting({ id: row.id, from: 'row' })} onMore={() => setSheet({ id: row.id })}/>
-  }
+  const form = (row: CardTransaction) => <RowForm key={row.id} document={document} transaction={row} names={names} person={person} today={today} stale={stale} chosen={open?.choice}
+    onChoose={destination => setOpen({ id: row.id, choice: destination })} onPlace={destination => place(row, destination)} onCancel={closeRow}
+    onSplit={() => setSplitting({ id: row.id, from: 'row' })} onMore={() => setSheet({ id: row.id })}/>
 
   const looksRight = () => {
     const at = new Date()
@@ -226,7 +205,7 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
       ...over.map(pot => `${names.name({ kind: 'pot', potId: pot.potId })} is ${lower(potFigure(pot, stale))}`),
       move && move.nowPence === 0 && !waitingCount ? 'The Amex pot is up to date' : '',
     ],
-  ].filter(Boolean).map(without)
+  ].filter(Boolean).map(withoutStop)
   const added = bringIn?.importedToday && !event ? bringIn.last : undefined
   const done = !toSort.length
   const result = done ? moved ? `${pounds(Math.abs(moved.pence))} moved ${moved.pence < 0 ? 'back out of' : 'into'} the Amex pot` : waitingCount ? 'Nothing left to sort' : 'All sorted' : added ? `${flow.card.name} statement added` : ''
@@ -238,7 +217,7 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
   return <>
     <div ref={page} className={frame}>
       {header()}
-      <p className="visually-hidden" role="status">{said && `${without(said)}.${done && event?.undo ? ' All sorted.' : ''}`}</p>
+      <p className="visually-hidden" role="status">{said && `${withoutStop(said)}.${done && event?.undo ? ' All sorted.' : ''}`}</p>
       <div className={`home-grid sort-grid${wide ? ' sort-grid--wide' : ''}`} style={{ '--sections': sections, '--rows': `${'auto '.repeat(Math.max(0, sections - 1))}1fr` } as CSSProperties}>
         {result && <div className="upload-result" ref={status} tabIndex={-1}>
           <div className="placed-notice">
@@ -285,15 +264,15 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
       </div>
     </div>
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onOpenMonth={onOpenMonth} onStep={setSaid}
-      onEnd={text => { setGoing(null); if (text) happened({ text: without(text) }) }}/>}
+      onEnd={text => { setGoing(null); if (text) happened({ text: withoutStop(text) }) }}/>}
     {sheetRow && !going && <SortSheet key={sheetRow.id} document={document} setDocument={setDocument} transaction={sheetRow} pickPurchase={sheet?.pick} today={today} onOpenMonth={onOpenMonth} onClose={() => setSheet(null)} returnFocusTo={firstButton}
-      onSorted={text => { setSheet(null); setOpen(null); focusNext.current = nextAfter(sheetRow.id); happened({ text: without(text), ...text.startsWith('Sorted to') ? restoring(sheetRow) : {} }) }}
-      onMarked={(text, id) => { setSheet(null); setOpen(null); focusNext.current = nextAfter(id); happened({ text: without(text), undo: current => clearWaiting(current, id), row: { id, undone: `${rowOf(id)?.description ?? 'It'} is back in To sort` } }) }}
+      onSorted={text => { setSheet(null); setOpen(null); focusNext.current = nextAfter(sheetRow.id); happened({ text: withoutStop(text), ...text.startsWith('Sorted to') ? restoring(sheetRow, rulesNow) : {} }) }}
+      onMarked={(text, id) => { setSheet(null); setOpen(null); focusNext.current = nextAfter(id); happened({ text: withoutStop(text), undo: current => clearWaiting(current, id), row: { id, undone: `${rowOf(id)?.description ?? 'It'} is back in To sort` } }) }}
       onSplit={() => { setSheet(null); setSplitting({ id: sheetRow.id, from: 'sheet' }) }}/>}
     {splitRow && <SplitEditor document={document} setDocument={setDocument} transaction={splitRow}
       // Cancel goes back to where it was opened: the row in place, or its full panel.
       onClose={() => { if (splitting?.from === 'sheet') setSheet({ id: splitRow.id }); setSplitting(null) }}
-      onSaved={text => { setSplitting(null); setOpen(null); focusNext.current = nextAfter(splitRow.id); happened({ text: without(text), ...restoring(splitRow) }) }}/>}
+      onSaved={text => { setSplitting(null); setOpen(null); focusNext.current = nextAfter(splitRow.id); happened({ text: withoutStop(text), ...restoring(splitRow, rulesNow) }) }}/>}
     {upload}
   </>
 }

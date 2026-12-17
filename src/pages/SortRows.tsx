@@ -3,35 +3,49 @@ import { Check, ChevronRight } from 'lucide-react'
 import { contentIcon } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { suggestions } from '../domain/cardSorting'
-import { destinationKey, sameDestination, type CardTransaction } from '../domain/cardTracker'
+import { destinationKey, monthOf, sameDestination, type CardTransaction } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
+import { sortPots } from '../domain/sortPreview'
 import { longDay } from '../formatting/date'
 import { lastTimeSuggestion, type SortNames } from './sortDestinations'
-import { cardOf } from './sortText'
+import { cardOf, potEffect } from './sortText'
 import { signedPounds } from './spendingFormat'
+import './SortRows.css'
 
 /** How many likely pots show before More pots. */
 const LIKELY = 4
 
 /**
- * One transaction: its name and amount, a supporting line, and one action at the row's edge. The name opens the row and
- * its target covers it; the action sits above that. While it's open, `children` is the form under its lines.
+ * One transaction: its name and amount, a supporting line, and either one action at the row's edge (Sort) or the pot it's
+ * in (Spending's record). The name opens the row and its target covers it; the action sits above that. While it's open,
+ * `children` is the form under its lines.
  */
-export function TransactionRow({ document, transaction, person, why, action, onOpen, children }: {
+export function TransactionRow({ document, transaction, person, why, date = longDay(transaction.date), amountPence = transaction.amountPence, pot, label, marked = false, action, onOpen, children }: {
   document: Pick<BudgetDocument, 'household'>
   transaction: CardTransaction
   person: string
   /** Why North suggests or placed it, after the date and the card. */
   why?: string
+  /** The day in words, when it needs its year. */
+  date?: string
+  amountPence?: number
+  /** The record's pot cell, and a split's lines under the row. */
+  pot?: { text: string; todo?: boolean; lines?: Array<{ name: string; pence: number }> }
+  /** Everything the row says, for the button that opens it. Sort's action describes itself with the name instead. */
+  label?: string
+  /** A link brought you to this row. */
+  marked?: boolean
   action?: { label: string; quiet?: boolean; onClick: () => void }
   onOpen?: () => void
   children?: ReactNode
 }) {
   const id = useId()
-  return <li className={`txn${children ? ' txn--open' : ''}`}>
-    <p className="txn__name" id={id}>{children || !onOpen ? transaction.description : <button type="button" onClick={onOpen}>{transaction.description}</button>}</p>
-    <p className="txn__amount">{signedPounds(transaction.amountPence)}</p>
-    <p className="txn__meta supporting">{[longDay(transaction.date), cardOf(document, transaction, person), why].filter(Boolean).join(' · ')}</p>
+  return <li className={`txn${children ? ' txn--open' : ''}${marked ? ' txn--marked' : ''}`}>
+    <p className="txn__name" id={id}>{children || !onOpen ? transaction.description : <button type="button" aria-label={label} data-sort-row={action ? undefined : transaction.id} onClick={onOpen}>{transaction.description}</button>}</p>
+    <p className="txn__amount">{signedPounds(amountPence)}</p>
+    <p className="txn__meta supporting">{[date, cardOf(document, transaction, person), why].filter(Boolean).join(' · ')}</p>
+    {pot && <p className={`txn__pot${pot.todo ? ' txn__pot--todo' : ''}`}>{pot.text}</p>}
+    {!!pot?.lines?.length && <ul className="txn__split supporting" aria-label={`${transaction.description} split`}>{pot.lines.map((line, index) => <li key={index}><span>{line.name}</span><span>{signedPounds(line.pence)}</span></li>)}</ul>}
     {children ?? (action && <button type="button" className={`button ${action.quiet ? 'button--quiet' : 'button--outline button--small'} txn__action`} data-sort-row={transaction.id} aria-describedby={id} onClick={action.onClick}>{action.label}</button>)}
   </li>
 }
@@ -40,7 +54,7 @@ export function TransactionRow({ document, transaction, person, why, action, onO
  * Choosing a pot, under the row: the likely pots, then the rest by owner behind More pots. Choosing is a preview the pots
  * beside it show; only the filled button places the row. Escape and Cancel close it.
  */
-export function PotForm({ document, transaction, names, chosen, current, effect, more, onChoose, onPlace, onSplit, onMore, onCancel }: {
+function PotForm({ document, transaction, names, chosen, current, effect, more, onChoose, onPlace, onSplit, onMore, onCancel }: {
   document: BudgetDocument
   transaction: CardTransaction
   names: SortNames
@@ -94,4 +108,27 @@ export function PotForm({ document, transaction, names, chosen, current, effect,
       </div>
     </div>
   </form>
+}
+
+/** The form under an open row: choosing a pot for it, with what the choice would do to that pot. */
+export function RowForm({ document, transaction, names, person, today, stale, chosen, onChoose, ...actions }: {
+  document: BudgetDocument
+  transaction: CardTransaction
+  names: SortNames
+  person: string
+  today: string
+  /** Spending is missing, so what's left is a ceiling. */
+  stale: boolean
+  chosen?: BudgetDestination
+  onChoose: (destination: BudgetDestination) => void
+  onPlace: (destination: BudgetDestination) => void
+  onSplit: () => void
+  onMore: () => void
+  onCancel: () => void
+}) {
+  const current = transaction.sort?.lines[0]?.destination
+  const effect = chosen?.kind === 'pot' && !sameDestination(chosen, current)
+    ? sortPots(document, { placements: [{ id: transaction.id, destination: chosen }], person, today }).find(pot => pot.potId === chosen.potId && pot.month === monthOf(transaction.date)) : undefined
+  return <PotForm document={document} transaction={transaction} names={names} chosen={chosen} current={current} effect={effect && potEffect(effect, names.name(chosen!), stale)}
+    more={!transaction.sort ? 'Ask or make a rule' : transaction.sort.ruleId ? 'Change the rule' : 'Make a rule'} onChoose={onChoose} {...actions}/>
 }

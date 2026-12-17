@@ -4,7 +4,7 @@ import { formatGBP, formatGBPWhole } from './money'
 import { formatMonth } from './month'
 
 /**
- * Pace in words, one way everywhere (design rule 4): the sort picker, the impact line and the tipped toast all say
+ * Pace in words, one way everywhere (design rule 4): the sort picker and the impact line both say
  * "£102 ahead", "runs out ~Sat 21 Nov" and "£203.82 over" from here.
  */
 
@@ -78,10 +78,3 @@ export function impactText(name: string, impact: PlacedPace): string {
 
 /** The impact line's tone: warning once ahead, critical once over. */
 export const impactTone = (impact: PlacedPace): 'warning' | 'critical' | undefined => impact.after?.status === 'over' ? 'critical' : impact.after?.status === 'ahead' ? 'warning' : undefined
-
-/** The toast when placing tips a pot: "Groceries is now £110 ahead of pace", "Groceries is now £150.00 over". */
-export function tippedText(name: string, impact: PlacedPace): string {
-  const after = impact.after
-  if (!impact.tipped || !after) return ''
-  return after.status === 'over' ? `${name} is now ${overText(-after.leftPence)}` : `${name} is now ${aheadText(after.aheadPence ?? 0)} of pace`
-}

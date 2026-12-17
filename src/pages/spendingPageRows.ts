@@ -1,26 +1,19 @@
 import type { DestinationSpending } from '../domain/cardSpending'
-import type { HouseholdState, HouseholdTask, SpendingPot } from '../domain/householdState'
+import type { SpendingPot } from '../domain/householdState'
 import type { PotLine } from '../domain/sectionsModel'
 import { formatMonth } from '../formatting/month'
+import type { PotBar } from './PotTracker'
 import { pounds } from './spendingFormat'
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 
-/** Spending's task: Check pots. The first Home has is the page's one exception line. */
-const EXCEPTIONS = new Set<HouseholdTask['kind']>(['check-pots'])
-
-/** The one exception line, in the task's own sentence: "Check Ada’s pots · 2 of 5 since payday". */
-export function exceptionTask(state: Pick<HouseholdState, 'tasks'>): HouseholdTask | undefined {
-  return state.tasks.find(task => EXCEPTIONS.has(task.kind))
-}
-
-/** A pot's line in words; `ended` for a month that's over ("nothing spent", not "yet"): what's left or over, spare, the balance, or moved in, read from `householdState`'s pots. */
-export function potLineText(line: PotLine, month: string, ended = false): string {
+/** A pot's line in words: what's left or over, spare, the balance, or moved in, read from `householdState`'s pots. */
+export function potLineText(line: PotLine, month: string): string {
   const { answer } = line
   if (line.kind === 'tracked') {
     const left = answer.left ?? 0
     if (left < 0) return `${pounds(-left)} over`
-    return line.tone === 'not-started' ? `${pounds(left)} left · nothing spent${ended ? '' : ' yet'}` : `${pounds(left)} left`
+    return line.tone === 'not-started' ? `${pounds(left)} left · nothing spent yet` : `${pounds(left)} left`
   }
   if (line.kind === 'carry') {
     const due = answer.billsDue ?? 0
@@ -35,19 +28,14 @@ export function potLineText(line: PotLine, month: string, ended = false): string
   return [`${pounds(answer.inThisMonth ?? 0)} in`, answer.onCard ? `${pounds(answer.onCard)} on the Amex` : ''].filter(Boolean).join(' · ')
 }
 
-/**
- * How a pot ended an earlier month, from that month's figures, never today's balances:
- * "£474.10 of £450.00 · £24.10 over", "£414.00 of £450.00 went out", "+£400.00 in November", "£280.00 in · £12.99 on the Amex".
- */
-export function endedLineText(line: PotLine, row: DestinationSpending | undefined, month: string): string {
-  if (line.kind === 'tracked') {
-    if (!row) return 'Nothing spent'
-    const left = row.leftPence
-    return `${pounds(row.spentPence + row.takenPence)} of ${pounds(row.plannedPence)} · ${left < 0 ? `${pounds(-left)} over` : `${pounds(left)} left`}`
+/** How a tracked pot ended another month, from that month's figures, never today's balances: "£24.10 over", "£474.10 of £450.00 spent". */
+export function endedPot(row: Pick<DestinationSpending, 'spentPence' | 'takenPence' | 'plannedPence' | 'leftPence'> | undefined): { figure: string; meta: string; over: boolean; bar?: PotBar } {
+  if (!row) return { figure: 'Nothing spent', meta: 'Nothing planned', over: false }
+  const { leftPence: left, plannedPence: planned } = row
+  return {
+    figure: left < 0 ? `${pounds(-left)} over` : `${pounds(left)} left`, meta: `${pounds(row.spentPence + row.takenPence)} of ${pounds(planned)} spent`, over: left < 0,
+    ...planned > 0 ? { bar: { left: Math.max(0, left) / planned } } : {},
   }
-  if (line.kind === 'carry') return row && (row.spentPence || row.plannedPence) ? `${pounds(row.spentPence)} of ${pounds(row.plannedPence)} went out` : 'Nothing went out'
-  if (line.kind === 'saveup') return line.answer.inThisMonth ? `+${pounds(line.answer.inThisMonth)} in ${monthName(month)}` : `Nothing in ${monthName(month)}`
-  return potLineText(line, month, true)
 }
 
 /** Home's pot figure: "£109.60 left", "£12.83 over", or on the overlap the new month's plan, "£420.00". */

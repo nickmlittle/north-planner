@@ -4,9 +4,11 @@ North helps a household plan its monthly budget, work out who sends money where 
 
 ## Using North
 
-Setup collects the household name, adults and optional pay. **Home** shows what needs doing and how pots are doing. **Plan** holds income, budget items and the Payday steps. **Spending** takes an Amex Excel upload or a manual entry. Sort shows what placing each row would do to its pot and to the move into the Amex pot, keeps questions under Waiting and what's done under Placed, then leads to Moves, where each transfer into the Amex pot is recorded. **Check pots** reconciles balances and **Pay** records bill payment. **Settings** holds household members, accounts, pots, cards, sorting rules and device identity.
+Setup collects the household name, adults and optional pay. **Home** shows what needs doing and how pots are doing. **Plan** holds income, budget items and the Payday steps. **Spending** lists a month’s card transactions with the pot each is in, and takes an Amex Excel upload or a manual entry. Sort shows what placing each row would do to its pot and to the move into the Amex pot, keeps questions under Waiting and what's done under Placed, then leads to Moves, where each transfer into the Amex pot is recorded. **Check pots** reconciles balances and **Pay** records bill payment. **Settings** holds household members, accounts, pots, cards, sorting rules and device identity.
 
 Home groups tracked pots and bills and savings pots under the household and personal plans, with a separate named personal plan for each adult on a shared device. The header says how far spending is recorded. A plan that costs more than the household’s pay, or a pot that’s short or ahead of pace, marks its picture as needing attention. A stale card upload marks pictures as not up to date and shows what’s left as a ceiling. Payday shows the current transfer tasks and lets a person copy or tick their own next step. Dates are scheduled pay dates, and the existing Payday flow holds the full transfer list.
+
+Spending shows one month at a time. Its total leaves out payments to the card and anything still expected back. Choosing a tracked pot shows only its transactions, and counts only its share of a split. A search or filter covers every month and puts matches from other months under their own heading. A purchase opens in place to move it to another pot. A refund, a split or a waiting transaction opens its full panel. Earlier months show how each pot ended. Old links to a transaction open Spending on its month with that row marked.
 
 ## How the figures work
 

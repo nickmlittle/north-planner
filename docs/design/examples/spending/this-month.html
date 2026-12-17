@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spending, this month · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<link rel="stylesheet" href="../sort/sort.css">
+<link rel="stylesheet" href="spending.css">
+</head>
+<body>
+<!-- Scenario: Spending, this month, Sunday 20 December 2026, Ada's view. Synthetic figures. Follows "just uploaded": Ada left Sort with its 4 rows still to sort and opened Spending.
+     41 transactions, £918.66. 31 came in from the Amex on 20 December, as Moves draws them (£724.86: Bills £319.67, Groceries £127.60, Eating out £118.40, Household £64.20, Treats £94.99). The rest are 1 to 7 December and Ada's Monzo.
+     Pots are as recorded, without the 4 to sort: Joint Groceries £225.60 spent of £300, Eating out £96.50 of £150, Household £74.20 of £100; Yours Treats £42.00 of £120, Eating out £22.40 of £60. Even pace 38.7% left. -->
+<nav class="sidebar" aria-label="Main">
+  <p class="wordmark">north.</p>
+  <ul>
+    <li><a href="#home"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg>Home</a></li>
+    <li><a href="#spending" aria-current="page" aria-label="Spending, 4 to sort"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Spending<span class="badge" aria-hidden="true">4</span></a></li>
+    <li><a href="#plan"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Plan</a></li>
+  </ul>
+  <a class="sidebar-account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span>Ada</a>
+</nav>
+
+
+
+<main>
+  <div class="page">
+    <h1 class="visually-hidden">Spending</h1>
+    <div class="page-head">
+      <div>
+        <p class="date">Sunday 20 December</p>
+        <p class="supporting">Spending recorded to 19 December</p>
+      </div>
+      <div class="page-head__actions">
+        <a class="button button--outline page-head__upload" href="#upload"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2H4.75a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h6.5a1 1 0 0 0 1-1V4.5z"/><path d="M9.5 2v2.5h2.75M6 8.5h4M6 11h4"/></svg>Upload</a>
+        <div class="menu">
+          <button class="button button--outline button--icon" type="button" aria-label="More Spending options" aria-expanded="false" data-opens="options"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.5"/></svg></button>
+          <ul class="menu__list menu__list--end" id="options" hidden><li><a href="#add">Add a transaction</a></li><li><a href="#rules">Sorting rules</a></li><li><a href="#card">Card settings</a></li></ul>
+        </div>
+        <a class="account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span></a>
+      </div>
+    </div>
+
+    <div class="home-grid">
+      <aside class="tasks" aria-label="Things to do and pots">
+        <section aria-labelledby="todo">
+          <h2 class="quiet-heading" id="todo">Things to do</h2>
+          <a class="task-link" href="../sort/just-uploaded.html"><span class="task-text"><span class="task-title">Sort 4 transactions</span><span class="task-meta supporting">Then move them into the Amex pot: £591.37 so far</span></span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
+        </section>
+        <section class="pots-panel" aria-label="Pots">
+          <h2 class="section-title pots-fold"><button type="button" aria-expanded="false" data-pots-fold>Pots<svg class="chevron chevron--opens" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></h2>
+          <div class="pots-body">
+            <h2 class="quiet-heading">Pots</h2>
+            <h3 class="pot-group">Joint</h3>
+            <ul class="trackers card">
+              <li><button type="button" class="tracker figure-row" data-filter="joint-groceries" data-name="Groceries" aria-pressed="false">
+                <span class="tracker__name">Groceries</span>
+                <span class="tracker__figure">£74 left</span>
+                <span class="tracker__bar" role="img" aria-label="£74 of £300 left, behind an even pace of about £116." style="--value: 24.8%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
+                <span class="tracker__meta supporting">of £300 · 12 days left</span>
+              </button></li>
+              <li><button type="button" class="tracker figure-row" data-filter="joint-eating-out" data-name="Eating out · Joint" aria-pressed="false">
+                <span class="tracker__name">Eating out</span>
+                <span class="tracker__figure">£54 left</span>
+                <span class="tracker__bar" role="img" aria-label="£54 of £150 left, close to an even pace of about £58." style="--value: 35.7%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
+                <span class="tracker__meta supporting">of £150 · 12 days left</span>
+              </button></li>
+              <li><button type="button" class="tracker figure-row" data-filter="joint-household" data-name="Household" aria-pressed="false">
+                <span class="tracker__name">Household</span>
+                <span class="tracker__figure">£26 left</span>
+                <span class="tracker__bar" role="img" aria-label="£26 of £100 left, behind an even pace of about £39." style="--value: 25.8%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
+                <span class="tracker__meta supporting">of £100 · 12 days left</span>
+              </button></li>
+            </ul>
+            <h3 class="pot-group">Yours</h3>
+            <ul class="trackers card">
+              <li><button type="button" class="tracker figure-row" data-filter="yours-treats" data-name="Treats · Yours" aria-pressed="false">
+                <span class="tracker__name">Treats</span>
+                <span class="tracker__figure">£78 left</span>
+                <span class="tracker__bar" role="img" aria-label="£78 of £120 left, ahead of an even pace of about £46." style="--value: 65.0%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
+                <span class="tracker__meta supporting">of £120 · 12 days left</span>
+              </button></li>
+              <li><button type="button" class="tracker figure-row" data-filter="yours-eating-out" data-name="Eating out · Yours" aria-pressed="false">
+                <span class="tracker__name">Eating out</span>
+                <span class="tracker__figure">£38 left</span>
+                <span class="tracker__bar" role="img" aria-label="£38 of £60 left, ahead of an even pace of about £23." style="--value: 62.7%; --pace: 38.7%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
+                <span class="tracker__meta supporting">of £60 · 12 days left</span>
+              </button></li>
+            </ul>
+            <a class="button button--quiet" href="#check">Check against Monzo<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
+          </div>
+        </section>
+      </aside>
+
+      <section class="section" aria-labelledby="month">
+        <div class="section-head">
+          <div class="menu">
+            <h2 class="section-title" id="month"><button type="button" aria-expanded="false" data-opens="months">December<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg></button></h2>
+            <ul class="menu__list" id="months" hidden><li><a href="#2026-12" aria-current="true">December 2026</a></li><li><a href="#2026-11">November 2026</a></li><li><a href="#2026-10">October 2026</a></li><li><a href="#2026-09">September 2026</a></li></ul>
+          </div>
+          <p class="month-figure" role="status" data-figure>£918.66 spent</p>
+        </div>
+        <div class="find">
+          <label class="find__field"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.25"/><path d="M10.2 10.2L13.5 13.5"/></svg><span class="visually-hidden">Search transactions</span><input type="search" placeholder="Search" data-search></label>
+          <button class="button button--outline" type="button"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/></svg>Filter</button>
+          <button class="button button--outline button--small find__on" type="button" data-on hidden><span></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span class="visually-hidden">Remove</span></button>
+        </div>
+        <ul class="txns card ledger" aria-labelledby="month">
+          <li class="txn" data-pots="to-sort:6250">
+            <p class="txn__name"><button type="button">The Gardener’s Arms</button></p>
+            <p class="txn__meta supporting">19 December · Your card</p>
+            <p class="txn__pot txn__pot--todo">To sort</p>
+            <p class="txn__amount">£62.50</p>
+          </li>
+          <li class="txn" data-pots="to-sort:480">
+            <p class="txn__name"><button type="button">Pret A Manger</button></p>
+            <p class="txn__meta supporting">19 December · Your Monzo</p>
+            <p class="txn__pot txn__pot--todo">To sort</p>
+            <p class="txn__amount">£4.80</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:3185">
+            <p class="txn__name"><button type="button">Sainsbury’s</button></p>
+            <p class="txn__meta supporting">19 December · Your card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£31.85</p>
+          </li>
+          <li class="txn" data-pots="to-sort:5299">
+            <p class="txn__name"><button type="button">Amazon</button></p>
+            <p class="txn__meta supporting">18 December · Your card</p>
+            <p class="txn__pot txn__pot--todo">To sort</p>
+            <p class="txn__amount">£52.99</p>
+          </li>
+          <li class="txn" data-pots="joint-household:1200">
+            <p class="txn__name"><button type="button">Dunelm</button></p>
+            <p class="txn__meta supporting">18 December · Ben’s card<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Household</p>
+            <p class="txn__amount">£12.00</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:840">
+            <p class="txn__name"><button type="button">Tesco Express</button></p>
+            <p class="txn__meta supporting">18 December · Ben’s card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£8.40</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:2215">
+            <p class="txn__name"><button type="button">Lidl</button></p>
+            <p class="txn__meta supporting">17 December · Your card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£22.15</p>
+          </li>
+          <li class="txn" data-pots="joint-household:450">
+            <p class="txn__name"><button type="button">Superdrug</button></p>
+            <p class="txn__meta supporting">17 December · Your card<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Household</p>
+            <p class="txn__amount">£4.50</p>
+          </li>
+          <li class="txn" data-pots="joint-bills:3000">
+            <p class="txn__name"><button type="button">Virgin Media</button></p>
+            <p class="txn__meta supporting">16 December · Your card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Bills</p>
+            <p class="txn__amount">£30.00</p>
+          </li>
+          <li class="txn" data-pots="yours-treats:1800">
+            <p class="txn__name"><button type="button">Waterstones</button></p>
+            <p class="txn__meta supporting">16 December · Your card<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Treats · Yours</p>
+            <p class="txn__amount">£18.00</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:1800">
+            <p class="txn__name"><button type="button">Farmers’ market</button></p>
+            <p class="txn__meta supporting">16 December · Your Monzo<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£18.00</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:630">
+            <p class="txn__name"><button type="button">Co-op</button></p>
+            <p class="txn__meta supporting">16 December · Ben’s card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£6.30</p>
+          </li>
+          <li class="txn" data-pots="joint-bills:14280">
+            <p class="txn__name"><button type="button">Octopus Energy</button></p>
+            <p class="txn__meta supporting">15 December · Your card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Bills</p>
+            <p class="txn__amount">£142.80</p>
+          </li>
+          <li class="txn" data-pots="to-sort:1800">
+            <p class="txn__name"><button type="button">Boots</button></p>
+            <p class="txn__meta supporting">15 December · Ben’s card</p>
+            <p class="txn__pot txn__pot--todo">To sort</p>
+            <p class="txn__amount">£18.00</p>
+          </li>
+          <li class="txn" data-pots="joint-bills:2800">
+            <p class="txn__name"><button type="button">Vodafone</button></p>
+            <p class="txn__meta supporting">14 December · Ben’s card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Bills</p>
+            <p class="txn__amount">£28.00</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:2760">
+            <p class="txn__name"><button type="button">Sainsbury’s</button></p>
+            <p class="txn__meta supporting">14 December · Your card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£27.60</p>
+          </li>
+          <li class="txn" data-pots="joint-household:920">
+            <p class="txn__name"><button type="button">B&amp;Q</button></p>
+            <p class="txn__meta supporting">14 December · Ben’s card<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Household</p>
+            <p class="txn__amount">£9.20</p>
+          </li>
+          <li class="txn" data-pots="joint-eating-out:3140">
+            <p class="txn__name"><button type="button">Dishoom</button></p>
+            <p class="txn__meta supporting">13 December · Your card<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Eating out · Joint</p>
+            <p class="txn__amount">£31.40</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:975">
+            <p class="txn__name"><button type="button">M&amp;S Food</button></p>
+            <p class="txn__meta supporting">13 December · Ben’s card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£9.75</p>
+          </li>
+          <li class="txn" data-pots="joint-bills:1299">
+            <p class="txn__name"><button type="button">Netflix</button></p>
+            <p class="txn__meta supporting">12 December · Your card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Bills</p>
+            <p class="txn__amount">£12.99</p>
+          </li>
+          <li class="txn" data-pots="joint-household:600">
+            <p class="txn__name"><button type="button">Timpson</button></p>
+            <p class="txn__meta supporting">12 December · Ben’s card<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Household</p>
+            <p class="txn__amount">£6.00</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:520">
+            <p class="txn__name"><button type="button">Tesco Express</button></p>
+            <p class="txn__meta supporting">12 December · Ben’s card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£5.20</p>
+          </li>
+          <li class="txn" data-pots="yours-treats:1450">
+            <p class="txn__name"><button type="button">Paperchase</button></p>
+            <p class="txn__meta supporting">11 December · Your card<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Treats · Yours</p>
+            <p class="txn__amount">£14.50</p>
+          </li>
+          <li class="txn" data-pots="joint-household:525">
+            <p class="txn__name"><button type="button">Robert Dyas</button></p>
+            <p class="txn__meta supporting">11 December · Ben’s card<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Household</p>
+            <p class="txn__amount">£5.25</p>
+          </li>
+          <li class="txn" data-pots="joint-bills:4125">
+            <p class="txn__name"><button type="button">Thames Water</button></p>
+            <p class="txn__meta supporting">10 December · Your card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Bills</p>
+            <p class="txn__amount">£41.25</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:1245">
+            <p class="txn__name"><button type="button">Aldi</button></p>
+            <p class="txn__meta supporting">10 December · Your card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£12.45</p>
+          </li>
+          <li class="txn" data-pots="joint-household:375">
+            <p class="txn__name"><button type="button">Boots</button></p>
+            <p class="txn__meta supporting">10 December · Your card<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Household</p>
+            <p class="txn__amount">£3.75</p>
+          </li>
+          <li class="txn" data-pots="joint-bills:6463">
+            <p class="txn__name"><button type="button">Aviva</button></p>
+            <p class="txn__meta supporting">9 December · Your card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Bills</p>
+            <p class="txn__amount">£64.63</p>
+          </li>
+          <li class="txn" data-pots="joint-eating-out:2450">
+            <p class="txn__name"><button type="button">Franco Manca</button></p>
+            <p class="txn__meta supporting">9 December · Ben’s card<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Eating out · Joint</p>
+            <p class="txn__amount">£24.50</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:390">
+            <p class="txn__name"><button type="button">Co-op</button></p>
+            <p class="txn__meta supporting">9 December · Ben’s card<span class="txn__more"> · Your rule · Not moved yet</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£3.90</p>
+          </li>
+          <li class="txn" data-pots="joint-household:270">
+            <p class="txn__name"><button type="button">Post Office</button></p>
+            <p class="txn__meta supporting">9 December · Your card<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Household</p>
+            <p class="txn__amount">£2.70</p>
+          </li>
+          <li class="txn" data-pots="yours-treats:950">
+            <p class="txn__name"><button type="button">Etsy</button></p>
+            <p class="txn__meta supporting">8 December · Your card<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Treats · Yours</p>
+            <p class="txn__amount">£9.50</p>
+          </li>
+          <li class="txn" data-pots="joint-household:280">
+            <p class="txn__name"><button type="button">Ryman</button></p>
+            <p class="txn__meta supporting">8 December · Your card<span class="txn__more"> · Same as last time · Not moved yet</span></p>
+            <p class="txn__pot">Household</p>
+            <p class="txn__amount">£2.80</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:-600">
+            <p class="txn__name"><button type="button">Sainsbury’s</button></p>
+            <p class="txn__meta supporting">7 December · Your card · Refund<span class="txn__more"> · Moved</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">−£6.00</p>
+          </li>
+          <li class="txn" data-pots="joint-eating-out:4060">
+            <p class="txn__name"><button type="button">Wagamama</button></p>
+            <p class="txn__meta supporting">6 December · Ben’s card<span class="txn__more"> · Moved</span></p>
+            <p class="txn__pot">Eating out · Joint</p>
+            <p class="txn__amount">£40.60</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:3820 joint-household:1650">
+            <p class="txn__name"><button type="button">Tesco</button></p>
+            <p class="txn__meta supporting">5 December · Your card<span class="txn__more"> · Moved</span></p>
+            <p class="txn__pot">Split across 2</p>
+            <p class="txn__amount">£54.70</p>
+            <ul class="txn__split supporting"><li><span>Groceries</span><span>£38.20</span></li><li><span>Household</span><span>£16.50</span></li></ul>
+          </li>
+          <li class="txn" data-pots="yours-eating-out:1360">
+            <p class="txn__name"><button type="button">Itsu</button></p>
+            <p class="txn__meta supporting">4 December · Your Monzo</p>
+            <p class="txn__pot">Eating out · Yours</p>
+            <p class="txn__amount">£13.60</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:2745">
+            <p class="txn__name"><button type="button">Sainsbury’s</button></p>
+            <p class="txn__meta supporting">3 December · Your card<span class="txn__more"> · Moved</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£27.45</p>
+          </li>
+          <li class="txn" data-pots="joint-household:1150">
+            <p class="txn__name"><button type="button">Ikea</button></p>
+            <p class="txn__meta supporting">2 December · Ben’s card<span class="txn__more"> · Moved</span></p>
+            <p class="txn__pot">Household</p>
+            <p class="txn__amount">£11.50</p>
+          </li>
+          <li class="txn" data-pots="yours-eating-out:880">
+            <p class="txn__name"><button type="button">Caffè Nero</button></p>
+            <p class="txn__meta supporting">2 December · Your Monzo</p>
+            <p class="txn__pot">Eating out · Yours</p>
+            <p class="txn__amount">£8.80</p>
+          </li>
+          <li class="txn" data-pots="joint-groceries:2035">
+            <p class="txn__name"><button type="button">Waitrose</button></p>
+            <p class="txn__meta supporting">1 December · Ben’s card<span class="txn__more"> · Moved</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£20.35</p>
+          </li>
+        </ul>
+        <p class="nothing" hidden>No transactions match. Try a shop, a pot or an amount.</p>
+      </section>
+
+      <section class="section" aria-labelledby="payments">
+        <div class="section-head">
+          <h2 class="section-title" id="payments"><button type="button" aria-expanded="false" data-opens="payment-rows">Payments to Amex · 1<svg class="chevron chevron--opens" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></h2>
+        </div>
+        <ul class="txns card" id="payment-rows" hidden>
+          <li class="txn"><p class="txn__name">Payment received</p><p class="txn__amount">£612.40</p><p class="txn__meta supporting">7 December · From the Amex pot</p></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>
+
+<template id="row-panel">
+  <form class="sort-panel" aria-label="Where it goes">
+    <fieldset class="pot-options pot-options--likely">
+      <legend class="visually-hidden">Place it in</legend>
+      <label class="pot-option"><input type="radio" name="pot"><span></span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label><label class="pot-option"><input type="radio" name="pot"><span></span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label><label class="pot-option"><input type="radio" name="pot"><span></span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label><label class="pot-option"><input type="radio" name="pot"><span></span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label>
+    </fieldset>
+    <details class="more-pots">
+      <summary class="button button--quiet">More pots<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></summary>
+      <fieldset class="pot-options"><legend class="pot-group">Joint</legend><label class="pot-option"><input type="radio" name="pot"><span>Bills</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label><label class="pot-option"><input type="radio" name="pot"><span>Transport</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label><label class="pot-option"><input type="radio" name="pot"><span>Subscriptions</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label><label class="pot-option"><input type="radio" name="pot"><span>Treats · Joint</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label></fieldset>
+      <fieldset class="pot-options"><legend class="pot-group">Yours</legend><label class="pot-option"><input type="radio" name="pot"><span>Eating out · Yours</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label><label class="pot-option"><input type="radio" name="pot"><span>Clothes</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label></fieldset>
+      <a class="button button--quiet more-pots__split" href="#split">Split across pots<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
+      <a class="button button--quiet" style="align-self: flex-start" href="#ask">Ask or make a rule<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
+    </details>
+    <div class="sort-panel__commit"><div class="sort-panel__actions">
+      <button class="button button--primary" type="submit" disabled>Place in a pot</button>
+      <button class="button button--quiet" type="button" data-cancel>Cancel</button>
+    </div></div>
+  </form>
+</template>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#home"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg></span>Home</a>
+  <a href="#spending" aria-current="page" aria-label="Spending, 4 to sort"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span class="badge" aria-hidden="true">4</span></span>Spending</a>
+  <a href="#plan"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>Plan</a>
+</nav>
+<script src="spending.js" defer></script>
+</body>
+</html>

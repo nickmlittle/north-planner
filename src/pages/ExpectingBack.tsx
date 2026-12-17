@@ -1,59 +1,60 @@
-import { useState, type Dispatch, type SetStateAction } from 'react'
-import { Section, useToast } from '../components/ui'
+import type { Dispatch, SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, daysBetween, localDate, parseStatementKey } from '../domain/cardTracker'
-import { comingBackAgain, expectingBack, notComingBack, someGoingBack, type HeldPurchase } from '../domain/expectingBack'
+import { comingBackAgain, notComingBack, someGoingBack, type HeldPurchase } from '../domain/expectingBack'
 import { frontOf } from '../domain/fronts'
-import { dayDate, destinationNamer } from './cardLabels'
+import { longDay } from '../formatting/date'
+import type { RowEvent } from './placing'
+import type { SortNames } from './sortDestinations'
+import { TransactionRow } from './SortRows'
 import { billName, pounds } from './spendingFormat'
-import './ExpectingBack.css'
 
-/** "Held in Going out", or where it went once its bill closed. */
-function heldWhere(document: BudgetDocument, row: HeldPurchase): string {
-  const name = destinationNamer(document)
-  const pots = row.byDestination.filter(part => part.outPence > 0).map(part => name(part.destination))
+/** "Held in Going out until the refund", or where it went once its bill closed. */
+function heldWhere(document: BudgetDocument, names: SortNames, row: HeldPurchase): string {
+  const pots = row.byDestination.filter(part => part.outPence > 0).map(part => names.name(part.destination))
   // Paid with it still out, a Front from before the float covered it and it stays held until the refund (or Not coming back).
   const front = frontOf(cardTracker(document), row.purchase.statementKey)
-  if (row.open && front?.transactions.some(item => item.transactionId === row.purchase.id)) return `Held in ${pots.join(' and ')} · covered at Pay`
-  if (row.open) return `Held in ${pots.join(' and ')} until the refund (or Not coming back)`
+  if (row.open && front?.transactions.some(item => item.transactionId === row.purchase.id)) return `Held in ${pots.join(' and ')}, covered at Pay`
+  if (row.open) return `Held in ${pots.join(' and ')} until the refund`
   const close = parseStatementKey(row.purchase.statementKey)?.closeDate
-  return `Paid with the ${close ? billName(close) : 'bill'}: a refund moves it back`
+  return `Paid with the ${close ? billName(close) : 'bill'}, so a refund moves it back`
 }
 
 /**
- * Spending › Expecting back: each purchase with items on their way back, what's still out, where it's held and how
- * long ago it was marked. Each item has **Not coming back**, which turns it into spending, with Undo; an order marked
- * "sending some back" with no items has one for the whole of it.
+ * Expecting back: each purchase with items on their way back, what's still out, where it's held and how long ago it was
+ * marked. Each item has **Not coming back**, which turns it into spending; an order marked "sending some back" with no
+ * items has one for the whole of it.
  */
-export function ExpectingBackList({ document, setDocument, today = localDate(), now = () => new Date(), statementKey, note }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; today?: string; now?: () => Date; /** One bill's returns only (the statement page). */ statementKey?: string; note?: string }) {
-  const { show, toast } = useToast()
-  // Mounted from the first Not coming back on, so the page keeps one status line until then.
-  const [toastShown, setToastShown] = useState(false)
-  const rows = expectingBack(cardTracker(document), today).filter(row => !statementKey || row.purchase.statementKey === statementKey)
-  const total = rows.reduce((sum, row) => sum + row.outPence, 0)
+export function ExpectingBackRows({ document, setDocument, rows, person, names, today = localDate(), now = () => new Date(), onHappened }: {
+  document: BudgetDocument
+  setDocument: Dispatch<SetStateAction<BudgetDocument>>
+  rows: HeldPurchase[]
+  person: string
+  names: SortNames
+  today?: string
+  now?: () => Date
+  /** What happened, with its Undo, for the page to say. */
+  onHappened: (event: RowEvent) => void
+}) {
   const ago = (iso: string) => { const days = daysBetween(localDate(new Date(iso)), today); return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago` }
   const giveUp = (row: HeldPurchase, item?: { index: number; name: string; pence: number }) => {
     const at = now()
     setDocument(current => notComingBack(current, row.purchase.id, at, item?.index))
-    setToastShown(true)
-    show(`${row.purchase.description}${item ? ` · ${item.name}` : ''}: ${pounds(item?.pence ?? row.outPence)} now counts as spending.`, [{ label: 'Undo', onClick: () => setDocument(current => comingBackAgain(current, row.purchase.id, at.toISOString())) }])
+    onHappened({ text: `${row.purchase.description}${item ? ` · ${item.name}` : ''}: ${pounds(item?.pence ?? row.outPence)} now counts as spending`, undo: current => comingBackAgain(current, row.purchase.id, at.toISOString()) })
   }
   return <>
-    {rows.length > 0 && <Section title="Expecting back" count={pounds(total)}>
-      <p className="expecting-hint">{note ?? 'When the refund comes in, open it and link it to its order.'}</p>
-      <ul className="expecting-list" aria-label="Expecting back">{rows.map(row => <li key={row.purchase.id} className="expecting-row">
-        <p className="expecting-main"><span className="expecting-title">{row.purchase.description}</span><span className="expecting-amount">{pounds(row.outPence)}</span></p>
-        {(someGoingBack(row.purchase) || row.backPence > 0) && <p className="expecting-items">{someGoingBack(row.purchase) ? 'Some is going back · the net shows once the refund is linked' : `${pounds(row.backPence)} refunded`}</p>}
-        <p className="expecting-meta">Bought {dayDate(row.purchase.date)} · marked Back {ago(row.markedAt)}</p>
-        <p className="expecting-meta">{heldWhere(document, row)}</p>
-        {someGoingBack(row.purchase)
-          ? <button type="button" className="text-button expecting-action" aria-label={`${row.purchase.description}: not coming back`} onClick={() => giveUp(row)}>Not coming back</button>
-          : <ul className="expecting-items-list" aria-label={`${row.purchase.description} items`}>{row.items.map(({ index, line, outPence }) => { const name = line.item ?? 'Item'; return <li key={index} className="expecting-item">
-            <span className="expecting-item-name">{name}</span><span className="expecting-amount">{pounds(outPence)}</span>
-            <button type="button" className="text-button expecting-action" aria-label={`${name}: not coming back`} onClick={() => giveUp(row, { index, name, pence: outPence })}>Not coming back</button>
-          </li> })}</ul>}
-      </li>)}</ul>
-    </Section>}
-    {toastShown && toast}
+    <p className="supporting">When the refund comes in, open it and link it to its order.</p>
+    <ul className="txns card fold-rows" aria-label="Expecting back">{rows.map(row => {
+      const some = someGoingBack(row.purchase)
+      const meta = [`Marked ${ago(row.markedAt)}`, some ? 'Some is going back, and the net shows once the refund is linked' : row.backPence > 0 ? `${pounds(row.backPence)} refunded` : '', heldWhere(document, names, row)].filter(Boolean).join(' · ')
+      return <TransactionRow key={row.purchase.id} document={document} transaction={row.purchase} amountPence={row.outPence} person={person} date={`Bought ${longDay(row.purchase.date)}`} why={meta}>
+        {some
+          ? <button type="button" className="button button--quiet" aria-label={`${row.purchase.description}: not coming back`} onClick={() => giveUp(row)}>Not coming back</button>
+          : <ul className="returns supporting" aria-label={`${row.purchase.description} items`}>{row.items.map(({ index, line, outPence }) => {
+            const name = line.item ?? 'Item'
+            return <li key={index}><span>{name}</span><span>{pounds(outPence)}</span><button type="button" className="button button--quiet" aria-label={`${name}: not coming back`} onClick={() => giveUp(row, { index, name, pence: outPence })}>Not coming back</button></li>
+          })}</ul>}
+      </TransactionRow>
+    })}</ul>
   </>
 }

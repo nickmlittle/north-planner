@@ -7,7 +7,7 @@ import { useMobilePresentation } from '../components/ui'
 import type { GoThrough, GoThroughStep } from '../domain/goThrough'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, collapseWhitespace, defaultRuleText, localDate, normaliseDescription, sameDestination, type CardTransaction, type WaitingOn } from '../domain/cardTracker'
-import { addRule, clearWaiting, markWaiting, restoreSort, sortDestination, sortTransaction, suggestions, unsortTransaction, updateRule, waitingNetPence, type SuggestionReason } from '../domain/cardSorting'
+import { addRule, clearWaiting, markWaiting, sortDestination, sortTransaction, suggestions, unsortTransaction, updateRule, waitingNetPence, type SuggestionReason } from '../domain/cardSorting'
 import { cancelsOut, pickRefundPurchase, refundPlan, refundPurchase, returnedInFull, sortRefund, unlinkRefund, type RefundChoice } from '../domain/cardRefunds'
 import { RefundPicker } from './RefundPicker'
 import { formatMonth } from '../formatting/month'
@@ -18,15 +18,15 @@ import { goThroughTitle, pounds, sameReason, signedPounds, transactionMeta, wait
 import { WaitingFields } from './WaitingList'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { WAITING_NOTE_MAX } from '../domain/cardTracker'
-import { pickerPace, placeImpact, type Tipped } from './sortPace'
+import { pickerPace, placeImpact } from './sortPace'
 
 type Props = {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
   transaction: CardTransaction
   onClose: () => void
-  /** After placing it: what to announce, and the toast's content when it tipped a pot into ahead or over. */
-  onSorted: (message: string, tipped?: Tipped) => void
+  /** After placing it: what to announce. */
+  onSorted: (message: string) => void
   /** After marking it waiting from To sort: what to announce, and the row, for Undo. Changing a mark uses onSorted. */
   onMarked?: (message: string, id: string) => void
   /** "Split across pots": open the split editor instead. */
@@ -161,10 +161,6 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     if (purchase && !always) { placeRefund(plan?.kind === 'single' && plan.lineIndex !== undefined && sameDestination(destination, plan.destination) ? { lineIndex: plan.lineIndex } : { destination }, name(destination)); return }
     const at = now()
     const lines = [{ amountPence: transaction.amountPence, destination }]
-    const impact = placeImpact(document, transaction, destination, today)
-    // Placing a sorted row again replaces its sort (a split, its items): Undo puts it back, tipping a pot or not.
-    const previous = transaction.sort
-    const tipped = impact.tipped ?? (previous ? { undo: (latest: BudgetDocument) => restoreSort(latest, transaction.id, previous, transaction.waiting), undone: `${transaction.description} is back where it was.` } : undefined)
     let message = `Sorted to ${name(destination)}.`
     if (always && ruleText.trim()) {
       const draft = { contains: ruleText, destination, ...(onlyThisCard ? { cardSuffix: transaction.cardSuffix } : {}) }
@@ -175,7 +171,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
       setDocument(latest => updateRule(sortTransaction(plain(latest), transaction.id, lines, at), rule.id, { contains: rule.contains, ...(rule.cardSuffix ? { cardSuffix: rule.cardSuffix } : {}), destination }))
       message += ` The rule for “${rule.contains}” now sorts to it too.`
     } else setDocument(latest => sortTransaction(plain(latest), transaction.id, lines, at))
-    onSorted(message, tipped && { text: message, ...tipped })
+    onSorted(message)
   }
   const option = (destination: BudgetDestination, sub?: string) => {
     const selected = sameDestination(destination, chosen)

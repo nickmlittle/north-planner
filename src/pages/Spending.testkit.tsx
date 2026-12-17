@@ -2,25 +2,40 @@
 /** Helpers shared by Spending's test files. */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { useState } from 'react'
-import { fireEvent, screen } from '@testing-library/react'
+import { useState, type Dispatch, type SetStateAction } from 'react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
-import type { SpendingTab } from './Spending'
 import { SpendingScreen } from './SpendingScreen'
-import type { AppTarget } from '../state/targets'
-import { Spending } from './Spending'
 import { SortPage } from './SortPage'
 import type { SortSection } from '../domain/reviewFlow'
-import type { ComponentProps } from 'react'
 
-/** Spending › Amex's sections, plus the Sort page, which Spending's Sort button opens. */
-type SpendingSection = SpendingTab | 'sort'
+/** Spending's record, and the Sort page its task opens. */
+export type SpendingSection = 'transactions' | 'sort'
 
-/** Sort's page, or Spending › Amex at a section: what the app shows for `view`. */
-export function SpendingOrSort({ view, step, onSort, onMoves = () => {}, ...props }: Omit<ComponentProps<typeof Spending>, 'view' | 'onSort'> & { view: SpendingSection; step?: SortSection; onSort?: () => void; onMoves?: () => void }) {
-  if (view === 'sort') return <SortPage document={props.document} setDocument={props.setDocument} onOpenCardSettings={props.onOpenCardSettings} onOpenMonth={props.onOpenMonth} onMoves={onMoves} sortSection={step} today={props.today}/>
-  return <Spending {...props} view={view} onSort={onSort ?? (() => props.onSelectView?.('transactions'))}/>
+/** Sort's page or Spending's, on today's month until the test picks another. */
+export function SpendingOrSort({ view, step, document, setDocument, today, transactionId, onSort = () => {}, onMoves = () => {}, onOpenMonth = () => {}, onOpenCardSettings = () => {}, onOpenRules }: {
+  view: SpendingSection; step?: SortSection; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; today: string; transactionId?: string | null
+  onSort?: () => void; onMoves?: () => void; onOpenMonth?: (potId: string | null, month?: string) => void; onOpenCardSettings?: () => void; onOpenRules?: () => void
+}) {
+  const [month, setMonth] = useState(today.slice(0, 7))
+  const [pot, setPot] = useState<string | null>(null)
+  if (view === 'sort') return <SortPage document={document} setDocument={setDocument} onOpenCardSettings={onOpenCardSettings} onOpenMonth={onOpenMonth} onMoves={onMoves} sortSection={step} today={today}/>
+  return <SpendingScreen document={document} setDocument={setDocument} month={month} onMonthChange={next => { setMonth(next); setPot(null) }} potId={pot} onOpenPot={(next, at) => { setPot(next); if (at) setMonth(at); onOpenMonth(next, at) }}
+    onSort={onSort} onOpenCardSettings={onOpenCardSettings} onOpenRules={onOpenRules} transactionId={transactionId} today={today}/>
+}
+
+/** Opens a transaction's full panel: straight away for a refund, a split or a waiting row, and through "Ask or make a rule" for one that opens in place. */
+export function openPanel(name: RegExp) {
+  fireEvent.click(screen.getAllByRole('button', { name })[0]!)
+  if (!screen.queryByRole('dialog')) fireEvent.click(screen.getByRole('button', { name: /^(Ask or make a rule|Make a rule|Change the rule)$/, hidden: true }))
+  return screen.getByRole('dialog', { name: /^Sort / })
+}
+
+/** Shows another month, from the month heading's menu. */
+export const toMonth = (name: string) => {
+  fireEvent.click(within(screen.getByRole('heading', { level: 2, name: /^(January|February|March|April|May|June|July|August|September|October|November|December)/ })).getByRole('button'))
+  fireEvent.click(screen.getByRole('menuitem', { name }))
 }
 
 export const fixture = (name: string) => readFileSync(resolve(process.cwd(), 'docs/fixtures', name))
@@ -42,23 +57,12 @@ export const tx = (id: string, date: string, description: string, amountPence: n
 export function Harness({ initial, onChange = () => {}, onMoves, startView = 'sort', today = '2026-11-12', step = 'to-sort' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; onMoves?: () => void; startView?: SpendingSection; today?: string; step?: SortSection }) {
   const [document, setDocument] = useState(initial)
   const [view, setView] = useState<SpendingSection>(startView)
-  // Sort is a flow with no tabs: the test's own link stands in for going to Spending › Amex's transactions.
+  // The test's own link stands in for going to Spending.
   return <><button type="button" onClick={() => setView('transactions')}>Test: Transactions</button>
-    <SpendingOrSort step={step} onMoves={onMoves} document={document} view={view} onSort={() => setView('sort')} onSelectView={next => setView(next)} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/></>
+    <SpendingOrSort step={step} onMoves={onMoves} document={document} view={view} onSort={() => setView('sort')} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/></>
 }
 
 export const toTransactions = () => fireEvent.click(screen.getByRole('button', { name: 'Test: Transactions' }))
-
-/** Spending workspace. */
-export function MonthHarness({ initial, onChange = () => {}, today = '2026-11-12' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; today?: string }) {
-  const [document, setDocument] = useState(initial)
-  const [month, setMonth] = useState(today.slice(0, 7))
-  const [pot, setPot] = useState<string | null>(null)
-  const onOpenTarget = (target: AppTarget) => {
-    if ('view' in target && target.view === 'spending' && target.month) setMonth(target.month)
-  }
-  return <SpendingScreen document={document} month={month} onMonthChange={next => { setMonth(next); setPot(null) }} potId={pot} onOpenPot={setPot} onOpenTarget={onOpenTarget} onSort={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
-}
 
 export function sortingHousehold(): BudgetDocument {
   const document = household()

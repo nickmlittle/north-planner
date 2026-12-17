@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest'
-import { currentMonth, hasLegacyParams, navigateTo, parseNavigation, rewriteLegacyLink, transactionFilterFromState, transactionFilterState } from './navigation'
+import { currentMonth, hasLegacyParams, navigateTo, parseNavigation, rewriteLegacyLink } from './navigation'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
@@ -122,16 +122,13 @@ it('starts a new screen fresh, at Home’s month, and keeps details on the same 
   expect(window.location.search).not.toContain('planDestination')
 })
 
-it('brings a transaction into view on Transactions only, and carries a pot filter in history state', () => {
+it('brings a transaction into view on Transactions only', () => {
   window.history.replaceState(null, '', '/?view=spending&month=2026-11&pot=groceries')
-  navigateTo({ section: 'transactions', transaction: 'tx-1' }, { historyState: transactionFilterState(['pot:groceries']) })
+  navigateTo({ section: 'transactions', transaction: 'tx-1' })
   expect(window.location.search).toBe('?view=spending&month=2026-11&section=transactions&transaction=tx-1')
   expect(parseNavigation(window.location.search)).toMatchObject({ view: 'spending', section: 'transactions', transaction: 'tx-1', pot: null })
-  expect(transactionFilterFromState()).toEqual(['pot:groceries'])
   navigateTo({ section: 'transactions', transaction: null })
   expect(window.location.search).not.toContain('transaction=')
-  window.history.replaceState({ northTransactionFilter: 'pot:groceries' }, '')
-  expect(transactionFilterFromState()).toEqual([])
 })
 
 it('opens a flow for its month and person, and Settings at a section', () => {
