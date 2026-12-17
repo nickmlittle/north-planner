@@ -5,7 +5,7 @@
   max-width: var(--main-column-width);
 }
 
-.check-pots-scope, .check-pots-none, .check-pots-others { color: var(--text-muted); }
+.check-pots-scope, .check-pots-none, .check-pots-others { color: var(--moss); }
 .check-pots-others, .check-account-done, .check-account-foot {
   display: flex;
   flex-wrap: wrap;
@@ -29,7 +29,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  color: var(--text-muted);
+  color: var(--moss);
 }
 .check-account-done .button { margin-inline-start: auto; }
 /* Stacked: the pot and what North has, the field beside them, the result under both. A table once the card has room. */
@@ -41,12 +41,12 @@
   align-items: center;
   padding-block: var(--space-2);
 }
-.check-north { display: grid; grid-column: 1; color: var(--text-muted); font: var(--type-small); font-variant-numeric: tabular-nums; }
+.check-north { display: grid; grid-column: 1; color: var(--moss); font: var(--type-small); font-variant-numeric: tabular-nums; }
 .check-input { grid-row: 1 / span 2; grid-column: 2; }
 .check-result { grid-column: 1 / -1; }
 .check-row + .check-row { border-top: var(--hairline) solid var(--divider); }
 .check-name { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
-.check-north small, .check-todo, .check-account-foot span { color: var(--text-muted); font: var(--type-small); }
+.check-north small, .check-todo, .check-account-foot span { color: var(--moss); font: var(--type-small); }
 .check-input input { text-align: end; font-variant-numeric: tabular-nums; }
 .check-ok {
   display: inline-flex;
@@ -71,13 +71,13 @@
   }
   .check-table-head {
     padding-block: var(--space-2);
-    color: var(--text-muted);
+    color: var(--moss);
     font: var(--type-small);
     font-weight: var(--weight-medium);
   }
   .check-table-head + .check-row { border-top: var(--hairline) solid var(--divider); }
   .check-table-head > span:nth-child(2), .check-north { text-align: end; }
-  .check-north { grid-column: auto; color: var(--text); font: var(--type-body); font-variant-numeric: tabular-nums; }
+  .check-north { grid-column: auto; color: var(--ink); font: var(--type-body); font-variant-numeric: tabular-nums; }
   .check-input { grid-row: auto; grid-column: auto; }
   .check-result { grid-column: auto; }
 }

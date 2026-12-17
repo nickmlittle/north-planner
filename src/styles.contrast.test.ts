@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 // styles.tokens.test.ts keeps colour literals out of the rest of the file, so new colours land here.
 const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8')
 const rootBlock = [...css.matchAll(/:root\s*\{([^}]*)\}/g)].map(match => match[1]).join(';')
-/** A colour token's hex value, following semantic aliases such as `--focus: var(--pine)`. */
+/** A colour token's hex value, following semantic aliases such as `--focus: var(--hedgerow)`. */
 const token = (name: string): string => {
   const alias = rootBlock.match(new RegExp(`--${name}:\\s*var\\(--([\\w-]+)\\)`))?.[1]
   if (alias) return token(alias)
@@ -25,8 +25,8 @@ const contrast = (a: string, b: string) => {
 }
 
 // Every surface text sits on, and every text colour, comes from a :root token.
-const surfaces = ['cream', 'card', 'white', 'surface-field', 'surface-subtle', 'surface-header', 'surface-band', 'soft-fern', 'status-error-bg', 'status-review-bg']
-const text = ['charcoal', 'pine', 'muted', 'link', 'status-ok', 'status-error', 'status-review']
+const surfaces = ['pale-pebble', 'paper', 'white', 'surface-field', 'surface-subtle', 'surface-header', 'surface-band', 'linen', 'status-error-bg', 'status-review-bg']
+const text = ['ink', 'hedgerow', 'moss', 'link', 'status-ok', 'status-error', 'status-review']
 
 describe('text contrast (WCAG AA, 4.5:1)', () => {
   for (const foreground of text) {
@@ -34,25 +34,25 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
       it(`${foreground} on ${background}`, () => expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(4.5))
     }
   }
-  for (const foreground of ['text', 'text-muted', 'status-positive', 'status-attention']) {
-    for (const background of ['surface-page', 'surface']) {
+  for (const foreground of ['ink', 'moss', 'status-positive', 'status-attention']) {
+    for (const background of ['surface-page', 'paper']) {
       it(`${foreground} on ${background} (foundation)`, () => expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(4.5))
     }
   }
-  it('white on pine (primary buttons)', () => expect(contrast(token('white'), token('pine'))).toBeGreaterThanOrEqual(4.5))
+  it('white on hedgerow (primary buttons)', () => expect(contrast(token('white'), token('hedgerow'))).toBeGreaterThanOrEqual(4.5))
   it('white on pine-strong (primary hover)', () => expect(contrast(token('white'), token('pine-strong'))).toBeGreaterThanOrEqual(4.5))
   it('white on danger (destructive buttons)', () => expect(contrast(token('white'), token('danger'))).toBeGreaterThanOrEqual(4.5))
-  it('cream on pine (sidebar)', () => expect(contrast(token('cream'), token('pine'))).toBeGreaterThanOrEqual(4.5))
-  it('on-pine-muted on pine (phone nav labels, header note)', () => expect(contrast(token('on-pine-muted'), token('pine'))).toBeGreaterThanOrEqual(4.5))
+  it('pale pebble on hedgerow (sidebar)', () => expect(contrast(token('pale-pebble'), token('hedgerow'))).toBeGreaterThanOrEqual(4.5))
+  it('on-pine-muted on hedgerow (phone nav labels, header note)', () => expect(contrast(token('on-pine-muted'), token('hedgerow'))).toBeGreaterThanOrEqual(4.5))
 })
 
 // A control's edge and the focus ring need 3:1 against what they sit on (WCAG 1.4.11).
 describe('non-text contrast (WCAG 1.4.11, 3:1)', () => {
-  for (const background of ['cream', 'card', 'white', 'surface-field']) {
+  for (const background of ['pale-pebble', 'paper', 'white', 'surface-field']) {
     it(`field edge (border-field) on ${background}`, () => expect(contrast(token('border-field'), token(background))).toBeGreaterThanOrEqual(3))
   }
-  for (const background of ['cream', 'card', 'white', 'soft-fern']) {
+  for (const background of ['pale-pebble', 'paper', 'white', 'linen']) {
     it(`focus ring on ${background}`, () => expect(contrast(token('focus'), token(background))).toBeGreaterThanOrEqual(3))
   }
-  it('focus ring on pine (sidebar, phone header and tab bar)', () => expect(contrast(token('focus-on-pine'), token('pine'))).toBeGreaterThanOrEqual(3))
+  it('focus ring on hedgerow (sidebar, phone header and tab bar)', () => expect(contrast(token('focus-on-pine'), token('hedgerow'))).toBeGreaterThanOrEqual(3))
 })

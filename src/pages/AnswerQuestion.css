@@ -7,7 +7,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "name amount" "meta meta";
 }
-.answer-row:hover { background: var(--surface); }
+.answer-row:hover { background: var(--paper); }
 .answer-note { grid-column: 1 / -1; }
 .answer-buttons {
   display: grid;

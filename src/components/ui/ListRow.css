@@ -1,24 +1,24 @@
 /* ListRow. Tokens only (styles.tokens.test.ts). --row-h is 44px, 56px in the phone layout. */
 /* The title keeps at least 6.5em; the trailing part takes at most half and wraps, so a chip or amount can't squeeze the
    title to a letter per line. */
-.list-row{box-sizing:border-box;display:grid;grid-template-columns:28px minmax(min(6.5em,100%),1fr) fit-content(50%) 16px;align-items:center;gap:var(--space-3);width:100%;min-height:var(--row-h);margin:0;padding:var(--space-2) var(--space-4);border:0;border-top:1px solid var(--border);background:transparent;color:var(--text);font:inherit;font-weight:var(--weight-regular);text-align:left;text-decoration:none}
+.list-row{box-sizing:border-box;display:grid;grid-template-columns:28px minmax(min(6.5em,100%),1fr) fit-content(50%) 16px;align-items:center;gap:var(--space-3);width:100%;min-height:var(--row-h);margin:0;padding:var(--space-2) var(--space-4);border:0;border-top:1px solid var(--lichen);background:transparent;color:var(--ink);font:inherit;font-weight:var(--weight-regular);text-align:left;text-decoration:none}
 .list-row.no-icon{grid-template-columns:minmax(min(6.5em,100%),1fr) fit-content(50%) 16px}
 .list-row.no-chevron{grid-template-columns:28px minmax(min(6.5em,100%),1fr) fit-content(50%)}
 .list-row.no-icon.no-chevron{grid-template-columns:minmax(min(6.5em,100%),1fr) fit-content(50%)}
 .list-row:first-child{border-top:0}
-a.list-row:hover,button.list-row:hover{background:var(--surface-sunken);text-decoration:none;cursor:pointer}
+a.list-row:hover,button.list-row:hover{background:var(--surface-subtle);text-decoration:none;cursor:pointer}
 .list-row:focus-visible{outline-offset:-2px}
 /* Focused or under list navigation: the selected surface with a 2px pine bar on the left. */
-.list-row:focus-visible{background:linear-gradient(var(--accent),var(--accent)) left/2px 100% no-repeat,var(--surface-selected)}
-.list-row-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:var(--radius-md);background:var(--surface-sunken);color:var(--accent)}
+.list-row:focus-visible{background:linear-gradient(var(--hedgerow),var(--hedgerow)) left/2px 100% no-repeat,var(--linen)}
+.list-row-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:var(--radius-md);background:var(--surface-subtle);color:var(--hedgerow)}
 .list-row-icon svg{width:16px;height:16px}
 .list-row.is-warning .list-row-icon{background:var(--warning-bg);color:var(--warning)}
 .list-row.is-critical .list-row-icon{background:var(--critical-bg);color:var(--critical)}
-.list-row.is-done .list-row-icon{background:var(--accent);color:var(--white)}
-.list-row.is-done .list-row-title{color:var(--text-muted)}
+.list-row.is-done .list-row-icon{background:var(--hedgerow);color:var(--white)}
+.list-row.is-done .list-row-title{color:var(--moss)}
 .list-row-text,.list-row-trailing{display:grid;gap:2px;min-width:0}
 .list-row-title{font-size:var(--text-md);font-weight:var(--weight-medium);line-height:1.35;overflow-wrap:break-word}
-.list-row-meta{color:var(--text-muted);font-size:var(--text-sm);font-weight:var(--weight-regular);line-height:1.35}
+.list-row-meta{color:var(--moss);font-size:var(--text-sm);font-weight:var(--weight-regular);line-height:1.35}
 .list-row-trailing{justify-items:end;font-size:var(--text-md);font-weight:var(--weight-medium);text-align:right;font-variant-numeric:tabular-nums}
 .list-row-trailing .status-chip{height:auto;min-height:22px;padding-block:2px;line-height:1.25;white-space:normal;text-align:right}
-.list-row-chevron{width:16px;height:16px;color:var(--text-muted)}
+.list-row-chevron{width:16px;height:16px;color:var(--moss)}

@@ -21,7 +21,7 @@
 .pay-amount svg {
   width: 1em;
   height: 1em;
-  color: var(--text-muted);
+  color: var(--moss);
 }
 
 .pay-page .pay-short {

@@ -24,7 +24,7 @@ Plan leads with what each adult has to spare or is over by, with **Change** for 
 
 Use a supported Node version from [package.json](package.json). Run `npm ci`, then `npm run dev`. Run `npm run check` for lint, Vitest and the production build.
 
-[App.tsx](src/App.tsx) handles setup, storage selection and [query-string navigation](src/state/navigation.ts). Pages read models from [src/domain](src/domain) and use [shared UI controls](src/components/ui), [PageFrame](src/components/PageFrame.tsx) and [CSS tokens](src/styles.css). Page and domain tests sit alongside the implementation. The app uses self-hosted Onest and the agreed colour foundation; existing screen layouts and legacy token roles remain in place during the transition.
+[App.tsx](src/App.tsx) handles setup, storage selection and [query-string navigation](src/state/navigation.ts). Pages read models from [src/domain](src/domain) and use [shared UI controls](src/components/ui), [PageFrame](src/components/PageFrame.tsx) and [CSS tokens](src/styles.css). Page and domain tests sit alongside the implementation. The app uses self-hosted Onest and the agreed colour foundation; existing screen layouts remain in place during the transition.
 
 Local budgets save under `north.budget.v3`. For cloud storage, apply the [Supabase migrations](supabase/migrations) in order and configure both variables in [.env.example](.env.example). Each signed-in user has one budget with revision checks, pending local drafts and conflict resolution.
 
