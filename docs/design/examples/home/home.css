@@ -201,11 +201,17 @@ svg { flex: none; }
 .step--todo .step__marker { color: var(--text); }
 .step--todo .step__text { font-weight: 600; }
 .step--waiting .step__marker { color: var(--control-border); }
+/* A step carries both states' parts; its state shows one set. A tick or an undo only changes the class. */
+.step--todo :is(.step__icon--done, .step__state, .step__undo),
+.step--done :is(.step__icon--todo, .step__actions, .step__sent) { display: none; }
+
 /* A move still to make: its text, then Copy underneath, in the column of its word. Sent it, the tap that records the move,
    is an outline button at the row's right edge, spanning both lines, so it has its own form and its target is well clear
    of Copy's. */
-.step--todo { grid-template-columns: 16px minmax(0, 1fr) auto; }
+.step--todo, .step--done { grid-template-columns: 16px minmax(0, 1fr) auto; }
 .step__sent { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+/* A done step's Undo takes Sent it's place at the right edge, quiet, because it only removes the tick. */
+.step__undo { --line: var(--body-line); grid-column: 3; grid-row: 1; align-self: start; font: var(--type-small); font-weight: 600; }
 .step__actions { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-4); font: var(--type-small); }
 .step__actions .button { --line: var(--small-line); }
 /* Whether the last copy worked stays beside its Copy until another copy, so it's still there after a trip to the bank. */
@@ -215,6 +221,10 @@ svg { flex: none; }
    chevron and expanded state say it opens. */
 .steps-toggle { --line: var(--small-line); font: var(--type-small); font-weight: 600; align-self: start; }
 .steps-toggle .chevron { color: currentColor; }
+/* When every move of your own is done, the progress leads with a check in the marker column, so the moves are
+   acknowledged while folded and the words line up with the steps under them. */
+.steps-toggle__check { display: none; margin-inline-end: var(--space-2); }
+.steps-toggle[data-all-done] .steps-toggle__check { display: block; }
 .steps-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 
 /* Amount form: a labelled field with Confirm and Not yet beside it. */

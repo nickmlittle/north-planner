@@ -2,7 +2,7 @@
 
 Static HTML pages that apply the [design system](../design-system.md) to real North workflows with synthetic data. They are design proposals, not the app: figures are illustrative and nothing here ships.
 
-Each page is responsive, so one file shows a state at every width. [home/payday.js](home/payday.js) is the one shared script: it shows and hides done steps, remembering that for the session, and confirms a copy or says it failed, for any page whose markup opts in. [tokens.css](tokens.css) holds the provisional tokens the examples share.
+Each page is responsive, so one file shows a state at every width. [home/payday.js](home/payday.js) is the one shared script: it shows and hides done steps, remembering that for the session, ticks and unticks steps with Sent it and Undo, and confirms a copy or says it failed, for any page whose markup opts in. [tokens.css](tokens.css) holds the provisional tokens the examples share.
 
 | Page | Scenario |
 | --- | --- |
@@ -10,6 +10,7 @@ Each page is responsive, so one file shows a state at every width. [home/payday.
 | [home/attention.html](home/attention.html) | Home, needs attention: a bill short before Friday and a grocery forecast over plan |
 | [home/payday-expected.html](home/payday-expected.html) | Home, payday expected today: Ada confirms how much of her varying pay arrived |
 | [home/payday-one-paid.html](home/payday-one-paid.html) | Home, one person paid: Ada’s two remaining moves, each with Copy and Sent it, while the joint pot moves wait for Ben. The done step folds |
+| [home/payday-mine-done.html](home/payday-mine-done.html) | Home, your moves done: all three of Ada’s moves ticked and folded behind “All 3 moves done”, each with Undo, while the joint pot moves wait for Ben |
 
 Serve this folder locally and check each page at 375 × 812 and 1440 × 900:
 

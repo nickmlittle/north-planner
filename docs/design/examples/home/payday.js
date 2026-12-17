@@ -13,24 +13,46 @@
   const remember = (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* Private mode: forget. */ } };
   const recall = (key) => { try { return sessionStorage.getItem(key); } catch { return null; } };
 
-  // Steps toggle: shows the folded done steps in place. A toggle named by what it holds keeps its label; one named by
-  // its action swaps to data-open-label when open.
+  // Steps: progress is also the toggle that shows done steps. Sent it ticks a step and Undo removes the tick; neither
+  // moves money. A step ticked while the list is folded stays in view, with its Undo, until the list is folded again.
   document.querySelectorAll('.steps-toggle[aria-controls]').forEach((toggle) => {
     const list = document.getElementById(toggle.getAttribute('aria-controls'));
     const label = toggle.querySelector('.steps-toggle__label');
-    if (!list) return;
-    const closedLabel = label?.textContent;
+    if (!list || !label) return;
+    const steps = [...list.querySelectorAll('[data-step]')];
     const key = `north:steps-open:${location.pathname}#${list.id}`;
-    const set = (open) => {
-      list.querySelectorAll('[data-fold]').forEach((step) => { step.hidden = !open; });
-      toggle.setAttribute('aria-expanded', String(open));
-      if (label && toggle.dataset.openLabel) label.textContent = open ? toggle.dataset.openLabel : closedLabel;
+    const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
+    const count = () => {
+      const done = steps.filter((step) => step.classList.contains('step--done')).length;
+      const all = done === steps.length;
+      label.textContent = all ? `All ${steps.length} moves done` : `${done} of ${steps.length} done`;
+      toggle.toggleAttribute('data-all-done', all);
     };
-    set(recall(key) === 'open');
+    const fold = (open) => {
+      steps.forEach((step) => { step.hidden = !open && step.classList.contains('step--done'); });
+      toggle.setAttribute('aria-expanded', String(open));
+    };
+    count();
+    fold(recall(key) === 'open');
     toggle.addEventListener('click', () => {
-      const open = toggle.getAttribute('aria-expanded') !== 'true';
-      set(open);
+      const open = !isOpen();
+      fold(open);
       remember(key, open ? 'open' : 'closed');
+    });
+    const text = (step) => step.querySelector('.step__text').textContent;
+    steps.forEach((step) => {
+      step.querySelector('[data-sent]')?.addEventListener('click', () => {
+        step.classList.replace('step--todo', 'step--done');
+        count();
+        step.querySelector('[data-undo]').focus();
+        announce(`${text(step)}: done`);
+      });
+      step.querySelector('[data-undo]')?.addEventListener('click', () => {
+        step.classList.replace('step--done', 'step--todo');
+        count();
+        step.querySelector('[data-sent]').focus();
+        announce(`${text(step)}: back to do. No money was moved.`);
+      });
     });
   });
 
