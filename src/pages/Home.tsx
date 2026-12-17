@@ -1,13 +1,12 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
-import { ChevronRight } from 'lucide-react'
-import { dayDate } from '../formatting/date'
+import { longDay, longDayDate } from '../formatting/date'
 import { PageHeader } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
-import { monthFunded, homeBadge, householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
+import { monthFunded, householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
 import { fromHomeTarget, sectionTarget } from '../domain/sectionsModel'
 import type { AppTarget } from '../state/targets'
 import { resolveBudget } from '../domain/monthlyBudget'
@@ -22,6 +21,7 @@ import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { monthPaydayPlans } from '../domain/monthStages'
 import { nextStep, paydaySteps, restoreStepTick, setStepTick, stepStatus } from '../domain/transferTicks'
 import { useStepCopy } from '../components/ui'
+import { HomePayday } from './HomePayday'
 import { HomeSpending } from './HomeSpending'
 import { HomeStatus } from './HomeStatus'
 import './Home.css'
@@ -39,12 +39,10 @@ type Props = {
 }
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
-/** "Wednesday 11 November". */
-const longDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 
 /**
- * Home: the household's tasks (or "We’re up to date" and Next), then the Pots, all from `householdState`. Desktop puts
- * them in two columns from 1,180px wide.
+ * Home: payday while it has steps, the household and personal pictures, then Things to do, all from `householdState`.
+ * From 1,180px wide Things to do is a side panel.
  */
 export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = localDate() }: Props) {
   const [renewal, setRenewal] = useState<{ itemId: string; date: string }>()
@@ -102,40 +100,29 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // The now month: the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
   const name = monthName(state.month)
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
-  const paydayTasks = state.tasks.filter(task => task.kind === 'send' || task.kind === 'joint-moves')
-  const routine = state.tasks.filter(task => !paydayTasks.includes(task))
+  const isPayday = (task: HouseholdTask) => task.kind === 'send' || task.kind === 'joint-moves'
+  const paydayTasks = state.tasks.filter(isPayday)
   const paydayMonths = [...new Set(paydayTasks.flatMap(task => task.target.view === 'payday' ? [task.target.month] : []))]
-  const plan = state.rows.plan
-  const planShortfall = plan.state === 'warn' && plan.short.includes('more than')
+  const paydayFor = (month: string) => paydayTasks.filter(task => task.target.view === 'payday' && task.target.month === month)
+  // A plan that doesn't fit is said once, in the Household plan, so its task isn't repeated here.
+  const saidAbove = (task: HouseholdTask) => task.kind === 'make-fit' && !state.plan.fits && task.target.view === 'plan' && task.target.month === state.plan.month
+  // While spending is missing, the upload that brings it in comes first.
+  const routine = state.tasks.filter(task => !isPayday(task) && !saidAbove(task)).sort((a, b) => Number(b.kind === 'upload') - Number(a.kind === 'upload'))
   const receipt = !paydayMonths.includes(state.month) && monthFunded(document, state.month)
     && Object.values(document.ticks?.[state.month] ?? {}).some(tick => localDate(new Date(tick.at)) === today)
+  const fresh = state.spending?.fresh
+  const basis = fresh && (fresh.through ? `Spending recorded to ${longDay(fresh.through)}` : 'No spending recorded yet')
   return <div className="page-frame page-frame--reading home-page north-foundation">
-    <PageHeader titleText="Home" titlePrefix="Home, " title={name} context={longDate(today)}/>
-    <div className="home-pictures">
-      {<section className="section home-plan-warning" aria-label={planShortfall ? "Plan needs attention" : "Plan summary"}>
-        <p>{plan.short}</p>
-        <button className="text-button home-upload" onClick={() => onOpen(plan.target)}>{planShortfall ? "Make the plan fit" : "Open plan"}<ChevronRight size={16}/></button>
-      </section>}
-      {paydayMonths.map(payMonth => <section className="section" key={payMonth} aria-label={'Payday for ' + monthName(payMonth)}>
-        <h2 className="section-title"><button className="home-section-link" onClick={() => onOpen({ view: 'payday', month: payMonth })}>Payday for {monthName(payMonth)}<ChevronRight size={16}/></button></h2>
-        <ul className="home-payday card">{paydayTasks.filter(task => task.target.view === 'payday' && task.target.month === payMonth).map(task => {
-          const own = task.step && task.owner.kind === 'person' && task.owner.personId === person
-          return <li key={task.key}>
-            <div className="home-task-title">{task.owner.kind === 'person' && <span className={'owner-chip' + (own ? ' is-you' : '')}>{own ? 'You' : nameOf(task.owner.personId)}</span>}<strong>{task.title}</strong></div>
-            <span className="supporting">{task.owner.kind === 'person' && task.due && <>Pay due {dayDate(task.due)} · </>}{own ? task.meta.split(' · then ')[0] : task.meta}</span>
-            {own && task.step ? <div className="home-payday-actions">
-              <button className="button button--quiet" onClick={() => copyStep(task)}>Copy {pounds(stepPence(payMonth, task.step.key, task.step.amountPence))}</button>
-              <button className="button button--outline" onClick={() => sentStep(task)} aria-label={'Sent it: ' + task.title}>Sent it</button>
-            </div> : <button className="text-button home-upload" aria-label={`Open payday: ${task.owner.kind === 'person' ? nameOf(task.owner.personId) : 'Joint'} · ${task.title}`} onClick={() => onOpen(task.target, task)}>Open payday<ChevronRight size={16}/></button>}
-          </li>
-        })}</ul>
-      </section>)}
-      {receipt && <section className="section"><h2 className="section-title"><button className="home-section-link" onClick={() => onOpen({ view: 'payday', month: state.month })}>Payday for {name}<ChevronRight size={16}/></button></h2>
-        <p className="card home-receipt">{name} is funded · All moves ticked</p></section>}
-      <HomeSpending state={state} document={document} person={person} onOpen={onOpen}/>
+    <PageHeader titleText="Home" titlePrefix="Home, " title={name} date={longDayDate(today)} basis={basis}/>
+    <div className="home-grid">
+      <div className="pictures">
+        {[...paydayMonths, ...receipt ? [state.month] : []].map(payMonth => <HomePayday key={payMonth} month={payMonth} tasks={paydayFor(payMonth)} person={person} today={today} nameOf={nameOf} onOpen={onOpen}
+          copyPence={task => task.step ? stepPence(task.step.month, task.step.key, task.step.amountPence) : 0} onCopy={task => void copyStep(task)} onSent={sentStep}/>)}
+        <HomeSpending state={state} document={document} person={person} today={today} onOpen={onOpen}/>
+      </div>
+      {(routine.length > 0 || state.status.upToDate) && <HomeStatus state={{ tasks: routine, status: state.status }} person={person} today={today} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice}
+        onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}/>}
     </div>
-    {(routine.length > 0 || state.status.upToDate) && <HomeStatus state={{ tasks: routine, status: { ...state.status, urgency: paydayTasks.length ? undefined : state.status.urgency } }} person={person} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice} badgeCount={homeBadge(state, person, today)}
-      onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}/>}
     {toast}
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}
     {renewal && <RenewalSheet document={document} setDocument={setDocument} itemId={renewal.itemId} date={renewal.date} today={today} onClose={() => setRenewal(undefined)}

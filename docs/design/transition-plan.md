@@ -29,6 +29,8 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 ## Decisions
 
+- 17 Dec 2026: Home takes the example’s date header now; other screens keep the pine header until their turn in step 6.
+- 17 Dec 2026: a plan shortfall is the Household plan’s sentence with one **Make the plan fit** action, not a banner or a task.
 - 17 Dec 2026: page colour is Pale pebble `#EFEEEB`, replacing Limewash; keep existing ochre and hedgerow green.
 
 - 15 Dec 2026: page colour is Limewash `#F0EFEA` against hedgerow-green navigation (`design-system.md`, Colour).
@@ -40,6 +42,7 @@ Critique snapshots in `.impeccable/critique/` are local only and not committed. 
 
 Current step: **5, Home in progress**. Newest entry first; one line each, with date, who or what tool, and the next action.
 
+- 17 Dec 2026, Claude Code: a second critique found Home had drifted from the examples (26/40), so rebuilt it on the shared cards, pay rows, steps, task links and side panel, reset the old global button and header styles inside the foundation, and checked phone, tablet and desktop. Left: the sidebar is still 216px (232px in the examples), the Home nav badge, and short dates in task lines. Next: owner looks at Home, then its PR, then Sort.
 - 17 Dec 2026, Codex: addressed the nine Home critique findings, checked synthetic Home at phone and desktop sizes, and passed npm run check. Next: review the changes and finish the Home polish and audit.
 - 17 Dec 2026, Codex: ran an independent Impeccable critique of Home at phone and desktop sizes; the local snapshot records three major and six minor findings. Next: address the review findings and polish Home.
 - 17 Dec 2026, Codex: prepared the Home draft for review using existing payday actions, added scoped pot statuses and copy failure feedback, and passed npm run check. Next: critique and polish Home against all examples, including the wider household assessment and review grouping.

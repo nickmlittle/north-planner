@@ -45,7 +45,7 @@ describe('design tokens', () => {
   })
 
   it('uses radius tokens', () => {
-    expect(offenders(d => d.property === 'border-radius' && !/^(0|50%|(var\(--radius-[a-z]+\)|0)( (var\(--radius-[a-z]+\)|0))*)$/.test(d.value))).toEqual([])
+    expect(offenders(d => d.property === 'border-radius' && !/^(0|50%|(var\(--radius-[a-z-]+\)|0)( (var\(--radius-[a-z-]+\)|0))*)$/.test(d.value))).toEqual([])
   })
 
   it('uses the type scale: --text-* tokens, inherit, or a fluid clamp between two of them', () => {

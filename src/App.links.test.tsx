@@ -150,7 +150,7 @@ it('counts Home’s tasks in the nav, opens a task’s screen with “← Home�
   render(<App />)
   const payday = await screen.findByRole('region', { name: /^Payday for / })
   // Bea funds her own account: her send is shown in Payday.
-  const send = within(payday).getByText(`Send ${new Date().toLocaleDateString('en-GB', { month: 'long' })}’s money`).closest('li')!
+  const send = within(payday).getByText('Bea’s pay').closest('li')!
   expect(screen.queryByText(/Bring the plan back/)).toBeNull()
   fireEvent.click(within(send).getByRole('button'))
   // It lands on Bea's Payday.
@@ -168,8 +168,8 @@ it('Sort N transactions after a bring-in from Home lands on the Sort flow', asyn
   vi.setSystemTime(new Date(2026, 11, 9))
   window.history.replaceState(null, '', '/?view=home&month=2026-11')
   render(<App />)
-  // Pots' Upload (the Upload task may sit under Show more on a phone).
-  fireEvent.click(within(await screen.findByRole('region', { name: 'Pots' })).getByRole('button', { name: 'Upload' }))
+  // The upload leads Things to do while spending is missing.
+  fireEvent.click(within(await screen.findByRole('list', { name: 'Things to do' })).getByRole('button', { name: /^Upload Amex transactions/ }))
   const dialog = await screen.findByRole('dialog', { name: 'Upload' })
   const file = new File([readFileSync(resolve(process.cwd(), 'docs/fixtures/amex-export-sample.xlsx'))], 'activity.xlsx')
   fireEvent.change(within(dialog).getByLabelText('Choose the Excel file'), { target: { files: [file] } })

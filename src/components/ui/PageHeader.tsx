@@ -11,7 +11,7 @@ const findHeaderSlot = () => window.document.getElementById('mobile-header-page-
  * Every page's header and its only h1: title (or a MonthTitle), context, a status chip, a breadcrumb back, and
  * actions (a ⋯ plus at most one primary). It sets the document title. On phones it moves into the pine app header.
  */
-export function PageHeader({ title, titleText, titlePrefix, monthLabel, context, chip, breadcrumb, actions, portal = true }: {
+export function PageHeader({ title, titleText, titlePrefix, monthLabel, context, chip, breadcrumb, actions, date, basis, portal = true }: {
   /** The visible title. A string is the h1; a control (MonthTitle) shows as is, with titleText as a hidden h1. */
   title: ReactNode
   /** The title in words, for the h1 and the document title. */
@@ -24,6 +24,10 @@ export function PageHeader({ title, titleText, titlePrefix, monthLabel, context,
   chip?: ReactNode
   breadcrumb?: BreadcrumbItem[]
   actions?: ReactNode
+  /** The rebuilt screens' header: today's date shows in place of the title, which stays as a hidden h1. */
+  date?: string
+  /** Under the date, what the figures are based on: "Spending recorded to 7 December". */
+  basis?: string
   /** Phones: move into the app header's slot (default). The dev gallery turns it off to show variants. */
   portal?: boolean
 }) {
@@ -37,6 +41,13 @@ export function PageHeader({ title, titleText, titlePrefix, monthLabel, context,
   const headerSlot = useSyncExternalStore(subscribeNothing, findHeaderSlot, () => null)
   // A control as the title (MonthTitle) gets a hidden h1 that names the page too: "Month, November 2026".
   const heading = typeof title === 'string' ? <h1 className="page-header-title">{titlePrefix && <span className="visually-hidden">{titlePrefix}</span>}{title}</h1> : <><h1 className="visually-hidden">{monthLabel ? `${titleText}, ${monthLabel}` : titleText}</h1>{title}</>
+  if (date) {
+    const dated = <>
+      <h1 className="visually-hidden">{titlePrefix}{title}</h1>
+      <div className="page-header-date"><p className="page-header-today">{date}</p>{basis && <p className="page-header-basis">{basis}</p>}</div>
+    </>
+    return portal && mobile && headerSlot ? createPortal(<div className="mobile-header-page">{dated}</div>, headerSlot) : <div className="page-header page-header--date">{dated}</div>
+  }
   if (portal && mobile && headerSlot) return createPortal(<div className="mobile-header-page page-header-mobile">
     {heading}
     {(context || chip) && <p className="page-header-context">{chip}{context}</p>}

@@ -72,7 +72,8 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
     const update = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        const phone = !window.matchMedia || window.matchMedia(MOBILE_QUERY).matches
+        // A date header (PageHeader's `date`) scrolls away with its page instead of pinning.
+        const phone = (!window.matchMedia || window.matchMedia(MOBILE_QUERY).matches) && !header.querySelector('.page-header-date')
         const height = frozenHeight.current ?? header.offsetHeight
         // The pinned bar is the safe area plus one row; it takes over once the rows above that line have scrolled under it.
         const pinnedHeight = parseFloat(getComputedStyle(bar).paddingTop) + MOBILE_BAR_ROW
@@ -127,7 +128,7 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
         {/* A page header may put its title and month control here. */}
         <div id="mobile-header-page-slot" className="mobile-header-slot" />
         {/* Always the right-most button; a page's own ⋯ sits to its left. */}
-        <button type="button" className="mobile-utility-trigger" aria-label="Account and settings" onClick={() => onSelectView('settings')}>{statusIcon}<UserRound size={20} aria-hidden="true" /></button>
+        <button type="button" className="mobile-utility-trigger" aria-label="Account and settings" onClick={() => onSelectView('settings')}>{statusIcon}<span className="mobile-utility-mark" aria-hidden="true" data-initial={deviceName?.[0]}><UserRound size={20} /></span></button>
       </div>
     </header>
     {/* Cloud saves get the page's own Notice (App); this covers local storage. */}

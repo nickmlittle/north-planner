@@ -182,7 +182,9 @@ Show the date and what the figures are based on, such as **Tuesday 8 December** 
 
 Use a section heading to introduce a financial picture: **Household plan** or **Personal plan**. The heading links to the full view, shown by a chevron. A status sits on the right. The heading text starts on the page’s left edge, in line with the page header and, below 1180px, Things to do. The status shares the heading’s baseline and ends on the same right edge as the figures and statuses inside the cards below, inset by the card’s padding and border, so every right-aligned value forms one column. In a two-column card grid that edge is the right-hand card’s, and a section with one tracker gives it the whole row, so a status never sits above an empty column. Heading and status never break inside; when they can’t share a line, as with **Household plan** and **Needs attention** below 375px, the status wraps underneath and stays on the right edge. Use the heading level that fits the page outline, independently of its visual size.
 
-Don’t add a separate label or a “View” link that repeats the heading. Add one sentence of explanation underneath only when it says something the content below doesn’t, such as which issues need attention and when: “Council tax is due Friday and the bills pot is short. Groceries could go over plan.” Leave the amounts to the trackers.
+Don’t add a separate label or a “View” link that repeats the heading. Add one sentence of explanation underneath only when it says something the content below doesn’t, such as which issues need attention and when: “Council tax is due Friday and the bills pot is short. Groceries could go over plan.” Leave the amounts to the trackers. The exception is an amount no tracker shows, such as a plan that costs more than the household’s pay: “December is £1,141.87 more than your pay.”
+
+When the whole picture needs the next step, not one tracker, put it under the sentence as a **section action**, such as **Make the plan fit**: a [quiet button](#button) in body type with its chevron 4px after the text, 8px under the sentence. Use one per section, and don’t repeat it in Things to do. A step for one tracker stays on that tracker as a [card action](#card-action). **Current behaviour:** Home shows this when a plan doesn’t fit; the examples don’t draw it yet.
 
 ### Status
 
@@ -311,7 +313,7 @@ A button that is a link, such as **Choose a pot** or **Upload**, has the same lo
 
 ### Navigation
 
-**Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar and a header with the **north.** wordmark. Desktop uses a sidebar with the same destinations, which can collapse to icons. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
+**Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar and a header with the **north.** wordmark. Desktop uses a sidebar with the same destinations, which can collapse to icons. On Home, the phone header is the [page header](#page-header) instead; the other screens keep the wordmark header until they’re rebuilt. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
 
 **Proposal:** on the phone, the selected destination gains a Hedgerow raised shape behind its icon as well as a bolder label, so it doesn’t rely on weight alone. The desktop sidebar uses the same shape for its selected item.
 
@@ -429,6 +431,8 @@ Home adapts as payday approaches:
 6. **Complete:** once the waiting step is made, the card leads with ✓ **January is funded** and how it happened, and becomes a receipt: **Your pay** · **£5,600** · Paid 15 December over **Your 3 moves**, folded, then **Ben’s pay** · Paid today. It stays first on Home for the rest of that day, so whoever didn’t make the last move sees it’s finished, and leaves Home the next morning. The Payday flow keeps the record.
 
 On the days it leads, payday is the first section on Home, introduced by a [section heading](#section-heading) that names the month it funds, **Payday for January**, and links to the Payday flow. Say “for”: pay that arrives in December funds January, so “January payday” would read as a payday that happens in January. It is the name Plan already gives the same flow. It leads by position, not colour: it has no section status, because it is a journey rather than an assessment, and its progress lives in the card. The household and personal pictures follow unchanged. On the phone, the Household plan and Personal plan headings both stay on the first screen in both states.
+
+**Current behaviour:** the app’s payday card uses the same pay rows. Yours holds your next step only, with **Copy** and **Sent it**. The other person’s row and **Joint pot moves** say how many moves are left and open the Payday flow, because the app doesn’t confirm pay or hold joint moves yet.
 
 **Proposals needing validation.** The rules below describe intended behaviour. Today the app counts pay as landed once its date passes, keeps a “live on” setting without using it, and doesn’t hold joint pot moves back until both shares are in.
 

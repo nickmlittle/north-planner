@@ -123,6 +123,11 @@ it('pins only the header bar once its rows scroll away, keeping the header’s h
     act(() => { window.dispatchEvent(new Event('scroll')) })
     expect(header).not.toHaveClass('is-collapsed')
     expect(header.style.height).toBe('')
+    // A page with the date header lets it scroll away.
+    document.getElementById('mobile-header-page-slot')!.innerHTML = '<div class="page-header-date"></div>'
+    scrollY.mockReturnValue(140)
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    expect(header).not.toHaveClass('is-collapsed')
   } finally {
     height.mockRestore()
     scrollY.mockRestore()

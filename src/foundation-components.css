@@ -1,4 +1,10 @@
 /* Scoped until screens adopt the shared example components. */
+/* styles.css gives every button a margin and every heading and list the browser's own. Both would add to the
+   measured gaps below, so a rebuilt screen starts from none. One type selector's weight: any class still wins. */
+:where(.north-foundation) :is(button, h2, p, ul, ol) { margin: 0; }
+:where(.north-foundation) :is(ul, ol) { padding: 0; list-style: none; }
+:where(.north-foundation) svg { flex: none; }
+
 .north-foundation {
 /* Cards, rows and controls shared by Home and Sort. */
 .card {
@@ -35,8 +41,8 @@
 .section-title { font: var(--type-heading); white-space: nowrap; }
 /* The padding fits inside the 44px row; when the status wraps, it keeps the 8px gap to the content below. */
 .section-head .status { margin-inline-start: auto; padding-block-end: var(--space-2); white-space: nowrap; }
-.section-title a { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target); text-decoration: none; color: var(--text); }
-.section-title a:hover { text-decoration: underline; }
+.section-title :is(a, button) { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target); text-decoration: none; color: var(--text); }
+.section-title :is(a, button):hover { text-decoration: underline; }
 
 /* Status: section level is coloured; item level is neutral. The word sets the baseline; the icon centres on its line. */
 .status { display: inline-flex; align-items: baseline; gap: var(--space-2); font-weight: var(--weight-medium); color: var(--status-positive); }
@@ -46,8 +52,16 @@
 .status--incomplete { color: var(--text); }
 .status--item { color: var(--text); }
 
+/* A row or heading that opens something is a button in the app and a link in the examples: the same box either way. */
+:is(button.tracker, button.pay-row, button.task-link, .section-title button) { border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.section-title button { padding: 0; }
+:is(button.tracker, button.pay-row, button.task-link) { width: 100%; }
+
 /* Section note: one sentence under the heading naming the issues, most urgent first, and when each matters. */
 .section-note { max-width: var(--note-measure); text-wrap: pretty; }
+/* Section action: the next step when the whole picture needs it, not one tracker. A quiet button in body type with its
+   chevron after the text, 8px under the sentence. */
+.section-action { align-self: start; }
 
 /* Tracker: one layout at every width */
 .trackers { overflow: hidden; }
@@ -67,6 +81,9 @@
 /* The marker overhangs the bar into the 8px row gaps. */
 .tracker__pace { position: absolute; top: 50%; left: var(--pace); width: var(--pace-width); height: var(--pace-height); transform: translate(-50%, -50%); border-radius: var(--radius-bar); background: var(--text); }
 
+/* A row that fills a card has its ring just inside its own edge, with the card's inner corners, so the card never clips it. */
+:is(.tracker, .card-action, button.pay-row):focus-visible { outline-offset: calc(-1 * var(--focus-width)); border-radius: var(--radius-card-inner); }
+
 /* A forecast or explanation under the supporting line, in Ink because it interprets the figures. */
 .tracker__note { grid-column: 1 / -1; }
 
@@ -85,6 +102,29 @@
   font-weight: var(--weight-medium); color: var(--text); text-decoration: none;
 }
 .card-action:hover { text-decoration: underline; }
+
+/* Payday card: one pay row per person, you first. Linen hairlines divide people, never parts of one person's pay. */
+.payday-card { overflow: hidden; }
+.payday-card li + li:not(.step) { border-top: var(--hairline) solid var(--divider); }
+.pay-row { grid-template-areas: "name figure" "meta meta"; align-items: baseline; }
+button.pay-row:hover { background: var(--surface-page); }
+/* The body holds the one thing to do now. */
+.pay-row__body { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-2); margin-block-start: var(--space-1); }
+.pay-row__meta { text-wrap: pretty; }
+/* Another person's pay is a date, not a status. */
+.pay-row--other .pay-row__figure { font-weight: var(--weight-regular); color: var(--text-muted); }
+
+/* Things to do: a side panel on desktop, an inline section on the phone. */
+.home-grid, .pictures { min-width: 0; display: flex; flex-direction: column; gap: var(--space-6); }
+.tasks { margin-inline: calc(-1 * var(--space-4)); padding: var(--space-4) var(--space-4) 0; border-top: var(--hairline) solid var(--border); display: flex; flex-direction: column; }
+.quiet-heading { font: var(--type-small); font-weight: var(--weight-medium); color: var(--text-muted); margin-block-end: var(--space-1); }
+.task-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--target); padding: var(--space-2) 0; text-decoration: none; }
+.task + .task { border-top: var(--hairline) solid var(--divider); }
+/* Task rows are unboxed, so the chevron's stroke ends on the content edge, not its 16px box. */
+.task-link .chevron { margin-inline-end: calc(-1 * var(--space-1)); }
+.task-link:hover .task-title { text-decoration: underline; text-underline-offset: 3px; }
+.task-text { display: flex; flex-direction: column; min-width: 0; }
+.chevron { color: var(--text-muted); }
 
 /* Buttons: Confirm is the only filled button on Home. Hedgerow stays in the navigation. */
 .button {
@@ -156,6 +196,15 @@
   .trackers li, .trackers li + li { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); overflow: hidden; }
   .tracker { height: 100%; }
   .tracker-card .tracker { height: auto; flex: 1 1 auto; }
+  .home-grid, .pictures { gap: var(--space-7); }
+  .tasks { margin-inline: 0; padding-inline: 0; }
+}
+
+@media (min-width: 1180px) {
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-width-narrow); align-items: stretch; }
+  .tasks { padding: 0 0 0 var(--space-6); border-top: 0; border-inline-start: var(--hairline) solid var(--border); }
+  /* Centres the 18px small line on the 28px line of the first section heading. */
+  .quiet-heading { margin-block-start: calc((var(--heading-line) - var(--small-line)) / 2); }
 }
 
 }

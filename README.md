@@ -6,7 +6,7 @@ North helps a household plan its monthly budget, work out who sends money where 
 
 Setup collects the household name, adults and optional pay. **Home** shows what needs doing and how pots are doing. **Plan** holds income, budget items and the Payday steps. **Spending** takes an Amex Excel upload or a manual entry. Sort transactions, resolve questions, then record the moves into the Amex pot. **Check pots** reconciles balances and **Pay** records bill payment. **Settings** holds household members, accounts, pots, cards, sorting rules and device identity.
 
-Home groups tracked pots and bills and savings pots under the household and personal plans, with a separate named personal plan for each adult on a shared device. Its pot status covers the figures shown there. A stale card upload marks affected pictures as not up to date. Payday shows the current transfer tasks and lets a person copy or tick their own next step. Dates are scheduled pay dates, and the existing Payday flow holds the full transfer list.
+Home groups tracked pots and bills and savings pots under the household and personal plans, with a separate named personal plan for each adult on a shared device. The header says how far spending is recorded. A plan that costs more than the household’s pay, or a pot that’s short or ahead of pace, marks its picture as needing attention. A stale card upload marks pictures as not up to date and shows what’s left as a ceiling. Payday shows the current transfer tasks and lets a person copy or tick their own next step. Dates are scheduled pay dates, and the existing Payday flow holds the full transfer list.
 
 ## How the figures work
 

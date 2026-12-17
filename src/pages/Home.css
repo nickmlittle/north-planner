@@ -1,13 +1,12 @@
-.home-page.page-frame { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; gap: var(--space-6); max-width: var(--page-width); font: var(--type-body); }
-.home-page > .page-header { margin: 0; }
-.home-pictures { min-width: 0; display: grid; gap: var(--space-6); }
-@media (max-width: 767px) {
-  .home-page.page-frame { padding-top: calc(var(--page-header-overlap) + var(--space-4)); }
-}
+/* Home's own frame. Its cards, rows, panel and controls are the shared foundation's. */
+.home-page.page-frame { display: block; max-width: var(--page-width); padding-block: var(--space-6); font: var(--type-body); }
+/* 32px from the page header to the first section, at every width. */
+.home-page > .page-header { margin-block-end: var(--space-6); }
+.home-up-to-date { display: flex; align-items: center; gap: var(--space-2); padding-block: var(--space-2); }
+/* Same price belongs to the renewal above it: 8px under its supporting line, inside the same hairlines. */
+.home-page .home-task-quick { --line: var(--small-line); position: relative; display: flex; width: max-content; margin-block-end: calc((var(--line) - var(--target)) / 2 + var(--space-2)); }
+.home-page .home-task-more { align-self: start; margin-block: 0; }
+.home-task-more[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 @media (min-width: 768px) {
   .planner-app-content .home-page.page-frame { overflow-y: auto; }
-}
-@media (min-width: 1180px) {
-  .home-page.page-frame { grid-template-columns: minmax(0, 1fr) 320px; }
-  .home-page > .page-header { grid-column: 1 / -1; }
 }
