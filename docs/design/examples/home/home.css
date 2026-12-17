@@ -167,6 +167,7 @@ svg { flex: none; }
 .button--quiet:focus-visible { outline-offset: 0; }
 
 /* Payday card: one pay row per person, you first, in every state. Linen hairlines divide people, never parts of one person's pay. */
+/* Once the month is funded, an outcome row leads the card: a fern status over how it happened. It reuses the pay row with no figure. */
 .payday-card { background: var(--surface); border: var(--card-border) solid var(--border); border-radius: var(--radius-card); }
 .pay-row {
   display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name figure" "meta meta";
@@ -182,6 +183,14 @@ svg { flex: none; }
 .pay-row__meta { grid-area: meta; font: var(--type-small); color: var(--text-muted); text-wrap: pretty; }
 /* Another person's pay is information, not an action: no link, chevron or status. */
 .pay-row--other .pay-row__figure { font-weight: 400; color: var(--text-muted); }
+/* Once the month is funded both rows are receipts: your amount in Ink, then the date in Moss, as on the other person's row. No tick: the outcome is the card's only check. */
+.pay-row__date { font-weight: 400; color: var(--text-muted); }
+/* Too narrow for one line: the date drops under the amount rather than squeezing the name. */
+@media (max-width: 359px) {
+  .pay-row__figure:has(.pay-row__date) { white-space: normal; text-align: end; }
+  .pay-row__date { display: block; }
+  .pay-row__sep { display: none; }
+}
 /* What the amount will do, in Ink because it interprets the figure. */
 .pay-row__note { font: var(--type-small); text-wrap: pretty; }
 /* Change follows the supporting line's text, next to the figures it changes, in Ink so it reads as the action. Its target overhangs the line. */

@@ -40,10 +40,10 @@
       <div class="pictures">
         <section class="section" aria-labelledby="payday">
           <div class="section-head">
-            <h2 class="section-title" id="payday"><a href="#payday-flow">January payday<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a></h2>
+            <h2 class="section-title" id="payday"><a href="#payday-flow">Payday for January<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a></h2>
           </div>
           <div class="payday-card">
-            <div class="pay-row">
+            <div class="pay-row" role="group" aria-labelledby="your-pay">
               <p class="pay-row__name" id="your-pay">Your pay</p>
               <p class="pay-row__figure status status--item"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>£5,600 in</p>
               <p class="pay-row__meta pay-row__meta--action"><span id="pay-effect">£2,750 above the £2,850 you live on</span><button class="button button--quiet" type="button" aria-describedby="pay-effect">Change</button></p>
@@ -78,8 +78,8 @@
                 </ol>
               </div>
             </div>
-            <div class="pay-row pay-row--other">
-              <p class="pay-row__name">Ben’s pay</p>
+            <div class="pay-row pay-row--other" role="group" aria-labelledby="their-pay">
+              <p class="pay-row__name" id="their-pay">Ben’s pay</p>
               <p class="pay-row__figure">Due 24 December</p>
             </div>
           </div>
