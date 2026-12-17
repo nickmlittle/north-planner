@@ -140,7 +140,7 @@ svg { flex: none; }
 }
 .card-action:hover { text-decoration: underline; }
 
-/* Buttons: Confirm and Sent it are the only filled buttons on Home. Hedgerow stays in the navigation. */
+/* Buttons: Confirm is the only filled button on Home. Hedgerow stays in the navigation. */
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1);
   min-height: var(--target); padding: 0 var(--space-4);
@@ -151,6 +151,8 @@ svg { flex: none; }
 .button--primary:hover { background: color-mix(in srgb, var(--text) 85%, var(--surface)); }
 .button--outline { background: var(--surface); border-color: var(--control-border); }
 .button--outline:hover { background: var(--surface-page); }
+/* A small outline button sits in a row of a list, in small type, keeping its 44px height. */
+.button--small { font: var(--type-small); font-weight: 600; padding-inline: var(--space-3); }
 /* A quiet button is text that acts, in the type of the line it sits in. Its 44px target overhangs the text by 8px at
    each side and fills the rest of the 44px above and below the line, so the text sits where plain text would and the
    focus ring has room. Set --line to the line height of the text around it. */
@@ -186,20 +188,34 @@ svg { flex: none; }
 .pay-row__meta--action { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
 .pay-row__meta--action .button { --line: var(--small-line); }
 
-/* Payday steps: a sequence, so each state has a marker and a word as well as its weight and colour.
-   Only the next step offers actions. */
+/* Payday steps: one person's moves. Each state has a marker and a word or its actions, as well as weight and colour.
+   Every move of your own money can be made now, in any order, so each carries its own Copy and Sent it. */
 .steps { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; }
 .step { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--space-3); }
 .step > * { grid-column: 2; }
 .step__marker { grid-column: 1; grid-row: 1; display: flex; height: var(--body-line); align-items: center; }
+/* A step with no actions reads on one line, its word after its text, and wraps when it has to. */
+.step__line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
 .step__state { font: var(--type-small); color: var(--text-muted); }
-/* Steps that aren't next fold into one control under the list, so both pictures stay on the phone's first screen. */
-.steps-toggle { justify-content: start; align-self: start; }
 .step--done .step__text, .step--done .step__marker { color: var(--text-muted); }
-.step--next .step__marker { color: var(--text); }
-.step--next .step__text { font-weight: 600; }
-.step--later .step__marker, .step--waiting .step__marker { color: var(--control-border); }
-.step__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
+.step--todo .step__marker { color: var(--text); }
+.step--todo .step__text { font-weight: 600; }
+.step--waiting .step__marker { color: var(--control-border); }
+/* A move still to make: its text, then Copy underneath, in the column of its word. Sent it, the tap that records the move,
+   is an outline button at the row's right edge, spanning both lines, so it has its own form and its target is well clear
+   of Copy's. */
+.step--todo { grid-template-columns: 16px minmax(0, 1fr) auto; }
+.step__sent { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+.step__actions { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-4); font: var(--type-small); }
+.step__actions .button { --line: var(--small-line); }
+/* Whether the last copy worked stays beside its Copy until another copy, so it's still there after a trip to the bank. */
+.step__copy-state { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-muted); }
+.step__copy-state:empty { display: none; }
+/* The list starts with its progress, which is also the button that shows the done steps: what it holds names it, and its
+   chevron and expanded state say it opens. */
+.steps-toggle { --line: var(--small-line); font: var(--type-small); font-weight: 600; align-self: start; }
+.steps-toggle .chevron { color: currentColor; }
+.steps-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 
 /* Amount form: a labelled field with Confirm and Not yet beside it. */
 .amount-form {

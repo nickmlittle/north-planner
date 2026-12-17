@@ -207,13 +207,15 @@ A task link is a whole row with an action-led title, a supporting line that give
 
 ### Button
 
-A button does something on the spot, such as **Confirm** or **Sent it**; a link goes somewhere. Buttons are at least 44px tall, with text at 600 and a 6px radius, and their label names the action. Filled and outline buttons use body type; quiet buttons take the type of their line.
+A button does something on the spot, such as **Confirm** or **Sent it**; a link goes somewhere. Buttons are at least 44px tall, with text at 600 and a 6px radius, and their label names the action. Filled and outline buttons use body type, except a small outline button in a row of a list; quiet buttons take the type of their line.
 
-- **Filled** buttons are Ink with Paper text. Use one per step, for the action that moves it on. Hedgerow stays in the navigation.
-- **Outline** buttons are Paper with a Pebble border, for a helpful secondary action such as **Copy £1,400**.
-- **Quiet** buttons are text in Ink at 600, in the type of the line they sit in, for a way out such as **Not yet** or a small change such as **Change**. Put a way out on the same row as the action it declines, so its position shows it’s a choice. Every quiet button has one shape: its 44px target overhangs the text by 8px at each side and fills the rest of the 44px above and below the line, so the text sits where plain text would, on the content edge where it starts or ends a row, and its focus ring has room.
+- **Filled** buttons are Ink with Paper text. Use one per step, for the action that moves it on, such as **Confirm**. Hedgerow stays in the navigation.
+- **Outline** buttons are Paper with a Pebble border, for a helpful secondary action beside a filled one. In a row of a list where each row records something, such as a payday step’s **Sent it**, a small outline button in small type, still 44px tall, sits at the row’s right edge, so the tap that records stands apart from the row’s quiet actions and its target is well clear of theirs.
+- **Quiet** buttons are text in Ink at 600, in the type of the line they sit in, for a way out such as **Not yet**, a small change such as **Change**, or a helper in a row of a list, such as a payday step’s **Copy £1,400**, where several rows each have their own. Put a way out on the same row as the action it declines, so its position shows it’s a choice. Every quiet button has one shape: its 44px target overhangs the text by 8px at each side and fills the rest of the 44px above and below the line, so the text sits where plain text would, on the content edge where it starts or ends a row, and its focus ring has room.
 
-Keep the visible label as the accessible name, so people using voice control can say what they see. When a short label relies on its row, describe it with that row’s text instead: **Sent it** is described by “Send £1,400 to Joint”.
+A button that copies, such as **Copy £1,400**, keeps its label, so its name never changes. It copies the figure alone, 1400, so it pastes into a bank’s amount field. The result shows beside it in Moss, ✓ “Copied”, and stays until the next copy, so after a trip to a banking app it still says which figure is on the clipboard; only the last copy shows. A polite status says it once: “£1,400 copied”. If the browser refuses, the result says “Couldn’t copy” and the status says what to do instead, “Couldn’t copy £1,400. Type 1,400 in your banking app.”, so nobody pastes an old figure thinking it’s this one.
+
+Keep the visible label as the accessible name, so people using voice control can say what they see. A button that shows and hides content may be named by what it holds, such as “1 of 3 done”, when its chevron and `aria-expanded` say it opens. When a short label relies on its row, describe it with that row’s text instead: **Sent it** is described by “Send £1,400 to Joint”.
 
 ### Amount field
 
@@ -229,7 +231,7 @@ The card holds one [pay row](#pay-row) per person, yours first, in every state. 
 | --- | --- | --- | --- | --- |
 | **Head** | The name and one figure | Your pay · **Due today** | Your pay · ✓ **£5,600 in** | Ben’s pay · Due 24 December, in Moss |
 | **Line** | What the pay is measured against, with **Change** after it | “You live on £2,850” · **Change** | “£2,750 above the £2,850 you live on” · **Change** | None |
-| **Body** | The one thing to do now | The [amount field](#amount-field), **Confirm**, **Not yet**, and what confirming will do | Your [payday steps](#payday-steps), with **Show all 4 steps** under them | None |
+| **Body** | The one thing to do now | The [amount field](#amount-field), **Confirm**, **Not yet**, and what confirming will do | “1 of 3 done”, which shows the done steps, then your [payday steps](#payday-steps) still to make, each with **Copy** and **Sent it** | None |
 
 A new state fills these parts rather than adding rows or sections. **Change** always reopens what that row has closed: in the expected state that is the live-on amount, and once pay is confirmed it is the whole expected body, with the live-on line. Someone else’s row keeps only its head on your Home, before and after their pay arrives: their line, body and steps belong on their own Home. For someone with fixed pay, the expected body is the expected amount with **Confirm** and **It’s a different amount**, and there is no live-on line.
 
@@ -243,14 +245,15 @@ A pay row shows one person’s pay in the [payday card](#payday-card). Its head 
 
 ### Payday steps
 
-Payday steps are the moves one person makes, in order. Each step has a 16px marker, and every step but the next has a word, so its state never relies on colour or weight. The next step’s buttons say what it is:
+Payday steps are the moves one person makes after their pay arrives. Moves of their own money don’t depend on each other, so each can be made now, in any order: someone working through their banking apps can make two transfers in one session. Only a step that needs someone else’s money waits. Each step has a 16px marker and either a word or its actions, so its state never relies on colour or weight:
 
-- **Done:** a check in a circle, text in Moss, and “Done”.
-- **Next:** a filled Ink circle and text at 600, with its actions underneath: **Copy** the amount (outline) and **Sent it** (filled). Only the next step has actions.
-- **Later:** an open Pebble circle and “Later”, for a step that only follows in order.
-- **Waiting:** a dashed Pebble circle and what it waits for, for a step that needs someone else first: **Joint pot moves** · “Waiting for Ben’s share”. Name the real trigger, the other person’s share arriving, not just their payday; their row below already shows the date. A waiting step stays in view.
+- **To do:** an open Ink circle and text at 600, with a quiet **Copy** of the amount underneath in small type, and **Sent it**, a small outline button, at the row’s right edge across both lines. Every step still to make has them, so the amount for each transfer is in view and one tap from the clipboard, and the tap that records a move has its own form, well clear of Copy. **Sent it** is described by its step’s text.
+- **Done:** a check in a circle, text in Moss, and “Done” after it.
+- **Waiting:** a dashed Pebble circle and what it waits for after its text, for a step that needs someone else first: **Joint pot moves** · “Waiting for Ben’s share”. Name the real trigger, the other person’s share arriving, not just their payday; their row below already shows the date. A waiting step stays in view.
 
-Steps sit 12px apart in the body of your pay row, without hairlines, because they are one sequence and part of your pay. On Home, done and later steps fold into one quiet button under the list, **Show all 4 steps**, which opens them in place. The next and waiting steps stay in view, so the card stays short enough for both pictures to reach the phone’s first screen.
+A step with no actions reads on one line, its word after its text, and wraps when the line is too narrow. Steps sit 12px apart in the body of your pay row, without hairlines, because they are one set of moves and part of your pay. Steps to make come before waiting ones, the one others wait for first, such as the send to Joint. There is no hint to start with it: the joint pot moves need every share, so nothing is late until the last one arrives.
+
+- **Progress shows the done steps:** the list starts with its progress, such as “1 of 3 done”, as a quiet button in small type with a chevron. It counts only the person’s own moves, so it can reach “3 of 3 done” while a step waits for someone else. On Home, done steps fold behind it: they need nothing more from the bank, so folding them keeps the steps still to make on the phone’s first screen. It opens them in place at the top of the list, right under it, with its chevron turned up and `aria-expanded` set; its label stays the same, and focus stays on it. Being one control, progress and the way to the done steps take one line. Screen readers also hear it as the list’s description. The open state lasts for the session, so switching to a banking app and back doesn’t fold the list again.
 
 ### Navigation
 
@@ -359,7 +362,7 @@ Home adapts as payday approaches:
 1. **Coming up:** Around two or three days before expected pay, show a gentle payday transition while the usual financial picture remains prominent.
 2. **Expected today:** Temporarily let the payday journey lead Home, asking whether the relevant pay has arrived. Household and personal pictures remain easy to find.
 3. **Not yet received:** Return to the standard Home view with a quiet way to confirm when pay arrives. Don’t repeatedly interrupt.
-4. **One person paid:** That person carries on with their own steps. Steps that need someone else’s money wait for it and say so.
+4. **One person paid:** That person carries on with their own steps, in any order. Steps that need someone else’s money wait for it and say so.
 
 On the days it leads, payday is the first section on Home, introduced by a [section heading](#section-heading) that names the month it funds, such as **January payday**, and links to the Payday flow. It leads by position, not colour: it has no section status, because it is a journey rather than an assessment, and its progress lives in the card. The household and personal pictures follow unchanged. On the phone, the Household plan and Personal plan headings both stay on the first screen in both states.
 
@@ -372,6 +375,7 @@ On the days it leads, payday is the first section on Home, introduced by a [sect
 - **The amount someone lives on sets the split.** A person whose pay varies can set a monthly amount to live on. Their share of joint items and their steps use that amount, not what arrived. Pay above it becomes a step of its own into a savings pot, such as Contractor savings. Pay below it becomes a top-up step from a source they choose, with that pot as the default. A different amount changes only that step, never the split.
 - **Joint pot moves wait for every share.** Each person sends their share to the joint account on their own payday and ticks it. The joint pot moves unlock once every share is ticked, not when pay is confirmed, and either owner makes them once. The journey accounts for steps already completed so that money isn’t moved twice.
 - **Ring-fence next month’s money.** Money that arrives early for next month is left out of this month’s picture. A shortfall this month may offer it only as a named choice that says what it does to next month, such as “Use £45 of Ada’s January share. January’s bills will be £45 short until it’s topped up.”
+- **The Payday flow is the full list.** The section heading on Home links to it. It shows every step with nothing folded: where the money comes from and goes, such as “From Monzo to Joint”, with **Copy** and **Sent it**. A waiting step says what it asks of the person, such as “Nothing to do until Ben sends his share”. Home shows the steps still to make; the flow is where to check an account or a reason.
 - **Not yet** collapses the prompt to a quiet line, “Pay expected today · Confirm when it arrives”, and Home returns to its usual order. It doesn’t ask again that day.
 
 If delayed funding puts a commitment at risk, surface that financial consequence separately—even when the payday prompt itself is quiet.
@@ -391,13 +395,13 @@ These agreed scenarios are the first test of Home. Each shows one household, Ada
 | [Quiet mid-month](examples/home/quiet.html) | Tuesday 8 December, spending recorded to the 7th. The household plan is on track; groceries have £220 left of £300, close to an even pace. Ada’s tax savings are on pace. Two Amex transactions and one of Ada’s Monzo transactions need sorting. | Whether an on-track Home is still useful, and whether routine admin stays quiet. |
 | [Needs attention](examples/home/attention.html) | Council tax is due Friday and the bills pot is £45 short. Grocery spending is forecast to exceed the plan. | How two issues of different urgency stack without alarm, and how each explains its consequence and options. |
 | [Payday expected today](examples/home/payday-expected.html) | Tuesday 15 December. Ada’s pay varies and is expected today; she lives on £2,850 and last month £5,400 arrived. Ben is paid on the 28th, a bank holiday in 2026, so his pay lands on Thursday 24 December. | Whether the payday journey can lead Home while the household and personal pictures stay easy to reach, and whether pay is confirmed per person. |
-| [One person paid](examples/home/payday-one-paid.html) | Ada has confirmed £5,600 and moved £2,750 above what she lives on to Contractor savings. Her send to Joint is next, and the joint pot moves wait for Ben’s share. Done and later steps are folded. | Whether a payday in progress still leaves the household and personal pictures in reach, and whether waiting steps read as waiting, not overdue. |
+| [One person paid](examples/home/payday-one-paid.html) | Ada has confirmed £5,600 and moved £2,750 above what she lives on to Contractor savings. Her send to Joint and her move to Tax savings are both still to make, in any order, each with **Copy** and **Sent it**; the joint pot moves wait for Ben’s share. Her done step is folded behind “1 of 3 done” and opens in place. | Whether a payday in progress still leaves the household and personal pictures in reach, whether waiting steps read as waiting, not overdue, and whether every transfer still to make can be read and copied while switching to a banking app. |
 | Uncertain picture | Card spending has not been imported for 12 days. | Whether Home explains what is missing and its possible effect beside the affected figures, without overstating confidence. |
 
 The figures are illustrative and do not describe current calculations.
 
 ### Layout being tested
 
-- **Phone:** the page header, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling. Needs attention scrolls: its explanation, notes and card action push the second task below the bottom bar. On payday, the payday card comes first, and the Household plan and Personal plan headings stay above the bottom bar in both payday states; on one person paid, the personal heading clears it by 12px, so the card has no room to grow.
+- **Phone:** the page header, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling. Needs attention scrolls: its explanation, notes and card action push the second task below the bottom bar. On payday, the payday card comes first, and the Household plan and Personal plan headings stay above the bottom bar in both payday states; on one person paid, with two steps still to make, the personal heading clears it by 12px, so the card has no room to grow.
 - **From 768px:** the same content in the same order, with the sidebar. The household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do follows them. The payday card spans that grid above them, and its amount label, field and buttons share one line.
 - **From 1180px:** Things to do moves to a separate side panel: 48px from the cards, then a Lichen divider and 32px inside it. Its heading is centred on the first section heading’s line.
