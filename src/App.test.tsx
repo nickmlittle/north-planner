@@ -62,11 +62,10 @@ it('has no keyboard shortcuts or search palette', async () => {
   expect(within(navigation).getByRole('button', { name: /^Home/ }).tabIndex).toBe(0)
 })
 
-it("gives Spending, Plan and Payday one header with month controls and no more menu", async () => {
+it("gives Plan and Payday one header with month controls and no more menu", async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(withCard()))
   const { unmount } = render(<App />)
   for (const [route, headingName] of [
-    ['/?view=spending&month=2026-01', /^Spending/],
     ['/?view=plan&month=2026-01', /^Plan, /],
     ['/?view=flow&flow=payday&month=2026-01', /^Payday · /],
   ] as const) {

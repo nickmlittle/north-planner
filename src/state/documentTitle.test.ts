@@ -11,7 +11,7 @@ it('names the screen, and the month where the screen follows it', () => {
   expect(title('?view=home&month=2026-11')).toBe('Home · North')
   expect(title('?view=spending&month=2026-11')).toBe('Spending · November 2026 · North')
   expect(title('?view=plan&month=2026-11')).toBe('Plan · November 2026 · North')
-  expect(title('?view=spending&section=transactions')).toBe('Amex · Spending · North')
+  expect(title('?view=spending&month=2026-11&section=transactions')).toBe('Spending · November 2026 · North')
   expect(title('?view=flow&flow=pay')).toBe('Pay · North')
   expect(title('?view=flow&flow=sort')).toBe('Sort · North')
   expect(title('?view=flow&flow=payday&month=2027-01')).toBe('Payday · January · North')

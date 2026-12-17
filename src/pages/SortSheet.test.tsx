@@ -38,7 +38,7 @@ it('offers Pots, All pots and accounts, Split across pots and Always put', () =>
   fireEvent.click(within(within(dialog).getByRole('list', { name: 'Suggested pots and accounts' })).getByRole('button', { name: /^Going out · Joint/ }))
   expect(saved!.card!.transactions[0]!.sort?.lines[0]?.destination).toEqual({ kind: 'pot', potId: 'going-out' })
   expect(saved!.card!.rules.at(-1)).toMatchObject({ destination: { kind: 'pot', potId: 'going-out' } })
-  expect(onSorted).toHaveBeenCalledWith(expect.stringContaining('Sorted to Going out · Joint.'), undefined)
+  expect(onSorted).toHaveBeenCalledWith(expect.stringContaining('Sorted to Going out · Joint.'))
 })
 
 it('on Ada’s device it offers Ask Ben and Talk it through, and either moves the row to Waiting', () => {
@@ -65,18 +65,14 @@ it('on a shared device it offers Ask Ada and Ask Ben', () => {
   expect(within(screen.getByRole('region', { name: 'Not sure?' })).getAllByRole('button').map(button => button.textContent)).toEqual(['Ask Ada', 'Ask Ben', 'Talk it through'])
 })
 
-it('a split row shows no pot as chosen, and placing it again offers Undo back to the split', () => {
+it('a split row shows no pot as chosen, and placing it again puts it all in one pot', () => {
   const document = withTrain()
   const split: TransactionSort = { lines: [{ amountPence: 6000, destination: { kind: 'pot' as const, potId: 'going-out' } }, { amountPence: 5281, destination: { kind: 'pot' as const, potId: 'groceries' }, item: 'Snacks', expectingBack: true }], by: 'person', at: '2026-11-09T10:00:00Z' }
   document.card!.transactions[0] = { ...document.card!.transactions[0]!, sort: split }
   let saved: BudgetDocument | undefined
-  const onSorted = vi.fn()
-  render(<Sheet initial={document} onChange={next => { saved = next }} onSorted={onSorted}/>)
+  render(<Sheet initial={document} onChange={next => { saved = next }}/>)
   const dialog = screen.getByRole('dialog', { name: 'Sort TRAIN TICKETS ONLINE' })
   expect(within(dialog).queryAllByRole('button', { pressed: true })).toEqual([])
   fireEvent.click(within(within(dialog).getByRole('list', { name: 'Suggested pots and accounts' })).getAllByRole('button')[0]!)
   expect(saved!.card!.transactions[0]!.sort!.lines).toHaveLength(1)
-  const undo = onSorted.mock.calls[0]![1] as { undo: (current: BudgetDocument) => BudgetDocument } | undefined
-  expect(undo).toBeDefined()
-  expect(cardTracker(undo!.undo(saved!)).transactions[0]!.sort).toEqual(split)
 })

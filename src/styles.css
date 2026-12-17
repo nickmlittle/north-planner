@@ -734,7 +734,6 @@ main[tabindex="-1"]:focus{outline:none}
   .budget-page-titlebar .budget-v3-tools>.primary-button{gap:var(--space-2);padding:var(--space-1) var(--space-4)}
   .budget-page-titlebar .budget-v3-tools>.primary-button svg{width:18px;height:18px}
   .monthly-budget-page>.page-frame-summary{margin:0 0 var(--space-4)}
-  .monthly-budget-page.budget-view-transfers>.page-frame-summary{display:none}
   /* Search, then Owner and Category as chips that take only the width they need. */
   
   .monthly-budget-page .budget-v3-filter{display:inline-flex;align-items:center;gap:var(--space-1);min-width:0;min-height:var(--control-h);box-sizing:border-box;padding:0 0 0 var(--space-3);border:1px solid var(--border-field);border-radius:var(--radius-pill);background:var(--surface-field);color:var(--pine);font-size:var(--text-md);font-weight:var(--weight-regular)}
@@ -786,7 +785,6 @@ main[tabindex="-1"]:focus{outline:none}
 
   .monthly-budget-page .budget-v3-filter{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-width:0}
   .monthly-budget-page .budget-v3-filter-select{width:100%;min-width:0;margin:0}
-  .monthly-budget-page.budget-view-transfers>.page-frame-controls{display:none}
   .budget-v3-transfer-warning button{display:inline-flex;min-height:44px;align-items:center;padding:0;border:0;background:none;color:var(--pine);font:var(--weight-medium) var(--text-sm) var(--font-family);cursor:pointer}
 }
 /* Grouped table presentation: headings and active groups share one scroll surface. */
@@ -997,13 +995,7 @@ main[tabindex="-1"]:focus{outline:none}
 .card-settings-field{display:grid;gap:var(--space-1)}
 .card-settings-form select,.card-settings-form button{margin:0}
 /* Spending */
-.spending-page .page-frame-summary,.spending-page .page-frame-body{max-width:900px}
-.spending-page .page-frame-body--workspace{max-width:var(--page-workspace)}
-.spending-page .page-frame-body--wide{margin-inline:0}
-.spending-page svg{flex:none}
 .bring-in-file svg{width:18px;height:18px}
-.spending-message{margin:0 0 var(--space-3)}
-
 .spending-none{margin:0;padding:var(--space-5);border:1px dashed var(--line);border-radius:var(--radius-md);color:var(--muted)}
 .bring-in-sheet,.manual-entry-sheet{--sheet-width:520px}
 .bring-in-sheet .sheet-body,.manual-entry-sheet .sheet-body{display:grid;gap:var(--space-4);padding-top:var(--space-3)}
@@ -1033,7 +1025,6 @@ main[tabindex="-1"]:focus{outline:none}
 .spending-check{display:flex;align-items:center;gap:var(--space-2);min-height:44px;font-weight:var(--weight-medium)}
 .spending-check input{width:20px;height:20px;margin:0}
 @media(max-width:640px){.bring-in-actions,.spending-form-actions{flex-direction:column-reverse}.bring-in-actions button,.spending-form-actions button,.bring-in-file{width:100%}}
-.spending-message:empty{display:none}
 
 .sort-all-toggle svg{width:18px;height:18px}
 
@@ -1154,9 +1145,6 @@ main[tabindex="-1"]:focus{outline:none}
 .carry-over-sums>.is-total dt,.carry-over-sums>.is-total dd{color:var(--pine);font-weight:var(--weight-bold)}
 @media(max-width:640px){.carry-over-sums{margin-inline:calc(var(--space-4) * -1)}.carry-over-sums>div{padding-inline:var(--space-4)}}
 
-@media(min-width:1100px){
-  .spending-page .page-frame-summary,.spending-page .page-frame-body{max-width:1320px}
-}
 
 /* The Amex pot: what's left to move, the Move sheet, and moved tags */
 .move-sheet{--sheet-width:560px}

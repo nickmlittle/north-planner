@@ -193,8 +193,6 @@ export type PlacedPace = {
   freeAfter?: number
   /** Already there: placing it changes nothing. */
   same: boolean
-  /** Placing it tips the pot into ahead or over: the toast's cue. */
-  tipped: boolean
 }
 
 /**
@@ -210,9 +208,7 @@ export function paceIfPlaced(document: Pick<BudgetDocument, 'budget' | 'card' | 
   const now = monthSpending(document, month, today)
   const before = now.rows.find(row => row.key === key)
   const after = monthSpending(placed, month, today).rows.find(row => row.key === key)
-  const bad = (row?: DestinationSpending) => row?.status === 'over' || row?.status === 'ahead'
-  const tipped = !same && bad(after) && after!.status !== before?.status
-  const result: PlacedPace = { destination, figures: { month, when: now.when }, ...before ? { before } : {}, ...after ? { after } : {}, same, tipped }
+  const result: PlacedPace = { destination, figures: { month, when: now.when }, ...before ? { before } : {}, ...after ? { after } : {}, same }
   if (destination.kind === 'pot' && potSettings(document, destination.potId).carriesOver) {
     const free = potBalance(document, destination.potId, today).freePence
     if (free !== undefined) { result.freeBefore = free; result.freeAfter = potBalance(placed, destination.potId, today).freePence }

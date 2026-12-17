@@ -1,15 +1,71 @@
-/* Spending: the card's header, and tabs. Tokens only (styles.tokens.test.ts). */
-.spending-page .tabs{margin-bottom:var(--space-4)}
-.spending-page .spending-bring-in svg{width:18px;height:18px}
+/* Spending: the month's record in the main column, with what to do and the pots beside it. Its cards, headings and
+   trackers are the shared foundation's; its rows and the pot picker are SortRows.css. */
 
-@media(max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse){
-  /* A header with no month (Sort) puts ⋯ and Upload on the title row, right of the title. */
-  .mobile-header-page.page-header-mobile .page-header-actions:has(.spending-bring-in):not(:has(.budget-v3-month)){grid-area:title;justify-self:end;margin:var(--space-1) 0 0}
-  /* Pinned, they join the bar's one row beside the account button, not left over the content. */
-  .mobile-app-header.is-collapsed .mobile-header-page.page-header-mobile .page-header-actions:has(.spending-bring-in):not(:has(.budget-v3-month)){grid-area:auto;grid-column:2;grid-row:1;margin:0}
-  /* The tabs sit on the pine band that runs on under the app header. */
-  .spending-page>.tabs{gap:var(--space-4);border-bottom-color:var(--on-pine-faint)}
-  .spending-page>.tabs .tab{color:var(--on-pine-muted)}
-  .spending-page>.tabs .tab[aria-selected=true]{border-bottom-color:var(--cream);color:var(--cream)}
-  .spending-page>.tabs .tab-count{background:var(--on-pine-faint);color:var(--cream)}
+/* The panel comes first in the page, so on the phone it leads the list instead of following it. */
+.spending-page .tasks { border-top: 0; padding-block-start: 0; }
+
+/* Pots fold where the panel isn't beside the list, so the list stays within reach. */
+.pots-fold { margin-block: calc((var(--heading-line) - var(--target)) / 2); }
+.spending-page .pots-body > .button--quiet { --line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); margin-block-start: var(--space-3); }
+@media not all and (min-width: 1180px) {
+  .pots-panel .quiet-heading { display: none; }
+  .pots-body:not(.is-open) { display: none; }
 }
+@media (min-width: 1180px) {
+  .pots-fold { display: none; }
+  /* The panel spans every row beside it, so the last takes any height it needs rather than spreading it over the rest. */
+  .spending-grid { grid-template-rows: var(--rows); }
+  .spending-grid > .section { grid-column: 1; }
+  .spending-grid > .tasks { grid-column: 2; grid-row: 1 / span var(--sections); }
+}
+/* A pot whose account has no owner yet: the way to set one ends on the cards' edge. */
+.pots-owner { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.spending-page .pots-owner .button--quiet { --line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); }
+
+/* Choosing a pot shows its rows. The chosen one has an Ink border, as a chosen pot does on Sort. */
+.trackers li:has([aria-pressed="true"]) { outline: 2px solid var(--text); outline-offset: -2px; }
+@media (min-width: 768px) { .spending-page .trackers li:has([aria-pressed="true"]) { border-color: var(--text); outline-width: 1px; outline-offset: -2px; border-radius: var(--radius-card); } }
+
+/* The month and what it came to. The figure ends on the edge the amounts below it share. */
+.month-figure { margin-inline-start: auto; font-weight: var(--weight-medium); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.budget-options-menu.is-heading [aria-current] { font-weight: var(--weight-medium); }
+.budget-options-menu.is-heading .budget-options-list { left: 0; right: auto; }
+
+/* Find a transaction: one field and the rest of the filters behind a button. */
+.find { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); }
+.find__field { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target); padding-inline: var(--space-3); background: var(--surface); border: var(--hairline) solid var(--control-border); border-radius: var(--radius-control); }
+.find__field:focus-within { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
+.find__field svg { color: var(--text-muted); }
+.spending-page .find__field input { flex: 1; min-width: 0; min-height: 0; width: auto; height: 100%; margin: 0; border: 0; border-radius: 0; padding: 0; background: none; box-shadow: none; color: var(--text); font: inherit; }
+.spending-page .find__field input:focus { outline: none; }
+.find__field input::placeholder { color: var(--text-muted); opacity: 1; }
+.find__field input::-webkit-search-cancel-button { display: none; }
+.find__on { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.record-head { display: flex; flex-direction: column; gap: var(--space-2); }
+.spending-page .section .txns { margin-block-start: var(--space-1); }
+
+/* The record's row: Sort's transaction row with the pot where its action goes. Narrow, the pot sits under the amount. */
+.record .txn { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name amount" "meta pot"; }
+.record .sort-panel { grid-area: auto; grid-column: 1 / -1; }
+.txn__pot { grid-area: pot; font: var(--type-small); text-align: end; }
+.record .txn__pot--todo { font-weight: var(--weight-medium); }
+.txn__split { grid-column: 1 / -1; display: grid; gap: var(--space-1); }
+.txn__split li { display: flex; justify-content: space-between; gap: var(--space-4); }
+.txn__split li span:last-child { font-variant-numeric: tabular-nums lining-nums; }
+.txn--marked { background: var(--surface-page); }
+/* Wide, each transaction is one line and its pot has a column, so the list reads down. */
+@container (min-width: 640px) {
+  .record .txn { grid-template-columns: minmax(0, 1fr) 13rem 9rem 4.5rem; grid-template-areas: "name meta pot amount"; align-items: baseline; }
+  .record .txn__pot { font: var(--type-body); text-align: start; }
+  .record .txn__pot--todo { font-weight: var(--weight-medium); }
+  .record .txn--open { grid-template-areas: "name name pot amount" "meta meta meta meta"; }
+}
+
+/* Payments and returns only state what they are, so they keep the two-column row at every width. */
+.fold-rows .txn { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name amount" "meta meta"; }
+.fold-rows .txn--open, .fold-rows .txn--open:hover { background: none; }
+.returns { display: grid; gap: var(--space-2); grid-column: 1 / -1; }
+.returns li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: var(--space-4); }
+.returns li span:nth-child(2) { font-variant-numeric: tabular-nums lining-nums; }
+.spending-page .fold-rows .button--quiet { --line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); justify-self: start; }
+.spending-page .returns .button--quiet { margin-inline-start: 0; }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CardTransaction } from '../domain/cardTracker'
-import { activeCount, filterTransactions, groupByMonth, NO_FILTERS, statusesOf } from './transactionFilters'
+import { activeCount, filterTransactions, NO_FILTERS, statusesOf } from './transactionFilters'
 
 const document = { household: { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }] } }
 const sorted = (potId: string, pence: number, by: 'person' | 'rule' = 'person') => ({ sort: { lines: [{ amountPence: pence, destination: { kind: 'pot' as const, potId } }], by, at: 'x' } })
@@ -42,8 +42,5 @@ describe('transaction filters', () => {
     expect(statusesOf(waiting)).toEqual(['waiting'])
     expect(filterTransactions(document, [waiting], { ...NO_FILTERS, statuses: ['to-sort'] }, '', nameOf)).toEqual([])
     expect(filterTransactions(document, [waiting], { ...NO_FILTERS, statuses: ['waiting'] }, '', nameOf)).toEqual([waiting])
-  })
-  it('groups by month, newest first, with each month’s total', () => {
-    expect(groupByMonth(rows).map(group => [group.month, ids(group.rows), group.totalPence])).toEqual([['2026-11', ['g1', 'g2', 't1'], 18731], ['2026-10', ['s1', 'r1'], 3501]])
   })
 })

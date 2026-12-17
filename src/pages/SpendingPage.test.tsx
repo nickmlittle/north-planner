@@ -13,92 +13,80 @@ afterEach(() => { cleanup(); window.localStorage.clear() })
 
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const TODAY = '2026-11-11'
-const page = (props: { onOpenTarget?: (target: unknown) => void; onOpenPot?: (potId: string | null, month?: string) => void; onSort?: () => void } = {}) =>
-  <SpendingScreen document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={props.onOpenPot ?? (() => {})} onSort={props.onSort ?? (() => {})} onOpenTarget={props.onOpenTarget} today={TODAY}/>
+type Props = Partial<Parameters<typeof SpendingScreen>[0]>
+const page = (props: Props = {}) => <SpendingScreen document={seed()} setDocument={() => {}} month={(props.today ?? TODAY).slice(0, 7)} onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY} {...props}/>
+const DECEMBER = { month: '2026-12', today: '2026-12-09' }
+const todo = () => screen.queryByRole('region', { name: 'Things to do' })
 
 describe('Spending’s page', () => {
-  it('shows the two loop lines only when there is something to do', () => {
-    render(<SpendingScreen document={seed()} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-12-09"/>)
-    expect(screen.getByText('4 to sort')).toBeInTheDocument()
-    expect(screen.getByText('£140.59 to move into the Amex pot')).toBeInTheDocument()
-  })
-
-  it('opens Sort from either card loop line', () => {
+  it('has the card’s one task, which opens Sort', () => {
     const onSort = vi.fn()
-    render(<SpendingScreen document={seed()} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={onSort} today="2026-12-09"/>)
-    fireEvent.click(screen.getByRole('button', { name: /4 to sortSort/ }))
-    fireEvent.click(screen.getByRole('button', { name: /£140\.59 to move into the Amex potMove/ }))
-    expect(onSort).toHaveBeenCalledTimes(2)
+    render(page({ ...DECEMBER, onSort }))
+    const task = within(todo()!).getAllByRole('button')
+    expect(task.map(button => button.textContent)).toEqual(['Sort 4 new transactionsThen move them into the Amex pot: £140.59 so far'])
+    fireEvent.click(task[0]!)
+    expect(onSort).toHaveBeenCalledOnce()
   })
 
-  it('has no loop lines and no Upload with no card', () => {
+  it('has the move as its task once everything is sorted', () => {
+    const document = seed()
+    for (const row of document.card!.transactions) if (!row.sort && row.kind !== 'payment') row.sort = { lines: [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: '2026-12-09T08:00:00Z' }
+    render(page({ ...DECEMBER, document }))
+    expect(within(todo()!).getByRole('button')).toHaveTextContent(/^Move £[\d,.]+ into the Amex pot/)
+  })
+
+  it('has no task, Upload or menu with no card, and keeps the pots', () => {
     const document = seed()
     document.card = undefined
     const onOpenCardSettings = vi.fn()
-    render(<SpendingScreen document={document} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onOpenCardSettings={onOpenCardSettings} onSort={() => {}} today="2026-12-09"/>)
-    expect(screen.queryByText(/to sort/)).toBeNull()
+    render(page({ ...DECEMBER, document, onOpenCardSettings }))
+    expect(todo()).toBeNull()
     expect(screen.queryByRole('button', { name: 'Upload' })).toBeNull()
     expect(screen.getByText(/Add your card first/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Set up a card' }))
     expect(onOpenCardSettings).toHaveBeenCalledOnce()
-    expect(screen.queryByRole('button', { name: 'Missing one? Add a transaction' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'More Spending options' })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Groceries/ })).toBeInTheDocument()
   })
 
-  it('keeps loop lines and freshness when there are no Tracked pots', () => {
+  it('keeps the task and freshness when there are no tracked pots', () => {
     const document = seed()
     document.card!.pots = Object.fromEntries(document.budget.pots.map(pot => [pot.id, { kind: 'funded-only' as const }]))
-    render(<SpendingScreen document={document} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-12-09"/>)
-    expect(screen.getByText('4 to sort')).toBeInTheDocument()
-    expect(screen.getByText('£140.59 to move into the Amex pot')).toBeInTheDocument()
-    expect(screen.getByText(/Up to .*Nov/)).toBeInTheDocument()
+    render(page({ ...DECEMBER, document }))
+    expect(todo()).toHaveTextContent('Sort 4 new transactions')
+    expect(window.document.querySelector('.page-header')).toHaveTextContent(/Spending recorded to \d+ \w+/)
   })
 
-  it('shows neither loop line when there is nothing to sort or move', () => {
+  it('asks for a file when nothing has been uploaded', () => {
     const document = seed()
-    document.card!.transactions = []
-    document.card!.statements = {}
-    document.card!.moves = []
-    render(<SpendingScreen document={document} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>)
-    expect(window.document.querySelector('.spending-loop')).toBeNull()
-    expect(screen.queryByText(/to sort/)).toBeNull()
+    Object.assign(document.card!, { transactions: [], statements: {}, moves: [], imports: [] })
+    render(page({ document }))
+    expect(screen.getByText('Nothing uploaded yet')).toBeInTheDocument()
     expect(screen.queryByText(/to move into the .* pot/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a file' }))
+    expect(screen.getByRole('dialog', { name: 'Upload' })).toBeInTheDocument()
   })
 
-  it('filters the transactions by a clicked pot and shows its chip', () => {
-    render(page())
-    fireEvent.click(screen.getByRole('button', { name: /^Groceries/ }))
-    expect(screen.getByRole('button', { name: 'Remove filter: Groceries' })).toBeInTheDocument()
-    const rows = [...window.document.querySelectorAll<HTMLElement>('[data-transaction]')]
+  it('shows only the chosen pot’s transactions, and keeps the search when the pot changes', () => {
+    const { rerender } = render(page())
+    fireEvent.change(screen.getByLabelText('Search transactions'), { target: { value: 'grocer' } })
+    rerender(page({ potId: 'groceries' }))
+    expect(screen.getByLabelText('Search transactions')).toHaveValue('grocer')
+    const rows = [...window.document.querySelectorAll<HTMLElement>('.record .txn')]
     expect(rows.length).toBeGreaterThan(0)
-    expect(rows.every(row => row.textContent?.toLowerCase().includes('groceries'))).toBe(true)
+    expect(rows.every(row => row.textContent?.includes('Groceries'))).toBe(true)
+    rerender(page())
+    expect(screen.getByLabelText('Search transactions')).toHaveValue('grocer')
   })
 
-  it('preserves search and quick filters when a pot filter is added and removed', () => {
-    render(page())
-    const search = screen.getByLabelText('Search transactions')
-    const toSort = screen.getByRole('button', { name: 'To sort' })
-    fireEvent.change(search, { target: { value: 'tesco' } })
-    fireEvent.click(toSort)
+  it('folds the pots away once one is chosen on a phone, and goes to its filter', () => {
+    const { rerender } = render(page({ onOpenPot: () => rerender(page({ potId: 'groceries' })) }))
+    const fold = screen.getByRole('button', { name: 'Pots' })
+    fireEvent.click(fold)
+    expect(fold).toHaveAttribute('aria-expanded', 'true')
     fireEvent.click(screen.getByRole('button', { name: /^Groceries/ }))
-    expect(screen.getByLabelText('Search transactions')).toHaveValue('tesco')
-    expect(screen.getByRole('button', { name: 'To sort' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Groceries' }))
-    expect(screen.getByLabelText('Search transactions')).toHaveValue('tesco')
-    expect(screen.getByRole('button', { name: 'To sort' })).toHaveAttribute('aria-pressed', 'true')
-  })
-
-  it('has quick filters To sort, Waiting and Expecting back', () => {
-    render(page())
-    const toSort = screen.getByRole('button', { name: 'To sort' })
-    const waiting = screen.getByRole('button', { name: 'Waiting' })
-    const expectingBack = screen.getByRole('button', { name: 'Expecting back' })
-    fireEvent.click(toSort)
-    expect(toSort).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(waiting)
-    expect(waiting).toHaveAttribute('aria-pressed', 'true')
-    expect(toSort).toHaveAttribute('aria-pressed', 'false')
-    fireEvent.click(expectingBack)
-    expect(expectingBack).toHaveAttribute('aria-pressed', 'true')
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Remove filter: Groceries' })).toHaveFocus()
   })
 
   it('shows money counted as spent outside the Amex', () => {
@@ -106,42 +94,31 @@ describe('Spending’s page', () => {
     if (document.card?.pots.groceries) delete document.card.pots.groceries.checkedBalance
     const expected = potLines(document, '2026-12', '2026-12-09').find(pot => pot.potId === 'groceries')!.monzo!.expected
     const checked = checkPotBalance(document, 'groceries', expected - 1200, new Date('2026-12-09T09:00:00.000Z'), { reason: 'spent-outside' })
-    render(<SpendingScreen document={checked} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-12-09"/>)
-    const potButton = screen.getByRole('button', { name: /^Groceries/ })
-    fireEvent.click(potButton)
-    expect(screen.getByRole('button', { name: /includes £12\.00 spent outside the Amex/ })).toBeInTheDocument()
+    render(page({ ...DECEMBER, document: checked, potId: 'groceries' }))
+    expect(screen.getByRole('button', { name: /^Groceries.*includes £12\.00 spent outside the Amex/i })).toBeInTheDocument()
   })
 
-  it('has no Bills and savings, Your pots, Amex lead, or All accounts switch', () => {
+  it('adds a transaction from the ⋯ menu', () => {
     render(page())
-    expect(screen.queryByRole('heading', { name: 'Bills and savings' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Your pots' })).toBeNull()
-    expect(screen.queryByText(/In the Amex pot/)).toBeNull()
-    expect(screen.queryByRole('tab', { name: 'All accounts' })).toBeNull()
-  })
-
-  it('opens the manual transaction sheet from the footer link', () => {
-    render(page())
-    fireEvent.click(screen.getByRole('button', { name: 'Missing one? Add a transaction' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More Spending options' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add a transaction' }))
     expect(screen.getByRole('dialog', { name: 'Add a transaction' })).toBeInTheDocument()
   })
 
-  it('shows every tracked pot in the pots panel and uses the same page for an earlier month', () => {
-    render(page())
-    const pots = within(screen.getByRole('region', { name: 'Pots' }))
-    expect(pots.getAllByRole('button').length).toBeGreaterThanOrEqual(2)
-    expect(screen.getAllByText(/^Up to /)).toHaveLength(1)
-    cleanup()
-    render(<SpendingScreen document={seed()} setDocument={() => {}} month="2026-10" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>)
-    expect(screen.getByRole('heading', { level: 1, name: 'Spending' })).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Your pots' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Next month' })).toBeInTheDocument()
+  it('says how each pot ended an earlier month, and picks the month from its heading', () => {
+    const onMonthChange = vi.fn()
+    render(page({ month: '2026-11', today: '2026-12-09', onMonthChange }))
+    expect(screen.getByRole('button', { name: /^Groceries/ })).toHaveTextContent(/£[\d,.]+ (left|over)£[\d,.]+ of £[\d,.]+ spent/)
+    fireEvent.click(screen.getByRole('button', { name: 'November' }))
+    expect(screen.getByRole('menuitem', { name: 'November 2026' })).toHaveAttribute('aria-current', 'true')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'December 2026' }))
+    expect(onMonthChange).toHaveBeenCalledWith('2026-12')
   })
 })
 
 describe('Spending’s pots by owner', () => {
-  const december = (document = seed()) => render(<SpendingScreen document={document} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-12-09"/>)
-  const panel = () => within(screen.getByRole('region', { name: 'Pots' }))
+  const december = (document = seed()) => render(page({ ...DECEMBER, document }))
+  const panel = () => within(window.document.querySelector<HTMLElement>('.pots-panel')!)
 
   it('groups the pots under owner headings, each a labelled list; one group shows no heading', () => {
     december()
@@ -159,7 +136,7 @@ describe('Spending’s pots by owner', () => {
   it('shows each pot’s figure as trailing text and names the owner in the button', () => {
     december()
     const groceries = panel().getAllByRole('button').find(button => button.getAttribute('aria-label')?.startsWith('Groceries') === true)!
-    expect(groceries.getAttribute('aria-label')).toMatch(/^Groceries, (You|Joint|Ada|Ben): £[\d,]+\.\d\d left/)
+    expect(groceries.getAttribute('aria-label')).toMatch(/^Groceries, (Yours|Joint|Ada’s|Ben’s), (Up to )?£[\d,]+\.\d\d left/)
     expect(groceries).toHaveTextContent(/£[\d,]+\.\d\d left/)
     const spendings = panel().getAllByRole('button').map(button => button.getAttribute('aria-label') ?? '').filter(name => name.startsWith('Spending'))
     expect(new Set(spendings).size).toBe(spendings.length)
@@ -169,11 +146,11 @@ describe('Spending’s pots by owner', () => {
     const document = seed()
     for (const account of document.budget.accounts) account.ownerPersonIds = account.id === 'ben' ? [] : account.ownerPersonIds
     const onOpenTarget = vi.fn()
-    render(<SpendingScreen document={document} setDocument={() => {}} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} onOpenTarget={onOpenTarget} today="2026-12-09"/>)
+    render(page({ ...DECEMBER, document, onOpenTarget }))
     expect(panel().getByRole('heading', { level: 3, name: 'Needs owner' })).toBeInTheDocument()
     const names = within(panel().getByRole('list', { name: 'Needs owner' })).getAllByRole('button').map(button => button.getAttribute('aria-label') ?? '')
     expect(names.length).toBeGreaterThan(0)
-    for (const name of names) expect(name).toMatch(/^[^,]+: /)
+    for (const name of names) expect(name).toMatch(/^[^,]+, (Up to )?£/)
     fireEvent.click(panel().getByRole('button', { name: /^Set owner/ }))
     expect(onOpenTarget).toHaveBeenLastCalledWith({ view: 'settings', section: 'accounts' })
   })

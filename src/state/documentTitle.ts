@@ -21,8 +21,7 @@ export function documentTitle(navigation: NavigationState, document: Pick<Budget
   if (navigation.view === 'plan') return `Plan · ${month} · North`
   if (navigation.view === 'spending') {
     const pot = navigation.pot ? document.budget.pots.find(row => row.id === navigation.pot)?.name : undefined
-    if (pot) return `${pot} · ${month} · North`
-    return navigation.section ? 'Amex · Spending · North' : `Spending · ${month} · North`
+    return `${pot ?? 'Spending'} · ${month} · North`
   }
   return navigation.view === 'settings' ? 'Settings · North' : 'Home · North'
 }

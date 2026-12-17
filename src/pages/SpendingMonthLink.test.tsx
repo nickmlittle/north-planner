@@ -4,13 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
-import type { SpendingTab } from './Spending'
-import { SpendingOrSort } from './Spending.testkit'
-type SpendingSection = SpendingTab | 'sort'
+import { openPanel, SpendingOrSort, type SpendingSection } from './Spending.testkit'
 import { SpendingScreen } from './SpendingScreen'
 import type { SortSection } from '../domain/reviewFlow'
 
-/** Links between Spending's page and the transactions, and Home's freshness line on Spending's page. */
+/** Links to a pot or a transaction on Spending, and how fresh its spending is. */
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/') })
 
@@ -41,134 +39,60 @@ function household(): BudgetDocument {
   return document
 }
 
-function SpendingHarness({ initial = household(), view = 'transactions', onOpenMonth = () => {}, transactionId = null, step = 'to-sort', onChange }: { initial?: BudgetDocument; view?: SpendingSection; step?: SortSection; onOpenMonth?: (potId: string | null, month: string) => void; transactionId?: string | null; onChange?: (document: BudgetDocument) => void }) {
+function SpendingHarness({ initial = household(), view = 'transactions', onOpenMonth = () => {}, transactionId = null, step = 'to-sort', onChange }: { initial?: BudgetDocument; view?: SpendingSection; step?: SortSection; onOpenMonth?: (potId: string | null, month?: string) => void; transactionId?: string | null; onChange?: (document: BudgetDocument) => void }) {
   const [document, setDocumentState] = useState(initial)
   const setDocument: typeof setDocumentState = update => setDocumentState(current => { const next = typeof update === 'function' ? update(current) : update; onChange?.(next); return next })
   const [section, setSection] = useState<SpendingSection>(view)
-  return <SpendingOrSort step={step} document={document} setDocument={setDocument} view={section} onSelectView={setSection} onSort={() => setSection('sort')} onOpenCardSettings={() => {}} onOpenMonth={onOpenMonth} transactionId={transactionId} today={TODAY}/>
+  return <SpendingOrSort step={step} document={document} setDocument={setDocument} view={section} onSort={() => setSection('sort')} onOpenMonth={onOpenMonth} transactionId={transactionId} today={TODAY}/>
 }
 
-describe('Home’s freshness line on Spending’s page', () => {
-  it('leads Spending’s page as Home’s freshness line, and not on an earlier month', () => {
-    const month = (value: string) => <SpendingScreen document={household()} setDocument={() => {}} month={value} onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY}/>
-    const { rerender } = render(month('2026-11'))
-    expect(window.document.querySelector('.page-header-context')).toHaveTextContent(/\bSat 14 Nov\b/)
-    rerender(month('2026-10'))
-    expect(window.document.querySelector('.page-header-context')).toBeNull()
-  })
+const month = (value: string, props: Partial<Parameters<typeof SpendingScreen>[0]> = {}) => <SpendingScreen document={household()} setDocument={() => {}} month={value} onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today={TODAY} {...props}/>
 
-  it('marks stale freshness in amber in the page header', () => {
-    render(<SpendingScreen document={household()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-11-17"/>)
-    const context = window.document.querySelector('.page-header-context')
-    expect(context).toHaveTextContent(/may be behind/)
-    expect(context?.querySelector('.spending-freshness')).toHaveClass('is-stale')
-  })
+it('says what day it is and how far spending is recorded, whichever month is showing', () => {
+  const header = () => window.document.querySelector('.page-header')
+  const { rerender } = render(month('2026-11'))
+  expect(header()).toHaveTextContent('Saturday 14 NovemberSpending recorded to 14 November')
+  rerender(month('2026-10'))
+  expect(header()).toHaveTextContent('Saturday 14 NovemberSpending recorded to 14 November')
+  expect(screen.getByText('Nothing on Amex in October.')).toBeInTheDocument()
 })
 
-describe('Month → Spending', () => {
-  it('opens a row of Spending’s ledger on Spending › Amex', () => {
-    const onOpenTransactions = vi.fn()
-    render(<SpendingScreen document={household()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} onOpenTransactions={onOpenTransactions} today={TODAY}/>)
-    fireEvent.click(screen.getAllByRole('button', { name: /^TESCO STORES, £72\.76/ })[0]!)
-    expect(onOpenTransactions).toHaveBeenLastCalledWith({ transactionId: 'tesco-2' })
-  })
-})
-
-describe('Spending › Transactions, arriving from Month', () => {
-  it('arrives filtered to the pot, with a chip to remove', () => {
-    window.history.replaceState({ northTransactionFilter: ['pot:groceries'] }, '')
-    render(<SpendingHarness/>)
-    expect(screen.getAllByRole('button', { name: /^TESCO STORES|^AMAZON|^CORNER SHOP/ }).map(row => row.getAttribute('aria-label')!.split(', ')[0])).toEqual(['TESCO STORES', 'TESCO STORES'])
+describe('arriving at Spending', () => {
+  const rows = () => [...window.document.querySelectorAll('.record .txn__name')].map(node => node.textContent)
+  it('arrives filtered to the route’s pot, with a chip that clears it there', () => {
+    const onOpenPot = vi.fn()
+    const { rerender } = render(month('2026-11', { potId: 'groceries', onOpenPot }))
+    expect(rows()).toEqual(['TESCO STORES', 'TESCO STORES'])
+    expect(screen.getByText('2 transactions · £208.57')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Groceries' }))
-    expect(screen.getAllByRole('button', { name: /^TESCO STORES|^AMAZON|^CORNER SHOP/ })).toHaveLength(4)
+    expect(onOpenPot).toHaveBeenCalledWith(null, '2026-11')
+    rerender(month('2026-11', { onOpenPot }))
+    expect(rows()).toHaveLength(4)
   })
 
-  it('brings the transaction into view, focused and marked', () => {
+  it.each([['a phone', () => {}], ['desktop', desktop]])('brings a linked transaction into view on %s, focused and marked', (_, width) => {
+    width()
     render(<SpendingHarness transactionId="tesco-1"/>)
     const row = screen.getByRole('button', { name: /^TESCO STORES, £135.81/ })
     expect(row).toHaveFocus()
-    expect(row.closest('li')).toHaveClass('is-arrived')
-    expect(window.document.querySelectorAll('.is-arrived')).toHaveLength(1)
-  })
-
-  it('marks the row on desktop too', () => {
-    desktop()
-    render(<SpendingHarness transactionId="tesco-1"/>)
-    const row = window.document.querySelector('tr[data-transaction="tesco-1"]')!
-    expect(row.querySelector('button.transactions-merchant')).toHaveFocus()
-    expect(row).toHaveClass('is-arrived')
+    expect(row.closest('li')).toHaveClass('txn--marked')
+    expect(window.document.querySelectorAll('.txn--marked')).toHaveLength(1)
   })
 })
 
-describe('Spending → Month', () => {
-  it('links a pot in the desktop table to its transactions, without opening the sort sheet', () => {
-    desktop()
-    const onOpenMonth = vi.fn()
-    render(<SpendingHarness onOpenMonth={onOpenMonth}/>)
-    const links = screen.getAllByRole('button', { name: 'Groceries transactions' })
-    expect(links.map(link => link.textContent)).toEqual(['Groceries · Joint', 'Groceries · Joint'])
-    fireEvent.click(links[0]!)
-    expect(onOpenMonth).toHaveBeenCalledWith('groceries', '2026-11')
-    expect(screen.queryByRole('dialog')).toBeNull()
-    // An account has no pot link: it stays plain text.
-    expect(window.document.querySelector('tr[data-transaction="amazon"]')!.querySelectorAll('.transactions-pot-link')).toHaveLength(0)
-  })
-
-  it('offers the pot’s transactions in the sort sheet once a transaction is placed in a pot', () => {
-    const onOpenMonth = vi.fn()
-    render(<SpendingHarness onOpenMonth={onOpenMonth}/>)
-    fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £72.76/ }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Groceries transactions' }))
-    expect(onOpenMonth).toHaveBeenCalledWith('groceries', '2026-11')
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /close/i }))
-    fireEvent.click(screen.getByRole('button', { name: /^CORNER SHOP/ }))
-    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: / transactions$/ })).toBeNull()
-  })
+it('offers the pot’s transactions in the full panel once a transaction is placed in a pot', () => {
+  const onOpenMonth = vi.fn()
+  render(<SpendingHarness onOpenMonth={onOpenMonth}/>)
+  fireEvent.click(within(openPanel(/^TESCO STORES, £72.76/)).getByRole('button', { name: 'Groceries transactions' }))
+  expect(onOpenMonth).toHaveBeenCalledWith('groceries', '2026-11')
 })
 
-/** Needs a look went with Month's pots table. */
-describe('Needs a look', () => {
-  /** Groceries ahead and mostly Tesco; Holidays ahead with no brand at half; two Treats pots over. */
-  function lookHousehold(): BudgetDocument {
-    const document = household()
-    document.budget.accounts.push({ id: 'ada-own', name: 'Ada', provider: 'Starling', ownerPersonIds: ['ada'] }, { id: 'ben-own', name: 'Ben', provider: 'Starling', ownerPersonIds: ['ben'] })
-    document.budget.pots.push({ id: 'holidays', name: 'Holidays', accountId: 'joint' }, { id: 'treats-ada', name: 'Treats', accountId: 'ada-own' }, { id: 'treats-ben', name: 'Treats', accountId: 'ben-own' })
-    const item = (id: string, potId: string, pence: number) => ({ id, name: id, categoryId: 'c', entryAmountPence: pence, amountPence: pence, frequency: 'monthly' as const, destination: { kind: 'pot' as const, potId }, funding: 'equal' as const })
-    document.budget.snapshots['2026-11']!.items.push(item('h', 'holidays', 60000), item('ta', 'treats-ada', 10000), item('tb', 'treats-ben', 10000))
-    // A pot in one person's account would default to Funded only; these two are Tracked.
-    document.card!.pots = { ...document.card!.pots, 'treats-ada': { kind: 'tracked' }, 'treats-ben': { kind: 'tracked' } }
-    const pot = (potId: string, pence: number) => to({ kind: 'pot', potId }, pence)
-    document.card!.transactions.push(
-      tx('tesco-3', '2026-11-10', 'TESCO STORE 3180 SIDCUP', 9481, { merchant: 'TESCO STORE SIDCUP', sort: pot('groceries', 9481) }),
-      tx('lidl', '2026-11-07', 'LIDL FOOTS CRAY', 903, { sort: pot('groceries', 903) }),
-      tx('airbnb', '2026-11-02', 'AIRBNB', 18000, { sort: pot('holidays', 18000) }),
-      tx('train', '2026-11-03', 'TRAINLINE', 12000, { sort: pot('holidays', 12000) }),
-      tx('hotel', '2026-11-04', 'HOTEL CHOCOLAT', 10000, { sort: pot('holidays', 10000) }),
-      tx('book-a', '2026-11-05', 'BOOK NOOK', 15000, { sort: pot('treats-ada', 15000) }),
-      tx('book-b', '2026-11-05', 'GAME SHOP', 15000, { personId: 'ben', sort: pot('treats-ben', 15000) }),
-    )
-    return document
-  }
-  const month = (props: { onOpenPot?: (potId: string | null) => void } = {}) => <SpendingScreen document={lookHousehold()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={props.onOpenPot ?? (() => {})} onSort={() => {}} today={TODAY}/>
-
-  it('has no Needs a look, stage chip or pots table on Spending’s page', () => {
-    render(month())
-    expect(screen.queryByRole('region', { name: 'Needs a look' })).toBeNull()
-    expect(screen.queryByRole('table', { name: /^Pots in/ })).toBeNull()
-    expect(screen.queryByText(/^In progress · /)).toBeNull()
-    expect(screen.queryByText(/more pots? with nothing spent/)).toBeNull()
-  })
-
-  it('has no "so far" chips on Spending: Sort and Spending › Amex leave pace to the pots', () => {
-    render(<SpendingHarness initial={lookHousehold()} view="sort"/>)
-    expect(screen.queryByRole('list', { name: 'November so far' })).toBeNull()
-    cleanup()
-    render(<SpendingHarness initial={lookHousehold()} view="transactions"/>)
-    expect(screen.queryByRole('list', { name: 'November so far' })).toBeNull()
-  })
+it('has no link to a pot’s transactions for one still to sort', () => {
+  render(<SpendingHarness/>)
+  expect(within(openPanel(/^CORNER SHOP/)).queryByRole('button', { name: / transactions$/ })).toBeNull()
 })
 
-/** Pace in the pot picker, the impact line and the toast. */
+/** Pace in the pot picker and the impact line. */
 describe('Pace where you sort', () => {
   // Groceries is on track on the 14th (£208.57 of £450.00, £210.00 expected). This £60.00 shop tips it £59 ahead.
   const tipping = () => {
@@ -179,31 +103,18 @@ describe('Pace where you sort', () => {
 
   it('shows Left and pace on each pot, and what placing the suggestion would change, on phones', () => {
     render(<SpendingHarness initial={tipping()} view="transactions"/>)
-    fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
-    const dialog = screen.getByRole('dialog')
+    const dialog = openPanel(/^TESCO STORES, £60\.00/)
     const suggested = within(within(dialog).getByRole('list', { name: 'Suggested pots and accounts' })).getAllByRole('button')
     expect(suggested[0]).toHaveTextContent(/^Groceries · JointSuggested.*£241\.43 left$/)
     expect(within(dialog).getByText('Groceries: On track → £59 ahead · runs out ~Tue 24 Nov')).toHaveClass('sort-impact', 'is-warning')
   })
 
-  it('says when a placing tips a pot, with Open and Undo', () => {
-    const onOpenMonth = vi.fn()
-    render(<SpendingHarness initial={tipping()} view="transactions" onOpenMonth={onOpenMonth}/>)
-    fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Groceries · Joint/ }))
-    expect(screen.getByText('Groceries is now £59 ahead of pace')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /^Open Groceries/ }))
-    expect(onOpenMonth).toHaveBeenCalledWith('groceries', '2026-11')
-    expect(screen.queryByText(/ahead of pace/)).toBeNull()
-  })
-
-  it('puts a tipping placing back in To sort with Undo', () => {
+  it('puts a placing back in To sort with Undo', () => {
     render(<SpendingHarness initial={tipping()} view="transactions"/>)
-    fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Groceries · Joint/ }))
+    fireEvent.click(within(openPanel(/^TESCO STORES, £60\.00/)).getByRole('button', { name: /^Groceries · Joint/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ })).toBeInTheDocument()
-    expect(screen.getByText('TESCO STORES is back in To sort.')).toBeInTheDocument()
+    expect(screen.getByText('TESCO STORES is back in To sort')).toBeInTheDocument()
   })
 
   it('puts a waiting row placed from its sheet back in Waiting with Undo', () => {
@@ -211,21 +122,10 @@ describe('Pace where you sort', () => {
     const mark = { on: { kind: 'discuss' as const }, note: 'Ours?', at: '2026-11-14T09:00:00Z' }
     document.card!.transactions.find(row => row.id === 'big')!.waiting = mark
     render(<SpendingHarness initial={document} view="transactions"/>)
-    fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Groceries · Joint/ }))
+    fireEvent.click(within(openPanel(/^TESCO STORES, £60\.00/)).getByRole('button', { name: /^Groceries · Joint/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(screen.getByText('TESCO STORES is back in Waiting.')).toBeInTheDocument()
+    expect(screen.getByText('TESCO STORES is back in Waiting')).toBeInTheDocument()
   })
-
-  it('has no toast when the pot stays on track', () => {
-    render(<SpendingHarness view="transactions"/>)
-    fireEvent.click(screen.getByRole('button', { name: /^CORNER SHOP/ }))
-    const dialog = screen.getByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: /^Groceries · Joint/ }))
-    expect(screen.queryByText(/of pace/)).toBeNull()
-    expect(screen.getAllByRole('status')).toHaveLength(1)
-  })
-
 })
 
 /** One tap places it. */
@@ -233,8 +133,7 @@ describe('Tap a pot', () => {
   it('tapping the pot it’s in now changes nothing; another pot moves it', () => {
     let saved: BudgetDocument | undefined
     render(<SpendingHarness onChange={next => { saved = next }}/>)
-    fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £72\.76/ }))
-    const dialog = screen.getByRole('dialog')
+    const dialog = openPanel(/^TESCO STORES, £72\.76/)
     fireEvent.click(within(dialog).getByRole('button', { name: /^Groceries · Joint/ }))
     expect(saved).toBeUndefined()
     expect(screen.getByRole('dialog')).toBeInTheDocument()

@@ -84,8 +84,8 @@ describe('design tokens', () => {
 
   it('has one focus ring: no outline removal except on programmatic focus targets', () => {
     // A heading or region focused by script (h1, the error summary, tabindex -1) needs no ring.
-    // The Plan filter pills draw the ring around the pill, so their select inside has none.
-    const allowed = /^(h1:focus|\.error-summary:focus|.*\[tabindex="-1"\].*|\.monthly-budget-page \.budget-v3-filter-select:focus-visible)$/
+    // The Plan filter pills and Spending's search draw the ring around the whole control, so the field inside has none.
+    const allowed = /^(h1:focus|\.error-summary:focus|.*\[tabindex="-1"\].*|\.monthly-budget-page \.budget-v3-filter-select:focus-visible|\.spending-page \.find__field input:focus)$/
     expect(offenders(d => d.property === 'outline' && /^(none|0)$/.test(d.value) && !d.selector.split(',').every(s => allowed.test(s.trim())))).toEqual([])
     expect(offenders(d => d.property === 'outline' && /var\(--orange\)/.test(d.value))).toEqual([])
   })
@@ -101,11 +101,5 @@ describe('design tokens', () => {
   it('keeps fields at 16px or more on touch devices, so iOS does not zoom when one takes focus', () => {
     expect(css).toMatch(/--text-lg:\s*16px/)
     expect(css).toMatch(/@media \(pointer:coarse\) \{\s*input:not\([^{]*\), select, textarea \{ font-size: var\(--text-lg\)!important \}/)
-  })
-
-  it('draws a stale freshness note on the pine header in an on-pine colour, not the amber warning (it fails AA on pine)', () => {
-    const onPine = declarations.filter(d => d.property === 'color' && /\.mobile-app-header|\.page-header-mobile/.test(d.selector) && /spending-freshness\.is-stale/.test(d.selector))
-    expect(onPine.length).toBeGreaterThan(0)
-    expect(onPine.every(d => /^var\(--(cream|on-pine-[\w-]+)\)$/.test(d.value))).toBe(true)
   })
 })

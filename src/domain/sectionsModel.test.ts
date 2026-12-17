@@ -12,7 +12,6 @@ import { potBalance } from './potBalances'
 import { savePotKind } from './potKinds'
 import { amexState, amexStatusLine, billRowText, coverWith, fromHomeTarget, incomeImpact, makeFitTask, planAnswer, planFit, paydayCounts, paydayMonths, paydayState, planState, potLines, sectionTarget, stepsBehind, type SectionTarget } from './sectionsModel'
 import { paydaySteps } from './transferTicks'
-import { colourOf, OTHER_COLOUR, POT_PALETTE, potColours, tintOf } from './potPalette'
 import { budgetTransfers, itemPeopleAmounts } from './budgetTransfers'
 import { resolveBudget } from './monthlyBudget'
 import { planExample } from '../test/planExample'
@@ -129,23 +128,6 @@ describe('the Amex', () => {
     expect(amexState(doc, '2026-12-10', [])!.bills.map(billRowText)).toEqual([expect.stringMatching(/^November · £[\d,.]+ in the pot/), expect.stringMatching(/^December · £[\d,.]+ in the pot/)])
     doc.card!.statements['amex:2026-11-24'] = { ...doc.card!.statements['amex:2026-11-24']!, cardId: 'amex', ticks: { [SETTLE_PAY_KEY]: { amountPence: billSum(doc, 'amex:2026-11-24', '2026-12-18')!.billPence, at: '2026-12-18T09:00:00.000Z' } } }
     expect(amexState(doc, '2026-12-20', [])!.bills.map(billRowText)[0]).toBe('November · paid Fri 18 Dec')
-  })
-})
-
-describe('K11 the pot palette', () => {
-  it('gives the tracked pots the palette in the plan’s order, then the other pots, never the Amex pot', () => {
-    const doc = base()
-    const colours = potColours(doc)
-    expect(colours.has('amex-pot')).toBe(false)
-    // Tracked first (Groceries, Holidays, Emergency), then Bills and the two Spending pots.
-    expect([...colours.keys()]).toEqual(['groceries', 'holidays', 'emergency', 'bills', 'ada-spend', 'ben-spend'])
-    expect([...colours.values()].slice(0, 5)).toEqual([...POT_PALETTE])
-    expect([...colours.values()].slice(5).every(colour => colour === OTHER_COLOUR)).toBe(true)
-    // A pot made tracked moves ahead of the others.
-    expect([...potColours(savePotKind(doc, 'ada-spend', 'tracked')).keys()].slice(0, 4)).toEqual(['groceries', 'holidays', 'emergency', 'ada-spend'])
-    expect(colourOf(colours, { kind: 'account', accountId: 'joint' })).toBe(OTHER_COLOUR)
-    expect(colourOf(colours, undefined)).toBe(OTHER_COLOUR)
-    expect(tintOf('#2A7F4F')).toBe('#2A7F4F24')
   })
 })
 
