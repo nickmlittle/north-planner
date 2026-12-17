@@ -29,8 +29,11 @@ export type MoveRow = {
   tickId?: string
 }
 export type MovesAccount = { accountId: string; name: string; rows: MoveRow[] }
-/** `totalPence`: this round's net into the Amex pot, ticked rows included (Back to rows count against it). */
-export type MovesModel = { accounts: MovesAccount[]; totalPence: number; backTo: MoveRow[] }
+/**
+ * `totalPence`: this round's net into the Amex pot, ticked rows included: `intoPence` less `backPence`, what the Back to
+ * rows take out. `homeAccountId` is the Amex pot's own account, which a transfer from another account goes to.
+ */
+export type MovesModel = { accounts: MovesAccount[]; totalPence: number; intoPence: number; backPence: number; backTo: MoveRow[]; homeAccountId?: string }
 
 /** The card whose pot the moves go into: the one paid from a pot. */
 const potCard = (document: Pick<BudgetDocument, 'card'>): CardAccount | undefined => cardTracker(document).cards.find(card => card.setAside)
@@ -45,7 +48,7 @@ function roundTicks(moves: readonly SetAsideMove[], cardId: string, today: strin
 export function movesModel(document: BudgetDocument, today: string): MovesModel {
   const card = potCard(document)
   const potId = card?.setAside?.potId
-  if (!card || !potId) return { accounts: [], totalPence: 0, backTo: [] }
+  if (!card || !potId) return { accounts: [], totalPence: 0, intoPence: 0, backPence: 0, backTo: [] }
   const tracker = cardTracker(document)
   const pots = document.budget.pots
   const accountOf = (destination: BudgetDestination) => destination.kind === 'account' ? destination.accountId : pots.find(pot => pot.id === destination.potId)?.accountId
@@ -91,8 +94,8 @@ export function movesModel(document: BudgetDocument, today: string): MovesModel 
     name: document.budget.accounts.find(account => account.id === accountId)?.name ?? '',
     rows: into.filter(row => (accountOf(row.destination) ?? '') === accountId).sort((a, b) => b.pence - a.pence),
   }))
-  const totalPence = into.reduce((sum, row) => sum + row.pence, 0) - backTo.reduce((sum, row) => sum + row.pence, 0)
-  return { accounts, totalPence, backTo }
+  const intoPence = into.reduce((sum, row) => sum + row.pence, 0), backPence = backTo.reduce((sum, row) => sum + row.pence, 0)
+  return { accounts, totalPence: intoPence - backPence, intoPence, backPence, backTo, ...home ? { homeAccountId: home } : {} }
 }
 
 /** Record `ids`' moves, stamped with who; then re-check the bills they settle. Undo takes the move back out. */

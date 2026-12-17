@@ -10,7 +10,7 @@ import { freshness } from '../domain/householdState'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { placedWhy, reviewFlow, sortFlow, type SortSection } from '../domain/reviewFlow'
 import { lastMoveRound, placesInOne, sortMove, sortPots, type Placement, type SortPot } from '../domain/sortPreview'
-import { longDay, longDayDate } from '../formatting/date'
+import { longDayDate } from '../formatting/date'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { GoThroughSheet } from './GoThroughSheet'
 import { lastTimeSuggestion, sortNames } from './sortDestinations'
@@ -19,7 +19,7 @@ import { PotForm, TransactionRow } from './SortRows'
 import { Disclosure, LooksRight, WaitingRows } from './SortSections'
 import { SortSheet } from './SortSheet'
 import { placedText, potEffect, potFigure, rowButton, type PlacedRow } from './sortText'
-import { plural, pounds } from './spendingFormat'
+import { plural, pounds, spendingBasis } from './spendingFormat'
 import { SplitEditor } from './SplitEditor'
 import { UploadSheet } from './UploadSheet'
 import './Sort.css'
@@ -117,7 +117,7 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
 
   const review = flow && reviewFlow(document, today)
   const bringIn = review?.bringIn
-  const header = (actions = true) => <PageHeader title="Sort" titleText="Sort" date={longDayDate(today)} basis={bringIn?.through ? `Spending recorded to ${longDay(bringIn.through)}` : 'No spending recorded yet'}
+  const header = (actions = true) => <PageHeader title="Sort" titleText="Sort" date={longDayDate(today)} basis={spendingBasis(bringIn?.through)}
     actions={actions ? <button type="button" className="button button--outline" onClick={() => setUploading(true)}><FileText {...contentIcon}/>Upload</button> : undefined}/>
   // Keyed, so the sheet keeps its result when the first upload swaps the empty page for the rows.
   const upload = uploading && <UploadSheet key="upload" document={document} setDocument={setDocument} onClose={() => { setUploading(false); setEvent(null) }} onSort={() => { setUploading(false); setEvent(null) }}/>

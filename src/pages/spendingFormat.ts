@@ -2,6 +2,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, daysBetween, localDate, type CardTransaction, type WaitingOn } from '../domain/cardTracker'
 import { refundsOf } from '../domain/cardRefunds'
 import { formatGBP } from '../formatting/money'
+import { longDay } from '../formatting/date'
 import { dayDate, shortDate } from './cardLabels'
 import { formatMonth } from '../formatting/month'
 import type { BillSum } from '../domain/billSum'
@@ -11,6 +12,9 @@ export const pounds = (pence: number) => formatGBP(pence / 100)
 /** "£62.40", or "−£24.99" for a refund. */
 export const signedPounds = (pence: number) => pence < 0 ? `−${pounds(-pence)}` : pounds(pence)
 export const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`
+
+/** A rebuilt page's header, under the date: what its figures are based on. */
+export const spendingBasis = (through?: string) => through ? `Spending recorded to ${longDay(through)}` : 'No spending recorded yet'
 
 /** "Ada ··41001": whose card, by its ending. */
 export function cardLabel(document: Pick<BudgetDocument, 'household'>, transaction: Pick<CardTransaction, 'personId' | 'cardSuffix'>): string {

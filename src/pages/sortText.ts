@@ -10,6 +10,9 @@ import { cardLabel, pounds } from './spendingFormat'
 
 export const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 
+/** "£591.37 to move into the Amex pot", or back out of it when refunds outweigh the spending. */
+export const direction = (pence: number) => pence < 0 ? 'back out of the Amex pot' : 'into the Amex pot'
+
 /** "£74.40 left", "£9.00 over". With spending missing, what's left is a ceiling and what's over is a floor. */
 export function potFigure(pot: SortPot, stale: boolean): string {
   if (pot.kind === 'unplanned') return 'Nothing planned'

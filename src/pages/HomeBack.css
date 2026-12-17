@@ -9,3 +9,17 @@
   .planner-app-content:has(>.home-back){position:relative}
   .home-back{position:absolute;top:2px;right:0;left:0;z-index:2;padding-top:0}
 }
+
+/* Above a rebuilt screen: small Ink type on the page's left edge. The page makes room for it over the header, so it's clear of the
+   date; on a phone, where the header is the app's, it follows the header. */
+.home-back:has(+ .north-foundation){--back:calc((var(--small-line) - var(--target)) / 2);width:min(var(--page-width),100%)}
+.home-back:has(+ .north-foundation) .text-button{gap:var(--space-1);min-height:var(--target);margin-block:var(--back);color:var(--ink);font:var(--type-small);font-weight:var(--weight-medium)}
+.home-back:has(+ .north-foundation) svg{width:16px;height:16px}
+@media (min-width:768px){
+  .home-back:has(+ .north-foundation){top:var(--space-6)}
+  .home-back + .north-foundation.page-frame{padding-block-start:calc(var(--space-6) + var(--small-line) + var(--space-2))}
+}
+@media (max-width:767px){
+  .home-back:has(+ .north-foundation){padding:var(--space-4) var(--page-gutter-right) 0 var(--page-gutter-left)}
+  .home-back + .north-foundation.page-frame{padding-block-start:var(--space-4)}
+}

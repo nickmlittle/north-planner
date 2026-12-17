@@ -24,9 +24,11 @@ it('groups the baseline’s moves by account and totals them', () => {
   expect(model.totalPence).toBe(cardLoop(document, TODAY)!.toMovePence)
   const rows = model.accounts.flatMap(account => account.rows)
   expect(rows.reduce((sum, row) => sum + row.pence, 0) - model.backTo.reduce((sum, row) => sum + row.pence, 0)).toBe(14059)
+  expect([model.intoPence, model.backPence]).toEqual([14059, 0])
   // One group per account, the Amex pot's own account first; every row in a group is from that account.
   const amexPot = document.budget.pots.find(pot => pot.id === cardTracker(document).cards.find(card => card.setAside)!.setAside!.potId)!
   expect(model.accounts[0]!.accountId).toBe(amexPot.accountId)
+  expect(model.homeAccountId).toBe(amexPot.accountId)
   const accountOf = (row: (typeof rows)[number]) => row.destination.kind === 'account' ? row.destination.accountId : document.budget.pots.find(pot => pot.id === (row.destination as { potId: string }).potId)!.accountId
   for (const account of model.accounts) {
     expect(account.rows.length).toBeGreaterThan(0)
