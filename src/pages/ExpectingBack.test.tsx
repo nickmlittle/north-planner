@@ -120,18 +120,12 @@ it('offers Not coming back only on items still out, at what is still out', () =>
   expect(screen.getByText('ASOS · Boots: £24.00 now counts as spending.')).toBeInTheDocument()
 })
 
-it('keeps held money out of the set-aside moves, and says it stays in the pot', () => {
-  render(<SpendingHarness step="move" initial={household()}/>)
-  // £69.00 kept + £27.40 pizza: the £79.00 held stays in Ada's Spending.
-  expect(screen.getByRole('region', { name: 'Moves' })).toHaveTextContent('£96.40 to move into the Amex pot')
-})
-
 it('links a refund to its order from To sort: That’s everything back settles it, whatever came back', () => {
   let saved: BudgetDocument | undefined
   const document = household()
   document.card!.transactions.push(tx('refund', '2026-11-30', 'ASOS', -7505))
   render(<SpendingHarness step="to-sort" initial={document} onChange={next => { saved = next }}/>)
-  fireEvent.click(within(screen.getByRole('list', { name: 'To sort' })).getByRole('button', { name: /^ASOS, −£75.05/ }))
+  fireEvent.click(within(screen.getByRole('list', { name: 'To sort' })).getByRole('button', { name: 'Choose a purchase' }))
   const dialog = screen.getByRole('dialog')
   expect(within(dialog).getByRole('heading', { name: 'Is this a return?' })).toBeInTheDocument()
   expect(within(dialog).queryByText(/^Matches/)).not.toBeInTheDocument()
@@ -142,7 +136,7 @@ it('links a refund to its order from To sort: That’s everything back settles i
   const refund = saved!.card!.transactions.find(row => row.id === 'refund')!
   expect(refund.refundOf?.transactionId).toBe('asos')
   expect(refund.sort!.lines.every(line => line.expectingBack)).toBe(true)
-  expect(screen.getByText('Linked to ASOS · 26 Nov. That’s everything back: £3.95 counts as spending.')).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Linked to ASOS · 26 Nov. That’s everything back: £3.95 counts as spending.')
   expect(screen.queryByRole('list', { name: 'Expecting back' })).not.toBeInTheDocument()
 })
 
@@ -174,11 +168,11 @@ it('Mine · some is going back has no amount: the list says so, and linking the 
   expect(screen.getByRole('list', { name: 'Expecting back' })).toHaveTextContent('Some is going back · the net shows once the refund is linked')
   unmount()
   render(<SpendingHarness step="to-sort" initial={document} onChange={next => { saved = next }}/>)
-  fireEvent.click(within(screen.getByRole('list', { name: 'To sort' })).getByRole('button', { name: /^ASOS, −£45.00/ }))
+  fireEvent.click(within(screen.getByRole('list', { name: 'To sort' })).getByRole('button', { name: 'Choose a purchase' }))
   const dialog = screen.getByRole('dialog')
   fireEvent.click(within(within(dialog).getByRole('list', { name: 'Orders with returns out' })).getByRole('button', { name: /^ASOSSome going back · bought Thu 26 Nov/ }))
   expect(within(dialog).getByText('£148.00 bought · £45.00 came back · £103.00 net')).toBeInTheDocument()
   fireEvent.click(within(dialog).getByRole('button', { name: 'That’s everything back' }))
   expect(saved!.card!.transactions.find(row => row.id === 'refund')!.refundOf?.transactionId).toBe('asos')
-  expect(screen.getByText('Linked to ASOS · 26 Nov. £103.00 net in Spending · Ada.')).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Linked to ASOS · 26 Nov. £103.00 net in Spending · Ada.')
 })

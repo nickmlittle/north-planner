@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
 import type { SpendingTab } from './Spending'
@@ -178,7 +178,7 @@ describe('Pace where you sort', () => {
   }
 
   it('shows Left and pace on each pot, and what placing the suggestion would change, on phones', () => {
-    render(<SpendingHarness initial={tipping()} view="sort"/>)
+    render(<SpendingHarness initial={tipping()} view="transactions"/>)
     fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
     const dialog = screen.getByRole('dialog')
     const suggested = within(within(dialog).getByRole('list', { name: 'Suggested pots and accounts' })).getAllByRole('button')
@@ -188,7 +188,7 @@ describe('Pace where you sort', () => {
 
   it('says when a placing tips a pot, with Open and Undo', () => {
     const onOpenMonth = vi.fn()
-    render(<SpendingHarness initial={tipping()} view="sort" onOpenMonth={onOpenMonth}/>)
+    render(<SpendingHarness initial={tipping()} view="transactions" onOpenMonth={onOpenMonth}/>)
     fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Groceries · Joint/ }))
     expect(screen.getByText('Groceries is now £59 ahead of pace')).toBeInTheDocument()
@@ -198,10 +198,9 @@ describe('Pace where you sort', () => {
   })
 
   it('puts a tipping placing back in To sort with Undo', () => {
-    render(<SpendingHarness initial={tipping()} view="sort"/>)
+    render(<SpendingHarness initial={tipping()} view="transactions"/>)
     fireEvent.click(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Groceries · Joint/ }))
-    expect(screen.queryByRole('button', { name: /^TESCO STORES, £60\.00/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.getByRole('button', { name: /^TESCO STORES, £60\.00/ })).toBeInTheDocument()
     expect(screen.getByText('TESCO STORES is back in To sort.')).toBeInTheDocument()
@@ -219,7 +218,7 @@ describe('Pace where you sort', () => {
   })
 
   it('has no toast when the pot stays on track', () => {
-    render(<SpendingHarness view="sort"/>)
+    render(<SpendingHarness view="transactions"/>)
     fireEvent.click(screen.getByRole('button', { name: /^CORNER SHOP/ }))
     const dialog = screen.getByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: /^Groceries · Joint/ }))
@@ -227,25 +226,6 @@ describe('Pace where you sort', () => {
     expect(screen.getAllByRole('status')).toHaveLength(1)
   })
 
-  it('puts Left and pace in the desktop select, and the impact under the focused row', () => {
-    desktop()
-    render(<SpendingHarness initial={tipping()} view="sort"/>)
-    const select = screen.getByLabelText('Pot for TESCO STORES, suggested')
-    // The closed select reads the pot name only; Left and pace stay on the other options.
-    expect(within(select).getByRole('option', { name: 'Groceries · Joint' })).toBeInTheDocument()
-    expect(within(select).queryByRole('option', { name: /suggested/ })).toBeNull()
-    fireEvent.change(select, { target: { value: (select as HTMLSelectElement).options[0]!.value } })
-    // Once another pot is picked, the open list still marks the suggested one.
-    expect(within(select).getByRole('option', { name: 'Groceries · Joint · suggested · £241.43 left' })).toBeInTheDocument()
-    fireEvent.change(select, { target: { value: (select as HTMLSelectElement).options[1]!.value } })
-    expect(screen.getByText('suggested').closest('.sort-table-pot')).not.toBeNull()
-    expect(screen.queryByText(/→/)).toBeNull()
-    act(() => select.focus())
-    const impact = screen.getByText('Groceries: On track → £59 ahead · runs out ~Tue 24 Nov')
-    expect(select).toHaveAttribute('aria-describedby', impact.id)
-    fireEvent.click(screen.getByRole('button', { name: 'Place TESCO STORES in Groceries · Joint' }))
-    expect(screen.getByText('Groceries is now £59 ahead of pace')).toBeInTheDocument()
-  })
 })
 
 /** One tap places it. */

@@ -1,4 +1,3 @@
-import type { CSSProperties, ReactNode } from 'react'
 import { Check, ChevronRight, CircleAlert, Clock } from 'lucide-react'
 import { contentIcon } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
@@ -6,6 +5,7 @@ import { daysBetween, lastDayOf } from '../domain/cardTracker'
 import type { HouseholdState, HomeTarget, SpendingPot } from '../domain/householdState'
 import type { PotLine } from '../domain/sectionsModel'
 import { longDay } from '../formatting/date'
+import { PotTracker } from './PotTracker'
 import { figureText, potLineText } from './spendingPageRows'
 import { pounds } from './spendingFormat'
 
@@ -107,9 +107,6 @@ function SectionStatus({ status, fits }: { status: Status; fits: boolean }) {
   return <p className="status"><Check {...contentIcon}/>{fits ? 'On track' : 'Pots on track'}</p>
 }
 
-/** An item's figure: a status with its icon, or the plain amount. */
-const Figure = ({ icon, children }: { icon?: ReactNode; children: ReactNode }) => <span className={'tracker__figure' + (icon ? ' status status--item' : '')}>{icon}{children}</span>
-
 function PotEntry({ pot, owner, stale, month, today, onOpen }: { pot: SpendingPot; owner?: string; stale: boolean; month: string; today: string; onOpen: (id: string) => void }) {
   const remaining = pot.plannedPence > 0 ? Math.max(0, Math.min(1, 1 - pot.spentPence / pot.plannedPence)) : 0
   const over = pot.tone === 'over'
@@ -119,15 +116,8 @@ function PotEntry({ pot, owner, stale, month, today, onOpen }: { pot: SpendingPo
   const meta = pot.figure.kind === 'overlap' ? pot.stateText : `of ${pounds(pot.plannedPence)} · ${plural(daysBetween(today, lastDayOf(month)) + 1, 'day')} left`
   const note = pot.tone !== 'ahead' ? '' : pot.weeklyPence === undefined ? 'Ahead of an even pace' : `About ${pounds(pot.weeklyPence).replace(/\.00$/, '')} a week keeps it on plan`
   const name = ['Open ' + pot.name, owner, figure, meta, note, stale && pot.through ? `recorded to ${longDay(pot.through)}` : '', marker ? `${Math.round(pot.markerShare * 100)}% of the month gone` : ''].filter(Boolean).join(', ')
-  return <li className={'is-' + pot.tone}><button type="button" className="tracker figure-row" onClick={() => onOpen(pot.potId)} aria-label={name}>
-    <span className="tracker__name">{pot.name}</span>
-    <Figure icon={over && <CircleAlert {...contentIcon}/>}>{figure}</Figure>
-    <span className="tracker__bar" aria-hidden="true" style={{ '--value': `${remaining * 100}%`, '--pace': `${(1 - pot.markerShare) * 100}%` } as CSSProperties}>
-      <span className="tracker__fill"/>{marker && <span className="tracker__pace"/>}
-    </span>
-    <span className="tracker__meta supporting">{meta}</span>
-    {note && <span className="tracker__note note">{note}</span>}
-  </button></li>
+  return <li className={'is-' + pot.tone}><PotTracker name={pot.name} icon={over && <CircleAlert {...contentIcon}/>} figure={figure} meta={meta} note={note} label={name} onOpen={() => onOpen(pot.potId)}
+    bar={{ left: remaining, ...marker ? { pace: 1 - pot.markerShare } : {} }}/></li>
 }
 
 /** A pot that holds money for bills: covered, short, or what it has spare when nothing is due before payday. */
@@ -138,9 +128,5 @@ function BillEntry({ name, line, month, onOpen }: { name: string; line: PotLine;
     : spare < 0 ? [<CircleAlert key="icon" {...contentIcon}/>, `${pounds(-spare)} short`, due]
     : billsDue ? [<Check key="icon" {...contentIcon}/>, 'Covered', potLineText(line, month)]
     : [undefined, `${pounds(spare)} spare`, 'Nothing due before payday']
-  return <li><button type="button" className="tracker tracker--status figure-row" onClick={onOpen} aria-label={`Open ${name}, ${figure}, ${meta}`}>
-    <span className="tracker__name">{name}</span>
-    <Figure icon={icon}>{figure}</Figure>
-    <span className="tracker__meta supporting">{meta}</span>
-  </button></li>
+  return <li><PotTracker name={name} icon={icon} figure={figure} meta={meta} label={`Open ${name}, ${figure}, ${meta}`} onOpen={onOpen}/></li>
 }
