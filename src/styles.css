@@ -313,15 +313,15 @@ main[tabindex="-1"]:focus{outline:none}
 .sidebar-animated-text{white-space:nowrap}
 .sidebar-animated-char{display:inline-block;opacity:0;transition:opacity .18s ease}
 .sidebar-icon-nav{display:flex;flex:1;flex-direction:column;gap:var(--space-1);width:100%;overflow:visible}
-.sidebar-link{position:relative;display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:46px;margin:0;padding:var(--space-2) var(--space-2);border:0;border-radius:var(--radius-md);background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer;overflow:hidden;transition:background-color .16s ease,color .16s ease}
+.sidebar-link{position:relative;display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:46px;margin:0;padding:var(--space-2) var(--space-2);border:0;border-radius:var(--radius-control);background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer;overflow:hidden;transition:background-color .16s ease,color .16s ease}
 .planner-sidebar:not(.desktop-expanded) .sidebar-label{display:none}
 .planner-sidebar:not(.desktop-expanded) .sidebar-link{overflow:visible}
 .sidebar-link:focus-visible{background:var(--on-pine-hover)}
-.sidebar-link[aria-current=page]{background:var(--linen);color:var(--hedgerow);font-weight:var(--weight-bold)}
-.sidebar-link[aria-current=page]:focus-visible{background:var(--linen);color:var(--hedgerow)}
+.sidebar-link[aria-current=page]{background:var(--nav-selected);color:var(--nav-text);font-weight:var(--weight-bold)}
+.sidebar-link[aria-current=page]:focus-visible{background:var(--nav-selected);color:var(--nav-text)}
 @media(hover:hover){
   .planner-sidebar .sidebar-icon-nav .sidebar-link:not([aria-current=page]):hover{background:var(--on-pine-line)}
-  .planner-sidebar .sidebar-icon-nav .sidebar-link[aria-current=page]:hover{background:var(--linen);box-shadow:inset 0 0 0 1px var(--lichen)}
+  .planner-sidebar .sidebar-icon-nav .sidebar-link[aria-current=page]:hover{background:var(--nav-selected)}
 }
 .sidebar-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:30px}
 .sidebar-label{display:block;flex:1;min-width:0;white-space:nowrap}
@@ -331,8 +331,7 @@ main[tabindex="-1"]:focus{outline:none}
 .planner-sidebar:not(.desktop-expanded) .sidebar-account-link .sidebar-account-status{position:absolute;right:var(--space-2);top:var(--space-1);font-size:var(--text-sm)}
 .sidebar-icon{position:relative}
 /* A count: a pill beside the label when expanded, a dot on the icon when collapsed. */
-.sidebar-count{flex:none;min-width:22px;padding:0 var(--space-2);border-radius:var(--radius-pill);background:var(--on-pine-faint);color:var(--pale-pebble);font-size:var(--text-sm);font-weight:var(--weight-bold);line-height:22px;text-align:center}
-.sidebar-link[aria-current=page] .sidebar-count{background:var(--hedgerow);color:var(--pale-pebble)}
+.sidebar-count{flex:none;min-width:22px;padding:0 var(--space-2);border-radius:var(--radius-pill);background:var(--nav-badge);color:var(--on-nav-badge);font-size:var(--text-sm);font-weight:var(--weight-bold);line-height:22px;text-align:center}
 .sidebar-dot{position:absolute;top:2px;right:2px;width:8px;height:8px;border:2px solid var(--hedgerow);border-radius:50%;background:var(--orange)}
 .planner-sidebar:not(.desktop-expanded) .sidebar-count,.desktop-expanded .sidebar-dot{display:none}
 /* The loop line under Spending ("4 to sort · £140.59 to move"), lined up with the labels. Collapsed, Spending's dot says it. */
@@ -348,10 +347,10 @@ main[tabindex="-1"]:focus{outline:none}
 .sidebar-warning-panel{position:absolute;left:calc(100% + 10px);bottom:0;z-index:122;display:grid;gap:var(--space-2);width:min(280px,calc(100vw - 90px));padding:var(--space-3);border-radius:var(--radius-md);background:var(--status-review-bg);color:var(--ink);box-shadow:var(--shadow-pop);font-size:var(--text-sm)}
 .mobile-app-header,.mobile-bottom-nav,.mobile-save-alert{display:none}
 @media (min-width:768px) and (min-height:481px), (min-width:981px), (min-width:768px) and (hover:hover), (min-width:768px) and (pointer:fine){
-  .planner-sidebar.desktop-expanded{width:216px}
+  .planner-sidebar.desktop-expanded{width:var(--sidebar-width)}
   /* Expanded, the sidebar takes its width from the page rather than covering it. */
-  .planner-app-shell:has(.planner-sidebar.desktop-expanded) .planner-app-content{margin-left:216px}
-  .planner-sidebar.desktop-expanded .sidebar-rail{width:216px;padding-inline:var(--space-3)}
+  .planner-app-shell:has(.planner-sidebar.desktop-expanded) .planner-app-content{margin-left:var(--sidebar-width)}
+  .planner-sidebar.desktop-expanded .sidebar-rail{width:var(--sidebar-width);padding-inline:var(--space-3)}
   .planner-sidebar.desktop-expanded .sidebar-animated-char{opacity:1;transition-delay:calc(70ms + var(--sidebar-char-delay,0ms))}
   .planner-sidebar:not(.desktop-expanded) .sidebar-icon-nav .sidebar-link:hover::after, .planner-sidebar:not(.desktop-expanded) .sidebar-icon-nav .sidebar-link:focus-visible::after{position:absolute;z-index:120;left:calc(100% + 10px);top:50%;transform:translateY(-50%);content:attr(aria-label);padding:var(--space-2) var(--space-3);border-radius:var(--radius-md);background:var(--pine-strong);color:var(--pale-pebble);box-shadow:var(--shadow-pop);font-size:var(--text-sm);font-weight:var(--weight-medium);white-space:nowrap;pointer-events:none}
 }
@@ -373,11 +372,13 @@ main[tabindex="-1"]:focus{outline:none}
   .mobile-utility-mark{display:flex;align-items:center;justify-content:center}
   .mobile-utility-trigger{grid-area:account;justify-self:end;display:flex;align-items:center;justify-content:center;gap:2px;flex:none;min-width:44px;min-height:44px;margin:0 calc(-1 * var(--space-3)) 0 0;padding:var(--space-1);border:0;border-radius:var(--radius-md);background:transparent;color:var(--pale-pebble);font:inherit;cursor:pointer}
   /* The desktop sidebar on its side: pine, with a linen pill on the current page. */
-  .mobile-bottom-nav{position:fixed;z-index:80;inset:auto 0 0;box-sizing:border-box;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));height:calc(60px + env(safe-area-inset-bottom,0px));padding:var(--space-1) max(var(--space-2),env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(var(--space-2),env(safe-area-inset-left,0px));background:var(--hedgerow)}
+  html{scroll-padding-bottom:calc(var(--tabbar-height) + var(--space-4))}
+  .mobile-bottom-nav{position:fixed;z-index:80;inset:auto 0 0;box-sizing:border-box;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:calc(60px + env(safe-area-inset-bottom,0px));padding:var(--space-1) max(var(--space-2),env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(var(--space-2),env(safe-area-inset-left,0px));background:var(--hedgerow)}
   .mobile-bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:48px;margin:0;padding:2px;border:0;border-radius:var(--radius-md);background:transparent;color:var(--on-pine-muted);font:var(--weight-medium) var(--text-sm) var(--font-family);cursor:pointer}
-  .mobile-nav-icon{display:grid;place-items:center;width:52px;height:30px;border-radius:var(--radius-pill);transition:background-color .16s ease}
+  .mobile-nav-icon{position:relative;display:grid;place-items:center;width:var(--tab-icon-width);height:var(--tab-icon-height);border-radius:var(--radius-control);transition:background-color .16s ease}
+  .mobile-nav-count{position:absolute;top:-4px;left:32px;background:var(--nav-badge);color:var(--on-nav-badge)}
   .mobile-bottom-nav button[aria-current=page]{color:var(--pale-pebble);font-weight:var(--weight-bold)}
-  .mobile-bottom-nav button[aria-current=page] .mobile-nav-icon{background:var(--linen);color:var(--hedgerow)}
+  .mobile-bottom-nav button[aria-current=page] .mobile-nav-icon{background:var(--nav-selected);color:var(--nav-text)}
   @media(hover:hover){.mobile-bottom-nav button:not([aria-current=page]):hover .mobile-nav-icon{background:var(--on-pine-faint)}}
   .mobile-bottom-nav button:disabled{opacity:.45;cursor:default}
   .mobile-bottom-nav button:focus-visible,.mobile-utility-trigger:focus-visible{outline-offset:-2px}
@@ -416,7 +417,7 @@ main[tabindex="-1"]:focus{outline:none}
 .household-setup-page .setup-field{display:grid;gap:var(--space-2);max-width:520px;color:var(--ink);font-weight:var(--weight-medium)}
 .household-person-row{display:flex;align-items:end;gap:var(--space-3);margin-block-end:var(--space-4)}
 .household-person-row .setup-field{flex:1;min-width:0}
-.household-person-row .household-person-remove{flex:none;width:var(--target);height:var(--target);color:var(--ink)}
+.household-person-row .household-person-remove.button{flex:none;margin-inline:0}
 
 /* Desktop and tablet only: a landscape phone keeps the phone presentation, where the page itself scrolls. */
 @media (min-width:768px) and (min-height:481px), (min-width:981px), (min-width:768px) and (hover:hover), (min-width:768px) and (pointer:fine){
@@ -511,17 +512,11 @@ main[tabindex="-1"]:focus{outline:none}
 .card-settings-holders{display:grid;gap:var(--space-3);margin:0;padding:0;border:0}
 .card-settings-holders legend{margin-bottom:var(--space-2);color:var(--hedgerow);font-size:var(--text-md);font-weight:var(--weight-medium)}
 .card-settings-holder{display:grid;grid-template-columns:minmax(0,160px) minmax(0,200px) 44px;align-items:start;gap:var(--space-3)}.card-settings-holder .card-settings-remove{align-self:end}
-.card-settings-remove{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--lichen);border-radius:var(--radius-md);background:transparent;color:var(--moss)}
-.card-settings-remove svg{width:18px;height:18px}
+.card-settings-holder .card-settings-remove.button{margin-inline:0}
 
 @media(max-width:640px){.card-settings-days{grid-template-columns:minmax(0,1fr)}.card-settings-holder{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}}
 .card-settings-field{display:grid;gap:var(--space-1)}
 .card-settings-form select,.card-settings-form button{margin:0}
-.icon-button{display:grid;place-items:center;width:var(--control-h);height:var(--control-h);margin:0;padding:0;border:0;border-radius:var(--radius-md);background:transparent;color:var(--hedgerow);cursor:pointer}
-.icon-button:hover:not(:disabled){background:var(--linen)}
-.icon-button:disabled{opacity:.35;cursor:default}
-.icon-button:focus-visible{outline-offset:-2px}
-.icon-button svg{width:18px;height:18px}
 .rule-form{padding:var(--space-4)}
 
 

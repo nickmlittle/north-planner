@@ -166,7 +166,7 @@ it('nothing to do reads We’re up to date and Next: payday', () => {
   expect(region).toHaveTextContent('We’re up to date')
   expect(within(region).queryByRole('list')).toBeNull()
   // Next opens what comes next: Payday.
-  fireEvent.click(within(region).getByRole('button', { name: 'Next: payday, Fri 27 Nov' }))
+  fireEvent.click(within(region).getByRole('button', { name: 'Next: payday, 27 November' }))
   expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ flow: 'payday' }))
 })
 
@@ -199,7 +199,7 @@ it('a renewal’s Same price answers in place with Undo', () => {
   render(<Live initial={seed()} today="2026-11-30" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
   // On a phone too, the renewal's row carries a small Same price beside it.
   const row = within(allTasks()).getByText('Breakdown cover’s price').closest('li')!
-  expect(row).toHaveTextContent('Renews Sun 6 Dec · now £1,395.60 a year')
+  expect(row).toHaveTextContent('Renews 6 December · now £1,395.60 a year')
   fireEvent.click(within(row).getByRole('button', { name: 'Same price: Breakdown cover’s price' }))
   expect(within(tasks()).queryByText('Breakdown cover’s price')).not.toBeInTheDocument()
   expect(screen.getByText('Breakdown cover: same price')).toBeInTheDocument()
@@ -277,7 +277,7 @@ it('goes through a waiting group over Home, and says how it went', () => {
   const onOpen = renderHome(document)
   const row = within(tasks()).getByText('Answer 2 Amex questions').closest('li')!
   expect(row).toHaveTextContent('Ben’s · ')
-  expect(row).toHaveTextContent('waiting since Tue 3 Nov')
+  expect(row).toHaveTextContent('waiting since 3 November')
   fireEvent.click(within(row).getByRole('button'))
   const sheet = screen.getByRole('dialog', { name: 'Go through with Ben' })
   expect(sheet).toHaveAccessibleDescription(/^1 of 2/)
@@ -292,7 +292,7 @@ it('goes through a waiting group over Home, and says how it went', () => {
 it('asks for an upload once the last one is 3 days old, opening Upload', () => {
   const onOpen = renderHome(seed(), '2026-11-13')
   const row = within(allTasks()).getByText('Upload Amex transactions').closest('li')!
-  expect(row).toHaveTextContent('Last uploaded Mon 9 Nov, 4 days ago')
+  expect(row).toHaveTextContent('Last uploaded 9 November, 4 days ago')
   // While spending is missing, the upload leads the list.
   expect(within(tasks()).getAllByRole('listitem')[0]).toBe(row)
   fireEvent.click(within(row).getByRole('button'))
@@ -403,7 +403,7 @@ it('has no Coming up, How <Month> went, Plan/Payday/Amex rows or starting checkl
   expect(document.body).not.toHaveTextContent(/coming up|how (october|november) went|start(ing)? (the )?(month|november|december)|did these go\?/i)
 })
 
-/** Fri 27 Nov: November's payday is done and Ada's December pay landed today; Ben's lands Mon 30 Nov. */
+/** 27 November: November's payday is done and Ada's December pay landed today; Ben's lands 30 November. */
 const adasPayday = () => tickMonth(seed(), '2026-11')
 
 it('on Ada’s device: You, her own next step inline with Copy and Sent it; Sent it then Undo restores the tick exactly', async () => {
@@ -414,7 +414,7 @@ it('on Ada’s device: You, her own next step inline with Copy and Sent it; Sent
   const mine = screen.getByRole('group', { name: 'Your pay' })
   expect(mine).toHaveTextContent('Due today')
   expect(mine.querySelector('.step__text')).toHaveTextContent(/^Send £[\d,.]+ to .+$/)
-  expect(mine).toHaveTextContent(/1 of \d December steps/)
+  expect(mine).toHaveTextContent(/1 of \d December moves/)
   expect(within(mine).getByRole('button', { name: /^Copy £[\d,.]+$/ })).toBeInTheDocument()
   // The button is named by its label and described by its step.
   const sent = within(mine).getByRole('button', { name: 'Sent it' })
@@ -430,7 +430,7 @@ it('on Ada’s device: You, her own next step inline with Copy and Sent it; Sent
 it('on Ben’s device Ada’s row opens her Payday', () => {
   window.localStorage.setItem('north.transferPerson', 'ben')
   const onOpen = renderHome(adasPayday(), '2026-11-27')
-  fireEvent.click(within(screen.getByRole('region', { name: 'Payday for December' })).getByRole('button', { name: /^Open payday: Ada’s pay, Due today, 5 steps/ }))
+  fireEvent.click(within(screen.getByRole('region', { name: 'Payday for December' })).getByRole('button', { name: /^Open payday: Ada’s pay, Due today, 5 moves/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ flow: 'payday', month: '2026-12', person: 'ada' })
 })
 

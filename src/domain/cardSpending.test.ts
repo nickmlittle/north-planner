@@ -211,7 +211,7 @@ describe('pace if placed', () => {
     const document = household()
     const impact = paceIfPlaced(document, unsorted(document), pot('eating'), today)
     expect(impact).toMatchObject({ before: { status: 'on-track', spentPence: 6400 }, after: { status: 'ahead', spentPence: 11400, aheadPence: 5400, runsOut: '2026-11-16' }, same: false })
-    expect(impactText('Eating out', impact)).toBe('Eating out: On track → £54 ahead · runs out ~Mon 16 Nov')
+    expect(impactText('Eating out', impact)).toBe('Eating out: On track → £54 ahead · runs out ~16 November')
     expect(impactTone(impact)).toBe('warning')
     // The document itself is untouched.
     expect(unsorted(document).sort).toBeUndefined()
@@ -231,7 +231,7 @@ describe('pace if placed', () => {
     const document = household()
     const ahead = paceIfPlaced(document, unsorted(document), pot('groceries'), today)
     expect(ahead).toMatchObject({ before: { status: 'ahead', aheadPence: 13060 }, after: { status: 'ahead', aheadPence: 18060 } })
-    expect(impactText('Groceries', ahead)).toBe('Groceries: £131 ahead → £181 ahead · runs out ~Tue 17 Nov')
+    expect(impactText('Groceries', ahead)).toBe('Groceries: £131 ahead → £181 ahead · runs out ~17 November')
     expect(paceIfPlaced(document, unsorted(document), pot('treats'), today)).toMatchObject({ before: { status: 'over' }, after: { status: 'over' } })
     const small = { ...unsorted(document), amountPence: 100 }
     document.card!.transactions = document.card!.transactions.map(row => row.id === small.id ? small : row)

@@ -4,7 +4,8 @@
 // `?today=` with no date clears it. A pine chip shows while it's set.
 // The install at the bottom sits behind a static mode check, so a production build drops this
 // whole module; `scripts/check-review-clock.mjs` fails the build if any of it survives.
-import { dayDate } from './formatting/date'
+import { shortDate, weekday } from './formatting/date'
+const dayDate = (day: string) => `${weekday(day)} ${shortDate(day)}`
 
 export const REVIEW_TODAY_KEY = 'north.review.today'
 
@@ -59,7 +60,7 @@ const chipStyles = `
 .review-clock{position:fixed;z-index:85;bottom:var(--space-4);left:calc(68px + var(--space-4));display:flex;align-items:center;gap:var(--space-1);max-width:calc(100vw - 32px);box-sizing:border-box;padding:0 var(--space-1) 0 var(--space-3);border:1px solid var(--on-pine-strong);border-radius:var(--radius-pill);background:var(--hedgerow);color:var(--pale-pebble);box-shadow:var(--shadow-pop);font-size:var(--text-sm);font-weight:var(--weight-medium);line-height:1.2;white-space:nowrap}
 .review-clock button{--ring:var(--focus-on-pine);min-height:32px;margin:0;padding:0 var(--space-2);border:0;border-radius:var(--radius-pill);background:transparent;color:var(--pale-pebble);font:inherit;font-weight:var(--weight-bold);text-decoration:underline;cursor:pointer}
 .review-clock button:hover{background:var(--on-pine-hover)}
-@media (min-width:768px){:root:has(.planner-sidebar.desktop-expanded) .review-clock{left:calc(216px + var(--space-4))}}
+@media (min-width:768px){:root:has(.planner-sidebar.desktop-expanded) .review-clock{left:calc(var(--sidebar-width) + var(--space-4))}}
 @media (max-width:767px){.review-clock{bottom:calc(60px + env(safe-area-inset-bottom,0px) + var(--space-2));left:50%;transform:translateX(-50%)}}
 @media print{.review-clock{display:none}}`
 

@@ -138,7 +138,7 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
         </li>),
       ])}</ul>}
     {editing && <Sheet className="north-foundation settings-editor" title={sheetTitle} onClose={close} footer={<>
-      <button type="button" className="button button--outline" onClick={close}>Cancel</button>
+      <button type="button" className="button button--quiet" onClick={close}>Cancel</button>
       <button type="submit" form={formId} className="button button--primary" disabled={editing.kind === 'add-pot' && !creates}>{submitLabel}</button>
     </>}>
       {editing.kind === 'account' ? <AccountForm document={document} account={editing.account} formId={formId} onSave={account => {

@@ -139,7 +139,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   // Moves, Check pots and Your questions name the page that opened them when it wasn't Home.
   const openedFrom = (view === 'flow' && (navigation.flow === 'moves' || navigation.flow === 'check' || navigation.flow === 'questions' || navigation.flow === 'pay' || navigation.flow === 'payday') && typeof window.history.state?.northBackTo === 'string') ? window.history.state.northBackTo as string : undefined
   const flow = view === 'flow' ? navigation.flow : null
-  const ownHeading = view === 'home' || view === 'plan' || view === 'settings' || flow === 'sort' || flow === 'moves' || flow === 'check' || flow === 'payday' || flow === 'pay' || view === 'spending'
+  const ownHeading = view === 'home' || view === 'plan' || view === 'settings' || flow === 'sort' || flow === 'moves' || flow === 'check' || flow === 'payday' || flow === 'pay' || flow === 'questions' || view === 'spending'
   const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' ? 'home' : 'spending') : view
   // What Moves' back link calls this page, when the loop line opens it from here.
   const openerName = flow === 'pay' ? 'Pay' : flow === 'check' ? 'Check pots' : flow === 'questions' ? 'Your questions' : flow === 'payday' ? 'Payday' : view === 'settings' ? 'Settings' : 'Plan'

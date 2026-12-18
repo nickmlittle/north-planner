@@ -49,7 +49,7 @@ export function ManualEntrySheet({ document, setDocument, onClose, onAdded, toda
       <div className="spending-field-wrap">{card && card.cardholders.length > 0
         ? <label className="spending-field">Whose card<select value={suffix} onChange={event => setSuffix(event.target.value)} aria-invalid={!!errors.suffix || undefined} aria-describedby={describedBy('suffix')}>{card.cardholders.map(row => <option key={row.suffix} value={row.suffix}>{name(row.personId)} ··{row.suffix}</option>)}</select></label>
         : <label className="spending-field">Card ending<input inputMode="numeric" value={suffix} onChange={event => setSuffix(event.target.value)} aria-invalid={!!errors.suffix || undefined} aria-describedby={describedBy('suffix')}/></label>}{error('suffix')}</div>
-      <div className="spending-form-actions"><button type="button" className="button button--outline" onClick={onClose}>Cancel</button><button type="submit" className="button button--primary">Add transaction</button></div>
+      <div className="spending-form-actions"><button type="button" className="button button--quiet" onClick={onClose}>Cancel</button><button type="submit" className="button button--primary">Add transaction</button></div>
     </form>
   </ModalDialog>
 }

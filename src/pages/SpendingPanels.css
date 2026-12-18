@@ -102,3 +102,4 @@
 .sort-sheet :is(.sort-all-toggle, .sort-open-month, .sort-unsort, .sort-return .button--quiet) { justify-self: start; }
 :is(.sort-sheet, .split-sheet, .manual-entry-sheet, .bring-in-sheet) .sheet-body { align-content: start; }
 .split-left:empty { display: none; }
+.split-line .split-remove.button{margin-inline:0}

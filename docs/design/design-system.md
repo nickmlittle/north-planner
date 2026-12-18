@@ -346,7 +346,7 @@ Moves opens Sort’s one amount into the transfers that make it up, so it keeps 
 
 **Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar. Desktop uses a sidebar with the same destinations, which can collapse to icons. The phone header is the [page header](#page-header) instead, on every page. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
 
-**Proposal:** on the phone, the selected destination gains a Hedgerow raised shape behind its icon as well as a bolder label, so it doesn’t rely on weight alone. The desktop sidebar uses the same shape for its selected item.
+The selected destination has a Hedgerow raised shape and Paper text as well as a bolder label, so it doesn’t rely on weight alone: behind the icon on the phone (56 by 28px), behind the whole row in the sidebar (232px wide when expanded), both with the 6px control radius. The phone bar shares its width equally among its destinations, so a fourth fits without a gap, and shows each count as a Paper badge on the icon. The count belongs to the destination, never to a second line or button under it.
 
 ### Month picker
 
@@ -575,6 +575,8 @@ These scenarios test the Upload, Sort and Moves loop for the Amex, from Ada’s 
 | --- | --- | --- |
 | [Plan, the month](examples/plan/the-month.html) | Sunday 13 December, two days before payday. January has 19 items and £1,541.76 to spare. | Whether each person’s answer reads before the items, and whether an item can be edited without losing the list. |
 | [Payday, your moves](examples/payday/your-moves.html) | Tuesday 15 December. Ada’s pay is in and one of five moves is sent; Ben is paid on 24 December. | Whether one list is enough to work from in a banking app, and whether waiting joint moves read as later rather than blocked. |
+
+Spending is one page. The card’s transactions, pots and the task to sort sit together, a link to a month or a row lands on that month and row, and the pots fold above the list below 1180px.
 
 ### Layout being tested
 

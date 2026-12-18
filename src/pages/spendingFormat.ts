@@ -2,7 +2,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, daysBetween, localDate, type CardTransaction, type WaitingOn } from '../domain/cardTracker'
 import { refundsOf } from '../domain/cardRefunds'
 import { formatGBP } from '../formatting/money'
-import { longDay } from '../formatting/date'
+import { longDay, weekday } from '../formatting/date'
 import { dayDate, shortDate } from './cardLabels'
 import { formatMonth } from '../formatting/month'
 import type { BillSum } from '../domain/billSum'
@@ -91,5 +91,5 @@ export function billParts(bill: BillSum, phrase: string): string {
  */
 export function waitingListText(rows: ReadonlyArray<Pick<CardTransaction, 'date' | 'description' | 'amountPence' | 'waiting'>>, cardName = 'Amex'): string {
   const short = (text: string) => text.length > 28 ? `${text.slice(0, 27).trimEnd()}…` : text
-  return [`${cardName}: can you tell me what these were for?`, ...rows.map(row => [dayDate(row.date), short(row.description), signedPounds(row.amountPence), row.waiting?.note ? `“${row.waiting.note}”` : ''].filter(Boolean).join(' · '))].join('\n')
+  return [`${cardName}: can you tell me what these were for?`, ...rows.map(row => [`${weekday(row.date)} ${shortDate(row.date)}`, short(row.description), signedPounds(row.amountPence), row.waiting?.note ? `“${row.waiting.note}”` : ''].filter(Boolean).join(' · '))].join('\n')
 }

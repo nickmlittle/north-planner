@@ -2,7 +2,7 @@ import './SpendingPanels.css'
 import { useId, useState, type Dispatch, type SetStateAction } from 'react'
 import { Plus, X } from 'lucide-react'
 import { ModalDialog } from '../components/ModalDialog'
-import { Segmented } from '../components/ui'
+import { contentIcon, Segmented } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { byFundingShare, discountPence, fundingShares, halfEach, receiptLines, shareLabel, splitLabel, totalsByDestination } from '../domain/cardSplits'
 import { suggestions, sortTransaction } from '../domain/cardSorting'
@@ -96,7 +96,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
         {select(line.destination, value => setLines(lines.map(row => row.key === line.key ? { ...row, destination: value } : row)), 'Pot or account')}
         <label className="spending-field split-amount">Amount<input inputMode="decimal" value={line.amount} onChange={event => setLines(lines.map(row => row.key === line.key ? { ...row, amount: event.target.value } : row))}/></label>
         <label className="spending-field split-note">Note<input value={line.note} placeholder="Optional" onChange={event => setLines(lines.map(row => row.key === line.key ? { ...row, note: event.target.value } : row))}/></label>
-        {lines.length > 1 && <button type="button" className="icon-button split-remove" aria-label={`Remove line ${index + 1}`} onClick={() => setLines(lines.filter(row => row.key !== line.key))}><X aria-hidden="true"/></button>}
+        {lines.length > 1 && <button type="button" className="button button--quiet button--icon split-remove" aria-label={`Remove line ${index + 1}`} onClick={() => setLines(lines.filter(row => row.key !== line.key))}><X {...contentIcon}/></button>}
       </li>)}</ol>
       <button type="button" className="button button--quiet split-add" onClick={() => setLines([...lines, { key: nextKey++, destination: '', amount: amountResult.left > 0 ? typed(amountResult.left) : '', note: '' }])}>+ Add a line</button>
     </> : <>
@@ -105,7 +105,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
         <label className="spending-field split-amount">Amount<input inputMode="decimal" value={row.amount} onChange={event => setItems(items.map(other => other.key === row.key ? { ...other, amount: event.target.value } : other))}/></label>
         {select(row.destination, value => setItems(items.map(other => other.key === row.key ? { ...other, destination: value } : other)), 'Pot or account')}
         {canHold && <label className="split-back"><input type="checkbox" checked={row.back} onChange={event => setItems(items.map(other => other.key === row.key ? { ...other, back: event.target.checked } : other))}/>Sending back</label>}
-        <button type="button" className="icon-button split-remove" aria-label={`Remove item ${index + 1}`} onClick={() => setItems(items.filter(other => other.key !== row.key))}><X aria-hidden="true"/></button>
+        <button type="button" className="button button--quiet button--icon split-remove" aria-label={`Remove item ${index + 1}`} onClick={() => setItems(items.filter(other => other.key !== row.key))}><X {...contentIcon}/></button>
       </li>)}</ol>
       <button type="button" className="button button--quiet split-add" onClick={() => setItems([...items, { key: nextKey++, item: '', amount: '', destination: rest, back: false, covered: true }])}>+ Add an item</button>
       {canHold && (discountOn
@@ -137,7 +137,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
       <ul>{totals.map(row => <li key={destinationKey(row.destination)}><span>{name(row.destination)}</span><span>{signedPounds(row.amountPence)}</span></li>)}</ul>
     </section>}
     <div className="spending-form-actions">
-      <button type="button" className="button button--outline" onClick={onClose}>Cancel</button>
+      <button type="button" className="button button--quiet" onClick={onClose}>Cancel</button>
       <button type="button" className="button button--primary" disabled={!ready} aria-describedby={`${id}-left`} onClick={save}>{mode === 'items' && items.length ? `Save ${items.length} ${items.length === 1 ? 'item' : 'items'}` : 'Save the split'}</button>
     </div>
   </ModalDialog>
