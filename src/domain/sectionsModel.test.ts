@@ -60,7 +60,7 @@ describe('pots', () => {
 
   it('says whether each pot was checked since the last payday', () => {
     const doc = base()
-    // Checked Sat 31 Oct: after November's money landed (Wed 28 Oct), before December's.
+    // Checked 31 October: after November's money landed (28 October), before December's.
     expect(potLines(doc, '2026-11', '2026-11-11').find(line => line.potId === 'groceries')!.checkedSincePayday).toBe(true)
     expect(potLines(doc, '2026-12', '2026-12-10').find(line => line.potId === 'groceries')!.checkedSincePayday).toBe(false)
   })
@@ -120,14 +120,14 @@ describe('the Amex', () => {
   it('words each bill in play as one row, the same on Home and Spending › Amex', () => {
     expect(billRowText({ key: 'amex:2026-11-24', month: '2026-11', open: false, billPence: 125000, inPot: 125000, toMove: 0, due: '2026-12-19' })).toBe('November · £1,250.00 in the pot')
     expect(billRowText({ key: 'amex:2026-12-24', month: '2026-12', open: true, billPence: 41230, inPot: 34990, toMove: 6240 })).toBe('December · £349.90 in the pot · £62.40 to move')
-    expect(billRowText({ key: 'amex:2026-11-24', month: '2026-11', open: false, billPence: 125000, inPot: 125000, toMove: 0, paid: '2026-12-18' })).toBe('November · paid Fri 18 Dec')
+    expect(billRowText({ key: 'amex:2026-11-24', month: '2026-11', open: false, billPence: 125000, inPot: 125000, toMove: 0, paid: '2026-12-18' })).toBe('November · paid 18 December')
     expect(amexStatusLine({ status: 'nothing to do' })).toBe('Nothing to do')
     expect(amexStatusLine({ status: 'Pay the November bill' })).toBe('Pay the November bill')
     // Per state: the bills in play, oldest first, a bill paid this week first of all.
     const doc = base()
     expect(amexState(doc, '2026-12-10', [])!.bills.map(billRowText)).toEqual([expect.stringMatching(/^November · £[\d,.]+ in the pot/), expect.stringMatching(/^December · £[\d,.]+ in the pot/)])
     doc.card!.statements['amex:2026-11-24'] = { ...doc.card!.statements['amex:2026-11-24']!, cardId: 'amex', ticks: { [SETTLE_PAY_KEY]: { amountPence: billSum(doc, 'amex:2026-11-24', '2026-12-18')!.billPence, at: '2026-12-18T09:00:00.000Z' } } }
-    expect(amexState(doc, '2026-12-20', [])!.bills.map(billRowText)[0]).toBe('November · paid Fri 18 Dec')
+    expect(amexState(doc, '2026-12-20', [])!.bills.map(billRowText)[0]).toBe('November · paid 18 December')
   })
 })
 
@@ -143,7 +143,7 @@ describe('payday', () => {
 
   it('moves on from a month 7 days after the pay landed, and asks once about the steps left', () => {
     const doc = octoberDone()
-    // November's money landed Wed 28 Oct.
+    // November's money landed 28 October.
     expect(paydayState(doc, '2026-11-03')).toMatchObject({ month: '2026-11' })
     expect(paydayState(doc, '2026-11-03').olderUnticked).toBeUndefined()
     const after = paydayState(doc, '2026-11-04', 'ada')
@@ -163,12 +163,12 @@ describe('payday', () => {
   it('leaves steps 7 days behind unticked, with no question and never a second send', () => {
     const doc = octoberDone()
     const keys = (day: string, person = 'both') => householdState(doc, day, person).tasks.map(task => task.key).filter(key => /^(send|joint|went):/.test(key)).sort()
-    // Six days after November's pay landed (Wed 28 Oct), the sends are still sends.
+    // Six days after November's pay landed (28 October), the sends are still sends.
     expect(keys('2026-11-03')).toEqual(['joint:2026-11', 'send:2026-11:ada', 'send:2026-11:ben'])
     // Seven days after: they're behind us, and nothing asks about them.
     expect(keys('2026-11-04')).toEqual([])
     expect(paydayMonths(doc, '2026-11-04').older.map(row => row.person).sort()).toEqual(['ada', 'ben', 'household'])
-    // Once December's pay has landed (Fri 27 Nov, Mon 30 Nov): December's sends and joint moves only, never two sends.
+    // Once December's pay has landed (27 November, 30 November): December's sends and joint moves only, never two sends.
     expect(keys('2026-11-30')).toEqual(['joint:2026-12', 'send:2026-12:ada', 'send:2026-12:ben'])
     expect(paydayState(doc, '2026-11-30').month).toBe('2026-12')
   })

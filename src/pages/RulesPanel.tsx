@@ -57,7 +57,7 @@ export function RulesPanel({ document, setDocument, notify = () => {} }: Props) 
         ]}/>}/>
     </li>)}</ul>
     {editing && <Sheet className="north-foundation settings-editor" title={`Edit the rule for ${tracker.rules.find(rule => rule.id === editing.id)?.contains ?? editing.contains}`} onClose={() => setEditing(null)} footer={<>
-      <button type="button" className="button button--outline" onClick={() => setEditing(null)}>Cancel</button>
+      <button type="button" className="button button--quiet" onClick={() => setEditing(null)}>Cancel</button>
       <button type="submit" form={formId} className="button button--primary">Save rule</button>
     </>}>
       <form id={formId} className="spending-form rule-form" onSubmit={save} aria-label={`Edit the rule for ${tracker.rules.find(rule => rule.id === editing.id)?.contains ?? editing.contains}`}>

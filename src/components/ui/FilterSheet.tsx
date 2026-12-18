@@ -9,7 +9,7 @@ export type FilterGroup = { key: string; label: string; options: Array<{ value: 
  */
 export function FilterSheet({ title = 'Filter', groups, selected, onChange, onClear, onClose }: { title?: string; groups: FilterGroup[]; selected: Record<string, string[]>; onChange: (key: string, values: string[]) => void; onClear: () => void; onClose: () => void }) {
   return <Sheet title={title} className="north-foundation" onClose={onClose} dismissOnScrim footer={<>
-    <button type="button" className="button button--outline" onClick={onClear}>Clear</button>
+    <button type="button" className="button button--quiet" onClick={onClear}>Clear</button>
     <button type="button" className="button button--primary" data-autofocus onClick={onClose}>Done</button>
   </>}>
     <div className="filter-sheet">{groups.filter(group => group.options.length).map(group => <fieldset key={group.key} className="filter-sheet-group">

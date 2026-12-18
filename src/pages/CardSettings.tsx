@@ -1,7 +1,7 @@
 import { useId, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { Plus, X } from 'lucide-react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { EmptyState, FieldError, ListRow, Sheet } from '../components/ui'
+import { contentIcon, EmptyState, FieldError, ListRow, Sheet } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { addDays, cardDraftErrors, cardFromDraft, cardRemovable, cardTracker, closeDateFor, draftFromCard, localDate, removeCard, saveCard, shiftMonth, type CardAccount, type CardDraft, type CardDraftErrors } from '../domain/cardTracker'
 import { potPhrase } from '../domain/setAside'
@@ -87,7 +87,7 @@ function CardForm({ document, card, today, formId, title, onSaved }: { document:
         <label className="setup-field">Card member<select value={row.personId} onChange={event => setDraft({ ...draft, cardholders: draft.cardholders.map((other, at) => at === index ? { ...other, personId: event.target.value } : other) })}>
           <option value="">Choose</option>{adults.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
         </select></label>
-        <button type="button" className="card-settings-remove" aria-label={`Remove card ending ${row.suffix || index + 1}`} onClick={() => setDraft({ ...draft, cardholders: draft.cardholders.filter((_, at) => at !== index) })}><X aria-hidden="true"/></button>
+        <button type="button" className="button button--quiet button--icon card-settings-remove" aria-label={`Remove card ending ${row.suffix || index + 1}`} onClick={() => setDraft({ ...draft, cardholders: draft.cardholders.filter((_, at) => at !== index) })}><X {...contentIcon}/></button>
       </div>)}
       {error('cardholders')}
       <button type="button" className="button button--quiet" onClick={() => setDraft({ ...draft, cardholders: [...draft.cardholders, { suffix: '', personId: '' }] })}>Add a card ending</button>
@@ -121,7 +121,7 @@ export function CardSettings({ document, setDocument, today = localDate(), notif
     <div className="settings-list-actions"><button type="button" className="button button--outline" onClick={() => setEditing('new')}><Plus aria-hidden="true"/>Add a card</button></div>
     {editing && <Sheet className="north-foundation settings-editor" title={title} size="lg" onClose={() => setEditing(null)} footer={<>
       {editing !== 'new' && cardRemovable(tracker, editing.id) && <button type="button" className="button button--quiet card-settings-remove-card" onClick={() => { setRemoving(editing); setEditing(null) }}>Remove card</button>}
-      <button type="button" className="button button--outline" onClick={() => setEditing(null)}>Cancel</button>
+      <button type="button" className="button button--quiet" onClick={() => setEditing(null)}>Cancel</button>
       <button type="submit" form={formId} className="button button--primary">Save card</button>
     </>}>
       <CardForm document={document} card={editing === 'new' ? undefined : editing} today={today} formId={formId} title={title} onSaved={card => { setDocument(current => saveCard(current, card)); setEditing(null); notify(`${card.name} saved.`) }}/>

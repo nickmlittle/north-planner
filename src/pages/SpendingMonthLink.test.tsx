@@ -106,7 +106,7 @@ describe('Pace where you sort', () => {
     const dialog = openPanel(/^TESCO STORES, £60\.00/)
     const suggested = within(within(dialog).getByRole('list', { name: 'Suggested pots and accounts' })).getAllByRole('button')
     expect(suggested[0]).toHaveTextContent(/^Groceries · JointSuggested.*£241\.43 left$/)
-    expect(within(dialog).getByText('Groceries: On track → £59 ahead · runs out ~Tue 24 Nov')).toHaveClass('sort-impact', 'is-warning')
+    expect(within(dialog).getByText('Groceries: On track → £59 ahead · runs out ~24 November')).toHaveClass('sort-impact', 'is-warning')
   })
 
   it('puts a placing back in To sort with Undo', () => {

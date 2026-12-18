@@ -91,7 +91,7 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
  const planEmpty=!items.length&&!planDestination&&firstRun?firstRunEmpty
   :!items.length&&!planDestination?<EmptyState title={resolved.sourceMonth||resolved.importedBaseline?`No items for ${monthLabel(month)} yet`:`No plan for ${monthLabel(month)} yet`} action={<button type="button" className="button button--outline" onClick={()=>start()}>Add item</button>}>Add what you pay each month.</EmptyState>
   :!matchingItems.length?planDestination&&!destinationItems.length?<EmptyState title={`No items go to ${planDestinationLabel} for ${monthLabel(month)}`}/>
-   :<EmptyState title={searchMode?`No items match “${query.trim()}”`:'No items match these filters'} action={filtered?<button type="button" className="button button--outline" onClick={clearAll}>Clear filters</button>:undefined}>{filtered?searchMode?'Within the current filters.':'Within this destination and the Owner and Category filters.':undefined}</EmptyState>:null
+   :<EmptyState title={searchMode?`No items match “${query.trim()}”`:'No items match these filters'} action={filtered?<button type="button" className="button button--quiet" onClick={clearAll}>Clear filters</button>:undefined}>{filtered?searchMode?'Within the current filters.':'Within this destination and the Owner and Category filters.':undefined}</EmptyState>:null
  return <>
  <PlanAnswer document={document} month={month} today={today} person={person} mobile={mobilePresentation} heading={heading} figures={!scopedPlan&&(!firstRun||incomes.length>0)} onItems={reviewPerson} onIncome={onEditIncome}/>
  <section className="section plan-items" id="budget-plan-panel" aria-label="Plan items">

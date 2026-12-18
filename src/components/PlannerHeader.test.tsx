@@ -49,7 +49,7 @@ it('lists Home, Spending and Plan before an account button that opens Settings',
   const phone = within(screen.getByRole('navigation', { name: 'Mobile navigation' }))
   const sidebarButtons = sidebar.getAllByRole('button').filter(button => !button.classList.contains('sidebar-loop'))
   expect(sidebarButtons.map(button => button.getAttribute('aria-label'))).toEqual(['Home', 'Spending, 4 to sort · £140.59 to move', 'Plan', 'Ada'])
-  expect(phone.getAllByRole('button').map(button => button.textContent)).toEqual(['Home', 'Spending', 'Plan'])
+  expect(phone.getAllByRole('button').map(button => button.textContent)).toEqual(['Home', '4Spending', 'Plan'])
   expect(phone.getByRole('button', { name: 'Spending, 4 to sort' })).toBeInTheDocument()
   expect(sidebar.getByRole('button', { name: 'Spending, 4 to sort · £140.59 to move' })).toHaveAttribute('aria-current', 'page')
   expect(sidebar.getByRole('button', { name: 'Spending, 4 to sort · £140.59 to move' }).querySelector('.sidebar-count')).toBeNull()

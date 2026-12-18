@@ -537,8 +537,8 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
     const after = next ? left.filter(step => step.key !== next.key) : []
     const title = own && next ? label(next) : `${left.every(step => step.kind === 'move') ? 'Move' : 'Send'} ${monthName(month)}’s money`
     const meta = own && next
-      ? [`${done + 1} of ${plural(mine.length, `${monthName(month)} step`)}`, after.length ? `then ${after.length} more: ${after.map(step => `${step.kind === 'fund' ? nameAccount(step.accountId) : `your ${potNamed(step.potId!)}`} ${pounds(step.amountPence)}`).join(' · ')}` : ''].filter(Boolean).join(' · ')
-      : `${plural(left.length, 'step')} · ${pounds(sum(left, step => step.amountPence))}`
+      ? [`${done + 1} of ${plural(mine.length, `${monthName(month)} move`)}`, after.length ? `then ${after.length} more: ${after.map(step => `${step.kind === 'fund' ? nameAccount(step.accountId) : `your ${potNamed(step.potId!)}`} ${pounds(step.amountPence)}`).join(' · ')}` : ''].filter(Boolean).join(' · ')
+      : `${plural(left.length, 'move')} · ${pounds(sum(left, step => step.amountPence))}`
     const task = {
       key: `send:${month}:${plan.personId}`, kind: 'send' as const, owner: personOwner(plan.personId), title, meta, action: 'Open payday', target,
       ...arrival ? { due: arrival.date } : {},
@@ -672,18 +672,18 @@ export function paydayRowFor(document: BudgetDocument, month: string, today: str
   const ticks = document.ticks?.[month]
   const progress = [...plans.people.map(plan => ({ personId: plan.personId, ...personProgress(plan, ticks) })), { personId: HOUSEHOLD, ...householdProgress(plans, ticks) }].filter(row => row.total > 0)
   const total = sum(progress, row => row.total), done = sum(progress, row => row.done)
-  if (!total) return { state: 'wait', title: 'Payday', lines: [`${monthName(month)} · no payday steps`], short: `${monthName(month)} · no payday steps`, target }
+  if (!total) return { state: 'wait', title: 'Payday', lines: [`${monthName(month)} · no payday moves`], short: `${monthName(month)} · no payday moves`, target }
   if (done === total) {
     const last = Object.values(ticks ?? {}).map(tick => tick.at).sort().at(-1)
-    return { state: 'ok', title: 'Payday', lines: [`${monthName(month)} funded`, `All ${plural(total, 'step')} ticked${last ? ` ${dayDate(localDate(new Date(last)))}` : ''}`], short: `${monthName(month)} funded`, target }
+    return { state: 'ok', title: 'Payday', lines: [`${monthName(month)} funded`, `All ${plural(total, 'move')} ticked${last ? ` ${dayDate(localDate(new Date(last)))}` : ''}`], short: `${monthName(month)} funded`, target }
   }
   const arrivals = paydayArrivals(document, transfers, month, today)
   const landed = arrivals.map((row, index) => {
     const who = `${name(row.personId)}’s${index === 0 ? ' pay' : ''}`
     return row.landed ? `${who} landed ${row.date === today ? 'today' : dayDate(row.date)}` : `${who} lands ${dayDate(row.date)}`
   }).join(' · ')
-  const counts = done === 0 ? `${monthName(month)} · 0 of ${plural(total, 'step')}` : `${monthName(month)} · ${progress.map(row => `${name(row.personId)} ${row.done} of ${row.total}`).join(' · ')}`
-  return { state: 'wait', title: 'Payday', lines: [counts, ...landed ? [landed] : []], short: `${monthName(month)} · ${done} of ${plural(total, 'step')}`, target }
+  const counts = done === 0 ? `${monthName(month)} · 0 of ${plural(total, 'move')}` : `${monthName(month)} · ${progress.map(row => `${name(row.personId)} ${row.done} of ${row.total}`).join(' · ')}`
+  return { state: 'wait', title: 'Payday', lines: [counts, ...landed ? [landed] : []], short: `${monthName(month)} · ${done} of ${plural(total, 'move')}`, target }
 }
 
 function amexRow(document: BudgetDocument, today: string, amex: AmexState): HomeRow {
