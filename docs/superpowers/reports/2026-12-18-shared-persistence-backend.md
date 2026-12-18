@@ -13,7 +13,7 @@ The running client still reads and writes per-user budgets in `public.budgets`. 
 
 ## Clean migration and populated upgrade
 
-The rehearsal used the dedicated `north-household-test` stack at `127.0.0.1:55432` with Node 26.4.0, npm 11.17.0, Docker Engine 29.10.2, Supabase CLI 3.7.0, PostgreSQL 17.12 and `pg` 8.23.1. The runner verified the project and loopback connection before `supabase db reset --local --no-seed` recreated the local database, applied all seven migrations and ran pgTAP.
+The rehearsal used the dedicated `north-household-test` stack at `127.0.0.1:55432` with Node 26.4.0, npm 11.17.0, Docker Engine 29.10.2, Supabase CLI 3.7.0, PostgreSQL 17.12 and `pg` 8.23.1. The runner verified the project and loopback connection, then used `supabase db reset --local --no-seed` to recreate the local database and apply all seven migrations. It then ran `supabase test db` against the five pgTAP suites.
 
 For the populated rehearsal, the pinned CLI ran these commands in order, with committed fixtures inserted between them.
 
@@ -43,11 +43,13 @@ The persistence races covered competing saves from one base revision, concurrent
 
 The Supabase CLI warned that `--local` is now the default. The full app check emitted existing Vite config-loader and test-DOM scroll warnings. Comparing the branch with foundation commit `17ad948` via `git diff --exit-code 17ad948 -- src/` returned an empty diff. The database job is configured to run the guard, pgTAP and race suites. GitHub Actions execution remains unverified because this branch was kept local. All migration and access checks used the dedicated local PostgreSQL stack and synthetic data. Production data and hosted API behavior were outside the rehearsal. [CI workflow](../../../.github/workflows/ci.yml)
 
-## Later client contract
+## Later client and surprise controls work
 
 The shared client must key a draft by authenticated user ID, household ID and the immutable membership ID. It must store the base revision and request ID with that draft. On conflict it keeps the draft, fetches the latest snapshot and requires explicit reconciliation before submitting a fresh attempt. A rejoined account must never auto-load, rebase or submit a draft from a revoked membership incarnation.
 
 The future submission API must accept the draft’s original membership ID as a precondition and check it against the active incarnation under the household lock. The current save RPC resolves the active incarnation for authorization and receipt scope. Draft storage, the submission precondition, conflict UI and refresh belong to the later shared client work.
+
+The later surprise-controls work owns consistent snapshots of finances and controls, rules for protected transactions and safe presentation of historical versions.
 
 ## Production activation prerequisites
 
