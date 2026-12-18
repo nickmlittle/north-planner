@@ -28,7 +28,7 @@ Use a supported Node version from [package.json](package.json). Run `npm ci`, th
 
 Local budgets save under `north.budget.v3`. For cloud storage, apply the [Supabase migrations](supabase/migrations) in order and configure both variables in [.env.example](.env.example). Each signed-in user has one budget with revision checks, pending local drafts and conflict resolution.
 
-On iPhone, North opens in standalone mode when added to the Home Screen as a web app. In portrait, a solid background at the top matches the page while the date and account headers on Home, Spending and Plan scroll with their content.
+On iPhone, North opens in standalone mode when added to the Home Screen as a web app. On a phone held upright, the date and account header stays pinned on a solid page-coloured background, which also keeps iOS from blurring the top of the installed app; on Plan the date gives way to the month as the page scrolls.
 
 For browser checks, use an isolated origin with synthetic data:
 

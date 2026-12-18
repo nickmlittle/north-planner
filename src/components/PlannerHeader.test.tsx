@@ -123,11 +123,17 @@ it('pins only the header bar once its rows scroll away, keeping the header’s h
     act(() => { window.dispatchEvent(new Event('scroll')) })
     expect(header).not.toHaveClass('is-collapsed')
     expect(header.style.height).toBe('')
-    // A page with the date header lets it scroll away.
+    // A date header stays whole (CSS pins it), and says how far into its first 32px the page has scrolled.
     document.getElementById('mobile-header-page-slot')!.innerHTML = '<div class="page-header-date"></div>'
-    scrollY.mockReturnValue(140)
-    act(() => { window.dispatchEvent(new Event('scroll')) })
-    expect(header).not.toHaveClass('is-collapsed')
+    for (const [y, progress, scrolled] of [[0, '0', false], [16, '0.5', true], [140, '1', true]] as const) {
+      scrollY.mockReturnValue(y)
+      act(() => { window.dispatchEvent(new Event('scroll')) })
+      expect(header).not.toHaveClass('is-collapsed')
+      expect(header.style.getPropertyValue('--header-scrolled')).toBe(progress)
+      expect(header.classList.contains('is-scrolled')).toBe(scrolled)
+    }
+    // The header is the page's solid top edge itself; no separate strip for content to vanish behind.
+    expect(document.querySelector('.mobile-status-background')).toBeNull()
   } finally {
     height.mockRestore()
     scrollY.mockRestore()

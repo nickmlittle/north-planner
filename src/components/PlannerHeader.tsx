@@ -72,8 +72,12 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
     const update = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        // Date headers scroll away with the page.
-        const phone = (!window.matchMedia || window.matchMedia(MOBILE_QUERY).matches) && !header.querySelector('.page-header-date')
+        // A date header never collapses: CSS pins it whole, and only needs to know how far into its first 32px we are.
+        const dated = !!header.querySelector('.page-header-date')
+        const scrolled = dated ? Math.min(Math.max(window.scrollY / 32, 0), 1) : 0
+        header.style.setProperty('--header-scrolled', String(scrolled))
+        header.classList.toggle('is-scrolled', scrolled > 0)
+        const phone = (!window.matchMedia || window.matchMedia(MOBILE_QUERY).matches) && !dated
         const height = frozenHeight.current ?? header.offsetHeight
         // The pinned bar is the safe area plus one row; it takes over once the rows above that line have scrolled under it.
         const pinnedHeight = parseFloat(getComputedStyle(bar).paddingTop) + MOBILE_BAR_ROW
@@ -130,7 +134,6 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
         {/* Always the right-most button; a page's own ⋯ sits to its left. */}
         <button type="button" className="mobile-utility-trigger" aria-label="Account and settings" onClick={() => onSelectView('settings')}>{statusIcon}<span className="mobile-utility-mark" aria-hidden="true" data-initial={deviceName?.[0]}><UserRound size={20} /></span></button>
       </div>
-      <span className="mobile-status-background" aria-hidden="true" />
     </header>
     {/* Cloud saves get the page's own Notice (App); this covers local storage. */}
     {status === 'Save failed' && !onSignOut && <p className="mobile-save-alert" role="alert">Save failed. Open Settings for details.</p>}
