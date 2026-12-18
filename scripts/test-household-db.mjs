@@ -19,22 +19,25 @@ function run(command, args, capture = false) {
   if (result.error || result.status !== 0) throw new Error(`${command.split('/').pop()} failed; install/start the required local tooling.`);
   return result.stdout;
 }
-export function prepareLocalDatabase(args = process.argv.slice(2)) {
+export function prepareLocalDatabase(args = process.argv.slice(2), runCommand = run) {
   const index = args.indexOf('--db-url');
-  const connection = validateLocalConnection(index < 0 ? databaseUrl : args[index + 1] ?? '');
+  const requested = validateLocalConnection(index < 0 ? databaseUrl : args[index + 1] ?? '');
   if (args.some((arg, i) => !['--db-url', '--allow-local-reset'].includes(arg) && !(index >= 0 && i === index + 1))) throw new Error('Unknown runner argument.');
   const [major, minor, patch] = process.versions.node.split('.').map(Number);
   if (!(major >= 26 || major === 24 && (minor > 15 || minor === 15 && patch >= 0) || major === 22 && (minor > 22 || minor === 22 && patch >= 2))) throw new Error('Use a supported Node runtime from package.json.');
   const config = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
   if (!/^project_id = "north-household-test"$/m.test(config) || !/^port = 55432$/m.test(config)) throw new Error('Expected dedicated north-household-test project configuration.');
-  run('docker', ['info'], true);
-  const containers = run('docker', ['ps', '-a', '--format', '{{.Names}}'], true).split('\n');
+  runCommand('docker', ['info'], true);
+  const containers = runCommand('docker', ['ps', '-a', '--format', '{{.Names}}'], true).split('\n');
   if (containers.some(name => name.startsWith('supabase_') && !name.endsWith('_north-household-test')) && !args.includes('--allow-local-reset')) throw new Error('Another local Supabase project exists; review it then pass --allow-local-reset to reset only north-household-test.');
   const cli = fileURLToPath(new URL('../node_modules/.bin/supabase', import.meta.url));
-  run(cli, ['start']);
-  const status = JSON.parse(run(cli, ['status', '--output', 'json'], true));
-  validateLocalConnection(status.DB_URL ?? '');
-  run(cli, ['db', 'reset', '--local', '--no-seed']);
+  runCommand(cli, ['start']);
+  const status = JSON.parse(runCommand(cli, ['status', '--output', 'json'], true));
+  const connection = validateLocalConnection(status.DB_URL ?? '');
+  if (new URL(requested).host !== new URL(connection).host) {
+    throw new Error('The requested database endpoint does not match the dedicated local stack.');
+  }
+  runCommand(cli, ['db', 'reset', '--local', '--no-seed']);
   return { connection, cli };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
