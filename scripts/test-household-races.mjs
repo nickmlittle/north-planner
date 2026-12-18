@@ -169,15 +169,18 @@ async function asUser(client, user, action) {
 
 async function readReceipts(client, fixture) {
   const { rows } = await client.query(
-    `select membership_id, request_id, expected_revision, committed_revision
+    `select membership_id, request_id, expected_revision, committed_revision, document_hash
        from private.household_budget_save_receipts where household_id = $1 order by committed_revision`,
     [fixture.household],
   );
   return rows;
 }
 
-function receipt(membership, requestId, base) {
-  return { membership_id: membership, request_id: requestId, expected_revision: base, committed_revision: base + 1 };
+async function expectedReceipt(client, membership, requestId, base, document) {
+  const { rows: [{ document_hash }] } = await client.query(
+    "select sha256(convert_to($1::jsonb::text, 'UTF8')) as document_hash", [document],
+  );
+  return { membership_id: membership, request_id: requestId, expected_revision: base, committed_revision: base + 1, document_hash };
 }
 
 async function checkCompetingSaves(holder, waiter, fixture, replay) {
@@ -191,32 +194,36 @@ async function checkCompetingSaves(holder, waiter, fixture, replay) {
   const saved = { status: 'saved', revision: 8 };
   assert.deepEqual(result.first, saved);
   assert.deepEqual(result.value, replay ? saved : { status: 'conflict', revision: 8 });
-  assert.deepEqual(await readReceipts(holder, fixture), [receipt(fixture.memberships[0], key, 7)]);
+  const savedReceipt = await expectedReceipt(holder, fixture.memberships[0], key, 7, edited);
+  assert.deepEqual(await readReceipts(holder, fixture), [savedReceipt]);
   assert.deepEqual(await asUser(waiter, fixture.users[2], () => readSnapshot(waiter, fixture)), {
     revision: 8, document: edited, previous: { revision: 7, document: original },
   });
   console.log(`PASS: ${replay ? 'same_key_same_payload' : 'same_revision_distinct_keys'}`);
 }
 
-async function checkSaveBehindRevocation(holder, waiter, fixture) {
+async function checkSaveBehindRevocation(holder, waiter, fixture, replay) {
   const member = fixture.users[2];
   const membership = fixture.memberships[2];
   const oldKey = randomUUID();
   const firstSave = () => save(waiter, fixture, 7, oldKey, edited);
   assert.deepEqual(await asUser(waiter, member, firstSave), { status: 'saved', revision: 8 });
   const expectedSnapshot = { revision: 8, document: edited, previous: { revision: 7, document: original } };
-  const oldReceipt = receipt(membership, oldKey, 7);
+  const receiptsBefore = await readReceipts(holder, fixture);
+  assert.deepEqual(receiptsBefore, [await expectedReceipt(holder, membership, oldKey, 7, edited)]);
 
+  // The exact replay must also acquire the household lock before returning a receipt.
+  const newKey = randomUUID();
+  const queuedSave = replay ? firstSave : () => save(waiter, fixture, 8, newKey, other);
   const result = await race(holder, waiter, fixture,
-    () => holder.query(leave, [membership]),
-    () => save(waiter, fixture, 8, randomUUID(), other),
-    member);
+    () => holder.query(leave, [membership]), queuedSave, member);
   assert.equal(result.error?.code, unavailable.code);
   assert.equal(result.error?.message, unavailable.message);
-  await assert.rejects(asUser(waiter, member, firstSave), unavailable);
+  if (replay) await assert.rejects(asUser(waiter, member, firstSave), unavailable);
   assert.deepEqual(await asUser(holder, fixture.users[0], () => readSnapshot(holder, fixture)), expectedSnapshot);
-  assert.deepEqual(await readReceipts(holder, fixture), [oldReceipt]);
-  console.log('PASS: save_waiting_behind_revocation');
+  assert.deepEqual(await readReceipts(holder, fixture), receiptsBefore);
+  console.log(`PASS: ${replay ? 'receipt_replay_waiting_behind_revocation' : 'save_waiting_behind_revocation'}`);
+  if (!replay) return;
 
   const newMembership = randomUUID();
   await holder.query(
@@ -226,14 +233,15 @@ async function checkSaveBehindRevocation(holder, waiter, fixture) {
   );
   assert.deepEqual(await asUser(waiter, member, firstSave), { status: 'conflict', revision: 8 });
   assert.deepEqual(await asUser(waiter, member, () => readSnapshot(waiter, fixture)), expectedSnapshot);
-  assert.deepEqual(await readReceipts(holder, fixture), [oldReceipt]);
+  assert.deepEqual(await readReceipts(holder, fixture), receiptsBefore);
   const saveAfterRejoin = () => save(waiter, fixture, 8, oldKey, other);
   assert.deepEqual(await asUser(waiter, member, saveAfterRejoin), { status: 'saved', revision: 9 });
   assert.deepEqual(await asUser(waiter, member, saveAfterRejoin), { status: 'saved', revision: 9 });
   assert.deepEqual(await asUser(waiter, member, () => readSnapshot(waiter, fixture)), {
     revision: 9, document: other, previous: { revision: 8, document: edited },
   });
-  assert.deepEqual(await readReceipts(holder, fixture), [oldReceipt, receipt(newMembership, oldKey, 8)]);
+  const rejoinedReceipt = await expectedReceipt(holder, newMembership, oldKey, 8, other);
+  assert.deepEqual(await readReceipts(holder, fixture), [...receiptsBefore, rejoinedReceipt]);
   console.log('PASS: rejoined membership starts with its own receipt scope');
 }
 
@@ -336,7 +344,8 @@ async function runRaces(connection) {
 
     await checkCompetingSaves(holder, waiter, await addFixture(true), false);
     await checkCompetingSaves(holder, waiter, await addFixture(true), true);
-    await checkSaveBehindRevocation(holder, waiter, await addFixture(true));
+    await checkSaveBehindRevocation(holder, waiter, await addFixture(true), false);
+    await checkSaveBehindRevocation(holder, waiter, await addFixture(true), true);
     await checkSnapshotDuringSave(holder, waiter, await addFixture(true));
   } catch (error) {
     failures.push(error);
