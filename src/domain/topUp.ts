@@ -3,7 +3,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { bufferBalance } from './buffer'
 import { loopCard } from './cardLoop'
 import { bufferSource, cardTracker, sameDestination, type CardAccount } from './cardTracker'
-import type { BudgetDestination } from './monthlyBudget'
+import { mainPotOf, potFirst, type BudgetDestination } from './monthlyBudget'
 import { potBalance } from './potBalances'
 import { recordGapMove } from './setAsideCheck'
 import { formatGBP } from '../formatting/money'
@@ -30,15 +30,16 @@ const mainBalance = (card: CardAccount): BudgetDestination => bufferSource({ pay
 export function topUpSources(document: Labelled, target: BudgetDestination, today: string): TopUpSource[] {
   const tracker = cardTracker(document)
   const card = loopCard(tracker)
-  const first = card && mainBalance(card)
+  const first = card && potFirst(document.budget, mainBalance(card))
   const name = destinationNames(document.budget, document.household.adults)
   const buffer = bufferBalance(document, today)
   const northHas = (source: BudgetDestination) => source.kind === 'pot' ? potBalance(document, source.potId, today).balancePence
     : sameDestination(buffer?.destination, source) ? buffer!.balancePence : tracker.accounts?.[source.accountId]?.checkedBalance?.pence
-  const all = document.budget.accounts.flatMap((account): BudgetDestination[] => [{ kind: 'account', accountId: account.id },
+  // An account with a main pot is that pot: one source, not two.
+  const all = document.budget.accounts.flatMap((account): BudgetDestination[] => [...mainPotOf(document.budget, account.id) ? [] : [{ kind: 'account' as const, accountId: account.id }],
     ...document.budget.pots.filter(pot => pot.accountId === account.id).map(pot => ({ kind: 'pot' as const, potId: pot.id }))])
   const ordered = first ? [first, ...all.filter(source => !sameDestination(source, first))] : all
-  return ordered.filter(source => !sameDestination(source, target)).map(source => {
+  return ordered.filter(source => !sameDestination(source, potFirst(document.budget, target))).map(source => {
     const pence = northHas(source)
     return { source, label: name(source), ...pence !== undefined ? { northHasPence: pence } : {} }
   })

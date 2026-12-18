@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type SetStateAction } from 'react'
 import type { User } from '@supabase/supabase-js'
+import { foldMainBalance } from '../domain/mainBalance'
 import { decodeBudgetDocument, migrateV2BudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { supabase } from './supabase'
 
@@ -93,7 +94,7 @@ export function useCloudBudget(user: User) {
   function setDocument(update: SetStateAction<BudgetDocument>) {
     setState(previous => {
       if (!previous.document) return previous
-      const document = typeof update === 'function' ? update(previous.document) : update
+      const document = foldMainBalance(typeof update === 'function' ? update(previous.document) : update)
       keepPending(user.id, document)
       return { ...previous, document, dirty: !previous.conflict, status: previous.conflict ? 'Choose a version' : 'Unsaved changes' }
     })

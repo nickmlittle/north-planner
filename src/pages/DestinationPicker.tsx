@@ -153,7 +153,7 @@ export function DestinationPicker({ budget, adults, value, onChange, onDraftChan
       </div>}
     </>}
     {step === 'pot' && <>
-      <Option label="The account itself" current={isCurrent({ kind: 'account', accountId })} onClick={() => selectDestination({ kind: 'account', accountId })}/>
+      {!pots.some(pot => pot.main && pot.accountId === accountId) && <Option label="The account itself" current={isCurrent({ kind: 'account', accountId })} onClick={() => selectDestination({ kind: 'account', accountId })}/>}
       {namedPots.map(({ pot, label }) => <Option key={pot.id} label={label} current={isCurrent({ kind: 'pot', potId: pot.id })} onClick={() => selectDestination({ kind: 'pot', potId: pot.id })}/>)}
       {!activePots.length && <p className="supporting">No pots in this account yet.</p>}
       {creation === 'pot' && <div className="destination-create spending-form">

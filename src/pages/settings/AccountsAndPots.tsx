@@ -35,8 +35,9 @@ function AccountForm({ document, account, formId, onSave }: { document: BudgetDo
 }
 
 /** A pot's name, account and group. */
-function PotForm({ document, pot, formId, onSave }: { document: BudgetDocument; pot: BudgetPot; formId: string; onSave: (next: { name: string; accountId: string; group?: PotGroup }) => void }) {
+function PotForm({ document, pot, formId, onSave }: { document: BudgetDocument; pot: BudgetPot; formId: string; onSave: (next: { name: string; accountId: string; group?: PotGroup; main: boolean }) => void }) {
   const [name, setName] = useState(pot.name)
+  const [main, setMain] = useState(!!pot.main)
   const [accountId, setAccountId] = useState(pot.accountId)
   const [group, setGroup] = useState(() => potGroup(document, pot.id))
   // Saving the name or account alone leaves legacy settings intact.
@@ -49,12 +50,14 @@ function PotForm({ document, pot, formId, onSave }: { document: BudgetDocument; 
     event.preventDefault()
     if (!name.trim()) { setError('Enter a name.'); return }
     if (!accounts.some(account => account.id === accountId)) { setError('Choose an account for this pot.'); return }
-    onSave({ name: name.trim(), accountId, ...group && picked ? { group } : {} })
+    onSave({ name: name.trim(), accountId, main, ...group && picked ? { group } : {} })
   }
   return <form id={formId} className="settings-form" aria-label="Edit pot" onSubmit={save} noValidate>
     <label>Pot name<input data-autofocus value={name} onChange={event => setName(event.target.value)}/></label>
     <label>Parent account<select value={accountId} onChange={event => setAccountId(event.target.value)}><option value="">Choose an account</option>{groups.flatMap(group => group.accounts).map(account => <option key={account.id} value={account.id}>{optionLabels.get(account.id)}</option>)}</select></label>
     {accountId !== pot.accountId && <p className="settings-form-note">Updates funding for this pot’s items in every month.</p>}
+    <label className="settings-form-check"><input type="checkbox" checked={main} onChange={event => setMain(event.target.checked)}/>This is the account’s main balance</label>
+    {main && <p className="settings-form-note">Cards spend from the main balance, so this pot is the account’s own balance, not a pot inside it. Only one pot per account can be.</p>}
     {group && <fieldset className="settings-form-group"><legend>Kind</legend>
       {(['tracked', 'bills-and-savings'] as const).map(option => <label key={option} className="settings-form-check"><input type="radio" name="pot-kind" checked={group === option} onChange={() => { setGroup(option); setPicked(true); setError('') }}/>{POT_GROUP_LABELS[option]}</label>)}
     </fieldset>}
@@ -106,7 +109,7 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
     const card = tracker.cards.find(row => row.setAside?.potId === pot.id)
     if (card) return `Set-aside pot · pays ${card.name} from the ${billName(card.setAside!.fromCloseDate)}`
     const group = potGroup(document, pot.id)
-    return group ? POT_GROUP_LABELS[group] : ''
+    return [pot.main ? 'Main balance' : '', group ? POT_GROUP_LABELS[group] : ''].filter(Boolean).join(' · ')
   }
   const potTrailing = (pot: BudgetPot) => {
     const balance = potBalance(document, pot.id).balancePence
@@ -149,7 +152,7 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
       }}/>
         : editing.kind === 'pot' ? <PotForm document={document} pot={editing.pot} formId={formId} onSave={next => {
           setDocument(current => {
-            const renamed = { ...current, budget: { ...current.budget, pots: current.budget.pots.map(row => row.id === editing.pot.id ? { ...row, name: next.name, accountId: next.accountId } : row) } }
+            const renamed = { ...current, budget: { ...current.budget, pots: current.budget.pots.map(row => row.id === editing.pot.id ? { ...row, name: next.name, accountId: next.accountId, ...next.main ? { main: true as const } : { main: undefined } } : next.main && row.accountId === next.accountId ? { ...row, main: undefined } : row) } }
             return next.group ? savePotGroup(renamed, editing.pot.id, next.group) : renamed
           })
           close(); notify('Pot saved.')

@@ -3,6 +3,7 @@ import { cardTracker, localDate, monthOf, parseStatementKey, shiftMonth, type Ca
 import { billsBeforePayday, monthBills } from './recurringBills'
 import { SETTLE_PAY_KEY, settleIntoKey, settleOutKey, statementShares, statementTransactions } from './cardStatements'
 import { moveTotal, usesSetAside } from './setAside'
+import { isMainPot, type BudgetDestination, type MonthlyBudget } from './monthlyBudget'
 import { heldOut } from './expectingBack'
 import { frontOf, frontPence, frontedRows, paidBackBy, paidBackInto } from './fronts'
 
@@ -40,6 +41,22 @@ const FLOW_ORDER: BalanceFlow[] = ['payday', 'bills', 'covers', 'moved-out', 'se
 /** The card whose set-aside pot this is, if any. */
 const setAsideCardFor = (tracker: Pick<CardTracker, 'cards'>, potId: string) => tracker.cards.find(card => card.setAside?.potId === potId)
 
+/**
+ * Whether a destination is this pot: its own, or for a pot flagged as its account's main balance, the account itself
+ * (one balance, so what moves in or out of the account moves in or out of the pot).
+ */
+export function isPotHere(budget: Pick<MonthlyBudget, 'pots'>, potId: string): (destination: BudgetDestination) => boolean {
+  const accountId = budget.pots.find(pot => pot.id === potId)?.main ? budget.pots.find(pot => pot.id === potId)!.accountId : undefined
+  return destination => destination.kind === 'pot' ? destination.potId === potId : accountId !== undefined && destination.accountId === accountId
+}
+
+/** Where a pot's check is kept: a main pot's is its account's main balance check. */
+function checkedOf(document: Pick<BudgetDocument, 'budget' | 'card'>, potId: string): PotCheck | undefined {
+  const tracker = cardTracker(document)
+  const pot = document.budget.pots.find(row => row.id === potId)
+  return pot?.main ? tracker.accounts?.[pot.accountId]?.checkedBalance : tracker.pots[potId]?.checkedBalance
+}
+
 /** Local midnight at the start of a date, as an ISO string: when an assumed bill leaves the pot. */
 export function startOfDay(date: string): string {
   return new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))).toISOString()
@@ -54,6 +71,7 @@ export function startOfDay(date: string): string {
  */
 export function potFlows(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, potId: string, today: string = localDate(), fromMonth: string = monthOf(today)): FlowEntry[] {
   const tracker = cardTracker(document)
+  const here = isPotHere(document.budget, potId)
   const flows: FlowEntry[] = []
   for (let month = fromMonth; month <= monthOf(today); month = shiftMonth(month, 1)) {
     for (const bill of monthBills(document, month, today)) if (bill.state === 'paid' && !bill.tracked && bill.destination.kind === 'pot' && bill.destination.potId === potId) flows.push({ at: startOfDay(bill.date), pence: -bill.amountPence, flow: 'bills' })
@@ -64,7 +82,7 @@ export function potFlows(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
     const tick = month.coverTicks?.[`cover:${cover.potId}`]
     if (!tick || cover.source.kind === 'next-month') continue
     if (cover.potId === potId) flows.push({ at: tick.at, pence: tick.amountPence, flow: 'covers' })
-    if (cover.source.kind === 'pot' && cover.source.potId === potId) flows.push({ at: tick.at, pence: -tick.amountPence, flow: 'covers' })
+    if (here(cover.source)) flows.push({ at: tick.at, pence: -tick.amountPence, flow: 'covers' })
   }
   for (const row of tracker.pots[potId]?.movedOut ?? []) flows.push({ at: row.at, pence: -row.pence, flow: 'moved-out' })
   const card = setAsideCardFor(tracker, potId)
@@ -75,17 +93,17 @@ export function potFlows(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
     const pay = statement.ticks?.[SETTLE_PAY_KEY]
     if (card && pay && statement.cardId === card.id && usesSetAside(card, key)) flows.push({ at: pay.at, pence: -(pay.amountPence - frontPence(frontOf(tracker, key))), flow: 'paid' })
   }
-  for (const front of tracker.fronts ?? []) if (front.source.kind === 'pot' && front.source.potId === potId) flows.push({ at: front.at, pence: -frontPence(front), flow: 'front' })
-  for (const row of paidBackInto(tracker, { kind: 'pot', potId })) flows.push({ at: row.at, pence: row.pence, flow: 'paid-back' })
+  for (const front of tracker.fronts ?? []) if (here(front.source)) flows.push({ at: front.at, pence: -frontPence(front), flow: 'front' })
+  for (const row of [{ kind: 'pot', potId } as const, ...isMainPot(document.budget, potId) ? [{ kind: 'account', accountId: document.budget.pots.find(pot => pot.id === potId)!.accountId } as const] : []].flatMap(destination => paidBackInto(tracker, destination))) flows.push({ at: row.at, pence: row.pence, flow: 'paid-back' })
   for (const move of tracker.moves ?? []) {
     const moveCard = tracker.cards.find(row => row.id === move.cardId)
     if (moveCard?.setAside?.potId === potId) { const total = moveTotal(move, potId, tracker); if (total) flows.push({ at: move.at, pence: total, flow: 'set-aside' }); continue }
-    const out = move.transactions.flatMap(row => row.lines).filter(line => line.destination.kind === 'pot' && line.destination.potId === potId).reduce((sum, line) => sum + line.amountPence, 0)
+    const out = move.transactions.flatMap(row => row.lines).filter(line => here(line.destination)).reduce((sum, line) => sum + line.amountPence, 0)
     if (out) flows.push({ at: move.at, pence: -out, flow: 'set-aside' })
   }
   for (const gap of tracker.gapMoves ?? []) {
     if (tracker.cards.find(row => row.id === gap.cardId)?.setAside?.potId === potId) flows.push({ at: gap.at, pence: -gap.pence, flow: 'gap' })
-    else if (gap.destination.kind === 'pot' && gap.destination.potId === potId) flows.push({ at: gap.at, pence: gap.pence, flow: 'gap' })
+    else if (here(gap.destination)) flows.push({ at: gap.at, pence: gap.pence, flow: 'gap' })
   }
   return flows
 }
@@ -94,11 +112,11 @@ export function potFlows(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
  * Card spend on a pot still to move out of it, per statement: its share, less settle-up ticks and moves to the Amex pot.
  * Held money (expecting back) isn't waiting: it stays in the pot until its bill closes.
  */
-function waitingShares(tracker: CardTracker, potId: string, today: string = localDate()): WaitingShare[] {
+function waitingShares(tracker: CardTracker, potId: string, today: string = localDate(), here: (destination: BudgetDestination) => boolean = destination => destination.kind === 'pot' && destination.potId === potId): WaitingShare[] {
   const held = heldOut(tracker, today)
   const movedByTransaction = new Map<string, number>()
-  for (const move of tracker.moves ?? []) for (const row of move.transactions) for (const line of row.lines) if (line.destination.kind === 'pot' && line.destination.potId === potId) movedByTransaction.set(row.transactionId, (movedByTransaction.get(row.transactionId) ?? 0) + line.amountPence)
-  const keys = new Set(tracker.transactions.filter(row => row.sort?.lines.some(line => line.destination.kind === 'pot' && line.destination.potId === potId) || movedByTransaction.has(row.id)).map(row => row.statementKey))
+  for (const move of tracker.moves ?? []) for (const row of move.transactions) for (const line of row.lines) if (here(line.destination)) movedByTransaction.set(row.transactionId, (movedByTransaction.get(row.transactionId) ?? 0) + line.amountPence)
+  const keys = new Set(tracker.transactions.filter(row => row.sort?.lines.some(line => here(line.destination)) || movedByTransaction.has(row.id)).map(row => row.statementKey))
   const waiting: WaitingShare[] = []
   for (const statementKey of [...keys].sort()) {
     const share = statementShares(tracker, statementKey, held).get(`pot:${potId}`)?.pence ?? 0
@@ -117,13 +135,13 @@ function waitingShares(tracker: CardTracker, potId: string, today: string = loca
  */
 export function potBalance(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, potId: string, today: string = localDate()): PotBalance {
   const tracker = cardTracker(document)
-  const checked = tracker.pots[potId]?.checkedBalance
+  const checked = checkedOf(document, potId)
   const setAside = !!setAsideCardFor(tracker, potId)
   const totals = new Map<BalanceFlow, number>()
   // Bills from the month of the check: a bill on the check's own day went out before it (direct debits leave early).
   if (checked) for (const entry of potFlows(document, potId, today, monthOf(localDate(new Date(checked.at))))) if (entry.at > checked.at) totals.set(entry.flow, (totals.get(entry.flow) ?? 0) + entry.pence)
   const since = FLOW_ORDER.filter(flow => totals.get(flow)).map(flow => ({ flow, pence: totals.get(flow)! }))
-  const waiting = setAside ? [] : waitingShares(tracker, potId, today)
+  const waiting = setAside ? [] : waitingShares(tracker, potId, today, isPotHere(document.budget, potId))
   const waitingPence = waiting.reduce((sum, row) => sum + row.pence, 0)
   // Spare runs to the next payday, not the month's end.
   const billsDuePence = billsBeforePayday(document, potId, today).pence
@@ -135,14 +153,16 @@ export function potBalance(document: Pick<BudgetDocument, 'budget' | 'card' | 't
  * Record what's in the pot now (Check pots). `why` is Explain: the figure differs from North's
  * and that's explained, so the check counts as matching; `by` is who checked.
  */
-export function checkPotBalance<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, pence: number, now: Date, why?: Pick<PotCheck, 'reason' | 'note' | 'by'>): T {
+export function checkPotBalance<T extends Pick<BudgetDocument, 'budget' | 'card'>>(document: T, potId: string, pence: number, now: Date, why?: Pick<PotCheck, 'reason' | 'note' | 'by'>): T {
   const tracker = cardTracker(document)
   const checkedBalance: PotCheck = { pence, at: now.toISOString(), ...why?.reason ? { reason: why.reason } : {}, ...why?.reason && why.note?.trim() ? { note: why.note.trim() } : {}, ...why?.by ? { by: why.by } : {} }
+  const main = document.budget.pots.find(pot => pot.id === potId && pot.main)
+  if (main) return { ...document, card: { ...tracker, accounts: { ...tracker.accounts, [main.accountId]: { ...tracker.accounts?.[main.accountId], checkedBalance } } } }
   return { ...document, card: { ...tracker, pots: { ...tracker.pots, [potId]: { ...tracker.pots[potId], checkedBalance } } } }
 }
 
 /** Check several pots at once: pot id → pence. */
-export function checkPotBalances<T extends Pick<BudgetDocument, 'card'>>(document: T, balances: ReadonlyMap<string, number>, now: Date): T {
+export function checkPotBalances<T extends Pick<BudgetDocument, 'budget' | 'card'>>(document: T, balances: ReadonlyMap<string, number>, now: Date): T {
   let next = document
   for (const [potId, pence] of balances) next = checkPotBalance(next, potId, pence, now)
   return next

@@ -102,7 +102,8 @@ export function shareSteps(document: Pick<BudgetDocument, 'budget' | 'household'
     const accountId = accountOf(destination)
     if (!accountId) continue
     const row = byAccount.get(accountId) ?? { pots: [], direct: 0 }
-    if (destination.kind === 'pot') row.pots.push({ potId: destination.potId, pence })
+    // A main balance pot is the account itself: no Out of / Into step.
+    if (destination.kind === 'pot' && !document.budget.pots.find(pot => pot.id === destination.potId)?.main) row.pots.push({ potId: destination.potId, pence })
     else row.direct += pence
     byAccount.set(accountId, row)
   }
