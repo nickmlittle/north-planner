@@ -1,6 +1,6 @@
 # Shared households and surprise purchases
 
-Status: proposed design; awaiting user approval. No implementation or production deployment authorised by this document.
+Status: approved by the user on 2026-12-18. Implementation planning is authorised; the execution approach remains to be agreed. No production deployment is authorised.
 
 ## Intent and scope
 
