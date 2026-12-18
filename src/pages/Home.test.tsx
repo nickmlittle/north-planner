@@ -176,6 +176,7 @@ it('says what the figures are based on in the header, and a pot opens Spending f
   expect(within(pots).getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('Household plan')
   expect(screen.getByText('Spending recorded to 8 November')).toBeInTheDocument()
   fireEvent.click(within(pots).getByRole('button', { name: /^Open Groceries, / }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Groceries' })).getByRole('button', { name: 'See in Spending' }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', month, pot: 'groceries' })
 })
 
@@ -313,7 +314,12 @@ it('shows Spending: each Tracked pot’s name, state slot and figure, a bar with
   expect(spending).toHaveTextContent('Groceries is being spent faster than planned.')
   expect(groceries.querySelector('[title]')).toBeNull()
   fireEvent.click(within(groceries).getByRole('button', { name: /^Open Groceries, / }))
+  const sheet = screen.getByRole('dialog', { name: 'Groceries' })
+  expect(sheet).toHaveTextContent('£143.57 left')
+  fireEvent.click(within(sheet).getByRole('button', { name: 'See in Spending' }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'spending', month, pot: 'groceries' })
+  // With room for it the open pot takes the Things to do column; closing gives it back.
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Groceries' })).getByRole('button', { name: 'Close' }))
   // The pots aren't tasks, and Can we afford… is on the pot's page now.
   expect(within(tasks()).queryByText(/ahead of pace/i)).toBeNull()
   expect(screen.queryByRole('button', { name: 'Can we afford…' })).toBeNull()

@@ -207,7 +207,7 @@ A status pairs an icon with a word, such as ✓ **On track**, ✓ **Covered**, o
 
 ### Tracker
 
-A tracker is one row: a short name and the main figure, then a progress bar, then a supporting line. The whole row links to that category or goal.
+A tracker is one row: a short name and the main figure, then a progress bar, then a supporting line. The whole row opens its pot. On Home that is the [pot panel](#pot-panel) over the page; elsewhere it links to that category or goal.
 
 - **The bar shows the main figure** as a share of the total: what’s left of a spending plan, or what’s saved towards a goal. A short marker shows where an even pace would be today, unless the figure is a ceiling (see below). The bar supports the figures and never replaces them, and its text alternative says the same thing in words.
 - **The supporting line adds what the figure doesn’t,** usually the total and the period: “of £300 · 24 days left”. Don’t repeat the main figure in other words.
@@ -221,6 +221,19 @@ The layout is the same at every width. On the phone, trackers in a section share
 Put a tracker that needs attention first, the soonest due first. Otherwise keep the person’s usual order, so trackers move only when something changes: Groceries leads when all is well, and Bills moves ahead of it when it’s short.
 
 **As a filter:** on Spending, a tracker is a button that shows only its pot’s transactions. The chosen one has an Ink border, as a chosen pot does on Sort, and choosing it again shows everything. For an earlier month the figure is how the pot ended, “£24.10 over”, with “£474.10 of £450.00 spent” under it and no pace marker.
+
+### Pot panel
+
+A pot opened from Home answers why its card says what it does, and says each thing once:
+
+- **The answer**, in Ink: **£270 short**, **Covered**, **£140 left**, **Not checked**. It matches the card. A short one names the first bill the pot can’t pay.
+- **The sum**, whose lines are the things themselves. A bills pot: what it holds, then each bill still to come, then card spending not moved. A paced pot: its plan, then what is spent. There is no total row, because the answer is the total. A line with rows behind it opens to them.
+- **What has gone**, one line that opens. It starts closed.
+- Last and quietest, how many days of card spending are missing, and **See in Spending** when the pot has card rows this month.
+
+A bill to come offers **Mark paid** beside its date, and one that has gone offers **Change**. The panel then takes the bill’s name and asks the amount, the date, what paid it, and **Is this already out of the £150 you entered on 18 December?** The dates answer that, except on the day of the check, when nothing is picked. A price that differs from the plan’s is offered to the plan from the next month, never written without asking. Bills on a card North tracks arrive through Upload, so they offer neither.
+
+A short bills pot’s one main button is **Find £270 for Bills**, which asks where to take it from. Each **Sent it** is saved at once as a move between the two, with Undo, and changes neither pot’s last check. An unchecked one’s is **Check balance**. The panel is a bottom sheet on the phone, takes the panel column from 1,180px, and has its own link, so Back closes it.
 
 ### Card action
 

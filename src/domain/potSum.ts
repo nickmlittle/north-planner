@@ -1,3 +1,4 @@
+import { resolveBudget } from './monthlyBudget'
 import type { BudgetDocument } from './budgetDocument'
 import { cardTracker, needsSort, daysInMonth, localDate, monthOf, shiftMonth, type MonthCover, type PotKind } from './cardTracker'
 import { monthSpending, monthTransactions, plannedByDestination } from './cardSpending'
@@ -109,7 +110,14 @@ export function carriedOverByMonth(document: Pick<BudgetDocument, 'budget' | 'ca
   }
   const months = [...leftovers].filter(([, pence]) => pence !== 0).map(([key, pence]) => ({ month: key, pence })).sort((a, b) => b.month.localeCompare(a.month))
   const movedOut = (tracker.pots[potId]?.movedOut ?? []).filter(row => row.at.slice(0, 10) <= today && monthOf(row.at) <= month).sort((a, b) => b.at.localeCompare(a.at))
-  const totalPence = months.reduce((sum, row) => sum + row.pence, 0) - movedOut.reduce((sum, row) => sum + row.pence, 0)
+  // Money found for or from the pot on Home stays with it too, so its figures still add up.
+  const between = (tracker.potMoves ?? []).filter(row => row.at.slice(0, 10) <= today && monthOf(row.at) <= month)
+    .reduce((sum, row) => sum + (row.to.kind === 'pot' && row.to.potId === potId ? row.pence : 0) - (row.from.kind === 'pot' && row.from.potId === potId ? row.pence : 0), 0)
+  // A bill this pot paid for another one: its own bills are already in what it spent.
+  const lent = (tracker.billPayments ?? []).filter(row => row.source.kind === 'pot' && row.source.potId === potId && row.date <= today && monthOf(row.date) <= month)
+    .filter(row => { const to = resolveBudget(document.budget, row.month).items.find(item => item.id === row.itemId)?.destination; return !(to?.kind === 'pot' && to.potId === potId) })
+    .reduce((sum, row) => sum + row.pence, 0)
+  const totalPence = months.reduce((sum, row) => sum + row.pence, 0) - movedOut.reduce((sum, row) => sum + row.pence, 0) + between - lent
   return { months, movedOut, totalPence, known }
 }
 

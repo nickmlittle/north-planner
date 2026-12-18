@@ -14,7 +14,7 @@ import { frontOf, frontPence, frontedRows, paidBackBy, paidBackInto } from './fr
  * are paid leave the pot on their day; the ones still due before the next payday aren't free either.
  */
 
-export type BalanceFlow = 'payday' | 'bills' | 'covers' | 'moved-out' | 'settled' | 'set-aside' | 'paid' | 'gap' | 'front' | 'paid-back'
+export type BalanceFlow = 'payday' | 'bills' | 'covers' | 'moved-out' | 'settled' | 'set-aside' | 'paid' | 'gap' | 'front' | 'paid-back' | 'moved-between'
 export type FlowEntry = { at: string; pence: number; flow: BalanceFlow }
 export type WaitingShare = { statementKey: string; closeDate: string; pence: number }
 
@@ -36,7 +36,7 @@ export type PotBalance = {
   setAside: boolean
 }
 
-const FLOW_ORDER: BalanceFlow[] = ['payday', 'bills', 'covers', 'moved-out', 'settled', 'set-aside', 'paid', 'front', 'paid-back', 'gap']
+const FLOW_ORDER: BalanceFlow[] = ['payday', 'bills', 'covers', 'moved-out', 'settled', 'set-aside', 'paid', 'front', 'paid-back', 'gap', 'moved-between']
 
 /** The card whose set-aside pot this is, if any. */
 const setAsideCardFor = (tracker: Pick<CardTracker, 'cards'>, potId: string) => tracker.cards.find(card => card.setAside?.potId === potId)
@@ -74,8 +74,9 @@ export function potFlows(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
   const here = isPotHere(document.budget, potId)
   const flows: FlowEntry[] = []
   for (let month = fromMonth; month <= monthOf(today); month = shiftMonth(month, 1)) {
-    for (const bill of monthBills(document, month, today)) if (bill.state === 'paid' && !bill.tracked && bill.destination.kind === 'pot' && bill.destination.potId === potId) flows.push({ at: startOfDay(bill.date), pence: -bill.amountPence, flow: 'bills' })
+    for (const bill of monthBills(document, month, today)) if (bill.state === 'paid' && !bill.tracked && !bill.payment && bill.destination.kind === 'pot' && bill.destination.potId === potId) flows.push({ at: startOfDay(bill.date), pence: -bill.amountPence, flow: 'bills' })
   }
+  for (const payment of tracker.billPayments ?? []) if (!payment.inBalance && here(payment.source)) flows.push({ at: payment.at, pence: -payment.pence, flow: 'bills' })
   for (const steps of Object.values(document.ticks ?? {})) for (const [key, tick] of Object.entries(steps)) if (key.endsWith(`:move:${potId}`)) flows.push({ at: tick.at, pence: tick.amountPence, flow: 'payday' })
   for (const month of Object.values(tracker.months)) for (const cover of month.covers ?? []) {
     // A stored Close record's cover steps are keyed `cover:<potId>`.
@@ -95,6 +96,10 @@ export function potFlows(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
   }
   for (const front of tracker.fronts ?? []) if (here(front.source)) flows.push({ at: front.at, pence: -frontPence(front), flow: 'front' })
   for (const row of [{ kind: 'pot', potId } as const, ...isMainPot(document.budget, potId) ? [{ kind: 'account', accountId: document.budget.pots.find(pot => pot.id === potId)!.accountId } as const] : []].flatMap(destination => paidBackInto(tracker, destination))) flows.push({ at: row.at, pence: row.pence, flow: 'paid-back' })
+  for (const move of tracker.potMoves ?? []) {
+    if (here(move.to)) flows.push({ at: move.at, pence: move.pence, flow: 'moved-between' })
+    if (here(move.from)) flows.push({ at: move.at, pence: -move.pence, flow: 'moved-between' })
+  }
   for (const move of tracker.moves ?? []) {
     const moveCard = tracker.cards.find(row => row.id === move.cardId)
     if (moveCard?.setAside?.potId === potId) { const total = moveTotal(move, potId, tracker); if (total) flows.push({ at: move.at, pence: total, flow: 'set-aside' }); continue }

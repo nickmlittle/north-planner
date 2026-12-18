@@ -32,7 +32,14 @@ export function bufferBalance(document: Pick<BudgetDocument, 'budget' | 'card' |
   }
   const checked = tracker.accounts?.[destination.accountId]?.checkedBalance
   if (!checked) return { destination }
-  return { destination, checked, balancePence: checked.pence + movesSince(tracker, destination, checked.at) }
+  return { destination, checked, balancePence: accountBalance(document, destination.accountId)! }
+}
+
+/** An account's main balance as far as North knows: its last check and what has moved since. */
+export function accountBalance(document: Pick<BudgetDocument, 'card'>, accountId: string): number | undefined {
+  const tracker = cardTracker(document)
+  const checked = tracker.accounts?.[accountId]?.checkedBalance
+  return checked && checked.pence + movesSince(tracker, { kind: 'account', accountId }, checked.at)
 }
 
 /**
@@ -46,6 +53,8 @@ function movesSince(tracker: CardTracker, buffer: BudgetDestination, at: string)
     if (tick && tick.at > at && cover.source.kind !== 'next-month' && sameDestination(cover.source, buffer)) pence -= tick.amountPence
   }
   for (const gap of tracker.gapMoves ?? []) if (gap.at > at && sameDestination(gap.destination, buffer)) pence += gap.pence
+  for (const move of tracker.potMoves ?? []) if (move.at > at) pence += (sameDestination(move.to, buffer) ? move.pence : 0) - (sameDestination(move.from, buffer) ? move.pence : 0)
+  for (const payment of tracker.billPayments ?? []) if (!payment.inBalance && payment.at > at && sameDestination(payment.source, buffer)) pence -= payment.pence
   for (const front of tracker.fronts ?? []) if (front.at > at && sameDestination(front.source, buffer)) pence -= frontPence(front)
   for (const row of paidBackInto(tracker, buffer, at)) pence += row.pence
   return pence
