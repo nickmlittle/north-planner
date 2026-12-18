@@ -24,11 +24,19 @@ Plan leads with what each adult has to spare or is over by, with **Change** for 
 
 Use a supported Node version from [package.json](package.json). Run `npm ci`, then `npm run dev`. Run `npm run check` for lint, Vitest and the production build.
 
-Database verification requires Docker running locally. `npm run test:db` uses the pinned development Supabase CLI, starts the dedicated `north-household-test` stack on ports 55430–55432, resets its database, and runs transactional pgTAP tests with synthetic users. It never links a remote project. If another local Supabase project exists, review it before explicitly passing `-- --allow-local-reset`; only the dedicated test stack is reset. `npm run test:db:runner` checks connection rejection without Docker. `npm run test:db:races` currently fails explicitly after its local bootstrap: membership race assertions are pending.
+Database verification uses the supported Node version and the pinned Supabase CLI installed by `npm ci`. The database and race suites require Docker running locally and ports 55430–55432 available.
+
+- `npm run test:db` to apply the migrations and run transactional pgTAP tests with synthetic users.
+- `npm run test:db:races` to check membership operations using two independent database sessions.
+- `npm run test:db:runner` to check the local connection safeguards without Docker.
+
+The first two commands start and reset the dedicated local `north-household-test` stack. If another local Supabase project exists, review it before appending `-- --allow-local-reset` to either command to permit the dedicated stack reset.
 
 [App.tsx](src/App.tsx) handles setup, storage selection and [query-string navigation](src/state/navigation.ts). Pages read models from [src/domain](src/domain) and use [shared UI controls](src/components/ui), [PageFrame](src/components/PageFrame.tsx) and [CSS tokens](src/styles.css). Page and domain tests sit alongside the implementation. The app uses self-hosted Onest and the agreed colour foundation; existing screen layouts remain in place during the transition.
 
-Local budgets save under `north.budget.v3`. For cloud storage, apply the [Supabase migrations](supabase/migrations) in order and configure both variables in [.env.example](.env.example). Each signed-in user has one budget with revision checks, pending local drafts and conflict resolution.
+Local budgets save under `north.budget.v3`. The production client still uses one user-owned cloud budget per signed-in account in `public.budgets`, with revision checks, pending local drafts and conflict resolution. Cloud client configuration uses both variables in [.env.example](.env.example).
+
+The household migrations add separate storage for candidate household budgets, membership roles and access controls. An explicit service-role backfill copies a chosen legacy row and records its revision and JSON for drift checks. The legacy store remains authoritative after backfill. The client has no shared-persistence switch or writes to candidate finances. [Supabase migrations](supabase/migrations)
 
 On iPhone, North opens in standalone mode when added to the Home Screen as a web app. On a phone held upright, the date and account header stays pinned on a solid page-coloured background, which also keeps iOS from blurring the top of the installed app; on Plan the date gives way to the month as the page scrolls.
 

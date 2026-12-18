@@ -10,6 +10,7 @@ create table private.household_membership_audit (
   occurred_at timestamptz not null default clock_timestamp()
 );
 
+alter table private.household_membership_audit enable row level security;
 revoke all on private.household_membership_audit from public, anon, authenticated, service_role;
 
 -- Future budget, invitation and surprise mutations must also lock the household

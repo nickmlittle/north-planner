@@ -1,7 +1,10 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 \ir household_helpers.sql
-select plan(46);
+select plan(47);
+
+select ok((select relrowsecurity from pg_class where oid = 'private.household_membership_audit'::regclass),
+  'audit table has row level security enabled');
 
 create function tests.fixture(id integer) returns uuid language sql immutable as $$
   select ('74000000-0000-0000-0000-' || lpad(id::text, 12, '0'))::uuid
