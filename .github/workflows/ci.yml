@@ -70,6 +70,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run test:db:runner
       - run: npm run test:db
+      - run: npm run test:db:races
 
   # The one required check on main: it passes when every job above passed (or skipped its work on a docs-only change),
   # so branch protection doesn't change when the jobs above do.
