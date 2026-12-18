@@ -93,8 +93,8 @@ function parseLocation(params: URLSearchParams): Location {
   }
   if (view === 'settings' && MOVED_TO_PLAN.includes(section ?? '')) return { ...none, view: 'plan' }
   if (view === 'settings') return { ...none, view, section: settingsSections.includes(section as SettingsSection) ? section as SettingsSection : null }
-  // Opening the app lands on Home.
-  return { ...none, view: 'home' }
+  // Opening the app lands on Home. `pot` is the pot opened over it, so Back closes it.
+  return { ...none, view: 'home', pot: view === 'home' ? params.get('pot') || null : null }
 }
 
 export function parseNavigation(search: string): NavigationState {
@@ -122,6 +122,7 @@ export function navigateTo(next: Partial<NavigationState>, { replace = false, hi
     if (state.section === 'transactions' && state.transaction) url.searchParams.set('transaction', state.transaction)
   }
   if (state.view === 'spending' && !state.section && state.pot) url.searchParams.set('pot', state.pot)
+  if (state.view === 'home' && state.pot) url.searchParams.set('pot', state.pot)
   if (state.view === 'flow' && state.flow) {
     url.searchParams.set('flow', state.flow)
     if (state.person) url.searchParams.set('person', state.person)

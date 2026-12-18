@@ -1,8 +1,8 @@
 import { destinationNames } from './accountNames'
 import type { BudgetDocument } from './budgetDocument'
-import { bufferBalance } from './buffer'
+import { accountBalance, bufferBalance } from './buffer'
 import { loopCard } from './cardLoop'
-import { bufferSource, cardTracker, sameDestination, type CardAccount } from './cardTracker'
+import { bufferSource, cardTracker, sameDestination, type CardAccount, type PotMove } from './cardTracker'
 import { mainPotOf, potFirst, type BudgetDestination } from './monthlyBudget'
 import { potBalance } from './potBalances'
 import { recordGapMove } from './setAsideCheck'
@@ -34,7 +34,7 @@ export function topUpSources(document: Labelled, target: BudgetDestination, toda
   const name = destinationNames(document.budget, document.household.adults)
   const buffer = bufferBalance(document, today)
   const northHas = (source: BudgetDestination) => source.kind === 'pot' ? potBalance(document, source.potId, today).balancePence
-    : sameDestination(buffer?.destination, source) ? buffer!.balancePence : tracker.accounts?.[source.accountId]?.checkedBalance?.pence
+    : sameDestination(buffer?.destination, source) ? buffer!.balancePence : accountBalance(document, source.accountId)
   // An account with a main pot is that pot: one source, not two.
   const all = document.budget.accounts.flatMap((account): BudgetDestination[] => [...mainPotOf(document.budget, account.id) ? [] : [{ kind: 'account' as const, accountId: account.id }],
     ...document.budget.pots.filter(pot => pot.accountId === account.id).map(pot => ({ kind: 'pot' as const, potId: pot.id }))])
@@ -79,4 +79,23 @@ export function recordTopUp<T extends Pick<BudgetDocument, 'card'>>(document: T,
   if (!card?.setAside || target.kind !== 'pot' || target.potId !== card.setAside.potId) return document
   const at = now.toISOString()
   return steps.reduce((next, step, index) => recordGapMove(next, card.id, -step.pence, now, `top-up:${at}:${index}`, step.source), document)
+}
+
+/**
+ * Money found for a pot, saved as a move between the two so both balances follow it and neither pot's check is touched.
+ * The same id replaces what it held. (The Amex pot keeps its own record: `recordTopUp`.)
+ */
+export function recordPotMove<T extends Pick<BudgetDocument, 'card'>>(document: T, move: Omit<PotMove, 'at'>, now: Date): T {
+  const tracker = cardTracker(removePotMove(document, move.id))
+  return { ...document, card: { ...tracker, potMoves: [...tracker.potMoves ?? [], { ...move, at: now.toISOString() }] } }
+}
+
+/** Undo a move, by its id. */
+export function removePotMove<T extends Pick<BudgetDocument, 'card'>>(document: T, id: string): T {
+  const tracker = cardTracker(document)
+  if (!tracker.potMoves?.some(row => row.id === id)) return document
+  const potMoves = tracker.potMoves.filter(row => row.id !== id)
+  const next = { ...tracker, potMoves }
+  if (!potMoves.length) delete (next as { potMoves?: PotMove[] }).potMoves
+  return { ...document, card: next }
 }

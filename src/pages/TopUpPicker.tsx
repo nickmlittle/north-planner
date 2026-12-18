@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import { contentIcon, MoveStep } from '../components/ui'
 import { destinationNames } from '../domain/accountNames'
@@ -19,6 +19,8 @@ type Props = {
   now?: () => Date
   /** Every step is ticked and nothing is still to find: the top-up is made. */
   onSteps: (steps: TopUpStep[]) => void
+  /** Each Sent it, or its undo (`at` null), for a page that saves a step as soon as it's made. */
+  onTick?: (step: TopUpStep, at: Date | null) => void
 }
 
 /**
@@ -27,7 +29,8 @@ type Props = {
  * unless it's lowered; while it doesn't cover everything, "£Y still to find" asks again. Each source becomes one move,
  * ticked with Sent it. Check pots uses it, and Pay's "£X to move first".
  */
-export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onSteps }: Props) {
+export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onSteps, onTick }: Props) {
+  const list = useRef<HTMLOListElement>(null)
   const id = useId()
   const [chosen, setChosen] = useState<TopUpStep[]>([])
   const [ticks, setTicks] = useState<Record<string, StepTick>>({})
@@ -42,6 +45,8 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
   const amountText = amount ?? (plan.stillToFindPence / 100).toFixed(2)
   const typed = parsePence(amountText)
   const valid = typed !== null && typed > 0
+  // Taking an amount adds a step: go to it, so it can be sent from the keyboard.
+  useEffect(() => { list.current?.querySelectorAll<HTMLElement>(':scope > li').item(chosen.length - 1)?.querySelector('button')?.focus() }, [chosen.length])
   const stepText = (step: TopUpStep) => `Move ${pounds(step.pence)} from ${name(step.source)} into ${targetName}`
   const keyOf = (step: TopUpStep) => destinationKey(step.source)
 
@@ -55,11 +60,13 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
     if (pence === null) delete next[key]
     else next[key] = { amountPence: pence, at: now().toISOString() }
     setTicks(next)
+    const step = plan.steps.find(row => keyOf(row) === key)
+    if (step) onTick?.(step, pence === null ? null : now())
     if (!plan.stillToFindPence && plan.steps.every(step => next[keyOf(step)]?.amountPence === step.pence)) onSteps(plan.steps)
   }
 
   return <div className="top-up">
-    {plan.steps.length > 0 && <ol className="steps" aria-label="Moves for the top-up">
+    {plan.steps.length > 0 && <ol ref={list} className="steps" aria-label="Moves for the top-up">
       {plan.steps.map(step => { const made = ticks[keyOf(step)]; return <MoveStep key={keyOf(step)} text={stepText(step)} copyPence={step.pence} done={!!made} state={made && `Sent ${dayOf(made.at)}`} onSent={() => tick(keyOf(step), step.pence)} onUndo={() => tick(keyOf(step), null)}/> })}
     </ol>}
     {plan.stillToFindPence > 0 && plan.steps.length > 0 && <p className="top-up__left">{pounds(plan.stillToFindPence)} still to find</p>}
@@ -75,6 +82,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
         })}
       </div>
       <label className="spending-field top-up__amount">Amount<span className="budget-money-field"><input inputMode="decimal" value={amountText} aria-invalid={!valid || undefined} onChange={event => setAmount(event.target.value)}/></span></label>
+      {valid && selected?.northHasPence !== undefined && Math.min(typed, plan.stillToFindPence) > selected.northHasPence && <p className="supporting">North has only {pounds(selected.northHasPence)} there.</p>}
       <button type="button" className="button button--outline form-start" disabled={!valid} onClick={take}>Take it from here</button>
     </fieldset>}
     {plan.stillToFindPence > 0 && !sources.length && (plan.steps.length

@@ -1,11 +1,13 @@
+import { carriedOverByMonth } from './potSum'
+import { potReferences } from './potRemoval'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument } from './budgetDocument'
 import { cardTracker, destinationKey } from './cardTracker'
 import { bufferBalance } from './buffer'
-import { potBalance } from './potBalances'
-import { extraBack, firstChoice, recordTopUp, topUpPlan, topUpSources } from './topUp'
+import { checkPotBalance, potBalance } from './potBalances'
+import { extraBack, firstChoice, recordTopUp, recordPotMove, removePotMove, topUpPlan, topUpSources } from './topUp'
 
 /** Ada and Ben's baseline (example figures): the Amex is paid from Monzo Joint, and Bills was checked Sat 31 Oct. */
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
@@ -88,5 +90,37 @@ describe('Topping up a short pot (no buffer)', () => {
     expect(potBalance(next, 'amex-pot', DAY).balancePence).toBe(amex + 580)
     expect(bufferBalance(next, DAY)!.balancePence).toBe(joint - 200)
     expect(cardTracker(next).gapMoves?.slice(-2).map(row => [row.pence, row.destination])).toEqual([[-200, JOINT], [-380, { kind: 'pot', potId: 'bills' }]])
+  })
+})
+
+describe('Finding money for a pot', () => {
+  const HOLIDAYS = { kind: 'pot', potId: 'holidays' } as const
+  const at = (day: string) => new Date(`2026-12-${day}T12:00:00Z`)
+  const checked = () => checkPotBalance(checkPotBalance(seed(), 'holidays', 50000, at('01'), { reason: 'other', note: 'kept' }), 'bills', 100000, at('01'))
+
+  it('is saved as a move between the two, leaving both pots’ checks as they were', () => {
+    const before = checked()
+    const next = recordPotMove(before, { id: 'm1', from: HOLIDAYS, to: { kind: 'pot', potId: 'bills' }, pence: 2500 }, at('09'))
+    expect(potBalance(next, 'bills', '2026-12-09').balancePence).toBe(potBalance(before, 'bills', '2026-12-09').balancePence! + 2500)
+    expect(potBalance(next, 'holidays', '2026-12-09').balancePence).toBe(potBalance(before, 'holidays', '2026-12-09').balancePence! - 2500)
+    expect(cardTracker(next).pots.holidays!.checkedBalance).toEqual(cardTracker(before).pots.holidays!.checkedBalance)
+    expect(decodeBudgetDocument(JSON.parse(JSON.stringify(next)))!.card!.potMoves).toHaveLength(1)
+    expect(potBalance(removePotMove(next, 'm1'), 'holidays', '2026-12-09').balancePence).toBe(potBalance(before, 'holidays', '2026-12-09').balancePence)
+  })
+
+  it('counts in each pot’s carried-over total, and keeps either pot from being deleted', () => {
+    const before = checked()
+    const next = recordPotMove(before, { id: 'm1', from: HOLIDAYS, to: { kind: 'pot', potId: 'bills' }, pence: 2500 }, at('09'))
+    const total = (document: typeof before) => carriedOverByMonth(document, 'holidays', '2026-12', '2026-12-09').totalPence
+    expect(total(next)).toBe(total(before) - 2500)
+    expect(potReferences(next, 'holidays').other).toBe(potReferences(before, 'holidays').other + 1)
+  })
+
+  it('takes from an account’s main balance on top of what has already moved since its check', () => {
+    let document = seed()
+    document = { ...document, card: { ...cardTracker(document), accounts: { joint: { checkedBalance: { pence: 500000, at: at('01').toISOString() } } } } }
+    document = recordPotMove(document, { id: 'a', from: JOINT, to: HOLIDAYS, pence: 100000 }, at('05'))
+    document = recordPotMove(document, { id: 'b', from: JOINT, to: { kind: 'pot', potId: 'bills' }, pence: 2500 }, at('09'))
+    expect(bufferBalance({ ...document, card: { ...cardTracker(document), cards: cardTracker(document).cards.map(card => ({ ...card, bufferDestination: JOINT })) } }, '2026-12-09')!.balancePence).toBe(397500)
   })
 })

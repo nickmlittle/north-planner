@@ -1,0 +1,35 @@
+/* A pot opened from Home: the answer, its sum, then dated rows. The sheet itself is the shared one. */
+.north-foundation.sheet.pot-sheet .sheet-body { padding-block: var(--space-4); }
+.pot-detail { display: grid; gap: var(--space-4); }
+.pot-detail h3 { margin: 0 0 var(--space-2); font: var(--type-body); font-weight: var(--weight-medium); }
+.pot-answer { display: grid; gap: var(--space-1); }
+.pot-answer .status { gap: var(--space-2); font: var(--type-heading); font-variant-numeric: lining-nums; }
+.pot-rows { list-style: none; margin: 0; padding: 0; }
+.pot-row { display: flex; align-items: start; justify-content: space-between; gap: var(--space-4); padding-block: var(--space-2); }
+.pot-rows > li + li, .pot-detail > .pot-more { border-block-start: var(--hairline) solid var(--divider); }
+.pot-row__name { min-width: 0; display: grid; overflow-wrap: anywhere; }
+.pot-row__amount { white-space: nowrap; font-weight: var(--weight-medium); font-variant-numeric: lining-nums tabular-nums; }
+/* A line that opens reads as one more line of the sum: label left, amount right, on the same edges. */
+.pot-fold { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.pot-fold > span:first-child { display: inline-flex; align-items: center; gap: var(--space-1); }
+.pot-rows--within { padding-inline-start: var(--space-4); }
+/* An action inside a line of text: underlined, its target reaching past the words without moving them. */
+.pot-link { display: inline-block; margin: calc(-1 * var(--space-3)) 0; padding: var(--space-3) 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: var(--weight-medium); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pot-end { display: grid; justify-items: start; gap: var(--space-3); }
+.pot-sheet .sheet-body [tabindex="-1"]:focus { outline: none; }
+/* Finding money: the list scrolls by itself, so the amount and its button stay in reach. */
+.pot-sheet .top-up__sources { max-block-size: 30dvh; overflow-y: auto; grid-auto-rows: max-content; align-content: start; }
+
+/* From 1,180px it sits in Home's panel column, under the page's header. */
+.pot-sheet.sheet--panel { position: sticky; inset-block-start: var(--space-5); max-height: calc(100dvh - 8.5rem); border-radius: var(--radius-card); }
+/* A phone on its side: the button takes its own width, leaving the rows the height. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .north-foundation.sheet.pot-sheet .sheet-footer { flex-direction: row; justify-content: flex-end; }
+  .north-foundation.sheet.pot-sheet .sheet-footer > .button { flex: none; width: auto; }
+}
+.pot-payment, .pot-price { display: grid; gap: var(--space-3); }
+.pot-price__actions { align-items: center; }
+.pot-payment__question { display: grid; gap: 0; border: 0; padding: 0; margin: 0; }
+.pot-payment__question legend { padding: 0; margin-block-end: var(--space-2); }
+.pot-payment__question label { display: flex; align-items: center; gap: var(--space-2); min-block-size: 44px; }
+.pot-price__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

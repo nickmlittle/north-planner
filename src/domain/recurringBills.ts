@@ -1,4 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
+import type { BillPayment } from './cardTracker'
 import { addDays, daysBetween, daysInMonth, monthOf, shiftMonth } from './cardTracker'
 import { moneyArrives } from './workingDays'
 import { DEFAULT_REMIND_WEEKS, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, type BillDay, type BillPaidBy, type BudgetDestination, type BudgetItem, type RecurringBill } from './monthlyBudget'
@@ -47,6 +48,8 @@ export type MonthBill = {
   /** On a card North tracks: its charge comes through Upload and Sort, so it's never assumed. */
   tracked: boolean
   state: BillState
+  /** Marked paid by hand: the amount above is what really left. */
+  payment?: BillPayment
 }
 
 /**
@@ -62,9 +65,11 @@ export function monthBills(document: Pick<BudgetDocument, 'budget' | 'card'>, mo
     const yearly = item.frequency === 'annually'
     if (yearly && bill.month !== Number(month.slice(5))) continue
     const date = billDate(month, bill.day)
+    const payment = document.card?.billPayments?.find(row => row.itemId === item.id && row.month === month)
     bills.push({
-      itemId: item.id, name: item.name, destination: item.destination, date, amountPence: yearly ? item.entryAmountPence : item.amountPence,
-      paidBy: bill.paidBy, ...bill.cardId ? { cardId: bill.cardId } : {}, tracked: billTracked(bill, document), state: date <= today ? 'paid' : 'due',
+      itemId: item.id, name: item.name, destination: item.destination, date, amountPence: payment?.pence ?? (yearly ? item.entryAmountPence : item.amountPence),
+      paidBy: bill.paidBy, ...bill.cardId ? { cardId: bill.cardId } : {}, tracked: billTracked(bill, document), state: payment || date <= today ? 'paid' : 'due',
+      ...payment ? { payment } : {},
     })
   }
   return bills.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, 'en-GB'))
@@ -118,7 +123,9 @@ export function potBillTotals(bills: readonly MonthBill[], potId: string): PotBi
     totals.allPence += bill.amountPence
     if (bill.state === 'paid') {
       totals.soFarPence += bill.amountPence
-      if (!bill.tracked) totals.assumedPaidPence += bill.amountPence
+      // Paid from somewhere else, the pot keeps its money.
+      const elsewhere = bill.payment && !(bill.payment.source.kind === 'pot' && bill.payment.source.potId === potId)
+      if (!bill.tracked && !elsewhere) totals.assumedPaidPence += bill.amountPence
     } else {
       totals.duePence += bill.amountPence
       if (!bill.tracked) totals.assumedDuePence += bill.amountPence

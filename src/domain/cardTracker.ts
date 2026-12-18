@@ -22,6 +22,10 @@ export interface CardTracker {
   moves?: SetAsideMove[]
   /** Checking the Amex pot: extra moved out of it, or a top-up into it, oldest first. Absent until the first. */
   gapMoves?: GapMove[]
+  /** Money found for a pot on Home, moved from another pot or an account's main balance, oldest first. */
+  potMoves?: PotMove[]
+  /** Bills marked paid by hand: what really left, and from where. Absent until the first. */
+  billPayments?: BillPayment[]
   /** Account id → what its main balance showed when last checked. */
   accounts?: Record<string, { checkedBalance?: { pence: number; at: string } }>
   /** Bills paid with rows still waiting: what the buffer (or another source) covered for them. At most one per statement. */
@@ -46,6 +50,29 @@ export interface Front {
   /** The buffer by default; any pot or account but the Amex pot itself. */
   source: BudgetDestination
   transactions: Array<{ transactionId: string; pence: number }>
+}
+
+export interface PotMove {
+  id: string
+  /** ISO: the Sent it tick's time. */
+  at: string
+  from: BudgetDestination
+  to: BudgetDestination
+  pence: number
+}
+
+export interface BillPayment {
+  itemId: string
+  /** YYYY-MM: the month whose bill this pays. */
+  month: string
+  /** YYYY-MM-DD: when it was paid. */
+  date: string
+  pence: number
+  source: BudgetDestination
+  /** The source's balance, as last entered, already had this taken off, so it isn't taken off again. */
+  inBalance: boolean
+  /** ISO: when it was recorded. */
+  at: string
 }
 
 export interface Cardholder { suffix: string; personId: string }
@@ -527,8 +554,8 @@ function validWaiting(value: unknown, row: Record<string, unknown>, personIds: R
 
 export function validCardTracker(value: unknown, budget: Pick<MonthlyBudget, 'accounts' | 'pots'>, personIds: ReadonlySet<string>): value is CardTracker {
   if (!isRecord(value)) return false
-  const { cards, transactions, rules, statements, months, pots, imports, moves, gapMoves, accounts, fronts, upToDate } = value
-  if (!Array.isArray(cards) || !Array.isArray(transactions) || !Array.isArray(rules) || !isRecord(statements) || !isRecord(months) || !isRecord(pots) || !Array.isArray(imports) || moves !== undefined && !Array.isArray(moves) || gapMoves !== undefined && !Array.isArray(gapMoves) || accounts !== undefined && !isRecord(accounts) || fronts !== undefined && !Array.isArray(fronts) || upToDate !== undefined && !isRecord(upToDate)) return false
+  const { cards, transactions, rules, statements, months, pots, imports, moves, gapMoves, potMoves, billPayments, accounts, fronts, upToDate } = value
+  if (!Array.isArray(cards) || !Array.isArray(transactions) || !Array.isArray(rules) || !isRecord(statements) || !isRecord(months) || !isRecord(pots) || !Array.isArray(imports) || moves !== undefined && !Array.isArray(moves) || gapMoves !== undefined && !Array.isArray(gapMoves) || accounts !== undefined && !isRecord(accounts) || fronts !== undefined && !Array.isArray(fronts) || upToDate !== undefined && !isRecord(upToDate) || potMoves !== undefined && !Array.isArray(potMoves) || billPayments !== undefined && !Array.isArray(billPayments)) return false
   const destination = (row: unknown) => validDestination(row, budget)
   if (!cards.every(isRecord) || !uniqueIds(cards as Array<{ id: unknown }>)) return false
   for (const card of cards as Array<Record<string, unknown>>) {
@@ -601,6 +628,17 @@ export function validCardTracker(value: unknown, budget: Pick<MonthlyBudget, 'ac
   if (gapMoves !== undefined) {
     if (!gapMoves.every(isRecord) || !uniqueIds(gapMoves as Array<{ id: unknown }>)) return false
     if (!(gapMoves as Array<Record<string, unknown>>).every(row => typeof row.cardId === 'string' && cardIds.has(row.cardId) && typeof row.at === 'string' && isInt(row.pence) && row.pence !== 0 && destination(row.destination))) return false
+  }
+  if (billPayments !== undefined) {
+    if (!billPayments.every(isRecord)) return false
+    const rows = billPayments as Array<Record<string, unknown>>
+    if (new Set(rows.map(row => `${row.itemId}:${row.month}`)).size !== rows.length) return false
+    if (!rows.every(row => typeof row.itemId === 'string' && typeof row.month === 'string' && /^\d{4}-\d{2}$/.test(row.month) && typeof row.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.date)
+      && isInt(row.pence) && (row.pence as number) > 0 && destination(row.source) && typeof row.inBalance === 'boolean' && typeof row.at === 'string')) return false
+  }
+  if (potMoves !== undefined) {
+    if (!potMoves.every(isRecord) || !uniqueIds(potMoves as Array<{ id: unknown }>)) return false
+    if (!(potMoves as Array<Record<string, unknown>>).every(row => typeof row.at === 'string' && isInt(row.pence) && (row.pence as number) > 0 && destination(row.from) && destination(row.to))) return false
   }
   if (fronts !== undefined) {
     const transactionIds = new Set((transactions as unknown as CardTransaction[]).map(row => row.id))

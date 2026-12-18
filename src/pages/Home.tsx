@@ -21,9 +21,13 @@ import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { monthPaydayPlans } from '../domain/monthStages'
 import { nextStep, paydaySteps, restoreStepTick, setStepTick, stepStatus } from '../domain/transferTicks'
 import { useStepCopy } from '../components/ui'
+import { PANEL_SLOT_ID } from '../components/ui/Sheet'
+import { useSidePanel } from '../components/ui/useSidePanel'
 import { HomePayday } from './HomePayday'
 import { HomeSpending } from './HomeSpending'
 import { HomeStatus } from './HomeStatus'
+import { potDetail } from '../domain/potDetail'
+import { PotSheet } from './PotSheet'
 import './Home.css'
 
 type Props = {
@@ -36,6 +40,9 @@ type Props = {
   onOpen: (target: AppTarget) => void
   /** Today; tests pass a fixed one. */
   today?: string
+  /** The pot opened over Home, when the app keeps it in the link. Without it Home keeps it itself. */
+  potId?: string | null
+  onPotChange?: (potId: string | null) => void
 }
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
@@ -44,7 +51,11 @@ const monthName = (month: string) => formatMonth(month).split(' ')[0]!
  * Home: payday while it has steps, the household and personal pictures, then Things to do, all from `householdState`.
  * From 1,180px wide Things to do is a side panel.
  */
-export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = localDate() }: Props) {
+export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = localDate(), potId: linkedPot, onPotChange }: Props) {
+  const [ownPot, setOwnPot] = useState<string | null>(null)
+  const openPotId = onPotChange ? linkedPot ?? null : ownPot
+  const setPot = onPotChange ?? setOwnPot
+  const panel = useSidePanel()
   const [renewal, setRenewal] = useState<{ itemId: string; date: string }>()
   // Go through them: a waiting group's rows over Home, so it ends back here.
   const [going, setGoing] = useState<GoThrough | null>(null)
@@ -98,6 +109,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // Whose Home this is: this device's person, from Payday's switch or Settings › On this device; unset is Both.
   const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   const state = householdState(document, today, person, naming)
+  // A link can name a pot that's gone or has no card (the Amex pot): it opens nothing.
+  const shownPot = !!openPotId && !!potDetail(document, openPotId, today, state.month)
   // The now month: the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
   const name = monthName(state.month)
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
@@ -119,12 +132,17 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
       <div className="pictures">
         {[...paydayMonths, ...receipt ? [state.month] : []].map(payMonth => <HomePayday key={payMonth} month={payMonth} tasks={paydayFor(payMonth)} person={person} today={today} nameOf={nameOf} onOpen={onOpen}
           copyPence={task => task.step ? stepPence(task.step.month, task.step.key, task.step.amountPence) : 0} onCopy={task => void copyStep(task)} onSent={sentStep}/>)}
-        <HomeSpending state={state} document={document} person={person} today={today} onOpen={onOpen}/>
+        <HomeSpending state={state} document={document} person={person} today={today} onOpen={onOpen} onOpenPot={setPot}/>
       </div>
-      {(routine.length > 0 || state.status.upToDate) && <HomeStatus state={{ tasks: routine, status: state.status }} person={person} today={today} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice}
+      {/* From 1,180px an open pot takes the panel column, and the page beside it stays usable. */}
+      {shownPot && panel ? <aside id={PANEL_SLOT_ID} className="tasks" aria-label="Pot"/> : (routine.length > 0 || state.status.upToDate) && <HomeStatus state={{ tasks: routine, status: state.status }} person={person} today={today} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice}
         onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}/>}
     </div>
     {toast}
+    {shownPot && openPotId && <PotSheet key={openPotId} document={document} setDocument={setDocument} potId={openPotId} month={state.month} today={today}
+      staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => setPot(null)}
+      onTransactions={() => onOpen({ view: 'month', month: state.month, potId: openPotId })} onCheck={() => onOpenElsewhere({ flow: 'check', pot: openPotId })}
+      onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })}/>}
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}
     {renewal && <RenewalSheet document={document} setDocument={setDocument} itemId={renewal.itemId} date={renewal.date} today={today} onClose={() => setRenewal(undefined)}
       onAnswered={(text, undo) => { setRenewal(undefined); answered(text, undo) }}

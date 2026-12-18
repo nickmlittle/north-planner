@@ -15,6 +15,8 @@ type Props = {
   person: string
   today: string
   onOpen: (target: HomeTarget) => void
+  /** A pot's card opens it over Home. */
+  onOpenPot: (potId: string) => void
 }
 
 type Status = 'attention' | 'incomplete' | 'on-track'
@@ -23,7 +25,7 @@ type Status = 'attention' | 'incomplete' | 'on-track'
  * Home's pictures: the household plan, then each personal plan. Each has one status, at most one sentence that says
  * what its trackers don't, and the trackers, with any that need attention first.
  */
-export function HomeSpending({ state, document, person, today, onOpen }: Props) {
+export function HomeSpending({ state, document, person, today, onOpen, onOpenPot }: Props) {
   const { spending, month } = state
   const accounts = new Map(document.budget.accounts.map(account => [account.id, account]))
   const pots = new Map(document.budget.pots.map(pot => [pot.id, pot]))
@@ -50,7 +52,6 @@ export function HomeSpending({ state, document, person, today, onOpen }: Props) 
   const explained = spending?.fresh.stale ? sections.find(section => section.tracked.length)?.key : undefined
   const plan = state.rows.plan
   const unplanned = plan.state === 'warn' && state.plan.fits
-  const openPot = (potId: string) => onOpen({ view: 'month', month, potId })
   return <div className="pictures" role="region" aria-label="Pots">
     {sections.map(({ key, title, tracked, owner, bills }) => {
       const shared = key === 'joint', unassigned = key === 'needs-owner'
@@ -72,8 +73,8 @@ export function HomeSpending({ state, document, person, today, onOpen }: Props) 
       ]
       const openPlan = () => onOpen(unassigned ? { view: 'settings', section: 'accounts' } : { view: 'plan', month, ...shared ? {} : { reviewPersonId: key } })
       const action = unassigned ? { label: 'Set owner', open: openPlan } : shared && shortfall ? { label: 'Make the plan fit', open: () => onOpen(plan.target) } : shared && unplanned ? { label: 'Open plan', open: () => onOpen(plan.target) } : undefined
-      const bill = (line: PotLine) => <BillEntry key={line.potId} name={potName(line.potId)} line={line} month={month} onOpen={() => openPot(line.potId)}/>
-      const pot = (row: SpendingPot) => <PotEntry key={row.potId} pot={row} stale={stale} owner={owner} month={month} today={today} onOpen={openPot}/>
+      const bill = (line: PotLine) => <BillEntry key={line.potId} name={potName(line.potId)} line={line} month={month} onOpen={() => onOpenPot(line.potId)}/>
+      const pot = (row: SpendingPot) => <PotEntry key={row.potId} pot={row} stale={stale} owner={owner} month={month} today={today} onOpen={onOpenPot} dialog/>
       return <section className="section" key={key} aria-labelledby={'home-pots-' + key}>
         <div className="section-head">
           <h2 className="section-title" id={'home-pots-' + key}><button type="button" onClick={openPlan}>{title}<ChevronRight className="chevron" {...contentIcon}/></button></h2>
@@ -114,5 +115,5 @@ function BillEntry({ name, line, month, onOpen }: { name: string; line: PotLine;
     : spare < 0 ? [<CircleAlert key="icon" {...contentIcon}/>, `${pounds(-spare)} short`, due]
     : billsDue ? [<Check key="icon" {...contentIcon}/>, 'Covered', potLineText(line, month)]
     : [undefined, `${pounds(spare)} spare`, 'Nothing due before payday']
-  return <li><PotTracker name={name} icon={icon} figure={figure} meta={meta} label={`Open ${name}, ${figure}, ${meta}`} onOpen={onOpen}/></li>
+  return <li data-pot={line.potId}><PotTracker dialog name={name} icon={icon} figure={figure} meta={meta} label={`Open ${name}, ${figure}, ${meta}`} onOpen={onOpen}/></li>
 }

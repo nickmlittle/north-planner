@@ -104,6 +104,14 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
     delete rest.northFromHome
     navigateTo(to, { historyState: { ...rest, ...from ? { northBackTo: from } : {} } })
   }
+  // A pot opened over Home is its own history entry, so Back (and Android's) closes it.
+  const changeHomePot = (pot: string | null) => {
+    // Another pot while one is open takes its place, so Close and Back still close the panel.
+    if (pot && navigation.pot) navigateTo({ pot }, { replace: true, historyState: window.history.state })
+    else if (pot) navigateTo({ pot }, { historyState: { northPotSheet: true } })
+    else if (window.history.state?.northPotSheet) window.history.back()
+    else navigateTo({ pot: null }, { replace: true })
+  }
   // Check pots' Done and the back link return to whatever opened it; a link opened cold lands on Home.
   const leaveCheck = () => window.history.length > 1 && (window.history.state?.northBackTo || window.history.state?.northFromHome) ? window.history.back() : navigateTo({ view: 'home' })
   // The Amex pot only passes money on to the bill, so nothing is spent from it and it doesn't filter Spending.
@@ -167,7 +175,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
       : view === 'settings'
       ? <Suspense fallback={loading()}><SettingsPage document={document} setDocument={setDocument} section={setupComplete ? navigation.section as SettingsSection | null : 'household'} onSelectSection={section => navigateTo({ view: 'settings', section })} setupComplete={setupComplete} today={today} status={status} warning={error} email={email} onSignOut={onSignOut}/></Suspense>
       : view === 'home'
-      ? <Suspense fallback={loading()}><Home document={document} setDocument={setDocument} month={navigation.month} onOpen={openFromHome}/></Suspense>
+      ? <Suspense fallback={loading()}><Home document={document} setDocument={setDocument} month={navigation.month} onOpen={openFromHome} potId={navigation.pot} onPotChange={changeHomePot}/></Suspense>
       : view === 'plan' ? planPage
       : flow === 'payday' ? <Suspense fallback={loading()}><PaydayFlow document={document} setDocument={setDocument} month={navigation.month} person={navigation.person} today={today} onMonthChange={month => navigateTo({ month })}
         onOpenTarget={target => openTarget(target, 'Payday')} onEditIncome={() => navigateTo({ view: 'plan', month: navigation.month, planDestination: null }, { historyState: { northEditIncome: true } })} affectedTransfers={affectedTransfers}/></Suspense>
