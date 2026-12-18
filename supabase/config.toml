@@ -1,0 +1,19 @@
+project_id = "north-household-test"
+[api]
+port = 55431
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+[db]
+port = 55432
+shadow_port = 55430
+major_version = 17
+[studio]
+enabled = false
+[inbucket]
+enabled = false
+[storage]
+enabled = false
+[analytics]
+enabled = false
+[auth]
+site_url = "http://127.0.0.1:5174"

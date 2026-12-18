@@ -1,0 +1,21 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+\ir household_helpers.sql
+select plan(8);
+insert into auth.users(id) values ('10000000-0000-0000-0000-000000000001'), ('10000000-0000-0000-0000-000000000002');
+select tests.authenticate('10000000-0000-0000-0000-000000000001');
+select is(current_user::text, 'authenticated', 'real authenticated role');
+insert into public.budgets(user_id, document) values (auth.uid(), '{"synthetic":true}');
+insert into public.households(user_id, document) values (auth.uid(), '{"synthetic":true}');
+select is((select count(*) from public.budgets), 1::bigint, 'owner sees budget');
+select tests.authenticate('10000000-0000-0000-0000-000000000002');
+select is((select count(*) from public.budgets), 0::bigint, 'other user cannot read budget');
+with changed as (update public.budgets set revision = 2 returning *) select is(count(*), 0::bigint, 'other user cannot update budget') from changed;
+select is((select count(*) from public.households), 0::bigint, 'other user cannot read legacy household');
+with changed as (update public.households set revision = 2 returning *) select is(count(*), 0::bigint, 'other user cannot update legacy household') from changed;
+select tests.anonymous();
+select is(current_user::text, 'anon', 'real anonymous role');
+select is(auth.uid(), null::uuid, 'anonymous has no subject');
+reset role;
+select * from finish();
+rollback;
