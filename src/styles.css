@@ -361,6 +361,8 @@ main[tabindex="-1"]:focus{outline:none}
   .planner-sidebar{display:none}
   /* The pine header keeps its top spacing on screens without a top inset. */
   :root{--control-h:var(--control-h-touch);--row-h:var(--row-h-touch);--page-safe-top:max(env(safe-area-inset-top,0px),16px);--page-bar-row:48px;--page-sticky-top:calc(var(--page-safe-top) + var(--page-bar-row));--page-header-overlap:56px}
+  /* The pinned date header's height (PageHeader.css); on its side it scrolls away. */
+  @media (orientation: portrait){:root{--page-date-header-height:calc(env(safe-area-inset-top,0px) + var(--space-4) + 2 * var(--small-line) + var(--space-2))}}
   /* The pine runs on behind the top of the page, so the first card overlaps the green edge. */
   .planner-app-content{background:linear-gradient(var(--hedgerow) var(--page-header-overlap),transparent var(--page-header-overlap))}
   .mobile-app-header{display:block;padding:0;border:0;background:var(--hedgerow);color:var(--pale-pebble)}

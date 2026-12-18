@@ -57,7 +57,7 @@ export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange
  const heading=<MonthHeading id="plan-month" text={nearMonth(month,today)} month={month} today={today} onChange={setMonth} budgetMarkers={budgetDateMarkers(document.budget)} incomeMarkers={incomeDateMarkers(document.budget)} revertLabel={revertLabel} onRevert={removeDate}/>
  return <>
  <div className="page-frame page-frame--reading plan-page north-foundation">
-  <PageHeader title={`Plan, ${monthLabel(month)}`} titleText="Plan" monthLabel={monthLabel(month)} date={longDayDate(today)} basis={budget.carriedOverNote?`Plan ${budget.carriedOverNote[0]!.toLowerCase()}${budget.carriedOverNote.slice(1)}`:undefined}
+  <PageHeader title={`Plan, ${monthLabel(month)}`} titleText="Plan" monthLabel={monthLabel(month)} date={longDayDate(today)} pinnedTitle={nearMonth(month,today)} basis={budget.carriedOverNote?`Plan ${budget.carriedOverNote[0]!.toLowerCase()}${budget.carriedOverNote.slice(1)}`:undefined}
    actions={<button type="button" className="button button--outline" onClick={addItem}><Plus {...contentIcon}/>Add item</button>}
    menu={mobilePresentation?<button type="button" className="page-header-icon" aria-label="Add item" onClick={addItem}><Plus {...contentIcon}/></button>:undefined}/>
   <div className="home-grid plan-grid">

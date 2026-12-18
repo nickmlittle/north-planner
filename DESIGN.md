@@ -186,7 +186,7 @@ Three weights only: 400, 600, 700 (800 for the wordmark alone). The header’s t
 
 ## Layout
 
-- **Phone, below 768px:** one column, 16px gutters (20px from 641px), a fixed Hedgerow tab bar (60px plus the safe area) and a date header that scrolls with the page.
+- **Phone, below 768px:** one column, 16px gutters (20px from 641px), a fixed Hedgerow tab bar (60px plus the safe area) and a date header that stays pinned when upright, gaining a hairline once the page scrolls (Plan’s date gives way to its month) and scrolling away on its side.
 - **From 768px:** a Hedgerow sidebar, 232px expanded or a 68px icon rail, replaces the tab bar; 48px side gutters; the page is at most 1208px including them.
 - **From 1180px:** a 320px side panel (Things to do, pots, More for the month) sits beside the main column, divided by a Lichen line and 32px. Below 1180px it follows the main content.
 - **Rhythm:** steps of 4, 8, 12, 16, 24, 32 and 48px, measured between visible edges. 32px from page header to the first section; 32px between sections on the phone, 48px on desktop; 8px from a heading to its content; cards pad 12px by 16px inside a 1px border.

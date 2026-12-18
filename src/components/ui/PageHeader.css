@@ -5,7 +5,7 @@
 .page-header-title{margin:0;color:var(--hedgerow);font-size:var(--text-2xl);font-weight:var(--weight-bold);letter-spacing:-.5px;line-height:1.2;overflow-wrap:anywhere}
 .page-header-context{min-width:0;margin:0;color:var(--moss);font-size:var(--text-md)}
 .page-header-actions{display:flex;align-items:center;gap:var(--space-2);margin-left:auto}
-.mobile-status-background{display:none}
+.page-header-pinned{display:none}
 
 /* The rebuilt screens' header: the date over what the figures are based on, at every width. */
 .page-header--date{margin:0}
@@ -42,7 +42,7 @@
   .mobile-app-header.is-collapsed .page-header-mobile .page-header-actions>button:not(:has(svg)){display:none}
   .mobile-app-header.is-collapsed .mobile-header-page.page-header-mobile h1.page-header-title{grid-area:auto;grid-column:1;grid-row:1;overflow:hidden;margin:0;font-size:var(--text-lg);letter-spacing:0;white-space:nowrap;text-overflow:ellipsis;overflow-wrap:normal}
 
-  /* The scrolling date header shares the page surface with the system status area. */
+  /* The date header shares the page surface with the system status area. */
   .mobile-app-header:has(.page-header-date){background:var(--surface-page);color:var(--ink)}
   .mobile-app-header:has(.page-header-date) .mobile-header-bar{grid-template:"date account" auto / minmax(0,1fr) auto;column-gap:var(--space-4);padding-block:calc(env(safe-area-inset-top,0px) + var(--space-4)) 0;background:none;color:inherit}
   .mobile-app-header:has(.page-header-date) .mobile-header-brand{display:none}
@@ -54,8 +54,15 @@
   .mobile-app-header:has(.page-header-date) .mobile-utility-mark[data-initial] svg{display:none}
   .mobile-app-header:has(.page-header-date) .mobile-utility-mark[data-initial]::after{content:attr(data-initial)}
   .mobile-app-header:has(.page-header-date)~.planner-app-content{background:none}
-  @media (display-mode: standalone) and (orientation: portrait){
-    /* Give WebKit an opaque top edge while the date and account controls scroll with the page. */
-    .mobile-app-header:has(.page-header-date)>.mobile-status-background{display:block;position:fixed;inset:0 0 auto;block-size:max(env(safe-area-inset-top,0px),var(--space-4));z-index:80;background:var(--surface-page);pointer-events:none}
+  /* Upright, the header stays pinned. It's the page's solid top edge, which also stops iOS blurring the installed app
+     there. Its bottom padding clears the buttons' overhang and takes no room at rest. */
+  @media (orientation: portrait){
+    html:has(.mobile-app-header .page-header-date):not(:has(.plan-page)){scroll-padding-top:var(--page-date-header-height)}
+    .mobile-app-header:has(.page-header-date){position:sticky;inset-block-start:0;z-index:80;padding-block-end:var(--space-2);margin-block-end:calc(-1 * var(--space-2))}
+    .mobile-app-header:has(.page-header-date)::after{content:"";position:absolute;inset:auto 0 0;border-block-end:var(--hairline) solid var(--lichen);opacity:0;pointer-events:none}
+    .mobile-app-header.is-scrolled:has(.page-header-date)::after{opacity:1}
+    /* Where there's a pinned title, the date leaves over the first half of the scroll and the title arrives over the second. */
+    .mobile-app-header:has(.page-header-pinned) .page-header-date{opacity:calc(1 - var(--header-scrolled,0) * 2)}
+    .mobile-app-header .page-header-pinned{display:block;grid-area:date;align-self:center;margin:0;font:var(--type-heading);color:var(--ink);opacity:calc(var(--header-scrolled,0) * 2 - 1)}
   }
 }

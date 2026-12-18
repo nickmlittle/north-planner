@@ -430,8 +430,8 @@ button.budget-v3-amount:is(:hover, :focus-visible) .budget-v3-amount-icon { opac
 .plan-sticky-band .plan-amount-cell, .plan-sticky-band .plan-person-cell { padding-inline-start: var(--space-2); text-align: end; font-variant-numeric: tabular-nums lining-nums; }
 
 @media (max-width: 767px) {
-  /* The date header scrolls away, so a group's row stays at the very top. */
-  &.plan-page { --page-sticky-top: env(safe-area-inset-top, 0px); }
+  /* A group's row stops under the pinned date header; on its side, the header scrolls away and the row takes the top. */
+  &.plan-page { --page-sticky-top: var(--page-date-header-height, env(safe-area-inset-top, 0px)); }
   /* A phone's row opens the editor, which holds Duplicate and Remove, so it has no ⋯; the amounts keep the same edge. */
   .budget-v3-table thead th:last-child { width: calc(var(--amount-column) + var(--actions-column)); }
   .budget-v3-table thead th:first-child { width: auto; }
