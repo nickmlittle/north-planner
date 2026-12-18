@@ -5,6 +5,7 @@ import { ModalDialog } from '../components/ModalDialog'
 import { contentIcon, Segmented } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { byFundingShare, discountPence, fundingShares, halfEach, receiptLines, shareLabel, splitLabel, totalsByDestination } from '../domain/cardSplits'
+import { potFirst } from '../domain/monthlyBudget'
 import { suggestions, sortTransaction } from '../domain/cardSorting'
 import { cardTracker, destinationKey, monthOf, parseDestinationValue, parsePence, type CardTransaction, type SplitLine } from '../domain/cardTracker'
 import { sortDestinationGroups, destinationNamer } from './cardLabels'
@@ -28,7 +29,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
   const total = Math.abs(transaction.amountPence), sign = transaction.amountPence < 0 ? -1 : 1
   const first = suggestions(document, transaction)[0]?.destination
   const card = cardTracker(document).cards.find(row => row.id === transaction.cardId)
-  const fallback = card ? { kind: 'account' as const, accountId: card.payFromAccountId } : first
+  const fallback = card ? potFirst(document.budget, { kind: 'account', accountId: card.payFromAccountId }) : first
   const existing = transaction.sort?.lines ?? []
   const [mode, setMode] = useState<'amount' | 'items'>(existing.some(line => line.item) ? 'items' : 'amount')
   const [lines, setLines] = useState<AmountLine[]>(() => existing.length

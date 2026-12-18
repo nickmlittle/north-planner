@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type SetStateAction } from 'react'
+import { foldMainBalance } from '../domain/mainBalance'
 import { decodeBudgetDocument, migrateV2BudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 
 export const budgetStorageKey = 'north.budget.v3'
@@ -49,7 +50,7 @@ export function useBudgetDocument() {
     }
   }, [state.document, state.migratedFromV2])
   function setDocument(update: SetStateAction<BudgetDocument>) {
-    const document = typeof update === 'function' ? update(latest.current) : update
+    const document = foldMainBalance(typeof update === 'function' ? update(latest.current) : update)
     latest.current = document
     let error = ''
     let migratedFromV2 = state.migratedFromV2

@@ -6,7 +6,11 @@ export type IncomeSourceType = 'employment' | 'additional'
 
 export interface BudgetCategory { id: string; name: string }
 export interface BudgetAccount { id: string; name: string; ownerPersonIds: string[]; provider?: string; accountTypeId?: AccountTypeId; legacyOwner?: string }
-export interface BudgetPot { id: string; name: string; accountId: string; kind?: 'spending' | 'savings' | 'credit-card'; provider?: string }
+export interface BudgetPot {
+  id: string; name: string; accountId: string; kind?: 'spending' | 'savings' | 'credit-card'; provider?: string
+  /** This pot is its account's main balance (what its cards spend from), not a pot inside it. At most one per account. */
+  main?: true
+}
 export type BudgetDestination = { kind: 'account'; accountId: string } | { kind: 'pot'; potId: string }
 export interface FixedContribution { personId: string; amountPence: number }
 /** The day a recurring bill comes out: 1–28, or the month's last day. There are no 29th–31st days. */
@@ -191,7 +195,8 @@ export function validMonthlyBudget(value: unknown): value is MonthlyBudget {
   const validMonth = (month: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
   if (!Array.isArray(b.categories) || !ids(b.categories) || b.categories.some(category => typeof category.name !== 'string' || !category.name.trim()) || new Set(b.categories.map(category => category.name.trim().toLocaleLowerCase())).size !== b.categories.length) return false
   if (!Array.isArray(b.accounts) || !ids(b.accounts) || b.accounts.some(account => typeof account.name !== 'string' || !account.name.trim() || !Array.isArray(account.ownerPersonIds) || account.ownerPersonIds.some(id => typeof id !== 'string') || account.provider !== undefined && typeof account.provider !== 'string' || account.accountTypeId !== undefined && !isAccountTypeId(account.accountTypeId) || account.legacyOwner !== undefined && typeof account.legacyOwner !== 'string')) return false
-  if (!Array.isArray(b.pots) || !ids(b.pots) || b.pots.some(pot => typeof pot.name !== 'string' || !pot.name.trim() || !b.accounts.some(account => account.id === pot.accountId) || pot.kind !== undefined && !['spending', 'savings', 'credit-card'].includes(pot.kind))) return false
+  if (!Array.isArray(b.pots) || !ids(b.pots) || b.pots.some(pot => typeof pot.name !== 'string' || !pot.name.trim() || !b.accounts.some(account => account.id === pot.accountId) || pot.kind !== undefined && !['spending', 'savings', 'credit-card'].includes(pot.kind) || (pot.main !== undefined && pot.main !== true))) return false
+  if (new Set(b.pots.filter(pot => pot.main).map(pot => pot.accountId)).size !== b.pots.filter(pot => pot.main).length) return false
   if (!b.snapshots || typeof b.snapshots !== 'object' || Array.isArray(b.snapshots)) return false
   if (b.importedBaseline !== undefined && !validItems(b.importedBaseline)) return false
   for (const [month, snapshot] of Object.entries(b.snapshots)) if (!validMonth(month) || !snapshot || typeof snapshot !== 'object' || !validItems(snapshot.items) || snapshot.imported !== undefined && typeof snapshot.imported !== 'boolean') return false
@@ -225,6 +230,16 @@ export function validRecurringBill(value: unknown, frequency: BudgetFrequency): 
   if (bill.day !== 'last' && !(Number.isSafeInteger(bill.day) && bill.day >= 1 && bill.day <= 28)) return false
   if (frequency === 'annually') return Number.isSafeInteger(bill.month) && bill.month! >= 1 && bill.month! <= 12 && (bill.remindWeeks === undefined || REMIND_WEEKS.includes(bill.remindWeeks))
   return bill.month === undefined && bill.remindWeeks === undefined
+}
+
+/** The pot that is this account's main balance, if one is flagged. */
+export const mainPotOf = (budget: Pick<MonthlyBudget, 'pots'>, accountId: string): BudgetPot | undefined => budget.pots.find(pot => pot.main && pot.accountId === accountId)
+/** Whether this pot is its account's main balance. */
+export const isMainPot = (budget: Pick<MonthlyBudget, 'pots'>, potId: string): boolean => !!budget.pots.find(pot => pot.id === potId)?.main
+/** A destination as the pot that holds it: an account with a main pot is that pot; anything else is itself. */
+export const potFirst = (budget: Pick<MonthlyBudget, 'pots'>, destination: BudgetDestination): BudgetDestination => {
+  const main = destination.kind === 'account' ? mainPotOf(budget, destination.accountId) : undefined
+  return main ? { kind: 'pot', potId: main.id } : destination
 }
 
 export function validDestination(value: unknown, budget: Pick<MonthlyBudget, 'accounts' | 'pots'>): value is BudgetDestination {

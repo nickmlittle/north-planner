@@ -2,7 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { bufferOf, cardTracker, localDate, sameDestination, type CardTracker } from './cardTracker'
 import { checkPotBalance, potBalance } from './potBalances'
 import { frontPence, paidBackInto } from './fronts'
-import type { BudgetDestination } from './monthlyBudget'
+import { mainPotOf, type BudgetDestination } from './monthlyBudget'
 
 /**
  * Balance of the configured buffer, including recorded covers and gap moves.
@@ -24,8 +24,10 @@ export function bufferBalance(document: Pick<BudgetDocument, 'budget' | 'card' |
   const card = tracker.cards[0]
   if (!card) return undefined
   const destination = bufferOf(card)
-  if (destination.kind === 'pot') {
-    const balance = potBalance(document, destination.potId, today)
+  const main = destination.kind === 'account' ? mainPotOf(document.budget, destination.accountId) : undefined
+  if (destination.kind === 'pot' || main) {
+    const potId = destination.kind === 'pot' ? destination.potId : main!.id
+    const balance = potBalance(document, potId, today)
     return { destination, ...balance.checked ? { checked: balance.checked, balancePence: balance.balancePence! } : {} }
   }
   const checked = tracker.accounts?.[destination.accountId]?.checkedBalance
@@ -50,8 +52,10 @@ function movesSince(tracker: CardTracker, buffer: BudgetDestination, at: string)
 }
 
 /** Record what the buffer shows in the bank now. */
-export function checkBuffer<T extends Pick<BudgetDocument, 'card'>>(document: T, destination: BudgetDestination, pence: number, now: Date): T {
+export function checkBuffer<T extends Pick<BudgetDocument, 'budget' | 'card'>>(document: T, destination: BudgetDestination, pence: number, now: Date): T {
   if (destination.kind === 'pot') return checkPotBalance(document, destination.potId, pence, now)
+  const main = mainPotOf(document.budget, destination.accountId)
+  if (main) return checkPotBalance(document, main.id, pence, now)
   const tracker = cardTracker(document)
   return { ...document, card: { ...tracker, accounts: { ...tracker.accounts, [destination.accountId]: { ...tracker.accounts?.[destination.accountId], checkedBalance: { pence, at: now.toISOString() } } } } }
 }

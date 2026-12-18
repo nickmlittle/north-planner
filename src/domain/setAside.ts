@@ -133,7 +133,7 @@ function payBackSteps(document: Pick<BudgetDocument, 'budget'>, source: BudgetDe
   if (!accountId || pence === 0) return []
   const steps: SettleStep[] = []
   if (accountId !== hubAccountId) steps.push(pence > 0 ? { key: `pay-back:send:${accountId}`, kind: 'send', accountId, amountPence: pence } : { key: `pay-back:return:${accountId}`, kind: 'return', accountId, amountPence: -pence })
-  if (source.kind === 'pot') steps.push(pence > 0 ? { key: `pay-back:into:${source.potId}`, kind: 'into', accountId, potId: source.potId, amountPence: pence } : { key: `pay-back:out:${source.potId}`, kind: 'out', accountId, potId: source.potId, amountPence: -pence })
+  if (source.kind === 'pot' && !document.budget.pots.find(pot => pot.id === source.potId)?.main) steps.push(pence > 0 ? { key: `pay-back:into:${source.potId}`, kind: 'into', accountId, potId: source.potId, amountPence: pence } : { key: `pay-back:out:${source.potId}`, kind: 'out', accountId, potId: source.potId, amountPence: -pence })
   return pence < 0 ? steps.reverse() : steps
 }
 

@@ -3,7 +3,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { amexPotIds, markWaiting, sortable, sortTransaction, suggestions } from '../domain/cardSorting'
 import { destinationKey, sameDestination, type CardTransaction } from '../domain/cardTracker'
 import { someGoingBackLines } from '../domain/expectingBack'
-import type { BudgetDestination } from '../domain/monthlyBudget'
+import { mainPotOf, type BudgetDestination } from '../domain/monthlyBudget'
 import { potGroup } from '../domain/potKinds'
 import { accountOwnerKey, budgetCollator, shortAccountLabels } from './budgetLabels'
 import { dayDate, destinationNamer } from './cardLabels'
@@ -20,7 +20,7 @@ function ownerDestinations(document: Labelled, ownerKey: string): { pots: Budget
   const accounts = document.budget.accounts.filter(account => accountOwnerKey(account) === ownerKey)
   const pots = accounts.flatMap(account => document.budget.pots.filter(pot => pot.accountId === account.id).sort((a, b) => budgetCollator.compare(a.name, b.name)))
     .map(pot => ({ kind: 'pot' as const, potId: pot.id })).filter(destination => sortable(destination, amex))
-  return { pots, accounts: accounts.map(account => ({ kind: 'account' as const, accountId: account.id })) }
+  return { pots, accounts: accounts.filter(account => !mainPotOf(document.budget, account.id)).map(account => ({ kind: 'account' as const, accountId: account.id })) }
 }
 
 const potName = (document: Labelled, destination: BudgetDestination) =>

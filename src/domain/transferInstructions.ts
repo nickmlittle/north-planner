@@ -91,7 +91,8 @@ export function buildTransferInstructions(document: BudgetDocument, month: strin
       }] : []
     })
     const potMovements: TransferInstruction[] = account.allocations.flatMap(allocation => {
-      if (allocation.kind !== 'pot' || allocation.allocatedPence === 0) return []
+      // A main balance pot is the account itself: its money arrives with the funding step, with no pot to move it into.
+      if (allocation.kind !== 'pot' || allocation.allocatedPence === 0 || document.budget.pots.find(pot => pot.id === allocation.potId)?.main) return []
       // Personal-account owners handle everyone's contributions. Joint-account
       // contributors each handle their own share, independently of ownership.
       const movers = account.ownerPersonIds.length === 1 ? [account.ownerPersonIds[0]!]

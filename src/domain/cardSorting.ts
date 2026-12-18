@@ -1,6 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { bufferOf, cardTracker, collapseWhitespace, destinationKey, needsSort, normaliseDescription, sameDestination, WAITING_NOTE_MAX, withSort, type CardTracker, type CardTransaction, type SortRule, type SplitLine, type TransactionSort, type WaitingMark, type WaitingOn } from './cardTracker'
-import type { BudgetDestination } from './monthlyBudget'
+import { potFirst, type BudgetDestination } from './monthlyBudget'
 
 /** The first rule, in list order, whose text appears in the normalised description (and whose card matches, if it names one). */
 export function matchRule(rules: readonly SortRule[], transaction: Pick<CardTransaction, 'description' | 'cardSuffix'>): SortRule | undefined {
@@ -178,8 +178,8 @@ export function suggestions(document: Pick<BudgetDocument, 'budget' | 'card'>, t
   if (transaction.personId) for (const pot of byName) { const who = owners(pot.accountId); if (who.length === 1 && who[0] === transaction.personId) add({ kind: 'pot', potId: pot.id }, 'own') }
   for (const pot of byName) if (owners(pot.accountId).length > 1) add({ kind: 'pot', potId: pot.id }, 'joint')
   if (card) {
-    add({ kind: 'account', accountId: card.payFromAccountId }, 'joint-account')
-    add(bufferOf(card), 'buffer')
+    add(potFirst(document.budget, { kind: 'account', accountId: card.payFromAccountId }), 'joint-account')
+    add(potFirst(document.budget, bufferOf(card)), 'buffer')
   }
   return found
 }

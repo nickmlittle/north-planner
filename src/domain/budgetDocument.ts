@@ -1,3 +1,4 @@
+import { foldMainBalance } from './mainBalance'
 import { validTransferTicks, type TransferTicks } from './transferTicks'
 import { validCardTracker, type CardTracker } from './cardTracker'
 import { validBillsState, type BillsState } from './recurringBills'
@@ -88,9 +89,9 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
   if ('planChecks' in value) {
     const rest = { ...value } as Record<string, unknown>
     delete rest.planChecks
-    return rest as unknown as BudgetDocument
+    return foldMainBalance(rest as unknown as BudgetDocument)
   }
-  return value as BudgetDocument
+  return foldMainBalance(value as BudgetDocument)
 }
 
 export function migrateV2BudgetDocument(raw: unknown): BudgetDocument | null {
