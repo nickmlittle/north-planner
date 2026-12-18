@@ -22,7 +22,7 @@ function run(command, args, capture = false) {
 export function prepareLocalDatabase(args = process.argv.slice(2)) {
   const index = args.indexOf('--db-url');
   const connection = validateLocalConnection(index < 0 ? databaseUrl : args[index + 1] ?? '');
-  if (args.some((arg, i) => !['--db-url', '--allow-local-reset'].includes(arg) && i !== index + 1)) throw new Error('Unknown runner argument.');
+  if (args.some((arg, i) => !['--db-url', '--allow-local-reset'].includes(arg) && !(index >= 0 && i === index + 1))) throw new Error('Unknown runner argument.');
   const [major, minor, patch] = process.versions.node.split('.').map(Number);
   if (!(major >= 26 || major === 24 && (minor > 15 || minor === 15 && patch >= 0) || major === 22 && (minor > 22 || minor === 22 && patch >= 2))) throw new Error('Use a supported Node runtime from package.json.');
   const config = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
