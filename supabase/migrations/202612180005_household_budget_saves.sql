@@ -14,7 +14,7 @@ revoke all on private.household_budget_save_receipts from public, anon, authenti
 create function private.validate_household_budget_document(document jsonb)
 returns void
 language plpgsql
-set search_path = ''
+set search_path = pg_catalog, pg_temp
 as $$
 declare
   adults jsonb := document #> '{household,adults}';
@@ -68,7 +68,7 @@ $$;
 create function private.validate_household_budget_save(household_id uuid, document jsonb)
 returns void
 language plpgsql
-set search_path = ''
+set search_path = pg_catalog, pg_temp
 as $$
 begin
   perform private.validate_household_budget_document(document);
@@ -93,7 +93,7 @@ create function public.save_household_budget(household_id uuid, expected_revisio
 returns jsonb
 language plpgsql
 security definer
-set search_path = ''
+set search_path = pg_catalog, pg_temp
 as $$
 declare
   actor uuid := auth.uid();

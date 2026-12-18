@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 \ir household_helpers.sql
-select plan(127);
+select plan(128);
 
 insert into auth.users(id) values
   ('70000000-0000-0000-0000-000000000001'),
@@ -53,6 +53,14 @@ select household_id, '70000000-0000-0000-0000-000000000004', 'member', 'deleted'
 select has_table('private', 'household_budget_save_receipts', 'successful save receipts have private storage');
 select has_function('public', 'save_household_budget', array['uuid','integer','uuid','jsonb'], 'save RPC exists');
 select has_function('private', 'validate_household_budget_save', array['uuid','jsonb'], 'save validation boundary exists');
+select is(
+  (select count(*) from pg_catalog.pg_proc
+    where oid in (
+      to_regprocedure('public.save_household_budget(uuid,integer,uuid,jsonb)'),
+      to_regprocedure('private.validate_household_budget_save(uuid,jsonb)'),
+      to_regprocedure('private.validate_household_budget_document(jsonb)')
+    ) and proconfig = array['search_path=pg_catalog, pg_temp']),
+  3::bigint, 'save RPC and validation functions resolve catalog types before temporary types');
 
 create function pg_temp.save_request(base integer, key integer, replacement jsonb)
 returns jsonb language sql as $$

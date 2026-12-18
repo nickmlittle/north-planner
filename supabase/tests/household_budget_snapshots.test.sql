@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 \ir household_helpers.sql
-select plan(30);
+select plan(31);
 
 insert into auth.users(id) values
   ('60000000-0000-0000-0000-000000000001'),
@@ -37,6 +37,9 @@ select household_id, '60000000-0000-0000-0000-000000000004', 'member', now()
 select has_table('private', 'household_persistence_activation', 'activation table exists');
 select has_table('private', 'household_prior_budgets', 'prior budget table exists');
 select has_function('public', 'read_household_budget_snapshot', array['uuid'], 'snapshot RPC exists');
+select is(
+  (select proconfig from pg_catalog.pg_proc where oid = to_regprocedure('public.read_household_budget_snapshot(uuid)')),
+  array['search_path=pg_catalog, pg_temp'], 'snapshot RPC resolves catalog types before temporary types');
 select results_eq('select count(*) from private.household_persistence_activation', 'values (0::bigint)',
   'backfill leaves activation empty');
 
