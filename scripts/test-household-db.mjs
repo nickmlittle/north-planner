@@ -28,8 +28,12 @@ export function prepareLocalDatabase(args = process.argv.slice(2), runCommand = 
   const config = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
   if (!/^project_id = "north-household-test"$/m.test(config) || !/^port = 55432$/m.test(config)) throw new Error('Expected dedicated north-household-test project configuration.');
   runCommand('docker', ['info'], true);
-  const containers = runCommand('docker', ['ps', '-a', '--format', '{{.Names}}'], true).split('\n');
-  if (containers.some(name => name.startsWith('supabase_') && !name.endsWith('_north-household-test')) && !args.includes('--allow-local-reset')) throw new Error('Another local Supabase project exists; review it then pass --allow-local-reset to reset only north-household-test.');
+  const containers = runCommand('docker', ['ps', '-a', '--format', '{{.Names}}\t{{.Label "com.supabase.cli.project"}}'], true);
+  const hasOtherProject = containers.split('\n').some(line => {
+    const [name, project = ''] = line.split('\t');
+    return (name.startsWith('supabase_') || project !== '') && project !== 'north-household-test';
+  });
+  if (hasOtherProject && !args.includes('--allow-local-reset')) throw new Error('Another local Supabase project exists; review it then pass --allow-local-reset to reset only north-household-test.');
   const cli = fileURLToPath(new URL('../node_modules/.bin/supabase', import.meta.url));
   runCommand(cli, ['start']);
   const status = JSON.parse(runCommand(cli, ['status', '--output', 'json'], true));

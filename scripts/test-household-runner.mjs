@@ -15,6 +15,25 @@ test('reject an unknown first argument before prerequisites', () => {
   assert.match(result.stderr, /Unknown runner argument/);
 });
 
+test('require acknowledgement for another project whose container name shares the fixture suffix', () => {
+  const commands = [];
+  const runCommand = (_command, args) => {
+    commands.push(args);
+    if (args[0] === 'ps') {
+      assert.match(args.at(-1), /com\.supabase\.cli\.project/);
+      return 'supabase_db_other_north-household-test\tother_north-household-test\n';
+    }
+    if (args[0] === 'status') return JSON.stringify({ DB_URL: databaseUrl });
+    return '';
+  };
+
+  assert.throws(() => prepareLocalDatabase([], runCommand), /Another local Supabase project exists/);
+  assert.deepEqual(commands.map(([command]) => command), ['info', 'ps']);
+
+  prepareLocalDatabase(['--allow-local-reset'], runCommand);
+  assert.deepEqual(commands.at(-1), ['db', 'reset', '--local', '--no-seed']);
+});
+
 test('reject a requested endpoint that differs from the fixture stack before resetting', () => {
   const commands = [];
   const runCommand = (_command, args) => {
@@ -32,6 +51,7 @@ test('reset the matching fixture stack and return its reported connection', () =
   const commands = [];
   const runCommand = (_command, args) => {
     commands.push(args);
+    if (args[0] === 'ps') return 'supabase_db_north-household-test\tnorth-household-test\n';
     if (args[0] === 'status') return JSON.stringify({ DB_URL: databaseUrl });
     return '';
   };

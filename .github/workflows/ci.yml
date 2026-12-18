@@ -80,5 +80,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - if: needs.check.result != 'success' || needs.database.result != 'success'
-        run: echo "A check job ended ${{ needs.check.result }}." && exit 1
+        run: echo "App checks ended ${{ needs.check.result }}. Database checks ended ${{ needs.database.result }}." && exit 1
       - run: echo "All checks passed."

@@ -73,9 +73,9 @@ reset role;
 
 create temporary table malformed (description text, document jsonb);
 insert into malformed values
-  ('v2 document', '{"version":2,"household":{"adults":[{"id":"adult-x","name":"X"}]}}'),
+  ('v2 document', '{"version":2,"household":{"name":"Fixture","adults":[{"id":"adult-x","name":"X"}]}}'),
   ('top-level array', '{"version":3,"adults":[{"id":"adult-x","name":"X"}]}'),
-  ('non-array adults', '{"version":3,"household":{"adults":false}}'),
+  ('non-array adults', '{"version":3,"household":{"name":"Fixture","adults":false}}'),
   ('duplicate IDs', '{"version":3,"household":{"name":"Fixture","adults":[{"id":"adult-x","name":"X"},{"id":"adult-x","name":"X"}]}}'),
   ('non-string ID', '{"version":3,"household":{"name":"Fixture","adults":[{"id":"adult-x","name":"X"},{"id":3,"name":"Y"}]}}'),
   ('missing name', '{"version":3,"household":{"name":"Fixture","adults":[{"id":"adult-x"}]}}'),

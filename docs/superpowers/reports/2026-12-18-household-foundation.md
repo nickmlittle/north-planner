@@ -35,7 +35,7 @@ The catalog rehearsal initially caught missing RLS on the private audit table. T
 
 | Command | Local result |
 | --- | --- |
-| `npm run test:db:runner` | Passed all four local connection safeguard tests. |
+| `npm run test:db:runner` | Passed all five local runner safeguard tests, including an exact project-label check for a container name with a matching suffix. |
 | `npm run test:db` | Passed 205 pgTAP assertions across three suites. |
 | `npm run test:db:races` | Passed four scenarios covering two last-owner races, a fresh membership on rejoin and rechecking an owner revoked while waiting. |
 | `npm run check` | Passed ESLint, 1,392 Vitest tests across 113 files, TypeScript and the production build. |
@@ -45,6 +45,6 @@ The full check emitted existing Vite native config-loader and test-DOM scroll wa
 ## Limits and handoff
 
 - The rehearsal and role tests used synthetic identities and exercised real local PostgreSQL roles. The shape, revisions, source conflicts and migration readiness of production data remain unknown. The fixture tests show that malformed JSON objects, empty objects and duplicate transaction IDs are preserved as stored. Readiness decisions for real documents remain separate.
-- Backfill requires a selected source, matching inputs and explicit timezone. Drift compares the current chosen row with the recorded snapshot. A change that restores both the same revision and JSONB is indistinguishable from that snapshot. Concurrent backfill under stricter isolation can require a fresh-transaction retry. The local membership race checks exercised PostgreSQL's default READ COMMITTED isolation.
+- Backfill requires a selected source, matching inputs and explicit timezone. Drift compares the current chosen row with the recorded snapshot. A change that restores both the same revision and JSONB is indistinguishable from that snapshot. Concurrent backfill under stricter isolation can require a fresh-transaction retry. The local membership race checks exercised PostgreSQL's default READ COMMITTED isolation. The race clients inherit local PostgreSQL startup options such as `PGOPTIONS` from the invoking environment.
 - Membership identity links are optional. Backfill grants the selected account an owner membership without inferring an adult link. Revocation retains the previous membership ID and audit history. The account foreign key restricts deletion when active or historical memberships exist, leaving account-deletion handling to future work.
 - Candidate finance writes, shared client persistence, invitations and cutover remain outside this work. Stop here for user review before starting shared persistence.
