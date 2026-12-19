@@ -29,7 +29,7 @@ Use a supported Node version from [package.json](package.json). Run `npm ci`, th
 Database verification uses the supported Node version and the pinned Supabase CLI installed by `npm ci`. The database and race suites require Docker running locally and ports 55430–55432 available.
 
 - `npm run test:db` to apply the migrations and run transactional pgTAP tests with synthetic users.
-- `npm run test:db:races` to check membership operations using two independent database sessions.
+- `npm run test:db:races` to check concurrent membership operations, shared saves, receipt replay and snapshot consistency using two independent database sessions.
 - `npm run test:db:runner` to check the local connection safeguards without Docker.
 
 The first two commands start and reset the dedicated local `north-household-test` stack. If another local Supabase project exists, review it before appending `-- --allow-local-reset` to either command to permit the dedicated stack reset.
@@ -38,7 +38,9 @@ The first two commands start and reset the dedicated local `north-household-test
 
 Local budgets save under `north.budget.v3`. The production client still uses one user-owned cloud budget per signed-in account in `public.budgets`, with revision checks, pending local drafts and conflict resolution. Cloud client configuration uses both variables in [.env.example](.env.example).
 
-The household migrations add separate storage for candidate household budgets, membership roles and access controls. An explicit service-role backfill copies a chosen legacy row and records its revision and JSON for drift checks. The legacy store remains authoritative after backfill. The client has no shared-persistence switch or writes to candidate finances. [Supabase migrations](supabase/migrations)
+The household migrations add separate storage for candidate household budgets, membership roles and access controls. An explicit service-role backfill copies a chosen legacy row and records its revision and JSON for drift checks. The legacy store remains authoritative after backfill.
+
+Shared budget reads and saves through the authenticated RPCs require a private per-household activation marker. The migrations and backfill leave the gate empty. The database suites enable synthetic households on the dedicated local stack. Active owners and members of an enabled household can read the current budget and its one retained previous version, or save against a matching revision. An exact retry in the same membership incarnation returns the recorded revision. The running client uses its per-user budget. [Supabase migrations](supabase/migrations) · [Backend rehearsal](docs/superpowers/reports/2026-12-18-shared-persistence-backend.md)
 
 On iPhone, North opens in standalone mode when added to the Home Screen as a web app. On a phone held upright, the date and account header stays pinned on a solid page-coloured background, which also keeps iOS from blurring the top of the installed app; on Plan the date gives way to the month as the page scrolls.
 

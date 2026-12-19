@@ -8,6 +8,18 @@ import { prepareLocalDatabase } from './test-household-db.mjs';
 const leave = 'select public.revoke_household_membership($1)';
 const demote = "select public.set_household_member_role($1, 'owner', 'member')";
 const promote = "select public.set_household_member_role($1, 'member', 'owner')";
+const unavailable = { code: '42501', message: 'Household budget unavailable' };
+const beginReadCommitted = 'begin isolation level read committed';
+
+const original = {
+  version: 3,
+  household: { name: 'Original budget', adults: [{ id: 'ada', name: 'Ada' }] },
+  workflow: { setupComplete: false },
+  budget: { accounts: [], categories: [], pots: [], snapshots: {}, incomeSources: [], incomePolicies: [] },
+  ticks: { '2026-12': { 'ada:fund:joint': { amountPence: 4250, at: '2026-12-01T10:00:00Z', by: 'ada' } } },
+};
+const edited = { ...original, household: { ...original.household, name: 'Edited budget' } };
+const other = { ...original, household: { ...original.household, name: 'Other budget' } };
 
 async function authenticate(client, user) {
   await client.query(
@@ -29,34 +41,36 @@ async function waitForHouseholdLock(holder, waiter) {
   throw new Error('The concurrent RPC did not wait on the holder’s household lock.');
 }
 
-async function race(holder, waiter, fixture, first, second, expectedError) {
-  await holder.query('begin');
+async function race(holder, waiter, fixture, first, second, secondUser = fixture.users[1]) {
   let pending;
   try {
+    await holder.query(beginReadCommitted);
     await holder.query('select id from public.household_spaces where id = $1 for update', [fixture.household]);
     await authenticate(holder, fixture.users[0]);
 
-    await waiter.query('begin');
-    await authenticate(waiter, fixture.users[1]);
-    pending = waiter.query(second.statement, [second.target])
-      .then(() => null, error => error);
+    await waiter.query(beginReadCommitted);
+    await authenticate(waiter, secondUser);
+    pending = second().then(value => ({ value }), error => ({ error }));
 
     // The first transaction holds only the household row when the second RPC
     // starts. Observe it waiting on that row before allowing the first change.
     await waitForHouseholdLock(holder, waiter);
-    await holder.query(first.statement, [first.target]);
+    const firstResult = await first();
     await holder.query('commit');
-    const error = await pending;
-    assert.equal(error?.code, expectedError.code);
-    assert.equal(error?.message, expectedError.message);
+    const result = await pending;
+    await waiter.query(result.error ? 'rollback' : 'commit');
+    return { first: firstResult, ...result };
   } finally {
-    await holder.query('rollback');
-    await pending;
-    await waiter.query('rollback');
+    try {
+      await holder.query('rollback');
+    } finally {
+      await pending;
+      await waiter.query('rollback');
+    }
   }
 }
 
-async function createFixture(client, fixture) {
+async function createFixture(client, fixture, withBudget) {
   const { household, users, memberships } = fixture;
   await client.query('begin');
   try {
@@ -67,6 +81,12 @@ async function createFixture(client, fixture) {
        values ($1, $4, $5, 'owner'), ($2, $4, $6, 'owner'), ($3, $4, $7, 'member')`,
       [...memberships, household, ...users],
     );
+    if (withBudget) {
+      await client.query('insert into public.household_budgets (household_id, revision, document) values ($1, 7, $2)',
+        [household, original]);
+      await client.query('insert into private.household_persistence_activation (household_id, activated_at) values ($1, now())',
+        [household]);
+    }
     await client.query('commit');
   } catch (error) {
     await client.query('rollback');
@@ -120,9 +140,147 @@ async function checkReturningMember(client, fixture) {
   console.log('PASS: returning account receives a new membership while its revoked incarnation remains immutable');
 }
 
+async function save(client, fixture, revision, requestId, document) {
+  const { rows: [{ result }] } = await client.query(
+    'select public.save_household_budget($1, $2, $3, $4) as result',
+    [fixture.household, revision, requestId, document],
+  );
+  return result;
+}
+
+async function readSnapshot(client, fixture) {
+  const { rows: [{ snapshot }] } = await client.query(
+    'select public.read_household_budget_snapshot($1) as snapshot', [fixture.household],
+  );
+  return snapshot;
+}
+
+async function asUser(client, user, action) {
+  try {
+    await client.query(beginReadCommitted);
+    await authenticate(client, user);
+    const result = await action();
+    await client.query('commit');
+    return result;
+  } finally {
+    await client.query('rollback');
+  }
+}
+
+async function readReceipts(client, fixture) {
+  const { rows } = await client.query(
+    `select membership_id, request_id, expected_revision, committed_revision, document_hash
+       from private.household_budget_save_receipts where household_id = $1 order by committed_revision`,
+    [fixture.household],
+  );
+  return rows;
+}
+
+async function expectedReceipt(client, membership, requestId, base, document) {
+  const { rows: [{ document_hash }] } = await client.query(
+    "select sha256(convert_to($1::jsonb::text, 'UTF8')) as document_hash", [document],
+  );
+  return { membership_id: membership, request_id: requestId, expected_revision: base, committed_revision: base + 1, document_hash };
+}
+
+async function checkCompetingSaves(holder, waiter, fixture, replay) {
+  const key = randomUUID();
+  const waiterKey = replay ? key : randomUUID();
+  const result = await race(holder, waiter, fixture,
+    () => save(holder, fixture, 7, key, edited),
+    () => save(waiter, fixture, 7, waiterKey, replay ? edited : other),
+    fixture.users[replay ? 0 : 2]);
+  assert.ifError(result.error);
+  const saved = { status: 'saved', revision: 8 };
+  assert.deepEqual(result.first, saved);
+  assert.deepEqual(result.value, replay ? saved : { status: 'conflict', revision: 8 });
+  const savedReceipt = await expectedReceipt(holder, fixture.memberships[0], key, 7, edited);
+  assert.deepEqual(await readReceipts(holder, fixture), [savedReceipt]);
+  assert.deepEqual(await asUser(waiter, fixture.users[2], () => readSnapshot(waiter, fixture)), {
+    revision: 8, document: edited, previous: { revision: 7, document: original },
+  });
+  console.log(`PASS: ${replay ? 'same_key_same_payload' : 'same_revision_distinct_keys'}`);
+}
+
+async function checkSaveBehindRevocation(holder, waiter, fixture, replay) {
+  const member = fixture.users[2];
+  const membership = fixture.memberships[2];
+  const oldKey = randomUUID();
+  const firstSave = () => save(waiter, fixture, 7, oldKey, edited);
+  assert.deepEqual(await asUser(waiter, member, firstSave), { status: 'saved', revision: 8 });
+  const expectedSnapshot = { revision: 8, document: edited, previous: { revision: 7, document: original } };
+  const receiptsBefore = await readReceipts(holder, fixture);
+  assert.deepEqual(receiptsBefore, [await expectedReceipt(holder, membership, oldKey, 7, edited)]);
+
+  // The exact replay must also acquire the household lock before returning a receipt.
+  const newKey = randomUUID();
+  const queuedSave = replay ? firstSave : () => save(waiter, fixture, 8, newKey, other);
+  const result = await race(holder, waiter, fixture,
+    () => holder.query(leave, [membership]), queuedSave, member);
+  assert.equal(result.error?.code, unavailable.code);
+  assert.equal(result.error?.message, unavailable.message);
+  if (replay) await assert.rejects(asUser(waiter, member, firstSave), unavailable);
+  assert.deepEqual(await asUser(holder, fixture.users[0], () => readSnapshot(holder, fixture)), expectedSnapshot);
+  assert.deepEqual(await readReceipts(holder, fixture), receiptsBefore);
+  console.log(`PASS: ${replay ? 'receipt_replay_waiting_behind_revocation' : 'save_waiting_behind_revocation'}`);
+  if (!replay) return;
+
+  const newMembership = randomUUID();
+  await holder.query(
+    `insert into public.household_memberships (id, household_id, user_id, role)
+     values ($1, $2, $3, 'member')`,
+    [newMembership, fixture.household, member],
+  );
+  assert.deepEqual(await asUser(waiter, member, firstSave), { status: 'conflict', revision: 8 });
+  assert.deepEqual(await asUser(waiter, member, () => readSnapshot(waiter, fixture)), expectedSnapshot);
+  assert.deepEqual(await readReceipts(holder, fixture), receiptsBefore);
+  const saveAfterRejoin = () => save(waiter, fixture, 8, oldKey, other);
+  assert.deepEqual(await asUser(waiter, member, saveAfterRejoin), { status: 'saved', revision: 9 });
+  assert.deepEqual(await asUser(waiter, member, saveAfterRejoin), { status: 'saved', revision: 9 });
+  assert.deepEqual(await asUser(waiter, member, () => readSnapshot(waiter, fixture)), {
+    revision: 9, document: other, previous: { revision: 8, document: edited },
+  });
+  const rejoinedReceipt = await expectedReceipt(holder, newMembership, oldKey, 8, other);
+  assert.deepEqual(await readReceipts(holder, fixture), [...receiptsBefore, rejoinedReceipt]);
+  console.log('PASS: rejoined membership starts with its own receipt scope');
+}
+
+async function checkSnapshotDuringSave(holder, waiter, fixture) {
+  const [owner, , member] = fixture.users;
+  const firstKey = randomUUID();
+  assert.deepEqual(await asUser(holder, owner, () => save(holder, fixture, 7, firstKey, edited)),
+    { status: 'saved', revision: 8 });
+
+  try {
+    await holder.query(beginReadCommitted);
+    await authenticate(holder, owner);
+    assert.deepEqual(await save(holder, fixture, 8, randomUUID(), other), { status: 'saved', revision: 9 });
+
+    await waiter.query(beginReadCommitted);
+    await authenticate(waiter, member);
+    // The writer has changed both rows but cannot commit until this read completes.
+    // A read that waits on either row fails via the session's statement timeout.
+    assert.deepEqual(await readSnapshot(waiter, fixture), {
+      revision: 8, document: edited, previous: { revision: 7, document: original },
+    });
+    await holder.query('commit');
+    assert.deepEqual(await readSnapshot(waiter, fixture), {
+      revision: 9, document: other, previous: { revision: 8, document: edited },
+    });
+    await waiter.query('commit');
+  } finally {
+    await Promise.all([holder.query('rollback'), waiter.query('rollback')]);
+  }
+  console.log('PASS: snapshot_during_save');
+}
+
 async function removeFixture(client, fixture) {
   await client.query('begin');
   try {
+    await client.query('delete from private.household_budget_save_receipts where household_id = $1', [fixture.household]);
+    await client.query('delete from private.household_prior_budgets where household_id = $1', [fixture.household]);
+    await client.query('delete from private.household_persistence_activation where household_id = $1', [fixture.household]);
+    await client.query('delete from public.household_budgets where household_id = $1', [fixture.household]);
     await client.query('delete from private.household_membership_audit where household_id = $1', [fixture.household]);
     await client.query('delete from public.household_memberships where household_id = $1', [fixture.household]);
     await client.query('delete from public.household_spaces where id = $1', [fixture.household]);
@@ -135,18 +293,24 @@ async function removeFixture(client, fixture) {
 }
 
 async function runRaces(connection) {
-  const holder = new pg.Client({ connectionString: connection, connectionTimeoutMillis: 5000, statement_timeout: 10000 });
-  const waiter = new pg.Client({ connectionString: connection, connectionTimeoutMillis: 5000, statement_timeout: 10000 });
+  const connectionOptions = { connectionString: connection, connectionTimeoutMillis: 5000, statement_timeout: 10000 };
   const fixtures = [];
   const failures = [];
-  async function addFixture() {
+  function openSession() {
+    const client = new pg.Client(connectionOptions);
+    client.on('error', error => failures.push(error));
+    return client;
+  }
+  const holder = openSession();
+  const waiter = openSession();
+  async function addFixture(withBudget = false) {
     const fixture = {
       household: randomUUID(),
       users: [randomUUID(), randomUUID(), randomUUID()],
       memberships: [randomUUID(), randomUUID(), randomUUID()],
     };
-    await createFixture(holder, fixture);
     fixtures.push(fixture);
+    await createFixture(holder, fixture, withBudget);
     return fixture;
   }
 
@@ -160,9 +324,10 @@ async function runRaces(connection) {
     ]) {
       const fixture = await addFixture();
       const [firstOwner, secondOwner] = fixture.memberships;
-      await race(holder, waiter, fixture, { statement: first, target: firstOwner },
-        { statement: second, target: secondOwner },
-        { code: '23514', message: 'Household requires an active owner' });
+      const { error } = await race(holder, waiter, fixture,
+        () => holder.query(first, [firstOwner]), () => waiter.query(second, [secondOwner]));
+      assert.equal(error?.code, '23514');
+      assert.equal(error?.message, 'Household requires an active owner');
       assert.deepEqual(await activeOwners(holder, fixture.household), [secondOwner]);
       console.log(`PASS: ${label}`);
       if (first === leave) await checkReturningMember(holder, fixture);
@@ -170,27 +335,45 @@ async function runRaces(connection) {
 
     const fixture = await addFixture();
     const [firstOwner, secondOwner, member] = fixture.memberships;
-    await race(holder, waiter, fixture, { statement: leave, target: secondOwner },
-      { statement: promote, target: member },
-      { code: '42501', message: 'Household membership unavailable' });
+    const { error } = await race(holder, waiter, fixture,
+      () => holder.query(leave, [secondOwner]), () => waiter.query(promote, [member]));
+    assert.equal(error?.code, '42501');
+    assert.equal(error?.message, 'Household membership unavailable');
     assert.deepEqual(await activeOwners(holder, fixture.household), [firstOwner]);
     console.log('PASS: owner revoked while waiting cannot promote another member');
+
+    await checkCompetingSaves(holder, waiter, await addFixture(true), false);
+    await checkCompetingSaves(holder, waiter, await addFixture(true), true);
+    await checkSaveBehindRevocation(holder, waiter, await addFixture(true), false);
+    await checkSaveBehindRevocation(holder, waiter, await addFixture(true), true);
+    await checkSnapshotDuringSave(holder, waiter, await addFixture(true));
   } catch (error) {
     failures.push(error);
   } finally {
-    for (const fixture of fixtures.reverse()) {
-      try {
-        await removeFixture(holder, fixture);
-      } catch (error) {
-        failures.push(error);
-      }
-    }
     const results = await Promise.allSettled([holder.end(), waiter.end()]);
     for (const result of results) {
       if (result.status === 'rejected') failures.push(result.reason);
     }
+    if (fixtures.length) {
+      // Use a fresh privileged session so fixture cleanup can still run if a race session failed.
+      const cleanup = openSession();
+      try {
+        await cleanup.connect();
+        for (const fixture of fixtures.reverse()) {
+          try {
+            await removeFixture(cleanup, fixture);
+          } catch (error) {
+            failures.push(error);
+          }
+        }
+      } catch (error) {
+        failures.push(error);
+      } finally {
+        await cleanup.end();
+      }
+    }
   }
-  if (failures.length) throw new AggregateError(failures, 'Household membership races failed.');
+  if (failures.length) throw new AggregateError(failures, 'Household database races failed.');
 }
 
 try {
