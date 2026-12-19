@@ -59,14 +59,26 @@ jobs:
       - if: steps.scope.outputs.code != 'false'
         run: ${{ matrix.run }}
 
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:db:runner
+      - run: npm run test:db
+
   # The one required check on main: it passes when every job above passed (or skipped its work on a docs-only change),
   # so branch protection doesn't change when the jobs above do.
   ci:
     name: CI
-    needs: check
+    needs: [check, database]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - if: needs.check.result != 'success'
-        run: echo "A check job ended ${{ needs.check.result }}." && exit 1
+      - if: needs.check.result != 'success' || needs.database.result != 'success'
+        run: echo "App checks ended ${{ needs.check.result }}. Database checks ended ${{ needs.database.result }}." && exit 1
       - run: echo "All checks passed."
