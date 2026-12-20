@@ -15,6 +15,8 @@ export type HomeLead =
   | { kind: 'moves'; month: string; moves: HomeMove[] }
   | { kind: 'task'; task: HouseholdTask }
   | { kind: 'short'; potId: string; name: string; pence: number }
+  | { kind: 'check'; potId: string; name: string }
+  | { kind: 'first' }
   | { kind: 'funded'; month: string }
   | { kind: 'quiet' }
 
@@ -85,6 +87,8 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     }
   }
   const left = moves.filter(row => !row.done)
+  // On a shared device nobody's moves are listed, so payday leads once a pay has landed.
+  const sharedPayday = you ? undefined : state.tasks.find(task => (task.kind === 'send' || task.kind === 'joint-moves') && !!task.due && task.due <= today)
 
   // ——— What needs saying, most pressing first ———
   const { tracked, bills } = homePots(state, document, person)
@@ -92,12 +96,13 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   const short = bills.filter(row => (row.line.answer.spare ?? 0) < 0)
   const over = tracked.filter(row => row.pot.tone === 'over').map(row => row.pot.name)
   const ahead = tracked.filter(row => row.pot.tone === 'ahead').map(row => row.pot.name)
-  const unchecked = bills.filter(row => row.line.answer.spare === undefined).map(row => potName(row.line.potId))
+  const toCheck = bills.filter(row => row.line.answer.spare === undefined)
+  const unchecked = toCheck.map(row => potName(row.line.potId))
   const stale = !!state.spending?.fresh.stale && tracked.length > 0
   const unplanned = state.rows.plan.state === 'warn' && state.plan.fits
   const issues: string[] = []
-  if (left.length) issues.push(you ? `Payday, ${you.name}.` : 'Payday.')
-  if (short.length) { const names = short.map(row => potName(row.line.potId)); issues.push(`${list(names)} ${are(names)} short.`) }
+  if (left.length || sharedPayday) issues.push(you ? `Payday, ${you.name}.` : 'Payday.')
+  if (short.length) { const names = short.map(row => potName(row.line.potId)); issues.push(`The ${list(names)} ${names.length > 1 ? 'pots are' : 'pot is'} short.`) }
   if (!state.plan.fits) issues.push(`${monthName(state.plan.month)} is ${pounds(state.plan.over)} more than your pay.`)
   if (stale) issues.push(`${month} isn’t up to date.`)
   if (over.length) issues.push(`${list(over)} ${are(over)} over plan.`)
@@ -106,6 +111,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   if (unchecked.length) issues.push(`${list(unchecked)} ${unchecked.length === 1 ? 'needs its' : 'need their'} balance checked.`)
 
   const hasPlan = tracked.length > 0 || bills.length > 0
+  const empty = !Object.values(document.budget.snapshots).some(snapshot => snapshot.items.length)
   const onTrack = you ? `You’re on track, ${you.name}.` : 'You’re on track.'
   // Your moves are finished: say so, and what is still waiting on someone else.
   const finished = !funded && moves.length > 0 && !left.length
@@ -115,12 +121,12 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     : finished ? `Your moves are done, ${you!.name}.`
     : issues[0] ?? (hasPlan ? onTrack : `${month} has no pots to show yet.`)
   const missing = stale ? missingSpending(state.spending!.fresh, today) : ''
-  const support = funded ? issues[0] ?? 'Every move is ticked.'
+  const support = funded ? missing || (issues[0] ?? '')
     : finished ? waiting.length ? `Waiting for ${list(waiting)}.` : issues[0] ?? 'Nothing is waiting on you.'
     // Missing spending could change the answer, so it's said under whatever leads.
     : stale ? missing
     : left.length ? issues[1] ?? `${monthName(moves[0]!.month)}’s pay is in.`
-    : issues[1] ?? (issues.length ? 'Nothing else needs attention.' : hasPlan ? 'Every pot is where it should be.' : '')
+    : issues[1] ?? (empty ? 'Add your income and costs to see your pots here.' : !hasPlan ? '' : issues.length ? 'Nothing else needs attention.' : 'Every pot is where it should be.')
 
   // ——— The one thing to do ———
   const theirs = (task: HouseholdTask) => you !== undefined && task.owner.kind === 'person' && task.owner.personId !== person
@@ -130,9 +136,12 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   const first = state.tasks.find(task => !theirs(task) && task.kind !== 'make-fit' && !(moves.length && task === sendTask))
   const lead: HomeLead = funded ? { kind: 'funded', month: state.month }
     : moves.length ? { kind: 'moves', month: moves[0]!.month, moves }
+    : sharedPayday ? { kind: 'task', task: sharedPayday }
     : upload ? { kind: 'task', task: upload }
     : short[0] ? { kind: 'short', potId: short[0].line.potId, name: potName(short[0].line.potId), pence: -short[0].line.answer.spare! }
     : first ? { kind: 'task', task: first }
+    : toCheck[0] ? { kind: 'check', potId: toCheck[0].line.potId, name: potName(toCheck[0].line.potId) }
+    : empty ? { kind: 'first' }
     : { kind: 'quiet' }
 
   const rest = state.tasks

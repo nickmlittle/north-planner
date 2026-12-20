@@ -410,7 +410,7 @@ it('when your last move funds the month, the card says it is funded', () => {
   delete initial.ticks!['2026-12']![mine.key]
   render(<Live initial={initial} today="2026-11-30" onOpen={vi.fn()}/>)
   fireEvent.click(within(status()).getByRole('button', { name: 'Sent it' }))
-  expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('December is funded')
+  expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('All moves ticked')
   expect(headline()).toBe('December is funded.')
 })
 
@@ -471,14 +471,13 @@ it('a pot that is over while spending is missing says at least how much', () => 
 
 it('says the plan shortfall in the headline, with one way to fix it', () => {
   window.localStorage.setItem('north.transferPerson', 'both')
-  const onOpen = renderHome(adasPayday(), '2026-11-27')
-  expect(screen.getAllByText(/December is £1,141\.87 more than your pay/).length).toBeGreaterThan(0)
-  expect(headline()).toBe('December is £1,141.87 more than your pay.')
+  const onOpen = renderHome(adasPayday(), '2026-11-10')
+  expect(headline()).toBe('November is £1,141.87 more than your pay.')
   allTasks()
-  const ways = screen.getAllByRole('button', { name: 'Make December fit' })
+  const ways = screen.getAllByRole('button', { name: 'Make November fit' })
   expect(ways).toHaveLength(1)
   fireEvent.click(ways[0]!)
-  expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'plan', month: '2026-12' }))
+  expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'plan', month: '2026-11' }))
 })
 
 

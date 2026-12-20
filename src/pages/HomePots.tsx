@@ -37,7 +37,7 @@ export function HomePots({ state, document, person, today, onOpenPot, onSetOwner
 
   return <section className="home-pots" aria-label="Pots">
     <h2 className="visually-hidden">Pots</h2>
-    {rows.length ? <ul className="trackers card">{rows.map(row => row.row)}</ul> : <p className="supporting">No pots to show this month.</p>}
+    {rows.length ? <ul className="trackers card">{rows.map(row => row.row)}</ul> : null}
     {orphaned && <button type="button" className="button button--quiet home-pots__owner" onClick={onSetOwner}>Set owner</button>}
   </section>
 }

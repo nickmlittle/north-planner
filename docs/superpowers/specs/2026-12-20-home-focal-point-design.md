@@ -64,6 +64,25 @@ One list without the two plan headings and their statuses. Pots needing attentio
 
 Payday moves are compact: the amount copies, the destination sits under it, made moves fold, and the headline is "Payday, Ada." with the count on the card. "Make <Month> fit" is a link under the headline, not a card or a row. Home uses shorter task and pot wording, and three other tasks show before **Show N more** at every width.
 
+## Home's states
+
+Check a Home change against each of these, on phone and desktop. Where this differs from the text above, this is current.
+
+| State | Headline | Card |
+|---|---|---|
+| Plan costs more than pay | November is £X more than your pay. | First task; "Make November fit" sits under the headline |
+| Quiet | You’re on track, Ada. | Nothing to do, with what's next |
+| Bills pot short | The Bills pot is short. | Find £X for Bills |
+| Spending out of date | November isn’t up to date. | Upload |
+| Pot over plan | Groceries is over plan. | First task, else Nothing to do |
+| Balance unchecked | Emergency needs its balance checked. | First task, else Check the Emergency balance |
+| Before pay lands | As the month stands | First task; your moves are a row |
+| Payday | Payday, Ada. | Your moves; other tasks fold into one line |
+| Your moves done | Your moves are done, Ada. | Last move with Undo; the line says who it waits for |
+| Funded | December is funded. | Check seal, All moves ticked |
+| Payday on a shared device | Payday. | The first person's moves |
+| First run | Nothing planned for November. | None; Open plan |
+
 ## Visual rules
 
 Changed on purpose: the dark green surface is for navigation **and Home's one next-up card**; a headline size (30/36px) above the 20px heading; Home leads with one headline instead of separate household and personal assessments; from 1,180px Home is two columns with no side panel.
