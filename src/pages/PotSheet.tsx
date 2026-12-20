@@ -206,12 +206,12 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
             {due.map(row => <Row key={row.key} row={row} pence={signed(-row.pence)} note={yearly(row)} action="Mark paid" onBill={mark}/>)}
             {waitingPence > 0 && <li className="pot-more">
               {waiting.length > 0
-                ? <Fold label={`${card}, not moved`} amount={signed(-waitingPence)} {...fold('waiting')}>{waiting.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)}/>)}</Fold>
+                ? <Fold label={`${card}, not moved`} amount={signed(-waitingPence)} {...fold('waiting')}>{waiting.map(row => <Row key={row.key} row={row} pence={signed(row.pence)}/>)}</Fold>
                 : <div className="pot-row"><span className="pot-row__name">{card}, not moved</span><span className="pot-row__amount">{signed(-waitingPence)}</span></div>}
             </li>}
           </> : sum.map(part => part.label === 'Spent' && spent.length > 0
             ? <li key={part.label} className="pot-more"><Fold label="Spent" amount={signed(part.pence)} {...fold('spent')}>
-              {spent.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
+              {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
             </Fold></li>
             : <li key={part.label} className="pot-row"><span className="pot-row__name">{part.label}</span><span className="pot-row__amount">{signed(part.pence)}</span></li>)}
         </ul>}
@@ -222,12 +222,12 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         </section>}
         {kind === 'paced' && waitingPence > 0 && <div className="pot-more">
           {waiting.length > 0
-            ? <Fold label="Not moved yet" amount={pounds(waitingPence)} {...fold('waiting')}>{waiting.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)}/>)}</Fold>
+            ? <Fold label="Not moved yet" amount={pounds(waitingPence)} {...fold('waiting')}>{waiting.map(row => <Row key={row.key} row={row} pence={signed(row.pence)}/>)}</Fold>
             : <p className="supporting">{pounds(waitingPence)} of {card} spending is still in the pot, waiting to move.</p>}
         </div>}
         {kind === 'bills' && spent.length > 0 && <div className="pot-more">
           <Fold label="Gone out" amount={pounds(spentHere.reduce((all, row) => all + row.pence, 0))} {...fold('spent')}>
-            {spent.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.bill?.payment ? ' · Marked paid' : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
+            {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.bill?.payment ? ' · Marked paid' : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
           </Fold>
         </div>}
         {(missing || detail.inSpending) && <div className="pot-end">

@@ -49,7 +49,7 @@ export function HomeNext({ lead, rest, person, today, nameOf, next, onNext, onOp
     // Check pots names its person in its title, and so does another person's moves.
     task.owner.kind === 'person' && task.kind !== 'check-pots' && task.kind !== 'send' ? task.owner.personId === person ? 'Yours' : `${nameOf(task.owner.personId)}’s` : '',
     // Your own steps are listed on the card once your pay lands; until then the count is enough.
-    task.meta.split(' · then ')[0]!.replace(/^Then move them /, /^Sort 1 /.test(task.title) ? 'Then move it ' : 'Then move them ').replace(/^Last uploaded (.+?), \d+ days? ago$/, 'Last upload $1').replace(/^Then move them into (.+): (£[\d,.]+) so far$/, '$2 so far for $1'),
+    task.meta.split(' · then ')[0]!.replace(/^Then move them /, /^Sort 1 /.test(task.title) ? 'Then move it ' : 'Then move them ').replace(/^Last uploaded .*/, '').replace(/^Then move them into (.+): (£[\d,.]+) so far$/, '$2 so far for $1'),
     task.kind === 'pay-bill' && task.due && task.due < today ? 'overdue' : '',
   ].filter(Boolean).join(' · ')
   const action = (label: string, run: () => void) => <button type="button" className="button home-next__action" onClick={run}>{label}</button>
@@ -63,7 +63,7 @@ export function HomeNext({ lead, rest, person, today, nameOf, next, onNext, onOp
     {lead.kind !== 'quiet' && <div key={key} className={'home-next' + (key === firstKey ? '' : ' is-new')}>
       {lead.kind === 'task' && <>
         <h2 className="home-next__title">{title(lead.task)}</h2>
-        <p className="home-next__meta">{meta(lead.task)}</p>
+        {meta(lead.task) && <p className="home-next__meta">{meta(lead.task)}</p>}
         {lead.task.kind === 'renewal' ? <div className="home-next__pair">
           {action('Check price', () => onOpen(lead.task.target, lead.task))}
           {sameprice(lead.task)}
@@ -100,13 +100,14 @@ export function HomeNext({ lead, rest, person, today, nameOf, next, onNext, onOp
       {lead.kind === 'funded' && <>
         <svg className="home-seal" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M20 33l8 8 16-17"/></svg>
         <h2 className="home-next__title">All moves ticked</h2>
+        {lead.fact && <p className="home-next__meta">{lead.fact}</p>}
         <button type="button" className="button button--quiet home-next__link" onClick={() => onOpen({ view: 'payday', month: lead.month })}>Open payday<ChevronRight className="chevron" {...contentIcon}/></button>
       </>}
     </div>}
     {rest.length > 0 && <ul id="home-task-list" aria-label="Other things to do">
       {shown.map(task => <li key={task.key} className="task">
         <button type="button" className="task-link" onClick={() => onOpen(task.target, task)}>
-          <span className="task-text"><span className="task-title">{title(task)}</span><span className="task-meta supporting">{meta(task)}</span></span>
+          <span className="task-text"><span className="task-title">{title(task)}</span>{meta(task) && <span className="task-meta supporting">{meta(task)}</span>}</span>
           <ChevronRight className="chevron" {...contentIcon}/>
         </button>
         {sameprice(task)}

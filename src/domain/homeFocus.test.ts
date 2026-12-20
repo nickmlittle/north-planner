@@ -14,7 +14,7 @@ const focusOn = (document: ReturnType<typeof seed>, today: string, person = 'bot
 it('puts a plan that costs more than the pay ahead of missing spending, and still says what is missing', () => {
   const focus = focusOn(seed(), '2026-11-17')
   expect(focus.headline).toBe('November is £1,141.87 more than your pay.')
-  expect(focus.support).toMatch(/^9 days of Amex missing/)
+  expect(focus.support).toMatch(/^No Amex spending since 8 November/)
 })
 
 it('claims nothing is on track with no pots, and names nobody on a shared device', () => {

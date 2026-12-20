@@ -16,12 +16,16 @@ import { destinationNamer } from './cardLabels'
 import { TopUpPicker } from './TopUpPicker'
 import { dayOf, plural, pounds, spendingBasis } from './spendingFormat'
 import './CheckPots.css'
+import { onTouchScreen } from '../components/ui/keyboard'
 import { heldInConflictMessage, heldMessage, useFormEdit, useSharedEditing } from '../state/sharedEditing'
 import { SharedRecoveryContext } from '../state/sharedRecovery'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
 
 /** Explain's reasons (kept with the check). */
 const REASON_TEXT: Record<PotCheckReason, string> = { 'spent-outside': 'Spent from it outside the Amex', 'transfer-not-made': 'A transfer I haven’t made', other: 'Something else' }
+
+/** Figures typed and not saved, by row, with what the budget said as each was typed. */
+export type CheckDrafts = Map<string, { text: string; on: EditBase | null }>
 
 type Props = {
   document: BudgetDocument
@@ -38,6 +42,8 @@ type Props = {
   onDone?: () => void
   /** Inside a sheet, which gives the title. */
   embedded?: boolean
+  /** Where an opener keeps typed figures, so closing doesn't lose them. */
+  drafts?: CheckDrafts
   /** A sheet's opener shows the confirmation itself, since the sheet closes. */
   onSaved?: (text: string) => void
 }
@@ -53,7 +59,7 @@ type Names = { account: (accountId: string) => string; bank: (accountId: string)
  * up (the top-up picker, no buffer), Explain (a reason, kept) and Leave it, and extra in the Amex pot offers "Move £X back
  * to Monzo Joint". Once every pot is checked since payday the page ends "Checked <day> · all N match or are explained".
  */
-export function CheckPots({ document, setDocument, person: linkPerson, potId, today = localDate(), now = () => new Date(), onMoves, onDone, embedded, onSaved }: Props) {
+export function CheckPots({ document, setDocument, person: linkPerson, potId, today = localDate(), now = () => new Date(), onMoves, onDone, embedded, onSaved, drafts }: Props) {
   const adults = document.household.adults
   const stored = devicePerson(useStoredTransferPerson(), adults.map(adult => adult.id))
   const person = linkPerson && adults.some(adult => adult.id === linkPerson) ? linkPerson : stored
@@ -105,7 +111,7 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
       {record ? <CheckRecord latest={latest} count={rows.length} onAgain={() => setAgain(true)}/> : <>
         {scoped.length > 0 && <p className="check-pots-scope">Just {names.row(scoped[0]!.rows[0]!)} · <button type="button" className="button button--quiet" onClick={() => setScope(null)}>All {own ? 'your' : ''} pots</button></p>}
         {!rows.length && <p className="check-pots-none">No pots to check.</p>}
-        {shown.map(account => <AccountCheck key={account.accountId} document={document} setDocument={setDocument} account={account} names={names} by={by} today={today} now={now} onSaved={confirm} onTyping={(id, on) => setTyping(current => on ? [...current.filter(row => row !== id), id] : current.filter(row => row !== id))} rowsIn={rowsIn}/>)}
+        {shown.map(account => <AccountCheck key={account.accountId} document={document} setDocument={setDocument} account={account} names={names} by={by} today={today} now={now} onSaved={confirm} drafts={drafts} ready={embedded && account === shown[0]} onTyping={(id, on) => setTyping(current => on ? [...current.filter(row => row !== id), id] : current.filter(row => row !== id))} rowsIn={rowsIn}/>)}
         {!scoped.length && others.length > 0 && <OthersLine accounts={others} names={names} open={showOthers} onToggle={() => setShowOthers(value => !value)}/>}
       </>}
       {onDone && !typing.length && <p className="check-pots-done"><button type="button" className={record ? 'button button--primary' : 'button button--outline'} onClick={onDone}>Done</button></p>}
@@ -138,16 +144,27 @@ function CheckRecord({ latest, count, onAgain }: { latest?: string; count: numbe
 type Open = { key: string; kind: 'top-up' | 'explain' | 'back' } | null
 
 /** One account: its pots against the bank, then Everything matches · N. A checked account folds to one line. */
-function AccountCheck({ document, setDocument, account, names, by, today, now, onSaved, onTyping, rowsIn }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; account: CheckAccount; names: Names; by?: string; today: string; now: () => Date; onSaved: (text: string) => void; onTyping: (accountId: string, typing: boolean) => void; rowsIn: (document: BudgetDocument) => CheckRow[] }) {
+function AccountCheck({ document, setDocument, account, names, by, today, now, onSaved, onTyping, rowsIn, drafts, ready }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; account: CheckAccount; names: Names; by?: string; today: string; now: () => Date; onSaved: (text: string) => void; onTyping: (accountId: string, typing: boolean) => void; drafts?: CheckDrafts; /** Put the cursor in the first field, once it has loaded. */ ready?: boolean; rowsIn: (document: BudgetDocument) => CheckRow[] }) {
   const id = useId()
-  const [typed, setTyped] = useState<Record<string, string>>({})
+  const restored = () => account.rows.flatMap(row => { const draft = drafts?.get(row.key); return draft ? [{ key: row.key, ...draft }] : [] })
+  const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(restored().map(row => [row.key, row.text])))
   const [open, setOpen] = useState<Open>(null)
   const [reason, setReason] = useState<PotCheckReason | null>(null)
   const [note, setNote] = useState('')
   const [again, setAgain] = useState(false)
   const edit = useFormEdit(setDocument)
+  // A sheet's contents load after it opens, so the field takes focus itself; never on a touch screen, which would raise the keyboard.
+  const first = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (ready && !onTouchScreen()) first.current?.focus() }, [ready])
   // Shared: what the budget said when each figure was typed.
-  const [typedOn, setTypedOn] = useState<Record<string, EditBase | null>>({})
+  const [typedOn, setTypedOn] = useState<Record<string, EditBase | null>>(() => Object.fromEntries(restored().map(row => [row.key, row.on])))
+  useEffect(() => {
+    for (const row of account.rows) {
+      const text = typed[row.key]
+      if (text) drafts?.set(row.key, { text, on: typedOn[row.key] ?? null })
+      else drafts?.delete(row.key)
+    }
+  }, [account.rows, drafts, typed, typedOn])
   const [kept, setKept] = useState<string>()
   // A page can't be closed: once the latest budget is open, the message about the conflict has nothing left to say.
   const inConflict = useContext(SharedRecoveryContext)?.save === 'conflict'
@@ -241,7 +258,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
           <span role="cell" className="check-name">{name}</span>
           <span role="cell" className="check-north">{row.north === undefined ? '—' : pounds(row.north)}
             {!!row.toMove && <small>{row.left !== undefined ? `${pounds(row.left)} left + ` : 'with '}{pounds(row.toMove)} to move</small>}</span>
-          <span role="cell" className="check-input"><input aria-label={`${name} in ${bank}`} inputMode="decimal" value={text} aria-invalid={invalid.has(row.key) || undefined} aria-describedby={invalid.has(row.key) ? `${fieldId}-error` : undefined}
+          <span role="cell" className="check-input"><input ref={index === 0 ? first : undefined} aria-label={`${name} in ${bank}`} inputMode="decimal" value={text} aria-invalid={invalid.has(row.key) || undefined} aria-describedby={invalid.has(row.key) ? `${fieldId}-error` : undefined}
             onChange={event => { setTypedOn({ ...typedOn, [row.key]: edit.capture() }); setKept(undefined); setTyped({ ...typed, [row.key]: event.target.value }); if (open?.key === row.key) close() }}/></span>
           <span role="cell" className="check-result" aria-live="polite">{result}</span>
           {opened === 'top-up' && gap && gap < 0 && <div className="check-panel card" role="cell">

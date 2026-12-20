@@ -27,6 +27,7 @@ import { potDetail } from '../domain/potDetail'
 import { PotSheet } from './PotSheet'
 import { UploadSheet } from './UploadSheet'
 import './Home.css'
+import type { CheckDrafts } from './CheckPots'
 import { useSharedEditing } from '../state/sharedEditing'
 
 const CheckPots = lazy(() => import('./CheckPots').then(module => ({ default: module.CheckPots })))
@@ -67,6 +68,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const [uploading, setUploading] = useState(false)
   const [checking, setChecking] = useState<{ person?: string; pot?: string }>()
   const [finding, setFinding] = useState(false)
+  // Balances typed and not saved yet, so closing the check doesn't lose them.
+  const [drafts] = useState<CheckDrafts>(() => new Map())
   // Acting on something often removes what you pressed: focus then goes to the headline, not nowhere.
   const headline = useRef<HTMLHeadingElement>(null)
   const acted = useRef(false)
@@ -109,7 +112,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
   const focus = homeFocus(state, document, today, person, naming)
   const fresh = state.spending?.fresh
-  const basis = fresh && spendingBasis(fresh.through)
+  // Out of date, the line under the headline says since when, so the header doesn't say it again.
+  const basis = fresh && !fresh.stale ? spendingBasis(fresh.through) : undefined
   // The rise plays once, the first time Home opens.
   const [rise] = useState(() => !opened)
   useEffect(() => { opened = true }, [])
@@ -150,7 +154,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
       onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })}/>}
     {uploading && <UploadSheet document={document} setDocument={setDocument} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onOpenElsewhere({ view: 'review', step: 'placed' }) }}/>}
     {checking && <Sheet title="Check pots" placement="sheet" size="lg" className="north-foundation home-check" onClose={() => setChecking(undefined)}>
-      <Suspense fallback={null}><CheckPots embedded document={document} setDocument={setDocument} person={checking.person} potId={checking.pot ?? null} today={today}
+      <Suspense fallback={null}><CheckPots embedded drafts={drafts} document={document} setDocument={setDocument} person={checking.person} potId={checking.pot ?? null} today={today}
         onMoves={() => { setChecking(undefined); onOpenElsewhere({ view: 'move' }) }} onDone={() => setChecking(undefined)} onSaved={text => showToast(text)}/></Suspense>
     </Sheet>}
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}

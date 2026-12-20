@@ -256,7 +256,7 @@ it('asks for an upload once the last one is 3 days old, opening Upload', () => {
   // While spending is missing and the plan fits, the upload is the one thing to do.
   const card = document.querySelector<HTMLElement>('.home-next')!
   expect(card).toHaveTextContent('Upload Amex transactions')
-  expect(card).toHaveTextContent('Last upload 9 November')
+  expect(card).not.toHaveTextContent('Last upload')
   fireEvent.click(within(card).getByRole('button', { name: 'Upload' }))
   // It opens over Home, not on Spending.
   expect(screen.getByRole('dialog', { name: 'Upload' })).toBeInTheDocument()
@@ -320,7 +320,7 @@ it('shows a pot over with an icon and how much, and never as a task', () => {
 
 it('a stale pot shows a ceiling, with no weekly figure or pace marker, and the missing days are said once', () => {
   renderHome(seed(), '2026-11-17')
-  expect(screen.getAllByText(/9 days of Amex missing. Pots may be lower/)).toHaveLength(1)
+  expect(screen.getAllByText(/No Amex spending since 8 November. Pots may be lower/)).toHaveLength(1)
   const groceries = potRow('Groceries')
   expect(groceries).toHaveClass('is-stale')
   expect(groceries).toHaveTextContent('Up to £143.57 left')

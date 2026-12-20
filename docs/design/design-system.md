@@ -190,7 +190,7 @@ Use a section heading to introduce a financial picture: **Household plan** or **
 
 Don’t add a separate label or a “View” link that repeats the heading. Add one sentence of explanation underneath only when it says something the content below doesn’t, such as which issues need attention and when: “Council tax is due Friday and the bills pot is short. Groceries could go over plan.” Leave the amounts to the trackers. The exception is an amount no tracker shows, such as a plan that costs more than the household’s pay: “December is £1,141.87 more than your pay.”
 
-When the whole picture needs the next step, not one tracker, put it under the sentence as a **section action**, such as **Make the plan fit**: a [quiet button](#button) in body type with its chevron 4px after the text, 8px under the sentence. Use one per section, and don’t repeat it in Things to do. A step for one tracker stays on that tracker as a [card action](#card-action). **Current behaviour:** Home shows this when a plan doesn’t fit. On Payday the same action is an outline button, because the page has no tracker or task link to carry it.
+When the whole picture needs the next step, not one tracker, put it under the sentence as a **section action**, such as **Make the plan fit**: a [quiet button](#button) in body type with its chevron 4px after the text, 8px under the sentence. Use one per section, and don’t repeat it in Things to do. A step for one tracker stays on that tracker as a [card action](#card-action). **Current behaviour:** when a plan doesn’t fit, Home makes this the next-up card. On Payday the same action is an outline button, because the page has no tracker or task link to carry it.
 
 A section that shows one month at a time has the month as its heading, **December ⌄**, which opens a menu of the months with something in them, newest first, with the current one at 600. It names the year only when it isn’t this one. What the month came to sits on the right, where a status would: “£918.66 spent”. When the list is narrowed it counts what’s showing instead: “14 transactions · £225.60”.
 
@@ -407,6 +407,22 @@ The full sort panel uses the same outlined pot choices as the in-row picker. It 
 ## Product patterns
 
 ### Home: financial overview
+
+**Current behaviour:** Home leads with one headline and one dark green card for the thing to do, then the other tasks as quiet rows, then compact pots (beside the card from 1,180px). Each card adds a fact the headline doesn’t. Uploading, checking a balance, finding money for a pot and renewals open over Home, and a task finished in a sheet closes it. Motion is short, plays once and is off under reduced motion. Where the rest of this section differs, it is design direction rather than the app.
+
+| State | Headline | Card |
+| --- | --- | --- |
+| Plan costs more than pay | November is £X more than your pay. | Make November fit (a link instead while a bills pot is short) |
+| Quiet | You’re on track, Ada. | None; one line for what’s next |
+| Bills pot short | The Bills pot is short. | Find £X for Bills, opening on where to take it from |
+| Spending out of date | November isn’t up to date. | Upload |
+| Pot over plan or running ahead | Groceries is over plan. | First task, else Look at Groceries |
+| Balance unchecked | Emergency needs its balance checked. | First task, else Check the Emergency balance |
+| Payday | Payday, Ada. | Your moves: each amount copies, then Sent it. Other tasks fold into one line |
+| Your moves done | Your moves are done, Ada. | The last move with Undo; the line says who it waits for |
+| Funded | December is funded. | All moves ticked, and the next payday |
+| First run | Nothing planned for November. | Start your plan |
+
 
 This pattern describes the agreed intended experience. Forecasting, reminders and person-specific views may require capabilities North does not yet have. The figures, calculation rules and layouts still need design and validation against real workflows with synthetic data on desktop and mobile.
 

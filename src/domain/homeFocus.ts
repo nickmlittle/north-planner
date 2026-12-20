@@ -1,7 +1,8 @@
 import type { BudgetDocument } from './budgetDocument'
 import { potDetail } from './potDetail'
-import { dueDay } from '../formatting/date'
-import { daysBetween, localDate } from './cardTracker'
+import { dueDay, longDay } from '../formatting/date'
+import { nextPayLands } from './recurringBills'
+import { localDate } from './cardTracker'
 import { monthFunded, type HouseholdState, type HouseholdTask, type SpendingPot } from './householdState'
 import { monthPaydayPlans } from './monthStages'
 import { potGroup } from './potKinds'
@@ -21,7 +22,7 @@ export type HomeLead =
   | { kind: 'pot'; potId: string; name: string; fact: string }
   | { kind: 'first'; month: string }
   | { kind: 'fit'; month: string; task?: HouseholdTask }
-  | { kind: 'funded'; month: string }
+  | { kind: 'funded'; month: string; fact?: string }
   | { kind: 'quiet' }
 
 /** `plan`: the way into the plan, under the headline, when it needs a look. */
@@ -126,7 +127,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   const headline = funded ? `${month} is funded.`
     : finished ? `Your moves are done, ${you!.name}.`
     : issues[0] ?? (hasPlan ? onTrack : `${month} has no pots to show yet.`)
-  const missing = stale ? missingSpending(state.spending!.fresh, today) : ''
+  const missing = stale ? missingSpending(state.spending!.fresh) : ''
   const support = funded ? missing || (issues[0] ?? '')
     : finished ? waiting.length ? `Waiting for ${list(waiting)}.` : issues[0] ?? 'Nothing is waiting on you.'
     // Missing spending could change the answer, so it's said under whatever leads.
@@ -157,7 +158,8 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     const biggest = [...spent].sort((a, b) => b.pence - a.pence)[0]
     return `${stale ? 'At least ' : ''}${pounds(pence)} over${biggest ? `. Biggest: ${biggest.name} ${pounds(biggest.pence)}` : ''}`
   }
-  const lead: HomeLead = funded ? { kind: 'funded', month: state.month }
+  const payday = funded ? nextPayLands(document, today) : undefined
+  const lead: HomeLead = funded ? { kind: 'funded', month: state.month, ...payday ? { fact: `Next payday ${longDay(payday)}` } : {} }
     : moves.length ? { kind: 'moves', month: moves[0]!.month, moves }
     : sharedPayday ? { kind: 'task', task: sharedPayday }
     // The card follows the headline: a plan over your pay is the thing to do, unless a short bills pot is.
@@ -178,11 +180,10 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   return { headline, support, lead, rest, ...plan ? { plan } : {} }
 }
 
-/** "9 days of Amex missing. Pots may be lower." */
-function missingSpending(fresh: { through?: string; source: string }, today: string) {
+/** "No Amex spending since 8 November. Pots may be lower." */
+function missingSpending(fresh: { through?: string; source: string }) {
   if (!fresh.through) return `No ${fresh.source} spending in yet. Pots may be lower.`
-  const days = daysBetween(fresh.through, today)
-  return `${days} ${days === 1 ? 'day' : 'days'} of ${fresh.source} missing. Pots may be lower.`
+  return `No ${fresh.source} spending since ${longDay(fresh.through)}. Pots may be lower.`
 }
 
 function nextMonth(month: string) {
