@@ -8,6 +8,9 @@ import { pounds } from './spendingFormat'
 type Props = {
   month: string
   moves: HomeMove[]
+  side: string
+  /** Once your moves are done: who is still to make theirs. */
+  waiting?: string
   onSent: (move: HomeMove) => void
   onUndo: (move: HomeMove) => void
 }
@@ -16,7 +19,7 @@ type Props = {
  * Your payday moves, compact: the amount copies, where it goes sits under it, and Sent it records it. Made moves fold
  * behind a count, except the last one, which keeps its Undo in reach.
  */
-export function HomeMoves({ month, moves, onSent, onUndo }: Props) {
+export function HomeMoves({ month, moves, side, waiting, onSent, onUndo }: Props) {
   const { copy, status } = useStepCopy()
   const [copied, setCopied] = useState<string>()
   const [last, setLast] = useState<string>()
@@ -42,6 +45,7 @@ export function HomeMoves({ month, moves, onSent, onUndo }: Props) {
       {earlier.length ? <button type="button" className="button button--quiet home-moves__count" aria-expanded={open} aria-label={`${done.length} of ${moves.length}, ${open ? 'hide' : 'show all'} sent`} onClick={() => setOpen(!open)}>{done.length} of {moves.length}<ChevronDown {...contentIcon}/></button>
         : <p className="home-moves__count">{done.length} of {moves.length}</p>}
     </div>
+    <p className="home-next__meta">{[side, done.length === moves.length ? ['Your moves are done.', waiting].filter(Boolean).join(' ') : ''].filter(Boolean).join(' · ')}</p>
     <div className="home-next__progress" aria-hidden="true">{moves.map((move, index) => <span key={move.key} className={index < done.length ? 'is-on' : undefined}/>)}</div>
     <ol className="home-moves" aria-label="Your payday moves" ref={list}>
       {moves.filter(move => !folded.includes(move)).map(move => {

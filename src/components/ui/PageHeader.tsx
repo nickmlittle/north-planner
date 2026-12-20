@@ -11,7 +11,7 @@ const findHeaderSlot = () => window.document.getElementById('mobile-header-page-
  * Every page's header and its only h1: title (or a control), context, a status chip, a breadcrumb back, and
  * actions (a ⋯ plus at most one primary). It sets the document title. On phones it moves into the pine app header.
  */
-export function PageHeader({ title, titleText, titlePrefix, headingRef, monthLabel, context, chip, breadcrumb, actions, date, basis, pinnedTitle, showTitle, menu, portal = true }: {
+export function PageHeader({ title, titleText, titlePrefix, headingRef, monthLabel, context, chip, breadcrumb, actions, date, basis, pinnedTitle, showTitle, titleInDate, menu, portal = true }: {
   /** The visible title. A string is the h1; a control shows as is, with titleText as a hidden h1. */
   title: ReactNode
   /** The title in words, for the h1 and the document title. */
@@ -34,6 +34,8 @@ export function PageHeader({ title, titleText, titlePrefix, headingRef, monthLab
   pinnedTitle?: string
   /** Keep the title visible below the dated header. */
   showTitle?: boolean
+  /** With `date`: the title shows above the date, as part of the header. Home’s month. */
+  titleInDate?: boolean
   /** With `date`: a ⋯ menu beside the actions, which the phone keeps too. */
   menu?: ReactNode
   /** Phones: move into the app header's slot (default). The dev gallery turns it off to show variants. */
@@ -52,8 +54,8 @@ export function PageHeader({ title, titleText, titlePrefix, headingRef, monthLab
   if (date) {
     const options = menu && <div className="page-header-menu">{menu}</div>
     const dated = <>
-      {!showTitle && <h1 className="visually-hidden">{titlePrefix}{title}</h1>}
-      <div className="page-header-date"><p className="page-header-today">{date}</p>{basis && <p className="page-header-basis">{basis}</p>}</div>
+      {!showTitle && !titleInDate && <h1 className="visually-hidden">{titlePrefix}{title}</h1>}
+      <div className="page-header-date">{titleInDate && heading}<p className="page-header-today">{date}</p>{basis && <p className="page-header-basis">{basis}</p>}</div>
       {pinnedTitle && <p className="page-header-pinned" aria-hidden="true">{pinnedTitle}</p>}
     </>
     const datedHeader = portal && mobile && headerSlot ? createPortal(<div className="mobile-header-page">{dated}{options}</div>, headerSlot) : <div className="page-header page-header--date">{dated}{(options || actions && !mobile) && <div className="page-header-actions">{!mobile && actions}{options}</div>}</div>

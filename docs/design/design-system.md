@@ -408,21 +408,29 @@ The full sort panel uses the same outlined pot choices as the in-row picker. It 
 
 ### Home: financial overview
 
-**Current behaviour:** Home leads with one headline and one dark green card for the thing to do, then the other tasks as quiet rows, then compact pots (beside the card from 1,180px). Each card adds a fact the headline doesn’t. Uploading, checking a balance, finding money for a pot and renewals open over Home, and a task finished in a sheet closes it. Motion is short, plays once and is off under reduced motion. Where the rest of this section differs, it is design direction rather than the app.
+**Current behaviour:** Home leads with one dark green card for the thing to do, then a **Household** section and **Yours** (one per adult, named, on a shared computer), and **Coming up**: the unpaid bills and card bills to the next payday. There is no headline: the header gives the month, with the date and what spending is recorded to under it. On an upright phone all of it stays pinned. A section with nothing in it isn’t shown, and a lone section takes the room of both.
 
-| State | Headline | Card |
-| --- | --- | --- |
-| Plan costs more than pay | November is £X more than your pay. | Make November fit (a link instead while a bills pot is short) |
-| Quiet | You’re on track, Ada. | None; one line for what’s next |
-| Bills pot short | The Bills pot is short. | Find £X for Bills, opening on where to take it from |
-| Spending out of date | November isn’t up to date. | Upload |
-| Pot over plan or running ahead | Groceries is over plan. | First task, else Look at Groceries |
-| Balance unchecked | Emergency needs its balance checked. | First task, else Check the Emergency balance |
-| Payday | Payday, Ada. | Your moves: each amount copies, then Sent it. Other tasks fold into one line |
-| Your moves done | Your moves are done, Ada. | The last move with Undo; the line says who it waits for |
-| Funded | December is funded. | All moves ticked, and the next payday |
-| First run | Nothing planned for November. | Start your plan |
+- **Whose it is:** a pot follows its account, and a card belongs to whoever owns the account that pays it. The other person’s own pots don’t show on your Home.
+- **Each section** has a status, its pots on one shared card at every width, a note and its to-dos. Both use ochre when both need attention. Pressing a status says why, over the page, so nothing moves; Escape or a press elsewhere closes it. The status ends on the same edge as the figures in the card below.
+- **To-dos** sit under their section from 768px. On phones they form one **To do** list under the card, each labelled with its side.
+- **Coming up** is one line of dated stops to payday. A bill its pot can’t pay says **Short** and has a filled dot. Six rows, then **Show N more**.
 
+| State | Card |
+| --- | --- |
+| Plan costs more than pay | Make November fit (after a short bills pot) |
+| Quiet | None; a line of words for what’s next |
+| Bills pot short | Bills is £X short, with **Find £X** opening on where to take it from |
+| Spending out of date | Upload |
+| Pot over plan or running ahead | First task, else Look at Groceries |
+| Balance unchecked | First task, else Check the Emergency balance |
+| Payday | Your moves: each amount copies, then Sent it |
+| Your moves done | The last move with Undo; the card says who it waits for |
+| Funded | All moves ticked, and the next payday |
+| First run | Start your plan |
+
+**Layout:** from 1,380px three columns, Coming up, Household and Yours (both adults in the third on a shared computer), up to 1,504px and centred. From 1,100px to 1,379px, Coming up beside the sections stacked. In both, the card is today’s stop on the Coming up line, between its heading and its first date, and column headings and first edges are level. Below 1,100px, one column: card, Household, Yours, Coming up, with To do after the card on phones. [The example](examples/home/split.html) also draws pinned pots and more ways to find money, which are not built.
+
+Uploading, checking a balance, finding money for a pot and renewals open over Home, and a task finished in a sheet closes it. Motion is short, plays once and is off under reduced motion. Where the rest of this section differs, it is design direction rather than the app.
 
 This pattern describes the agreed intended experience. Forecasting, reminders and person-specific views may require capabilities North does not yet have. The figures, calculation rules and layouts still need design and validation against real workflows with synthetic data on desktop and mobile.
 

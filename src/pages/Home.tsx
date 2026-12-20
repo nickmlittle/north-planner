@@ -1,11 +1,14 @@
 import { lazy, Suspense, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { ChevronRight } from 'lucide-react'
 import { longDayDate } from '../formatting/date'
-import { contentIcon, PageHeader, Sheet } from '../components/ui'
+import { PageHeader, Sheet } from '../components/ui'
+import { useMobilePresentation } from '../components/ui/useMobilePresentation'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate } from '../domain/cardTracker'
-import { homeFocus, type HomeMove } from '../domain/homeFocus'
+import { homeFocus, type HomeLead, type HomeMove } from '../domain/homeFocus'
+import { homeSections, sideName, soloAdult } from '../domain/homeSections'
+import { comingUp } from '../domain/comingUp'
+import { potSide, taskSide, type Side } from '../domain/ownership'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
 import { householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
@@ -22,7 +25,9 @@ import { paceLine, spendingBasis } from './spendingFormat'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { setStepTick } from '../domain/transferTicks'
 import { HomeNext } from './HomeNext'
-import { HomePots } from './HomePots'
+import { HomeSection } from './HomeSection'
+import { SectionTasks, TodoList } from './HomeTasks'
+import { ComingUp } from './ComingUp'
 import { potDetail } from '../domain/potDetail'
 import { PotSheet } from './PotSheet'
 import { UploadSheet } from './UploadSheet'
@@ -31,6 +36,9 @@ import type { CheckDrafts } from './CheckPots'
 import { useSharedEditing } from '../state/sharedEditing'
 
 const CheckPots = lazy(() => import('./CheckPots').then(module => ({ default: module.CheckPots })))
+
+/** On phones this many to-dos show, then Show N more. */
+const SHOWN_TASKS = 3
 
 /** Whether Home has opened since the app loaded. */
 let opened = false
@@ -53,8 +61,8 @@ type Props = {
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 
 /**
- * Home: one headline, one thing to do and the other tasks, then the pots, all from `householdState` and `homeFocus`.
- * From 1,180px wide the pots sit beside the task.
+ * Home: one thing to do on the card, then the household's pots and yours with their to-dos, then what's coming up, all
+ * from `householdState`, `homeFocus` and `homeSections`. Phones gather the to-dos into one list under the card.
  */
 export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = localDate(), potId: linkedPot, onPotChange }: Props) {
   const [ownPot, setOwnPot] = useState<string | null>(null)
@@ -70,8 +78,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const [finding, setFinding] = useState(false)
   // Balances typed and not saved yet, so closing the check doesn't lose them.
   const [drafts] = useState<CheckDrafts>(() => new Map())
-  // Acting on something often removes what you pressed: focus then goes to the headline, not nowhere.
-  const headline = useRef<HTMLHeadingElement>(null)
+  // Acting on something often removes what you pressed: focus then goes to the card, not nowhere.
+  const card = useRef<HTMLElement>(null)
   const acted = useRef(false)
   const onOpen = (target: HomeTarget, task?: HouseholdTask) => {
     if (target.view === 'renewal') setRenewal({ itemId: target.itemId, date: target.date })
@@ -112,8 +120,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
   const focus = homeFocus(state, document, today, person, naming)
   const fresh = state.spending?.fresh
-  // Out of date, the line under the headline says since when, so the header doesn't say it again.
-  const basis = fresh && !fresh.stale ? spendingBasis(fresh.through) : undefined
+  const basis = fresh ? spendingBasis(fresh.through) : undefined
   // The rise plays once, the first time Home opens.
   const [rise] = useState(() => !opened)
   useEffect(() => { opened = true }, [])
@@ -124,27 +131,40 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     return items.length === 1 ? { editItemId: items[0]!.id } : {}
   }
   const paceNote = (potId: string) => { const pot = state.spending?.groups.flatMap(group => group.pots).find(row => row.potId === potId); return pot && paceLine(pot) }
-  // Only a headline that changes while you're here fades in, not the one you arrive to.
-  const [firstHeadline] = useState(focus.headline)
   useEffect(() => {
     if (!acted.current) return
-    const timer = window.setTimeout(() => { if (globalThis.document.activeElement === globalThis.document.body) headline.current?.focus({ preventScroll: true }) })
+    const timer = window.setTimeout(() => { if (globalThis.document.activeElement === globalThis.document.body) card.current?.focus({ preventScroll: true }) })
     return () => window.clearTimeout(timer)
   }, [document, uploading, checking, openPotId, renewal])
   const cardName = cardTracker(document).cards[0]?.name
   const upcoming = state.status.upToDate ? state.status.next : undefined
+  const mobile = useMobilePresentation()
+  const sections = homeSections(state, document, focus, today, person)
+  const solo = soloAdult(state, document, person)
+  const headingFor = (side: Side) => sideName(document, solo ?? side, person)
+  const leadSide = (lead: HomeLead): Side => lead.kind === 'task' ? taskSide(document, lead.task, person)
+    : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? potSide(document, lead.potId)
+    : lead.kind === 'moves' ? person : 'household'
+  // While you have moves to make, everything else waits behind one line.
+  const busy = focus.lead.kind === 'moves' && focus.lead.moves.some(move => !move.done)
+  const words = { person, today, nameOf, cardName }
+  // The phone's one list runs most pressing first, whoever's each is; the sections only say whose.
+  const todoRows = focus.rest.flatMap(task => {
+    const section = sections.find(row => row.tasks.includes(task))
+    return section ? [{ task, label: section.title, household: section.side === 'household' }] : []
+  })
   return <div className={'page-frame home-page north-foundation' + (rise ? ' home-page--rise' : '')} onClickCapture={() => { acted.current = true }}>
-    <PageHeader titleText="Home" titlePrefix="Home, " title={name} date={longDayDate(today)} basis={basis}/>
-    <div className="home-grid">
-      <div className="home-answer">
-        <h2 key={focus.headline} ref={headline} tabIndex={-1} className={'home-headline' + (focus.headline === firstHeadline ? '' : ' is-new')}>{focus.headline}</h2>
-        {focus.support && <p className="home-support">{focus.support}</p>}
-        {focus.plan && <button type="button" className="button button--quiet home-plan" onClick={openPlan}>{focus.plan}<ChevronRight className="chevron" {...contentIcon}/></button>}
-      </div>
-      <HomeNext lead={focus.lead} rest={focus.rest} person={person} today={today} nameOf={nameOf} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} cardName={cardName} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
+    <PageHeader titleText="Home" titlePrefix="Home, " title={name} titleInDate date={longDayDate(today)} basis={basis}/>
+    <div className="home-split">
+      <HomeNext {...words} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}
         onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onSent={sent} onUndo={unsent}/>
-      <HomePots state={state} document={document} person={person} today={today} onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })}/>
+      {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} onOpen={onOpen} onSamePrice={samePrice}/>}
+      <div className="home-owners">{sections.map(section => <HomeSection key={section.side} section={section} document={document} person={person} month={state.month} today={today} stale={!!fresh?.stale}
+        onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })} onPlan={openPlan}>
+        {!mobile && <SectionTasks {...words} tasks={section.tasks} title={section.title} household={section.side === 'household'} onOpen={onOpen} onSamePrice={samePrice}/>}
+      </HomeSection>)}</div>
+      <ComingUp rows={comingUp(document, today, person)} today={today} sideName={headingFor}/>
     </div>
     {toast}
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={state.month} today={today}
