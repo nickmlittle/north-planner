@@ -46,7 +46,8 @@ export function comingUp(document: BudgetDocument, today: string, person: string
         : { side: accountSide(document, destination.accountId), short: false },
     }))
   const cards: ComingUpRow[] = cardTracker(document).cards.flatMap(card => unpaidClosedBills(document, card.id, today)
-    .filter(bill => inTime(bill.dueDate))
+    // A card bill due on payday is still to pay; a pot bill that day comes out of the new money.
+    .filter(bill => inTime(bill.dueDate) || bill.dueDate === payday)
     .map(bill => ({
       key: `card:${bill.statementKey}`, date: bill.dueDate, kind: 'card', name: `${formatMonth(bill.closeDate.slice(0, 7)).split(' ')[0]} bill`,
       pence: bill.billPence, side: accountSide(document, card.payFromAccountId), short: false,
