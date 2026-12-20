@@ -32,8 +32,10 @@ export function HomeSection({ section, document, person, month, today, stale, on
   const headingId = `home-${section.side}`
   const [expanded, setExpanded] = useState(false)
   const { shown, hidden } = shownPots(document, section.pots)
-  const listed = expanded ? section.pots : shown
-  const whose = section.side === 'household' ? 'household' : section.title === 'Yours' ? 'your' : `${section.title}’s`
+  // With nothing hidden its button goes, so the next pin starts collapsed.
+  if (expanded && !hidden.length) setExpanded(false)
+  const listed = expanded ? [...shown, ...hidden] : shown
+  const whose = section.side === 'household' ? 'household' : section.side === person ? 'your' : `${section.title}’s`
 
   return <section className={'home-owner' + (section.side === 'household' ? ' home-owner--household' : ' home-owner--person')} aria-labelledby={headingId}>
     <div className="section-head">

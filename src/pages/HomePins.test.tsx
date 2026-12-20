@@ -113,3 +113,39 @@ it('names whose Home a personal pin shows on, on a shared computer', () => {
   expect(within(section('Ada')).getByRole('button', { name: 'All Ada’s pots · 1 more' })).toBeInTheDocument()
   expect(within(open('bikes')).getByText(/^Only Ada’s Home shows this pin\./)).toBeInTheDocument()
 })
+
+it('collapses again once nothing is hidden', () => {
+  renderLive(household(['car']))
+  fireEvent.click(within(section('Household')).getByRole('button', { name: /^All household pots/ }))
+  open('car')
+  press('Unpin from Home')
+  open('gifts')
+  press('Pin to Home')
+  expect(rows('Household')).toEqual(['bills', 'gifts'])
+  expect(within(section('Household')).getByRole('button', { name: 'All household pots · 3 more' })).toHaveAttribute('aria-expanded', 'false')
+})
+
+it('expands below the pots already shown', () => {
+  renderLive(household(['holidays']))
+  fireEvent.click(within(section('Household')).getByRole('button', { name: /^All household pots/ }))
+  expect(rows('Household')).toEqual(['bills', 'holidays', 'car', 'gifts', 'repairs'])
+})
+
+it('says only your Home shows a pin in a household of one', () => {
+  const document = household()
+  document.household.adults = document.household.adults.slice(0, 1)
+  document.budget.accounts[0]!.ownerPersonIds = ['ada']
+  renderLive(document)
+  expect(within(open('car')).getByText('Only your Home shows this pin.')).toBeInTheDocument()
+})
+
+it('offers no pin for a linked pot Home doesn’t list', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const initial = household()
+  initial.budget.accounts.push({ id: 'his', name: 'Ben’s', provider: 'Monzo', ownerPersonIds: ['ben'] })
+  initial.budget.pots.push({ id: 'boat', name: 'Boat', accountId: 'his' })
+  initial.card!.pots.boat = { kind: 'carries-over', checkedBalance: { pence: 10000, at } }
+  render(<Home document={initial} setDocument={() => {}} today={TODAY} onOpen={() => {}} potId="boat" onPotChange={() => {}}/>)
+  const sheet = screen.getByRole('dialog', { name: 'Boat' })
+  expect(within(sheet).queryByRole('button', { name: /Pin to Home|Unpin from Home/ })).toBeNull()
+})
