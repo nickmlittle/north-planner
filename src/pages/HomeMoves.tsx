@@ -32,13 +32,14 @@ export function HomeMoves({ month, moves, onSent, onUndo }: Props) {
 
   const done = moves.filter(move => move.done)
   const kept = last && done.some(move => move.key === last) ? last : done.at(-1)?.key
-  const folded = open ? [] : done.filter(move => move.key !== kept)
+  const earlier = done.filter(move => move.key !== kept)
+  const folded = open ? [] : earlier
   const act = (move: HomeMove, run: (move: HomeMove) => void) => () => { focus.current = move.key; setLast(move.key); run(move) }
 
   return <>
     <div className="home-moves__head">
       <h2 className="home-next__title">{formatMonth(month).split(' ')[0]} moves</h2>
-      {folded.length ? <button type="button" className="button button--quiet home-moves__count" aria-expanded={false} aria-label={`${done.length} of ${moves.length}, show all sent`} onClick={() => setOpen(true)}>{done.length} of {moves.length}<ChevronDown {...contentIcon}/></button>
+      {earlier.length ? <button type="button" className="button button--quiet home-moves__count" aria-expanded={open} aria-label={`${done.length} of ${moves.length}, ${open ? 'hide' : 'show all'} sent`} onClick={() => setOpen(!open)}>{done.length} of {moves.length}<ChevronDown {...contentIcon}/></button>
         : <p className="home-moves__count">{done.length} of {moves.length}</p>}
     </div>
     <div className="home-next__progress" aria-hidden="true">{moves.map((move, index) => <span key={move.key} className={index < done.length ? 'is-on' : undefined}/>)}</div>

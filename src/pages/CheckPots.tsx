@@ -1,5 +1,5 @@
 import { Check, ChevronRight, CircleAlert } from 'lucide-react'
-import { useContext, useId, useState, type Dispatch, type SetStateAction } from 'react'
+import { useContext, useId, useState, type Dispatch, type SetStateAction, useEffect, useRef } from 'react'
 import { contentIcon, FieldError, MoveStep, PageHeader } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
@@ -38,6 +38,8 @@ type Props = {
   onDone?: () => void
   /** Inside a sheet, which gives the title. */
   embedded?: boolean
+  /** A sheet's opener shows the confirmation itself, since the sheet closes. */
+  onSaved?: (text: string) => void
 }
 
 type Names = { account: (accountId: string) => string; bank: (accountId: string) => string; person: (personId: string) => string; row: (row: CheckRow) => string }
@@ -51,7 +53,7 @@ type Names = { account: (accountId: string) => string; bank: (accountId: string)
  * up (the top-up picker, no buffer), Explain (a reason, kept) and Leave it, and extra in the Amex pot offers "Move £X back
  * to Monzo Joint". Once every pot is checked since payday the page ends "Checked <day> · all N match or are explained".
  */
-export function CheckPots({ document, setDocument, person: linkPerson, potId, today = localDate(), now = () => new Date(), onMoves, onDone, embedded }: Props) {
+export function CheckPots({ document, setDocument, person: linkPerson, potId, today = localDate(), now = () => new Date(), onMoves, onDone, embedded, onSaved }: Props) {
   const adults = document.household.adults
   const stored = devicePerson(useStoredTransferPerson(), adults.map(adult => adult.id))
   const person = linkPerson && adults.some(adult => adult.id === linkPerson) ? linkPerson : stored
@@ -67,6 +69,10 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
   const [showOthers, setShowOthers] = useState(false)
   const [again, setAgain] = useState(false)
   const { show, toast } = useToast()
+  // Accounts with a figure typed and not saved: Done would lose it, so it waits.
+  const [typing, setTyping] = useState<string[]>([])
+  const [saved, setSaved] = useState(false)
+  const confirm = (text: string) => { setSaved(true); (onSaved ?? show)(text) }
   const names: Names = {
     account: accountId => labels.get(accountId) ?? 'Account',
     bank: accountId => document.budget.accounts.find(account => account.id === accountId)?.provider?.trim() || 'the bank',
@@ -81,6 +87,9 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
   const rows = shown.flatMap(account => account.rows)
   const done = rows.filter(row => row.since).length
   const record = !scoped.length && rows.length > 0 && done === rows.length && !again
+  // In a sheet, the last check closes it, so what changed is in front of you.
+  const finished = !!embedded && saved && rows.length > 0 && done === rows.length
+  useEffect(() => { if (finished) onDone?.() }, [finished, onDone])
   const by = signedIn ?? (own ? person : undefined)
   const sinceText = checks.since ? `Since payday, ${longDay(checks.since)}` : 'This month'
   const loop = cardLoop(document, today)
@@ -96,10 +105,10 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
       {record ? <CheckRecord latest={latest} count={rows.length} onAgain={() => setAgain(true)}/> : <>
         {scoped.length > 0 && <p className="check-pots-scope">Just {names.row(scoped[0]!.rows[0]!)} · <button type="button" className="button button--quiet" onClick={() => setScope(null)}>All {own ? 'your' : ''} pots</button></p>}
         {!rows.length && <p className="check-pots-none">No pots to check.</p>}
-        {shown.map(account => <AccountCheck key={account.accountId} document={document} setDocument={setDocument} account={account} names={names} by={by} today={today} now={now} onSaved={show} rowsIn={rowsIn}/>)}
+        {shown.map(account => <AccountCheck key={account.accountId} document={document} setDocument={setDocument} account={account} names={names} by={by} today={today} now={now} onSaved={confirm} onTyping={(id, on) => setTyping(current => on ? [...current.filter(row => row !== id), id] : current.filter(row => row !== id))} rowsIn={rowsIn}/>)}
         {!scoped.length && others.length > 0 && <OthersLine accounts={others} names={names} open={showOthers} onToggle={() => setShowOthers(value => !value)}/>}
       </>}
-      {onDone && <p className="check-pots-done"><button type="button" className={record ? 'button button--primary' : 'button button--outline'} onClick={onDone}>Done</button></p>}
+      {onDone && !typing.length && <p className="check-pots-done"><button type="button" className={record ? 'button button--primary' : 'button button--outline'} onClick={onDone}>Done</button></p>}
     </div>
     {toast}
   </div>
@@ -129,7 +138,7 @@ function CheckRecord({ latest, count, onAgain }: { latest?: string; count: numbe
 type Open = { key: string; kind: 'top-up' | 'explain' | 'back' } | null
 
 /** One account: its pots against the bank, then Everything matches · N. A checked account folds to one line. */
-function AccountCheck({ document, setDocument, account, names, by, today, now, onSaved, rowsIn }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; account: CheckAccount; names: Names; by?: string; today: string; now: () => Date; onSaved: (text: string) => void; rowsIn: (document: BudgetDocument) => CheckRow[] }) {
+function AccountCheck({ document, setDocument, account, names, by, today, now, onSaved, onTyping, rowsIn }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; account: CheckAccount; names: Names; by?: string; today: string; now: () => Date; onSaved: (text: string) => void; onTyping: (accountId: string, typing: boolean) => void; rowsIn: (document: BudgetDocument) => CheckRow[] }) {
   const id = useId()
   const [typed, setTyped] = useState<Record<string, string>>({})
   const [open, setOpen] = useState<Open>(null)
@@ -153,6 +162,10 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
     else parsed.set(key, pence)
   }
   const all = account.done === account.rows.length
+  const hasTyped = Object.values(typed).some(text => text.trim())
+  const report = useRef(onTyping)
+  useEffect(() => { report.current = onTyping })
+  useEffect(() => { report.current(account.accountId, hasTyped) }, [account.accountId, hasTyped])
   if (all && !again && !Object.keys(typed).some(key => typed[key]?.trim())) return <section className="check-account card" aria-label={label}>
     <p className="check-account-done"><strong>{label}</strong><span><Check aria-hidden="true"/>{plural(account.rows.length, 'pot')} match{account.rows.length === 1 ? 'es' : ''} {bank}{account.lastAt ? ` · ${dayOf(account.lastAt)}` : ''}</span>
       <button type="button" className="button button--quiet" onClick={() => setAgain(true)}>Check again</button></p>
@@ -255,7 +268,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
     </div>
     {keptShown && <FieldError alert>{keptShown}</FieldError>}
     {matching.length > 0 && <p className="check-account-foot">
-      <button type="button" className="button button--primary" onClick={matchAll}>{left ? 'Everything else matches' : 'Everything matches'} · {matching.length}</button>
+      <button type="button" className="button button--primary" onClick={matchAll}>{matching.every(row => row.north === undefined) ? matching.length === 1 ? 'Save balance' : `Save ${matching.length} balances` : `${left ? 'Everything else matches' : 'Everything matches'} · ${matching.length}`}</button>
       {left > 0 && <span>{plural(left, 'pot')} {left === 1 ? 'needs' : 'need'} a figure or an answer first</span>}
     </p>}
   </section>

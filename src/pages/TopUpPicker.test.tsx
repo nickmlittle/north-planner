@@ -13,27 +13,30 @@ const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.
 const TODAY = '2026-12-09'
 const AMEX_POT = { kind: 'pot', potId: 'amex-pot' } as const
 
-it('asks Where do you want to take £X from? with Monzo Joint chosen', () => {
+it('asks Where do you want to take £X from? Monzo Joint first and nothing chosen', () => {
   render(<TopUpPicker document={seed()} target={AMEX_POT} shortPence={580} today={TODAY} onSteps={() => {}}/>)
   const question = screen.getByRole('group', { name: 'Where do you want to take £5.80 from?' })
-  expect(within(question).getByRole('radio', { name: /^Monzo Joint( · North has .+)?$/ })).toBeChecked()
+  expect(within(question).getAllByRole('radio')[0]).toBe(within(question).getByRole('radio', { name: /^Monzo Joint( · North has .+)?$/ }))
+  for (const radio of within(question).getAllByRole('radio')) expect(radio).not.toBeChecked()
+  expect(screen.getByRole('button', { name: 'Take it from here' })).toBeDisabled()
   // Every other account and pot is listed too, never the pot being topped up; a pot North knows shows what it has.
   expect(within(question).getAllByRole('radio').length).toBeGreaterThan(3)
   expect(within(question).queryByRole('radio', { name: /^Amex/ })).not.toBeInTheDocument()
   expect(within(question).getByRole('radio', { name: /^Bills · Monzo Joint · North has £[\d,]+\.\d\d$/ })).toBeInTheDocument()
-  // The whole amount comes from the first choice unless it's lowered.
+  // The whole amount comes from the choice unless it's lowered.
   expect(within(question).getByLabelText('Amount')).toHaveValue('5.80')
 })
 
 it('shows £Y still to find and asks again', () => {
   render(<TopUpPicker document={seed()} target={AMEX_POT} shortPence={580} today={TODAY} onSteps={() => {}}/>)
   fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '2.00' } })
+  chooseFirst(screen)
   fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
   expect(screen.getByText('£3.80 still to find')).toBeInTheDocument()
   const again = screen.getByRole('group', { name: 'Where do you want to take £3.80 from?' })
-  // Monzo Joint is already a step: the next source is chosen, with what's still to find.
+  // Monzo Joint is already a step, and nothing is chosen for the rest.
   expect(within(again).queryByRole('radio', { name: /^Monzo Joint( · North has .+)?$/ })).not.toBeInTheDocument()
-  expect(within(again).getAllByRole('radio')[0]).toBeChecked()
+  expect(within(again).getAllByRole('radio')[0]).not.toBeChecked()
   expect(within(again).getByLabelText('Amount')).toHaveValue('3.80')
 })
 
@@ -41,8 +44,10 @@ it('each source becomes one move ticked once made', () => {
   const onSteps = vi.fn()
   render(<TopUpPicker document={seed()} target={AMEX_POT} shortPence={580} today={TODAY} now={() => new Date('2026-12-09T09:00:00.000Z')} onSteps={onSteps}/>)
   fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '2.00' } })
+  chooseFirst(screen)
   fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
   fireEvent.click(within(screen.getByRole('group', { name: /^Where do you want to take £3\.80 from\?$/ })).getByRole('radio', { name: /^Holidays/ }))
+  chooseFirst(screen)
   fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
   // Nothing still to find: no more questions, one step row per source.
   expect(screen.queryByRole('group', { name: /^Where do you want/ })).not.toBeInTheDocument()
@@ -64,12 +69,14 @@ it('a source with no known balance can be chosen and typed into, and £Y still t
   const unknown = within(question).getAllByRole('radio').find(radio => !/North has/.test(radio.closest('label')!.textContent!))!
   fireEvent.click(unknown)
   fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1.00' } })
+  chooseFirst(screen)
   fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
   expect(screen.getByText('£4.80 still to find')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
   expect(onSteps).not.toHaveBeenCalled()
   expect(screen.getByText('£4.80 still to find')).toBeInTheDocument()
   // The rest from the next source: the line goes, and the top-up is made once both steps are ticked.
+  chooseFirst(screen)
   fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
   expect(screen.queryByText(/still to find/)).not.toBeInTheDocument()
   for (const button of screen.getAllByRole('button', { name: 'Sent it' })) fireEvent.click(button)
@@ -89,6 +96,7 @@ it('with every source used and money still to find, says so and can start again'
   render(<TopUpPicker document={seed()} target={AMEX_POT} shortPence={100000000} today={TODAY} onSteps={() => {}}/>)
   while (screen.queryByRole('button', { name: 'Take it from here' })) {
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '0.01' } })
+    chooseFirst(screen)
     fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
   }
   expect(screen.getByText(/^Every account and pot is in a step\./)).toBeInTheDocument()
@@ -96,3 +104,9 @@ it('with every source used and money still to find, says so and can start again'
   expect(screen.queryAllByRole('listitem')).toHaveLength(0)
   expect(screen.getByRole('group', { name: 'Where do you want to take £1,000,000.00 from?' })).toBeInTheDocument()
 })
+
+/** Nothing is chosen for you: take the first source unless one already is. */
+function chooseFirst(within_: { queryAllByRole: (role: 'radio') => HTMLElement[] }) {
+  const radios = within_.queryAllByRole('radio') as HTMLInputElement[]
+  if (radios.length && !radios.some(radio => radio.checked)) fireEvent.click(radios[0]!)
+}

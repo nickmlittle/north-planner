@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { longDayDate } from '../formatting/date'
 import { contentIcon, PageHeader, Sheet } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { localDate } from '../domain/cardTracker'
+import { cardTracker, localDate } from '../domain/cardTracker'
 import { homeFocus, type HomeMove } from '../domain/homeFocus'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
@@ -66,6 +66,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // Uploading and checking balances happen over Home, so you end up back here.
   const [uploading, setUploading] = useState(false)
   const [checking, setChecking] = useState<{ person?: string; pot?: string }>()
+  const [finding, setFinding] = useState(false)
+  // Acting on something often removes what you pressed: focus then goes to the headline, not nowhere.
+  const headline = useRef<HTMLHeadingElement>(null)
+  const acted = useRef(false)
   const onOpen = (target: HomeTarget, task?: HouseholdTask) => {
     if (target.view === 'renewal') setRenewal({ itemId: target.itemId, date: target.date })
     // Your own questions open the Your questions page; anyone else's go through over Home.
@@ -118,29 +122,36 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const paceNote = (potId: string) => { const pot = state.spending?.groups.flatMap(group => group.pots).find(row => row.potId === potId); return pot && paceLine(pot) }
   // Only a headline that changes while you're here fades in, not the one you arrive to.
   const [firstHeadline] = useState(focus.headline)
-  return <div className={'page-frame home-page north-foundation' + (rise ? ' home-page--rise' : '')}>
+  useEffect(() => {
+    if (!acted.current) return
+    const timer = window.setTimeout(() => { if (globalThis.document.activeElement === globalThis.document.body) headline.current?.focus({ preventScroll: true }) })
+    return () => window.clearTimeout(timer)
+  }, [document, uploading, checking, openPotId, renewal])
+  const cardName = cardTracker(document).cards[0]?.name
+  const upcoming = state.status.upToDate ? state.status.next : undefined
+  return <div className={'page-frame home-page north-foundation' + (rise ? ' home-page--rise' : '')} onClickCapture={() => { acted.current = true }}>
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} date={longDayDate(today)} basis={basis}/>
     <div className="home-grid">
       <div className="home-answer">
-        <h2 key={focus.headline} className={'home-headline' + (focus.headline === firstHeadline ? '' : ' is-new')}>{focus.headline}</h2>
+        <h2 key={focus.headline} ref={headline} tabIndex={-1} className={'home-headline' + (focus.headline === firstHeadline ? '' : ' is-new')}>{focus.headline}</h2>
         {focus.support && <p className="home-support">{focus.support}</p>}
         {focus.plan && <button type="button" className="button button--quiet home-plan" onClick={openPlan}>{focus.plan}<ChevronRight className="chevron" {...contentIcon}/></button>}
       </div>
-      <HomeNext lead={focus.lead} rest={focus.rest} person={person} today={today} nameOf={nameOf} next={state.status.upToDate ? state.status.next : undefined}
+      <HomeNext lead={focus.lead} rest={focus.rest} person={person} today={today} nameOf={nameOf} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} cardName={cardName} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}
         onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onSent={sent} onUndo={unsent}/>
       <HomePots state={state} document={document} person={person} today={today} onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })}/>
     </div>
     {toast}
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={state.month} today={today}
-      staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => setPot(null)}
+      staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => { setFinding(false); setPot(null) }} find={finding}
       onTransactions={() => onOpen({ view: 'month', month: state.month, potId: openPotId })} onCheck={() => { setPot(null); setChecking({ pot: openPotId }) }}
       onPlan={() => onOpen({ view: 'plan', month: state.month, ...planItem(openPotId) })} note={paceNote(openPotId)}
       onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })}/>}
     {uploading && <UploadSheet document={document} setDocument={setDocument} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onOpenElsewhere({ view: 'review', step: 'placed' }) }}/>}
     {checking && <Sheet title="Check pots" placement="sheet" size="lg" className="north-foundation home-check" onClose={() => setChecking(undefined)}>
       <Suspense fallback={null}><CheckPots embedded document={document} setDocument={setDocument} person={checking.person} potId={checking.pot ?? null} today={today}
-        onMoves={() => { setChecking(undefined); onOpenElsewhere({ view: 'move' }) }} onDone={() => setChecking(undefined)}/></Suspense>
+        onMoves={() => { setChecking(undefined); onOpenElsewhere({ view: 'move' }) }} onDone={() => setChecking(undefined)} onSaved={text => showToast(text)}/></Suspense>
     </Sheet>}
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}
     {renewal && <RenewalSheet document={document} setDocument={setDocument} itemId={renewal.itemId} date={renewal.date} today={today} onClose={() => setRenewal(undefined)}

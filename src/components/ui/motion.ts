@@ -51,11 +51,16 @@ export function growFrom(origin: HTMLElement | null, overlay: HTMLElement, sheet
     ghost.setAttribute('aria-hidden', 'true')
     ghost.style.pointerEvents = 'none'
     ghost.querySelectorAll('[id], [name], [role]').forEach(node => { node.removeAttribute('id'); node.removeAttribute('name'); node.removeAttribute('role') })
-    overlay.parentElement?.append(ghost)
     const copy = ghost.firstElementChild as HTMLElement
     copy.removeAttribute('role')
-    ghost.animate([{}, { backgroundColor: 'transparent' }], { duration: 300, fill: 'forwards' })
-    copy.animate([{ transform: 'none', opacity: 1 }, { transform: between(back, sheet.getBoundingClientRect()), opacity: 0 }], { duration: 300, easing: EASE, fill: 'forwards' })
-      .finished.finally(() => ghost.remove())
+    const parent = overlay.parentElement, end = between(back, sheet.getBoundingClientRect())
+    queueMicrotask(() => {
+      // Still there: the effect only re-ran, and nothing is closing.
+      if (overlay.isConnected) return
+      parent?.append(ghost)
+      ghost.animate([{}, { backgroundColor: 'transparent' }], { duration: 300, fill: 'forwards' })
+      copy.animate([{ transform: 'none', opacity: 1 }, { transform: end, opacity: 0 }], { duration: 300, easing: EASE, fill: 'forwards' })
+        .finished.finally(() => ghost.remove())
+    })
   }
 }

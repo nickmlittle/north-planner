@@ -168,9 +168,9 @@ it('Sort N transactions after a bring-in from Home lands on the Sort flow', asyn
   vi.setSystemTime(new Date(2026, 11, 9))
   window.history.replaceState(null, '', '/?view=home&month=2026-11')
   render(<App />)
-  // The upload leads Things to do while spending is missing.
+  // The upload is in Things to do while spending is missing.
   const todo = await screen.findByRole('region', { name: 'Things to do' })
-  fireEvent.click(within(todo).getByRole('button', { name: 'Upload' }))
+  fireEvent.click(within(todo).getByRole('button', { name: /^Upload Amex transactions/ }))
   const dialog = await screen.findByRole('dialog', { name: 'Upload' })
   const file = new File([readFileSync(resolve(process.cwd(), 'docs/fixtures/amex-export-sample.xlsx'))], 'activity.xlsx')
   fireEvent.change(within(dialog).getByLabelText('Choose the Excel file'), { target: { files: [file] } })

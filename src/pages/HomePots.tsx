@@ -30,7 +30,7 @@ export function HomePots({ state, document, person, today, onOpenPot, onSetOwner
   const rows = [
     ...tracked.map(({ owner, pot }) => ({ key: pot.potId, rank: pot.tone === 'over' || pot.tone === 'ahead' ? 0 : place(owner), row:
       <PotEntry key={pot.potId} pot={{ ...pot, name: titled(pot.name, owner) }} stale={stale} owner={owner === 'needs-owner' ? undefined : ownerName(owner)} month={month} today={today} onOpen={onOpenPot} dialog brief/> })),
-    ...bills.map(({ owner, line }) => ({ key: line.potId, rank: (line.answer.spare ?? 0) < 0 ? -1 : place(owner), row:
+    ...bills.map(({ owner, line }) => ({ key: line.potId, rank: (line.answer.spare ?? 0) < 0 ? -1 : line.answer.spare === undefined ? 0 : place(owner), row:
       <BillEntry key={line.potId} name={titled(nameOf(line.potId), owner)} line={line} onOpen={() => onOpenPot(line.potId)}/> })),
   ].sort((a, b) => a.rank - b.rank)
   const orphaned = [...tracked, ...bills].some(row => row.owner === 'needs-owner')

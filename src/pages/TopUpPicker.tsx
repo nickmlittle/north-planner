@@ -24,9 +24,9 @@ type Props = {
 }
 
 /**
- * Topping up a short pot (no buffer): "Where do you want to take £X from?", Monzo Joint's main balance first and chosen,
+ * Topping up a short pot (no buffer): "Where do you want to take £X from?", Monzo Joint's main balance first,
  * then every other account and pot with what North has in it where it knows. The whole amount comes from the choice
- * unless it's lowered; while it doesn't cover everything, "£Y still to find" asks again. Each source becomes one move,
+ * unless it's lowered. Nothing is chosen for you; while it doesn't cover everything, "£Y still to find" asks again. Each source becomes one move,
  * ticked with Sent it. Check pots uses it, and Pay's "£X to move first".
  */
 export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onSteps, onTick }: Props) {
@@ -41,7 +41,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
   const name = destinationNames(document.budget, document.household.adults)
   const targetPot = target.kind === 'pot' ? document.budget.pots.find(pot => pot.id === target.potId) : undefined
   const targetName = targetPot ? `the ${targetPot.name} pot` : name(target)
-  const selected = sources.find(row => destinationKey(row.source) === pick) ?? sources[0]
+  const selected = sources.find(row => destinationKey(row.source) === pick)
   const amountText = amount ?? (plan.stillToFindPence / 100).toFixed(2)
   const typed = parsePence(amountText)
   const valid = typed !== null && typed > 0
@@ -83,7 +83,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
       </div>
       <label className="spending-field top-up__amount">Amount<span className="budget-money-field"><input inputMode="decimal" value={amountText} aria-invalid={!valid || undefined} onChange={event => setAmount(event.target.value)}/></span></label>
       {valid && selected?.northHasPence !== undefined && Math.min(typed, plan.stillToFindPence) > selected.northHasPence && <p className="supporting">North has only {pounds(selected.northHasPence)} there.</p>}
-      <button type="button" className="button button--outline form-start" disabled={!valid} onClick={take}>Take it from here</button>
+      <button type="button" className="button button--primary form-start" disabled={!valid || !selected} onClick={take}>Take it from here</button>
     </fieldset>}
     {plan.stillToFindPence > 0 && !sources.length && (plan.steps.length
       ? <><p>Every account and pot is in a step. Start again to take more from one of them.</p><button type="button" className="button button--outline form-start" onClick={() => { setChosen([]); setTicks({}); setPick(null); setAmount(null) }}>Start again</button></>

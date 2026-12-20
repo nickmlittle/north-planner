@@ -77,12 +77,12 @@ it('leads with the month and date, a headline, the next thing to do, then the po
   expect(screen.getByText('Wednesday 11 November')).toBeInTheDocument()
   expect(screen.getAllByText(/8 November|8 Nov/).map(node => node.textContent)).toEqual(['Spending recorded to 8 November'])
   expect(headline()).toBeTruthy()
-  // The first task is on the card; the rest are rows under it. Nobody is named for a task either of you can do.
-  expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Breakdown cover’s price')
+  // The plan is over your pay, so that is the card; the tasks are rows under it. Nobody is named for a task either of you can do.
+  expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Make November fit')
   const rows = within(tasks()).getAllByRole('listitem')
-  expect(rows.map(row => row.querySelector('.task-title')!.textContent)).toEqual(['Sort 4 new transactions'])
+  expect(rows.map(row => row.querySelector('.task-title')!.textContent)).toEqual(['Breakdown cover’s price', 'Sort 4 new transactions'])
   expect(status()).not.toHaveTextContent(/Yours|Ada|Ben/)
-  fireEvent.click(within(rows[0]!).getByRole('button', { name: /Sort 4 new transactions/ }))
+  fireEvent.click(within(rows[1]!).getByRole('button', { name: /Sort 4 new transactions/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'sort' })
   expect([...pots().querySelectorAll('.tracker:not(.tracker--status) .tracker__name')].map(node => node.textContent!.replace(/^.+’s /, '')).sort()).toEqual(['Groceries', 'Holidays', 'Spending', 'Spending'])
 })
@@ -97,7 +97,7 @@ it('offers the renewal shortcut on the card', () => {
 it('shows three other tasks, then Show N more, but never hides a single one', () => {
   const task = (n: number): HouseholdTask => ({ key: `t${n}`, kind: 'refunds', owner: { kind: 'either' }, title: `Task ${n}`, meta: '', action: 'Open', next: '', target: { view: 'plan' } })
   const nothing = vi.fn()
-  const list = <HomeNext lead={{ kind: 'quiet' }} rest={[1, 2, 3, 4, 5].map(task)} person="ada" today="2026-11-11" nameOf={() => ''} onNext={nothing} onOpen={nothing} onOpenPot={nothing} onCheck={nothing} onSamePrice={nothing} onSent={nothing} onUndo={nothing}/>
+  const list = <HomeNext lead={{ kind: 'quiet' }} rest={[1, 2, 3, 4, 5].map(task)} person="ada" today="2026-11-11" nameOf={() => ''} onNext={nothing} onOpen={nothing} onOpenPot={nothing} onCheck={nothing} onPlan={nothing} onFind={nothing} onSamePrice={nothing} onSent={nothing} onUndo={nothing}/>
   render(list)
   const shown = () => within(tasks()).getAllByRole('listitem')
   expect(shown()).toHaveLength(3)
@@ -137,7 +137,9 @@ it('says what the figures are based on in the header, and a pot opens Spending f
 
 it('starts a first run with no Plan November task, and no claim that the plan fits', () => {
   renderHome(household())
-  expect(screen.queryByRole('button', { name: 'Plan November' })).toBeNull()
+  // The card is the way into the plan, not a task.
+  expect(within(status()).getByRole('button', { name: 'Plan November' })).toBeInTheDocument()
+  expect(within(status()).queryByRole('list')).toBeNull()
   expect(screen.queryByRole('list', { name: 'November’s pots and the bill' })).not.toBeInTheDocument()
   expect(document.body).not.toHaveTextContent(/fits/)
 })
@@ -248,8 +250,10 @@ it('goes through a waiting group over Home, and says how it went', () => {
 })
 
 it('asks for an upload once the last one is 3 days old, opening Upload', () => {
-  const onOpen = renderHome(seed(), '2026-11-13')
-  // While spending is missing, the upload is the one thing to do.
+  const paid = seed()
+  for (const source of paid.budget.incomeSources) { source.baseAmountPence *= 2; source.changes = {} }
+  const onOpen = renderHome(paid, '2026-11-13')
+  // While spending is missing and the plan fits, the upload is the one thing to do.
   const card = document.querySelector<HTMLElement>('.home-next')!
   expect(card).toHaveTextContent('Upload Amex transactions')
   expect(card).toHaveTextContent('Last upload 9 November')
@@ -475,8 +479,7 @@ it('says the plan shortfall in the headline, with one way to fix it', () => {
   window.localStorage.setItem('north.transferPerson', 'both')
   const onOpen = renderHome(adasPayday(), '2026-11-10')
   expect(headline()).toBe('November is £1,141.87 more than your pay.')
-  allTasks()
-  const ways = screen.getAllByRole('button', { name: 'Make November fit' })
+  const ways = screen.getAllByRole('button', { name: 'Change the plan' })
   expect(ways).toHaveLength(1)
   fireEvent.click(ways[0]!)
   expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'plan', month: '2026-11' }))

@@ -31,14 +31,16 @@ it('leads a shared device with payday once a pay has landed, ahead of the upload
   expect(focus.lead).toMatchObject({ kind: 'task', task: { kind: 'send' } })
 })
 
-it('starts a first run with a way into the plan and no card', () => {
+it('starts a first run with one card into the plan', () => {
   const focus = focusOn(newBudgetDocument(), '2026-11-11')
-  expect(focus).toMatchObject({ lead: { kind: 'first' }, support: 'Add your income and costs to see your pots here.', plan: 'Open plan' })
+  expect(focus).toMatchObject({ lead: { kind: 'first', month: 'November' }, support: 'Add your income and costs to see your pots here.' })
+  expect(focus.plan).toBeUndefined()
 })
 
 it('gives a pot running ahead something to press when there is nothing else to do', () => {
   const state = householdState(seed(), '2026-11-10', 'both')
   state.tasks.length = 0
+  Object.assign(state.plan, { fits: true })
   const focus = homeFocus(state, seed(), '2026-11-10', 'both', naming)
   expect(focus.lead).toMatchObject({ kind: 'pot', name: 'Groceries' })
 })

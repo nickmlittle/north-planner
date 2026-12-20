@@ -135,7 +135,9 @@ function ModalSheet({ title, onClose, children, footer, size = 'md', returnFocus
   const titleId = useId(), descriptionId = useId()
   useLayoutEffect(() => {
     const dialog = ref.current!
-    opener.current = document.activeElement as HTMLElement | null
+    // Development runs this twice; the second time focus is already inside the sheet, so the first opener stands.
+    const focused = document.activeElement as HTMLElement | null
+    if (!focused || !dialog.contains(focused)) opener.current = focused
     if (scrollLocks++ === 0) { savedOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden' }
     const background: { element: Element; inert: boolean }[] = []
     for (let branch: Element = dialog; branch.parentElement; branch = branch.parentElement) {

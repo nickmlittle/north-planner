@@ -34,6 +34,8 @@ type Props = {
   onCheck: () => void
   /** Home's way to change what the pot is planned to have. */
   onPlan?: () => void
+  /** Open on finding the shortfall, for a card that already said to. */
+  find?: boolean
   /** What keeps a pot that's running ahead on plan. */
   note?: string
   onToast: (text: string, undo: () => void) => void
@@ -91,9 +93,9 @@ function Fold({ label, amount, open, onToggle, children }: { label: string; amou
 const yearly = (row: DetailRow) => (row as DueRow).monthlyPence === undefined ? '' : ' · Yearly'
 
 /** A pot, opened from its card on Home: why it shows what it shows, what is still to come, and what has been spent. */
-export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onPlan, note: paceNote, onToast, placement = 'panel' }: Props) {
+export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onPlan, note: paceNote, find, onToast, placement = 'panel' }: Props) {
   const detail = potDetail(document, potId, today, month)
-  const [finding, setFinding] = useState<number | null>(null)
+  const [finding, setFinding] = useState<number | null>(() => find && detail?.state === 'short' ? detail.pence : null)
   // Tells one visit's moves from another's.
   const [opened] = useState(() => Date.now().toString(36))
   // An overspent pot opens on what was spent.
@@ -175,6 +177,8 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
             const ids = made.current
             setFinding(null)
             onToast(`${pounds(finding)} moved to ${name}`, () => setDocument(current => ids.reduce(removePotMove, current)))
+            // Home opened this to fix the pot: done, so show Home.
+            if (find) onClose()
           }}/>
       </div>
       : <div className="pot-detail">

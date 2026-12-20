@@ -70,7 +70,7 @@ Check a Home change against each of these, on phone and desktop. Where this diff
 
 | State | Headline | Card |
 |---|---|---|
-| Plan costs more than pay | November is £X more than your pay. | First task; "Make November fit" sits under the headline |
+| Plan costs more than pay | November is £X more than your pay. | Make November fit (unless a bills pot is short, when it stays a link) |
 | Quiet | You’re on track, Ada. | None; one line for what's next |
 | Bills pot short | The Bills pot is short. | Find £X for Bills |
 | Spending out of date | November isn’t up to date. | Upload |
@@ -81,7 +81,9 @@ Check a Home change against each of these, on phone and desktop. Where this diff
 | Your moves done | Your moves are done, Ada. | Last move with Undo; the line says who it waits for |
 | Funded | December is funded. | Check seal, All moves ticked |
 | Payday on a shared device | Payday. | The first person's moves |
-| First run | Nothing planned for November. | None; Open plan |
+| First run | Nothing planned for November. | Start your plan |
+
+Each card adds a fact the headline doesn't: what's due, or what was spent. A task finished in a sheet closes it, so Home is seen to change.
 
 ## Visual rules
 
