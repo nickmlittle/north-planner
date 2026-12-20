@@ -55,7 +55,7 @@ const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matc
 /** Tick every payday step of a month, as Month would. */
 const tickMonth = (document: BudgetDocument, forMonth: string): BudgetDocument => ({ ...document, ticks: { ...document.ticks, [forMonth]: Object.fromEntries(paydaySteps(monthPaydayPlans(document, forMonth).plans).map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-30T19:00:00Z' }])) } })
 /** The one dark card (or, on a quiet day, its line of words). */
-const status = () => screen.getByRole('region', { name: 'Things to do' })
+const status = () => screen.getByRole('region', { name: 'Next' })
 /** Phones: every to-do in one list under the card. */
 const tasks = () => within(screen.getByRole('region', { name: 'To do' })).getByRole('list')
 const region = (name: string) => screen.getByRole('region', { name })
@@ -92,14 +92,18 @@ it('leads with the month and date, then the card, the to-dos, the household, you
   expect(document.querySelector('.home-headline')).toBeNull()
   // The plan is over your pay, so that is the card; the tasks are rows under it.
   expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Make November fit')
-  expect(cardMeta()).toBe('Household · Choose what to change in the plan')
+  expect(cardMeta()).toBe('Household · £1,141.87 more than your pay')
   const rows = within(tasks()).getAllByRole('listitem')
   expect(rows.map(row => row.querySelector('.task-title')!.textContent)).toEqual(['Breakdown cover’s price', 'Sort 4 new transactions'])
-  for (const row of rows) expect(row.querySelector('.task-meta')!.textContent).toMatch(/^Household · /)
+  for (const row of rows) {
+    expect(row.querySelector('.task-meta')!.textContent).toMatch(/^Household · /)
+    // Either of you can do these, so nobody is named.
+    expect(row).not.toHaveTextContent(/Ada|Ben|Yours/)
+  }
   fireEvent.click(within(rows[1]!).getByRole('button', { name: /Sort 4 new transactions/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'sort' })
   expect([...document.querySelectorAll('.tracker:not(.tracker--status) .tracker__name')].map(node => node.textContent).sort()).toEqual(['Groceries', 'Holidays', 'Spending', 'Spending'])
-  expect(screen.getAllByRole('region').map(node => node.getAttribute('aria-label') ?? document.getElementById(node.getAttribute('aria-labelledby')!)!.textContent)).toEqual(['Things to do', 'To do', 'Household', 'Ada', 'Ben', 'Coming up'])
+  expect(screen.getAllByRole('region').map(node => node.getAttribute('aria-label') ?? document.getElementById(node.getAttribute('aria-labelledby')!)!.textContent)).toEqual(['Next', 'To do', 'Household', 'Ada', 'Ben', 'Coming up'])
 })
 
 it('has a section for the household and one for you, and no headline', () => {
@@ -198,7 +202,7 @@ it('offers the renewal shortcut on its row', () => {
 it('shows three to-dos, then Show N more, but never hides a single one', () => {
   const task = (n: number): HouseholdTask => ({ key: `t${n}`, kind: 'refunds', owner: { kind: 'either' }, title: `Task ${n}`, meta: '', action: 'Open', next: '', target: { view: 'plan' } })
   const nothing = vi.fn()
-  const list = (count: number) => <TodoList limit={3} rows={Array.from({ length: count }, (_, n) => ({ task: task(n), label: 'Household' }))} person="ada" today="2026-11-11" nameOf={() => ''} onOpen={nothing} onSamePrice={nothing}/>
+  const list = (count: number) => <TodoList limit={3} rows={Array.from({ length: count }, (_, n) => ({ task: task(n), label: 'Household', household: true }))} person="ada" today="2026-11-11" nameOf={() => ''} onOpen={nothing} onSamePrice={nothing}/>
   const { rerender } = render(list(4))
   expect(within(tasks()).getAllByRole('listitem')).toHaveLength(4)
   rerender(list(5))
@@ -365,6 +369,10 @@ it('asks for an upload once the last one is 3 days old, opening Upload', () => {
   const card = document.querySelector<HTMLElement>('.home-next')!
   expect(card).toHaveTextContent('Upload Amex transactions')
   expect(card).not.toHaveTextContent('Last upload')
+  // Said once: the upload is the card and no row too, and the date is the header's alone.
+  expect(screen.getAllByText('Upload Amex transactions')).toHaveLength(1)
+  expect(screen.getAllByText(/Spending recorded to/)).toHaveLength(1)
+  expect(screen.queryByText(/Last upload/)).toBeNull()
   fireEvent.click(within(card).getByRole('button', { name: 'Upload' }))
   // It opens over Home, not on Spending.
   expect(screen.getByRole('dialog', { name: 'Upload' })).toBeInTheDocument()
@@ -432,7 +440,11 @@ it('a stale pot shows a ceiling, with no pace or marker, and each section says i
   window.localStorage.setItem('north.transferPerson', 'ada')
   renderHome(seed(), '2026-11-17')
   // The header says since when; each section with spending pots says they may be lower.
-  expect(screen.getByText('Spending recorded to 8 November')).toBeInTheDocument()
+  expect(screen.getAllByText(/\b8 Nov/).filter(node => !node.closest('.home-why')).map(node => node.textContent)).toEqual(['Spending recorded to 8 November'])
+  // What’s missing is spelled out only behind a status.
+  const missing = screen.getAllByText(/No Amex spending since/)
+  expect(missing.length).toBeGreaterThan(0)
+  for (const node of missing) expect(node.closest('.home-why')).not.toBeNull()
   expect(within(region('Yours')).getByText('Pots may be lower.')).toBeInTheDocument()
   expect(why('Yours')).toHaveTextContent('No Amex spending since 8 November.')
   const groceries = potRow('Groceries')
@@ -599,6 +611,14 @@ it('says the plan shortfall behind the household’s status, with one way to fix
   expect(ways).toHaveLength(1)
   fireEvent.click(ways[0]!)
   expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'plan', month: '2026-11' }))
+})
+
+it('says why Household offers Open plan when nothing is planned for the month', () => {
+  const document = household()
+  document.budget.snapshots['2027-01'] = { items: [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'joint' }, entryAmountPence: 100000, amountPence: 100000, frequency: 'monthly', funding: 'proportional' }] }
+  renderHome(document)
+  expect(within(region('Household')).getByRole('button', { name: 'Open plan' })).toBeInTheDocument()
+  expect(within(region('Household')).getByText('Nothing planned for November.')).toBeInTheDocument()
 })
 
 it('puts the way into the plan under Household when the card is something else', () => {

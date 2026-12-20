@@ -24,7 +24,7 @@ export type HomeSection = {
   status?: SectionStatus
   /** Why it has that status: everything that applies, most pressing first. */
   reasons: string[]
-  /** Said on the section itself: card spending is missing. */
+  /** Said on the section itself: card spending is missing, or why it offers the plan when nothing is planned. */
   note?: string
   pots: SectionPot[]
   tasks: HouseholdTask[]
@@ -126,12 +126,15 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
       reasons.push(!kinds.has('bills') ? 'Spending is on pace.' : !kinds.has('tracked') ? 'Bills before payday are covered.' : 'Bills before payday are covered and spending is on pace.')
     }
 
+    // "Make it fit" has the plan's reason behind the status; a bare "Open plan" says its own here.
+    const note = [planLink && state.plan.fits ? `${state.rows.plan.short}.` : '', missing ? 'Pots may be lower.' : ''].filter(Boolean).join(' ')
+
     return [{
       side,
       title: sideName(document, side, person),
       ...status ? { status } : {},
       reasons,
-      ...missing ? { note: 'Pots may be lower.' } : {},
+      ...note ? { note } : {},
       pots: rows,
       tasks,
       unowned: mine.some(pot => pot.owner === 'needs-owner'),

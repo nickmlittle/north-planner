@@ -148,7 +148,7 @@ it('counts Home’s tasks in the nav, opens a task’s screen with “← Home�
   saved.budget.snapshots[month] = { items: [{ id: 'gym', name: 'Gym', categoryId: 'bills', destination: { kind: 'account', accountId: 'bea' }, entryAmountPence: 14000, amountPence: 14000, frequency: 'monthly', funding: 'single', singleFunderId: 'b' }] }
   localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
   render(<App />)
-  await screen.findByRole('region', { name: 'Things to do' })
+  await screen.findByRole('region', { name: 'Next' })
   // Bea funds her own account: her send is one of the things to do, on the card or in the list.
   const send = screen.getByText(/^Bea’s/).closest<HTMLElement>('li, .home-next')!
   expect(screen.queryByText(/Bring the plan back/)).toBeNull()

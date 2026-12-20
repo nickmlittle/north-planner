@@ -30,6 +30,6 @@ export function StatusWhy({ status, reasons }: { status: SectionStatus; reasons:
   // Tabbing away closes it too.
   return <div className="home-status" ref={wrap} onBlur={event => { if (event.relatedTarget && !wrap.current?.contains(event.relatedTarget)) setOpen(false) }}>
     <button type="button" ref={button} className={`home-why-button status ${tone}`.trim()} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}><Icon {...contentIcon}/>{word}</button>
-    <div className="home-why card" id={id} hidden={!open}>{reasons.map(reason => <p key={reason}>{reason}</p>)}</div>
+    <div className="home-why card" id={id} hidden={!open}>{reasons.map((reason, index) => <p key={index}>{reason}</p>)}</div>
   </div>
 }

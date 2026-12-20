@@ -13,6 +13,8 @@ type Props = TaskWords & {
   lead: HomeLead
   /** Whose the card is: "Household", "Yours" or a name. */
   side: string
+  /** It's the household's, so a task on it says whose it is. */
+  household: boolean
   /** When nothing is up to do: "Next: payday, Mon 28 Dec", and what opens it. */
   next?: string
   onNext: () => void
@@ -29,14 +31,14 @@ type Props = TaskWords & {
 }
 
 /** Home's one thing to do, on the dark card; on a quiet day, a line of words. */
-export function HomeNext({ lead, side, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onSent, onUndo, focusRef, ...words }: Props) {
+export function HomeNext({ lead, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onSent, onUndo, focusRef, ...words }: Props) {
   const action = (label: string, run: () => void) => <button type="button" className="button home-next__action" onClick={run}>{label}</button>
   const meta = (...parts: (string | undefined)[]) => <p className="home-next__meta">{[side, ...parts].filter(Boolean).join(' · ')}</p>
   const key = lead.kind === 'task' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
   // Only a card that arrives while you're here slides in.
   const [firstKey] = useState(key)
 
-  return <section className="home-todo" aria-label="Things to do" ref={focusRef} tabIndex={-1}>
+  return <section className="home-todo" aria-label="Next" ref={focusRef} tabIndex={-1}>
     {lead.kind === 'quiet' && <>
       <p className="home-calm">Nothing needs you today</p>
       {next && <button type="button" className="button button--quiet home-upcoming" onClick={onNext}>{next}<ChevronRight className="chevron" {...contentIcon}/></button>}
@@ -44,7 +46,7 @@ export function HomeNext({ lead, side, next, onNext, onOpen, onOpenPot, onCheck,
     {lead.kind !== 'quiet' && <div key={key} className={'home-next' + (key === firstKey ? '' : ' is-new')}>
       {lead.kind === 'task' && <>
         <h2 className="home-next__title">{taskTitle(lead.task, words)}</h2>
-        {meta(taskDetail(lead.task, side, words))}
+        {meta(taskDetail(lead.task, household, words))}
         {lead.task.kind === 'renewal' ? <div className="home-next__pair">
           {action('Check price', () => onOpen(lead.task.target, lead.task))}
           <SamePrice task={lead.task} onSamePrice={onSamePrice}/>
@@ -71,7 +73,7 @@ export function HomeNext({ lead, side, next, onNext, onOpen, onOpenPot, onCheck,
       </>}
       {lead.kind === 'fit' && <>
         <h2 className="home-next__title">Make {lead.month} fit</h2>
-        {meta('Choose what to change in the plan')}
+        {meta(`${pounds(lead.over).replace(/\.00$/, '')} more than your pay`)}
         {action('Change the plan', () => lead.task ? onOpen(lead.task.target, lead.task) : onPlan())}
       </>}
       {lead.kind === 'first' && <>

@@ -19,7 +19,7 @@ export async function completeSetup() {
   fireEvent.change(screen.getByLabelText('Adult 1 name'), { target: { value: 'Alex' } })
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
   fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
-  await screen.findByRole('region', { name: 'Things to do' })
+  await screen.findByRole('region', { name: 'Next' })
 }
 
 // A lazy page's first load can take a moment in jsdom.

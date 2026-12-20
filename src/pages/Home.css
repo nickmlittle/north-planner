@@ -65,7 +65,7 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
 /* Why a status says what it does. It lies over the page, so nothing moves. */
 .home-owner .section-head { position: relative; }
 .home-status { margin-inline-start: auto; }
-.home-why-button { position: relative; border: 0; background: none; padding-inline: 0; font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
+.home-page .home-why-button { position: relative; border: 0; background: none; padding: 0 0 var(--space-2); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
 /* A 44px target that doesn't make the heading any taller. */
 .home-why-button::after { content: ""; position: absolute; inset: calc((var(--body-line) + var(--space-2) - var(--target)) / 2) calc(-1 * var(--space-2)); }
 .home-why-button:hover { text-decoration: underline; }

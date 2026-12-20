@@ -23,7 +23,7 @@ export type HomeLead =
   | { kind: 'check'; potId: string; name: string; fact: string }
   | { kind: 'pot'; potId: string; name: string; fact: string }
   | { kind: 'first'; month: string }
-  | { kind: 'fit'; month: string; task?: HouseholdTask }
+  | { kind: 'fit'; month: string; /** Pence the plan is over your pay. */ over: number; task?: HouseholdTask }
   | { kind: 'funded'; month: string; fact?: string }
   | { kind: 'quiet' }
 
@@ -138,7 +138,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     : moves.length ? { kind: 'moves', month: moves[0]!.month, moves, ...!left.length && waiting.length ? { waiting: `Waiting for ${list(waiting)}.` } : {} }
     : sharedPayday ? { kind: 'task', task: sharedPayday }
     // A plan over your pay is the thing to do, unless a short bills pot is.
-    : !state.plan.fits && !short.length ? { kind: 'fit', month: monthName(state.plan.month), task: state.tasks.find(task => task.kind === 'make-fit') }
+    : !state.plan.fits && !short.length ? { kind: 'fit', month: monthName(state.plan.month), over: state.plan.over, task: state.tasks.find(task => task.kind === 'make-fit') }
     : upload ? { kind: 'task', task: upload }
     : short[0] ? { kind: 'short', potId: short[0].line.potId, name: potName(short[0].line.potId), pence: -short[0].line.answer.spare!, fact: shortFact(short[0].line.potId) }
     : first ? { kind: 'task', task: first }
