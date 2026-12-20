@@ -133,6 +133,8 @@ it('keeps every move sent before Start again', () => {
   const every = () => { for (const source of [/^Joint/, /^House/, /^Car/]) send(source, '1.00') }
   every()
   fireEvent.click(within(sheet()).getByRole('button', { name: 'Start again' }))
+  // Only what's left of the £45: the £3 already sent isn't asked for again.
+  expect(within(sheet()).getByRole('group', { name: 'Where do you want to take £42.00 from?' })).toBeInTheDocument()
   every()
   expect(saved.card!.potMoves!.map(move => move.pence)).toEqual([100, 100, 100, 100, 100, 100])
   expect(spare()).toBe(38100)

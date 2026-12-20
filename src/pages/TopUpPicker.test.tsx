@@ -105,6 +105,25 @@ it('with every source used and money still to find, says so and can start again'
   expect(screen.getByRole('group', { name: 'Where do you want to take £1,000,000.00 from?' })).toBeInTheDocument()
 })
 
+it('after Start again, asks only for what wasn’t sent and hands over the sent moves with the new ones', () => {
+  const document = newBudgetDocument()
+  document.budget.accounts = [{ id: 'bills', name: 'Bills', ownerPersonIds: [] }, { id: 'spare', name: 'Spare', ownerPersonIds: [] }]
+  const onSteps = vi.fn()
+  render(<TopUpPicker document={document} target={{ kind: 'account', accountId: 'bills' }} shortPence={580} today={TODAY} onSteps={onSteps}/>)
+  const takeFirst = (amount: string) => {
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: amount } })
+    chooseFirst(screen)
+    fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+  }
+  takeFirst('1.00')
+  fireEvent.click(screen.getByRole('button', { name: 'Start again' }))
+  expect(screen.getByRole('group', { name: 'Where do you want to take £4.80 from?' })).toBeInTheDocument()
+  takeFirst('4.80')
+  expect(onSteps).toHaveBeenCalledTimes(1)
+  expect(onSteps.mock.calls[0]![0]).toEqual([1, 4.8].map(pounds => ({ source: { kind: 'account', accountId: 'spare' }, pence: Math.round(pounds * 100) })))
+})
+
 it('shows what each source has now and after, and says whose it is when it’s the other side', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   const document = seed()

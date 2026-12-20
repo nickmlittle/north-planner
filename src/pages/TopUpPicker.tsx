@@ -37,7 +37,9 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
   const id = useId()
   const [chosen, setChosen] = useState<TopUpStep[]>([])
   const [ticks, setTicks] = useState<Record<string, StepTick>>({})
-  const plan = topUpPlan(shortPence, chosen)
+  // Sent before a Start again: already moved, so not asked for again, and handed over with the rest.
+  const [sent, setSent] = useState<TopUpStep[]>([])
+  const plan = topUpPlan(shortPence - sent.reduce((sum, step) => sum + step.pence, 0), chosen)
   const sources = topUpSources(document, target, today).filter(row => !plan.steps.some(step => sameDestination(step.source, row.source)))
   const [pick, setPick] = useState<string | null>(null)
   const [amount, setAmount] = useState<string | null>(null)
@@ -67,6 +69,10 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
     setChosen(current => [...current, { source: selected.source, pence: Math.min(typed, plan.stillToFindPence) }])
     setPick(null); setAmount(null)
   }
+  const startAgain = () => {
+    setSent(current => [...current, ...plan.steps.filter(step => ticks[keyOf(step)])])
+    setChosen([]); setTicks({}); setPick(null); setAmount(null)
+  }
   const tick = (key: string, pence: number | null) => {
     const next = { ...ticks }
     if (pence === null) delete next[key]
@@ -74,7 +80,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
     setTicks(next)
     const step = plan.steps.find(row => keyOf(row) === key)
     if (step) onTick?.(step, pence === null ? null : now())
-    if (!plan.stillToFindPence && plan.steps.every(step => next[keyOf(step)]?.amountPence === step.pence)) onSteps(plan.steps)
+    if (!plan.stillToFindPence && plan.steps.every(step => next[keyOf(step)]?.amountPence === step.pence)) onSteps([...sent, ...plan.steps])
   }
 
   return <div className="top-up">
@@ -98,7 +104,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
       <button type="button" className="button button--primary form-start" disabled={!valid || !selected} onClick={take}>Take it from here</button>
     </fieldset>}
     {plan.stillToFindPence > 0 && !sources.length && (plan.steps.length
-      ? <><p>Every account and pot is in a step. Start again to take more from one of them.</p><button type="button" className="button button--outline form-start" onClick={() => { setChosen([]); setTicks({}); setPick(null); setAmount(null) }}>Start again</button></>
+      ? <><p>Every account and pot is in a step. Start again to take more from one of them.</p><button type="button" className="button button--outline form-start" onClick={startAgain}>Start again</button></>
       : <p>There’s no other account or pot to take {pounds(plan.stillToFindPence)} from.</p>)}
   </div>
 }

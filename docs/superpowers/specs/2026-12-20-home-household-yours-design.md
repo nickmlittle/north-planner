@@ -45,7 +45,7 @@ Home's way into the plan ("Make December fit", "Open plan") sits under Household
 ## Pinned pots
 
 - One list for the household, saved with the budget (`pins`: pot ids). No database migration: the shared save check doesn't look at new top-level fields, and older app versions keep them.
-- A section with any of its pots pinned shows those, plus any needing attention or never checked. The rest sit behind **All household pots · N more** (or **your pots**, **Ada's pots**).
+- A section with any of its pots pinned shows those, plus any needing attention or never checked. The rest sit behind **All household pots · N more** (or **your pots**, **Ada's pots**). Open, the control reads **Show pinned only**.
 - A section with nothing pinned shows all its pots, as now.
 - Pin and unpin from the opened pot. It says who will see it: "Pins on household pots show for both of you." or "Only your Home shows this pin." Unpinning the only pin says all N pots will show. Each has Undo.
 - A pin whose pot has gone is ignored.
@@ -57,6 +57,8 @@ The existing picker (`TopUpPicker`), with its moves, Sent it and Undo, gains:
 - sources on the same side as the short pot come first;
 - a source on another side says so: "household money", "your money", "Ben's money";
 - where North knows the balance, "£180 now, £135 after".
+
+When every source is in a step and money is still to find, **Start again** asks only for what hasn't been sent; moves already sent stay part of the top-up.
 
 When the card's Find is finished, the card says "Bills is covered", where the money came from, and **Undo**, until you leave Home. A short pot or payday moves take the card instead, and Undo is in a toast.
 
