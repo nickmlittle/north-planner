@@ -1,7 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
 import { daysBetween, daysInMonth, firstDayOf, monthOf } from './cardTracker'
-import { homePots, missingSpending, type HomeFocus } from './homeFocus'
-import type { HouseholdState, HouseholdTask, SpendingPot } from './householdState'
+import { homePots, list, missingSpending, type HomeFocus } from './homeFocus'
+import { URGENT_DAYS, type HouseholdState, type HouseholdTask, type SpendingPot } from './householdState'
 import { accountSide, potSide, taskSide, type Side } from './ownership'
 import type { PotLine } from './sectionsModel'
 import { dueDay } from '../formatting/date'
@@ -33,11 +33,7 @@ export type HomeSection = {
   planLink?: string
 }
 
-/** A task due this soon, or overdue, needs attention. */
-const URGENT_DAYS = 3
-
 const pounds = (pence: number) => formatGBP(pence / 100).replace(/\.00$/, '')
-const list = (names: string[]) => names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 
 /**
  * A tracked pot's pace in words: what's left over the days left, or how far it is ahead of an even pace. Nothing
@@ -52,7 +48,8 @@ export function paceWords(pot: SpendingPot, month: string, today: string): strin
   if (monthOf(today) > month) return undefined
   const from = monthOf(today) === month ? today : firstDayOf(month)
   const days = daysInMonth(month) - Number(from.slice(8)) + 1
-  return `about ${pounds(Math.floor(pot.figure.pence / days / 100) * 100)} a day`
+  const daily = Math.floor(pot.figure.pence / days / 100)
+  return daily > 0 ? `about ${pounds(daily * 100)} a day` : undefined
 }
 
 /** The household's section, then yours (one per adult on a shared device). A section with nothing in it is left out. */
@@ -97,13 +94,14 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
       ? [`${row.name} is ${stale ? 'at least ' : ''}${pounds(row.pot.figure.pence)} over plan.`] : [])
     const ahead = rows.flatMap(row => row.kind === 'tracked' && row.pot.tone === 'ahead'
       ? [row.pace ? `${row.name} is ${row.pace}.` : `${row.name} is running ahead.`] : [])
-    // Every task on this side counts, the one on the card too.
+    const plan = household && !state.plan.fits
+      ? [`${formatMonth(state.plan.month).split(' ')[0]} is ${formatGBP(state.plan.over / 100)} more than your pay.`] : []
+    // Every task on this side counts, the one on the card too. "Make it fit" would only repeat the plan's reason.
     const due = state.tasks.flatMap(task => {
+      if (task.kind === 'make-fit' && plan.length) return []
       if (!task.due || daysBetween(today, task.due) > URGENT_DAYS || place(taskSide(document, task, person)) !== side) return []
       return [task.due < today ? `Overdue: ${task.title}.` : `Due ${dueDay(task.due, today)}: ${task.title}.`]
     })
-    const plan = household && !state.plan.fits
-      ? [`${formatMonth(state.plan.month).split(' ')[0]} is ${formatGBP(state.plan.over / 100)} more than your pay.`] : []
     const missing = stale && rows.some(row => row.kind === 'tracked')
     const unchecked = rows.flatMap(row => row.kind === 'bills' && row.line.answer.spare === undefined ? [row.name] : [])
 

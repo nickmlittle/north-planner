@@ -101,6 +101,32 @@ describe('homeSections', () => {
     expect(yours!.planLink).toBeUndefined()
   })
 
+  it('says a plan over your pay once, even with its task due', () => {
+    const state = calm()
+    Object.assign(state.plan, { fits: false, over: 14187, month: '2026-11' })
+    state.tasks.push(task('make-fit', { kind: 'either' }, '2026-11-12'))
+    expect(sectionsOf(state)[0]).toMatchObject({ status: 'attention', reasons: ['November is £141.87 more than your pay.'] })
+  })
+
+  it('gives each adult their own pots on a shared device, and every pot one section', () => {
+    const state = calm(seed(), 'both')
+    const sections = sectionsOf(state, seed(), 'both')
+    const ids = sections.map(section => section.pots.map(row => row.potId))
+    expect(ids[1]).toEqual(['ada-spend'])
+    expect(ids[2]).toEqual(['ben-spend'])
+    const all = [...state.spending!.groups.flatMap(group => group.pots.map(pot => pot.potId)), ...state.pots.filter(line => line.kind === 'carry').map(line => line.potId)]
+    expect(ids.flat().sort()).toEqual(all.sort())
+    expect(new Set(all).size).toBe(all.length)
+  })
+
+  it('says a stale pot over plan is over by at least that much', () => {
+    const state = calm()
+    state.spending!.fresh.stale = true
+    const groceries = state.spending!.groups.flatMap(group => group.pots).find(pot => pot.potId === 'groceries')!
+    Object.assign(groceries, { tone: 'over', figure: { pence: 1200, kind: 'over' } })
+    expect(sectionsOf(state)[0]!.reasons).toContain('Groceries is at least £12 over plan.')
+  })
+
   it('splits the other tasks by side, in order, without the lead', () => {
     const state = calm()
     state.tasks.push(task('upload'), task('questions', { kind: 'person', personId: 'ada' }), task('discuss'), task('check-pots', { kind: 'person', personId: 'ada' }), task('set-pay-dates'))
@@ -152,6 +178,8 @@ describe('paceWords', () => {
   })
 
   it('says nothing when there is nothing sound to say', () => {
+    expect(paceWords(pot({ figure: { pence: 2300, kind: 'left' } }), '2026-12', '2026-12-08')).toBeUndefined()
+    expect(paceWords(pot({ figure: { pence: 2400, kind: 'left' } }), '2026-12', '2026-12-08')).toBe('about £1 a day')
     expect(paceWords(pot({ tone: 'stale' }), '2026-12', '2026-12-08')).toBeUndefined()
     expect(paceWords(pot({ tone: 'over', figure: { pence: 100, kind: 'over' } }), '2026-12', '2026-12-08')).toBeUndefined()
     expect(paceWords(pot({ tone: 'ahead', figure: { pence: 25000, kind: 'left' } }), '2026-12', '2026-12-08')).toBeUndefined()

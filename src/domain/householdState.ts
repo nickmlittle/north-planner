@@ -149,7 +149,7 @@ const TASK_DUE_DAYS = 7
 /** Payday's sends and joint moves join Home this many days before the first person's pay lands. */
 const PAYDAY_LEAD_DAYS = 3
 /** Due this soon (or overdue) is urgent: amber, ranked up, and in the badge. */
-const URGENT_DAYS = 3
+export const URGENT_DAYS = 3
 
 type Options = {
   /** "Groceries · Monzo Joint": pages name destinations; the domain falls back to the pot's or account's name. */

@@ -33,7 +33,7 @@ type Naming = { nameDestination: (destination: { kind: 'pot'; potId: string }) =
 
 const pounds = (pence: number) => formatGBP(pence / 100)
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
-const list = (names: string[]) => names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+export const list = (names: string[]) => names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 const are = (names: string[]) => names.length > 1 ? 'are' : 'is'
 
 /** The people whose pots count towards this Home: the household's, and yours (everyone's on a shared device). */
