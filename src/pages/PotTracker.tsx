@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { useCounted } from '../components/ui/motion'
 
 /** A pot's bar, as shares of its plan (0 to 1): what's left, what rows still to place would take, and the even pace. */
 export type PotBar = { left: number; taking?: number; pace?: number }
@@ -24,9 +25,10 @@ export function PotTracker({ name, icon, figure, bar, meta, note, label, pressed
   dialog?: boolean
   onOpen: () => void
 }) {
+  const counted = useCounted(figure)
   return <button type="button" className={`tracker figure-row${bar ? '' : ' tracker--status'}`} onClick={onOpen} aria-label={label} aria-pressed={pressed} aria-haspopup={dialog ? 'dialog' : undefined}>
     <span className="tracker__name">{name}</span>
-    <span className={'tracker__figure' + (icon ? ' status status--item' : '')}>{icon}{figure}</span>
+    <span className={'tracker__figure' + (icon ? ' status status--item' : '')}>{icon}{counted}</span>
     {bar && <span className="tracker__bar" aria-hidden="true" style={{ '--value': percent(bar.left), '--suggested': percent(bar.taking ?? 0), '--pace': percent(bar.pace ?? 0) } as CSSProperties}>
       <span className="tracker__fill"/>{!!bar.taking && <span className="tracker__ghost"/>}{bar.pace !== undefined && <span className="tracker__pace"/>}
     </span>}

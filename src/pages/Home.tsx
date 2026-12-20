@@ -1,12 +1,13 @@
-import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { longDayDate } from '../formatting/date'
 import { PageHeader } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
+import { homeFocus, type HomeMove } from '../domain/homeFocus'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
-import { monthFunded, householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
+import { householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
 import { fromHomeTarget, sectionTarget } from '../domain/sectionsModel'
 import type { AppTarget } from '../state/targets'
 import { resolveBudget } from '../domain/monthlyBudget'
@@ -16,20 +17,18 @@ import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { GoThroughSheet } from './GoThroughSheet'
 import { RenewalSheet } from './RenewalSheet'
-import { pounds, spendingBasis } from './spendingFormat'
+import { spendingBasis } from './spendingFormat'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
-import { monthPaydayPlans } from '../domain/monthStages'
-import { nextStep, paydaySteps, restoreStepTick, setStepTick, stepStatus } from '../domain/transferTicks'
-import { useStepCopy } from '../components/ui'
-import { PANEL_SLOT_ID } from '../components/ui/Sheet'
-import { useSidePanel } from '../components/ui/useSidePanel'
-import { HomePayday } from './HomePayday'
-import { HomeSpending } from './HomeSpending'
-import { HomeStatus } from './HomeStatus'
+import { restoreStepTick, setStepTick } from '../domain/transferTicks'
+import { HomeNext } from './HomeNext'
+import { HomePots } from './HomePots'
 import { potDetail } from '../domain/potDetail'
 import { PotSheet } from './PotSheet'
 import './Home.css'
 import { useSharedEditing } from '../state/sharedEditing'
+
+/** Whether Home has opened since the app loaded. */
+let opened = false
 
 type Props = {
   document: BudgetDocument
@@ -49,14 +48,13 @@ type Props = {
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 
 /**
- * Home: payday while it has steps, the household and personal pictures, then Things to do, all from `householdState`.
- * From 1,180px wide Things to do is a side panel.
+ * Home: one headline, one thing to do and the other tasks, then the pots, all from `householdState` and `homeFocus`.
+ * From 1,180px wide the pots sit beside the task.
  */
 export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = localDate(), potId: linkedPot, onPotChange }: Props) {
   const [ownPot, setOwnPot] = useState<string | null>(null)
   const openPotId = onPotChange ? linkedPot ?? null : ownPot
   const setPot = onPotChange ?? setOwnPot
-  const panel = useSidePanel()
   const [renewal, setRenewal] = useState<{ itemId: string; date: string }>()
   // Go through them: a waiting group's rows over Home, so it ends back here.
   const [going, setGoing] = useState<GoThrough | null>(null)
@@ -78,33 +76,15 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     setDocument(current => answerRenewal(current, itemId, date))
     answered(`${resolveBudget(document.budget, date.slice(0, 7)).items.find(item => item.id === itemId)?.name ?? 'Renewal'}: same price`, undoRenewalAnswer(document, itemId, date))
   }
-  const { copy } = useStepCopy()
-  /** On your own device, your next payday step: what to copy (the difference, if it changed since ticked). */
-  const stepPence = (month: string, key: string, amountPence: number, ticks = document.ticks?.[month]) => {
-    const status = stepStatus(ticks, key, amountPence)
-    return status.state === 'changed' ? status.differencePence : amountPence
+  /** Sent it: ticks the move, with Undo (the same functions as Payday). */
+  const sent = (move: HomeMove) => {
+    const before = document.ticks?.[move.month]?.[move.key]
+    setDocument(current => setStepTick(current, move.month, move.key, move.amountPence, new Date(), signedIn ?? move.personId))
+    showToast(`${move.text}: ticked`, { label: 'Undo', onClick: () => setDocument(current => restoreStepTick(current, move.month, move.key, before)) })
   }
-  const copyStep = async (task: HouseholdTask) => {
-    if (!task.step) return
-    const pence = stepPence(task.step.month, task.step.key, task.step.amountPence)
-    const copied = await copy(pence, false)
-    showToast(copied ? `${pounds(pence)} copied` : `Couldn’t copy ${pounds(pence)}. Type it in your banking app.`)
-  }
-  /** Sent it: ticks the step and copies the next one in your run, with Undo (the same functions as Payday). */
-  const sentStep = (task: HouseholdTask) => {
-    if (!task.step) return
-    const { month: stepMonth, key, amountPence, personId } = task.step
-    const before = document.ticks?.[stepMonth]?.[key]
-    setDocument(current => setStepTick(current, stepMonth, key, amountPence, new Date(), signedIn ?? personId))
-    const undo = { label: 'Undo', onClick: () => setDocument(current => restoreStepTick(current, stepMonth, key, before)) }
-    const after = { ...document.ticks?.[stepMonth], [key]: { amountPence, at: '' } }
-    const next = nextStep(paydaySteps(monthPaydayPlans(document, stepMonth).plans), after, { after: key, personId })
-    // The toast names the step without its amount: "Send to Monzo Joint: ticked".
-    const done = task.title.replace(` ${pounds(amountPence)}`, '')
-    if (!next) { showToast(`${done}: ticked`, undo); return }
-    const nextPence = stepPence(stepMonth, next.key, next.amountPence, after)
-    const nextName = next.kind === 'fund' ? `Send to ${naming.nameAccount(next.accountId)}` : `Move to your ${naming.nameDestination({ kind: 'pot', potId: next.potId! }).split(' · ')[0]}`
-    void copy(nextPence, false).then(copied => showToast(copied ? `${done}: ticked. ${pounds(nextPence)} copied for ${nextName}` : `${done}: ticked. Couldn’t copy ${pounds(nextPence)} for ${nextName}; type it in your banking app.`, undo))
+  const unsent = (move: HomeMove) => {
+    setDocument(current => setStepTick(current, move.month, move.key, null))
+    showToast(`${move.text}: back to do. No money was moved.`)
   }
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => names.get(id) ?? 'Account' }
@@ -116,32 +96,27 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // The now month: the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
   const name = monthName(state.month)
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
-  const isPayday = (task: HouseholdTask) => task.kind === 'send' || task.kind === 'joint-moves'
-  const paydayTasks = state.tasks.filter(isPayday)
-  const paydayMonths = [...new Set(paydayTasks.flatMap(task => task.target.view === 'payday' ? [task.target.month] : []))]
-  const paydayFor = (month: string) => paydayTasks.filter(task => task.target.view === 'payday' && task.target.month === month)
-  // A plan that doesn't fit is said once, in the Household plan, so its task isn't repeated here.
-  const saidAbove = (task: HouseholdTask) => task.kind === 'make-fit' && !state.plan.fits && task.target.view === 'plan' && task.target.month === state.plan.month
-  // While spending is missing, the upload that brings it in comes first.
-  const routine = state.tasks.filter(task => !isPayday(task) && !saidAbove(task)).sort((a, b) => Number(b.kind === 'upload') - Number(a.kind === 'upload'))
-  const receipt = !paydayMonths.includes(state.month) && monthFunded(document, state.month)
-    && Object.values(document.ticks?.[state.month] ?? {}).some(tick => localDate(new Date(tick.at)) === today)
+  const focus = homeFocus(state, document, today, person, naming)
   const fresh = state.spending?.fresh
   const basis = fresh && spendingBasis(fresh.through)
-  return <div className="page-frame page-frame--reading home-page north-foundation">
+  // The rise plays once, the first time Home opens.
+  const [rise] = useState(() => !opened)
+  useEffect(() => { opened = true }, [])
+  const openPlan = () => onOpen(state.rows.plan.target)
+  return <div className={'page-frame home-page north-foundation' + (rise ? ' home-page--rise' : '')}>
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} date={longDayDate(today)} basis={basis}/>
     <div className="home-grid">
-      <div className="pictures">
-        {[...paydayMonths, ...receipt ? [state.month] : []].map(payMonth => <HomePayday key={payMonth} month={payMonth} tasks={paydayFor(payMonth)} person={person} today={today} nameOf={nameOf} onOpen={onOpen}
-          copyPence={task => task.step ? stepPence(task.step.month, task.step.key, task.step.amountPence) : 0} onCopy={task => void copyStep(task)} onSent={sentStep}/>)}
-        <HomeSpending state={state} document={document} person={person} today={today} onOpen={onOpen} onOpenPot={setPot}/>
+      <div className="home-answer">
+        <p key={focus.headline} className="home-headline">{focus.headline}</p>
+        {focus.support && <p className="home-support">{focus.support}</p>}
       </div>
-      {/* From 1,180px an open pot takes the panel column, and the page beside it stays usable. */}
-      {shownPot && panel ? <aside id={PANEL_SLOT_ID} className="tasks" aria-label="Pot"/> : (routine.length > 0 || state.status.upToDate) && <HomeStatus state={{ tasks: routine, status: state.status }} person={person} today={today} nameOf={nameOf} onOpen={onOpen} onSamePrice={samePrice}
-        onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}/>}
+      <HomeNext lead={focus.lead} rest={focus.rest} plan={focus.plan} person={person} today={today} nameOf={nameOf} next={state.status.upToDate ? state.status.next : undefined}
+        onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}
+        onOpen={onOpen} onOpenPot={setPot} onPlan={openPlan} onSamePrice={samePrice} onSent={sent} onUndo={unsent}/>
+      <HomePots state={state} document={document} person={person} today={today} onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })}/>
     </div>
     {toast}
-    {shownPot && openPotId && <PotSheet key={openPotId} document={document} setDocument={setDocument} potId={openPotId} month={state.month} today={today}
+    {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={state.month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => setPot(null)}
       onTransactions={() => onOpen({ view: 'month', month: state.month, potId: openPotId })} onCheck={() => onOpenElsewhere({ flow: 'check', pot: openPotId })}
       onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })}/>}

@@ -28,6 +28,8 @@ type Props = {
   /** The last day with card spending, while the upload is behind. */
   staleThrough?: string
   onClose: () => void
+  /** Home opens it as a sheet; elsewhere it takes the page's side panel. */
+  placement?: 'sheet' | 'panel'
   onTransactions: () => void
   onCheck: () => void
   onToast: (text: string, undo: () => void) => void
@@ -85,7 +87,7 @@ function Fold({ label, amount, open, onToggle, children }: { label: string; amou
 const yearly = (row: DetailRow) => (row as DueRow).monthlyPence === undefined ? '' : ' · Yearly'
 
 /** A pot, opened from its card on Home: why it shows what it shows, what is still to come, and what has been spent. */
-export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onToast }: Props) {
+export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onToast, placement = 'panel' }: Props) {
   const detail = potDetail(document, potId, today, month)
   const [finding, setFinding] = useState<number | null>(null)
   // Tells one visit's moves from another's.
@@ -145,7 +147,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   }
   const spentHere = spent.filter(row => !row.elsewhere)
 
-  return <Sheet title={marking ? marking.name : title} placement="panel" dismissOnScrim className="north-foundation pot-sheet" onClose={onClose} footer={footer}
+  return <Sheet title={marking ? marking.name : title} placement={placement} dismissOnScrim className="north-foundation pot-sheet" onClose={onClose} footer={footer}
     returnFocusTo={() => globalThis.document.querySelector<HTMLElement>(`[data-pot="${potId}"] button`)}>
     {marking
       ? <div ref={findRef} tabIndex={-1} role="group" aria-label={`${marking.bill!.payment ? 'Change' : 'Mark'} ${marking.name}${marking.bill!.payment ? '' : ' as paid'}`}>

@@ -48,7 +48,7 @@ The supporting line names the next issue that applies, or says what's covered. I
 
 ## Next-up card
 
-One task, on the dark green surface, with no label above its title and no shadow. In order: your payday moves once pay has landed; the upload when spending is out of date; **Find £X** for a short bills pot; then the first task in the existing ranking. Another person's task never leads.
+One task, on the dark green surface, with no label above its title and no shadow. In order: your payday moves once pay has landed; the upload when one is due; **Find £X** for a short bills pot; then the first task in the existing ranking. Another person's task never leads.
 
 The other tasks are tappable rows underneath, keeping today's phone "Show more" and the renewal's **Same price**.
 

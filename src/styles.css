@@ -42,6 +42,7 @@
   --body-line: 24px;
   --small-line: 18px;
   --type-heading: 700 20px/var(--heading-line) var(--font-ui);
+  --ease: cubic-bezier(.2,.8,.2,1);
   --type-body: 400 16px/var(--body-line) var(--font-ui);
   --type-small: 400 13px/var(--small-line) var(--font-ui);
   --type-caption: 600 12px/16px var(--font-ui);

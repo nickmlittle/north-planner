@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { isEntryField, keyboardUp, onTouchScreen } from './keyboard'
+import { growFrom } from './motion'
 import { useMobilePresentation } from './useMobilePresentation'
 import { useSidePanel } from './useSidePanel'
 import './Sheet.css'
@@ -152,7 +153,9 @@ function ModalSheet({ title, onClose, children, footer, size = 'md', returnFocus
     document.addEventListener('focusin', keepFocus)
     const preferred = dialog.querySelector<HTMLElement>('[data-autofocus]')
     ;(preferred && !(onTouchScreen() && isEntryField(preferred)) ? preferred : firstStop(dialog)).focus()
+    const foldBack = growFrom(opener.current, overlay.current!, dialog)
     return () => {
+      foldBack()
       document.removeEventListener('focusin', keepFocus)
       background.forEach(({ element, inert }) => { if (!inert) element.removeAttribute('inert') })
       if (--scrollLocks === 0) document.body.style.overflow = savedOverflow
