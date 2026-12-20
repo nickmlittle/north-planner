@@ -5,7 +5,12 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker } from '../domain/cardTracker'
 import type { SettingsSection } from '../state/navigation'
+import { SharedEditingContext } from '../state/sharedEditing'
 import { SettingsPage } from './SettingsPage'
+import { renderShared, sharedAs } from './shared.testkit'
+
+const api = vi.hoisted(() => ({ getHouseholdBudgetRoute: vi.fn(), readHouseholdBudget: vi.fn(), submitHouseholdBudget: vi.fn() }))
+vi.mock('../state/householdBudgetApi', async original => ({ ...await original<typeof import('../state/householdBudgetApi')>(), ...api }))
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear() })
 
@@ -220,4 +225,46 @@ it('each row is its own edit button', () => {
   expect(within(cards).queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument()
   fireEvent.click(within(cards).getByRole('button', { name: /^Amex/ }))
   expect(screen.getByRole('form', { name: 'Edit Amex' })).toBeInTheDocument()
+})
+
+const sharedSettings = (start: SettingsSection) => renderShared(api, household(), (document, setDocument) => <SettingsPage document={document} setDocument={setDocument} section={start} setupComplete status="Saved" warning="" email="ada@example.com" onSignOut={() => {}}/>)
+
+it('names the signed-in adult and the household’s members, whoever this device is', () => {
+  desktop()
+  window.localStorage.setItem('north.transferPerson', 'ben')
+  render(<SharedEditingContext.Provider value={{ ...sharedAs('ada'), activeAdultIds: ['ada', 'ben'] }}><Harness initial={household()} start="account" onSignOut={() => {}}/></SharedEditingContext.Provider>)
+  expect(screen.getByText('Ada · ada@example.com · Saved')).toBeInTheDocument()
+  expect(screen.getByText('Signed in as Ada')).toBeInTheDocument()
+  expect(screen.getByText('Household members: Ada and Ben')).toBeInTheDocument()
+})
+
+it('renames a linked adult but offers no removal, even after access is revoked', () => {
+  desktop()
+  render(<SharedEditingContext.Provider value={{ ...sharedAs('ada'), protectedAdultIds: ['ada', 'ben'] }}><Harness initial={household()} start="household"/></SharedEditingContext.Provider>)
+  expect(screen.getByLabelText('Adult 2 name')).toHaveValue('Ben')
+  expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument()
+})
+
+it('keeps a typed household name when the other person renames it meanwhile', async () => {
+  desktop()
+  const app = sharedSettings('household')
+  const name = await screen.findByLabelText('Household name')
+  fireEvent.change(name, { target: { value: 'Ours' } })
+  await app.otherSaves(document => ({ ...document, household: { ...document.household, name: 'Theirs' } }))
+  fireEvent.blur(name)
+  expect(name).toHaveValue('Ours')
+  expect(screen.getByRole('alert')).toHaveTextContent('didn’t save it to the shared budget')
+  expect(app.editor.current.document!.household.name).toBe('Theirs')
+})
+
+it('keeps a sorting rule’s edit open when the budget changed under it', async () => {
+  desktop()
+  const app = sharedSettings('rules')
+  fireEvent.click(await screen.findByRole('button', { name: 'More actions for the rule for CORNER CAFE' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
+  fireEvent.change(screen.getByLabelText('Matching text'), { target: { value: 'CAFE' } })
+  await app.otherSaves(document => ({ ...document, household: { ...document.household, name: 'Theirs' } }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save rule' }))
+  expect(screen.getByLabelText('Matching text')).toHaveValue('CAFE')
+  expect(screen.getByRole('alert')).toHaveTextContent('didn’t save it to the shared budget')
 })

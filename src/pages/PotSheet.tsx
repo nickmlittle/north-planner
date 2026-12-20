@@ -1,3 +1,4 @@
+import { FieldError } from '../components/ui/FieldError'
 import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { ChevronDown, ChevronRight, CircleAlert, Clock } from 'lucide-react'
 import { contentIcon, Sheet } from '../components/ui'
@@ -15,6 +16,8 @@ import { BillPaymentForm, type BillPaymentDraft } from './BillPaymentForm'
 import { plural, pounds } from './spendingFormat'
 import { TopUpPicker } from './TopUpPicker'
 import './PotSheet.css'
+import { useFormEdit } from '../state/sharedEditing'
+import type { EditBase } from '../state/useSharedHouseholdBudget'
 
 type Props = {
   document: BudgetDocument
@@ -91,7 +94,12 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const fold = (key: string) => ({ open: !!open[key], onToggle: () => setOpen(current => ({ ...current, [key]: !current[key] })) })
   // The bill being marked paid or changed, and a different price just paid, to offer to the plan.
   const [marking, setMarking] = useState<DetailRow | null>(null)
-  const [price, setPrice] = useState<{ itemId: string; name: string; pence: number; plannedPence: number; from: string } | null>(null)
+  const [price, setPrice] = useState<{ itemId: string; name: string; pence: number; plannedPence: number; from: string; base: EditBase | null } | null>(null)
+  // A bill's form, and a price offered to the plan, submit what they showed.
+  const budgetEdit = useFormEdit(setDocument)
+  const [markingBase, setMarkingBase] = useState<EditBase | null>(null)
+  const [kept, setKept] = useState<string>()
+  const mark = (row: DetailRow) => { setKept(undefined); setMarkingBase(budgetEdit.capture()); setMarking(row) }
   const formId = useId()
   // Swapping between the pot and Find takes the focused button with it: send focus to what replaced it.
   const answerRef = useRef<HTMLParagraphElement>(null), findRef = useRef<HTMLDivElement>(null), made = useRef<string[]>([])
@@ -125,11 +133,13 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   /** Save the record, or (`null`) take it away, with Undo back to what was there. */
   const record = (row: DetailRow, draft: BillPaymentDraft | null) => {
     const { itemId, month: billMonth, plannedPence, payment: before } = row.bill!
-    setDocument(current => draft ? recordBillPayment(current, { itemId, month: billMonth, ...draft }, new Date()) : removeBillPayment(current, itemId, billMonth))
+    const failed = budgetEdit.apply(markingBase, current => draft ? recordBillPayment(current, { itemId, month: billMonth, ...draft }, new Date()) : removeBillPayment(current, itemId, billMonth))
+    setKept(failed)
+    if (failed) return
     setMarking(null)
     const item = resolveBudget(document.budget, billMonth).items.find(entry => entry.id === itemId)
     setPrice(draft && draft.pence !== plannedPence && item && renewalPriceEditable(item)
-      ? { itemId, name: row.name, pence: draft.pence, plannedPence, from: shiftMonth(billMonth > monthOf(today) ? billMonth : monthOf(today), 1) } : null)
+      ? { itemId, name: row.name, pence: draft.pence, plannedPence, from: shiftMonth(billMonth > monthOf(today) ? billMonth : monthOf(today), 1), base: budgetEdit.capture() } : null)
     onToast(draft ? `${row.name} marked paid` : `${row.name} no longer marked paid`,
       () => { setPrice(null); setDocument(current => before ? recordBillPayment(current, before, new Date(before.at)) : removeBillPayment(current, itemId, billMonth)) })
   }
@@ -139,6 +149,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
     returnFocusTo={() => globalThis.document.querySelector<HTMLElement>(`[data-pot="${potId}"] button`)}>
     {marking
       ? <div ref={findRef} tabIndex={-1} role="group" aria-label={`${marking.bill!.payment ? 'Change' : 'Mark'} ${marking.name}${marking.bill!.payment ? '' : ' as paid'}`}>
+        {kept && <FieldError alert>{kept}</FieldError>}
         <BillPaymentForm id={formId} document={document} potId={potId} today={today} plannedPence={marking.bill!.plannedPence} payment={marking.bill!.payment}
           onSave={draft => record(marking, draft)} onRemove={() => record(marking, null)}/>
       </div>
@@ -163,10 +174,11 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
           {why && <p>{why}</p>}
           {kind === 'bills' && sum.length > 0 && sum[0]!.pence < 0 && <p className="supporting">North works out less than nothing in {name}. Check its balance.</p>}
         </div>
+        {price && kept && <FieldError alert>{kept}</FieldError>}
         {price && <div className="pot-price">
           <p>You paid {pounds(price.pence)} for {price.name}. Your plan says {pounds(price.plannedPence)}.</p>
           <div className="pot-price__actions">
-            <button type="button" className="button button--outline" onClick={() => { setDocument(current => updateBillPrice(current, price.itemId, price.from, price.pence)); setPrice(null) }}>Update from {monthName(price.from)}</button>
+            <button type="button" className="button button--outline" onClick={() => { const failed = budgetEdit.apply(price.base, current => updateBillPrice(current, price.itemId, price.from, price.pence)); setKept(failed); if (!failed) setPrice(null) }}>Update from {monthName(price.from)}</button>
             <button type="button" className="button button--quiet" onClick={() => setPrice(null)}>Keep</button>
           </div>
         </div>}
@@ -177,7 +189,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
               <span className="pot-row__name">In {name}{checked && <span className="supporting">{detail.movedSinceCheck ? `Checked ${checked}, with moves since` : `Checked ${checked}`}</span>}</span>
               <span className="pot-row__amount">{signed(sum[0]!.pence)}</span>
             </li>
-            {due.map(row => <Row key={row.key} row={row} pence={signed(-row.pence)} note={yearly(row)} action="Mark paid" onBill={setMarking}/>)}
+            {due.map(row => <Row key={row.key} row={row} pence={signed(-row.pence)} note={yearly(row)} action="Mark paid" onBill={mark}/>)}
             {waitingPence > 0 && <li className="pot-more">
               {waiting.length > 0
                 ? <Fold label={`${card}, not moved`} amount={signed(-waitingPence)} {...fold('waiting')}>{waiting.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)}/>)}</Fold>
@@ -185,14 +197,14 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
             </li>}
           </> : sum.map(part => part.label === 'Spent' && spent.length > 0
             ? <li key={part.label} className="pot-more"><Fold label="Spent" amount={signed(part.pence)} {...fold('spent')}>
-              {spent.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.byCard ? ` · ${card}` : ''} action="Change" onBill={setMarking}/>)}
+              {spent.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
             </Fold></li>
             : <li key={part.label} className="pot-row"><span className="pot-row__name">{part.label}</span><span className="pot-row__amount">{signed(part.pence)}</span></li>)}
         </ul>}
         {/* Bills the sum doesn't hold: before a first balance, or on a spending pot. */}
         {due.length > 0 && (kind === 'paced' || sum.length === 0) && <section aria-labelledby="pot-due">
           <h3 id="pot-due">Still to come</h3>
-          <ul className="pot-rows" aria-label="Still to come">{due.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)} note={yearly(row)} action="Mark paid" onBill={setMarking}/>)}</ul>
+          <ul className="pot-rows" aria-label="Still to come">{due.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)} note={yearly(row)} action="Mark paid" onBill={mark}/>)}</ul>
         </section>}
         {kind === 'paced' && waitingPence > 0 && <div className="pot-more">
           {waiting.length > 0
@@ -201,7 +213,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         </div>}
         {kind === 'bills' && spent.length > 0 && <div className="pot-more">
           <Fold label="Gone out" amount={pounds(spentHere.reduce((all, row) => all + row.pence, 0))} {...fold('spent')}>
-            {spent.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.bill?.payment ? ' · Marked paid' : row.byCard ? ` · ${card}` : ''} action="Change" onBill={setMarking}/>)}
+            {spent.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.bill?.payment ? ' · Marked paid' : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
           </Fold>
         </div>}
         {(missing || detail.inSpending) && <div className="pot-end">

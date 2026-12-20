@@ -9,7 +9,9 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { monthPaydayPlans } from '../domain/monthStages'
 import { paydaySteps } from '../domain/transferTicks'
+import { SharedEditingContext } from '../state/sharedEditing'
 import { PaydayFlow } from './PaydayFlow'
+import { sharedAs } from './shared.testkit'
 
 const writeText = vi.fn(async (text: string) => { void text })
 beforeEach(() => { writeText.mockClear(); Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true }) })
@@ -276,4 +278,12 @@ it('leaves a month behind us as it is: no next send, no question, and a stored c
   expect(part('November is funded')).toHaveTextContent(`${others.length} confirmed later`)
   for (const fold of screen.getAllByRole('button', { name: /moves$/ })) fireEvent.click(fold)
   expect(screen.getAllByText(/Confirmed later · Ada · /).length).toBe(others.length)
+})
+
+it('records the signed-in adult when they tick while viewing the other person’s run', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  let saved: BudgetDocument | undefined
+  render(<SharedEditingContext.Provider value={sharedAs('ben')}><Harness initial={household()} onSave={document => { saved = document }}/></SharedEditingContext.Provider>)
+  fireEvent.click(button('Send £2,223.22 to Monzo Joint', 'Sent it'))
+  expect(saved!.ticks!['2026-12']!['ada:fund:joint']).toMatchObject({ by: 'ben' })
 })

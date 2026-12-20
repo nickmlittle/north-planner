@@ -32,3 +32,17 @@ it('draws every choice in the sort panel as a pot option', () => {
   expect(choices.length).toBeGreaterThan(0)
   expect(choices.filter(name => !name!.split(' ').includes('pot-option'))).toEqual([])
 })
+
+it('lets a long save status wrap in the sidebar rather than cut it off', () => {
+  const rule = read('styles.css').match(/\.sidebar-account-link \.sidebar-account-status\{[^}]*\}/)![0]
+  expect(rule).not.toContain('white-space:nowrap')
+  expect(rule).toContain('min-width:0')
+})
+
+// A notice or back link sits above the page inside the window-height content area. A page frame that is also the full
+// height would be pushed past the bottom and clipped.
+it('gives the desktop page frame the height left under a notice', () => {
+  const styles = read('styles.css')
+  expect(styles).toMatch(/\.planner-app-content\{display:flex;flex-direction:column;height:100dvh;/)
+  expect(styles).toMatch(/\n {2}\.page-frame\{flex:1 1 auto;height:auto;min-height:0;/)
+})

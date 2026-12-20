@@ -9,12 +9,15 @@ const auth = vi.hoisted(() => ({
 }))
 vi.mock('../state/supabase', () => ({ supabase: { auth } }))
 import { AccountAccess } from './AccountAccess'
+import { restoreReturnRoute } from '../state/signedInNavigation'
 
 beforeEach(() => {
   Object.defineProperty(window, 'PublicKeyCredential', { configurable: true, value: class {} })
   auth.signInWithPasskey.mockReset().mockResolvedValue({ error: null })
   auth.signInWithOAuth.mockReset().mockResolvedValue({ error: null })
   auth.signInWithOtp.mockReset().mockResolvedValue({ error: null })
+  localStorage.clear()
+  window.history.replaceState(null, '', '/')
 })
 afterEach(() => { cleanup(); delete (window as Window & { PublicKeyCredential?: unknown }).PublicKeyCredential })
 
@@ -48,4 +51,24 @@ it('explains when the browser does not support passkeys', () => {
   render(<AccountAccess />)
   expect(screen.getByRole('button', { name: 'Sign in with a passkey' })).toBeDisabled()
   expect(screen.getByText(/Passkeys aren’t supported in this browser/)).toBeVisible()
+})
+
+it('remembers the North page asked for while you sign in elsewhere', async () => {
+  window.history.replaceState(null, '', '/?view=spending&section=transactions&transaction=t-1&code=secret')
+  render(<AccountAccess />)
+  fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
+  await waitFor(() => expect(auth.signInWithOAuth).toHaveBeenCalled())
+  window.history.replaceState(null, '', '/')
+  restoreReturnRoute()
+  expect(window.location.search).toBe('?view=spending&section=transactions&transaction=t-1')
+})
+
+it('doesn’t keep a route that isn’t North’s', async () => {
+  window.history.replaceState(null, '', '/?view=elsewhere&next=https%3A%2F%2Fexample.com')
+  render(<AccountAccess />)
+  fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
+  await waitFor(() => expect(auth.signInWithOAuth).toHaveBeenCalled())
+  window.history.replaceState(null, '', '/')
+  restoreReturnRoute()
+  expect(window.location.search).toBe('')
 })

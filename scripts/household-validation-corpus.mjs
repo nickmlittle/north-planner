@@ -1,0 +1,313 @@
+// Synthetic v3 documents for checking the database validator against North's decoder.
+
+/** One document using every optional field the decoder reads. Kept compact so every path can be mutated. */
+export function richDocument() {
+  const at = '2026-11-03T10:00:00.000Z'
+  const pot = potId => ({ kind: 'pot', potId })
+  const account = accountId => ({ kind: 'account', accountId })
+  const tick = { amountPence: 4250, at }
+  const item = (id, extra) => ({
+    id, name: `Item ${id}`, categoryId: 'food', entryAmountPence: 1000, frequency: 'monthly', amountPence: 1000,
+    destination: pot('groceries'), funding: 'proportional', ...extra,
+  })
+  return {
+    version: 3,
+    household: { name: 'Synthetic household', adults: [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }] },
+    workflow: { setupComplete: true },
+    budget: {
+      accounts: [
+        { id: 'joint', name: 'Joint', ownerPersonIds: ['ada', 'ben'], provider: 'Monzo', accountTypeId: 'current-account' },
+        { id: 'old', name: 'Old account', ownerPersonIds: [], legacyOwner: 'Unassigned' },
+      ],
+      pots: [
+        { id: 'main', name: 'Main balance', accountId: 'joint', main: true },
+        { id: 'groceries', name: 'Groceries', accountId: 'joint', kind: 'spending', provider: 'Monzo' },
+      ],
+      categories: [{ id: 'food', name: 'Food' }, { id: 'home', name: 'Home' }],
+      snapshots: {
+        '2026-11': {
+          imported: true,
+          items: [
+            item('single', { funding: 'single', singleFunderId: 'ada', bill: { paidBy: 'card', cardId: 'amex', day: 'last' } }),
+            item('custom', { funding: 'custom', customShares: { ada: 60, ben: 40 }, destination: account('joint') }),
+            item('fixed', { funding: 'fixed', contributions: [{ personId: 'ada', amountPence: 400 }, { personId: 'ben', amountPence: 600 }] }),
+            item('yearly', {
+              funding: 'equal', frequency: 'annually', entryAmountPence: 1206, amountPence: 101,
+              bill: { paidBy: 'direct-debit', day: 28, month: 12, remindWeeks: 0 },
+            }),
+          ],
+        },
+      },
+      importedBaseline: [item('single', {})],
+      incomeSources: [{
+        id: 'pay', personId: 'ada', name: 'Employment', type: 'employment', baseAmountPence: 300000, baseEffectiveFrom: '2026-01',
+        changes: { '2026-12': 310000 }, liveOnPence: 0, surplusDestination: pot('groceries'),
+        payday: { day: 31, ifNotWorkingDay: 'previous' }, landsInAccountId: 'deleted-account',
+      }],
+      incomePolicies: [{
+        personId: 'ben', base: { mode: 'all-income', liveOnPence: 0, surplusDestination: account('joint') },
+        changes: { '2026-12': { mode: 'live-on', liveOnPence: 50000 } },
+      }],
+    },
+    ticks: { '2026-11': { 'ada:fund:joint': { amountPence: 4250, at, by: 'ada', confirmedLater: true } } },
+    card: {
+      cards: [{
+        id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', bufferDestination: pot('main'),
+        cardholders: [{ suffix: '41001', personId: 'ada' }], setAside: { potId: 'groceries', fromCloseDate: '2026-02-28' },
+      }],
+      transactions: [
+        {
+          id: 't1', cardId: 'amex', date: '2026-11-03', description: 'GREEN GROCER', merchant: 'GREEN GROCER', amountPence: 1000,
+          kind: 'purchase', cardSuffix: '41001', statementKey: 'amex:2026-11-24', personId: 'ada', amexCategory: 'Groceries',
+          importedAt: at,
+          sort: {
+            lines: [
+              { amountPence: 600, destination: pot('groceries'), item: 'Veg', note: 'n', expectingBack: true, notComingBackAt: at, originalPence: 700 },
+              { amountPence: 400, destination: account('joint') },
+            ],
+            by: 'person', ruleId: 'r1', at, checkedAt: at, discount: { pence: 100, percent: 10 },
+          },
+        },
+        {
+          id: 't2', cardId: 'amex', date: '2026-11-04', description: 'BREAD', merchant: 'BAKERY', amountPence: -425, kind: 'refund',
+          cardSuffix: '41001', statementKey: 'amex:2026-11-24', importedAt: at, refundOf: { transactionId: 't1', lineIndex: 0 },
+          waiting: { on: { kind: 'person', personId: 'ben' }, note: 'Ask', at },
+        },
+        {
+          id: 't3', cardId: 'amex', date: '2028-02-29', description: 'APPLE', merchant: 'FRUIT', amountPence: 1, kind: 'purchase',
+          cardSuffix: '', statementKey: 'amex:2028-03-24', importedAt: at, waiting: { on: { kind: 'discuss' }, at },
+        },
+      ],
+      rules: [
+        { id: 'r1', contains: 'GROCER', cardSuffix: '41001', destination: pot('groceries'), createdAt: at },
+        {
+          id: 'r2', contains: 'SPLIT', createdAt: at,
+          split: [{ destination: pot('groceries'), percent: 33.3 }, { destination: account('joint'), percent: 33.3 }, { destination: pot('main'), percent: 33.4 }],
+        },
+      ],
+      statements: {
+        'amex:2026-10-24': {
+          cardId: 'amex', closeDate: '2026-10-24', finalImportAt: at, settleWithoutFinalAt: at, settledAt: at,
+          amexSummary: { previousPence: 1, paymentsAndCreditsPence: -1, chargesPence: 2, totalPence: 2, at },
+          ticks: { 'settle:pay': tick }, frontSource: pot('main'), closedBy: 'ada',
+        },
+      },
+      months: {
+        '2026-10': {
+          closedAt: at, closedBy: 'ada', allInAt: at, summarySeenAt: at, coverTicks: { 'cover:groceries': tick },
+          covers: [
+            { potId: 'groceries', amountPence: 1, source: { kind: 'next-month' } },
+            { potId: 'main', amountPence: 2, source: account('joint') },
+          ],
+          leftovers: { groceries: -5 }, closedSpent: { 'pot:deleted': 5 },
+        },
+      },
+      pots: {
+        groceries: {
+          kind: 'saving', pace: 'steady', carriesOver: true, buildUpLimit: 3.5, keptBuildUpPence: -1,
+          checkedBalance: { pence: -10, at, reason: 'other', note: 'why', by: 'ada' }, movedOut: [{ pence: 1, at }],
+        },
+      },
+      imports: [{
+        at, cardId: 'deleted-card', fileName: 'export.xlsx', statementKey: 'anything', rows: 3, added: 3, skipped: 0,
+        sortedByRules: 0, latestDate: '2026-11-04', matchesSummary: true,
+      }],
+      moves: [{ id: 'm1', cardId: 'amex', at, by: 'ada', ticked: 'pot:groceries', transactions: [{ transactionId: 't1', lines: [{ amountPence: 1, destination: pot('groceries') }] }] }],
+      gapMoves: [{ id: 'g1', cardId: 'amex', at, pence: -5, destination: pot('main') }],
+      potMoves: [{ id: 'p1', at, from: pot('groceries'), to: account('old'), pence: 5 }],
+      billPayments: [{ itemId: 'deleted-item', month: '2026-11', date: '2026-11-30', pence: 5, source: account('joint'), inBalance: false, at }],
+      accounts: { joint: { checkedBalance: { pence: 1, at } }, old: {} },
+      fronts: [{ id: 'f1', cardId: 'amex', statementKey: 'amex:2026-11-24', at, source: pot('main'), transactions: [{ transactionId: 't2', pence: 1 }] }],
+      upToDate: { amex: at },
+    },
+    bills: { renewals: { yearly: '2026-12-28', 'deleted-item': '2026-01-01' }, answers: { yearly: { at, same: false } } },
+    scenarios: [
+      {
+        id: 's1', name: 'Holiday', savedAt: '2026-11-05', kind: 'want',
+        goal: { amount: 300, potId: 'deleted-pot', newPot: { name: 'Trip', accountId: 'deleted-account' }, by: '2026-12', pots: ['deleted-pot'] },
+      },
+      {
+        id: 's2', name: 'Less', savedAt: '2026-11-05', kind: 'cut', from: '2026-12', months: 3,
+        cuts: [{ potId: 'deleted-pot', pence: 1 }, { potId: 'groceries', percent: 12.5 }], into: { potId: 'deleted-pot' },
+      },
+      { id: 's3', name: 'Always', savedAt: '2026-11-05', kind: 'cut', from: '2026-12', months: null, cuts: [], into: { newPot: { name: 'New', accountId: 'joint' } } },
+    ],
+    planChecks: { '2026-11': { checked: true } },
+    additive: { preserve: ['unknown', { nested: null }] },
+  }
+}
+
+function set(path, value) {
+  return document => {
+    const keys = [...path]
+    const last = keys.pop()
+    const parent = keys.reduce((node, key) => node[key], document)
+    if (value === undefined) delete parent[last]
+    else parent[last] = value
+  }
+}
+
+const items = ['budget', 'snapshots', '2026-11', 'items']
+const row = ['card', 'transactions', 0]
+
+/** Hand-written boundaries: [name, change to the rich document, whether the decoder accepts it]. */
+export const namedCases = [
+  ['every optional field', () => {}, true],
+  ['no optional sections', d => { delete d.ticks; delete d.card; delete d.bills; delete d.scenarios; delete d.planChecks }, true],
+  ['card tracker without later lists', d => { for (const key of ['moves', 'gapMoves', 'potMoves', 'billPayments', 'accounts', 'fronts', 'upToDate']) delete d.card[key] }, true],
+  ['empty setup document', () => ({ version: 3, household: { name: '', adults: [] }, workflow: { setupComplete: false }, budget: { accounts: [], pots: [], categories: [], snapshots: {}, incomeSources: [], incomePolicies: [] } }), true],
+  ['version 3.0 is the number 3', d => { d.version = 3.0 }, true],
+  ['legacy v2 document', d => { d.version = 2 }, false],
+  ['version as text', d => { d.version = '3' }, false],
+  ['array document', () => [], false],
+  ['null ticks', set(['ticks'], null), false],
+  ['null card', set(['card'], null), false],
+  ['null bills', set(['bills'], null), false],
+  ['null scenarios', set(['scenarios'], null), false],
+  ['null imported baseline', set(['budget', 'importedBaseline'], null), false],
+  ['missing pots', set(['budget', 'pots'], undefined), false],
+  ['empty adult name', set(['household', 'adults', 0, 'name'], ''), true],
+  ['duplicate adult', set(['household', 'adults', 1, 'id'], 'ada'), false],
+  ['case-distinct adult IDs', d => { d.household.adults.push({ id: 'Ada', name: 'Ada' }, { id: 'ada ', name: 'Ada' }) }, true],
+  ['blank category name', set(['budget', 'categories', 1, 'name'], ' \t\u00a0\u3000\ufeff'), false],
+  ['next-line is not trimmed', set(['budget', 'categories', 1, 'name'], '\u0085'), true],
+  ['category names differing by case and space', set(['budget', 'categories', 1, 'name'], '  fOOd '), false],
+  ['accented category names differing by case', d => { d.budget.categories[0].name = 'ÉPICERIE'; d.budget.categories[1].name = 'épicerie' }, false],
+  ['German sharp s is not SS', d => { d.budget.categories[0].name = 'Straße'; d.budget.categories[1].name = 'STRASSE' }, true],
+  ['dotted capital I', d => { d.budget.categories[0].name = 'İ'; d.budget.categories[1].name = 'i\u0307' }, false],
+  ['two main pots on one account', set(['budget', 'pots', 1, 'main'], true), false],
+  ['main false', set(['budget', 'pots', 1, 'main'], false), false],
+  ['pot on a missing account', set(['budget', 'pots', 1, 'accountId'], 'gone'), false],
+  ['unknown account type', set(['budget', 'accounts', 0, 'accountTypeId'], 'piggy-bank'), false],
+  ['unknown account owner', set(['budget', 'accounts', 0, 'ownerPersonIds'], ['nobody']), false],
+  ['item with missing category', set([...items, 0, 'categoryId'], 'gone'), false],
+  ['item with missing pot', set([...items, 0, 'destination', 'potId'], 'gone'), false],
+  ['item with missing funder', set([...items, 0, 'singleFunderId'], 'gone'), false],
+  ['item with unknown share', set([...items, 1, 'customShares', 'gone'], 1), false],
+  ['negative share', set([...items, 1, 'customShares', 'ada'], -1), false],
+  ['fractional share', set([...items, 1, 'customShares', 'ada'], 0.5), true],
+  ['numeric custom shares', set([...items, 1, 'customShares'], 5), true],
+  ['boolean custom shares', set([...items, 1, 'customShares'], true), true],
+  ['empty text custom shares', set([...items, 1, 'customShares'], ''), true],
+  ['text custom shares', set([...items, 1, 'customShares'], 'ab'), false],
+  ['null custom shares', set([...items, 1, 'customShares'], null), false],
+  ['fixed split short by a penny', set([...items, 2, 'contributions', 0, 'amountPence'], 399), false],
+  ['duplicate contributor', set([...items, 2, 'contributions', 1, 'personId'], 'ada'), false],
+  ['yearly rounding down', d => { Object.assign(d.budget.snapshots['2026-11'].items[3], { entryAmountPence: 5, amountPence: 0 }) }, true],
+  ['yearly rounding half up', d => { Object.assign(d.budget.snapshots['2026-11'].items[3], { entryAmountPence: 6, amountPence: 1 }) }, true],
+  ['yearly amount unrounded', set([...items, 3, 'amountPence'], 100), false],
+  ['monthly amount differs from entry', set([...items, 0, 'amountPence'], 999), false],
+  ['largest safe yearly amount', d => { Object.assign(d.budget.snapshots['2026-11'].items[3], { entryAmountPence: 9007199254740991, amountPence: 750599937895083 }) }, true],
+  ['largest safe pence', set(['card', 'potMoves', 0, 'pence'], 9007199254740991), true],
+  ['first unsafe pence', set(['card', 'potMoves', 0, 'pence'], 9007199254740992), false],
+  ['huge pence', set(['card', 'potMoves', 0, 'pence'], 1e300), false],
+  ['fractional pence', set(['budget', 'incomeSources', 0, 'baseAmountPence'], 1.5), false],
+  ['negative pay', set(['budget', 'incomeSources', 0, 'baseAmountPence'], -1), false],
+  ['tiny pay is not whole pence', set(['budget', 'incomeSources', 0, 'baseAmountPence'], 1e-310), false],
+  ['subnormal pay is not whole pence', set(['budget', 'incomeSources', 0, 'baseAmountPence'], 5e-324), false],
+  ['tiny item amount', d => { Object.assign(d.budget.snapshots['2026-11'].items[0], { entryAmountPence: 1e-310, amountPence: 1e-310 }) }, false],
+  ['tiny negative sorted amount', set([...row, 'sort', 'discount', 'pence'], -1e-310), false],
+  ['subnormal share', set([...items, 1, 'customShares', 'ada'], 5e-324), true],
+  ['tiny negative share', set([...items, 1, 'customShares', 'ada'], -1e-310), false],
+  ['subnormal negative share', set([...items, 1, 'customShares', 'ada'], -5e-324), false],
+  ['tiny build-up limit', set(['card', 'pots', 'groceries', 'buildUpLimit'], 1e-310), true],
+  ['subnormal discount percent', set([...row, 'sort', 'discount', 'percent'], 5e-324), true],
+  ['bad snapshot month', d => { d.budget.snapshots['2026-13'] = { items: [] } }, false],
+  ['bad income change month', d => { d.budget.incomeSources[0].changes['26-01'] = 1 }, false],
+  ['payday out of range', set(['budget', 'incomeSources', 0, 'payday', 'day'], 32), false],
+  ['card bill on a removed card', set([...items, 0, 'bill', 'cardId'], 'gone'), true],
+  ['direct debit with a card', set([...items, 3, 'bill', 'cardId'], 'amex'), false],
+  ['monthly bill with a month', set([...items, 0, 'bill', 'month'], 1), false],
+  ['bill on day 29', set([...items, 3, 'bill', 'day'], 29), false],
+  ['unknown reminder weeks', set([...items, 3, 'bill', 'remindWeeks'], 3), false],
+  ['tick key without a step', d => { d.ticks['2026-11'] = { 'ada:paid:joint': { amountPence: 1, at: 'x' } } }, false],
+  ['tick key with a line break in the target', d => { d.ticks['2026-11'] = { 'ada:fund:a\nb': { amountPence: 1, at: 'x' } } }, false],
+  ['tick for a removed account', d => { d.ticks['2026-11'] = { 'gone:move:gone': { amountPence: 0, at: '' } } }, true],
+  ['negative payday tick', set(['ticks', '2026-11', 'ada:fund:joint', 'amountPence'], -1), false],
+  ['negative statement tick', set(['card', 'statements', 'amex:2026-10-24', 'ticks', 'settle:pay', 'amountPence'], -1), true],
+  ['impossible transaction date', set([...row, 'date'], '2026-02-29'), false],
+  ['century leap year', set([...row, 'date'], '2000-02-29'), true],
+  ['century non-leap year', set([...row, 'date'], '2100-02-29'), false],
+  ['year zero', set([...row, 'date'], '0000-02-29'), true],
+  ['transaction on a missing card', set([...row, 'cardId'], 'gone'), false],
+  ['statement key for another card', set([...row, 'statementKey'], 'gone:2026-11-24'), false],
+  ['duplicate transaction', set(['card', 'transactions', 1, 'id'], 't1'), false],
+  ['sort short by a penny', set([...row, 'sort', 'lines', 1, 'amountPence'], 399), false],
+  ['sorted payment', set([...row, 'kind'], 'payment'), false],
+  ['waiting on a sorted row', d => { d.card.transactions[0].waiting = { on: { kind: 'discuss' }, at: 'x' } }, false],
+  ['140 character note', set(['card', 'transactions', 1, 'waiting', 'note'], 'x'.repeat(140)), true],
+  ['141 character note', set(['card', 'transactions', 1, 'waiting', 'note'], 'x'.repeat(141)), false],
+  ['70 emoji note', set(['card', 'transactions', 1, 'waiting', 'note'], '😀'.repeat(70)), true],
+  ['71 emoji note', set(['card', 'transactions', 1, 'waiting', 'note'], '😀'.repeat(71)), false],
+  ['split short of 100', set(['card', 'rules', 1, 'split', 0, 'percent'], 33.2), false],
+  ['rule without a target', d => { delete d.card.rules[0].destination }, false],
+  ['duplicate bill payment', d => { d.card.billPayments.push(d.card.billPayments[0]) }, false],
+  ['two fronts on a statement', d => { d.card.fronts.push({ ...d.card.fronts[0], id: 'f2' }) }, false],
+  ['move of a removed transaction', set(['card', 'moves', 0, 'transactions', 0, 'transactionId'], 'gone'), false],
+  ['tracking for a removed pot', d => { d.card.pots.gone = {} }, false],
+  ['unreadable up to date time', set(['card', 'upToDate', 'amex'], 'yesterday'), false],
+  ['impossible up to date hour', set(['card', 'upToDate', 'amex'], '2026-11-03T25:00:00Z'), false],
+  ['offset up to date time', set(['card', 'upToDate', 'amex'], '2026-11-03T10:00:00+01:00'), true],
+  ['renewal date of the wrong shape', set(['bills', 'renewals', 'yearly'], '1 Dec'), false],
+  ['empty renewal id', d => { d.bills.renewals[''] = '2026-01-01' }, false],
+  ['card ID containing a colon', d => {
+    const text = JSON.stringify(d.card).replaceAll('"amex"', '"am:ex"').replaceAll('"amex:', '"am:ex:')
+    d.card = JSON.parse(text)
+  }, true],
+  ['unknown scenario kind', set(['scenarios', 0, 'kind'], 'dream'), false],
+  ['zero month cut', set(['scenarios', 1, 'months'], 0), false],
+  ['cut without months', set(['scenarios', 1, 'months'], undefined), false],
+]
+
+/** A few years of card history, to keep validation well inside the API's statement timeout. */
+export function largeDocument() {
+  const document = richDocument()
+  const template = document.card.transactions[0]
+  for (let index = 0; index < 6000; index++) document.card.transactions.push({ ...template, id: `bulk-${index}` })
+  document.card.moves[0].transactions = document.card.transactions.filter(row => row.kind === 'purchase').map(row => ({
+    transactionId: row.id, lines: [{ amountPence: 1, destination: { kind: 'pot', potId: 'groceries' } }],
+  }))
+  return document
+}
+
+const replacements = [
+  undefined, null, true, false, 0, -1, 1.5, 9007199254740992, 1e-310, 5e-324, -5e-324, '', ' ', 'x', 'ada', '2026-02-30', [], {}, ['ada'], { ada: 1 },
+]
+
+function paths(node, prefix = []) {
+  if (node === null || typeof node !== 'object') return []
+  return Object.keys(node).flatMap(key => {
+    const path = [...prefix, Array.isArray(node) ? Number(key) : key]
+    return [path, ...paths(node[key], path)]
+  })
+}
+
+const renames = ['', 'x', '2026-13', '2026-01', 'joint', 'groceries', 'amex', 'amex:2026-02-30', 'ada:move:a:b']
+
+/** Every value in the rich document, removed or swapped for another type, plus renamed keys and repeated array rows. */
+export function* mutations() {
+  const base = JSON.stringify(richDocument())
+  for (const path of paths(JSON.parse(base))) {
+    for (const value of replacements) {
+      const document = JSON.parse(base)
+      set(path, value)(document)
+      yield [`${path.join('.')} = ${value === undefined ? 'removed' : JSON.stringify(value)}`, document]
+    }
+    if (typeof path.at(-1) === 'string') {
+      for (const name of renames) {
+        if (name === path.at(-1)) continue
+        const document = JSON.parse(base)
+        const parent = path.slice(0, -1).reduce((current, key) => current[key], document)
+        parent[name] = parent[path.at(-1)]
+        delete parent[path.at(-1)]
+        yield [`${path.join('.')} renamed to ${JSON.stringify(name)}`, document]
+      }
+    }
+    const document = JSON.parse(base)
+    const node = path.reduce((current, key) => current[key], document)
+    if (Array.isArray(node) && node.length) {
+      node.push(node[0])
+      yield [`${path.join('.')} repeats its first row`, document]
+    }
+  }
+}

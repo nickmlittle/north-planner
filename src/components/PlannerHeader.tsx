@@ -22,6 +22,8 @@ export interface PlannerHeaderProps {
   saveStatus?: string
   email?: string
   people?: { id: string; name: string }[]
+  /** The signed-in adult's name, in a shared household: it outranks this device's person. */
+  who?: string
   onSignOut?: () => void
   onSelectView: (view: NavDestination) => void
   setupComplete: boolean
@@ -54,7 +56,7 @@ function AnimatedSidebarText({ text }: { text: string }) {
   </>
 }
 
-export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = '', saveStatus = 'Saved', email, people = [], onSignOut, onSelectView, setupComplete, homeTitle, counts = {}, loop, hideLoop = false }: PlannerHeaderProps) {
+export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = '', saveStatus = 'Saved', email, people = [], who, onSignOut, onSelectView, setupComplete, homeTitle, counts = {}, loop, hideLoop = false }: PlannerHeaderProps) {
   const [warningOpen, setWarningOpen] = useState(false)
   // Expanded by default on wide windows (≥1280px), collapsed below; a choice made with the toggle sticks on this device.
   const wide = useSyncExternalStore(subscribeWide, getWide, () => false)
@@ -102,7 +104,7 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
   const statusIcon = status === 'Saved' ? null : <span aria-hidden="true">{statusMark(status)}</span>
   const selected = currentView
   const storedPerson = useStoredTransferPerson()
-  const deviceName = whoIsHere(people, storedPerson, email) ?? undefined
+  const deviceName = who || (whoIsHere(people, storedPerson, email) ?? undefined)
   const accountName = setupComplete ? deviceName ?? email ?? 'Account' : 'Settings'
   const ownHeading = pageHeading ?? (selected === 'home' || selected === 'settings')
   const pageTitle = selected === 'home' ? homeTitle ?? 'Home' : selected === 'plan' ? 'Plan' : selected === 'spending' ? 'Spending' : 'Settings'

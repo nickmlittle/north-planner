@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 \ir household_helpers.sql
-select plan(102);
+select plan(100);
 insert into auth.users(id) values ('10000000-0000-0000-0000-000000000001'), ('10000000-0000-0000-0000-000000000002');
 select tests.authenticate('10000000-0000-0000-0000-000000000001');
 select is(current_user::text, 'authenticated', 'real authenticated role');
@@ -80,9 +80,9 @@ select is(
 select is(
   (select array_agg(format('%s %s %s', tablename, cmd, roles) order by tablename) from pg_policies
     where schemaname = 'public' and tablename in ('household_spaces', 'household_budgets', 'household_memberships')),
-  array['household_budgets SELECT {authenticated}', 'household_memberships SELECT {authenticated}',
+  array['household_memberships SELECT {authenticated}',
     'household_spaces SELECT {authenticated}'],
-  'each shared table has only an authenticated read policy');
+  'only spaces and memberships have authenticated read policies');
 select is(
   (select count(*) from information_schema.columns
     where table_schema = 'public' and table_name = 'household_memberships' and column_name like '%email%'),
@@ -103,8 +103,7 @@ returns setof text language sql as $$
   select is((select array_agg(id) from public.household_spaces),
     case when expected_household is not null then array[expected_household] end, label || ' sees expected spaces')
   union all
-  select is((select array_agg(household_id) from public.household_budgets),
-    case when expected_household is not null then array[expected_household] end, label || ' sees expected budgets')
+  select throws_ok('select * from public.household_budgets', '42501', null, label || ' cannot read candidate budgets')
   union all
   select is((select count(*) from public.household_memberships
     where household_id is not distinct from expected_household),
@@ -130,8 +129,6 @@ select tests.authenticate('20000000-0000-0000-0000-000000000001');
 select is(current_user::text, 'authenticated', 'shared owner uses authenticated role');
 select * from tests.check_household_reads('30000000-0000-0000-0000-000000000001', 4, 'owner');
 select * from tests.check_household_writes_denied('owner');
-select is((select document ->> 'version' from public.household_budgets), '1', 'owner reads the original document version');
-select is((select revision from public.household_budgets), 4, 'owner reads the stored revision');
 select ok(private.is_household_member('30000000-0000-0000-0000-000000000001'), 'owner has active membership');
 select ok(private.is_household_owner('30000000-0000-0000-0000-000000000001'), 'owner helper recognises active ownership');
 select is(private.is_household_member('30000000-0000-0000-0000-000000000002'), false,

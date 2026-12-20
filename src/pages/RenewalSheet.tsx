@@ -11,6 +11,7 @@ import { formatEditScope } from '../formatting/month'
 import { MONTH_NAMES, paidByLabel } from './billLabels'
 import { destinationNamer } from './cardLabels'
 import { pounds } from './spendingFormat'
+import { useFormEdit } from '../state/sharedEditing'
 
 type Props = {
   document: BudgetDocument
@@ -44,6 +45,10 @@ export function RenewalSheet({ document, setDocument, itemId, date, today, onClo
   const [day, setDay] = useState(() => String(item?.bill?.day ?? 1))
   const [renewMonth, setRenewMonth] = useState(() => String(item?.bill?.month ?? Number(month.slice(5))))
   const [error, setError] = useState<string>()
+  // The price shown is the one from when the sheet opened.
+  const edit = useFormEdit(setDocument)
+  const [base] = useState(() => edit.capture())
+  const [kept, setKept] = useState<string>()
   if (!item?.bill || item.frequency !== 'annually') return null
   const bill = item.bill
   const tracked = billTracked(bill, document)
@@ -64,12 +69,16 @@ export function RenewalSheet({ document, setDocument, itemId, date, today, onClo
 
   const sameText = `${item.name}: same price`
   const same = () => {
-    setDocument(current => answerRenewal(current, itemId, date))
+    const failed = edit.apply(base, current => answerRenewal(current, itemId, date))
+    setKept(failed)
+    if (failed) return
     onAnswered(sameText, undoRenewalAnswer(document, itemId, date))
   }
   const save = () => {
     if (!change) { setError('Enter the yearly price, like 104.00.'); return }
-    setDocument(current => answerRenewal(current, itemId, date, change))
+    const failed = edit.apply(base, current => answerRenewal(current, itemId, date, change))
+    setKept(failed)
+    if (failed) return
     onAnswered(changed ? `${item.name} saved from ${monthName}` : sameText, undoRenewalAnswer(document, itemId, date))
   }
   const what = tracked
@@ -110,6 +119,7 @@ export function RenewalSheet({ document, setDocument, itemId, date, today, onClo
         <p>{destination} {item.destination.kind === 'pot' ? 'sets aside' : 'gets'} <s>{pounds(item.amountPence)}</s> → <strong>{pounds(newMonthly)} a month</strong></p>
         <ImpactPreview compact scopeText={`Changes apply: ${formatEditScope(budgetEditScope(after.budget, month))}.`} result={impact} document={after}/>
       </section>}
+      {kept && <FieldError alert>{kept}</FieldError>}
       <p className="supporting">{what}</p>
       <button type="button" className="button button--quiet form-start" onClick={() => onEditItem(itemId, month)}>Switched provider? Edit the item</button>
     </div>

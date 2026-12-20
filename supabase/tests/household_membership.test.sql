@@ -119,8 +119,8 @@ select throws_ok($$select public.revoke_household_membership(tests.fixture(99))$
 reset role;
 
 select tests.authenticate(tests.fixture(2));
-select is((select count(*) from public.household_budgets where household_id = tests.fixture(11)), 0::bigint,
-  'revoked member loses budget access');
+select throws_ok('select * from public.household_budgets', '42501', null,
+  'revoked member cannot read candidate budgets');
 select is((select count(*) from public.household_memberships where household_id = tests.fixture(11)), 0::bigint,
   'revoked member loses membership access');
 select throws_ok($$select public.set_household_member_role(tests.fixture(23), 'member', 'owner')$$,

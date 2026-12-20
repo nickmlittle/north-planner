@@ -8,6 +8,8 @@ import { formatEditScope, formatMonth, monthName } from '../formatting/month'
 import { formatGBP } from '../formatting/money'
 import { shortAccountLabels } from './budgetLabels'
 import { ordinal } from './cardLabels'
+import { useFormEdit } from '../state/sharedEditing'
+import type { EditBase } from '../state/useSharedHouseholdBudget'
 
 type IncomeType = 'employment' | 'additional'
 type Payday = { day: number; ifNotWorkingDay: 'previous' | 'next' }
@@ -21,6 +23,8 @@ const paydayText = (payday: Payday) => `paid on the ${ordinal(payday.day)} or th
 
 /** Edit one source for the month: its amount (month-scoped, with the scope line) and, for salary, its payday and where it lands (every month). */
 function SourceForm({ document, source, month, formId, accounts, onSave }: { document: BudgetDocument; source: ResolvedIncomeSource; month: string; formId: string; accounts: Array<{ id: string; label: string }>; onSave: (amountPence: number | null, payday: Payday | null | undefined, landsIn: string | null | undefined) => void }) {
+  // What the field opened with: a source changed meanwhile doesn't make an untouched amount an edit.
+  const [openedPence] = useState(source.amountPence)
   const [amount, setAmount] = useState(amountText(source.amountPence))
   const known = !!source.landsInAccountId && accounts.some(account => account.id === source.landsInAccountId)
   const [landsIn, setLandsIn] = useState(known ? source.landsInAccountId! : '')
@@ -32,7 +36,7 @@ function SourceForm({ document, source, month, formId, accounts, onSave }: { doc
     const typed = Number(day)
     // An empty day removes the payday; an invalid one leaves it as it was.
     const payday = source.type !== 'employment' ? undefined : !day.trim() ? null : Number.isInteger(typed) && typed >= 1 && typed <= 31 ? { day: typed, ifNotWorkingDay: rule } : undefined
-    onSave(pence(amount) === source.amountPence ? null : pence(amount), payday, source.type !== 'employment' ? undefined : landsIn || null)
+    onSave(pence(amount) === openedPence ? null : pence(amount), payday, source.type !== 'employment' ? undefined : landsIn || null)
   }
   return <form id={formId} className="spending-form" aria-label={`Edit ${source.name}`} onSubmit={save}>
     <div className="spending-field-wrap">
@@ -107,6 +111,10 @@ export function IncomeSheet({ document, setDocument, month, notify, onClose }: {
   const sources = resolveIncomeSources(document.budget, month)
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const source = sources.find(row => row.id === editing)
+  const edit = useFormEdit(setDocument)
+  const [base, setBase] = useState<EditBase | null>(null)
+  const [kept, setKept] = useState<string>()
+  const open = (next: string | 'new' | null) => { setKept(undefined); setBase(edit.capture()); setEditing(next) }
   const accountLabels = shortAccountLabels(document.budget.accounts, adults)
   const title = (row: ResolvedIncomeSource) => `${adults.find(adult => adult.id === row.personId)?.name ?? 'Someone'} · ${row.name}`
   const meta = (row: ResolvedIncomeSource) => [
@@ -120,7 +128,7 @@ export function IncomeSheet({ document, setDocument, month, notify, onClose }: {
     .sort((a, b) => a.ownerPersonIds.length - b.ownerPersonIds.length).map(account => ({ id: account.id, label: accountLabels.get(account.id) ?? account.name }))
 
   const saveSource = (id: string, amountPence: number | null, payday: Payday | null | undefined, landsIn: string | null | undefined) => {
-    setDocument(current => {
+    const failed = edit.apply(base, current => {
       let budget = amountPence === null ? current.budget : updateIncomeAtMonth(current.budget, month, id, amountPence)
       if (payday !== undefined || landsIn !== undefined) budget = { ...budget, incomeSources: budget.incomeSources.map(row => {
         if (row.id !== id) return row
@@ -133,23 +141,26 @@ export function IncomeSheet({ document, setDocument, month, notify, onClose }: {
       }) }
       return budget === current.budget ? current : { ...current, budget }
     })
+    setKept(failed)
+    if (failed) return
     setEditing(null); notify('Income saved.')
   }
 
   const sheetTitle = source ? `${title(source)}, ${formatMonth(month)}` : editing === 'new' ? 'Add income' : `Income, ${formatMonth(month)}`
   const footer = editing ? <>
-    <button type="button" className="button button--quiet" onClick={() => setEditing(null)}>Cancel</button>
+    <button type="button" className="button button--quiet" onClick={() => open(null)}>Cancel</button>
     <button type="submit" form={formId} className="button button--primary">{source ? 'Save income' : 'Add income'}</button>
   </> : <button type="button" className="button button--primary" onClick={onClose}>Done</button>
   return <Sheet title={sheetTitle} className="north-foundation plan-sheet" placement="panel" onClose={onClose} footer={footer}>
+    {kept && <FieldError alert>{kept}</FieldError>}
     {source ? <SourceForm key={source.id} document={document} source={source} month={month} formId={formId} accounts={landingAccounts(source.personId)} onSave={(amount, payday, landsIn) => saveSource(source.id, amount, payday, landsIn)}/>
       : editing === 'new' ? <AddSourceForm document={document} month={month} formId={formId} onSave={row => { setDocument(current => ({ ...current, budget: addIncomeSource(current.budget, month, row) })); setEditing(null); notify(`${row.name} added.`) }}/>
       : <div className="spending-form">
         {sources.length ? <ul className="records card" aria-label={`Income in ${formatMonth(month)}`}>{sources.map(row => <li key={row.id}>
-          <button type="button" className="task-link" aria-label={`Edit ${title(row)}`} onClick={() => setEditing(row.id)}><span className="task-text"><span className="task-title">{title(row)}</span><span className="task-meta supporting">{meta(row)}</span></span><ChevronRight className="chevron" {...contentIcon}/></button>
+          <button type="button" className="task-link" aria-label={`Edit ${title(row)}`} onClick={() => open(row.id)}><span className="task-text"><span className="task-title">{title(row)}</span><span className="task-meta supporting">{meta(row)}</span></span><ChevronRight className="chevron" {...contentIcon}/></button>
         </li>)}</ul>
           : <p>No income yet. Add each person’s pay so North can split the plan.</p>}
-        <button type="button" className="button button--outline form-start" onClick={() => setEditing('new')}><Plus {...contentIcon}/>Add income</button>
+        <button type="button" className="button button--outline form-start" onClick={() => open('new')}><Plus {...contentIcon}/>Add income</button>
       </div>}
   </Sheet>
 }

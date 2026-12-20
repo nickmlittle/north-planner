@@ -42,7 +42,7 @@ export function prepareLocalDatabase(args = process.argv.slice(2), runCommand = 
     throw new Error('The requested database endpoint does not match the dedicated local stack.');
   }
   runCommand(cli, ['db', 'reset', '--local', '--no-seed']);
-  return { connection, cli };
+  return { connection, cli, status };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {

@@ -20,11 +20,11 @@ type Props = {
   document: BudgetDocument
   month: string
   item?: BudgetItem
-  /** Saves one item. `another` keeps the editor open for the next one. */
-  onSave: (batch: BudgetItemBatch, options: { another: boolean }) => BatchError | undefined
+  /** Saves one item. `another` keeps the editor open for the next one. `kept`: why it wasn't saved, with the input left as it is. */
+  onSave: (batch: BudgetItemBatch, options: { another: boolean }) => BatchError | { kept: string } | undefined
   onClose: () => void
   /** Edit mode: remove the item after the editor's own confirm. */
-  onRemove?: () => void
+  onRemove?: () => string | undefined | void
   /** Edit mode: start a new item from the saved one (after confirming any unsaved changes are dropped). */
   onDuplicate?: () => void
   /** Add mode: prefill the new item from this one ("Netflix (copy)"), keeping its funding when the destination changes. */
@@ -100,6 +100,7 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
   const [destinationBrowsing, setDestinationBrowsing] = useState(false)
   const [until, setUntil] = useState('')
   const [error, setError] = useState<BatchError>()
+  const [kept, setKept] = useState<string>()
   const [initial] = useState(() => JSON.stringify({ row, categoryId, destination }))
   const formRef = useRef<HTMLFormElement>(null)
   const fundingOverridden = useRef(!!template)
@@ -151,7 +152,10 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
   })
   const save = (another: boolean) => {
     if (draftImpact && 'error' in draftImpact) return
-    const failure: BatchError | undefined = otherOpen && destinationBrowsing ? { field: 'destination', message: 'Finish choosing a destination, or keep the current one.' } : onSave(batchFor({ ...row, touched: true }), { another: another && !item })
+    const result = otherOpen && destinationBrowsing ? { field: 'destination' as const, message: 'Finish choosing a destination, or keep the current one.' } : onSave(batchFor({ ...row, touched: true }), { another: another && !item })
+    setKept(result && 'kept' in result ? result.kept : undefined)
+    if (result && 'kept' in result) return
+    const failure: BatchError | undefined = result
     setError(failure)
     if (failure) { formRef.current?.querySelector<HTMLElement>(`[data-error-key="${failure.rowId ? `${failure.rowId}:` : ''}${failure.field}"]`)?.focus(); return }
     if (item) return
@@ -212,6 +216,7 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
 
   const blocked = !!draftImpact && 'error' in draftImpact
   const footer = <>
+    {kept && <FieldError alert>{kept}</FieldError>}
     <ImpactPreview compact scopeText={scopeText} result={draftImpact} document={draftResult && 'document' in draftResult ? draftResult.document : document} onRetry={() => setRow(current => ({ ...current }))}/>
     {!item && <button type="button" className="button button--quiet" disabled={!entered || blocked} onClick={() => save(true)}>Add and start another</button>}
     <button type="button" className="button button--quiet" onClick={close}>Cancel</button>
@@ -267,7 +272,7 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
       </form>
     </Sheet>
     {discarding && <ConfirmDialog title={item ? 'Discard changes to this item?' : 'Discard this item?'} confirmLabel="Discard" cancelLabel="Keep editing" onCancel={() => setDiscarding(false)} onConfirm={() => { const next = discarding; setDiscarding(false); if (next === 'duplicate') onDuplicate?.(); else onClose() }}><p>{discarding === 'duplicate' ? 'Your changes haven’t been saved. The copy starts from the saved item.' : 'Your changes haven’t been saved.'}</p></ConfirmDialog>}
-    {removing && item && onRemove && <RemoveConfirm document={document} month={month} item={item} onCancel={() => setRemoving(false)} onConfirm={onRemove}/>}
+    {removing && item && onRemove && <RemoveConfirm document={document} month={month} item={item} onCancel={() => setRemoving(false)} onConfirm={() => { const failed = onRemove(); if (failed) { setRemoving(false); setKept(failed) } }}/>}
   </>
 }
 

@@ -4,6 +4,7 @@ import { cardTracker, localDate } from '../domain/cardTracker'
 import { Breadcrumb, ListRow, PageHeader, Section, useMobilePresentation, useToast } from '../components/ui'
 import { longDayDate } from '../formatting/date'
 import type { SettingsSection } from '../state/navigation'
+import { useSharedEditing } from '../state/sharedEditing'
 import { CardSettings } from './CardSettings'
 import { HouseholdFields } from './HouseholdSetup'
 import { RulesPanel } from './RulesPanel'
@@ -63,8 +64,10 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
   const currentDevicePerson = devicePerson(storedPerson, household.adults.map(person => person.id))
   const deviceName = currentDevicePerson === 'both' ? 'Both of us' : household.adults.find(person => person.id === currentDevicePerson)?.name ?? 'Both of us'
   const saved = savedWords(status, warning, !!onSignOut)
+  const signedInId = useSharedEditing()?.adultId
+  const signedInName = household.adults.find(person => person.id === signedInId)?.name.trim()
   /** "Ada · ada@example.com · Saved": who's here and whether it's saved, above everything else. */
-  const lead = <p className="settings-who">{signedInLine(whoIsHere(household.adults, storedPerson, email), email, saved)}</p>
+  const lead = <p className="settings-who">{signedInLine(signedInName || whoIsHere(household.adults, storedPerson, email), email, saved)}</p>
   const adultNames = household.adults.map(person => person.name.trim()).filter(Boolean).join(', ')
   /** "Amex · closes on the 24th · Ada ··41001, Ben ··41009" for one card; the names for several. */
   const cardSummary = () => {

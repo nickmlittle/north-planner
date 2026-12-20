@@ -22,6 +22,7 @@ import { MonthHeading } from './MonthHeading'
 import { planChangeRows } from './planRows'
 import { copyText } from './copyHint'
 import { dayOf, plural, pounds } from './spendingFormat'
+import { useSharedEditing } from '../state/sharedEditing'
 
 type Props = {
   document: BudgetDocument
@@ -58,6 +59,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const budget = useMonthBudget(document, month)
   const { adults, shortLabels, transfers, unfundedItems, instructions, personPlans, transferAccounts } = budget
   const ids = adults.map(adult => adult.id)
+  const signedIn = useSharedEditing()?.adultId
   const mobile = useMobilePresentation()
   const device = devicePerson(useStoredTransferPerson(), ids)
   // A desk with no device person asks "Who's sending?" and remembers it on this computer; "Not you?" asks again.
@@ -95,7 +97,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   /** Sent it: ticks the step (recording who), copies the next in your run, and toasts with Undo. */
   const tick = (step: PaydayStepLine, amountPence: number | null) => {
     const before = ticks?.[step.id]
-    const by = deviceId ?? viewer ?? undefined
+    const by = signedIn ?? deviceId ?? viewer ?? undefined
     setDocument(current => setStepTick(current, month, step.id, amountPence, new Date(), by))
     const undo = { label: 'Undo', onClick: () => setDocument(current => restoreStepTick(current, month, step.id, before)) }
     if (amountPence === null) { showToast(`${stepName(step)} unticked`, undo); return }
