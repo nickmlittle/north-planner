@@ -78,8 +78,8 @@ const retired: Array<[RegExp, string, string[]?]> = [
   // The sort sheet and split editor: Talk it through, Not sure?, By item, Sending back, "£X to place".
   [/\bto discuss\b|not ready to sort|receipt items|left to place/i, '“Talk it through”, “Not sure?”, “By item”, “£X to place”'],
   [/sorted by rules?/i, '“Placed for you”'],
-  // Home: tasks and Pots only, and a task nobody in particular owns has no chip.
-  [/coming up|how \$\{x\} went/i, 'nothing: Home is tasks and Pots, and “Next: payday, Mon 28 Dec ›”'],
+  // Home has no look back at last month, and a task nobody in particular owns has no chip.
+  [/how \$\{x\} went/i, 'nothing: Home is the next thing, the pots and what’s coming up'],
   // Check pots and Your questions: a page of questions, and no pot is topped up from a buffer.
   [/your amex questions/i, '“Your questions”'],
   [/mine · some is going back/i, '“Mine · sending some back”'],

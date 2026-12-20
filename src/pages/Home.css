@@ -1,8 +1,9 @@
 /* Home's own parts. Its cards, rows and controls are the shared foundation's. */
-.home-page .home-grid { display: flex; flex-direction: column; gap: var(--space-6); width: 100%; max-width: 560px; }
-.home-grid > * { min-width: 0; }
-.home-headline { margin: 0; font: var(--weight-bold) var(--text-2xl)/1.25 var(--font-ui); letter-spacing: -.01em; text-wrap: balance; }
-.home-support { margin: var(--space-2) 0 0; color: var(--moss); text-wrap: pretty; }
+.home-split { display: flex; flex-direction: column; gap: var(--space-6); width: 100%; max-width: 560px; }
+.home-split > * { min-width: 0; }
+.home-todo[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
+/* A quiet day is a line of words, not a card. */
+.home-calm { font-weight: var(--weight-medium); }
 
 /* The one next thing: the dark surface, shared only with the navigation. */
 .home-next { background: var(--nav-surface); color: var(--nav-text); border-radius: var(--radius-card); padding: var(--space-5); }
@@ -10,13 +11,12 @@
 .home-next__meta { margin: var(--space-1) 0 0; font: var(--type-small); color: var(--nav-text-muted); }
 .home-page .home-next__action { width: 100%; margin-block-start: var(--space-4); background: var(--paper); border-color: var(--paper); color: var(--ink); }
 .home-next :is(button, a):focus-visible { outline-color: var(--nav-focus); }
-.home-next .button--quiet, .home-next .task-link { color: var(--nav-text); }
+.home-next .button--quiet { color: var(--nav-text); }
 .home-page .home-next__link { margin-block-start: var(--space-3); }
 .home-next__pair { display: flex; align-items: center; gap: var(--space-4); margin-block-start: var(--space-4); }
 .home-page .home-next__pair .home-next__action { flex: 1; width: auto; margin: 0; }
 .home-page .home-next__pair .home-task-quick { margin: 0; }
 .home-next .chevron { color: var(--nav-text-muted); }
-.home-page .home-plan { margin-block-start: var(--space-3); }
 
 /* Your moves: one short row each. */
 .home-moves__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
@@ -47,40 +47,53 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
 .home-page .home-upcoming { text-align: start; white-space: normal; }
 .home-seal { display: block; width: 64px; height: 64px; margin-block-end: var(--space-3); fill: none; stroke: var(--paper); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
-.home-todo ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
-.home-todo .task + .task { border-top: var(--hairline) solid var(--lichen); }
+/* To-dos, unboxed: under their section, or gathered into one list on phones. */
+.home-tasks .task + .task { border-top: var(--hairline) solid var(--lichen); }
 /* Same price belongs to the renewal above it: 8px under its supporting line. */
 .home-page .home-task-quick { --button-line: var(--small-line); position: relative; display: flex; width: max-content; margin-block-end: calc((var(--button-line) - var(--target)) / 2 + var(--space-2)); }
 .home-page .home-task-more { align-self: start; margin-block: 0; }
 .home-task-more[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 
-.home-pots .trackers { display: flex; flex-direction: column; margin: 0; padding: 0; }
-.home-pots .tracker__figure { font: var(--weight-bold) var(--text-xl)/var(--heading-line) var(--font-ui); }
-.home-pots .tracker { transition: transform .16s var(--ease), background-color .16s; }
-.home-pots .tracker:active { transform: scale(.98); }
-.home-pots .tracker__fill { transition: width .8s var(--ease); }
-.home-pots__owner { margin-block-start: var(--space-2); }
+/* Whose money: a heading with its status, then one card of pots. */
+.home-owner, .home-list, .home-coming { display: flex; flex-direction: column; gap: var(--space-2); }
+.home-page .home-owner__action { align-self: start; margin-block: 0; }
+.home-owner .tracker__figure { font: var(--weight-bold) var(--text-xl)/var(--heading-line) var(--font-ui); }
+.home-owner .tracker { transition: transform .16s var(--ease), background-color .16s; }
+.home-owner .tracker:active { transform: scale(.98); }
+.home-owner .tracker__fill { transition: width .8s var(--ease); }
 
+/* Why a status says what it does. It lies over the page, so nothing moves. */
+.home-owner .section-head { position: relative; }
+.home-status { margin-inline-start: auto; }
+.home-why-button { position: relative; border: 0; background: none; padding-inline: 0; font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
+/* A 44px target that doesn't make the heading any taller. */
+.home-why-button::after { content: ""; position: absolute; inset: calc((var(--body-line) + var(--space-2) - var(--target)) / 2) calc(-1 * var(--space-2)); }
+.home-why-button:hover { text-decoration: underline; }
+.home-why { position: absolute; z-index: 5; inset-inline-end: 0; inset-block-end: 100%; width: max-content; max-width: 100%; padding: var(--space-2) var(--space-3); font: var(--type-small); box-shadow: var(--shadow-pop); }
+
+/* Coming up: dated rows, soonest first. */
+.home-page .home-events { display: flex; flex-direction: column; }
+.home-event { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding-block: var(--space-2); }
+.home-event + .home-event { border-top: var(--hairline) solid var(--lichen); }
+.home-event > span:first-child { display: flex; flex-direction: column; min-width: 0; }
+.home-event .status { white-space: nowrap; font: var(--type-small); font-weight: var(--weight-medium); }
+
+/* A section's pots share one card at every width. */
 @media (min-width: 768px) {
-  .home-pots .trackers { gap: var(--space-3); background: none; border: 0; }
-  .home-pots .trackers li, .home-pots .trackers li + li { background: var(--paper); border: var(--card-border) solid var(--lichen); border-radius: var(--radius-card); overflow: hidden; }
-}
-@media (min-width: 1180px) {
-  .home-page .home-grid { display: grid; max-width: 1000px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: var(--space-6) var(--space-7); align-items: start; }
-  .home-answer { grid-column: 1 / -1; }
+  .home-page .home-owner .trackers { display: flex; flex-direction: column; gap: 0; background: var(--paper); border: var(--card-border) solid var(--lichen); border-radius: var(--radius-card); overflow: hidden; }
+  .home-page .home-owner .trackers li { border: 0; border-radius: 0; }
+  .home-page .home-owner .trackers li + li { border-top: var(--hairline) solid var(--divider); }
 }
 
 /* Motion: the first open rises in, and a new card arrives. */
 .home-next.is-new { animation: home-in .42s var(--ease) backwards; }
-.home-headline.is-new { animation: home-fade .42s var(--ease) backwards; }
-.home-page--rise .home-answer { animation: home-in .55s var(--ease) backwards; }
-.home-page--rise .home-todo { animation: home-in .55s .09s var(--ease) backwards; }
-.home-page--rise .home-pots { animation: home-in .55s .18s var(--ease) backwards; }
-.home-page--rise .home-pots .tracker__fill { animation: home-grow .9s .25s var(--ease) backwards; }
+.home-page--rise .home-todo { animation: home-in .55s var(--ease) backwards; }
+.home-page--rise .home-list { animation: home-in .55s .09s var(--ease) backwards; }
+.home-page--rise :is(.home-owner, .home-coming) { animation: home-in .55s .18s var(--ease) backwards; }
+.home-page--rise .home-owner .tracker__fill { animation: home-grow .9s .25s var(--ease) backwards; }
 .home-seal :is(circle, path) { stroke-dasharray: 200; animation: home-draw .8s var(--ease) both; }
 .home-seal path { animation-delay: .4s; }
 @keyframes home-in { from { opacity: 0; transform: translateY(16px); } }
-@keyframes home-fade { from { opacity: 0; } }
 @keyframes home-grow { from { width: 0; } }
 @keyframes home-draw { from { stroke-dashoffset: 200; } }
 @media (prefers-reduced-motion: reduce) {

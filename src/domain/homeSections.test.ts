@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { decodeBudgetDocument } from './budgetDocument'
+import { decodeBudgetDocument, newBudgetDocument } from './budgetDocument'
 import { homeFocus, type HomeFocus } from './homeFocus'
 import { homeSections, paceWords } from './homeSections'
 import { householdState, type HouseholdState, type HouseholdTask, type Owner, type SpendingPot, type TaskKind } from './householdState'
@@ -9,7 +9,7 @@ import { householdState, type HouseholdState, type HouseholdTask, type Owner, ty
 const TODAY = '2026-11-10'
 const naming = { nameDestination: () => 'Pot', nameAccount: () => 'Joint' }
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
-const focus = (rest: HouseholdTask[] = [], plan?: string): HomeFocus => ({ headline: '', support: '', lead: { kind: 'quiet' }, rest, ...plan ? { plan } : {} })
+const focus = (rest: HouseholdTask[] = [], plan?: string): HomeFocus => ({ lead: { kind: 'quiet' }, rest, ...plan ? { plan } : {} })
 const task = (kind: TaskKind, owner: Owner = { kind: 'either' }, due?: string): HouseholdTask =>
   ({ key: kind, kind, owner, title: `Do ${kind}`, meta: '', action: 'Open', next: '', target: { view: 'plan' }, ...due ? { due } : {} })
 
@@ -163,6 +163,23 @@ describe('homeSections', () => {
     state.spending!.groups = state.spending!.groups.filter(group => group.key !== 'ada')
     state.pots.splice(0, state.pots.length, ...state.pots.filter(line => line.potId !== 'ada-spend'))
     expect(sectionsOf(state).map(section => section.title)).toEqual(['Household'])
+  })
+})
+
+describe('what a section says about the whole Home', () => {
+  const real = (document: ReturnType<typeof seed>, today: string) => {
+    const state = householdState(document, today, 'ada')
+    return homeSections(state, document, homeFocus(state, document, today, 'ada', naming), today, 'ada')
+  }
+
+  it('holds both the plan over pay and the missing spending against the household', () => {
+    const household = real(seed(), '2026-11-17')[0]!
+    expect(household.reasons).toContain('November is £1,141.87 more than your pay.')
+    expect(household.reasons).toContain('No Amex spending since 8 November.')
+  })
+
+  it('claims nothing is on track when there is nothing planned', () => {
+    expect(real(newBudgetDocument(), '2026-11-11')).toEqual([])
   })
 })
 

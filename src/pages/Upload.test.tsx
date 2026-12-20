@@ -77,7 +77,7 @@ it('Home asks to sort what an upload brought, as the card loop', async () => {
   render(<Home document={document} setDocument={vi.fn()} month="2026-11" today="2026-11-12" onOpen={onOpen}/>)
   expect(screen.queryByRole('region', { name: 'Just brought in' })).not.toBeInTheDocument()
   // The card loop is one task: sort what came in, then move it.
-  const row = within(screen.getByRole('region', { name: 'Things to do' })).getByText(/^Sort \d+ new transactions$/).closest<HTMLElement>('li, .home-next')!
+  const row = within(screen.getByRole('region', { name: 'To do' })).getByText(/^Sort \d+ new transactions$/).closest<HTMLElement>('li, .home-next')!
   fireEvent.click(within(row).getByRole('button'))
   expect(onOpen).toHaveBeenCalledWith({ view: 'review', step: 'sort' })
 })
