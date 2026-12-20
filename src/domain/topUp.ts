@@ -1,6 +1,5 @@
 import { destinationNames } from './accountNames'
 import type { BudgetDocument } from './budgetDocument'
-import { householdState } from './householdState'
 import { destinationSide, type Side } from './ownership'
 import { accountBalance, bufferBalance } from './buffer'
 import { loopCard } from './cardLoop'
@@ -12,10 +11,10 @@ import { formatGBP } from '../formatting/money'
 
 /**
  * Topping up a short pot, the Amex pot included (no buffer: every top-up is a move the household sees and makes). "Where
- * do you want to take £X from?" lists the card's pay-from account's main balance first and chosen by default, then every
- * other account and pot. The whole amount comes from the first choice unless it's lowered; while it doesn't cover
- * everything, "£Y still to find" asks again. Check pots and Pay's "£X to move first" use it. Sources on the short
- * pot's own side (household, or one adult's) come before the other sides'.
+ * do you want to take £X from?" lists every other account and pot: those on the short pot's own side (household, or one
+ * adult's) first, and within a side the card's pay-from account's main balance leading. Nothing is chosen by default. The
+ * whole amount comes from the choice unless it's lowered; while it doesn't cover everything, "£Y still to find" asks
+ * again. Check pots and Pay's "£X to move first" use it.
  */
 
 export type TopUpSource = {
@@ -23,10 +22,10 @@ export type TopUpSource = {
   label: string
   side: Side
   northHasPence?: number
-  /** A spending pot with card spending up to date: how far behind an even pace it would be after `takePence` leaves it. */
-  fasterAfterPence?: (takePence: number) => number
 }
 export type TopUpStep = { source: BudgetDestination; pence: number }
+
+type Labelled = Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>
 
 /** The card's pay-from account's main balance (Monzo Joint): the card's own buffer setting isn't consulted. */
 const mainBalance = (card: CardAccount): BudgetDestination => bufferSource({ payFromAccountId: card.payFromAccountId, setAside: card.setAside })
@@ -34,21 +33,11 @@ const mainBalance = (card: CardAccount): BudgetDestination => bufferSource({ pay
 /** What North says the source would hold after `takePence` leaves it. */
 export const balanceAfter = (source: { northHasPence: number }, takePence: number) => source.northHasPence - takePence
 
-/** Each spending pot's knock-on, in whole pounds. None while card spending is missing, or before the month starts. */
-function paceAfter(document: BudgetDocument, today: string): Map<string, (takePence: number) => number> {
-  const spending = householdState(document, today, '').spending
-  return new Map((spending && !spending.fresh.stale ? spending.pots : []).flatMap(pot => {
-    if (pot.figure.kind !== 'left' || !pot.showMarker) return []
-    const evenLeft = Math.round(pot.plannedPence * (1 - pot.markerShare))
-    return [[pot.potId, (takePence: number) => Math.max(0, Math.floor((evenLeft - (pot.figure.pence - takePence)) / 100) * 100)] as const]
-  }))
-}
-
 /**
- * Every place a top-up can come from, the first choice first, each with what North has in it where North knows: a pot's
+ * Every place a top-up can come from, the target's side first, each with what North has in it where North knows: a pot's
  * balance, the buffer's worked-out balance, or another main balance's own last check. The card is the loop's (`loopCard`).
  */
-export function topUpSources(document: BudgetDocument, target: BudgetDestination, today: string): TopUpSource[] {
+export function topUpSources(document: Labelled, target: BudgetDestination, today: string): TopUpSource[] {
   const tracker = cardTracker(document)
   const card = loopCard(tracker)
   const first = card && potFirst(document.budget, mainBalance(card))
@@ -60,17 +49,15 @@ export function topUpSources(document: BudgetDocument, target: BudgetDestination
   const all = document.budget.accounts.flatMap((account): BudgetDestination[] => [...mainPotOf(document.budget, account.id) ? [] : [{ kind: 'account' as const, accountId: account.id }],
     ...document.budget.pots.filter(pot => pot.accountId === account.id).map(pot => ({ kind: 'pot' as const, potId: pot.id }))])
   const ordered = first ? [first, ...all.filter(source => !sameDestination(source, first))] : all
-  const pace = paceAfter(document, today)
   const own = destinationSide(document, target)
   const rows = ordered.filter(source => !sameDestination(source, potFirst(document.budget, target))).map((source): TopUpSource => {
     const pence = northHas(source)
-    const faster = source.kind === 'pot' ? pace.get(source.potId) : undefined
-    return { source, label: name(source), side: destinationSide(document, source), ...pence !== undefined ? { northHasPence: pence } : {}, ...faster ? { fasterAfterPence: faster } : {} }
+    return { source, label: name(source), side: destinationSide(document, source), ...pence !== undefined ? { northHasPence: pence } : {} }
   })
   return [...rows.filter(row => row.side === own), ...rows.filter(row => row.side !== own)]
 }
 
-/** The default: the whole amount from the first choice. Absent with nowhere to take it from. */
+/** The whole amount from the first source listed. Absent with nowhere to take it from. */
 export const firstChoice = (sources: readonly TopUpSource[], shortPence: number): TopUpStep | undefined => sources[0] && { source: sources[0].source, pence: shortPence }
 
 /** The steps chosen so far, each capped at what's still short (a step left with nothing goes), and what's still to find. */

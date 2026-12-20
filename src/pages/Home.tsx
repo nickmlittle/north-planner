@@ -125,15 +125,28 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const name = monthName(state.month)
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
   const current = homeFocus(state, document, today, person, naming)
-  // Only while those moves are still there and the pot is still paid up.
-  const done = found && found.ids.every(id => cardTracker(document).potMoves?.some(move => move.id === id))
-    && potDetail(document, found.potId, today, state.month)?.state !== 'short' ? found : undefined
+  // Only while those moves are still there and the pot is still here and paid up.
+  const foundState = found && potDetail(document, found.potId, today, state.month)?.state
+  const paid = found && foundState && foundState !== 'short' && found.ids.every(id => cardTracker(document).potMoves?.some(move => move.id === id)) ? found : undefined
+  // A short pot or payday moves matter more than saying so: then Undo goes in a toast.
+  const outranked = !!paid && (current.lead.kind === 'short' || current.lead.kind === 'moves')
+  const done = outranked ? undefined : paid
   const focus = done ? focusBehindDone(current) : current
+  const undoFound = (ids: string[]) => { setDocument(latest => ids.reduce(removePotMove, latest)); setFound(undefined) }
   const covered = done && {
     name: document.budget.pots.find(pot => pot.id === done.potId)?.name ?? 'Pot',
     fact: `${pounds(movedPence(document, done.ids)).replace(/\.00$/, '')} moved from ${list(done.from)}`,
-    onUndo: () => { setDocument(latest => done.ids.reduce(removePotMove, latest)); setFound(undefined) },
+    onUndo: () => undoFound(done.ids),
   }
+  // The find the card gave way on: dropped here so it can't come back, and said in a toast once.
+  const [passedOver, setPassedOver] = useState<typeof found>()
+  if (outranked) { setPassedOver(paid); setFound(undefined) }
+  useEffect(() => {
+    if (!passedOver) return
+    const { potId, ids } = passedOver
+    showToast(`${pounds(movedPence(document, ids))} moved to ${document.budget.pots.find(pot => pot.id === potId)!.name}`, { label: 'Undo', onClick: () => undoFound(ids) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [passedOver])
   const isDone = !!done
   useEffect(() => { if (isDone) card.current?.focus({ preventScroll: true }) }, [isDone])
   const fresh = state.spending?.fresh

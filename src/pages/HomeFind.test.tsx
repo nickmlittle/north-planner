@@ -112,3 +112,36 @@ it('says nothing on the card when the money was found from the pot itself, keepi
   expect(card()).not.toHaveTextContent('covered')
   expect(screen.getByText('£45.00 moved to Bills')).toBeInTheDocument()
 })
+
+it('leads with a pot the move made short, keeping Undo in a toast', () => {
+  const initial = household()
+  // House holds £100 and owes £80 on the 22nd, so taking £45 leaves it short.
+  initial.budget.snapshots['2026-11']!.items.push({ id: 'water', name: 'Water', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 8000, amountPence: 8000, destination: { kind: 'pot', potId: 'house' }, bill: { paidBy: 'direct-debit', day: 22 } })
+  render(live(initial))
+  cardFind()
+  send(/^House/)
+  expect(heading()).toHaveTextContent('House is £25 short')
+  expect(screen.getByText('£45.00 moved to Bills')).toHaveClass('toast')
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(heading()).toHaveTextContent('Bills is £45 short')
+  expect(saved.card!.potMoves).toBeUndefined()
+})
+
+it('keeps every move sent before Start again', () => {
+  render(live(household()))
+  cardFind()
+  const every = () => { for (const source of [/^Joint/, /^House/, /^Car/]) send(source, '1.00') }
+  every()
+  fireEvent.click(within(sheet()).getByRole('button', { name: 'Start again' }))
+  every()
+  expect(saved.card!.potMoves!.map(move => move.pence)).toEqual([100, 100, 100, 100, 100, 100])
+  expect(spare()).toBe(38100)
+})
+
+it('says nothing about a pot that has gone', () => {
+  render(live(household()))
+  cardFind()
+  send(/^House/)
+  act(() => change(current => ({ ...current, budget: { ...current.budget, pots: current.budget.pots.filter(pot => pot.id !== 'bills') } })))
+  expect(card()).not.toHaveTextContent('covered')
+})

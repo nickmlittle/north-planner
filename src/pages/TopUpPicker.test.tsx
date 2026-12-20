@@ -129,12 +129,6 @@ it('calls your own pot your money for a household pot', () => {
   expect(screen.getAllByRole('radio', { name: /your money$/ }).length).toBeGreaterThan(0)
 })
 
-it('says a spending pot would be faster than an even pace after', () => {
-  render(<TopUpPicker document={seed()} target={{ kind: 'pot', potId: 'bills' }} shortPence={1_000_000} today="2026-11-11" onSteps={() => {}}/>)
-  expect(screen.getByRole('radio', { name: /^Groceries/ })).toHaveAccessibleName(/ £[\d,]+ faster than an even pace after$/)
-  expect(screen.getByRole('radio', { name: /^Emergency/ })).not.toHaveAccessibleName(/faster/)
-})
-
 /** Nothing is chosen for you: take the first source unless one already is. */
 function chooseFirst(within_: { queryAllByRole: (role: 'radio') => HTMLElement[] }) {
   const radios = within_.queryAllByRole('radio') as HTMLInputElement[]

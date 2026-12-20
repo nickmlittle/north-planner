@@ -206,14 +206,11 @@ function findDialog(to) {
   const household = (id) => pots().household.some(row => row.id === id)
   const sources = everyPot().filter(p => p.spare >= pounds && p.id !== 'ben-spending')
     .sort((a, b) => Number(household(b.id) === household(to)) - Number(household(a.id) === household(to)))
-  const knock = (p) => {
-    const behind = Math.round(p.plan * p.pace / 100) - (p.spare - pounds)
-    return [behind > 0 ? `${money(behind)} faster than an even pace after` : '', household(p.id) === household(to) ? '' : household(p.id) ? 'household money' : 'your own money'].filter(Boolean).join(' · ')
-  }
+  const other = (p) => household(p.id) === household(to) ? '' : household(p.id) ? 'household money' : 'your own money'
   const whose = (id) => pots().household.some(row => row.id === id) ? 'Household' : shared ? 'Ada' : 'Yours'
   $('sheet').dataset.back = `[data-find="${to}"]`
   $('sheet').innerHTML = `<h2 id="sheet-title">Find ${money(pounds)} for ${name}</h2><p class="supporting">Move it in your banking app, then record it here.</p>
-    <fieldset><legend class="visually-hidden">Take it from</legend>${sources.map(p => `<label class="choice"><input type="radio" name="from" value="${p.id}"><span><strong>${p.name}</strong><span class="supporting">${whose(p.id)} · ${money(p.spare)} now, ${money(p.spare - pounds)} after</span>${knock(p) ? `<span class="supporting">${knock(p)}</span>` : ''}</span></label>`).join('')}</fieldset>
+    <fieldset><legend class="visually-hidden">Take it from</legend>${sources.map(p => `<label class="choice"><input type="radio" name="from" value="${p.id}"><span><strong>${p.name}</strong><span class="supporting">${whose(p.id)} · ${money(p.spare)} now, ${money(p.spare - pounds)} after</span>${other(p) ? `<span class="supporting">${other(p)}</span>` : ''}</span></label>`).join('')}</fieldset>
     <button type="button" class="button button--primary" id="moved" disabled>I’ve moved ${money(pounds)}</button><button type="button" class="button" data-close>Cancel</button>`
   $('sheet').querySelector('fieldset').onchange = () => { $('moved').disabled = false }
   $('moved').onclick = () => {

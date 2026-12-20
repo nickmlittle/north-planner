@@ -56,9 +56,9 @@ The existing picker (`TopUpPicker`), with its moves, Sent it and Undo, gains:
 
 - sources on the same side as the short pot come first;
 - a source on another side says so: "household money", "your money", "Ben's money";
-- where North knows the balance, "£180 now, £135 after", and for a spending pot "£96 faster than an even pace after".
+- where North knows the balance, "£180 now, £135 after".
 
-When the card's Find is finished, the card says "Bills is covered", where the money came from, and **Undo**, until you leave Home.
+When the card's Find is finished, the card says "Bills is covered", where the money came from, and **Undo**, until you leave Home. A short pot or payday moves take the card instead, and Undo is in a toast.
 
 ## Layout
 

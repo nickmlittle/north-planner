@@ -101,9 +101,10 @@ const yearly = (row: DetailRow) => (row as DueRow).monthlyPence === undefined ? 
 export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onPlan, note: paceNote, find, onFound, onToast, pin, placement = 'panel' }: Props) {
   const detail = potDetail(document, potId, today, month)
   const [finding, setFinding] = useState<number | null>(() => find && detail?.state === 'short' ? detail.pence : null)
-  // Tells one visit's moves from another's, and each Find within it: the same source again is another move.
+  // Tells one visit's moves from another's.
   const [opened] = useState(() => Date.now().toString(36))
-  const [round, setRound] = useState(0)
+  // Every Sent it is its own move, even from a source used before; `live` is the one each source's Undo takes back.
+  const sends = useRef(0), live = useRef(new Map<string, string>())
   const found = useRef(false)
   // An overspent pot opens on what was spent.
   const [open, setOpen] = useState<Record<string, boolean>>((): Record<string, boolean> => onPlan && detail?.state === 'over' ? { spent: true } : {})
@@ -139,7 +140,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
       <button type="submit" form={formId} className="button button--primary">{marking.bill!.payment ? 'Save' : 'Mark as paid'}</button>
     </> : finding !== null ? <button type="button" className="button button--quiet" onClick={() => setFinding(null)}>Cancel</button>
     : short || state === 'unchecked'
-      ? <button type="button" className="button button--primary" onClick={short ? () => { setRound(round + 1); setFinding(detail.pence) } : onCheck}>{short ? `Find ${pounds(detail.pence)} for ${name}` : 'Check balance'}</button>
+      ? <button type="button" className="button button--primary" onClick={short ? () => setFinding(detail.pence) : onCheck}>{short ? `Find ${pounds(detail.pence)} for ${name}` : 'Check balance'}</button>
       // Nothing covers an overspend, so what there is to do is see what went and change the plan.
       : onPlan && kind === 'paced' && (state === 'over' || paceNote) ? <button type="button" className="button button--primary" onClick={onPlan}>Change the plan</button>
       : undefined
@@ -182,8 +183,11 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         <TopUpPicker document={document} target={{ kind: 'pot', potId }} shortPence={finding} today={today}
           // Each step is saved as it's sent, so money already moved isn't forgotten if the panel closes.
           onTick={(step, at) => {
-            const id = `find:${potId}:${opened}:${round}:${destinationKey(step.source)}`
-            made.current = made.current.filter(row => row.id !== id).concat(at ? [{ id, from: step.source }] : [])
+            const key = destinationKey(step.source)
+            const id = at ? `find:${potId}:${opened}:${++sends.current}` : live.current.get(key)!
+            if (at) live.current.set(key, id)
+            else live.current.delete(key)
+            made.current = at ? [...made.current, { id, from: step.source }] : made.current.filter(row => row.id !== id)
             setDocument(current => at ? recordPotMove(current, { id, from: step.source, to: { kind: 'pot', potId }, pence: step.pence }, at) : removePotMove(current, id))
           }}
           onSteps={() => {

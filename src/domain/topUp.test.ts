@@ -105,20 +105,6 @@ describe('Where a top-up comes from', () => {
     expect(sources.map(row => destinationKey(row.source))).toEqual(['account:ada', 'account:joint', 'pot:bills', 'pot:groceries', 'pot:holidays', 'pot:amex-pot', 'account:ben', 'pot:ben-spend', 'account:saving', 'pot:emergency'])
     expect(sources.map(row => row.side).slice(0, 3)).toEqual(['ada', 'household', 'household'])
   })
-
-  it('says how far a spending pot would be behind an even pace after, only with current spending', () => {
-    const find = (today: string, potId: string) => topUpSources(seed(), { kind: 'pot', potId: 'bills' }, today).find(row => destinationKey(row.source) === `pot:${potId}`)!
-    const groceries = find(TODAY, 'groceries')
-    // Never less than nothing, and each pound taken is a pound further behind.
-    expect(groceries.fasterAfterPence!(-1_000_000)).toBe(0)
-    const more = groceries.fasterAfterPence!(1_000_000)
-    expect(more).toBeGreaterThan(900_000)
-    expect(more % 100).toBe(0)
-    expect(groceries.fasterAfterPence!(1_000_100) - more).toBe(100)
-    // The joint account and a savings pot aren't spending pots, and a late upload says nothing.
-    expect(find(TODAY, 'emergency').fasterAfterPence).toBeUndefined()
-    expect(find('2026-11-28', 'groceries').fasterAfterPence).toBeUndefined()
-  })
 })
 
 describe('Finding money for a pot', () => {

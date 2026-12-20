@@ -26,8 +26,8 @@ type Props = {
 }
 
 /**
- * Topping up a short pot (no buffer): "Where do you want to take £X from?", Monzo Joint's main balance first,
- * then every other account and pot with what North has in it where it knows. The whole amount comes from the choice
+ * Topping up a short pot (no buffer): "Where do you want to take £X from?", every other account and pot, those on the
+ * short pot's side first (Monzo Joint's main balance leading its side), with what North has where it knows. The whole amount comes from the choice
  * unless it's lowered. Nothing is chosen for you; while it doesn't cover everything, "£Y still to find" asks again. Each source becomes one move,
  * ticked with Sent it. Check pots uses it, and Pay's "£X to move first". A source says what it would hold after, and
  * whose it is when it's on another side from the short pot.
@@ -53,14 +53,10 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
   const ownSide = destinationSide(document, target)
   const moneyOf = (side: Side) => side === 'household' ? 'household money' : side === person ? 'your money'
     : `${document.household.adults.find(adult => adult.id === side)?.name ?? 'Someone'}’s money`
-  const facts = (row: TopUpSource) => {
-    const faster = row.fasterAfterPence?.(taking)
-    return [
-      row.northHasPence === undefined ? '' : `${signedPounds(row.northHasPence)} now, ${signedPounds(balanceAfter({ northHasPence: row.northHasPence }, taking))} after`,
-      row.side === ownSide ? '' : moneyOf(row.side),
-      faster ? `${pounds(faster).replace(/\.00$/, '')} faster than an even pace after` : '',
-    ].filter(Boolean)
-  }
+  const facts = (row: TopUpSource) => [
+    row.northHasPence === undefined ? '' : `${signedPounds(row.northHasPence)} now, ${signedPounds(balanceAfter({ northHasPence: row.northHasPence }, taking))} after`,
+    row.side === ownSide ? '' : moneyOf(row.side),
+  ].filter(Boolean)
   // Taking an amount adds a step: go to it, so it can be sent from the keyboard.
   useEffect(() => { list.current?.querySelectorAll<HTMLElement>(':scope > li').item(chosen.length - 1)?.querySelector('button')?.focus() }, [chosen.length])
   const stepText = (step: TopUpStep) => `Move ${pounds(step.pence)} from ${name(step.source)} into ${targetName}`
