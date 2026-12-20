@@ -60,6 +60,10 @@ With nothing to do, the card turns light and says what's next, such as payday an
 
 One list without the two plan headings and their statuses. Pots needing attention come first, then household, then yours. All tracked pots show, as today. A pot is named with its owner where two would otherwise read the same. Each card keeps today's figures and meanings: **Up to £X left** with no pace marker when out of date, **Not checked**, **Covered**, **£X short**. Pots with no owner keep their **Set owner** action.
 
+## After the first critique (20 December 2026)
+
+Payday moves are compact: the amount copies, the destination sits under it, made moves fold, and the headline is "Payday, Ada." with the count on the card. "Make <Month> fit" is a link under the headline, not a card or a row. Home uses shorter task and pot wording, and three other tasks show before **Show N more** at every width.
+
 ## Visual rules
 
 Changed on purpose: the dark green surface is for navigation **and Home's one next-up card**; a headline size (30/36px) above the 20px heading; Home leads with one headline instead of separate household and personal assessments; from 1,180px Home is two columns with no side panel.

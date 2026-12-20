@@ -11,14 +11,37 @@
 .home-page .home-next__action { width: 100%; margin-block-start: var(--space-4); background: var(--paper); border-color: var(--paper); color: var(--ink); }
 .home-next :is(button, a):focus-visible { outline-color: var(--nav-focus); }
 .home-next .button--quiet, .home-next .task-link { color: var(--nav-text); }
-.home-page .home-next__link { margin-block-start: var(--space-5); }
-.home-page .home-next .home-task-quick { margin-block: var(--space-2) calc(-1 * var(--space-3)); }
-.home-next .steps { list-style: none; padding: 0; margin-block-start: var(--space-4); }
-.home-next .step--todo .step__marker, .home-next .step__marker, .home-next .step__text, .home-next .step--done .step__text, .home-next .step--done .step__marker { color: var(--nav-text); }
-.home-next .step__state, .home-next .step__copy-state, .home-next .supporting { color: var(--nav-text-muted); }
-.home-next .step__sent { background: var(--paper); border-color: var(--paper); color: var(--ink); }
+.home-page .home-page .home-next__link { margin-block-start: var(--space-3); }
+.home-next__pair { display: flex; align-items: center; gap: var(--space-4); margin-block-start: var(--space-4); }
+.home-page .home-next__pair .home-next__action { flex: 1; width: auto; margin: 0; }
+.home-page .home-next__pair .home-task-quick { margin: 0; }
+.home-next .chevron { color: var(--nav-text-muted); }
+.home-page .home-plan { margin-block-start: var(--space-3); }
+
+/* Your moves: one short row each. */
+.home-moves__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.home-moves__count { margin: 0; font: var(--type-small); color: var(--nav-text-muted); }
+.home-moves { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.home-move { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); min-height: 52px; padding-block: var(--space-1); }
+.home-move + .home-move { border-top: var(--hairline) solid var(--nav-selected); }
+.home-move__marker { display: flex; }
+.home-move__body { display: flex; flex-direction: column; align-items: flex-start; }
+.home-move__amount { display: inline-flex; align-items: center; gap: var(--space-2); border: 0; background: none; padding: 0; color: inherit; font: var(--weight-bold) var(--text-lg)/var(--body-line) var(--font-ui); }
+button.home-move__amount { position: relative; cursor: pointer; }
+/* A 44px target that doesn't make the row any taller. */
+button.home-move__amount::after { content: ""; position: absolute; inset: calc((var(--body-line) - var(--target)) / 2) calc(-1 * var(--space-2)) calc(-1 * var(--small-line)); }
+.home-move__amount svg { color: var(--nav-text-muted); }
+.home-move__to { font: var(--type-small); color: var(--nav-text-muted); }
+.home-page .home-move__sent { background: var(--paper); border-color: var(--paper); color: var(--ink); }
+.home-move--done .home-move__amount { font-weight: var(--weight-regular); color: var(--nav-text-muted); }
+.home-move--done .home-move__marker { color: var(--nav-text-muted); }
+.home-page .home-moves__count.button { display: inline-flex; align-items: center; gap: var(--space-1); margin-block: calc((var(--small-line) - var(--target)) / 2); color: var(--nav-text-muted); font: var(--type-small); }
+.home-move--done { min-height: var(--target); padding-block: 0; }
+.home-move--done .home-move__body { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
+.home-next .step-copied { margin: 0; font: var(--type-small); color: var(--nav-text-muted); }
+.home-next .step-copied:empty { display: none; }
 .home-next__progress { display: flex; gap: var(--space-1); margin-block-start: var(--space-3); }
-.home-next__progress span { flex: 1; height: var(--track-height); border-radius: var(--radius-bar); background: var(--nav-selected); overflow: hidden; }
+.home-next__progress span { flex: 1; height: var(--track-height); border-radius: var(--radius-bar); background: color-mix(in srgb, var(--nav-text-muted) 45%, transparent); overflow: hidden; }
 .home-next__progress span::after { content: ""; display: block; width: 0; height: 100%; background: var(--paper); transition: width .42s var(--ease); }
 .home-next__progress span.is-on::after { width: 100%; }
 .home-next--calm { background: var(--paper); color: var(--ink); border: var(--card-border) solid var(--lichen); }
@@ -49,8 +72,8 @@
 }
 
 /* Motion: the first open rises in, and a new card arrives. */
-.home-next { animation: home-in .42s var(--ease) backwards; }
-.home-headline { animation: home-fade .42s var(--ease) backwards; }
+.home-next.is-new { animation: home-in .42s var(--ease) backwards; }
+.home-headline.is-new { animation: home-fade .42s var(--ease) backwards; }
 .home-page--rise .home-answer { animation: home-in .55s var(--ease) backwards; }
 .home-page--rise .home-todo { animation: home-in .55s .09s var(--ease) backwards; }
 .home-page--rise .home-pots { animation: home-in .55s .18s var(--ease) backwards; }

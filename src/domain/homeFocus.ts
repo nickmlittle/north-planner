@@ -9,18 +9,17 @@ import { formatGBP } from '../formatting/money'
 import { formatMonth } from '../formatting/month'
 
 /** One of your payday moves, as Home lists it. `pence` is what to copy: the difference if it changed since ticked. */
-export type HomeMove = { month: string; key: string; personId: string; amountPence: number; pence: number; text: string; done: boolean }
+export type HomeMove = { month: string; key: string; personId: string; amountPence: number; pence: number; text: string; to: string; done: boolean }
 
 export type HomeLead =
   | { kind: 'moves'; month: string; moves: HomeMove[] }
   | { kind: 'task'; task: HouseholdTask }
   | { kind: 'short'; potId: string; name: string; pence: number }
-  | { kind: 'fit'; month: string; unplanned: boolean }
   | { kind: 'funded'; month: string }
   | { kind: 'quiet' }
 
-/** `plan`: the way into the plan, when it needs a look and neither the card nor a task already offers it. */
-export type HomeFocus = { headline: string; support: string; lead: HomeLead; rest: HouseholdTask[]; plan?: 'fit' | 'open' }
+/** `plan`: the way into the plan, under the headline, when it needs a look. */
+export type HomeFocus = { headline: string; support: string; lead: HomeLead; rest: HouseholdTask[]; plan?: string }
 
 type Naming = { nameDestination: (destination: { kind: 'pot'; potId: string }) => string; nameAccount: (accountId: string) => string }
 
@@ -55,7 +54,8 @@ function ownMoves(document: BudgetDocument, month: string, person: string, namin
   return paydaySteps(monthPaydayPlans(document, month).plans).filter(step => step.personId === person).map(step => {
     const status = stepStatus(ticks, step.key, step.amountPence)
     const pence = status.state === 'changed' ? status.differencePence : step.amountPence
-    return { month, key: step.key, personId: person, amountPence: step.amountPence, pence, text: label(step, pence), done: status.state === 'done' }
+    const to = step.kind === 'fund' ? naming.nameAccount(step.accountId) : `Your ${naming.nameDestination({ kind: 'pot', potId: step.potId! }).split(' · ')[0]}`
+    return { month, key: step.key, personId: person, amountPence: step.amountPence, pence, text: label(step, pence), to, done: status.state === 'done' }
   })
 }
 
@@ -96,7 +96,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   const stale = !!state.spending?.fresh.stale && tracked.length > 0
   const unplanned = state.rows.plan.state === 'warn' && state.plan.fits
   const issues: string[] = []
-  if (left.length) issues.push(`${left.length} ${left.length === 1 ? 'move' : 'moves'} to go.`)
+  if (left.length) issues.push(you ? `Payday, ${you.name}.` : 'Payday.')
   if (short.length) { const names = short.map(row => potName(row.line.potId)); issues.push(`${list(names)} ${are(names)} short.`) }
   if (!state.plan.fits) issues.push(`${monthName(state.plan.month)} is ${pounds(state.plan.over)} more than your pay.`)
   if (stale) issues.push(`${month} isn’t up to date.`)
@@ -107,40 +107,46 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
 
   const hasPlan = tracked.length > 0 || bills.length > 0
   const onTrack = you ? `You’re on track, ${you.name}.` : 'You’re on track.'
-  const headline = funded ? `${month} is funded.` : issues[0] ?? (hasPlan ? onTrack : `${month} has no pots to show yet.`)
+  // Your moves are finished: say so, and what is still waiting on someone else.
+  const finished = !funded && moves.length > 0 && !left.length
+  const others = state.tasks.filter(task => (task.kind === 'send' && task !== sendTask) || task.kind === 'joint-moves')
+  const waiting = others.map(task => task.kind === 'joint-moves' ? 'the joint pots' : task.owner.kind === 'person' ? `${adults.find(adult => task.owner.kind === 'person' && adult.id === task.owner.personId)?.name ?? 'someone'}’s moves` : 'a move')
+  const headline = funded ? `${month} is funded.`
+    : finished ? `Your moves are done, ${you!.name}.`
+    : issues[0] ?? (hasPlan ? onTrack : `${month} has no pots to show yet.`)
   const missing = stale ? missingSpending(state.spending!.fresh, today) : ''
   const support = funded ? issues[0] ?? 'Every move is ticked.'
+    : finished ? waiting.length ? `Waiting for ${list(waiting)}.` : issues[0] ?? 'Nothing is waiting on you.'
     // Missing spending could change the answer, so it's said under whatever leads.
     : stale ? missing
-    : left.length && issues.length === 1 ? 'Make them in any order.'
+    : left.length ? issues[1] ?? `${monthName(moves[0]!.month)}’s pay is in.`
     : issues[1] ?? (issues.length ? 'Nothing else needs attention.' : hasPlan ? 'Every pot is where it should be.' : '')
 
   // ——— The one thing to do ———
   const theirs = (task: HouseholdTask) => you !== undefined && task.owner.kind === 'person' && task.owner.personId !== person
   // While spending is missing, the upload that brings it in comes first.
   const upload = state.tasks.find(task => task.kind === 'upload')
-  const first = state.tasks.find(task => !theirs(task) && !(moves.length && task === sendTask))
+  // "Make <Month> fit" is the link under the headline, so it is neither the card nor a row.
+  const first = state.tasks.find(task => !theirs(task) && task.kind !== 'make-fit' && !(moves.length && task === sendTask))
   const lead: HomeLead = funded ? { kind: 'funded', month: state.month }
     : moves.length ? { kind: 'moves', month: moves[0]!.month, moves }
     : upload ? { kind: 'task', task: upload }
     : short[0] ? { kind: 'short', potId: short[0].line.potId, name: potName(short[0].line.potId), pence: -short[0].line.answer.spare! }
     : first ? { kind: 'task', task: first }
-    : !state.plan.fits || unplanned ? { kind: 'fit', month: state.plan.month, unplanned }
     : { kind: 'quiet' }
 
   const rest = state.tasks
-    .filter(task => !(lead.kind === 'task' && task === lead.task) && !(lead.kind === 'moves' && task === sendTask))
+    .filter(task => task.kind !== 'make-fit' && !(lead.kind === 'task' && task === lead.task) && !(lead.kind === 'moves' && task === sendTask))
     .sort((a, b) => Number(b.kind === 'upload') - Number(a.kind === 'upload'))
-  const offered = lead.kind === 'fit' || (lead.kind === 'task' && lead.task.kind === 'make-fit') || rest.some(task => task.kind === 'make-fit')
-  const plan = offered ? undefined : !state.plan.fits ? 'fit' as const : unplanned ? 'open' as const : undefined
+  const plan = !state.plan.fits ? `Make ${monthName(state.plan.month)} fit` : unplanned ? 'Open plan' : undefined
   return { headline, support, lead, rest, ...plan ? { plan } : {} }
 }
 
-/** "9 days of Amex spending aren’t in yet, so pots may have less left." */
+/** "9 days of Amex missing. Pots may be lower." */
 function missingSpending(fresh: { through?: string; source: string }, today: string) {
-  if (!fresh.through) return `No ${fresh.source} spending is in yet, so pots may have less left.`
+  if (!fresh.through) return `No ${fresh.source} spending in yet. Pots may be lower.`
   const days = daysBetween(fresh.through, today)
-  return `${days} ${days === 1 ? 'day' : 'days'} of ${fresh.source} spending ${days === 1 ? 'isn’t' : 'aren’t'} in yet, so pots may have less left.`
+  return `${days} ${days === 1 ? 'day' : 'days'} of ${fresh.source} missing. Pots may be lower.`
 }
 
 function nextMonth(month: string) {

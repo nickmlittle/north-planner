@@ -1,6 +1,7 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { longDayDate } from '../formatting/date'
-import { PageHeader } from '../components/ui'
+import { contentIcon, PageHeader } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
@@ -19,7 +20,7 @@ import { GoThroughSheet } from './GoThroughSheet'
 import { RenewalSheet } from './RenewalSheet'
 import { spendingBasis } from './spendingFormat'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
-import { restoreStepTick, setStepTick } from '../domain/transferTicks'
+import { setStepTick } from '../domain/transferTicks'
 import { HomeNext } from './HomeNext'
 import { HomePots } from './HomePots'
 import { potDetail } from '../domain/potDetail'
@@ -78,14 +79,9 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   }
   /** Sent it: ticks the move, with Undo (the same functions as Payday). */
   const sent = (move: HomeMove) => {
-    const before = document.ticks?.[move.month]?.[move.key]
     setDocument(current => setStepTick(current, move.month, move.key, move.amountPence, new Date(), signedIn ?? move.personId))
-    showToast(`${move.text}: ticked`, { label: 'Undo', onClick: () => setDocument(current => restoreStepTick(current, move.month, move.key, before)) })
   }
-  const unsent = (move: HomeMove) => {
-    setDocument(current => setStepTick(current, move.month, move.key, null))
-    showToast(`${move.text}: back to do. No money was moved.`)
-  }
+  const unsent = (move: HomeMove) => setDocument(current => setStepTick(current, move.month, move.key, null))
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => names.get(id) ?? 'Account' }
   // Whose Home this is: this device's person, from Payday's switch or Settings › On this device; unset is Both.
@@ -103,16 +99,19 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const [rise] = useState(() => !opened)
   useEffect(() => { opened = true }, [])
   const openPlan = () => onOpen(state.rows.plan.target)
+  // Only a headline that changes while you're here fades in, not the one you arrive to.
+  const [firstHeadline] = useState(focus.headline)
   return <div className={'page-frame home-page north-foundation' + (rise ? ' home-page--rise' : '')}>
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} date={longDayDate(today)} basis={basis}/>
     <div className="home-grid">
       <div className="home-answer">
-        <p key={focus.headline} className="home-headline">{focus.headline}</p>
+        <h2 key={focus.headline} className={'home-headline' + (focus.headline === firstHeadline ? '' : ' is-new')}>{focus.headline}</h2>
         {focus.support && <p className="home-support">{focus.support}</p>}
+        {focus.plan && <button type="button" className="button button--quiet home-plan" onClick={openPlan}>{focus.plan}<ChevronRight className="chevron" {...contentIcon}/></button>}
       </div>
-      <HomeNext lead={focus.lead} rest={focus.rest} plan={focus.plan} person={person} today={today} nameOf={nameOf} next={state.status.upToDate ? state.status.next : undefined}
+      <HomeNext lead={focus.lead} rest={focus.rest} person={person} today={today} nameOf={nameOf} next={state.status.upToDate ? state.status.next : undefined}
         onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}
-        onOpen={onOpen} onOpenPot={setPot} onPlan={openPlan} onSamePrice={samePrice} onSent={sent} onUndo={unsent}/>
+        onOpen={onOpen} onOpenPot={setPot} onSamePrice={samePrice} onSent={sent} onUndo={unsent}/>
       <HomePots state={state} document={document} person={person} today={today} onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })}/>
     </div>
     {toast}

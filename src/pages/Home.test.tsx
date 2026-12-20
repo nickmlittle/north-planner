@@ -14,7 +14,7 @@ import type { HouseholdTask } from '../domain/householdState'
 import { Home } from './Home'
 import { HomeNext } from './HomeNext'
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear() })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); window.localStorage.clear() })
 const month = '2026-11'
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 
@@ -84,7 +84,7 @@ it('leads with the month and date, a headline, the next thing to do, then the po
   expect(status()).not.toHaveTextContent(/Yours|Ada|Ben/)
   fireEvent.click(within(rows[0]!).getByRole('button', { name: /Sort 4 new transactions/ }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'sort' })
-  expect([...pots().querySelectorAll('.tracker:not(.tracker--status) .tracker__name')].map(node => node.textContent!.split(' · ')[0]).sort()).toEqual(['Groceries', 'Holidays', 'Spending', 'Spending'])
+  expect([...pots().querySelectorAll('.tracker:not(.tracker--status) .tracker__name')].map(node => node.textContent!.replace(/^.+’s /, '')).sort()).toEqual(['Groceries', 'Holidays', 'Spending', 'Spending'])
 })
 
 it('offers the renewal shortcut on the card', () => {
@@ -94,10 +94,10 @@ it('offers the renewal shortcut on the card', () => {
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'sort' })
 })
 
-it('phone shows three other tasks, then Show N more, but never hides a single one', () => {
+it('shows three other tasks, then Show N more, but never hides a single one', () => {
   const task = (n: number): HouseholdTask => ({ key: `t${n}`, kind: 'refunds', owner: { kind: 'either' }, title: `Task ${n}`, meta: '', action: 'Open', next: '', target: { view: 'plan' } })
   const nothing = vi.fn()
-  const list = <HomeNext lead={{ kind: 'quiet' }} rest={[1, 2, 3, 4, 5].map(task)} person="ada" today="2026-11-11" nameOf={() => ''} onNext={nothing} onOpen={nothing} onOpenPot={nothing} onPlan={nothing} onSamePrice={nothing} onSent={nothing} onUndo={nothing}/>
+  const list = <HomeNext lead={{ kind: 'quiet' }} rest={[1, 2, 3, 4, 5].map(task)} person="ada" today="2026-11-11" nameOf={() => ''} onNext={nothing} onOpen={nothing} onOpenPot={nothing} onSamePrice={nothing} onSent={nothing} onUndo={nothing}/>
   render(list)
   const shown = () => within(tasks()).getAllByRole('listitem')
   expect(shown()).toHaveLength(3)
@@ -106,11 +106,6 @@ it('phone shows three other tasks, then Show N more, but never hides a single on
   fireEvent.click(more)
   expect(shown()).toHaveLength(5)
   expect(screen.getByRole('button', { name: 'Show less' })).toHaveFocus()
-  cleanup()
-  desktop()
-  render(list)
-  expect(shown()).toHaveLength(5)
-  expect(screen.queryByRole('button', { name: /^Show \d+ more/ })).toBeNull()
 })
 
 it('a shared device lists nobody’s moves and names nobody in the headline', () => {
@@ -159,20 +154,22 @@ it('a renewal’s Same price answers in place with Undo', () => {
   let latest: BudgetDocument | undefined
   render(<Live initial={seed()} today="2026-11-30" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
   // On a phone too, the renewal's row carries a small Same price beside it.
-  const row = within(allTasks()).getByText('Breakdown cover’s price').closest('li')!
+  const row = (allTasks(), within(status()).getByText('Breakdown cover’s price').closest<HTMLElement>('li, .home-next')!)
   expect(row).toHaveTextContent('Renews 6 December · now £1,395.60 a year')
   fireEvent.click(within(row).getByRole('button', { name: 'Same price: Breakdown cover’s price' }))
-  expect(within(tasks()).queryByText('Breakdown cover’s price')).not.toBeInTheDocument()
+  expect(within(status()).queryByText('Breakdown cover’s price')).not.toBeInTheDocument()
   expect(screen.getByText('Breakdown cover: same price')).toBeInTheDocument()
   expect(Object.values(latest!.bills!.renewals)).toEqual(['2026-12-06'])
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
   expect(latest!.bills!.renewals).toEqual({})
-  expect(within(allTasks()).getByText('Breakdown cover’s price')).toBeInTheDocument()
+  expect(within(status()).getByText('Breakdown cover’s price')).toBeInTheDocument()
   cleanup()
   // Desktop: the row opens the New price sheet at the right edge.
   desktop()
   render(<Live initial={seed()} today="2026-11-30" onOpen={vi.fn()}/>)
-  fireEvent.click(within(tasks()).getByText('Breakdown cover’s price').closest('button')!)
+  allTasks()
+  const again = within(status()).getByText('Breakdown cover’s price')
+  fireEvent.click(again.closest('button') ?? within(again.closest<HTMLElement>('.home-next')!).getByRole('button', { name: 'Check price' }))
   expect(screen.getByRole('dialog', { name: 'Breakdown cover renews' }).closest('.sheet-overlay')).toHaveAttribute('data-placement', 'edge')
 })
 
@@ -255,7 +252,7 @@ it('asks for an upload once the last one is 3 days old, opening Upload', () => {
   // While spending is missing, the upload is the one thing to do.
   const card = document.querySelector<HTMLElement>('.home-next')!
   expect(card).toHaveTextContent('Upload Amex transactions')
-  expect(card).toHaveTextContent('Last uploaded 9 November, 4 days ago')
+  expect(card).toHaveTextContent('Last upload 9 November')
   fireEvent.click(within(card).getByRole('button', { name: 'Upload' }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'placed', bringIn: true })
 })
@@ -266,7 +263,7 @@ it('shows Spending: each Tracked pot’s name, state slot and figure, a bar with
   const groceries = potRow('Groceries')
   expect(groceries).toHaveClass('is-ahead')
   expect(groceries).toHaveTextContent('£143.57 left')
-  expect(groceries).toHaveTextContent('of £325.47 · 21 days left')
+  expect(groceries).toHaveTextContent('of £325.47')
   expect(groceries.querySelector('.tracker__note')).toHaveTextContent('About £48 a week keeps it on plan')
   // It needs attention, so it leads the list and the headline says why.
   expect(within(pots()).getAllByRole('listitem')[0]).toBe(groceries)
@@ -290,13 +287,13 @@ it('names each pot button with its owner, figure and state, so two Spending pots
   expect(names).toHaveLength(6)
   expect(new Set(names).size).toBe(6)
   const groceries = names.find(name => name.startsWith('Open Groceries'))!
-  expect(groceries).toMatch(/^Open Groceries, (You|Joint|Ada|Ben), £143\.57 left, of £325\.47 · 21 days left, About £48 a week keeps it on plan, 33% of the month gone$/)
+  expect(groceries).toMatch(/^Open Groceries, (You|Joint|Ada|Ben), £143\.57 left, of £325\.47, About £48 a week keeps it on plan, 33% of the month gone$/)
 })
 
 it('shows shared pots once, everyone’s on a shared device and only yours on your own', () => {
   renderHome(seed(), '2026-11-10')
   expect(within(pots()).getAllByRole('button', { name: /^Open Groceries,/ })).toHaveLength(1)
-  expect(within(pots()).getByRole('button', { name: /^Open Spending · Ben, Ben,/ })).toBeInTheDocument()
+  expect(within(pots()).getByRole('button', { name: /^Open Ben’s Spending, Ben,/ })).toBeInTheDocument()
   cleanup()
   window.localStorage.setItem('north.transferPerson', 'ada')
   renderHome(seed(), '2026-11-10')
@@ -317,7 +314,7 @@ it('shows a pot over with an icon and how much, and never as a task', () => {
 
 it('a stale pot shows a ceiling, with no weekly figure or pace marker, and the missing days are said once', () => {
   renderHome(seed(), '2026-11-17')
-  expect(screen.getAllByText(/9 days of Amex spending aren’t in yet, so pots may have less left/)).toHaveLength(1)
+  expect(screen.getAllByText(/9 days of Amex missing. Pots may be lower/)).toHaveLength(1)
   const groceries = potRow('Groceries')
   expect(groceries).toHaveClass('is-stale')
   expect(groceries).toHaveTextContent('Up to £143.57 left')
@@ -368,15 +365,18 @@ it('on Ada’s device: her moves on the card, each with Copy and Sent it; Sent i
   let latest: BudgetDocument | undefined
   const initial = adasPayday()
   render(<Live initial={initial} today="2026-11-27" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
-  expect(headline()).toBe('5 moves to go.')
+  expect(headline()).toBe('Payday, Ada.')
+  expect(within(status()).getByText('0 of 5')).toBeInTheDocument()
   const moves = within(status()).getByRole('list', { name: 'Your payday moves' })
   expect(within(moves).getAllByRole('button', { name: 'Sent it' })).toHaveLength(5)
-  expect(within(moves).getAllByRole('button', { name: /^Copy £[\d,.]+$/ })).toHaveLength(5)
+  expect(within(moves).getAllByRole('button', { name: /^Copy £[\d,.]+ for / })).toHaveLength(5)
   const sent = within(moves).getAllByRole('button', { name: 'Sent it' })[0]!
   expect(sent).toHaveAccessibleDescription(/^Send £/)
   fireEvent.click(sent)
   expect(Object.keys(latest!.ticks!['2026-12'] ?? {})).toHaveLength(1)
-  expect(headline()).toBe('4 moves to go.')
+  expect(within(status()).getByText('1 of 5')).toBeInTheDocument()
+  // Focus lands on the row's Undo.
+  expect(within(moves).getByRole('button', { name: 'Undo' })).toHaveFocus()
   fireEvent.click(within(moves).getByRole('button', { name: 'Undo' }))
   expect(latest!.ticks!['2026-12'] ?? {}).toEqual(initial.ticks?.['2026-12'] ?? {})
 })
@@ -387,7 +387,20 @@ it('a move whose amount changed since it was ticked asks for the difference', ()
   const step = paydaySteps(monthPaydayPlans(initial, '2026-12').plans).find(row => row.personId === 'ada')!
   initial.ticks!['2026-12'] = { [step.key]: { amountPence: step.amountPence - 1000, at: '2026-11-27T09:00:00Z' } }
   render(<Live initial={initial} today="2026-11-27" onOpen={vi.fn()}/>)
-  expect(within(status()).getByRole('button', { name: 'Copy £10.00' })).toBeInTheDocument()
+  expect(within(status()).getByRole('button', { name: /^Copy £10\.00 for / })).toBeInTheDocument()
+})
+
+it('when your moves are done, says so and what is still waiting', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  // Home reads "ticked today" from the tick's own time.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-27T10:00:00') })
+  render(<Live initial={adasPayday()} today="2026-11-27" onOpen={vi.fn()}/>)
+  for (let made = 0; made < 5; made++) fireEvent.click(within(status()).getAllByRole('button', { name: 'Sent it' })[0]!)
+  expect(headline()).toBe('Your moves are done, Ada.')
+  expect(document.querySelector('.home-support')).toHaveTextContent(/^Waiting for .*Ben’s moves/)
+  // Made moves fold, leaving the last one's Undo.
+  expect(within(status()).getByRole('button', { name: '5 of 5, show all sent' })).toBeInTheDocument()
+  expect(within(status()).getAllByRole('button', { name: 'Undo' })).toHaveLength(1)
 })
 
 it('when your last move funds the month, the card says it is funded', () => {
@@ -440,7 +453,7 @@ it('a pot whose account has no owner offers Set owner, and its button name carri
   const document = seed()
   for (const account of document.budget.accounts) account.ownerPersonIds = account.id === 'ben' ? [] : account.ownerPersonIds
   const onOpen = renderHome(document, '2026-11-10')
-  expect(within(pots()).getByRole('button', { name: /^Open Spending( · No owner)?, £/ })).toBeInTheDocument()
+  expect(within(pots()).getByRole('button', { name: /^Open (No owner )?Spending, £/ })).toBeInTheDocument()
   fireEvent.click(within(pots()).getByRole('button', { name: 'Set owner' }))
   expect(onOpen).toHaveBeenLastCalledWith({ view: 'settings', section: 'accounts' })
 })
@@ -462,7 +475,7 @@ it('says the plan shortfall in the headline, with one way to fix it', () => {
   expect(screen.getAllByText(/December is £1,141\.87 more than your pay/).length).toBeGreaterThan(0)
   expect(headline()).toBe('December is £1,141.87 more than your pay.')
   allTasks()
-  const ways = within(status()).getAllByRole('button', { name: /Make (the plan|December) fit/ })
+  const ways = screen.getAllByRole('button', { name: 'Make December fit' })
   expect(ways).toHaveLength(1)
   fireEvent.click(ways[0]!)
   expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'plan', month: '2026-12' }))
@@ -473,6 +486,6 @@ it('bill pots pair a status with its icon, or show what they have spare', () => 
   renderHome(seed(), '2026-11-10')
   const row = (name: string) => within(pots()).getByRole('button', { name: new RegExp(`^Open ${name},`) })
   expect(row('Bills').querySelector('.status--item svg')).not.toBeNull()
-  expect(row('Bills')).toHaveTextContent('Covered£796.03 spare after £154.17 due before payday')
-  expect(row('Emergency')).toHaveTextContent('Not checkedCheck its balance to see what’s spare')
+  expect(row('Bills')).toHaveTextContent('Covered£796.03 spare · £154.17 still due')
+  expect(row('Emergency')).toHaveTextContent('Not checkedAdd its balance')
 })

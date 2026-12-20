@@ -30,7 +30,8 @@ export function useCounted(figure: string) {
   return shown ?? figure
 }
 
-const between = (from: DOMRect, to: DOMRect) => `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`
+/** Towards the opener's centre, scaled evenly so the sheet's text is never squashed. */
+const between = (from: DOMRect, to: DOMRect) => `translate(${from.left + from.width / 2 - to.left - to.width / 2}px, ${from.top + from.height / 2 - to.top - to.height / 2}px) scale(${Math.min(0.9, Math.max(0.6, from.width / to.width))})`
 
 /**
  * A sheet grows out of what opened it, and folds back into it. Returns the fold, to call as the sheet closes: it plays
@@ -40,7 +41,6 @@ export function growFrom(origin: HTMLElement | null, overlay: HTMLElement, sheet
   const box = () => origin?.isConnected && origin !== document.body ? origin.getBoundingClientRect() : undefined
   const from = box()
   if (!motionAllowed() || !from?.width || !from.height) return () => {}
-  sheet.style.transformOrigin = 'top left'
   sheet.animate([{ transform: between(from, sheet.getBoundingClientRect()), opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: EASE })
   overlay.animate([{ backgroundColor: 'transparent' }, {}], { duration: 300 })
   return () => {
