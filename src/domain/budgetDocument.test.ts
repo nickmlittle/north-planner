@@ -18,11 +18,13 @@ it('decodes saved scenarios even when the pot no longer exists', () => {
   expect(decodeBudgetDocument({ ...document, scenarios: [{ ...wedding, cuts: [{ potId: 'going-out' }] }] })).toBeNull()
 })
 
-it('keeps pinned pots through a round trip, and rejects pins that are not a list of ids', () => {
-  const document = newBudgetDocument()
-  const pinned = { ...document, pins: ['holiday', 'deleted-pot'] }
+it('keeps pinned pots through a round trip', () => {
+  const pinned = { ...newBudgetDocument(), pins: ['holiday', 'deleted-pot'] }
   expect(decodeBudgetDocument(JSON.parse(JSON.stringify(pinned)))).toStrictEqual(pinned)
-  expect(decodeBudgetDocument({ ...document, pins: 'x' })).toBeNull()
-  expect(decodeBudgetDocument({ ...document, pins: [1] })).toBeNull()
-  expect(decodeBudgetDocument({ ...document, pins: null })).toBeNull()
+})
+
+it('drops anything in the pins that is not a pot id, rather than refusing the budget', () => {
+  const document = newBudgetDocument()
+  expect(decodeBudgetDocument({ ...document, pins: ['holiday', 1, null] })).toStrictEqual({ ...document, pins: ['holiday'] })
+  for (const pins of ['x', null, {}, [], [1]]) expect(decodeBudgetDocument({ ...document, pins })).toStrictEqual(document)
 })

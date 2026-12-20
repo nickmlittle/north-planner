@@ -15,6 +15,12 @@ describe('setPinned', () => {
     expect(isPinned(document, 'groceries')).toBe(false)
   })
 
+  it('returns the same document when nothing changes', () => {
+    const pinned = { pins: ['holiday'] }, none = {}
+    expect(setPinned(pinned, 'holiday', true)).toBe(pinned)
+    expect(setPinned(none, 'holiday', false)).toBe(none)
+  })
+
   it('drops the key when the last pin goes', () => {
     const two = setPinned(setPinned({ pins: undefined as string[] | undefined }, 'holiday', true), 'groceries', true)
     const one = setPinned(two, 'holiday', false)

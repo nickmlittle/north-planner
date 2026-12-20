@@ -87,11 +87,13 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
   if (value.card !== undefined && !validCardTracker(value.card, budget, people)) return null
   if (value.bills !== undefined && !validBillsState(value.bills)) return null
   if (value.scenarios !== undefined && !validScenarios(value.scenarios)) return null
-  if (value.pins !== undefined && !(Array.isArray(value.pins) && value.pins.every(text))) return null
-  // Ignore saved monthly plan checks when decoding a budget.
-  if ('planChecks' in value) {
+  // Ignore saved monthly plan checks when decoding a budget. A bad pin is dropped too: it must not lock a budget.
+  if ('planChecks' in value || 'pins' in value) {
     const rest = { ...value } as Record<string, unknown>
     delete rest.planChecks
+    const pins = Array.isArray(value.pins) ? value.pins.filter(text) : []
+    if (pins.length) rest.pins = pins
+    else delete rest.pins
     return foldMainBalance(rest as unknown as BudgetDocument)
   }
   return foldMainBalance(value as BudgetDocument)

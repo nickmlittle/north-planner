@@ -17,6 +17,8 @@ export type SectionStatus = 'attention' | 'stale' | 'unchecked' | 'on-track'
 /** `attention`: short, over or ahead. */
 export type SectionPot = { potId: string; name: string; attention: boolean; /** A person's id, `'joint'` or `'needs-owner'`. */ owner: string }
   & ({ kind: 'tracked'; pot: SpendingPot; pace?: string } | { kind: 'bills'; line: PotLine })
+/** A bills pot whose balance has never been checked. */
+export const neverChecked = (pot: SectionPot) => pot.kind === 'bills' && pot.line.answer.spare === undefined
 export type HomeSection = {
   side: Side
   title: string
@@ -90,7 +92,7 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
   ]
   /** Short bills pots, then anything else to look at, then the rest. */
   const rank = (row: SectionPot) => row.kind === 'bills' && row.attention ? 0
-    : row.attention || (row.kind === 'bills' && row.line.answer.spare === undefined) ? 1 : 2
+    : row.attention || neverChecked(row) ? 1 : 2
 
   return sides.flatMap((side): HomeSection[] => {
     const household = side === 'household' || !!solo
@@ -114,7 +116,7 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
       return [task.due < today ? `Overdue: ${task.title}.` : `Due ${dueDay(task.due, today)}: ${task.title}.`]
     })
     const missing = stale && rows.some(row => row.kind === 'tracked')
-    const unchecked = rows.flatMap(row => row.kind === 'bills' && row.line.answer.spare === undefined ? [row.name] : [])
+    const unchecked = rows.flatMap(row => neverChecked(row) ? [row.name] : [])
 
     const attention = [...short, ...over, ...ahead, ...due, ...plan]
     const reasons = [...attention,
