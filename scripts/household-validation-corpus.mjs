@@ -155,6 +155,7 @@ export const namedCases = [
   ['every optional field', () => {}, true],
   ['no optional sections', d => { delete d.ticks; delete d.card; delete d.bills; delete d.scenarios; delete d.planChecks }, true],
   ['card tracker without later lists', d => { for (const key of ['moves', 'gapMoves', 'potMoves', 'billPayments', 'accounts', 'fronts', 'upToDate']) delete d.card[key] }, true],
+  ['pinned pots', set(['pins'], ['groceries', 'deleted-pot']), true],
   ['empty setup document', () => ({ version: 3, household: { name: '', adults: [] }, workflow: { setupComplete: false }, budget: { accounts: [], pots: [], categories: [], snapshots: {}, incomeSources: [], incomePolicies: [] } }), true],
   ['version 3.0 is the number 3', d => { d.version = 3.0 }, true],
   ['legacy v2 document', d => { d.version = 2 }, false],
