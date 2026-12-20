@@ -23,6 +23,8 @@ type Props = {
   onSteps: (steps: TopUpStep[]) => void
   /** Each Sent it, or its undo (`at` null), for a page that saves a step as soon as it's made. */
   onTick?: (step: TopUpStep, at: Date | null) => void
+  /** For a page whose top-up records nothing against the source: say what it holds, not what it would hold after. */
+  nowOnly?: boolean
 }
 
 /**
@@ -32,7 +34,7 @@ type Props = {
  * ticked with Sent it. Check pots uses it, and Pay's "£X to move first". A source says what it would hold after, and
  * whose it is when it's on another side from the short pot.
  */
-export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onSteps, onTick }: Props) {
+export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onSteps, onTick, nowOnly }: Props) {
   const list = useRef<HTMLOListElement>(null)
   const id = useId()
   const [chosen, setChosen] = useState<TopUpStep[]>([])
@@ -40,7 +42,10 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
   // Sent before a Start again: already moved, so not asked for again, and handed over with the rest.
   const [sent, setSent] = useState<TopUpStep[]>([])
   const plan = topUpPlan(shortPence - sent.reduce((sum, step) => sum + step.pence, 0), chosen)
-  const sources = topUpSources(document, target, today).filter(row => !plan.steps.some(step => sameDestination(step.source, row.source)))
+  // With nothing saved per tick, the document still counts money sent before a Start again as in its source.
+  const stillThere = (row: TopUpSource): TopUpSource => onTick || row.northHasPence === undefined ? row
+    : { ...row, northHasPence: row.northHasPence - sent.reduce((sum, step) => sum + (sameDestination(step.source, row.source) ? step.pence : 0), 0) }
+  const sources = topUpSources(document, target, today).filter(row => !plan.steps.some(step => sameDestination(step.source, row.source))).map(stillThere)
   const [pick, setPick] = useState<string | null>(null)
   const [amount, setAmount] = useState<string | null>(null)
   const name = destinationNames(document.budget, document.household.adults)
@@ -55,8 +60,12 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
   const ownSide = destinationSide(document, target)
   const moneyOf = (side: Side) => side === 'household' ? 'household money' : side === person ? 'your money'
     : `${document.household.adults.find(adult => adult.id === side)?.name ?? 'Someone'}’s money`
+  const holds = (northHasPence: number) => {
+    const after = balanceAfter({ northHasPence }, taking)
+    return `${signedPounds(northHasPence)} now${nowOnly || after < 0 ? '' : `, ${signedPounds(after)} after`}`
+  }
   const facts = (row: TopUpSource) => [
-    row.northHasPence === undefined ? '' : `${signedPounds(row.northHasPence)} now, ${signedPounds(balanceAfter({ northHasPence: row.northHasPence }, taking))} after`,
+    row.northHasPence === undefined ? '' : holds(row.northHasPence),
     row.side === ownSide ? '' : moneyOf(row.side),
   ].filter(Boolean)
   // Taking an amount adds a step: go to it, so it can be sent from the keyboard.

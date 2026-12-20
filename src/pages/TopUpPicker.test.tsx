@@ -124,6 +124,43 @@ it('after Start again, asks only for what wasn’t sent and hands over the sent 
   expect(onSteps.mock.calls[0]![0]).toEqual([1, 4.8].map(pounds => ({ source: { kind: 'account', accountId: 'spare' }, pence: Math.round(pounds * 100) })))
 })
 
+it('shows only what a source has now when taking the amount would leave less than nothing', () => {
+  const document = seed()
+  document.card!.accounts = { joint: { checkedBalance: { pence: 18000, at: '2026-12-09T08:00:00.000Z' } } }
+  render(<TopUpPicker document={document} target={{ kind: 'pot', potId: 'ada-spend' }} shortPence={20000} today={TODAY} onSteps={() => {}}/>)
+  expect(screen.getByRole('radio', { name: /^Monzo Joint £/ })).toHaveAccessibleName(/^Monzo Joint £180\.00 now( household money)?$/)
+})
+
+it.each([
+  ['nothing is saved per tick', undefined, '£9.00', '£4.20'],
+  ['each tick is saved', () => {}, '£10.00', '£5.20'],
+])('after Start again, when %s, what a source holds allows for what was sent', (_when, onTick, now, after) => {
+  const document = newBudgetDocument()
+  document.budget.accounts = [{ id: 'bills', name: 'Bills', ownerPersonIds: [] }, { id: 'spare', name: 'Spare', ownerPersonIds: [] }]
+  document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: {}, accounts: { spare: { checkedBalance: { pence: 1000, at: '2026-12-09T08:00:00.000Z' } } } }
+  render(<TopUpPicker document={document} target={{ kind: 'account', accountId: 'bills' }} shortPence={580} today={TODAY} onSteps={() => {}} {...onTick ? { onTick } : {}}/>)
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1.00' } })
+  chooseFirst(screen)
+  fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start again' }))
+  expect(screen.getByRole('radio')).toHaveAccessibleName(`Spare ${now} now, ${after} after`)
+})
+
+it('after Start again, warns against what is left in a source once the sent money is out', () => {
+  const document = newBudgetDocument()
+  document.budget.accounts = [{ id: 'bills', name: 'Bills', ownerPersonIds: [] }, { id: 'spare', name: 'Spare', ownerPersonIds: [] }]
+  document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: {}, accounts: { spare: { checkedBalance: { pence: 500, at: '2026-12-09T08:00:00.000Z' } } } }
+  render(<TopUpPicker document={document} target={{ kind: 'account', accountId: 'bills' }} shortPence={580} today={TODAY} onSteps={() => {}}/>)
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1.00' } })
+  chooseFirst(screen)
+  fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start again' }))
+  chooseFirst(screen)
+  expect(screen.getByText('North has only £4.00 there.')).toBeInTheDocument()
+})
+
 it('shows what each source has now and after, and says whose it is when it’s the other side', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   const document = seed()

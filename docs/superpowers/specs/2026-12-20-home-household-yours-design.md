@@ -56,7 +56,7 @@ The existing picker (`TopUpPicker`), with its moves, Sent it and Undo, gains:
 
 - sources on the same side as the short pot come first;
 - a source on another side says so: "household money", "your money", "Ben's money";
-- where North knows the balance, "£180 now, £135 after".
+- where North knows the balance, "£180 now, £135 after". Only "£180 now" when the after figure would be below zero, or when Check pots tops up a pot other than the Amex pot, which records nothing against the source.
 
 When every source is in a step and money is still to find, **Start again** asks only for what hasn't been sent; moves already sent stay part of the top-up.
 

@@ -83,6 +83,11 @@ it('North has includes the Amex’s share to move; a gap offers Top up, Explain 
   expect(within(bills).getByText(/^£[\d,.]+ less in Monzo$/)).toBeInTheDocument()
   expect(within(bills).getByRole('button', { name: 'Top up' })).toBeInTheDocument()
   expect(within(bills).getByRole('button', { name: 'Leave it' })).toBeInTheDocument()
+  // Topping up a pot other than the Amex pot records nothing against the source, so no "after" is promised.
+  fireEvent.click(within(bills).getByRole('button', { name: 'Top up' }))
+  expect(within(bills).getAllByRole('radio', { name: / now/ }).length).toBeGreaterThan(0)
+  expect(within(bills).queryByRole('radio', { name: / after/ })).not.toBeInTheDocument()
+  fireEvent.click(within(bills).getByRole('button', { name: 'Cancel' }))
   // Everything else matches leaves the gap.
   expect(within(joint).getByRole('button', { name: /^Everything else matches · \d+$/ })).toBeInTheDocument()
   fireEvent.click(within(bills).getByRole('button', { name: 'Explain' }))
@@ -178,6 +183,7 @@ it('the Amex pot short opens the top-up picker, and its extra offers Move £X ba
   expect(within(joint()).getByText('£5.80 short')).toBeInTheDocument()
   fireEvent.click(within(joint()).getByRole('button', { name: 'Top up' }))
   expect(within(joint()).getByRole('group', { name: 'Where do you want to take £5.80 from?' })).toBeInTheDocument()
+  expect(within(joint()).getAllByRole('radio', { name: / now, .* after/ }).length).toBeGreaterThan(0)
   chooseFirst(within(joint()))
   fireEvent.click(within(joint()).getByRole('button', { name: 'Take it from here' }))
   fireEvent.click(within(joint()).getByRole('button', { name: 'Sent it' }))

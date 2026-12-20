@@ -81,6 +81,12 @@ export function extraBack(document: Pick<BudgetDocument, 'budget' | 'card' | 'ho
   return { from: { kind: 'pot', potId: card.setAside.potId }, to, pence: extraPence, text: `Move ${formatGBP(extraPence / 100)} back to ${destinationNames(document.budget, document.household.adults)(to)}` }
 }
 
+/** Whether a made top-up of this target is recorded against its sources: only the Amex pot's is. */
+export function recordsTopUp(document: Pick<BudgetDocument, 'card'>, target: BudgetDestination): boolean {
+  const card = loopCard(cardTracker(document))
+  return !!card?.setAside && target.kind === 'pot' && target.potId === card.setAside.potId
+}
+
 /**
  * A made top-up of the Amex pot: each step a move into it from its source, so the source holds that much less (a pot's
  * balance, or the buffer's). Any other target is returned unchanged: its check records the topped-up figure, and a move
@@ -88,7 +94,7 @@ export function extraBack(document: Pick<BudgetDocument, 'budget' | 'card' | 'ho
  */
 export function recordTopUp<T extends Pick<BudgetDocument, 'card'>>(document: T, target: BudgetDestination, steps: readonly TopUpStep[], now: Date): T {
   const card = loopCard(cardTracker(document))
-  if (!card?.setAside || target.kind !== 'pot' || target.potId !== card.setAside.potId) return document
+  if (!card || !recordsTopUp(document, target)) return document
   const at = now.toISOString()
   return steps.reduce((next, step, index) => recordGapMove(next, card.id, -step.pence, now, `top-up:${at}:${index}`, step.source), document)
 }
