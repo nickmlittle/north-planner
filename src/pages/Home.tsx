@@ -155,10 +155,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
         onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}
         onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onSent={sent} onUndo={unsent}/>
       {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={sections.flatMap(section => section.tasks.map(task => ({ task, label: section.title, household: section.side === 'household' })))} onOpen={onOpen} onSamePrice={samePrice}/>}
-      {sections.map(section => <HomeSection key={section.side} section={section} document={document} person={person} month={state.month} today={today} stale={!!fresh?.stale}
+      <div className="home-owners">{sections.map(section => <HomeSection key={section.side} section={section} document={document} person={person} month={state.month} today={today} stale={!!fresh?.stale}
         onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })} onPlan={openPlan}>
         {!mobile && <SectionTasks {...words} tasks={section.tasks} title={section.title} household={section.side === 'household'} onOpen={onOpen} onSamePrice={samePrice}/>}
-      </HomeSection>)}
+      </HomeSection>)}</div>
       <ComingUp rows={comingUp(document, today, person)} today={today} sideName={headingFor}/>
     </div>
     {toast}

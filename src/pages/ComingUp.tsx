@@ -17,7 +17,7 @@ export function ComingUp({ rows, today, sideName }: { rows: ComingUpRow[]; today
     <h2 className="section-title" id="home-coming-title">Coming up</h2>
     <ol className="home-events" id="home-events">{shown.map(row => {
       const days = daysBetween(today, row.date)
-      return <li key={row.key} className="home-event">
+      return <li key={row.key} className={row.short ? 'home-event is-short' : 'home-event'}>
         <span>
           <strong>{row.name}{row.pence !== undefined && ` ${pounds(row.pence).replace(/\.00$/, '')}`}</strong>
           <span className="supporting">{longDayDate(row.date)} · {row.kind === 'payday' ? days ? `in ${plural(days, 'day')}` : 'today' : sideName(row.side)}</span>

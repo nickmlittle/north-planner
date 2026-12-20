@@ -1,6 +1,6 @@
 /* Home's own parts. Its cards, rows and controls are the shared foundation's. */
-.home-split { display: flex; flex-direction: column; gap: var(--space-6); width: 100%; max-width: 560px; }
-.home-split > * { min-width: 0; }
+.home-split, .home-owners { display: flex; flex-direction: column; gap: var(--space-6); width: 100%; }
+.home-split > *, .home-owners > * { min-width: 0; }
 .home-todo[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 /* A quiet day is a line of words, not a card. */
 .home-calm { font-weight: var(--weight-medium); }
@@ -44,7 +44,7 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
 .home-next__progress span { flex: 1; height: var(--track-height); border-radius: var(--radius-bar); background: color-mix(in srgb, var(--nav-text-muted) 45%, transparent); overflow: hidden; }
 .home-next__progress span::after { content: ""; display: block; width: 0; height: 100%; background: var(--paper); transition: width .42s var(--ease); }
 .home-next__progress span.is-on::after { width: 100%; }
-.home-page .home-upcoming { text-align: start; white-space: normal; }
+.home-page .home-upcoming { justify-content: flex-start; font: var(--type-small); font-weight: var(--weight-medium); text-align: start; white-space: normal; }
 .home-seal { display: block; width: 64px; height: 64px; margin-block-end: var(--space-3); fill: none; stroke: var(--paper); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
 /* To-dos, unboxed: under their section, or gathered into one list on phones. */
@@ -65,16 +65,19 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
 /* Why a status says what it does. It lies over the page, so nothing moves. */
 .home-owner .section-head { position: relative; }
 .home-status { margin-inline-start: auto; }
-.home-page .home-why-button { position: relative; border: 0; background: none; padding: 0 0 var(--space-2); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
+.home-page .home-why-button { position: relative; margin: 0; border: 0; background: none; padding: 0 0 var(--space-2); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
 /* A 44px target that doesn't make the heading any taller. */
 .home-why-button::after { content: ""; position: absolute; inset: calc((var(--body-line) + var(--space-2) - var(--target)) / 2) calc(-1 * var(--space-2)); }
 .home-why-button:hover { text-decoration: underline; }
 .home-why { position: absolute; z-index: 5; inset-inline-end: 0; inset-block-end: 100%; width: max-content; max-width: 100%; padding: var(--space-2) var(--space-3); font: var(--type-small); box-shadow: var(--shadow-pop); }
 
-/* Coming up: dated rows, soonest first. */
+/* Coming up: one line of dated stops, soonest first. A bill its pot can't pay has a filled dot and says so. */
 .home-page .home-events { display: flex; flex-direction: column; }
-.home-event { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding-block: var(--space-2); }
-.home-event + .home-event { border-top: var(--hairline) solid var(--lichen); }
+.home-event { position: relative; display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding-block: var(--space-2); padding-inline-start: var(--space-5); }
+.home-event::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 4px; width: 2px; background: var(--lichen); }
+.home-event:last-child::before { inset-block-end: 50%; }
+.home-event::after { content: ""; position: absolute; inset-inline-start: 0; top: calc(50% - 5px); width: 6px; height: 6px; border: 2px solid var(--ink); border-radius: 50%; background: var(--surface-page); }
+.home-event.is-short::after { background: var(--ink); }
 .home-event > span:first-child { display: flex; flex-direction: column; min-width: 0; }
 .home-event .status { white-space: nowrap; font: var(--type-small); font-weight: var(--weight-medium); }
 
@@ -83,6 +86,33 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
   .home-page .home-owner .trackers { display: flex; flex-direction: column; gap: 0; background: var(--paper); border: var(--card-border) solid var(--lichen); border-radius: var(--radius-card); overflow: hidden; }
   .home-page .home-owner .trackers li { border: 0; border-radius: 0; }
   .home-page .home-owner .trackers li + li { border-top: var(--hairline) solid var(--divider); }
+}
+
+/* From 1100px: Coming up beside the sections, with the card as today's stop on its line. The list shares the page's rows
+   (a subgrid), so the card sits between its heading and its first date while staying first to read. */
+@media (min-width: 1100px) {
+  .home-page.north-foundation.page-frame { width: 100%; max-width: 1504px; }
+  .home-split { display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: var(--space-6); row-gap: 0; align-items: start; }
+  .home-owners { grid-column: 2; grid-row: 1 / -1; gap: var(--space-7); }
+  .home-todo { grid-column: 1; grid-row: 1 / -1; }
+  .home-coming { display: grid; grid-template-rows: subgrid; grid-column: 1; grid-row: 1 / -1; gap: 0; }
+  /* The sections' headings sit at the top of a 44px line that overhangs them; match it, so all headings are level. */
+  .home-coming > .section-title { position: relative; inset-block-start: calc((var(--heading-line) - var(--target)) / 2); grid-row: 1; margin-block-end: var(--space-2); }
+  .home-coming > .home-events { grid-row: 3; }
+  .home-coming > .home-task-more { grid-row: 4; align-self: start; justify-self: start; }
+  /* Above the list's box, which spans the card's row too. */
+  .home-split:has(.home-coming) .home-todo { position: relative; z-index: 1; grid-row: 2; margin-block-end: var(--space-3); padding-inline-start: var(--space-5); }
+  /* Today's dot is level with the card's title; the line runs from it into the list. */
+  .home-split:has(.home-coming) .home-todo::before { content: ""; position: absolute; top: 38px; bottom: calc(-1 * var(--space-3)); inset-inline-start: 4px; width: 2px; background: var(--lichen); }
+  .home-split:has(.home-coming) .home-todo::after { content: ""; position: absolute; top: 30px; inset-inline-start: -3px; width: 10px; height: 10px; border: 3px solid var(--surface-page); border-radius: 50%; background: var(--ink); }
+  .home-split:has(.home-coming) .home-todo:has(> .home-calm)::before { top: 12px; }
+  .home-split:has(.home-coming) .home-todo:has(> .home-calm)::after { top: 4px; }
+}
+/* From 1380px: Coming up, Household, then yours (or each adult's) in three columns. */
+@media (min-width: 1380px) {
+  .home-owners { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; column-gap: var(--space-6); align-items: start; }
+  .home-owner--household { grid-column: 1; grid-row: 1 / span 2; }
+  .home-owners:has(.home-owner--household) .home-owner--person { grid-column: 2; }
 }
 
 /* Motion: the first open rises in, and a new card arrives. */
