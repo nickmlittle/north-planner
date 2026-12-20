@@ -5,7 +5,7 @@ import { contentIcon, Sheet } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { recordBillPayment, removeBillPayment, updateBillPrice } from '../domain/billPayments'
 import { cardTracker, daysBetween, localDate, monthOf, shiftMonth } from '../domain/cardTracker'
-import { resolveBudget } from '../domain/monthlyBudget'
+import { resolveBudget, type BudgetDestination } from '../domain/monthlyBudget'
 import { renewalPriceEditable } from '../domain/recurringBills'
 import { potDetail, type DetailRow, type DueRow, type PotDetail } from '../domain/potDetail'
 import { destinationNames } from '../domain/accountNames'
@@ -37,6 +37,8 @@ type Props = {
   onPlan?: () => void
   /** Open on finding the shortfall, for a card that already said to. */
   find?: boolean
+  /** Finding the card's whole shortfall is finished: the moves made and where from. The caller says so instead of a toast. */
+  onFound?: (moveIds: string[], from: string[]) => void
   /** What keeps a pot that's running ahead on plan. */
   note?: string
   onToast: (text: string, undo: () => void) => void
@@ -96,11 +98,13 @@ function Fold({ label, amount, open, onToggle, children }: { label: string; amou
 const yearly = (row: DetailRow) => (row as DueRow).monthlyPence === undefined ? '' : ' · Yearly'
 
 /** A pot, opened from its card on Home: why it shows what it shows, what is still to come, and what has been spent. */
-export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onPlan, note: paceNote, find, onToast, pin, placement = 'panel' }: Props) {
+export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onPlan, note: paceNote, find, onFound, onToast, pin, placement = 'panel' }: Props) {
   const detail = potDetail(document, potId, today, month)
   const [finding, setFinding] = useState<number | null>(() => find && detail?.state === 'short' ? detail.pence : null)
-  // Tells one visit's moves from another's.
+  // Tells one visit's moves from another's, and each Find within it: the same source again is another move.
   const [opened] = useState(() => Date.now().toString(36))
+  const [round, setRound] = useState(0)
+  const found = useRef(false)
   // An overspent pot opens on what was spent.
   const [open, setOpen] = useState<Record<string, boolean>>((): Record<string, boolean> => onPlan && detail?.state === 'over' ? { spent: true } : {})
   const fold = (key: string) => ({ open: !!open[key], onToggle: () => setOpen(current => ({ ...current, [key]: !current[key] })) })
@@ -114,7 +118,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const mark = (row: DetailRow) => { setKept(undefined); setMarkingBase(budgetEdit.capture()); setMarking(row) }
   const formId = useId()
   // Swapping between the pot and Find takes the focused button with it: send focus to what replaced it.
-  const answerRef = useRef<HTMLParagraphElement>(null), findRef = useRef<HTMLDivElement>(null), made = useRef<string[]>([])
+  const answerRef = useRef<HTMLParagraphElement>(null), findRef = useRef<HTMLDivElement>(null), made = useRef<{ id: string; from: BudgetDestination }[]>([])
   const wasFinding = useRef(false)
   useEffect(() => {
     const away = finding !== null || marking !== null
@@ -135,7 +139,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
       <button type="submit" form={formId} className="button button--primary">{marking.bill!.payment ? 'Save' : 'Mark as paid'}</button>
     </> : finding !== null ? <button type="button" className="button button--quiet" onClick={() => setFinding(null)}>Cancel</button>
     : short || state === 'unchecked'
-      ? <button type="button" className="button button--primary" onClick={short ? () => setFinding(detail.pence) : onCheck}>{short ? `Find ${pounds(detail.pence)} for ${name}` : 'Check balance'}</button>
+      ? <button type="button" className="button button--primary" onClick={short ? () => { setRound(round + 1); setFinding(detail.pence) } : onCheck}>{short ? `Find ${pounds(detail.pence)} for ${name}` : 'Check balance'}</button>
       // Nothing covers an overspend, so what there is to do is see what went and change the plan.
       : onPlan && kind === 'paced' && (state === 'over' || paceNote) ? <button type="button" className="button button--primary" onClick={onPlan}>Change the plan</button>
       : undefined
@@ -143,6 +147,12 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const names = destinationNames(document.budget, document.household.adults)
   // Two people can each have a "Spending" pot: then the title says whose this is.
   const title = document.budget.pots.filter(pot => pot.name === name).length > 1 ? names({ kind: 'pot', potId }) : name
+
+  /** A source in a sentence: the pot's name, with its account when another pot shares it. */
+  const sourceName = (source: BudgetDestination) => {
+    const pot = source.kind === 'pot' ? document.budget.pots.find(row => row.id === source.potId) : undefined
+    return pot && document.budget.pots.filter(row => row.name === pot.name).length === 1 ? pot.name : names(source)
+  }
 
   /** Save the record, or (`null`) take it away, with Undo back to what was there. */
   const record = (row: DetailRow, draft: BillPaymentDraft | null) => {
@@ -160,7 +170,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const spentHere = spent.filter(row => !row.elsewhere)
 
   return <Sheet title={marking ? marking.name : title} placement={placement} dismissOnScrim className="north-foundation pot-sheet" onClose={onClose} footer={footer}
-    returnFocusTo={() => potFocusTarget(potId)}>
+    returnFocusTo={() => found.current ? window.document.querySelector<HTMLElement>('.home-todo') : potFocusTarget(potId)}>
     {marking
       ? <div ref={findRef} tabIndex={-1} role="group" aria-label={`${marking.bill!.payment ? 'Change' : 'Mark'} ${marking.name}${marking.bill!.payment ? '' : ' as paid'}`}>
         {kept && <FieldError alert>{kept}</FieldError>}
@@ -172,14 +182,15 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         <TopUpPicker document={document} target={{ kind: 'pot', potId }} shortPence={finding} today={today}
           // Each step is saved as it's sent, so money already moved isn't forgotten if the panel closes.
           onTick={(step, at) => {
-            const id = `find:${potId}:${opened}:${destinationKey(step.source)}`
-            made.current = made.current.filter(row => row !== id).concat(at ? [id] : [])
+            const id = `find:${potId}:${opened}:${round}:${destinationKey(step.source)}`
+            made.current = made.current.filter(row => row.id !== id).concat(at ? [{ id, from: step.source }] : [])
             setDocument(current => at ? recordPotMove(current, { id, from: step.source, to: { kind: 'pot', potId }, pence: step.pence }, at) : removePotMove(current, id))
           }}
           onSteps={() => {
-            const ids = made.current
+            const ids = made.current.map(row => row.id)
             setFinding(null)
-            onToast(`${pounds(finding)} moved to ${name}`, () => setDocument(current => ids.reduce(removePotMove, current)))
+            if (find && onFound) { found.current = true; onFound(ids, [...new Set(made.current.map(row => sourceName(row.from)))]) }
+            else onToast(`${pounds(finding)} moved to ${name}`, () => setDocument(current => ids.reduce(removePotMove, current)))
             // Home opened this to fix the pot: done, so show Home.
             if (find) onClose()
           }}/>

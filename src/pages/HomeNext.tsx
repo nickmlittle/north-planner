@@ -11,6 +11,8 @@ import { pounds } from './spendingFormat'
 
 type Props = TaskWords & {
   lead: HomeLead
+  /** The card's Find has been finished: it says so instead of the lead. */
+  done?: { name: string; fact: string; onUndo: () => void }
   /** Whose the card is: "Household", "Yours" or a name. */
   side: string
   /** It's the household's, so a task on it says whose it is. */
@@ -31,14 +33,24 @@ type Props = TaskWords & {
 }
 
 /** Home's one thing to do, on the dark card; on a quiet day, a line of words. */
-export function HomeNext({ lead, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onSent, onUndo, focusRef, ...words }: Props) {
+export function HomeNext({ lead, done, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onSent, onUndo, focusRef, ...words }: Props) {
   const action = (label: string, run: () => void) => <button type="button" className="button home-next__action" onClick={run}>{label}</button>
   const meta = (...parts: (string | undefined)[]) => <p className="home-next__meta">{[side, ...parts].filter(Boolean).join(' · ')}</p>
-  const key = lead.kind === 'task' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
+  const key = done ? 'done' : lead.kind === 'task' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
   // Only a card that arrives while you're here slides in.
   const [firstKey] = useState(key)
 
+  const seal = <svg className="home-seal" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M20 33l8 8 16-17"/></svg>
+
   return <section className="home-todo" aria-label="Next" ref={focusRef} tabIndex={-1}>
+    {done ? <div key={key} className="home-next home-next--done is-new">
+      {seal}
+      <div>
+        <h2 className="home-next__title">{done.name} is covered</h2>
+        <p className="home-next__meta">{done.fact}</p>
+      </div>
+      {action('Undo', done.onUndo)}
+    </div> : <>
     {lead.kind === 'quiet' && <>
       <p className="home-calm">Nothing needs you today</p>
       {next && <button type="button" className="button button--quiet home-upcoming" onClick={onNext}>{next}<ChevronRight className="chevron" {...contentIcon}/></button>}
@@ -82,11 +94,12 @@ export function HomeNext({ lead, side, household, next, onNext, onOpen, onOpenPo
         {action(`Plan ${lead.month}`, onPlan)}
       </>}
       {lead.kind === 'funded' && <>
-        <svg className="home-seal" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M20 33l8 8 16-17"/></svg>
+        {seal}
         <h2 className="home-next__title">All moves ticked</h2>
         {meta(`${formatMonth(lead.month).split(' ')[0]} is funded`, lead.fact)}
         <button type="button" className="button button--quiet home-next__link" onClick={() => onOpen({ view: 'payday', month: lead.month })}>Open payday<ChevronRight className="chevron" {...contentIcon}/></button>
       </>}
     </div>}
+    </>}
   </section>
 }

@@ -155,6 +155,13 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   return { lead, rest, ...plan ? { plan } : {} }
 }
 
+/** The card is saying something else has been covered, so what would have led it goes back to the to-dos and plan link. */
+export function focusBehindDone(focus: HomeFocus): HomeFocus {
+  const { lead, rest } = focus
+  if (lead.kind === 'task') return { ...focus, rest: [lead.task, ...rest] }
+  return lead.kind === 'fit' ? { ...focus, plan: `Make ${lead.month} fit` } : focus
+}
+
 /** "No Amex spending since 8 November." */
 export function missingSpending(fresh: { through?: string; source: string }) {
   if (!fresh.through) return `No ${fresh.source} spending in yet.`

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument } from './budgetDocument'
-import { homeFocus } from './homeFocus'
+import { focusBehindDone, homeFocus } from './homeFocus'
 import { householdState } from './householdState'
 import { monthPaydayPlans } from './monthStages'
 import { paydaySteps } from './transferTicks'
@@ -38,4 +38,11 @@ it('gives a pot running ahead something to press when there is nothing else to d
 
 it('gives your moves only to you', () => {
   expect(focusOn(seed(), '2026-11-27').lead.kind).not.toBe('moves')
+})
+
+it('gives back what the card would have led with while it says a pot is covered', () => {
+  const task = { key: 'upload:x' } as Parameters<typeof focusBehindDone>[0]['rest'][number]
+  expect(focusBehindDone({ lead: { kind: 'task', task }, rest: [] }).rest).toEqual([task])
+  expect(focusBehindDone({ lead: { kind: 'fit', month: 'December', over: 1 }, rest: [] }).plan).toBe('Make December fit')
+  expect(focusBehindDone({ lead: { kind: 'quiet' }, rest: [] })).toEqual({ lead: { kind: 'quiet' }, rest: [] })
 })

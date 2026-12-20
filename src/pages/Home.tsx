@@ -6,7 +6,8 @@ import { useMobilePresentation } from '../components/ui/useMobilePresentation'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate } from '../domain/cardTracker'
-import { homeFocus, type HomeLead, type HomeMove } from '../domain/homeFocus'
+import { focusBehindDone, homeFocus, list, type HomeLead, type HomeMove } from '../domain/homeFocus'
+import { movedPence, removePotMove } from '../domain/topUp'
 import { homeSections, sideName, soloAdult } from '../domain/homeSections'
 import { comingUp } from '../domain/comingUp'
 import { potSide, taskSide, type Side } from '../domain/ownership'
@@ -23,7 +24,7 @@ import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { GoThroughSheet } from './GoThroughSheet'
 import { RenewalSheet } from './RenewalSheet'
-import { paceLine, spendingBasis } from './spendingFormat'
+import { paceLine, pounds, spendingBasis } from './spendingFormat'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { setStepTick } from '../domain/transferTicks'
 import { HomeNext } from './HomeNext'
@@ -79,6 +80,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const [uploading, setUploading] = useState(false)
   const [checking, setChecking] = useState<{ person?: string; pot?: string }>()
   const [finding, setFinding] = useState(false)
+  // The card's Find, finished: the card says so until you leave Home.
+  const [found, setFound] = useState<{ potId: string; ids: string[]; from: string[] }>()
   // Balances typed and not saved yet, so closing the check doesn't lose them.
   const [drafts] = useState<CheckDrafts>(() => new Map())
   // Acting on something often removes what you pressed: focus then goes to the card, not nowhere.
@@ -121,7 +124,18 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // The now month: the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
   const name = monthName(state.month)
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
-  const focus = homeFocus(state, document, today, person, naming)
+  const current = homeFocus(state, document, today, person, naming)
+  // Only while those moves are still there and the pot is still paid up.
+  const done = found && found.ids.every(id => cardTracker(document).potMoves?.some(move => move.id === id))
+    && potDetail(document, found.potId, today, state.month)?.state !== 'short' ? found : undefined
+  const focus = done ? focusBehindDone(current) : current
+  const covered = done && {
+    name: document.budget.pots.find(pot => pot.id === done.potId)?.name ?? 'Pot',
+    fact: `${pounds(movedPence(document, done.ids)).replace(/\.00$/, '')} moved from ${list(done.from)}`,
+    onUndo: () => { setDocument(latest => done.ids.reduce(removePotMove, latest)); setFound(undefined) },
+  }
+  const isDone = !!done
+  useEffect(() => { if (isDone) card.current?.focus({ preventScroll: true }) }, [isDone])
   const fresh = state.spending?.fresh
   const basis = fresh ? spendingBasis(fresh.through) : undefined
   // The rise plays once, the first time Home opens.
@@ -184,7 +198,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   return <div className={'page-frame home-page north-foundation' + (rise ? ' home-page--rise' : '')} onClickCapture={() => { acted.current = true }}>
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} titleInDate date={longDayDate(today)} basis={basis}/>
     <div className="home-split">
-      <HomeNext {...words} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
+      <HomeNext {...words} done={covered} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}
         onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onSent={sent} onUndo={unsent}/>
       {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} onOpen={onOpen} onSamePrice={samePrice}/>}
@@ -199,7 +213,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => { setFinding(false); setPot(null) }} find={finding}
       onTransactions={() => onOpen({ view: 'month', month: state.month, potId: openPotId })} onCheck={() => { setPot(null); setChecking({ pot: openPotId }) }}
       onPlan={() => onOpen({ view: 'plan', month: state.month, ...planItem(openPotId) })} note={paceNote(openPotId)} pin={pinFor(openPotId)}
-      onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })}/>}
+      onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })} onFound={(ids, from) => setFound({ potId: openPotId, ids, from })}/>}
     {uploading && <UploadSheet document={document} setDocument={setDocument} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onOpenElsewhere({ view: 'review', step: 'placed' }) }}/>}
     {checking && <Sheet title="Check pots" placement="sheet" size="lg" className="north-foundation home-check" onClose={() => setChecking(undefined)}>
       <Suspense fallback={null}><CheckPots embedded drafts={drafts} document={document} setDocument={setDocument} person={checking.person} potId={checking.pot ?? null} today={today}
