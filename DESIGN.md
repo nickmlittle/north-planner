@@ -136,14 +136,26 @@ Structure comes from type, alignment and spacing before containers. Not everythi
 
 **Key Characteristics:**
 - One sans family (Onest) for everything, including the wordmark.
-- Hedgerow is confined to navigation; actions are Ink.
+- Hedgerow is for navigation and a page’s one next-thing card; actions are Ink.
 - Thin warm borders, tailored corners, almost no shadow.
 - Colour reports an assessment and always comes with a word.
 - Every interactive target is at least 44px.
 
+## Page principles
+
+What made Home work. Apply them when Spending, Plan or a new page is designed; they don’t describe those pages as they are today.
+
+1. **Whose money.** Household and Yours stay separate, each with its own status. A thing follows its account, so a shared card is household spending whoever holds it.
+2. **One thing leads.** At most one Hedgerow card, for the next thing to do. Everything else is quieter, and with nothing to do there’s no card to fill.
+3. **Width has a job.** A wide screen puts different questions side by side rather than stretching one list or leaving half the screen empty. The phone stacks the same content.
+4. **Say what it means.** Pace and outcomes are in words, not only bars, and no figure or prediction is shown unless it’s true.
+5. **Act in place.** An action is confirmed where it was done, with Undo.
+
+The Coming up timeline and pinned pots are Home’s own. Another page takes one only when it has its own need for it.
+
 ## Colors
 
-Warm neutrals carry the page; one dark green anchors navigation and Home’s one next-up card; oak, fern and ochre carry meaning.
+Warm neutrals carry the page; one dark green anchors navigation and a page’s one next-thing card; oak, fern and ochre carry meaning.
 
 ### Neutral
 - **Pale pebble** (#efeeeb): the page, and the hover tint on rows and outline buttons.
@@ -155,7 +167,7 @@ Warm neutrals carry the page; one dark green anchors navigation and Home’s one
 - **Ink** (#1f241f): text, filled buttons, the chosen border, the focus ring.
 
 ### Anchor
-- **Hedgerow** (#1c3929): the sidebar and phone tab bar.
+- **Hedgerow** (#1c3929): the sidebar, the phone tab bar and the next-thing card.
 - **Hedgerow raised** (#304c3c): the selected navigation item.
 - **Hedgerow muted** (#b4c2b6): unselected navigation labels and secondary text on Hedgerow.
 
@@ -165,7 +177,7 @@ Warm neutrals carry the page; one dark green anchors navigation and Home’s one
 - **Ochre** (#84652b): attention status, warning and field-error icons, the 2px error border.
 
 ### Named Rules
-**The One Joinery Rule.** Hedgerow appears only in the navigation region. A filled button, a link, a heading or a toast on a light surface is never Hedgerow.
+**The One Joinery Rule.** Hedgerow appears in the navigation region and in at most one card on a page, the one for the next thing to do (today, Home’s next-up card). A filled button, a link, a heading or a toast on a light surface is never Hedgerow.
 
 **The Assessment Colour Rule.** Only an assessment of a whole picture is coloured (section status, payday outcome). Item status, “Not up to date” and every figure stay Ink, and every status pairs its colour with a word and icon.
 
@@ -237,10 +249,10 @@ Focus is one 2px ring, 2px outside, in Ink, or Paper on Hedgerow. A row that fil
 - **Do** give every tap target at least 44px, overhanging the gap rather than adding to it.
 - **Do** use the shared `.button`, field, sheet and `Segmented` styles rather than restyling them on a screen.
 - **Do** write dates in full: “9 November”, never “9 Nov” or “Mon 9 Nov”.
-- **Do** check layouts at 375×812 and 1440×900.
+- **Do** check layouts at 375×812, 1440×900 and 2000 wide.
 
 ### Don't:
-- **Don't** use Hedgerow outside the navigation.
+- **Don't** use Hedgerow outside the navigation and a page’s one next-thing card.
 - **Don't** colour an item status or a figure; colour belongs to the assessment of a whole picture.
 - **Don't** add shadows to cards, rows or fields.
 - **Don't** use pills for buttons, chips or cards.
