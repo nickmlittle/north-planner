@@ -426,6 +426,18 @@ The full sort panel uses the same outlined pot choices as the in-row picker. It 
 
 This pattern describes the agreed intended experience. Forecasting, reminders and person-specific views may require capabilities North does not yet have. The figures, calculation rules and layouts still need design and validation against real workflows with synthetic data on desktop and mobile.
 
+#### Proposed: Home split by owner
+
+Not built. [The example](examples/home/split.html) is the proposal; until it ships, the current behaviour above describes the app. It changes these rules on Home only:
+
+- **Household** and **Yours** each have a status, pinned pots and to-dos. A card belongs to whoever owns the account that pays it.
+- **The next-up card is today's stop on the Coming up line**, a list of dated bills to payday.
+- **A section's pots share one card at every width**, rather than a card each on desktop.
+- **To-dos sit under their owner's pots on desktop** and form one labelled list on phone. Reading order may differ between them; the content doesn't.
+- **A short pot the next-up card isn't about** carries its next step as a card action.
+- **A status opens its reason**, over the page, so nothing moves.
+- **From 1,380px three columns:** Coming up, Household, Yours, up to 1,504px, centred.
+
 #### Purpose
 
 Help someone quickly understand how their household plan is doing, then see their own personal position and any useful actions or reviews.

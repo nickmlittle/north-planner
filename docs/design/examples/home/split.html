@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home, household and yours · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="split.css">
+</head>
+<body>
+<!-- Proposal. ?state=attention|quiet|stale|over|payday|shared|unpinned. The dark card is today on the Coming up line. Tuesday 8 December 2026, Ada's view. Synthetic figures.
+     The Amex and Joint Monzo are joint accounts, so their tasks are Household; a question put to Ada by name is hers. -->
+<nav class="sidebar" aria-label="Main">
+  <p class="wordmark">north.</p>
+  <ul><li><a href="#home" aria-current="page">Home</a></li><li><a href="#spending">Spending</a></li><li><a href="#plan">Plan</a></li></ul>
+  <a class="sidebar-account" href="#account"><span class="avatar" aria-hidden="true">A</span>Ada</a>
+</nav>
+
+<main>
+  <div class="page m-page">
+    <h1 class="visually-hidden">Home</h1>
+    <div class="switch" role="group" aria-label="Example state" id="switch"></div>
+    <div class="page-head">
+      <div><p class="m-month" id="month"></p><p class="supporting" id="date"></p></div>
+      <a class="account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span></a>
+    </div>
+    <div class="m-grid" id="home"></div>
+  </div>
+</main>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#home" aria-current="page">Home</a><a href="#spending">Spending</a><a href="#plan">Plan</a>
+</nav>
+
+<dialog id="sheet" class="card sheet-mock" aria-labelledby="sheet-title"></dialog>
+<div class="toast-mock" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Undo</button></div>
+<script src="split.js"></script>
+</body>
+</html>
