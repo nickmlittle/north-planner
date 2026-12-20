@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home, focal point · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<style>
+  :root { --ease: cubic-bezier(.2,.8,.2,1); }
+  .focal { display: grid; gap: var(--space-6); max-width: 560px; margin-inline: auto; }
+  @media (min-width: 1100px) {
+    .focal { max-width: 1000px; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: var(--space-7); align-items: start; }
+    .focal > header { grid-column: 1 / -1; }
+  }
+  .focal > * { min-width: 0; }
+  .date { margin-block-end: var(--space-3); }
+  .headline { font: 700 30px/36px var(--font-ui); letter-spacing: -.01em; text-wrap: balance; }
+  .subline { margin-block-start: var(--space-2); color: var(--text-muted); text-wrap: pretty; }
+  .next { background: var(--nav-surface); color: var(--nav-text); border-radius: 12px; padding: var(--space-5); box-shadow: 0 14px 30px -18px rgb(28 57 41 / .7); }
+  .next__label { font: var(--type-caption); color: var(--nav-text-muted); }
+  .next__title { font: var(--type-heading); margin-block: var(--space-1); }
+  .next__meta { font: var(--type-small); color: var(--nav-text-muted); }
+  .next .button { margin-block-start: var(--space-4); background: var(--paper); color: var(--ink); border: 0; width: 100%; }
+  .next :focus-visible { outline-color: var(--nav-focus); }
+  .later { list-style: none; padding: 0; margin: var(--space-2) 0 0; }
+  .later li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-1); border-bottom: 1px solid var(--border); font: var(--type-small); }
+  .later span:last-child { color: var(--text-muted); }
+  .pots { display: flex; flex-direction: column; gap: var(--space-3); }
+  .pot { display: block; width: 100%; text-align: start; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: inherit; font: var(--type-body); padding: var(--space-4); cursor: pointer; transition: transform .16s var(--ease), box-shadow .16s var(--ease), border-color .3s; }
+  @media (hover: hover) { .pot:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -16px rgb(31 36 31 / .55); } }
+  .pot:active { transform: scale(.98); }
+  .pot__top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); font-weight: 600; }
+  .pot__figure { font: 700 22px/28px var(--font-ui); font-variant-numeric: tabular-nums; }
+  .pot__bar { position: relative; display: block; height: 10px; margin-block: var(--space-3) var(--space-2); background: var(--track); border-radius: 999px; }
+  .pot__fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--progress); border-radius: 999px; transition: width .9s var(--ease), background-color .4s; }
+  .pot__pace { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+  .pot--short { border-color: var(--status-attention); }
+  .pot--short .pot__figure { color: var(--status-attention); }
+  .pot--short .pot__fill { background: var(--status-attention); }
+  .pot--fixed { animation: settle .9s var(--ease); }
+  @keyframes settle { 30% { transform: scale(1.025); box-shadow: 0 0 0 6px rgb(55 100 65 / .18); } }
+  .pot .supporting { display: block; }
+  .more { align-self: start; }
+  .rest { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .4s var(--ease), visibility .4s; }
+  .rest > div { overflow: hidden; display: flex; flex-direction: column; gap: var(--space-3); }
+  .rest.is-open { grid-template-rows: 1fr; visibility: visible; }
+  .scrim { position: fixed; inset: 0; z-index: 90; background: rgb(31 36 31 / .4); opacity: 0; transition: opacity .35s; }
+  .scrim.is-open { opacity: 1; }
+  .sheet { position: fixed; z-index: 91; background: var(--surface); border-radius: 16px; padding: var(--space-5); overflow: auto; left: 0; right: 0; bottom: 0; max-height: 85dvh; }
+  @media (min-width: 700px) { .sheet { left: calc(50% - 220px); width: 440px; bottom: auto; top: 18dvh; } }
+  .sheet h2 { font: var(--type-heading); }
+  .sheet dl { display: grid; grid-template-columns: 1fr auto; row-gap: var(--space-2); margin: var(--space-4) 0; }
+  .sheet dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+  .sheet .button { width: 100%; margin-block-start: var(--space-2); }
+  .toast { position: fixed; z-index: 95; left: 50%; bottom: calc(var(--tabbar-height) + var(--space-4)); translate: -50% 0; display: flex; align-items: center; gap: var(--space-4); white-space: nowrap; background: var(--ink); color: var(--paper); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4); border-radius: 999px; font: var(--type-small); }
+  .toast button { min-height: var(--target); background: none; border: 0; color: inherit; font-weight: 700; padding-inline: var(--space-3); cursor: pointer; }
+  .replay { font: var(--type-small); color: var(--text-muted); }
+  .switch { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font: var(--type-small); color: var(--text-muted); }
+  .switch button { min-height: var(--target); padding-inline: var(--space-3); border: 1px dashed var(--control-border); border-radius: 999px; background: none; color: var(--ink); font: var(--type-small); cursor: pointer; }
+  .switch button[aria-pressed=true] { background: var(--linen); border-style: solid; font-weight: 700; }
+  .next--calm { background: var(--surface); color: var(--ink); border: 1px solid var(--border); box-shadow: none; }
+  .next--calm .next__label, .next--calm .next__meta { color: var(--text-muted); }
+  .amount { display: flex; align-items: center; gap: var(--space-2); margin-block-start: var(--space-4); background: var(--paper); color: var(--ink); border-radius: var(--radius-control); padding-inline: var(--space-3); }
+  .amount input { flex: 1; min-width: 0; height: 56px; border: 0; background: none; color: inherit; font: 700 26px/32px var(--font-ui); font-variant-numeric: tabular-nums; }
+  .next .quiet { background: none; border: 0; color: inherit; font: var(--type-small); font-weight: 700; min-height: var(--target); padding: 0 var(--space-2); cursor: pointer; }
+  .moves { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+  .moves li { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; column-gap: var(--space-3); padding-block: var(--space-2); border-top: 1px solid var(--hedgerow-raised); transition: opacity .35s; }
+  .moves strong { display: block; }
+  .moves .quiet { padding-inline: 0; color: var(--nav-text-muted); }
+  .moves .button { width: auto; margin: 0; }
+  .moves li.is-done { opacity: .6; }
+  .track { display: flex; gap: var(--space-1); margin-block-start: var(--space-3); }
+  .track span { flex: 1; height: 6px; border-radius: 999px; background: var(--hedgerow-raised); }
+  .track span::after { content: ""; display: block; height: 100%; width: 0; border-radius: inherit; background: var(--paper); transition: width .5s var(--ease); }
+  .track span.is-on::after { width: 100%; }
+  .seal { width: 64px; height: 64px; margin-block-end: var(--space-3); }
+  .seal circle, .seal path { fill: none; stroke: var(--paper); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 200; animation: draw .9s var(--ease) both; }
+  .seal path { animation-delay: .45s; }
+  @keyframes draw { from { stroke-dashoffset: 200; } }
+  .pot__maybe { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: repeating-linear-gradient(135deg, var(--progress) 0 3px, transparent 3px 7px); transition: width .9s var(--ease); }
+  .basis { font: var(--type-small); color: var(--text-muted); }
+  @media (prefers-reduced-motion: reduce) { .seal circle, .seal path { animation: none; } .pot, .pot__fill, .rest, .track span::after { transition: none; } }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<!-- Proof of concept, not a finished example. ?state=attention|quiet|stale|payday picks a state.
+     Scenario: Tuesday 8 December 2026, Ada's view. Synthetic figures, matching attention.html.
+     Spending and Groceries are pinned; Bills shows only because it is short. Other pots sit behind "All pots". -->
+<nav class="sidebar" aria-label="Main">
+  <p class="wordmark">north.</p>
+  <ul><li><a href="#home" aria-current="page">Home</a></li><li><a href="#spending">Spending</a></li><li><a href="#plan">Plan</a></li></ul>
+  <a class="sidebar-account" href="#account"><span class="avatar" aria-hidden="true">A</span>Ada</a>
+</nav>
+
+<main>
+  <div class="page">
+    <h1 class="visually-hidden">Home</h1>
+    <div class="focal">
+      <div class="switch" role="group" aria-label="POC state"><span>POC state:</span>
+        <button data-state="attention">Needs attention</button><button data-state="quiet">Quiet day</button><button data-state="stale">Amex out of date</button><button data-state="payday">Payday</button>
+      </div>
+
+      <header data-rise>
+        <p class="date supporting" id="date"></p>
+        <p class="basis" id="basis"></p>
+        <div aria-live="polite">
+          <p class="headline" id="headline"></p>
+          <p class="subline" id="subline"></p>
+        </div>
+      </header>
+
+      <section data-rise aria-label="Things to do">
+        <div class="next" id="next"></div>
+        <ul class="later" id="later"></ul>
+        <button class="button button--quiet replay" id="replay">Replay from the start</button>
+      </section>
+
+      <section class="pots" data-rise aria-label="Pots" id="pots">
+        <div class="pots" id="pinned"></div>
+        <button class="button button--quiet more" id="more" aria-expanded="false" aria-controls="rest">All pots</button>
+        <div class="rest" id="rest"><div id="restList"></div></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#home" aria-current="page">Home</a><a href="#spending">Spending</a><a href="#plan">Plan</a>
+</nav>
+
+<script>
+const $ = (id) => document.getElementById(id)
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+const ms = (n) => (still ? 0 : n)
+const ease = 'cubic-bezier(.2,.8,.2,1)'
+const money = (n) => '£' + Math.round(n).toLocaleString('en-GB')
+
+const fresh = () => ({ fixed: false, sorted: false, uploaded: false, confirmed: false, sent: [] })
+let mode = new URLSearchParams(location.search).get('state') || 'attention'
+let state = fresh()
+const stale = () => mode === 'stale' && !state.uploaded
+const MOVES = [['Send £1,400 to Joint', 1400], ['Move £900 to Tax savings', 900], ['Move £450 to Holidays', 450]]
+const funded = () => mode === 'payday' && state.sent.length === MOVES.length
+
+function pots() {
+  const bills = mode !== 'attention' ? { id: 'bills', name: 'Bills', value: 0, text: 'Covered', fill: 100, meta: 'Everything due before payday is in the pot' }
+    : state.fixed ? { id: 'bills', name: 'Bills', value: 0, text: 'Covered', fill: 100, meta: '£185 council tax due Friday · covered', show: 'was-short' }
+    : { id: 'bills', name: 'Bills', value: 45, suffix: ' short', fill: 76, meta: '£185 council tax due Friday · £140 in the pot', short: true, show: 'short' }
+  const groceries = stale() ? { value: 202, prefix: 'Up to ', fill: 23, maybe: 67, meta: 'of £300 · likely about £70 left once the Amex is in' }
+    : mode === 'stale' ? { value: 68, fill: 23, pace: 42, meta: 'of £300 · 14 days left · behind an even pace' }
+    : { value: 210, fill: 70, pace: 77, meta: 'of £300 · 24 days left' + (mode === 'attention' ? ' · could go £30 over' : '') }
+  const spending = stale() ? { value: 640, prefix: 'Up to ', fill: 71, meta: 'of £900 · before the last 12 days of Amex' } : { value: 640, fill: 71, pace: 74, meta: 'of £900 · 24 days left' }
+  const holidays = mode === 'payday' && state.sent.includes(2) ? { value: 2036, fill: 85 } : state.fixed ? { value: 1541, fill: 64 } : { value: 1586, fill: 66 }
+  const tax = mode === 'payday' && state.sent.includes(1) ? { value: 2550, fill: 100 } : { value: 1650, fill: 69 }
+  return [
+    bills,
+    { id: 'groceries', name: 'Groceries', suffix: ' left', show: 'pinned', ...groceries },
+    { id: 'spending', name: 'Your spending', suffix: ' left', show: 'pinned', ...spending },
+    { id: 'holidays', name: 'Holidays', suffix: ' saved', meta: 'of £2,400', ...holidays },
+    { id: 'tax', name: 'Tax savings', suffix: ' saved', meta: 'of £2,400 · on pace for 1 February', ...tax },
+  ]
+}
+
+function potButton(p) {
+  const b = document.createElement('button')
+  b.className = 'pot' + (p.short ? ' pot--short' : '')
+  b.dataset.id = p.id
+  b.innerHTML = `<span class="pot__top"><span>${p.name}</span><span class="pot__figure"></span></span>
+    <span class="pot__bar" aria-hidden="true">${p.maybe ? `<span class="pot__maybe" style="width:${p.maybe}%"></span>` : ''}<span class="pot__fill"></span>${p.pace ? `<span class="pot__pace" style="left:${p.pace}%"></span>` : ''}</span>
+    <span class="supporting">${p.meta}</span>`
+  b.onclick = () => openSheet(p.id, b)
+  return b
+}
+
+function count(el, from, to, suffix, prefix = '') {
+  if (still || from === to) { el.textContent = prefix + money(to) + suffix; return }
+  const start = performance.now()
+  const tick = (now) => {
+    const t = Math.min(1, (now - start) / 800)
+    el.textContent = prefix + money(from + (to - from) * (1 - (1 - t) ** 3)) + suffix
+    if (t < 1) requestAnimationFrame(tick)
+  }
+  el.textContent = prefix + money(from) + suffix
+  requestAnimationFrame(tick)
+}
+
+const shown = {}
+function drawPots() {
+  const focused = document.activeElement?.dataset?.id
+  $('pinned').replaceChildren()
+  $('restList').replaceChildren()
+  for (const p of pots()) {
+    const b = potButton(p)
+    ;(p.show ? $('pinned') : $('restList')).append(b)
+    const fill = b.querySelector('.pot__fill')
+    const before = shown[p.id] ?? { value: 0, fill: 0 }
+    fill.style.width = before.fill + '%'
+    fill.getBoundingClientRect()
+    fill.style.width = p.fill + '%'
+    if (p.text) b.querySelector('.pot__figure').textContent = p.text
+    else count(b.querySelector('.pot__figure'), before.value, p.value, p.suffix, p.prefix)
+    shown[p.id] = { value: p.value, fill: p.fill }
+    if (focused === p.id) b.focus()
+  }
+}
+
+const DATES = { attention: ['Tuesday 8 December', 'Spending recorded to 7 December'], quiet: ['Tuesday 8 December', 'Spending recorded to 7 December'], stale: ['Friday 18 December', 'Spending recorded to 6 December'], payday: ['Thursday 24 December', 'Spending recorded to 23 December'] }
+const card = (label, title, meta, extra = '') => `<p class="next__label">${label}</p><p class="next__title">${title}</p><p class="next__meta">${meta}</p>${extra}`
+const button = (text) => `<button class="button" data-go>${text}</button>`
+
+function view() {
+  if (mode === 'quiet') return { head: 'You’re on track, Ada.', sub: 'Everything due before payday is covered.', calm: true,
+    next: card('Nothing to do', 'Enjoy your Tuesday', 'Payday is 24 December, in 16 days.') }
+  if (mode === 'stale') return state.uploaded
+    ? { head: 'Up to date again.', sub: 'Groceries has £68 left, behind an even pace.', calm: true, next: card('Nothing to do', 'That’s everything for today', 'Payday is 24 December, in 6 days.') }
+    : { head: 'December isn’t up to date.', sub: '12 days of Amex spending aren’t in yet, so Groceries probably has less left.',
+        next: card('Next up', 'Upload your Amex statement', 'Needs a computer · updates Groceries and your spending', button('Upload')), go: () => { state.uploaded = true; advance() } }
+  if (mode === 'payday') {
+    if (!state.confirmed) return { head: 'It’s payday, Ada.', sub: 'Say what arrived and North works out your moves.', later: ['Ben’s pay is in and their moves are done'],
+      next: card('Your pay', 'How much arrived?', 'You live on £2,850', '<label class="amount"><span aria-hidden="true">£</span><input id="pay" inputmode="decimal" value="5,600" aria-label="Amount that arrived"></label>' + button('Confirm')), go: () => { state.confirmed = true; advance() } }
+    if (funded()) return { head: 'January is funded.', sub: 'Your share and Ben’s are where they need to be.',
+      next: '<svg class="seal" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M20 33l8 8 16-17"/></svg>' + card('Payday done', 'Nicely done, Ada', '£5,600 paid in today · 3 moves made') }
+    return { head: `${MOVES.length - state.sent.length === 1 ? 'One move' : MOVES.length - state.sent.length + ' moves'} to go.`, sub: '£5,600 in, £2,750 above what you live on.', moves: true }
+  }
+  const tasks = []
+  if (!state.fixed) tasks.push({ title: 'Find £45 for council tax', meta: 'Due Friday, before payday tops the pot up', action: 'Sort it out', run: () => openSheet('bills', document.querySelector('[data-id=bills]')) })
+  if (!state.sorted) tasks.push({ title: 'Sort 2 Amex transactions', meta: 'Keeps Groceries and your spending accurate', action: 'Mark as sorted', run: () => { state.sorted = true; advance() } })
+  const [first, ...rest] = tasks
+  return { head: !state.fixed ? 'Bills are £45 short for Friday.' : state.sorted ? 'You’re all set, Ada.' : 'Bills are covered. Nice one.',
+    sub: !state.fixed ? 'Groceries could go about £30 over this month. Everything else is on track.' : 'Groceries could still go about £30 over this month.',
+    next: first ? card('Next up', first.title, first.meta, button(first.action)) : card('Nothing to do', 'That’s everything for today', 'Payday is 24 December, in 16 days.'),
+    calm: !first, go: first?.run, later: rest.map((t) => t.title) }
+}
+
+function drawMoves() {
+  $('next').innerHTML = `<p class="next__label">Your moves</p><p class="next__title">Make them in any order</p>
+    <div class="track" aria-hidden="true">${MOVES.map(() => '<span></span>').join('')}</div><ul class="moves"></ul>`
+  for (const [i, [title, amount]] of MOVES.entries()) {
+    const li = document.createElement('li')
+    li.innerHTML = `<div><strong>${title}</strong><button class="quiet" data-copy>Copy ${money(amount)}</button></div><button class="button" aria-label="Sent it: ${title}">Sent it</button>`
+    li.querySelector('[data-copy]').onclick = (e) => { navigator.clipboard?.writeText(String(amount)); e.target.textContent = 'Copied ✓' }
+    li.querySelector('.button').onclick = () => {
+      if (li.classList.contains('is-done')) return
+      state.sent.push(i)
+      li.classList.add('is-done'); li.querySelector('.button').textContent = 'Sent ✓'
+      $('next').querySelectorAll('.track span')[state.sent.length - 1].classList.add('is-on')
+      drawPots()
+      if (funded()) setTimeout(advance, ms(650))
+      else $('headline').textContent = view().head
+    }
+    $('next').querySelector('.moves').append(li)
+  }
+}
+
+function drawTop() {
+  const v = view()
+  ;[$('date').textContent, $('basis').textContent] = DATES[mode]
+  if (mode === 'stale' && state.uploaded) $('basis').textContent = 'Spending recorded to 17 December'
+  $('headline').textContent = v.head
+  $('subline').textContent = v.sub
+  $('next').className = 'next' + (v.calm ? ' next--calm' : '')
+  if (v.moves) drawMoves()
+  else $('next').innerHTML = v.next
+  if (v.go) $('next').querySelector('[data-go]').onclick = v.go
+  $('later').innerHTML = (v.later ?? []).map((t) => `<li><span>${t}</span></li>`).join('')
+}
+
+async function advance() {
+  const next = $('next'), head = $('headline').parentElement
+  const out = [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(32px)' }]
+  const a = next.animate(out, { duration: ms(260), easing: ease, fill: 'forwards' })
+  const h = head.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms(200), fill: 'forwards' })
+  await Promise.all([a.finished, h.finished])
+  drawTop(); drawPots()
+  a.cancel(); h.cancel()
+  next.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: ms(420), easing: ease })
+  head.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: ms(420), easing: ease })
+}
+
+let open = null
+function between(from, to) {
+  return `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`
+}
+function openSheet(id, origin) {
+  if (open) return
+  const p = pots().find((x) => x.id === id)
+  const scrim = document.createElement('div'); scrim.className = 'scrim'
+  const sheet = document.createElement('div'); sheet.className = 'sheet'
+  sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-label', p.name)
+  const short = id === 'bills' && !state.fixed
+  sheet.innerHTML = `<h2>${p.name}</h2><p class="supporting">${p.meta}</p>` +
+    (short
+      ? `<dl><dt>Council tax, Friday</dt><dd>£185</dd><dt>In the pot</dt><dd>£140</dd><dt><strong>Short</strong></dt><dd><strong>£45</strong></dd></dl><p>Holidays can cover it, leaving £1,541 saved. Move the money in your bank, then record it here.</p><button class="button button--primary" data-fix>I’ve moved £45 from Holidays</button>`
+      : `<dl><dt>Now</dt><dd>${money(p.value)}${p.suffix}</dd></dl><p class="supporting">The real app would show the sum, what’s still to come and what has gone.</p>`) +
+    `<button class="button button--outline" data-close>Close</button>`
+  document.body.append(scrim, sheet)
+  const to = sheet.getBoundingClientRect(), from = origin.getBoundingClientRect()
+  sheet.style.transformOrigin = 'top left'
+  sheet.animate([{ transform: between(from, to), opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: ms(420), easing: ease })
+  requestAnimationFrame(() => scrim.classList.add('is-open'))
+  open = { sheet, scrim, id }
+  scrim.onclick = () => closeSheet()
+  sheet.querySelector('[data-close]').onclick = () => closeSheet()
+  const fix = sheet.querySelector('[data-fix]')
+  if (fix) fix.onclick = async () => {
+    await closeSheet()
+    state.fixed = true
+    await advance()
+    document.querySelector('[data-id=bills]').classList.add('pot--fixed')
+    toast()
+  }
+  ;(fix ?? sheet.querySelector('[data-close]')).focus()
+}
+async function closeSheet() {
+  if (!open) return
+  const { sheet, scrim, id } = open
+  open = null
+  const origin = document.querySelector(`[data-id=${id}]`)
+  const to = sheet.getBoundingClientRect(), from = origin.getBoundingClientRect()
+  scrim.classList.remove('is-open')
+  await sheet.animate([{ transform: 'none', opacity: 1 }, { transform: between(from, to), opacity: 0 }], { duration: ms(300), easing: ease, fill: 'forwards' }).finished
+  sheet.remove(); scrim.remove(); origin.focus()
+}
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet() })
+
+let toastTimer
+function toast() {
+  document.querySelector('.toast')?.remove()
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status')
+  t.innerHTML = '<span>Recorded £45 to Bills</span><button>Undo</button>'
+  t.querySelector('button').onclick = () => { t.remove(); state.fixed = false; advance() }
+  document.body.append(t)
+  t.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: ms(300), easing: ease })
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 6000)
+}
+
+$('more').onclick = () => {
+  const openNow = $('rest').classList.toggle('is-open')
+  $('more').setAttribute('aria-expanded', openNow)
+  $('more').textContent = openNow ? 'Show fewer' : 'All pots'
+}
+
+function enter() {
+  for (const key of Object.keys(shown)) delete shown[key]
+  state = fresh()
+  document.querySelector('.toast')?.remove()
+  document.querySelectorAll('[data-state]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.state === mode))
+  drawTop(); drawPots()
+  document.querySelectorAll('[data-rise]').forEach((el, i) =>
+    el.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: ms(550), delay: ms(i * 90), easing: ease, fill: 'backwards' }))
+}
+$('replay').onclick = enter
+document.querySelectorAll('[data-state]').forEach((b) => b.onclick = () => { closeSheet(); mode = b.dataset.state; history.replaceState(null, '', '?state=' + mode); enter() })
+enter()
+</script>
+</body>
+</html>
