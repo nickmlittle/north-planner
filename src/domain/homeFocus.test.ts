@@ -36,6 +36,13 @@ it('starts a first run with a way into the plan and no card', () => {
   expect(focus).toMatchObject({ lead: { kind: 'first' }, support: 'Add your income and costs to see your pots here.', plan: 'Open plan' })
 })
 
+it('gives a pot running ahead something to press when there is nothing else to do', () => {
+  const state = householdState(seed(), '2026-11-10', 'both')
+  state.tasks.length = 0
+  const focus = homeFocus(state, seed(), '2026-11-10', 'both', naming)
+  expect(focus.lead).toMatchObject({ kind: 'pot', name: 'Groceries' })
+})
+
 it('gives your moves only to you', () => {
   expect(focusOn(seed(), '2026-11-27').lead.kind).not.toBe('moves')
 })

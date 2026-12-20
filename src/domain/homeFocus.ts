@@ -16,6 +16,7 @@ export type HomeLead =
   | { kind: 'task'; task: HouseholdTask }
   | { kind: 'short'; potId: string; name: string; pence: number }
   | { kind: 'check'; potId: string; name: string }
+  | { kind: 'pot'; potId: string; name: string }
   | { kind: 'first' }
   | { kind: 'funded'; month: string }
   | { kind: 'quiet' }
@@ -96,6 +97,8 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   const short = bills.filter(row => (row.line.answer.spare ?? 0) < 0)
   const over = tracked.filter(row => row.pot.tone === 'over').map(row => row.pot.name)
   const ahead = tracked.filter(row => row.pot.tone === 'ahead').map(row => row.pot.name)
+  // The pot the headline is about, when nothing else gives you something to press.
+  const hot = tracked.find(row => row.pot.tone === 'over') ?? tracked.find(row => row.pot.tone === 'ahead')
   const toCheck = bills.filter(row => row.line.answer.spare === undefined)
   const unchecked = toCheck.map(row => potName(row.line.potId))
   const stale = !!state.spending?.fresh.stale && tracked.length > 0
@@ -126,7 +129,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     // Missing spending could change the answer, so it's said under whatever leads.
     : stale ? missing
     : left.length ? issues[1] ?? `${monthName(moves[0]!.month)}’s pay is in.`
-    : issues[1] ?? (empty ? 'Add your income and costs to see your pots here.' : !hasPlan ? '' : issues.length ? 'Nothing else needs attention.' : 'Every pot is where it should be.')
+    : issues[1] ?? (empty ? 'Add your income and costs to see your pots here.' : !hasPlan || issues.length ? '' : 'Every pot is where it should be.')
 
   // ——— The one thing to do ———
   const theirs = (task: HouseholdTask) => you !== undefined && task.owner.kind === 'person' && task.owner.personId !== person
@@ -140,6 +143,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     : upload ? { kind: 'task', task: upload }
     : short[0] ? { kind: 'short', potId: short[0].line.potId, name: potName(short[0].line.potId), pence: -short[0].line.answer.spare! }
     : first ? { kind: 'task', task: first }
+    : hot ? { kind: 'pot', potId: hot.pot.potId, name: hot.pot.name }
     : toCheck[0] ? { kind: 'check', potId: toCheck[0].line.potId, name: potName(toCheck[0].line.potId) }
     : empty ? { kind: 'first' }
     : { kind: 'quiet' }

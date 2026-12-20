@@ -71,10 +71,10 @@ Check a Home change against each of these, on phone and desktop. Where this diff
 | State | Headline | Card |
 |---|---|---|
 | Plan costs more than pay | November is £X more than your pay. | First task; "Make November fit" sits under the headline |
-| Quiet | You’re on track, Ada. | Nothing to do, with what's next |
+| Quiet | You’re on track, Ada. | None; one line for what's next |
 | Bills pot short | The Bills pot is short. | Find £X for Bills |
 | Spending out of date | November isn’t up to date. | Upload |
-| Pot over plan | Groceries is over plan. | First task, else Nothing to do |
+| Pot over plan or running ahead | Groceries is over plan. | First task, else See Groceries |
 | Balance unchecked | Emergency needs its balance checked. | First task, else Check the Emergency balance |
 | Before pay lands | As the month stands | First task; your moves are a row |
 | Payday | Payday, Ada. | Your moves; other tasks fold into one line |

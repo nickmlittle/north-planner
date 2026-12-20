@@ -121,7 +121,7 @@ it('nothing to do says so and offers Next: payday', () => {
   document.ticks = { [month]: { 'ada:fund:joint': { amountPence: 75000, at: '2026-11-01T09:00:00Z' }, 'ben:fund:joint': { amountPence: 25000, at: '2026-11-01T09:00:00Z' } } }
   const onOpen = renderHome(document)
   const region = status()
-  expect(region).toHaveTextContent('Nothing to do')
+  expect(region.querySelector('.home-next')).toBeNull()
   expect(within(region).queryByRole('list')).toBeNull()
   fireEvent.click(within(region).getByRole('button', { name: 'Next: payday, 27 November' }))
   expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ flow: 'payday' }))

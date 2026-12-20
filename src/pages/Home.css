@@ -44,8 +44,7 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
 .home-next__progress span { flex: 1; height: var(--track-height); border-radius: var(--radius-bar); background: color-mix(in srgb, var(--nav-text-muted) 45%, transparent); overflow: hidden; }
 .home-next__progress span::after { content: ""; display: block; width: 0; height: 100%; background: var(--paper); transition: width .42s var(--ease); }
 .home-next__progress span.is-on::after { width: 100%; }
-.home-next--calm { background: var(--paper); color: var(--ink); border: var(--card-border) solid var(--lichen); }
-.home-next--calm .task-link { color: var(--ink); }
+.home-page .home-upcoming { text-align: start; }
 .home-seal { display: block; width: 64px; height: 64px; margin-block-end: var(--space-3); fill: none; stroke: var(--paper); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
 .home-todo ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; }

@@ -48,12 +48,13 @@ export function HomeNext({ lead, rest, person, today, nameOf, next, onNext, onOp
   ].filter(Boolean).join(' · ')
   const action = (label: string, run: () => void) => <button type="button" className="button home-next__action" onClick={run}>{label}</button>
   const sameprice = (task: HouseholdTask) => task.kind === 'renewal' && <button type="button" className="button button--quiet button--small home-task-quick" onClick={() => onSamePrice(task)} aria-label={`${task.action}: ${task.title}`}>{task.action}</button>
-  const key = lead.kind === 'task' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' ? lead.potId : lead.kind
+  const key = lead.kind === 'task' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
   // Only a card that arrives while you're here slides in.
   const [firstKey] = useState(key)
 
   return <section className="home-todo" aria-label="Things to do">
-    {lead.kind !== 'first' && <div key={key} className={'home-next' + (lead.kind === 'quiet' ? ' home-next--calm' : '') + (key === firstKey ? '' : ' is-new')}>
+    {lead.kind === 'quiet' && next && <button type="button" className="button button--quiet home-upcoming" onClick={onNext}>{next}<ChevronRight className="chevron" {...contentIcon}/></button>}
+    {lead.kind !== 'first' && lead.kind !== 'quiet' && <div key={key} className={'home-next' + (key === firstKey ? '' : ' is-new')}>
       {lead.kind === 'task' && <>
         <h2 className="home-next__title">{title(lead.task)}</h2>
         <p className="home-next__meta">{meta(lead.task)}</p>
@@ -75,14 +76,14 @@ export function HomeNext({ lead, rest, person, today, nameOf, next, onNext, onOp
         <h2 className="home-next__title">Check the {lead.name} balance</h2>
         {action('Check it', () => onOpenPot(lead.potId))}
       </>}
+      {lead.kind === 'pot' && <>
+        <h2 className="home-next__title">See {lead.name}</h2>
+        {action('Open pot', () => onOpenPot(lead.potId))}
+      </>}
       {lead.kind === 'funded' && <>
         <svg className="home-seal" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M20 33l8 8 16-17"/></svg>
         <h2 className="home-next__title">All moves ticked</h2>
         <button type="button" className="button button--quiet home-next__link" onClick={() => onOpen({ view: 'payday', month: lead.month })}>Open payday<ChevronRight className="chevron" {...contentIcon}/></button>
-      </>}
-      {lead.kind === 'quiet' && <>
-        <h2 className="home-next__title">{rest.length ? 'Nothing for you to do' : 'Nothing to do'}</h2>
-        {next && <button type="button" className="task-link" onClick={onNext}><span className="task-title">{next}</span><ChevronRight className="chevron" {...contentIcon}/></button>}
       </>}
     </div>}
     {rest.length > 0 && <ul id="home-task-list" aria-label="Other things to do">
