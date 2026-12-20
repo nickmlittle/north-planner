@@ -1,6 +1,89 @@
-/* Home's own parts. Its frame, cards, rows, panel and controls are the shared foundation's. */
-.home-up-to-date { display: flex; align-items: center; gap: var(--space-2); padding-block: var(--space-2); }
-/* Same price belongs to the renewal above it: 8px under its supporting line, inside the same hairlines. */
+/* Home's own parts. Its cards, rows and controls are the shared foundation's. */
+.home-page .home-grid { display: flex; flex-direction: column; gap: var(--space-6); width: 100%; max-width: 560px; }
+.home-grid > * { min-width: 0; }
+.home-headline { margin: 0; font: var(--weight-bold) var(--text-2xl)/1.25 var(--font-ui); letter-spacing: -.01em; text-wrap: balance; }
+.home-support { margin: var(--space-2) 0 0; color: var(--moss); text-wrap: pretty; }
+
+/* The one next thing: the dark surface, shared only with the navigation. */
+.home-next { background: var(--nav-surface); color: var(--nav-text); border-radius: var(--radius-card); padding: var(--space-5); }
+.home-next__title { margin: 0; font: var(--type-heading); text-wrap: balance; }
+.home-next__meta { margin: var(--space-1) 0 0; font: var(--type-small); color: var(--nav-text-muted); }
+.home-page .home-next__action { width: 100%; margin-block-start: var(--space-4); background: var(--paper); border-color: var(--paper); color: var(--ink); }
+.home-next :is(button, a):focus-visible { outline-color: var(--nav-focus); }
+.home-next .button--quiet, .home-next .task-link { color: var(--nav-text); }
+.home-page .home-next__link { margin-block-start: var(--space-3); }
+.home-next__pair { display: flex; align-items: center; gap: var(--space-4); margin-block-start: var(--space-4); }
+.home-page .home-next__pair .home-next__action { flex: 1; width: auto; margin: 0; }
+.home-page .home-next__pair .home-task-quick { margin: 0; }
+.home-next .chevron { color: var(--nav-text-muted); }
+.home-page .home-plan { margin-block-start: var(--space-3); }
+
+/* Your moves: one short row each. */
+.home-moves__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.home-moves__count { margin: 0; font: var(--type-small); color: var(--nav-text-muted); }
+.home-moves { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.home-move { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); min-height: 52px; padding-block: var(--space-1); }
+.home-move + .home-move { border-top: var(--hairline) solid var(--nav-selected); }
+.home-move__marker { display: flex; }
+.home-move__body { display: flex; flex-direction: column; align-items: flex-start; }
+.home-move__amount { display: inline-flex; align-items: center; gap: var(--space-2); border: 0; background: none; padding: 0; color: inherit; font: var(--weight-bold) var(--text-lg)/var(--body-line) var(--font-ui); }
+button.home-move__amount { position: relative; cursor: pointer; }
+/* A 44px target that doesn't make the row any taller. */
+button.home-move__amount::after { content: ""; position: absolute; inset: calc((var(--body-line) - var(--target)) / 2) calc(-1 * var(--space-2)) calc(-1 * var(--small-line)); }
+.home-move__amount svg { color: var(--nav-text-muted); }
+.home-move__to { font: var(--type-small); color: var(--nav-text-muted); }
+.home-page .home-move__sent { background: var(--paper); border-color: var(--paper); color: var(--ink); }
+.home-move--done .home-move__amount { font-weight: var(--weight-regular); color: var(--nav-text-muted); }
+.home-move--done .home-move__marker { color: var(--nav-text-muted); }
+.home-page .home-moves__count.button { display: inline-flex; align-items: center; gap: var(--space-1); margin-block: calc((var(--small-line) - var(--target)) / 2); color: var(--nav-text-muted); font: var(--type-small); }
+.home-move--done { min-height: var(--target); padding-block: 0; }
+.home-move--done .home-move__body { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
+.home-next .step-copied { margin: 0; font: var(--type-small); color: var(--nav-text-muted); }
+.home-next .step-copied:empty { display: none; }
+.home-next__progress { display: flex; gap: var(--space-1); margin-block-start: var(--space-3); }
+.home-next__progress span { flex: 1; height: var(--track-height); border-radius: var(--radius-bar); background: color-mix(in srgb, var(--nav-text-muted) 45%, transparent); overflow: hidden; }
+.home-next__progress span::after { content: ""; display: block; width: 0; height: 100%; background: var(--paper); transition: width .42s var(--ease); }
+.home-next__progress span.is-on::after { width: 100%; }
+.home-page .home-upcoming { text-align: start; white-space: normal; }
+.home-seal { display: block; width: 64px; height: 64px; margin-block-end: var(--space-3); fill: none; stroke: var(--paper); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
+.home-todo ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.home-todo .task + .task { border-top: var(--hairline) solid var(--lichen); }
+/* Same price belongs to the renewal above it: 8px under its supporting line. */
 .home-page .home-task-quick { --button-line: var(--small-line); position: relative; display: flex; width: max-content; margin-block-end: calc((var(--button-line) - var(--target)) / 2 + var(--space-2)); }
 .home-page .home-task-more { align-self: start; margin-block: 0; }
 .home-task-more[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+
+.home-pots .trackers { display: flex; flex-direction: column; margin: 0; padding: 0; }
+.home-pots .tracker__figure { font: var(--weight-bold) var(--text-xl)/var(--heading-line) var(--font-ui); }
+.home-pots .tracker { transition: transform .16s var(--ease), background-color .16s; }
+.home-pots .tracker:active { transform: scale(.98); }
+.home-pots .tracker__fill { transition: width .8s var(--ease); }
+.home-pots__owner { margin-block-start: var(--space-2); }
+
+@media (min-width: 768px) {
+  .home-pots .trackers { gap: var(--space-3); background: none; border: 0; }
+  .home-pots .trackers li, .home-pots .trackers li + li { background: var(--paper); border: var(--card-border) solid var(--lichen); border-radius: var(--radius-card); overflow: hidden; }
+}
+@media (min-width: 1180px) {
+  .home-page .home-grid { display: grid; max-width: 1000px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: var(--space-6) var(--space-7); align-items: start; }
+  .home-answer { grid-column: 1 / -1; }
+}
+
+/* Motion: the first open rises in, and a new card arrives. */
+.home-next.is-new { animation: home-in .42s var(--ease) backwards; }
+.home-headline.is-new { animation: home-fade .42s var(--ease) backwards; }
+.home-page--rise .home-answer { animation: home-in .55s var(--ease) backwards; }
+.home-page--rise .home-todo { animation: home-in .55s .09s var(--ease) backwards; }
+.home-page--rise .home-pots { animation: home-in .55s .18s var(--ease) backwards; }
+.home-page--rise .home-pots .tracker__fill { animation: home-grow .9s .25s var(--ease) backwards; }
+.home-seal :is(circle, path) { stroke-dasharray: 200; animation: home-draw .8s var(--ease) both; }
+.home-seal path { animation-delay: .4s; }
+@keyframes home-in { from { opacity: 0; transform: translateY(16px); } }
+@keyframes home-fade { from { opacity: 0; } }
+@keyframes home-grow { from { width: 0; } }
+@keyframes home-draw { from { stroke-dashoffset: 200; } }
+@media (prefers-reduced-motion: reduce) {
+  .home-page, .home-page *, .home-page *::after { animation: none !important; transition: none !important; }
+}
+.home-moves__count[aria-expanded="true"] svg { transform: rotate(180deg); }

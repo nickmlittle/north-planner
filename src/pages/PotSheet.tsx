@@ -28,8 +28,16 @@ type Props = {
   /** The last day with card spending, while the upload is behind. */
   staleThrough?: string
   onClose: () => void
+  /** Home opens it as a sheet; elsewhere it takes the page's side panel. */
+  placement?: 'sheet' | 'panel'
   onTransactions: () => void
   onCheck: () => void
+  /** Home's way to change what the pot is planned to have. */
+  onPlan?: () => void
+  /** Open on finding the shortfall, for a card that already said to. */
+  find?: boolean
+  /** What keeps a pot that's running ahead on plan. */
+  note?: string
   onToast: (text: string, undo: () => void) => void
 }
 
@@ -85,12 +93,13 @@ function Fold({ label, amount, open, onToggle, children }: { label: string; amou
 const yearly = (row: DetailRow) => (row as DueRow).monthlyPence === undefined ? '' : ' · Yearly'
 
 /** A pot, opened from its card on Home: why it shows what it shows, what is still to come, and what has been spent. */
-export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onToast }: Props) {
+export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onPlan, note: paceNote, find, onToast, placement = 'panel' }: Props) {
   const detail = potDetail(document, potId, today, month)
-  const [finding, setFinding] = useState<number | null>(null)
+  const [finding, setFinding] = useState<number | null>(() => find && detail?.state === 'short' ? detail.pence : null)
   // Tells one visit's moves from another's.
   const [opened] = useState(() => Date.now().toString(36))
-  const [open, setOpen] = useState<Record<string, boolean>>({})
+  // An overspent pot opens on what was spent.
+  const [open, setOpen] = useState<Record<string, boolean>>((): Record<string, boolean> => onPlan && detail?.state === 'over' ? { spent: true } : {})
   const fold = (key: string) => ({ open: !!open[key], onToggle: () => setOpen(current => ({ ...current, [key]: !current[key] })) })
   // The bill being marked paid or changed, and a different price just paid, to offer to the plan.
   const [marking, setMarking] = useState<DetailRow | null>(null)
@@ -124,6 +133,8 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
     </> : finding !== null ? <button type="button" className="button button--quiet" onClick={() => setFinding(null)}>Cancel</button>
     : short || state === 'unchecked'
       ? <button type="button" className="button button--primary" onClick={short ? () => setFinding(detail.pence) : onCheck}>{short ? `Find ${pounds(detail.pence)} for ${name}` : 'Check balance'}</button>
+      // Nothing covers an overspend, so what there is to do is see what went and change the plan.
+      : onPlan && kind === 'paced' && (state === 'over' || paceNote) ? <button type="button" className="button button--primary" onClick={onPlan}>Change the plan</button>
       : undefined
 
   const names = destinationNames(document.budget, document.household.adults)
@@ -145,7 +156,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   }
   const spentHere = spent.filter(row => !row.elsewhere)
 
-  return <Sheet title={marking ? marking.name : title} placement="panel" dismissOnScrim className="north-foundation pot-sheet" onClose={onClose} footer={footer}
+  return <Sheet title={marking ? marking.name : title} placement={placement} dismissOnScrim className="north-foundation pot-sheet" onClose={onClose} footer={footer}
     returnFocusTo={() => globalThis.document.querySelector<HTMLElement>(`[data-pot="${potId}"] button`)}>
     {marking
       ? <div ref={findRef} tabIndex={-1} role="group" aria-label={`${marking.bill!.payment ? 'Change' : 'Mark'} ${marking.name}${marking.bill!.payment ? '' : ' as paid'}`}>
@@ -166,12 +177,15 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
             const ids = made.current
             setFinding(null)
             onToast(`${pounds(finding)} moved to ${name}`, () => setDocument(current => ids.reduce(removePotMove, current)))
+            // Home opened this to fix the pot: done, so show Home.
+            if (find) onClose()
           }}/>
       </div>
       : <div className="pot-detail">
         <div className="pot-answer">
           <p ref={answerRef} tabIndex={-1} className="status status--item">{(short || state === 'over') && <CircleAlert {...contentIcon}/>}{state === 'unchecked' && <Clock {...contentIcon}/>}{answer(detail, stale)}</p>
           {why && <p>{why}</p>}
+          {paceNote && <p>{paceNote}</p>}
           {kind === 'bills' && sum.length > 0 && sum[0]!.pence < 0 && <p className="supporting">North works out less than nothing in {name}. Check its balance.</p>}
         </div>
         {price && kept && <FieldError alert>{kept}</FieldError>}
@@ -192,12 +206,12 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
             {due.map(row => <Row key={row.key} row={row} pence={signed(-row.pence)} note={yearly(row)} action="Mark paid" onBill={mark}/>)}
             {waitingPence > 0 && <li className="pot-more">
               {waiting.length > 0
-                ? <Fold label={`${card}, not moved`} amount={signed(-waitingPence)} {...fold('waiting')}>{waiting.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)}/>)}</Fold>
+                ? <Fold label={`${card}, not moved`} amount={signed(-waitingPence)} {...fold('waiting')}>{waiting.map(row => <Row key={row.key} row={row} pence={signed(row.pence)}/>)}</Fold>
                 : <div className="pot-row"><span className="pot-row__name">{card}, not moved</span><span className="pot-row__amount">{signed(-waitingPence)}</span></div>}
             </li>}
           </> : sum.map(part => part.label === 'Spent' && spent.length > 0
             ? <li key={part.label} className="pot-more"><Fold label="Spent" amount={signed(part.pence)} {...fold('spent')}>
-              {spent.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
+              {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
             </Fold></li>
             : <li key={part.label} className="pot-row"><span className="pot-row__name">{part.label}</span><span className="pot-row__amount">{signed(part.pence)}</span></li>)}
         </ul>}
@@ -208,12 +222,12 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         </section>}
         {kind === 'paced' && waitingPence > 0 && <div className="pot-more">
           {waiting.length > 0
-            ? <Fold label="Not moved yet" amount={pounds(waitingPence)} {...fold('waiting')}>{waiting.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)}/>)}</Fold>
+            ? <Fold label="Not moved yet" amount={pounds(waitingPence)} {...fold('waiting')}>{waiting.map(row => <Row key={row.key} row={row} pence={signed(row.pence)}/>)}</Fold>
             : <p className="supporting">{pounds(waitingPence)} of {card} spending is still in the pot, waiting to move.</p>}
         </div>}
         {kind === 'bills' && spent.length > 0 && <div className="pot-more">
           <Fold label="Gone out" amount={pounds(spentHere.reduce((all, row) => all + row.pence, 0))} {...fold('spent')}>
-            {spent.map(row => <Row key={row.key} row={row} pence={pounds(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.bill?.payment ? ' · Marked paid' : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
+            {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.bill?.payment ? ' · Marked paid' : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
           </Fold>
         </div>}
         {(missing || detail.inSpending) && <div className="pot-end">

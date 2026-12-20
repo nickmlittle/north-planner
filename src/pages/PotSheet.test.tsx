@@ -56,6 +56,7 @@ it('finds the money from another pot and covers the bill', () => {
   const sheet = openBills()
   fireEvent.click(within(sheet).getByRole('button', { name: 'Find £270.00 for Bills' }))
   fireEvent.click(within(sheet).getByRole('radio', { name: /^Spare/ }))
+  chooseFirst(within(sheet))
   fireEvent.click(within(sheet).getByRole('button', { name: 'Take it from here' }))
   fireEvent.click(within(sheet).getByRole('button', { name: /Sent it/ }))
   expect(potBalance(saved!, 'bills', TODAY).freePence).toBe(0)
@@ -75,6 +76,7 @@ it('keeps a step already sent when the panel is closed part way', () => {
   fireEvent.click(within(sheet).getByRole('button', { name: 'Find £270.00 for Bills' }))
   fireEvent.click(within(sheet).getByRole('radio', { name: /^Spare/ }))
   fireEvent.change(within(sheet).getByLabelText('Amount'), { target: { value: '100.00' } })
+  chooseFirst(within(sheet))
   fireEvent.click(within(sheet).getByRole('button', { name: 'Take it from here' }))
   fireEvent.click(within(sheet).getByRole('button', { name: /Sent it/ }))
   fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
@@ -82,14 +84,16 @@ it('keeps a step already sent when the panel is closed part way', () => {
   expect(openBills()).toHaveTextContent('£170.00 short')
 })
 
-it('asks for a balance check instead of claiming a figure', () => {
+it('asks for a balance check instead of claiming a figure', async () => {
   const onOpen = vi.fn()
   render(<Live initial={household(null)} onOpen={onOpen}/>)
   const sheet = openBills()
   expect(sheet).toHaveTextContent('Not checked')
   expect(sheet).not.toHaveTextContent('£0.00 short')
   fireEvent.click(within(sheet).getByRole('button', { name: 'Check balance' }))
-  expect(onOpen).toHaveBeenCalledWith({ flow: 'check', pot: 'bills' })
+  // The check opens over Home, on that pot.
+  expect(await within(screen.getByRole('dialog', { name: 'Check pots' })).findByText(/^Just Bills/)).toBeInTheDocument()
+  expect(onOpen).not.toHaveBeenCalled()
 })
 
 it('keeps the open pot in the link, so Back closes it', () => {
@@ -146,3 +150,9 @@ it('picks the answer from the date, takes another source, and offers a changed p
   expect(saved!.card!.billPayments).toBeUndefined()
   expect(sheet).toHaveTextContent('£270.00 short')
 })
+
+/** Nothing is chosen for you: take the first source unless one already is. */
+function chooseFirst(within_: { queryAllByRole: (role: 'radio') => HTMLElement[] }) {
+  const radios = within_.queryAllByRole('radio') as HTMLInputElement[]
+  if (radios.length && !radios.some(radio => radio.checked)) fireEvent.click(radios[0]!)
+}

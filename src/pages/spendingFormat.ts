@@ -1,4 +1,5 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
+import type { SpendingPot } from '../domain/householdState'
 import { cardTracker, daysBetween, localDate, type CardTransaction, type WaitingOn } from '../domain/cardTracker'
 import { refundsOf } from '../domain/cardRefunds'
 import { formatGBP } from '../formatting/money'
@@ -93,3 +94,6 @@ export function waitingListText(rows: ReadonlyArray<Pick<CardTransaction, 'date'
   const short = (text: string) => text.length > 28 ? `${text.slice(0, 27).trimEnd()}…` : text
   return [`${cardName}: can you tell me what these were for?`, ...rows.map(row => [`${weekday(row.date)} ${shortDate(row.date)}`, short(row.description), signedPounds(row.amountPence), row.waiting?.note ? `“${row.waiting.note}”` : ''].filter(Boolean).join(' · '))].join('\n')
 }
+
+/** What keeps a pot that's running ahead on plan; nothing for any other pot. */
+export const paceLine = (pot: SpendingPot) => pot.tone !== 'ahead' ? '' : pot.weeklyPence === undefined ? 'Ahead of an even pace' : `About ${pounds(pot.weeklyPence).replace(/\.00$/, '')} a week keeps it on plan`

@@ -173,9 +173,16 @@ describe('Pay', () => {
     vi.stubGlobal('crypto', {})
     open(uploaded(household(3000)))
     fireEvent.click(screen.getByRole('button', { name: 'Top up' }))
+    chooseFirst(screen)
     fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
     expect(screen.getByText(/^Moved £60\.00 into the Amex pot/)).toBeInTheDocument()
     vi.unstubAllGlobals()
   })
 })
+
+/** Nothing is chosen for you: take the first source unless one already is. */
+function chooseFirst(within_: { queryAllByRole: (role: 'radio') => HTMLElement[] }) {
+  const radios = within_.queryAllByRole('radio') as HTMLInputElement[]
+  if (radios.length && !radios.some(radio => radio.checked)) fireEvent.click(radios[0]!)
+}

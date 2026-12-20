@@ -143,7 +143,7 @@ Structure comes from type, alignment and spacing before containers. Not everythi
 
 ## Colors
 
-Warm neutrals carry the page; one dark green anchors navigation; oak, fern and ochre carry meaning.
+Warm neutrals carry the page; one dark green anchors navigation and Home’s one next-up card; oak, fern and ochre carry meaning.
 
 ### Neutral
 - **Pale pebble** (#efeeeb): the page, and the hover tint on rows and outline buttons.

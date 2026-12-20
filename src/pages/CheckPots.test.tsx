@@ -38,7 +38,7 @@ it('shows your own accounts, the other person’s as one line, and Everything ma
   expect(within(account).queryByRole('button', { name: /matches/ })).not.toBeInTheDocument()
   fireEvent.change(within(account).getByLabelText('Spending in Nationwide'), { target: { value: '42.50' } })
   expect(within(account).getByText('First check')).toBeInTheDocument()
-  fireEvent.click(within(account).getByRole('button', { name: 'Everything matches · 1' }))
+  fireEvent.click(within(account).getByRole('button', { name: 'Save balance' }))
   expect(cardTracker(saved!).pots['ben-spend']!.checkedBalance).toEqual({ pence: 4250, at: '2026-11-11T09:00:00.000Z', by: 'ben' })
   // Ben's pots are all checked since payday: the page is the record.
   expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent(/^Checked 11 November · all 1 match or are explained/)
@@ -57,7 +57,7 @@ it('asks for a first balance when a migrated plan has no reliable start', () => 
   expect(within(account).queryByRole('button', { name: /matches/ })).not.toBeInTheDocument()
   fireEvent.change(within(account).getByLabelText('Spending in Nationwide'), { target: { value: '42.50' } })
   expect(within(account).getByText('First check')).toBeInTheDocument()
-  fireEvent.click(within(account).getByRole('button', { name: 'Everything matches · 1' }))
+  fireEvent.click(within(account).getByRole('button', { name: 'Save balance' }))
   expect(cardTracker(saved!).pots['ben-spend']!.checkedBalance?.pence).toBe(4250)
 })
 
@@ -164,7 +164,7 @@ it('ends with Checked <day> · all N match or are explained', () => {
   render(<Harness initial={seed()} person="ada" today={DEC}/>)
   // Emergency has no figure in North yet: typed first.
   fireEvent.change(screen.getByLabelText('Emergency in Monzo'), { target: { value: '1000.00' } })
-  for (const name of ['Monzo Joint', 'Starling Ada', 'Monzo Joint Savings']) fireEvent.click(within(screen.getByRole('region', { name })).getByRole('button', { name: /^Everything matches · \d+$/ }))
+  for (const name of ['Monzo Joint', 'Starling Ada', 'Monzo Joint Savings']) fireEvent.click(within(screen.getByRole('region', { name })).getByRole('button', { name: /^(Everything matches · \d+|Save balance)$/ }))
   expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent(/^Checked 9 December · all 6 match or are explained/)
 })
 
@@ -178,6 +178,7 @@ it('the Amex pot short opens the top-up picker, and its extra offers Move £X ba
   expect(within(joint()).getByText('£5.80 short')).toBeInTheDocument()
   fireEvent.click(within(joint()).getByRole('button', { name: 'Top up' }))
   expect(within(joint()).getByRole('group', { name: 'Where do you want to take £5.80 from?' })).toBeInTheDocument()
+  chooseFirst(within(joint()))
   fireEvent.click(within(joint()).getByRole('button', { name: 'Take it from here' }))
   fireEvent.click(within(joint()).getByRole('button', { name: 'Sent it' }))
   expect(cardTracker(saved!).pots['amex-pot']!.checkedBalance).toMatchObject({ pence: north })
@@ -249,6 +250,12 @@ it('records the signed-in adult, whoever’s pots are showing', async () => {
   const app = renderShared(api, savePotKind(seed(), 'ben-spend', 'carries-over'), (document, setDocument) => <CheckPots document={document} setDocument={setDocument} person="ben" today={TODAY} now={() => new Date(`${TODAY}T09:00:00.000Z`)}/>)
   const account = await screen.findByRole('region', { name: 'Nationwide Ben' })
   fireEvent.change(within(account).getByLabelText('Spending in Nationwide'), { target: { value: '42.50' } })
-  fireEvent.click(within(account).getByRole('button', { name: 'Everything matches · 1' }))
+  fireEvent.click(within(account).getByRole('button', { name: 'Save balance' }))
   expect(checked(app.editor.current.document!, 'ben-spend')?.by).toBe('ada')
 })
+
+/** Nothing is chosen for you: take the first source unless one already is. */
+function chooseFirst(within_: { queryAllByRole: (role: 'radio') => HTMLElement[] }) {
+  const radios = within_.queryAllByRole('radio') as HTMLInputElement[]
+  if (radios.length && !radios.some(radio => radio.checked)) fireEvent.click(radios[0]!)
+}

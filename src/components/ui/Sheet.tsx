@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { isEntryField, keyboardUp, onTouchScreen } from './keyboard'
+import { growFrom } from './motion'
 import { useMobilePresentation } from './useMobilePresentation'
 import { useSidePanel } from './useSidePanel'
 import './Sheet.css'
@@ -134,7 +135,9 @@ function ModalSheet({ title, onClose, children, footer, size = 'md', returnFocus
   const titleId = useId(), descriptionId = useId()
   useLayoutEffect(() => {
     const dialog = ref.current!
-    opener.current = document.activeElement as HTMLElement | null
+    // Development runs this twice; the second time focus is already inside the sheet, so the first opener stands.
+    const focused = document.activeElement as HTMLElement | null
+    if (!focused || !dialog.contains(focused)) opener.current = focused
     if (scrollLocks++ === 0) { savedOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden' }
     const background: { element: Element; inert: boolean }[] = []
     for (let branch: Element = dialog; branch.parentElement; branch = branch.parentElement) {
@@ -152,7 +155,9 @@ function ModalSheet({ title, onClose, children, footer, size = 'md', returnFocus
     document.addEventListener('focusin', keepFocus)
     const preferred = dialog.querySelector<HTMLElement>('[data-autofocus]')
     ;(preferred && !(onTouchScreen() && isEntryField(preferred)) ? preferred : firstStop(dialog)).focus()
+    const foldBack = growFrom(opener.current, overlay.current!, dialog)
     return () => {
+      foldBack()
       document.removeEventListener('focusin', keepFocus)
       background.forEach(({ element, inert }) => { if (!inert) element.removeAttribute('inert') })
       if (--scrollLocks === 0) document.body.style.overflow = savedOverflow
