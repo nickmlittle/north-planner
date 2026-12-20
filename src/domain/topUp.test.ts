@@ -20,7 +20,7 @@ describe('Topping up a short pot (no buffer)', () => {
     const sources = topUpSources(seed(), GROCERIES, TODAY)
     expect(sources[0]).toMatchObject({ source: JOINT, label: 'Monzo Joint' })
     const keys = sources.map(row => destinationKey(row.source))
-    expect(keys).toEqual(['account:joint', 'pot:bills', 'pot:holidays', 'pot:amex-pot', 'account:ada', 'pot:ada-spend', 'account:ben', 'pot:ben-spend', 'account:saving', 'pot:emergency'])
+    expect(keys).toEqual(['account:joint', 'pot:bills', 'pot:holidays', 'pot:amex-pot', 'account:saving', 'pot:emergency', 'account:ada', 'pot:ada-spend', 'account:ben', 'pot:ben-spend'])
     expect(keys).not.toContain('pot:groceries')
     // A pot North has checked shows what North has in it.
     expect(sources.find(row => destinationKey(row.source) === 'pot:bills')!.northHasPence).toEqual(expect.any(Number))
@@ -90,6 +90,20 @@ describe('Topping up a short pot (no buffer)', () => {
     expect(potBalance(next, 'amex-pot', DAY).balancePence).toBe(amex + 580)
     expect(bufferBalance(next, DAY)!.balancePence).toBe(joint - 200)
     expect(cardTracker(next).gapMoves?.slice(-2).map(row => [row.pence, row.destination])).toEqual([[-200, JOINT], [-380, { kind: 'pot', potId: 'bills' }]])
+  })
+})
+
+describe('Where a top-up comes from', () => {
+  const keys = (target: Parameters<typeof topUpSources>[1]) => topUpSources(seed(), target, TODAY).map(row => destinationKey(row.source))
+
+  it('keeps Monzo Joint first for a household pot, with the adults’ own after the household’s', () => {
+    expect(keys(GROCERIES)).toEqual(['account:joint', 'pot:bills', 'pot:holidays', 'pot:amex-pot', 'account:saving', 'pot:emergency', 'account:ada', 'pot:ada-spend', 'account:ben', 'pot:ben-spend'])
+  })
+
+  it('lists the short pot’s own side first, otherwise in the same order', () => {
+    const sources = topUpSources(seed(), { kind: 'pot', potId: 'ada-spend' }, TODAY)
+    expect(sources.map(row => destinationKey(row.source))).toEqual(['account:ada', 'account:joint', 'pot:bills', 'pot:groceries', 'pot:holidays', 'pot:amex-pot', 'account:ben', 'pot:ben-spend', 'account:saving', 'pot:emergency'])
+    expect(sources.map(row => row.side).slice(0, 3)).toEqual(['ada', 'household', 'household'])
   })
 })
 

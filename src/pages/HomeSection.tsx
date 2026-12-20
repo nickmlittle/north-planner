@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react'
-import { Check, ChevronRight, CircleAlert, Clock } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Check, ChevronDown, ChevronRight, CircleAlert, Clock } from 'lucide-react'
 import { contentIcon } from '../components/ui'
+import { destinationNames } from '../domain/accountNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { HomeSection as Section, SectionPot } from '../domain/homeSections'
+import { shownPots } from '../domain/pins'
 import type { PotLine } from '../domain/sectionsModel'
 import { PotEntry } from './PotEntry'
 import { PotTracker } from './PotTracker'
@@ -26,22 +28,37 @@ type Props = {
 /** Whose money a part of Home is: its status, its pots on one card, and what there is to do. */
 export function HomeSection({ section, document, person, month, today, stale, onOpenPot, onSetOwner, onPlan, children }: Props) {
   const ownerName = (owner: string) => owner === 'joint' ? 'Joint' : owner === person ? 'Yours' : owner === 'needs-owner' ? 'No owner' : document.household.adults.find(adult => adult.id === owner)?.name ?? 'Someone'
-  /** Two pots of one name in a section say whose each is. */
-  const titled = ({ name, owner }: SectionPot) => section.pots.filter(other => other.name === name).length > 1 ? `${owner === person || owner === 'needs-owner' ? ownerName(owner) : `${ownerName(owner)}’s`} ${name}` : name
+  /** Two pots of one name in a section say whose each is, or which account where one owner has both. */
+  const titled = ({ potId, name, owner }: SectionPot) => {
+    const same = section.pots.filter(other => other.name === name)
+    if (same.length < 2) return name
+    if (same.some(other => other.potId !== potId && other.owner === owner)) return destinationNames(document.budget, document.household.adults)({ kind: 'pot', potId })
+    return `${owner === person || owner === 'needs-owner' ? ownerName(owner) : `${ownerName(owner)}’s`} ${name}`
+  }
   const headingId = `home-${section.side}`
+  const [expanded, setExpanded] = useState(false)
+  const { shown, hidden } = shownPots(document, section.pots)
+  // With nothing hidden its button goes, so the next pin starts collapsed.
+  if (expanded && !hidden.length) setExpanded(false)
+  const listed = expanded ? [...shown, ...hidden] : shown
+  const whose = section.side === 'household' ? 'household' : section.side === person ? 'your' : `${section.title}’s`
 
   return <section className={'home-owner' + (section.side === 'household' ? ' home-owner--household' : ' home-owner--person')} aria-labelledby={headingId}>
     <div className="section-head">
       <h2 className="section-title" id={headingId}>{section.title}</h2>
       {section.status && <StatusWhy status={section.status} reasons={section.reasons}/>}
     </div>
-    {section.pots.length > 0 && <ul className="trackers card" aria-label={`${section.title} pots`}>{section.pots.map(row => {
+    {section.pots.length > 0 && <ul className="trackers card" aria-label={`${section.title} pots`}>{listed.map(row => {
       if (row.kind === 'bills') return <BillEntry key={row.potId} name={titled(row)} line={row.line} onOpen={() => onOpenPot(row.potId)}/>
       const { pot } = row
       // A pot waiting on its month says so instead of its plan.
       const meta = pot.figure.kind === 'overlap' ? undefined : [`of ${pounds(pot.plannedPence).replace(/\.00$/, '')}`, row.pace].filter(Boolean).join(' · ')
       return <PotEntry key={row.potId} pot={{ ...pot, name: titled(row) }} stale={stale} owner={row.owner === 'needs-owner' ? undefined : ownerName(row.owner)} month={month} today={today} onOpen={onOpenPot} dialog brief meta={meta}/>
-    })}</ul>}
+    })}
+      {hidden.length > 0 && <li><button type="button" className="home-more" aria-expanded={expanded} data-hides={hidden.map(row => row.potId).join(' ')} onClick={() => setExpanded(!expanded)}>
+        {expanded ? 'Show pinned only' : `All ${whose} pots · ${hidden.length} more`}<ChevronDown className="chevron" {...contentIcon}/>
+      </button></li>}
+    </ul>}
     {section.note && <p className="section-note note">{section.note}</p>}
     {section.unowned && <button type="button" className="button button--quiet home-owner__action" onClick={onSetOwner}>Set owner</button>}
     {section.planLink && <button type="button" className="button button--quiet home-owner__action" onClick={onPlan}>{section.planLink}<ChevronRight className="chevron" {...contentIcon}/></button>}

@@ -5,7 +5,7 @@ import { contentIcon, Sheet } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { recordBillPayment, removeBillPayment, updateBillPrice } from '../domain/billPayments'
 import { cardTracker, daysBetween, localDate, monthOf, shiftMonth } from '../domain/cardTracker'
-import { resolveBudget } from '../domain/monthlyBudget'
+import { resolveBudget, type BudgetDestination } from '../domain/monthlyBudget'
 import { renewalPriceEditable } from '../domain/recurringBills'
 import { potDetail, type DetailRow, type DueRow, type PotDetail } from '../domain/potDetail'
 import { destinationNames } from '../domain/accountNames'
@@ -16,6 +16,7 @@ import { BillPaymentForm, type BillPaymentDraft } from './BillPaymentForm'
 import { plural, pounds } from './spendingFormat'
 import { TopUpPicker } from './TopUpPicker'
 import './PotSheet.css'
+import { potFocusTarget } from './potFocus'
 import { useFormEdit } from '../state/sharedEditing'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
 
@@ -36,9 +37,13 @@ type Props = {
   onPlan?: () => void
   /** Open on finding the shortfall, for a card that already said to. */
   find?: boolean
+  /** Finding the card's whole shortfall is finished: the moves made and where from. The caller says so instead of a toast. */
+  onFound?: (moveIds: string[], from: string[]) => void
   /** What keeps a pot that's running ahead on plan. */
   note?: string
   onToast: (text: string, undo: () => void) => void
+  /** Home's pin control: whether this pot is pinned, and who sees that. Absent elsewhere. */
+  pin?: { pinned: boolean; note: string; onToggle: () => void }
 }
 
 const signed = (pence: number) => pence < 0 ? `−${pounds(-pence)}` : pounds(Math.abs(pence))
@@ -93,11 +98,14 @@ function Fold({ label, amount, open, onToggle, children }: { label: string; amou
 const yearly = (row: DetailRow) => (row as DueRow).monthlyPence === undefined ? '' : ' · Yearly'
 
 /** A pot, opened from its card on Home: why it shows what it shows, what is still to come, and what has been spent. */
-export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onPlan, note: paceNote, find, onToast, placement = 'panel' }: Props) {
+export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onPlan, note: paceNote, find, onFound, onToast, pin, placement = 'panel' }: Props) {
   const detail = potDetail(document, potId, today, month)
   const [finding, setFinding] = useState<number | null>(() => find && detail?.state === 'short' ? detail.pence : null)
   // Tells one visit's moves from another's.
   const [opened] = useState(() => Date.now().toString(36))
+  // Every Sent it is its own move, even from a source used before; `live` is the one each source's Undo takes back.
+  const sends = useRef(0), live = useRef(new Map<string, string>())
+  const found = useRef(false)
   // An overspent pot opens on what was spent.
   const [open, setOpen] = useState<Record<string, boolean>>((): Record<string, boolean> => onPlan && detail?.state === 'over' ? { spent: true } : {})
   const fold = (key: string) => ({ open: !!open[key], onToggle: () => setOpen(current => ({ ...current, [key]: !current[key] })) })
@@ -111,7 +119,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const mark = (row: DetailRow) => { setKept(undefined); setMarkingBase(budgetEdit.capture()); setMarking(row) }
   const formId = useId()
   // Swapping between the pot and Find takes the focused button with it: send focus to what replaced it.
-  const answerRef = useRef<HTMLParagraphElement>(null), findRef = useRef<HTMLDivElement>(null), made = useRef<string[]>([])
+  const answerRef = useRef<HTMLParagraphElement>(null), findRef = useRef<HTMLDivElement>(null), made = useRef<{ id: string; from: BudgetDestination }[]>([])
   const wasFinding = useRef(false)
   useEffect(() => {
     const away = finding !== null || marking !== null
@@ -141,6 +149,12 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   // Two people can each have a "Spending" pot: then the title says whose this is.
   const title = document.budget.pots.filter(pot => pot.name === name).length > 1 ? names({ kind: 'pot', potId }) : name
 
+  /** A source in a sentence: the pot's name, with its account when another pot shares it. */
+  const sourceName = (source: BudgetDestination) => {
+    const pot = source.kind === 'pot' ? document.budget.pots.find(row => row.id === source.potId) : undefined
+    return pot && document.budget.pots.filter(row => row.name === pot.name).length === 1 ? pot.name : names(source)
+  }
+
   /** Save the record, or (`null`) take it away, with Undo back to what was there. */
   const record = (row: DetailRow, draft: BillPaymentDraft | null) => {
     const { itemId, month: billMonth, plannedPence, payment: before } = row.bill!
@@ -157,7 +171,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const spentHere = spent.filter(row => !row.elsewhere)
 
   return <Sheet title={marking ? marking.name : title} placement={placement} dismissOnScrim className="north-foundation pot-sheet" onClose={onClose} footer={footer}
-    returnFocusTo={() => globalThis.document.querySelector<HTMLElement>(`[data-pot="${potId}"] button`)}>
+    returnFocusTo={() => found.current ? window.document.querySelector<HTMLElement>('.home-todo') : potFocusTarget(potId)}>
     {marking
       ? <div ref={findRef} tabIndex={-1} role="group" aria-label={`${marking.bill!.payment ? 'Change' : 'Mark'} ${marking.name}${marking.bill!.payment ? '' : ' as paid'}`}>
         {kept && <FieldError alert>{kept}</FieldError>}
@@ -169,14 +183,18 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         <TopUpPicker document={document} target={{ kind: 'pot', potId }} shortPence={finding} today={today}
           // Each step is saved as it's sent, so money already moved isn't forgotten if the panel closes.
           onTick={(step, at) => {
-            const id = `find:${potId}:${opened}:${destinationKey(step.source)}`
-            made.current = made.current.filter(row => row !== id).concat(at ? [id] : [])
+            const key = destinationKey(step.source)
+            const id = at ? `find:${potId}:${opened}:${++sends.current}` : live.current.get(key)!
+            if (at) live.current.set(key, id)
+            else live.current.delete(key)
+            made.current = at ? [...made.current, { id, from: step.source }] : made.current.filter(row => row.id !== id)
             setDocument(current => at ? recordPotMove(current, { id, from: step.source, to: { kind: 'pot', potId }, pence: step.pence }, at) : removePotMove(current, id))
           }}
           onSteps={() => {
-            const ids = made.current
+            const ids = made.current.map(row => row.id)
             setFinding(null)
-            onToast(`${pounds(finding)} moved to ${name}`, () => setDocument(current => ids.reduce(removePotMove, current)))
+            if (find && onFound) { found.current = true; onFound(ids, [...new Set(made.current.map(row => sourceName(row.from)))]) }
+            else onToast(`${pounds(finding)} moved to ${name}`, () => setDocument(current => ids.reduce(removePotMove, current)))
             // Home opened this to fix the pot: done, so show Home.
             if (find) onClose()
           }}/>
@@ -229,6 +247,10 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
           <Fold label="Gone out" amount={pounds(spentHere.reduce((all, row) => all + row.pence, 0))} {...fold('spent')}>
             {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.bill?.payment ? ' · Marked paid' : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
           </Fold>
+        </div>}
+        {pin && <div className="pot-end">
+          <button type="button" className="button button--outline" onClick={pin.onToggle}>{pin.pinned ? 'Unpin from Home' : 'Pin to Home'}</button>
+          <p className="supporting">{pin.note}</p>
         </div>}
         {(missing || detail.inSpending) && <div className="pot-end">
           {missing && <p className="supporting">{missing}</p>}

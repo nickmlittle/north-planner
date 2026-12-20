@@ -2,7 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { loopCard } from './cardLoop'
 import { cardTracker } from './cardTracker'
 import type { HouseholdTask } from './householdState'
-import { resolveBudget } from './monthlyBudget'
+import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 
 /** Whose something is: `'household'`, or a person's id. */
 export type Side = string
@@ -19,6 +19,9 @@ export function accountSide(document: Owned, accountId: string | undefined): Sid
 /** A pot follows its account. */
 export const potSide = (document: Owned, potId: string): Side =>
   accountSide(document, document.budget.pots.find(pot => pot.id === potId)?.accountId)
+
+export const destinationSide = (document: Owned, destination: BudgetDestination): Side =>
+  destination.kind === 'pot' ? potSide(document, destination.potId) : accountSide(document, destination.accountId)
 
 /**
  * Whose a task is, as `person` sees it (`'both'` on a shared device). Card tasks follow the account that pays the
@@ -38,6 +41,5 @@ function ownerSide(document: BudgetDocument, task: HouseholdTask): Side {
   if (task.target.view !== 'renewal') return 'household'
   const { itemId, date } = task.target
   const destination = resolveBudget(document.budget, date.slice(0, 7)).items.find(item => item.id === itemId)?.destination
-  if (!destination) return 'household'
-  return destination.kind === 'pot' ? potSide(document, destination.potId) : accountSide(document, destination.accountId)
+  return destination ? destinationSide(document, destination) : 'household'
 }

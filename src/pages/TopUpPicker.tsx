@@ -1,13 +1,15 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import { contentIcon, MoveStep } from '../components/ui'
 import { destinationNames } from '../domain/accountNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { destinationKey, parsePence, sameDestination } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
-import { topUpPlan, topUpSources, type TopUpStep } from '../domain/topUp'
+import { destinationSide, type Side } from '../domain/ownership'
+import { balanceAfter, topUpPlan, topUpSources, type TopUpSource, type TopUpStep } from '../domain/topUp'
 import type { StepTick } from '../domain/transferTicks'
-import { dayOf, pounds } from './spendingFormat'
+import { dayOf, pounds, signedPounds } from './spendingFormat'
+import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 
 type Props = {
   document: BudgetDocument
@@ -21,21 +23,29 @@ type Props = {
   onSteps: (steps: TopUpStep[]) => void
   /** Each Sent it, or its undo (`at` null), for a page that saves a step as soon as it's made. */
   onTick?: (step: TopUpStep, at: Date | null) => void
+  /** For a page whose top-up records nothing against the source: say what it holds, not what it would hold after. */
+  nowOnly?: boolean
 }
 
 /**
- * Topping up a short pot (no buffer): "Where do you want to take £X from?", Monzo Joint's main balance first,
- * then every other account and pot with what North has in it where it knows. The whole amount comes from the choice
+ * Topping up a short pot (no buffer): "Where do you want to take £X from?", every other account and pot, those on the
+ * short pot's side first (Monzo Joint's main balance leading its side), with what North has where it knows. The whole amount comes from the choice
  * unless it's lowered. Nothing is chosen for you; while it doesn't cover everything, "£Y still to find" asks again. Each source becomes one move,
- * ticked with Sent it. Check pots uses it, and Pay's "£X to move first".
+ * ticked with Sent it. Check pots uses it, and Pay's "£X to move first". A source says what it would hold after, and
+ * whose it is when it's on another side from the short pot.
  */
-export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onSteps, onTick }: Props) {
+export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onSteps, onTick, nowOnly }: Props) {
   const list = useRef<HTMLOListElement>(null)
   const id = useId()
   const [chosen, setChosen] = useState<TopUpStep[]>([])
   const [ticks, setTicks] = useState<Record<string, StepTick>>({})
-  const plan = topUpPlan(shortPence, chosen)
-  const sources = topUpSources(document, target, today).filter(row => !plan.steps.some(step => sameDestination(step.source, row.source)))
+  // Sent before a Start again: already moved, so not asked for again, and handed over with the rest.
+  const [sent, setSent] = useState<TopUpStep[]>([])
+  const plan = topUpPlan(shortPence - sent.reduce((sum, step) => sum + step.pence, 0), chosen)
+  // With nothing saved per tick, the document still counts money sent before a Start again as in its source.
+  const stillThere = (row: TopUpSource): TopUpSource => onTick || row.northHasPence === undefined ? row
+    : { ...row, northHasPence: row.northHasPence - sent.reduce((sum, step) => sum + (sameDestination(step.source, row.source) ? step.pence : 0), 0) }
+  const sources = topUpSources(document, target, today).filter(row => !plan.steps.some(step => sameDestination(step.source, row.source))).map(stillThere)
   const [pick, setPick] = useState<string | null>(null)
   const [amount, setAmount] = useState<string | null>(null)
   const name = destinationNames(document.budget, document.household.adults)
@@ -45,6 +55,19 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
   const amountText = amount ?? (plan.stillToFindPence / 100).toFixed(2)
   const typed = parsePence(amountText)
   const valid = typed !== null && typed > 0
+  const taking = valid ? Math.min(typed, plan.stillToFindPence) : plan.stillToFindPence
+  const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const ownSide = destinationSide(document, target)
+  const moneyOf = (side: Side) => side === 'household' ? 'household money' : side === person ? 'your money'
+    : `${document.household.adults.find(adult => adult.id === side)?.name ?? 'Someone'}’s money`
+  const holds = (northHasPence: number) => {
+    const after = balanceAfter({ northHasPence }, taking)
+    return `${signedPounds(northHasPence)} now${nowOnly || after < 0 ? '' : `, ${signedPounds(after)} after`}`
+  }
+  const facts = (row: TopUpSource) => [
+    row.northHasPence === undefined ? '' : holds(row.northHasPence),
+    row.side === ownSide ? '' : moneyOf(row.side),
+  ].filter(Boolean)
   // Taking an amount adds a step: go to it, so it can be sent from the keyboard.
   useEffect(() => { list.current?.querySelectorAll<HTMLElement>(':scope > li').item(chosen.length - 1)?.querySelector('button')?.focus() }, [chosen.length])
   const stepText = (step: TopUpStep) => `Move ${pounds(step.pence)} from ${name(step.source)} into ${targetName}`
@@ -55,6 +78,10 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
     setChosen(current => [...current, { source: selected.source, pence: Math.min(typed, plan.stillToFindPence) }])
     setPick(null); setAmount(null)
   }
+  const startAgain = () => {
+    setSent(current => [...current, ...plan.steps.filter(step => ticks[keyOf(step)])])
+    setChosen([]); setTicks({}); setPick(null); setAmount(null)
+  }
   const tick = (key: string, pence: number | null) => {
     const next = { ...ticks }
     if (pence === null) delete next[key]
@@ -62,7 +89,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
     setTicks(next)
     const step = plan.steps.find(row => keyOf(row) === key)
     if (step) onTick?.(step, pence === null ? null : now())
-    if (!plan.stillToFindPence && plan.steps.every(step => next[keyOf(step)]?.amountPence === step.pence)) onSteps(plan.steps)
+    if (!plan.stillToFindPence && plan.steps.every(step => next[keyOf(step)]?.amountPence === step.pence)) onSteps([...sent, ...plan.steps])
   }
 
   return <div className="top-up">
@@ -77,7 +104,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
           const key = destinationKey(row.source)
           return <label key={key} className="pot-option">
             <input type="radio" name={`${id}-source`} checked={selected === row} onChange={() => setPick(key)}/>
-            <span>{row.label}{row.northHasPence !== undefined && <>{' '}<span className="supporting">· North has <span className="figure-nowrap">{pounds(row.northHasPence)}</span></span></>}</span><Check className="pot-option__tick" {...contentIcon}/>
+            <span>{row.label}{facts(row).map(fact => <Fragment key={fact}>{' '}<span className="supporting top-up__fact">{fact}</span></Fragment>)}</span><Check className="pot-option__tick" {...contentIcon}/>
           </label>
         })}
       </div>
@@ -86,7 +113,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
       <button type="button" className="button button--primary form-start" disabled={!valid || !selected} onClick={take}>Take it from here</button>
     </fieldset>}
     {plan.stillToFindPence > 0 && !sources.length && (plan.steps.length
-      ? <><p>Every account and pot is in a step. Start again to take more from one of them.</p><button type="button" className="button button--outline form-start" onClick={() => { setChosen([]); setTicks({}); setPick(null); setAmount(null) }}>Start again</button></>
+      ? <><p>Every account and pot is in a step. Start again to take more from one of them.</p><button type="button" className="button button--outline form-start" onClick={startAgain}>Start again</button></>
       : <p>There’s no other account or pot to take {pounds(plan.stillToFindPence)} from.</p>)}
   </div>
 }

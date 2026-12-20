@@ -45,6 +45,10 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
 .home-next__progress span::after { content: ""; display: block; width: 0; height: 100%; background: var(--paper); transition: width .42s var(--ease); }
 .home-next__progress span.is-on::after { width: 100%; }
 .home-page .home-upcoming { justify-content: flex-start; font: var(--type-small); font-weight: var(--weight-medium); text-align: start; white-space: normal; }
+.home-next--done { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
+.home-next--done > div { flex: 1 1 10rem; }
+.home-next--done .home-seal { flex: none; width: 44px; height: 44px; margin: 0; }
+.home-page .home-next--done .home-next__action { margin: 0; }
 .home-seal { display: block; width: 64px; height: 64px; margin-block-end: var(--space-3); fill: none; stroke: var(--paper); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
 /* To-dos, unboxed: under their section, or gathered into one list on phones. */
@@ -61,6 +65,10 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
 .home-owner .tracker { transition: transform .16s var(--ease), background-color .16s; }
 .home-owner .tracker:active { transform: scale(.98); }
 .home-owner .tracker__fill { transition: width .8s var(--ease); }
+/* The last line of a section with pins: the rest of its pots. */
+.home-more { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: var(--target); padding: 0 var(--card-padding-inline); border: 0; background: none; color: inherit; font: var(--type-small); font-weight: var(--weight-medium); text-align: start; cursor: pointer; }
+.home-more:hover { background: var(--surface-page); }
+.home-more[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 
 /* Why a status says what it does. It lies over the page, so nothing moves. */
 .home-owner .section-head { position: relative; }

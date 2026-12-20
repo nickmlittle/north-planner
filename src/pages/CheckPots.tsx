@@ -9,7 +9,7 @@ import { householdState } from '../domain/householdState'
 import { checkMatching, checkRow, checksFor, gapOf, matchingRows, potChecks, somethingElse, spentOutsideGap, type CheckAccount, type CheckRow } from '../domain/potChecks'
 import { longDay, longDayDate } from '../formatting/date'
 import { reviewFlow } from '../domain/reviewFlow'
-import { extraBack, recordTopUp } from '../domain/topUp'
+import { extraBack, recordsTopUp, recordTopUp } from '../domain/topUp'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
@@ -262,7 +262,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
             onChange={event => { setTypedOn({ ...typedOn, [row.key]: edit.capture() }); setKept(undefined); setTyped({ ...typed, [row.key]: event.target.value }); if (open?.key === row.key) close() }}/></span>
           <span role="cell" className="check-result" aria-live="polite">{result}</span>
           {opened === 'top-up' && gap && gap < 0 && <div className="check-panel card" role="cell">
-            <TopUpPicker document={document} target={{ kind: 'pot', potId: row.potId }} shortPence={-gap} today={today} now={now} onSteps={steps => {
+            <TopUpPicker document={document} target={{ kind: 'pot', potId: row.potId }} shortPence={-gap} today={today} now={now} nowOnly={!recordsTopUp(document, { kind: 'pot', potId: row.potId })} onSteps={steps => {
               // Each source holds less by its step; the pot now shows what North has.
               const at = now()
               save(row, row.north!, `${name}: topped up ${pounds(-gap)}. It matches ${bank} now.`, undefined, current => recordTopUp(current, { kind: 'pot', potId: row.potId }, steps, at))

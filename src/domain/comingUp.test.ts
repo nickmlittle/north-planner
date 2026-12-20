@@ -74,6 +74,17 @@ describe('comingUp', () => {
     expect(names(carded(), 'ada', '2026-12-20')).not.toContain('November bill')
   })
 
+  it('lists a card bill due on payday, before Payday, and no pot bill that day', () => {
+    const document = carded()
+    document.budget.incomeSources[0]!.payday = { day: 19, ifNotWorkingDay: 'next' }
+    document.budget.snapshots['2026-12']!.items.push(bill('gas', 'Gas', 1000, 'bills', 21))
+    const rows = comingUp(document, TODAY, 'ada')
+    const payday = rows.at(-1)!.date
+    document.card!.cards[0]!.dueDaysAfterClose = Number(payday.slice(8)) + 6
+    expect(comingUp(document, TODAY, 'ada').slice(-2).map(row => [row.name, row.date])).toEqual([['November bill', payday], ['Payday', payday]])
+    expect(comingUp(document, TODAY, 'ada').map(row => row.name)).not.toContain('Gas')
+  })
+
   it('lists the rest of the month with no pay dates, and no Payday', () => {
     const document = carded()
     delete document.budget.incomeSources[0]!.payday

@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { decodeBudgetDocument, newBudgetDocument } from '../domain/budgetDocument'
 import { TopUpPicker } from './TopUpPicker'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); window.localStorage.clear() })
 
 // Ada and Ben's baseline (example figures): the Amex is paid from Monzo Joint.
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
@@ -16,13 +16,13 @@ const AMEX_POT = { kind: 'pot', potId: 'amex-pot' } as const
 it('asks Where do you want to take £X from? Monzo Joint first and nothing chosen', () => {
   render(<TopUpPicker document={seed()} target={AMEX_POT} shortPence={580} today={TODAY} onSteps={() => {}}/>)
   const question = screen.getByRole('group', { name: 'Where do you want to take £5.80 from?' })
-  expect(within(question).getAllByRole('radio')[0]).toBe(within(question).getByRole('radio', { name: /^Monzo Joint( · North has .+)?$/ }))
+  expect(within(question).getAllByRole('radio')[0]).toBe(within(question).getByRole('radio', { name: /^Monzo Joint( .+ after.*)?$/ }))
   for (const radio of within(question).getAllByRole('radio')) expect(radio).not.toBeChecked()
   expect(screen.getByRole('button', { name: 'Take it from here' })).toBeDisabled()
   // Every other account and pot is listed too, never the pot being topped up; a pot North knows shows what it has.
   expect(within(question).getAllByRole('radio').length).toBeGreaterThan(3)
   expect(within(question).queryByRole('radio', { name: /^Amex/ })).not.toBeInTheDocument()
-  expect(within(question).getByRole('radio', { name: /^Bills · Monzo Joint · North has £[\d,]+\.\d\d$/ })).toBeInTheDocument()
+  expect(within(question).getByRole('radio', { name: /^Bills · Monzo Joint £[\d,]+\.\d\d now, −?£[\d,]+\.\d\d after$/ })).toBeInTheDocument()
   // The whole amount comes from the choice unless it's lowered.
   expect(within(question).getByLabelText('Amount')).toHaveValue('5.80')
 })
@@ -35,7 +35,7 @@ it('shows £Y still to find and asks again', () => {
   expect(screen.getByText('£3.80 still to find')).toBeInTheDocument()
   const again = screen.getByRole('group', { name: 'Where do you want to take £3.80 from?' })
   // Monzo Joint is already a step, and nothing is chosen for the rest.
-  expect(within(again).queryByRole('radio', { name: /^Monzo Joint( · North has .+)?$/ })).not.toBeInTheDocument()
+  expect(within(again).queryByRole('radio', { name: /^Monzo Joint( .+ after.*)?$/ })).not.toBeInTheDocument()
   expect(within(again).getAllByRole('radio')[0]).not.toBeChecked()
   expect(within(again).getByLabelText('Amount')).toHaveValue('3.80')
 })
@@ -66,7 +66,7 @@ it('a source with no known balance can be chosen and typed into, and £Y still t
   const onSteps = vi.fn()
   render(<TopUpPicker document={seed()} target={AMEX_POT} shortPence={580} today={TODAY} onSteps={onSteps}/>)
   const question = screen.getByRole('group', { name: 'Where do you want to take £5.80 from?' })
-  const unknown = within(question).getAllByRole('radio').find(radio => !/North has/.test(radio.closest('label')!.textContent!))!
+  const unknown = within(question).getAllByRole('radio').find(radio => !/ now, /.test(radio.closest('label')!.textContent!))!
   fireEvent.click(unknown)
   fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1.00' } })
   chooseFirst(screen)
@@ -103,6 +103,86 @@ it('with every source used and money still to find, says so and can start again'
   fireEvent.click(screen.getByRole('button', { name: 'Start again' }))
   expect(screen.queryAllByRole('listitem')).toHaveLength(0)
   expect(screen.getByRole('group', { name: 'Where do you want to take £1,000,000.00 from?' })).toBeInTheDocument()
+})
+
+it('after Start again, asks only for what wasn’t sent and hands over the sent moves with the new ones', () => {
+  const document = newBudgetDocument()
+  document.budget.accounts = [{ id: 'bills', name: 'Bills', ownerPersonIds: [] }, { id: 'spare', name: 'Spare', ownerPersonIds: [] }]
+  const onSteps = vi.fn()
+  render(<TopUpPicker document={document} target={{ kind: 'account', accountId: 'bills' }} shortPence={580} today={TODAY} onSteps={onSteps}/>)
+  const takeFirst = (amount: string) => {
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: amount } })
+    chooseFirst(screen)
+    fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+  }
+  takeFirst('1.00')
+  fireEvent.click(screen.getByRole('button', { name: 'Start again' }))
+  expect(screen.getByRole('group', { name: 'Where do you want to take £4.80 from?' })).toBeInTheDocument()
+  takeFirst('4.80')
+  expect(onSteps).toHaveBeenCalledTimes(1)
+  expect(onSteps.mock.calls[0]![0]).toEqual([1, 4.8].map(pounds => ({ source: { kind: 'account', accountId: 'spare' }, pence: Math.round(pounds * 100) })))
+})
+
+it('shows only what a source has now when taking the amount would leave less than nothing', () => {
+  const document = seed()
+  document.card!.accounts = { joint: { checkedBalance: { pence: 18000, at: '2026-12-09T08:00:00.000Z' } } }
+  render(<TopUpPicker document={document} target={{ kind: 'pot', potId: 'ada-spend' }} shortPence={20000} today={TODAY} onSteps={() => {}}/>)
+  expect(screen.getByRole('radio', { name: /^Monzo Joint £/ })).toHaveAccessibleName(/^Monzo Joint £180\.00 now( household money)?$/)
+})
+
+it.each([
+  ['nothing is saved per tick', undefined, '£9.00', '£4.20'],
+  ['each tick is saved', () => {}, '£10.00', '£5.20'],
+])('after Start again, when %s, what a source holds allows for what was sent', (_when, onTick, now, after) => {
+  const document = newBudgetDocument()
+  document.budget.accounts = [{ id: 'bills', name: 'Bills', ownerPersonIds: [] }, { id: 'spare', name: 'Spare', ownerPersonIds: [] }]
+  document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: {}, accounts: { spare: { checkedBalance: { pence: 1000, at: '2026-12-09T08:00:00.000Z' } } } }
+  render(<TopUpPicker document={document} target={{ kind: 'account', accountId: 'bills' }} shortPence={580} today={TODAY} onSteps={() => {}} {...onTick ? { onTick } : {}}/>)
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1.00' } })
+  chooseFirst(screen)
+  fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start again' }))
+  expect(screen.getByRole('radio')).toHaveAccessibleName(`Spare ${now} now, ${after} after`)
+})
+
+it('after Start again, warns against what is left in a source once the sent money is out', () => {
+  const document = newBudgetDocument()
+  document.budget.accounts = [{ id: 'bills', name: 'Bills', ownerPersonIds: [] }, { id: 'spare', name: 'Spare', ownerPersonIds: [] }]
+  document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: {}, accounts: { spare: { checkedBalance: { pence: 500, at: '2026-12-09T08:00:00.000Z' } } } }
+  render(<TopUpPicker document={document} target={{ kind: 'account', accountId: 'bills' }} shortPence={580} today={TODAY} onSteps={() => {}}/>)
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '1.00' } })
+  chooseFirst(screen)
+  fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start again' }))
+  chooseFirst(screen)
+  expect(screen.getByText('North has only £4.00 there.')).toBeInTheDocument()
+})
+
+it('shows what each source has now and after, and says whose it is when it’s the other side', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const document = seed()
+  document.card!.accounts = { joint: { checkedBalance: { pence: 18000, at: '2026-12-09T08:00:00.000Z' } }, ada: { checkedBalance: { pence: 50000, at: '2026-12-09T08:00:00.000Z' } } }
+  render(<TopUpPicker document={document} target={{ kind: 'pot', potId: 'ada-spend' }} shortPence={4500} today={TODAY} onSteps={() => {}}/>)
+  const joint = () => screen.getByRole('radio', { name: /^Monzo Joint £/ })
+  expect(joint()).toHaveAccessibleName('Monzo Joint £180.00 now, £135.00 after household money')
+  expect(screen.getAllByRole('radio')[1]).toBe(joint())
+  expect(screen.getAllByRole('radio')[0]).not.toHaveAccessibleName(/money$/)
+  for (const radio of screen.getAllByRole('radio', { name: /Ben/ })) expect(radio).toHaveAccessibleName(/Ben’s money/)
+  for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
+  // After follows the amount typed, never more than is still to find.
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '10.00' } })
+  expect(joint()).toHaveAccessibleName(/£180\.00 now, £170\.00 after/)
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '999' } })
+  expect(joint()).toHaveAccessibleName(/£135\.00 after/)
+})
+
+it('calls your own pot your money for a household pot', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  render(<TopUpPicker document={seed()} target={AMEX_POT} shortPence={580} today={TODAY} onSteps={() => {}}/>)
+  expect(screen.getAllByRole('radio', { name: /your money$/ }).length).toBeGreaterThan(0)
 })
 
 /** Nothing is chosen for you: take the first source unless one already is. */
