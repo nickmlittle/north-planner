@@ -148,13 +148,18 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // While you have moves to make, everything else waits behind one line.
   const busy = focus.lead.kind === 'moves' && focus.lead.moves.some(move => !move.done)
   const words = { person, today, nameOf, cardName }
+  // The phone's one list runs most pressing first, whoever's each is; the sections only say whose.
+  const todoRows = focus.rest.flatMap(task => {
+    const section = sections.find(row => row.tasks.includes(task))
+    return section ? [{ task, label: section.title, household: section.side === 'household' }] : []
+  })
   return <div className={'page-frame home-page north-foundation' + (rise ? ' home-page--rise' : '')} onClickCapture={() => { acted.current = true }}>
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} titleInDate date={longDayDate(today)} basis={basis}/>
-    <div className={'home-split' + (person === 'both' ? ' home-split--shared' : '')}>
+    <div className="home-split">
       <HomeNext {...words} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}
         onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onSent={sent} onUndo={unsent}/>
-      {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={sections.flatMap(section => section.tasks.map(task => ({ task, label: section.title, household: section.side === 'household' })))} onOpen={onOpen} onSamePrice={samePrice}/>}
+      {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} onOpen={onOpen} onSamePrice={samePrice}/>}
       <div className="home-owners">{sections.map(section => <HomeSection key={section.side} section={section} document={document} person={person} month={state.month} today={today} stale={!!fresh?.stale}
         onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })} onPlan={openPlan}>
         {!mobile && <SectionTasks {...words} tasks={section.tasks} title={section.title} household={section.side === 'household'} onOpen={onOpen} onSamePrice={samePrice}/>}

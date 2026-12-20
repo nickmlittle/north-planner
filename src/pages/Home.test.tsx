@@ -149,6 +149,16 @@ it('says why a section has its status, over the page, until Escape or a press el
   expect(button).toHaveAttribute('aria-expanded', 'false')
 })
 
+it('keeps the phone list in order of priority, so your urgent task isn’t folded behind the household’s', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  renderHome(seed(), '2026-11-24')
+  // Ada’s own moves are due in three days; five household tasks share the list.
+  const shown = () => within(tasks()).getAllByRole('listitem').map(row => `${row.querySelector('.task-meta')!.textContent!.split(' · ')[0]}: ${row.querySelector('.task-title')!.textContent}`)
+  expect(shown()).toEqual(['Household: Upload Amex transactions', 'Yours: Your moves', 'Household: Ben’s moves'])
+  allTasks()
+  expect(shown()).toHaveLength(6)
+})
+
 it('keeps the to-dos in one list on phones, and under each section from 768px', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   renderHome(seed(), '2026-11-11')

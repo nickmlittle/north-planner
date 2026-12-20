@@ -424,6 +424,7 @@ The full sort panel uses the same outlined pot choices as the in-row picker. It 
 | Pot over plan or running ahead | First task, else Look at Groceries |
 | Balance unchecked | First task, else Check the Emergency balance |
 | Payday | Your moves: each amount copies, then Sent it |
+| Your moves done | The last move with Undo; the card says who it waits for |
 | Funded | All moves ticked, and the next payday |
 | First run | Start your plan |
 
