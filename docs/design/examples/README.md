@@ -30,7 +30,7 @@ Each page is responsive, so one file shows a state at every width. [home/payday.
 | [payday/your-moves.html](payday/your-moves.html) | Payday, your moves: Ada’s pay is in and one of five moves is sent; Ben is paid on 24 December, so the joint moves wait. Same household as Plan |
 | [payday/your-moves.html?state=funded](payday/your-moves.html?state=funded) | Payday in its other states: `funded`, `waiting`, `changed`, `over`, `who` (a shared computer) and `empty` |
 
-Serve this folder locally and check each page at 375 × 812 and 1440 × 900:
+Serve this folder locally and check each page at 375 × 812, 1440 × 900 and 2000 wide:
 
 ```sh
 python3 -m http.server 5180 --directory docs/design/examples

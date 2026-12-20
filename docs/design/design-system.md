@@ -73,11 +73,11 @@ The agreed direction is **pale pebble, oak and hedgerow**: plaster-like walls, p
 | Supporting text | Moss | `#61655B` | Supporting lines (5.14:1 on Pale pebble) |
 | Primary text | Ink | `#1F241F` | Main text (13.60:1 on Pale pebble) |
 | Progress | Oak | `#7E5B3B` | Progress fills and count badges on light surfaces |
-| Anchor | Hedgerow | `#1C3929` | Navigation surfaces; text on it uses Paper (12.4:1) |
+| Anchor | Hedgerow | `#1C3929` | Navigation surfaces and the next-thing card; text on it uses Paper (12.4:1) |
 | Anchor, raised | Hedgerow raised | `#304C3C` | Selected navigation item on Hedgerow |
 | Anchor, muted text | Hedgerow muted | `#B4C2B6` | Secondary text on Hedgerow (6.8:1) |
 
-Give Hedgerow one deliberate region, the navigation, rather than scattering it as small accents. The current app’s pine header (`#203E32`) is the same idea.
+Give Hedgerow one deliberate region, the navigation, plus at most one card on a page for the next thing to do, rather than scattering it as small accents. The current app’s pine header (`#203E32`) is the same idea.
 
 Use neutral surfaces as the base and restrained botanical and heritage accents for meaning and emphasis. Candidate status colours are fern `#376441` for positive or on-track status, ochre `#84652B` for attention (4.67:1 on Pale pebble), and slate blue `#526A76` for information. Terracotta `#914E46` is held in reserve: a shortfall is an attention status, ochre on the section and Ink on the item (see [Status](#status)). Reserve stronger red `#B42318` for genuinely urgent or actionable problems. Colour intensity reflects urgency, not simply whether a number is positive or negative. Pair status colours with words and, where useful, icons.
 
@@ -127,7 +127,7 @@ Below **768px** the phone shell has a bottom bar and one column. From 768px a 23
 
 ### Validation and themes
 
-Validate proposed colours, typography, spacing, shapes and reusable patterns in real North workflows at phone and desktop sizes, including 375 × 812 and 1440 × 900. Check actual foreground and background combinations, adjacent chart colours, keyboard focus, text scaling, long labels and meaningful financial states. Adjust values where necessary for accessibility and clarity.
+Validate proposed colours, typography, spacing, shapes and reusable patterns in real North workflows at phone and desktop sizes, including 375 × 812, 1440 × 900 and 2000 wide. Check actual foreground and background combinations, adjacent chart colours, keyboard focus, text scaling, long labels and meaningful financial states. Adjust values where necessary for accessibility and clarity.
 
 Establish the light theme first. Use semantic design tokens rather than hardcoded component colours so a future dark theme can be a cohesive warm interpretation of North, not an inversion of the light theme. The current implementation and its token definitions live in [styles.css](../../src/styles.css); they do not yet represent all of the direction above.
 
@@ -563,7 +563,7 @@ Test the hierarchy and examples against real household and personal workflows on
 
 ## Applied examples
 
-Applied examples test the hierarchy and visual foundations against realistic situations before they become component guidance. They are responsive HTML pages in [examples](examples/README.md), with synthetic data, checked at 375 × 812 and 1440 × 900.
+Applied examples test the hierarchy and visual foundations against realistic situations before they become component guidance. They are responsive HTML pages in [examples](examples/README.md), with synthetic data, checked at 375 × 812, 1440 × 900 and 2000 wide.
 
 ### Home validation scenarios
 
