@@ -61,6 +61,10 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
 .home-owner .tracker { transition: transform .16s var(--ease), background-color .16s; }
 .home-owner .tracker:active { transform: scale(.98); }
 .home-owner .tracker__fill { transition: width .8s var(--ease); }
+/* The last line of a section with pins: the rest of its pots. */
+.home-more { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: var(--target); padding: 0 var(--card-padding-inline); border: 0; background: none; color: inherit; font: var(--type-small); font-weight: var(--weight-medium); text-align: start; cursor: pointer; }
+.home-more:hover { background: var(--surface-page); }
+.home-more[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 
 /* Why a status says what it does. It lies over the page, so nothing moves. */
 .home-owner .section-head { position: relative; }

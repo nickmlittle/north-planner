@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { flushSync } from 'react-dom'
 import { longDayDate } from '../formatting/date'
 import { PageHeader, Sheet } from '../components/ui'
 import { useMobilePresentation } from '../components/ui/useMobilePresentation'
@@ -9,6 +10,7 @@ import { homeFocus, type HomeLead, type HomeMove } from '../domain/homeFocus'
 import { homeSections, sideName, soloAdult } from '../domain/homeSections'
 import { comingUp } from '../domain/comingUp'
 import { potSide, taskSide, type Side } from '../domain/ownership'
+import { isPinned, setPinned } from '../domain/pins'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
 import { householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
@@ -30,6 +32,7 @@ import { SectionTasks, TodoList } from './HomeTasks'
 import { ComingUp } from './ComingUp'
 import { potDetail } from '../domain/potDetail'
 import { PotSheet } from './PotSheet'
+import { potFocusTarget } from './potFocus'
 import { UploadSheet } from './UploadSheet'
 import './Home.css'
 import type { CheckDrafts } from './CheckPots'
@@ -145,6 +148,31 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const leadSide = (lead: HomeLead): Side => lead.kind === 'task' ? taskSide(document, lead.task, person)
     : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? potSide(document, lead.potId)
     : lead.kind === 'moves' ? person : 'household'
+  /** Pinning, for a pot Home lists. */
+  const pinFor = (potId: string) => {
+    const section = sections.find(row => row.pots.some(pot => pot.potId === potId))
+    if (!section) return undefined
+    const pinned = isPinned(document, potId)
+    const who = document.household.adults.length < 2 ? 'Only your Home shows this pin.'
+      : section.side === 'household' ? 'Pins on household pots show for both of you.'
+      : `Only ${section.side === person ? 'your' : `${nameOf(section.side)}’s`} Home shows this pin.`
+    const onlyPin = pinned && section.pots.length > 1 && section.pots.filter(pot => isPinned(document, pot.potId)).length === 1
+    const name = document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'
+    return {
+      pinned,
+      note: onlyPin ? `${who} It’s the only pin here, so unpinning shows all ${section.pots.length} pots.` : who,
+      onToggle: () => {
+        setDocument(current => setPinned(current, potId, !pinned))
+        setFinding(false)
+        setPot(null)
+        // Undo puts back only this pin, and its button goes with the toast: focus the pot again.
+        showToast(`${name} ${pinned ? 'unpinned' : 'pinned'}`, { label: 'Undo', onClick: () => {
+          flushSync(() => setDocument(current => setPinned(current, potId, pinned)))
+          potFocusTarget(potId)?.focus()
+        } })
+      },
+    }
+  }
   // While you have moves to make, everything else waits behind one line.
   const busy = focus.lead.kind === 'moves' && focus.lead.moves.some(move => !move.done)
   const words = { person, today, nameOf, cardName }
@@ -170,7 +198,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={state.month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => { setFinding(false); setPot(null) }} find={finding}
       onTransactions={() => onOpen({ view: 'month', month: state.month, potId: openPotId })} onCheck={() => { setPot(null); setChecking({ pot: openPotId }) }}
-      onPlan={() => onOpen({ view: 'plan', month: state.month, ...planItem(openPotId) })} note={paceNote(openPotId)}
+      onPlan={() => onOpen({ view: 'plan', month: state.month, ...planItem(openPotId) })} note={paceNote(openPotId)} pin={pinFor(openPotId)}
       onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })}/>}
     {uploading && <UploadSheet document={document} setDocument={setDocument} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onOpenElsewhere({ view: 'review', step: 'placed' }) }}/>}
     {checking && <Sheet title="Check pots" placement="sheet" size="lg" className="north-foundation home-check" onClose={() => setChecking(undefined)}>

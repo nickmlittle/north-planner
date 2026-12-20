@@ -16,6 +16,7 @@ import { BillPaymentForm, type BillPaymentDraft } from './BillPaymentForm'
 import { plural, pounds } from './spendingFormat'
 import { TopUpPicker } from './TopUpPicker'
 import './PotSheet.css'
+import { potFocusTarget } from './potFocus'
 import { useFormEdit } from '../state/sharedEditing'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
 
@@ -39,6 +40,8 @@ type Props = {
   /** What keeps a pot that's running ahead on plan. */
   note?: string
   onToast: (text: string, undo: () => void) => void
+  /** Home's pin control: whether this pot is pinned, and who sees that. Absent elsewhere. */
+  pin?: { pinned: boolean; note: string; onToggle: () => void }
 }
 
 const signed = (pence: number) => pence < 0 ? `−${pounds(-pence)}` : pounds(Math.abs(pence))
@@ -93,7 +96,7 @@ function Fold({ label, amount, open, onToggle, children }: { label: string; amou
 const yearly = (row: DetailRow) => (row as DueRow).monthlyPence === undefined ? '' : ' · Yearly'
 
 /** A pot, opened from its card on Home: why it shows what it shows, what is still to come, and what has been spent. */
-export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onPlan, note: paceNote, find, onToast, placement = 'panel' }: Props) {
+export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onPlan, note: paceNote, find, onToast, pin, placement = 'panel' }: Props) {
   const detail = potDetail(document, potId, today, month)
   const [finding, setFinding] = useState<number | null>(() => find && detail?.state === 'short' ? detail.pence : null)
   // Tells one visit's moves from another's.
@@ -157,7 +160,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const spentHere = spent.filter(row => !row.elsewhere)
 
   return <Sheet title={marking ? marking.name : title} placement={placement} dismissOnScrim className="north-foundation pot-sheet" onClose={onClose} footer={footer}
-    returnFocusTo={() => globalThis.document.querySelector<HTMLElement>(`[data-pot="${potId}"] button`)}>
+    returnFocusTo={() => potFocusTarget(potId)}>
     {marking
       ? <div ref={findRef} tabIndex={-1} role="group" aria-label={`${marking.bill!.payment ? 'Change' : 'Mark'} ${marking.name}${marking.bill!.payment ? '' : ' as paid'}`}>
         {kept && <FieldError alert>{kept}</FieldError>}
@@ -229,6 +232,10 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
           <Fold label="Gone out" amount={pounds(spentHere.reduce((all, row) => all + row.pence, 0))} {...fold('spent')}>
             {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.bill?.payment ? ' · Marked paid' : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
           </Fold>
+        </div>}
+        {pin && <div className="pot-end">
+          <button type="button" className="button button--outline" onClick={pin.onToggle}>{pin.pinned ? 'Unpin from Home' : 'Pin to Home'}</button>
+          <p className="supporting">{pin.note}</p>
         </div>}
         {(missing || detail.inSpending) && <div className="pot-end">
           {missing && <p className="supporting">{missing}</p>}
