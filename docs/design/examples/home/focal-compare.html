@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home focal card, dark or light · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<style>
+  body { margin: 0; padding: var(--space-5); background: var(--linen); color: var(--ink); font: var(--type-body); }
+  nav, .pair { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
+  .pair { gap: var(--space-6); margin-block-start: var(--space-5); }
+  button { min-height: var(--target); padding-inline: var(--space-4); border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--paper); font: var(--type-small); cursor: pointer; }
+  button[aria-pressed=true] { border: 2px solid var(--ink); font-weight: 700; }
+  figure { margin: 0; text-align: center; }
+  figcaption { font-weight: 600; margin-block-end: var(--space-2); }
+  iframe { width: 375px; height: 812px; border: 1px solid var(--border); border-radius: 12px; }
+</style>
+</head>
+<body>
+<nav aria-label="State">
+  <button data-state="attention">Needs attention</button><button data-state="quiet">Quiet day</button><button data-state="stale">Amex out of date</button><button data-state="payday">Payday</button>
+</nav>
+<div class="pair">
+  <figure><figcaption>Dark green card</figcaption><iframe data-card="dark" title="Dark green card"></iframe></figure>
+  <figure><figcaption>Light card, as the docs have it</figcaption><iframe data-card="light" title="Light card"></iframe></figure>
+</div>
+<script>
+const show = (state) => {
+  document.querySelectorAll('iframe').forEach((f) => { f.src = `focal.html?embed&card=${f.dataset.card}&state=${state}` })
+  document.querySelectorAll('[data-state]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.state === state))
+}
+document.querySelectorAll('[data-state]').forEach((b) => { b.onclick = () => show(b.dataset.state) })
+show('attention')
+</script>
+</body>
+</html>

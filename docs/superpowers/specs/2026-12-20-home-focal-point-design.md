@@ -1,6 +1,6 @@
 # Home with a focal point
 
-Status: awaiting approval. Proof of concept: [focal.html](../../design/examples/home/focal.html) (`?state=attention|quiet|stale|payday`).
+Status: approved 20 December 2026, with the dark card. Proof of concept: [focal.html](../../design/examples/home/focal.html) (`?state=attention|quiet|stale|payday`).
 
 ## Intent
 
@@ -37,7 +37,7 @@ A pure function in the domain layer, from the existing `householdState`, tested 
 | Condition | Headline |
 | --- | --- |
 | Your pay has landed and you have moves left | "3 moves to go." |
-| A bills pot is short | "Bills is £45 short." |
+| A bills pot is short | "Bills is short." (the pot and the card carry the amount) |
 | The plan doesn't fit | "December is £1,141.87 more than your pay." |
 | Spending isn't up to date | "December isn't up to date." |
 | A pot is over, or being spent faster than planned | "Groceries is over plan." / "Groceries is running ahead." |
@@ -48,7 +48,7 @@ The supporting line names the next issue that applies, or says what's covered. I
 
 ## Next-up card
 
-One task, on the dark green surface. In order: your payday moves once pay has landed; the upload when spending is out of date; **Find £X** for a short bills pot; then the first task in the existing ranking. Another person's task never leads.
+One task, on the dark green surface, with no label above its title and no shadow. In order: your payday moves once pay has landed; the upload when spending is out of date; **Find £X** for a short bills pot; then the first task in the existing ranking. Another person's task never leads.
 
 The other tasks are tappable rows underneath, keeping today's phone "Show more" and the renewal's **Same price**.
 
@@ -59,6 +59,12 @@ With nothing to do, the card turns light and says what's next, such as payday an
 ## Pots
 
 One list without the two plan headings and their statuses. Pots needing attention come first, then household, then yours. All tracked pots show, as today. A pot is named with its owner where two would otherwise read the same. Each card keeps today's figures and meanings: **Up to £X left** with no pace marker when out of date, **Not checked**, **Covered**, **£X short**. Pots with no owner keep their **Set owner** action.
+
+## Visual rules
+
+Changed on purpose: the dark green surface is for navigation **and Home's one next-up card**; a headline size (30/36px) above the 20px heading; Home leads with one headline instead of separate household and personal assessments; from 1,180px Home is two columns with no side panel.
+
+Unchanged: figures stay Ink, with an icon and word for a shortfall; cards 8px and sheets 12px; 4px bars with the pace mark; no shadows on cards; the person chooses where money comes from.
 
 ## Motion
 
