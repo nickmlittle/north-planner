@@ -1,4 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
+import { potSide } from './ownership'
 import { potDetail } from './potDetail'
 import { dueDay, longDay } from '../formatting/date'
 import { nextPayLands } from './recurringBills'
@@ -37,12 +38,12 @@ const are = (names: string[]) => names.length > 1 ? 'are' : 'is'
 
 /** The people whose pots count towards this Home: the household's, and yours (everyone's on a shared device). */
 export function homePots(state: Pick<HouseholdState, 'spending' | 'pots'>, document: BudgetDocument, person: string) {
-  const adults = document.household.adults.map(adult => adult.id)
+  // The household's side is two things here: joint, or an account nobody is set as owning.
   const ownerOf = (potId: string) => {
+    const side = potSide(document, potId)
+    if (side !== 'household') return side
     const accountId = document.budget.pots.find(pot => pot.id === potId)?.accountId
-    const owners = document.budget.accounts.find(account => account.id === accountId)?.ownerPersonIds ?? []
-    if (owners.length > 1) return 'joint'
-    return owners[0] && adults.includes(owners[0]) ? owners[0] : 'needs-owner'
+    return (document.budget.accounts.find(account => account.id === accountId)?.ownerPersonIds.length ?? 0) > 1 ? 'joint' : 'needs-owner'
   }
   const mine = (owner: string) => owner === 'joint' || owner === 'needs-owner' || person === 'both' || owner === person
   const tracked: { owner: string; pot: SpendingPot }[] = (state.spending?.groups ?? [])
@@ -127,7 +128,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   const headline = funded ? `${month} is funded.`
     : finished ? `Your moves are done, ${you!.name}.`
     : issues[0] ?? (hasPlan ? onTrack : `${month} has no pots to show yet.`)
-  const missing = stale ? missingSpending(state.spending!.fresh) : ''
+  const missing = stale ? `${missingSpending(state.spending!.fresh)} Pots may be lower.` : ''
   const support = funded ? missing || (issues[0] ?? '')
     : finished ? waiting.length ? `Waiting for ${list(waiting)}.` : issues[0] ?? 'Nothing is waiting on you.'
     // Missing spending could change the answer, so it's said under whatever leads.
@@ -180,10 +181,10 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   return { headline, support, lead, rest, ...plan ? { plan } : {} }
 }
 
-/** "No Amex spending since 8 November. Pots may be lower." */
-function missingSpending(fresh: { through?: string; source: string }) {
-  if (!fresh.through) return `No ${fresh.source} spending in yet. Pots may be lower.`
-  return `No ${fresh.source} spending since ${longDay(fresh.through)}. Pots may be lower.`
+/** "No Amex spending since 8 November." */
+export function missingSpending(fresh: { through?: string; source: string }) {
+  if (!fresh.through) return `No ${fresh.source} spending in yet.`
+  return `No ${fresh.source} spending since ${longDay(fresh.through)}.`
 }
 
 function nextMonth(month: string) {
