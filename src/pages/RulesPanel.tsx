@@ -7,6 +7,8 @@ import { deleteRule, moveRule, ruleUses, updateRule } from '../domain/cardSortin
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { sortDestinationGroups, destinationNamer } from './cardLabels'
 import { plural } from './spendingFormat'
+import { useFormEdit } from '../state/sharedEditing'
+import type { EditBase } from '../state/useSharedHouseholdBudget'
 
 type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; notify?: (message: string) => void }
 type Editing = { id: string; contains: string; cardSuffix: string; destination: string; error?: string }
@@ -21,6 +23,8 @@ export function RulesPanel({ document, setDocument, notify = () => {} }: Props) 
   const name = destinationNamer(document)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [deleting, setDeleting] = useState<SortRule | null>(null)
+  const formEdit = useFormEdit(setDocument)
+  const [base, setBase] = useState<EditBase | null>(null)
   const list = useRef<HTMLUListElement>(null)
   const refocus = useRef<string | null>(null)
   const holders = tracker.cards.flatMap(card => card.cardholders)
@@ -38,11 +42,12 @@ export function RulesPanel({ document, setDocument, notify = () => {} }: Props) 
     if (!editing) return
     const destination = parseDestinationValue(editing.destination)
     if (!editing.contains.trim() || !destination) { setEditing({ ...editing, error: 'Enter the matching text and choose where it goes.' }); return }
-    setDocument(current => updateRule(current, editing.id, { contains: editing.contains, destination, ...(editing.cardSuffix ? { cardSuffix: editing.cardSuffix } : {}) }))
+    const failed = formEdit.apply(base, current => updateRule(current, editing.id, { contains: editing.contains, destination, ...(editing.cardSuffix ? { cardSuffix: editing.cardSuffix } : {}) }))
+    if (failed) { setEditing({ ...editing, error: failed }); return }
     setEditing(null); notify('Rule saved.')
   }
   const move = (rule: SortRule, by: -1 | 1) => { setDocument(current => moveRule(current, rule.id, by)); refocus.current = rule.id; notify(`Moved “${rule.contains}” ${by < 0 ? 'up' : 'down'}.`) }
-  const edit = (rule: SortRule) => setEditing({ id: rule.id, contains: rule.contains, cardSuffix: rule.cardSuffix ?? '', destination: destinationKey(rule.destination!) })
+  const edit = (rule: SortRule) => { setBase(formEdit.capture()); setEditing({ id: rule.id, contains: rule.contains, cardSuffix: rule.cardSuffix ?? '', destination: destinationKey(rule.destination!) }) }
 
   if (!tracker.rules.length) return <EmptyState title="No sorting rules yet">Tick “Always put … in this pot” when you sort a transaction to make one.</EmptyState>
   return <div className="rules-panel">

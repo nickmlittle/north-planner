@@ -125,7 +125,7 @@ select throws_ok(
   '23505', null, 'database constraint rejects a second mapping for the same user');
 
 select tests.authenticate('50000000-0000-0000-0000-000000000003');
-select is((select count(*) from public.household_budgets), 1::bigint, 'ordinary owner reads their candidate budget');
+select throws_ok('select * from public.household_budgets', '42501', null, 'ordinary owner cannot read the candidate budget');
 select throws_ok('select * from private.household_backfill_sources', '42501', null, 'ordinary owner cannot read the private map');
 select throws_ok($$select private.backfill_household('budgets', '50000000-0000-0000-0000-000000000003', 4, '{}', 'Europe/London')$$,
   '42501', null, 'ordinary owner cannot invoke backfill');

@@ -3,15 +3,19 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { savePotKind } from '../domain/potKinds'
 import { potLines } from '../domain/sectionsModel'
 import { potChecks } from '../domain/potChecks'
 import { cardTracker } from '../domain/cardTracker'
 import { CheckPots } from './CheckPots'
+import { renderShared } from './shared.testkit'
 
-afterEach(cleanup)
+const api = vi.hoisted(() => ({ getHouseholdBudgetRoute: vi.fn(), readHouseholdBudget: vi.fn(), submitHouseholdBudget: vi.fn() }))
+vi.mock('../state/householdBudgetApi', async original => ({ ...await original<typeof import('../state/householdBudgetApi')>(), ...api }))
+
+afterEach(() => { cleanup(); localStorage.clear() })
 
 // jsdom has no matchMedia, so this is the phone layout. Wed 11 Nov; the last pay landed Wed 28 Oct.
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
@@ -191,4 +195,60 @@ it('ends with Done, which returns to whatever opened the page, and the other per
   expect(screen.getByRole('button', { name: 'Check them here' }).querySelector('svg')).not.toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   expect(onDone).toHaveBeenCalledOnce()
+})
+
+const shared = () => renderShared(api, seed(), (document, setDocument) => <CheckPots document={document} setDocument={setDocument} person="ada" today={TODAY} now={() => new Date(`${TODAY}T09:00:00.000Z`)}/>)
+const bank = (name: string) => screen.getByLabelText(`${name} in Monzo`)
+const potRow = (name: string) => bank(name).closest<HTMLElement>('[role=row]')!
+const checked = (document: BudgetDocument, potId: string) => cardTracker(document).pots[potId]?.checkedBalance
+
+it('keeps a typed balance when the figure it was typed against changed', async () => {
+  const app = shared()
+  await screen.findByRole('region', { name: 'Monzo Joint' })
+  fireEvent.change(bank('Bills'), { target: { value: '1' } })
+  await app.otherSaves(document => ({ ...document, card: { ...document.card!, pots: { ...document.card!.pots, bills: { ...document.card!.pots.bills, checkedBalance: { pence: 7700, at: `${TODAY}T08:00:00.000Z`, by: 'ben' } } } } }))
+  fireEvent.click(within(potRow('Bills')).getByRole('button', { name: 'Leave it' }))
+  expect(bank('Bills')).toHaveValue('1')
+  expect(screen.getByRole('alert')).toHaveTextContent('type the figure again')
+  expect(checked(app.editor.current.document!, 'bills')).toMatchObject({ pence: 7700, by: 'ben' })
+  expect(app.editor.current.drafts.map(draft => checked(draft.document, 'bills')?.pence)).toEqual([100])
+  expect(api.submitHouseholdBudget).not.toHaveBeenCalled()
+  // Typed again, it's checked against what's on screen now.
+  fireEvent.change(bank('Bills'), { target: { value: '2' } })
+  fireEvent.click(within(potRow('Bills')).getByRole('button', { name: 'Leave it' }))
+  expect(checked(app.editor.current.document!, 'bills')).toMatchObject({ pence: 200, by: 'ada' })
+})
+
+it('in a conflict, says to open the latest budget first, and drops that message once it is open', async () => {
+  const app = shared()
+  await screen.findByRole('region', { name: 'Monzo Joint' })
+  api.submitHouseholdBudget.mockResolvedValue({ kind: 'conflict', revision: 2 })
+  fireEvent.change(bank('Bills'), { target: { value: '1' } })
+  fireEvent.click(within(potRow('Bills')).getByRole('button', { name: 'Leave it' }))
+  await waitFor(() => expect(app.editor.current.save).toBe('conflict'), { timeout: 3000 })
+  fireEvent.change(bank('Holidays'), { target: { value: '999999' } })
+  fireEvent.click(within(potRow('Holidays')).getByRole('button', { name: 'Leave it' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('choose Open latest budget')
+  expect(screen.getByRole('alert')).not.toHaveTextContent('type the figure again')
+  await act(async () => { await app.editor.current.openLatest() })
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+it('saves a second typed balance after your own first one', async () => {
+  const app = shared()
+  await screen.findByRole('region', { name: 'Monzo Joint' })
+  fireEvent.change(bank('Bills'), { target: { value: '1' } })
+  fireEvent.change(bank('Holidays'), { target: { value: '999999' } })
+  fireEvent.click(within(potRow('Bills')).getByRole('button', { name: 'Leave it' }))
+  fireEvent.click(within(potRow('Holidays')).getByRole('button', { name: 'Leave it' }))
+  expect(checked(app.editor.current.document!, 'holidays')?.pence).toBe(99999900)
+  expect(app.editor.current.drafts).toEqual([])
+})
+
+it('records the signed-in adult, whoever’s pots are showing', async () => {
+  const app = renderShared(api, savePotKind(seed(), 'ben-spend', 'carries-over'), (document, setDocument) => <CheckPots document={document} setDocument={setDocument} person="ben" today={TODAY} now={() => new Date(`${TODAY}T09:00:00.000Z`)}/>)
+  const account = await screen.findByRole('region', { name: 'Nationwide Ben' })
+  fireEvent.change(within(account).getByLabelText('Spending in Nationwide'), { target: { value: '42.50' } })
+  fireEvent.click(within(account).getByRole('button', { name: 'Everything matches · 1' }))
+  expect(checked(app.editor.current.document!, 'ben-spend')?.by).toBe('ada')
 })

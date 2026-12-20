@@ -21,6 +21,8 @@ import { CategorySheet } from './PlanCategory'
 import { itemPeopleAmounts } from '../domain/budgetTransfers'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import type { BudgetCategory } from '../domain/monthlyBudget'
+import { useFormEdit } from '../state/sharedEditing'
+import type { EditBase } from '../state/useSharedHouseholdBudget'
 
 /** What the page's header and links can ask of the list. */
 export type PlanPageHandle = { addItem: () => void }
@@ -32,30 +34,36 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
  const {resolved,items,adults,incomes,editScopeLabel,editScopeLead,labels,shortLabels,transferAccounts,ownerOrder,transfers}=budget
  const person=devicePerson(useStoredTransferPerson(),adults.map(adult=>adult.id))
  const [categorySheet,setCategorySheet]=useState<{category?:BudgetCategory}|null>(null)
+ const edit=useFormEdit(setDocument)
  const itemPeople=itemPeopleAmounts(transfers)
  const people=transfers.people.map(row=>({personId:row.personId,name:adults.find(adult=>adult.id===row.personId)?.name??'Person'}))
  const {query,updateSearch,captureBrowseScroll,ownerFilter,setOwnerFilter,categoryFilter,setCategoryFilter,openGroups,setOpenGroups,groupsOpenByDefault,grouping,chooseGrouping,destinationItems,reviewPerson}=planView
  // Home's renewal sheet can open the item's editor (northEditItem).
  const [arrivingItem]=useState(()=>{const id=window.history.state?.northEditItem;return typeof id==='string'?items.find(row=>row.id===id):undefined})
  const [editor,setEditor]=useState(()=>!!arrivingItem),[editingItem,setEditingItem]=useState<BudgetItem|undefined>(arrivingItem),[editorTemplate,setEditorTemplate]=useState<BudgetItem>(),[editorSession,setEditorSession]=useState(0)
+ // Shared: what the budget said when the editor opened.
+ const [editorBase,setEditorBase]=useState<EditBase|null>(()=>arrivingItem?edit.capture():null)
  const planFocusItem=useRef<string|null>(planItemId??null)
  useEffect(()=>{const state=window.history.state;if(state?.northEditItem||state?.northEditIncome){const rest={...state};delete rest.northEditItem;delete rest.northEditIncome;window.history.replaceState(rest,'')}},[])
  useLayoutEffect(()=>{if(planItemId)planFocusItem.current=planItemId},[planItemId])
  const planDestinationHeading=useRef<HTMLDivElement>(null),previousPlanDestination=useRef<string|null>(null)
  const [confirm,setConfirm]=useState<{title:string;body:ReactNode;confirmLabel:string;onConfirm:()=>void;returnFocusTo:()=>HTMLElement|null|undefined}|null>(null)
  const planDestinationLabel=destinationFilterLabel(document,planDestination,shortLabels)
- const start=(item?:BudgetItem,template?:BudgetItem)=>{setEditingItem(item);setEditorTemplate(template);setEditorSession(session=>session+1);setEditor(true)}
+ const start=(item?:BudgetItem,template?:BudgetItem)=>{setEditingItem(item);setEditorTemplate(template);setEditorSession(session=>session+1);setEditorBase(edit.capture());setEditor(true)}
  const duplicate=(item:BudgetItem)=>start(undefined,item)
  useImperativeHandle(ref,()=>({addItem:()=>start()}))
  /** "Groceries saved", with View affected Payday steps when the change moves money. */
  const saved=(text:string,impact:BudgetImpact|null)=>notify(text,impact&&onViewAffectedTransfers?{label:'View affected Payday steps',onClick:()=>onViewAffectedTransfers(impact)}:undefined)
  const saveBatch=(batch:BudgetItemBatch,{another}:{another:boolean}={another:false})=>{
-  const result=commitItemBatch(document,month,batch)
+  // An edit is checked against what the editor was opened on; adding is safe on the budget as it is now.
+  const result=commitItemBatch(batch.editingId&&editorBase?editorBase.document:document,month,batch)
   if('error' in result)return result.error
   const financial=result.items.some(updated=>{const old=items.find(row=>row.id===updated.id);return !old||old.entryAmountPence!==updated.entryAmountPence||old.frequency!==updated.frequency||old.funding!==updated.funding||old.singleFunderId!==updated.singleFunderId||JSON.stringify(old.destination)!==JSON.stringify(updated.destination)||JSON.stringify(old.contributions)!==JSON.stringify(updated.contributions)||JSON.stringify(old.customShares)!==JSON.stringify(updated.customShares)})
   const preview=financial?budgetImpact(document,result.document,month,result.items.map(item=>item.id)):undefined
   if(preview&&'error' in preview)return {field:'rows' as const,message:preview.error}
-  setDocument(current=>{const latest=commitItemBatch(current,month,batch);return 'error' in latest?current:latest.document})
+  const update=(current:BudgetDocument)=>{const latest=commitItemBatch(current,month,batch);return 'error' in latest?current:latest.document}
+  if(batch.editingId){const kept=edit.apply(editorBase,update);if(kept)return {kept}}
+  else setDocument(update)
   // Open the groups the saved items sit in, so they are on screen.
   const savedLabels=planItemLabels(result.document,shortAccountLabels(result.document.budget.accounts,adults))
   setOpenGroups(open=>({...open,...Object.fromEntries(result.items.map(row=>[planGroupKey(row,grouping,savedLabels),true]))}))
@@ -64,7 +72,7 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
   // Adding another item keeps the editor open.
   if(!another)setEditor(false)
  }
- const removeItem=(item:BudgetItem,menu?:HTMLElement|null)=>{const next={...document,budget:updateBudgetAtMonth(document.budget,month,old=>old.filter(i=>i.id!==item.id))};setConfirm({title:`Remove ${item.name}?`,body:<ImpactPreview scopeText={editScopeLabel} result={budgetImpact(document,next,month,[])} document={next}/>,confirmLabel:'Remove item',returnFocusTo:()=>menu?.isConnected?menu:window.document.querySelector<HTMLElement>('.budget-v3-table-wrap'),onConfirm:()=>setDocument(current=>({...current,budget:updateBudgetAtMonth(current.budget,month,old=>old.filter(i=>i.id!==item.id))}))})}
+ const removeItem=(item:BudgetItem,menu?:HTMLElement|null)=>{const base=edit.capture();const next={...document,budget:updateBudgetAtMonth(document.budget,month,old=>old.filter(i=>i.id!==item.id))};setConfirm({title:`Remove ${item.name}?`,body:<ImpactPreview scopeText={editScopeLabel} result={budgetImpact(document,next,month,[])} document={next}/>,confirmLabel:'Remove item',returnFocusTo:()=>menu?.isConnected?menu:window.document.querySelector<HTMLElement>('.budget-v3-table-wrap'),onConfirm:()=>{const kept=edit.apply(base,current=>({...current,budget:updateBudgetAtMonth(current.budget,month,old=>old.filter(i=>i.id!==item.id))}));if(kept)notify(kept)}})}
  const searchMode=!!query.trim()
  const filtered=ownerFilter!=='All'||categoryFilter!=='All'
  const {groups:planGroups,matching:matchingItems}=groupPlanItems(destinationItems,{query,owner:ownerFilter,category:categoryFilter},labels,grouping,transferAccounts.map(account=>account.accountId),ownerOrder)
@@ -102,6 +110,6 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
 </section>
  {confirm&&<ConfirmDialog title={confirm.title} confirmLabel={confirm.confirmLabel} returnFocusTo={confirm.returnFocusTo} onCancel={()=>setConfirm(null)} onConfirm={()=>{confirm.onConfirm();setConfirm(null)}}>{confirm.body}</ConfirmDialog>}
  {categorySheet&&<CategorySheet document={document} setDocument={setDocument} category={categorySheet.category} notify={text=>notify(text)} onClose={()=>setCategorySheet(null)}/>}
- {editor&&<BudgetItemEditor key={editorSession} document={document} month={month} item={editingItem} template={editorTemplate} onDuplicate={editingItem&&(()=>duplicate(editingItem))} onSave={saveBatch} onClose={()=>setEditor(false)} onRemove={editingItem&&(()=>{const id=editingItem.id;setEditor(false);setDocument(current=>({...current,budget:updateBudgetAtMonth(current.budget,month,old=>old.filter(i=>i.id!==id))}))})}/>}
+ {editor&&<BudgetItemEditor key={editorSession} document={document} month={month} item={editingItem} template={editorTemplate} onDuplicate={editingItem&&(()=>duplicate(editingItem))} onSave={saveBatch} onClose={()=>setEditor(false)} onRemove={editingItem&&(()=>{const id=editingItem.id;const kept=edit.apply(editorBase,current=>({...current,budget:updateBudgetAtMonth(current.budget,month,old=>old.filter(i=>i.id!==id))}));if(!kept)setEditor(false);return kept})}/>}
  </>
 }

@@ -10,6 +10,8 @@ import { contentIcon, FieldError } from '../components/ui'
 import { balanceLabel, formatGBP } from '../formatting/money'
 import type { PlanDestination } from '../state/navigation'
 import type { PlanGroup, PlanGrouping, PlanItemLabels, PlanSubgroup } from './planRows'
+import { useFormEdit } from '../state/sharedEditing'
+import type { EditBase } from '../state/useSharedHouseholdBudget'
 
 const pounds = (pence: number) => formatGBP(pence / 100)
 const withAmount = (document: BudgetDocument, month: string, itemId: string, pence: number) => ({ ...document, budget: updateBudgetAtMonth(document.budget, month, old => old.map(row => row.id === itemId ? { ...row, entryAmountPence: pence, amountPence: pence } : row)) })
@@ -75,6 +77,9 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, editSc
   const [settledValue, setSettledValue] = useState('')
   useEffect(() => { const timer = window.setTimeout(() => setSettledValue(inlineValue), 150); return () => window.clearTimeout(timer) }, [inlineValue])
   const inlineTrigger = useRef<HTMLButtonElement | null>(null)
+  const budgetEdit = useFormEdit(setDocument)
+  // The amount the field opened with, and (shared) what the budget said then.
+  const inlineOpened = useRef<{ pence: number; base: EditBase | null } | null>(null)
   if (editorOpen && (inlineId || formError)) { setInlineId(null); setFormError('') }
   // Keep the impact line (and so Save) in view.
   useEffect(() => { if (inlineId) window.document.getElementById(`inline-form-${inlineId}`)?.scrollIntoView?.({ block: 'nearest' }) }, [inlineId])
@@ -133,10 +138,12 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, editSc
     if (inlineId !== item.id) return
     const pence = moneyPence(inlineValue)
     if (pence === undefined) { setFormError('Enter £0 or more, with up to two decimal places.'); return }
-    if (pence !== item.amountPence) {
+    const opened = inlineOpened.current
+    if (pence !== item.amountPence && pence !== opened?.pence) {
       const preview = quickImpact(item, inlineValue)
       if (preview && 'error' in preview) { setFormError(preview.error); return }
-      setDocument(current => withAmount(current, month, item.id, pence))
+      const kept = budgetEdit.apply(opened?.base ?? null, current => withAmount(current, month, item.id, pence))
+      if (kept) { setFormError(kept); return }
       onAmountSaved(item.name, preview && 'impact' in preview ? preview.impact : null)
     }
     cancelInline()
@@ -225,7 +232,7 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, editSc
               if (event.key === 'Escape') { event.preventDefault(); cancelInline() }
             }}/></span>
         : inlineEditable
-          ? <button type="button" data-amount-trigger={item.id} className="budget-v3-amount" aria-label={`Edit amount for ${item.name}`} aria-expanded={editing} onClick={event => { inlineTrigger.current = event.currentTarget; setInlineId(item.id); setInlineValue((item.amountPence / 100).toFixed(2)); setSettledValue((item.amountPence / 100).toFixed(2)); setFormError(''); onQuickEditOpen() }}><span>{pounds(item.amountPence)}</span><Pencil className="budget-v3-amount-icon" {...contentIcon}/></button>
+          ? <button type="button" data-amount-trigger={item.id} className="budget-v3-amount" aria-label={`Edit amount for ${item.name}`} aria-expanded={editing} onClick={event => { inlineTrigger.current = event.currentTarget; inlineOpened.current = { pence: item.amountPence, base: budgetEdit.capture() }; setInlineId(item.id); setInlineValue((item.amountPence / 100).toFixed(2)); setSettledValue((item.amountPence / 100).toFixed(2)); setFormError(''); onQuickEditOpen() }}><span>{pounds(item.amountPence)}</span><Pencil className="budget-v3-amount-icon" {...contentIcon}/></button>
           : <span className="budget-v3-amount is-static" title={item.funding === 'fixed' ? 'Fixed amounts: edit in the item' : 'Edit this amount in the item'}><span>{pounds(item.amountPence)}</span>{item.funding === 'fixed' && <Lock className="budget-v3-amount-icon" {...contentIcon}/>}</span>}</td>
       {desktop && !editing && <td className="plan-actions-cell"><details className="budget-v3-row-menu" onToggle={event => {
         const menu = event.currentTarget

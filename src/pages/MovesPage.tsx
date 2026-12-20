@@ -17,6 +17,7 @@ import { SortPots } from './SortPots'
 import { direction } from './sortText'
 import { plural, pounds, spendingBasis } from './spendingFormat'
 import './MovesPage.css'
+import { useSharedEditing } from '../state/sharedEditing'
 
 /** What sending the moves did, for the toast where Moves returns to: "Sorted 4 · moved £140.59", and its Undo. */
 export type MovesDone = { text: string; undo?: (current: BudgetDocument) => BudgetDocument }
@@ -54,7 +55,8 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
   const model = movesModel(document, today)
   const { copy } = useStepCopy()
   const me = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
-  const by = me === 'both' ? '' : me
+  const signedIn = useSharedEditing()?.adultId
+  const by = signedIn ?? (me === 'both' ? '' : me)
   const names = sortNames(document, me)
   const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
   // Read once: how many rows were sorted on the way (Sort passes it).

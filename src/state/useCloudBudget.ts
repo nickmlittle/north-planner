@@ -6,7 +6,9 @@ import { supabase } from './supabase'
 
 const pendingKey = (userId: string) => `north.budget.pending.${userId}.v3`
 const legacyPendingKey = (userId: string) => `north.budget.pending.${userId}.v2`
-type State = { document: BudgetDocument | null; revision: number; status: string; error: string; dirty: boolean; conflict: BudgetDocument | null }
+type State = { document: BudgetDocument | null; revision: number; status: string; error: string; dirty: boolean; conflict: BudgetDocument | null; moved: boolean }
+/** The server's refusal once this account's budget is a shared household's. */
+const movedCode = 'PT426'
 function readPending(userId: string): { document: BudgetDocument | null; error: string } {
   try {
     const v3 = localStorage.getItem(pendingKey(userId))
@@ -28,7 +30,7 @@ function clearPending(userId: string) {
 }
 
 export function useCloudBudget(user: User) {
-  const [state, setState] = useState<State>({ document: null, revision: 0, status: 'Loading budget…', error: '', dirty: false, conflict: null })
+  const [state, setState] = useState<State>({ document: null, revision: 0, status: 'Loading budget…', error: '', dirty: false, conflict: null, moved: false })
   const latest = useRef<BudgetDocument | null>(null)
   const saving = useRef(false)
   useEffect(() => { latest.current = state.document }, [state.document])
@@ -39,21 +41,21 @@ export function useCloudBudget(user: User) {
       try { localStorage.removeItem(`north.budget.pending.${user.id}.v1`) } catch { /* The old draft is ignored. */ }
       const { data, error } = await supabase.from('budgets').select('document, revision').eq('user_id', user.id).maybeSingle()
       if (!active) return
-      if (error) { setState(s => ({ ...s, status: 'Not saved', error: `Could not load your budget: ${error.message}` })); return }
+      if (error) { setState(s => ({ ...s, moved: error.code === movedCode, status: 'Not saved', error: `Could not load your budget: ${error.message}` })); return }
       const pendingResult = readPending(user.id)
       if (pendingResult.error) { setState(s => ({ ...s, status: 'Not saved', error: pendingResult.error })); return }
       const pending = pendingResult.document
       const remote = data ? decodeBudgetDocument(data.document) ?? migrateV2BudgetDocument(data.document) : null
       if (data && !remote && (data.document as { version?: unknown })?.version !== 1) { setState(s => ({ ...s, status: 'Not saved', error: 'The account budget could not be read. Its original data remains in your account.' })); return }
       if (pending && remote && JSON.stringify(pending) !== JSON.stringify(remote)) {
-        setState({ document: pending, revision: data!.revision, status: 'Choose a version', error: '', dirty: false, conflict: remote }); return
+        setState({ document: pending, revision: data!.revision, status: 'Choose a version', error: '', dirty: false, conflict: remote, moved: false }); return
       }
       if (pending && !remote) {
-        setState({ document: pending, revision: data?.revision ?? 0, status: 'Unsaved changes', error: '', dirty: true, conflict: null }); return
+        setState({ document: pending, revision: data?.revision ?? 0, status: 'Unsaved changes', error: '', dirty: true, conflict: null, moved: false }); return
       }
       const needsMigrationSave = !!data && (data.document as { version?: number }).version === 2
       if (!needsMigrationSave) clearPending(user.id)
-      setState({ document: remote ?? newBudgetDocument(), revision: data?.revision ?? 0, status: needsMigrationSave ? 'Unsaved changes' : 'Saved', error: '', dirty: needsMigrationSave, conflict: null })
+      setState({ document: remote ?? newBudgetDocument(), revision: data?.revision ?? 0, status: needsMigrationSave ? 'Unsaved changes' : 'Saved', error: '', dirty: needsMigrationSave, conflict: null, moved: false })
     }
     void load()
     return () => { active = false }
@@ -79,7 +81,7 @@ export function useCloudBudget(user: User) {
           const remote = current ? decodeBudgetDocument(current.document) ?? migrateV2BudgetDocument(current.document) : null
           if (!readError && remote) { setState(s => ({ ...s, revision: current.revision, conflict: remote, dirty: false, status: 'Choose a version', error: '' })); return }
         }
-        setState(s => ({ ...s, status: 'Not saved', error: `Could not save your budget: ${error?.message ?? 'a newer save exists'}` }))
+        setState(s => ({ ...s, moved: error?.code === movedCode, status: 'Not saved', error: `Could not save your budget: ${error?.message ?? 'a newer save exists'}` }))
         return
       }
       setState(s => {
@@ -93,7 +95,8 @@ export function useCloudBudget(user: User) {
 
   function setDocument(update: SetStateAction<BudgetDocument>) {
     setState(previous => {
-      if (!previous.document) return previous
+      // Moved: the server takes nothing more, so keep the refused copy as it was.
+      if (!previous.document || previous.moved) return previous
       const document = foldMainBalance(typeof update === 'function' ? update(previous.document) : update)
       keepPending(user.id, document)
       return { ...previous, document, dirty: !previous.conflict, status: previous.conflict ? 'Choose a version' : 'Unsaved changes' }

@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 \ir household_helpers.sql
-select plan(128);
+select plan(130);
 
 insert into auth.users(id) values
   ('70000000-0000-0000-0000-000000000001'),
@@ -15,7 +15,7 @@ grant select on save_fixture to authenticated, anon, service_role;
 -- The app's newBudgetDocument and cardTracker fixtures, with optional saved state.
 with fixture(document) as (values ('{
   "version": 3,
-  "household": {"name":"","adults":[{"id":"Ada","name":"Ada"},{"id":"ada","name":"Ada"},{"id":"Ada ","name":"Ada"}]},
+  "household": {"name":"","adults":[{"id":"Ada","name":"Ada"},{"id":"ada","name":"Ada"},{"id":"Ada ","name":"Ada"},{"id":"alumni","name":"Former adult"}]},
   "workflow": {"setupComplete":false},
   "budget": {"accounts":[{"id":"joint","name":"Joint","ownerPersonIds":["Ada","Ada "]}],"pots":[],
     "categories":[],"snapshots":{},"incomeSources":[],"incomePolicies":[]},
@@ -48,15 +48,24 @@ update public.household_memberships as membership set adult_id = 'Ada'
 insert into public.household_memberships(household_id, user_id, role, adult_id, revoked_at)
 select household_id, '70000000-0000-0000-0000-000000000002'::uuid, 'member', 'Ada ', null from save_fixture
 union all
-select household_id, '70000000-0000-0000-0000-000000000004', 'member', 'deleted', now() from save_fixture;
+select household_id, '70000000-0000-0000-0000-000000000004', 'member', 'alumni', now() from save_fixture;
+
+create temporary table fixture_memberships as
+select household_id, user_id, id from public.household_memberships where revoked_at is null;
+grant select on fixture_memberships to authenticated, anon, service_role;
+
+create function pg_temp.expected_membership(target_household uuid)
+returns uuid language sql as $$
+  select id from fixture_memberships where household_id = target_household and user_id = auth.uid();
+$$;
 
 select has_table('private', 'household_budget_save_receipts', 'successful save receipts have private storage');
-select has_function('public', 'save_household_budget', array['uuid','integer','uuid','jsonb'], 'save RPC exists');
+select has_function('public', 'save_household_budget', array['uuid','uuid','integer','uuid','jsonb'], 'save RPC exists');
 select has_function('private', 'validate_household_budget_save', array['uuid','jsonb'], 'save validation boundary exists');
 select is(
   (select count(*) from pg_catalog.pg_proc
     where oid in (
-      to_regprocedure('public.save_household_budget(uuid,integer,uuid,jsonb)'),
+      to_regprocedure('public.save_household_budget(uuid,uuid,integer,uuid,jsonb)'),
       to_regprocedure('private.validate_household_budget_save(uuid,jsonb)'),
       to_regprocedure('private.validate_household_budget_document(jsonb)')
     ) and proconfig = array['search_path=pg_catalog, pg_temp']),
@@ -64,7 +73,8 @@ select is(
 
 create function pg_temp.save_request(base integer, key integer, replacement jsonb)
 returns jsonb language sql as $$
-  select public.save_household_budget(household_id => household_id, expected_revision => base,
+  select public.save_household_budget(household_id => household_id,
+    expected_membership_id => pg_temp.expected_membership(household_id), expected_revision => base,
     request_id => case when key is not null then ('71000000-0000-0000-0000-' || lpad(key::text, 12, '0'))::uuid end,
     document => replacement)
   from save_fixture;
@@ -122,7 +132,7 @@ select is(
     where c.oid = to_regclass('private.household_budget_save_receipts') and acl.grantee <> c.relowner),
   0::bigint, 'save receipts grant no direct privileges beyond the owner');
 select tests.authenticate('70000000-0000-0000-0000-000000000001');
-select throws_ok($$select public.save_household_budget('71000000-0000-0000-0000-000000000099', 7, null, null)$$,
+select throws_ok($$select public.save_household_budget('71000000-0000-0000-0000-000000000099', null, 7, null, null)$$,
   '42501', 'Household budget unavailable', 'missing household gives the same generic error');
 select throws_ok($$update public.household_budgets set revision = 8$$, '42501', null,
   'owner cannot bypass writes through the budget table');
@@ -150,7 +160,7 @@ select is(pg_temp.save_state(), (select state from save_baseline), 'argument and
 select tests.authenticate('70000000-0000-0000-0000-000000000001');
 select is((select pg_temp.save_request(7, 1, edited) from save_fixture),
   '{"status":"saved","revision":8}'::jsonb, 'owner saves a v3 document and may remove an unlinked adult');
-select is((select public.read_household_budget_snapshot(household_id) from save_fixture),
+select is((select public.read_household_budget_snapshot(household_id, pg_temp.expected_membership(household_id)) from save_fixture),
   (select jsonb_build_object('document', edited, 'revision', 8, 'previous', jsonb_build_object('document', original, 'revision', 7))
     from save_fixture), 'snapshot preserves tick keys, case and whitespace in IDs, optional sections and additive fields');
 reset role;
@@ -190,7 +200,7 @@ select is(pg_temp.save_state(), (select state from save_baseline), 'stale restor
 select tests.authenticate('70000000-0000-0000-0000-000000000002');
 select is((select pg_temp.save_request(8, 1, original) from save_fixture),
   '{"status":"saved","revision":9}'::jsonb, 'member restores the previous version with a fresh key for this membership');
-select is((select public.read_household_budget_snapshot(household_id) from save_fixture),
+select is((select public.read_household_budget_snapshot(household_id, pg_temp.expected_membership(household_id)) from save_fixture),
   (select jsonb_build_object('document', original, 'revision', 9, 'previous', jsonb_build_object('document', edited, 'revision', 8))
     from save_fixture), 'restore retains the exact displaced document and increments the current revision');
 reset role;
@@ -237,7 +247,8 @@ select invalid.* from save_fixture cross join lateral (values
   ('duplicate transaction ID across cards', jsonb_set(jsonb_set(original, '{card,transactions,1,id}', '"AT0001"'),
     '{card,transactions,1,cardId}', '"other"')),
   ('missing linked adult with same name and case variant', original #- '{household,adults,0}'),
-  ('missing linked adult with whitespace variant', original #- '{household,adults,2}')
+  ('missing linked adult with whitespace variant', original #- '{household,adults,2}'),
+  ('missing revoked linked adult', original #- '{household,adults,3}')
 ) as invalid(label, document);
 grant select on invalid_replacements to authenticated;
 
@@ -256,7 +267,7 @@ select pg_temp.check_invalid_replacement(document, label) from invalid_replaceme
 update private.household_prior_budgets set document = fixture.original #- '{household,adults,2}' from save_fixture fixture;
 update save_baseline set state = pg_temp.save_state();
 select tests.authenticate('70000000-0000-0000-0000-000000000002');
-select throws_ok($$select pg_temp.save_request(9, 3, public.read_household_budget_snapshot(household_id)#>'{previous,document}')
+select throws_ok($$select pg_temp.save_request(9, 3, public.read_household_budget_snapshot(household_id, pg_temp.expected_membership(household_id))#>'{previous,document}')
   from save_fixture$$, '22023', null, 'cannot restore a previous document that drops a linked adult');
 reset role;
 select is(pg_temp.save_state(), (select state from save_baseline), 'invalid restore leaves current, prior and all receipts intact');
@@ -271,11 +282,11 @@ begin
   update public.household_budgets set document = base;
   before_save := pg_temp.save_state();
   perform tests.authenticate('70000000-0000-0000-0000-000000000002');
-  return next is((select public.read_household_budget_snapshot(household_id) from save_fixture),
+  return next is((select public.read_household_budget_snapshot(household_id, pg_temp.expected_membership(household_id)) from save_fixture),
     jsonb_build_object('document', base, 'revision', 9, 'previous', before_save->'prior'),
     label || ' base and valid prior remain readable');
   return next throws_ok($query$
-    select pg_temp.save_request(9, 3, public.read_household_budget_snapshot(household_id)#>'{previous,document}')
+    select pg_temp.save_request(9, 3, public.read_household_budget_snapshot(household_id, pg_temp.expected_membership(household_id))#>'{previous,document}')
     from save_fixture
   $query$, '22023', null, 'rejects ordinary restoration over a ' || label || ' base');
   reset role;
@@ -290,7 +301,7 @@ update public.household_budgets set document = original, revision = 2147483646 f
 select tests.authenticate('70000000-0000-0000-0000-000000000001');
 select is((select pg_temp.save_request(2147483646, 3, edited - 'card') from save_fixture),
   '{"status":"saved","revision":2147483647}'::jsonb, 'last in-range revision saves successfully with no optional card section');
-select is((select public.read_household_budget_snapshot(household_id) from save_fixture),
+select is((select public.read_household_budget_snapshot(household_id, pg_temp.expected_membership(household_id)) from save_fixture),
   (select jsonb_build_object('document', edited - 'card', 'revision', 2147483647,
     'previous', jsonb_build_object('document', original, 'revision', 2147483646)) from save_fixture),
   'last in-range write updates both snapshots exactly');

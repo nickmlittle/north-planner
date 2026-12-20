@@ -29,18 +29,86 @@ Use a supported Node version from [package.json](package.json). Run `npm ci`, th
 Database verification uses the supported Node version and the pinned Supabase CLI installed by `npm ci`. The database and race suites require Docker running locally and ports 55430–55432 available.
 
 - `npm run test:db` to apply the migrations and run transactional pgTAP tests with synthetic users.
-- `npm run test:db:races` to check concurrent membership operations, shared saves, receipt replay and snapshot consistency using two independent database sessions.
+- `npm run test:db:races` to check concurrent membership operations, shared saves, receipt replay, snapshot consistency and the cutover against live legacy writers, using independent database sessions and the local API.
+- `npm run test:db:validation` to compare the database's v3 document validator with `decodeBudgetDocument`. Change the two together.
 - `npm run test:db:runner` to check the local connection safeguards without Docker.
 
-The first two commands start and reset the dedicated local `north-household-test` stack. If another local Supabase project exists, review it before appending `-- --allow-local-reset` to either command to permit the dedicated stack reset.
+The database, race and validation commands start and reset the dedicated local `north-household-test` stack. If another local Supabase project exists, review it before appending `-- --allow-local-reset` to the command to permit the dedicated stack reset.
 
 [App.tsx](src/App.tsx) handles setup, storage selection and [query-string navigation](src/state/navigation.ts). Pages read models from [src/domain](src/domain) and use [shared UI controls](src/components/ui), [PageFrame](src/components/PageFrame.tsx) and [CSS tokens](src/styles.css). Page and domain tests sit alongside the implementation. The app uses self-hosted Onest and the agreed colour foundation; existing screen layouts remain in place during the transition.
 
-Local budgets save under `north.budget.v3`. The production client still uses one user-owned cloud budget per signed-in account in `public.budgets`, with revision checks, pending local drafts and conflict resolution. Cloud client configuration uses both variables in [.env.example](.env.example).
+Local budgets save under `north.budget.v3`. With cloud configuration, an account that has not been switched to a shared household has its own budget in `public.budgets`, with revision checks, pending local drafts and conflict resolution. A switched account opens the household’s budget instead, so which of the two an account uses is decided by the server, not by the build. Cloud client configuration uses both variables in [.env.example](.env.example).
 
-The household migrations add separate storage for candidate household budgets, membership roles and access controls. An explicit service-role backfill copies a chosen legacy row and records its revision and JSON for drift checks. The legacy store remains authoritative after backfill.
+The household migrations add separate storage for candidate household budgets, membership roles and access controls. An explicit service-role backfill copies a chosen legacy row and records its revision and JSON for drift checks. The legacy store remains authoritative until that budget is [switched over](#switching-a-budget-to-the-shared-household).
 
-Shared budget reads and saves through the authenticated RPCs require a private per-household activation marker. The migrations and backfill leave the gate empty. The database suites enable synthetic households on the dedicated local stack. Active owners and members of an enabled household can read the current budget and its one retained previous version, or save against a matching revision. An exact retry in the same membership incarnation returns the recorded revision. The running client uses its per-user budget. [Supabase migrations](supabase/migrations) · [Backend rehearsal](docs/superpowers/reports/2026-12-18-shared-persistence-backend.md)
+Shared budget reads and saves through the authenticated RPCs require a private per-household activation marker. The migrations and backfill leave the gate empty. Every shared save is checked against the same v3 contract the app decodes. The database suites enable synthetic households on the dedicated local stack. Active owners and members of an enabled household can read the current budget and its one retained previous version, or save against a matching revision. An exact retry in the same membership incarnation returns the recorded revision. The client asks the server which budget an account uses; accounts that have not been switched keep their per-user budget. An app left open on the per-user budget through the switch says the budget has moved, takes no more changes and offers a reload; the refused change stays in that browser’s storage and has to be made again. [Supabase migrations](supabase/migrations) · [Backend rehearsal](docs/superpowers/reports/2026-12-18-shared-persistence-backend.md)
+
+### Switching a budget to the shared household
+
+This moves real data and needs its own approval. Run it as the database owner, for example in the Supabase SQL editor.
+
+Do these in order. A push to `main` publishes the app, and an app published before its migrations cannot resolve routing, which leaves cloud users on a loading error.
+
+1. Apply the database migrations to production. No account is assigned and no household is open, so budgets stay where they are.
+2. Merge and publish the app.
+3. Switch the data. Both people first check that their old app shows no unsaved changes, then close it. The new app has no recovery screen for a legacy draft; a rejected one stays in that browser's storage.
+
+Backfill once, if it has not been done: `private.backfill_household(source_table, user_id, revision, document, timezone)`. Then read the final source row and every other row of the two accounts in `public.budgets` and `public.households`, review them with their owners, and run the preflight. It checks everything and writes nothing:
+
+```sql
+select private.preflight_household_cutover(
+  '<household id>', 'budgets', '<source user id>', <final revision>,
+  (select document from public.budgets where user_id = '<source user id>'),
+  '[{"user_id":"<source user id>","adult_id":"<adult id>"},{"user_id":"<other user id>","adult_id":"<adult id>"}]',
+  '[{"source_table":"households","user_id":"<user id>","revision":<revision>}]' -- every other copy; [] if none
+);
+```
+
+It returns each link's verified email: check them against the adults. It refuses a source that is not the backfilled one or that changed, a candidate that changed since backfill, an unreviewed copy, an unverified account, an unexpected member and a document that fails validation. A v2 or v1 source is refused too; open it once in the current app so it saves as v3, and review it again.
+
+`private.activate_household_budget` takes the same arguments and does the switch in one transaction. It waits for legacy writes in progress and holds new ones, for every account, until the transaction ends, so commit or roll back straight away. To rehearse or abort, run it between `begin;` and `rollback;`: the legacy path stays in use. On commit:
+
+- both accounts are linked and routed to the household;
+- every legacy row of those accounts is copied to `private.household_cutover_sources`, and the originals are frozen;
+- any read or write of the legacy tables by those accounts fails with HTTP 426 and "This budget has moved to a shared household. Update North to continue.";
+- where an account had no row in a legacy table, a marker row is added so that a read is refused instead of coming back empty.
+
+To go back after the switch without losing shared edits:
+
+```sql
+select revision from public.household_budgets where household_id = '<household id>';
+select private.reopen_legacy_budget('<household id>', <that revision>);
+```
+
+This closes the shared budget and writes its latest document to the source account's `public.budgets` row, at a higher revision than any old client holds. The other account returns to whatever per-user budget it had before and does not receive the shared copy. Unsent drafts stay in each browser. Switching the same household again is not supported without a further, reviewed migration.
+
+Before reopening, note:
+
+- If the switch took its source from `households`, reopening still writes to the source account's `public.budgets` row, replacing any budget that account had there before the switch. The original stays in `private.household_cutover_sources`.
+- Reopening leaves both accounts with inactive assignments, and preflight refuses an account with one for any household.
+- A browser that still holds an unsaved change from the per-user app can show **Which budget should we keep?** afterwards. On the source account, **Replace it with this device** overwrites the reopened budget, shared edits included; choose **Use account version** to keep them.
+
+### Rehearsing with two accounts
+
+This uses the dedicated local stack and synthetic Ada and Ben accounts. It needs Docker running with `docker` on `PATH`. `seed` resets that stack.
+
+```sh
+node scripts/seed-household-browser.mjs seed               # or: seed --source households
+env $(node scripts/seed-household-browser.mjs env) npm run dev -- --host 127.0.0.1 --port 5174 --strictPort
+```
+
+`seed` creates both accounts, their legacy rows from [the baseline fixture](docs/fixtures/plan-transfers-baseline.json) and the backfilled household. It does not switch anything over. `env` prints the API address and the public anon key; the script keeps the service role key to itself. Use the `127.0.0.1` origin: Web Locks need a secure context, and the sign-in redirect is configured for it.
+
+Give each account its own browser profile, or use one normal and one private window. A profile holds one session, and its private windows share one. In the app, choose **Use an email sign-in link** and send it. Local email is off, so get the link with `node scripts/seed-household-browser.mjs link ada` (or `ben`) and open it in that same window. Opening a North URL signed out and then signing in this way returns to that page.
+
+| Command | Does |
+| --- | --- |
+| `activate --rollback` | Preflight and switch inside a transaction, then undo it. The legacy path stays in use. |
+| `activate` | Switch over. Both accounts now open the household. |
+| `status` | Revisions, routing, memberships and legacy rows. |
+| `revoke ben` | Ada removes Ben. Ben’s app shows the household as unavailable once it next checks access. |
+| `rejoin ben` | Adds Ben again under a new membership ID, standing in for a future invitation. **Check access again** then opens the budget, and drafts from the old membership stay hidden. |
+| `reopen` | Closes the shared budget and writes it back to Ada’s legacy row. |
 
 On iPhone, North opens in standalone mode when added to the Home Screen as a web app. On a phone held upright, the date and account header stays pinned on a solid page-coloured background, which also keeps iOS from blurring the top of the installed app; on Plan the date gives way to the month as the page scrolls.
 

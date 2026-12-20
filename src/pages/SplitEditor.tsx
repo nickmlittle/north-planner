@@ -1,4 +1,5 @@
 import './SpendingPanels.css'
+import { FieldError } from '../components/ui/FieldError'
 import { useId, useState, type Dispatch, type SetStateAction } from 'react'
 import { Plus, X } from 'lucide-react'
 import { ModalDialog } from '../components/ModalDialog'
@@ -10,6 +11,7 @@ import { suggestions, sortTransaction } from '../domain/cardSorting'
 import { cardTracker, destinationKey, monthOf, parseDestinationValue, parsePence, type CardTransaction, type SplitLine } from '../domain/cardTracker'
 import { sortDestinationGroups, destinationNamer } from './cardLabels'
 import { pounds, signedPounds, transactionMeta } from './spendingFormat'
+import { useFormEdit } from '../state/sharedEditing'
 
 type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; transaction: CardTransaction; onClose: () => void; onSaved: (message: string) => void; now?: () => Date }
 type AmountLine = { key: number; destination: string; amount: string; note: string }
@@ -38,6 +40,9 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
   // Items are typed at their original price; a discount code takes its share off the items it covers.
   const [items, setItems] = useState<ItemLine[]>(() => existing.filter(line => line.item).map(line => ({ key: nextKey++, item: line.item!, amount: typed(line.originalPence ?? line.amountPence), destination: destinationKey(line.destination), back: !!line.expectingBack, covered: !!line.originalPence })))
   const saved = transaction.sort?.discount
+  const edit = useFormEdit(setDocument)
+  const [base] = useState(() => edit.capture())
+  const [kept, setKept] = useState<string>()
   const [discountOn, setDiscountOn] = useState(!!saved)
   const [discountUnit, setDiscountUnit] = useState<'amount' | 'percent'>(saved?.percent !== undefined ? 'percent' : 'amount')
   const [discountValue, setDiscountValue] = useState(saved ? saved.percent !== undefined ? String(saved.percent) : typed(saved.pence) : '')
@@ -74,7 +79,9 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
     if (!result.lines) return
     const at = now()
     const next: SplitLine[] = result.lines
-    setDocument(latest => sortTransaction(latest, transaction.id, next, at, mode === 'items' ? itemResult.discount : undefined))
+    const failed = edit.apply(base, latest => sortTransaction(latest, transaction.id, next, at, mode === 'items' ? itemResult.discount : undefined))
+    setKept(failed)
+    if (failed) return
     const held = mode === 'items' && canHold ? next.filter(line => line.expectingBack && !line.notComingBackAt).reduce((sum, line) => sum + line.amountPence, 0) : 0
     onSaved(held ? `${transaction.description}: ${pounds(held)} expecting back, held in its pot until the refund (or Not coming back).` : next.length > 1 ? `${transaction.description}: ${splitLabel(next).replace('Split · ', 'split across ')}.` : `Sorted to ${name(next[0]!.destination)}.`)
   }
@@ -87,6 +94,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
 
   return <ModalDialog title={`Split ${transaction.description}`} placement="panel" onClose={onClose} className="north-foundation split-sheet">
     <p className="sort-sheet-summary"><strong>{signedPounds(transaction.amountPence)}</strong><span>{transactionMeta(document, transaction)}{transaction.kind === 'refund' ? ' · refund' : ''}</span></p>
+    {kept && <FieldError alert>{kept}</FieldError>}
     <Segmented label="Split by" value={mode} onChange={value => setMode(value as typeof mode)} autoFocus options={[{ value: 'amount', label: 'By amount' }, { value: 'items', label: 'By item' }]}/>
     {mode === 'amount' ? <>
       {document.household.adults.length > 1 && fallback && <div className="split-shortcuts">

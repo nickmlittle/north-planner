@@ -4,7 +4,8 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { User } from '@supabase/supabase-js'
 import { newBudgetDocument } from '../domain/budgetDocument'
 
-const backend = vi.hoisted(() => ({ row: null as null | { document: unknown; revision: number }, calls: [] as string[] }))
+const backend = vi.hoisted(() => ({ row: null as null | { document: unknown; revision: number }, calls: [] as string[], moved: false }))
+const movedError = { code: 'PT426', message: 'This budget has moved to a shared household. Update North to continue.' }
 vi.mock('./supabase', () => ({ supabase: {
   from: (table: string) => {
     backend.calls.push(table)
@@ -17,6 +18,7 @@ vi.mock('./supabase', () => ({ supabase: {
       insert: (value: { document: unknown; revision: number }) => { operation = 'insert'; payload = value; return query },
       update: (value: { document: unknown; revision: number }) => { operation = 'update'; payload = value; return query },
       maybeSingle: async () => {
+        if (backend.moved) return { data: null, error: movedError }
         if (operation === 'read') return { data: backend.row, error: null }
         if (operation === 'update' && backend.row?.revision === expectedRevision) { backend.row = payload; return { data: { revision: payload!.revision }, error: null } }
         return { data: null, error: null }
@@ -33,7 +35,7 @@ vi.mock('./supabase', () => ({ supabase: {
 import { useCloudBudget } from './useCloudBudget'
 
 const user = { id: 'user-1' } as User
-afterEach(() => { cleanup(); backend.row = null; backend.calls = []; localStorage.clear() })
+afterEach(() => { cleanup(); backend.row = null; backend.calls = []; backend.moved = false; localStorage.clear() })
 
 it('creates a separate cloud budget after editing and reports Saved', async () => {
   const { result } = renderHook(() => useCloudBudget(user))
@@ -43,6 +45,38 @@ it('creates a separate cloud budget after editing and reports Saved', async () =
   expect(backend.calls.every(table => table === 'budgets')).toBe(true)
   expect(backend.row?.document).toMatchObject({ household: { name: 'Alex household' } })
   expect(backend.row?.revision).toBe(1)
+})
+
+it('says the budget has moved when a save is refused after the switch to a shared household', async () => {
+  backend.row = { document: newBudgetDocument(), revision: 2 }
+  const { result } = renderHook(() => useCloudBudget(user))
+  await waitFor(() => expect(result.current.document).not.toBeNull())
+  expect(result.current.moved).toBe(false)
+  backend.moved = true
+  act(() => result.current.setDocument(current => ({ ...current, household: { ...current.household, name: 'Late' } })))
+  await waitFor(() => expect(result.current.moved).toBe(true), { timeout: 2000 })
+  expect(localStorage.getItem('north.budget.pending.user-1.v3')).toContain('Late')
+})
+
+it('takes no more edits once moved, and leaves the refused copy in the browser as it was', async () => {
+  backend.row = { document: newBudgetDocument(), revision: 2 }
+  const { result } = renderHook(() => useCloudBudget(user))
+  await waitFor(() => expect(result.current.document).not.toBeNull())
+  backend.moved = true
+  act(() => result.current.setDocument(current => ({ ...current, household: { ...current.household, name: 'Late' } })))
+  await waitFor(() => expect(result.current.moved).toBe(true), { timeout: 2000 })
+  const kept = localStorage.getItem('north.budget.pending.user-1.v3')
+  act(() => result.current.setDocument(current => ({ ...current, household: { ...current.household, name: 'Later still' } })))
+  expect(result.current.document?.household.name).toBe('Late')
+  expect(result.current.status).toBe('Not saved')
+  expect(localStorage.getItem('north.budget.pending.user-1.v3')).toBe(kept)
+})
+
+it('says the budget has moved when the load is refused', async () => {
+  backend.moved = true
+  const { result } = renderHook(() => useCloudBudget(user))
+  await waitFor(() => expect(result.current.moved).toBe(true))
+  expect(result.current.document).toBeNull()
 })
 
 it('offers cloud and device choices when a pending copy differs', async () => {

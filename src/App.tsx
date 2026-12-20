@@ -13,8 +13,9 @@ import { AccountAccess } from './components/AccountAccess'
 import { AccountScreen } from './components/AccountScreen'
 import { DocumentConflict } from './components/DocumentConflict'
 import { AppLayout } from './components/AppLayout'
+import { ModalDialog } from './components/ModalDialog'
 import { UpdateToast } from './components/UpdateToast'
-import { Notice, PageSkeleton, useToast } from './components/ui'
+import { Notice, PageSkeleton, ToastNoteContext, useToast } from './components/ui'
 import { saveStatusLabel } from './components/saveStatus'
 import { cardTracker, localDate, monthOf } from './domain/cardTracker'
 import { formatMonth } from './formatting/month'
@@ -22,6 +23,12 @@ import { documentTitle } from './state/documentTitle'
 import { useCardLoop, useNavCounts } from './state/navCounts'
 import type { PlanBrowse } from './pages/budget/usePlanView'
 import type { MovesDone } from './pages/MovesPage'
+import { getHouseholdBudgetRoute, type HouseholdBudgetRoute } from './state/householdBudgetApi'
+import { useSharedHouseholdBudget } from './state/useSharedHouseholdBudget'
+import { SharedBudgetNotice } from './components/SharedBudgetRecovery'
+import { SharedRecoveryContext, sharedStatusLabel } from './state/sharedRecovery'
+import { SharedEditingContext, sharedEditing, useSharedEditing } from './state/sharedEditing'
+import { clearSignedInNavigation, historyScope, restoreReturnRoute, scopedHistory } from './state/signedInNavigation'
 import { navigateTo, parseNavigation, rewriteLegacyLink, type NavDestination, type PlannerView, type SettingsSection } from './state/navigation'
 
 const Home = lazy(() => import('./pages/Home').then(module => ({ default: module.Home })))
@@ -48,14 +55,19 @@ function subscribeLocation(callback: () => void) {
 }
 function getLocationKey() { return `${locationVersion}\n${window.location.search}` }
 
-function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
+function BudgetApp({ document, setDocument, status, error, email, onSignOut, historyScope: scope, moved }: {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
   status: string
   error: string
   email?: string
   onSignOut?: () => void
+  /** Signed in: which sign-in's history entries to read. */
+  historyScope?: string
+  /** The per-account budget was switched to a shared household while this was open. */
+  moved?: boolean
 }) {
+  const shared = useSharedEditing()
   const search = useSyncExternalStore(subscribeLocation, getLocationKey, () => '0\n').split('\n')[1] ?? ''
   // An old link (Transfers, This month, Household…) is rewritten in place to the screen it now names.
   useEffect(() => rewriteLegacyLink(), [search])
@@ -86,8 +98,9 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   }
   const viewPayday = () => navigateTo({ view: 'flow', flow: 'payday', month: navigation.month })
   const clearPlanDestination = () => navigateTo({ planDestination: null })
-  const viewAffectedTransfers = (impact: BudgetImpact) => navigateTo({ view: 'flow', flow: 'payday', month: impact.month }, { historyState: { northAffectedTransfers: impact } })
-  const affectedTransfers = view === 'flow' && window.history.state?.northAffectedTransfers?.month === navigation.month ? window.history.state.northAffectedTransfers as BudgetImpact : null
+  const viewAffectedTransfers = (impact: BudgetImpact) => navigateTo({ view: 'flow', flow: 'payday', month: impact.month }, { historyState: { northAffectedTransfers: impact, ...scope ? { northScope: scope } : {} } })
+  const impactState = view === 'flow' ? scopedHistory(window.history.state, scope) : null
+  const affectedTransfers = impactState?.northAffectedTransfers?.month === navigation.month ? impactState.northAffectedTransfers as BudgetImpact : null
   const reviewPersonId = view === 'plan' && typeof window.history.state?.northReviewPerson === 'string' ? window.history.state.northReviewPerson as string : undefined
   /**
    * Home's tasks and rows land on the step they name. Every page opened from Home carries
@@ -138,8 +151,10 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const loading = () => <PageSkeleton/>
   // A save that failed (or a conflict to resolve) is news on every screen, not only in the sidebar. Local-only never shows it.
   const saveLabel = saveStatusLabel(status, error)
-  const saveNotice = onSignOut && (saveLabel === 'Save failed' || saveLabel === 'Choose a version') && <div className="north-foundation"><Notice tone="critical" actions={<>
-    {saveLabel === 'Save failed' && <button type="button" className="button button--outline" onClick={() => setDocument(current => ({ ...current }))}>Try again</button>}
+  const retry = () => setDocument(current => ({ ...current }))
+  // A shared budget has its own notice, with its own ways out.
+  const saveNotice = shared ? <SharedBudgetNotice/> : moved ? <MovedBudget/> : onSignOut && (saveLabel === 'Save failed' || saveLabel === 'Choose a version') && <div className="north-foundation"><Notice tone="critical" actions={<>
+    {saveLabel === 'Save failed' && <button type="button" className="button button--outline" onClick={retry}>Try again</button>}
     <button type="button" className="button button--quiet" onClick={() => navigateTo({ view: 'settings', section: 'account' })}>Details</button>
   </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Sign-in and this device.' : 'Your changes aren’t saved. Check your connection, then try again.'}</Notice></div>
   // Opened from a Home task or row: "← Home" above the page.
@@ -164,7 +179,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   const spendingPage = <Suspense fallback={loading()}><SpendingScreen document={document} setDocument={setDocument} month={navigation.month} onMonthChange={month => navigateTo({ month, pot: null, section: null })} today={today}
     potId={navigation.pot && !amexPots.has(navigation.pot) ? navigation.pot : null} onOpenPot={(pot, month) => openPot(pot, month)} transactionId={navigation.transaction} onOpenTarget={target => openTarget(target, 'Spending')} onSort={openSort}
     onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })}/></Suspense>
-  return <AppLayout navigation={{ currentView: current, ownHeading, warning: error, saveStatus: status, email, people: document.household.adults, onSignOut, onSelectView: selectView, setupComplete, counts, loop, hideLoop, homeTitle: formatMonth(navigation.month) }}>
+  return <AppLayout navigation={{ currentView: current, ownHeading, warning: error, saveStatus: status, email, people: document.household.adults, who: document.household.adults.find(adult => adult.id === shared?.adultId)?.name.trim(), onSignOut, onSelectView: selectView, setupComplete, counts, loop, hideLoop, homeTitle: formatMonth(navigation.month) }}>
     {saveNotice}
     {fromHome ? <HomeBack onBack={() => window.history.length > 1 ? window.history.back() : navigateTo({ view: 'home' })}/>
       : openedFrom && <HomeBack label={openedFrom} onBack={leaveCheck}/>}
@@ -189,29 +204,114 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut }: {
   </AppLayout>
 }
 
+/**
+ * The budget moved while this was open. Over everything, so nothing more can be edited or reported as saved; what's
+ * typed in an open form stays behind it until the reload.
+ */
+function MovedBudget() {
+  return <ModalDialog title="This budget has moved" onClose={() => {}} className="north-foundation moved-budget" footer={<button type="button" className="button button--primary" data-autofocus onClick={reload}>Reload</button>}>
+    <p>This budget has moved to a shared household, so your last change isn’t saved. Reload North to open it, then make the change again.</p>
+  </ModalDialog>
+}
+
 function LocalApp() {
   const state = useBudgetDocument()
   return <BudgetApp {...state} />
 }
 
-function CloudApp({ session }: { session: Session }) {
+function CloudApp({ session, historyScope }: { session: Session; historyScope: string }) {
   const state = useCloudBudget(session.user)
-  const signOut = () => { void supabase?.auth.signOut() }
   if (state.conflict) return <DocumentConflict onChoose={state.chooseConflict} />
-  if (!state.document) return <AccountScreen><h1>{state.status || 'Budget unavailable'}</h1>{state.error && <Notice tone="critical">{state.error}</Notice>}<div className="form-actions"><button className="button button--outline" onClick={() => window.location.reload()}>Try again</button><button className="button button--quiet" onClick={signOut}>Sign out</button></div></AccountScreen>
-  return <BudgetApp document={state.document} setDocument={state.setDocument} status={state.status} error={state.error} email={session.user.email ?? undefined} onSignOut={signOut} />
+  if (state.moved && !state.document) return <StuckScreen title="This budget has moved" message="It’s now a shared household. Reload North to open it." action="Reload" onAction={reload}/>
+  if (!state.document) return <StuckScreen title={state.status || 'Budget unavailable'} message={state.error} action="Try again" onAction={reload}/>
+  return <ToastNoteContext.Provider value={state.moved ? 'not in the shared budget' : undefined}>
+    <BudgetApp document={state.document} setDocument={state.setDocument} status={state.status} error={state.error} email={session.user.email ?? undefined} onSignOut={signOut} historyScope={historyScope} moved={state.moved} />
+  </ToastNoteContext.Provider>
+}
+
+const reload = () => window.location.reload()
+const signOut = () => { void supabase?.auth.signOut() }
+
+/** Signed in, with no budget to show: what's wrong, one way to try again, and Sign out. */
+function StuckScreen({ title, message, action, onAction }: { title: string; message?: string; action: string; onAction: () => void }) {
+  return <AccountScreen><h1>{title}</h1>{message && <Notice tone="critical">{message}</Notice>}<div className="form-actions"><button type="button" className="button button--outline" onClick={onAction}>{action}</button><button type="button" className="button button--quiet" onClick={signOut}>Sign out</button></div></AccountScreen>
+}
+
+const connectionMessage = 'North couldn’t check your account. Check your connection, then try again.'
+type SharedRoute = Extract<HouseholdBudgetRoute, { kind: 'shared' }>
+
+/** What a "Saved" toast must add while the shared budget doesn't have the change. */
+function toastNote({ save, localOnly, problem }: ReturnType<typeof useSharedHouseholdBudget>) {
+  if (save === 'conflict') return 'only in your draft, not the shared budget'
+  if (localOnly) return 'only in this tab'
+  return save === 'uncertain' || save === 'rejected' || !!problem && save !== 'saved' ? 'not yet in the shared budget' : undefined
+}
+
+function SharedApp({ route, email, historyScope, onRoute }: { route: SharedRoute; email?: string; historyScope: string; onRoute: (route: HouseholdBudgetRoute) => void }) {
+  const state = useSharedHouseholdBudget(route.scope)
+  const [checkFailed, setCheckFailed] = useState(false)
+  /** A fresh membership lookup. The same membership keeps this editor, and any work only it holds. */
+  const checkAccess = async () => {
+    setCheckFailed(false)
+    const next = await getHouseholdBudgetRoute(route.scope.userId)
+    if (next.kind === 'transport-error' || next.kind === 'invalid-data') { setCheckFailed(true); return }
+    if (next.kind === 'unavailable') return
+    onRoute(next)
+    // A different membership gets its own editor; this one has nothing to retry.
+    if (next.kind === 'shared' && next.scope.householdId === route.scope.householdId && next.scope.membershipId === route.scope.membershipId
+      && next.scope.adultId === route.scope.adultId) void state.retry()
+  }
+  if (state.access === 'unavailable') return <StuckScreen title="This household is unavailable" message={checkFailed ? connectionMessage : undefined} action="Check access again" onAction={() => void checkAccess()}/>
+  if (state.access === 'error') return <StuckScreen title="Budget unavailable" message={state.problem === 'invalid-data' ? 'North couldn’t read the shared budget.' : 'North couldn’t load the shared budget. Check your connection, then try again.'} action="Try again" onAction={() => void state.retry()}/>
+  if (!state.document) return <AccountScreen><p role="status">Loading budget…</p></AccountScreen>
+  return <SharedEditingContext.Provider value={sharedEditing(state, { adultId: route.scope.adultId, activeAdultIds: route.activeAdultIds, protectedAdultIds: route.protectedAdultIds })}>
+    <SharedRecoveryContext.Provider value={state}>
+      <ToastNoteContext.Provider value={toastNote(state)}>
+        <BudgetApp document={state.document} setDocument={state.setDocument} status={sharedStatusLabel(state)} error="" email={email} onSignOut={signOut} historyScope={historyScope}/>
+      </ToastNoteContext.Provider>
+    </SharedRecoveryContext.Provider>
+  </SharedEditingContext.Provider>
+}
+
+/** One sign-in. The server says which budget the account opens; nothing is shown until it has. */
+function SignedInApp({ session, generation }: { session: Session; generation: number }) {
+  const userId = session.user.id
+  const [route, setRoute] = useState<HouseholdBudgetRoute | null>(null)
+  const [lookup, setLookup] = useState(0)
+  const [scope] = useState(() => historyScope(userId))
+  useEffect(() => restoreReturnRoute(), [])
+  useEffect(() => {
+    let active = true
+    void getHouseholdBudgetRoute(userId).then(next => { if (active) setRoute(next) })
+    return () => { active = false }
+  }, [userId, lookup])
+  const again = () => { setRoute(null); setLookup(value => value + 1) }
+  if (!route) return <AccountScreen><p role="status">Checking your account…</p></AccountScreen>
+  if (route.kind === 'personal') return <CloudApp session={session} historyScope={scope}/>
+  if (route.kind === 'unavailable') return <StuckScreen title="This household is unavailable" action="Check access again" onAction={again}/>
+  if (route.kind !== 'shared') return <StuckScreen title="Budget unavailable" message={connectionMessage} action="Try again" onAction={again}/>
+  const { householdId, membershipId, adultId } = route.scope
+  return <SharedApp key={JSON.stringify([userId, householdId, membershipId, adultId, generation])} route={route} email={session.user.email ?? undefined} historyScope={`${scope}:${membershipId}`} onRoute={setRoute}/>
 }
 
 export default function App() {
-  const [session, setSession] = useState<Session | null>(null)
-  const [loading, setLoading] = useState(!!supabase)
+  // `generation` changes with the account, so signing out and back in starts again. A token refresh keeps it.
+  const [auth, setAuth] = useState<{ session: Session | null; generation: number; loading: boolean }>({ session: null, generation: 0, loading: !!supabase })
   useEffect(() => {
     if (!supabase) return
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => { setSession(next); setLoading(false) })
-    void supabase.auth.getSession().then(({ data, error }) => { if (!error) setSession(data.session); setLoading(false) })
-    return () => subscription.unsubscribe()
+    let active = true, heard = false, userId: string | undefined
+    const apply = (session: Session | null) => {
+      if (userId && userId !== session?.user.id) clearSignedInNavigation()
+      userId = session?.user.id
+      setAuth(previous => ({ session, loading: false, generation: previous.session?.user.id === session?.user.id ? previous.generation : previous.generation + 1 }))
+    }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => { heard = true; apply(next) })
+    // The first session check can answer after a sign-out has already been heard.
+    void supabase.auth.getSession().then(({ data, error }) => { if (active && !heard) apply(error ? null : data.session) })
+    return () => { active = false; subscription.unsubscribe() }
   }, [])
+  const { session, generation, loading } = auth
   const screen = !supabase ? <LocalApp /> : loading ? <AccountScreen><p role="status">Checking your account…</p></AccountScreen>
-    : session ? <CloudApp key={session.user.id} session={session} /> : <AccountAccess />
+    : session ? <SignedInApp key={`${session.user.id}:${generation}`} session={session} generation={generation} /> : <AccountAccess />
   return <>{screen}<UpdateToast/></>
 }

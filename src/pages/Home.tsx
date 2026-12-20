@@ -29,6 +29,7 @@ import { HomeStatus } from './HomeStatus'
 import { potDetail } from '../domain/potDetail'
 import { PotSheet } from './PotSheet'
 import './Home.css'
+import { useSharedEditing } from '../state/sharedEditing'
 
 type Props = {
   document: BudgetDocument
@@ -68,6 +69,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     // A task lands on the step it names; a row on its own place.
     else onOpenElsewhere((task ? sectionTarget(task, state.month) : fromHomeTarget(target, state.month)) as AppTarget)
   }
+  const signedIn = useSharedEditing()?.adultId
   const answered = (text: string, undo: (current: BudgetDocument) => BudgetDocument) => showToast(text, { label: 'Undo', onClick: () => setDocument(undo) })
   /** A renewal's Same price, in place: answers it without opening the sheet, with Undo. */
   const samePrice = (task: HouseholdTask) => {
@@ -93,7 +95,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     if (!task.step) return
     const { month: stepMonth, key, amountPence, personId } = task.step
     const before = document.ticks?.[stepMonth]?.[key]
-    setDocument(current => setStepTick(current, stepMonth, key, amountPence, new Date(), personId))
+    setDocument(current => setStepTick(current, stepMonth, key, amountPence, new Date(), signedIn ?? personId))
     const undo = { label: 'Undo', onClick: () => setDocument(current => restoreStepTick(current, stepMonth, key, before)) }
     const after = { ...document.ticks?.[stepMonth], [key]: { amountPence, at: '' } }
     const next = nextStep(paydaySteps(monthPaydayPlans(document, stepMonth).plans), after, { after: key, personId })

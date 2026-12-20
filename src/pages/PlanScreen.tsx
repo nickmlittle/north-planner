@@ -20,6 +20,7 @@ import { useMonthBudget } from './budget/useMonthBudget'
 import { usePlanView, type PlanBrowse } from './budget/usePlanView'
 import type { PlanDestination, SettingsSection } from '../state/navigation'
 import { MOBILE_QUERY } from '../breakpoints'
+import { useFormEdit } from '../state/sharedEditing'
 
 type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; saveStatus?: string; accountBacked?: boolean; month?: string; today?: string; onMonthChange?: (month: string) => void; planDestination?: PlanDestination | null; onClearPlanDestination?: () => void; onViewPayday?: () => void; reviewPersonId?: string; onViewAffectedTransfers?: (impact: BudgetImpact) => void; planItemId?: string; onOpenSettings?: (section: SettingsSection) => void; onOpenPayday?: (month: string) => void; browse?: PlanBrowse; onBrowse?: (browse: PlanBrowse) => void }
 const subscribeMobile = (callback: () => void) => { const media = window.matchMedia?.(MOBILE_QUERY); media?.addEventListener('change', callback); return () => media?.removeEventListener('change', callback) }
@@ -39,12 +40,13 @@ export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange
  const {query,ownerFilter,categoryFilter}=planView
  useEffect(()=>{onBrowse?.({query,owner:ownerFilter,category:categoryFilter})},[onBrowse,query,ownerFilter,categoryFilter])
  const plan=useRef<PlanPageHandle>(null)
+ const edit=useFormEdit(setDocument)
  const [confirm,setConfirm]=useState<{title:string;body:ReactNode;confirmLabel:string;onConfirm:()=>void;returnFocusTo:()=>HTMLElement|null|undefined}|null>(null)
  const {revertLabel,revertReplacement,editScopeLabel,snapshotsWithoutMonth}=budget
  const removeDate=()=>{
   if(!revertLabel)return
   const next={...document,budget:{...document.budget,snapshots:snapshotsWithoutMonth()}}
-  setConfirm({title:`${revertLabel}?`,body:<ImpactPreview scopeText={`${editScopeLabel} will use ${revertReplacement}.`} result={budgetImpact(document,next,month,[])} document={next}/>,confirmLabel:revertLabel,returnFocusTo:()=>window.document.querySelector<HTMLElement>('#plan-month button'),onConfirm:()=>setDocument(current=>{const snapshots={...current.budget.snapshots};delete snapshots[month];return {...current,budget:{...current.budget,snapshots}}})})
+  const base=edit.capture();setConfirm({title:`${revertLabel}?`,body:<ImpactPreview scopeText={`${editScopeLabel} will use ${revertReplacement}.`} result={budgetImpact(document,next,month,[])} document={next}/>,confirmLabel:revertLabel,returnFocusTo:()=>window.document.querySelector<HTMLElement>('#plan-month button'),onConfirm:()=>{const kept=edit.apply(base,current=>{const snapshots={...current.budget.snapshots};delete snapshots[month];return {...current,budget:{...current.budget,snapshots}}});if(kept)notify(kept)}})
  }
  // Income opens from a person's Change, the empty plan, or a link that arrives with northEditIncome.
  const [incomeOpen,setIncomeOpen]=useState(()=>!!window.history.state?.northEditIncome)

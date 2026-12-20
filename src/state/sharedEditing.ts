@@ -1,0 +1,47 @@
+import { createContext, useContext, type Dispatch, type SetStateAction } from 'react'
+import type { BudgetDocument } from '../domain/budgetDocument'
+import type { ApplyResult, EditBase } from './useSharedHouseholdBudget'
+
+/** What screens need to know about a shared household. Absent in local and per-account budgets. */
+export type SharedEditing = {
+  /** The adult linked to the signed-in account: who a new tick or confirmation is recorded against. */
+  adultId: string
+  activeAdultIds: string[]
+  /** Linked now or before. They can be renamed, not removed. */
+  protectedAdultIds: string[]
+  capture: () => EditBase | null
+  apply: (base: EditBase, update: SetStateAction<BudgetDocument>) => ApplyResult
+}
+
+export const SharedEditingContext = createContext<SharedEditing | null>(null)
+export const useSharedEditing = () => useContext(SharedEditingContext)
+
+export function sharedEditing(
+  editor: { captureEditBase: SharedEditing['capture']; applyFromBase: SharedEditing['apply'] },
+  people: Pick<SharedEditing, 'adultId' | 'activeAdultIds' | 'protectedAdultIds'>,
+): SharedEditing {
+  return { ...people, capture: editor.captureEditBase, apply: editor.applyFromBase }
+}
+
+export const heldMessage = 'The shared budget changed, so North kept this as a draft and didn’t save it to the shared budget. Close this and open it again to make the change.'
+/** While the editor is in conflict, opening the form again would meet the same conflict. */
+export const heldInConflictMessage = 'The shared budget changed, so North kept this as a draft and didn’t save it to the shared budget. Close this, choose Open latest budget, then make the change again.'
+export const unavailableMessage = 'North can’t save this right now. What you typed is still here.'
+
+/**
+ * For a form or confirmation that submits what it showed when it opened. `capture` then; `apply` on submit.
+ * `apply` returns why it didn't save, so the form keeps its input, or nothing when it did. Without a shared
+ * household it's a plain `setDocument`.
+ */
+export function useFormEdit(setDocument: Dispatch<SetStateAction<BudgetDocument>>) {
+  const shared = useSharedEditing()
+  return {
+    capture: (): EditBase | null => shared?.capture() ?? null,
+    apply(base: EditBase | null, update: (current: BudgetDocument) => BudgetDocument): string | undefined {
+      if (!shared) { setDocument(update); return undefined }
+      const result = base ? shared.apply(base, update) : { kind: 'unavailable' as const }
+      if (result.kind === 'applied') return undefined
+      return result.kind !== 'held' ? unavailableMessage : result.conflict ? heldInConflictMessage : heldMessage
+    },
+  }
+}

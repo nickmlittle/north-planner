@@ -1,3 +1,4 @@
+import { FieldError } from '../components/ui/FieldError'
 import { isHeld, linkedOrder, ordersWithReturns } from '../domain/expectingBack'
 import { ReturnLink } from './ReturnLink'
 import './SpendingPanels.css'
@@ -21,6 +22,8 @@ import { WaitingFields } from './WaitingList'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { WAITING_NOTE_MAX } from '../domain/cardTracker'
 import { pickerPace, placeImpact } from './sortPace'
+import { useFormEdit } from '../state/sharedEditing'
+import type { EditBase } from '../state/useSharedHouseholdBudget'
 
 type Props = {
   document: BudgetDocument
@@ -89,12 +92,16 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const canWait = !waiting && !transaction.sort && transaction.kind !== 'payment'
   const [waitOn, setWaitOn] = useState<WaitingOn | null>(null)
   const [waitNote, setWaitNote] = useState(waiting?.note ?? '')
+  // Changing a reason already there writes over what was shown when Change was pressed.
+  const edit = useFormEdit(setDocument)
+  const [waitBase, setWaitBase] = useState<EditBase | null>(null)
+  const [kept, setKept] = useState<string>()
   // A go-through keeps one sheet open (so a phone's sheet doesn't slide up again for every row) and starts each row
   // afresh: its suggestion chosen, nothing ticked, the lists closed.
   const [rowId, setRowId] = useState(transaction.id)
   if (rowId !== transaction.id) {
     setRowId(transaction.id); setAlways(false); setRuleText(defaultRuleText(transaction.merchant)); setOnlyThisCard(false); setChangeRule(false)
-    setShowAll(false); setFilter(''); setPicked(undefined); setWaitOn(null); setWaitNote(waiting?.note ?? ''); setPicking(leadsWithPurchase(transaction)); setUnlinked(false)
+    setShowAll(false); setFilter(''); setPicked(undefined); setWaitOn(null); setWaitNote(waiting?.note ?? ''); setKept(undefined); setPicking(leadsWithPurchase(transaction)); setUnlinked(false)
   }
   const skipRef = useRef<HTMLButtonElement>(null)
   const firstRow = useRef(true)
@@ -109,7 +116,9 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const saveWaiting = () => {
     if (!waitOn || waitUnchanged) return
     const at = now()
-    setDocument(latest => markWaiting(latest, transaction.id, waitOn, waitNote, at))
+    const update = (latest: BudgetDocument) => markWaiting(latest, transaction.id, waitOn, waitNote, at)
+    if (waiting) { const failed = edit.apply(waitBase, update); setKept(failed); if (failed) return }
+    else setDocument(update)
     const message = `${transaction.description} is waiting: ${waitingReason(document, waitOn)}.`
     if (!waiting && onMarked) onMarked(message, transaction.id)
     else onSorted(message)
@@ -211,10 +220,11 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
       {waiting.note && !waitOn && <p className="sort-waiting-note">“{waiting.note}”</p>}
       {!waitOn && waitingNetPence(tracker, transaction) !== transaction.amountPence && <p className="sort-waiting-note">{pounds(transaction.amountPence)} bought · {pounds(transaction.amountPence - waitingNetPence(tracker, transaction))} came back · {pounds(waitingNetPence(tracker, transaction))} net</p>}
       {waitOn ? <>
+        {kept && <FieldError alert>{kept}</FieldError>}
         <WaitingFields document={document} transaction={transaction} on={waitOn} note={waitNote} onChangeOn={setWaitOn} onChangeNote={setWaitNote} onSubmit={saveWaiting}/>
         <button type="button" className="button button--quiet sort-waiting-cancel" onClick={() => { setWaitOn(null); setWaitNote(waiting.note ?? '') }}>Cancel</button>
       </> : <div className="sort-waiting-actions">
-        <button type="button" className="button button--outline" onClick={() => setWaitOn(waiting.on)} data-autofocus={goThrough ? undefined : true}>Change</button>
+        <button type="button" className="button button--outline" onClick={() => { setKept(undefined); setWaitBase(edit.capture()); setWaitOn(waiting.on) }} data-autofocus={goThrough ? undefined : true}>Change</button>
         <button type="button" className="button button--quiet" onClick={backToSort}>Back to To sort</button>
       </div>}
     </section>}

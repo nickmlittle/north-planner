@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from '../state/supabase'
+import { rememberReturnRoute } from '../state/signedInNavigation'
 import { AccountScreen } from './AccountScreen'
 import { Notice } from './ui'
 
@@ -30,6 +31,7 @@ export function AccountAccess() {
   async function continueWithGoogle() {
     if (!supabase) return
     setBusy(true); setMessage('')
+    rememberReturnRoute()
     const redirectTo = new URL(import.meta.env.BASE_URL, window.location.origin).toString()
     try {
       const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } })
@@ -45,6 +47,7 @@ export function AccountAccess() {
     event.preventDefault()
     if (!supabase) return
     setBusy(true); setMessage('')
+    rememberReturnRoute()
     const redirectTo = new URL(import.meta.env.BASE_URL, window.location.origin).toString()
     try {
       const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo } })

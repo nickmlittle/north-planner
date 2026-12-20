@@ -15,6 +15,8 @@ import { AccountFields, type AccountFieldsValue } from '../AccountFields'
 import { accountOptionLabels, accountOwnerGroups, accountOwnerLabel, budgetCollator, shortAccountLabels } from '../budgetLabels'
 import { billName } from '../spendingFormat'
 import './settings.css'
+import { useFormEdit } from '../../state/sharedEditing'
+import type { EditBase } from '../../state/useSharedHouseholdBudget'
 
 type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; notify: (message: string) => void }
 type Editing = { kind: 'account'; account?: BudgetAccount } | { kind: 'pot'; pot: BudgetPot } | { kind: 'add-pot' }
@@ -105,6 +107,10 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
   const formId = useId()
   const [editing, setEditing] = useState<Editing | null>(null)
   const [creates, setCreates] = useState(0)
+  const edit = useFormEdit(setDocument)
+  const [base, setBase] = useState<EditBase | null>(null)
+  const [kept, setKept] = useState<string>()
+  const open = (next: Editing) => { setKept(undefined); setBase(edit.capture()); setEditing(next) }
   const [removing, setRemoving] = useState<BudgetPot | null>(null)
   const adults = document.household.adults
   const { accounts, pots } = document.budget
@@ -134,18 +140,18 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
     <div className="settings-toolbar">
       <p className="settings-lead">Shared by every month.</p>
       <div className="settings-toolbar-actions">
-        <button type="button" className="button button--outline" onClick={() => setEditing({ kind: 'account' })}><Plus aria-hidden="true"/>Add account</button>
-        <button type="button" className="button button--outline" disabled={!accounts.length} onClick={() => setEditing({ kind: 'add-pot' })}><Plus aria-hidden="true"/>Add pot</button>
+        <button type="button" className="button button--outline" onClick={() => open({ kind: 'account' })}><Plus aria-hidden="true"/>Add account</button>
+        <button type="button" className="button button--outline" disabled={!accounts.length} onClick={() => open({ kind: 'add-pot' })}><Plus aria-hidden="true"/>Add pot</button>
       </div>
     </div>
-    {!accounts.length ? <EmptyState title="No accounts yet" action={<button type="button" className="button button--primary" onClick={() => setEditing({ kind: 'account' })}>Add account</button>}>Add the accounts your money moves between. Pots sit inside them.</EmptyState>
+    {!accounts.length ? <EmptyState title="No accounts yet" action={<button type="button" className="button button--primary" onClick={() => open({ kind: 'account' })}>Add account</button>}>Add the accounts your money moves between. Pots sit inside them.</EmptyState>
       : <ul className="settings-list card" aria-label="Accounts and pots">{ordered.flatMap(account => [
         <li key={account.id}>
           <ListRow icon={<Landmark/>} title={names.get(account.id)} meta={<>{accountMeta(account)}{!account.ownerPersonIds.length && <> <StatusChip tone="warning">Needs owner</StatusChip></>}</>}
-            trailing={<span className="settings-row-note">{countLabel(potsOf(account.id).length, 'pot')}</span>} onOpen={() => setEditing({ kind: 'account', account })}/>
+            trailing={<span className="settings-row-note">{countLabel(potsOf(account.id).length, 'pot')}</span>} onOpen={() => open({ kind: 'account', account })}/>
         </li>,
         ...potsOf(account.id).map(pot => <li key={pot.id} className="settings-pot-row">
-          <ListRow title={pot.name} meta={potMeta(pot)} trailing={potTrailing(pot) && <span className="settings-row-note">{potTrailing(pot)}</span>} onOpen={() => setEditing({ kind: 'pot', pot })}/>
+          <ListRow title={pot.name} meta={potMeta(pot)} trailing={potTrailing(pot) && <span className="settings-row-note">{potTrailing(pot)}</span>} onOpen={() => open({ kind: 'pot', pot })}/>
         </li>),
       ])}</ul>}
     {editing && <Sheet className="north-foundation settings-editor" title={sheetTitle} onClose={close} footer={<>
@@ -153,17 +159,22 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
       <button type="button" className="button button--quiet" onClick={close}>Cancel</button>
       <button type="submit" form={formId} className="button button--primary" disabled={editing.kind === 'add-pot' && !creates}>{submitLabel}</button>
     </>}>
+      {kept && <FieldError alert>{kept}</FieldError>}
       {editing.kind === 'account' ? <AccountForm document={document} account={editing.account} formId={formId} onSave={account => {
-        setDocument(current => ({ ...current, budget: { ...current.budget, accounts: editing.account
+        const update = (current: BudgetDocument) => ({ ...current, budget: { ...current.budget, accounts: editing.account
           ? current.budget.accounts.map(row => row.id === account.id ? { ...row, ...account, legacyOwner: undefined } : row)
-          : [...current.budget.accounts, account] } }))
+          : [...current.budget.accounts, account] } })
+        if (editing.account) { const failed = edit.apply(base, update); setKept(failed); if (failed) return }
+        else setDocument(update)
         close(); notify(editing.account ? 'Account saved.' : 'Account added.')
       }}/>
         : editing.kind === 'pot' ? <PotForm document={document} pot={editing.pot} formId={formId} onSave={next => {
-          setDocument(current => {
+          const failed = edit.apply(base, current => {
             const renamed = { ...current, budget: { ...current.budget, pots: current.budget.pots.map(row => row.id === editing.pot.id ? { ...row, name: next.name, accountId: next.accountId, ...next.main ? { main: true as const } : { main: undefined } } : next.main && row.accountId === next.accountId ? { ...row, main: undefined } : row) } }
             return next.group ? savePotGroup(renamed, editing.pot.id, next.group) : renamed
           })
+          setKept(failed)
+          if (failed) return
           close(); notify('Pot saved.')
         }}/>
         : <AddPotForm document={document} formId={formId} onPlanChange={setCreates} onSave={(name, accountIds) => {

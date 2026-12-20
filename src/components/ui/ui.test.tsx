@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
-import { Breadcrumb, EmptyState, ListRow, Meter, PageHeader, Section, StatStrip, StatTile, StatusChip, Tabs, useToast } from '.'
+import { Breadcrumb, EmptyState, ListRow, Meter, PageHeader, Section, StatStrip, StatTile, StatusChip, Tabs, useToast, ToastNoteContext } from '.'
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 it('PageHeader is the page’s only h1, and names the document', () => {
@@ -94,6 +94,15 @@ it('useToast announces politely and clears after 2.5s', () => {
   expect(screen.getByRole('status')).toHaveTextContent('Copied £2,215.45')
   act(() => { vi.advanceTimersByTime(2500) })
   expect(screen.getByRole('status')).toBeEmptyDOMElement()
+})
+
+it('useToast adds a note that arrives while the toast is still showing', () => {
+  function Harness() { const { show, toast } = useToast(); return <><button type="button" onClick={() => show('Saved')}>Save</button>{toast}</> }
+  const view = render(<ToastNoteContext.Provider value={undefined}><Harness/></ToastNoteContext.Provider>)
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(screen.getByRole('status')).toHaveTextContent('Saved')
+  view.rerender(<ToastNoteContext.Provider value="only in this tab"><Harness/></ToastNoteContext.Provider>)
+  expect(screen.getByRole('status')).toHaveTextContent('Saved · only in this tab')
 })
 
 it('useToast carries two actions for 8s, and either one closes it', () => {
