@@ -97,7 +97,7 @@ it('offers the renewal shortcut on the card', () => {
 it('shows three other tasks, then Show N more, but never hides a single one', () => {
   const task = (n: number): HouseholdTask => ({ key: `t${n}`, kind: 'refunds', owner: { kind: 'either' }, title: `Task ${n}`, meta: '', action: 'Open', next: '', target: { view: 'plan' } })
   const nothing = vi.fn()
-  const list = <HomeNext lead={{ kind: 'quiet' }} rest={[1, 2, 3, 4, 5].map(task)} person="ada" today="2026-11-11" nameOf={() => ''} onNext={nothing} onOpen={nothing} onOpenPot={nothing} onSamePrice={nothing} onSent={nothing} onUndo={nothing}/>
+  const list = <HomeNext lead={{ kind: 'quiet' }} rest={[1, 2, 3, 4, 5].map(task)} person="ada" today="2026-11-11" nameOf={() => ''} onNext={nothing} onOpen={nothing} onOpenPot={nothing} onCheck={nothing} onSamePrice={nothing} onSent={nothing} onUndo={nothing}/>
   render(list)
   const shown = () => within(tasks()).getAllByRole('listitem')
   expect(shown()).toHaveLength(3)
@@ -254,7 +254,9 @@ it('asks for an upload once the last one is 3 days old, opening Upload', () => {
   expect(card).toHaveTextContent('Upload Amex transactions')
   expect(card).toHaveTextContent('Last upload 9 November')
   fireEvent.click(within(card).getByRole('button', { name: 'Upload' }))
-  expect(onOpen).toHaveBeenLastCalledWith({ view: 'review', step: 'placed', bringIn: true })
+  // It opens over Home, not on Spending.
+  expect(screen.getByRole('dialog', { name: 'Upload' })).toBeInTheDocument()
+  expect(onOpen).not.toHaveBeenCalled()
 })
 
 it('shows Spending: each Tracked pot’s name, state slot and figure, a bar with today’s marker in words; each opens its pot', () => {

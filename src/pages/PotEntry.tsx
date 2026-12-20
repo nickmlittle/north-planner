@@ -5,7 +5,7 @@ import type { SpendingPot } from '../domain/householdState'
 import { longDay } from '../formatting/date'
 import { PotTracker } from './PotTracker'
 import { figureText } from './spendingPageRows'
-import { plural, pounds } from './spendingFormat'
+import { plural, paceLine, pounds } from './spendingFormat'
 
 /**
  * A tracked pot this month, on Home and Spending: what's left of its plan, against an even pace. Home opens the pot;
@@ -18,7 +18,7 @@ export function PotEntry({ pot, owner, stale, month, today, selected, dialog, br
   const figure = stale && pot.figure.kind === 'over' ? `At least ${figureText(pot)}` : stale && pot.figure.kind === 'left' ? `Up to ${figureText(pot)}` : figureText(pot)
   const marker = !stale && pot.showMarker
   const meta = pot.figure.kind === 'overlap' ? pot.stateText : `of ${pounds(pot.plannedPence)}${brief ? '' : ` · ${plural(daysBetween(today, lastDayOf(month)) + 1, 'day')} left`}`
-  const pace = pot.tone !== 'ahead' ? '' : pot.weeklyPence === undefined ? 'Ahead of an even pace' : `About ${pounds(pot.weeklyPence).replace(/\.00$/, '')} a week keeps it on plan`
+  const pace = paceLine(pot)
   // Spending answers for its transactions, so it says what the list beside it can't show.
   const outside = selected !== undefined && pot.outsidePence ? `Includes ${pounds(pot.outsidePence)} spent outside the Amex` : ''
   const note = [pace, outside].filter(Boolean).join('. ')

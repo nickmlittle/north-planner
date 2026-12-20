@@ -32,6 +32,10 @@ type Props = {
   placement?: 'sheet' | 'panel'
   onTransactions: () => void
   onCheck: () => void
+  /** Home's way to change what the pot is planned to have. */
+  onPlan?: () => void
+  /** What keeps a pot that's running ahead on plan. */
+  note?: string
   onToast: (text: string, undo: () => void) => void
 }
 
@@ -87,12 +91,13 @@ function Fold({ label, amount, open, onToggle, children }: { label: string; amou
 const yearly = (row: DetailRow) => (row as DueRow).monthlyPence === undefined ? '' : ' · Yearly'
 
 /** A pot, opened from its card on Home: why it shows what it shows, what is still to come, and what has been spent. */
-export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onToast, placement = 'panel' }: Props) {
+export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onPlan, note: paceNote, onToast, placement = 'panel' }: Props) {
   const detail = potDetail(document, potId, today, month)
   const [finding, setFinding] = useState<number | null>(null)
   // Tells one visit's moves from another's.
   const [opened] = useState(() => Date.now().toString(36))
-  const [open, setOpen] = useState<Record<string, boolean>>({})
+  // An overspent pot opens on what was spent.
+  const [open, setOpen] = useState<Record<string, boolean>>((): Record<string, boolean> => onPlan && detail?.state === 'over' ? { spent: true } : {})
   const fold = (key: string) => ({ open: !!open[key], onToggle: () => setOpen(current => ({ ...current, [key]: !current[key] })) })
   // The bill being marked paid or changed, and a different price just paid, to offer to the plan.
   const [marking, setMarking] = useState<DetailRow | null>(null)
@@ -126,6 +131,8 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
     </> : finding !== null ? <button type="button" className="button button--quiet" onClick={() => setFinding(null)}>Cancel</button>
     : short || state === 'unchecked'
       ? <button type="button" className="button button--primary" onClick={short ? () => setFinding(detail.pence) : onCheck}>{short ? `Find ${pounds(detail.pence)} for ${name}` : 'Check balance'}</button>
+      // Nothing covers an overspend, so what there is to do is see what went and change the plan.
+      : onPlan && kind === 'paced' && (state === 'over' || paceNote) ? <button type="button" className="button button--primary" onClick={onPlan}>Change the plan</button>
       : undefined
 
   const names = destinationNames(document.budget, document.household.adults)
@@ -174,6 +181,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         <div className="pot-answer">
           <p ref={answerRef} tabIndex={-1} className="status status--item">{(short || state === 'over') && <CircleAlert {...contentIcon}/>}{state === 'unchecked' && <Clock {...contentIcon}/>}{answer(detail, stale)}</p>
           {why && <p>{why}</p>}
+          {paceNote && <p>{paceNote}</p>}
           {kind === 'bills' && sum.length > 0 && sum[0]!.pence < 0 && <p className="supporting">North works out less than nothing in {name}. Check its balance.</p>}
         </div>
         {price && kept && <FieldError alert>{kept}</FieldError>}

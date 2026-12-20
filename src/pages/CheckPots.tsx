@@ -36,6 +36,8 @@ type Props = {
   onMoves?: () => void
   /** Done, at the page's end: back to whatever opened it. */
   onDone?: () => void
+  /** Inside a sheet, which gives the title. */
+  embedded?: boolean
 }
 
 type Names = { account: (accountId: string) => string; bank: (accountId: string) => string; person: (personId: string) => string; row: (row: CheckRow) => string }
@@ -49,7 +51,7 @@ type Names = { account: (accountId: string) => string; bank: (accountId: string)
  * up (the top-up picker, no buffer), Explain (a reason, kept) and Leave it, and extra in the Amex pot offers "Move £X back
  * to Monzo Joint". Once every pot is checked since payday the page ends "Checked <day> · all N match or are explained".
  */
-export function CheckPots({ document, setDocument, person: linkPerson, potId, today = localDate(), now = () => new Date(), onMoves, onDone }: Props) {
+export function CheckPots({ document, setDocument, person: linkPerson, potId, today = localDate(), now = () => new Date(), onMoves, onDone, embedded }: Props) {
   const adults = document.household.adults
   const stored = devicePerson(useStoredTransferPerson(), adults.map(adult => adult.id))
   const person = linkPerson && adults.some(adult => adult.id === linkPerson) ? linkPerson : stored
@@ -85,8 +87,8 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
   const card = loopCard(cardTracker(document))
   const latest = shown.map(account => account.lastAt).filter((at): at is string => !!at).sort().at(-1)
 
-  return <div className="page-frame page-frame--reading check-pots-page north-foundation">
-    <PageHeader title="Check pots" titleText="Check pots" showTitle date={longDayDate(today)} basis={spendingBasis(reviewFlow(document, today)?.bringIn.through)}/>
+  return <div className={embedded ? 'check-pots-page' : 'page-frame page-frame--reading check-pots-page north-foundation'}>
+    {!embedded && <PageHeader title="Check pots" titleText="Check pots" showTitle date={longDayDate(today)} basis={spendingBasis(reviewFlow(document, today)?.bringIn.through)}/>}
     <div className="check-pots-body">
       <p className="supporting">{record ? sinceText : `${sinceText} · ${done} of ${rows.length} checked`}</p>
       {!!loop?.toMovePence && <p className="check-pots-lead"><CircleAlert {...contentIcon}/><span>Make the {pounds(loop.toMovePence)} moves first, so {card ? names.bank(card.payFromAccountId) : 'the bank'}’s figures line up

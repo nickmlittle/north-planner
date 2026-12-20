@@ -1,7 +1,7 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { lazy, Suspense, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { longDayDate } from '../formatting/date'
-import { contentIcon, PageHeader } from '../components/ui'
+import { contentIcon, PageHeader, Sheet } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
@@ -18,15 +18,18 @@ import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { GoThroughSheet } from './GoThroughSheet'
 import { RenewalSheet } from './RenewalSheet'
-import { spendingBasis } from './spendingFormat'
+import { paceLine, spendingBasis } from './spendingFormat'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { setStepTick } from '../domain/transferTicks'
 import { HomeNext } from './HomeNext'
 import { HomePots } from './HomePots'
 import { potDetail } from '../domain/potDetail'
 import { PotSheet } from './PotSheet'
+import { UploadSheet } from './UploadSheet'
 import './Home.css'
 import { useSharedEditing } from '../state/sharedEditing'
+
+const CheckPots = lazy(() => import('./CheckPots').then(module => ({ default: module.CheckPots })))
 
 /** Whether Home has opened since the app loaded. */
 let opened = false
@@ -60,13 +63,21 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // Go through them: a waiting group's rows over Home, so it ends back here.
   const [going, setGoing] = useState<GoThrough | null>(null)
   const { show: showToast, toast } = useToast()
+  // Uploading and checking balances happen over Home, so you end up back here.
+  const [uploading, setUploading] = useState(false)
+  const [checking, setChecking] = useState<{ person?: string; pot?: string }>()
   const onOpen = (target: HomeTarget, task?: HouseholdTask) => {
     if (target.view === 'renewal') setRenewal({ itemId: target.itemId, date: target.date })
     // Your own questions open the Your questions page; anyone else's go through over Home.
     else if (target.view === 'go-through' && task?.kind === 'questions' && target.on.kind === 'person' && target.on.personId === person) onOpenElsewhere(sectionTarget(task, state.month) as AppTarget)
     else if (target.view === 'go-through') { const group = transactionsWaiting(document).find(row => row.key === waitingKey(target.on)); if (group) setGoing(startGoThrough(group)) }
     // A task lands on the step it names; a row on its own place.
-    else onOpenElsewhere((task ? sectionTarget(task, state.month) : fromHomeTarget(target, state.month)) as AppTarget)
+    else {
+      const elsewhere = (task ? sectionTarget(task, state.month) : fromHomeTarget(target, state.month)) as AppTarget
+      if ('flow' in elsewhere && elsewhere.flow === 'check') setChecking({ person: elsewhere.person, pot: elsewhere.pot })
+      else if ('view' in elsewhere && elsewhere.view === 'review' && elsewhere.bringIn) setUploading(true)
+      else onOpenElsewhere(elsewhere)
+    }
   }
   const signedIn = useSharedEditing()?.adultId
   const answered = (text: string, undo: (current: BudgetDocument) => BudgetDocument) => showToast(text, { label: 'Undo', onClick: () => setDocument(undo) })
@@ -99,6 +110,12 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const [rise] = useState(() => !opened)
   useEffect(() => { opened = true }, [])
   const openPlan = () => onOpen(state.rows.plan.target)
+  /** The one plan item behind a pot, to open it ready to edit; with several, the plan itself. */
+  const planItem = (potId: string) => {
+    const items = resolveBudget(document.budget, state.month).items.filter(item => item.destination.kind === 'pot' && item.destination.potId === potId)
+    return items.length === 1 ? { editItemId: items[0]!.id } : {}
+  }
+  const paceNote = (potId: string) => { const pot = state.spending?.groups.flatMap(group => group.pots).find(row => row.potId === potId); return pot && paceLine(pot) }
   // Only a headline that changes while you're here fades in, not the one you arrive to.
   const [firstHeadline] = useState(focus.headline)
   return <div className={'page-frame home-page north-foundation' + (rise ? ' home-page--rise' : '')}>
@@ -111,14 +128,20 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
       </div>
       <HomeNext lead={focus.lead} rest={focus.rest} person={person} today={today} nameOf={nameOf} next={state.status.upToDate ? state.status.next : undefined}
         onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}
-        onOpen={onOpen} onOpenPot={setPot} onSamePrice={samePrice} onSent={sent} onUndo={unsent}/>
+        onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onSent={sent} onUndo={unsent}/>
       <HomePots state={state} document={document} person={person} today={today} onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })}/>
     </div>
     {toast}
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={state.month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => setPot(null)}
-      onTransactions={() => onOpen({ view: 'month', month: state.month, potId: openPotId })} onCheck={() => onOpenElsewhere({ flow: 'check', pot: openPotId })}
+      onTransactions={() => onOpen({ view: 'month', month: state.month, potId: openPotId })} onCheck={() => { setPot(null); setChecking({ pot: openPotId }) }}
+      onPlan={() => onOpen({ view: 'plan', month: state.month, ...planItem(openPotId) })} note={paceNote(openPotId)}
       onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })}/>}
+    {uploading && <UploadSheet document={document} setDocument={setDocument} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onOpenElsewhere({ view: 'review', step: 'placed' }) }}/>}
+    {checking && <Sheet title="Check pots" placement="sheet" size="lg" className="north-foundation home-check" onClose={() => setChecking(undefined)}>
+      <Suspense fallback={null}><CheckPots embedded document={document} setDocument={setDocument} person={checking.person} potId={checking.pot ?? null} today={today}
+        onMoves={() => { setChecking(undefined); onOpenElsewhere({ view: 'move' }) }} onDone={() => setChecking(undefined)}/></Suspense>
+    </Sheet>}
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}
     {renewal && <RenewalSheet document={document} setDocument={setDocument} itemId={renewal.itemId} date={renewal.date} today={today} onClose={() => setRenewal(undefined)}
       onAnswered={(text, undo) => { setRenewal(undefined); answered(text, undo) }}

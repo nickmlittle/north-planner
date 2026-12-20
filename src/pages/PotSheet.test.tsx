@@ -82,14 +82,16 @@ it('keeps a step already sent when the panel is closed part way', () => {
   expect(openBills()).toHaveTextContent('£170.00 short')
 })
 
-it('asks for a balance check instead of claiming a figure', () => {
+it('asks for a balance check instead of claiming a figure', async () => {
   const onOpen = vi.fn()
   render(<Live initial={household(null)} onOpen={onOpen}/>)
   const sheet = openBills()
   expect(sheet).toHaveTextContent('Not checked')
   expect(sheet).not.toHaveTextContent('£0.00 short')
   fireEvent.click(within(sheet).getByRole('button', { name: 'Check balance' }))
-  expect(onOpen).toHaveBeenCalledWith({ flow: 'check', pot: 'bills' })
+  // The check opens over Home, on that pot.
+  expect(await within(screen.getByRole('dialog', { name: 'Check pots' })).findByText(/^Just Bills/)).toBeInTheDocument()
+  expect(onOpen).not.toHaveBeenCalled()
 })
 
 it('keeps the open pot in the link, so Back closes it', () => {

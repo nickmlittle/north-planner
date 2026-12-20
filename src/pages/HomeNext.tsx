@@ -17,6 +17,7 @@ type Props = {
   onNext: () => void
   onOpen: (target: HomeTarget, task?: HouseholdTask) => void
   onOpenPot: (potId: string) => void
+  onCheck: (potId: string) => void
   onSamePrice: (task: HouseholdTask) => void
   onSent: (move: HomeMove) => void
   onUndo: (move: HomeMove) => void
@@ -26,7 +27,7 @@ type Props = {
 const SHOWN_TASKS = 3
 
 /** Home's one thing to do, on the dark card, then the other tasks as quiet rows. */
-export function HomeNext({ lead, rest, person, today, nameOf, next, onNext, onOpen, onOpenPot, onSamePrice, onSent, onUndo }: Props) {
+export function HomeNext({ lead, rest, person, today, nameOf, next, onNext, onOpen, onOpenPot, onCheck, onSamePrice, onSent, onUndo }: Props) {
   const [expanded, setExpanded] = useState(false)
   // While you have moves to make, everything else waits behind one line.
   const busy = lead.kind === 'moves' && lead.moves.some(move => !move.done)
@@ -74,11 +75,11 @@ export function HomeNext({ lead, rest, person, today, nameOf, next, onNext, onOp
       </>}
       {lead.kind === 'check' && <>
         <h2 className="home-next__title">Check the {lead.name} balance</h2>
-        {action('Check it', () => onOpenPot(lead.potId))}
+        {action('Check it', () => onCheck(lead.potId))}
       </>}
       {lead.kind === 'pot' && <>
-        <h2 className="home-next__title">See {lead.name}</h2>
-        {action('Open pot', () => onOpenPot(lead.potId))}
+        <h2 className="home-next__title">Look at {lead.name}</h2>
+        {action('See what was spent', () => onOpenPot(lead.potId))}
       </>}
       {lead.kind === 'funded' && <>
         <svg className="home-seal" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M20 33l8 8 16-17"/></svg>
