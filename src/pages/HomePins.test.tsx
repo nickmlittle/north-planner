@@ -149,3 +149,13 @@ it('offers no pin for a linked pot Home doesn’t list', () => {
   const sheet = screen.getByRole('dialog', { name: 'Boat' })
   expect(within(sheet).queryByRole('button', { name: /Pin to Home|Unpin from Home/ })).toBeNull()
 })
+
+it('tells apart two pots of one name in a section by their accounts', () => {
+  const initial = household()
+  initial.budget.accounts.push({ id: 'saver', name: 'Saver', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] })
+  initial.budget.pots.push({ id: 'car2', name: 'Car', accountId: 'saver' })
+  initial.card!.pots.car2 = { kind: 'carries-over', checkedBalance: { pence: 100, at } }
+  renderLive(initial)
+  const names = ['car', 'car2'].map(id => document.querySelector(`li[data-pot="${id}"] .tracker__name`)!.textContent)
+  expect(names).toEqual(['Car · Joint', 'Car · Saver'])
+})

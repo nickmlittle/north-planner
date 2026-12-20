@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Check, ChevronDown, ChevronRight, CircleAlert, Clock } from 'lucide-react'
 import { contentIcon } from '../components/ui'
+import { destinationNames } from '../domain/accountNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { HomeSection as Section, SectionPot } from '../domain/homeSections'
 import { shownPots } from '../domain/pins'
@@ -27,8 +28,13 @@ type Props = {
 /** Whose money a part of Home is: its status, its pots on one card, and what there is to do. */
 export function HomeSection({ section, document, person, month, today, stale, onOpenPot, onSetOwner, onPlan, children }: Props) {
   const ownerName = (owner: string) => owner === 'joint' ? 'Joint' : owner === person ? 'Yours' : owner === 'needs-owner' ? 'No owner' : document.household.adults.find(adult => adult.id === owner)?.name ?? 'Someone'
-  /** Two pots of one name in a section say whose each is. */
-  const titled = ({ name, owner }: SectionPot) => section.pots.filter(other => other.name === name).length > 1 ? `${owner === person || owner === 'needs-owner' ? ownerName(owner) : `${ownerName(owner)}’s`} ${name}` : name
+  /** Two pots of one name in a section say whose each is, or which account where one owner has both. */
+  const titled = ({ potId, name, owner }: SectionPot) => {
+    const same = section.pots.filter(other => other.name === name)
+    if (same.length < 2) return name
+    if (same.some(other => other.potId !== potId && other.owner === owner)) return destinationNames(document.budget, document.household.adults)({ kind: 'pot', potId })
+    return `${owner === person || owner === 'needs-owner' ? ownerName(owner) : `${ownerName(owner)}’s`} ${name}`
+  }
   const headingId = `home-${section.side}`
   const [expanded, setExpanded] = useState(false)
   const { shown, hidden } = shownPots(document, section.pots)
