@@ -408,7 +408,7 @@ The full sort panel uses the same outlined pot choices as the in-row picker. It 
 
 ### Home: financial overview
 
-**Current behaviour:** Home leads with one dark green card for the thing to do, then a **Household** section and **Yours** (one per adult, named, on a shared computer), and **Coming up**: the unpaid bills and card bills to the next payday. There is no headline: the header gives the date and what spending is recorded to. A section with nothing in it isn’t shown.
+**Current behaviour:** Home leads with one dark green card for the thing to do, then a **Household** section and **Yours** (one per adult, named, on a shared computer), and **Coming up**: the unpaid bills and card bills to the next payday. There is no headline: the header gives the month, with the date and what spending is recorded to under it. On an upright phone all of it stays pinned. A section with nothing in it isn’t shown, and a lone section takes the room of both.
 
 - **Whose it is:** a pot follows its account, and a card belongs to whoever owns the account that pays it. The other person’s own pots don’t show on your Home.
 - **Each section** has a status, its pots on one shared card at every width, a note and its to-dos. Both use ochre when both need attention. Pressing a status says why, over the page, so nothing moves; Escape or a press elsewhere closes it. The status ends on the same edge as the figures in the card below.

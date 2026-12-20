@@ -149,7 +149,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const busy = focus.lead.kind === 'moves' && focus.lead.moves.some(move => !move.done)
   const words = { person, today, nameOf, cardName }
   return <div className={'page-frame home-page north-foundation' + (rise ? ' home-page--rise' : '')} onClickCapture={() => { acted.current = true }}>
-    <PageHeader titleText="Home" titlePrefix="Home, " title={name} date={longDayDate(today)} basis={basis}/>
+    <PageHeader titleText="Home" titlePrefix="Home, " title={name} titleInDate date={longDayDate(today)} basis={basis}/>
     <div className={'home-split' + (person === 'both' ? ' home-split--shared' : '')}>
       <HomeNext {...words} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}

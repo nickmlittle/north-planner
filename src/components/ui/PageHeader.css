@@ -15,6 +15,8 @@
 .page-header-date p{margin:0;font:var(--type-small)}
 .page-header-date .page-header-today{color:var(--ink);font-weight:var(--weight-medium)}
 .page-header-date .page-header-basis{color:var(--moss)}
+/* A title above the date: Home’s month. */
+.page-header-date h1.page-header-title{color:var(--ink);letter-spacing:normal;line-height:1.25}
 .page-header-actions:has(>.page-header-menu){gap:var(--space-3)}
 /* The header's ⋯ (its menu hangs from its right edge), or Plan's + on a phone: an outline icon button. */
 :is(.page-header-menu .budget-options-trigger,.page-header-icon){margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;width:var(--target);min-height:var(--target);border:var(--hairline) solid var(--control-border);border-radius:var(--radius-control);background:var(--paper);color:var(--ink)}
@@ -47,6 +49,8 @@
   .mobile-app-header:has(.page-header-date) .mobile-header-bar{grid-template:"date account" auto / minmax(0,1fr) auto;column-gap:var(--space-4);padding-block:calc(env(safe-area-inset-top,0px) + var(--space-4)) 0;background:none;color:inherit}
   .mobile-app-header:has(.page-header-date) .mobile-header-brand{display:none}
   .page-header-date{grid-area:date}
+  /* The title above the date stays visible in the app header, which hides its own h1; the pinned header is that much taller. */
+  .mobile-app-header .mobile-header-page .page-header-date h1.page-header-title{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:normal;color:var(--ink);font-size:var(--text-2xl);letter-spacing:normal;line-height:1.25}
   .mobile-app-header:has(.page-header-menu) .mobile-header-bar{grid-template:"date menu account" auto / minmax(0,1fr) auto auto;column-gap:var(--space-3)}
   .page-header-menu{grid-area:menu;margin-block:calc((2 * var(--small-line) - var(--target)) / 2)}
   .mobile-app-header:has(.page-header-date) .mobile-utility-trigger{grid-area:account;min-width:var(--target);margin-block:calc((2 * var(--small-line) - var(--target)) / 2);margin-inline-end:calc((var(--avatar) - var(--target)) / 2);padding:0;border-radius:50%;color:var(--ink)}
@@ -58,6 +62,7 @@
      there. Its bottom padding clears the buttons' overhang and takes no room at rest. */
   @media (orientation: portrait){
     html:has(.mobile-app-header .page-header-date):not(:has(.plan-page)){scroll-padding-top:var(--page-date-header-height)}
+    html:has(.mobile-app-header .page-header-date h1.page-header-title){scroll-padding-top:calc(var(--page-date-header-height) + 1.25 * var(--text-2xl))}
     .mobile-app-header:has(.page-header-date){position:sticky;inset-block-start:0;z-index:80;padding-block-end:var(--space-2);margin-block-end:calc(-1 * var(--space-2))}
     .mobile-app-header:has(.page-header-date)::after{content:"";position:absolute;inset:auto 0 0;border-block-end:var(--hairline) solid var(--lichen);opacity:0;pointer-events:none}
     .mobile-app-header.is-scrolled:has(.page-header-date)::after{opacity:1}
