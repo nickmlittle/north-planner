@@ -475,7 +475,7 @@ type ClosedBill = { statementKey: string; closeDate: string; dueDate: string; re
  * paid from the Amex pot reads its sum (`billSum`): covered once nothing is left to move or sort. A statement that
  * settles once reads its summary.
  */
-function unpaidClosedBills(document: BudgetDocument, cardId: string, today: string): ClosedBill[] {
+export function unpaidClosedBills(document: BudgetDocument, cardId: string, today: string): ClosedBill[] {
   const tracker = cardTracker(document)
   const keys = new Set([...tracker.transactions.filter(row => row.cardId === cardId).map(row => row.statementKey), ...Object.keys(tracker.statements).filter(key => tracker.statements[key]!.cardId === cardId)])
   return [...keys].sort().flatMap(key => {
