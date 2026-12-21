@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { confirmPay } from '../domain/payConfirmation'
 import { resolveBudget } from '../domain/monthlyBudget'
 import { checkRuleSorts, markWaiting, sortTransaction, unsortTransaction } from '../domain/cardSorting'
 import { cardTracker } from '../domain/cardTracker'
@@ -158,14 +159,14 @@ it('says why a section has its status, over the page, until Escape or a press el
   expect(button).toHaveAttribute('aria-expanded', 'false')
 })
 
-it('keeps the phone list in order of priority, so your urgent task isn’t folded behind the household’s', () => {
+it('keeps the phone list in order of priority, so an urgent task is ahead of the household’s', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
-  renderHome(seed(), '2026-11-24')
-  // Ada’s own moves are due in three days; five household tasks share the list.
+  // Ada hasn't said her pay is in, so her moves aren't tasks yet; Ben has, and his are due in three days.
+  renderHome(confirmPay(seed(), '2026-12', 'ben', new Date('2026-11-24T09:00:00Z'), 'ben'), '2026-11-24')
   const shown = () => within(tasks()).getAllByRole('listitem').map(row => `${row.querySelector('.task-meta')!.textContent!.split(' · ')[0]}: ${row.querySelector('.task-title')!.textContent}`)
-  expect(shown()).toEqual(['Household: Upload Amex transactions', 'Yours: Your moves', 'Household: Ben’s moves'])
+  expect(shown().slice(0, 2)).toEqual(['Household: Upload Amex transactions', 'Household: Ben’s moves'])
   allTasks()
-  expect(shown()).toHaveLength(6)
+  expect(shown()).toHaveLength(4)
 })
 
 it('keeps the to-dos in one list on phones, and under each section from 768px', () => {
@@ -244,7 +245,7 @@ it('a shared device lists nobody’s moves, and heads a section for each adult',
 })
 
 
-it('nothing to do says so and offers Next: payday', () => {
+it('nothing to do says so, and offers no Next while payday waits for confirmation', () => {
   const document = household()
   document.budget.snapshots[month] = { items: [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'joint' }, entryAmountPence: 100000, amountPence: 100000, frequency: 'monthly', funding: 'proportional' }] }
   document.ticks = { [month]: { 'ada:fund:joint': { amountPence: 75000, at: '2026-11-01T09:00:00Z' }, 'ben:fund:joint': { amountPence: 25000, at: '2026-11-01T09:00:00Z' } } }
@@ -252,8 +253,8 @@ it('nothing to do says so and offers Next: payday', () => {
   expect(status().querySelector('.home-next')).toBeNull()
   expect(status()).toHaveTextContent('Nothing needs you today')
   expect(screen.queryByRole('region', { name: 'To do' })).toBeNull()
-  fireEvent.click(within(status()).getByRole('button', { name: 'Next: payday, 27 November' }))
-  expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ flow: 'payday' }))
+  expect(within(status()).queryByRole('button', { name: /^Next:/ })).toBeNull()
+  expect(onOpen).not.toHaveBeenCalled()
 })
 
 
@@ -509,7 +510,9 @@ it('has no How <Month> went, Plan/Payday/Amex rows or starting checklist', () =>
 
 
 /** 27 November: November's payday is done and Ada's December pay landed today; Ben's lands 30 November. */
-const adasPayday = () => tickMonth(seed(), '2026-11')
+/** Everyone has said December's pay is in. */
+const paid = (doc: BudgetDocument) => doc.household.adults.reduce((next, adult) => confirmPay(next, '2026-12', adult.id, new Date('2026-11-27T09:00:00Z'), adult.id), doc)
+const adasPayday = () => paid(tickMonth(seed(), '2026-11'))
 
 it('on Ada’s device: her moves on the card, each with Copy and Sent it; Sent it then Undo restores the tick exactly', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')

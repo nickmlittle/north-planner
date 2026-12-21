@@ -7,6 +7,7 @@ import { billSum } from './billSum'
 import { allSettleSteps, SETTLE_PAY_KEY, setSettleTick, settleSteps } from './cardStatements'
 import { checkRuleSorts, markWaiting } from './cardSorting'
 import { bufferOf, type CardTransaction, type MonthRecord } from './cardTracker'
+import { confirmPay } from './payConfirmation'
 import { billSentence, homeBadge, householdState, monthFunded, nowMonth, rankTasks, type HouseholdState, type HouseholdTask, type Owner } from './householdState'
 import { monthPaydayPlans } from './monthStages'
 import { resolveBudget, type BudgetItem } from './monthlyBudget'
@@ -98,9 +99,26 @@ function quiet(): BudgetDocument {
   return moveAndCheck(doc, '2026-12-08T07:40:00.000Z')
 }
 
+/** Both adults have said January's pay is in. */
+const paid = (doc: BudgetDocument, month = '2027-01') => doc.household.adults.reduce((next, adult) => confirmPay(next, month, adult.id, at('2026-12-01T09:00:00.000Z'), adult.id), doc)
 const state = (doc: BudgetDocument, today: string, person = 'both') => householdState(doc, today, person)
 const kinds = (tasks: readonly HouseholdTask[]) => tasks.map(task => task.kind)
 const task = (result: HouseholdState, kind: HouseholdTask['kind']) => [...result.tasks, ...result.upcoming].find(row => row.kind === kind)
+
+/** 24 December: Ben's pay landed today, Ada's lands 30 December; January's plan has 2 changes and fits. */
+function payday() {
+  const doc = quiet()
+  for (const source of doc.budget.incomeSources) source.payday = source.personId === 'ben' ? { day: 24, ifNotWorkingDay: 'previous' } : { day: 30, ifNotWorkingDay: 'previous' }
+  const items = structuredClone(doc.budget.snapshots['2026-12']?.items ?? doc.budget.snapshots['2026-10']!.items) as BudgetItem[]
+  const up = items.find(item => item.name === 'Broadband')!
+  up.amountPence += 1200; up.entryAmountPence += 1200
+  items.push({ ...items[0]!, id: 'item-new-jan', name: 'Swimming lessons', entryAmountPence: 3600, amountPence: 3600, frequency: 'monthly' })
+  delete (items.at(-1) as BudgetItem).bill
+  doc.budget.snapshots['2027-01'] = { items }
+  // The November bill was paid on 18 December.
+  doc.card!.statements['amex:2026-11-24'] = { ...doc.card!.statements['amex:2026-11-24']!, ticks: { [SETTLE_PAY_KEY]: { amountPence: billSum(doc, 'amex:2026-11-24', '2026-12-18')!.billPence, at: '2026-12-18T09:00:00.000Z' } } }
+  return moveAndCheck(imported(doc, '2026-12-23T07:30:00.000Z', '2026-12-07', 0), '2026-12-23T07:40:00.000Z')
+}
 
 describe('now', () => {
   it('is the calendar month until the next month’s payday is all ticked, then the next month (turned early)', () => {
@@ -182,30 +200,15 @@ describe('worked examples', () => {
     expect(homeBadge(result, 'both', '2026-12-16')).toBe(3)
   })
 
-  /** 24 December: Ben's pay landed today, Ada's lands 30 December; January's plan has 2 changes and fits. */
-  function payday() {
-    const doc = quiet()
-    for (const source of doc.budget.incomeSources) source.payday = source.personId === 'ben' ? { day: 24, ifNotWorkingDay: 'previous' } : { day: 30, ifNotWorkingDay: 'previous' }
-    const items = structuredClone(doc.budget.snapshots['2026-12']?.items ?? doc.budget.snapshots['2026-10']!.items) as BudgetItem[]
-    const up = items.find(item => item.name === 'Broadband')!
-    up.amountPence += 1200; up.entryAmountPence += 1200
-    items.push({ ...items[0]!, id: 'item-new-jan', name: 'Swimming lessons', entryAmountPence: 3600, amountPence: 3600, frequency: 'monthly' })
-    delete (items.at(-1) as BudgetItem).bill
-    doc.budget.snapshots['2027-01'] = { items }
-    // The November bill was paid on 18 December.
-    doc.card!.statements['amex:2026-11-24'] = { ...doc.card!.statements['amex:2026-11-24']!, ticks: { [SETTLE_PAY_KEY]: { amountPence: billSum(doc, 'amex:2026-11-24', '2026-12-18')!.billPence, at: '2026-12-18T09:00:00.000Z' } } }
-    return moveAndCheck(imported(doc, '2026-12-23T07:30:00.000Z', '2026-12-07', 0), '2026-12-23T07:40:00.000Z')
-  }
-
   it('3 · 24 December, payday: Ben’s sends first, with no plan task as January fits; Ada’s and the joint moves are due 30 December', () => {
-    const result = state(payday(), '2026-12-24', 'ada')
+    const result = state(paid(payday()), '2026-12-24', 'ada')
     expect(kinds(result.tasks).filter(kind => kind !== 'renewal')).toEqual(['send', 'send', 'joint-moves'])
     expect(result.tasks[0]).toMatchObject({ owner: { kind: 'person', personId: 'ben' }, title: 'Send January’s money', meta: expect.stringMatching(/^\d moves · £[\d,.]+$/), due: '2026-12-24' })
     // Both are due because Ben's pay landed today: the line says so, in amber.
     expect(result.status.urgency).toEqual({ text: 'Ben’s pay has landed', tone: 'warning' })
-    expect(state(payday(), '2026-12-24', 'ben').status.urgency).toEqual({ text: 'Your pay has landed', tone: 'warning' })
+    expect(state(paid(payday()), '2026-12-24', 'ben').status.urgency).toEqual({ text: 'Your pay has landed', tone: 'warning' })
     // Not sent the next day: overdue.
-    expect(state(payday(), '2026-12-25', 'ada').status.urgency).toEqual({ text: '1 overdue', tone: 'warning' })
+    expect(state(paid(payday()), '2026-12-25', 'ada').status.urgency).toEqual({ text: '1 overdue', tone: 'warning' })
     expect(result.tasks[1]).toMatchObject({ owner: { kind: 'person', personId: 'ada' }, due: '2026-12-30' })
     expect(result.month).toBe('2026-12')
     expect(result.rows.plan).toMatchObject({ state: 'ok', lines: [expect.stringMatching(/^January fits · /), expect.any(String)] })
@@ -213,19 +216,19 @@ describe('worked examples', () => {
   })
 
   it('3 · on Ben’s own device his next step leads: “Send £… to …”, with the step to tick', () => {
-    const result = state(payday(), '2026-12-24', 'ben')
+    const result = state(paid(payday()), '2026-12-24', 'ben')
     expect(result.tasks[0]).toMatchObject({ kind: 'send', owner: { kind: 'person', personId: 'ben' }, title: expect.stringMatching(/^Send £[\d,.]+ to .+$/), meta: expect.stringMatching(/^1 of \d January moves · then /) })
     expect(result.tasks[0]!.step).toMatchObject({ month: '2027-01', personId: 'ben' })
     expect(homeBadge(result, 'ben', '2026-12-24')).toBe(1)
     expect(homeBadge(result, 'ada', '2026-12-24')).toBe(0)
   })
 
-  it('payday sends show from 3 days before the first payday', () => {
-    // Ben's January pay lands 24 December, Ada's 30 December: both people's sends and the joint moves show from 21 December.
-    const payKinds = (today: string) => state(payday(), today).tasks.filter(row => row.kind === 'send' || row.kind === 'joint-moves')
-    expect(payKinds('2026-12-20')).toEqual([])
-    expect(state(payday(), '2026-12-20').upcoming.find(row => row.kind === 'send')).toMatchObject({ availableFrom: '2026-12-21', next: 'payday, 24 December' })
-    const shown = payKinds('2026-12-21')
+  it('payday sends and joint moves show only once pay is confirmed, however early or late', () => {
+    // Ben's January pay lands 24 December, Ada's 30 December: nothing shows before they say so, and Next doesn't name it.
+    const payKinds = (doc: BudgetDocument, today: string) => state(doc, today).tasks.filter(row => row.kind === 'send' || row.kind === 'joint-moves')
+    expect(payKinds(payday(), '2026-12-21')).toEqual([])
+    expect(state(payday(), '2026-12-21').upcoming.some(row => row.kind === 'send' || row.kind === 'joint-moves')).toBe(false)
+    const shown = payKinds(paid(payday()), '2026-12-21')
     expect(shown.map(row => [row.kind, row.owner, row.due])).toEqual([
       ['send', { kind: 'person', personId: 'ben' }, '2026-12-24'],
       ['send', { kind: 'person', personId: 'ada' }, '2026-12-30'],
@@ -552,12 +555,16 @@ describe('each task: available, due and owner', () => {
     expect(task(state(doc, '2026-12-10'), 'set-pay-dates')).toBeUndefined()
   })
 
-  it('send and joint-moves: from 3 days before the first payday; each send due the day its pay lands', () => {
+  it('send and joint-moves: once confirmed; each send due the day its pay lands', () => {
     let doc = quiet()
     // Ada's January pay lands 24 December (Christmas moves it), Ben's 29 December.
     let result = state(doc, '2026-12-24')
-    expect(task(result, 'send')).toMatchObject({ owner: { kind: 'person', personId: 'ada' }, due: '2026-12-24', availableFrom: '2026-12-21' })
-    expect(result.tasks.find(row => row.kind === 'send' && row.owner.kind === 'person' && row.owner.personId === 'ben')).toMatchObject({ due: '2026-12-29', availableFrom: '2026-12-21' })
+    expect(result.tasks.filter(row => row.kind === 'confirm-pay').map(row => [row.owner, row.due])).toEqual([[{ kind: 'person', personId: 'ada' }, '2026-12-24']])
+    doc = confirmPay(doc, '2027-01', 'ada', at('2026-12-24T09:00:00.000Z'), 'ada')
+    result = state(doc, '2026-12-24')
+    expect(task(result, 'send')).toMatchObject({ owner: { kind: 'person', personId: 'ada' }, due: '2026-12-24' })
+    doc = confirmPay(doc, '2027-01', 'ben', at('2026-12-29T09:00:00.000Z'), 'ben')
+    expect(state(doc, '2026-12-29').tasks.find(row => row.kind === 'send' && row.owner.kind === 'person' && row.owner.personId === 'ben')).toMatchObject({ due: '2026-12-29' })
     doc = tickMonth(doc, '2027-01', '2026-12-24T10:00:00.000Z', step => step.personId === 'ada')
     result = state(doc, '2026-12-24')
     expect(result.tasks.some(row => row.kind === 'send' && row.owner.kind === 'person' && row.owner.personId === 'ada')).toBe(false)
@@ -639,7 +646,7 @@ describe('rank, status and Next', () => {
   it('is up to date with no tasks, and Next is the soonest upcoming; nothing ahead, no Next', () => {
     const result = state(quiet(), '2026-12-08')
     expect(result.status.upToDate).toBe(true)
-    expect(result.upcoming.map(row => row.kind)).toEqual(['pay-bill', 'send', 'send', 'joint-moves'])
+    expect(result.upcoming.map(row => row.kind)).toEqual(['pay-bill'])
     expect(result.status.next).toBe(`Next: ${result.upcoming[0]!.next}`)
   })
 })
@@ -741,5 +748,80 @@ describe('properties', () => {
       expect(homeBadge(result, person, today)).toBeLessThanOrEqual(result.tasks.length)
       expect(result.status.count).toBe(result.tasks.length)
     }
+  })
+})
+
+describe('payday waits for each person to confirm their pay', () => {
+  /** The mockup's calendar: Ada's January pay lands 23 December, Ben's 24 December. */
+  const calendar = () => ({ ...payday(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } }) as BudgetDocument
+  const confirm = (doc: BudgetDocument, personId: string, iso: string) => confirmPay(doc, '2027-01', personId, at(iso), personId)
+  const pay = (result: HouseholdState) => result.tasks.filter(row => ['send', 'joint-moves', 'confirm-pay'].includes(row.kind))
+
+  it('21 December: no send, joint or confirm task, and the badge does not count them', () => {
+    const result = state(calendar(), '2026-12-21', 'ada')
+    expect(pay(result)).toEqual([])
+    expect(homeBadge(result, 'ada', '2026-12-21')).toBe(homeBadge({ tasks: result.tasks.filter(row => !['send', 'joint-moves', 'confirm-pay'].includes(row.kind)) }, 'ada', '2026-12-21'))
+  })
+
+  it('23 December: Ada is asked about her pay; Ben, not yet due, has nothing', () => {
+    const result = state(calendar(), '2026-12-23', 'ada')
+    expect(pay(result)).toMatchObject([{ kind: 'confirm-pay', owner: { kind: 'person', personId: 'ada' }, due: '2026-12-23', title: 'Is Ada’s pay in?', target: { view: 'payday', month: '2027-01' } }])
+    expect(state(calendar(), '2026-12-23', 'both').tasks.filter(row => row.kind === 'confirm-pay')).toHaveLength(1)
+  })
+
+  it('someone else’s pay question is not on your Home, and not in your badge', () => {
+    const doc = calendar()
+    const result = state(doc, '2026-12-24', 'ada')
+    expect(result.tasks.filter(row => row.kind === 'confirm-pay').map(row => row.owner)).toEqual([{ kind: 'person', personId: 'ada' }])
+    expect(state(doc, '2026-12-24', 'ben').tasks.filter(row => row.kind === 'confirm-pay').map(row => row.owner)).toEqual([{ kind: 'person', personId: 'ben' }])
+  })
+
+  it('once Ada confirms: her send exists, the joint row waits for Ben’s pay, and only real tasks are counted', () => {
+    const doc = confirm(calendar(), 'ada', '2026-12-23T09:00:00.000Z')
+    const result = state(doc, '2026-12-23', 'ada')
+    expect(result.tasks.some(row => row.kind === 'confirm-pay')).toBe(false)
+    expect(result.tasks.find(row => row.kind === 'send')).toMatchObject({ owner: { kind: 'person', personId: 'ada' } })
+    const waiting = result.tasks.find(row => row.kind === 'joint-moves')!
+    expect(waiting.waitingFor).toBe('Ben’s pay')
+    expect(result.status.count).toBe(result.tasks.filter(row => !row.waitingFor).length)
+    expect(homeBadge({ tasks: [waiting] }, 'both', '2026-12-23')).toBe(0)
+    expect(state(doc, '2026-12-23', 'ben').tasks.find(row => row.kind === 'joint-moves')!.waitingFor).toBe('Ben’s pay')
+  })
+
+  it('24 December after Ben confirms: the real joint task, no waiting row', () => {
+    let doc = confirm(calendar(), 'ada', '2026-12-23T09:00:00.000Z')
+    doc = confirm(doc, 'ben', '2026-12-24T09:00:00.000Z')
+    const result = state(doc, '2026-12-24', 'ada')
+    const joint = result.tasks.filter(row => row.kind === 'joint-moves')
+    expect(joint).toHaveLength(1)
+    expect(joint[0]!.waitingFor).toBeUndefined()
+    expect(result.tasks.filter(row => row.kind === 'send')).toHaveLength(2)
+  })
+
+  it('names the person still to confirm', () => {
+    const doc = confirm(calendar(), 'ben', '2026-12-24T09:00:00.000Z')
+    expect(state(doc, '2026-12-24', 'ben').tasks.find(row => row.kind === 'joint-moves')!.waitingFor).toBe('Ada’s pay')
+  })
+
+  it('two people due the same day are both asked; confirming one keeps the other’s', () => {
+    const same = { ...payday(), payDates: { '2027-01': { ada: '2026-12-24', ben: '2026-12-24' } } } as BudgetDocument
+    expect(state(same, '2026-12-24', 'both').tasks.filter(row => row.kind === 'confirm-pay').map(row => row.owner)).toEqual([{ kind: 'person', personId: 'ada' }, { kind: 'person', personId: 'ben' }])
+    const after = state(confirm(same, 'ada', '2026-12-24T09:00:00.000Z'), '2026-12-24', 'both')
+    expect(after.tasks.filter(row => row.kind === 'confirm-pay').map(row => row.owner)).toEqual([{ kind: 'person', personId: 'ben' }])
+  })
+
+  it('a household where one adult is paid has no joint wait: the joint moves appear when that adult confirms', () => {
+    const solo = calendar()
+    solo.budget = { ...solo.budget, incomeSources: solo.budget.incomeSources.filter(source => source.personId === 'ada') }
+    solo.payDates = { '2027-01': { ada: '2026-12-23' } }
+    expect(state(solo, '2026-12-23', 'ada').tasks.some(row => row.kind === 'joint-moves')).toBe(false)
+    const joint = state(confirm(solo, 'ada', '2026-12-23T09:00:00.000Z'), '2026-12-23', 'ada').tasks.find(row => row.kind === 'joint-moves')
+    expect(joint).toBeDefined()
+    expect(joint!.waitingFor).toBeUndefined()
+  })
+
+  it('a tick made before confirming existed counts as confirmed, so nobody is asked', () => {
+    const doc = tickMonth(calendar(), '2027-01', '2026-12-23T10:00:00.000Z', step => step.personId === 'ada')
+    expect(state(doc, '2026-12-23', 'ada').tasks.some(row => row.kind === 'confirm-pay')).toBe(false)
   })
 })

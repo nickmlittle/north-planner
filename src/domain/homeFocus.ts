@@ -18,6 +18,8 @@ export type HomeMove = { month: string; key: string; personId: string; amountPen
 export type HomeLead =
   /** `waiting`: once yours are all made, who is still to make theirs. */
   | { kind: 'moves'; month: string; moves: HomeMove[]; waiting?: string }
+  /** Your pay is due and not confirmed: "Is your pay in?". `date` is when it arrives. */
+  | { kind: 'pay'; month: string; personId: string; name: string; date: string }
   | { kind: 'task'; task: HouseholdTask }
   | { kind: 'short'; potId: string; name: string; pence: number; fact: string }
   | { kind: 'check'; potId: string; name: string; fact: string }
@@ -79,13 +81,16 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     .some(([name, tick]) => (!key || name === key) && !!tick.at && localDate(new Date(tick.at)) === today)
 
   // ——— Payday: your moves once the money is in, or finished today ———
-  const sendTask = state.tasks.find(task => task.kind === 'send' && task.owner.kind === 'person' && task.owner.personId === person)
+  // A row waiting on someone's pay is shown by Home but never counts as a task.
+  const real = state.tasks.filter(task => !task.waitingFor)
+  const sendTask = real.find(task => task.kind === 'send' && task.owner.kind === 'person' && task.owner.personId === person)
   const sendMonth = sendTask?.target.view === 'payday' ? sendTask.target.month : undefined
-  const paydayOpen = state.tasks.some(task => task.kind === 'send' || task.kind === 'joint-moves')
+  const paydayOpen = real.some(task => task.kind === 'send' || task.kind === 'joint-moves')
   const funded = !paydayOpen && monthFunded(document, state.month) && tickedToday(state.month)
   let moves: HomeMove[] = []
   if (you && !funded) {
-    const landed = sendTask && (!sendTask.due || sendTask.due <= today)
+    // Your moves are yours once you've said your pay is in (a send task only exists then).
+    const landed = !!sendTask
     const candidates = sendMonth ? [sendMonth] : [state.month, nextMonth(state.month)]
     for (const candidate of candidates) {
       const rows = ownMoves(document, candidate, person, naming)
@@ -94,7 +99,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   }
   const left = moves.filter(row => !row.done)
   // On a shared device nobody's moves are listed, so payday leads once a pay has landed.
-  const sharedPayday = you ? undefined : state.tasks.find(task => (task.kind === 'send' || task.kind === 'joint-moves') && !!task.due && task.due <= today)
+  const sharedPayday = you ? undefined : real.find(task => (task.kind === 'send' || task.kind === 'joint-moves') && !!task.due && task.due <= today)
 
   // ——— What leads ———
   const { tracked, bills } = homePots(state, document, person)
@@ -107,15 +112,17 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   const unplanned = state.rows.plan.state === 'warn' && state.plan.fits
   const empty = !Object.values(document.budget.snapshots).some(snapshot => snapshot.items.length)
   // Your moves are finished: say what is still waiting on someone else.
-  const others = state.tasks.filter(task => (task.kind === 'send' && task !== sendTask) || task.kind === 'joint-moves')
+  const others = real.filter(task => (task.kind === 'send' && task !== sendTask) || task.kind === 'joint-moves')
   const waiting = others.map(task => task.kind === 'joint-moves' ? 'the joint pots' : task.owner.kind === 'person' ? `${adults.find(adult => task.owner.kind === 'person' && adult.id === task.owner.personId)?.name ?? 'someone'}’s moves` : 'a move')
 
   // ——— The one thing to do ———
   const theirs = (task: HouseholdTask) => you !== undefined && task.owner.kind === 'person' && task.owner.personId !== person
   // While spending is missing, the upload that brings it in comes first.
-  const upload = state.tasks.find(task => task.kind === 'upload')
+  const upload = real.find(task => task.kind === 'upload')
   // "Make <Month> fit" is the way into the plan, so it is neither the card nor a row.
-  const first = state.tasks.find(task => !theirs(task) && task.kind !== 'make-fit' && !(moves.length && task === sendTask))
+  const first = real.find(task => !theirs(task) && task.kind !== 'make-fit' && !(moves.length && task === sendTask))
+  // Your pay is due and you haven't said it's in: that comes before anything else but your moves.
+  const askPay = state.tasks.find(task => task.kind === 'confirm-pay' && task.owner.kind === 'person' && task.owner.personId === person)
   const detail = (potId: string) => potDetail(document, potId, today, state.month)!
   /** Why the bills pot is short: the first bill it can't pay. */
   const shortFact = (potId: string) => {
@@ -136,6 +143,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   const payday = funded ? nextPayLands(document, today) : undefined
   const lead: HomeLead = funded ? { kind: 'funded', month: state.month, ...payday ? { fact: `Next payday ${longDay(payday)}` } : {} }
     : moves.length ? { kind: 'moves', month: moves[0]!.month, moves, ...!left.length && waiting.length ? { waiting: `Waiting for ${list(waiting)}.` } : {} }
+    : askPay && you && askPay.due ? { kind: 'pay', month: askPay.target.view === 'payday' ? askPay.target.month : state.month, personId: you.id, name: you.name, date: askPay.due }
     : sharedPayday ? { kind: 'task', task: sharedPayday }
     // A plan over your pay is the thing to do, unless a short bills pot is.
     : !state.plan.fits && !short.length ? { kind: 'fit', month: monthName(state.plan.month), over: state.plan.over, task: state.tasks.find(task => task.kind === 'make-fit') }
@@ -147,8 +155,8 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     : empty ? { kind: 'first', month }
     : { kind: 'quiet' }
 
-  const rest = state.tasks
-    .filter(task => task.kind !== 'make-fit' && !(lead.kind === 'task' && task === lead.task) && !(lead.kind === 'moves' && task === sendTask))
+  const rest = real
+    .filter(task => task.kind !== 'make-fit' && !(lead.kind === 'pay' && task === askPay) && !(lead.kind === 'task' && task === lead.task) && !(lead.kind === 'moves' && task === sendTask))
     .sort((a, b) => Number(b.kind === 'upload') - Number(a.kind === 'upload'))
   // A first run's card, and a "Make it fit" card, are already the way into the plan.
   const plan = lead.kind === 'first' || lead.kind === 'fit' ? undefined : !state.plan.fits ? `Make ${monthName(state.plan.month)} fit` : unplanned ? 'Open plan' : undefined

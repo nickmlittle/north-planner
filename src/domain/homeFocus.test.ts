@@ -4,6 +4,7 @@ import { expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument } from './budgetDocument'
 import { focusBehindDone, homeFocus } from './homeFocus'
 import { householdState } from './householdState'
+import { confirmPay } from './payConfirmation'
 import { monthPaydayPlans } from './monthStages'
 import { paydaySteps } from './transferTicks'
 
@@ -18,7 +19,8 @@ it('puts a plan that costs more than the pay ahead of missing spending', () => {
 it('leads a shared device with payday once a pay has landed, ahead of the upload', () => {
   const document = seed()
   document.ticks = { ...document.ticks, '2026-11': Object.fromEntries(paydaySteps(monthPaydayPlans(document, '2026-11').plans).map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-01T09:00:00Z' }])) }
-  const focus = focusOn(document, '2026-11-27')
+  const confirmed = document.household.adults.reduce((next, adult) => confirmPay(next, '2026-12', adult.id, new Date('2026-11-27T09:00:00Z'), adult.id), document)
+  const focus = focusOn(confirmed, '2026-11-27')
   expect(focus.lead).toMatchObject({ kind: 'task', task: { kind: 'send' } })
 })
 
@@ -45,4 +47,23 @@ it('gives back what the card would have led with while it says a pot is covered'
   expect(focusBehindDone({ lead: { kind: 'task', task }, rest: [] }).rest).toEqual([task])
   expect(focusBehindDone({ lead: { kind: 'fit', month: 'December', over: 1 }, rest: [] }).plan).toBe('Make December fit')
   expect(focusBehindDone({ lead: { kind: 'quiet' }, rest: [] })).toEqual({ lead: { kind: 'quiet' }, rest: [] })
+})
+
+it('leads with the pay question until your pay is confirmed, then with your moves', () => {
+  const document = { ...seed(), payDates: { '2026-12': { ada: '2026-11-27', ben: '2026-11-28' } } }
+  const ada = document.household.adults[0]!
+  expect(focusOn(document, '2026-11-27', ada.id).lead).toMatchObject({ kind: 'pay', month: '2026-12', personId: ada.id, name: ada.name, date: '2026-11-27' })
+  const confirmed = confirmPay(document, '2026-12', ada.id, new Date('2026-11-27T09:00:00Z'), ada.id)
+  expect(focusOn(confirmed, '2026-11-27', ada.id).lead).toMatchObject({ kind: 'moves', month: '2026-12' })
+})
+
+it('does not count a joint row that is waiting for someone’s pay', () => {
+  const document = { ...seed(), payDates: { '2026-12': { ada: '2026-11-27', ben: '2026-11-28' } } }
+  const ada = document.household.adults[0]!
+  const confirmed = confirmPay(document, '2026-12', ada.id, new Date('2026-11-27T09:00:00Z'), ada.id)
+  const state = householdState(confirmed, '2026-11-27', ada.id)
+  expect(state.tasks.find(task => task.kind === 'joint-moves')?.waitingFor).toBeTruthy()
+  const focus = homeFocus(state, confirmed, '2026-11-27', ada.id, naming)
+  expect(focus.rest.some(task => task.waitingFor)).toBe(false)
+  expect(focus.lead).not.toMatchObject({ kind: 'task', task: { kind: 'joint-moves' } })
 })

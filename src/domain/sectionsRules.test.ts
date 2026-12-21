@@ -5,6 +5,7 @@ import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { amexPotIds, suggestions } from './cardSorting'
 import { monthSpending } from './cardSpending'
 import { householdState } from './householdState'
+import { confirmPay } from './payConfirmation'
 import { monthPaydayPlans } from './monthStages'
 import { planStartMonth, resolveBudget } from './monthlyBudget'
 import { checkPotBalance, potBalance } from './potBalances'
@@ -98,7 +99,7 @@ describe('the plan’s first month', () => {
 
 describe('Home’s payday preview names every remaining step', () => {
   it('lists each step after the next one, with the send to the other person', () => {
-    const doc = base()
+    const doc = confirmPay(base(), '2026-11', 'ben', new Date('2026-10-28T09:00:00.000Z'), 'ben')
     const today = '2026-10-28'
     const result = householdState(doc, today, 'ben')
     const send = result.tasks.find(task => task.key === 'send:2026-11:ben')!
