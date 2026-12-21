@@ -89,3 +89,14 @@ it('says whose shares are in the joint account once the month is funded', () => 
   expect(fact('both')).toMatch(/^Ada’s and Ben’s shares are both in Joint · next payday \w+ \d+ \w+$/)
   expect(fact('ada')).toMatch(/^Your £[\d,.]+ and Ben’s share are both in Joint · next payday /)
 })
+
+it('words the funded card for three adults, and for whole pounds', () => {
+  let document = seed()
+  const cy = { id: 'cy', name: 'Cy' }
+  document = { ...document, household: { ...document.household, adults: [...document.household.adults, cy] } }
+  const sends = (month: string) => paydaySteps(monthPaydayPlans(document, month).plans)
+  document = { ...document, ticks: { ...document.ticks, '2026-12': Object.fromEntries(sends('2026-12').map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-30T19:00:00Z' }])) } }
+  document = document.household.adults.reduce((next, adult) => confirmPay(next, '2026-12', adult.id, new Date('2026-11-27T09:00:00Z'), adult.id), document)
+  const lead = focusOn(document, '2026-11-30', 'both').lead
+  expect(lead.kind === 'funded' ? lead.fact : lead.kind).not.toMatch(/\.00\b| and .+ and .+ and /)
+})
