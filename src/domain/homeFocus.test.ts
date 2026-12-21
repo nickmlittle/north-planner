@@ -80,6 +80,21 @@ it('leads with the joint moves once everyone has confirmed, even before the late
   expect(focus.rest.some(task => task.kind === 'joint-moves')).toBe(false)
 })
 
+it('the done card names the date Ben’s pay lands while it is ahead, and drops it once it has passed', () => {
+  // Ada ticks her last move on `today`: the done card shows that day.
+  const settled = (today: string) => {
+    let document = { ...seed(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } } as ReturnType<typeof seed>
+    document = confirmPay(document, '2027-01', 'ada', new Date(`${today}T09:00:00Z`), 'ada')
+    document.ticks = { '2027-01': Object.fromEntries(paydaySteps(monthPaydayPlans(document, '2027-01').plans).filter(step => step.personId === 'ada').map(step => [step.key, { amountPence: step.amountPence, at: `${today}T12:00:00Z` }])) }
+    const state = householdState(document, today, 'ada')
+    Object.assign(state.plan, { fits: true })
+    return homeFocus(state, document, today, 'ada', naming).lead
+  }
+  expect(settled('2026-12-23')).toMatchObject({ kind: 'moves', settled: 'Joint pot moves wait for Ben’s pay on Thursday 24 December' })
+  expect(settled('2026-12-24')).toMatchObject({ kind: 'moves', settled: 'Joint pot moves wait for Ben’s pay on Thursday 24 December' })
+  expect(settled('2026-12-25')).toMatchObject({ kind: 'moves', settled: 'Joint pot moves wait for Ben’s pay' })
+})
+
 /** December funded on 30 November: everyone has confirmed and every move is ticked. `cy` adds a third adult. */
 function funded(options: { cy?: boolean; wholePounds?: boolean } = {}) {
   let document = seed()

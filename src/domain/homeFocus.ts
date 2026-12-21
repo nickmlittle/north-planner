@@ -171,7 +171,9 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   const settled = () => {
     const ids = jointWait!.waitingOn!
     const dates = new Set(ids.map(id => arrivalDate(document, moves[0]!.month, id)))
-    const day = dates.size === 1 && [...dates][0] ? ` on ${longDayDate([...dates][0]!)}` : ''
+    const [date] = dates
+    // A date already gone isn't worth naming: the pay is just late.
+    const day = dates.size === 1 && date && date >= today ? ` on ${longDayDate(date)}` : ''
     return `Joint pot moves wait for ${list(ids.map(owns))} pay${day}`
   }
   /** What the funded card says: the sends into a joint account, yours then the others', and when the next pay lands. */
