@@ -13,7 +13,7 @@
 .trend--mini .trend-now { stroke-width: 2; }
 .trend--mini .trend-ref { stroke-width: 1.5; }
 .trend--mini .trend-ahead { stroke-width: 2; stroke-dasharray: 1 4; }
-.trend--mini .trend-dot { stroke: var(--paper); }
+.trend--mini .trend-dot, .trend--panel .trend-dot { stroke: var(--paper); }
 .trend-cross { stroke: var(--pebble); stroke-width: 1; }
 .trend-hit { fill: transparent; cursor: crosshair; }
 .trend-tip { position: absolute; top: 8px; z-index: 10; pointer-events: none; padding: var(--space-2) var(--space-3); background: var(--ink); color: var(--paper); border-radius: var(--radius-control); font: var(--type-small); white-space: nowrap; }

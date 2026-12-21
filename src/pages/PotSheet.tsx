@@ -1,17 +1,22 @@
 import { FieldError } from '../components/ui/FieldError'
 import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { ChevronDown, ChevronRight, CircleAlert, Clock } from 'lucide-react'
-import { contentIcon, Sheet } from '../components/ui'
+import { contentIcon, Sheet, TrendChart } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { recordBillPayment, removeBillPayment, updateBillPrice } from '../domain/billPayments'
 import { cardTracker, daysBetween, localDate, monthOf, shiftMonth } from '../domain/cardTracker'
 import { resolveBudget, type BudgetDestination } from '../domain/monthlyBudget'
 import { renewalPriceEditable } from '../domain/recurringBills'
 import { potDetail, type DetailRow, type DueRow, type PotDetail } from '../domain/potDetail'
+import { potTrend, recordedDay } from '../domain/spendingTrend'
+import { potGroup } from '../domain/potKinds'
 import { destinationNames } from '../domain/accountNames'
 import { destinationKey } from '../domain/cardTracker'
 import { recordPotMove, removePotMove } from '../domain/topUp'
 import { dueDay, longDay } from '../formatting/date'
+import { formatGBP } from '../formatting/money'
+import { formatMonth } from '../formatting/month'
+import { potSentence } from '../formatting/trendWords'
 import { BillPaymentForm, type BillPaymentDraft } from './BillPaymentForm'
 import { plural, pounds } from './spendingFormat'
 import { TopUpPicker } from './TopUpPicker'
@@ -32,6 +37,8 @@ type Props = {
   /** Home opens it as a sheet; elsewhere it takes the page's side panel. */
   placement?: 'sheet' | 'panel'
   onTransactions: () => void
+  /** The link to the record: "See in Spending" unless the page is Spending. */
+  linkLabel?: string
   onCheck: () => void
   /** Home's way to change what the pot is planned to have. */
   onPlan?: () => void
@@ -98,7 +105,7 @@ function Fold({ label, amount, open, onToggle, children }: { label: string; amou
 const yearly = (row: DetailRow) => (row as DueRow).monthlyPence === undefined ? '' : ' · Yearly'
 
 /** A pot, opened from its card on Home: why it shows what it shows, what is still to come, and what has been spent. */
-export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, onCheck, onPlan, note: paceNote, find, onFound, onToast, pin, placement = 'panel' }: Props) {
+export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, linkLabel = 'See in Spending', onCheck, onPlan, note: paceNote, find, onFound, onToast, pin, placement = 'panel' }: Props) {
   const detail = potDetail(document, potId, today, month)
   const [finding, setFinding] = useState<number | null>(() => find && detail?.state === 'short' ? detail.pence : null)
   // Tells one visit's moves from another's.
@@ -169,6 +176,10 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
       () => { setPrice(null); setDocument(current => before ? recordBillPayment(current, before, new Date(before.at)) : removeBillPayment(current, itemId, billMonth)) })
   }
   const spentHere = spent.filter(row => !row.elsewhere)
+  // A tracked pot's month as a line: where it's heading, and the sorted months to judge it by.
+  const trend = kind === 'paced' && potGroup(document, potId) === 'tracked' ? potTrend(document, potId, month, today) : undefined
+  const ended = month < monthOf(today)
+  const recorded = recordedDay(document, today)
 
   return <Sheet title={marking ? marking.name : title} placement={placement} dismissOnScrim className="north-foundation pot-sheet" onClose={onClose} footer={footer}
     returnFocusTo={() => found.current ? window.document.querySelector<HTMLElement>('.home-todo') : potFocusTarget(potId)}>
@@ -206,6 +217,14 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
           {paceNote && <p>{paceNote}</p>}
           {kind === 'bills' && sum.length > 0 && sum[0]!.pence < 0 && <p className="supporting">North works out less than nothing in {name}. Check its balance.</p>}
         </div>
+        {trend && <div className="pot-trend">
+          {trend.runningPence.length > 1 && <p>{potSentence(trend, ended)}</p>}
+          <TrendChart size="panel" month={monthName(month)} running={trend.runningPence} comparison={trend.comparisonPence} plan={trend.plannedPence} length={trend.comparisonPence.length - 1}
+            {...!ended && trend.estimatePence !== undefined ? { estimate: trend.estimatePence } : {}}
+            {...!ended && recorded && recorded.startsWith(month) ? { recordedLabel: longDay(recorded) } : {}}
+            {...trend.comparison.kind === 'usual' ? { comparisonLabel: 'usually' } : trend.comparison.kind === 'month' ? { comparisonLabel: monthName(trend.comparison.months[0]!) } : {}}
+            label={`${name}, ${formatMonth(month)}: ${formatGBP(trend.spentPence / 100)} so far, plan ${formatGBP(trend.plannedPence / 100)}`}/>
+        </div>}
         {price && kept && <FieldError alert>{kept}</FieldError>}
         {price && <div className="pot-price">
           <p>You paid {pounds(price.pence)} for {price.name}. Your plan says {pounds(price.plannedPence)}.</p>
@@ -254,7 +273,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         </div>}
         {(missing || detail.inSpending) && <div className="pot-end">
           {missing && <p className="supporting">{missing}</p>}
-          {detail.inSpending && <button type="button" className="pot-link" onClick={onTransactions}>See in Spending</button>}
+          {detail.inSpending && <button type="button" className="pot-link" onClick={onTransactions}>{linkLabel}</button>}
         </div>}
       </div>}
   </Sheet>

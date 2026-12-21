@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { formatGBP, formatGBPWhole } from '../../formatting/money'
 import './TrendChart.css'
 
@@ -52,6 +52,8 @@ export function TrendChart({ running, comparison, estimate, plan, length, record
   const [measured, setMeasured] = useState(0)
   const [hover, setHover] = useState<{ day: number; x: number } | null>(null)
   const [tipLeft, setTipLeft] = useState<number | null>(null)
+  // The gutter is sized from the page font, so it is measured again once the font has loaded.
+  const [, setFontsLoaded] = useState(false)
 
   useLayoutEffect(() => {
     const el = box.current
@@ -62,6 +64,13 @@ export function TrendChart({ running, comparison, estimate, plan, length, record
     const observer = new ResizeObserver(read)
     observer.observe(el)
     return () => observer.disconnect()
+  }, [mini])
+
+  useEffect(() => {
+    if (mini || typeof document === 'undefined' || !document.fonts?.ready) return
+    let live = true
+    void document.fonts.ready.then(() => { if (live) setFontsLoaded(true) })
+    return () => { live = false }
   }, [mini])
 
   const width = mini ? 88 : measured || FALLBACK_WIDTH

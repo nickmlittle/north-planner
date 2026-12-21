@@ -74,3 +74,16 @@ it('says where it is heading for a day after the recorded one', () => {
   hover(container, 0.7)
   expect(container.querySelector('.trend-tip')).toHaveTextContent(/^\d+ December.*heading for about £\d+.* · usually £\d+/)
 })
+
+it('measures its labels again once the fonts have loaded, and not after it has gone', async () => {
+  let loaded: () => void = () => {}
+  const ready = new Promise<void>(resolve => { loaded = resolve })
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { ready } })
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const { unmount } = render(<TrendChart {...base}/>)
+  unmount()
+  loaded()
+  await ready
+  expect(error).not.toHaveBeenCalled()
+  Reflect.deleteProperty(document, 'fonts')
+})

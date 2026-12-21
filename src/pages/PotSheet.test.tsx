@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from '../domain/cardTracker'
 import { potBalance } from '../domain/potBalances'
 import { parseNavigation } from '../state/navigation'
 import { Home } from './Home'
+import { PotSheet } from './PotSheet'
 
 afterEach(() => { cleanup(); window.localStorage.clear() })
 const TODAY = '2026-12-18'
@@ -156,3 +158,49 @@ function chooseFirst(within_: { queryAllByRole: (role: 'radio') => HTMLElement[]
   const radios = within_.queryAllByRole('radio') as HTMLInputElement[]
   if (radios.length && !radios.some(radio => radio.checked)) fireEvent.click(radios[0]!)
 }
+
+// ——— The month trend ———
+const amex = { id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', cardholders: [] }
+const buy = (id: string, date: string, potId: string, pence: number): CardTransaction => ({
+  id, cardId: 'amex', date, description: 'SHOP', merchant: 'SHOP', amountPence: pence, kind: 'purchase', cardSuffix: '41001', statementKey: statementFor(date, amex), importedAt: 'x',
+  sort: { lines: [{ amountPence: pence, destination: { kind: 'pot', potId } } as SplitLine], by: 'person', at: 'x' },
+})
+function tracked(): BudgetDocument {
+  const document = newBudgetDocument()
+  document.household = { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }] }
+  document.budget.categories = [{ id: 'c', name: 'Spending' }]
+  document.budget.accounts = [{ id: 'joint', name: 'Joint', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }]
+  document.budget.pots = [{ id: 'groceries', name: 'Groceries', accountId: 'joint' }, { id: 'rent', name: 'Rent', accountId: 'joint' }]
+  const item = (id: string, potId: string, pence: number, extra = {}) => ({ id, name: id, categoryId: 'c', entryAmountPence: pence, amountPence: pence, frequency: 'monthly' as const, destination: { kind: 'pot' as const, potId }, funding: 'equal' as const, ...extra })
+  document.budget.snapshots['2026-08'] = { items: [item('g', 'groceries', 30000), item('r', 'rent', 100000, { bill: { paidBy: 'direct-debit', day: 1 } })] }
+  const rows = [
+    ...['09', '10', '11'].flatMap(m => [buy(`a${m}`, `2026-${m}-05`, 'groceries', 20000), buy(`b${m}`, `2026-${m}-25`, 'groceries', 10000)]),
+    buy('d1', '2026-12-03', 'groceries', 8000), buy('d2', '2026-12-19', 'groceries', 6000),
+  ]
+  document.card = { ...emptyCardTracker(), cards: [amex], pots: { rent: { kind: 'carries-over' } }, transactions: rows }
+  return document
+}
+const sheetFor = (potId: string, linkLabel?: string) => render(<PotSheet document={tracked()} setDocument={() => {}} potId={potId} month="2026-12" today="2026-12-20" onClose={() => {}} onTransactions={() => {}} onCheck={() => {}} onToast={() => {}} linkLabel={linkLabel}/>)
+
+it('shows a tracked pot its sentence and its chart under the figure', () => {
+  sheetFor('groceries')
+  const sheet = screen.getByRole('dialog', { name: 'Groceries' })
+  expect(sheet).toHaveTextContent('Heading for about')
+  expect(sheet).toHaveTextContent('Usually about £300, from September to November.')
+  expect(within(sheet).getByRole('img', { name: /Groceries, December/ })).toBeInTheDocument()
+})
+
+it('shows a bills pot neither the sentence nor the chart', () => {
+  sheetFor('rent')
+  const sheet = screen.getByRole('dialog', { name: 'Rent' })
+  expect(within(sheet).queryByRole('img')).not.toBeInTheDocument()
+  expect(sheet).not.toHaveTextContent('Heading for')
+})
+
+it('names the link to the record as it is told to, and as Spending by default', () => {
+  const { unmount } = sheetFor('groceries')
+  expect(screen.getByRole('button', { name: 'See in Spending' })).toBeInTheDocument()
+  unmount()
+  sheetFor('groceries', 'All Groceries transactions')
+  expect(screen.getByRole('button', { name: 'All Groceries transactions' })).toBeInTheDocument()
+})
