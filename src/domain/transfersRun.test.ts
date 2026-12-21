@@ -5,6 +5,7 @@ import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { monthPaydayPlans } from './monthStages'
 import { confirmPay } from './payConfirmation'
 import { fundedWords, leftOf, purposeOf, resumeAt, tickSteps, transfersEnd, transfersRun, undoSteps } from './transfersRun'
+import { stepOpen } from './paydayFlow'
 import { paydaySteps, setStepTick } from './transferTicks'
 
 const MONTH = '2027-01'
@@ -61,10 +62,10 @@ it('says nothing when the only item is named after where it goes', () => {
 
 it('says how the end stands', () => {
   const end = (document: BudgetDocument) => transfersEnd(document, MONTH, 'ada', TODAY)
-  expect(end(confirmed())).toEqual({ funded: false, yoursLeft: 5, joint: 'ready', waitingOn: [], othersLeft: ['ben'] })
+  expect(end(confirmed())).toEqual({ funded: false, yoursLeft: 5, joint: 'ready', waitingOn: [], othersLeft: ['ben'], behind: false })
   expect(end(confirmPay(seed(), MONTH, 'ada', new Date('2026-12-23T09:00:00Z'), 'ada'))).toMatchObject({ joint: 'waiting', waitingOn: ['ben'] })
-  expect(end(ticked(confirmed(), [...of('household'), ...of('ada')]))).toEqual({ funded: false, yoursLeft: 0, joint: 'made', waitingOn: [], othersLeft: ['ben'] })
-  expect(end(ticked(confirmed(), all.map(step => step.key)))).toEqual({ funded: true, yoursLeft: 0, joint: 'made', waitingOn: [], othersLeft: [] })
+  expect(end(ticked(confirmed(), [...of('household'), ...of('ada')]))).toEqual({ funded: false, yoursLeft: 0, joint: 'made', waitingOn: [], othersLeft: ['ben'], behind: false })
+  expect(end(ticked(confirmed(), all.map(step => step.key)))).toEqual({ funded: true, yoursLeft: 0, joint: 'made', waitingOn: [], othersLeft: [], behind: false })
 })
 
 const NOW = new Date('2026-12-23T12:00:00.000Z')
@@ -111,4 +112,44 @@ it('words the funded month from what you sent', () => {
   const undated = { ...seed(), payDates: {} }
   for (const source of undated.budget.incomeSources) delete source.payday
   expect(words(undated)).not.toHaveProperty('nextPay')
+})
+
+/** Two of Ada's five moves and one joint move sent for January, then nothing. */
+const partSent = () => ticked(confirmed(), ['ada:fund:joint', 'ada:fund:saving', 'household:move:bills'])
+
+it('never calls unsent moves done once the month is behind us', () => {
+  // February is live, so January's open moves are behind.
+  const end = transfersEnd(partSent(), MONTH, 'ada', '2027-01-02')
+  expect(end).toMatchObject({ funded: false, yoursLeft: 3, othersLeft: ['ben'], behind: true })
+  expect(end.joint).not.toBe('made')
+  expect(run(partSent(), 'ada', '2027-01-02').joint.map(step => step.id)).toEqual(['household:move:bills'])
+})
+
+it('never offers a move from further back again', () => {
+  const moves = run(partSent(), 'ada', '2027-02-10')
+  expect([...moves.yours, ...moves.joint].filter(stepOpen)).toEqual([])
+  expect(resumeAt(moves.yours)).toBeUndefined()
+  expect(transfersEnd(partSent(), MONTH, 'ada', '2027-02-10')).toMatchObject({ funded: false, yoursLeft: 3, behind: true })
+})
+
+it('is not behind in the live month, or once a past month is funded', () => {
+  expect(transfersEnd(partSent(), MONTH, 'ada', TODAY).behind).toBe(false)
+  expect(transfersEnd(ticked(confirmed(), all.map(step => step.key)), MONTH, 'ada', '2027-02-10')).toMatchObject({ funded: true, behind: false })
+})
+
+it('has nothing to send for a step that went down since it was ticked', () => {
+  const down = setStepTick(seed(), MONTH, 'ada:fund:joint', 300000, new Date('2026-12-23T10:00:00Z'), 'ada')
+  expect(leftOf(run(down).yours)).toEqual({ count: 5, pence: 556508 - 221545 })
+})
+
+it('ticks without a name when nobody is named', () => {
+  const sent = tickSteps(confirmed(), MONTH, [{ id: 'ada:fund:joint', amount: 221545 }], NOW)
+  expect(sent.document.ticks![MONTH]!['ada:fund:joint']).toStrictEqual({ amountPence: 221545, at: NOW.toISOString() })
+})
+
+it('undoes back to a tick that was confirmed later', () => {
+  const id = 'ada:fund:joint'
+  const document = { ...confirmed(), ticks: { [MONTH]: { [id]: { amountPence: 200000, at: '2026-12-23T10:00:00.000Z', confirmedLater: true as const } } } }
+  const sent = tickSteps(document, MONTH, [{ id, amount: amountOf(id) }], NOW, 'ada')
+  expect(undoSteps(sent.document, MONTH, sent.ticked, NOW.toISOString(), document.ticks[MONTH]).ticks).toStrictEqual(document.ticks)
 })

@@ -1,17 +1,18 @@
 import type { BudgetDocument } from './budgetDocument'
 import { monthPaydayPlans } from './monthStages'
 import { arrivalDate, payState, type PayState } from './payConfirmation'
-import { paydayMonths } from './sectionsModel'
+import { paydayBehind, type OlderUnticked } from './sectionsModel'
 import { paydaySteps } from './transferTicks'
 
-/** `<month>:<person>` keys whose open steps are behind us. */
-const behindUs = (document: BudgetDocument, today: string) => new Set(paydayMonths(document, today).older.map(row => `${row.month}:${row.person}`))
+/** `<month>:<person>` (or `:household`) keys, for parts of a month that are behind us. */
+export const behindKeys = (parts: readonly OlderUnticked[]) => new Set(parts.map(row => `${row.month}:${row.person}`))
+const behindUs = (document: BudgetDocument, month: string, today: string) => behindKeys(paydayBehind(document, today).of(month))
 
 /**
  * Whose pay a month's joint pot moves depend on, and where each stands. Only people who can be asked hold them up:
  * a pay date to confirm, and steps of their own that aren't behind us.
  */
-export function payerStates(document: BudgetDocument, month: string, today: string, behind: ReadonlySet<string> = behindUs(document, today)): Map<string, PayState> {
+export function payerStates(document: BudgetDocument, month: string, today: string, behind: ReadonlySet<string> = behindUs(document, month, today)): Map<string, PayState> {
   const { plans } = monthPaydayPlans(document, month)
   const steps = paydaySteps(plans)
   return new Map(plans.people

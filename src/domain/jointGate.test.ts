@@ -24,3 +24,13 @@ it('waits for nobody in a one-adult household once they confirm', () => {
   const solo = { ...document, household: { ...document.household, adults: document.household.adults.slice(0, 1) } }
   expect(waiting(confirm(solo, 'ada'))).toEqual([])
 })
+
+it('does not wait for an adult with no pay date', () => {
+  const document = { ...seed(), payDates: { '2027-01': { ada: '2026-12-23' } } } as BudgetDocument
+  for (const source of document.budget.incomeSources) if (source.personId === 'ben') delete source.payday
+  expect(waiting(confirm(document, 'ada'))).toEqual([])
+})
+
+it('waits for nobody once the month is behind us', () => {
+  expect(jointWaitingOn(confirm(seed(), 'ada'), '2027-01', '2027-02-10')).toEqual([])
+})

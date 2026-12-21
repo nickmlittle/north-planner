@@ -323,6 +323,23 @@ export function paydayMonths(document: BudgetDocument, today: string): { live: O
   return { live, older }
 }
 
+/**
+ * The live month, and any month's open steps that are behind us. `older` only weighs the month just before the live
+ * one (and nothing before last month): anything earlier is behind us whole.
+ */
+export function paydayBehind(document: BudgetDocument, today: string): { live: string; of: (month: string) => OlderUnticked[] } {
+  const { live, older } = paydayMonths(document, today)
+  const weighed = (month: string) => month === shiftMonth(live.month, -1) && month >= shiftMonth(monthOf(today), -1)
+  const of = (month: string): OlderUnticked[] => {
+    if (month >= live.month) return []
+    if (weighed(month)) return older
+    const state = paydayMonth(document, month, today)
+    return [...state.people, { person: HOUSEHOLD, steps: state.joint.steps }]
+      .flatMap(({ person, steps }) => steps.some(open) ? [{ month, person, steps: steps.filter(open) }] : [])
+  }
+  return { live: live.month, of }
+}
+
 /** Payday's live month for a person, with their older open steps (or the first, on a shared device). */
 export function paydayState(document: BudgetDocument, today: string, person = 'both'): PaydayState {
   const { live, older } = paydayMonths(document, today)

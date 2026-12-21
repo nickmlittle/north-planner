@@ -1,11 +1,11 @@
 import type { BudgetDocument } from './budgetDocument'
 import { monthFunded } from './householdState'
-import { jointWaitingOn } from './jointGate'
+import { behindKeys, jointWaitingOn } from './jointGate'
 import { monthPaydayPlans } from './monthStages'
 import { nextStepOf, stepOpen } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
 import { nextPayLands } from './recurringBills'
-import { paydayMonth, paydayMonths, type PaydayStepLine } from './sectionsModel'
+import { paydayBehind, paydayMonth, type PaydayStepLine } from './sectionsModel'
 import { buildTransferInstructions } from './transferInstructions'
 import { paydaySteps, restoreStepTick, setStepTick, stepStatus, type StepTick } from './transferTicks'
 import { longDayDate } from '../formatting/date'
@@ -17,13 +17,17 @@ import { formatGBP } from '../formatting/money'
  * `paydayMonth` or the transfer instructions; ticks are stored as Payday stores them.
  */
 
+/** One person's steps and the joint ones. */
+function stepsOf(state: ReturnType<typeof paydayMonth>, personId: string) {
+  return { yours: state.people.find(row => row.person === personId)?.steps ?? [], joint: state.joint.steps }
+}
+
 /** Your steps and the joint ones, without those behind us. Yours waiting on someone's money come last. */
 export function transfersRun(document: BudgetDocument, month: string, personId: string, today: string): { yours: PaydayStepLine[]; joint: PaydayStepLine[] } {
-  const state = paydayMonth(document, month, today)
-  const behind = new Set(paydayMonths(document, today).older.filter(row => row.month === month).flatMap(row => row.steps.map(step => step.id)))
+  const behind = new Set(paydayBehind(document, today).of(month).flatMap(row => row.steps.map(step => step.id)))
   const current = (steps: readonly PaydayStepLine[]) => steps.filter(step => !behind.has(step.id))
-  const yours = current(state.people.find(row => row.person === personId)?.steps ?? [])
-  return { yours: [...yours].sort((a, b) => Number(!!a.waitingOn?.length) - Number(!!b.waitingOn?.length)), joint: current(state.joint.steps) }
+  const { yours, joint } = stepsOf(paydayMonth(document, month, today), personId)
+  return { yours: current(yours).sort((a, b) => Number(!!a.waitingOn?.length) - Number(!!b.waitingOn?.length)), joint: current(joint) }
 }
 
 /** Where to open: the next move to make, else one still open but waiting. */
@@ -54,18 +58,23 @@ export function purposeOf(document: BudgetDocument, month: string, step: PaydayS
 }
 
 /**
- * How things stand once your run ends. `joint`: no joint moves, waiting on someone's pay (`waitingOn`), open, or made.
- * `othersLeft`: the other adults with moves still to make.
+ * How things stand once your run ends, over the whole month: a move left unsent is never called made or done, even
+ * when it's behind us. `joint`: no joint moves, waiting on someone's pay (`waitingOn`), open, or made. `othersLeft`:
+ * the other adults with moves unsent. `behind`: the month is before the live one and isn't funded.
  */
-export function transfersEnd(document: BudgetDocument, month: string, personId: string, today: string): { funded: boolean; yoursLeft: number; joint: 'none' | 'waiting' | 'ready' | 'made'; waitingOn: string[]; othersLeft: string[] } {
-  const { yours, joint } = transfersRun(document, month, personId, today)
-  const unconfirmed = joint.some(stepOpen) ? jointWaitingOn(document, month, today) : []
+export function transfersEnd(document: BudgetDocument, month: string, personId: string, today: string): { funded: boolean; yoursLeft: number; joint: 'none' | 'waiting' | 'ready' | 'made'; waitingOn: string[]; othersLeft: string[]; behind: boolean } {
+  const state = paydayMonth(document, month, today)
+  const { yours, joint } = stepsOf(state, personId)
+  const behind = paydayBehind(document, today)
+  const unconfirmed = joint.some(stepOpen) ? jointWaitingOn(document, month, today, behindKeys(behind.of(month))) : []
+  const funded = monthFunded(document, month)
   return {
-    funded: monthFunded(document, month),
+    funded,
     yoursLeft: leftOf(yours).count,
     joint: !joint.length ? 'none' : !joint.some(stepOpen) ? 'made' : unconfirmed.length ? 'waiting' : 'ready',
     waitingOn: unconfirmed,
-    othersLeft: document.household.adults.filter(adult => adult.id !== personId && transfersRun(document, month, adult.id, today).yours.some(stepOpen)).map(adult => adult.id),
+    othersLeft: state.people.filter(row => row.person !== personId && row.steps.some(stepOpen)).map(row => row.person),
+    behind: month < behind.live && !funded,
   }
 }
 
