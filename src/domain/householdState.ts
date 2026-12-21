@@ -528,8 +528,8 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
   const lands = (personId: string): Arrival | undefined => arrivals.find(row => row.personId === personId)
   const open = (step: (typeof steps)[number]) => stepStatus(ticks, step.key, step.amountPence).state !== 'done'
   const target: HomeTarget = { view: 'payday', month }
-  // Only people with a pay date can confirm one; someone with none (no pay of their own) doesn't hold the joint moves up.
-  const states = new Map(plans.people.filter(plan => arrivalDate(document, month, plan.personId)).map(plan => [plan.personId, payState(document, month, plan.personId, today)]))
+  // Only people who can be asked hold the joint moves up: a pay date to confirm, and sends of their own that aren't behind us.
+  const states = new Map(plans.people.filter(plan => arrivalDate(document, month, plan.personId) && steps.some(step => step.personId === plan.personId) && !behind.has(`${month}:${plan.personId}`)).map(plan => [plan.personId, payState(document, month, plan.personId, today)]))
   for (const plan of plans.people) {
     const mine = steps.filter(step => step.personId === plan.personId)
     const left = mine.filter(open)

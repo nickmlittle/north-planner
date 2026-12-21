@@ -773,6 +773,19 @@ describe('payday waits for each person to confirm their pay', () => {
     expect(state(calendar(), '2026-12-23', 'both').tasks.filter(row => row.kind === 'confirm-pay')).toHaveLength(1)
   })
 
+  it('an adult with a pay date but no sends of their own does not hold the joint moves', () => {
+    const doc = calendar()
+    // Ben funds everything, so Ada has a pay date but nothing to send.
+    for (const snapshot of Object.values(doc.budget.snapshots)) {
+      snapshot.items = snapshot.items.filter(item => !(item.destination.kind === 'pot' && item.destination.potId === 'ada-spend'))
+      for (const item of snapshot.items) { item.funding = 'single'; item.singleFunderId = 'ben' }
+    }
+    expect(paydaySteps(monthPaydayPlans(doc, '2027-01').plans).some(step => step.personId === 'ada')).toBe(false)
+    const result = state(confirm(doc, 'ben', '2026-12-24T09:00:00.000Z'), '2026-12-24', 'both')
+    expect(result.tasks.find(row => row.kind === 'joint-moves')).toBeDefined()
+    expect(result.tasks.find(row => row.kind === 'joint-moves')?.waitingFor).toBeUndefined()
+  })
+
   it('someone else’s pay question is not on your Home, and not in your badge', () => {
     const doc = calendar()
     const result = state(doc, '2026-12-24', 'ada')
