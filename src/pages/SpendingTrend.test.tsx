@@ -184,6 +184,13 @@ describe('Spending’s trend', () => {
       expect(screen.queryByText('Lunches')).toBeNull()
     })
 
+    it('gives a plan as it is set, with its pence, as Home does', () => {
+      const document = household([...history(), ...december()])
+      document.budget.snapshots['2026-08']!.items.find(row => row.id === 'g')!.amountPence = 32547
+      render(page(document))
+      expect(within(screen.getByRole('list', { name: 'Household pots' })).getAllByRole('button')[0]).toHaveTextContent(/^Groceries£140\.00 of £325\.47/)
+    })
+
     it('puts a pot in an account with no owner under Household', () => {
       const document = household([...history(), ...december()])
       document.budget.accounts.find(account => account.id === 'ada-own')!.ownerPersonIds = []

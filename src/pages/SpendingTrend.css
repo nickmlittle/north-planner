@@ -33,8 +33,11 @@
   .spending-trend.north-foundation.page-frame { width: 100%; max-width: 1504px; }
 }
 
-/* Household and Yours side by side: the width answers two questions at once. Transactions take one column. */
+/* Household and Yours side by side: the width answers two questions at once. On a shared device each adult stacks
+   beside Household, as on Home. Transactions take one column. */
 @media (min-width: 1180px) {
-  .trend-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-7); align-items: start; }
+  .trend-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: var(--space-7); align-items: start; }
+  .trend-section--household { grid-column: 1; grid-row: 1 / span 2; }
+  .trend-sections:has(.trend-section--household) .trend-section:not(.trend-section--household) { grid-column: 2; }
   .trend-record { width: calc((100% - var(--space-7)) / 2); }
 }

@@ -14,7 +14,7 @@ import { householdState } from '../domain/householdState'
 import { potDetail } from '../domain/potDetail'
 import { recordMonths } from '../domain/spendingRecord'
 import { monthToSort, recordedDay, sideTrend, type PotTrend } from '../domain/spendingTrend'
-import { formatGBP, formatGBPWhole } from '../formatting/money'
+import { formatGBP } from '../formatting/money'
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth, monthName } from '../formatting/month'
 import { fixedCostsLine, potLine, savingsLine, sectionSentence, stillToSort } from '../formatting/trendWords'
@@ -51,7 +51,8 @@ type Props = {
   today?: string
 }
 
-const wholePounds = (pence: number) => formatGBPWhole(Math.round(pence / 100))
+/** A plan as it is set: £300, or £325.47 with its pence, as Home's trackers show it. */
+const planPounds = (pence: number) => formatGBP(pence / 100).replace(/\.00$/, '')
 
 /**
  * Spending as the month's trend: for each side (Household, Yours) its status, a sentence, a running-total chart and its
@@ -101,7 +102,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const potRow = (potId: string, name: string, trend: PotTrend, props: ReturnType<typeof trendChartProps>) => {
     const line = potLine(trend)
     const figure = formatGBP(trend.spentPence / 100)
-    const plan = trend.plannedPence > 0 ? `of ${wholePounds(trend.plannedPence)}` : ''
+    const plan = trend.plannedPence > 0 ? `of ${planPounds(trend.plannedPence)}` : ''
     return <li key={potId} data-pot={potId}>
       <button type="button" className="trend-pot" aria-haspopup="dialog" aria-label={[name, [figure, plan].filter(Boolean).join(' '), line].filter(Boolean).join(', ')} onClick={() => setOpenPotId(potId)}>
         <span className="trend-pot__name">{name}</span>
@@ -124,7 +125,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
           const fixed = fixedCostsLine(trend.fixedCosts)
           // Two pots of one name in a section say which account each is in.
           const titled = (potId: string) => trend.pots.filter(row => potName(row.potId) === potName(potId)).length > 1 ? nameFull({ kind: 'pot', potId }) : potName(potId)
-          return <section key={section.side} className="trend-section" aria-labelledby={id}>
+          return <section key={section.side} className={`trend-section${section.side === 'household' ? ' trend-section--household' : ''}`} aria-labelledby={id}>
             <div className="section-head">
               <h2 className="section-title" id={id}>{section.title}</h2>
               {trend.status && <StatusMark status={trend.status}/>}
