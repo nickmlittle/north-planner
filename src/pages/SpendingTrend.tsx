@@ -18,7 +18,6 @@ import { formatGBP, formatGBPWhole } from '../formatting/money'
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth, monthName } from '../formatting/month'
 import { fixedCostsLine, potLine, savingsLine, sectionSentence, stillToSort } from '../formatting/trendWords'
-import type { AppTarget } from '../state/targets'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { shortAccountLabels } from './budgetLabels'
@@ -46,8 +45,6 @@ type Props = {
   onOpenRecord: (group?: RecordGroup) => void
   /** The Sort page, which is also where Upload's sorting starts. */
   onSort: () => void
-  /** Where the pot panel's Check balance goes. */
-  onOpenTarget?: (target: AppTarget) => void
   onOpenCardSettings?: () => void
   onOpenRules?: () => void
   /** Today, for pace; tests pass a fixed one. */
@@ -60,7 +57,7 @@ const wholePounds = (pence: number) => formatGBPWhole(Math.round(pence / 100))
  * Spending as the month's trend: for each side (Household, Yours) its status, a sentence, a running-total chart and its
  * pots, then quiet ways into the record. The figures all come from `sideTrend`; this only words and draws them.
  */
-export function SpendingTrend({ document, setDocument, month, onMonthChange, onOpenPot, onOpenRecord, onSort, onOpenTarget, onOpenCardSettings = () => {}, onOpenRules = () => {}, today = localDate() }: Props) {
+export function SpendingTrend({ document, setDocument, month, onMonthChange, onOpenPot, onOpenRecord, onSort, onOpenCardSettings = () => {}, onOpenRules = () => {}, today = localDate() }: Props) {
   const mobile = useMobilePresentation()
   const { show: showToast, toast } = useToast()
   const tracker = cardTracker(document)
@@ -157,7 +154,6 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => setOpenPotId(null)}
       linkLabel={`All ${potName(openPotId)} transactions`} onTransactions={() => { const potId = openPotId; setOpenPotId(null); onOpenPot(potId, month) }}
-      onCheck={() => { const potId = openPotId; setOpenPotId(null); onOpenTarget?.({ flow: 'check', pot: potId }) }}
       onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })}/>}
     {sheet === 'upload' && <UploadSheet document={document} setDocument={setDocument} onClose={() => setSheet(null)} onSort={() => { setSheet(null); onSort() }}/>}
     {sheet === 'manual' && <ManualEntrySheet document={document} setDocument={setDocument} today={today} onClose={() => setSheet(null)} onAdded={description => { setSheet(null); showToast(`Added ${description}`) }}/>}

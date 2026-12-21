@@ -276,6 +276,13 @@ describe('Spending’s trend', () => {
       expect(onOpenRecord).toHaveBeenLastCalledWith('payments')
     })
 
+    it('links to Expecting back only on this month, as the record shows it', () => {
+      const held = tx('2026-12-05', 'groceries', 3000)
+      held.sort!.lines[0]!.expectingBack = true
+      render(page(household([...history(), ...december(), held]), { month: '2026-11' }))
+      expect(screen.queryByRole('button', { name: /^Expecting back/ })).toBeNull()
+    })
+
     it('leaves out the links to groups with nothing in them', () => {
       render(page(household([...history(), ...december()])))
       expect(screen.queryByRole('button', { name: /^Expecting back/ })).toBeNull()

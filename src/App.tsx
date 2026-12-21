@@ -182,7 +182,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
   // The trend's month menu stays on the trend; the record's stays on the record.
   const spendingPage = <Suspense fallback={loading()}><SpendingScreen document={document} setDocument={setDocument} month={navigation.month} onMonthChange={month => navigateTo({ month, pot: null, transaction: null, section: spending === 'record' ? 'transactions' : null })} today={today}
     view={spending} onBack={() => navigateTo({ section: null, pot: null, transaction: null })} potId={filteredPot} onOpenPot={(pot, month) => openPot(pot, month)} transactionId={navigation.transaction} onSort={openSort}
-    onOpenRecord={group => navigateTo({ section: 'transactions', pot: null, transaction: null }, { historyState: group ? { northRecordGroup: group } : null })} onOpenTarget={target => openTarget(target, 'Spending')}
+    onOpenRecord={group => navigateTo({ section: 'transactions', pot: null, transaction: null }, { historyState: group ? { northRecordGroup: group } : null })}
     onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })}/></Suspense>
   return <AppLayout navigation={{ currentView: current, ownHeading, warning: error, saveStatus: status, email, people: document.household.adults, who: document.household.adults.find(adult => adult.id === shared?.adultId)?.name.trim(), onSignOut, onSelectView: selectView, setupComplete, counts, loop, hideLoop, homeTitle: formatMonth(navigation.month) }}>
     {saveNotice}

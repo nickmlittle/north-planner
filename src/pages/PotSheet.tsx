@@ -38,7 +38,8 @@ type Props = {
   onTransactions: () => void
   /** The link to the record: "See in Spending" unless the page is Spending. */
   linkLabel?: string
-  onCheck: () => void
+  /** Where an unchecked bills pot's Check balance goes. Spending opens only tracked pots, which never need one. */
+  onCheck?: () => void
   /** Home's way to change what the pot is planned to have. */
   onPlan?: () => void
   /** Open on finding the shortfall, for a card that already said to. */
@@ -150,7 +151,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
       <button type="button" className="button button--quiet" onClick={() => setMarking(null)}>Cancel</button>
       <button type="submit" form={formId} className="button button--primary">{marking.bill!.payment ? 'Save' : 'Mark as paid'}</button>
     </> : finding !== null ? <button type="button" className="button button--quiet" onClick={() => setFinding(null)}>Cancel</button>
-    : short || state === 'unchecked'
+    : short || state === 'unchecked' && onCheck
       ? <button type="button" className="button button--primary" onClick={short ? () => setFinding(detail.pence) : onCheck}>{short ? `Find ${pounds(detail.pence)} for ${name}` : 'Check balance'}</button>
       // Nothing covers an overspend, so what there is to do is see what went and change the plan.
       : onPlan && kind === 'paced' && (state === 'over' || ahead) ? <button type="button" className="button button--primary" onClick={onPlan}>Change the plan</button>
