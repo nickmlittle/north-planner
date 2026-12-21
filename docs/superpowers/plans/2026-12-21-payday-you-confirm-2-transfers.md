@@ -1,6 +1,6 @@
 # Payday you confirm: project 2, Do my transfers
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Run this in the `payday-transfers` worktree. **Don't start until the questions below are answered.**
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Run this in the `payday-transfers` worktree.
 
 **Goal:** A full-screen funnel, opened from Home's dark card, that takes a person through their payday moves one at a time, then the joint pot moves as a list, and ends with the month funded.
 
@@ -12,7 +12,7 @@
 
 ## Questions for Nick
 
-Each changes what gets built. The tasks assume the **default**, so an answer of "defaults" needs no edit; any other answer means editing the task named first.
+**Answered 21 December 2026: the default for all eight.** The tasks below are written to those defaults.
 
 1. **When do the joint pot moves open?** The spec disagrees with itself. Its Goals say once both have confirmed *and made theirs*; section 2 and the mockup say once both have *confirmed*. In the mockup Ada can make them while Ben's share hasn't been sent. Today's code opens them on confirmation, and only *says* what they wait for. **Default:** open on confirmation and can be ticked, but the line under the heading tells the truth, "Ready once Ben's £1,552.27 is sent", until it is. The alternative is to hold them until every share is ticked. *(Tasks 6, 8)*
 2. **How do you undo one of your own moves?** The mockup has no Undo in the one-at-a-time screens, and **Back** onto a sent move offers **Sent it** again. On 21 December you decided that Home's last **Sent it** shows "£N sent" with **Undo**, but that list leaves Home in this project. **Default:** every **Sent it** in the funnel shows that toast, and Back onto a sent move shows "Sent 09:41" with **Next** and a quiet **Undo** in place of **Sent it** and **Skip**. *(Tasks 2, 4)*
