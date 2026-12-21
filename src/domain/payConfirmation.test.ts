@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newBudgetDocument, decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { arrivalDate, confirmPay, payState, setPayDate, snoozePay, undoConfirmPay, validPayConfirmations, validPayDates } from './payConfirmation'
+import { arrivalDate, confirmPay, payDateRange, payState, setPayDate, snoozePay, undoConfirmPay, validPayConfirmations, validPayDates } from './payConfirmation'
 import { moneyArrives } from './workingDays'
 
 const month = '2027-01'
@@ -106,5 +106,24 @@ describe('in the document', () => {
     expect(decodeBudgetDocument({ ...document, payDates: { [month]: { ada: 'soon' } } })).toStrictEqual(document)
     const good = setPayDate(document, month, 'ada', '2026-12-18')
     expect(decodeBudgetDocument({ ...good, payConfirmations: 'x' })).toStrictEqual(good)
+  })
+})
+
+describe('payDateRange', () => {
+  it('runs from the month before the usual date’s month to its end, and setPayDate holds to it', () => {
+    const document = household()
+    const range = payDateRange(document, month, 'ada')!
+    expect(range).toEqual({ min: '2026-11-01', max: '2026-12-31' })
+    expect(setPayDate(document, month, 'ada', range.min).payDates?.[month]?.ada).toBe(range.min)
+    expect(setPayDate(document, month, 'ada', range.max).payDates?.[month]?.ada).toBe(range.max)
+    expect(setPayDate(document, month, 'ada', dayBefore(range.min))).toBe(document)
+    expect(setPayDate(document, month, 'ada', dayAfter(range.max))).toBe(document)
+    expect(setPayDate(document, month, 'ada', '2027-02-15')).toBe(document)
+    expect(setPayDate(document, month, 'ada', 'tomorrow')).toBe(document)
+    expect(payDateRange(document, month, 'ben')).toBeUndefined()
+  })
+
+  it('still clears a date that is out of range', () => {
+    expect(setPayDate({ ...household(), payDates: { [month]: { ada: '2027-02-15' } } }, month, 'ada', null).payDates).toBeUndefined()
   })
 })

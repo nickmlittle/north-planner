@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import { daysInMonth, shiftMonth } from './cardTracker'
+import { daysInMonth, lastDayOf, shiftMonth } from './cardTracker'
 import { isWorkingDay, moneyArrives, weekday } from './workingDays'
 import { longDayDate, longDay } from '../formatting/date'
 import { monthName } from '../formatting/month'
@@ -101,8 +101,21 @@ export const undoConfirmPay = (document: BudgetDocument, month: string, personId
 export const snoozePay = (document: BudgetDocument, month: string, personId: string, today: string): BudgetDocument =>
   withConfirmation(document, month, personId, { notYetOn: today })
 
-/** Set the day this month's pay arrives, or `null` to go back to the usual day. */
+/**
+ * The dates a one-off pay date may take for `month`: from the 1st of the month before the usual date's month to the end
+ * of that month, so the pay stays inside the month it funds. None for a person with no usual pay day.
+ */
+export function payDateRange(document: Pick<BudgetDocument, 'budget'>, month: string, personId: string): { min: string; max: string } | undefined {
+  const usual = usualPayDay(document, month, personId)
+  if (!usual) return undefined
+  const calendar = usual.date.slice(0, 7)
+  return { min: `${shiftMonth(calendar, -1)}-01`, max: lastDayOf(calendar) }
+}
+
+/** Set the day this month's pay arrives, or `null` to go back to the usual day. A date outside `payDateRange` changes nothing. */
 export function setPayDate(document: BudgetDocument, month: string, personId: string, date: string | null): BudgetDocument {
+  const range = date === null ? undefined : payDateRange(document, month, personId)
+  if (date !== null && (!DATE.test(date) || range && (date < range.min || date > range.max))) return document
   const monthDates = { ...document.payDates?.[month] }
   if (date === null) delete monthDates[personId]
   else monthDates[personId] = date

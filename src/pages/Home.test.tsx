@@ -752,3 +752,17 @@ it('a quiet day says when your pay is due', () => {
   expect(status()).toHaveTextContent(`Your pay is due on ${longDayDate(arrivalDate(document, '2026-12', 'ada')!)}`)
   expect(within(status()).queryByRole('button')).toBeNull()
 })
+
+it('keeps the sheet open and stores nothing for a pay date outside the month it pays', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const setDocument = vi.fn()
+  render(<Home document={payComing()} setDocument={setDocument} month={month} today="2026-11-20" onOpen={vi.fn()}/>)
+  fireEvent.click(within(payRow('Your pay')).getByRole('button', { name: /^Change your pay date/ }))
+  const field = screen.getByLabelText('Pay date for November') as HTMLInputElement
+  expect(field.min).toBe('2026-10-01')
+  expect(field.max).toBe('2026-11-30')
+  fireEvent.change(field, { target: { value: '2027-02-15' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  expect(setDocument).not.toHaveBeenCalled()
+})
