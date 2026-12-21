@@ -165,7 +165,11 @@ function potFigures(ctx: Context, potId: string): PotFigures {
     return { ...base, heavy: plannedPence > 0 && ctx.month === monthOf(ctx.today) && over >= limitFor(plannedPence), close: false, overPence: over }
   }
   if (ctx.last < 0) return { ...base, heavy: false, close: false, overPence: 0 }
-  const estimatePence = spentPence + at(comparisonPence, ctx.length) - at(comparisonPence, ctx.last)
+  // No plan, no estimate: it's shown as spent. And the sorted months carry each bill on its real day, so a paid bill
+  // dated after the recorded day (already in `spentPence`) is taken out of what they add from here.
+  if (plannedPence <= 0) return { ...base, heavy: false, close: false, overPence: 0 }
+  const laterBills = months.length ? ctx.bills(ctx.month).filter(bill => bill.destination.kind === 'pot' && bill.destination.potId === potId && Number(bill.date.slice(8)) > ctx.last).reduce((total, bill) => total + potBillTotals([bill], potId).assumedPaidPence, 0) : 0
+  const estimatePence = spentPence + at(comparisonPence, ctx.length) - at(comparisonPence, ctx.last) - laterBills
   const over = estimatePence - plannedPence
   const heavy = plannedPence > 0 && over >= limitFor(plannedPence)
   return { ...base, estimatePence, heavy, close: plannedPence > 0 && !heavy && Math.round(estimatePence / 100) * 100 > plannedPence, overPence: over }
@@ -198,7 +202,7 @@ export function sideTrend(document: Doc, side: Side, month: string, today: strin
   const months = [...new Set(all.flatMap(figures => figures.comparison.months))].sort().reverse()
   const comparison: TrendComparison = { kind: months.length > 1 ? 'usual' : months.length ? 'month' : 'pace', months }
   const basis = ctx.sorted.length ? 'estimate' as const : 'pace' as const
-  const estimatePence = basis === 'estimate' && ctx.last >= 0 ? sum(figures => figures.estimatePence ?? 0) : undefined
+  const estimatePence = basis === 'estimate' && ctx.last >= 0 ? sum(figures => figures.estimatePence ?? figures.spentPence) : undefined
   let heavy = false, close = false, overPence = 0
   if (estimatePence !== undefined) {
     overPence = estimatePence - plannedPence

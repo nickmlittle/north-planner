@@ -143,6 +143,16 @@ describe('potTrend', () => {
     expect(trend.runningPence[12]).toBe(7500)
   })
 
+  it('does not count a bill between the recorded day and today twice in the estimate', () => {
+    const rows = [...history(), tx('2026-12-15', 'eating', 1000)]
+    const document = household(rows, [item('eb2', 'eating', 2000, { bill: { paidBy: 'direct-debit', day: 18 } })])
+    const trend = potTrend(document, 'eating', MONTH, TODAY)
+    const row = monthSpending(document, MONTH, TODAY).rows.find(item => item.key === 'pot:eating')!
+    expect(row.spentPence).toBe(1000 + 2000 + 2000)
+    expect(trend.spentPence).toBe(row.spentPence)
+    expect(trend.estimatePence).toBe(row.spentPence)
+  })
+
   it('adds what the previous month’s next-month cover took', () => {
     const document = household([...december()])
     document.card!.months = { '2026-11': { covers: [{ potId: 'groceries', amountPence: 2500, source: { kind: 'next-month' } }] } } as never
@@ -186,7 +196,9 @@ describe('potTrend', () => {
       return document
     }
     const sorted = noPlan([...history(), ...december()])
-    expect(potTrend(sorted, 'eating', MONTH, TODAY)).toMatchObject({ plannedPence: 0, spentPence: 1200, estimatePence: 1200, heavy: false, close: false })
+    const trend = potTrend(sorted, 'eating', MONTH, TODAY)
+    expect(trend).toMatchObject({ plannedPence: 0, spentPence: 1200, heavy: false, close: false })
+    expect(trend.estimatePence).toBeUndefined()
     expect(sideTrend(sorted, 'household', MONTH, TODAY).heavyPotIds).toEqual([])
     expect(potTrend(noPlan(december()), 'eating', MONTH, TODAY)).toMatchObject({ plannedPence: 0, spentPence: 1200, heavy: false, basis: 'pace' })
   })
@@ -256,6 +268,19 @@ describe('sideTrend', () => {
     expect(sideTrend(document, 'household', MONTH, TODAY).toSortPence).toBe(6000 + 5169 - 1000)
     expect(sideTrend(document, 'ada', MONTH, TODAY).toSortPence).toBe(0)
     expect(sideTrend(household(rows), 'household', '2026-11', TODAY).toSortPence).toBe(9999)
+  })
+
+  it('counts an unplanned pot’s spending in the side’s sums without making the side heavy or inflating its estimate', () => {
+    const document = household([...history(), ...december(), tx('2026-12-11', 'eating', 90000)])
+    document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.id !== 'g' && row.id !== 'e' && row.id !== 'eb')
+    const side = sideTrend(document, 'household', MONTH, TODAY)
+    expect(side.plannedPence).toBe(0)
+    expect(side.spentPence).toBe(14000 + 90000)
+    expect(side.estimatePence).toBe(14000 + 90000)
+    expect(side.heavy).toBe(false)
+    expect(side.heavyPotIds).toEqual([])
+    document.card!.upToDate = { amex: new Date('2026-12-20T09:00:00Z').toISOString() }
+    expect(sideTrend(document, 'household', MONTH, TODAY).status).toBe('on-track')
   })
 
   it('reports fixed costs from the side’s bills pots', () => {
