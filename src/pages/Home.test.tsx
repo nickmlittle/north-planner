@@ -955,3 +955,59 @@ it('ready: covering a short pot keeps the joint card, with Undo in a toast', () 
   expect(screen.getByText(/moved to Bills$/)).toHaveClass('toast')
   expect(within(screen.getByText(/moved to Bills$/).parentElement!).getByRole('button', { name: 'Undo' })).toBeInTheDocument()
 })
+
+it('payday from both sides: Ada confirms and ticks, Ben confirms and ticks, the joint moves lead, then January is funded', () => {
+  let latest = { ...seed(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } } as BudgetDocument
+  const visit = (person: string, day: string, hour = '10') => {
+    cleanup()
+    window.localStorage.setItem('north.transferPerson', person)
+    vi.setSystemTime(new Date(`${day}T${hour}:00:00`))
+    render(<Live initial={latest} today={day} onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+  }
+  const title = () => within(status()).getByRole('heading', { level: 2 })
+  const toasts = () => screen.queryAllByText(/^£[\d,.]+ sent$/).filter(node => !node.classList.contains('home-move__amount'))
+  const sendAll = () => { while (within(status()).queryAllByRole('button', { name: 'Sent it' }).length) fireEvent.click(within(status()).getAllByRole('button', { name: 'Sent it' })[0]!) }
+  desktop()
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T10:00:00') })
+
+  // 23 December: Ada is asked, says yes, and ticks her moves. The last one hands the card on, with Undo in a toast.
+  visit('ada', '2026-12-23')
+  expect(title()).toHaveTextContent('Is your pay in?')
+  fireEvent.click(within(status()).getByRole('button', { name: 'Yes, it’s in' }))
+  sendAll()
+  expect(title()).toHaveTextContent('Your moves are done')
+  expect(cardMeta()).toBe('Joint pot moves wait for Ben’s pay on Thursday 24 December')
+  expect(toasts()).toHaveLength(1)
+  expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for Ben’s pay')
+
+  // Ben's Home the same day: his pay isn't due, and the joint row waits on him.
+  visit('ben', '2026-12-23')
+  expect(screen.queryByText('Is your pay in?')).toBeNull()
+  expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for your pay')
+
+  // 24 December: Ben is asked, confirms, and ticks his moves. His last one hands on to the joint card, with no clause about his own pay.
+  vi.setSystemTime(new Date('2026-12-24T10:00:00'))
+  visit('ben', '2026-12-24')
+  expect(title()).toHaveTextContent('Is your pay in?')
+  fireEvent.click(within(status()).getByRole('button', { name: 'Yes, it’s in' }))
+  sendAll()
+  expect(title()).toHaveTextContent('Joint pot moves are ready')
+  expect(cardMeta()).toMatch(/^Household · \d+ moves, £[\d,.]+$/)
+  expect(toasts()).toHaveLength(1)
+
+  // Ada's Home: the same card, naming Ben’s pay.
+  visit('ada', '2026-12-24')
+  expect(title()).toHaveTextContent('Joint pot moves are ready')
+  expect(cardMeta()).toMatch(/^Household · \d+ moves, £[\d,.]+ · Ben’s pay is in$/)
+
+  // Every joint move ticked: January is funded.
+  const joint = paydaySteps(monthPaydayPlans(latest, '2027-01').plans).filter(step => step.personId !== 'ada' && step.personId !== 'ben')
+  latest = { ...latest, ticks: { ...latest.ticks, '2027-01': { ...latest.ticks?.['2027-01'], ...Object.fromEntries(joint.map(step => [step.key, { amountPence: step.amountPence, at: '2026-12-24T12:00:00Z' }])) } } } as BudgetDocument
+  visit('ada', '2026-12-24')
+  expect(title()).toHaveTextContent('January is funded')
+  expect(cardMeta()).toMatch(/^Your £[\d,.]+ and Ben’s share are both in Joint · next payday /)
+  // Coming up: the bills, then the one Payday row (behind Show 1 more).
+  fireEvent.click(within(region('Coming up')).getByRole('button', { name: /^Show 1 more/ }))
+  const rows = within(region('Coming up')).getAllByRole('listitem')
+  expect(rows.at(-1)).toHaveTextContent(/^Payday.*(Thursday 28 January|\d+ \w+).*in \d+ days/)
+})
