@@ -778,6 +778,8 @@ describe('Is your pay in?', () => {
     expect(card().getByRole('heading', { level: 2 })).toHaveTextContent('Is your pay in?')
     expect(cardMeta()).toMatch(/^Ada · expected today · £[\d,]+$/)
     expect(card().getAllByRole('button').map(button => button.textContent)).toEqual(['Yes, it’s in', 'Not yet'])
+    expect(within(region('Coming up')).queryByText('Your pay')).toBeNull()
+    expect(payRow('Ben’s pay')).toHaveTextContent(/^Ben’s pay.*Due /)
     fireEvent.click(card().getByRole('button', { name: 'Yes, it’s in' }))
     expect(latest.payConfirmations?.['2026-12']?.ada?.at).toBeTruthy()
     expect(card().queryByText('Is your pay in?')).toBeNull()

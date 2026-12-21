@@ -73,10 +73,8 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
       {lead.kind === 'pay' && <>
         <h2 className="home-next__title">Is your pay in?</h2>
         <p className="home-next__meta">{[lead.name, lead.date === words.today ? 'expected today' : `expected ${longDayDate(lead.date)}`, payPence ? pounds(payPence).replace(/\.00$/, '') : undefined].filter(Boolean).join(' · ')}</p>
-        <div className="home-next__pair">
-          {action('Yes, it’s in', () => onPayIn(lead))}
-          <button type="button" className="button button--quiet button--small" onClick={() => onPayNotYet(lead)}>Not yet</button>
-        </div>
+        {action('Yes, it’s in', () => onPayIn(lead))}
+        <button type="button" className="button button--quiet home-next__link" onClick={() => onPayNotYet(lead)}>Not yet</button>
       </>}
       {lead.kind === 'short' && <>
         <h2 className="home-next__title">{lead.name} is {pounds(lead.pence).replace(/\.00$/, '')} short</h2>

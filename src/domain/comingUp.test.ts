@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { comingUp } from './comingUp'
-import { confirmPay, setPayDate, undoConfirmPay } from './payConfirmation'
+import { confirmPay, setPayDate, snoozePay, undoConfirmPay } from './payConfirmation'
 import { potDetail } from './potDetail'
 
 const TODAY = '2026-12-08'
@@ -129,6 +129,12 @@ describe('comingUp pay rows', () => {
     expect(pay(confirmPay(paid(), '2027-01', 'ben', NOW), 'ada').map(row => [row.name, row.due])).toEqual([['Your pay', undefined]])
   })
 
+  it('leaves your own row out while the card asks, and shows it again after Not yet', () => {
+    const asking = pay(paid(), 'ada', '2026-12-24')
+    expect(asking.map(row => [row.name, row.due])).toEqual([['Ben’s pay', true]])
+    expect(pay(snoozePay(paid(), '2027-01', 'ada', '2026-12-24'), 'ada', '2026-12-24').map(row => row.name)).toEqual(['Ben’s pay', 'Your pay'])
+  })
+
   it('goes back to Payday once everyone’s pay is confirmed', () => {
     const funded = confirmPay(confirmPay(paid(), '2027-01', 'ada', NOW), '2027-01', 'ben', NOW)
     expect(comingUp(funded, '2026-12-21', 'ada').at(-1)).toMatchObject({ kind: 'payday', name: 'Payday' })
@@ -142,7 +148,7 @@ describe('comingUp pay rows', () => {
   })
 
   it('shows a late pay still being asked about, and in early January the pay due on the 28th', () => {
-    expect(summary(pay(paid(), 'ada', '2026-12-25'))).toEqual([['Ben’s pay', '2026-12-22', false], ['Your pay', '2026-12-24', true]])
+    expect(summary(pay(paid(), 'ada', '2026-12-25'))).toEqual([['Ben’s pay', '2026-12-22', false]])
     const january = confirmPay(confirmPay(paid(), '2027-01', 'ada', NOW), '2027-01', 'ben', NOW)
     expect(summary(pay(january, 'ada', '2027-01-05')).length).toBe(1)
   })

@@ -23,7 +23,7 @@ export type ComingUpRow = {
   month?: string
   /** On a `pay` row: this is the viewer's own, so its date can be changed for the month. */
   editable?: boolean
-  /** On a `pay` row: you've confirmed yours, so this one is "Due" rather than just a date. */
+  /** On a `pay` row: you've confirmed yours or are being asked, so this one is "Due" rather than just a date. */
   due?: boolean
 }
 
@@ -46,7 +46,10 @@ function payRows(document: BudgetDocument, today: string, person: string): Comin
     const month = needing(adult.id)
     const date = month && arrivalDate(document, month, adult.id)
     if (!month || !date || date > end) return []
-    const waitingOnYou = adult.id !== person && document.household.adults.some(row => row.id === person) && payState(document, month, person, today) === 'confirmed'
+    const mine = adult.id === person
+    // While the card asks "Is your pay in?" it stands for your pay; the other's is then due after it.
+    if (mine && payState(document, month, adult.id, today) === 'ask') return []
+    const waitingOnYou = !mine && document.household.adults.some(row => row.id === person) && ['ask', 'confirmed'].includes(payState(document, month, person, today))
     return [{
       key: `pay:${month}:${adult.id}`, date, kind: 'pay' as const, month, personId: adult.id, side: adult.id, short: false,
       name: adult.id === person ? 'Your pay' : `${adult.name}’s pay`,
