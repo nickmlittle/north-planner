@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { monthPaydayPlans } from './monthStages'
 import { confirmPay } from './payConfirmation'
-import { alreadyCovered, fundedWords, jointWaitWords, leftOf, purposeOf, resumeAt, tickShown, tickSteps, transfersEnd, transfersRun, undoSteps } from './transfersRun'
+import { alreadyCovered, fundedWords, jointWaitWords, leftOf, madeWords, purposeOf, resumeAt, tickShown, tickSteps, transfersEnd, transfersRun, undoSteps, type TransfersEnd } from './transfersRun'
 import { stepOpen } from './paydayFlow'
 import { paydaySteps, setStepTick } from './transferTicks'
 
@@ -200,4 +200,22 @@ it('ticks what was shown, and leaves a move whose tick has changed since', () =>
   const late = tickShown(arrived, MONTH, shown, NOW, 'ada')
   expect(late.ticked).toEqual([])
   expect(late.document).toBe(arrived)
+})
+
+it.each<[string, Partial<TransfersEnd>, string]>([
+  ['another adult', { othersLeft: ['ben'] }, 'once Ben’s moves are sent'],
+  ['two other adults', { othersLeft: ['ben', 'cat'] }, 'once Ben’s and Cat’s moves are sent'],
+  ['one of yours', { yoursLeft: 1, yoursToSend: 1 }, 'once your last move is sent'],
+  ['several of yours', { yoursLeft: 2, yoursToSend: 2 }, 'once your last 2 moves are sent'],
+  ['one of yours and another’s', { yoursLeft: 1, yoursToSend: 1, othersLeft: ['ben'] }, 'once your last move and Ben’s are sent'],
+  ['yours and two others’', { yoursLeft: 2, yoursToSend: 2, othersLeft: ['ben', 'cat'] }, 'once your last 2 moves, Ben’s and Cat’s are sent'],
+  // A move already covered has nothing left to send, so none of these asks for that.
+  ['one covered', { yoursLeft: 1 }, 'once your last move is checked'],
+  ['two covered', { yoursLeft: 2 }, 'once your last 2 moves are checked'],
+  ['one covered and another’s', { yoursLeft: 1, othersLeft: ['ben'] }, 'once your last move is checked and Ben’s are sent'],
+  ['one to send and one covered', { yoursLeft: 2, yoursToSend: 1 }, 'once your last 2 moves are sent or checked'],
+])('words what a month still needs once the joint pot moves are made: %s', (_, left, words) => {
+  const document = seed()
+  document.household.adults.push({ id: 'cat', name: 'Cat' })
+  expect(madeWords(document, { yoursLeft: 0, yoursToSend: 0, othersLeft: [], ...left })).toBe(words)
 })

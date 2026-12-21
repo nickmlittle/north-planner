@@ -2,7 +2,8 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
 import { copyPenceOf } from '../domain/paydayFlow'
 import type { PaydayPerson, PaydayStepLine } from '../domain/sectionsModel'
-import { alreadyCovered } from '../domain/transfersRun'
+import { alreadyCovered, type Ending } from '../domain/transfersRun'
+import { monthName } from '../formatting/month'
 import { shortAccountLabels } from './budgetLabels'
 import { dayOf, pounds } from './spendingFormat'
 
@@ -31,3 +32,9 @@ export const moveTo = (document: BudgetDocument, step: PaydayStepLine): string =
 
 /** The amount a move leads with: what to send now, or what went when that already covers the plan. */
 export const movePence = (step: PaydayStepLine): number => alreadyCovered(step) ? step.changedFrom! : copyPenceOf(step)
+
+/** The count and the bar once the month is at its end: always full, even with no moves to count. */
+export const endFrame = (ending: Ending, month: string, moves: number): { count: string; segments: 'done'[] } => ({
+  count: ending === 'funded' ? `${monthName(month)} is funded` : `Joint pot moves · ${moves} of ${moves}`,
+  segments: Array.from({ length: Math.max(moves, 1) }, () => 'done'),
+})

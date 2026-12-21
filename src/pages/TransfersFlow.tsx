@@ -4,14 +4,15 @@ import { jointWaitingOn } from '../domain/jointGate'
 import { payState } from '../domain/payConfirmation'
 import { stepOpen } from '../domain/paydayFlow'
 import { paydayMonth, type PaydayStepLine } from '../domain/sectionsModel'
-import { alreadyCovered, monthMoves, resumeAt, tickSteps, transfersEnd, undoSteps } from '../domain/transfersRun'
+import { alreadyCovered, endingOf, monthMoves, resumeAt, tickSteps, transfersEnd, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
 import { useToast } from '../components/ui/useToast'
 import { useSharedEditing } from '../state/sharedEditing'
 import { useViewerPerson } from '../state/transferPerson'
 import { JointMoves } from './JointMoves'
+import { MonthEnd } from './MonthEnd'
 import { parkFocus, useScreenChange } from './onePress'
-import { movePence } from './paydayText'
+import { endFrame, movePence } from './paydayText'
 import { pounds } from './spendingFormat'
 import { TransferMove } from './TransferMove'
 import { TransfersFrame } from './TransfersFrame'
@@ -33,17 +34,21 @@ type Props = {
 
 /**
  * Do my transfers: your payday moves one at a time, or the joint pot moves as a list, full screen. Whether they can be
- * made is checked once, on opening, so an Undo on another device never takes the page away mid-move.
+ * made is checked once, on opening, so an Undo on another device never takes the page away mid-move. A month already
+ * funded has nothing to check: either link says so.
  */
 export function TransfersFlow({ joint, onClose, onPayday, ...props }: Props) {
   const { document, month, today } = props
   const device = useViewerPerson(document.household.adults.map(adult => adult.id))
   // Whose run it is stays put too.
   const [viewer] = useState(device)
-  const [opens] = useState<'moves' | 'joint' | 'home' | 'payday'>(() =>
-    transfersEnd(document, month, viewer, today).behind ? 'home' : viewer === 'both' ? 'payday'
+  const [opens] = useState<'moves' | 'joint' | 'home' | 'payday'>(() => {
+    const { behind, funded } = transfersEnd(document, month, viewer, today)
+    return behind ? 'home' : viewer === 'both' ? 'payday'
+      : funded ? joint ? 'joint' : 'moves'
       : joint ? !paydayMonth(document, month, today).joint.steps.length || jointWaitingOn(document, month, today).length ? 'home' : 'joint'
-        : payState(document, month, viewer, today) !== 'confirmed' ? 'home' : 'moves')
+        : payState(document, month, viewer, today) !== 'confirmed' ? 'home' : 'moves'
+  })
   // Leaving goes back a page, so it happens once: not again for a second press or StrictMode's second effect.
   const left = useRef(false)
   const leave = (go: () => void) => { if (!left.current) { left.current = true; go() } }
@@ -59,7 +64,7 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
   // The day it opened decides which moves are in the run: left open as the month turns, none of them goes. Words use `today`.
   const [opened] = useState(today)
   // The whole month's, so none on screen or listed goes when a tick elsewhere puts the month behind.
-  const { yours } = monthMoves(document, month, viewer, opened)
+  const { yours, joint } = monthMoves(document, month, viewer, opened)
   const [order, setOrder] = useState(() => yours.map(step => step.id))
   /** The move on screen; none once past the last. */
   const [at, setAt] = useState(() => resumeAt(yours))
@@ -77,8 +82,10 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
   const index = step ? steps.indexOf(step) : -1
   const go = (to: number) => setAt(steps[to]?.id)
   const end = transfersEnd(document, month, viewer, opened)
+  // Any of yours left are listed instead, to be sent from here or Home.
+  const ending = end.funded || !end.yoursLeft ? endingOf(end) : undefined
   // The end's main button changes when the joint pot moves open, or yours are all sent: that counts as a new screen too.
-  const settled = useScreenChange(step ? [step.id, stepOpen(step), step.amount, step.changedFrom].join(':') : `end:${end.joint}:${!end.yoursToSend}`)
+  const settled = useScreenChange(step ? [step.id, stepOpen(step), step.amount, step.changedFrom].join(':') : ending ?? `end:${end.joint}:${!end.yoursToSend}`)
 
   /** Takes this visit's press back, unless the tick has changed since. */
   const takeBack = (current: BudgetDocument, id: string, press: { at: string; before?: StepTick }) => undoSteps(current, month, [id], press.at, press.before ? { [id]: press.before } : {})
@@ -103,9 +110,12 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
     go(index + 1)
   }
 
-  return <TransfersFrame count={step ? `Your moves · ${index + 1} of ${steps.length}` : 'Your moves'} segments={steps.map((row, place) => !stepOpen(row) ? 'done' : place === index ? 'now' : 'todo')} ended={!step} onClose={onClose} toast={toast}>
+  // The joint pot moves are the last part, so the month's end counts those.
+  const last = !step && ending ? endFrame(ending, month, joint.length || steps.length) : undefined
+  return <TransfersFrame count={step ? `Your moves · ${index + 1} of ${steps.length}` : last?.count ?? 'Your moves'} segments={last?.segments ?? steps.map((row, place) => !stepOpen(row) ? 'done' : place === index ? 'now' : 'todo')} ended={!step} onClose={onClose} toast={toast}>
     {step ? <TransferMove key={`${step.id}:${step.amount}:${step.changedFrom}`} document={document} month={month} today={today} step={step} people={paydayMonth(document, month, opened).people} last={index === steps.length - 1}
       onSent={() => { if (settled()) send(step) }} onUndo={() => { if (settled()) undo(step.id) }} onNext={() => { if (settled()) go(index + 1) }} onSkip={() => { if (settled()) go(index + 1) }} onBack={index ? () => { if (settled()) go(index - 1) } : undefined}/>
+      : ending ? <MonthEnd document={document} month={month} today={today} viewer={viewer} ending={ending} end={end} onHome={() => { if (settled()) onClose() }}/>
       : <YourMovesDone document={document} month={month} today={today} viewer={viewer} steps={steps} end={end}
         onJoint={() => { if (settled()) { parkFocus(); onJoint() } }} onHome={() => { if (settled()) onClose() }}/>}
   </TransfersFrame>

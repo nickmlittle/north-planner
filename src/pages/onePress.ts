@@ -116,10 +116,12 @@ export const focusStep = (row: Element | undefined) => row?.querySelector<HTMLEl
 
 /**
  * Keeps the heading where it opened. The screen is centred, so without this every row ticked would move it and the rows
- * under the finger. A new width, or a new height on a desktop, is centred again.
+ * under the finger. A new width, or a new height on a desktop, is centred again. Not while `on` is false: another screen
+ * is showing, centred as usual.
  */
-export function useHeldHeading() {
+export function useHeldHeading(on: boolean) {
   useLayoutEffect(() => {
+    if (!on) return
     const page = window.document.querySelector<HTMLElement>('.funnel-page')
     const body = page?.querySelector('.funnel-body'), first = body?.firstElementChild
     if (!page || !body || !first) return
@@ -136,6 +138,6 @@ export function useHeldHeading() {
     // The text can wrap differently once its font is in.
     void window.document.fonts?.ready.then(() => { if (!gone) hold() })
     window.addEventListener('resize', resized)
-    return () => { gone = true; window.removeEventListener('resize', resized) }
-  }, [])
+    return () => { gone = true; window.removeEventListener('resize', resized); page.classList.remove('is-held') }
+  }, [on])
 }

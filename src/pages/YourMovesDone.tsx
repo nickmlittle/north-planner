@@ -15,7 +15,7 @@ function stateOf(step: PaydayStepLine) {
   return send ? 'Sent' : 'Moved'
 }
 
-/** Past your last move: what you sent, what you skipped, and where the joint pot moves stand. */
+/** Past your last move, with the month not at its end (MonthEnd): what you sent, what you skipped, and where the joint pot moves stand. */
 export function YourMovesDone({ document, month, today, viewer, steps, end, onJoint, onHome }: {
   document: BudgetDocument
   month: string

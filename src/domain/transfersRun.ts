@@ -94,6 +94,10 @@ export function transfersEnd(document: BudgetDocument, month: string, personId: 
   }
 }
 
+/** The month's last screen: it's funded, or the joint pot moves are made and someone's own aren't all sent. */
+export type Ending = 'funded' | 'made'
+export const endingOf = ({ funded, joint }: TransfersEnd): Ending | undefined => funded ? 'funded' : joint === 'made' ? 'made' : undefined
+
 /**
  * Tick moves as sent. One already ticked at this amount keeps its record (who sent it, and when), so `ticked` lists
  * only what this press recorded.
@@ -129,6 +133,19 @@ export function jointWaitWords(document: BudgetDocument, month: string, waitingO
   // A date already gone isn't worth naming: the pay is just late.
   const day = dates.size === 1 && date && date >= today ? ` on ${longDayDate(date)}` : ''
   return { pay, line: `Joint pot moves wait for ${pay}${day}` }
+}
+
+/**
+ * What a month still needs once its joint pot moves are made: "once your last 2 moves and Ben’s are sent". Yours already
+ * covered are checked, never sent.
+ */
+export function madeWords(document: Pick<BudgetDocument, 'household'>, { yoursLeft, yoursToSend, othersLeft }: Pick<TransfersEnd, 'yoursLeft' | 'yoursToSend' | 'othersLeft'>): string {
+  const others = othersLeft.map(id => `${document.household.adults.find(adult => adult.id === id)?.name ?? 'someone'}’s`)
+  if (!yoursLeft) return `once ${list(others)} moves are sent`
+  const yours = yoursLeft === 1 ? 'your last move' : `your last ${yoursLeft} moves`
+  const are = yoursLeft === 1 ? 'is' : 'are'
+  if (!yoursToSend) return `once ${yours} ${are} checked${others.length ? ` and ${list(others)} are sent` : ''}`
+  return `once ${list([yours, ...others])} ${others.length ? 'are' : are} sent${yoursToSend < yoursLeft ? ' or checked' : ''}`
 }
 
 /**

@@ -3,7 +3,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { payState } from '../domain/payConfirmation'
 import { copyPenceOf, stepGroups, stepOpen, type StepGroup } from '../domain/paydayFlow'
 import { paydayMonth, type PaydayPerson, type PaydayStepLine } from '../domain/sectionsModel'
-import { alreadyCovered, tickShown, undoSteps } from '../domain/transfersRun'
+import { alreadyCovered, endingOf, tickShown, transfersEnd, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
 import { MoveStep, useStepCopy } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
@@ -11,8 +11,9 @@ import { list } from '../formatting/list'
 import { useSharedEditing } from '../state/sharedEditing'
 import { shortAccountLabels } from './budgetLabels'
 import { copyText } from './copyHint'
-import { focusStep, startAtTop, useHeldHeading, useOnePress, useParkedFocus } from './onePress'
-import { movePence, whenOf } from './paydayText'
+import { MonthEnd } from './MonthEnd'
+import { focusStep, startAtTop, useHeldHeading, useOnePress, useParkedFocus, useScreenChange } from './onePress'
+import { endFrame, movePence, whenOf } from './paydayText'
 import { plural, pounds, sentAllLabel } from './spendingFormat'
 import { TransfersFrame } from './TransfersFrame'
 
@@ -53,7 +54,8 @@ function lineText(document: BudgetDocument, month: string, today: string, viewer
 
 /**
  * The joint pot moves, as a list either of you can tick, perhaps both at once. A press records only what was on screen
- * when it was made, against the latest document, so it never replaces or removes a tick that has just arrived.
+ * when it was made, against the latest document, so it never replaces or removes a tick that has just arrived. Once
+ * they're all made, how the month ends takes the list's place.
  */
 export function JointMoves({ document, setDocument, month, today, viewer, onClose }: {
   document: BudgetDocument
@@ -78,7 +80,10 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   const groups = stepGroups(steps)
   const { guard, record } = useOnePress(groups.flatMap(group => group.steps).map(step => ({ id: step.id, state: [stepOpen(step), step.amount, step.changedFrom].join(':') })))
   useParkedFocus()
-  useHeldHeading()
+  const end = transfersEnd(document, month, viewer, opened)
+  const ending = endingOf(end)
+  const settled = useScreenChange(ending ?? 'list')
+  useHeldHeading(!ending)
 
   const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
   const label = (accountId: string) => labels.get(accountId) ?? 'Account'
@@ -86,11 +91,13 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   const toSend = steps.filter(toMake)
   const made = steps.filter(step => !stepOpen(step)).length
   const next = steps.findIndex(stepOpen)
-  const count = `Joint pot moves · ${made} of ${steps.length}`
+  const last = ending && endFrame(ending, month, steps.length)
+  const count = last?.count ?? `Joint pot moves · ${made} of ${steps.length}`
   // What the last press did. A change from elsewhere moves the count, and that's the news then.
   const [said, setSaid] = useState<{ text: string; count: string }>()
-  const latestCount = useRef(count)
-  useLayoutEffect(() => { latestCount.current = count })
+  if (said && said.count !== count) setSaid(undefined)
+  const latestCount = useRef(count), latestEnding = useRef(ending)
+  useLayoutEffect(() => { latestCount.current = count; latestEnding.current = ending })
   const say = (text: string) => setSaid({ text, count: latestCount.current })
   /** What a move is called on its row and in what's said of it. One already part made asks for the rest. */
   const textOf = (step: PaydayStepLine) => `${alreadyCovered(step) ? 'Already moved ' : ''}${pounds(movePence(step))}${toMake(step) && step.changedFrom !== undefined ? ' more' : ''} to ${potName(step)}`
@@ -111,7 +118,10 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   const sendOne = (step: PaydayStepLine) => {
     const { press, row } = send([step])
     focusStep(row)
-    if (press.ticked.length) say(`${textOf(step)}: done`)
+    if (!press.ticked.length) return
+    if (!latestEnding.current) return say(`${textOf(step)}: done`)
+    // Its row has gone, and its Undo with it.
+    offerUndo(press, `${pounds(movePence(step))} ${alreadyCovered(step) ? 'already moved' : 'sent'}`)
   }
   const undo = (step: PaydayStepLine) => {
     const at = step.ticked!.at, press = recorded.current.get(step.id)
@@ -132,14 +142,16 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
     if (undone) say(`${plural(undone, 'move')}: back to do. No money was moved.`)
     startAtTop()
   }
+  const offerUndo = (press: Recorded, text: string) => {
+    toasted.current = press.ticked
+    showToast(text, { label: 'Undo', onClick: () => undoAll(press) })
+    // The toast is read out, so the status line isn't.
+    say('')
+  }
   const sendAll = () => {
     const { press } = send(toSend)
     startAtTop()
-    if (!press.ticked.length) return
-    toasted.current = press.ticked
-    showToast(`${plural(press.ticked.length, 'move')} sent`, { label: 'Undo', onClick: () => undoAll(press) })
-    // The toast is read out, so the status line isn't.
-    say('')
+    if (press.ticked.length) offerUndo(press, `${plural(press.ticked.length, 'move')} sent`)
   }
   const copyAmount = async (step: PaydayStepLine) => {
     const pence = copyPenceOf(step)
@@ -164,8 +176,11 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
       onSent={() => sendOne(step)} onUndo={() => undo(step)}/>
   }
 
+  if (ending && last) return <TransfersFrame {...last} ended onClose={onClose} guard={guard} said={said?.text} toast={toast}>
+    <MonthEnd document={document} month={month} today={today} viewer={viewer} ending={ending} end={end} onHome={() => { if (settled()) onClose() }}/>
+  </TransfersFrame>
   const line = lineText(document, month, today, viewer, groups, people, label)
-  return <TransfersFrame count={count} segments={steps.map((step, index) => !stepOpen(step) ? 'done' : index === next ? 'now' : 'todo')} ended onClose={onClose} guard={guard} said={said?.count === count ? said.text : undefined} toast={toast}>
+  return <TransfersFrame count={count} segments={steps.map((step, index) => !stepOpen(step) ? 'done' : index === next ? 'now' : 'todo')} ended onClose={onClose} guard={guard} said={said?.text} toast={toast}>
     <div>
       <h1 tabIndex={-1}>Joint pot moves</h1>
       {line && <p className="funnel-lede">{line}</p>}
