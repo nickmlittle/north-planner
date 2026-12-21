@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { currentMonth, hasLegacyParams, navigateTo, parseNavigation, rewriteLegacyLink, spendingView, TREND_LEADS } from './navigation'
+import { currentMonth, hasLegacyParams, navigateTo, parseNavigation, rewriteLegacyLink, spendingPot, spendingView } from './navigation'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
@@ -151,13 +151,20 @@ it('opens a flow for its month and person, and Settings at a section', () => {
 
 describe('which Spending view a link opens', () => {
   const opens = (search: string) => spendingView(parseNavigation(search))
-  it('opens the record for a pot, a transaction or the Transactions section; the plain view is the trend once it leads', () => {
+  it('opens the record for a pot, a transaction or the Transactions section; the plain view is the trend', () => {
     expect(opens('?view=spending&pot=groceries&month=2026-11')).toBe('record')
     expect(opens('?view=spending&section=transactions')).toBe('record')
     expect(opens('?view=spending&section=transactions&transaction=tx-1')).toBe('record')
     expect(opens('?view=spending&section=transactions&pot=groceries')).toBe('record')
     expect(opens('?view=month&month=2026-12&pot=groceries')).toBe('record')
     expect(opens('?view=spending&spendingView=all')).toBe('record')
-    expect(opens('?view=spending&month=2026-11')).toBe(TREND_LEADS ? 'trend' : 'record')
+    expect(opens('?view=spending&month=2026-11')).toBe('trend')
   })
+})
+
+it('treats an Amex pot link as unfiltered, so it opens the plain view', () => {
+  const amex = new Set(['amex-pot'])
+  const nav = parseNavigation('?view=month&month=2026-11&pot=amex-pot')
+  expect(spendingView({ ...nav, pot: spendingPot(nav.pot, amex) })).toBe('trend')
+  expect(spendingView({ ...nav, pot: spendingPot('groceries', amex) })).toBe('record')
 })

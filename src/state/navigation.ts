@@ -54,11 +54,13 @@ export const hasLegacyParams = (search: string) => {
 
 /**
  * Spending's two views: the trend, and the record of transactions. A pot, a transaction or the Transactions section in
- * the link means the record; the plain view is the trend once it leads Spending (until then it shows the record too).
+ * the link means the record; the plain view is the trend. `TREND_LEADS` gates showing it: until it's on, Spending renders the record for both.
  */
+/** The pot a link filters Spending to: the Amex pot only passes money on to the bill, so it filters nothing. */
+export const spendingPot = (pot: string | null, amexPots: ReadonlySet<string>) => pot && !amexPots.has(pot) ? pot : null
 export const TREND_LEADS = false
 export const spendingView = (navigation: Pick<NavigationState, 'section' | 'pot' | 'transaction'>): 'trend' | 'record' =>
-  !TREND_LEADS || navigation.section === 'transactions' || navigation.pot || navigation.transaction ? 'record' : 'trend'
+  navigation.section === 'transactions' || navigation.pot || navigation.transaction ? 'record' : 'trend'
 
 type Location = Omit<NavigationState, 'month' | 'monthGiven'>
 const none: Omit<Location, 'view'> = { section: null, pot: null, statement: null, transaction: null, flow: null, person: null, planDestination: null }

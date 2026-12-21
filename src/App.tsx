@@ -29,7 +29,7 @@ import { SharedBudgetNotice } from './components/SharedBudgetRecovery'
 import { SharedRecoveryContext, sharedStatusLabel } from './state/sharedRecovery'
 import { SharedEditingContext, sharedEditing, useSharedEditing } from './state/sharedEditing'
 import { clearSignedInNavigation, historyScope, restoreReturnRoute, scopedHistory } from './state/signedInNavigation'
-import { navigateTo, parseNavigation, rewriteLegacyLink, spendingView, type NavDestination, type PlannerView, type SettingsSection } from './state/navigation'
+import { navigateTo, parseNavigation, rewriteLegacyLink, spendingPot, spendingView, type NavDestination, type PlannerView, type SettingsSection } from './state/navigation'
 
 const Home = lazy(() => import('./pages/Home').then(module => ({ default: module.Home })))
 const PlanScreen = lazy(() => import('./pages/PlanScreen').then(module => ({ default: module.PlanScreen })))
@@ -177,8 +177,9 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
   if (planBrowse && !planBrowseKept) setPlanBrowse(undefined)
   const planPage = <Suspense fallback={loading()}><PlanScreen today={today} browse={planBrowse} onBrowse={setPlanBrowse} reviewPersonId={reviewPersonId} document={document} setDocument={setDocument} saveStatus={status} accountBacked={!!onSignOut} month={navigation.month} onMonthChange={month => navigateTo({ month, pot: null })} planDestination={navigation.planDestination} onClearPlanDestination={clearPlanDestination} onViewAffectedTransfers={viewAffectedTransfers} onViewPayday={viewPayday} planItemId={typeof window.history.state?.northPlanItem === 'string' ? window.history.state.northPlanItem : undefined}
     onOpenSettings={section => navigateTo({ view: 'settings', section, month: navigation.month })} onOpenPayday={month => navigateTo({ view: 'flow', flow: 'payday', month }, { historyState: { northBackTo: 'Plan' } })}/></Suspense>
+  const filteredPot = spendingPot(navigation.pot, amexPots)
   const spendingPage = <Suspense fallback={loading()}><SpendingScreen document={document} setDocument={setDocument} month={navigation.month} onMonthChange={month => navigateTo({ month, pot: null, transaction: null, section: 'transactions' })} today={today}
-    view={spendingView(navigation)} onBack={() => navigateTo({ section: null, pot: null, transaction: null })} potId={navigation.pot && !amexPots.has(navigation.pot) ? navigation.pot : null} onOpenPot={(pot, month) => openPot(pot, month)} transactionId={navigation.transaction} onSort={openSort}
+    view={spendingView({ ...navigation, pot: filteredPot })} onBack={() => navigateTo({ section: null, pot: null, transaction: null })} potId={filteredPot} onOpenPot={(pot, month) => openPot(pot, month)} transactionId={navigation.transaction} onSort={openSort}
     onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })}/></Suspense>
   return <AppLayout navigation={{ currentView: current, ownHeading, warning: error, saveStatus: status, email, people: document.household.adults, who: document.household.adults.find(adult => adult.id === shared?.adultId)?.name.trim(), onSignOut, onSelectView: selectView, setupComplete, counts, loop, hideLoop, homeTitle: formatMonth(navigation.month) }}>
     {saveNotice}
