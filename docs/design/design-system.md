@@ -325,11 +325,11 @@ Payday steps are the moves one person makes after their pay arrives. Moves of th
 
 - **To do:** an open Ink circle and text at 600, with a quiet **Copy** of the amount underneath in small type, and **Sent it**, a small outline button, at the row’s right edge across both lines. Every step still to make has them, so the amount for each transfer is in view and one tap from the clipboard, and the tap that records a move has its own form, well clear of Copy. **Sent it** is described by its step’s text.
 - **Done:** a check in a circle, text in Moss, and “Done” after it, with a quiet **Undo** in small type at the row’s right edge, where **Sent it** was, described by its step’s text. Undo only removes the tick: the step goes back to do, the status says “Send £1,400 to Joint: back to do. No money was moved.”, and focus moves to its **Sent it**.
-- **Waiting:** a dashed Pebble circle and what it waits for after its text, for a step that needs someone else first: **Joint pot moves** · “Waiting for Ben’s share”. Name the real trigger, the other person’s share arriving, not just their payday; their row below already shows the date. A waiting step stays in view. When someone else makes it, it becomes done with who made it as its word, **Joint pot moves** · “Made by Ben”, and has no **Undo**: it isn’t yours to untick. It folds with your done steps but isn’t counted in your progress.
+- **Waiting:** on Home the joint pot moves row waits greyed in Household, “Joint pot moves · Household · waiting for Ben’s pay” (“waiting for your pay” on that adult’s own Home), with no button or chevron; it never counts toward the badge, status or urgency. Elsewhere, a dashed Pebble circle and what it waits for after its text, for a step that needs someone else first: **Joint pot moves** · “Waiting for Ben’s share”. Name the real trigger, the other person’s share arriving, not just their payday; their row below already shows the date. A waiting step stays in view. When someone else makes it, it becomes done with who made it as its word, **Joint pot moves** · “Made by Ben”, and has no **Undo**: it isn’t yours to untick. It folds with your done steps but isn’t counted in your progress.
 
 Once the month is funded, the steps are a receipt: each is done with its word and nothing else, no **Copy**, **Sent it** or **Undo**, because unticking a move would quietly un-fund a month the card calls finished. Progress becomes a plain label, **Your 3 moves**, with no check, since the outcome above already says it.
 
-**Sent it** ticks the step in place: it becomes done, the progress counts it, focus moves to its **Undo** and the status says “Send £1,400 to Joint: done”. A step ticked while done steps are folded stays in view, with its Undo, until the list is folded again, so a mistaken tick can be seen and undone straight away.
+**Sent it** ticks the step in place: it becomes done, the progress counts it, focus moves to its **Undo** and the status says “Send £1,400 to Joint: done”. A step ticked while done steps are folded stays in view, with its Undo, until the list is folded again, so a mistaken tick can be seen and undone straight away. On Home, the **Sent it** that finishes your moves turns the list into a card, so the Undo moves to a toast, “£1,400 sent” with **Undo**. Earlier ticks keep the inline Undo, and focus lands on the done card’s heading.
 
 A step with no actions reads on one line, its word after its text, and wraps when the line is too narrow. Steps sit 12px apart in the body of your pay row, without hairlines, because they are one set of moves and part of your pay. Steps to make come before waiting ones, the one others wait for first, such as the send to Joint. There is no hint to start with it: the joint pot moves need every share, so nothing is late until the last one arrives.
 
@@ -435,12 +435,12 @@ The full sort panel uses the same outlined pot choices as the in-row picker. It 
 
 ### Home: financial overview
 
-**Current behaviour:** Home leads with one dark green card for the thing to do, then a **Household** section and **Yours** (one per adult, named, on a shared computer), and **Coming up**: the unpaid bills and card bills to the next payday. There is no headline: the header gives the month, with the date and what spending is recorded to under it. On an upright phone all of it stays pinned. A section with nothing in it isn’t shown, and a lone section takes the room of both.
+**Current behaviour:** Home leads with one dark green card for the thing to do, then a **Household** section and **Yours** (the signed-in account’s adult; on a device with no account, the adult chosen for the device), and **Coming up**: the unpaid bills and card bills to the next payday. There is no headline: the header gives the month, with the date and what spending is recorded to under it. On an upright phone all of it stays pinned. A section with nothing in it isn’t shown, and a lone section takes the room of both.
 
-- **Whose it is:** a pot follows its account, and a card belongs to whoever owns the account that pays it. The other person’s own pots don’t show on your Home.
+- **Whose it is:** Home follows the signed-in account’s adult; a device with no account keeps its own choice, in Settings › Sign-in and this device. A pot follows its account, and a card belongs to whoever owns the account that pays it. The other person’s own pots and moves don’t show on your Home.
 - **Each section** has a status, its pots on one shared card at every width, a note and its to-dos. Both use ochre when both need attention. Pressing a status says why, over the page, so nothing moves; Escape or a press elsewhere closes it. The status ends on the same edge as the figures in the card below.
 - **To-dos** sit under their section from 768px. On phones they form one **To do** list, each labelled with its side, the first of Home’s [section tabs](#section-tabs) under the card.
-- **Coming up** is one line of dated stops to payday. A bill its pot can’t pay says **Short** and has a filled dot. Six rows, then **Show N more**.
+- **Coming up** is one line of dated stops to payday, with each adult’s pay (**Your pay**, **Ben’s pay**, “Due Thursday 24 December”) until it is confirmed. Your own date is a button that opens **When is your pay this month?**, a sheet to move this month’s pay date within the allowed range; the month after goes back to the usual day. A quiet line says “Your pay is due on Thursday 24 December”. A bill its pot can’t pay says **Short** and has a filled dot. Six rows, then **Show N more**.
 
 | State | Card |
 | --- | --- |
@@ -450,12 +450,14 @@ The full sort panel uses the same outlined pot choices as the in-row picker. It 
 | Spending out of date | Upload |
 | Pot over plan or running ahead | First task, else Look at Groceries |
 | Balance unchecked | First task, else Check the Emergency balance |
+| Pay due, not confirmed | **Is your pay in?** with **Yes, it’s in** and a quiet **Not yet**; no moves until it is answered |
 | Payday | Your moves: each amount copies, then Sent it |
-| Your moves done | The last move with Undo; the card says who it waits for |
-| Funded | All moves ticked, and the next payday |
+| Your moves done | **Your moves are done**, with the date the joint pot moves wait for |
+| Joint pot moves ready | **Joint pot moves are ready**, with **Do the joint pot moves** opening Payday |
+| Funded | **January is funded**: every move is ticked, with the next payday |
 | First run | Start your plan |
 
-**Layout:** from 1,380px three columns, Coming up, Household and Yours (both adults in the third on a shared computer), up to 1,504px and centred. From 1,100px to 1,379px, Coming up beside the sections stacked. In both, the card is today’s stop on the Coming up line, between its heading and its first date, and column headings and first edges are level. Below 1,100px, one column: card, Household, Yours, Coming up, with To do after the card on phones. [The example](examples/home/split.html) also draws pinned pots and more ways to find money, which are not built.
+**Layout:** from 1,380px three columns, Coming up, Household and Yours (your side in the third), up to 1,504px and centred. From 1,100px to 1,379px, Coming up beside the sections stacked. In both, the card is today’s stop on the Coming up line, between its heading and its first date, and column headings and first edges are level. Below 1,100px, one column: card, Household, Yours, Coming up, with To do after the card on phones. [The example](examples/home/split.html) also draws pinned pots and more ways to find money, which are not built.
 
 Uploading, checking a balance, finding money for a pot and renewals open over Home, and a task finished in a sheet closes it. Motion is short, plays once and is off under reduced motion. Where the rest of this section differs, it is design direction rather than the app.
 
