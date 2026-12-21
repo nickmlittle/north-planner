@@ -11,7 +11,7 @@ import type { BudgetDestination } from '../domain/monthlyBudget'
 import { placedWhy, reviewFlow, sortFlow, type SortSection } from '../domain/reviewFlow'
 import { lastMoveRound, placesInOne, sortMove, sortPots, type Placement, type SortPot } from '../domain/sortPreview'
 import { longDayDate } from '../formatting/date'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import { GoThroughSheet } from './GoThroughSheet'
 import { restoring, undoable, withoutStop, type RowEvent } from './placing'
 import { lastTimeSuggestion, sortNames } from './sortDestinations'
@@ -56,7 +56,7 @@ const dayOf = (at: string | undefined) => at && localDate(new Date(at))
  */
 export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMonth, onMoves, sortSection, today = localDate() }: Props) {
   const tracker = cardTracker(document)
-  const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const person = useViewerPerson(document.household.adults.map(adult => adult.id))
   const names = sortNames(document, person)
   const [uploading, setUploading] = useState(() => !!window.history.state?.northBringIn)
   useEffect(() => { if (window.history.state?.northBringIn) { const rest = { ...window.history.state }; delete rest.northBringIn; window.history.replaceState(rest, '') } }, [])

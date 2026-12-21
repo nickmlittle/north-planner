@@ -9,7 +9,7 @@ import { movesModel, tickAllMoves, tickMove, untickMove, type MoveRow, type Move
 import { reviewFlow } from '../domain/reviewFlow'
 import { sortPots } from '../domain/sortPreview'
 import { longDayDate } from '../formatting/date'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { copyText } from './copyHint'
 import { sortNames } from './sortDestinations'
@@ -54,7 +54,7 @@ const sendAll = (left: number, total: number) => left < total ? left === 1 ? 'Se
 export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = localDate(), now = () => new Date() }: Props) {
   const model = movesModel(document, today)
   const { copy } = useStepCopy()
-  const me = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const me = useViewerPerson(document.household.adults.map(adult => adult.id))
   const signedIn = useSharedEditing()?.adultId
   const by = signedIn ?? (me === 'both' ? '' : me)
   const names = sortNames(document, me)

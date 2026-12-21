@@ -10,7 +10,8 @@ import { potLines } from '../domain/sectionsModel'
 import { potChecks } from '../domain/potChecks'
 import { cardTracker } from '../domain/cardTracker'
 import { CheckPots } from './CheckPots'
-import { renderShared } from './shared.testkit'
+import { renderShared, sharedAs } from './shared.testkit'
+import { SharedEditingContext } from '../state/sharedEditing'
 
 const api = vi.hoisted(() => ({ getHouseholdBudgetRoute: vi.fn(), readHouseholdBudget: vi.fn(), submitHouseholdBudget: vi.fn() }))
 vi.mock('../state/householdBudgetApi', async original => ({ ...await original<typeof import('../state/householdBudgetApi')>(), ...api }))
@@ -21,9 +22,9 @@ afterEach(() => { cleanup(); localStorage.clear() })
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const TODAY = '2026-11-11'
 
-function Harness({ initial, person, potId, today = TODAY, onMoves, onDone, onChange = () => {} }: { initial: BudgetDocument; person: string; potId?: string; today?: string; onMoves?: () => void; onDone?: () => void; onChange?: (document: BudgetDocument) => void }) {
+function Harness({ initial, person, potId, today = TODAY, onMoves, onDone, onChange = () => {} }: { initial: BudgetDocument; person?: string; potId?: string; today?: string; onMoves?: () => void; onDone?: () => void; onChange?: (document: BudgetDocument) => void }) {
   const [document, setDocument] = useState(initial)
-  return <CheckPots document={document} person={person} {...potId ? { potId } : {}} {...onMoves ? { onMoves } : {}} {...onDone ? { onDone } : {}} today={today} now={() => new Date(`${today}T09:00:00.000Z`)}
+  return <CheckPots document={document} {...person ? { person } : {}} {...potId ? { potId } : {}} {...onMoves ? { onMoves } : {}} {...onDone ? { onDone } : {}} today={today} now={() => new Date(`${today}T09:00:00.000Z`)}
     setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
@@ -44,6 +45,14 @@ it('shows your own accounts, the other person’s as one line, and Everything ma
   expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent(/^Checked 11 November · all 1 match or are explained/)
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
   expect(screen.getByRole('region', { name: 'Nationwide Ben' })).toHaveTextContent(/1 pot matches Nationwide · 11 November/)
+})
+
+it('follows the signed-in adult over a different device choice', () => {
+  localStorage.setItem('north.transferPerson', 'ada')
+  render(<SharedEditingContext.Provider value={sharedAs('ben')}><Harness initial={seed()}/></SharedEditingContext.Provider>)
+  expect(screen.getByRole('heading', { level: 2, name: 'Nationwide Ben' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { level: 2, name: 'Monzo Joint' })).not.toBeInTheDocument()
+  expect(screen.getByText(/^Ada’s pots · \d+ to check$/)).toBeInTheDocument()
 })
 
 it('asks for a first balance when a migrated plan has no reliable start', () => {

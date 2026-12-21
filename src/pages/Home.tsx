@@ -27,7 +27,7 @@ import { destinationNamer } from './cardLabels'
 import { GoThroughSheet } from './GoThroughSheet'
 import { RenewalSheet } from './RenewalSheet'
 import { paceLine, pounds, spendingBasis } from './spendingFormat'
-import { useStoredTransferPerson, viewerPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import { setStepTick } from '../domain/transferTicks'
 import { HomeNext } from './HomeNext'
 import { PayDateSheet } from './PayDateSheet'
@@ -134,7 +134,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => names.get(id) ?? 'Account' }
   // Whose Home this is: the signed-in adult; in local-only mode this device's person (Payday's switch or Settings › On this device), unset being Both.
-  const person = viewerPerson(signedIn, useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const person = useViewerPerson(document.household.adults.map(adult => adult.id))
   const state = householdState(document, today, person, naming)
   // A link can name a pot that's gone or has no card (the Amex pot): it opens nothing.
   const shownPot = !!openPotId && !!potDetail(document, openPotId, today, state.month)

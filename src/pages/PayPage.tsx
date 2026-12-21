@@ -16,7 +16,7 @@ import { topUpPlan, type TopUpStep } from '../domain/topUp'
 import { reviewFlow } from '../domain/reviewFlow'
 import { dueDay, longDay, longDayDate } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { dayOf, pounds, spendingBasis } from './spendingFormat'
 import { TopUpPicker } from './TopUpPicker'
@@ -78,7 +78,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   const [uploading, setUploading] = useState(false)
   const [topping, setTopping] = useState(false)
   const adultIds = document.household.adults.map(adult => adult.id)
-  const person = devicePerson(useStoredTransferPerson(), adultIds)
+  const person = useViewerPerson(adultIds)
   // A bill paid outside North (an old link) isn't Pay's to do: fall back to the bill that is.
   const key = statementKey && !paidOutside(document, statementKey) ? statementKey : billToPay(document, today)
   const summary = key ? statementSummary(document, key, today) : null

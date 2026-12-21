@@ -13,7 +13,7 @@ import { placesInOne } from '../domain/sortPreview'
 import { paidFromAmexPot, recordMonths, recordPence } from '../domain/spendingRecord'
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { HomeBack } from './HomeBack'
 import { destinationNamer } from './cardLabels'
@@ -63,7 +63,7 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
   const mobile = useMobilePresentation()
   const tracker = cardTracker(document)
   const card = tracker.cards[0]
-  const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const person = useViewerPerson(document.household.adults.map(adult => adult.id))
   const names = sortNames(document, person)
   const fullName = destinationNamer(document)
 

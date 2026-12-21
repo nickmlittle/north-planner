@@ -18,7 +18,7 @@ import { formatGBP } from '../formatting/money'
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth, monthName } from '../formatting/month'
 import { fixedCostsLine, potLine, savingsLine, sectionSentence, stillToSort } from '../formatting/trendWords'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
@@ -64,7 +64,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const { show: showToast, toast } = useToast()
   const tracker = cardTracker(document)
   const card = tracker.cards[0]
-  const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const person = useViewerPerson(document.household.adults.map(adult => adult.id))
   const [sheet, setSheet] = useState<'upload' | 'manual' | null>(null)
   const [openPotId, setOpenPotId] = useState<string | null>(null)
 

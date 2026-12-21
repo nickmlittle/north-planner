@@ -298,4 +298,5 @@ it('follows the signed-in adult over a different device choice', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   render(<SharedEditingContext.Provider value={sharedAs('ben')}><Harness initial={household()}/></SharedEditingContext.Provider>)
   expect(screen.queryByRole('region', { name: 'Who’s sending?' })).not.toBeInTheDocument()
+  expect(moves(part('Your pay'))).toContain('Send £1,796.27 to Monzo Joint')
 })

@@ -19,7 +19,7 @@ import type { BudgetDestination } from '../domain/monthlyBudget'
 import { sortDestinationGroups, destinationNamer } from './cardLabels'
 import { goThroughTitle, pounds, sameReason, signedPounds, transactionMeta, waitedFor, waitingReason } from './spendingFormat'
 import { WaitingFields } from './WaitingList'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import { WAITING_NOTE_MAX } from '../domain/cardTracker'
 import { pickerPace, placeImpact } from './sortPace'
 import { useFormEdit } from '../state/sharedEditing'
@@ -62,8 +62,8 @@ const SHOWN = 6
  */
 export function SortSheet({ document, setDocument, transaction, onClose, onSorted, onMarked, onSplit, now = () => new Date(), today = localDate(), onOpenMonth, goThrough, returnFocusTo, pickPurchase = false }: Props) {
   const compact = useMobilePresentation()
-  // Who this device is: Not sure? offers only the other person (Ada's phone: Ask Ben); a shared device offers everyone.
-  const storedPerson = useStoredTransferPerson()
+  // Who's viewing: Not sure? offers only the other person (Ada's phone: Ask Ben); a shared device offers everyone.
+  const me = useViewerPerson(document.household.adults.map(adult => adult.id))
   // Left and pace for each pot in the transaction's month, so the choice shows its consequence.
   const pace = pickerPace(document, transaction.date.slice(0, 7), today)
   const id = useId()
@@ -153,7 +153,6 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const choosingPurchase = picking && pickable && !isReturn
   // Placed by hand after "None of these": the refund loses its link first.
   const plain = <D extends BudgetDocument>(latest: D) => unlinked ? unlinkRefund(latest, transaction.id) : latest
-  const me = devicePerson(storedPerson, document.household.adults.map(adult => adult.id))
   const askable = document.household.adults.filter(adult => adult.id !== me)
   const ask = (on: WaitingOn) => {
     const at = now(), note = waitNote

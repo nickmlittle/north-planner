@@ -9,7 +9,7 @@ import { destinationSide, type Side } from '../domain/ownership'
 import { balanceAfter, topUpPlan, topUpSources, type TopUpSource, type TopUpStep } from '../domain/topUp'
 import type { StepTick } from '../domain/transferTicks'
 import { dayOf, pounds, signedPounds } from './spendingFormat'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 
 type Props = {
   document: BudgetDocument
@@ -56,7 +56,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
   const typed = parsePence(amountText)
   const valid = typed !== null && typed > 0
   const taking = valid ? Math.min(typed, plan.stillToFindPence) : plan.stillToFindPence
-  const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const person = useViewerPerson(document.household.adults.map(adult => adult.id))
   const ownSide = destinationSide(document, target)
   const moneyOf = (side: Side) => side === 'household' ? 'household money' : side === person ? 'your money'
     : `${document.household.adults.find(adult => adult.id === side)?.name ?? 'Someone'}’s money`

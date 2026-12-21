@@ -10,7 +10,7 @@ import { checkMatching, checkRow, checksFor, gapOf, matchingRows, potChecks, som
 import { longDay, longDayDate } from '../formatting/date'
 import { reviewFlow } from '../domain/reviewFlow'
 import { extraBack, recordsTopUp, recordTopUp } from '../domain/topUp'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { TopUpPicker } from './TopUpPicker'
@@ -30,7 +30,7 @@ export type CheckDrafts = Map<string, { text: string; on: EditBase | null }>
 type Props = {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
-  /** Whose pots: the link's person, else this device's. */
+  /** Whose pots: the link's person, else the viewer's. */
   person?: string | null
   /** A link's pot: only that pot. */
   potId?: string | null
@@ -61,8 +61,8 @@ type Names = { account: (accountId: string) => string; bank: (accountId: string)
  */
 export function CheckPots({ document, setDocument, person: linkPerson, potId, today = localDate(), now = () => new Date(), onMoves, onDone, embedded, onSaved, drafts }: Props) {
   const adults = document.household.adults
-  const stored = devicePerson(useStoredTransferPerson(), adults.map(adult => adult.id))
-  const person = linkPerson && adults.some(adult => adult.id === linkPerson) ? linkPerson : stored
+  const viewer = useViewerPerson(adults.map(adult => adult.id))
+  const person = linkPerson && adults.some(adult => adult.id === linkPerson) ? linkPerson : viewer
   const own = adults.some(adult => adult.id === person)
   const labels = shortAccountLabels(document.budget.accounts, adults)
   const destination = destinationNamer(document)
