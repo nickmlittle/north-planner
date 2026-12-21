@@ -2,6 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { monthFunded } from './householdState'
 import { behindKeys, jointWaitingOn } from './jointGate'
 import { monthPaydayPlans } from './monthStages'
+import { arrivalDate } from './payConfirmation'
 import { nextStepOf, stepOpen } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
 import { nextPayLands } from './recurringBills'
@@ -63,12 +64,14 @@ export function purposeOf(document: BudgetDocument, month: string, step: PaydayS
   return !names.length || names.length === 1 && names[0] === destination ? undefined : { kind: 'items', names }
 }
 
+export type TransfersEnd = { funded: boolean; yoursLeft: number; yoursToSend: number; joint: 'none' | 'waiting' | 'ready' | 'made'; waitingOn: string[]; othersLeft: string[]; behind: boolean }
+
 /**
  * How things stand once your run ends, over the whole month: a move left unsent is never called made or done, even
  * when it's behind us. `joint`: no joint moves, waiting on someone's pay (`waitingOn`), open, or made. `othersLeft`:
  * the other adults with moves unsent. `yoursToSend` leaves out of `yoursLeft` the moves already covered. `behind`: the month is before the live one and isn't funded.
  */
-export function transfersEnd(document: BudgetDocument, month: string, personId: string, today: string): { funded: boolean; yoursLeft: number; yoursToSend: number; joint: 'none' | 'waiting' | 'ready' | 'made'; waitingOn: string[]; othersLeft: string[]; behind: boolean } {
+export function transfersEnd(document: BudgetDocument, month: string, personId: string, today: string): TransfersEnd {
   const state = paydayMonth(document, month, today)
   const { yours, joint } = stepsOf(state, personId)
   const behind = paydayBehind(document, today)
@@ -97,6 +100,19 @@ export function tickSteps(document: BudgetDocument, month: string, steps: readon
 /** Undo a press: each tick it recorded (still stamped `at`) goes back to what was there `before`. */
 export function undoSteps(document: BudgetDocument, month: string, ticked: readonly string[], at: string, before: Readonly<Record<string, StepTick>>): BudgetDocument {
   return ticked.reduce((next, id) => next.ticks?.[month]?.[id]?.at === at ? restoreStepTick(next, month, id, before[id]) : next, document)
+}
+
+/**
+ * Whose pay the joint pot moves wait for, in words: "Ben’s pay", and "Joint pot moves wait for Ben’s pay on Thursday
+ * 24 December". The date is given when everyone waited on lands the same day.
+ */
+export function jointWaitWords(document: BudgetDocument, month: string, waitingOn: readonly string[], personId: string, today: string): { pay: string; line: string } {
+  const pay = `${list(waitingOn.map(id => id === personId ? 'your' : `${document.household.adults.find(adult => adult.id === id)?.name ?? 'someone'}’s`))} pay`
+  const dates = new Set(waitingOn.map(id => arrivalDate(document, month, id)))
+  const [date] = dates
+  // A date already gone isn't worth naming: the pay is just late.
+  const day = dates.size === 1 && date && date >= today ? ` on ${longDayDate(date)}` : ''
+  return { pay, line: `Joint pot moves wait for ${pay}${day}` }
 }
 
 /**

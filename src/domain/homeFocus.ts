@@ -1,14 +1,14 @@
 import type { BudgetDocument } from './budgetDocument'
 import { potSide } from './ownership'
 import { potDetail } from './potDetail'
-import { dueDay, longDay, longDayDate } from '../formatting/date'
-import { arrivalDate, payState } from './payConfirmation'
+import { dueDay, longDay } from '../formatting/date'
+import { payState } from './payConfirmation'
 import { localDate } from './cardTracker'
 import { monthFunded, type HouseholdState, type HouseholdTask, type SpendingPot } from './householdState'
 import { monthPaydayPlans } from './monthStages'
 import { potGroup } from './potKinds'
 import type { PotLine } from './sectionsModel'
-import { fundedWords } from './transfersRun'
+import { fundedWords, jointWaitWords } from './transfersRun'
 import { paydaySteps, setStepTick, stepStatus, type PaydayStep } from './transferTicks'
 import { list } from '../formatting/list'
 import { formatGBP } from '../formatting/money'
@@ -169,22 +169,13 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     const biggest = [...spent].sort((a, b) => b.pence - a.pence)[0]
     return `${stale ? 'At least ' : ''}${pounds(pence)} over${biggest ? `. Biggest: ${biggest.name} ${pounds(biggest.pence)}` : ''}`
   }
-  /** "Joint pot moves wait for Ben’s pay on Thursday 24 December": the date is given when everyone waited on lands the same day. */
-  const settled = () => {
-    const ids = jointWait!.waitingOn!
-    const dates = new Set(ids.map(id => arrivalDate(document, moves[0]!.month, id)))
-    const [date] = dates
-    // A date already gone isn't worth naming: the pay is just late.
-    const day = dates.size === 1 && date && date >= today ? ` on ${longDayDate(date)}` : ''
-    return `Joint pot moves wait for ${list(ids.map(owns))} pay${day}`
-  }
   /** What the funded card says: whose shares are in the joint account, and when the next pay lands. */
   const fundedFact = () => {
     const { shares, nextPay } = fundedWords(document, state.month, person, today)
     return [shares, nextPay && `next payday ${nextPay}`].filter(Boolean).join(' · ')
   }
   const lead: HomeLead = funded ? { kind: 'funded', month: state.month, fact: fundedFact() }
-    : moves.length && !handedOn ? { kind: 'moves', month: moves[0]!.month, moves, ...!left.length && waiting.length ? { waiting: `Waiting for ${list(waiting)}.` } : {}, ...!left.length && jointWait ? { settled: settled() } : {}, ...closes ? { closes } : {} }
+    : moves.length && !handedOn ? { kind: 'moves', month: moves[0]!.month, moves, ...!left.length && waiting.length ? { waiting: `Waiting for ${list(waiting)}.` } : {}, ...!left.length && jointWait ? { settled: jointWaitWords(document, moves[0]!.month, jointWait.waitingOn!, person, today).line } : {}, ...closes ? { closes } : {} }
     : askPay && you && askPay.due ? { kind: 'pay', month: askPay.target.view === 'payday' ? askPay.target.month : state.month, personId: you.id, name: you.name, date: askPay.due }
     : sharedPayday ? { kind: 'task', task: sharedPayday }
     // A plan over your pay is the thing to do, unless a short bills pot is.

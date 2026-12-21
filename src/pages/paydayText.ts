@@ -1,5 +1,9 @@
+import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
+import { copyPenceOf } from '../domain/paydayFlow'
 import type { PaydayPerson, PaydayStepLine } from '../domain/sectionsModel'
+import { alreadyCovered } from '../domain/transfersRun'
+import { shortAccountLabels } from './budgetLabels'
 import { dayOf, pounds } from './spendingFormat'
 
 /** What Payday and Do my transfers both say about a move. */
@@ -18,3 +22,12 @@ export function nettingText(step: PaydayStepLine, name: (personId: string) => st
 /** The sends a move waits for, each as "Ben’s £436.70". */
 export const waitsText = (step: PaydayStepLine, people: readonly PaydayPerson[], whose: (personId: string) => string): string[] =>
   (step.waitingOn ?? []).flatMap(key => people.flatMap(row => row.steps.filter(item => item.id === key).map(item => `${whose(row.person)} ${pounds(item.amount)}`)))
+
+/** Where one of your moves goes, in Do my transfers: "Monzo Joint", "your Spending", or who a netted send goes to. */
+export const moveTo = (document: BudgetDocument, step: PaydayStepLine): string =>
+  step.kind === 'move' ? `your ${document.budget.pots.find(pot => pot.id === step.to)?.name ?? 'Pot'}`
+    : step.netting ? document.household.adults.find(adult => adult.id === step.netting!.personId)?.name ?? 'Person'
+      : shortAccountLabels(document.budget.accounts, document.household.adults).get(step.to) ?? 'Account'
+
+/** The amount a move leads with: what to send now, or what went when that already covers the plan. */
+export const movePence = (step: PaydayStepLine): number => alreadyCovered(step) ? step.changedFrom! : copyPenceOf(step)

@@ -7,7 +7,7 @@ import { useStepCopy } from '../components/ui'
 import { list } from '../formatting/list'
 import { monthName } from '../formatting/month'
 import { shortAccountLabels } from './budgetLabels'
-import { nettingText, waitsText, whenOf } from './paydayText'
+import { movePence, moveTo, nettingText, waitsText, whenOf } from './paydayText'
 import { pounds } from './spendingFormat'
 
 /** What the move is for: the netting, your share, or the items it pays for ("Charity, Road tax and 2 more"). */
@@ -53,10 +53,9 @@ export function TransferMove({ document, month, today, step, people, last, onSen
   const open = stepOpen(step)
   // Sent, and the plan has since come down: it leads with what went, and nothing asks for it again.
   const covered = alreadyCovered(step)
-  const pence = covered ? step.changedFrom! : copyPenceOf(step)
+  const pence = movePence(step)
   const made = step.kind === 'send' ? 'sent' : 'moved'
   const lead = !open ? madeText(step, today) : covered ? `Already ${made}` : step.kind === 'send' ? 'Send' : 'Move'
-  const to = step.kind === 'move' ? `your ${document.budget.pots.find(pot => pot.id === step.to)?.name ?? 'Pot'}` : step.netting ? name(step.netting.personId) : labels.get(step.to) ?? 'Account'
   const facts = [
     ['From', step.from ? labels.get(step.from) ?? 'Account' : 'Your pay account'],
     ['What it’s for', purposeText(document, month, step, name)],
@@ -65,7 +64,7 @@ export function TransferMove({ document, month, today, step, people, last, onSen
   ].filter(([, value]) => value)
   return <>
     <div className="funnel-card card">
-      <h1 tabIndex={-1}><span className="supporting">{lead}</span>{' '}<span className="funnel-amount">{pounds(pence)}</span>{' '}<span className="funnel-to">to {to}</span></h1>
+      <h1 tabIndex={-1}><span className="supporting">{lead}</span>{' '}<span className="funnel-amount">{pounds(pence)}</span>{' '}<span className="funnel-to">to {moveTo(document, step)}</span></h1>
       <dl className="funnel-route">{facts.map(([term, value]) => <Fragment key={term}><dt>{term}</dt><dd>{value}</dd></Fragment>)}</dl>
       {open && !covered && <>
         <button type="button" className="button button--outline" onClick={() => void copy(pence, false).then(done => setCopied(done ? `${pounds(pence)} copied` : 'Couldn’t copy'))}>Copy {pounds(pence)}</button>

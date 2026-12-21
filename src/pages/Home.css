@@ -48,9 +48,8 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
 .home-page .home-upcoming { justify-content: flex-start; font: var(--type-small); font-weight: var(--weight-medium); text-align: start; white-space: normal; }
 .home-next--done { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
 .home-next--done > div { flex: 1 1 10rem; }
-.home-next--done .home-seal { flex: none; width: 44px; height: 44px; margin: 0; }
+.home-next--done .home-seal { width: 44px; height: 44px; stroke: var(--paper); }
 .home-page .home-next--done .home-next__action { margin: 0; }
-.home-seal { display: block; width: 64px; height: 64px; margin-block-end: var(--space-3); fill: none; stroke: var(--paper); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
 /* To-dos, unboxed: under their section, or gathered into one list on phones. */
 .home-tasks .task + .task { border-top: var(--hairline) solid var(--lichen); }
@@ -141,11 +140,8 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
 .home-page--rise .home-list { animation: home-in .55s .09s var(--ease) backwards; }
 .home-page--rise :is(.home-owner, .home-coming) { animation: home-in .55s .18s var(--ease) backwards; }
 .home-page--rise .home-owner .tracker__fill { animation: home-grow .9s .25s var(--ease) backwards; }
-.home-seal :is(circle, path) { stroke-dasharray: 200; animation: home-draw .8s var(--ease) both; }
-.home-seal path { animation-delay: .4s; }
 @keyframes home-in { from { opacity: 0; transform: translateY(16px); } }
 @keyframes home-grow { from { width: 0; } }
-@keyframes home-draw { from { stroke-dashoffset: 200; } }
 @media (prefers-reduced-motion: reduce) {
   .home-page, .home-page *, .home-page *::after { animation: none !important; transition: none !important; }
 }

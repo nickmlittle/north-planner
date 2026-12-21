@@ -1,6 +1,6 @@
 import { useState, type Ref } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { contentIcon } from '../components/ui'
+import { Seal, contentIcon } from '../components/ui'
 import type { HomeLead, HomeMove } from '../domain/homeFocus'
 import type { HomeTarget, HouseholdTask } from '../domain/householdState'
 import { longDayDate } from '../formatting/date'
@@ -46,11 +46,9 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
   // Only a card that arrives while you're here slides in.
   const [firstKey] = useState(key)
 
-  const seal = <svg className="home-seal" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M20 33l8 8 16-17"/></svg>
-
   return <section className="home-todo" aria-label="Next" ref={focusRef} tabIndex={-1}>
     {done ? <div key={key} className="home-next home-next--done is-new">
-      {seal}
+      <Seal className="home-seal"/>
       <div>
         <h2 className="home-next__title">{done.name} is covered</h2>
         <p className="home-next__meta">{done.fact}</p>
@@ -87,7 +85,7 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
         {action(`Find ${pounds(lead.pence).replace(/\.00$/, '')}`, () => onFind(lead.potId))}
       </>}
       {lead.kind === 'moves' && lead.settled && <>
-        {seal}
+        <Seal className="home-seal"/>
         <div>
           <h2 className="home-next__title" tabIndex={-1}>Your moves are done</h2>
           <p className="home-next__meta">{lead.settled}</p>
@@ -118,7 +116,7 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
         {action(`Plan ${lead.month}`, onPlan)}
       </>}
       {lead.kind === 'funded' && <>
-        {seal}
+        <Seal className="home-seal"/>
         <div>
           <h2 className="home-next__title" tabIndex={-1}>{formatMonth(lead.month).split(' ')[0]} is funded</h2>
           {lead.fact && <p className="home-next__meta">{lead.fact}</p>}
