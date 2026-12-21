@@ -1,0 +1,114 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { expect, it } from 'vitest'
+import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
+import { monthPaydayPlans } from './monthStages'
+import { confirmPay } from './payConfirmation'
+import { fundedWords, leftOf, purposeOf, resumeAt, tickSteps, transfersEnd, transfersRun, undoSteps } from './transfersRun'
+import { paydaySteps, setStepTick } from './transferTicks'
+
+const MONTH = '2027-01'
+const TODAY = '2026-12-23'
+const seed = () => ({ ...decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!, payDates: { [MONTH]: { ada: '2026-12-23', ben: '2026-12-24' } } }) as BudgetDocument
+const confirmed = () => ['ada', 'ben'].reduce((next, id) => confirmPay(next, MONTH, id, new Date('2026-12-23T09:00:00Z'), id), seed())
+const all = paydaySteps(monthPaydayPlans(seed(), MONTH).plans)
+const amountOf = (id: string) => all.find(step => step.key === id)!.amountPence
+const ticked = (document: BudgetDocument, ids: string[], by = 'ada') => ids.reduce((next, id) => setStepTick(next, MONTH, id, amountOf(id), new Date('2026-12-23T10:00:00Z'), by), document)
+const of = (personId: string) => all.filter(step => step.personId === personId).map(step => step.key)
+const run = (document: BudgetDocument, personId = 'ada', today = TODAY) => transfersRun(document, MONTH, personId, today)
+
+it('lists your moves, the waiting one last, and the joint ones', () => {
+  expect(run(seed()).yours.map(step => step.id)).toEqual(['ada:fund:joint', 'ada:fund:saving', 'ada:fund:ada', 'ada:fund:ben', 'ada:move:ada-spend'])
+  expect(run(seed()).joint.map(step => step.id)).toEqual(of('household'))
+})
+
+it('leaves out open steps that are behind us', () => {
+  // Ben's January pay is over a week old and February is the live month: his open January moves are behind.
+  const document = ticked(confirmed(), of('ada'))
+  expect(run(document, 'ben', '2027-01-25').yours).toEqual([])
+  expect(run(document, 'ada', '2027-01-25').yours).toHaveLength(5)
+})
+
+it('resumes at the next step to make, then a waiting one, then nowhere', () => {
+  expect(resumeAt(run(ticked(seed(), ['ada:fund:joint'])).yours)).toBe('ada:fund:saving')
+  expect(resumeAt(run(ticked(seed(), of('ada').filter(id => id !== 'ada:move:ada-spend'))).yours)).toBe('ada:move:ada-spend')
+  expect(resumeAt(run(ticked(seed(), of('ada'))).yours)).toBeUndefined()
+})
+
+it('adds up what is left, counting only the difference on a changed step', () => {
+  expect(leftOf(run(seed()).yours)).toEqual({ count: 5, pence: 556508 })
+  const changed = setStepTick(seed(), MONTH, 'ada:fund:joint', 200000, new Date('2026-12-23T10:00:00Z'), 'ada')
+  expect(leftOf(run(changed).yours)).toEqual({ count: 5, pence: 356508 })
+})
+
+it('says what a move is for', () => {
+  const purpose = (document: BudgetDocument, id: string) => purposeOf(document, MONTH, [...run(document).yours, ...run(document).joint].find(step => step.id === id)!)
+  expect(purpose(seed(), 'ada:fund:joint')).toEqual({ kind: 'share' })
+  expect(purpose(seed(), 'ada:move:ada-spend')).toEqual({ kind: 'items', names: ['Charity', 'Road tax', 'Parking', 'Subscriptions'] })
+  // A joint move has a share from each of you: every item is named once.
+  const bills = purpose(seed(), 'household:move:bills')
+  expect(bills?.kind).toBe('items')
+  const names = bills?.kind === 'items' ? bills.names : []
+  expect(names.length).toBeGreaterThan(1)
+  expect(new Set(names).size).toBe(names.length)
+})
+
+it('says nothing when the only item is named after where it goes', () => {
+  const document = seed()
+  for (const snapshot of Object.values(document.budget.snapshots)) for (const item of snapshot.items) if (item.destination.kind === 'pot' && item.destination.potId === 'ada-spend') item.name = 'Spending'
+  expect(purposeOf(document, MONTH, run(document).yours.at(-1)!)).toBeUndefined()
+})
+
+it('says how the end stands', () => {
+  const end = (document: BudgetDocument) => transfersEnd(document, MONTH, 'ada', TODAY)
+  expect(end(confirmed())).toEqual({ funded: false, yoursLeft: 5, joint: 'ready', waitingOn: [], othersLeft: ['ben'] })
+  expect(end(confirmPay(seed(), MONTH, 'ada', new Date('2026-12-23T09:00:00Z'), 'ada'))).toMatchObject({ joint: 'waiting', waitingOn: ['ben'] })
+  expect(end(ticked(confirmed(), [...of('household'), ...of('ada')]))).toEqual({ funded: false, yoursLeft: 0, joint: 'made', waitingOn: [], othersLeft: ['ben'] })
+  expect(end(ticked(confirmed(), all.map(step => step.key)))).toEqual({ funded: true, yoursLeft: 0, joint: 'made', waitingOn: [], othersLeft: [] })
+})
+
+const NOW = new Date('2026-12-23T12:00:00.000Z')
+const lines = (document: BudgetDocument) => run(document).joint
+
+it('keeps the first record when both of you tick a joint move', () => {
+  const [first, second] = of('household') as [string, string]
+  const document = ticked(confirmed(), [first], 'ben')
+  const before = document.ticks![MONTH]!
+  const sent = tickSteps(document, MONTH, lines(document), NOW, 'ada')
+  expect(sent.ticked).toEqual(of('household').slice(1))
+  expect(sent.document.ticks![MONTH]![first]).toEqual(before[first])
+  expect(sent.document.ticks![MONTH]![second]).toEqual({ amountPence: amountOf(second), at: NOW.toISOString(), by: 'ada' })
+  const undone = undoSteps(sent.document, MONTH, sent.ticked, NOW.toISOString(), before)
+  expect(undone.ticks![MONTH]).toEqual(before)
+})
+
+it('leaves a tick made since alone when undoing', () => {
+  const id = 'household:move:bills'
+  const sent = tickSteps(confirmed(), MONTH, [{ id, amount: amountOf(id) }], NOW, 'ada')
+  const since = setStepTick(sent.document, MONTH, id, amountOf(id), new Date('2026-12-23T13:00:00.000Z'), 'ben')
+  expect(undoSteps(since, MONTH, sent.ticked, NOW.toISOString(), {}).ticks).toEqual(since.ticks)
+})
+
+it('puts back the earlier tick when undoing a changed step sent again', () => {
+  const id = 'ada:fund:joint'
+  const document = setStepTick(confirmed(), MONTH, id, 200000, new Date('2026-12-23T10:00:00.000Z'), 'ada')
+  const sent = tickSteps(document, MONTH, [{ id, amount: amountOf(id) }], NOW, 'ada')
+  expect(sent.ticked).toEqual([id])
+  expect(undoSteps(sent.document, MONTH, sent.ticked, NOW.toISOString(), document.ticks![MONTH]!).ticks).toEqual(document.ticks)
+})
+
+it('words the funded month from what you sent', () => {
+  const words = (document: BudgetDocument, today = TODAY) => fundedWords(document, MONTH, 'ada', today)
+  expect(words(seed()).shares).toBe('Your £2,920.20 and Ben’s share are both in Joint')
+  expect(words(seed()).nextPay).toBe('Thursday 24 December')
+  // Nothing of Ada's to send: only Ben's share is named.
+  const document = seed()
+  for (const snapshot of Object.values(document.budget.snapshots)) for (const item of snapshot.items) {
+    if (item.destination.kind !== 'pot' || item.destination.potId !== 'ada-spend') Object.assign(item, { funding: 'single', singleFunderId: 'ben' })
+  }
+  expect(words(document).shares).toBe('Ben’s share is in Joint')
+  // No pay day set anywhere: there is no next pay to name.
+  const undated = { ...seed(), payDates: {} }
+  for (const source of undated.budget.incomeSources) delete source.payday
+  expect(words(undated)).not.toHaveProperty('nextPay')
+})

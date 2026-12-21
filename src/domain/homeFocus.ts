@@ -2,14 +2,15 @@ import type { BudgetDocument } from './budgetDocument'
 import { potSide } from './ownership'
 import { potDetail } from './potDetail'
 import { dueDay, longDay, longDayDate } from '../formatting/date'
-import { nextPayLands } from './recurringBills'
 import { arrivalDate, payState } from './payConfirmation'
 import { localDate } from './cardTracker'
 import { monthFunded, type HouseholdState, type HouseholdTask, type SpendingPot } from './householdState'
 import { monthPaydayPlans } from './monthStages'
 import { potGroup } from './potKinds'
 import type { PotLine } from './sectionsModel'
+import { fundedWords } from './transfersRun'
 import { paydaySteps, setStepTick, stepStatus, type PaydayStep } from './transferTicks'
+import { list } from '../formatting/list'
 import { formatGBP } from '../formatting/money'
 import { formatMonth } from '../formatting/month'
 
@@ -43,7 +44,7 @@ type Naming = { nameDestination: (destination: { kind: 'pot'; potId: string }) =
 
 const pounds = (pence: number) => formatGBP(pence / 100)
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
-export const list = (names: string[]) => names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+export { list }
 
 /** The people whose pots count towards this Home: the household's, and yours (everyone's on a shared device). */
 export function homePots(state: Pick<HouseholdState, 'spending' | 'pots'>, document: BudgetDocument, person: string) {
@@ -139,6 +140,8 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     const last = adults.flatMap(adult => { const at = document.payConfirmations?.[month]?.[adult.id]?.at; return at ? [{ adult, at }] : [] }).sort((a, b) => b.at.localeCompare(a.at))[0]?.adult
     return last && you && last.id !== person ? last.name : undefined
   }
+  /** "4 moves, £4,366.64". */
+  const movesFact = ({ moves }: HouseholdTask) => moves && `${moves.count} ${moves.count === 1 ? 'move' : 'moves'}, ${pounds(moves.pence).replace(/\.00$/, '')}`
   const closes = left.length === 1 && (!!jointWait || !!jointReady || monthFunded(setStepTick(document, moves[0]!.month, left[0]!.key, left[0]!.amountPence), moves[0]!.month))
 
   // ——— The one thing to do ———
@@ -166,7 +169,6 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     const biggest = [...spent].sort((a, b) => b.pence - a.pence)[0]
     return `${stale ? 'At least ' : ''}${pounds(pence)} over${biggest ? `. Biggest: ${biggest.name} ${pounds(biggest.pence)}` : ''}`
   }
-  const payday = funded ? nextPayLands(document, today) : undefined
   /** "Joint pot moves wait for Ben’s pay on Thursday 24 December": the date is given when everyone waited on lands the same day. */
   const settled = () => {
     const ids = jointWait!.waitingOn!
@@ -176,16 +178,10 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     const day = dates.size === 1 && date && date >= today ? ` on ${longDayDate(date)}` : ''
     return `Joint pot moves wait for ${list(ids.map(owns))} pay${day}`
   }
-  /** What the funded card says: the sends into a joint account, yours then the others', and when the next pay lands. */
+  /** What the funded card says: whose shares are in the joint account, and when the next pay lands. */
   const fundedFact = () => {
-    const joint = new Set(document.budget.accounts.filter(account => account.ownerPersonIds.length > 1).map(account => account.id))
-    const sends = paydaySteps(monthPaydayPlans(document, state.month).plans).filter(step => step.kind === 'fund' && joint.has(step.accountId))
-    const yours = you ? sends.filter(step => step.personId === person).reduce((all, step) => all + step.amountPence, 0) : 0
-    const theirs = adults.filter(adult => adult.id !== (you ? person : undefined) && sends.some(step => step.personId === adult.id))
-    const parts = [...yours ? [`Your ${pounds(yours).replace(/\.00$/, '')}`] : [], ...theirs.map(adult => `${adult.name}’s`)]
-    const count = parts.length
-    const sentence = parts.length ? `${list(parts)}${theirs.length ? theirs.length > 1 ? ' shares' : ' share' : ''} ${count === 1 ? 'is' : count === 2 ? 'are both' : 'are all'} in Joint` : ''
-    return [sentence, payday && `next payday ${longDayDate(payday)}`].filter(Boolean).join(' · ')
+    const { shares, nextPay } = fundedWords(document, state.month, person, today)
+    return [shares, nextPay && `next payday ${nextPay}`].filter(Boolean).join(' · ')
   }
   const lead: HomeLead = funded ? { kind: 'funded', month: state.month, fact: fundedFact() }
     : moves.length && !handedOn ? { kind: 'moves', month: moves[0]!.month, moves, ...!left.length && waiting.length ? { waiting: `Waiting for ${list(waiting)}.` } : {}, ...!left.length && jointWait ? { settled: settled() } : {}, ...closes ? { closes } : {} }
@@ -193,7 +189,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     : sharedPayday ? { kind: 'task', task: sharedPayday }
     // A plan over your pay is the thing to do, unless a short bills pot is.
     : !state.plan.fits && !short.length ? { kind: 'fit', month: monthName(state.plan.month), over: state.plan.over, task: state.tasks.find(task => task.kind === 'make-fit') }
-    : jointReady ? { kind: 'joint', task: jointReady, fact: [jointReady.meta.replace(' · ', ', '), unlockedBy(jointReady) && `${unlockedBy(jointReady)}’s pay is in`].filter(Boolean).join(' · ') }
+    : jointReady ? { kind: 'joint', task: jointReady, fact: [movesFact(jointReady), unlockedBy(jointReady) && `${unlockedBy(jointReady)}’s pay is in`].filter(Boolean).join(' · ') }
     : upload ? { kind: 'task', task: upload }
     : short[0] ? { kind: 'short', potId: short[0].line.potId, name: potName(short[0].line.potId), pence: -short[0].line.answer.spare!, fact: shortFact(short[0].line.potId) }
     : first ? { kind: 'task', task: first }

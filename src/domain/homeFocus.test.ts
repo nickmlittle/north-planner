@@ -78,6 +78,10 @@ it('leads with the joint moves once everyone has confirmed, even before the late
   const focus = homeFocus(state, document, '2026-12-23', 'ada', naming)
   expect(focus.lead).toMatchObject({ kind: 'joint', task: { kind: 'joint-moves', due: '2026-12-24' } })
   expect(focus.rest.some(task => task.kind === 'joint-moves')).toBe(false)
+  expect(focus.lead).toMatchObject({ fact: expect.stringMatching(/^4 moves, £4,366\.64( ·|$)/) })
+  // A whole-pound total drops its pence, as the funded card does.
+  state.tasks.find(task => task.kind === 'joint-moves')!.moves!.pence = 436600
+  expect(homeFocus(state, document, '2026-12-23', 'ada', naming).lead).toMatchObject({ fact: expect.stringMatching(/^4 moves, £4,366( ·|$)/) })
 })
 
 it('the done card names the date Ben’s pay lands while it is ahead, and drops it once it has passed', () => {

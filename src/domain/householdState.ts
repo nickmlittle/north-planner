@@ -5,11 +5,12 @@ import { monthSpending, type DestinationSpending, type PaceBasis } from './cardS
 import { paidOutside, statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
 import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, shiftMonth, type WaitingOn } from './cardTracker'
+import { jointWaitingOn, payerStates } from './jointGate'
 import { moneyArrivesDates, monthPaydayPlans } from './monthStages'
 import { checksFor, potChecks } from './potChecks'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { paydayArrivals, type Arrival } from './paydayCard'
-import { arrivalDate, payState } from './payConfirmation'
+import { arrivalDate } from './payConfirmation'
 import { HOUSEHOLD } from './personTransfers'
 import { potGroup } from './potKinds'
 import { weeklyPace } from './potSum'
@@ -71,6 +72,8 @@ export type HouseholdTask = {
   waitingFor?: string
   /** Who `waitingFor` is waiting on, so a Home can word it for whoever is reading. */
   waitingOn?: string[]
+  /** A `joint-moves` task's open moves, for a card that words them itself. */
+  moves?: { count: number; pence: number }
   /** A `send` task's person's next step, for Copy and Sent it on their own device. */
   step?: TaskStep
   target: HomeTarget
@@ -528,8 +531,7 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
   const lands = (personId: string): Arrival | undefined => arrivals.find(row => row.personId === personId)
   const open = (step: (typeof steps)[number]) => stepStatus(ticks, step.key, step.amountPence).state !== 'done'
   const target: HomeTarget = { view: 'payday', month }
-  // Only people who can be asked hold the joint moves up: a pay date to confirm, and sends of their own that aren't behind us.
-  const states = new Map(plans.people.filter(plan => arrivalDate(document, month, plan.personId) && steps.some(step => step.personId === plan.personId) && !behind.has(`${month}:${plan.personId}`)).map(plan => [plan.personId, payState(document, month, plan.personId, today)]))
+  const states = payerStates(document, month, today, behind)
   for (const plan of plans.people) {
     const mine = steps.filter(step => step.personId === plan.personId)
     const left = mine.filter(open)
@@ -566,14 +568,14 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
   }
   const joint = steps.filter(step => step.personId === HOUSEHOLD && open(step))
   if (joint.length && !behind.has(`${month}:${HOUSEHOLD}`)) {
-    const payers = [...states.values()]
-    const unconfirmed = [...states].filter(([, state]) => state !== 'confirmed').map(([personId]) => personId)
+    const unconfirmed = jointWaitingOn(document, month, today, behind)
     // Before anyone has confirmed there is no joint row; once some have, it waits for the rest.
-    if (unconfirmed.length && unconfirmed.length === payers.length) return
+    if (unconfirmed.length && unconfirmed.length === states.size) return
     const landing = arrivals.map(row => row.date).sort().at(-1)
     const names = unconfirmed.map(personId => `${name(personId)}’s`)
     const waitingFor = unconfirmed.length ? `${names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`} pay` : undefined
     add({ key: `joint:${month}`, kind: 'joint-moves', owner: EITHER, title: `Move ${monthName(month)}’s money into the joint pots`, action: 'Open payday',
+      moves: { count: joint.length, pence: sum(joint, step => step.amountPence) },
       meta: `${plural(joint.length, 'move')} · ${pounds(sum(joint, step => step.amountPence))}`, ...landing ? { due: landing } : {}, ...waitingFor ? { waitingFor, waitingOn: unconfirmed } : {}, target })
   }
 }
