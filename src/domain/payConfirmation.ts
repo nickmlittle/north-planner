@@ -1,5 +1,8 @@
 import type { BudgetDocument } from './budgetDocument'
-import { moneyArrives } from './workingDays'
+import { daysInMonth, shiftMonth } from './cardTracker'
+import { isWorkingDay, moneyArrives, weekday } from './workingDays'
+import { longDayDate, longDay } from '../formatting/date'
+import { monthName } from '../formatting/month'
 
 /**
  * One person's say-so that their pay for a month has landed. `at` is when they confirmed it; a "Not yet" answer is
@@ -27,6 +30,41 @@ export function arrivalDate(document: Pick<BudgetDocument, 'budget' | 'payDates'
     .filter(source => source.type === 'employment' && source.payday && source.personId === personId)
     .map(source => moneyArrives(month, source.payday!))
     .sort().at(-1)
+}
+
+const ordinal = (day: number) => `${day}${day % 100 >= 11 && day % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][day % 10] ?? 'th'}`
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+/** What a person's pay usually does, for the sheet that changes it for one month. */
+export type UsualPayDay = {
+  /** The day the pay arrives when it isn't changed. */
+  date: string
+  /** "It’s the 28th every month." and, when that day isn't a working day, where it lands instead. */
+  text: string
+  /** "28th". */
+  day: string
+  /** The calendar month the pay arrives in ("December" for January's money) and the one after. */
+  monthName: string
+  nextMonthName: string
+}
+
+/** The usual day of a person's pay for `month` (the same salary `arrivalDate` falls back on), with the sentence that says it. */
+export function usualPayDay(document: Pick<BudgetDocument, 'budget'>, month: string, personId: string): UsualPayDay | undefined {
+  const usual = document.budget.incomeSources
+    .filter(source => source.type === 'employment' && source.payday && source.personId === personId)
+    .map(source => ({ rule: source.payday!, date: moneyArrives(month, source.payday!) }))
+    .sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+  if (!usual) return undefined
+  const calendar = shiftMonth(month, -1)
+  const day = Math.min(usual.rule.day, daysInMonth(calendar))
+  const plain = `${calendar}-${String(day).padStart(2, '0')}`
+  const why = isWorkingDay(plain) ? '' : weekday(plain) === 0 || weekday(plain) === 6 ? `a ${DAY_NAMES[weekday(plain)]}` : 'a bank holiday'
+  const moved = usual.date !== plain && why
+    ? ` ${longDay(plain)} is ${why}, so it would land on ${longDayDate(usual.date)}.` : ''
+  return {
+    date: usual.date, day: ordinal(usual.rule.day), monthName: monthName(calendar), nextMonthName: monthName(shiftMonth(calendar, 1)),
+    text: `It’s the ${ordinal(usual.rule.day)} every month.${moved}`,
+  }
 }
 
 /**

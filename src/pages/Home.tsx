@@ -9,7 +9,8 @@ import { cardTracker, daysInMonth, localDate } from '../domain/cardTracker'
 import { focusBehindDone, homeFocus, list, type HomeLead, type HomeMove } from '../domain/homeFocus'
 import { movedPence, removePotMove } from '../domain/topUp'
 import { homeSections, sideName, soloAdult } from '../domain/homeSections'
-import { comingUp } from '../domain/comingUp'
+import { comingUp, type ComingUpRow } from '../domain/comingUp'
+import { setPayDate, usualPayDay } from '../domain/payConfirmation'
 import { potSide, taskSide, type Side } from '../domain/ownership'
 import { isPinned, setPinned } from '../domain/pins'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
@@ -28,6 +29,7 @@ import { paceLine, pounds, spendingBasis } from './spendingFormat'
 import { useStoredTransferPerson, viewerPerson } from '../state/transferPerson'
 import { setStepTick } from '../domain/transferTicks'
 import { HomeNext } from './HomeNext'
+import { PayDateSheet } from './PayDateSheet'
 import { HomeSection } from './HomeSection'
 import { SectionTasks, TodoList } from './HomeTasks'
 import { ComingUp } from './ComingUp'
@@ -81,6 +83,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const [uploading, setUploading] = useState(false)
   const [checking, setChecking] = useState<{ person?: string; pot?: string }>()
   const [finding, setFinding] = useState(false)
+  // Your pay date, changed for one month from Coming up.
+  const [editingPay, setEditingPay] = useState<ComingUpRow>()
   // The card's Find, finished: the card says so until you leave Home.
   const [found, setFound] = useState<{ potId: string; ids: string[]; from: string[] }>()
   // Balances typed and not saved yet, so closing the check doesn't lose them.
@@ -171,7 +175,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     return () => window.clearTimeout(timer)
   }, [document, uploading, checking, openPotId, renewal])
   const cardName = cardTracker(document).cards[0]?.name
-  const upcoming = state.status.upToDate ? state.status.next : undefined
+  const comingRows = comingUp(document, today, person)
+  // A quiet day still says when your pay is due, until you confirm it.
+  const yourPay = comingRows.find(row => row.kind === 'pay' && row.editable && row.date >= today)
+  const upcoming = state.status.upToDate ? state.status.next ?? (yourPay ? `Your pay is due on ${longDayDate(yourPay.date)}` : undefined) : undefined
   const mobile = useMobilePresentation()
   const sections = homeSections(state, document, focus, today, person)
   const solo = soloAdult(state, document, person)
@@ -212,7 +219,6 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     const section = sections.find(row => row.tasks.includes(task))
     return section ? [{ task, label: section.title, household: section.side === 'household' }] : []
   })
-  const comingRows = comingUp(document, today, person)
   // Phones show one section at a time under today's card, which stays above them. A linked pot opens on its own section.
   const linkedSide = openPotId ? sections.find(section => section.pots.some(pot => pot.potId === openPotId))?.side : undefined
   const tabs = useSectionTabs({ label: 'Home sections', initial: linkedSide, tabs: [
@@ -224,7 +230,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} titleInDate date={longDayDate(today)} basis={basis}/>
     <div className="home-split">
       <HomeNext {...words} done={covered} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
-        onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}
+        onNext={state.status.next && state.upcoming[0] ? () => onOpen(state.upcoming[0]!.target, state.upcoming[0]) : undefined}
         onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onSent={sent} onUndo={unsent}/>
       {tabs.tablist}
       {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} onOpen={onOpen} onSamePrice={samePrice} panel={tabs.panel('todo')}/>}
@@ -232,9 +238,12 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
         onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })} onPlan={openPlan} panel={tabs.panel(section.side)}>
         {!mobile && <SectionTasks {...words} tasks={section.tasks} title={section.title} household={section.side === 'household'} onOpen={onOpen} onSamePrice={samePrice}/>}
       </HomeSection>)}</div>
-      <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={tabs.panel('coming')}/>
+      <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={tabs.panel('coming')} onEditPay={setEditingPay}/>
     </div>
     {toast}
+    {editingPay?.month && editingPay.personId && usualPayDay(document, editingPay.month, editingPay.personId) && <PayDateSheet person={editingPay.personId} month={editingPay.month} current={editingPay.date}
+      usual={usualPayDay(document, editingPay.month, editingPay.personId)!} onClose={() => setEditingPay(undefined)}
+      onSave={date => setDocument(latest => setPayDate(latest, editingPay.month!, editingPay.personId!, date))}/>}
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={state.month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => { setFinding(false); setPot(null) }} find={finding}
       onTransactions={() => onOpen({ view: 'month', month: state.month, potId: openPotId })} onCheck={() => { setPot(null); setChecking({ pot: openPotId }) }}

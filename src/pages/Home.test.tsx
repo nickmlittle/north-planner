@@ -5,7 +5,8 @@ import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
-import { confirmPay } from '../domain/payConfirmation'
+import { arrivalDate, confirmPay } from '../domain/payConfirmation'
+import { longDayDate } from '../formatting/date'
 import { resolveBudget } from '../domain/monthlyBudget'
 import { checkRuleSorts, markWaiting, sortTransaction, unsortTransaction } from '../domain/cardSorting'
 import { cardTracker } from '../domain/cardTracker'
@@ -187,7 +188,8 @@ it('keeps the to-dos in one list on phones, and under each section from 768px', 
 
 it('lists what’s coming up to payday, each bill with its amount, date and side, then Payday', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
-  renderHome(seed(), '2026-11-10')
+  // Everyone's pay is confirmed, so Coming up ends on the one Payday row.
+  renderHome(['2026-11', '2026-12'].flatMap(m => ['ada', 'ben'].map(id => [m, id] as const)).reduce((document, [m, id]) => confirmPay(document, m, id, new Date('2026-11-01T09:00:00Z')), seed()), '2026-11-10')
   const rows = within(within(region('Coming up')).getByRole('list')).getAllByRole('listitem')
   expect(rows[0]!.textContent).toMatch(/£[\d,]+.*\d+ November · (Household|Yours)/)
   expect(rows.at(-1)).toHaveTextContent('Payday')
@@ -682,4 +684,71 @@ it('a pot heading over adds a weekly figure to its panel, until the last week, a
   expect(sheet).not.toHaveTextContent(/a week|Heading over\./)
   expect(sheet).toHaveTextContent(/Heading for about £[\d,]+, £[\d,]+ over, with 5 days left\./)
   expect(within(sheet).getByRole('button', { name: 'Change the plan' })).toBeInTheDocument()
+})
+
+
+/** 20 November: November's pay is in for both, December's is coming (Ada’s Friday 27 November). */
+const payComing = () => ['ada', 'ben'].reduce((document, id) => confirmPay(document, '2026-11', id, new Date('2026-11-01T09:00:00Z')), seed())
+const payRow = (name: string) => within(region('Coming up')).getByText(name).closest('li')!
+
+it('Coming up shows each adult’s pay, with a quiet date button on your own only', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const document = payComing()
+  renderHome(document, '2026-11-20')
+  const own = arrivalDate(document, '2026-12', 'ada')!
+  expect(payRow('Your pay')).toHaveTextContent(longDayDate(own))
+  expect(within(payRow('Your pay')).getByRole('button', { name: `Change your pay date for November, now ${longDayDate(own)}` })).toBeInTheDocument()
+  expect(payRow('Ben’s pay')).toHaveTextContent(longDayDate(arrivalDate(document, '2026-12', 'ben')!))
+  expect(within(payRow('Ben’s pay')).queryByRole('button')).toBeNull()
+  expect(within(region('Coming up')).queryByText('Payday')).toBeNull()
+})
+
+it('puts the pencil on Ben’s own row when he is signed in', () => {
+  render(<SharedEditingContext.Provider value={{ ...sharedAs('ben'), activeAdultIds: ['ada', 'ben'] }}><Home document={payComing()} setDocument={vi.fn()} month={month} today="2026-11-20" onOpen={vi.fn()}/></SharedEditingContext.Provider>)
+  expect(within(payRow('Your pay')).getByRole('button', { name: /^Change your pay date for November/ })).toBeInTheDocument()
+  expect(within(payRow('Ada’s pay')).queryByRole('button')).toBeNull()
+})
+
+it('changes your pay date for the month in a sheet, and clearing it goes back to the usual day', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  let latest!: BudgetDocument
+  const initial = payComing()
+  const usual = arrivalDate(initial, '2026-12', 'ada')!
+  render(<Live initial={initial} today="2026-11-20" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+  const open = () => fireEvent.click(within(payRow('Your pay')).getByRole('button', { name: /^Change your pay date/ }))
+  open()
+  const sheet = screen.getByRole('dialog', { name: 'When is your pay this month?' })
+  expect(sheet).toHaveTextContent('It’s the 28th every month. 28 November is a Saturday, so it would land on Friday 27 November.')
+  expect(sheet).toHaveTextContent('Only for November. December goes back to the 28th.')
+  fireEvent.change(within(sheet).getByLabelText('Pay date for November'), { target: { value: '2026-11-25' } })
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(latest.payDates).toEqual({ '2026-12': { ada: '2026-11-25' } })
+  expect(payRow('Your pay')).toHaveTextContent(longDayDate('2026-11-25'))
+  open()
+  fireEvent.change(screen.getByLabelText('Pay date for November'), { target: { value: '' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(latest.payDates).toBeUndefined()
+  expect(payRow('Your pay')).toHaveTextContent(longDayDate(usual))
+})
+
+it('Cancel leaves the pay date alone', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const setDocument = vi.fn()
+  render(<Home document={payComing()} setDocument={setDocument} month={month} today="2026-11-20" onOpen={vi.fn()}/>)
+  fireEvent.click(within(payRow('Your pay')).getByRole('button', { name: /^Change your pay date/ }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(setDocument).not.toHaveBeenCalled()
+})
+
+it('a quiet day says when your pay is due', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const document = household()
+  document.budget.snapshots[month] = { items: [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'joint' }, entryAmountPence: 100000, amountPence: 100000, frequency: 'monthly', funding: 'proportional' }] }
+  document.ticks = { [month]: { 'ada:fund:joint': { amountPence: 75000, at: '2026-11-01T09:00:00Z' }, 'ben:fund:joint': { amountPence: 25000, at: '2026-11-01T09:00:00Z' } } }
+  renderHome(document)
+  expect(status()).toHaveTextContent('Nothing needs you today')
+  expect(status()).toHaveTextContent(`Your pay is due on ${longDayDate(arrivalDate(document, '2026-12', 'ada')!)}`)
+  expect(within(status()).queryByRole('button')).toBeNull()
 })

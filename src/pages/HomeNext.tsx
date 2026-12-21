@@ -19,7 +19,8 @@ type Props = TaskWords & {
   household: boolean
   /** When nothing is up to do: "Next: payday, Mon 28 Dec", and what opens it. */
   next?: string
-  onNext: () => void
+  /** What opens it; without one the line is only words (when your pay is due). */
+  onNext?: () => void
   onOpen: (target: HomeTarget, task?: HouseholdTask) => void
   onOpenPot: (potId: string) => void
   onCheck: (potId: string) => void
@@ -53,7 +54,7 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
     </div> : <>
     {lead.kind === 'quiet' && <>
       <p className="home-calm">Nothing needs you today</p>
-      {next && <button type="button" className="button button--quiet home-upcoming" onClick={onNext}>{next}<ChevronRight className="chevron" {...contentIcon}/></button>}
+      {next && (onNext ? <button type="button" className="button button--quiet home-upcoming" onClick={onNext}>{next}<ChevronRight className="chevron" {...contentIcon}/></button> : <p className="supporting">{next}</p>)}
     </>}
     {lead.kind !== 'quiet' && <div key={key} className={'home-next' + (key === firstKey ? '' : ' is-new')}>
       {lead.kind === 'task' && <>
