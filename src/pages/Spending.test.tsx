@@ -195,16 +195,12 @@ it('says which rule sorted a row, and offers to change the rule when it’s re-s
 const rowNames = () => [...document.querySelectorAll('.record .txn__name')].map(node => node.textContent)
 
 it('lists one month’s transactions, newest first, each with its pot; the heading opens another month', () => {
-  const onSort = vi.fn()
-  render(<SpendingOrSort view="transactions" document={sortingHousehold()} setDocument={() => {}} onSort={onSort} today="2026-11-12"/>)
+  render(<SpendingOrSort view="transactions" document={sortingHousehold()} setDocument={() => {}} today="2026-11-12"/>)
   const list = screen.getByRole('list', { name: 'November' })
   expect(within(list).getAllByRole('button').map(row => row.getAttribute('aria-label'))).toEqual([
     'TRAIN TICKETS ONLINE, £9.00, 9 November, Ada’s card, To sort', 'TRAIN TICKETS ONLINE, £112.81, 8 November, Ada’s card, To sort', 'GREEN GROCER LONDON, £44.60, 7 November, Ada’s card, Groceries',
   ])
   expect(screen.getByText('£166.41 spent')).toBeInTheDocument()
-  // One thing to do: it opens Sort, where the move starts too.
-  fireEvent.click(screen.getByRole('button', { name: /^Sort 2 new transactions/ }))
-  expect(onSort).toHaveBeenCalledOnce()
   toMonth('October 2026')
   expect(screen.getByRole('list', { name: 'October' })).toHaveTextContent('TRAIN TICKETS ONLINE£20.002 October · Ada’s cardTreats')
   expect(screen.getByText('£20.00 spent')).toBeInTheDocument()
@@ -269,9 +265,7 @@ it('filters from the sheet, with a chip to take each one off', () => {
 
 it('counts only the filtered pot’s share of a split', () => {
   const initial = refundHousehold()
-  render(<Harness initial={initial} startView="transactions"/>)
-  toMonth('October 2026')
-  fireEvent.click(screen.getByRole('button', { name: /^Groceries, / }))
+  render(<Harness initial={initial} startView="transactions" pot="groceries" today="2026-10-20"/>)
   expect(screen.getByText('1 transaction · £121.79')).toBeInTheDocument()
   expect(rowNames()).toEqual(['COSTCO'])
 })
@@ -402,16 +396,10 @@ it('lists payments to Amex apart, and never as something to sort', () => {
   expect(within(list).queryByRole('button')).not.toBeInTheDocument()
 })
 
-it('asks the route for a pot when its tracker is pressed, and to clear it when pressed again', () => {
+it('asks the route to clear the pot filter when its chip is removed', () => {
   const onOpenPot = vi.fn()
-  const page = (potId: string | null) => <SpendingScreen document={monthHousehold()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} potId={potId} onOpenPot={onOpenPot} onSort={() => {}} today="2026-11-12"/>
-  const { rerender } = render(page(null))
-  fireEvent.click(screen.getByRole('button', { name: /^Groceries/ }))
-  expect(onOpenPot).toHaveBeenLastCalledWith('groceries', '2026-11')
-  rerender(page('groceries'))
-  expect(screen.getByRole('button', { name: 'Remove filter: Groceries' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: /^Groceries/ })).toHaveAttribute('aria-pressed', 'true')
-  fireEvent.click(screen.getByRole('button', { name: /^Groceries/ }))
+  render(<SpendingScreen document={monthHousehold()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} potId="groceries" onOpenPot={onOpenPot} onSort={() => {}} today="2026-11-12"/>)
+  fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Groceries' }))
   expect(onOpenPot).toHaveBeenLastCalledWith(null, '2026-11')
 })
 

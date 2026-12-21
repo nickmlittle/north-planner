@@ -4,11 +4,14 @@ import { resolveBudget, type BudgetDestination, type BudgetPot } from './monthly
 import { monthBills, potBillTotals } from './recurringBills'
 import { potBalance } from './potBalances'
 import { potGroup, potKind } from './potKinds'
-import { countedTotals, heldOut, type Held } from './expectingBack'
+import { heldOut } from './expectingBack'
+import { potTrendsFor, type PotTrend } from './spendingTrend'
+import { monthTransactions, plannedByDestination, spentByDestination, PACE_AHEAD_MIN_PENCE, PACE_AHEAD_SHARE } from './monthFigures'
 
-/** Pace thresholds, in one place: ahead of pace when spent − expected ≥ max(£10, 10% of Planned). */
-export const PACE_AHEAD_MIN_PENCE = 1000
-export const PACE_AHEAD_SHARE = 0.1
+export { monthTransactions, plannedByDestination, spentByDestination, PACE_AHEAD_MIN_PENCE, PACE_AHEAD_SHARE }
+
+/** The estimate (heading over by the month's end) or an even pace (ahead of it today). */
+export type PaceBasis = 'estimate' | 'pace'
 
 export type PotSettings = { pace: PacePolicy; carriesOver: boolean }
 
@@ -46,8 +49,11 @@ export type DestinationSpending = {
   status: PaceStatus
   /** Steady pots in the current month. */
   expectedPence?: number
+  /** What `status` was judged on: the month's estimate once any month is sorted, else an even pace. Steady pots in the current month. */
+  paceBasis?: PaceBasis
+  /** Ahead on the estimate: how far it is over plan. Ahead on an even pace: how far spending is past it. */
   aheadPence?: number
-  /** YYYY-MM-DD when the daily average would reach Planned before the month ends. */
+  /** YYYY-MM-DD when the line would reach Planned before the month ends: the straight estimate line, or with an even pace the daily average. */
   runsOut?: string
   needsCare: boolean
 }
@@ -70,32 +76,6 @@ export type MonthSpending = {
   sortedTo?: string
 }
 
-/** Transactions that count in a month: purchases and refunds dated in it. Payments never count. */
-export const monthTransactions = (tracker: Pick<CardTracker, 'transactions'>, month: string) => tracker.transactions.filter(row => row.kind !== 'payment' && monthOf(row.date) === month)
-
-/** Σ split lines by destination for these transactions, less anything held as expecting back (`heldOut`). */
-export function spentByDestination(transactions: readonly CardTransaction[], held?: Held): Map<string, { destination: BudgetDestination; pence: number }> {
-  const spent = new Map<string, { destination: BudgetDestination; pence: number }>()
-  for (const transaction of transactions) for (const [key, line] of countedTotals(transaction, held)) {
-    const row = spent.get(key) ?? { destination: line.destination, pence: 0 }
-    row.pence += line.pence
-    spent.set(key, row)
-  }
-  return spent
-}
-
-/** Planned per destination: the month's resolved items, monthly amounts. */
-export function plannedByDestination(document: Pick<BudgetDocument, 'budget'>, month: string): Map<string, { destination: BudgetDestination; pence: number }> {
-  const planned = new Map<string, { destination: BudgetDestination; pence: number }>()
-  for (const item of resolveBudget(document.budget, month).items) {
-    const key = destinationKey(item.destination)
-    const row = planned.get(key) ?? { destination: item.destination, pence: 0 }
-    row.pence += item.amountPence
-    planned.set(key, row)
-  }
-  return planned
-}
-
 /** Who a destination belongs to on this screen: joint pots, each person's pots, then accounts. */
 function groupOf(document: Pick<BudgetDocument, 'budget'>, destination: BudgetDestination): string {
   if (destination.kind === 'account') return 'accounts'
@@ -112,7 +92,7 @@ export const sortedTo = (tracker: Pick<CardTracker, 'transactions'>) => tracker.
  * Shows pots with a plan that are paced, pots with a bill this month, and anything with spending; accounts show only
  * what was spent on them. A pot's Spent includes the bills North assumes went out; its Due is the bills still to come.
  */
-export function monthSpending(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, month: string, today: string): MonthSpending {
+export function monthSpending(document: Pick<BudgetDocument, 'budget' | 'card' | 'household' | 'ticks'>, month: string, today: string): MonthSpending {
   const tracker = cardTracker(document)
   const length = daysInMonth(month)
   const when = month < monthOf(today) ? 'past' : month > monthOf(today) ? 'future' : 'current'
@@ -124,6 +104,12 @@ export function monthSpending(document: Pick<BudgetDocument, 'budget' | 'card' |
   const bills = monthBills(document, month, today)
   const billPots = new Set(bills.flatMap(bill => bill.destination.kind === 'pot' ? [`pot:${bill.destination.potId}`] : []))
   const keys = new Set([...planned.keys(), ...spent.keys(), ...taken.keys(), ...billPots])
+  // Once a month is sorted, a steady pot is judged by its estimate, built once for all the pots.
+  let trends: ReturnType<typeof potTrendsFor> | false | undefined
+  const trendFor = (potId: string) => {
+    if (trends === undefined) trends = potTrendsFor(document, month, today) ?? false
+    return trends ? trends(potId) : undefined
+  }
   const rows: DestinationSpending[] = []
   for (const key of keys) {
     const destination = planned.get(key)?.destination ?? spent.get(key)?.destination ?? { kind: 'pot' as const, potId: key.slice(4) }
@@ -150,15 +136,27 @@ export function monthSpending(document: Pick<BudgetDocument, 'budget' | 'card' |
       const billsSoFar = potBills?.soFarPence ?? 0, billsAll = potBills?.allPence ?? 0
       const steadyPlanned = Math.max(0, plannedPence - billsAll)
       const expected = billsSoFar + Math.round(steadyPlanned * day / length)
-      const ahead = spentPence + takenPence - expected
       row.expectedPence = expected
-      row.status = ahead >= Math.max(PACE_AHEAD_MIN_PENCE, plannedPence * PACE_AHEAD_SHARE) ? 'ahead' : 'on-track'
-      if (row.status === 'ahead') row.aheadPence = ahead
-      // "Runs out" is the steady spending only: what isn't an assumed bill, against what's planned beyond the bills.
-      const average = (spentPence - billsPaidPence + takenPence) / day
-      if (average > 0) {
-        const runOutDay = Math.ceil(steadyPlanned / average)
-        if (runOutDay < length) row.runsOut = `${month}-${String(Math.max(runOutDay, day)).padStart(2, '0')}`
+      const trend = destination.kind === 'pot' ? trendFor(destination.potId) : undefined
+      if (trend) {
+        row.paceBasis = 'estimate'
+        row.status = trend.heavy ? 'ahead' : 'on-track'
+        if (trend.heavy) {
+          row.aheadPence = trend.overPence
+          const runsOut = estimateRunsOut(trend, month, length, day)
+          if (runsOut) row.runsOut = runsOut
+        }
+      } else {
+        row.paceBasis = 'pace'
+        const ahead = spentPence + takenPence - expected
+        row.status = ahead >= Math.max(PACE_AHEAD_MIN_PENCE, plannedPence * PACE_AHEAD_SHARE) ? 'ahead' : 'on-track'
+        if (row.status === 'ahead') row.aheadPence = ahead
+        // "Runs out" is the steady spending only: what isn't an assumed bill, against what's planned beyond the bills.
+        const average = (spentPence - billsPaidPence + takenPence) / day
+        if (average > 0) {
+          const runOutDay = Math.ceil(steadyPlanned / average)
+          if (runOutDay < length) row.runsOut = `${month}-${String(Math.max(runOutDay, day)).padStart(2, '0')}`
+        }
       }
     }
     row.needsCare = row.status === 'over' || row.status === 'ahead'
@@ -173,6 +171,14 @@ export function monthSpending(document: Pick<BudgetDocument, 'budget' | 'card' |
     plannedPence: rows.filter(row => row.kind === 'tracked').reduce((sum, row) => sum + row.plannedPence, 0), spentPence: rows.filter(row => row.kind === 'tracked').reduce((sum, row) => sum + row.spentPence, 0),
     needsCare: rows.filter(row => row.needsCare).length, sortedTo: sortedTo(tracker),
   }
+}
+
+/** The day the straight line from the recorded day's total to the month-end estimate reaches the plan; none when that is the last day or later. */
+function estimateRunsOut(trend: PotTrend, month: string, length: number, today: number): string | undefined {
+  const last = trend.runningPence.length - 1
+  if (trend.estimatePence === undefined || last < 0 || trend.estimatePence <= trend.spentPence) return undefined
+  const runOutDay = Math.ceil(last + (trend.plannedPence - trend.spentPence) / (trend.estimatePence - trend.spentPence) * (length - last))
+  return runOutDay < length ? `${month}-${String(Math.max(runOutDay, today)).padStart(2, '0')}` : undefined
 }
 
 /** The document as it would be with this transaction placed whole in `destination`, for "what would this change". */

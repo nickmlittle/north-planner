@@ -7,7 +7,7 @@ export type PlannerView = 'home' | 'spending' | 'plan' | 'settings' | 'flow'
 export type NavDestination = 'home' | 'spending' | 'plan' | 'settings' | 'sort'
 /** Work opened from a task or a line: Sort, Moves, Payday, Check pots, Your questions and Pay. */
 export type Flow = 'sort' | 'moves' | 'payday' | 'check' | 'questions' | 'pay'
-/** An old link to Spending's transactions, which had a page of their own. It opens Spending, on the row it names. */
+/** `section=transactions` opens Spending's record of transactions (rather than the month's trend), on the row it names. */
 export type SpendingSection = 'transactions'
 /** Settings' areas; `section` scrolls to one. */
 export type SettingsSection = 'household' | 'accounts' | 'cards' | 'rules' | 'account'
@@ -52,6 +52,16 @@ export const hasLegacyParams = (search: string) => {
   return LEGACY_PARAMS.some(key => params.has(key)) || ['budget', 'household', 'month'].includes(params.get('view') ?? '') || params.get('view') === 'spending' && params.get('section') === 'sort' || isMovedToPlan(params) || isRemovedScreen(params)
 }
 
+/** The pot a link filters Spending to: the Amex pot only passes money on to the bill, so it filters nothing. */
+export const spendingPot = (pot: string | null, amexPots: ReadonlySet<string>) => pot && !amexPots.has(pot) ? pot : null
+
+/**
+ * Spending's two views: the trend, and the record of transactions. A pot, a transaction or the Transactions section in
+ * the link means the record; the plain view is the trend.
+ */
+export const spendingView = (navigation: Pick<NavigationState, 'section' | 'pot' | 'transaction'>): 'trend' | 'record' =>
+  navigation.section === 'transactions' || navigation.pot || navigation.transaction ? 'record' : 'trend'
+
 type Location = Omit<NavigationState, 'month' | 'monthGiven'>
 const none: Omit<Location, 'view'> = { section: null, pot: null, statement: null, transaction: null, flow: null, person: null, planDestination: null }
 
@@ -83,7 +93,7 @@ function parseLocation(params: URLSearchParams): Location {
 
     if (section === 'statements') return { ...none, view: 'flow', flow: 'pay', statement: params.get('statement') || null }
     const tab = spendingSections.includes(section as SpendingSection) ? section as SpendingSection : null
-    return { ...none, view, section: tab, pot: !tab ? params.get('pot') || null : null, statement: null, transaction: tab === 'transactions' ? params.get('transaction') || null : null }
+    return { ...none, view, section: tab, pot: params.get('pot') || null, statement: null, transaction: tab === 'transactions' ? params.get('transaction') || null : null }
   }
   if (view === 'flow') {
     const flow = params.get('flow')
@@ -121,7 +131,7 @@ export function navigateTo(next: Partial<NavigationState>, { replace = false, hi
     url.searchParams.set('section', state.section)
     if (state.section === 'transactions' && state.transaction) url.searchParams.set('transaction', state.transaction)
   }
-  if (state.view === 'spending' && !state.section && state.pot) url.searchParams.set('pot', state.pot)
+  if (state.view === 'spending' && state.pot) url.searchParams.set('pot', state.pot)
   if (state.view === 'home' && state.pot) url.searchParams.set('pot', state.pot)
   if (state.view === 'flow' && state.flow) {
     url.searchParams.set('flow', state.flow)

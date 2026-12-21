@@ -19,7 +19,7 @@ export function verdict(document: Pick<BudgetDocument, 'budget' | 'card' | 'hous
   const fine = tracked.filter(row => !row.needsCare)
   const joinNames = (names: string[]) => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]!
   const sentences = [
-    ...care.map(row => `${shortName(row.destination)} ${row.status === 'over' ? overText(-row.leftPence) : `${aheadText(row.aheadPence ?? 0)} of pace`}`),
+    ...care.map(row => `${shortName(row.destination)} ${row.status === 'over' ? overText(-row.leftPence) : row.paceBasis === 'estimate' ? aheadText(row.aheadPence ?? 0, 'estimate') : `${aheadText(row.aheadPence ?? 0)} of pace`}`),
     ...!fine.length ? [] : named ? fine.map(row => `${shortName(row.destination)} ${formatGBP(row.leftPence / 100)} left`) : [`${joinNames(fine.map(row => shortName(row.destination)))} on track`],
   ]
   return sentences.length ? `${named ? `${formatMonth(month).split(' ')[0]}: ` : ''}${sentences.join('. ')}.` : undefined

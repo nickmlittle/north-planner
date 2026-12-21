@@ -34,10 +34,10 @@ it('gives Spending (Month’s content) and Plan one h1 each, naming the screen a
   const initial=seededDocument()
   const {rerender}=render(<SeededHarness initial={initial}/>)
   const month=new Date().toLocaleString('en-GB',{month:'long',year:'numeric'})
-  // Spending names the screen, with its pots under the shared h1.
+  // Spending names the screen, under the shared h1.
   rerender(<SeededHarness initial={initial} view="month"/>)
   expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual(['Spending'])
-  expect(screen.getByRole('region',{name:'Pots'})).toBeInTheDocument()
+  expect(screen.queryByRole('region',{name:'Pots'})).toBeNull()
   rerender(<SeededHarness initial={initial}/>)
   expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual([`Plan, ${month}`])
   expect(document.querySelector('.page-header')).toBeVisible()

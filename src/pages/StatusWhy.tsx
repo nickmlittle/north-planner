@@ -10,6 +10,12 @@ const STATUS = {
   'on-track': ['On track', '', Check],
 } as const
 
+/** A section's status as it is worded and marked everywhere: its icon and word. Home's presses to say why; Spending's only says it. */
+export function StatusMark({ status }: { status: SectionStatus }) {
+  const [word, tone, Icon] = STATUS[status]
+  return <p className={`status ${tone}`.trim()}><Icon {...contentIcon}/>{word}</p>
+}
+
 /** A section's status. Pressing it says why, over the page; Escape or a press elsewhere closes it. */
 export function StatusWhy({ status, reasons }: { status: SectionStatus; reasons: string[] }) {
   const [open, setOpen] = useState(false)

@@ -1,0 +1,19 @@
+/* Oak is this month, dotted Oak where it's heading, Pebble how you usually do, a Lichen level for the plan. */
+.trend { position: relative; min-width: 0; }
+.trend--mini { display: inline-block; width: 88px; height: 36px; }
+.trend-chart { display: block; overflow: visible; }
+.trend-chart text { font: var(--type-small); fill: var(--moss); font-variant-numeric: lining-nums; }
+.trend-chart text.trend-strong { fill: var(--ink); font-weight: var(--weight-medium); }
+.trend-base { stroke: var(--lichen); stroke-width: 1; }
+.trend-plan { stroke: var(--lichen); stroke-width: 1.5; }
+.trend-ref { fill: none; stroke: var(--pebble); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trend-now { fill: none; stroke: var(--oak); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.trend-ahead { fill: none; stroke: var(--oak); stroke-width: 2.5; stroke-dasharray: 1 5; stroke-linecap: round; }
+.trend-dot { fill: var(--oak); stroke: var(--surface-page); stroke-width: 2; }
+.trend--mini .trend-now { stroke-width: 2; }
+.trend--mini .trend-ref { stroke-width: 1.5; }
+.trend--mini .trend-ahead { stroke-width: 2; stroke-dasharray: 1 4; }
+.trend--mini .trend-dot, .trend--panel .trend-dot { stroke: var(--paper); }
+.trend-cross { stroke: var(--pebble); stroke-width: 1; }
+.trend-hit { fill: transparent; cursor: crosshair; }
+.trend-tip { position: absolute; top: 8px; z-index: 10; pointer-events: none; padding: var(--space-2) var(--space-3); background: var(--ink); color: var(--paper); border-radius: var(--radius-control); font: var(--type-small); white-space: nowrap; }

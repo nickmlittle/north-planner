@@ -210,6 +210,15 @@ it('opens a tracked pot as a filter on Spending', async () => {
   expect(await screen.findByRole('button', { name: /^Remove filter: Groceries/ }, { timeout: 5000 })).toBeInTheDocument()
 })
 
+it('opens the record filtered to a pot from the Transactions section link, which keeps the pot', async () => {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+  window.history.replaceState(null, '', '/?view=spending&month=2026-11&section=transactions&pot=groceries')
+  render(<App />)
+  expect(await screen.findByRole('button', { name: /^Remove filter: Groceries/ }, { timeout: 5000 })).toBeInTheDocument()
+  expect(window.location.search).toBe('?view=spending&month=2026-11&section=transactions&pot=groceries')
+})
+
 it('opens an old link to an Amex transaction on its month in Spending, with the row marked', async () => {
   const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
   localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
@@ -224,19 +233,21 @@ it('opens an old link to an Amex transaction on its month in Spending, with the 
 it('keeps the pot filter in the URL and preserves Spending controls', async () => {
   const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
   localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
-  window.history.replaceState(null, '', '/?view=spending&month=2026-11')
+  window.history.replaceState(null, '', '/?view=spending&month=2026-11&section=transactions')
   render(<App />)
   const search = await screen.findByLabelText('Search transactions')
   fireEvent.change(search, { target: { value: 'tesco' } })
-  fireEvent.click(screen.getByRole('button', { name: /^Groceries, / }))
-  await waitFor(() => expect(new URLSearchParams(window.location.search).get('pot')).toBe('groceries'))
+  window.history.pushState(null, '', '/?view=spending&month=2026-11&pot=groceries')
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  await screen.findByRole('button', { name: 'Remove filter: Groceries' })
   expect(screen.getByLabelText('Search transactions')).toHaveValue('tesco')
   fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Groceries' }))
-  await waitFor(() => expect(new URLSearchParams(window.location.search).has('pot')).toBe(false))
+  // Clearing the filter stays on the record.
+  await waitFor(() => expect(window.location.search).toBe('?view=spending&month=2026-11&section=transactions'))
   expect(screen.getByLabelText('Search transactions')).toHaveValue('tesco')
-  fireEvent.click(screen.getByRole('button', { name: /^Groceries, / }))
-  await waitFor(() => expect(new URLSearchParams(window.location.search).get('pot')).toBe('groceries'))
-  fireEvent.click(screen.getByRole('button', { name: /^Filter/ }))
+  window.history.pushState(null, '', '/?view=spending&month=2026-11&pot=groceries')
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  fireEvent.click(await screen.findByRole('button', { name: /^Filter/ }))
   const filterDialog = await screen.findByRole('dialog', { name: 'Filter' })
   fireEvent.click(within(filterDialog).getByRole('button', { name: 'Clear' }))
   await waitFor(() => expect(new URLSearchParams(window.location.search).has('pot')).toBe(false))
@@ -328,12 +339,46 @@ it('Check pots opened from Spending names Spending in its back link, and Done go
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
   window.history.replaceState(null, '', '/?view=spending')
+  window.history.pushState({ northBackTo: 'Spending' }, '', '/?view=flow&flow=check')
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: /^Check against Monzo/ }))
   await screen.findByRole('heading', { level: 1, name: 'Check pots' })
   expect(outsideNav(/^(← )?Spending$/)).toHaveLength(1)
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   await waitFor(() => expect(window.location.search).toBe('?view=spending'))
+})
+
+it('opens the trend for a plain Spending link, with each side’s status and its pots', async () => {
+  seedBaseline()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
+  window.history.replaceState(null, '', '/?view=spending')
+  render(<App />)
+  expect(await screen.findByRole('region', { name: 'Household' }, { timeout: 5000 })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: 'Spending, December 2026' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('Search transactions')).toBeNull()
+})
+
+it('lands Sort’s pot links on the record filtered to the pot, and an Amex pot link on the trend', async () => {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
+  window.history.replaceState(null, '', '/?view=flow&flow=sort')
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: /^Open Spending · Ada’s/ }, { timeout: 5000 }))
+  await waitFor(() => expect(window.location.search).toMatch(/^\?view=spending&month=2026-11&pot=[\w-]+$/))
+  expect(await screen.findByRole('button', { name: /^Remove filter: Spending/ }, { timeout: 5000 })).toBeInTheDocument()
+  // The record's back link returns to the trend.
+  fireEvent.click(screen.getByRole('button', { name: 'Spending' }))
+  await waitFor(() => expect(window.location.search).toBe('?view=spending&month=2026-11'))
+  expect(await screen.findByRole('region', { name: 'Household' })).toBeInTheDocument()
+  // The Amex pot only passes money on to the bill: it filters nothing, so the link is the trend.
+  const amexPot = seeded.card!.cards[0]!.setAside?.potId
+  expect(amexPot).toBeTruthy()
+  cleanup()
+  window.history.replaceState(null, '', `/?view=spending&month=2026-12&pot=${amexPot}`)
+  render(<App />)
+  expect(await screen.findByRole('region', { name: 'Household' }, { timeout: 5000 })).toBeInTheDocument()
 })
 
 it('Check pots opened from Home has one back link, naming Home, and Done goes back to Home', async () => {

@@ -1,7 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
 import { billSum, homeBill, type BillSum } from './billSum'
 import { cardLoop, type CardLoop } from './cardLoop'
-import { monthSpending, type DestinationSpending } from './cardSpending'
+import { monthSpending, type DestinationSpending, type PaceBasis } from './cardSpending'
 import { paidOutside, statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
 import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, shiftMonth, type WaitingOn } from './cardTracker'
@@ -88,6 +88,9 @@ export type SpendingPot = {
   /** "On track · about £96 a week", "Ahead of pace · about £48 a week keeps it on plan"; empty for a pot that's over. */
   guidance: string
   weeklyPence?: number
+  /** Ahead only: what it was judged on, and how far (the estimate's overspend, or spending past an even pace). */
+  paceBasis?: PaceBasis
+  aheadPence?: number
   /** The short muted slot beside the name: "about £40 a week", "Ahead · about £48 a week", "to Sun 8 Nov" (stale), "from 1 Jan · +£40 from Dec" (turned early); empty when over (stale and over: the date, like any stale pot). */
   stateText: string
   /** False when the today marker would mislead: the month hasn't started for it, or it is stale from before the month. */
@@ -590,12 +593,12 @@ function spendingFor(document: BudgetDocument, month: string, today: string, tur
     const then = stale && through && monthOf(through) === month ? pastFigures(through)?.rows.find(item => item.key === row.key) : undefined
     // The weekly figure only for a pot with spending this month or last.
     const spent = row.spentPence !== 0 || (previous.rows.find(item => item.key === row.key)?.spentPence ?? 0) !== 0
-    return { ...spendingPot(row, potId, name, month, today, days, stale, through, then?.status, spent), ...outsidePence ? { outsidePence } : {} }
+    return { ...spendingPot(row, potId, name, month, today, days, stale, through, then?.status, then?.paceBasis, spent), ...outsidePence ? { outsidePence } : {} }
   })
   return { month, fresh, pots, groups: ownerGroups(document, pots, person), ...loop ? { loop } : {} }
 }
 
-function spendingPot(row: DestinationSpending, potId: string, name: string, month: string, today: string, days: number, stale: boolean, through: string | undefined, statusThen?: DestinationSpending['status'], spent = true): SpendingPot {
+function spendingPot(row: DestinationSpending, potId: string, name: string, month: string, today: string, days: number, stale: boolean, through: string | undefined, statusThen?: DestinationSpending['status'], basisThen?: PaceBasis, spent = true): SpendingPot {
   const spentPence = row.plannedPence - row.leftPence
   const base = { potId, name, spentPence, plannedPence: row.plannedPence }
   // Over: the figure says it ("£15.60 over"), with no line under it; stale, the slot still says how far the figure is good to.
@@ -604,11 +607,14 @@ function spendingPot(row: DestinationSpending, potId: string, name: string, mont
   if (!spent && !stale) return { ...base, figure: { pence: row.leftPence, kind: 'left' }, markerShare: share(month, today, days, stale, through), showMarker: showMarker(month, today, days, stale, through), tone: 'on-track', guidance: 'Nothing spent yet', stateText: 'Nothing spent yet' }
   const weekly = weeklyPence !== undefined ? `about ${pounds(weeklyPence).replace(/\.00$/, '')} a week` : ''
   const ahead = row.status === 'ahead'
-  const guidance = stale && through ? `Looked ${(statusThen ?? row.status) === 'ahead' ? 'ahead of pace' : 'on track'} on ${dayDate(through)}`
-    : ahead ? ['Ahead of pace', weekly ? `${weekly} keeps it on plan` : ''].filter(Boolean).join(' · ')
+  // Judged on the month's estimate, an ahead pot is "heading over", not "ahead of pace".
+  const heading = row.paceBasis === 'estimate'
+  const lookedAhead = (statusThen ?? row.status) === 'ahead'
+  const guidance = stale && through ? `Looked ${lookedAhead ? (basisThen ?? row.paceBasis) === 'estimate' ? 'to be heading over' : 'ahead of pace' : 'on track'} on ${dayDate(through)}`
+    : ahead ? [heading ? 'Heading over' : 'Ahead of pace', weekly ? `${weekly} keeps it on plan` : ''].filter(Boolean).join(' · ')
     : row.status === 'on-track' ? ['On track', weekly].filter(Boolean).join(' · ') : capitalFirst(weekly) || `${pounds(row.leftPence)} left`
-  const stateText = stale ? through ? `to ${dayDate(through)}` : '' : ahead ? ['Ahead', weekly].filter(Boolean).join(' · ') : weekly
-  return { ...base, figure: { pence: row.leftPence, kind: 'left' }, markerShare: share(month, today, days, stale, through), showMarker: showMarker(month, today, days, stale, through), stateText, tone: stale ? 'stale' : ahead ? 'ahead' : 'on-track', guidance, ...weeklyPence !== undefined ? { weeklyPence } : {}, ...stale && through ? { through } : {} }
+  const stateText = stale ? through ? `to ${dayDate(through)}` : '' : ahead ? [heading ? 'Heading over' : 'Ahead', weekly].filter(Boolean).join(' · ') : weekly
+  return { ...base, figure: { pence: row.leftPence, kind: 'left' }, markerShare: share(month, today, days, stale, through), showMarker: showMarker(month, today, days, stale, through), stateText, tone: stale ? 'stale' : ahead ? 'ahead' : 'on-track', guidance, ...weeklyPence !== undefined ? { weeklyPence } : {}, ...ahead && row.paceBasis ? { paceBasis: row.paceBasis, aheadPence: row.aheadPence ?? 0 } : {}, ...stale && through ? { through } : {} }
 }
 
 /** Today's share of the month, or the newest transaction's when stale. */

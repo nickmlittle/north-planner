@@ -1,4 +1,4 @@
-import type { DestinationSpending, PlacedPace } from '../domain/cardSpending'
+import type { DestinationSpending, PaceBasis, PlacedPace } from '../domain/cardSpending'
 import { dayDate } from './date'
 import { formatGBP, formatGBPWhole } from './money'
 import { formatMonth } from './month'
@@ -11,17 +11,20 @@ import { formatMonth } from './month'
 const pounds = (pence: number) => formatGBP(pence / 100)
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 
-/** "£102 ahead": whole pounds, because a pace gap is an estimate. */
-export const aheadText = (pence: number) => `${formatGBPWhole(Math.round(pence / 100))} ahead`
+/**
+ * "£102 ahead": whole pounds, because a pace gap is an estimate. A pot judged on the month's estimate is "heading £67
+ * over": its spending isn't past the plan yet, it is heading there.
+ */
+export const aheadText = (pence: number, basis?: PaceBasis) => basis === 'estimate' ? `heading ${formatGBPWhole(Math.round(pence / 100))} over` : `${formatGBPWhole(Math.round(pence / 100))} ahead`
 /** "£203.82 over": to the penny, because it's money already spent. */
 export const overText = (pence: number) => `${pounds(pence)} over`
 /** "runs out ~Sat 21 Nov". */
 const runsOutText = (date: string) => `runs out ~${dayDate(date)}`
 
 /** The headline for a pot over or ahead of pace: "£203.82 over", "£102 ahead"; else "On track". */
-function paceHeadline(row: Pick<DestinationSpending, 'status' | 'leftPence' | 'aheadPence'>): string {
+function paceHeadline(row: Pick<DestinationSpending, 'status' | 'leftPence' | 'aheadPence' | 'paceBasis'>): string {
   if (row.status === 'over') return overText(-row.leftPence)
-  if (row.status === 'ahead') return aheadText(row.aheadPence ?? 0)
+  if (row.status === 'ahead') return aheadText(row.aheadPence ?? 0, row.paceBasis)
   return 'On track'
 }
 
@@ -44,18 +47,18 @@ const spareText = (pence: number) => `${pence < 0 ? '−' : ''}${pounds(Math.abs
  * Carry-over pots show what's spare once their balance is checked ("£80.00 spare"), else nothing. A savings pot has no
  * Left, so it says what it is.
  */
-export function optionPaceText(row: Pick<DestinationSpending, 'destination' | 'status' | 'leftPence' | 'aheadPence' | 'carriesOver'> | undefined, freePence?: number): string {
+export function optionPaceText(row: Pick<DestinationSpending, 'destination' | 'status' | 'leftPence' | 'aheadPence' | 'paceBasis' | 'carriesOver'> | undefined, freePence?: number): string {
   if (!row) return freePence === undefined ? '' : spareText(freePence)
   if (row.carriesOver) return freePence === undefined ? '' : spareText(freePence)
   if (row.destination.kind === 'account') return ''
   if (row.status === 'saving') return 'Saving'
   if (row.status === 'one-offs') return 'nothing planned'
   if (row.status === 'over') return overText(-row.leftPence)
-  return row.status === 'ahead' ? `${leftText(row.leftPence)} · ${aheadText(row.aheadPence ?? 0)}` : leftText(row.leftPence)
+  return row.status === 'ahead' ? `${leftText(row.leftPence)} · ${aheadText(row.aheadPence ?? 0, row.paceBasis)}` : leftText(row.leftPence)
 }
 
 /** A pot's state on one side of the arrow: "On track", "£110 ahead", "£150.00 over", or "£130.00 left" without pace. */
-const stateText = (row: Pick<DestinationSpending, 'status' | 'leftPence' | 'aheadPence'>) => row.status === 'left' ? leftText(row.leftPence) : paceHeadline(row)
+const stateText = (row: Pick<DestinationSpending, 'status' | 'leftPence' | 'aheadPence' | 'paceBasis'>) => row.status === 'left' ? leftText(row.leftPence) : paceHeadline(row)
 
 /**
  * What placing a transaction would change, before it's placed: "Groceries: On track → £110 ahead · runs out ~Fri 20 Nov",

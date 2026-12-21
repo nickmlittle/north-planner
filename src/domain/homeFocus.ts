@@ -128,7 +128,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     return due ? `${pounds(due)} due before payday` : 'Nothing due before payday'
   }
   const hotFact = (pot: SpendingPot) => {
-    if (pot.tone !== 'over') return pot.weeklyPence === undefined ? 'Ahead of an even pace' : `About ${pounds(pot.weeklyPence).replace(/\.00$/, '')} a week keeps it on plan`
+    if (pot.tone !== 'over') return pot.weeklyPence === undefined ? pot.paceBasis === 'estimate' ? 'Heading over' : 'Ahead of an even pace' : `About ${pounds(pot.weeklyPence).replace(/\.00$/, '')} a week keeps it on plan`
     const { pence, spent } = detail(pot.potId)
     const biggest = [...spent].sort((a, b) => b.pence - a.pence)[0]
     return `${stale ? 'At least ' : ''}${pounds(pence)} over${biggest ? `. Biggest: ${biggest.name} ${pounds(biggest.pence)}` : ''}`
