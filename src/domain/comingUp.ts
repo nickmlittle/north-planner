@@ -4,6 +4,7 @@ import { unpaidClosedBills } from './householdState'
 import { accountSide, potSide, type Side } from './ownership'
 import { potDetail } from './potDetail'
 import { arrivalDate, payState } from './payConfirmation'
+import { stepsBehind } from './sectionsModel'
 import { monthBills, nextPayLands } from './recurringBills'
 import { formatMonth } from '../formatting/month'
 
@@ -27,25 +28,31 @@ export type ComingUpRow = {
 }
 
 /**
- * One row per adult whose pay this calendar month isn't confirmed yet: the funding month of the first pay that lands by
- * month's end and has someone still to confirm it. Yours is named "Your pay" and is the only one `editable`.
+ * One row per adult for their next pay that still needs them, if it lands by the end of this month: months already
+ * confirmed are skipped, and so are months behind us (the payday tasks' `stepsBehind`: landed 7 days ago, or the next
+ * month's pay has). A late pay still being asked about keeps its row. Yours is named "Your pay" and is the only one `editable`.
  */
 function payRows(document: BudgetDocument, today: string, person: string): ComingUpRow[] {
-  const end = lastDayOf(monthOf(today))
-  const adults = document.household.adults
-  for (let step = 0; step < 3; step++) {
-    const month = shiftMonth(monthOf(today), step)
-    const open = adults.filter(adult => arrivalDate(document, month, adult.id) && payState(document, month, adult.id, today) !== 'confirmed')
-    if (!open.some(adult => arrivalDate(document, month, adult.id)! <= end)) continue
-    const yours = adults.some(adult => adult.id === person)
-    const waitingOnYou = yours && payState(document, month, person, today) === 'confirmed'
-    return open.map(adult => ({
-      key: `pay:${month}:${adult.id}`, date: arrivalDate(document, month, adult.id)!, kind: 'pay' as const, month, personId: adult.id, side: adult.id, short: false,
+  const calendar = monthOf(today)
+  const end = lastDayOf(calendar)
+  const months = [-1, 0, 1, 2].map(step => shiftMonth(calendar, step))
+  const needing = (id: string) => months.find(month => {
+    const landed = arrivalDate(document, month, id)
+    if (!landed || payState(document, month, id, today) === 'confirmed') return false
+    const next = arrivalDate(document, shiftMonth(month, 1), id)
+    return !stepsBehind(landed, next && next <= today ? next : undefined, today)
+  })
+  return document.household.adults.flatMap(adult => {
+    const month = needing(adult.id)
+    const date = month && arrivalDate(document, month, adult.id)
+    if (!month || !date || date > end) return []
+    const waitingOnYou = adult.id !== person && document.household.adults.some(row => row.id === person) && payState(document, month, person, today) === 'confirmed'
+    return [{
+      key: `pay:${month}:${adult.id}`, date, kind: 'pay' as const, month, personId: adult.id, side: adult.id, short: false,
       name: adult.id === person ? 'Your pay' : `${adult.name}’s pay`,
       ...adult.id === person ? { editable: true } : waitingOnYou ? { due: true } : {},
-    }))
-  }
-  return []
+    }]
+  })
 }
 
 /**

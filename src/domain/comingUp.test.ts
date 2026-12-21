@@ -134,4 +134,16 @@ describe('comingUp pay rows', () => {
     expect(comingUp(funded, '2026-12-21', 'ada').at(-1)).toMatchObject({ kind: 'payday', name: 'Payday' })
     expect(pay(funded, 'ada')).toEqual([])
   })
+
+  it('skips a month whose pay landed weeks ago and was never confirmed', () => {
+    const document = setPayDate(setPayDate(paid(), '2027-01', 'ada', '2026-12-23'), '2027-01', 'ben', '2026-12-24')
+    delete document.payConfirmations
+    expect(summary(pay(document, 'ada'))).toEqual([['Your pay', '2026-12-23', true], ['Ben’s pay', '2026-12-24', false]])
+  })
+
+  it('shows a late pay still being asked about, and in early January the pay due on the 28th', () => {
+    expect(summary(pay(paid(), 'ada', '2026-12-25'))).toEqual([['Ben’s pay', '2026-12-22', false], ['Your pay', '2026-12-24', true]])
+    const january = confirmPay(confirmPay(paid(), '2027-01', 'ada', NOW), '2027-01', 'ben', NOW)
+    expect(summary(pay(january, 'ada', '2027-01-05')).length).toBe(1)
+  })
 })
