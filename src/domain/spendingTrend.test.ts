@@ -309,6 +309,15 @@ describe('sideTrend', () => {
     expect(ada.runningPence.at(-1)).toBe(1000)
   })
 
+  it('counts a tracked pot with spending and no plan in the side, and says how much is in such pots', () => {
+    const document = household([...history(), ...december(), tx('2026-12-12', 'gifts', 9000)])
+    document.budget.pots.push({ id: 'gifts', name: 'Gifts', accountId: 'joint' })
+    const side = sideTrend(document, 'household', MONTH, TODAY)
+    expect(side.unplanned).toEqual({ potIds: ['gifts'], pence: 9000 })
+    expect(side.estimatePence).toBe(sideTrend(household([...history(), ...december()]), 'household', MONTH, TODAY).estimatePence! + 9000)
+    expect(sideTrend(document, 'ada', MONTH, TODAY).unplanned).toEqual({ potIds: [], pence: 0 })
+  })
+
   it('counts the month’s unsorted and waiting rows against the side that pays the card only', () => {
     const rows = [...history(), ...december(), tx('2026-12-14', null, 6000), tx('2026-12-15', null, 5169, { waiting: { on: { kind: 'discuss' }, at: 'x' } }), tx('2026-11-14', null, 9999), tx('2026-12-16', null, -1000)]
     const document = household(rows)

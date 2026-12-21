@@ -224,7 +224,7 @@ Put a tracker that needs attention first, the soonest due first. Otherwise keep 
 
 **On Spending’s trend,** a pot row is a button that opens the [pot panel](#pot-panel): the name, “£166.80 of £300”, one line (“Heading for about £226”, or “£17 slower than an even pace” before any month is sorted) and a mini [trend chart](#trend-chart). For an earlier month the line says how it ended, “Ended £12 over”.
 
-**Pace is one rule.** A tracked pot is heavy when, once months are sorted, its estimate is at least £10 and 10% over plan; with none, when it is that far past an even pace. Home, Sort, upload and Spending all follow it, and the words follow the basis: “heading £67 over” for an estimate, today’s even-pace wording otherwise.
+**Pace is one rule.** A tracked pot is heavy when, once months are sorted, its estimate is at least £10 and 10% over plan; with none, when it is that far past an even pace. Home, Sort, upload and Spending all follow it, and the words follow the basis: “heading £67 over” for an estimate, today’s even-pace wording otherwise. A section is judged the same way on its pots together, and a tracked pot with spending but no plan counts towards it. When that takes the section over, Home and Spending both say **Needs attention** and name it: “£90.00 went on Gifts, which has no plan.” On Home it is one of the section’s reasons; on Spending it follows the section’s sentence. When the pots are over only together, Home’s reason is “Spending is heading about £27 over plan.”
 
 ### Pot panel
 

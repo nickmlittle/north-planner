@@ -8,7 +8,7 @@ import { payments } from '../domain/cardRefunds'
 import { allTransactions } from '../domain/cardSorting'
 import { cardTracker, localDate, monthOf } from '../domain/cardTracker'
 import { expectingBack } from '../domain/expectingBack'
-import { homeFocus } from '../domain/homeFocus'
+import { homeFocus, list } from '../domain/homeFocus'
 import { homeSections } from '../domain/homeSections'
 import { householdState } from '../domain/householdState'
 import { potDetail } from '../domain/potDetail'
@@ -123,7 +123,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
           const id = `spending-${section.side}`
           const heavyId = trend.heavyPotIds[0]
           const heavy = heavyId ? trend.pots.find(row => row.potId === heavyId) : undefined
-          const sentence = sectionSentence(trend, { month: label, name: section.title, ...card ? { card: card.name } : {}, ...recorded ? { recorded: longDay(recorded) } : {}, ...heavy ? { heavyPot: { name: potName(heavy.potId), trend: heavy.trend } } : {} })
+          const sentence = sectionSentence(trend, { month: label, name: section.title, ...card ? { card: card.name } : {}, ...recorded ? { recorded: longDay(recorded) } : {}, ...heavy ? { heavyPot: { name: potName(heavy.potId), trend: heavy.trend } } : {}, ...trend.unplanned.potIds.length ? { unplanned: list(trend.unplanned.potIds.map(potName)) } : {} })
           const fixed = fixedCostsLine(trend.fixedCosts)
           // Two pots of one name in a section say which account each is in.
           const titled = (potId: string) => trend.pots.filter(row => potName(row.potId) === potName(potId)).length > 1 ? nameFull({ kind: 'pot', potId }) : potName(potId)
