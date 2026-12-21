@@ -395,11 +395,11 @@ it('shows Spending: each Tracked pot’s name, state slot and figure, a bar with
   const groceries = potRow('Groceries')
   expect(groceries).toHaveClass('is-ahead')
   expect(groceries).toHaveTextContent('£143.57 left')
-  expect(groceries.querySelector('.tracker__meta')!.textContent).toMatch(/^of £325\.47 · £[\d,]+ faster than an even pace$/)
+  expect(groceries.querySelector('.tracker__meta')!.textContent).toMatch(/^of £325\.47 · heading about £[\d,]+ over$/)
   expect(groceries.querySelector('.tracker__note')).toBeNull()
   // It needs attention, so it leads its section and the status says why.
   expect(within(region('Household')).getAllByRole('listitem')[0]).toBe(groceries)
-  expect(why('Household')).toHaveTextContent(/Groceries is £[\d,]+ faster than an even pace\./)
+  expect(why('Household')).toHaveTextContent(/Groceries is heading about £[\d,]+ over\./)
   expect(groceries.querySelector('[title]')).toBeNull()
   fireEvent.click(within(groceries).getByRole('button', { name: /^Open Groceries, / }))
   const sheet = screen.getByRole('dialog', { name: 'Groceries' })
@@ -419,7 +419,7 @@ it('names each pot button with its owner, figure and state, so two Spending pots
   expect(names).toHaveLength(6)
   expect(new Set(names).size).toBe(6)
   const groceries = names.find(name => name.startsWith('Open Groceries'))!
-  expect(groceries).toMatch(/^Open Groceries, Joint, £143\.57 left, of £325\.47 · £[\d,]+ faster than an even pace, 33% of the month gone$/)
+  expect(groceries).toMatch(/^Open Groceries, Joint, £143\.57 left, of £325\.47 · heading about £[\d,]+ over, 33% of the month gone$/)
 })
 
 it('shows shared pots once, everyone’s on a shared device and only yours on your own', () => {

@@ -53,7 +53,7 @@ describe('homeSections', () => {
     const groceries = state.spending!.groups.flatMap(group => group.pots).find(pot => pot.potId === 'groceries')!
     Object.assign(groceries, { tone: 'over', figure: { pence: 1200, kind: 'over' } })
     expect(sectionsOf(state)[0]!.reasons).toContain('Groceries is £12 over plan.')
-    Object.assign(groceries, { tone: 'ahead', figure: { pence: 18000, kind: 'left' }, plannedPence: 30000, markerShare: 8 / 31 })
+    Object.assign(groceries, { tone: 'ahead', paceBasis: 'pace', figure: { pence: 18000, kind: 'left' }, plannedPence: 30000, markerShare: 8 / 31 })
     const household = sectionsOf(state)[0]!
     expect(household.status).toBe('attention')
     expect(household.reasons).toContain('Groceries is £42 faster than an even pace.')
@@ -192,6 +192,11 @@ describe('paceWords', () => {
 
   it('says how far ahead of an even pace a pot is', () => {
     expect(paceWords(pot({ tone: 'ahead', figure: { pence: 18000, kind: 'left' } }), '2026-12', '2026-12-08')).toBe('£42 faster than an even pace')
+  })
+
+  it('says how far a pot is heading over plan when it is judged on the estimate', () => {
+    expect(paceWords(pot({ tone: 'ahead', paceBasis: 'estimate', aheadPence: 6700, figure: { pence: 18000, kind: 'left' } }), '2026-12', '2026-12-08')).toBe('heading about £67 over')
+    expect(paceWords(pot({ tone: 'ahead', paceBasis: 'estimate', aheadPence: 6700, figure: { pence: 18000, kind: 'over' } }), '2026-12', '2026-12-08')).toBeUndefined()
   })
 
   it('says nothing when there is nothing sound to say', () => {

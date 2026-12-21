@@ -331,12 +331,12 @@ describe('worked examples', () => {
     })
 
     it('stateText: ahead names it, then the weekly figure', () => {
-      // Spending ahead of the steady pace, still inside the plan.
+      // October is sorted, so heading over plan by the month's estimate is what ahead means here (the even pace's words are in paceBasis.test.ts).
       const doc = quiet()
       doc.card!.transactions.push(tx('2026-12-07', 'OCADO', 20000, 'ada', 'groceries'))
       const groceries = pot(state(imported(doc, '2026-12-08T07:50:00.000Z', '2026-12-07', 1), '2026-12-08'), 'groceries')
       expect(groceries.tone).toBe('ahead')
-      expect(groceries.stateText).toMatch(/^Ahead · about £\d+ a week$/)
+      expect(groceries.stateText).toMatch(/^Heading over · about £\d+ a week$/)
     })
 
     it('stateText: stale is the date it is good to and never a weekly figure', () => {

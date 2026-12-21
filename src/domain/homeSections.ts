@@ -38,12 +38,14 @@ export type HomeSection = {
 const pounds = (pence: number) => formatGBP(pence / 100).replace(/\.00$/, '')
 
 /**
- * A tracked pot's pace in words: what's left over the days left, or how far it is ahead of an even pace. Nothing
+ * A tracked pot's pace in words: what's left over the days left, how far it is heading over plan (judged on the
+ * month's estimate) or how far it is ahead of an even pace. Nothing
  * for a pot that's over, stale or not started on its month.
  */
 export function paceWords(pot: SpendingPot, month: string, today: string): string | undefined {
   if (pot.tone === 'over' || pot.tone === 'stale' || pot.figure.kind !== 'left') return undefined
   if (pot.tone === 'ahead') {
+    if (pot.paceBasis === 'estimate') return `heading about ${pounds(Math.round((pot.aheadPence ?? 0) / 100) * 100)} over`
     const faster = Math.floor((Math.round(pot.plannedPence * (1 - pot.markerShare)) - pot.figure.pence) / 100)
     return faster > 0 ? `${pounds(faster * 100)} faster than an even pace` : undefined
   }

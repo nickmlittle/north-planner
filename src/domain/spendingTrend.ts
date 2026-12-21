@@ -187,6 +187,17 @@ function strip(figures: PotFigures): PotTrend {
 
 export const potTrend = (document: Doc, potId: string, month: string, today: string): PotTrend => strip(potFigures(context(document, month, today), potId))
 
+/**
+ * Many pots' trends for one month from one context, so the history is read once: `undefined` when no month is sorted
+ * (there is no estimate to judge by). `monthSpending` asks this for each row.
+ */
+export function potTrendsFor(document: Doc, month: string, today: string): ((potId: string) => PotTrend) | undefined {
+  const ctx = context(document, month, today)
+  if (!ctx.sorted.length) return undefined
+  const done = new Map<string, PotTrend>()
+  return potId => done.get(potId) ?? done.set(potId, strip(potFigures(ctx, potId))).get(potId)!
+}
+
 /** The side's tracked pots that have a plan, spending or a bill this month, in budget order. */
 function sidePots(ctx: Context, side: Side): Array<{ potId: string; figures: PotFigures }> {
   return ctx.document.budget.pots

@@ -3,7 +3,7 @@ import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { monthSpending, PACE_AHEAD_MIN_PENCE, PACE_AHEAD_SHARE } from './cardSpending'
 import { emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from './cardTracker'
 import type { BudgetDestination, BudgetItem } from './monthlyBudget'
-import { potTrend, recordedDay, sideTrend, sortedMonths } from './spendingTrend'
+import { potTrend, potTrendsFor, recordedDay, sideTrend, sortedMonths } from './spendingTrend'
 
 const TODAY = '2026-12-20'
 const MONTH = '2026-12'
@@ -76,6 +76,16 @@ describe('recordedDay and sortedMonths', () => {
     expect(sortedMonths(early, '2026-12', '2026-12-02')).toEqual(['2026-10', '2026-09'])
     const manual = household([tx('2026-11-07', 'groceries', 20000, { id: 'manual:1' }), ...december()])
     expect(sortedMonths(manual, MONTH, TODAY)).toEqual([])
+  })
+})
+
+describe('potTrendsFor', () => {
+  it('gives each pot’s trend from one context, and nothing with no sorted month', () => {
+    const document = household([...history(), ...december()])
+    const trends = potTrendsFor(document, MONTH, TODAY)!
+    for (const potId of ['groceries', 'eating', 'treats']) expect(trends(potId)).toEqual(potTrend(document, potId, MONTH, TODAY))
+    expect(trends('groceries')).toBe(trends('groceries'))
+    expect(potTrendsFor(household(december()), MONTH, TODAY)).toBeUndefined()
   })
 })
 

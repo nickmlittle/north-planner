@@ -53,7 +53,7 @@ export function withoutImport<T extends Pick<BudgetDocument, 'card'>>(document: 
 }
 
 const snapshot = (row: DestinationSpending): PaceSnapshot =>
-  ({ status: row.status, text: row.status === 'over' ? overText(-row.leftPence) : row.status === 'ahead' ? aheadText(row.aheadPence ?? 0) : 'On track' })
+  ({ status: row.status, text: row.status === 'over' ? overText(-row.leftPence) : row.status === 'ahead' ? aheadText(row.aheadPence ?? 0, row.paceBasis) : 'On track' })
 
 /** Tracked pots' pace this month, keyed by pot. */
 function trackedPace(document: BudgetDocument, month: string, today: string) {

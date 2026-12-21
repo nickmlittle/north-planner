@@ -239,7 +239,10 @@ describe('Spent, Due and pace with bills', () => {
   })
 
   it('paces a steady pot with bills on their days', () => {
-    const document = everyMonth(seed(), items => [...items, { ...items.find(item => item.name === 'Groceries')!, id: 'veg', name: 'Veg box', entryAmountPence: 3000, amountPence: 3000, funding: 'equal', bill: { paidBy: 'direct-debit', day: 5 } }])
+    // October's still to sort here, so there is no sorted month to judge by and pace is the even one.
+    const unsorted = seed()
+    delete unsorted.card!.transactions.find(row => row.date.startsWith('2026-10') && row.sort)!.sort
+    const document = everyMonth(unsorted, items => [...items, { ...items.find(item => item.name === 'Groceries')!, id: 'veg', name: 'Veg box', entryAmountPence: 3000, amountPence: 3000, funding: 'equal', bill: { paidBy: 'direct-debit', day: 5 } }])
     const groceries = (today: string) => monthSpending(document, '2026-11', today).rows.find(row => row.key === 'pot:groceries')!
     // Planned £355.47, of which the £30.00 veg box comes out on the 5th; the other £325.47 is steady.
     const eleventh = groceries('2026-11-11')
