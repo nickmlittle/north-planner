@@ -108,13 +108,15 @@ function judge(s) {
 const measure = (() => { const c = document.createElement('canvas').getContext('2d'); return text => { c.font = '400 13px Onest, system-ui, sans-serif'; return c.measureText(text).width } })()
 
 // The trend chart: plot on the left, end labels in a gutter on the right, the recorded day under its dot.
-function trendChart(x, o, { width, height, labels = true, id }) {
-  const ends = labels ? [
-    ...o.end !== undefined ? [{ v: o.end, text: `about ${round(o.end)}`, cls: 'v' }] : [],
-    ...HISTORY ? [{ v: o.line[LENGTH], text: `${REF.name} ${round(o.line[LENGTH])}`, cls: '' }] : [],
-    { v: x.plan, text: `plan ${round(x.plan)}`, cls: '' },
-  ] : []
-  const gutter = labels ? Math.ceil(Math.max(...ends.map(e => measure(e.text)))) + 12 : 4
+const endLabels = (x, o) => [
+  ...o.end !== undefined ? [{ v: o.end, text: `about ${round(o.end)}`, cls: 'v' }] : [],
+  ...HISTORY ? [{ v: o.line[LENGTH], text: `${REF.name} ${round(o.line[LENGTH])}`, cls: '' }] : [],
+  { v: x.plan, text: `plan ${round(x.plan)}`, cls: '' },
+]
+// `alignWith` holds the labels of the charts beside this one: the gutter fits those too, so the plots end together.
+function trendChart(x, o, { width, height, labels = true, id, alignWith = [] }) {
+  const ends = labels ? endLabels(x, o) : []
+  const gutter = labels ? Math.ceil(Math.max(...[...ends.map(e => e.text), ...alignWith].map(measure))) + 12 : 4
   const top = labels ? 14 : 3, bottom = labels ? 26 : 3, left = labels ? 1 : 2
   const plotW = width - gutter - left, plotH = height - top - bottom
   const max = Math.max(x.plan, o.end ?? 0, ...o.line) * 1.06
@@ -141,13 +143,14 @@ function trendChart(x, o, { width, height, labels = true, id }) {
 }
 
 const find = id => SECTIONS.find(s => s.id === id) ?? SECTIONS.flatMap(s => s.pots).find(p => p.id === id)
-const potRow = p => {
+// A section's one pot says what its sentence and chart already say, so its row keeps only its name and figure.
+const potRow = (p, alone) => {
   const o = outlook(p)
   return `<li><button class="t-pot" type="button" data-pot="${p.id}">
     <span class="t-pot__name">${p.name}</span>
     <span class="t-pot__figure">${exact(o.so)} <span class="muted">of ${round(p.plan)}</span></span>
-    <span class="t-pot__line">${potLine(p, o)}</span>
-    <span class="t-pot__mini" data-mini="${p.id}"></span>
+    ${alone ? '' : `<span class="t-pot__line">${potLine(p, o)}</span>
+    <span class="t-pot__mini" data-mini="${p.id}"></span>`}
   </button></li>`
 }
 function section(s) {
@@ -156,8 +159,8 @@ function section(s) {
     <div class="section-head"><h2 class="section-title" id="${s.id}">${s.name}</h2><p class="status${status.kind ? ' status--' + status.kind : ''}">${status.mark}${status.text}</p></div>
     <p class="t-sentence">${sentence}</p>
     <div class="t-chartbox" data-big="${s.id}"></div>
-    <ul class="t-pots card" aria-label="${s.name} pots">${s.pots.map(potRow).join('')}</ul>
-    <p class="t-other supporting">${s.fixed}</p>
+    <div class="t-detail"><ul class="t-pots card" aria-label="${s.name} pots">${s.pots.map(p => potRow(p, s.pots.length === 1)).join('')}</ul>
+      <p class="t-other supporting">${s.fixed}</p></div>
   </section>`
 }
 
@@ -181,10 +184,12 @@ $('body').innerHTML = `<div class="t-sections">${SECTIONS.map(section).join('')}
     <a class="t-link" href="#all">All 41 December transactions${CHEVRON}</a><a class="t-link" href="#back">Expecting back · 1${CHEVRON}</a><a class="t-link" href="#payments">Payments to Amex · 1${CHEVRON}</a></section>`
 
 // Charts are drawn at their real width, so text stays the same size at every width.
+// The sections' charts share one gutter, so plots side by side end together.
 function draw() {
+  const alignWith = SECTIONS.flatMap(s => endLabels(s, outlook(s)).map(e => e.text))
   document.querySelectorAll('[data-big]').forEach(box => {
     const s = find(box.dataset.big), w = box.clientWidth
-    box.innerHTML = trendChart(s, outlook(s), { width: w, height: Math.round(Math.min(260, Math.max(190, w * .42))), id: s.id })
+    box.innerHTML = trendChart(s, outlook(s), { width: w, height: Math.round(Math.min(260, Math.max(190, w * .42))), id: s.id, alignWith })
   })
   document.querySelectorAll('[data-mini]').forEach(box => {
     const p = find(box.dataset.mini)

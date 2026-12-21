@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { TrendChart } from './TrendChart'
+import { trendEndTexts } from './trendEndLabels'
 
 // Pence by day: index d is the end of day d, 0 to the month's length.
 const length = 31
@@ -34,6 +35,18 @@ it('keeps a negative running total inside the plot, above the date label', () =>
   expect(ys.length).toBeGreaterThan(1)
   expect(Math.max(...ys)).toBeLessThanOrEqual(bottom)
   expect(Number(container.querySelector('.trend-base')!.getAttribute('y1'))).toBeLessThan(bottom)
+})
+
+it('shares its gutter with the charts beside it, so their plots end together', () => {
+  const plotEnd = (container: HTMLElement) => Number(container.querySelector('.trend-base')!.getAttribute('x2'))
+  const wide = { ...base, estimate: 1234500, plan: 1500000 }
+  expect(trendEndTexts(wide)).toEqual(['about £12,345', 'usually £248', 'plan £15,000'])
+  const alone = plotEnd(render(<TrendChart {...base}/>).container)
+  cleanup()
+  const beside = plotEnd(render(<TrendChart {...wide} alignWith={trendEndTexts(base)}/>).container)
+  cleanup()
+  expect(plotEnd(render(<TrendChart {...base} alignWith={trendEndTexts(wide)}/>).container)).toBe(beside)
+  expect(beside).toBeLessThan(alone)
 })
 
 it('draws no dotted line, and no estimate label, without an estimate', () => {

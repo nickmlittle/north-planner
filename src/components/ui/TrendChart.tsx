@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { formatGBP, formatGBPWhole } from '../../formatting/money'
+import { trendEndLabels } from './trendEndLabels'
 import './TrendChart.css'
 
 type Props = {
@@ -21,6 +22,8 @@ type Props = {
   size: 'section' | 'panel' | 'mini'
   /** The month's name for the hover, when `recordedLabel` is not there to give it. */
   month?: string
+  /** The end labels of the charts beside this one: the gutter fits the longest of them too, so the plots end together. */
+  alignWith?: string[]
 }
 
 const FALLBACK_WIDTH = 320
@@ -45,7 +48,7 @@ const whole = (pence: number) => formatGBPWhole(pence / 100)
  * The month as a running total: solid Oak to the recorded day and a dot, dotted Oak to where it's heading, Pebble for
  * how you usually do, and a Lichen level for the plan. Drawn at its measured width so text stays 13px at every width.
  */
-export function TrendChart({ running, comparison, estimate, plan, length, recordedLabel, comparisonLabel, label, size, month }: Props) {
+export function TrendChart({ running, comparison, estimate, plan, length, recordedLabel, comparisonLabel, label, size, month, alignWith = [] }: Props) {
   const mini = size === 'mini'
   const box = useRef<HTMLDivElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
@@ -78,14 +81,9 @@ export function TrendChart({ running, comparison, estimate, plan, length, record
   const hasRecorded = running.length > 1
   const recorded = running.length - 1
   const spent = hasRecorded ? at(running, recorded) : 0
-  const compEnd = at(comparison, length)
 
-  const ends = mini ? [] : [
-    ...estimate !== undefined ? [{ value: estimate, text: `about ${whole(estimate)}`, strong: true }] : [],
-    ...comparisonLabel ? [{ value: compEnd, text: `${comparisonLabel} ${whole(compEnd)}`, strong: false }] : [],
-    { value: plan, text: `plan ${whole(plan)}`, strong: false },
-  ]
-  const gutter = mini ? 4 : Math.ceil(Math.max(...ends.map(e => textWidth(e.text)))) + 12
+  const ends = mini ? [] : trendEndLabels({ estimate, comparison, comparisonLabel, plan, length })
+  const gutter = mini ? 4 : Math.ceil(Math.max(...[...ends.map(e => e.text), ...alignWith].map(textWidth))) + 12
   const top = mini ? 3 : 14
   const bottom = mini ? 3 : 26
   const left = mini ? 2 : 1

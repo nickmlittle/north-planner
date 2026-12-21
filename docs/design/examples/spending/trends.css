@@ -83,11 +83,16 @@
 .t-gone .txn { padding-inline: 0; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name amount" "meta meta"; position: relative; }
 @media (max-width: 767px) { .t-sheet { margin: auto 0 0; border-radius: 12px 12px 0 0; } }
 
-@media (min-width: 1100px) {
-  .t-page { max-width: 1504px; }
-}
+/* From 1180px, Household and Yours side by side: the width answers two questions at once. The sections share one grid's
+   rows (heading, sentence, chart, pots), so their charts and pots line up however long a sentence runs. On a shared
+   device each adult stacks beside Household and Transactions take the space under Household; beside a lone section
+   they take the other column. */
 @media (min-width: 1180px) {
-  /* Household and Yours side by side: the width answers two questions at once. Transactions take one column. */
-  .t-sections { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-7); align-items: start; }
-  .t-record { width: calc((100% - var(--space-7)) / 2); }
+  .t-page { max-width: 1504px; }
+  #body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-7); row-gap: 0; align-items: start; }
+  .t-sections { display: contents; }
+  .t-section { display: grid; grid-template-rows: subgrid; grid-row: span 4; align-items: start; }
+  .t-section:nth-child(n + 3) { margin-top: var(--space-7); }
+  .t-record { grid-column: 1; grid-row: 5 / span 4; margin-top: var(--space-7); }
+  .t-sections:has(> .t-section:only-child) + .t-record { grid-column: 2; grid-row: 1 / span 4; margin-top: 0; }
 }
