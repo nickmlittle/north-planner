@@ -3,7 +3,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { payState } from '../domain/payConfirmation'
 import { stepOpen } from '../domain/paydayFlow'
 import { paydayMonth, type PaydayStepLine } from '../domain/sectionsModel'
-import { alreadyCovered, resumeAt, tickSteps, transfersEnd, transfersRun, undoSteps } from '../domain/transfersRun'
+import { alreadyCovered, monthMoves, resumeAt, tickSteps, transfersEnd, transfersRun, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
 import { useToast } from '../components/ui/useToast'
 import { useSharedEditing } from '../state/sharedEditing'
@@ -48,8 +48,8 @@ export function TransfersFlow({ joint, onClose, onPayday, ...props }: Props) {
 }
 
 /** The page every screen sits in: Close and the count, a segment for each move, then the screen itself. */
-function TransfersFrame({ count, segments, onClose, children, toast }: { count: string; segments: readonly ('done' | 'now' | 'todo')[]; onClose: () => void; children: ReactNode; toast: ReactNode }) {
-  return <div className="north-foundation funnel-page">
+function TransfersFrame({ count, segments, ended = false, onClose, children, toast }: { count: string; /** Past your last move. */ ended?: boolean; segments: readonly ('done' | 'now' | 'todo')[]; onClose: () => void; children: ReactNode; toast: ReactNode }) {
+  return <div className={`north-foundation funnel-page${ended ? ' funnel-page--end' : ''}`}>
     <header className="funnel-top">
       <button type="button" className="button button--quiet" onClick={onClose}>Close</button>
       <p className="count">{count}</p>
@@ -91,7 +91,13 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
   const { show: showToast, hide: hideToast, toast } = useToast()
   // The day it opened decides which moves are in the run: left open as the month turns, none of them goes. Words use `today`.
   const [opened] = useState(today)
-  const { yours } = transfersRun(document, month, viewer, opened)
+  const { yours: all } = monthMoves(document, month, viewer, opened)
+  // Behind us is decided on opening too: a tick elsewhere can put the month behind, and no move on screen or listed goes.
+  const [behind] = useState(() => {
+    const run = new Set(transfersRun(document, month, viewer, opened).yours.map(step => step.id))
+    return new Set(all.filter(step => !run.has(step.id)).map(step => step.id))
+  })
+  const yours = all.filter(step => !behind.has(step.id))
   const [order, setOrder] = useState(() => yours.map(step => step.id))
   /** The move on screen; none once past the last. */
   const [at, setAt] = useState(() => resumeAt(yours))
@@ -109,8 +115,8 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
   const index = step ? steps.indexOf(step) : -1
   const go = (to: number) => setAt(steps[to]?.id)
   const end = transfersEnd(document, month, viewer, opened)
-  // The end's main button changes when the joint pot moves open, so that counts as a new screen too.
-  const settled = useScreenChange(step ? [step.id, stepOpen(step), step.amount, step.changedFrom].join(':') : `end:${end.joint}`)
+  // The end's main button changes when the joint pot moves open, or yours are all sent: that counts as a new screen too.
+  const settled = useScreenChange(step ? [step.id, stepOpen(step), step.amount, step.changedFrom].join(':') : `end:${end.joint}:${!end.yoursToSend}`)
 
   /** Takes this visit's press back, unless the tick has changed since. */
   const takeBack = (current: BudgetDocument, id: string, press: { at: string; before?: StepTick }) => undoSteps(current, month, [id], press.at, press.before ? { [id]: press.before } : {})
@@ -135,7 +141,7 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
     go(index + 1)
   }
 
-  return <TransfersFrame count={step ? `Your moves · ${index + 1} of ${steps.length}` : 'Your moves'} segments={steps.map((row, place) => !stepOpen(row) ? 'done' : place === index ? 'now' : 'todo')} onClose={onClose} toast={toast}>
+  return <TransfersFrame count={step ? `Your moves · ${index + 1} of ${steps.length}` : 'Your moves'} segments={steps.map((row, place) => !stepOpen(row) ? 'done' : place === index ? 'now' : 'todo')} ended={!step} onClose={onClose} toast={toast}>
     {step ? <TransferMove key={`${step.id}:${step.amount}:${step.changedFrom}`} document={document} month={month} today={today} step={step} people={paydayMonth(document, month, opened).people} last={index === steps.length - 1}
       onSent={() => { if (settled()) send(step) }} onUndo={() => { if (settled()) undo(step.id) }} onNext={() => { if (settled()) go(index + 1) }} onSkip={() => { if (settled()) go(index + 1) }} onBack={index ? () => { if (settled()) go(index - 1) } : undefined}/>
       : <YourMovesDone document={document} month={month} today={today} viewer={viewer} steps={steps} end={end}

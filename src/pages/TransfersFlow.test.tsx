@@ -4,8 +4,9 @@ import { resolve } from 'node:path'
 import { StrictMode, useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { confirmPay } from '../domain/payConfirmation'
+import { paydayBehind } from '../domain/sectionsModel'
 import { monthPaydayPlans } from '../domain/monthStages'
 import { paydaySteps, setStepTick } from '../domain/transferTicks'
 import { SharedEditingContext } from '../state/sharedEditing'
@@ -460,6 +461,7 @@ it('ends with every move sent, and what the joint pot moves wait for', () => {
   expect(heading()).toHaveFocus()
   expect(lede()).toBe(`Joint pot moves wait for Ben’s pay on Thursday 24 December. ${WAITS}`)
   // A move inside your own account is moved, as Payday says it.
+  expect(document.querySelector('.funnel-page')).toHaveClass('funnel-page--end')
   expect(states()).toEqual([
     ['£2,215.45 to Monzo Joint', 'Sent'], ['£704.75 to Monzo Joint Savings', 'Sent'], ['£698.72 to Starling Ada', 'Sent'], ['£810.74 to Nationwide Ben', 'Sent'],
     ['£1,135.42 to your Spending', 'Moved'], ['Joint pot moves', 'Waiting for Ben’s pay'],
@@ -523,21 +525,93 @@ it('offers the joint pot moves as soon as Ben’s pay is confirmed, but not to a
   expect(onJoint).toHaveBeenCalledTimes(1)
 })
 
-it('keeps the joint pot moves ready while some of yours are skipped', () => {
+it('keeps the joint pot moves waiting for yours while any is skipped, whoever’s pay is in', () => {
+  // Moving them on would take money out of the joint account that hasn't gone in.
   open(bothConfirmed())
   finish(0)
   expect(heading()).toHaveAccessibleName('1 of your moves is still to send')
   expect(lede()).toBe('Skipped ones stay on Home.')
+  expect(states().at(-1)).toEqual(['Joint pot moves', 'Waiting for your moves'])
+  expect(rows().at(-1)).toHaveClass('is-waiting')
+  expect(rows().at(-1)!.querySelector('.lucide-circle-dashed')).not.toBeNull()
+  expect(under()).toEqual(['Back to Home'])
+  // Sent on another device: now they're ready, but not to a press already on its way.
+  clock += 1000
+  act(() => change(document => setStepTick(document, MONTH, 'ada:fund:joint', 221545, NOW, 'ada')))
   expect(states().at(-1)).toEqual(['Joint pot moves', 'Ready'])
-  expect(under()).toEqual(['Do the joint pot moves', 'Back to Home'])
+  tap('Do the joint pot moves')
+  expect(onJoint).not.toHaveBeenCalled()
+  press('Do the joint pot moves')
+  expect(onJoint).toHaveBeenCalledTimes(1)
+})
+
+it('draws the seal only once none of yours is left to send', () => {
+  open()
+  finish(0)
+  expect(document.querySelector('.funnel-seal')).toBeNull()
+  act(() => change(document => setStepTick(document, MONTH, 'ada:fund:joint', 221545, NOW, 'ada')))
+  expect(heading()).toHaveAccessibleName('Your moves are done')
+  expect(document.querySelector('.funnel-seal')).not.toBeNull()
+})
+
+/** Ben's pay came on 31 December and it's now 2 January: Ada's pay is over a week old, and all but one joint move and some of Ada's are made. */
+const nearlyBehind = (...left: string[]) => tickAll(bothConfirmed({ ...confirmed(), payDates: { [MONTH]: { ada: '2026-12-23', ben: '2026-12-31' } } }), 'household:move:bills', ...left)
+const lastJointMove = (document: BudgetDocument) => setStepTick(document, MONTH, 'household:move:bills', 96558, NOW, 'ben')
+
+it('keeps every move it opened with when a tick elsewhere puts the month behind', () => {
+  open(nearlyBehind('ada:fund:saving'), { today: '2027-01-02' })
+  // On from it, past the three already sent.
+  press('Skip for now')
+  for (let move = 0; move < 3; move++) press('Next')
+  expect(heading()).toHaveAccessibleName('1 of your moves is still to send')
+  act(() => change(lastJointMove))
+  // February is the live month now, so January's open moves are behind.
+  expect(paydayBehind(saved, '2027-01-02').live).toBe('2027-02')
+  expect(heading()).toHaveAccessibleName('1 of your moves is still to send')
+  expect(states().filter(([, state]) => state === 'To send')).toEqual([['£704.75 to Monzo Joint Savings', 'To send']])
+  expect(states()).toHaveLength(5)
+})
+
+it('stays on the move on screen when a tick elsewhere puts the month behind', () => {
+  open(nearlyBehind('ada:fund:saving', 'ada:fund:ada'), { today: '2027-01-02' })
+  expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
+  act(() => change(lastJointMove))
+  expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
+  expect(screen.getByText('Your moves · 2 of 5', { selector: '.count' })).toBeInTheDocument()
+  press('Sent it')
+  expect(ticks()['ada:fund:saving']!.amountPence).toBe(70475)
+  expect(heading()).toHaveAccessibleName('Send £698.72 to Starling Ada')
+})
+
+/** Only Ada is paid. */
+const onePaid = () => { const next = structuredClone(confirmed()); next.budget.incomeSources = next.budget.incomeSources.filter(source => source.personId === 'ada'); delete next.payDates![MONTH]!.ben; return next }
+const undatedBen = () => { const next = structuredClone(confirmed()); delete next.payDates![MONTH]!.ben; for (const source of next.budget.incomeSources) if (source.personId === 'ben') delete source.payday; return next }
+
+it.each<[string, () => BudgetDocument, string]>([
+  ['an adult with no pay date holds nothing up', undatedBen, 'Ready'],
+  ['only one adult is paid', onePaid, 'Ready'],
+  ['Ben’s pay is still to come', confirmed, 'Waiting for Ben’s pay'],
+])('says where the joint pot moves stand once yours are sent: %s', (_, make, state) => {
+  const document = make()
+  open(tickAll(document, ...paydaySteps(monthPaydayPlans(document, MONTH).plans).filter(step => step.personId !== 'ada').map(step => step.key)))
+  expect(heading()).toHaveAccessibleName('Your moves are done')
+  expect(states().at(-1)).toEqual(['Joint pot moves', state])
+})
+
+it('names your own pay when its confirmation is undone while this is open', () => {
+  open()
+  act(() => change(document => ({ ...document, payConfirmations: {} })))
+  finish(0, 1, 2, 3, 4)
+  expect(states().at(-1)).toEqual(['Joint pot moves', 'Waiting for your and Ben’s pay'])
 })
 
 it('says nothing of joint pot moves when the plan has none', () => {
   open(['bills', 'groceries', 'holidays', 'emergency'].reduce((next, pot) => without(pot)(next), confirmed()))
-  while (screen.queryByRole('button', { name: 'Sent it' })) press('Sent it')
+  // Nothing goes into Joint Savings now, so there are four.
+  for (let move = 0; move < 4; move++) press('Sent it')
   expect(heading()).toHaveAccessibleName('Your moves are done')
   expect(lede()).toBeUndefined()
-  expect(states().length).toBeGreaterThan(0)
+  expect(states()).toHaveLength(4)
   expect(document.querySelector('.funnel-body')).not.toHaveTextContent(/joint pot/i)
   expect(under()).toEqual(['Back to Home'])
 })
@@ -567,4 +641,19 @@ it('lists only what is left to send when the plan went up', () => {
   open(setStepTick(confirmed(), MONTH, 'ada:fund:joint', 200000, NOW, 'ada'))
   finish(0)
   expect(states()[0]).toEqual(['£215.45 to Monzo Joint', 'To send'])
+})
+
+it('has no joint row in a household of one', () => {
+  const document = newBudgetDocument()
+  document.household = { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }] }
+  document.budget.categories = [{ id: 'c', name: 'Bills' }]
+  document.budget.accounts = [{ id: 'current', name: 'Current', provider: 'Monzo', ownerPersonIds: ['ada'] }]
+  document.budget.pots = [{ id: 'rent', name: 'Rent', accountId: 'current' }]
+  document.budget.incomeSources = [{ id: 'pay', personId: 'ada', name: 'Pay', type: 'employment', baseAmountPence: 200000, changes: {}, payday: { day: 23, ifNotWorkingDay: 'previous' } }]
+  document.budget.snapshots['2026-12'] = { items: [{ id: 'b', name: 'Rent', categoryId: 'c', entryAmountPence: 90000, amountPence: 90000, frequency: 'monthly', destination: { kind: 'pot', potId: 'rent' }, funding: 'proportional' }] }
+  open(tickAll(confirmPay(document, MONTH, 'ada', NOW, 'ada')))
+  expect(heading()).toHaveAccessibleName('Your moves are done')
+  expect(states().length).toBeGreaterThan(0)
+  expect(states().flat()).not.toContain('Joint pot moves')
+  expect(lede()).toBeUndefined()
 })

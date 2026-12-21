@@ -5,6 +5,7 @@ import { dueDay, longDay } from '../formatting/date'
 import { payState } from './payConfirmation'
 import { localDate } from './cardTracker'
 import { monthFunded, type HouseholdState, type HouseholdTask, type SpendingPot } from './householdState'
+import { whosePay } from './jointGate'
 import { monthPaydayPlans } from './monthStages'
 import { potGroup } from './potKinds'
 import type { PotLine } from './sectionsModel'
@@ -92,8 +93,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   // A row waiting on someone's pay is shown by Home but never counts as a task.
   const real = state.tasks.filter(task => !task.waitingFor)
   const nameOf = (personId: string) => adults.find(adult => adult.id === personId)?.name ?? 'someone'
-  const owns = (personId: string) => personId === person ? 'your' : `${nameOf(personId)}’s`
-  const waitingRows = state.tasks.filter(task => task.waitingFor).map(task => task.waitingOn ? { ...task, waitingFor: `${list(task.waitingOn.map(owns))} pay` } : task)
+  const waitingRows = state.tasks.filter(task => task.waitingFor).map(task => task.waitingOn ? { ...task, waitingFor: whosePay(document, task.waitingOn, person) } : task)
   const sendTask = real.find(task => task.kind === 'send' && task.owner.kind === 'person' && task.owner.personId === person)
   const sendMonth = sendTask?.target.view === 'payday' ? sendTask.target.month : undefined
   const paydayOpen = real.some(task => task.kind === 'send' || task.kind === 'joint-moves')

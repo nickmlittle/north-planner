@@ -77,7 +77,8 @@ function moveScreen(i) {
 function doneScreen() {
   const left = mine.filter((_, i) => !sent.has(i))
   const ready = step === 'doneready' // Ben’s pay is in too, so the joint pot moves are open.
-  $('body').innerHTML = `<div>${SEAL}</div>
+  // No seal while any is left: a big tick would read as success.
+  $('body').innerHTML = `${left.length ? '' : `<div>${SEAL}</div>`}
     <div><h1 id="h">${left.length ? `${left.length} of your moves ${left.length === 1 ? 'is' : 'are'} still to send` : 'Your moves are done'}</h1>
     <p class="lede">${left.length ? 'Skipped ones stay on Home.' : ready ? 'The joint pot moves are ready.' : 'Joint pot moves wait for Ben’s pay on Thursday 24 December. They’ll be on Home as soon as it’s confirmed.'}</p></div>
     <ul class="funnel-list card" style="padding:var(--space-2) var(--space-5)">${mine.map((m, i) => `<li class="${sent.has(i) ? 'is-done' : ''}"><span>${sent.has(i) ? DONE : CIRCLE}</span><span><strong>${money(m.amount)}</strong> to ${m.to}</span><span class="supporting">${sent.has(i) ? 'Sent' : 'To send'}</span></li>`).join('')}

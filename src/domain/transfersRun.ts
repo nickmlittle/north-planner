@@ -1,6 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { monthFunded } from './householdState'
-import { behindKeys, jointWaitingOn } from './jointGate'
+import { behindKeys, jointWaitingOn, whosePay } from './jointGate'
 import { monthPaydayPlans } from './monthStages'
 import { arrivalDate } from './payConfirmation'
 import { nextStepOf, stepOpen } from './paydayFlow'
@@ -23,12 +23,18 @@ function stepsOf(state: ReturnType<typeof paydayMonth>, personId: string) {
   return { yours: state.people.find(row => row.person === personId)?.steps ?? [], joint: state.joint.steps }
 }
 
-/** Your steps and the joint ones, without those behind us. Yours waiting on someone's money come last. */
+/** Your steps for the whole month and the joint ones. Yours waiting on someone's money come last. */
+export function monthMoves(document: BudgetDocument, month: string, personId: string, today: string): { yours: PaydayStepLine[]; joint: PaydayStepLine[] } {
+  const { yours, joint } = stepsOf(paydayMonth(document, month, today), personId)
+  return { yours: [...yours].sort((a, b) => Number(!!a.waitingOn?.length) - Number(!!b.waitingOn?.length)), joint }
+}
+
+/** `monthMoves` without those behind us. */
 export function transfersRun(document: BudgetDocument, month: string, personId: string, today: string): { yours: PaydayStepLine[]; joint: PaydayStepLine[] } {
   const behind = new Set(paydayBehind(document, today).of(month).flatMap(row => row.steps.map(step => step.id)))
   const current = (steps: readonly PaydayStepLine[]) => steps.filter(step => !behind.has(step.id))
-  const { yours, joint } = stepsOf(paydayMonth(document, month, today), personId)
-  return { yours: current(yours).sort((a, b) => Number(!!a.waitingOn?.length) - Number(!!b.waitingOn?.length)), joint: current(joint) }
+  const { yours, joint } = monthMoves(document, month, personId, today)
+  return { yours: current(yours), joint: current(joint) }
 }
 
 /** Where to open: the next move to make, else one still open but waiting. */
@@ -107,7 +113,7 @@ export function undoSteps(document: BudgetDocument, month: string, ticked: reado
  * 24 December". The date is given when everyone waited on lands the same day.
  */
 export function jointWaitWords(document: BudgetDocument, month: string, waitingOn: readonly string[], personId: string, today: string): { pay: string; line: string } {
-  const pay = `${list(waitingOn.map(id => id === personId ? 'your' : `${document.household.adults.find(adult => adult.id === id)?.name ?? 'someone'}’s`))} pay`
+  const pay = whosePay(document, waitingOn, personId)
   const dates = new Set(waitingOn.map(id => arrivalDate(document, month, id)))
   const [date] = dates
   // A date already gone isn't worth naming: the pay is just late.

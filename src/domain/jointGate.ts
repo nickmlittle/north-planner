@@ -3,6 +3,7 @@ import { monthPaydayPlans } from './monthStages'
 import { arrivalDate, payState, type PayState } from './payConfirmation'
 import { paydayBehind, type OlderUnticked } from './sectionsModel'
 import { paydaySteps } from './transferTicks'
+import { list } from '../formatting/list'
 
 /** `<month>:<person>` (or `:household`) keys, for parts of a month that are behind us. */
 export const behindKeys = (parts: readonly OlderUnticked[]) => new Set(parts.map(row => `${row.month}:${row.person}`))
@@ -23,3 +24,7 @@ export function payerStates(document: BudgetDocument, month: string, today: stri
 /** The adults the joint pot moves still wait on: those yet to confirm their pay. */
 export const jointWaitingOn = (document: BudgetDocument, month: string, today: string, behind?: ReadonlySet<string>): string[] =>
   [...payerStates(document, month, today, behind)].filter(([, state]) => state !== 'confirmed').map(([personId]) => personId)
+
+/** Whose pay that is, in words: "Ben’s pay", and "your and Ben’s pay" for whoever is reading, when it's one of them. */
+export const whosePay = (document: Pick<BudgetDocument, 'household'>, waitingOn: readonly string[], reader?: string): string =>
+  `${list(waitingOn.map(id => id === reader ? 'your' : `${document.household.adults.find(adult => adult.id === id)?.name ?? 'someone'}’s`))} pay`

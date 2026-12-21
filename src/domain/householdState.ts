@@ -5,7 +5,7 @@ import { monthSpending, type DestinationSpending, type PaceBasis } from './cardS
 import { paidOutside, statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
 import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, shiftMonth, type WaitingOn } from './cardTracker'
-import { jointWaitingOn, payerStates } from './jointGate'
+import { jointWaitingOn, payerStates, whosePay } from './jointGate'
 import { moneyArrivesDates, monthPaydayPlans } from './monthStages'
 import { checksFor, potChecks } from './potChecks'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
@@ -572,8 +572,7 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
     // Before anyone has confirmed there is no joint row; once some have, it waits for the rest.
     if (unconfirmed.length && unconfirmed.length === states.size) return
     const landing = arrivals.map(row => row.date).sort().at(-1)
-    const names = unconfirmed.map(personId => `${name(personId)}’s`)
-    const waitingFor = unconfirmed.length ? `${names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`} pay` : undefined
+    const waitingFor = unconfirmed.length ? whosePay(document, unconfirmed) : undefined
     add({ key: `joint:${month}`, kind: 'joint-moves', owner: EITHER, title: `Move ${monthName(month)}’s money into the joint pots`, action: 'Open payday',
       moves: { count: joint.length, pence: sum(joint, step => step.amountPence) },
       meta: `${plural(joint.length, 'move')} · ${pounds(sum(joint, step => step.amountPence))}`, ...landing ? { due: landing } : {}, ...waitingFor ? { waitingFor, waitingOn: unconfirmed } : {}, target })

@@ -28,17 +28,19 @@ export function YourMovesDone({ document, month, today, viewer, steps, end, onJo
   onHome: () => void
 }) {
   const left = end.yoursToSend
-  const ready = end.joint === 'ready'
+  // Moving the joint money on before yours is in could empty the account, so the joint moves wait for yours too.
+  const ready = end.joint === 'ready' && !left
   const waits = end.joint === 'waiting' ? jointWaitWords(document, month, end.waitingOn, viewer, today) : undefined
+  const waitsFor = waits?.pay ?? (end.joint === 'ready' && left ? 'your moves' : undefined)
   // Joint moves already made, or not in the plan, have no row and no line.
   const line = left ? 'Skipped ones stay on Home.' : ready ? 'The joint pot moves are ready.' : waits ? `${waits.line}. They’ll be on Home as soon as it’s confirmed.` : undefined
   return <>
-    <div><Seal className="funnel-seal"/></div>
+    {!left && <div><Seal className="funnel-seal"/></div>}
     <div>
       <h1 tabIndex={-1}>{left ? `${left} of your moves ${left === 1 ? 'is' : 'are'} still to send` : 'Your moves are done'}</h1>
       {line && <p className="funnel-lede">{line}</p>}
     </div>
-    {(steps.length > 0 || ready || waits) && <ul className="funnel-list card">
+    {(steps.length > 0 || ready || waitsFor) && <ul className="funnel-list card">
       {steps.map(step => {
         const made = !stepOpen(step) || alreadyCovered(step)
         return <li key={step.id} className={made ? 'is-done' : undefined}>
@@ -47,10 +49,10 @@ export function YourMovesDone({ document, month, today, viewer, steps, end, onJo
           <span className="supporting">{stateOf(step)}</span>
         </li>
       })}
-      {(ready || waits) && <li className={waits ? 'is-waiting' : undefined}>
-        <span>{waits ? <CircleDashed {...contentIcon}/> : <Circle {...contentIcon}/>}</span>
+      {(ready || waitsFor) && <li className={waitsFor ? 'is-waiting' : undefined}>
+        <span>{waitsFor ? <CircleDashed {...contentIcon}/> : <Circle {...contentIcon}/>}</span>
         <span><strong>Joint pot moves</strong></span>
-        <span className="supporting">{waits ? `Waiting for ${waits.pay}` : 'Ready'}</span>
+        <span className="supporting">{waitsFor ? `Waiting for ${waitsFor}` : 'Ready'}</span>
       </li>}
     </ul>}
     <div className="funnel-actions">

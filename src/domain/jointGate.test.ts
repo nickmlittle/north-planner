@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, it } from 'vitest'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { jointWaitingOn } from './jointGate'
+import { jointWaitingOn, whosePay } from './jointGate'
 import { confirmPay } from './payConfirmation'
 
 const seed = () => ({ ...decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!, payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } }) as BudgetDocument
@@ -33,4 +33,13 @@ it('does not wait for an adult with no pay date', () => {
 
 it('waits for nobody once the month is behind us', () => {
   expect(jointWaitingOn(confirm(seed(), 'ada'), '2027-01', '2027-02-10')).toEqual([])
+})
+
+it.each<[string[], string | undefined, string]>([
+  [['ben'], 'ada', 'Ben’s pay'],
+  [['ada'], 'ada', 'your pay'],
+  [['ada', 'ben'], 'ben', 'Ada’s and your pay'],
+  [['ada', 'ben'], undefined, 'Ada’s and Ben’s pay'],
+])('words whose pay is waited for: %j read by %s', (ids, reader, words) => {
+  expect(whosePay(seed(), ids, reader)).toBe(words)
 })

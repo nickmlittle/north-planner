@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { monthPaydayPlans } from './monthStages'
 import { confirmPay } from './payConfirmation'
-import { alreadyCovered, fundedWords, leftOf, purposeOf, resumeAt, tickSteps, transfersEnd, transfersRun, undoSteps } from './transfersRun'
+import { alreadyCovered, fundedWords, jointWaitWords, leftOf, purposeOf, resumeAt, tickSteps, transfersEnd, transfersRun, undoSteps } from './transfersRun'
 import { stepOpen } from './paydayFlow'
 import { paydaySteps, setStepTick } from './transferTicks'
 
@@ -165,4 +165,23 @@ it('tells a move whose plan went down apart: nothing left to send, but not made'
   expect(covered(others)).toEqual([])
   expect(transfersEnd(down, MONTH, 'ada', TODAY)).toMatchObject({ funded: false, yoursLeft: 1, yoursToSend: 0 })
   expect(transfersEnd(up, MONTH, 'ada', TODAY)).toMatchObject({ funded: false, yoursLeft: 1, yoursToSend: 1 })
+})
+
+const undated = () => {
+  const document = structuredClone({ ...seed(), payDates: {} }) as BudgetDocument
+  for (const source of document.budget.incomeSources) delete source.payday
+  return document
+}
+const sameDay = () => ({ ...seed(), payDates: { [MONTH]: { ada: '2026-12-24', ben: '2026-12-24' } } }) as BudgetDocument
+const solo = () => { const document = seed(); return { ...document, household: { ...document.household, adults: document.household.adults.slice(0, 1) } } }
+
+it.each<[string, () => BudgetDocument, string[], string, string]>([
+  ['someone else', seed, ['ben'], 'Ben’s pay', ' on Thursday 24 December'],
+  ['the viewer', seed, ['ada'], 'your pay', ' on Wednesday 23 December'],
+  ['one adult', solo, ['ada'], 'your pay', ' on Wednesday 23 December'],
+  ['an adult with no pay date', undated, ['ben'], 'Ben’s pay', ''],
+  ['two people on different dates', seed, ['ada', 'ben'], 'your and Ben’s pay', ''],
+  ['two people on the same date', sameDay, ['ada', 'ben'], 'your and Ben’s pay', ' on Thursday 24 December'],
+])('words what the joint pot moves wait for: %s', (_, document, waitingOn, pay, day) => {
+  expect(jointWaitWords(document(), MONTH, waitingOn, 'ada', TODAY)).toEqual({ pay, line: `Joint pot moves wait for ${pay}${day}` })
 })
