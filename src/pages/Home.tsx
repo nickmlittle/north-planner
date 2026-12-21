@@ -117,7 +117,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   }
   /** Sent it: ticks the move, with Undo (the same functions as Payday). */
   const sent = (move: HomeMove) => {
+    // The last one turns the list into a done card, which has no Undo of its own: it goes in a toast.
+    const last = focus.lead.kind === 'moves' && focus.lead.moves.every(row => row.done || row.key === move.key)
     setDocument(current => setStepTick(current, move.month, move.key, move.amountPence, new Date(), signedIn ?? move.personId))
+    if (last) showToast(`${pounds(move.pence)} sent`, { label: 'Undo', onClick: () => unsent(move) })
   }
   /** "Yes, it's in" and "Not yet" on the pay card, each undone by putting the person's record back. */
   const answerPay = (lead: Extract<HomeLead, { kind: 'pay' }>, change: (current: BudgetDocument) => BudgetDocument, text: string) => {

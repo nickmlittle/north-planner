@@ -870,3 +870,28 @@ it('words the waiting row for the one reading it', () => {
   renderHome(confirmedAda(), '2026-12-23')
   expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for your pay')
 })
+
+it('the last Sent it turns the list into the done card and offers Undo in a toast; earlier ones do not', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  const doc = adaDone()
+  const mine = paydaySteps(monthPaydayPlans(doc, '2027-01').plans).filter(step => step.personId === 'ada')
+  const ticks = { ...doc.ticks!['2027-01']! }
+  delete ticks[mine.at(-1)!.key]
+  delete ticks[mine[0]!.key]
+  let latest!: BudgetDocument
+  render(<Live initial={{ ...doc, ticks: { ...doc.ticks, '2027-01': ticks } } as BudgetDocument} today="2026-12-23" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+  const sentButtons = () => within(status()).getAllByRole('button', { name: 'Sent it' })
+  expect(sentButtons()).toHaveLength(2)
+  fireEvent.click(sentButtons()[0]!)
+  const toasted = () => screen.queryAllByText(/^£[\d,.]+ sent$/).filter(node => !node.classList.contains('home-move__amount'))
+  expect(toasted()).toHaveLength(0)
+  fireEvent.click(sentButtons()[0]!)
+  expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Your moves are done')
+  const [toast] = toasted()
+  expect(toast).toBeDefined()
+  expect(Object.keys(latest.ticks!['2027-01']!)).toHaveLength(mine.length)
+  fireEvent.click(within(toast!.parentElement!).getByRole('button', { name: 'Undo' }))
+  expect(Object.keys(latest.ticks!['2027-01']!)).toHaveLength(mine.length - 1)
+  expect(within(status()).getByRole('list', { name: 'Your payday moves' })).toBeInTheDocument()
+})
