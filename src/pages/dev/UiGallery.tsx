@@ -1,7 +1,13 @@
 import { useState } from 'react'
 import './UiGallery.css'
 import { CalendarClock, Ellipsis, FileUp, PiggyBank, Plus, TriangleAlert } from 'lucide-react'
-import { EmptyState, ListRow, Meter, PageHeader, Section, StatStrip, StatTile, StatusChip, Tabs, useToast } from '../../components/ui'
+import { EmptyState, ListRow, Meter, PageHeader, Section, StatStrip, StatTile, StatusChip, Tabs, TrendChart, useToast } from '../../components/ui'
+
+// Synthetic pence by day (index d is the end of day d), for the TrendChart cases.
+const TREND_LENGTH = 31
+const trendRunning = Array.from({ length: 20 }, (_, d) => Math.round(d * 1720 + Math.sin(d) * 900 * (d ? 1 : 0)))
+const trendUsually = Array.from({ length: TREND_LENGTH + 1 }, (_, d) => d * 1740)
+const trendEven = Array.from({ length: TREND_LENGTH + 1 }, (_, d) => Math.round(55000 * d / TREND_LENGTH))
 
 /** Dev only (?view=ui-gallery): every shared part in each state, for screenshots against the design-system mockup. */
 export default function UiGallery() {
@@ -29,6 +35,14 @@ export default function UiGallery() {
           <Meter value={4429} max={4000} label="Ada: £4,429.66 planned of £4,000.00, £429.66 over"/>
           <Meter value={300} max={400} pace={0.4} tone="warning" label="Groceries: £300.00 of £400.00, ahead of pace"/>
           <Meter value={9} max={18} label="9 of 18 steps done" width={240}/>
+        </div>
+      </Section>
+      <Section title="TrendChart" aside="section, no sorted month, panel, mini">
+        <div className="ui-gallery-stack">
+          <TrendChart size="section" running={trendRunning} comparison={trendUsually} estimate={59000} plan={55000} length={TREND_LENGTH} recordedLabel="19 December" comparisonLabel="usually" label="Household, December: £326.70 so far, heading for about £590, plan £550"/>
+          <TrendChart size="section" running={trendRunning} comparison={trendEven} plan={55000} length={TREND_LENGTH} recordedLabel="19 December" label="Household, December: £326.70 so far, plan £550"/>
+          <TrendChart size="panel" running={trendRunning} comparison={trendUsually} estimate={59000} plan={55000} length={TREND_LENGTH} recordedLabel="19 December" comparisonLabel="usually" label="Household, December: £326.70 so far, heading for about £590, plan £550"/>
+          <TrendChart size="mini" running={trendRunning} comparison={trendUsually} estimate={59000} plan={55000} length={TREND_LENGTH} label=""/>
         </div>
       </Section>
       <Section title="To do" count={4} aside="ListRow">
