@@ -121,11 +121,32 @@ it('asks only for the difference when the plan went up after the move was sent',
   expect(ticks()['ada:fund:joint']!.amountPence).toBe(200000)
 })
 
-it('never asks for more when the plan went down after the move was sent', () => {
-  open(setStepTick(confirmed(), MONTH, 'ada:fund:joint', 222545, NOW, 'ada'))
-  expect(heading()).toHaveAccessibleName('Send £2,215.45 to Monzo Joint')
-  expect(fact('Changed')).toBe('£2,225.45 already sent, £10.00 less is needed')
+it('never asks for a move again when the plan went down after it was sent', () => {
+  const earlier = { amountPence: 222545, at: '2026-12-22T08:15:00.000Z', by: 'ben' }
+  open({ ...confirmed(), ticks: { [MONTH]: { 'ada:fund:joint': earlier } } })
+  expect(heading()).toHaveAccessibleName('Already sent £2,225.45 to Monzo Joint')
+  expect(heading()).not.toHaveTextContent(/Send/)
+  expect(fact('Changed')).toBe('£10.00 less is needed now')
   expect(screen.queryByRole('button', { name: /^Copy/ })).not.toBeInTheDocument()
+  // Skip and Back only move.
+  press('Skip for now')
+  press('Back')
+  expect(ticks()).toEqual({ 'ada:fund:joint': earlier })
+  press('Sent it')
+  expect(ticks()).toEqual({ 'ada:fund:joint': { amountPence: 221545, at: NOW.toISOString(), by: 'ada' } })
+  expect(toast().getByText('£2,225.45 sent')).toBeInTheDocument()
+  fireEvent.click(toast().getByRole('button', { name: 'Undo' }))
+  expect(ticks()).toEqual({ 'ada:fund:joint': earlier })
+  expect(heading()).toHaveAccessibleName('Already sent £2,225.45 to Monzo Joint')
+})
+
+it('says a pot move whose plan went down was already moved', () => {
+  open(setStepTick(confirmed(), MONTH, 'ada:move:ada-spend', 114542, NOW, 'ada'))
+  for (let move = 0; move < 4; move++) press('Skip for now')
+  expect(heading()).toHaveAccessibleName('Already moved £1,145.42 to your Spending')
+  // It has been moved, so it isn't waiting for Ben's money.
+  expect(fact('Waiting for')).toBeUndefined()
+  expect(fact('Changed')).toBe('£10.00 less is needed now')
 })
 
 it('says so when the amount can’t be copied', async () => {

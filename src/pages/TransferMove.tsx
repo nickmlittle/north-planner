@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { copyPenceOf, stepOpen } from '../domain/paydayFlow'
+import { copyPenceOf, needsLess, stepOpen } from '../domain/paydayFlow'
 import type { PaydayPerson, PaydayStepLine } from '../domain/sectionsModel'
 import { purposeOf } from '../domain/transfersRun'
 import { useStepCopy } from '../components/ui'
@@ -48,19 +48,20 @@ export function TransferMove({ document, month, today, step, people, last, onSen
   const name = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Person'
   const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
   const open = stepOpen(step)
-  // Sent, and the plan has since come down: nothing more goes, so the amount is the plan's and there's nothing to copy.
-  const less = step.changedFrom !== undefined && step.amount < step.changedFrom
-  const pence = less ? step.amount : copyPenceOf(step)
+  // Sent, and the plan has since come down: it leads with what went, and nothing asks for it again.
+  const less = needsLess(step)
+  const pence = less ? step.changedFrom! : copyPenceOf(step)
+  const lead = !open ? madeText(step, today) : step.kind === 'send' ? less ? 'Already sent' : 'Send' : less ? 'Already moved' : 'Move'
   const to = step.kind === 'move' ? `your ${document.budget.pots.find(pot => pot.id === step.to)?.name ?? 'Pot'}` : step.netting ? name(step.netting.personId) : labels.get(step.to) ?? 'Account'
   const facts = [
     ['From', step.from ? labels.get(step.from) ?? 'Account' : 'Your pay account'],
     ['What it’s for', purposeText(document, month, step, name)],
-    ['Waiting for', open ? list(waitsText(step, people, personId => `${name(personId)}’s`)) : ''],
-    ['Changed', step.changedFrom !== undefined ? `${pounds(step.changedFrom)} already sent${less ? `, ${pounds(copyPenceOf(step))} less is needed` : ''}` : ''],
+    ['Waiting for', open && !less ? list(waitsText(step, people, personId => `${name(personId)}’s`)) : ''],
+    ['Changed', less ? `${pounds(copyPenceOf(step))} less is needed now` : step.changedFrom !== undefined ? `${pounds(step.changedFrom)} already sent` : ''],
   ].filter(([, value]) => value)
   return <>
     <div className="funnel-card card">
-      <h1 tabIndex={-1}><span className="supporting">{open ? step.kind === 'send' ? 'Send' : 'Move' : madeText(step, today)}</span>{' '}<span className="funnel-amount">{pounds(pence)}</span>{' '}<span className="funnel-to">to {to}</span></h1>
+      <h1 tabIndex={-1}><span className="supporting">{lead}</span>{' '}<span className="funnel-amount">{pounds(pence)}</span>{' '}<span className="funnel-to">to {to}</span></h1>
       <dl className="funnel-route">{facts.map(([term, value]) => <Fragment key={term}><dt>{term}</dt><dd>{value}</dd></Fragment>)}</dl>
       {open && !less && <>
         <button type="button" className="button button--outline" onClick={() => void copy(pence, false).then(done => setCopied(done ? `${pounds(pence)} copied` : 'Couldn’t copy'))}>Copy {pounds(pence)}</button>

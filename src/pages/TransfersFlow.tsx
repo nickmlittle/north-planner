@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { payState } from '../domain/payConfirmation'
-import { copyPenceOf, stepOpen } from '../domain/paydayFlow'
+import { copyPenceOf, needsLess, stepOpen } from '../domain/paydayFlow'
 import { paydayMonth, type PaydayStepLine } from '../domain/sectionsModel'
 import { resumeAt, tickSteps, transfersEnd, transfersRun, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
@@ -99,7 +99,8 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose }: Omi
     const now = new Date(), before = document.ticks?.[month]?.[row.id]
     recorded.current.set(row.id, { at: now.toISOString(), before })
     setDocument(current => tickSteps(current, month, [row], now, signedIn ?? viewer).document)
-    const sent = row.changedFrom !== undefined && row.amount > row.changedFrom ? copyPenceOf(row) : row.amount
+    // What went: the difference on a move that grew, and all of the earlier send on one that shrank.
+    const sent = needsLess(row) ? row.changedFrom! : copyPenceOf(row)
     // Undo is Sent it in reverse: the tick goes, and the move is back on screen. Only this press's tick, never one made since.
     showToast(`${pounds(sent)} sent`, { label: 'Undo', onClick: () => { setDocument(current => undoSteps(current, month, [row.id], now.toISOString(), before ? { [row.id]: before } : {})); setAt(row.id) } })
     go(index + 1)

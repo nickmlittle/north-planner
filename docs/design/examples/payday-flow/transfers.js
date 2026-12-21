@@ -1,6 +1,6 @@
 /* global document, location, URLSearchParams, navigator */
 // The Do my transfers funnel: Ada's three moves one screen at a time, then what's left for Ben, then the joint pot moves.
-// ?step=needs adds a fourth move, which includes money Ben sends.
+// ?step=needs adds a fourth move, which includes money Ben sends. ?step=less is the first move, sent before its plan went down.
 const $ = (id) => document.getElementById(id)
 const money = (n) => '£' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const icon = (path, size = 16) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`
@@ -24,8 +24,10 @@ const joint = [
 
 const asked = new URLSearchParams(location.search).get('step') ?? '1'
 if (asked === 'needs') mine.push(needsBen)
-// 'sent' is Back onto the second move, already sent; 'needs' is the fourth move. Both are ordinary move screens.
-let step = { sent: '2', needs: '4' }[asked] ?? asked // '1' to '4' | 'done' | 'doneready' | 'joint' | 'made' | 'funded'
+// £1,410 went before the plan came down to £1,400: what went is the headline, and nothing asks for it again.
+if (asked === 'less') Object.assign(mine[0], { went: 1410, changed: '£10.00 less is needed now' })
+// 'sent' is Back onto the second move, already sent; 'needs' is the fourth move; 'less' is the first. All are ordinary move screens.
+let step = { sent: '2', needs: '4', less: '1' }[asked] ?? asked // '1' to '4' | 'done' | 'doneready' | 'joint' | 'made' | 'funded'
 const sent = new Set()
 const sentBefore = asked === 'sent' ? 2 : /^\d$/.test(step) ? Number(step) - 1 : mine.length
 mine.slice(0, sentBefore).forEach((_, i) => sent.add(i))
@@ -47,12 +49,13 @@ function moveScreen(i) {
   const m = mine[i]
   const last = i === mine.length - 1
   const isSent = sent.has(i)
+  const already = !isSent && m.went // Sent, and the plan has come down since.
   $('body').innerHTML = `<div class="funnel-card card">
-      <p class="supporting">${isSent ? 'Sent 09:41' : m.verb ?? 'Send'}</p>
-      <p class="funnel-amount" id="amt">${money(m.amount)}</p>
+      <p class="supporting">${isSent ? 'Sent 09:41' : already ? 'Already sent' : m.verb ?? 'Send'}</p>
+      <p class="funnel-amount" id="amt">${money(already || m.amount)}</p>
       <p class="funnel-to">to ${m.to}</p>
-      <dl class="funnel-route"><dt>From</dt><dd>${m.from[0].toUpperCase() + m.from.slice(1)}</dd><dt>What it’s for</dt><dd>${m.why}</dd>${m.waitingFor ? `<dt>Waiting for</dt><dd>${m.waitingFor}</dd>` : ''}</dl>
-      ${isSent ? '' : `<button type="button" class="button button--outline" id="copy">Copy ${money(m.amount)}</button>
+      <dl class="funnel-route"><dt>From</dt><dd>${m.from[0].toUpperCase() + m.from.slice(1)}</dd><dt>What it’s for</dt><dd>${m.why}</dd>${m.waitingFor ? `<dt>Waiting for</dt><dd>${m.waitingFor}</dd>` : ''}${already ? `<dt>Changed</dt><dd>${m.changed}</dd>` : ''}</dl>
+      ${isSent || already ? '' : `<button type="button" class="button button--outline" id="copy">Copy ${money(m.amount)}</button>
       <p class="supporting" id="copied" aria-live="polite"></p>`}
     </div>
     <div class="funnel-actions">
@@ -64,7 +67,7 @@ function moveScreen(i) {
     $('next').onclick = onward
     $('undo').onclick = () => { sent.delete(i); go(step) }
   } else {
-    $('copy').onclick = () => { navigator.clipboard?.writeText(String(m.amount)).catch(() => {}); $('copied').textContent = `${money(m.amount)} copied` }
+    if ($('copy')) $('copy').onclick = () => { navigator.clipboard?.writeText(String(m.amount)).catch(() => {}); $('copied').textContent = `${money(m.amount)} copied` }
     $('sent').onclick = () => { sent.add(i); onward() }
     $('skip').onclick = onward
   }

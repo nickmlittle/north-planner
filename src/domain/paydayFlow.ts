@@ -37,6 +37,9 @@ export const nextStepOf = (steps: readonly PaydayStepLine[], after?: string) => 
 /** What to copy for a step: its amount, or only the difference when it changed since it was ticked. */
 export const copyPenceOf = (step: PaydayStepLine) => step.changedFrom !== undefined ? Math.abs(step.amount - step.changedFrom) : step.amount
 
+/** Ticked at more than the plan now needs: nothing is left to send. */
+export const needsLess = (step: PaydayStepLine) => step.changedFrom !== undefined && step.amount < step.changedFrom
+
 /** The newest tick among some steps (ISO). */
 export const lastTickAt = (steps: readonly PaydayStepLine[]) => steps.flatMap(step => step.ticked ? [step.ticked.at] : []).sort().at(-1)
 
