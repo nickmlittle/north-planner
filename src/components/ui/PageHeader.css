@@ -18,7 +18,7 @@
 /* A title above the date: Home’s month. */
 .page-header-date h1.page-header-title{color:var(--ink);letter-spacing:normal;line-height:1.25}
 /* Or a month that picks the month, Spending’s: a menu heading in the same type, its 44px target overhanging the line. */
-.page-header-date .section-title{font-size:var(--text-2xl);font-weight:var(--weight-bold);line-height:1.25}
+.page-header-date .budget-options-menu.is-heading .section-title{font-size:var(--text-2xl);font-weight:var(--weight-bold);line-height:1.25}
 .page-header-date .budget-options-menu.is-heading .section-title button{min-height:var(--target);margin-block:calc((var(--text-2xl) * 1.25 - var(--target)) / 2)}
 .page-header-actions:has(>.page-header-menu){gap:var(--space-3)}
 /* The header's ⋯ (its menu hangs from its right edge), or Plan's + on a phone: an outline icon button. */
