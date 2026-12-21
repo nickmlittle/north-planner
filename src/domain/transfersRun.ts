@@ -70,12 +70,13 @@ export function purposeOf(document: BudgetDocument, month: string, step: PaydayS
   return !names.length || names.length === 1 && names[0] === destination ? undefined : { kind: 'items', names }
 }
 
-export type TransfersEnd = { funded: boolean; yoursLeft: number; yoursToSend: number; joint: 'none' | 'waiting' | 'ready' | 'made'; waitingOn: string[]; othersLeft: string[]; behind: boolean }
+export type TransfersEnd = { funded: boolean; yoursLeft: number; yoursToSend: number; joint: 'none' | 'waiting' | 'ready' | 'made'; waitingOn: string[]; othersLeft: string[]; othersToSend: string[]; behind: boolean }
 
 /**
  * How things stand once your run ends, over the whole month: a move left unsent is never called made or done, even
  * when it's behind us. `joint`: no joint moves, waiting on someone's pay (`waitingOn`), open, or made. `othersLeft`:
- * the other adults with moves unsent. `yoursToSend` leaves out of `yoursLeft` the moves already covered. `behind`: the month is before the live one and isn't funded.
+ * the other adults with moves open. `yoursToSend` leaves out of `yoursLeft` the moves already covered, and `othersToSend`
+ * leaves out of `othersLeft` whoever has only those. `behind`: the month is before the live one and isn't funded.
  */
 export function transfersEnd(document: BudgetDocument, month: string, personId: string, today: string): TransfersEnd {
   const state = paydayMonth(document, month, today)
@@ -83,13 +84,15 @@ export function transfersEnd(document: BudgetDocument, month: string, personId: 
   const behind = paydayBehind(document, today)
   const unconfirmed = joint.some(stepOpen) ? jointWaitingOn(document, month, today, behindKeys(behind.of(month))) : []
   const funded = monthFunded(document, month)
+  const others = state.people.filter(row => row.person !== personId && row.steps.some(stepOpen))
   return {
     funded,
     yoursLeft: leftOf(yours).count,
     yoursToSend: leftOf(yours.filter(step => !alreadyCovered(step))).count,
     joint: !joint.length ? 'none' : !joint.some(stepOpen) ? 'made' : unconfirmed.length ? 'waiting' : 'ready',
     waitingOn: unconfirmed,
-    othersLeft: state.people.filter(row => row.person !== personId && row.steps.some(stepOpen)).map(row => row.person),
+    othersLeft: others.map(row => row.person),
+    othersToSend: others.filter(row => row.steps.some(step => stepOpen(step) && !alreadyCovered(step))).map(row => row.person),
     behind: month < behind.live && !funded,
   }
 }
@@ -136,21 +139,25 @@ export function jointWaitWords(document: BudgetDocument, month: string, waitingO
 }
 
 /**
- * What a month still needs once its joint pot moves are made: "once your last 2 moves and Ben’s are sent". Yours already
- * covered are checked, never sent.
+ * What a month still needs once its joint pot moves are made: "once your last 2 moves and Ben’s are sent". Moves already
+ * covered are checked, never sent, whoever's they are: asking for them could send the money twice.
  */
-export function madeWords(document: Pick<BudgetDocument, 'household'>, { yoursLeft, yoursToSend, othersLeft }: Pick<TransfersEnd, 'yoursLeft' | 'yoursToSend' | 'othersLeft'>): string {
-  const others = othersLeft.map(id => `${document.household.adults.find(adult => adult.id === id)?.name ?? 'someone'}’s`)
-  if (!yoursLeft) return `once ${list(others)} moves are sent`
-  const yours = yoursLeft === 1 ? 'your last move' : `your last ${yoursLeft} moves`
-  const are = yoursLeft === 1 ? 'is' : 'are'
-  if (!yoursToSend) return `once ${yours} ${are} checked${others.length ? ` and ${list(others)} are sent` : ''}`
-  return `once ${list([yours, ...others])} ${others.length ? 'are' : are} sent${yoursToSend < yoursLeft ? ' or checked' : ''}`
+export function madeWords(document: Pick<BudgetDocument, 'household'>, { yoursLeft, yoursToSend, othersLeft, othersToSend }: Pick<TransfersEnd, 'yoursLeft' | 'yoursToSend' | 'othersLeft' | 'othersToSend'>): string {
+  const names = (ids: readonly string[]) => ids.map(id => `${document.household.adults.find(adult => adult.id === id)?.name ?? 'someone'}’s`)
+  const others = [
+    { verb: yoursToSend && yoursToSend < yoursLeft ? 'sent or checked' : 'sent', ids: othersToSend },
+    { verb: 'checked', ids: othersLeft.filter(id => !othersToSend.includes(id)) },
+  ]
+  // Yours come first, with anyone else's that need the same.
+  if (yoursLeft && !yoursToSend) others.reverse()
+  const yours = yoursLeft ? [yoursLeft === 1 ? 'your last move' : `your last ${yoursLeft} moves`] : []
+  return `once ${others.map(({ verb, ids }, index) => ({ verb, ids, whose: [...index ? [] : yours, ...names(ids)] })).filter(({ whose }) => whose.length)
+    .map(({ verb, ids, whose }, index) => `${list(whose)}${index || yoursLeft ? '' : ' moves'} ${yoursLeft === 1 && !index && !ids.length ? 'is' : 'are'} ${verb}`).join(' and ')}`
 }
 
 /**
  * A funded month in words: the sends into a joint account, yours then the others' ("Your £3,100 and Ben’s share are
- * both in Joint"), and the day the next pay lands, when known ("Thursday 28 January").
+ * both in Joint"), and the day the next month's pay lands, when known ("Thursday 28 January").
  */
 export function fundedWords(document: BudgetDocument, month: string, personId: string, today: string): { shares: string; nextPay?: string } {
   const adults = document.household.adults
@@ -161,6 +168,6 @@ export function fundedWords(document: BudgetDocument, month: string, personId: s
   const theirs = adults.filter(adult => adult.id !== (you ? personId : undefined) && sends.some(step => step.personId === adult.id))
   const parts = [...yours ? [`Your ${formatGBP(yours / 100).replace(/\.00$/, '')}`] : [], ...theirs.map(adult => `${adult.name}’s`)]
   const shares = parts.length ? `${list(parts)}${theirs.length ? theirs.length > 1 ? ' shares' : ' share' : ''} ${parts.length === 1 ? 'is' : parts.length === 2 ? 'are both' : 'are all'} in Joint` : ''
-  const nextPay = nextPayLands(document, today)
+  const nextPay = nextPayLands(document, today, month)
   return { shares, ...nextPay ? { nextPay: longDayDate(nextPay) } : {} }
 }

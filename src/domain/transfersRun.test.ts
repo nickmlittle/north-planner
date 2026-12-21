@@ -62,10 +62,10 @@ it('says nothing when the only item is named after where it goes', () => {
 
 it('says how the end stands', () => {
   const end = (document: BudgetDocument) => transfersEnd(document, MONTH, 'ada', TODAY)
-  expect(end(confirmed())).toEqual({ funded: false, yoursLeft: 5, yoursToSend: 5, joint: 'ready', waitingOn: [], othersLeft: ['ben'], behind: false })
+  expect(end(confirmed())).toEqual({ funded: false, yoursLeft: 5, yoursToSend: 5, joint: 'ready', waitingOn: [], othersLeft: ['ben'], othersToSend: ['ben'], behind: false })
   expect(end(confirmPay(seed(), MONTH, 'ada', new Date('2026-12-23T09:00:00Z'), 'ada'))).toMatchObject({ joint: 'waiting', waitingOn: ['ben'] })
-  expect(end(ticked(confirmed(), [...of('household'), ...of('ada')]))).toEqual({ funded: false, yoursLeft: 0, yoursToSend: 0, joint: 'made', waitingOn: [], othersLeft: ['ben'], behind: false })
-  expect(end(ticked(confirmed(), all.map(step => step.key)))).toEqual({ funded: true, yoursLeft: 0, yoursToSend: 0, joint: 'made', waitingOn: [], othersLeft: [], behind: false })
+  expect(end(ticked(confirmed(), [...of('household'), ...of('ada')]))).toEqual({ funded: false, yoursLeft: 0, yoursToSend: 0, joint: 'made', waitingOn: [], othersLeft: ['ben'], othersToSend: ['ben'], behind: false })
+  expect(end(ticked(confirmed(), all.map(step => step.key)))).toEqual({ funded: true, yoursLeft: 0, yoursToSend: 0, joint: 'made', waitingOn: [], othersLeft: [], othersToSend: [], behind: false })
 })
 
 const NOW = new Date('2026-12-23T12:00:00.000Z')
@@ -101,7 +101,7 @@ it('puts back the earlier tick when undoing a changed step sent again', () => {
 it('words the funded month from what you sent', () => {
   const words = (document: BudgetDocument, today = TODAY) => fundedWords(document, MONTH, 'ada', today)
   expect(words(seed()).shares).toBe('Your £2,920.20 and Ben’s share are both in Joint')
-  expect(words(seed()).nextPay).toBe('Thursday 24 December')
+  expect(words(seed()).nextPay).toBe('Thursday 28 January')
   // Nothing of Ada's to send: only Ben's share is named.
   const document = seed()
   for (const snapshot of Object.values(document.budget.snapshots)) for (const item of snapshot.items) {
@@ -202,20 +202,48 @@ it('ticks what was shown, and leaves a move whose tick has changed since', () =>
   expect(late.document).toBe(arrived)
 })
 
+const BEN = { othersLeft: ['ben'], othersToSend: ['ben'] }, BOTH = { othersLeft: ['ben', 'cat'], othersToSend: ['ben', 'cat'] }
 it.each<[string, Partial<TransfersEnd>, string]>([
-  ['another adult', { othersLeft: ['ben'] }, 'once Ben’s moves are sent'],
-  ['two other adults', { othersLeft: ['ben', 'cat'] }, 'once Ben’s and Cat’s moves are sent'],
+  ['another adult', BEN, 'once Ben’s moves are sent'],
+  ['two other adults', BOTH, 'once Ben’s and Cat’s moves are sent'],
   ['one of yours', { yoursLeft: 1, yoursToSend: 1 }, 'once your last move is sent'],
   ['several of yours', { yoursLeft: 2, yoursToSend: 2 }, 'once your last 2 moves are sent'],
-  ['one of yours and another’s', { yoursLeft: 1, yoursToSend: 1, othersLeft: ['ben'] }, 'once your last move and Ben’s are sent'],
-  ['yours and two others’', { yoursLeft: 2, yoursToSend: 2, othersLeft: ['ben', 'cat'] }, 'once your last 2 moves, Ben’s and Cat’s are sent'],
+  ['one of yours and another’s', { yoursLeft: 1, yoursToSend: 1, ...BEN }, 'once your last move and Ben’s are sent'],
+  ['yours and two others’', { yoursLeft: 2, yoursToSend: 2, ...BOTH }, 'once your last 2 moves, Ben’s and Cat’s are sent'],
   // A move already covered has nothing left to send, so none of these asks for that.
   ['one covered', { yoursLeft: 1 }, 'once your last move is checked'],
   ['two covered', { yoursLeft: 2 }, 'once your last 2 moves are checked'],
-  ['one covered and another’s', { yoursLeft: 1, othersLeft: ['ben'] }, 'once your last move is checked and Ben’s are sent'],
+  ['one covered and another’s', { yoursLeft: 1, ...BEN }, 'once your last move is checked and Ben’s are sent'],
   ['one to send and one covered', { yoursLeft: 2, yoursToSend: 1 }, 'once your last 2 moves are sent or checked'],
+  ['another’s covered', { othersLeft: ['ben'] }, 'once Ben’s moves are checked'],
+  ['two others’ covered', { othersLeft: ['ben', 'cat'] }, 'once Ben’s and Cat’s moves are checked'],
+  ['one other to send and one covered', { othersLeft: ['ben', 'cat'], othersToSend: ['cat'] }, 'once Cat’s moves are sent and Ben’s are checked'],
+  ['yours to send and another’s covered', { yoursLeft: 1, yoursToSend: 1, othersLeft: ['ben'] }, 'once your last move is sent and Ben’s are checked'],
+  ['yours and another’s covered', { yoursLeft: 1, othersLeft: ['ben'] }, 'once your last move and Ben’s are checked'],
+  ['yours and one other’s to send, another’s covered', { yoursLeft: 2, yoursToSend: 2, othersLeft: ['ben', 'cat'], othersToSend: ['ben'] }, 'once your last 2 moves and Ben’s are sent and Cat’s are checked'],
+  ['yours of both kinds and another’s covered', { yoursLeft: 2, yoursToSend: 1, othersLeft: ['ben'] }, 'once your last 2 moves are sent or checked and Ben’s are checked'],
+  ['yours of both kinds and another’s to send', { yoursLeft: 2, yoursToSend: 1, ...BEN }, 'once your last 2 moves and Ben’s are sent or checked'],
 ])('words what a month still needs once the joint pot moves are made: %s', (_, left, words) => {
   const document = seed()
   document.household.adults.push({ id: 'cat', name: 'Cat' })
-  expect(madeWords(document, { yoursLeft: 0, yoursToSend: 0, othersLeft: [], ...left })).toBe(words)
+  expect(madeWords(document, { yoursLeft: 0, yoursToSend: 0, othersLeft: [], othersToSend: [], ...left })).toBe(words)
+})
+
+it('tells who else has something to send from who only has a move already covered', () => {
+  const others = ticked(confirmed(), all.map(step => step.key))
+  const end = (extra: number) => transfersEnd(setStepTick(others, MONTH, 'ben:fund:joint', amountOf('ben:fund:joint') + extra, NOW, 'ben'), MONTH, 'ada', TODAY)
+  expect(end(1000)).toMatchObject({ funded: false, othersLeft: ['ben'], othersToSend: [] })
+  expect(end(-1000)).toMatchObject({ funded: false, othersLeft: ['ben'], othersToSend: ['ben'] })
+})
+
+it.each<[string, string, BudgetDocument['payDates'], string]>([
+  // Ben's 24 December pay is January's, and January is already funded.
+  ['the day before that month’s own last pay', '2026-12-23', undefined, 'Thursday 28 January'],
+  ['that day', '2026-12-24', undefined, 'Thursday 28 January'],
+  ['after a one-off date for the next pay', '2026-12-23', { '2027-02': { ada: '2027-01-20' } }, 'Wednesday 20 January'],
+  ['when that one-off date has gone', '2027-01-29', { '2027-02': { ada: '2027-01-20', ben: '2027-01-21' } }, 'Friday 26 February'],
+  ['well after it', '2027-02-10', undefined, 'Friday 26 February'],
+])('names the next pay that isn’t the funded month’s own: %s', (_, today, payDates, next) => {
+  const document = seed()
+  expect(fundedWords({ ...document, payDates: { ...document.payDates, ...payDates } }, MONTH, 'ada', today).nextPay).toBe(next)
 })

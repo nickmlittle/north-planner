@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Circle, CircleCheck, CircleDashed } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { stepOpen } from '../domain/paydayFlow'
@@ -27,6 +28,7 @@ export function YourMovesDone({ document, month, today, viewer, steps, end, onJo
   onJoint: () => void
   onHome: () => void
 }) {
+  const lineId = useId()
   const left = end.yoursToSend
   // Moving the joint money on before yours is in could empty the account, so the joint moves wait for yours too.
   const ready = end.joint === 'ready' && !left
@@ -37,8 +39,8 @@ export function YourMovesDone({ document, month, today, viewer, steps, end, onJo
   return <>
     {!left && <div><Seal className="funnel-seal"/></div>}
     <div>
-      <h1 tabIndex={-1}>{left ? `${left} of your moves ${left === 1 ? 'is' : 'are'} still to send` : 'Your moves are done'}</h1>
-      {line && <p className="funnel-lede">{line}</p>}
+      <h1 tabIndex={-1} aria-describedby={line ? lineId : undefined}>{left ? `${left} of your moves ${left === 1 ? 'is' : 'are'} still to send` : 'Your moves are done'}</h1>
+      {line && <p className="funnel-lede" id={lineId}>{line}</p>}
     </div>
     {(steps.length > 0 || ready || waitsFor) && <ul className="funnel-list card">
       {steps.map(step => {

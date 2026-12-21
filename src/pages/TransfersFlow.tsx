@@ -35,7 +35,7 @@ type Props = {
 /**
  * Do my transfers: your payday moves one at a time, or the joint pot moves as a list, full screen. Whether they can be
  * made is checked once, on opening, so an Undo on another device never takes the page away mid-move. A month already
- * funded has nothing to check: either link says so.
+ * funded has nothing to check: either link says so. With no joint moves to list, that's in your own run.
  */
 export function TransfersFlow({ joint, onClose, onPayday, ...props }: Props) {
   const { document, month, today } = props
@@ -44,9 +44,10 @@ export function TransfersFlow({ joint, onClose, onPayday, ...props }: Props) {
   const [viewer] = useState(device)
   const [opens] = useState<'moves' | 'joint' | 'home' | 'payday'>(() => {
     const { behind, funded } = transfersEnd(document, month, viewer, today)
+    const jointSteps = paydayMonth(document, month, today).joint.steps.length
     return behind ? 'home' : viewer === 'both' ? 'payday'
-      : funded ? joint ? 'joint' : 'moves'
-      : joint ? !paydayMonth(document, month, today).joint.steps.length || jointWaitingOn(document, month, today).length ? 'home' : 'joint'
+      : funded ? joint && jointSteps ? 'joint' : 'moves'
+      : joint ? !jointSteps || jointWaitingOn(document, month, today).length ? 'home' : 'joint'
         : payState(document, month, viewer, today) !== 'confirmed' ? 'home' : 'moves'
   })
   // Leaving goes back a page, so it happens once: not again for a second press or StrictMode's second effect.
@@ -72,6 +73,10 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
   const recorded = useRef(new Map<string, { at: string; before?: StepTick }>())
   /** The move the toast is about. */
   const toasted = useRef<string>(undefined)
+  /** Those passed by with Skip. */
+  const skipped = useRef(new Set<string>())
+  /** Past the last move, so a move gone back to for its Got it doesn't lead through the rest again. */
+  const ended = useRef(false)
 
   // The plan can change while this is open. A new move joins the end, and one that goes keeps its place in the order, so
   // the screen passes to the move after it.
@@ -80,10 +85,19 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
   const steps = order.flatMap(id => yours.find(step => step.id === id) ?? [])
   const step = at === undefined ? undefined : steps.find(row => order.indexOf(row.id) >= order.indexOf(at))
   const index = step ? steps.indexOf(step) : -1
-  const go = (to: number) => setAt(steps[to]?.id)
+  /** The end, unless a move there was no reason to stop at has become covered since: it needs its Got it first. */
+  const finish = (sent?: string) => {
+    ended.current = true
+    setAt(steps.find(row => row.id !== sent && stepOpen(row) && alreadyCovered(row) && !skipped.current.has(row.id))?.id)
+  }
+  const go = (to: number, sent?: string) => {
+    if (to >= steps.length) return finish(sent)
+    ended.current = false
+    setAt(steps[to]!.id)
+  }
   const end = transfersEnd(document, month, viewer, opened)
-  // Any of yours left are listed instead, to be sent from here or Home.
-  const ending = end.funded || !end.yoursLeft ? endingOf(end) : undefined
+  // Any of yours left to send are listed instead.
+  const ending = end.funded || !end.yoursToSend ? endingOf(end) : undefined
   // The end's main button changes when the joint pot moves open, or yours are all sent: that counts as a new screen too.
   const settled = useScreenChange(step ? [step.id, stepOpen(step), step.amount, step.changedFrom].join(':') : ending ?? `end:${end.joint}:${!end.yoursToSend}`)
 
@@ -103,18 +117,23 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
       press.before = current.ticks?.[month]?.[row.id]
       return tickSteps(current, month, [row], now, signedIn ?? viewer).document
     })
+    skipped.current.delete(row.id)
+    const wasEnded = ended.current
     const covered = alreadyCovered(row), made = row.kind === 'send' ? 'sent' : 'moved'
     toasted.current = row.id
     // Undo is Sent it in reverse: the tick goes, and the move is back on screen.
-    showToast(`${pounds(movePence(row))} ${covered ? `already ${made}` : made}`, { label: 'Undo', onClick: () => { setDocument(current => takeBack(current, row.id, press)); setAt(row.id) } })
-    go(index + 1)
+    showToast(`${pounds(movePence(row))} ${covered ? `already ${made}` : made}`, { label: 'Undo', onClick: () => { setDocument(current => takeBack(current, row.id, press)); ended.current = wasEnded; setAt(row.id) } })
+    // With none of yours open, the rest are only moves already sent.
+    if (wasEnded || !steps.some(other => other.id !== row.id && stepOpen(other))) finish(row.id)
+    else go(index + 1, row.id)
   }
 
-  // The joint pot moves are the last part, so the month's end counts those.
+  // The joint pot moves are the last part, so the month's end counts those. Its heading has the focus, so the
+  // status line doesn't say it too.
   const last = !step && ending ? endFrame(ending, month, joint.length || steps.length) : undefined
-  return <TransfersFrame count={step ? `Your moves · ${index + 1} of ${steps.length}` : last?.count ?? 'Your moves'} segments={last?.segments ?? steps.map((row, place) => !stepOpen(row) ? 'done' : place === index ? 'now' : 'todo')} ended={!step} onClose={onClose} toast={toast}>
+  return <TransfersFrame count={step ? `Your moves · ${index + 1} of ${steps.length}` : last?.count ?? 'Your moves'} segments={last?.segments ?? steps.map((row, place) => !stepOpen(row) ? 'done' : place === index ? 'now' : 'todo')} ended={!step} onClose={onClose} said={last && ''} toast={toast}>
     {step ? <TransferMove key={`${step.id}:${step.amount}:${step.changedFrom}`} document={document} month={month} today={today} step={step} people={paydayMonth(document, month, opened).people} last={index === steps.length - 1}
-      onSent={() => { if (settled()) send(step) }} onUndo={() => { if (settled()) undo(step.id) }} onNext={() => { if (settled()) go(index + 1) }} onSkip={() => { if (settled()) go(index + 1) }} onBack={index ? () => { if (settled()) go(index - 1) } : undefined}/>
+      onSent={() => { if (settled()) send(step) }} onUndo={() => { if (settled()) undo(step.id) }} onNext={() => { if (settled()) go(index + 1) }} onSkip={() => { if (settled()) { skipped.current.add(step.id); go(index + 1) } }} onBack={index ? () => { if (settled()) go(index - 1) } : undefined}/>
       : ending ? <MonthEnd document={document} month={month} today={today} viewer={viewer} ending={ending} end={end} onHome={() => { if (settled()) onClose() }}/>
       : <YourMovesDone document={document} month={month} today={today} viewer={viewer} steps={steps} end={end}
         onJoint={() => { if (settled()) { parkFocus(); onJoint() } }} onHome={() => { if (settled()) onClose() }}/>}

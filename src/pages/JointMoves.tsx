@@ -176,7 +176,8 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
       onSent={() => sendOne(step)} onUndo={() => undo(step)}/>
   }
 
-  if (ending && last) return <TransfersFrame {...last} ended onClose={onClose} guard={guard} said={said?.text} toast={toast}>
+  // The heading says how it ended, and has the focus, so the status line doesn't.
+  if (ending && last) return <TransfersFrame {...last} ended onClose={onClose} guard={guard} said="" toast={toast}>
     <MonthEnd document={document} month={month} today={today} viewer={viewer} ending={ending} end={end} onHome={() => { if (settled()) onClose() }}/>
   </TransfersFrame>
   const line = lineText(document, month, today, viewer, groups, people, label)

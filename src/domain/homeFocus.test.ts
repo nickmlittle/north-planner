@@ -131,3 +131,11 @@ it('names three adults in one list', () => {
 it('shows whole pounds without .00', () => {
   expect(fundedFact(funded({ wholePounds: true }), 'ada')).toMatch(/^Your £2,921 and /)
 })
+
+it('names the pay after the month just funded, even before its own last pay day', () => {
+  // Ben's January pay is due on 24 December, but was confirmed and sent a day early.
+  const document = { ...seed(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } }
+  const ticks = (month: string) => Object.fromEntries(paydaySteps(monthPaydayPlans(document, month).plans).map(step => [step.key, { amountPence: step.amountPence, at: '2026-12-23T10:00:00Z' }]))
+  const { lead } = focusOn({ ...document, ticks: { '2026-12': ticks('2026-12'), '2027-01': ticks('2027-01') } }, '2026-12-23', 'ada')
+  expect(lead).toEqual({ kind: 'funded', month: '2027-01', fact: 'Your £2,920.20 and Ben’s share are both in Joint · next payday Thursday 28 January' })
+})

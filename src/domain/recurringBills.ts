@@ -78,12 +78,13 @@ export function monthBills(document: Pick<BudgetDocument, 'budget' | 'card'>, mo
 
 /**
  * When the next payday's money lands: the first pay date after today, for any month's money. Absent
- * when nobody's pay has a date.
+ * when nobody's pay has a date. `after`: only pay for the months after that one, whose own pay can still have a date to come.
  */
-export function nextPayLands(document: Pick<BudgetDocument, 'budget' | 'payDates'>, today: string): string | undefined {
+export function nextPayLands(document: Pick<BudgetDocument, 'budget' | 'payDates'>, today: string, after?: string): string | undefined {
+  const from = after && after >= monthOf(today) ? shiftMonth(after, 1) : monthOf(today)
   const sources = document.budget.incomeSources.filter(source => source.type === 'employment' && source.payday)
   const dates = [0, 1, 2].flatMap(step => {
-    const month = shiftMonth(monthOf(today), step)
+    const month = shiftMonth(from, step)
     return sources.map(source => payDateOverride(document, month, source.personId) ?? moneyArrives(month, source.payday!))
   })
   return dates.filter(date => date > today).sort()[0]

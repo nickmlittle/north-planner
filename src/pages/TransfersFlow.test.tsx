@@ -1196,6 +1196,7 @@ it.each([['your moves', false], ['the joint pot moves', true]])('opens on Januar
   // A month behind us too, and one funded before anyone's pay was confirmed here.
   open({ ...funded(), payConfirmations: {} }, { today: '2027-02-10', joint })
   isFunded()
+  expect(lede()).toBe(FUNDED.replace('Thursday 28 January', 'Friday 26 February'))
   expect(onClose).not.toHaveBeenCalled()
   cleanup()
   open(untick('ben:fund:ada')(funded()), { today: '2027-02-10', joint })
@@ -1242,4 +1243,114 @@ it('says nothing of joint pot moves in a funded month with none', () => {
   expect(lede()).not.toMatch(/joint pot/)
   // The bar is full all the same.
   expect(new Set(segments())).toEqual(new Set(['done']))
+})
+
+/** Everything is sent, then the plan for this one comes down. */
+const cover = (key: string, pence: number) => act(() => change(covered(key, pence)))
+
+it.each([['your moves', false], ['the joint pot moves', true]])('never says yours are done when one already covered holds the month up, from the link to %s', (_, joint) => {
+  open(funded(), { ...LATER, joint })
+  cover('ada:fund:ada', 69872)
+  isMade('January is funded once your last move is checked.')
+})
+
+it('never asks for someone’s money again when it has already gone', () => {
+  open(covered('ben:fund:joint', 155227)(funded()), LATER)
+  isMade('January is funded once Ben’s moves are checked.')
+})
+
+it('comes back to a move that has become covered before it ends, and then ends', () => {
+  open(untick('ada:fund:saving', 'ada:fund:ada', 'ada:fund:ben')(funded()), LATER)
+  press('Sent it')
+  // The first, sent before this opened, now needs less.
+  cover('ada:fund:joint', 221545)
+  press('Skip for now')
+  // Past the pot move already made, to the last.
+  press('Next')
+  press('Sent it')
+  expect(heading()).toHaveAccessibleName('Already sent £2,225.45 to Monzo Joint')
+  expect(heading()).toHaveFocus()
+  // It ends there, instead of going through the rest again.
+  press('Got it')
+  expect(heading()).toHaveAccessibleName('1 of your moves is still to send')
+  undoToast()
+  expect(heading()).toHaveAccessibleName('Already sent £2,225.45 to Monzo Joint')
+  press('Got it')
+  expect(heading()).toHaveAccessibleName('1 of your moves is still to send')
+})
+
+it('never comes back to a move that was skipped, even once it’s covered', () => {
+  open(untick('ada:fund:saving', 'ada:fund:ben')(funded()), LATER)
+  press('Skip for now')
+  cover('ada:fund:saving', 70475)
+  press('Next')
+  press('Next')
+  press('Sent it')
+  isMade('January is funded once your last move is checked.')
+})
+
+it('goes straight to the end once Sent it leaves none of yours, past those already sent', () => {
+  open(untick('ada:fund:joint')(funded()), LATER)
+  press('Sent it')
+  isFunded()
+  undoToast()
+  expect(heading()).toHaveAccessibleName('Send £2,215.45 to Monzo Joint')
+  cleanup()
+  open(untick('ada:fund:saving', 'ada:fund:joint')(funded()), LATER)
+  press('Skip for now')
+  press('Sent it')
+  // One is still skipped, so it goes on as usual, and Back works from there.
+  expect(heading()).toHaveAccessibleName('Sent 23 December, 09:41 £698.72 to Starling Ada')
+  press('Back')
+  press('Back')
+  press('Sent it')
+  isFunded()
+})
+
+it.each([['your moves', false], ['the joint pot moves', true]])('says how the month ends once, with who it waits for, from the link to %s', (_, joint) => {
+  open(untick('ben:fund:ada')(funded()), { ...LATER, joint })
+  expect(said()).toEqual([])
+  expect(heading()).toHaveAccessibleDescription('January is funded once Ben’s moves are sent.')
+  clock += 1000
+  act(() => change(document => setStepTick(document, MONTH, 'ben:fund:ada', 43670, NOW, 'ben')))
+  // The heading has the focus, so it's read out by that alone.
+  expect(heading()).toHaveFocus()
+  expect(said()).toEqual([])
+  expect(heading()).toHaveAccessibleDescription(FUNDED)
+})
+
+it('describes your done moves by what they wait for', () => {
+  open()
+  finish()
+  expect(heading()).toHaveAccessibleDescription(`Joint pot moves wait for Ben’s pay on Thursday 24 December. ${WAITS}`)
+})
+
+it('shows your own run when a funded plan has no joint pot moves, so nothing undone leaves an empty list', () => {
+  const document = tickAll(JOINT_POTS.reduce((next, pot) => without(pot)(next), bothConfirmed()))
+  openJoint(document, LATER)
+  expect(heading()).toHaveAccessibleName('January is funded')
+  act(() => change(untick('ada:fund:joint')))
+  expect(heading()).toHaveAccessibleName('1 of your moves is still to send')
+  expect(rows().length).toBeGreaterThan(0)
+})
+
+it('names everyone at the end in a household of three', () => {
+  const at = (document: BudgetDocument) => tickAll({ ...document, household: { ...document.household, adults: [...document.household.adults, { id: 'cat', name: 'Cat' }] } })
+  open(at(bothConfirmed()), LATER)
+  isFunded()
+  expect(lede()).toBe('Your £2,779.27, Ben’s and Cat’s shares are all in Joint, and the joint pot moves are made. Next payday is Thursday 28 January.')
+  const theirs = (id: string) => paydaySteps(monthPaydayPlans(saved, MONTH).plans).find(step => step.personId === id)!.key
+  act(() => change(untick(theirs('ben'), theirs('cat'))))
+  isMade('January is funded once Ben’s and Cat’s moves are sent.')
+})
+
+it('lets go of the list’s place at the end, and holds it again after Undo', () => {
+  openJoint(shared(), LATER)
+  const page = () => document.querySelector('.funnel-page')
+  expect(page()).toHaveClass('is-held')
+  press('Sent all 4')
+  isFunded()
+  expect(page()).not.toHaveClass('is-held')
+  undoToast()
+  expect(page()).toHaveClass('is-held')
 })
