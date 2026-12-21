@@ -220,7 +220,9 @@ The layout is the same at every width. On the phone, trackers in a section share
 
 Put a tracker that needs attention first, the soonest due first. Otherwise keep the person’s usual order, so trackers move only when something changes: Groceries leads when all is well, and Bills moves ahead of it when it’s short.
 
-**As a filter:** on Spending, a tracker is a button that shows only its pot’s transactions. The chosen one has an Ink border, as a chosen pot does on Sort, and choosing it again shows everything. For an earlier month the figure is how the pot ended, “£24.10 over”, with “£474.10 of £450.00 spent” under it and no pace marker.
+**On Spending’s trend,** a pot row is a button that opens the [pot panel](#pot-panel): the name, “£166.80 of £300”, one line (“Heading for about £226”, or “£17 slower than an even pace” before any month is sorted) and a mini [trend chart](#trend-chart). For an earlier month the line says how it ended, “Ended £12 over”.
+
+**Pace is one rule.** A tracked pot is heavy when, once months are sorted, its estimate is at least £10 and 10% over plan; with none, when it is that far past an even pace. Home, Sort, upload and Spending all follow it, and the words follow the basis: “heading £67 over” for an estimate, today’s even-pace wording otherwise.
 
 ### Pot panel
 
@@ -229,11 +231,25 @@ A pot opened from Home answers why its card says what it does, and says each thi
 - **The answer**, in Ink: **£270 short**, **Covered**, **£140 left**, **Not checked**. It matches the card. A short one names the first bill the pot can’t pay.
 - **The sum**, whose lines are the things themselves. A bills pot: what it holds, then each bill still to come, then card spending not moved. A paced pot: its plan, then what is spent. There is no total row, because the answer is the total. A line with rows behind it opens to them.
 - **What has gone**, one line that opens. It starts closed.
-- Last and quietest, how many days of card spending are missing, and **See in Spending** when the pot has card rows this month.
+- A tracked pot also has its [trend chart](#trend-chart) and one sentence under its figure: where it is heading, then what usually happens (“Usually about £210, from September to November”) or how many days are left. Before anything is recorded, or with no plan, there is no sentence.
+- Last and quietest, how many days of card spending are missing, and a link to the pot’s transactions when it has card rows this month: **See in Spending** on Home, **All Groceries transactions** on Spending, where the panel is the page’s own state and not in the link.
 
 A bill to come offers **Mark paid** beside its date, and one that has gone offers **Change**. The panel then takes the bill’s name and asks the amount, the date, what paid it, and **Is this already out of the £150 you entered on 18 December?** The dates answer that, except on the day of the check, when nothing is picked. A price that differs from the plan’s is offered to the plan from the next month, never written without asking. Bills on a card North tracks arrive through Upload, so they offer neither.
 
 A short bills pot’s one main button is **Find £270 for Bills**, which asks where to take it from. Each **Sent it** is saved at once as a move between the two, with Undo, and changes neither pot’s last check. An unchecked one’s is **Check balance**. The panel is a bottom sheet on the phone, takes the panel column from 1,180px, and has its own link, so Back closes it.
+
+### Trend chart
+
+`TrendChart` draws a month as a running total, for a section, a pot panel or a pot row. Pot rows use the same chart at 88×36 with no labels; the other two are drawn at their measured width so the 13px text never scales.
+
+- **This month** is a solid Oak line, 2.5px, to the last recorded day, ending in a dot. It is the running total of tracked-pot spending, not today’s date.
+- **Heading for** is a dotted Oak line, always straight, from the dot to the month-end estimate. It is drawn only once a month is sorted.
+- **How you usually do** is a Pebble line, 2px: the average of up to three sorted months by day of the month, or the one sorted month, named. With none it is the plan’s even pace, and it has no label because it ends at the plan.
+- **The plan** is a Lichen level, 1.5px.
+- **Labels** sit at the line ends, in a gutter sized to the longest: **about £611** in Ink at 600, **usually £540** or **November £512**, **plan £550**, nudged apart so they never overlap. The only axis text is the recorded day under the dot, “19 December”. There is no key and no y-axis.
+- **Sizes:** section 190–260px tall, panel 180px, mini 88×36.
+- **Hover** shows a crosshair and a tooltip for the day, for a pointer only; it flips left when it would cover the end labels. Touch and keyboard get the sentences. The section and panel charts are `role="img"` with the figures in their label; the mini chart and the tooltip are `aria-hidden`.
+- **A month that has ended** has no dot, no dotted line and no recorded day. One with nothing recorded yet shows the comparison and the plan alone.
 
 ### Card action
 
@@ -600,11 +616,12 @@ These scenarios test the Upload, Sort and Moves loop for the Amex, from Ada’s 
 | --- | --- | --- |
 | [Making the moves](examples/moves/making-the-moves.html) | Sunday 20 December, after All sorted. Ada pressed **Make the moves**. The £724.86 is five transfers: Bills £319.67, Groceries £127.60, Eating out £118.40 and Household £64.20 between pots in Joint, then Treats £94.99 from her Monzo by bank transfer. She has made the Groceries one and opened the rows behind Eating out. | Whether the page reads as Sort’s amount opened up, whether each transfer can be read, copied and ticked while switching to a banking app, and whether it’s clear which money needs a bank transfer. |
 
-### Spending validation scenario
+### Spending validation scenarios
 
 | Scenario | Situation | What it tests |
 | --- | --- | --- |
-| [This month](examples/spending/this-month.html) | Sunday 20 December, just after the upload. December has 41 transactions, £918.66 spent, with 4 still to sort. The task and the pots sit beside the list, and fold above it below 1180px. | Whether one list answers “where did it go?” without a second page for the card, whether a pot is an obvious way to narrow it, and whether a transaction in the wrong pot can be moved where it’s found. |
+| [Month trend](examples/spending/trends.html) | Sunday 20 December, spending recorded to 19 December. Household and Yours each have a status, a sentence and a running-total chart, a row for each pot, and the Transactions group. `?history=3`, `1` or `0` shows three sorted months, one, or none. | Whether the page answers “how healthy is our month?” before it lists anything, and stays honest with little history. |
+| [This month, the record](examples/spending/this-month.html) | The same December as a list: 41 transactions, £918.66 spent, 4 still to sort. | Whether one list answers “where did it go?”, whether a pot is an obvious way to narrow it, and whether a transaction in the wrong pot can be moved where it’s found. |
 
 ### Plan and Payday validation scenarios
 
@@ -613,7 +630,7 @@ These scenarios test the Upload, Sort and Moves loop for the Amex, from Ada’s 
 | [Plan, the month](examples/plan/the-month.html) | Sunday 13 December, two days before payday. January has 19 items and £1,541.76 to spare. | Whether each person’s answer reads before the items, and whether an item can be edited without losing the list. |
 | [Payday, your moves](examples/payday/your-moves.html) | Tuesday 15 December. Ada’s pay is in and one of five moves is sent; Ben is paid on 24 December. | Whether one list is enough to work from in a banking app, and whether waiting joint moves read as later rather than blocked. |
 
-Spending is one page. The card’s transactions, pots and the task to sort sit together, a link to a month or a row lands on that month and row, and the pots fold above the list below 1180px.
+Spending has two views. The trend leads, with Household and Yours side by side from 1180px, and the record of transactions is one tap away; a link to a month lands on that month, and a link to a pot or a row lands on the record.
 
 ### Layout being tested
 

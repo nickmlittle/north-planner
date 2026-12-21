@@ -1,0 +1,94 @@
+/* Spending as a month trend. Shared shell and components come from ../shell.css, ../components.css and ../sort/sort.css
+   (the transaction row); the header, task link, menu and sheet follow Home's and Spending's examples. */
+.switch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font: var(--type-small); color: var(--text-muted); }
+.switch a { display: inline-flex; align-items: center; min-height: var(--target); padding-inline: var(--space-3); border: 1px dashed var(--control-border); border-radius: var(--radius-control); text-decoration: none; color: inherit; }
+.switch a[aria-current] { background: var(--linen); border-style: solid; color: var(--ink); font-weight: 700; }
+.muted { color: var(--text-muted); font-weight: 400; }
+
+.t-page { gap: var(--space-5); width: 100%; margin-inline: auto; }
+
+/* The header: Home's month title, which here picks the month. */
+.page-head { align-items: flex-start; }
+.t-title { font: 700 24px/30px var(--font-ui); margin: 0; }
+.t-title button { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target); margin-block: calc((30px - var(--target)) / 2); padding: 0; border: 0; background: none; font: inherit; color: var(--text); cursor: pointer; }
+.t-title .chevron { color: var(--text-muted); }
+.t-basis span { white-space: nowrap; }
+.page-head__actions { display: flex; align-items: center; gap: var(--space-2); }
+.menu { position: relative; }
+.menu__list { position: absolute; z-index: 2; inset-block-start: calc(100% + var(--space-1)); min-width: 200px; margin: 0; padding: var(--space-1) 0; list-style: none; background: var(--surface); border: var(--card-border) solid var(--lichen); border-radius: var(--radius-card); box-shadow: 0 8px 24px #12241c30; }
+.menu__list--end { inset-inline-end: 0; }
+.menu__list a { display: flex; align-items: center; min-height: var(--target); padding-inline: var(--space-4); font: var(--type-body); text-decoration: none; color: var(--text); white-space: nowrap; }
+.menu__list a:hover { background: var(--surface-page); }
+.menu__list [aria-current] { font-weight: 600; }
+.button--icon { width: var(--target); padding: 0; }
+@media (max-width: 767px) { .t-upload { display: none; } }
+@media (min-width: 768px) { .t-phone-only { display: none; } }
+
+#body { display: flex; flex-direction: column; gap: var(--space-7); }
+.t-sections { display: flex; flex-direction: column; gap: var(--space-7); }
+.t-section .section-title { font: var(--type-heading); }
+.t-sentence { margin-top: var(--space-1); max-width: 52ch; text-wrap: pretty; }
+.t-chartbox { margin-top: var(--space-4); min-width: 0; }
+
+/* The chart. Oak is this month, dotted Oak where it's heading, Pebble how you usually do, a Lichen level for the plan. */
+.t-chart { display: block; overflow: visible; }
+.t-chart text { font: var(--type-small); fill: var(--moss); font-variant-numeric: lining-nums; }
+.t-chart text.v { fill: var(--ink); font-weight: 600; }
+.t-base { stroke: var(--lichen); }
+.t-plan { stroke: var(--lichen); stroke-width: 1.5; }
+.t-ref { fill: none; stroke: var(--pebble); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.t-now { fill: none; stroke: var(--oak); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.t-ahead { fill: none; stroke: var(--oak); stroke-width: 2.5; stroke-dasharray: 1 5; stroke-linecap: round; }
+.t-dot { fill: var(--oak); stroke: var(--surface-page); stroke-width: 2; }
+.t-chart--mini .t-ref, .t-chart--mini .t-now, .t-chart--mini .t-ahead { stroke-width: 2; }
+.t-chart--mini .t-ref { stroke-width: 1.5; }
+.t-chart--mini .t-ahead { stroke-dasharray: 1 4; }
+.t-chart--mini .t-dot { stroke: var(--surface); }
+.t-cross { stroke: var(--pebble); stroke-width: 1; }
+.t-hit { fill: transparent; cursor: crosshair; }
+.t-tip { position: fixed; z-index: 10; pointer-events: none; padding: var(--space-2) var(--space-3); background: var(--ink); color: var(--paper); border-radius: var(--radius-control); font: var(--type-small); }
+
+/* Pots: the figure, a sentence, and a small version of the same chart. Item lines stay Ink: only the section is assessed. */
+.t-pots { margin: var(--space-5) 0 0; padding: 0; list-style: none; overflow: hidden; }
+.t-pots li + li { border-top: var(--hairline) solid var(--divider); }
+.t-pot { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name figure" "line mini"; align-items: center; gap: 2px var(--space-4); text-align: left; padding: var(--space-3) var(--space-4); background: none; border: 0; font: inherit; color: inherit; cursor: pointer; }
+.t-pot:hover { background: var(--surface-page); }
+.t-pot:focus-visible { outline-offset: calc(-1 * var(--focus-width)); border-radius: var(--radius-card-inner); }
+.t-pot__name { grid-area: name; font-weight: 600; }
+.t-pot__figure { grid-area: figure; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+.t-pot__line { grid-area: line; font: var(--type-small); color: var(--text-muted); }
+.t-pot__mini { grid-area: mini; justify-self: end; margin-top: 2px; }
+.t-other { margin-top: var(--space-3); }
+
+/* Transactions: sorting is a task link here, as on Home, then the record's ways in. */
+.t-record { display: flex; flex-direction: column; }
+.task-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--target); padding-block: var(--space-2); text-decoration: none; color: var(--text); }
+.task-link .chevron, .t-link .chevron { margin-inline-end: calc(-1 * var(--space-1)); color: var(--text-muted); }
+.task-link:hover .task-title, .t-link:hover { text-decoration: underline; }
+.task-text { display: flex; flex-direction: column; }
+.task-title { font-weight: 600; }
+.t-link { display: flex; justify-content: space-between; align-items: center; min-height: var(--target); border-top: var(--hairline) solid var(--divider); color: inherit; text-decoration: none; }
+
+/* The pot panel: Home's sheet, from the bottom on the phone. */
+.t-sheet { width: min(440px, 100%); max-width: 100%; padding: var(--space-5); color: var(--text); }
+.t-sheet::backdrop { background: rgb(31 36 31 / .4); }
+.t-sheet h2 { font: var(--type-heading); }
+.t-sheet .figure { font: 700 26px/32px var(--font-ui); margin-block: var(--space-3) var(--space-1); font-variant-numeric: lining-nums; }
+.t-sheet .figure .muted { font: var(--type-body); }
+.t-sheet .t-dot { stroke: var(--surface); }
+.t-sheet > .button { width: 100%; margin-block-start: var(--space-4); }
+.t-gone { margin-top: var(--space-4); border-top: var(--hairline) solid var(--divider); }
+.t-gone summary { display: flex; align-items: center; justify-content: space-between; min-height: var(--target); font-weight: 600; cursor: pointer; list-style: none; }
+.t-gone summary::-webkit-details-marker { display: none; }
+.t-gone[open] summary .chevron { transform: rotate(90deg); }
+.t-gone .txn { padding-inline: 0; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name amount" "meta meta"; position: relative; }
+@media (max-width: 767px) { .t-sheet { margin: auto 0 0; border-radius: 12px 12px 0 0; } }
+
+@media (min-width: 1100px) {
+  .t-page { max-width: 1504px; }
+}
+@media (min-width: 1180px) {
+  /* Household and Yours side by side: the width answers two questions at once. Transactions take one column. */
+  .t-sections { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-7); align-items: start; }
+  .t-record { width: calc((100% - var(--space-7)) / 2); }
+}
