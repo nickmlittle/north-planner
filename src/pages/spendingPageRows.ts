@@ -1,8 +1,6 @@
-import type { DestinationSpending } from '../domain/cardSpending'
 import type { SpendingPot } from '../domain/householdState'
 import type { PotLine } from '../domain/sectionsModel'
 import { formatMonth } from '../formatting/month'
-import type { PotBar } from './PotTracker'
 import { pounds } from './spendingFormat'
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
@@ -26,16 +24,6 @@ export function potLineText(line: PotLine, month: string): string {
     return parts.filter(Boolean).join(' · ') || `Nothing in ${monthName(month)}`
   }
   return [`${pounds(answer.inThisMonth ?? 0)} in`, answer.onCard ? `${pounds(answer.onCard)} on the Amex` : ''].filter(Boolean).join(' · ')
-}
-
-/** How a tracked pot ended another month, from that month's figures, never today's balances: "£24.10 over", "£474.10 of £450.00 spent". */
-export function endedPot(row: Pick<DestinationSpending, 'spentPence' | 'takenPence' | 'plannedPence' | 'leftPence'> | undefined): { figure: string; meta: string; over: boolean; bar?: PotBar } {
-  if (!row) return { figure: 'Nothing spent', meta: 'Nothing planned', over: false }
-  const { leftPence: left, plannedPence: planned } = row
-  return {
-    figure: left < 0 ? `${pounds(-left)} over` : `${pounds(left)} left`, meta: `${pounds(row.spentPence + row.takenPence)} of ${pounds(planned)} spent`, over: left < 0,
-    ...planned > 0 ? { bar: { left: Math.max(0, left) / planned } } : {},
-  }
 }
 
 /** Home's pot figure: "£109.60 left", "£12.83 over", or on the overlap the new month's plan, "£420.00". */

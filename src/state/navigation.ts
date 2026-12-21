@@ -52,13 +52,13 @@ export const hasLegacyParams = (search: string) => {
   return LEGACY_PARAMS.some(key => params.has(key)) || ['budget', 'household', 'month'].includes(params.get('view') ?? '') || params.get('view') === 'spending' && params.get('section') === 'sort' || isMovedToPlan(params) || isRemovedScreen(params)
 }
 
-/**
- * Spending's two views: the trend, and the record of transactions. A pot, a transaction or the Transactions section in
- * the link means the record; the plain view is the trend. `TREND_LEADS` gates showing it: until it's on, Spending renders the record for both.
- */
 /** The pot a link filters Spending to: the Amex pot only passes money on to the bill, so it filters nothing. */
 export const spendingPot = (pot: string | null, amexPots: ReadonlySet<string>) => pot && !amexPots.has(pot) ? pot : null
-export const TREND_LEADS = false
+
+/**
+ * Spending's two views: the trend, and the record of transactions. A pot, a transaction or the Transactions section in
+ * the link means the record; the plain view is the trend.
+ */
 export const spendingView = (navigation: Pick<NavigationState, 'section' | 'pot' | 'transaction'>): 'trend' | 'record' =>
   navigation.section === 'transactions' || navigation.pot || navigation.transaction ? 'record' : 'trend'
 

@@ -78,7 +78,9 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
   const [open, setOpen] = useState<{ id: string; choice?: BudgetDestination } | null>(null)
   const [panel, setPanel] = useState<string | null>(null)
   const [splitting, setSplitting] = useState<{ id: string; from: 'row' | 'panel' } | null>(null)
-  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set())
+  // The trend's Expecting back and Payments links open the record on that group, unfolded and in view.
+  const group = typeof window.history.state?.northRecordGroup === 'string' ? `spending-${window.history.state.northRecordGroup as string}` : undefined
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set(group ? [group] : []))
   const [event, setEvent] = useState<RowEvent | null>(null)
   const [said, setSaid] = useState('')
   const happened = (next: RowEvent) => { setEvent(next); setSaid(next.text) }
@@ -100,6 +102,7 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
     root.addEventListener('drop', drop)
     return () => { root.removeEventListener('dragover', dragOver); root.removeEventListener('drop', drop) }
   }, [])
+  useEffect(() => { if (group) page.current?.querySelector<HTMLElement>(`#${group}`)?.scrollIntoView?.({ block: 'start' }) }, [group])
   useEffect(() => {
     const row = transactionId ? rowButton(transactionId) : undefined
     row?.scrollIntoView?.({ block: 'center' })
@@ -133,7 +136,7 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
   const narrowed = everywhere || !!pot
   const spent = recordPence(document, shown, today, filters.destinations)
   const paid = payments(tracker).filter(inMonth)
-  const returns = month === state.month ? expectingBack(tracker, today) : []
+  const returns = month === monthOf(today) ? expectingBack(tracker, today) : []
 
   const review = reviewFlow(document, today)
   const stale = !!review && freshness(review).stale

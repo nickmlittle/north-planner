@@ -14,9 +14,8 @@ import { destinationNames } from '../domain/accountNames'
 import { destinationKey } from '../domain/cardTracker'
 import { recordPotMove, removePotMove } from '../domain/topUp'
 import { dueDay, longDay } from '../formatting/date'
-import { formatGBP } from '../formatting/money'
-import { formatMonth } from '../formatting/month'
 import { potSentence } from '../formatting/trendWords'
+import { trendChartProps } from './trendChartProps'
 import { BillPaymentForm, type BillPaymentDraft } from './BillPaymentForm'
 import { plural, pounds } from './spendingFormat'
 import { TopUpPicker } from './TopUpPicker'
@@ -219,11 +218,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         </div>
         {trend && <div className="pot-trend">
           {sentence && <p>{sentence}</p>}
-          <TrendChart size="panel" month={monthName(month)} running={trend.runningPence} comparison={trend.comparisonPence} plan={trend.plannedPence} length={trend.comparisonPence.length - 1}
-            {...!trend.ended && trend.estimatePence !== undefined ? { estimate: trend.estimatePence } : {}}
-            {...!trend.ended && trend.runningPence.length > 1 ? { recordedLabel: `${trend.runningPence.length - 1} ${monthName(month)}` } : {}}
-            {...trend.comparison.kind === 'usual' ? { comparisonLabel: 'usually' } : trend.comparison.kind === 'month' ? { comparisonLabel: monthName(trend.comparison.months[0]!) } : {}}
-            label={`${name}, ${formatMonth(month)}: ${formatGBP(trend.spentPence / 100)} so far, plan ${formatGBP(trend.plannedPence / 100)}`}/>
+          <TrendChart size="panel" {...trendChartProps(trend, name, month)}/>
         </div>}
         {price && kept && <FieldError alert>{kept}</FieldError>}
         {price && <div className="pot-price">

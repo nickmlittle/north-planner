@@ -1,30 +1,5 @@
-/* Spending: the month's record in the main column, with what to do and the pots beside it. Its cards, headings and
-   trackers are the shared foundation's; its rows and the pot picker are SortRows.css. */
-
-/* The panel comes first in the page, so on the phone it leads the list instead of following it. */
-.spending-page .tasks { border-top: 0; padding-block-start: 0; }
-
-/* Pots fold where the panel isn't beside the list, so the list stays within reach. */
-.pots-fold { margin-block: calc((var(--heading-line) - var(--target)) / 2); }
-.spending-page .pots-body > .button--quiet { --button-line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); margin-block-start: var(--space-3); }
-@media not all and (min-width: 1180px) {
-  .pots-panel .quiet-heading { display: none; }
-  .pots-body:not(.is-open) { display: none; }
-}
-@media (min-width: 1180px) {
-  .pots-fold { display: none; }
-  /* The panel spans every row beside it, so the last takes any height it needs rather than spreading it over the rest. */
-  .spending-grid { grid-template-rows: var(--rows); }
-  .spending-grid > .section { grid-column: 1; }
-  .spending-grid > .tasks { grid-column: 2; grid-row: 1 / span var(--sections); }
-}
-/* A pot whose account has no owner yet: the way to set one ends on the cards' edge. */
-.pots-owner { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
-.spending-page .pots-owner .button--quiet { --button-line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); }
-
-/* Choosing a pot shows its rows. The chosen one has an Ink border, as a chosen pot does on Sort. */
-.trackers li:has([aria-pressed="true"]) { outline: 2px solid var(--ink); outline-offset: -2px; }
-@media (min-width: 768px) { .spending-page .trackers li:has([aria-pressed="true"]) { border-color: var(--ink); outline-width: 1px; outline-offset: -2px; border-radius: var(--radius-card); } }
+/* Spending's record: one month's transactions in a single column. Its cards and headings are the shared foundation's;
+   its rows and the pot picker are SortRows.css. The trend is SpendingTrend.css. */
 
 .spending-page .section .txns { margin-block-start: var(--space-1); }
 

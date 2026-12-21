@@ -3,7 +3,7 @@ import { cardTracker, daysInMonth, firstDayOf, isWaiting, lastDayOf, monthOf, ne
 import { countedTotals, heldOut, heldPence, type Held } from './expectingBack'
 import { monthTransactions, PACE_AHEAD_MIN_PENCE, PACE_AHEAD_SHARE, plannedByDestination } from './monthFigures'
 import { accountSide, potSide, type Side } from './ownership'
-import { potGroup } from './potKinds'
+import { potGroup, potKind } from './potKinds'
 import { monthBills, potBillTotals, type MonthBill } from './recurringBills'
 import { reviewFlow } from './reviewFlow'
 
@@ -48,6 +48,10 @@ export type SideTrend = TrendFigures & {
   /** The side's tracked pots that have a plan or any spending, in budget order. */
   potIds: string[]
   heavyPotIds: string[]
+  /** Each of those pots' own trend, in the same order. */
+  pots: Array<{ potId: string; trend: PotTrend }>
+  /** What was spent from the side's savings pots this month, for the ones with any. */
+  savingsSpent: Array<{ potId: string; pence: number }>
   /** The month's rows still to sort or waiting on the card, less expected back. Only on the side that pays the card. */
   toSortPence: number
   /** `undefined` once the month is fully recorded, or when nothing is recorded yet and the upload is fresh. */
@@ -148,6 +152,12 @@ const paceDay = (ctx: Context) => ctx.month < monthOf(ctx.today) ? ctx.length : 
 type PotFigures = TrendFigures & { expectedPence: number; hasBills: boolean }
 
 function potFigures(ctx: Context, potId: string): PotFigures {
+  const figures = unendedFigures(ctx, potId)
+  // A month that is over says how it ended: what was spent against the plan.
+  return figures.ended ? { ...figures, overPence: figures.spentPence - figures.plannedPence } : figures
+}
+
+function unendedFigures(ctx: Context, potId: string): PotFigures {
   const key = `pot:${potId}`
   const plannedPence = ctx.planned(ctx.month).get(key)?.pence ?? 0
   const line = running(ctx, potId, ctx.month, ctx.last)
@@ -210,6 +220,15 @@ function sidePots(ctx: Context, side: Side): Array<{ potId: string; figures: Pot
     .filter(({ figures }) => figures.plannedPence > 0 || figures.spentPence !== 0 || figures.hasBills)
 }
 
+/** The month's rows on the card still to sort or waiting, less what is held as expected back. */
+function toSortOf(ctx: Context): number {
+  const rows = ctx.tracker.transactions.filter(row => row.cardId === ctx.cardId && row.kind !== 'payment' && monthOf(row.date) === ctx.month && (needsSort(row) || isWaiting(row)))
+  return rows.reduce((total, row) => total + row.amountPence, 0) - heldPence(ctx.held, rows)
+}
+
+/** The money in a month still to sort or waiting on the card, whoever's side pays it: what `monthSpending` can't place yet. */
+export const monthToSort = (document: Doc, month: string, today: string): number => toSortOf(context(document, month, today))
+
 export function sideTrend(document: Doc, side: Side, month: string, today: string): SideTrend {
   const ctx = context(document, month, today)
   const pots = sidePots(ctx, side)
@@ -234,8 +253,7 @@ export function sideTrend(document: Doc, side: Side, month: string, today: strin
   const heavyPotIds = pots.filter(pot => pot.figures.heavy).map(pot => pot.potId)
 
   // What's still to sort counts against the side that pays the card, using only this month's rows.
-  const toSortRows = ctx.payerSide === side ? ctx.tracker.transactions.filter(row => row.cardId === ctx.cardId && row.kind !== 'payment' && monthOf(row.date) === month && (needsSort(row) || isWaiting(row))) : []
-  const toSortPence = toSortRows.reduce((total, row) => total + row.amountPence, 0) - heldPence(ctx.held, toSortRows)
+  const toSortPence = ctx.payerSide === side ? toSortOf(ctx) : 0
 
   const ended = ctx.last === ctx.length
   const room = plannedPence - (estimatePence ?? spentPence)
@@ -247,8 +265,15 @@ export function sideTrend(document: Doc, side: Side, month: string, today: strin
   const bills = ctx.bills(month).filter(bill => bill.destination.kind === 'pot' && potGroup(document, bill.destination.potId) === 'bills-and-savings' && potSide(document, bill.destination.potId) === side)
   const fixedCosts = { paidPence: bills.filter(bill => bill.state === 'paid').reduce((total, bill) => total + bill.amountPence, 0), allPence: bills.reduce((total, bill) => total + bill.amountPence, 0), toCome: bills.filter(bill => bill.state === 'due').length }
 
+  // Spent from this side's savings pots: card spending placed there, which no tracked pot counts.
+  const rows = monthTransactions(ctx.tracker, month)
+  const savingsSpent = document.budget.pots
+    .filter(pot => potKind(document, pot.id) === 'saving' && potSide(document, pot.id) === side)
+    .map(pot => ({ potId: pot.id, pence: rows.reduce((total, row) => total + (countedTotals(row, ctx.held).get(`pot:${pot.id}`)?.pence ?? 0), 0) }))
+    .filter(row => row.pence > 0)
+
   return {
-    runningPence, comparisonPence, comparison, ...estimatePence !== undefined ? { estimatePence } : {}, plannedPence, spentPence, basis, heavy, close, overPence, ended, daysLeft: ctx.length - Math.max(ctx.last, 0),
-    potIds: pots.map(pot => pot.potId), heavyPotIds, toSortPence, status, fixedCosts,
+    runningPence, comparisonPence, comparison, ...estimatePence !== undefined ? { estimatePence } : {}, plannedPence, spentPence, basis, heavy, close, overPence: ended ? spentPence - plannedPence : overPence, ended, daysLeft: ctx.length - Math.max(ctx.last, 0),
+    potIds: pots.map(pot => pot.potId), heavyPotIds, pots: pots.map(pot => ({ potId: pot.potId, trend: strip(pot.figures) })), savingsSpent, toSortPence, status, fixedCosts,
   }
 }

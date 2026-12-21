@@ -3,7 +3,7 @@ import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { monthSpending, PACE_AHEAD_MIN_PENCE, PACE_AHEAD_SHARE } from './cardSpending'
 import { emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from './cardTracker'
 import type { BudgetDestination, BudgetItem } from './monthlyBudget'
-import { potTrend, potTrendsFor, recordedDay, sideTrend, sortedMonths } from './spendingTrend'
+import { monthToSort, potTrend, potTrendsFor, recordedDay, sideTrend, sortedMonths } from './spendingTrend'
 
 const TODAY = '2026-12-20'
 const MONTH = '2026-12'
@@ -325,6 +325,32 @@ describe('sideTrend', () => {
     expect(side.heavyPotIds).toEqual([])
     document.card!.upToDate = { amex: new Date('2026-12-20T09:00:00Z').toISOString() }
     expect(sideTrend(document, 'household', MONTH, TODAY).status).toBe('on-track')
+  })
+
+  it('gives each pot its own trend, in order, and the money spent from a side’s savings pots', () => {
+    const document = household([...history(), ...december(), tx('2026-12-04', 'holidays', 64000), tx('2026-12-05', 'holidays', 1000, { sort: { lines: [{ amountPence: 1000, destination: pot('holidays') }], by: 'person', at: 'x', } })])
+    document.budget.pots.push({ id: 'holidays', name: 'Holidays', accountId: 'joint' })
+    document.card!.pots = { ...document.card!.pots, holidays: { kind: 'saving' } }
+    const side = sideTrend(document, 'household', MONTH, TODAY)
+    expect(side.pots.map(row => row.potId)).toEqual(side.potIds)
+    expect(side.pots[0]!.trend).toEqual(potTrend(document, side.potIds[0]!, MONTH, TODAY))
+    expect(side.savingsSpent).toEqual([{ potId: 'holidays', pence: 65000 }])
+    expect(sideTrend(document, 'ada', MONTH, TODAY).savingsSpent).toEqual([])
+  })
+
+  it('says how a month ended as what was spent against the plan', () => {
+    const rows = [...history(), tx('2026-12-03', 'groceries', 8000), tx('2026-12-28', 'groceries', 1000)]
+    const document = household(rows)
+    const side = sideTrend(document, 'household', '2026-11', TODAY)
+    expect(side.ended).toBe(true)
+    expect(side.overPence).toBe(side.spentPence - side.plannedPence)
+    expect(potTrend(document, 'groceries', '2026-11', TODAY).overPence).toBe(0)
+  })
+
+  it('counts a month’s money still to sort whoever pays it', () => {
+    const document = household([...history(), ...december(), tx('2026-12-14', null, 6000), tx('2026-11-14', null, 9999)])
+    expect(monthToSort(document, MONTH, TODAY)).toBe(6000)
+    expect(monthToSort(document, '2026-11', TODAY)).toBe(9999)
   })
 
   it('reports fixed costs from the side’s bills pots', () => {

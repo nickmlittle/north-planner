@@ -1,0 +1,164 @@
+import { useState, type Dispatch, type SetStateAction } from 'react'
+import { ChevronRight, FileText } from 'lucide-react'
+import { contentIcon, PageHeader, TrendChart, useMobilePresentation } from '../components/ui'
+import { useToast } from '../components/ui/useToast'
+import { destinationNames } from '../domain/accountNames'
+import type { BudgetDocument } from '../domain/budgetDocument'
+import { payments } from '../domain/cardRefunds'
+import { allTransactions } from '../domain/cardSorting'
+import { cardTracker, localDate, monthOf } from '../domain/cardTracker'
+import { expectingBack } from '../domain/expectingBack'
+import { homeFocus } from '../domain/homeFocus'
+import { homeSections } from '../domain/homeSections'
+import { householdState } from '../domain/householdState'
+import { potDetail } from '../domain/potDetail'
+import { recordMonths } from '../domain/spendingRecord'
+import { monthToSort, recordedDay, sideTrend, type PotTrend } from '../domain/spendingTrend'
+import { formatGBP, formatGBPWhole } from '../formatting/money'
+import { longDay, longDayDate } from '../formatting/date'
+import { formatMonth, monthName } from '../formatting/month'
+import { fixedCostsLine, potLine, savingsLine, sectionSentence, stillToSort } from '../formatting/trendWords'
+import type { AppTarget } from '../state/targets'
+import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { BudgetOptionsMenu } from './BudgetOptionsMenu'
+import { shortAccountLabels } from './budgetLabels'
+import { destinationNamer } from './cardLabels'
+import { ManualEntrySheet } from './ManualEntrySheet'
+import { PotSheet } from './PotSheet'
+import { StatusMark } from './StatusWhy'
+import { spendingBasis } from './spendingFormat'
+import { trendChartProps } from './trendChartProps'
+import { UploadSheet } from './UploadSheet'
+import './SpendingTrend.css'
+
+/** The groups of the record the Transactions links open straight to. */
+export type RecordGroup = 'returns' | 'payments'
+
+type Props = {
+  document: BudgetDocument
+  setDocument: Dispatch<SetStateAction<BudgetDocument>>
+  /** The month shown: the calendar month unless the menu chose another. */
+  month: string
+  onMonthChange: (month: string) => void
+  /** The record, filtered to a pot for the month. */
+  onOpenPot: (potId: string, month: string) => void
+  /** The record with no pot, and which of its groups to open to. */
+  onOpenRecord: (group?: RecordGroup) => void
+  /** The Sort page, which is also where Upload's sorting starts. */
+  onSort: () => void
+  /** Where the pot panel's Check balance goes. */
+  onOpenTarget?: (target: AppTarget) => void
+  onOpenCardSettings?: () => void
+  onOpenRules?: () => void
+  /** Today, for pace; tests pass a fixed one. */
+  today?: string
+}
+
+const wholePounds = (pence: number) => formatGBPWhole(Math.round(pence / 100))
+
+/**
+ * Spending as the month's trend: for each side (Household, Yours) its status, a sentence, a running-total chart and its
+ * pots, then quiet ways into the record. The figures all come from `sideTrend`; this only words and draws them.
+ */
+export function SpendingTrend({ document, setDocument, month, onMonthChange, onOpenPot, onOpenRecord, onSort, onOpenTarget, onOpenCardSettings = () => {}, onOpenRules = () => {}, today = localDate() }: Props) {
+  const mobile = useMobilePresentation()
+  const { show: showToast, toast } = useToast()
+  const tracker = cardTracker(document)
+  const card = tracker.cards[0]
+  const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const accounts = shortAccountLabels(document.budget.accounts, document.household.adults)
+  const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => accounts.get(id) ?? 'Account' }
+  const state = householdState(document, today, person, naming)
+  const focus = homeFocus(state, document, today, person, naming)
+  const [sheet, setSheet] = useState<'upload' | 'manual' | null>(null)
+  const [openPotId, setOpenPotId] = useState<string | null>(null)
+
+  const recorded = recordedDay(document, today)
+  const label = monthName(month)
+  const potName = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'
+  const nameFull = destinationNames(document.budget, document.household.adults)
+
+  const sections = homeSections(state, document, focus, today, person).flatMap(section => {
+    const trend = sideTrend(document, section.side, month, today)
+    return trend.pots.length ? [{ section, trend }] : []
+  })
+
+  const task = state.tasks.find(item => item.kind === 'card-loop')
+  const toSort = monthToSort(document, month, today)
+  const inMonth = allTransactions(tracker).filter(row => monthOf(row.date) === month).length
+  const returns = month === monthOf(today) ? expectingBack(tracker, today).length : 0
+  const paid = payments(tracker).filter(row => monthOf(row.date) === month).length
+
+  const months = recordMonths(tracker, [month, monthOf(today)]).filter(value => value <= monthOf(today))
+  const header = <PageHeader titleText="Spending" titlePrefix="Spending, " monthLabel={formatMonth(month)} titleInDate date={longDayDate(today)} basis={spendingBasis(recorded)}
+    // On a phone the header sits outside the page, so the title carries the foundation's styles itself.
+    title={<div className="north-foundation"><BudgetOptionsMenu label="Month" heading={{ id: 'spending-month', text: label }} options={months.map(value => ({ label: formatMonth(value), current: value === month, onSelect: () => { if (value !== month) onMonthChange(value) } }))}/></div>}
+    actions={card && <button type="button" className="button button--outline" onClick={() => setSheet('upload')}><FileText {...contentIcon}/>Upload</button>}
+    menu={card && <BudgetOptionsMenu label="More Spending options" options={[
+      ...mobile ? [{ label: 'Upload', onSelect: () => setSheet('upload') }] : [],
+      { label: 'Add a transaction', onSelect: () => setSheet('manual') }, { label: 'Sorting rules', onSelect: onOpenRules }, { label: 'Card settings', onSelect: onOpenCardSettings },
+    ]}/>}/>
+
+  const shownPot = !!openPotId && !!potDetail(document, openPotId, today, month)
+  const potRow = (potId: string, name: string, trend: PotTrend, props: ReturnType<typeof trendChartProps>) => {
+    const line = potLine(trend)
+    const figure = formatGBP(trend.spentPence / 100)
+    const plan = trend.plannedPence > 0 ? `of ${wholePounds(trend.plannedPence)}` : ''
+    return <li key={potId} data-pot={potId}>
+      <button type="button" className="trend-pot" aria-haspopup="dialog" aria-label={[name, [figure, plan].filter(Boolean).join(' '), line].filter(Boolean).join(', ')} onClick={() => setOpenPotId(potId)}>
+        <span className="trend-pot__name">{name}</span>
+        <span className="trend-pot__figure">{figure}{plan && <span className="muted"> {plan}</span>}</span>
+        <span className="trend-pot__line">{line}</span>
+        <span className="trend-pot__mini"><TrendChart size="mini" {...props} label=""/></span>
+      </button>
+    </li>
+  }
+
+  return <>
+    <div className="page-frame spending-trend north-foundation">
+      {header}
+      <div className="trend-body">
+        <div className="trend-sections">{sections.map(({ section, trend }) => {
+          const id = `spending-${section.side}`
+          const heavyId = trend.heavyPotIds[0]
+          const heavy = heavyId ? trend.pots.find(row => row.potId === heavyId) : undefined
+          const sentence = sectionSentence(trend, { month: label, name: section.title, ...recorded ? { recorded: longDay(recorded) } : {}, ...heavy ? { heavyPot: { name: potName(heavy.potId), trend: heavy.trend } } : {} })
+          const fixed = fixedCostsLine(trend.fixedCosts)
+          // Two pots of one name in a section say which account each is in.
+          const titled = (potId: string) => trend.pots.filter(row => potName(row.potId) === potName(potId)).length > 1 ? nameFull({ kind: 'pot', potId }) : potName(potId)
+          return <section key={section.side} className="trend-section" aria-labelledby={id}>
+            <div className="section-head">
+              <h2 className="section-title" id={id}>{section.title}</h2>
+              {trend.status && <StatusMark status={trend.status}/>}
+            </div>
+            <p className="trend-sentence">{sentence}</p>
+            <div className="trend-chartbox"><TrendChart size="section" {...trendChartProps(trend, section.title, month)}/></div>
+            <ul className="trend-pots card" aria-label={`${section.title} pots`}>
+              {trend.pots.map(row => potRow(row.potId, titled(row.potId), row.trend, trendChartProps(row.trend, titled(row.potId), month)))}
+            </ul>
+            {fixed && <p className="trend-other supporting">{fixed}</p>}
+            {trend.savingsSpent.map(row => <p key={row.potId} className="trend-other supporting">{savingsLine(potName(row.potId), row.pence)}</p>)}
+          </section>
+        })}</div>
+        {(task || inMonth > 0 || returns > 0 || paid > 0) && <section className="trend-record" aria-labelledby="spending-transactions">
+          <h2 className="quiet-heading" id="spending-transactions">Transactions</h2>
+          {task && <button type="button" className="task-link" onClick={onSort}>
+            <span className="task-text"><span className="task-title">{task.title}</span><span className="task-meta supporting">{toSort > 0 ? stillToSort(month, toSort) : task.meta}</span></span>
+            <ChevronRight className="chevron" {...contentIcon}/>
+          </button>}
+          {inMonth > 0 && <button type="button" className="task-link trend-link" onClick={() => onOpenRecord()}>All {inMonth} {label} transactions<ChevronRight className="chevron" {...contentIcon}/></button>}
+          {returns > 0 && <button type="button" className="task-link trend-link" onClick={() => onOpenRecord('returns')}>Expecting back · {returns}<ChevronRight className="chevron" {...contentIcon}/></button>}
+          {paid > 0 && <button type="button" className="task-link trend-link" onClick={() => onOpenRecord('payments')}>Payments to {card?.name ?? 'the card'} · {paid}<ChevronRight className="chevron" {...contentIcon}/></button>}
+        </section>}
+      </div>
+    </div>
+    {toast}
+    {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={month} today={today}
+      staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => setOpenPotId(null)}
+      linkLabel={`All ${potName(openPotId)} transactions`} onTransactions={() => { const potId = openPotId; setOpenPotId(null); onOpenPot(potId, month) }}
+      onCheck={() => { const potId = openPotId; setOpenPotId(null); onOpenTarget?.({ flow: 'check', pot: potId }) }}
+      onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })}/>}
+    {sheet === 'upload' && <UploadSheet document={document} setDocument={setDocument} onClose={() => setSheet(null)} onSort={() => { setSheet(null); onSort() }}/>}
+    {sheet === 'manual' && <ManualEntrySheet document={document} setDocument={setDocument} today={today} onClose={() => setSheet(null)} onAdded={description => { setSheet(null); showToast(`Added ${description}`) }}/>}
+  </>
+}
