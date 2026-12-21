@@ -677,6 +677,8 @@ const tapRow = (pot: string, name: string) => fireEvent.click(inRow(pot, name))
 const pressRow = (pot: string, name: string) => { clock += 1000; tapRow(pot, name) }
 const stateOf = (pot: string) => row(pot).querySelector('.step__state')?.textContent
 const groups = () => within(document.querySelector<HTMLElement>('.funnel-body')!).queryAllByRole('heading', { level: 2 }).map(group => [group.textContent, ...within(group.nextElementSibling as HTMLElement).getAllByRole('listitem').map(item => item.querySelector('.step__text')!.textContent)])
+/** What a screen reader hears: one message at a time. */
+const said = () => screen.getAllByRole('status').map(status => status.firstChild?.textContent ?? '').filter(Boolean)
 const PAY_IN = 'Ben’s pay and yours are both in, so either of you can make these.'
 
 it('lists the joint pot moves under the account each leaves', () => {
@@ -697,7 +699,12 @@ it('names no account when there is only one', () => {
   openJoint(tickAll(without('emergency')(bothConfirmed()), ...JOINT_POTS.map(jointKey)))
   expect(groups()).toEqual([])
   expect(rows()).toHaveLength(3)
-  expect(lede()).toBe(`Out of Joint, into each pot. ${PAY_IN}`)
+  expect(lede()).toBe(`Out of Monzo Joint, into each pot. ${PAY_IN}`)
+  cleanup()
+  // Whichever account it is, that's the one named.
+  openJoint(tickAll(['bills', 'groceries', 'holidays'].reduce((next, pot) => without(pot)(next), bothConfirmed()), jointKey('emergency')))
+  expect(rows()).toHaveLength(1)
+  expect(lede()).toBe(`Out of Monzo Joint Savings, into each pot. ${PAY_IN}`)
 })
 
 it('Sent it on a row records that move, and its Undo takes the focus', () => {
@@ -706,7 +713,7 @@ it('Sent it on a row records that move, and its Undo takes the focus', () => {
   expect(jointTicks()).toEqual({ bills: { amountPence: 96558, at: NOW.toISOString(), by: 'ada' } })
   expect(stateOf('Bills')).toBe('Sent 09:41')
   expect(inRow('Bills', 'Undo')).toHaveFocus()
-  expect(screen.getByText('Joint pot moves · 1 of 4', { selector: '[role=status]' })).toBeInTheDocument()
+  expect(said()).toEqual(['£965.58 to Bills: done'])
   expect(segments()).toEqual(['done', 'now', 'todo', 'todo'])
   expect(under()).toEqual(['Sent the other 3'])
   // The row has its own Undo, so there's no toast.
@@ -714,6 +721,10 @@ it('Sent it on a row records that move, and its Undo takes the focus', () => {
   pressRow('Bills', 'Undo')
   expect(jointTicks()).toEqual({})
   expect(inRow('Bills', 'Sent it')).toHaveFocus()
+  expect(said()).toEqual(['£965.58 to Bills: back to do. No money was moved.'])
+  // The other person's move changes only the count.
+  act(() => change(madeBy('ben', 'groceries')))
+  expect(said()).toEqual(['Joint pot moves · 1 of 4'])
 })
 
 it('says who made a move, and lets either of you undo it', () => {
@@ -735,7 +746,7 @@ it('sends all of them, or what’s left, and its Undo restores only those', () =
   openJoint()
   press('Sent all 4')
   expect(Object.keys(jointTicks()).sort()).toEqual([...JOINT_POTS].sort())
-  expect(toast().getByText('4 moves sent')).toBeInTheDocument()
+  expect(said()).toEqual(['4 moves sent'])
   // Until the funded screen, the list stays with every row done.
   expect(rows()).toHaveLength(4)
   expect(segments()).toEqual(['done', 'done', 'done', 'done'])
@@ -753,6 +764,7 @@ it('sends all of them, or what’s left, and its Undo restores only those', () =
   fireEvent.click(toast().getByRole('button', { name: 'Undo' }))
   expect(jointTicks()).toEqual({ bills: bens })
   expect(heading()).toHaveFocus()
+  expect(said()).toEqual(['3 moves: back to do. No money was moved.'])
   pressRow('Groceries', 'Sent it')
   pressRow('Holidays', 'Sent it')
   press('Sent the last one')
@@ -792,33 +804,57 @@ it('never touches a move someone else made in the same moment', () => {
 
 it('says what the joint pot moves are ready after, and still lets them be ticked', () => {
   openJoint(['ben:fund:joint', 'ben:fund:saving'].reduce((next, key) => setStepTick(next, MONTH, key, null), shared()))
-  expect(lede()).toBe('Ready once Ben’s £1,552.27 and Ben’s £784.48 are sent')
+  expect(lede()).toBe('Ready once Ben’s £1,552.27 and £784.48 are sent')
   expect(rows().every(item => item.classList.contains('step--early'))).toBe(true)
   pressRow('Bills', 'Sent it')
   expect(jointTicks().bills!.by).toBe('ada')
-  // Only Joint Savings still waits.
+  // Only Joint Savings still waits, and Joint has moves that are ready.
   act(() => change(document => setStepTick(document, MONTH, 'ben:fund:joint', 155227, NOW, 'ben')))
-  expect(lede()).toBe('Ready once Ben’s £784.48 is sent')
+  expect(lede()).toBe('Monzo Joint Savings is ready once Ben’s £784.48 is sent')
   expect(row('Groceries')).not.toHaveClass('step--early')
   expect(row('Emergency')).toHaveClass('step--early')
   act(() => change(document => setStepTick(document, MONTH, 'ada:fund:saving', null)))
+  expect(lede()).toBe('Monzo Joint Savings is ready once your £704.75 and Ben’s £784.48 are sent')
+  // With nothing left to make from Joint, every account with moves left is waiting.
+  pressRow('Groceries', 'Sent it')
+  pressRow('Holidays', 'Sent it')
   expect(lede()).toBe('Ready once your £704.75 and Ben’s £784.48 are sent')
+  act(() => change(document => ['ada:fund:joint', 'ben:fund:joint', jointKey('bills')].reduce((next, key) => setStepTick(next, MONTH, key, null), document)))
+  expect(lede()).toBe('Ready once your £2,215.45 and £704.75, and Ben’s £1,552.27 and £784.48 are sent')
 })
 
 it('never says pay is in that nobody has confirmed', () => {
   openJoint(tickAll(undatedBen(), ...JOINT_POTS.map(jointKey)))
   expect(lede()).toBe('Out of your joint accounts, into each pot. Either of you can make these.')
   cleanup()
-  openJoint(bothConfirmed())
-  act(() => change(document => ({ ...document, payConfirmations: {} })))
-  expect(lede()).not.toContain('pay')
+  // Taken back while this is open: Ben has no pay to confirm any more.
+  openJoint()
+  expect(lede()).toBe(`Out of your joint accounts, into each pot. ${PAY_IN}`)
+  act(() => change(() => tickAll(undatedBen(), ...JOINT_POTS.map(jointKey))))
+  expect(lede()).toBe('Out of your joint accounts, into each pot. Either of you can make these.')
   expect(onClose).not.toHaveBeenCalled()
+  // Nobody can make them once they're made.
+  press('Sent all 4')
+  expect(lede()).toBe('Out of your joint accounts, into each pot.')
+  cleanup()
+  openJoint()
+  press('Sent all 4')
+  expect(lede()).toBe('Out of your joint accounts, into each pot. Ben’s pay and yours are both in.')
 })
 
-it('says only where the money goes in a household of one, which has no joint pot moves to list', () => {
+it('names everyone’s pay in a household of three', () => {
+  openJoint()
+  act(() => change(document => tickAll({
+    ...document, household: { ...document.household, adults: [...document.household.adults, { id: 'cat', name: 'Cat' }] },
+    payDates: { [MONTH]: { ...document.payDates![MONTH], cat: '2026-12-23' } }, payConfirmations: { [MONTH]: { ...document.payConfirmations![MONTH], cat: { at: NOW.toISOString(), by: 'cat' } } },
+  }, ...JOINT_POTS.map(jointKey))))
+  expect(lede()).toBe('Out of your joint accounts, into each pot. Ben’s and Cat’s pay and yours are all in, so any of you can make these.')
+})
+
+it('has no list or line in a household of one, which has no joint pot moves', () => {
   openJoint()
   act(() => change(document => ({ ...document, household: { ...document.household, adults: document.household.adults.filter(adult => adult.id === 'ada') } })))
-  expect(lede()).toBe('Out of Joint, into each pot.')
+  expect(lede()).toBeUndefined()
   expect(document.querySelector('.funnel-list')).toBeNull()
   expect(under()).toEqual(['Back to Home'])
 })
@@ -856,7 +892,7 @@ it('asks for and copies only the difference when a joint move’s plan went up',
   const earlier = { amountPence: 90000, at: '2026-12-22T08:15:00.000Z', by: 'ben' }
   const document = shared()
   openJoint({ ...document, ticks: { [MONTH]: { ...document.ticks![MONTH], [jointKey('bills')]: earlier } } })
-  expect(row('Bills').querySelector('.step__text')).toHaveTextContent('£65.58 to Bills')
+  expect(row('Bills').querySelector('.step__text')).toHaveTextContent('£65.58 more to Bills')
   expect(within(row('Bills')).getByText('Changed, £900.00 already moved')).toBeInTheDocument()
   pressRow('Bills', 'Copy £65.58')
   await waitFor(() => expect(row('Bills').querySelector('.step__copy-state')).toHaveTextContent('Copied'))
@@ -875,8 +911,9 @@ it('never asks for a joint move again when its plan went down', () => {
   expect(row('Bills').querySelector('.step__text')).toHaveTextContent('Already moved £975.58 to Bills')
   expect(within(row('Bills')).getByText('£10.00 less is needed now')).toBeInTheDocument()
   expect(within(row('Bills')).getAllByRole('button').map(button => button.textContent)).toEqual(['Got it'])
-  // It isn't one of those to send.
-  press('Sent the other 3')
+  // It isn't one of those to send, and none is made yet.
+  expect(screen.getByText('Joint pot moves · 0 of 4', { selector: '.count' })).toBeInTheDocument()
+  press('Sent all 3')
   expect(toast().getByText('3 moves sent')).toBeInTheDocument()
   expect(jointTicks().bills).toEqual(earlier)
   expect(under()).toEqual(['Back to Home'])
@@ -920,35 +957,89 @@ it('takes a double tap on Sent all as one press', () => {
   expect(onClose).toHaveBeenCalledTimes(1)
 })
 
+/** Where the page would put an element. */
+const place = (element: Element, top: number, height = 44) => vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({ left: 280, right: 340, top, bottom: top + height, width: 60, height, x: 280, y: top, toJSON: () => ({}) })
+const at = (y: number) => ({ detail: 1, clientX: 300, clientY: y })
+
 it('ignores a second tap in the same place, whatever has moved there', () => {
   openJoint()
   clock += 1000
-  const at = { detail: 1, clientX: 300, clientY: 400 }
-  fireEvent.click(inRow('Bills', 'Sent it'), at)
+  fireEvent.click(inRow('Bills', 'Sent it'), at(400))
   clock += 120
-  fireEvent.click(inRow('Groceries', 'Sent it'), { ...at, clientY: 410 })
+  fireEvent.click(inRow('Groceries', 'Sent it'), at(408))
+  // A long row folded away, so the next row's button slid under the finger.
+  place(inRow('Groceries', 'Sent it'), 390)
+  fireEvent.click(inRow('Groceries', 'Sent it'), at(420))
   expect(Object.keys(jointTicks())).toEqual(['bills'])
-  // The next row down is somewhere else.
-  fireEvent.click(inRow('Groceries', 'Sent it'), { ...at, clientY: 460 })
-  expect(Object.keys(jointTicks())).toEqual(['bills', 'groceries'])
   clock += 1000
-  fireEvent.click(screen.getByRole('button', { name: 'Sent the other 2' }), at)
+  fireEvent.click(screen.getByRole('button', { name: 'Sent the other 3' }), at(400))
   clock += 120
-  fireEvent.click(toast().getByRole('button', { name: 'Undo' }), at)
+  fireEvent.click(toast().getByRole('button', { name: 'Undo' }), at(400))
   expect(Object.keys(jointTicks())).toHaveLength(4)
 })
 
-it('ignores a press that opened it, or that was on its way when the list changed', () => {
+it('never loses a press on the next row down, even edge to edge', () => {
+  openJoint()
+  clock += 1000
+  fireEvent.click(inRow('Bills', 'Sent it'), at(417))
+  clock += 60
+  place(inRow('Groceries', 'Sent it'), 426)
+  fireEvent.click(inRow('Groceries', 'Sent it'), at(430))
+  expect(Object.keys(jointTicks())).toEqual(['bills', 'groceries'])
+})
+
+it('ignores a held Enter, which would undo what it just did', () => {
+  openJoint()
+  clock += 1000
+  const enter = (repeat: boolean) => fireEvent.keyDown(document.activeElement!, { key: 'Enter', repeat })
+  inRow('Bills', 'Sent it').focus()
+  // False when the page has stopped the browser turning it into a click.
+  expect(enter(false)).toBe(true)
+  expect(enter(true)).toBe(false)
+})
+
+it('ignores a press that opened it, but Copy always copies', async () => {
   openJoint()
   tap('Sent all 4')
+  tapRow('Bills', 'Sent it')
   expect(jointTicks()).toEqual({})
+  tapRow('Bills', 'Copy £965.58')
+  await waitFor(() => expect(row('Bills').querySelector('.step__copy-state')).toHaveTextContent('Copied'))
+  pressRow('Groceries', 'Sent it')
+  tapRow('Groceries', 'Undo')
+  tapRow('Holidays', 'Copy £1,586.36')
+  await waitFor(() => expect(row('Holidays').querySelector('.step__copy-state')).toHaveTextContent('Copied'))
+})
+
+it('ignores a press on a row someone else has just changed, and on the main button, but not on the others', () => {
+  openJoint()
   clock += 1000
   act(() => change(madeBy('ben', 'bills')))
   // Ada was pressing Sent it, which is now Undo on the move Ben made.
   tapRow('Bills', 'Undo')
+  tap('Sent the other 3')
+  expect(Object.keys(jointTicks())).toEqual(['bills'])
   expect(stateOf('Bills')).toBe('Made by Ben')
+  tapRow('Groceries', 'Sent it')
+  expect(Object.keys(jointTicks())).toEqual(['bills', 'groceries'])
+  clock += 500
+  tapRow('Bills', 'Undo')
+  expect(Object.keys(jointTicks())).toEqual(['groceries'])
   tap('Close')
   expect(onClose).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the focus on a row when someone else’s tick replaces its button', () => {
+  openJoint()
+  inRow('Bills', 'Sent it').focus()
+  act(() => change(madeBy('ben', 'bills')))
+  expect(inRow('Bills', 'Undo')).toHaveFocus()
+  act(() => change(document => setStepTick(document, MONTH, jointKey('bills'), null)))
+  expect(inRow('Bills', 'Sent it')).toHaveFocus()
+  // Nobody is on that row, so nothing takes the focus.
+  act(() => { (document.activeElement as HTMLElement).blur() })
+  act(() => change(madeBy('ben', 'groceries')))
+  expect(document.body).toHaveFocus()
 })
 
 it('hides the toast once one of its moves is undone on its row', () => {

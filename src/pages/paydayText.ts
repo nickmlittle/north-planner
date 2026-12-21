@@ -20,7 +20,7 @@ export function nettingText(step: PaydayStepLine, name: (personId: string) => st
 }
 
 /** The sends a move waits for, each as "Ben’s £436.70". */
-export const waitsText = (step: Pick<PaydayStepLine, 'waitingOn'>, people: readonly PaydayPerson[], whose: (personId: string) => string): string[] =>
+export const waitsText = (step: PaydayStepLine, people: readonly PaydayPerson[], whose: (personId: string) => string): string[] =>
   (step.waitingOn ?? []).flatMap(key => people.flatMap(row => row.steps.filter(item => item.id === key).map(item => `${whose(row.person)} ${pounds(item.amount)}`)))
 
 /** Where one of your moves goes, in Do my transfers: "Monzo Joint", "your Spending", or who a netted send goes to. */

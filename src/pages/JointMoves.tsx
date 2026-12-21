@@ -1,7 +1,7 @@
-import { useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { payState } from '../domain/payConfirmation'
-import { copyPenceOf, stepGroups, stepOpen } from '../domain/paydayFlow'
+import { copyPenceOf, stepGroups, stepOpen, type StepGroup } from '../domain/paydayFlow'
 import { paydayMonth, type PaydayPerson, type PaydayStepLine } from '../domain/sectionsModel'
 import { alreadyCovered, tickShown, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
@@ -11,28 +11,44 @@ import { list } from '../formatting/list'
 import { useSharedEditing } from '../state/sharedEditing'
 import { shortAccountLabels } from './budgetLabels'
 import { copyText } from './copyHint'
-import { startAtTop, useOnePress, useParkedFocus } from './onePress'
-import { movePence, waitsText, whenOf } from './paydayText'
+import { focusStep, startAtTop, useHeldHeading, useOnePress, useParkedFocus } from './onePress'
+import { movePence, whenOf } from './paydayText'
 import { plural, pounds, sentAllLabel } from './spendingFormat'
 import { TransfersFrame } from './TransfersFrame'
+
+/** Still to make: a move that already went for more than is needed now has nothing left to send. */
+const toMake = (step: PaydayStepLine) => stepOpen(step) && !alreadyCovered(step)
 
 /** One press: its stamp, the moves it recorded, and what each replaced. */
 type Recorded = { at: string; ticked: string[]; before: Record<string, StepTick> }
 
+/** "your £2,215.45 and £704.75, and Ben’s £1,552.27 and £784.48": the sends still waited for, each person named once. */
+function waitsWords(people: readonly PaydayPerson[], waitingOn: ReadonlySet<string>, whose: (personId: string) => string) {
+  const waits = people.map(({ person, steps }) => ({ person, amounts: steps.filter(step => waitingOn.has(step.id)).map(step => pounds(step.amount)) })).filter(row => row.amounts.length)
+  const parts = waits.map(({ person, amounts }) => `${whose(person)} ${list(amounts)}`)
+  // A comma keeps one person's amounts apart from the next's.
+  const words = parts.length > 1 && waits.some(row => row.amounts.length > 1) ? `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}` : list(parts)
+  return `${words} ${waits.length === 1 && waits[0]!.amounts.length === 1 ? 'is' : 'are'} sent`
+}
+
 /** What the moves are ready after, or where the money goes and who can make them. */
-function lineText(document: BudgetDocument, month: string, today: string, viewer: string, toSend: readonly PaydayStepLine[], people: readonly PaydayPerson[], accounts: number) {
+function lineText(document: BudgetDocument, month: string, today: string, viewer: string, groups: readonly StepGroup[], people: readonly PaydayPerson[], label: (accountId: string) => string) {
+  if (!groups.length) return undefined
   const { adults } = document.household
-  const waitingOn = [...new Set(toSend.flatMap(step => step.waitingOn ?? []))]
-  const waits = waitsText({ waitingOn }, people, personId => personId === viewer ? 'your' : `${adults.find(adult => adult.id === personId)?.name ?? 'Person'}’s`)
-  if (waits.length) return `Ready once ${list(waits)} ${waits.length === 1 ? 'is' : 'are'} sent`
-  const where = `Out of ${accounts > 1 ? 'your joint accounts' : 'Joint'}, into each pot.`
+  const whose = (personId: string) => personId === viewer ? 'your' : `${adults.find(adult => adult.id === personId)?.name ?? 'Person'}’s`
+  const left = groups.map(group => ({ ...group, steps: group.steps.filter(toMake) })).filter(group => group.steps.length)
+  const waiting = left.filter(group => group.steps.some(step => step.waitingOn?.length))
+  if (waiting.length) {
+    const after = `ready once ${waitsWords(people, new Set(waiting.flatMap(group => group.steps.flatMap(step => step.waitingOn ?? []))), whose)}`
+    // The others can be made now, so only those that wait are named.
+    return waiting.length === left.length ? `R${after.slice(1)}` : `${list(waiting.map(group => label(group.accountId)))} ${waiting.length === 1 ? 'is' : 'are'} ${after}`
+  }
+  const where = `Out of ${groups.length > 1 ? 'your joint accounts' : label(groups[0]!.accountId)}, into each pot.`
   if (adults.length < 2) return where
-  const others = adults.filter(adult => adult.id !== viewer)
-  const either = adults.length === 2 ? 'either' : 'any'
+  const two = adults.length === 2
   // Said only when it's true: someone may have no pay to confirm, or take theirs back while this is open.
-  return adults.every(adult => payState(document, month, adult.id, today) === 'confirmed')
-    ? `${where} ${others.map(adult => `${adult.name}’s`).join(', ')} pay and yours are ${adults.length === 2 ? 'both' : 'all'} in, so ${either} of you can make these.`
-    : `${where} ${either === 'either' ? 'Either' : 'Any'} of you can make these.`
+  if (!adults.every(adult => payState(document, month, adult.id, today) === 'confirmed')) return left.length ? `${where} ${two ? 'Either' : 'Any'} of you can make these.` : where
+  return `${where} ${list(adults.filter(adult => adult.id !== viewer).map(adult => whose(adult.id)))} pay and yours are ${two ? 'both' : 'all'} in${left.length ? `, so ${two ? 'either' : 'any'} of you can make these` : ''}.`
 }
 
 /**
@@ -59,15 +75,25 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   const recorded = useRef(new Map<string, Recorded>())
   /** The moves the toast is about. */
   const toasted = useRef<string[]>([])
-  const { onClickCapture, record } = useOnePress(steps.map(step => [step.id, stepOpen(step), step.amount, step.changedFrom].join(':')).join())
-  useParkedFocus()
-
   const groups = stepGroups(steps)
+  const { guard, record } = useOnePress(groups.flatMap(group => group.steps).map(step => ({ id: step.id, state: [stepOpen(step), step.amount, step.changedFrom].join(':') })))
+  useParkedFocus()
+  useHeldHeading()
+
   const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
+  const label = (accountId: string) => labels.get(accountId) ?? 'Account'
   const potName = (step: PaydayStepLine) => document.budget.pots.find(pot => pot.id === step.to)?.name ?? 'Pot'
-  const toSend = steps.filter(step => stepOpen(step) && !alreadyCovered(step))
+  const toSend = steps.filter(toMake)
+  const made = steps.filter(step => !stepOpen(step)).length
   const next = steps.findIndex(stepOpen)
-  const count = `Joint pot moves · ${steps.filter(step => !stepOpen(step)).length} of ${steps.length}`
+  const count = `Joint pot moves · ${made} of ${steps.length}`
+  // What the last press did. A change from elsewhere moves the count, and that's the news then.
+  const [said, setSaid] = useState<{ text: string; count: string }>()
+  const latestCount = useRef(count)
+  useLayoutEffect(() => { latestCount.current = count })
+  const say = (text: string) => setSaid({ text, count: latestCount.current })
+  /** What a move is called on its row and in what's said of it. One already part made asks for the rest. */
+  const textOf = (step: PaydayStepLine) => `${alreadyCovered(step) ? 'Already moved ' : ''}${pounds(movePence(step))}${toMake(step) && step.changedFrom !== undefined ? ' more' : ''} to ${potName(step)}`
 
   /** Records these, and says which it did: none if someone else's tick got there first, or nothing could be saved. */
   const send = (shown: readonly PaydayStepLine[]) => {
@@ -82,23 +108,44 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
     return { press, row }
   }
   // Sent it and Undo swap places, so focus follows to the one that's there now.
-  const focusRow = (row: Element | undefined) => row?.querySelector<HTMLElement>('.step__sent, .step__undo')?.focus({ preventScroll: true })
+  const sendOne = (step: PaydayStepLine) => {
+    const { press, row } = send([step])
+    focusStep(row)
+    if (press.ticked.length) say(`${textOf(step)}: done`)
+  }
   const undo = (step: PaydayStepLine) => {
     const at = step.ticked!.at, press = recorded.current.get(step.id)
-    focusRow(record(() => setDocument(current => current.ticks?.[month]?.[step.id]?.at !== at ? current
-      : press?.at === at ? undoSteps(current, month, [step.id], at, press.before) : setStepTick(current, month, step.id, null))))
+    let undone = false
+    focusStep(record(() => setDocument(current => {
+      undone = current.ticks?.[month]?.[step.id]?.at === at
+      return !undone ? current : press?.at === at ? undoSteps(current, month, [step.id], at, press.before) : setStepTick(current, month, step.id, null)
+    })))
+    if (undone) say(`${textOf(step)}: back to do. No money was moved.`)
     if (toasted.current.includes(step.id)) hideToast()
+  }
+  const undoAll = (press: Recorded) => {
+    let undone = 0
+    record(() => setDocument(current => {
+      undone = press.ticked.filter(id => current.ticks?.[month]?.[id]?.at === press.at).length
+      return undoSteps(current, month, press.ticked, press.at, press.before)
+    }))
+    if (undone) say(`${plural(undone, 'move')}: back to do. No money was moved.`)
+    startAtTop()
   }
   const sendAll = () => {
     const { press } = send(toSend)
     startAtTop()
     if (!press.ticked.length) return
     toasted.current = press.ticked
-    showToast(`${plural(press.ticked.length, 'move')} sent`, { label: 'Undo', onClick: () => { record(() => setDocument(current => undoSteps(current, month, press.ticked, press.at, press.before))); startAtTop() } })
+    showToast(`${plural(press.ticked.length, 'move')} sent`, { label: 'Undo', onClick: () => undoAll(press) })
+    // The toast is read out, so the status line isn't.
+    say('')
   }
   const copyAmount = async (step: PaydayStepLine) => {
     const pence = copyPenceOf(step)
-    setCopied({ id: step.id, pence, worked: await copy(pence, false) })
+    const worked = await copy(pence, false)
+    setCopied({ id: step.id, pence, worked })
+    say(worked ? `${pounds(pence)} copied` : `Couldn’t copy ${pounds(pence)}. Type ${copyText(pence)} in your banking app.`)
   }
 
   /** "Sent 09:41", or who made it when that wasn't you. */
@@ -110,25 +157,25 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   }
   const row = (step: PaydayStepLine) => {
     const covered = alreadyCovered(step), pence = copyPenceOf(step)
-    return <MoveStep key={step.id} text={`${covered ? 'Already moved ' : ''}${pounds(movePence(step))} to ${potName(step)}`}
+    return <MoveStep key={step.id} text={textOf(step)}
       notes={[covered ? `${pounds(pence)} less is needed now` : step.changedFrom !== undefined ? `Changed, ${pounds(step.changedFrom)} already moved` : undefined]}
       copyPence={pence} done={!stepOpen(step)} state={stateText(step)} early={!covered && !!step.waitingOn?.length} covered={covered}
       copied={copied?.id === step.id && copied.pence === pence && (copied.worked || 'failed')} onCopy={() => void copyAmount(step)}
-      onSent={() => focusRow(send([step]).row)} onUndo={() => undo(step)}/>
+      onSent={() => sendOne(step)} onUndo={() => undo(step)}/>
   }
 
-  return <TransfersFrame count={count} segments={steps.map((step, index) => !stepOpen(step) ? 'done' : index === next ? 'now' : 'todo')} ended onClose={onClose} onClickCapture={onClickCapture} toast={toast}>
+  const line = lineText(document, month, today, viewer, groups, people, label)
+  return <TransfersFrame count={count} segments={steps.map((step, index) => !stepOpen(step) ? 'done' : index === next ? 'now' : 'todo')} ended onClose={onClose} guard={guard} said={said?.count === count ? said.text : undefined} toast={toast}>
     <div>
       <h1 tabIndex={-1}>Joint pot moves</h1>
-      <p className="funnel-lede">{lineText(document, month, today, viewer, toSend, people, groups.length)}</p>
+      {line && <p className="funnel-lede">{line}</p>}
     </div>
-    <p className="visually-hidden" role="status">{copied && (copied.worked ? `${pounds(copied.pence)} copied` : `Couldn’t copy ${pounds(copied.pence)}. Type ${copyText(copied.pence)} in your banking app.`)}</p>
     {groups.length > 1 ? <div className="funnel-list card">{groups.map(group => [
-      <h2 key={group.key} className="pot-group" id={`joint-${group.key}`}>{labels.get(group.accountId) ?? 'Account'}</h2>,
+      <h2 key={group.key} className="pot-group" id={`joint-${group.key}`}>{label(group.accountId)}</h2>,
       <ul key={`${group.key}-moves`} aria-labelledby={`joint-${group.key}`}>{group.steps.map(row)}</ul>,
     ])}</div> : steps.length > 0 && <ul className="funnel-list card">{steps.map(row)}</ul>}
     <div className="funnel-actions">
-      <button type="button" className="button button--primary" onClick={toSend.length ? sendAll : onClose}>{toSend.length ? sentAllLabel(toSend.length, steps.length) : 'Back to Home'}</button>
+      <button type="button" className="button button--primary" onClick={toSend.length ? sendAll : onClose}>{toSend.length ? sentAllLabel(toSend.length, made + toSend.length) : 'Back to Home'}</button>
     </div>
   </TransfersFrame>
 }
