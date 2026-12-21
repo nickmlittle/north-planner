@@ -227,6 +227,11 @@ it('each row is its own edit button', () => {
   expect(screen.getByRole('form', { name: 'Edit Amex' })).toBeInTheDocument()
 })
 
+it('offers no On this device choice when signed in, because Home follows the account', () => {
+  render(<SharedEditingContext.Provider value={{ ...sharedAs('ada'), activeAdultIds: ['ada', 'ben'] }}><Harness initial={household()} start="account" onSignOut={() => {}}/></SharedEditingContext.Provider>)
+  expect(screen.queryByRole('group', { name: 'On this device' })).toBeNull()
+})
+
 const sharedSettings = (start: SettingsSection) => renderShared(api, household(), (document, setDocument) => <SettingsPage document={document} setDocument={setDocument} section={start} setupComplete status="Saved" warning="" email="ada@example.com" onSignOut={() => {}}/>)
 
 it('names the signed-in adult and the household’s members, whoever this device is', () => {

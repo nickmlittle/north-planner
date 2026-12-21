@@ -29,6 +29,10 @@ function resolveTransferPerson(stored: string | null, adultIds: readonly string[
 /** This device's person for Home: an adult id, or `both` when unset (a new device) or shared. */
 export const devicePerson = (stored: string | null, adultIds: readonly string[]) => resolveTransferPerson(stored, adultIds) ?? 'both'
 
+/** Whose Home this is: the signed-in adult when they're in the household, else the device's choice (local-only mode, or an adult since removed). */
+export const viewerPerson = (signedInAdultId: string | undefined, stored: string | null, adultIds: readonly string[]) =>
+  signedInAdultId && adultIds.includes(signedInAdultId) ? signedInAdultId : devicePerson(stored, adultIds)
+
 const subscribe = (callback: () => void) => {
   window.addEventListener(CHANGE_EVENT, callback)
   window.addEventListener('storage', callback)

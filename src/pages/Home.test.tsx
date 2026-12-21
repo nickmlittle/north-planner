@@ -13,6 +13,8 @@ import { monthPaydayPlans } from '../domain/monthStages'
 import { paydaySteps } from '../domain/transferTicks'
 import type { HouseholdTask } from '../domain/householdState'
 import { Home } from './Home'
+import { SharedEditingContext } from '../state/sharedEditing'
+import { sharedAs } from './shared.testkit'
 import { TodoList } from './HomeTasks'
 import { ComingUp } from './ComingUp'
 import type { ComingUpRow } from '../domain/comingUp'
@@ -114,6 +116,13 @@ it('has a section for the household and one for you, and no headline', () => {
   expect(region('Coming up')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Ben' })).toBeNull()
   expect(document.querySelector('.home-headline')).toBeNull()
+})
+
+it('follows the signed-in account: Ben signed in sees Household and Yours with no device choice made', () => {
+  render(<SharedEditingContext.Provider value={{ ...sharedAs('ben'), activeAdultIds: ['ada', 'ben'] }}><Home document={seed()} setDocument={vi.fn()} month={month} today="2026-11-10" onOpen={vi.fn()}/></SharedEditingContext.Provider>)
+  expect(region('Household')).toBeInTheDocument()
+  expect(region('Yours')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Ada' })).toBeNull()
 })
 
 it('leads a short bills pot with Find, naming its side, and opens the pot on finding', () => {
