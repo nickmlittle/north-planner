@@ -1,6 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
 import type { BillPayment } from './cardTracker'
 import { addDays, daysBetween, daysInMonth, monthOf, shiftMonth } from './cardTracker'
+import { payDateOverride } from './payConfirmation'
 import { moneyArrives } from './workingDays'
 import { DEFAULT_REMIND_WEEKS, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, type BillDay, type BillPaidBy, type BudgetDestination, type BudgetItem, type RecurringBill } from './monthlyBudget'
 
@@ -79,9 +80,12 @@ export function monthBills(document: Pick<BudgetDocument, 'budget' | 'card'>, mo
  * When the next payday's money lands: the first pay date after today, for any month's money. Absent
  * when nobody's pay has a date.
  */
-export function nextPayLands(document: Pick<BudgetDocument, 'budget'>, today: string): string | undefined {
+export function nextPayLands(document: Pick<BudgetDocument, 'budget' | 'payDates'>, today: string): string | undefined {
   const sources = document.budget.incomeSources.filter(source => source.type === 'employment' && source.payday)
-  const dates = [0, 1, 2].flatMap(step => sources.map(source => moneyArrives(shiftMonth(monthOf(today), step), source.payday!)))
+  const dates = [0, 1, 2].flatMap(step => {
+    const month = shiftMonth(monthOf(today), step)
+    return sources.map(source => payDateOverride(document, month, source.personId) ?? moneyArrives(month, source.payday!))
+  })
   return dates.filter(date => date > today).sort()[0]
 }
 
@@ -90,7 +94,7 @@ export function nextPayLands(document: Pick<BudgetDocument, 'budget'>, today: st
  * untracked bill after today and before that day, so after a payday it includes the next month's early bills. With no
  * pay dates, it's the rest of this month's.
  */
-export function billsBeforePayday(document: Pick<BudgetDocument, 'budget' | 'card'>, potId: string, today: string): { pence: number; payday?: string } {
+export function billsBeforePayday(document: Pick<BudgetDocument, 'budget' | 'card' | 'payDates'>, potId: string, today: string): { pence: number; payday?: string } {
   const payday = nextPayLands(document, today)
   const months = [monthOf(today)]
   while (payday && months.at(-1)! < monthOf(payday)) months.push(shiftMonth(months.at(-1)!, 1))

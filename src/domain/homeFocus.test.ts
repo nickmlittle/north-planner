@@ -4,6 +4,7 @@ import { expect, it } from 'vitest'
 import { decodeBudgetDocument, newBudgetDocument } from './budgetDocument'
 import { focusBehindDone, homeFocus } from './homeFocus'
 import { householdState } from './householdState'
+import { confirmPay } from './payConfirmation'
 import { monthPaydayPlans } from './monthStages'
 import { paydaySteps } from './transferTicks'
 
@@ -18,7 +19,8 @@ it('puts a plan that costs more than the pay ahead of missing spending', () => {
 it('leads a shared device with payday once a pay has landed, ahead of the upload', () => {
   const document = seed()
   document.ticks = { ...document.ticks, '2026-11': Object.fromEntries(paydaySteps(monthPaydayPlans(document, '2026-11').plans).map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-01T09:00:00Z' }])) }
-  const focus = focusOn(document, '2026-11-27')
+  const confirmed = document.household.adults.reduce((next, adult) => confirmPay(next, '2026-12', adult.id, new Date('2026-11-27T09:00:00Z'), adult.id), document)
+  const focus = focusOn(confirmed, '2026-11-27')
   expect(focus.lead).toMatchObject({ kind: 'task', task: { kind: 'send' } })
 })
 
@@ -45,4 +47,83 @@ it('gives back what the card would have led with while it says a pot is covered'
   expect(focusBehindDone({ lead: { kind: 'task', task }, rest: [] }).rest).toEqual([task])
   expect(focusBehindDone({ lead: { kind: 'fit', month: 'December', over: 1 }, rest: [] }).plan).toBe('Make December fit')
   expect(focusBehindDone({ lead: { kind: 'quiet' }, rest: [] })).toEqual({ lead: { kind: 'quiet' }, rest: [] })
+})
+
+it('leads with the pay question until your pay is confirmed, then with your moves', () => {
+  const document = { ...seed(), payDates: { '2026-12': { ada: '2026-11-27', ben: '2026-11-28' } } }
+  const ada = document.household.adults[0]!
+  expect(focusOn(document, '2026-11-27', ada.id).lead).toMatchObject({ kind: 'pay', month: '2026-12', personId: ada.id, name: ada.name, date: '2026-11-27' })
+  const confirmed = confirmPay(document, '2026-12', ada.id, new Date('2026-11-27T09:00:00Z'), ada.id)
+  expect(focusOn(confirmed, '2026-11-27', ada.id).lead).toMatchObject({ kind: 'moves', month: '2026-12' })
+})
+
+it('does not count a joint row that is waiting for someone’s pay', () => {
+  const document = { ...seed(), payDates: { '2026-12': { ada: '2026-11-27', ben: '2026-11-28' } } }
+  const ada = document.household.adults[0]!
+  const confirmed = confirmPay(document, '2026-12', ada.id, new Date('2026-11-27T09:00:00Z'), ada.id)
+  const state = householdState(confirmed, '2026-11-27', ada.id)
+  expect(state.tasks.find(task => task.kind === 'joint-moves')?.waitingFor).toBeTruthy()
+  const focus = homeFocus(state, confirmed, '2026-11-27', ada.id, naming)
+  expect(focus.rest.some(task => task.waitingFor)).toBe(false)
+  expect(focus.lead).not.toMatchObject({ kind: 'task', task: { kind: 'joint-moves' } })
+})
+
+it('leads with the joint moves once everyone has confirmed, even before the later pay is expected', () => {
+  let document = { ...seed(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } } as ReturnType<typeof seed>
+  for (const id of ['ada', 'ben']) document = confirmPay(document, '2027-01', id, new Date('2026-12-23T09:00:00Z'), id)
+  // Ada's own moves are made.
+  document.ticks = { '2027-01': Object.fromEntries(paydaySteps(monthPaydayPlans(document, '2027-01').plans).filter(step => step.personId === 'ada').map(step => [step.key, { amountPence: step.amountPence, at: '2026-12-23T12:00:00Z' }])) }
+  const state = householdState(document, '2026-12-23', 'ada')
+  Object.assign(state.plan, { fits: true })
+  const focus = homeFocus(state, document, '2026-12-23', 'ada', naming)
+  expect(focus.lead).toMatchObject({ kind: 'joint', task: { kind: 'joint-moves', due: '2026-12-24' } })
+  expect(focus.rest.some(task => task.kind === 'joint-moves')).toBe(false)
+})
+
+it('the done card names the date Ben’s pay lands while it is ahead, and drops it once it has passed', () => {
+  // Ada ticks her last move on `today`: the done card shows that day.
+  const settled = (today: string) => {
+    let document = { ...seed(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } } as ReturnType<typeof seed>
+    document = confirmPay(document, '2027-01', 'ada', new Date(`${today}T09:00:00Z`), 'ada')
+    document.ticks = { '2027-01': Object.fromEntries(paydaySteps(monthPaydayPlans(document, '2027-01').plans).filter(step => step.personId === 'ada').map(step => [step.key, { amountPence: step.amountPence, at: `${today}T12:00:00Z` }])) }
+    const state = householdState(document, today, 'ada')
+    Object.assign(state.plan, { fits: true })
+    return homeFocus(state, document, today, 'ada', naming).lead
+  }
+  expect(settled('2026-12-23')).toMatchObject({ kind: 'moves', settled: 'Joint pot moves wait for Ben’s pay on Thursday 24 December' })
+  expect(settled('2026-12-24')).toMatchObject({ kind: 'moves', settled: 'Joint pot moves wait for Ben’s pay on Thursday 24 December' })
+  expect(settled('2026-12-25')).toMatchObject({ kind: 'moves', settled: 'Joint pot moves wait for Ben’s pay' })
+})
+
+/** December funded on 30 November: everyone has confirmed and every move is ticked. `cy` adds a third adult. */
+function funded(options: { cy?: boolean; wholePounds?: boolean } = {}) {
+  let document = seed()
+  if (options.cy) document = { ...document, household: { ...document.household, adults: [...document.household.adults, { id: 'cy', name: 'Cy' }] } }
+  if (options.wholePounds) {
+    // Ada's sends into the joint accounts come to £2,921.00 exactly.
+    const snapshots = document.budget.snapshots
+    snapshots['2026-12'] ??= structuredClone(snapshots['2026-10']!)
+    const item = snapshots['2026-12'].items.find(row => row.funding === 'proportional' || row.funding === 'equal')!
+    item.amountPence += 160
+    item.entryAmountPence += 160
+  }
+  const tick = (month: string) => paydaySteps(monthPaydayPlans(document, month).plans).map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-30T19:00:00Z' }])
+  document = { ...document, ticks: { ...document.ticks, '2026-11': Object.fromEntries(tick('2026-11')), '2026-12': Object.fromEntries(tick('2026-12')) } }
+  return document.household.adults.reduce((next, adult) => confirmPay(next, '2026-12', adult.id, new Date('2026-11-27T09:00:00Z'), adult.id), document)
+}
+const fundedFact = (document: ReturnType<typeof seed>, person: string) => { const lead = focusOn(document, '2026-11-30', person).lead; return lead.kind === 'funded' ? lead.fact : lead.kind }
+const NEXT = 'next payday Thursday 24 December'
+
+it('says whose shares are in the joint account once the month is funded', () => {
+  expect(fundedFact(funded(), 'both')).toBe(`Ada’s and Ben’s shares are both in Joint · ${NEXT}`)
+  expect(fundedFact(funded(), 'ada')).toBe(`Your £2,920.20 and Ben’s share are both in Joint · ${NEXT}`)
+})
+
+it('names three adults in one list', () => {
+  expect(fundedFact(funded({ cy: true }), 'both')).toBe(`Ada’s, Ben’s and Cy’s shares are all in Joint · ${NEXT}`)
+  expect(fundedFact(funded({ cy: true }), 'ada')).toBe(`Your £2,779.27, Ben’s and Cy’s shares are all in Joint · ${NEXT}`)
+})
+
+it('shows whole pounds without .00', () => {
+  expect(fundedFact(funded({ wholePounds: true }), 'ada')).toMatch(/^Your £2,921 and /)
 })

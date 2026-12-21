@@ -32,6 +32,8 @@ export type HomeSection = {
   note?: string
   pots: SectionPot[]
   tasks: HouseholdTask[]
+  /** Rows waiting on someone's pay: shown greyed, never counted. */
+  waiting: HouseholdTask[]
   /** One of its pots is on an account with no owner. */
   unowned: boolean
   planLink?: string
@@ -103,8 +105,9 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
     const mine = pots.filter(pot => place(sideOf(pot.owner)) === side).sort((a, b) => rank(a.row) - rank(b.row))
     const rows = mine.map(pot => pot.row)
     const tasks = focus.rest.filter(task => place(taskSide(document, task, person)) === side)
+    const waiting = (focus.waiting ?? []).filter(task => place(taskSide(document, task, person)) === side)
     const planLink = household ? focus.plan : undefined
-    if (!rows.length && !tasks.length && !planLink) return []
+    if (!rows.length && !tasks.length && !waiting.length && !planLink) return []
 
     const short = rows.flatMap(row => row.kind === 'bills' && row.attention ? [`${row.name} is ${pounds(-row.line.answer.spare!)} short.`] : [])
     const over = rows.flatMap(row => row.kind === 'tracked' && row.pot.tone === 'over'
@@ -115,7 +118,8 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
       ? [`${formatMonth(state.plan.month).split(' ')[0]} is ${formatGBP(state.plan.over / 100)} more than your pay.`] : []
     // Every task on this side counts, the one on the card too. "Make it fit" would only repeat the plan's reason.
     const due = state.tasks.flatMap(task => {
-      if (task.kind === 'make-fit' && plan.length) return []
+      // The pay question is the dark card's to ask: it isn't a reason for Yours to need attention.
+      if (task.waitingFor || task.kind === 'confirm-pay' || task.kind === 'make-fit' && plan.length) return []
       if (!task.due || daysBetween(today, task.due) > URGENT_DAYS || place(taskSide(document, task, person)) !== side) return []
       return [task.due < today ? `Overdue: ${task.title}.` : `Due ${dueDay(task.due, today)}: ${task.title}.`]
     })
@@ -149,6 +153,7 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
       ...note ? { note } : {},
       pots: rows,
       tasks,
+      waiting,
       unowned: mine.some(pot => pot.owner === 'needs-owner'),
       ...planLink ? { planLink } : {},
     }]

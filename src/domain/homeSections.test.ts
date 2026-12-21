@@ -33,6 +33,17 @@ describe('homeSections', () => {
     expect(sectionsOf(calm()).map(section => [section.side, section.title])).toEqual([['household', 'Household'], ['ada', 'Yours']])
   })
 
+  it('leaves the pay question to the card: on pay day Yours is not Needs attention for it', () => {
+    const state = calm()
+    state.tasks.push({ ...task('confirm-pay', { kind: 'person', personId: 'ada' }, TODAY), title: 'Is Ada’s pay in?' })
+    const sections = sectionsOf(state, seed(), 'ada', focus([state.tasks[0]!]))
+    const yours = sections.find(section => section.side === 'ada')!
+    expect(yours.status).toBe('on-track')
+    expect(sections.flatMap(section => section.reasons).join(' ')).not.toMatch(/pay in/)
+    state.tasks[0]!.due = '2026-11-08'
+    expect(sectionsOf(state, seed(), 'ada', focus([state.tasks[0]!])).find(section => section.side === 'ada')!.status).toBe('on-track')
+  })
+
   it('names each adult on a shared device', () => {
     expect(sectionsOf(calm(seed(), 'both'), seed(), 'both').map(section => section.title)).toEqual(['Household', 'Ada', 'Ben'])
   })

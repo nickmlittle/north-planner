@@ -13,6 +13,7 @@
 .home-next :is(button, a):focus-visible { outline-color: var(--nav-focus); }
 .home-next .button--quiet { color: var(--nav-text); }
 .home-page .home-next__link { margin-block-start: var(--space-3); }
+.home-page .home-next__link.home-next__link--under { margin-block-start: calc(var(--space-1) + (var(--button-line) - var(--target)) / 2); }
 .home-next__pair { display: flex; align-items: center; gap: var(--space-4); margin-block-start: var(--space-4); }
 .home-page .home-next__pair .home-next__action { flex: 1; width: auto; margin: 0; }
 .home-page .home-next__pair .home-task-quick { margin: 0; }
@@ -87,6 +88,9 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
 .home-event::after { content: ""; position: absolute; inset-inline-start: 0; top: calc(50% - 5px); width: 6px; height: 6px; border: 2px solid var(--ink); border-radius: 50%; background: var(--surface-page); }
 .home-event.is-short::after { background: var(--ink); }
 .home-event > span:first-child { display: flex; flex-direction: column; min-width: 0; }
+.home-event.is-other strong { font-weight: var(--weight-regular); color: var(--moss); }
+.home-event .date-edit { --button-line: var(--small-line); font-weight: var(--weight-medium); margin-inline: 0; padding-inline: 0; }
+.home-event .date-edit svg { color: var(--moss); margin-inline-start: var(--space-1); }
 .home-event .status { white-space: nowrap; font: var(--type-small); font-weight: var(--weight-medium); }
 
 /* Phones, one section at a time: the row follows today's card and leads the shown section by 16px. The first to-do and
@@ -146,3 +150,7 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
   .home-page, .home-page *, .home-page *::after { animation: none !important; transition: none !important; }
 }
 .home-moves__count[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+/* Change your pay date for one month. */
+.pay-date-form { display: grid; gap: var(--space-3); }
+.pay-date-form p { margin: 0; }

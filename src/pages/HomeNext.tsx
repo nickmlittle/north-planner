@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { contentIcon } from '../components/ui'
 import type { HomeLead, HomeMove } from '../domain/homeFocus'
 import type { HomeTarget, HouseholdTask } from '../domain/householdState'
+import { longDayDate } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
 import { HomeMoves } from './HomeMoves'
 import { SamePrice } from './HomeTasks'
@@ -19,7 +20,8 @@ type Props = TaskWords & {
   household: boolean
   /** When nothing is up to do: "Next: payday, Mon 28 Dec", and what opens it. */
   next?: string
-  onNext: () => void
+  /** What opens it; without one the line is only words (when your pay is due). */
+  onNext?: () => void
   onOpen: (target: HomeTarget, task?: HouseholdTask) => void
   onOpenPot: (potId: string) => void
   onCheck: (potId: string) => void
@@ -28,15 +30,19 @@ type Props = TaskWords & {
   onSamePrice: (task: HouseholdTask) => void
   onSent: (move: HomeMove) => void
   onUndo: (move: HomeMove) => void
+  /** What "Is your pay in?" is for: the pay in pence the plan expects. */
+  payPence?: number
+  onPayIn: (lead: Extract<HomeLead, { kind: 'pay' }>) => void
+  onPayNotYet: (lead: Extract<HomeLead, { kind: 'pay' }>) => void
   /** Where focus lands when what you pressed has gone. */
   focusRef?: Ref<HTMLElement>
 }
 
 /** Home's one thing to do, on the dark card; on a quiet day, a line of words. */
-export function HomeNext({ lead, done, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onSent, onUndo, focusRef, ...words }: Props) {
+export function HomeNext({ lead, done, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onSent, onUndo, payPence, onPayIn, onPayNotYet, focusRef, ...words }: Props) {
   const action = (label: string, run: () => void) => <button type="button" className="button home-next__action" onClick={run}>{label}</button>
   const meta = (...parts: (string | undefined)[]) => <p className="home-next__meta">{[side, ...parts].filter(Boolean).join(' · ')}</p>
-  const key = done ? 'done' : lead.kind === 'task' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
+  const key = done ? 'done' : lead.kind === 'task' || lead.kind === 'joint' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
   // Only a card that arrives while you're here slides in.
   const [firstKey] = useState(key)
 
@@ -53,9 +59,9 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
     </div> : <>
     {lead.kind === 'quiet' && <>
       <p className="home-calm">Nothing needs you today</p>
-      {next && <button type="button" className="button button--quiet home-upcoming" onClick={onNext}>{next}<ChevronRight className="chevron" {...contentIcon}/></button>}
+      {next && (onNext ? <button type="button" className="button button--quiet home-upcoming" onClick={onNext}>{next}<ChevronRight className="chevron" {...contentIcon}/></button> : <p className="supporting">{next}</p>)}
     </>}
-    {lead.kind !== 'quiet' && <div key={key} className={'home-next' + (key === firstKey ? '' : ' is-new')}>
+    {lead.kind !== 'quiet' && <div key={key} className={'home-next' + (lead.kind === 'funded' || lead.kind === 'moves' && lead.settled ? ' home-next--done' : '') + (key === firstKey ? '' : ' is-new')}>
       {lead.kind === 'task' && <>
         <h2 className="home-next__title">{taskTitle(lead.task, words)}</h2>
         {meta(taskDetail(lead.task, household, words))}
@@ -64,12 +70,30 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
           <SamePrice task={lead.task} onSamePrice={onSamePrice}/>
         </div> : action(lead.task.kind === 'pay-bill' ? 'Pay it' : lead.task.action, () => onOpen(lead.task.target, lead.task))}
       </>}
+      {lead.kind === 'joint' && <>
+        <h2 className="home-next__title">Joint pot moves are ready</h2>
+        {meta(lead.fact)}
+        {action('Do the joint pot moves', () => onOpen(lead.task.target, lead.task))}
+      </>}
+      {lead.kind === 'pay' && <>
+        <h2 className="home-next__title">Is your pay in?</h2>
+        <p className="home-next__meta">{[lead.name, lead.date === words.today ? 'expected today' : `expected ${longDayDate(lead.date)}`, payPence ? pounds(payPence).replace(/\.00$/, '') : undefined].filter(Boolean).join(' · ')}</p>
+        {action('Yes, it’s in', () => onPayIn(lead))}
+        <button type="button" className="button button--quiet home-next__link home-next__link--under" onClick={() => onPayNotYet(lead)}>Not yet</button>
+      </>}
       {lead.kind === 'short' && <>
         <h2 className="home-next__title">{lead.name} is {pounds(lead.pence).replace(/\.00$/, '')} short</h2>
         {meta(lead.fact)}
         {action(`Find ${pounds(lead.pence).replace(/\.00$/, '')}`, () => onFind(lead.potId))}
       </>}
-      {lead.kind === 'moves' && <>
+      {lead.kind === 'moves' && lead.settled && <>
+        {seal}
+        <div>
+          <h2 className="home-next__title" tabIndex={-1}>Your moves are done</h2>
+          <p className="home-next__meta">{lead.settled}</p>
+        </div>
+      </>}
+      {lead.kind === 'moves' && !lead.settled && <>
         <HomeMoves month={lead.month} moves={lead.moves} side={side} waiting={lead.waiting} onSent={onSent} onUndo={onUndo}/>
         <button type="button" className="button button--quiet home-next__link" onClick={() => onOpen({ view: 'payday', month: lead.month })}>Payday details<ChevronRight className="chevron" {...contentIcon}/></button>
       </>}
@@ -95,9 +119,10 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
       </>}
       {lead.kind === 'funded' && <>
         {seal}
-        <h2 className="home-next__title">All moves ticked</h2>
-        {meta(`${formatMonth(lead.month).split(' ')[0]} is funded`, lead.fact)}
-        <button type="button" className="button button--quiet home-next__link" onClick={() => onOpen({ view: 'payday', month: lead.month })}>Open payday<ChevronRight className="chevron" {...contentIcon}/></button>
+        <div>
+          <h2 className="home-next__title" tabIndex={-1}>{formatMonth(lead.month).split(' ')[0]} is funded</h2>
+          {lead.fact && <p className="home-next__meta">{lead.fact}</p>}
+        </div>
       </>}
     </div>}
     </>}

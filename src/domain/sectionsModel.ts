@@ -57,7 +57,7 @@ export type PotLine = {
 }
 
 /** The last day any pay landed, on or before today: "since payday" starts there. */
-export function lastPayLanded(document: Pick<BudgetDocument, 'budget'>, today: string): string | undefined {
+export function lastPayLanded(document: Pick<BudgetDocument, 'budget' | 'payDates'>, today: string): string | undefined {
   // nextPayLands from a month back finds the pay dates after that day; the latest on or before today is the last payday.
   let day = addDays(today, -40), last: string | undefined
   for (let next = nextPayLands(document, day); next && next <= today; next = nextPayLands(document, day)) { last = next; day = next }
@@ -350,7 +350,7 @@ export type PlanState = {
 /** Each person's pay against their side of a month's plan: the answer's figures, with no dates. */
 export type PlanFit = Pick<PlanState, 'month' | 'fits' | 'spare' | 'over' | 'perPerson'>
 
-export function planFit(document: Pick<BudgetDocument, 'budget' | 'household'>, month: string): PlanFit {
+export function planFit(document: Pick<BudgetDocument, 'budget' | 'household' | 'payDates'>, month: string): PlanFit {
   const items = resolveBudget(document.budget, month).items
   const transfers = budgetTransfers(document.budget, document.household.adults.map(adult => adult.id), month, items)
   const perPerson = transfers.people.map(row => ({ person: row.personId, pay: row.availablePence, planned: row.plannedPence, spare: row.availablePence - row.plannedPence }))
@@ -455,6 +455,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'amex-gap': return { flow: 'check', ...target.view === 'month' && target.potId ? { pot: target.potId } : {} }
     case 'make-fit': return fromHomeTarget(target, month) as SectionTarget
     case 'set-pay-dates': return { view: 'plan', month, income: true }
+    case 'confirm-pay':
     case 'send': { const [, sendMonth, person] = task.key.split(':'); return { flow: 'payday', month: sendMonth!, person: person! } }
     case 'joint-moves': return { flow: 'payday', month: task.key.split(':')[1]! }
     case 'check-pots': return { flow: 'check', ...task.owner.kind === 'person' ? { person: task.owner.personId } : {} }

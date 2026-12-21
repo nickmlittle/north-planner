@@ -14,7 +14,7 @@ import { contentIcon, EmptyState, MoveStep, PageHeader, useMobilePresentation, u
 import { useToast } from '../components/ui/useToast'
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth, monthName, nearMonth } from '../formatting/month'
-import { devicePerson, rememberPaydaySender, usePaydaySender, useStoredTransferPerson } from '../state/transferPerson'
+import { viewerPerson, rememberPaydaySender, usePaydaySender, useStoredTransferPerson } from '../state/transferPerson'
 import type { AppTarget } from '../state/targets'
 import { useMonthBudget } from './budget/useMonthBudget'
 import { ChangeRows } from './ChangeRows'
@@ -61,7 +61,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const ids = adults.map(adult => adult.id)
   const signedIn = useSharedEditing()?.adultId
   const mobile = useMobilePresentation()
-  const device = devicePerson(useStoredTransferPerson(), ids)
+  const device = viewerPerson(signedIn, useStoredTransferPerson(), ids)
   // A desk with no device person asks "Who's sending?" and remembers it on this computer; "Not you?" asks again.
   const desk = device === 'both' && ids.length > 1
   const storedSender = usePaydaySender()

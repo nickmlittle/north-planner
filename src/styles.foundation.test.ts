@@ -46,3 +46,9 @@ it('gives the desktop page frame the height left under a notice', () => {
   expect(styles).toMatch(/\.planner-app-content\{display:flex;flex-direction:column;height:100dvh;/)
   expect(styles).toMatch(/\n {2}\.page-frame\{flex:1 1 auto;height:auto;min-height:0;/)
 })
+
+it('spaces the top of a foundation sheet’s body with a selector that matches the sheet itself', () => {
+  // The sheet carries `north-foundation` itself, so a rule nested under an ancestor `.north-foundation` never matches.
+  expect(read('components/ui/Sheet.css')).toContain('.north-foundation.sheet:is(.renewal-sheet, .pay-date-sheet) .sheet-body { padding-block-start: var(--space-3); }')
+  expect(foundation).not.toMatch(/\.(renewal|pay-date)-sheet \.sheet-body/)
+})

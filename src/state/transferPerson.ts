@@ -5,8 +5,8 @@ const TRANSFER_PERSON_KEY = 'north.transferPerson'
 const CHANGE_EVENT = 'north-transfer-person'
 
 /**
- * Whose this device is: Payday's phone switch and Settings › Sign-in and this device › On this device both write
- * it, and Home reads it for "You", your tasks first and the nav badge. A per-device preference, not an identity.
+ * Whose this device is: Settings › Sign-in and this device › On this device writes it (local-only use), and Home, Payday
+ * and the nav badge read it when nobody is signed in. A per-device preference, not an identity.
  */
 
 /** Whose transfers this device shows: an adult id or 'both'. Null when never chosen. */
@@ -28,6 +28,10 @@ function resolveTransferPerson(stored: string | null, adultIds: readonly string[
 
 /** This device's person for Home: an adult id, or `both` when unset (a new device) or shared. */
 export const devicePerson = (stored: string | null, adultIds: readonly string[]) => resolveTransferPerson(stored, adultIds) ?? 'both'
+
+/** Whose Home this is: the signed-in adult when they're in the household, else the device's choice (local-only mode, or an adult since removed). */
+export const viewerPerson = (signedInAdultId: string | undefined, stored: string | null, adultIds: readonly string[]) =>
+  signedInAdultId && adultIds.includes(signedInAdultId) ? signedInAdultId : devicePerson(stored, adultIds)
 
 const subscribe = (callback: () => void) => {
   window.addEventListener(CHANGE_EVENT, callback)

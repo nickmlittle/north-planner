@@ -10,6 +10,8 @@ import { focusBehindDone, homeFocus, list, type HomeLead, type HomeMove } from '
 import { movedPence, removePotMove } from '../domain/topUp'
 import { homeSections, sideName, soloAdult } from '../domain/homeSections'
 import { comingUp } from '../domain/comingUp'
+import { confirmPay, payDateRange, restorePayRecord, snoozePay, type UsualPayDay, setPayDate, usualPayDay } from '../domain/payConfirmation'
+import { plannedPay } from '../domain/monthStages'
 import { potSide, taskSide, type Side } from '../domain/ownership'
 import { isPinned, setPinned } from '../domain/pins'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
@@ -25,9 +27,10 @@ import { destinationNamer } from './cardLabels'
 import { GoThroughSheet } from './GoThroughSheet'
 import { RenewalSheet } from './RenewalSheet'
 import { paceLine, pounds, spendingBasis } from './spendingFormat'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useStoredTransferPerson, viewerPerson } from '../state/transferPerson'
 import { setStepTick } from '../domain/transferTicks'
 import { HomeNext } from './HomeNext'
+import { PayDateSheet } from './PayDateSheet'
 import { HomeSection } from './HomeSection'
 import { SectionTasks, TodoList } from './HomeTasks'
 import { ComingUp } from './ComingUp'
@@ -81,6 +84,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const [uploading, setUploading] = useState(false)
   const [checking, setChecking] = useState<{ person?: string; pot?: string }>()
   const [finding, setFinding] = useState(false)
+  // Your pay date, changed for one month from Coming up.
+  const [editingPay, setEditingPay] = useState<{ month: string; personId: string; date: string; usual: UsualPayDay; range?: { min: string; max: string } }>()
   // The card's Find, finished: the card says so until you leave Home.
   const [found, setFound] = useState<{ potId: string; ids: string[]; from: string[] }>()
   // Balances typed and not saved yet, so closing the check doesn't lose them.
@@ -112,13 +117,24 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   }
   /** Sent it: ticks the move, with Undo (the same functions as Payday). */
   const sent = (move: HomeMove) => {
+    // The last one turns the list into a done card, which has no Undo of its own: it goes in a toast.
+    const last = focus.lead.kind === 'moves' && !!focus.lead.closes && focus.lead.moves.every(row => row.done || row.key === move.key)
     setDocument(current => setStepTick(current, move.month, move.key, move.amountPence, new Date(), signedIn ?? move.personId))
+    if (last) showToast(`${pounds(move.pence)} sent`, { label: 'Undo', onClick: () => unsent(move) })
   }
+  /** "Yes, it's in" and "Not yet" on the pay card, each undone by putting the person's record back. */
+  const answerPay = (lead: Extract<HomeLead, { kind: 'pay' }>, change: (current: BudgetDocument) => BudgetDocument, text: string) => {
+    const before = document.payConfirmations?.[lead.month]?.[lead.personId]
+    setDocument(change)
+    answered(text, current => restorePayRecord(current, lead.month, lead.personId, before))
+  }
+  const payIn = (lead: Extract<HomeLead, { kind: 'pay' }>) => answerPay(lead, current => confirmPay(current, lead.month, lead.personId, new Date(), signedIn), 'Pay confirmed')
+  const payNotYet = (lead: Extract<HomeLead, { kind: 'pay' }>) => answerPay(lead, current => snoozePay(current, lead.month, lead.personId, today), 'We’ll ask again tomorrow')
   const unsent = (move: HomeMove) => setDocument(current => setStepTick(current, move.month, move.key, null))
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => names.get(id) ?? 'Account' }
-  // Whose Home this is: this device's person, from Payday's switch or Settings › On this device; unset is Both.
-  const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  // Whose Home this is: the signed-in adult; in local-only mode this device's person (Payday's switch or Settings › On this device), unset being Both.
+  const person = viewerPerson(signedIn, useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   const state = householdState(document, today, person, naming)
   // A link can name a pot that's gone or has no card (the Amex pot): it opens nothing.
   const shownPot = !!openPotId && !!potDetail(document, openPotId, today, state.month)
@@ -130,7 +146,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const foundState = found && potDetail(document, found.potId, today, state.month)?.state
   const paid = found && foundState && foundState !== 'short' && found.ids.every(id => cardTracker(document).potMoves?.some(move => move.id === id)) ? found : undefined
   // A short pot or payday moves matter more than saying so: then Undo goes in a toast.
-  const outranked = !!paid && (current.lead.kind === 'short' || current.lead.kind === 'moves')
+  const outranked = !!paid && (current.lead.kind === 'short' || current.lead.kind === 'moves' || current.lead.kind === 'joint')
   const done = outranked ? undefined : paid
   const focus = done ? focusBehindDone(current) : current
   const undoFound = (ids: string[]) => { setDocument(latest => ids.reduce(removePotMove, latest)); setFound(undefined) }
@@ -167,18 +183,21 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const paceNote = (potId: string) => { const pot = spendingPot(potId); return pot?.weeklyPence !== undefined && daysInMonth(state.month) - Number(today.slice(8)) + 1 > 7 ? paceLine(pot) || undefined : undefined }
   useEffect(() => {
     if (!acted.current) return
-    const timer = window.setTimeout(() => { if (globalThis.document.activeElement === globalThis.document.body) card.current?.focus({ preventScroll: true }) })
+    const timer = window.setTimeout(() => { if (globalThis.document.activeElement === globalThis.document.body) (card.current?.querySelector<HTMLElement>('h2[tabindex="-1"]') ?? card.current)?.focus({ preventScroll: true }) })
     return () => window.clearTimeout(timer)
   }, [document, uploading, checking, openPotId, renewal])
   const cardName = cardTracker(document).cards[0]?.name
-  const upcoming = state.status.upToDate ? state.status.next : undefined
+  const comingRows = comingUp(document, today, person)
+  // A quiet day still says when your pay is due, until you confirm it.
+  const yourPay = comingRows.find(row => row.kind === 'pay' && row.editable && row.date >= today)
+  const upcoming = state.status.upToDate ? state.status.next ?? (yourPay ? `Your pay is due on ${longDayDate(yourPay.date)}` : undefined) : undefined
   const mobile = useMobilePresentation()
   const sections = homeSections(state, document, focus, today, person)
   const solo = soloAdult(state, document, person)
   const headingFor = (side: Side) => sideName(document, solo ?? side, person)
   const leadSide = (lead: HomeLead): Side => lead.kind === 'task' ? taskSide(document, lead.task, person)
     : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? potSide(document, lead.potId)
-    : lead.kind === 'moves' ? person : 'household'
+    : lead.kind === 'moves' || lead.kind === 'pay' ? person : 'household'
   /** Pinning, for a pot Home lists. */
   const pinFor = (potId: string) => {
     const section = sections.find(row => row.pots.some(pot => pot.potId === potId))
@@ -212,11 +231,11 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     const section = sections.find(row => row.tasks.includes(task))
     return section ? [{ task, label: section.title, household: section.side === 'household' }] : []
   })
-  const comingRows = comingUp(document, today, person)
+  const waitingRows = sections.flatMap(section => section.waiting.map(task => ({ task, label: section.title, household: section.side === 'household' })))
   // Phones show one section at a time under today's card, which stays above them. A linked pot opens on its own section.
   const linkedSide = openPotId ? sections.find(section => section.pots.some(pot => pot.potId === openPotId))?.side : undefined
   const tabs = useSectionTabs({ label: 'Home sections', initial: linkedSide, tabs: [
-    ...mobile && todoRows.length ? [{ id: 'todo', label: 'To do' }] : [],
+    ...mobile && (todoRows.length || waitingRows.length) ? [{ id: 'todo', label: 'To do' }] : [],
     ...sections.map(section => ({ id: section.side, label: section.title, ...statusTab(section.status) })),
     ...comingRows.length ? [{ id: 'coming', label: 'Coming up' }] : [],
   ] })
@@ -224,17 +243,23 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} titleInDate date={longDayDate(today)} basis={basis}/>
     <div className="home-split">
       <HomeNext {...words} done={covered} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
-        onNext={() => { const next = state.upcoming[0]; if (next) onOpen(next.target, next) }}
-        onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onSent={sent} onUndo={unsent}/>
+        onNext={state.status.next && state.upcoming[0] ? () => onOpen(state.upcoming[0]!.target, state.upcoming[0]) : undefined}
+        onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onSent={sent} onUndo={unsent} onPayIn={payIn} onPayNotYet={payNotYet}
+        payPence={focus.lead.kind === 'pay' ? plannedPay(document, focus.lead.month, focus.lead.personId) : undefined}/>
       {tabs.tablist}
-      {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} onOpen={onOpen} onSamePrice={samePrice} panel={tabs.panel('todo')}/>}
+      {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} waiting={waitingRows} onOpen={onOpen} onSamePrice={samePrice} panel={tabs.panel('todo')}/>}
       <div className="home-owners">{sections.map(section => <HomeSection key={section.side} section={section} document={document} person={person} month={state.month} today={today} stale={!!fresh?.stale}
         onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })} onPlan={openPlan} panel={tabs.panel(section.side)}>
-        {!mobile && <SectionTasks {...words} tasks={section.tasks} title={section.title} household={section.side === 'household'} onOpen={onOpen} onSamePrice={samePrice}/>}
+        {!mobile && <SectionTasks {...words} tasks={section.tasks} waiting={section.waiting} title={section.title} household={section.side === 'household'} onOpen={onOpen} onSamePrice={samePrice}/>}
       </HomeSection>)}</div>
-      <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={tabs.panel('coming')}/>
+      <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={tabs.panel('coming')} onEditPay={row => {
+        const usual = row.month && row.personId ? usualPayDay(document, row.month, row.personId) : undefined
+        if (usual) setEditingPay({ month: row.month!, personId: row.personId!, date: row.date, usual, range: payDateRange(document, row.month!, row.personId!) })
+      }}/>
     </div>
     {toast}
+    {editingPay && <PayDateSheet current={editingPay.date} usual={editingPay.usual} range={editingPay.range} onClose={() => setEditingPay(undefined)}
+      onSave={date => setDocument(latest => setPayDate(latest, editingPay.month, editingPay.personId, date))}/>}
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={state.month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => { setFinding(false); setPot(null) }} find={finding}
       onTransactions={() => onOpen({ view: 'month', month: state.month, potId: openPotId })} onCheck={() => { setPot(null); setChecking({ pot: openPotId }) }}

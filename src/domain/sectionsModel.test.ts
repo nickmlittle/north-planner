@@ -7,6 +7,7 @@ import { monthSpending } from './cardSpending'
 import { SETTLE_PAY_KEY } from './cardStatements'
 import { addDays } from './cardTracker'
 import { householdState, type HouseholdTask, type TaskKind } from './householdState'
+import { confirmPay } from './payConfirmation'
 import { monthPaydayPlans } from './monthStages'
 import { potBalance } from './potBalances'
 import { savePotKind } from './potKinds'
@@ -161,15 +162,16 @@ describe('payday', () => {
   })
 
   it('leaves steps 7 days behind unticked, with no question and never a second send', () => {
-    const doc = octoberDone()
-    const keys = (day: string, person = 'both') => householdState(doc, day, person).tasks.map(task => task.key).filter(key => /^(send|joint|went):/.test(key)).sort()
+    const confirmed = (months: string[]) => months.reduce((next, month) => ['ada', 'ben'].reduce((inner, id) => confirmPay(inner, month, id, new Date('2026-10-27T09:00:00.000Z'), id), next), octoberDone())
+    const doc = confirmed(['2026-11'])
+    const keys = (day: string, person = 'both', from = doc) => householdState(from, day, person).tasks.map(task => task.key).filter(key => /^(send|joint|went):/.test(key)).sort()
     // Six days after November's pay landed (28 October), the sends are still sends.
     expect(keys('2026-11-03')).toEqual(['joint:2026-11', 'send:2026-11:ada', 'send:2026-11:ben'])
     // Seven days after: they're behind us, and nothing asks about them.
     expect(keys('2026-11-04')).toEqual([])
     expect(paydayMonths(doc, '2026-11-04').older.map(row => row.person).sort()).toEqual(['ada', 'ben', 'household'])
     // Once December's pay has landed (27 November, 30 November): December's sends and joint moves only, never two sends.
-    expect(keys('2026-11-30')).toEqual(['joint:2026-12', 'send:2026-12:ada', 'send:2026-12:ben'])
+    expect(keys('2026-11-30', 'both', confirmed(['2026-11', '2026-12']))).toEqual(['joint:2026-12', 'send:2026-12:ada', 'send:2026-12:ben'])
     expect(paydayState(doc, '2026-11-30').month).toBe('2026-12')
   })
 

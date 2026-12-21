@@ -1,5 +1,6 @@
 import { foldMainBalance } from './mainBalance'
 import { validTransferTicks, type TransferTicks } from './transferTicks'
+import { validPayConfirmations, validPayDates, type PayConfirmations, type PayDates } from './payConfirmation'
 import { validCardTracker, type CardTracker } from './cardTracker'
 import { validBillsState, type BillsState } from './recurringBills'
 import { defaultMonthlyBudget, validDestination, validMonthlyBudget, type BudgetItem, type BudgetSnapshot, type IncomePolicyValue, type MonthlyBudget } from './monthlyBudget'
@@ -47,6 +48,10 @@ export interface BudgetDocument {
   scenarios?: Scenario[]
   /** Pots kept on Home, for the household. Optional like `card`: a pot named here may since have been deleted. */
   pins?: string[]
+  /** Pay confirmed (or answered "Not yet") by month and person. Optional like `ticks`. */
+  payConfirmations?: PayConfirmations
+  /** One-off pay dates by month and person, where pay doesn't arrive on its usual day. */
+  payDates?: PayDates
 }
 
 interface V2Line { id: string; category?: string; categoryId?: string; ownerName?: string; name: string; entryAmountPence: number; frequency: 'monthly' | 'annually'; amountPence: number; potId: string; funding: 'proportional' | 'equal' | 'custom' | 'single'; singleFunderId?: string; customShares?: Record<string, number> }
@@ -84,13 +89,18 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
   if (Object.values(budget.snapshots).some(snapshot => !validateItems(snapshot.items)) || (budget.importedBaseline && !validateItems(budget.importedBaseline))) return null
   if (budget.incomePolicies.some(policy => [policy.base, ...Object.values(policy.changes)].some(rule => rule.surplusDestination && !validDestination(rule.surplusDestination, budget)))) return null
   if (value.ticks !== undefined && !validTransferTicks(value.ticks)) return null
+  // A bad pay section is dropped, not refused: like a bad pin it must not lock a budget.
+  const payConfirmations = value.payConfirmations === undefined || validPayConfirmations(value.payConfirmations)
+  const payDates = value.payDates === undefined || validPayDates(value.payDates)
   if (value.card !== undefined && !validCardTracker(value.card, budget, people)) return null
   if (value.bills !== undefined && !validBillsState(value.bills)) return null
   if (value.scenarios !== undefined && !validScenarios(value.scenarios)) return null
   // Ignore saved monthly plan checks when decoding a budget. A bad pin is dropped too: it must not lock a budget.
-  if ('planChecks' in value || 'pins' in value) {
+  if ('planChecks' in value || 'pins' in value || !payConfirmations || !payDates) {
     const rest = { ...value } as Record<string, unknown>
     delete rest.planChecks
+    if (!payConfirmations) delete rest.payConfirmations
+    if (!payDates) delete rest.payDates
     const pins = Array.isArray(value.pins) ? value.pins.filter(text) : []
     if (pins.length) rest.pins = pins
     else delete rest.pins

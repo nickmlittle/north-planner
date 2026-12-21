@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { comingUp } from './comingUp'
+import { confirmPay, setPayDate, snoozePay, undoConfirmPay } from './payConfirmation'
 import { potDetail } from './potDetail'
 
 const TODAY = '2026-12-08'
@@ -28,6 +29,8 @@ function household(checked = 30000): BudgetDocument {
     bills: { kind: 'carries-over', checkedBalance: { pence: checked, at: '2026-12-08T08:00:00.000Z' } },
     'ben-bills': { kind: 'carries-over' },
   } }
+  // Ada's pay is confirmed in every month, so the Payday row stands for it; the pay rows below start from January's.
+  document.payConfirmations = Object.fromEntries(['2026-12', '2027-01', '2027-02'].map(month => [month, { ada: { at: '2026-12-01T09:00:00Z' } }]))
   return document
 }
 
@@ -89,5 +92,64 @@ describe('comingUp', () => {
     const document = carded()
     delete document.budget.incomeSources[0]!.payday
     expect(comingUp(document, TODAY, 'ada').map(row => [row.name, row.kind])).toEqual([['Council tax', 'bill'], ['Broadband', 'bill'], ['November bill', 'card'], ['Water', 'bill']])
+  })
+})
+
+describe('comingUp pay rows', () => {
+  const NOW = new Date('2026-12-21T09:00:00Z')
+  /** Ada is paid on the 24th, Ben on the 22nd; December's pay is in, so January's is the one coming. */
+  function paid(): BudgetDocument {
+    const document = household()
+    document.budget.incomeSources.push({ id: 'b', personId: 'ben', name: 'Job', type: 'employment', baseAmountPence: 100000, changes: {}, payday: { day: 22, ifNotWorkingDay: 'previous' } })
+    return confirmPay(undoConfirmPay(confirmPay(document, '2026-12', 'ben', NOW), '2027-01', 'ada'), '2026-12', 'ada', NOW)
+  }
+  const pay = (document: BudgetDocument, person: string, today = '2026-12-21') => comingUp(document, today, person).filter(row => row.kind === 'pay')
+  const summary = (rows: ReturnType<typeof pay>) => rows.map(row => [row.name, row.date, !!row.editable])
+
+  it('lists each adult’s pay with a date, yours the only one you can change', () => {
+    expect(summary(pay(paid(), 'ada'))).toEqual([['Ben’s pay', '2026-12-22', false], ['Your pay', '2026-12-24', true]])
+    expect(pay(paid(), 'ada').map(row => row.personId)).toEqual(['ben', 'ada'])
+    expect(names(paid(), 'ada', '2026-12-21')).not.toContain('Payday')
+  })
+
+  it('puts the pencil on Ben’s own row on his Home, and on nobody’s with both', () => {
+    expect(summary(pay(paid(), 'ben'))).toEqual([['Your pay', '2026-12-22', true], ['Ada’s pay', '2026-12-24', false]])
+    expect(summary(pay(paid(), 'both'))).toEqual([['Ben’s pay', '2026-12-22', false], ['Ada’s pay', '2026-12-24', false]])
+  })
+
+  it('follows a one-off pay date, and goes back when it is cleared', () => {
+    const moved = setPayDate(paid(), '2027-01', 'ada', '2026-12-23')
+    expect(summary(pay(moved, 'ada'))).toContainEqual(['Your pay', '2026-12-23', true])
+    expect(summary(pay(setPayDate(moved, '2027-01', 'ada', null), 'ada'))).toContainEqual(['Your pay', '2026-12-24', true])
+  })
+
+  it('drops a pay once it is confirmed, and says the other’s is due', () => {
+    const confirmed = confirmPay(paid(), '2027-01', 'ada', NOW)
+    expect(pay(confirmed, 'ada').map(row => [row.name, row.due])).toEqual([['Ben’s pay', true]])
+    expect(pay(confirmPay(paid(), '2027-01', 'ben', NOW), 'ada').map(row => [row.name, row.due])).toEqual([['Your pay', undefined]])
+  })
+
+  it('leaves your own row out while the card asks, and shows it again after Not yet', () => {
+    const asking = pay(paid(), 'ada', '2026-12-24')
+    expect(asking.map(row => [row.name, row.due])).toEqual([['Ben’s pay', true]])
+    expect(pay(snoozePay(paid(), '2027-01', 'ada', '2026-12-24'), 'ada', '2026-12-24').map(row => row.name)).toEqual(['Ben’s pay', 'Your pay'])
+  })
+
+  it('goes back to Payday once everyone’s pay is confirmed', () => {
+    const funded = confirmPay(confirmPay(paid(), '2027-01', 'ada', NOW), '2027-01', 'ben', NOW)
+    expect(comingUp(funded, '2026-12-21', 'ada').at(-1)).toMatchObject({ kind: 'payday', name: 'Payday' })
+    expect(pay(funded, 'ada')).toEqual([])
+  })
+
+  it('skips a month whose pay landed weeks ago and was never confirmed', () => {
+    const document = setPayDate(setPayDate(paid(), '2027-01', 'ada', '2026-12-23'), '2027-01', 'ben', '2026-12-24')
+    delete document.payConfirmations
+    expect(summary(pay(document, 'ada'))).toEqual([['Your pay', '2026-12-23', true], ['Ben’s pay', '2026-12-24', false]])
+  })
+
+  it('shows a late pay still being asked about, and in early January the pay due on the 28th', () => {
+    expect(summary(pay(paid(), 'ada', '2026-12-25'))).toEqual([['Ben’s pay', '2026-12-22', false]])
+    const january = confirmPay(confirmPay(paid(), '2027-01', 'ada', NOW), '2027-01', 'ben', NOW)
+    expect(summary(pay(january, 'ada', '2027-01-05')).length).toBe(1)
   })
 })

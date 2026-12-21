@@ -132,6 +132,9 @@ button.pay-row:hover { background: var(--surface-page); }
 /* Task rows are unboxed, so the chevron's stroke ends on the content edge, not its 16px box. */
 .task-link .chevron { margin-inline-end: calc(-1 * var(--space-1)); }
 .task-link:hover .task-title { text-decoration: underline; text-underline-offset: 3px; }
+/* A row waiting on someone's pay is said, not offered: it reads quiet and doesn't invite a click. */
+.task-waiting .task-link { color: var(--moss); cursor: default; }
+.task-waiting .task-link:hover .task-title { text-decoration: none; }
 .task-text { display: flex; flex-direction: column; min-width: 0; }
 .chevron { color: var(--moss); }
 
@@ -222,8 +225,6 @@ button.pot-option {
 .form-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); align-items: start; }
 .form-choices { display: grid; gap: var(--space-2); }
 .form-start { justify-self: start; }
-/* A sheet whose form starts at the top gives it the 12px the other sheets' bodies give theirs. */
-.renewal-sheet .sheet-body { padding-block-start: var(--space-3); }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
 .form-divided { display: grid; gap: var(--space-4); padding-block-start: var(--space-4); border-block-start: var(--hairline) solid var(--divider); }
 .form-divided.form-actions { display: flex; }

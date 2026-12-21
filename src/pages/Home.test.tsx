@@ -2,9 +2,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useState } from 'react'
-import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { arrivalDate, confirmPay, snoozePay } from '../domain/payConfirmation'
+import { longDayDate } from '../formatting/date'
 import { resolveBudget } from '../domain/monthlyBudget'
 import { checkRuleSorts, markWaiting, sortTransaction, unsortTransaction } from '../domain/cardSorting'
 import { cardTracker } from '../domain/cardTracker'
@@ -13,6 +15,8 @@ import { monthPaydayPlans } from '../domain/monthStages'
 import { paydaySteps } from '../domain/transferTicks'
 import type { HouseholdTask } from '../domain/householdState'
 import { Home } from './Home'
+import { SharedEditingContext } from '../state/sharedEditing'
+import { sharedAs } from './shared.testkit'
 import { TodoList } from './HomeTasks'
 import { ComingUp } from './ComingUp'
 import type { ComingUpRow } from '../domain/comingUp'
@@ -116,6 +120,13 @@ it('has a section for the household and one for you, and no headline', () => {
   expect(document.querySelector('.home-headline')).toBeNull()
 })
 
+it('follows the signed-in account: Ben signed in sees Household and Yours with no device choice made', () => {
+  render(<SharedEditingContext.Provider value={{ ...sharedAs('ben'), activeAdultIds: ['ada', 'ben'] }}><Home document={seed()} setDocument={vi.fn()} month={month} today="2026-11-10" onOpen={vi.fn()}/></SharedEditingContext.Provider>)
+  expect(region('Household')).toBeInTheDocument()
+  expect(region('Yours')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Ada' })).toBeNull()
+})
+
 it('leads a short bills pot with Find, naming its side, and opens the pot on finding', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   renderHome(shortBills(), '2026-11-10')
@@ -149,14 +160,15 @@ it('says why a section has its status, over the page, until Escape or a press el
   expect(button).toHaveAttribute('aria-expanded', 'false')
 })
 
-it('keeps the phone list in order of priority, so your urgent task isn’t folded behind the household’s', () => {
+it('keeps the phone list in order of priority, so your own task isn’t grouped behind the household’s', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
-  renderHome(seed(), '2026-11-24')
-  // Ada’s own moves are due in three days; five household tasks share the list.
-  const shown = () => within(tasks()).getAllByRole('listitem').map(row => `${row.querySelector('.task-meta')!.textContent!.split(' · ')[0]}: ${row.querySelector('.task-title')!.textContent}`)
-  expect(shown()).toEqual(['Household: Upload Amex transactions', 'Yours: Your moves', 'Household: Ben’s moves'])
-  allTasks()
-  expect(shown()).toHaveLength(6)
+  // Ada hasn't said her pay is in, so her moves aren't tasks yet; Ben has, but his moves are not on her Home. Ada has two Amex questions of her own.
+  renderHome(confirmPay(askingAda(), '2026-12', 'ben', new Date('2026-11-24T09:00:00Z'), 'ben'), '2026-11-24')
+  const shown = () => within(tasks()).getAllByRole('listitem').filter(row => !row.classList.contains('task-waiting')).map(row => `${row.querySelector('.task-meta')!.textContent!.split(' · ')[0]}: ${row.querySelector('.task-title')!.textContent}`)
+  // Ben has confirmed and Ada hasn't: the joint row waits, after the real tasks.
+  expect(within(tasks()).getAllByRole('listitem').at(-1)).toHaveTextContent(/Joint pot moves.*Household · waiting for your pay/)
+  // Ada's own question sits between household rows: the list is ordered by priority, not grouped by section.
+  expect(shown()).toEqual(['Household: Upload Amex transactions', 'Household: Breakdown cover’s price', 'Yours: Answer 2 Amex questions', 'Household: Sort 4 new transactions'])
 })
 
 it('keeps the to-dos in one list on phones, and under each section from 768px', () => {
@@ -176,7 +188,8 @@ it('keeps the to-dos in one list on phones, and under each section from 768px', 
 
 it('lists what’s coming up to payday, each bill with its amount, date and side, then Payday', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
-  renderHome(seed(), '2026-11-10')
+  // Everyone's pay is confirmed, so Coming up ends on the one Payday row.
+  renderHome(['2026-11', '2026-12'].flatMap(m => ['ada', 'ben'].map(id => [m, id] as const)).reduce((document, [m, id]) => confirmPay(document, m, id, new Date('2026-11-01T09:00:00Z')), seed()), '2026-11-10')
   const rows = within(within(region('Coming up')).getByRole('list')).getAllByRole('listitem')
   expect(rows[0]!.textContent).toMatch(/£[\d,]+.*\d+ November · (Household|Yours)/)
   expect(rows.at(-1)).toHaveTextContent('Payday')
@@ -235,7 +248,7 @@ it('a shared device lists nobody’s moves, and heads a section for each adult',
 })
 
 
-it('nothing to do says so and offers Next: payday', () => {
+it('nothing to do says so, and offers no Next while payday waits for confirmation', () => {
   const document = household()
   document.budget.snapshots[month] = { items: [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'joint' }, entryAmountPence: 100000, amountPence: 100000, frequency: 'monthly', funding: 'proportional' }] }
   document.ticks = { [month]: { 'ada:fund:joint': { amountPence: 75000, at: '2026-11-01T09:00:00Z' }, 'ben:fund:joint': { amountPence: 25000, at: '2026-11-01T09:00:00Z' } } }
@@ -243,8 +256,8 @@ it('nothing to do says so and offers Next: payday', () => {
   expect(status().querySelector('.home-next')).toBeNull()
   expect(status()).toHaveTextContent('Nothing needs you today')
   expect(screen.queryByRole('region', { name: 'To do' })).toBeNull()
-  fireEvent.click(within(status()).getByRole('button', { name: 'Next: payday, 27 November' }))
-  expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ flow: 'payday' }))
+  expect(within(status()).queryByRole('button', { name: /^Next:/ })).toBeNull()
+  expect(onOpen).not.toHaveBeenCalled()
 })
 
 
@@ -500,7 +513,9 @@ it('has no How <Month> went, Plan/Payday/Amex rows or starting checklist', () =>
 
 
 /** 27 November: November's payday is done and Ada's December pay landed today; Ben's lands 30 November. */
-const adasPayday = () => tickMonth(seed(), '2026-11')
+/** Everyone has said December's pay is in. */
+const paid = (doc: BudgetDocument) => doc.household.adults.reduce((next, adult) => confirmPay(next, '2026-12', adult.id, new Date('2026-11-27T09:00:00Z'), adult.id), doc)
+const adasPayday = () => paid(tickMonth(seed(), '2026-11'))
 
 it('on Ada’s device: her moves on the card, each with Copy and Sent it; Sent it then Undo restores the tick exactly', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
@@ -536,24 +551,37 @@ it('when your moves are done, says so and what is still waiting', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   // Home reads "ticked today" from the tick's own time.
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-27T10:00:00') })
-  render(<Live initial={adasPayday()} today="2026-11-27" onOpen={vi.fn()}/>)
+  // The joint moves are already made, so only Ben's moves are left to wait for.
+  const initial = adasPayday()
+  const joint = paydaySteps(monthPaydayPlans(initial, '2026-12').plans).filter(step => step.personId !== 'ada' && step.personId !== 'ben')
+  initial.ticks!['2026-12'] = Object.fromEntries(joint.map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-26T09:00:00Z' }]))
+  render(<Live initial={initial} today="2026-11-27" onOpen={vi.fn()}/>)
   for (let made = 0; made < 5; made++) fireEvent.click(within(status()).getAllByRole('button', { name: 'Sent it' })[0]!)
   expect(cardMeta()).toMatch(/^Yours · Your moves are done\. Waiting for .*Ben’s moves.*\.$/)
+  // The list stays, with its own Undo: the last Sent it offers no toast.
+  expect(screen.queryAllByText(/^£[\d,.]+ sent$/).filter(node => !node.classList.contains('home-move__amount'))).toHaveLength(0)
   // Made moves fold, leaving the last one's Undo.
   expect(within(status()).getByRole('button', { name: '5 of 5, show all sent' })).toBeInTheDocument()
   expect(within(status()).getAllByRole('button', { name: 'Undo' })).toHaveLength(1)
 })
 
 
-it('when your last move funds the month, the card says it is funded', () => {
+it('when your last move funds the month, the card says it is funded', async () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   const initial = tickMonth(adasPayday(), '2026-12')
   const mine = paydaySteps(monthPaydayPlans(initial, '2026-12').plans).filter(row => row.personId === 'ada').at(-1)!
   delete initial.ticks!['2026-12']![mine.key]
   render(<Live initial={initial} today="2026-11-30" onOpen={vi.fn()}/>)
   fireEvent.click(within(status()).getByRole('button', { name: 'Sent it' }))
-  expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('All moves ticked')
-  expect(cardMeta()).toMatch(/^Household · December is funded · /)
+  const heading = within(status()).getByRole('heading', { level: 2 })
+  expect(heading).toHaveTextContent('December is funded')
+  expect(cardMeta()).toMatch(/^Your £[\d,.]+ and Ben’s share are both in Joint · next payday \w+ \d+ \w+$/)
+  expect(status().querySelector('.home-seal + div')).toContainElement(heading)
+  expect(status()).toHaveClass('home-todo')
+  expect(within(status()).queryByRole('button')).toBeNull()
+  // The last Sent it offers Undo in a toast, and focus lands on the title.
+  expect(screen.getAllByText(/^£[\d,.]+ sent$/).some(node => !node.classList.contains('home-move__amount'))).toBe(true)
+  await waitFor(() => expect(heading).toHaveFocus())
 })
 
 /** Two of Ada's Amex purchases asking Ada (the baseline, example figures). */
@@ -669,4 +697,317 @@ it('a pot heading over adds a weekly figure to its panel, until the last week, a
   expect(sheet).not.toHaveTextContent(/a week|Heading over\./)
   expect(sheet).toHaveTextContent(/Heading for about £[\d,]+, £[\d,]+ over, with 5 days left\./)
   expect(within(sheet).getByRole('button', { name: 'Change the plan' })).toBeInTheDocument()
+})
+
+
+/** 20 November: November's pay is in for both, December's is coming (Ada’s Friday 27 November). */
+const payComing = () => ['ada', 'ben'].reduce((document, id) => confirmPay(document, '2026-11', id, new Date('2026-11-01T09:00:00Z')), seed())
+const payRow = (name: string) => within(region('Coming up')).getByText(name).closest('li')!
+
+it('Coming up shows each adult’s pay, with a quiet date button on your own only', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const document = payComing()
+  renderHome(document, '2026-11-20')
+  const own = arrivalDate(document, '2026-12', 'ada')!
+  expect(payRow('Your pay')).toHaveTextContent(longDayDate(own))
+  expect(within(payRow('Your pay')).getByRole('button', { name: `Change your pay date for November, now ${longDayDate(own)}` })).toBeInTheDocument()
+  expect(payRow('Ben’s pay')).toHaveTextContent(longDayDate(arrivalDate(document, '2026-12', 'ben')!))
+  expect(within(payRow('Ben’s pay')).queryByRole('button')).toBeNull()
+  expect(within(region('Coming up')).queryByText('Payday')).toBeNull()
+})
+
+it('puts the pencil on Ben’s own row when he is signed in', () => {
+  render(<SharedEditingContext.Provider value={{ ...sharedAs('ben'), activeAdultIds: ['ada', 'ben'] }}><Home document={payComing()} setDocument={vi.fn()} month={month} today="2026-11-20" onOpen={vi.fn()}/></SharedEditingContext.Provider>)
+  expect(within(payRow('Your pay')).getByRole('button', { name: /^Change your pay date for November/ })).toBeInTheDocument()
+  expect(within(payRow('Ada’s pay')).queryByRole('button')).toBeNull()
+})
+
+it('changes your pay date for the month in a sheet, and clearing it goes back to the usual day', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  let latest!: BudgetDocument
+  const initial = payComing()
+  const usual = arrivalDate(initial, '2026-12', 'ada')!
+  render(<Live initial={initial} today="2026-11-20" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+  const open = () => fireEvent.click(within(payRow('Your pay')).getByRole('button', { name: /^Change your pay date/ }))
+  open()
+  const sheet = screen.getByRole('dialog', { name: 'When is your pay this month?' })
+  expect(sheet).toHaveTextContent('It’s the 28th every month. 28 November is a Saturday, so it would land on Friday 27 November.')
+  expect(sheet).toHaveTextContent('Only for November. December goes back to the 28th.')
+  fireEvent.change(within(sheet).getByLabelText('Pay date for November'), { target: { value: '2026-11-25' } })
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(latest.payDates).toEqual({ '2026-12': { ada: '2026-11-25' } })
+  expect(payRow('Your pay')).toHaveTextContent(longDayDate('2026-11-25'))
+  open()
+  fireEvent.change(screen.getByLabelText('Pay date for November'), { target: { value: '' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(latest.payDates).toBeUndefined()
+  expect(payRow('Your pay')).toHaveTextContent(longDayDate(usual))
+})
+
+it('Cancel leaves the pay date alone', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const setDocument = vi.fn()
+  render(<Home document={payComing()} setDocument={setDocument} month={month} today="2026-11-20" onOpen={vi.fn()}/>)
+  fireEvent.click(within(payRow('Your pay')).getByRole('button', { name: /^Change your pay date/ }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(setDocument).not.toHaveBeenCalled()
+})
+
+it('a quiet day says when your pay is due', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const document = household()
+  document.budget.snapshots[month] = { items: [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'joint' }, entryAmountPence: 100000, amountPence: 100000, frequency: 'monthly', funding: 'proportional' }] }
+  document.ticks = { [month]: { 'ada:fund:joint': { amountPence: 75000, at: '2026-11-01T09:00:00Z' }, 'ben:fund:joint': { amountPence: 25000, at: '2026-11-01T09:00:00Z' } } }
+  renderHome(document)
+  expect(status()).toHaveTextContent('Nothing needs you today')
+  expect(status()).toHaveTextContent(`Your pay is due on ${longDayDate(arrivalDate(document, '2026-12', 'ada')!)}`)
+  expect(within(status()).queryByRole('button')).toBeNull()
+})
+
+it('keeps the sheet open and stores nothing for a pay date outside the month it pays', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const setDocument = vi.fn()
+  render(<Home document={payComing()} setDocument={setDocument} month={month} today="2026-11-20" onOpen={vi.fn()}/>)
+  fireEvent.click(within(payRow('Your pay')).getByRole('button', { name: /^Change your pay date/ }))
+  const field = screen.getByLabelText('Pay date for November') as HTMLInputElement
+  expect(field.min).toBe('2026-10-01')
+  expect(field.max).toBe('2026-11-30')
+  fireEvent.change(field, { target: { value: '2027-02-15' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  expect(setDocument).not.toHaveBeenCalled()
+})
+
+/** 27 November: Ada's December pay lands today; November's is in for both. */
+describe('Is your pay in?', () => {
+  const asking = () => payComing()
+  const card = () => within(status())
+  it('asks on the day, with the amount, and Yes, it’s in records who confirmed it and moves on to the moves', () => {
+    window.localStorage.setItem('north.transferPerson', 'ada')
+    let latest!: BudgetDocument
+    render(<Live initial={asking()} today="2026-11-27" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+    expect(card().getByRole('heading', { level: 2 })).toHaveTextContent('Is your pay in?')
+    expect(cardMeta()).toMatch(/^Ada · expected today · £[\d,]+$/)
+    expect(card().getAllByRole('button').map(button => button.textContent)).toEqual(['Yes, it’s in', 'Not yet'])
+    expect(within(region('Coming up')).queryByText('Your pay')).toBeNull()
+    expect(payRow('Ben’s pay')).toHaveTextContent(/^Ben’s pay.*Due /)
+    fireEvent.click(card().getByRole('button', { name: 'Yes, it’s in' }))
+    expect(latest.payConfirmations?.['2026-12']?.ada?.at).toBeTruthy()
+    expect(card().queryByText('Is your pay in?')).toBeNull()
+    expect(card().getByRole('list', { name: 'Your payday moves' })).toBeInTheDocument()
+    expect(screen.getByText('Pay confirmed')).toBeInTheDocument()
+  })
+  it('attributes the confirmation to the signed-in adult', () => {
+    let latest!: BudgetDocument
+    render(<SharedEditingContext.Provider value={{ ...sharedAs('ben'), activeAdultIds: ['ada', 'ben'] }}><Live initial={confirmPay(asking(), '2026-12', 'ada', new Date('2026-11-01T09:00:00Z'))} today="2026-11-30" onOpen={vi.fn()} onChange={document => { latest = document }}/></SharedEditingContext.Provider>)
+    fireEvent.click(card().getByRole('button', { name: 'Yes, it’s in' }))
+    expect(latest.payConfirmations?.['2026-12']?.ben).toMatchObject({ by: 'ben' })
+  })
+  it('a late pay says the day it was expected', () => {
+    window.localStorage.setItem('north.transferPerson', 'ada')
+    renderHome(asking(), '2026-11-28')
+    expect(cardMeta()).toMatch(/^Ada · expected Friday 27 November · £[\d,]+$/)
+  })
+  it('Not yet hides the card until tomorrow, and Undo brings it back', () => {
+    window.localStorage.setItem('north.transferPerson', 'ada')
+    let latest!: BudgetDocument
+    render(<Live initial={asking()} today="2026-11-27" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+    const before = JSON.stringify(latest)
+    fireEvent.click(card().getByRole('button', { name: 'Not yet' }))
+    expect(card().queryByText('Is your pay in?')).toBeNull()
+    expect(latest.payConfirmations?.['2026-12']?.ada).toEqual({ notYetOn: '2026-11-27' })
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(card().getByText('Is your pay in?')).toBeInTheDocument()
+    expect(JSON.stringify(latest)).toBe(before)
+    cleanup()
+    renderHome(snoozed(asking(), '2026-11-27'), '2026-11-28')
+    expect(card().getByText('Is your pay in?')).toBeInTheDocument()
+  })
+})
+const snoozed = (document: BudgetDocument, day: string) => snoozePay(document, '2026-12', 'ada', day)
+
+
+/** 23 December: Ada has said her pay is in; Ben's lands tomorrow. */
+const confirmedAda = () => confirmPay({ ...seed(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } } as BudgetDocument, '2027-01', 'ada', new Date('2026-12-23T09:00:00Z'), 'ada')
+
+it('confirmed: the household shows Joint pot moves waiting for Ben’s pay, greyed and not a link', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  renderHome(confirmedAda(), '2026-12-23')
+  const row = within(region('Household')).getByText('Joint pot moves').closest('li')!
+  expect(row).toHaveTextContent('Household · waiting for Ben’s pay')
+  expect(row).toHaveClass('task-waiting')
+  expect(within(row).queryByRole('button')).toBeNull()
+  expect(within(row).queryByRole('link')).toBeNull()
+  expect(row.querySelector('.chevron')).toBeNull()
+  expect(within(region('Coming up')).getByText('Ben’s pay').closest('li')).toHaveTextContent('Due Thursday 24 December')
+})
+
+it('confirmed on a phone: the waiting row is in the To do list, not counted in Show more', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  renderHome(confirmedAda(), '2026-12-23')
+  const row = within(region('To do')).getByText('Joint pot moves').closest('li')!
+  expect(row).toHaveClass('task-waiting')
+  expect(within(row).queryByRole('button')).toBeNull()
+  expect(within(region('To do')).queryByRole('button', { name: /more/ })).toBeNull()
+})
+
+/** 23 December: Ada has confirmed and ticked every move of hers. */
+const adaDone = () => {
+  const doc = confirmedAda()
+  const mine = paydaySteps(monthPaydayPlans(doc, '2027-01').plans).filter(step => step.personId === 'ada')
+  return { ...doc, ticks: { ...doc.ticks, '2027-01': Object.fromEntries(mine.map(step => [step.key, { amountPence: step.amountPence, at: '2026-12-23T12:00:00Z' }])) } } as BudgetDocument
+}
+
+it('waiting: once your moves are done, the card is the done card naming Ben’s pay and date; the row stays', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  renderHome(adaDone(), '2026-12-23')
+  const card = status()
+  expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent('Your moves are done')
+  expect(card).toHaveTextContent('Joint pot moves wait for Ben’s pay on Thursday 24 December')
+  expect(card.querySelector('.home-seal')).not.toBeNull()
+  expect(within(card).queryByRole('list', { name: 'Your payday moves' })).toBeNull()
+  expect(within(card).queryByRole('button', { name: 'Undo' })).toBeNull()
+  expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for Ben’s pay')
+  expect(within(region('Coming up')).getByText('Ben’s pay').closest('li')).toHaveTextContent('Due Thursday 24 December')
+})
+
+it('words the waiting row for the one reading it', () => {
+  window.localStorage.setItem('north.transferPerson', 'ben')
+  desktop()
+  renderHome(confirmedAda(), '2026-12-23')
+  expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for your pay')
+})
+
+it('the last Sent it turns the list into the done card and offers Undo in a toast; earlier ones do not', async () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  const doc = adaDone()
+  const mine = paydaySteps(monthPaydayPlans(doc, '2027-01').plans).filter(step => step.personId === 'ada')
+  const ticks = { ...doc.ticks!['2027-01']! }
+  delete ticks[mine.at(-1)!.key]
+  delete ticks[mine[0]!.key]
+  let latest!: BudgetDocument
+  render(<Live initial={{ ...doc, ticks: { ...doc.ticks, '2027-01': ticks } } as BudgetDocument} today="2026-12-23" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+  const sentButtons = () => within(status()).getAllByRole('button', { name: 'Sent it' })
+  expect(sentButtons()).toHaveLength(2)
+  fireEvent.click(sentButtons()[0]!)
+  const toasted = () => screen.queryAllByText(/^£[\d,.]+ sent$/).filter(node => !node.classList.contains('home-move__amount'))
+  expect(toasted()).toHaveLength(0)
+  fireEvent.click(sentButtons()[0]!)
+  expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Your moves are done')
+  // The pressed button is gone: focus goes to the title, so it is announced.
+  await waitFor(() => expect(within(status()).getByRole('heading', { level: 2 })).toHaveFocus())
+  const [toast] = toasted()
+  expect(toast).toBeDefined()
+  expect(Object.keys(latest.ticks!['2027-01']!)).toHaveLength(mine.length)
+  fireEvent.click(within(toast!.parentElement!).getByRole('button', { name: 'Undo' }))
+  expect(Object.keys(latest.ticks!['2027-01']!)).toHaveLength(mine.length - 1)
+  expect(within(status()).getByRole('list', { name: 'Your payday moves' })).toBeInTheDocument()
+})
+
+/** 24 December: both have said their pay is in, and Ada's own moves were ticked yesterday. */
+const jointReady = (adaLast = false) => {
+  let doc = confirmPay({ ...seed(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } } as BudgetDocument, '2027-01', 'ben', new Date(adaLast ? '2026-12-23T08:00:00Z' : '2026-12-24T09:00:00Z'), 'ben')
+  doc = confirmPay(doc, '2027-01', 'ada', new Date(adaLast ? '2026-12-24T09:00:00Z' : '2026-12-23T09:00:00Z'), 'ada')
+  const mine = paydaySteps(monthPaydayPlans(doc, '2027-01').plans).filter(step => step.personId === 'ada')
+  return { ...doc, ticks: { '2027-01': Object.fromEntries(mine.map(step => [step.key, { amountPence: step.amountPence, at: '2026-12-23T12:00:00Z' }])) } } as BudgetDocument
+}
+
+it('ready: the card leads with the joint pot moves, once everyone’s pay is in, and the list does not repeat it', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  const onOpen = renderHome(jointReady(), '2026-12-24')
+  const card = status()
+  expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent('Joint pot moves are ready')
+  expect(cardMeta()).toMatch(/^Household · \d+ moves, £[\d,.]+ · Ben’s pay is in$/)
+  fireEvent.click(within(card).getByRole('button', { name: 'Do the joint pot moves' }))
+  expect(onOpen).toHaveBeenCalledWith({ flow: 'payday', month: '2027-01' })
+  expect(screen.queryByText('Joint pot moves')).toBeNull()
+  expect(screen.queryByText('Ben’s moves')).toBeNull()
+})
+
+it('ready: no clause about the other pay when you were the one who confirmed last', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  renderHome(jointReady(true), '2026-12-24')
+  expect(cardMeta()).toMatch(/^Household · \d+ moves, £[\d,.]+$/)
+})
+
+it('ready: covering a short pot keeps the joint card, with Undo in a toast', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  // More pay each, so the plan fits and "Make January fit" is not what would lead.
+  const doc = jointReady()
+  for (const source of doc.budget.incomeSources) source.baseAmountPence = source.baseAmountPence * 13 / 10
+  render(<Live initial={doc} today="2026-12-24" onOpen={vi.fn()}/>)
+  fireEvent.click(within(potRow('Bills')).getAllByRole('button')[0]!)
+  const sheet = screen.getByRole('dialog', { name: 'Bills' })
+  fireEvent.click(within(sheet).getByRole('button', { name: /^Find £[\d,.]+ for Bills/ }))
+  fireEvent.click(within(sheet).getByRole('radio', { name: /^Holidays/ }))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Take it from here' }))
+  fireEvent.click(within(sheet).getAllByRole('button', { name: 'Sent it' }).at(-1)!)
+  // Covering a pot from its sheet leaves the joint card where it is, and Undo goes in a toast.
+  expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Joint pot moves are ready')
+  expect(screen.getByText(/moved to Bills$/)).toHaveClass('toast')
+  expect(within(screen.getByText(/moved to Bills$/).parentElement!).getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+})
+
+it('payday from both sides: Ada confirms and ticks, Ben confirms and ticks, the joint moves lead, then January is funded', () => {
+  let latest = { ...seed(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } } as BudgetDocument
+  const visit = (person: string, day: string, hour = '10') => {
+    cleanup()
+    window.localStorage.setItem('north.transferPerson', person)
+    vi.setSystemTime(new Date(`${day}T${hour}:00:00`))
+    render(<Live initial={latest} today={day} onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+  }
+  const title = () => within(status()).getByRole('heading', { level: 2 })
+  const toasts = () => screen.queryAllByText(/^£[\d,.]+ sent$/).filter(node => !node.classList.contains('home-move__amount'))
+  const sendAll = () => { while (within(status()).queryAllByRole('button', { name: 'Sent it' }).length) fireEvent.click(within(status()).getAllByRole('button', { name: 'Sent it' })[0]!) }
+  desktop()
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T10:00:00') })
+
+  // 23 December: Ada is asked, says yes, and ticks her moves. The last one hands the card on, with Undo in a toast.
+  visit('ada', '2026-12-23')
+  expect(title()).toHaveTextContent('Is your pay in?')
+  fireEvent.click(within(status()).getByRole('button', { name: 'Yes, it’s in' }))
+  sendAll()
+  expect(title()).toHaveTextContent('Your moves are done')
+  expect(cardMeta()).toBe('Joint pot moves wait for Ben’s pay on Thursday 24 December')
+  expect(toasts()).toHaveLength(1)
+  expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for Ben’s pay')
+
+  // Ben's Home the same day: his pay isn't due, and the joint row waits on him.
+  visit('ben', '2026-12-23')
+  expect(screen.queryByText('Is your pay in?')).toBeNull()
+  expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for your pay')
+
+  // 24 December: Ben is asked, confirms, and ticks his moves. His last one hands on to the joint card, with no clause about his own pay.
+  vi.setSystemTime(new Date('2026-12-24T10:00:00'))
+  visit('ben', '2026-12-24')
+  expect(title()).toHaveTextContent('Is your pay in?')
+  fireEvent.click(within(status()).getByRole('button', { name: 'Yes, it’s in' }))
+  sendAll()
+  expect(title()).toHaveTextContent('Joint pot moves are ready')
+  expect(cardMeta()).toMatch(/^Household · \d+ moves, £[\d,.]+$/)
+  expect(toasts()).toHaveLength(1)
+
+  // Ada's Home: the same card, naming Ben’s pay.
+  visit('ada', '2026-12-24')
+  expect(title()).toHaveTextContent('Joint pot moves are ready')
+  expect(cardMeta()).toMatch(/^Household · \d+ moves, £[\d,.]+ · Ben’s pay is in$/)
+
+  // Every joint move ticked: January is funded.
+  const joint = paydaySteps(monthPaydayPlans(latest, '2027-01').plans).filter(step => step.personId !== 'ada' && step.personId !== 'ben')
+  latest = { ...latest, ticks: { ...latest.ticks, '2027-01': { ...latest.ticks?.['2027-01'], ...Object.fromEntries(joint.map(step => [step.key, { amountPence: step.amountPence, at: '2026-12-24T12:00:00Z' }])) } } } as BudgetDocument
+  visit('ada', '2026-12-24')
+  expect(title()).toHaveTextContent('January is funded')
+  expect(cardMeta()).toMatch(/^Your £[\d,.]+ and Ben’s share are both in Joint · next payday /)
+  // Coming up: the bills, then the one Payday row (behind Show 1 more).
+  fireEvent.click(within(region('Coming up')).getByRole('button', { name: /^Show 1 more/ }))
+  const rows = within(region('Coming up')).getAllByRole('listitem')
+  expect(rows.at(-1)).toHaveTextContent(/^Payday.*(Thursday 28 January|\d+ \w+).*in \d+ days/)
 })

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { billDraft, commitItemBatch, itemDraft, newBillDraft, newItemDraft, readBillDraft, readItemDraft, type BillDraft } from './budgetItemDrafts'
 import { resolveBudget, validMonthlyBudget, validRecurringBill, type BudgetItem, type RecurringBill } from './monthlyBudget'
-import { answerRenewal, billDate, billTracked, billsOnCard, monthBills, renewalAfter, renewalAnswered, renewalInView, renewalPriceEditable, renewalsInView, undoRenewalAnswer, validBillsState } from './recurringBills'
+import { nextPayLands, answerRenewal, billDate, billTracked, billsOnCard, monthBills, renewalAfter, renewalAnswered, renewalInView, renewalPriceEditable, renewalsInView, undoRenewalAnswer, validBillsState } from './recurringBills'
 import { monthSpending } from './cardSpending'
 import { potBalance, potFlows } from './potBalances'
 
@@ -402,5 +402,17 @@ describe('renewal asking windows', () => {
   it('one answer covers renewals within 6 months', () => {
     expect(renewalAnswered('2026-12-06', '2027-05-06')).toBe(true)
     expect(renewalAnswered('2026-12-06', '2027-07-06')).toBe(false)
+  })
+})
+
+describe('nextPayLands with a one-off pay date', () => {
+  it('uses the override for the month it names, and changes nothing without one', () => {
+    const document = seed()
+    const usual = nextPayLands(document, '2026-12-21')
+    document.payDates = { '2027-01': { ada: '2026-12-23' } }
+    expect(nextPayLands(document, '2026-12-21')).toBe('2026-12-23')
+    expect(nextPayLands(document, '2026-12-24')).not.toBe('2026-12-23')
+    delete document.payDates
+    expect(nextPayLands(document, '2026-12-21')).toBe(usual)
   })
 })

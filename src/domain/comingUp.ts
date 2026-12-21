@@ -3,19 +3,59 @@ import { cardTracker, lastDayOf, monthOf, shiftMonth } from './cardTracker'
 import { unpaidClosedBills } from './householdState'
 import { accountSide, potSide, type Side } from './ownership'
 import { potDetail } from './potDetail'
+import { arrivalDate, payState } from './payConfirmation'
+import { stepsBehind } from './sectionsModel'
 import { monthBills, nextPayLands } from './recurringBills'
 import { formatMonth } from '../formatting/month'
 
 export type ComingUpRow = {
   key: string
   date: string
-  kind: 'bill' | 'card' | 'payday'
+  kind: 'bill' | 'card' | 'payday' | 'pay'
   name: string
   /** Absent on Payday. */
   pence?: number
   side: Side
   /** Its pot can't pay it. */
   short: boolean
+  /** On a `pay` row: whose pay it is, and the funding month it is for. */
+  personId?: string
+  month?: string
+  /** On a `pay` row: this is the viewer's own, so its date can be changed for the month. */
+  editable?: boolean
+  /** On a `pay` row: you've confirmed yours or are being asked, so this one is "Due" rather than just a date. */
+  due?: boolean
+}
+
+/**
+ * One row per adult for their next pay that still needs them, if it lands by the end of this month: months already
+ * confirmed are skipped, and so are months behind us (the payday tasks' `stepsBehind`: landed 7 days ago, or the next
+ * month's pay has). A late pay still being asked about keeps its row. Yours is named "Your pay" and is the only one `editable`.
+ */
+function payRows(document: BudgetDocument, today: string, person: string): ComingUpRow[] {
+  const calendar = monthOf(today)
+  const end = lastDayOf(calendar)
+  const months = [-1, 0, 1, 2].map(step => shiftMonth(calendar, step))
+  const needing = (id: string) => months.find(month => {
+    const landed = arrivalDate(document, month, id)
+    if (!landed || payState(document, month, id, today) === 'confirmed') return false
+    const next = arrivalDate(document, shiftMonth(month, 1), id)
+    return !stepsBehind(landed, next && next <= today ? next : undefined, today)
+  })
+  return document.household.adults.flatMap(adult => {
+    const month = needing(adult.id)
+    const date = month && arrivalDate(document, month, adult.id)
+    if (!month || !date || date > end) return []
+    const mine = adult.id === person
+    // While the card asks "Is your pay in?" it stands for your pay; the other's is then due after it.
+    if (mine && payState(document, month, adult.id, today) === 'ask') return []
+    const waitingOnYou = !mine && document.household.adults.some(row => row.id === person) && ['ask', 'confirmed'].includes(payState(document, month, person, today))
+    return [{
+      key: `pay:${month}:${adult.id}`, date, kind: 'pay' as const, month, personId: adult.id, side: adult.id, short: false,
+      name: adult.id === person ? 'Your pay' : `${adult.name}’s pay`,
+      ...adult.id === person ? { editable: true } : waitingOnYou ? { due: true } : {},
+    }]
+  })
 }
 
 /**
@@ -53,8 +93,11 @@ export function comingUp(document: BudgetDocument, today: string, person: string
       pence: bill.billPence, side: accountSide(document, card.payFromAccountId), short: false,
     })))
 
+  const pays = payRows(document, today, person)
   const rows = [...bills, ...cards]
     .filter(row => person === 'both' || row.side === 'household' || row.side === person)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, 'en-GB'))
-  return payday ? [...rows, { key: 'payday', date: payday, kind: 'payday', name: 'Payday', side: 'household', short: false }] : rows
+  const order = (a: ComingUpRow, b: ComingUpRow) => a.date.localeCompare(b.date) || Number(b.kind === 'pay') - Number(a.kind === 'pay') || a.name.localeCompare(b.name, 'en-GB')
+  if (pays.length) return [...rows, ...pays].sort(order)
+  const sorted = rows.sort(order)
+  return payday ? [...sorted, { key: 'payday', date: payday, kind: 'payday', name: 'Payday', side: 'household', short: false }] : sorted
 }

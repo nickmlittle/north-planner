@@ -14,7 +14,7 @@ import { SignInAndDevice } from './settings/SignInAndDevice'
 import { savedWords, signedInLine, whoIsHere } from './settings/signedIn'
 import { cardholderLabels, ordinal } from './cardLabels'
 import { useStoredTransferPerson } from '../state/transferPerson'
-import { devicePerson } from '../state/transferPerson'
+import { viewerPerson } from '../state/transferPerson'
 import './SettingsPage.css'
 
 type Props = {
@@ -61,10 +61,10 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
   const current: SettingsSection | null = !setupComplete ? 'household' : section ?? (mobile ? null : 'household')
   const label = SETTINGS_SECTIONS.find(row => row.key === current)?.label ?? 'Settings'
   const storedPerson = useStoredTransferPerson()
-  const currentDevicePerson = devicePerson(storedPerson, household.adults.map(person => person.id))
+  const signedInId = useSharedEditing()?.adultId
+  const currentDevicePerson = viewerPerson(signedInId, storedPerson, household.adults.map(person => person.id))
   const deviceName = currentDevicePerson === 'both' ? 'Both of us' : household.adults.find(person => person.id === currentDevicePerson)?.name ?? 'Both of us'
   const saved = savedWords(status, warning, !!onSignOut)
-  const signedInId = useSharedEditing()?.adultId
   const signedInName = household.adults.find(person => person.id === signedInId)?.name.trim()
   /** "Ada · ada@example.com · Saved": who's here and whether it's saved, above everything else. */
   const lead = <p className="settings-who">{signedInLine(signedInName || whoIsHere(household.adults, storedPerson, email), email, saved)}</p>

@@ -144,13 +144,15 @@ it('counts Home’s tasks in the nav, opens a task’s screen with “← Home�
   saved.workflow.setupComplete = true
   saved.budget.categories = [{ id: 'bills', name: 'Bills' }]
   saved.budget.accounts = [{ id: 'bea', name: 'Current', provider: 'Monzo', ownerPersonIds: ['b'] }]
-  saved.budget.incomeSources = [{ id: 'ia', personId: 'a', name: 'Job', type: 'employment', baseAmountPence: 100000, changes: {} }, { id: 'ib', personId: 'b', name: 'Job', type: 'employment', baseAmountPence: 10000, changes: {} }]
+  saved.budget.incomeSources = [{ id: 'ia', personId: 'a', name: 'Job', type: 'employment', baseAmountPence: 100000, changes: {}, payday: { day: 1, ifNotWorkingDay: 'previous' } }, { id: 'ib', personId: 'b', name: 'Job', type: 'employment', baseAmountPence: 10000, changes: {}, payday: { day: 1, ifNotWorkingDay: 'previous' } }]
   saved.budget.snapshots[month] = { items: [{ id: 'gym', name: 'Gym', categoryId: 'bills', destination: { kind: 'account', accountId: 'bea' }, entryAmountPence: 14000, amountPence: 14000, frequency: 'monthly', funding: 'single', singleFunderId: 'b' }] }
+  // Bea has said her pay is in, so her send is a task.
+  saved.payConfirmations = { [month]: { b: { at: new Date().toISOString() } } }
   localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
   render(<App />)
   await screen.findByRole('region', { name: 'Next' })
   // Bea funds her own account: her send is one of the things to do, on the card or in the list.
-  const send = screen.getByText(/^Bea’s/).closest<HTMLElement>('li, .home-next')!
+  const send = screen.getByText(/^Bea’s moves/).closest<HTMLElement>('li, .home-next')!
   expect(screen.queryByText(/Bring the plan back/)).toBeNull()
   fireEvent.click(within(send).getByRole('button'))
   // It lands on Bea's Payday.
