@@ -228,10 +228,11 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     const section = sections.find(row => row.tasks.includes(task))
     return section ? [{ task, label: section.title, household: section.side === 'household' }] : []
   })
+  const waitingRows = sections.flatMap(section => section.waiting.map(task => ({ task, label: section.title, household: section.side === 'household' })))
   // Phones show one section at a time under today's card, which stays above them. A linked pot opens on its own section.
   const linkedSide = openPotId ? sections.find(section => section.pots.some(pot => pot.potId === openPotId))?.side : undefined
   const tabs = useSectionTabs({ label: 'Home sections', initial: linkedSide, tabs: [
-    ...mobile && todoRows.length ? [{ id: 'todo', label: 'To do' }] : [],
+    ...mobile && (todoRows.length || waitingRows.length) ? [{ id: 'todo', label: 'To do' }] : [],
     ...sections.map(section => ({ id: section.side, label: section.title, ...statusTab(section.status) })),
     ...comingRows.length ? [{ id: 'coming', label: 'Coming up' }] : [],
   ] })
@@ -243,10 +244,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
         onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onSent={sent} onUndo={unsent} onPayIn={payIn} onPayNotYet={payNotYet}
         payPence={focus.lead.kind === 'pay' ? plannedPay(document, focus.lead.month, focus.lead.personId) : undefined}/>
       {tabs.tablist}
-      {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} onOpen={onOpen} onSamePrice={samePrice} panel={tabs.panel('todo')}/>}
+      {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} waiting={waitingRows} onOpen={onOpen} onSamePrice={samePrice} panel={tabs.panel('todo')}/>}
       <div className="home-owners">{sections.map(section => <HomeSection key={section.side} section={section} document={document} person={person} month={state.month} today={today} stale={!!fresh?.stale}
         onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })} onPlan={openPlan} panel={tabs.panel(section.side)}>
-        {!mobile && <SectionTasks {...words} tasks={section.tasks} title={section.title} household={section.side === 'household'} onOpen={onOpen} onSamePrice={samePrice}/>}
+        {!mobile && <SectionTasks {...words} tasks={section.tasks} waiting={section.waiting} title={section.title} household={section.side === 'household'} onOpen={onOpen} onSamePrice={samePrice}/>}
       </HomeSection>)}</div>
       <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={tabs.panel('coming')} onEditPay={row => {
         const usual = row.month && row.personId ? usualPayDay(document, row.month, row.personId) : undefined

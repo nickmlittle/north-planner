@@ -164,8 +164,10 @@ it('keeps the phone list in order of priority, so your own task isn’t folded b
   window.localStorage.setItem('north.transferPerson', 'ada')
   // Ada hasn't said her pay is in, so her moves aren't tasks yet; Ben has, and his are due in three days. Ada has two Amex questions of her own.
   renderHome(confirmPay(askingAda(), '2026-12', 'ben', new Date('2026-11-24T09:00:00Z'), 'ben'), '2026-11-24')
-  const shown = () => within(tasks()).getAllByRole('listitem').map(row => `${row.querySelector('.task-meta')!.textContent!.split(' · ')[0]}: ${row.querySelector('.task-title')!.textContent}`)
+  const shown = () => within(tasks()).getAllByRole('listitem').filter(row => !row.classList.contains('task-waiting')).map(row => `${row.querySelector('.task-meta')!.textContent!.split(' · ')[0]}: ${row.querySelector('.task-title')!.textContent}`)
   expect(shown()).toEqual(['Household: Upload Amex transactions', 'Household: Ben’s moves', 'Household: Breakdown cover’s price'])
+  // Ben has confirmed and Ada hasn't: the joint row waits, after the real tasks.
+  expect(within(tasks()).getAllByRole('listitem').at(-1)).toHaveTextContent(/Joint pot moves.*Household · waiting for Ada’s pay/)
   allTasks()
   // Ada's own question sits between household rows: the list is ordered by priority, not grouped by section.
   expect(shown()).toEqual(['Household: Upload Amex transactions', 'Household: Ben’s moves', 'Household: Breakdown cover’s price', 'Yours: Answer 2 Amex questions', 'Household: Sort 4 new transactions'])
@@ -814,3 +816,29 @@ describe('Is your pay in?', () => {
   })
 })
 const snoozed = (document: BudgetDocument, day: string) => snoozePay(document, '2026-12', 'ada', day)
+
+
+/** 23 December: Ada has said her pay is in; Ben's lands tomorrow. */
+const confirmedAda = () => confirmPay({ ...seed(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } } as BudgetDocument, '2027-01', 'ada', new Date('2026-12-23T09:00:00Z'), 'ada')
+
+it('confirmed: the household shows Joint pot moves waiting for Ben’s pay, greyed and not a link', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  renderHome(confirmedAda(), '2026-12-23')
+  const row = within(region('Household')).getByText('Joint pot moves').closest('li')!
+  expect(row).toHaveTextContent('Household · waiting for Ben’s pay')
+  expect(row).toHaveClass('task-waiting')
+  expect(within(row).queryByRole('button')).toBeNull()
+  expect(within(row).queryByRole('link')).toBeNull()
+  expect(row.querySelector('.chevron')).toBeNull()
+  expect(within(region('Coming up')).getByText('Ben’s pay').closest('li')).toHaveTextContent('Due Thursday 24 December')
+})
+
+it('confirmed on a phone: the waiting row is in the To do list, not counted in Show more', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  renderHome(confirmedAda(), '2026-12-23')
+  const row = within(region('To do')).getByText('Joint pot moves').closest('li')!
+  expect(row).toHaveClass('task-waiting')
+  expect(within(row).queryByRole('button')).toBeNull()
+  expect(within(region('To do')).queryByRole('button', { name: /more/ })).toBeNull()
+})

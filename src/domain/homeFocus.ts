@@ -29,8 +29,11 @@ export type HomeLead =
   | { kind: 'funded'; month: string; fact?: string }
   | { kind: 'quiet' }
 
-/** `plan`: the way into the plan, when it needs a look and the card isn't already it. */
-export type HomeFocus = { lead: HomeLead; rest: HouseholdTask[]; plan?: string }
+/**
+ * `plan`: the way into the plan, when it needs a look and the card isn't already it.
+ * `waiting`: rows waiting on someone's pay. Home shows them, greyed; they never count as tasks.
+ */
+export type HomeFocus = { lead: HomeLead; rest: HouseholdTask[]; waiting?: HouseholdTask[]; plan?: string }
 
 type Naming = { nameDestination: (destination: { kind: 'pot'; potId: string }) => string; nameAccount: (accountId: string) => string }
 
@@ -160,7 +163,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     .sort((a, b) => Number(b.kind === 'upload') - Number(a.kind === 'upload'))
   // A first run's card, and a "Make it fit" card, are already the way into the plan.
   const plan = lead.kind === 'first' || lead.kind === 'fit' ? undefined : !state.plan.fits ? `Make ${monthName(state.plan.month)} fit` : unplanned ? 'Open plan' : undefined
-  return { lead, rest, ...plan ? { plan } : {} }
+  return { lead, rest, waiting: state.tasks.filter(task => task.waitingFor), ...plan ? { plan } : {} }
 }
 
 /** The card is saying something else has been covered, so what would have led it goes back to the to-dos and plan link. */
