@@ -1,6 +1,7 @@
 /* Home split by owner. Phone first: card, to do, household, yours, coming up. Desktop: Coming up (with the card on its line) | Household | Yours. */
 .m-page { gap: var(--space-5); width: 100%; margin-inline: auto; }
-.m-month { font: 700 24px/30px var(--font-ui); margin: 0; }
+/* The month is the page's title, over the shared header's date and basis. */
+.m-month { font: 700 28px/35px var(--font-ui); margin: 0; }
 .m-grid { display: flex; flex-direction: column; gap: var(--space-6); }
 .m-grid > * { min-width: 0; }
 .m-col1, .m-line { display: contents; }

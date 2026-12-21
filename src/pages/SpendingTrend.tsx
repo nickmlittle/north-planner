@@ -8,17 +8,16 @@ import { payments } from '../domain/cardRefunds'
 import { allTransactions } from '../domain/cardSorting'
 import { cardTracker, localDate, monthOf } from '../domain/cardTracker'
 import { expectingBack } from '../domain/expectingBack'
-import { homeFocus } from '../domain/homeFocus'
+import { homeFocus, list } from '../domain/homeFocus'
 import { homeSections } from '../domain/homeSections'
 import { householdState } from '../domain/householdState'
 import { potDetail } from '../domain/potDetail'
 import { recordMonths } from '../domain/spendingRecord'
 import { monthToSort, recordedDay, sideTrend, type PotTrend } from '../domain/spendingTrend'
-import { formatGBP, formatGBPWhole } from '../formatting/money'
+import { formatGBP } from '../formatting/money'
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth, monthName } from '../formatting/month'
 import { fixedCostsLine, potLine, savingsLine, sectionSentence, stillToSort } from '../formatting/trendWords'
-import type { AppTarget } from '../state/targets'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { shortAccountLabels } from './budgetLabels'
@@ -46,21 +45,20 @@ type Props = {
   onOpenRecord: (group?: RecordGroup) => void
   /** The Sort page, which is also where Upload's sorting starts. */
   onSort: () => void
-  /** Where the pot panel's Check balance goes. */
-  onOpenTarget?: (target: AppTarget) => void
   onOpenCardSettings?: () => void
   onOpenRules?: () => void
   /** Today, for pace; tests pass a fixed one. */
   today?: string
 }
 
-const wholePounds = (pence: number) => formatGBPWhole(Math.round(pence / 100))
+/** A plan as it is set: £300, or £325.47 with its pence, as Home's trackers show it. */
+const planPounds = (pence: number) => formatGBP(pence / 100).replace(/\.00$/, '')
 
 /**
  * Spending as the month's trend: for each side (Household, Yours) its status, a sentence, a running-total chart and its
  * pots, then quiet ways into the record. The figures all come from `sideTrend`; this only words and draws them.
  */
-export function SpendingTrend({ document, setDocument, month, onMonthChange, onOpenPot, onOpenRecord, onSort, onOpenTarget, onOpenCardSettings = () => {}, onOpenRules = () => {}, today = localDate() }: Props) {
+export function SpendingTrend({ document, setDocument, month, onMonthChange, onOpenPot, onOpenRecord, onSort, onOpenCardSettings = () => {}, onOpenRules = () => {}, today = localDate() }: Props) {
   const mobile = useMobilePresentation()
   const { show: showToast, toast } = useToast()
   const tracker = cardTracker(document)
@@ -90,7 +88,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const returns = month === monthOf(today) ? expectingBack(tracker, today).length : 0
   const paid = payments(tracker).filter(row => monthOf(row.date) === month).length
 
-  const months = recordMonths(tracker, [month, monthOf(today)]).filter(value => value <= monthOf(today))
+  const months = recordMonths(tracker, month, today)
   const header = <PageHeader titleText="Spending" titlePrefix="Spending, " monthLabel={formatMonth(month)} titleInDate date={longDayDate(today)} basis={spendingBasis(recorded)}
     // On a phone the header sits outside the page, so the title carries the foundation's styles itself.
     title={<div className="north-foundation"><BudgetOptionsMenu label="Month" heading={{ id: 'spending-month', text: label }} options={months.map(value => ({ label: formatMonth(value), current: value === month, onSelect: () => { if (value !== month) onMonthChange(value) } }))}/></div>}
@@ -104,7 +102,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const potRow = (potId: string, name: string, trend: PotTrend, props: ReturnType<typeof trendChartProps>) => {
     const line = potLine(trend)
     const figure = formatGBP(trend.spentPence / 100)
-    const plan = trend.plannedPence > 0 ? `of ${wholePounds(trend.plannedPence)}` : ''
+    const plan = trend.plannedPence > 0 ? `of ${planPounds(trend.plannedPence)}` : ''
     return <li key={potId} data-pot={potId}>
       <button type="button" className="trend-pot" aria-haspopup="dialog" aria-label={[name, [figure, plan].filter(Boolean).join(' '), line].filter(Boolean).join(', ')} onClick={() => setOpenPotId(potId)}>
         <span className="trend-pot__name">{name}</span>
@@ -123,11 +121,11 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
           const id = `spending-${section.side}`
           const heavyId = trend.heavyPotIds[0]
           const heavy = heavyId ? trend.pots.find(row => row.potId === heavyId) : undefined
-          const sentence = sectionSentence(trend, { month: label, name: section.title, ...card ? { card: card.name } : {}, ...recorded ? { recorded: longDay(recorded) } : {}, ...heavy ? { heavyPot: { name: potName(heavy.potId), trend: heavy.trend } } : {} })
+          const sentence = sectionSentence(trend, { month: label, name: section.title, ...card ? { card: card.name } : {}, ...recorded ? { recorded: longDay(recorded) } : {}, ...heavy ? { heavyPot: { name: potName(heavy.potId), trend: heavy.trend } } : {}, ...trend.unplanned.potIds.length ? { unplanned: list(trend.unplanned.potIds.map(potName)) } : {} })
           const fixed = fixedCostsLine(trend.fixedCosts)
           // Two pots of one name in a section say which account each is in.
           const titled = (potId: string) => trend.pots.filter(row => potName(row.potId) === potName(potId)).length > 1 ? nameFull({ kind: 'pot', potId }) : potName(potId)
-          return <section key={section.side} className="trend-section" aria-labelledby={id}>
+          return <section key={section.side} className={`trend-section${section.side === 'household' ? ' trend-section--household' : ''}`} aria-labelledby={id}>
             <div className="section-head">
               <h2 className="section-title" id={id}>{section.title}</h2>
               {trend.status && <StatusMark status={trend.status}/>}
@@ -157,7 +155,6 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => setOpenPotId(null)}
       linkLabel={`All ${potName(openPotId)} transactions`} onTransactions={() => { const potId = openPotId; setOpenPotId(null); onOpenPot(potId, month) }}
-      onCheck={() => { const potId = openPotId; setOpenPotId(null); onOpenTarget?.({ flow: 'check', pot: potId }) }}
       onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })}/>}
     {sheet === 'upload' && <UploadSheet document={document} setDocument={setDocument} onClose={() => setSheet(null)} onSort={() => { setSheet(null); onSort() }}/>}
     {sheet === 'manual' && <ManualEntrySheet document={document} setDocument={setDocument} today={today} onClose={() => setSheet(null)} onAdded={description => { setSheet(null); showToast(`Added ${description}`) }}/>}

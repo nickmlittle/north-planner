@@ -188,6 +188,7 @@ Older screens still use pre-foundation values from styles.css (warning and criti
 **Font:** Onest, self-hosted variable WOFF2 with `font-display: swap`, falling back to system-ui. Open shapes and sturdy figures; character comes from the words, not a second display face.
 
 ### Hierarchy
+- **Title** (700, 28/35px): the month over the header’s date on Home and Spending.
 - **Heading** (700, 20/28px): section headings, sheet titles, the amount a Moves card leads with.
 - **Body** (400, 16/24px; 600 for names, figures, statuses and buttons): main text, trackers, fields, task links.
 - **Small** (400, 13/18px; 600 for the header date and quiet headings): supporting lines in Moss, notes in Ink, small buttons, count badges, phone tab labels (600, 700 when selected).

@@ -45,11 +45,11 @@ export type TrendFigures = {
 export type PotTrend = TrendFigures
 
 export type SideTrend = TrendFigures & {
-  /** The side's tracked pots that have a plan or any spending, in budget order. */
-  potIds: string[]
   heavyPotIds: string[]
-  /** Each of those pots' own trend, in the same order. */
+  /** The side's tracked pots that have a plan, spending or a bill this month, each with its own trend, in budget order. */
   pots: Array<{ potId: string; trend: PotTrend }>
+  /** Spending in the side's tracked pots that have no plan this month: in the side's figures, though no pot is over a plan. */
+  unplanned: { potIds: string[]; pence: number }
   /** What was spent from the side's savings pots this month, for the ones with any. */
   savingsSpent: Array<{ potId: string; pence: number }>
   /** The month's rows still to sort or waiting on the card, less expected back. Only on the side that pays the card. */
@@ -81,6 +81,7 @@ function uploadedFrom(tracker: CardTracker): string | undefined {
   return from
 }
 
+/** Up to three fully sorted months within the six before `month`, newest first. */
 function sortedBefore(tracker: CardTracker, recorded: string | undefined, month: string): string[] {
   const from = uploadedFrom(tracker)
   if (!from || !recorded) return []
@@ -92,9 +93,6 @@ function sortedBefore(tracker: CardTracker, recorded: string | undefined, month:
   }
   return found
 }
-
-/** Up to three fully sorted months within the six before `month`, newest first. */
-export const sortedMonths = (document: Doc, month: string, today: string): string[] => sortedBefore(cardTracker(document), recordedDay(document, today), month)
 
 type Context = {
   document: Doc
@@ -261,6 +259,8 @@ export function sideTrend(document: Doc, side: Side, month: string, today: strin
     heavy = plannedPence > 0 && month === monthOf(today) && overPence >= limitFor(plannedPence)
   }
   const heavyPotIds = pots.filter(pot => pot.figures.heavy).map(pot => pot.potId)
+  const unplannedPots = pots.filter(pot => pot.figures.plannedPence <= 0 && pot.figures.spentPence > 0)
+  const unplanned = { potIds: unplannedPots.map(pot => pot.potId), pence: unplannedPots.reduce((total, pot) => total + pot.figures.spentPence, 0) }
 
   // What's still to sort counts against the side that pays the card, using only this month's rows.
   const toSortPence = ctx.payerSide === side ? toSortOf(ctx) : 0
@@ -285,6 +285,6 @@ export function sideTrend(document: Doc, side: Side, month: string, today: strin
 
   return {
     runningPence, comparisonPence, comparison, ...estimatePence !== undefined ? { estimatePence } : {}, plannedPence, spentPence, basis, heavy, close, overPence: ended ? spentPence - plannedPence : overPence, ended, daysLeft: ctx.length - Math.max(ctx.last, 0),
-    potIds: pots.map(pot => pot.potId), heavyPotIds, pots: pots.map(pot => ({ potId: pot.potId, trend: strip(pot.figures) })), savingsSpent, toSortPence, sortTips, status, fixedCosts, missingDays: ended ? 0 : ctx.missingDays,
+    heavyPotIds, unplanned, pots: pots.map(pot => ({ potId: pot.potId, trend: strip(pot.figures) })), savingsSpent, toSortPence, sortTips, status, fixedCosts, missingDays: ended ? 0 : ctx.missingDays,
   }
 }

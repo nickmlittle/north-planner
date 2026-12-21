@@ -38,15 +38,18 @@ type Props = {
   onTransactions: () => void
   /** The link to the record: "See in Spending" unless the page is Spending. */
   linkLabel?: string
-  onCheck: () => void
+  /** Where an unchecked bills pot's Check balance goes. Spending opens only tracked pots, which never need one. */
+  onCheck?: () => void
   /** Home's way to change what the pot is planned to have. */
   onPlan?: () => void
   /** Open on finding the shortfall, for a card that already said to. */
   find?: boolean
   /** Finding the card's whole shortfall is finished: the moves made and where from. The caller says so instead of a toast. */
   onFound?: (moveIds: string[], from: string[]) => void
-  /** What keeps a pot that's running ahead on plan. */
+  /** What keeps a pot that's running ahead on plan, when the sentence under its chart doesn't say it. */
   note?: string
+  /** Home's pot is running ahead, so changing the plan is the step it offers. */
+  ahead?: boolean
   onToast: (text: string, undo: () => void) => void
   /** Home's pin control: whether this pot is pinned, and who sees that. Absent elsewhere. */
   pin?: { pinned: boolean; note: string; onToggle: () => void }
@@ -104,7 +107,7 @@ function Fold({ label, amount, open, onToggle, children }: { label: string; amou
 const yearly = (row: DetailRow) => (row as DueRow).monthlyPence === undefined ? '' : ' · Yearly'
 
 /** A pot, opened from its card on Home: why it shows what it shows, what is still to come, and what has been spent. */
-export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, linkLabel = 'See in Spending', onCheck, onPlan, note: paceNote, find, onFound, onToast, pin, placement = 'panel' }: Props) {
+export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, linkLabel = 'See in Spending', onCheck, onPlan, note: paceNote, ahead, find, onFound, onToast, pin, placement = 'panel' }: Props) {
   const detail = potDetail(document, potId, today, month)
   // A tracked pot's month as a line: where it's heading, and the sorted months to judge it by. Typing in a form doesn't redo it.
   const paced = detail?.kind === 'paced'
@@ -148,10 +151,10 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
       <button type="button" className="button button--quiet" onClick={() => setMarking(null)}>Cancel</button>
       <button type="submit" form={formId} className="button button--primary">{marking.bill!.payment ? 'Save' : 'Mark as paid'}</button>
     </> : finding !== null ? <button type="button" className="button button--quiet" onClick={() => setFinding(null)}>Cancel</button>
-    : short || state === 'unchecked'
+    : short || state === 'unchecked' && onCheck
       ? <button type="button" className="button button--primary" onClick={short ? () => setFinding(detail.pence) : onCheck}>{short ? `Find ${pounds(detail.pence)} for ${name}` : 'Check balance'}</button>
       // Nothing covers an overspend, so what there is to do is see what went and change the plan.
-      : onPlan && kind === 'paced' && (state === 'over' || paceNote) ? <button type="button" className="button button--primary" onClick={onPlan}>Change the plan</button>
+      : onPlan && kind === 'paced' && (state === 'over' || ahead) ? <button type="button" className="button button--primary" onClick={onPlan}>Change the plan</button>
       : undefined
 
   const names = destinationNames(document.budget, document.household.adults)

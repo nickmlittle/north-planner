@@ -7,6 +7,8 @@ import type { PotLine } from './sectionsModel'
 import { dueDay } from '../formatting/date'
 import { formatGBP } from '../formatting/money'
 import { formatMonth } from '../formatting/month'
+import { sideOverWords, unplannedWords } from '../formatting/trendWords'
+import { sideTrend } from './spendingTrend'
 
 /**
  * Home split into the household's and each person's own: pots, status with its reasons, and to-dos. It reads
@@ -117,10 +119,16 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
       if (!task.due || daysBetween(today, task.due) > URGENT_DAYS || place(taskSide(document, task, person)) !== side) return []
       return [task.due < today ? `Overdue: ${task.title}.` : `Due ${dueDay(task.due, today)}: ${task.title}.`]
     })
+    // Spending's verdict on the side, so the two pages agree: money in pots with no plan counts, and so do pots that are
+    // each under the line but over it together.
+    const trend = rows.some(row => row.kind === 'tracked') ? sideTrend(document, side, state.month, today) : undefined
+    const unplanned = trend?.heavy && trend.unplanned.pence > 0
+      ? [unplannedWords(list(trend.unplanned.potIds.map(potName)), trend.unplanned.potIds.length, trend.unplanned.pence)]
+      : trend?.heavy && !over.length && !ahead.length ? [sideOverWords(trend)] : []
     const missing = stale && rows.some(row => row.kind === 'tracked')
     const unchecked = rows.flatMap(row => neverChecked(row) ? [row.name] : [])
 
-    const attention = [...short, ...over, ...ahead, ...due, ...plan]
+    const attention = [...short, ...over, ...ahead, ...unplanned, ...due, ...plan]
     const reasons = [...attention,
       ...missing ? [missingSpending(state.spending!.fresh)] : [],
       ...unchecked.length ? [`${list(unchecked)} ${unchecked.length === 1 ? 'needs its' : 'need their'} balance checked.`] : []]

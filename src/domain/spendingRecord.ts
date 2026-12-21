@@ -15,9 +15,12 @@ export function recordPence(document: Pick<BudgetDocument, 'card'>, transactions
   }, 0)
 }
 
-/** The months with anything in them, newest first, and any in `also` (the month in view, this month). */
-export const recordMonths = (tracker: Pick<CardTracker, 'transactions'>, also: readonly string[] = []) =>
-  [...new Set([...also, ...tracker.transactions.map(row => monthOf(row.date))])].sort((a, b) => b.localeCompare(a))
+/**
+ * Spending's month menu, for the trend and the record alike: the months with anything in them, the month in view and the
+ * calendar month, newest first. A month that hasn't started isn't in it, even once Home has turned to it after payday.
+ */
+export const recordMonths = (tracker: Pick<CardTracker, 'transactions'>, month: string, today: string) =>
+  [...new Set([month, monthOf(today), ...tracker.transactions.map(row => monthOf(row.date))])].filter(value => value <= monthOf(today)).sort((a, b) => b.localeCompare(a))
 
 /** Whether a payment to the card came from the Amex pot: the first bill the pot covers had closed by then. */
 export function paidFromAmexPot(tracker: Pick<CardTracker, 'cards'>, payment: Pick<CardTransaction, 'cardId' | 'date'>): boolean {

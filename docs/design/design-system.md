@@ -178,6 +178,8 @@ These components come from the Home examples, which show each one in use: [quiet
 
 Show the date and what the figures are based on, such as **Tuesday 8 December** and “Spending recorded to 7 December”. When one source lags the rest, name it after the shared date: “Spending recorded to 18 December · Amex to 7 December”. This is the one place the lagging date is given. The line breaks only at the “·”, never inside a part. On the phone, the person’s initial on the right links to account and settings, with a 44px target. The circle ends on the page gutter; its target overhangs the gutter and the header’s two lines.
 
+Home and Spending show one month, so its name leads the header as the page’s title, **December**, in 28px bold over the same date and basis lines as every other dated page. On Spending the title is the month menu, **December ⌄**.
+
 Pay, Check pots and Your questions use the same dated header with the spending basis and keep their task titles visible below it. Settings and Setup use the date and keep their titles visible.
 
 A page opened from another starts with a **back link** that names it, ← **Sort**: a [quiet button](#button) in small type on the page’s left edge, 8px above the date. On the phone it follows the header instead, above the first section.
@@ -222,7 +224,7 @@ Put a tracker that needs attention first, the soonest due first. Otherwise keep 
 
 **On Spending’s trend,** a pot row is a button that opens the [pot panel](#pot-panel): the name, “£166.80 of £300”, one line (“Heading for about £226”, or “£17 slower than an even pace” before any month is sorted) and a mini [trend chart](#trend-chart). For an earlier month the line says how it ended, “Ended £12 over”.
 
-**Pace is one rule.** A tracked pot is heavy when, once months are sorted, its estimate is at least £10 and 10% over plan; with none, when it is that far past an even pace. Home, Sort, upload and Spending all follow it, and the words follow the basis: “heading £67 over” for an estimate, today’s even-pace wording otherwise.
+**Pace is one rule.** A tracked pot is heavy when, once months are sorted, its estimate is at least £10 and 10% over plan; with none, when it is that far past an even pace. Home, Sort, upload and Spending all follow it, and the words follow the basis: “heading £67 over” for an estimate, today’s even-pace wording otherwise. A section is judged the same way on its pots together, and a tracked pot with spending but no plan counts towards it. When that takes the section over, Home and Spending both say **Needs attention** and name it: “£90.00 went on Gifts, which has no plan.” On Home it is one of the section’s reasons; on Spending it follows the section’s sentence. When the pots are over only together, Home’s reason is “Spending is heading about £27 over plan.”
 
 ### Pot panel
 
@@ -630,7 +632,7 @@ These scenarios test the Upload, Sort and Moves loop for the Amex, from Ada’s 
 | [Plan, the month](examples/plan/the-month.html) | Sunday 13 December, two days before payday. January has 19 items and £1,541.76 to spare. | Whether each person’s answer reads before the items, and whether an item can be edited without losing the list. |
 | [Payday, your moves](examples/payday/your-moves.html) | Tuesday 15 December. Ada’s pay is in and one of five moves is sent; Ben is paid on 24 December. | Whether one list is enough to work from in a banking app, and whether waiting joint moves read as later rather than blocked. |
 
-Spending has two views. The trend leads, with Household and Yours side by side from 1180px, and the record of transactions is one tap away; a link to a month lands on that month, and a link to a pot or a row lands on the record.
+Spending has two views. The trend leads, with Household and Yours side by side from 1180px (on a shared device each adult stacks beside Household, as on Home), and the record of transactions is one tap away; a link to a month lands on that month, and a link to a pot or a row lands on the record.
 
 ### Layout being tested
 

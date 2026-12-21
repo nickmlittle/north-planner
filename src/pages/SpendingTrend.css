@@ -1,9 +1,6 @@
 /* Spending as a month trend: each side's sentence and chart, its pots, then the way into the record. Cards, headings and
    status come from the shared foundation; the chart is TrendChart's. */
 .trend-body { display: flex; flex-direction: column; gap: var(--space-7); }
-/* The page's heading is the month, which picks the month. */
-.page-header-date .section-title { font-size: var(--text-2xl); font-weight: var(--weight-bold); line-height: 1.25; }
-.page-header-date .budget-options-menu.is-heading .section-title button { min-height: var(--target); margin-block: calc((var(--text-2xl) * 1.25 - var(--target)) / 2); }
 
 .trend-sections { display: flex; flex-direction: column; gap: var(--space-7); }
 .trend-section { min-width: 0; }
@@ -36,8 +33,11 @@
   .spending-trend.north-foundation.page-frame { width: 100%; max-width: 1504px; }
 }
 
-/* Household and Yours side by side: the width answers two questions at once. Transactions take one column. */
+/* Household and Yours side by side: the width answers two questions at once. On a shared device each adult stacks
+   beside Household, as on Home. Transactions take one column. */
 @media (min-width: 1180px) {
-  .trend-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-7); align-items: start; }
+  .trend-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: var(--space-7); align-items: start; }
+  .trend-section--household { grid-column: 1; grid-row: 1 / span 2; }
+  .trend-sections:has(.trend-section--household) .trend-section:not(.trend-section--household) { grid-column: 2; }
   .trend-record { width: calc((100% - var(--space-7)) / 2); }
 }

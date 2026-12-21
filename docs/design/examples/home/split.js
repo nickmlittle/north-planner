@@ -245,5 +245,6 @@ $('home').onclick = (event) => {
 
 $('switch').innerHTML = '<span>Example state:</span>' + Object.entries(STATES).map(([key, name]) => `<a href="?state=${key}"${key === state ? ' aria-current="page"' : ''}>${name}</a>`).join('')
 $('month').textContent = 'December'
-$('date').textContent = `${paid ? 'Thursday 24' : 'Tuesday 8'} December · ${stale ? 'Amex recorded to 26 November' : `spending recorded to ${paid ? 23 : 7} December`}`
+$('date').textContent = `${paid ? 'Thursday 24' : 'Tuesday 8'} December`
+$('basis').textContent = stale ? 'Amex recorded to 26 November' : `Spending recorded to ${paid ? 23 : 7} December`
 draw()

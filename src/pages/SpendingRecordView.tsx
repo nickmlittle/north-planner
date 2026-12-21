@@ -6,7 +6,7 @@ import { payments } from '../domain/cardRefunds'
 import { allTransactions, clearWaiting, sortTransaction } from '../domain/cardSorting'
 import { cardTracker, localDate, monthOf, type CardTransaction } from '../domain/cardTracker'
 import { expectingBack } from '../domain/expectingBack'
-import { freshness, householdState } from '../domain/householdState'
+import { freshness } from '../domain/householdState'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { reviewFlow } from '../domain/reviewFlow'
 import { placesInOne } from '../domain/sortPreview'
@@ -16,7 +16,6 @@ import { formatMonth } from '../formatting/month'
 import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { HomeBack } from './HomeBack'
-import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { ExpectingBackRows } from './ExpectingBack'
 import { ManualEntrySheet } from './ManualEntrySheet'
@@ -66,9 +65,7 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
   const card = tracker.cards[0]
   const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
   const names = sortNames(document, person)
-  const accounts = shortAccountLabels(document.budget.accounts, document.household.adults)
   const fullName = destinationNamer(document)
-  const state = householdState(document, today, person, { nameDestination: fullName, nameAccount: id => accounts.get(id) ?? 'Account' })
 
   const [sheet, setSheet] = useState<'upload' | 'manual' | null>(null)
   const [uploadFile, setUploadFile] = useState<File | null>(null)
@@ -184,7 +181,7 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
     : !uploaded ? <EmptyState title="Nothing uploaded yet" action={<button type="button" className="button button--primary" onClick={() => setSheet('upload')}>Upload a file</button>}>Upload the Excel export from {card.name} to see every transaction here.</EmptyState>
     : <>
       <div className="section-head">
-        <BudgetOptionsMenu label="Month" heading={{ id: 'spending-month', text: monthLabel(month) }} options={recordMonths(tracker, [month, state.month]).map(value => ({ label: formatMonth(value), current: value === month, onSelect: () => { setOpen(null); if (value !== month) onMonthChange(value) } }))}/>
+        <BudgetOptionsMenu label="Month" heading={{ id: 'spending-month', text: monthLabel(month) }} options={recordMonths(tracker, month, today).map(value => ({ label: formatMonth(value), current: value === month, onSelect: () => { setOpen(null); if (value !== month) onMonthChange(value) } }))}/>
         <p className="month-figure" aria-live="polite">{narrowed ? `${plural(shown.length, 'transaction')} · ${signedPounds(spent)}` : `${signedPounds(spent)} spent`}</p>
       </div>
       <RecordFind document={document} names={names} query={query} onQuery={setQuery} filters={filters} onFilters={setFilters}/>

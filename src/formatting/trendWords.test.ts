@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PotTrend, SideTrend } from '../domain/spendingTrend'
-import { fixedCostsLine, potLine, potSentence, savingsLine, sectionSentence, stillToSort } from './trendWords'
+import { fixedCostsLine, potLine, potSentence, savingsLine, sectionSentence, sideOverWords, stillToSort } from './trendWords'
 
 const base: PotTrend = {
   runningPence: Array.from({ length: 21 }, (_, d) => d * 1000), comparisonPence: Array.from({ length: 32 }, (_, d) => d * 800),
@@ -66,7 +66,7 @@ it('gives a pot’s row line: heading, close, over, how it ended, or its pace', 
 })
 
 const side: SideTrend = { ...base, runningPence: Array.from({ length: 20 }, (_, d) => d * 1720), spentPence: 32670, comparisonPence: Array.from({ length: 32 }, (_, d) => Math.round(d * 54000 / 31)), estimatePence: 53900, plannedPence: 55000, overPence: -1100,
-  potIds: [], heavyPotIds: [], pots: [], savingsSpent: [], toSortPence: 0, sortTips: false, missingDays: 0, status: 'on-track', fixedCosts: { paidPence: 0, allPence: 0, toCome: 0 } }
+  heavyPotIds: [], unplanned: { potIds: [], pence: 0 }, pots: [], savingsSpent: [], toSortPence: 0, sortTips: false, missingDays: 0, status: 'on-track', fixedCosts: { paidPence: 0, allPence: 0, toCome: 0 } }
 const words = { month: 'December', name: 'Household' }
 
 describe('a section’s sentence', () => {
@@ -98,6 +98,18 @@ describe('a section’s sentence', () => {
     const heavy = { ...side, estimatePence: 61100, heavy: true, overPence: 6100 }
     expect(sectionSentence(heavy, { ...words, heavyPot: { name: 'Eating out', trend: base } })).not.toContain('Eating out')
     expect(sectionSentence(heavy, words)).toBe('£326.70 so far, heading for about £611: £61 over the £550 plan. About £71 more than usual, from September to November.')
+  })
+
+  it('says where money in pots with no plan went, when it takes the section over', () => {
+    const over = { ...side, estimatePence: 64000, heavy: true, overPence: 9000, comparison: { kind: 'month' as const, months: ['2026-11'] }, unplanned: { potIds: ['gifts'], pence: 9000 } }
+    expect(sectionSentence(over, { ...words, unplanned: 'Gifts' })).toBe('£326.70 so far, heading for about £640: £90 over the £550 plan. £90.00 went on Gifts, which has no plan.')
+    expect(sectionSentence({ ...over, unplanned: { potIds: ['gifts', 'taxis'], pence: 12000 } }, { ...words, unplanned: 'Gifts and Taxis' })).toContain('£120.00 went on Gifts and Taxis, which have no plan.')
+    expect(sectionSentence({ ...side, unplanned: { potIds: ['gifts'], pence: 900 } }, { ...words, unplanned: 'Gifts' })).not.toContain('Gifts')
+  })
+
+  it('says a side is over when only its pots together are', () => {
+    expect(sideOverWords({ estimatePence: 57700, overPence: 2700 })).toBe('Spending is heading about £27 over plan.')
+    expect(sideOverWords({ overPence: 2700 })).toBe('Spending is £27 faster than an even pace.')
   })
 
   it('says what still to sort could do, only when it is more than the room left', () => {

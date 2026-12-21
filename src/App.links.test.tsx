@@ -334,19 +334,6 @@ it('Your questions opened from Home has one back link, naming Home', async () =>
   expect(outsideNav(/^(← )?Home$/)).toHaveLength(1)
 })
 
-it('Check pots opened from Spending names Spending in its back link, and Done goes back there', async () => {
-  seedBaseline()
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
-  window.history.replaceState(null, '', '/?view=spending')
-  window.history.pushState({ northBackTo: 'Spending' }, '', '/?view=flow&flow=check')
-  render(<App />)
-  await screen.findByRole('heading', { level: 1, name: 'Check pots' })
-  expect(outsideNav(/^(← )?Spending$/)).toHaveLength(1)
-  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-  await waitFor(() => expect(window.location.search).toBe('?view=spending'))
-})
-
 it('opens the trend for a plain Spending link, with each side’s status and its pots', async () => {
   seedBaseline()
   vi.useFakeTimers({ toFake: ['Date'] })

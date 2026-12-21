@@ -57,13 +57,15 @@ type SectionWords = {
   heavyPot?: { name: string; trend: PotTrend }
   /** The card's name, for what is missing while the upload is behind: "Amex". */
   card?: string
+  /** The side's pots with spending and no plan, named as a list: "Gifts", "Gifts and Taxis". */
+  unplanned?: string
 }
 
 /**
  * A section's sentence: what its status rests on. Recorded figures are exact; an estimate is rounded and says "about".
  * It covers a month with nothing recorded, one that has ended, and the current month with or without an estimate.
  */
-export function sectionSentence(side: SideTrend, { month, recorded, name, heavyPot, card }: SectionWords): string {
+export function sectionSentence(side: SideTrend, { month, recorded, name, heavyPot, card, unplanned }: SectionWords): string {
   const { runningPence, comparisonPence, comparison, estimatePence, plannedPence, spentPence, heavy, close, overPence, ended, toSortPence, missingDays } = side
   if (runningPence.length === 0) return `Nothing recorded for ${month} yet${recorded ? ` · spending recorded to ${recorded}` : ''}`
   const so = formatGBP(spentPence / 100)
@@ -80,6 +82,8 @@ export function sectionSentence(side: SideTrend, { month, recorded, name, heavyP
     const gap = Math.round(Math.abs(overPence) / 100)
     parts.push(`${so} so far, ${gap < 1 ? 'on an even pace' : `${formatGBPWhole(gap)} ${overPence > 0 ? 'faster' : 'slower'} than an even pace`}.`)
   }
+  // Over plan with money in pots that have none: say where it is, as Home does.
+  if (heavy && unplanned && side.unplanned.pence > 0) parts.push(unplannedWords(unplanned, side.unplanned.potIds.length, side.unplanned.pence))
   if (!heavy && heavyPot) parts.push(estimatePence !== undefined ? `${heavyPot.name} could go over by about ${whole(heavyPot.trend.overPence)}.` : `${heavyPot.name} is ${potLine(heavyPot.trend)}.`)
   if (side.sortTips) parts.push(`The ${formatGBP(toSortPence / 100)} still to sort could take ${name === 'Yours' ? 'you' : name} over.`)
   if (estimatePence !== undefined && comparison.kind === 'usual' && comparison.months.length) {
@@ -91,6 +95,13 @@ export function sectionSentence(side: SideTrend, { month, recorded, name, heavyP
   if (card && side.status === 'stale' && missingDays > 0) parts.push(`${missingDays} ${missingDays === 1 ? 'day' : 'days'} of ${card} spending ${missingDays === 1 ? 'isn’t' : 'aren’t'} in yet.`)
   return parts.join(' ')
 }
+
+/** Money in pots with no plan, which a section's figures count: "£90.00 went on Gifts, which has no plan." */
+export const unplannedWords = (names: string, count: number, pence: number) => `${formatGBP(pence / 100)} went on ${names}, which ${count === 1 ? 'has' : 'have'} no plan.`
+
+/** A side heading over its plan when none of its pots is on its own: "Spending is heading about £27 over plan." */
+export const sideOverWords = ({ estimatePence, overPence }: Pick<SideTrend, 'estimatePence' | 'overPence'>) =>
+  estimatePence !== undefined ? `Spending is heading about ${whole(overPence)} over plan.` : `Spending is ${whole(overPence)} faster than an even pace.`
 
 /** A side's bills in one quiet line: "Fixed costs £1,470 of £1,640 paid · 2 to come", or "Fixed costs £59 paid" once all are. Empty with none. */
 export function fixedCostsLine({ paidPence, allPence, toCome }: SideTrend['fixedCosts']): string {

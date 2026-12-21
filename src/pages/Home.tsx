@@ -5,7 +5,7 @@ import { PageHeader, Sheet } from '../components/ui'
 import { useMobilePresentation } from '../components/ui/useMobilePresentation'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { cardTracker, localDate } from '../domain/cardTracker'
+import { cardTracker, daysInMonth, localDate } from '../domain/cardTracker'
 import { focusBehindDone, homeFocus, list, type HomeLead, type HomeMove } from '../domain/homeFocus'
 import { movedPence, removePotMove } from '../domain/topUp'
 import { homeSections, sideName, soloAdult } from '../domain/homeSections'
@@ -160,7 +160,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     const items = resolveBudget(document.budget, state.month).items.filter(item => item.destination.kind === 'pot' && item.destination.potId === potId)
     return items.length === 1 ? { editItemId: items[0]!.id } : {}
   }
-  const paceNote = (potId: string) => { const pot = state.spending?.groups.flatMap(group => group.pots).find(row => row.potId === potId); return pot && paceLine(pot) }
+  const spendingPot = (potId: string) => state.spending?.groups.flatMap(group => group.pots).find(row => row.potId === potId)
+  // The panel's sentence already says where a pot is heading: the note only adds a weekly figure, and in the month's
+  // last week there isn't one apart from what's left.
+  const paceNote = (potId: string) => { const pot = spendingPot(potId); return pot?.weeklyPence !== undefined && daysInMonth(state.month) - Number(today.slice(8)) + 1 > 7 ? paceLine(pot) || undefined : undefined }
   useEffect(() => {
     if (!acted.current) return
     const timer = window.setTimeout(() => { if (globalThis.document.activeElement === globalThis.document.body) card.current?.focus({ preventScroll: true }) })
@@ -225,7 +228,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={state.month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => { setFinding(false); setPot(null) }} find={finding}
       onTransactions={() => onOpen({ view: 'month', month: state.month, potId: openPotId })} onCheck={() => { setPot(null); setChecking({ pot: openPotId }) }}
-      onPlan={() => onOpen({ view: 'plan', month: state.month, ...planItem(openPotId) })} note={paceNote(openPotId)} pin={pinFor(openPotId)}
+      onPlan={() => onOpen({ view: 'plan', month: state.month, ...planItem(openPotId) })} note={paceNote(openPotId)} ahead={spendingPot(openPotId)?.tone === 'ahead'} pin={pinFor(openPotId)}
       onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })} onFound={(ids, from) => setFound({ potId: openPotId, ids, from })}/>}
     {uploading && <UploadSheet document={document} setDocument={setDocument} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onOpenElsewhere({ view: 'review', step: 'placed' }) }}/>}
     {checking && <Sheet title="Check pots" placement="sheet" size="lg" className="north-foundation home-check" onClose={() => setChecking(undefined)}>

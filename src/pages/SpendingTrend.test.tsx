@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from '../domain/cardTracker'
 import type { BudgetDestination, BudgetItem } from '../domain/monthlyBudget'
+import { Home } from './Home'
 import { SpendingScreen } from './SpendingScreen'
 
 // Ada's own device unless a test says it is shared.
@@ -114,6 +115,21 @@ describe('Spending’s trend', () => {
       expect(sentence('Household')).toMatch(/^£520\.00 so far, heading for about £620: £150 over the £470 plan\./)
     })
 
+    it('agrees with Home when money in a pot with no plan takes the section over, and both say where it went', () => {
+      const document = household([...history(), ...december(), tx('2026-12-12', 'gifts', 9000)])
+      document.budget.pots.push({ id: 'gifts', name: 'Gifts', accountId: 'joint' })
+      // Groceries' £300 is Household's only plan.
+      document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.destination.kind !== 'pot' || row.destination.potId !== 'eating')
+      render(page(document))
+      expect(status('Household')).toHaveTextContent('Needs attention')
+      expect(sentence('Household')).toBe('£230.00 so far, heading for about £330: £30 over the £300 plan. £90.00 went on Gifts, which has no plan. About £30 more than usual, from September to November.')
+      cleanup()
+      render(<Home document={document} setDocument={() => {}} month="2026-12" today={TODAY} onOpen={() => {}}/>)
+      const home = screen.getByRole('region', { name: 'Household' })
+      expect(within(home).getByRole('button', { name: /Needs attention/ })).toBeInTheDocument()
+      expect(home.ownerDocument.getElementById(within(home).getByRole('button', { name: /Needs attention/ }).getAttribute('aria-controls')!)).toHaveTextContent('£90.00 went on Gifts, which has no plan.')
+    })
+
     it('is Not up to date when the upload is stale', () => {
       render(page(household([...history(), ...december()], { fresh: false })))
       expect(status('Household')).toHaveTextContent('Not up to date')
@@ -166,6 +182,13 @@ describe('Spending’s trend', () => {
       ])
       expect(within(screen.getByRole('list', { name: 'Yours pots' })).getAllByRole('button').map(row => row.getAttribute('aria-label'))).toEqual(['Treats, £10.00 of £120, Heading for about £10'])
       expect(screen.queryByText('Lunches')).toBeNull()
+    })
+
+    it('gives a plan as it is set, with its pence, as Home does', () => {
+      const document = household([...history(), ...december()])
+      document.budget.snapshots['2026-08']!.items.find(row => row.id === 'g')!.amountPence = 32547
+      render(page(document))
+      expect(within(screen.getByRole('list', { name: 'Household pots' })).getAllByRole('button')[0]).toHaveTextContent(/^Groceries£140\.00 of £325\.47/)
     })
 
     it('puts a pot in an account with no owner under Household', () => {
@@ -258,6 +281,13 @@ describe('Spending’s trend', () => {
       expect(onOpenRecord).toHaveBeenLastCalledWith('returns')
       fireEvent.click(screen.getByRole('button', { name: 'Payments to Amex · 1' }))
       expect(onOpenRecord).toHaveBeenLastCalledWith('payments')
+    })
+
+    it('links to Expecting back only on this month, as the record shows it', () => {
+      const held = tx('2026-12-05', 'groceries', 3000)
+      held.sort!.lines[0]!.expectingBack = true
+      render(page(household([...history(), ...december(), held]), { month: '2026-11' }))
+      expect(screen.queryByRole('button', { name: /^Expecting back/ })).toBeNull()
     })
 
     it('leaves out the links to groups with nothing in them', () => {

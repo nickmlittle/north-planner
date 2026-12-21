@@ -4,10 +4,12 @@ import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { decodeBudgetDocument } from '../domain/budgetDocument'
+import { monthPaydayPlans } from '../domain/monthStages'
+import { paydaySteps } from '../domain/transferTicks'
 import { SpendingRecordView } from './SpendingRecordView'
 import { SpendingScreen } from './SpendingScreen'
 
-afterEach(() => { cleanup(); window.localStorage.clear() })
+afterEach(() => { cleanup(); window.localStorage.clear(); window.history.replaceState(null, '', '/') })
 
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const TODAY = '2026-11-11'
@@ -65,6 +67,36 @@ describe('Spending’s page', () => {
     expect(screen.getByRole('menuitem', { name: 'November 2026' })).toHaveAttribute('aria-current', 'true')
     fireEvent.click(screen.getByRole('menuitem', { name: 'December 2026' }))
     expect(onMonthChange).toHaveBeenCalledWith('2026-12')
+  })
+
+  it('lists the same months as the trend, not Home’s next month once payday has turned it', () => {
+    const document = seed()
+    // December's payday all ticked on 30 November: Home is December, but Spending is still November's.
+    document.ticks = { ...document.ticks, '2026-12': Object.fromEntries(paydaySteps(monthPaydayPlans(document, '2026-12').plans).map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-30T19:00:00Z' }])) }
+    render(page({ document, month: '2026-11', today: '2026-11-30' }))
+    fireEvent.click(screen.getByRole('button', { name: 'November' }))
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['November 2026', 'October 2026'])
+  })
+
+  it('opens on the group the trend’s link named, unfolded, and Expecting back only on this month', () => {
+    const document = seed()
+    // A grocery shop with something on its way back, and the November payment already in the fixture.
+    const shop = document.card!.transactions.find(row => row.date === '2026-11-08' && row.amountPence === 6240)!
+    shop.sort!.lines[0]!.expectingBack = true
+    const group = (name: RegExp) => screen.getByRole('button', { name })
+    window.history.replaceState({ northRecordGroup: 'payments' }, '', '/?view=spending&section=transactions')
+    render(page({ document }))
+    expect(group(/^Payments to Amex · 1/)).toHaveAttribute('aria-expanded', 'true')
+    expect(group(/^Expecting back · 1/)).toHaveAttribute('aria-expanded', 'false')
+    cleanup()
+    window.history.replaceState({ northRecordGroup: 'returns' }, '', '/?view=spending&section=transactions')
+    render(page({ document }))
+    expect(group(/^Expecting back · 1/)).toHaveAttribute('aria-expanded', 'true')
+    expect(group(/^Payments to Amex · 1/)).toHaveAttribute('aria-expanded', 'false')
+    cleanup()
+    // What's on its way back is today's: an earlier month's record leaves it out.
+    render(page({ document, month: '2026-10' }))
+    expect(screen.queryByRole('button', { name: /^Expecting back/ })).toBeNull()
   })
 
   it('has Home’s back link to Spending when the trend leads, and not when opened from Home', () => {
