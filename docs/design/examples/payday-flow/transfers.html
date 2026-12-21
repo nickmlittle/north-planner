@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Do my transfers · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<link rel="stylesheet" href="flow.css">
+</head>
+<body>
+<!-- Proposal: the full-screen funnel behind Do my transfers. Ada's view, Wednesday 23 December 2026. Synthetic figures.
+     It has no navigation: Close returns to Home, which keeps the card and the progress. Each move is one screen.
+     ?step=1|2|3|done|joint|funded -->
+<div class="funnel-page">
+  <header class="funnel-top">
+    <a class="button button--quiet" href="home.html?state=confirmed" id="close">Close</a>
+    <p class="count" id="count"></p>
+  </header>
+  <div class="funnel-progress" id="progress" aria-hidden="true"></div>
+  <main class="funnel-body" id="body"></main>
+</div>
+<p class="visually-hidden" role="status" id="announce"></p>
+<script src="transfers.js"></script>
+</body>
+</html>

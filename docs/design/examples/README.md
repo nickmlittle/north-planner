@@ -30,6 +30,9 @@ Each page is responsive, so one file shows a state at every width. [home/payday.
 | [plan/the-month.html?group=destination](plan/the-month.html?group=destination) and [?open=edit](plan/the-month.html?open=edit) | Items by destination, and Plan with a sheet open: `edit`, `add`, `yearly`, `other`, `quick`, `income`, `pay`, `filter`, `changes`, `remove` or `months` |
 | [payday/your-moves.html](payday/your-moves.html) | Payday, your moves: Ada’s pay is in and one of five moves is sent; Ben is paid on 24 December, so the joint moves wait. Same household as Plan |
 | [payday/your-moves.html?state=funded](payday/your-moves.html?state=funded) | Payday in its other states: `funded`, `waiting`, `changed`, `over`, `who` (a shared computer) and `empty` |
+| [payday-flow/index.html](payday-flow/index.html) | Payday you confirm (proposal): an index of the pages below. Ada is paid on 23 December, Ben on 24 December |
+| [payday-flow/home.html](payday-flow/home.html) | Home through the payday: `?state=` picks `before`, `date`, `expected`, `confirmed`, `waiting`, `ready`, `funded`, `ben` (Ben’s own Home) or `cover`. No moves show before pay is confirmed; a pay date in Coming up changes for one month; joint pot moves wait for both people; each adult’s section says what they owe the household; Find offers the usual cover first |
+| [payday-flow/transfers.html](payday-flow/transfers.html) | The full-screen Do my transfers funnel, one move at a time: `?step=1`, `2`, `3`, `done`, `joint` or `funded` |
 
 Serve this folder locally and check each page at 375 × 812, 1440 × 900 and 2000 wide:
 

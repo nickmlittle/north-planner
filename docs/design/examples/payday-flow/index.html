@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payday flow proposal · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<style>
+body { display: block; }
+.idx { max-width: 720px; margin: 0 auto; padding: var(--space-6) var(--space-4); display: flex; flex-direction: column; gap: var(--space-5); }
+.idx h1 { font: 700 28px/35px var(--font-ui); }
+.idx h2 { font: var(--type-heading); margin-block-end: var(--space-2); }
+.idx ul { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+.idx li + li { border-top: 1px solid var(--divider); }
+.idx a { display: block; padding: var(--space-3) var(--space-4); text-decoration: none; min-height: var(--target); }
+.idx a:hover strong { text-decoration: underline; }
+.idx strong { display: block; font-weight: 600; }
+</style>
+</head>
+<body>
+<main class="idx">
+  <h1>Payday you confirm</h1>
+  <p class="supporting">Proposal. Each page is responsive: open it at 375, 1440 and 2000 wide. Ada is paid on Wednesday 23 December and Ben on Thursday 24 December. Synthetic figures.</p>
+  <section><h2>1 · Confirm your pay, on Home</h2><ul>
+    <li><a href="home.html?state=before"><strong>Before pay</strong><span class="supporting">Monday 21 December: no moves, and your pay date in Coming up can be changed</span></a></li>
+    <li><a href="home.html?state=date"><strong>Change a date</strong><span class="supporting">A sheet: the date for December only</span></a></li>
+    <li><a href="home.html?state=expected"><strong>Pay expected</strong><span class="supporting">Wednesday 23 December: “Is your pay in?”, Yes it’s in, Not yet</span></a></li>
+    <li><a href="home.html?state=confirmed"><strong>Pay in</strong><span class="supporting">Do my transfers; joint pot moves wait for Ben’s pay</span></a></li>
+    <li><a href="home.html?state=waiting"><strong>My moves done</strong><span class="supporting">Joint pot moves still waiting for Ben</span></a></li>
+    <li><a href="home.html?state=ready"><strong>Joint moves ready</strong><span class="supporting">Thursday 24 December: Ben has confirmed</span></a></li>
+    <li><a href="home.html?state=funded"><strong>Funded</strong><span class="supporting">January is funded</span></a></li>
+  </ul></section>
+  <section><h2>2 · Do my transfers</h2><ul>
+    <li><a href="transfers.html?step=1"><strong>Your moves, one at a time</strong><span class="supporting">Sent it advances; Skip for now and Back; Close returns to Home</span></a></li>
+    <li><a href="transfers.html?step=done"><strong>Your moves are done</strong><span class="supporting">What is left: waiting for Ben</span></a></li>
+    <li><a href="transfers.html?step=joint"><strong>Joint pot moves</strong><span class="supporting">Unlocked once you have both confirmed</span></a></li>
+    <li><a href="transfers.html?step=funded"><strong>Funded</strong><span class="supporting">The end of the flow</span></a></li>
+  </ul></section>
+  <section><h2>3 · What you owe the household</h2><ul>
+    <li><a href="home.html?state=ben"><strong>Ben’s own Home</strong><span class="supporting">“Nothing needed from you”: each person signs in as themselves, and sees their own side</span></a></li>
+    <li><a href="home.html?state=cover"><strong>Cover a short pot</strong><span class="supporting">Find £37.55 offers the usual cover first</span></a></li>
+  </ul></section>
+</main>
+</body>
+</html>

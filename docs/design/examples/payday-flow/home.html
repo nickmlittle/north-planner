@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home, payday you confirm · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<link rel="stylesheet" href="../home/home.css">
+<link rel="stylesheet" href="../home/split.css">
+<link rel="stylesheet" href="flow.css">
+<style>
+/* The app's phone header stays pinned; the row of section names pins under it. */
+@media (max-width: 767px) {
+  .page-head { position: sticky; top: 0; z-index: 4; margin-block-start: calc(-1 * var(--space-4)); padding-block: var(--space-4) var(--space-3); background: var(--surface-page); }
+  .m-grid.has-section-tabs > .section-tabs { order: 2; margin-block-end: calc(var(--space-4) - var(--space-6)); }
+  .has-section-tabs .m-head1 { display: none; }
+  .has-section-tabs .why { inset-block: calc(100% + var(--space-1)) auto; inset-inline: 0 auto; }
+  .has-section-tabs :is(.m-todo-all, .m-events) { margin-block-start: calc(-1 * var(--space-2)); }
+}
+</style>
+</head>
+<body>
+<!-- Proposal. Wednesday 23 and Thursday 24 December 2026, Ada's view, or Ben's with ?state=ben. Synthetic figures.
+     Ada is paid on Wednesday 23 December this month, a one-off: she set the date for December in Coming up. Ben is paid on Thursday 24 December.
+     ?state=before|date|expected|confirmed|waiting|ready|funded|ben|cover -->
+<nav class="sidebar" aria-label="Main">
+  <p class="wordmark">north.</p>
+  <ul><li><a href="#home" aria-current="page">Home</a></li><li><a href="#spending">Spending</a></li><li><a href="#plan">Plan</a></li></ul>
+  <a class="sidebar-account" href="#account"><span class="avatar" aria-hidden="true">A</span>Ada</a>
+</nav>
+
+<main>
+  <div class="page m-page">
+    <h1 class="visually-hidden">Home</h1>
+    <div class="switch" role="group" aria-label="Example state" id="switch"></div>
+    <div class="page-head">
+      <div><p class="m-month" id="month"></p><p class="date" id="date"></p><p class="supporting" id="basis"></p></div>
+      <a class="account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span></a>
+    </div>
+    <div class="m-grid" id="home"></div>
+  </div>
+</main>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#home" aria-current="page">Home</a><a href="#spending">Spending</a><a href="#plan">Plan</a>
+</nav>
+
+<dialog id="sheet" class="card sheet-mock" aria-labelledby="sheet-title"></dialog>
+<script src="home.js"></script>
+<script src="../sections.js"></script>
+<script>
+sectionTabs({ root: document.getElementById('home'), label: 'Home sections', panels: () => [
+  { id: 'todo', name: 'To do', el: document.querySelector('#home .m-todo-all') },
+  ...[...document.querySelectorAll('#home .owner')].map(el => ({ id: el.className.match(/sec-(\w+)/)[1], name: el.querySelector('.section-title').textContent, el, status: () => el.querySelector('.why-button') })),
+  { id: 'coming', name: 'Coming up', el: document.querySelector('#home .m-events') },
+] })
+</script>
+</body>
+</html>
