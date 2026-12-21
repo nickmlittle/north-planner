@@ -10,7 +10,8 @@ import { focusBehindDone, homeFocus, list, type HomeLead, type HomeMove } from '
 import { movedPence, removePotMove } from '../domain/topUp'
 import { homeSections, sideName, soloAdult } from '../domain/homeSections'
 import { comingUp } from '../domain/comingUp'
-import { payDateRange, type UsualPayDay, setPayDate, usualPayDay } from '../domain/payConfirmation'
+import { confirmPay, payDateRange, restorePayRecord, snoozePay, type UsualPayDay, setPayDate, usualPayDay } from '../domain/payConfirmation'
+import { plannedPay } from '../domain/monthStages'
 import { potSide, taskSide, type Side } from '../domain/ownership'
 import { isPinned, setPinned } from '../domain/pins'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
@@ -118,6 +119,14 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const sent = (move: HomeMove) => {
     setDocument(current => setStepTick(current, move.month, move.key, move.amountPence, new Date(), signedIn ?? move.personId))
   }
+  /** "Yes, it's in" and "Not yet" on the pay card, each undone by putting the person's record back. */
+  const answerPay = (lead: Extract<HomeLead, { kind: 'pay' }>, change: (current: BudgetDocument) => BudgetDocument, text: string) => {
+    const before = document.payConfirmations?.[lead.month]?.[lead.personId]
+    setDocument(change)
+    answered(text, current => restorePayRecord(current, lead.month, lead.personId, before))
+  }
+  const payIn = (lead: Extract<HomeLead, { kind: 'pay' }>) => answerPay(lead, current => confirmPay(current, lead.month, lead.personId, new Date(), signedIn), 'Pay confirmed')
+  const payNotYet = (lead: Extract<HomeLead, { kind: 'pay' }>) => answerPay(lead, current => snoozePay(current, lead.month, lead.personId, today), 'We’ll ask again tomorrow')
   const unsent = (move: HomeMove) => setDocument(current => setStepTick(current, move.month, move.key, null))
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => names.get(id) ?? 'Account' }
@@ -185,7 +194,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const headingFor = (side: Side) => sideName(document, solo ?? side, person)
   const leadSide = (lead: HomeLead): Side => lead.kind === 'task' ? taskSide(document, lead.task, person)
     : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? potSide(document, lead.potId)
-    : lead.kind === 'moves' ? person : 'household'
+    : lead.kind === 'moves' || lead.kind === 'pay' ? person : 'household'
   /** Pinning, for a pot Home lists. */
   const pinFor = (potId: string) => {
     const section = sections.find(row => row.pots.some(pot => pot.potId === potId))
@@ -231,7 +240,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     <div className="home-split">
       <HomeNext {...words} done={covered} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={state.status.next && state.upcoming[0] ? () => onOpen(state.upcoming[0]!.target, state.upcoming[0]) : undefined}
-        onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onSent={sent} onUndo={unsent}/>
+        onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onSent={sent} onUndo={unsent} onPayIn={payIn} onPayNotYet={payNotYet}
+        payPence={focus.lead.kind === 'pay' ? plannedPay(document, focus.lead.month, focus.lead.personId) : undefined}/>
       {tabs.tablist}
       {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} onOpen={onOpen} onSamePrice={samePrice} panel={tabs.panel('todo')}/>}
       <div className="home-owners">{sections.map(section => <HomeSection key={section.side} section={section} document={document} person={person} month={state.month} today={today} stale={!!fresh?.stale}

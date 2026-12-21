@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { contentIcon } from '../components/ui'
 import type { HomeLead, HomeMove } from '../domain/homeFocus'
 import type { HomeTarget, HouseholdTask } from '../domain/householdState'
+import { longDayDate } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
 import { HomeMoves } from './HomeMoves'
 import { SamePrice } from './HomeTasks'
@@ -29,12 +30,16 @@ type Props = TaskWords & {
   onSamePrice: (task: HouseholdTask) => void
   onSent: (move: HomeMove) => void
   onUndo: (move: HomeMove) => void
+  /** What "Is your pay in?" is for: the pay in pence the plan expects. */
+  payPence?: number
+  onPayIn: (lead: Extract<HomeLead, { kind: 'pay' }>) => void
+  onPayNotYet: (lead: Extract<HomeLead, { kind: 'pay' }>) => void
   /** Where focus lands when what you pressed has gone. */
   focusRef?: Ref<HTMLElement>
 }
 
 /** Home's one thing to do, on the dark card; on a quiet day, a line of words. */
-export function HomeNext({ lead, done, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onSent, onUndo, focusRef, ...words }: Props) {
+export function HomeNext({ lead, done, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onSent, onUndo, payPence, onPayIn, onPayNotYet, focusRef, ...words }: Props) {
   const action = (label: string, run: () => void) => <button type="button" className="button home-next__action" onClick={run}>{label}</button>
   const meta = (...parts: (string | undefined)[]) => <p className="home-next__meta">{[side, ...parts].filter(Boolean).join(' · ')}</p>
   const key = done ? 'done' : lead.kind === 'task' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
@@ -64,6 +69,14 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
           {action('Check price', () => onOpen(lead.task.target, lead.task))}
           <SamePrice task={lead.task} onSamePrice={onSamePrice}/>
         </div> : action(lead.task.kind === 'pay-bill' ? 'Pay it' : lead.task.action, () => onOpen(lead.task.target, lead.task))}
+      </>}
+      {lead.kind === 'pay' && <>
+        <h2 className="home-next__title">Is your pay in?</h2>
+        <p className="home-next__meta">{[lead.name, lead.date === words.today ? 'expected today' : `expected ${longDayDate(lead.date)}`, payPence ? pounds(payPence).replace(/\.00$/, '') : undefined].filter(Boolean).join(' · ')}</p>
+        <div className="home-next__pair">
+          {action('Yes, it’s in', () => onPayIn(lead))}
+          <button type="button" className="button button--quiet button--small" onClick={() => onPayNotYet(lead)}>Not yet</button>
+        </div>
       </>}
       {lead.kind === 'short' && <>
         <h2 className="home-next__title">{lead.name} is {pounds(lead.pence).replace(/\.00$/, '')} short</h2>

@@ -97,6 +97,10 @@ export const confirmPay = (document: BudgetDocument, month: string, personId: st
 
 export const undoConfirmPay = (document: BudgetDocument, month: string, personId: string): BudgetDocument => withConfirmation(document, month, personId, null)
 
+/** Put a person's record for a month back as it was (`undefined`: none), for Undo. */
+export const restorePayRecord = (document: BudgetDocument, month: string, personId: string, record: PayConfirmation | undefined): BudgetDocument =>
+  withConfirmation(document, month, personId, record ?? null)
+
 /** "Not yet": hide the question until tomorrow. */
 export const snoozePay = (document: BudgetDocument, month: string, personId: string, today: string): BudgetDocument =>
   withConfirmation(document, month, personId, { notYetOn: today })

@@ -2,10 +2,10 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useState } from 'react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
-import { arrivalDate, confirmPay } from '../domain/payConfirmation'
+import { arrivalDate, confirmPay, snoozePay } from '../domain/payConfirmation'
 import { longDayDate } from '../formatting/date'
 import { resolveBudget } from '../domain/monthlyBudget'
 import { checkRuleSorts, markWaiting, sortTransaction, unsortTransaction } from '../domain/cardSorting'
@@ -766,3 +766,49 @@ it('keeps the sheet open and stores nothing for a pay date outside the month it 
   expect(screen.getByRole('dialog')).toBeInTheDocument()
   expect(setDocument).not.toHaveBeenCalled()
 })
+
+/** 27 November: Ada's December pay lands today; November's is in for both. */
+describe('Is your pay in?', () => {
+  const asking = () => payComing()
+  const card = () => within(status())
+  it('asks on the day, with the amount, and Yes, it’s in records who confirmed it and moves on to the moves', () => {
+    window.localStorage.setItem('north.transferPerson', 'ada')
+    let latest!: BudgetDocument
+    render(<Live initial={asking()} today="2026-11-27" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+    expect(card().getByRole('heading', { level: 2 })).toHaveTextContent('Is your pay in?')
+    expect(cardMeta()).toMatch(/^Ada · expected today · £[\d,]+$/)
+    expect(card().getAllByRole('button').map(button => button.textContent)).toEqual(['Yes, it’s in', 'Not yet'])
+    fireEvent.click(card().getByRole('button', { name: 'Yes, it’s in' }))
+    expect(latest.payConfirmations?.['2026-12']?.ada?.at).toBeTruthy()
+    expect(card().queryByText('Is your pay in?')).toBeNull()
+    expect(card().getByRole('list', { name: 'Your payday moves' })).toBeInTheDocument()
+    expect(screen.getByText('Pay confirmed')).toBeInTheDocument()
+  })
+  it('attributes the confirmation to the signed-in adult', () => {
+    let latest!: BudgetDocument
+    render(<SharedEditingContext.Provider value={{ ...sharedAs('ben'), activeAdultIds: ['ada', 'ben'] }}><Live initial={confirmPay(asking(), '2026-12', 'ada', new Date('2026-11-01T09:00:00Z'))} today="2026-11-30" onOpen={vi.fn()} onChange={document => { latest = document }}/></SharedEditingContext.Provider>)
+    fireEvent.click(card().getByRole('button', { name: 'Yes, it’s in' }))
+    expect(latest.payConfirmations?.['2026-12']?.ben).toMatchObject({ by: 'ben' })
+  })
+  it('a late pay says the day it was expected', () => {
+    window.localStorage.setItem('north.transferPerson', 'ada')
+    renderHome(asking(), '2026-11-28')
+    expect(cardMeta()).toMatch(/^Ada · expected Friday 27 November · £[\d,]+$/)
+  })
+  it('Not yet hides the card until tomorrow, and Undo brings it back', () => {
+    window.localStorage.setItem('north.transferPerson', 'ada')
+    let latest!: BudgetDocument
+    render(<Live initial={asking()} today="2026-11-27" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+    const before = JSON.stringify(latest)
+    fireEvent.click(card().getByRole('button', { name: 'Not yet' }))
+    expect(card().queryByText('Is your pay in?')).toBeNull()
+    expect(latest.payConfirmations?.['2026-12']?.ada).toEqual({ notYetOn: '2026-11-27' })
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(card().getByText('Is your pay in?')).toBeInTheDocument()
+    expect(JSON.stringify(latest)).toBe(before)
+    cleanup()
+    renderHome(snoozed(asking(), '2026-11-27'), '2026-11-28')
+    expect(card().getByText('Is your pay in?')).toBeInTheDocument()
+  })
+})
+const snoozed = (document: BudgetDocument, day: string) => snoozePay(document, '2026-12', 'ada', day)

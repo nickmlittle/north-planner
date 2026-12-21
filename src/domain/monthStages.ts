@@ -26,3 +26,9 @@ export function moneyArrivesDates(document: Pick<BudgetDocument, 'budget' | 'hou
 
 /** Home asks for a bring-in once the last one is this many days old. */
 export const BRING_IN_AFTER_DAYS = 3
+
+/** What a person's pay for `month` is planned at: their pay available to plan, from the same figures as Payday. */
+export function plannedPay(document: Pick<BudgetDocument, 'budget' | 'household'>, month: string, personId: string): number {
+  const ids = document.household.adults.map(person => person.id)
+  return budgetTransfers(document.budget, ids, month, resolveBudget(document.budget, month).items).people.find(row => row.personId === personId)?.availablePence ?? 0
+}

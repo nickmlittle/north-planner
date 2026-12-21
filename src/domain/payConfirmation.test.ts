@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newBudgetDocument, decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { arrivalDate, confirmPay, payDateRange, payState, setPayDate, snoozePay, undoConfirmPay, validPayConfirmations, validPayDates } from './payConfirmation'
+import { arrivalDate, confirmPay, restorePayRecord, payDateRange, payState, setPayDate, snoozePay, undoConfirmPay, validPayConfirmations, validPayDates } from './payConfirmation'
 import { moneyArrives } from './workingDays'
 
 const month = '2027-01'
@@ -125,5 +125,14 @@ describe('payDateRange', () => {
 
   it('still clears a date that is out of range', () => {
     expect(setPayDate({ ...household(), payDates: { [month]: { ada: '2027-02-15' } } }, month, 'ada', null).payDates).toBeUndefined()
+  })
+})
+
+describe('restorePayRecord', () => {
+  it('puts a person’s record back exactly, or removes it', () => {
+    const document = newBudgetDocument()
+    const snoozed = snoozePay(document, '2026-12', 'ada', '2026-11-27')
+    expect(restorePayRecord(confirmPay(snoozed, '2026-12', 'ada', new Date('2026-11-27T09:00:00Z')), '2026-12', 'ada', { notYetOn: '2026-11-27' })).toEqual(snoozed)
+    expect(restorePayRecord(snoozed, '2026-12', 'ada', undefined)).toEqual(document)
   })
 })
