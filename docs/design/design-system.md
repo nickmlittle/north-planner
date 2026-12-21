@@ -572,7 +572,7 @@ Home adapts as payday approaches:
 
 On the days it leads, payday is the first section on Home, introduced by a [section heading](#section-heading) that names the month it funds, **Payday for January**, and links to the Payday flow. Say “for”: pay that arrives in December funds January, so “January payday” would read as a payday that happens in January. It is the name Plan already gives the same flow. It leads by position, not colour: it has no section status, because it is a journey rather than an assessment, and its progress lives in the card. The household and personal pictures follow unchanged. On the phone, the Household plan and Personal plan headings both stay on the first screen in both states.
 
-**Current behaviour:** the app’s payday card uses the same pay rows. Yours holds your next step only, with **Copy** and **Sent it**. The other person’s row and **Joint pot moves** say how many moves are left and open the Payday flow, because the app doesn’t confirm pay or hold joint moves yet.
+**Current behaviour:** on your expected pay day the card asks **Is your pay in?** with **Yes, it’s in** and a quiet **Not yet**, which asks again tomorrow; both have an Undo in a toast. Your moves wait until you confirm, and ticking one also counts. The joint pot moves wait greyed in Household until every adult has confirmed, then lead as **Joint pot moves are ready**, opening the Payday flow. **Your moves are done** and **January is funded** are done cards.
 
 **Proposals needing validation.** The rules below describe intended behaviour. Today the app counts pay as landed once its date passes, keeps a “live on” setting without using it, and doesn’t hold joint pot moves back until both shares are in.
 
