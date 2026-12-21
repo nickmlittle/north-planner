@@ -647,3 +647,26 @@ it('bill pots pair a status with its icon, or show what they have spare', () => 
   expect(row('Bills')).toHaveTextContent('Covered£796.03 spare · £154.17 still due')
   expect(row('Emergency')).toHaveTextContent('Not checkedAdd its balance')
 })
+
+it('a pot heading over adds a weekly figure to its panel, until the last week, and still offers to change the plan', () => {
+  const groceries = (document: BudgetDocument, date: string, pence: number) => document.card!.transactions.push({ id: `AT-${date}`, cardId: 'amex', date, description: 'BIG SHOP', merchant: 'BIG SHOP', amountPence: pence, kind: 'purchase', cardSuffix: '41001', statementKey: 'amex:2026-11-24', personId: 'ada', importedAt: 'x', sort: { lines: [{ amountPence: pence, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: 'x' } })
+  const open = () => fireEvent.click(within(potRow('Groceries')).getByRole('button'))
+  renderHome(seed())
+  open()
+  let sheet = screen.getByRole('dialog', { name: 'Groceries' })
+  expect(sheet).toHaveTextContent(/About £\d+ a week keeps it on plan/)
+  expect(within(sheet).getByRole('button', { name: 'Change the plan' })).toBeInTheDocument()
+  cleanup()
+
+  // Spending recorded to the 25th, uploaded that day: with 5 days left, a week's figure would be all that's left.
+  const late = seed()
+  groceries(late, '2026-11-25', 13000)
+  late.card!.imports.push({ ...late.card!.imports.at(-1)!, at: '2026-11-25T19:30:00.000Z', statementKey: 'amex:2026-12-24', latestDate: '2026-11-25' })
+  renderHome(late, '2026-11-26')
+  expect(potRow('Groceries')).toHaveClass('is-ahead')
+  open()
+  sheet = screen.getByRole('dialog', { name: 'Groceries' })
+  expect(sheet).not.toHaveTextContent(/a week|Heading over\./)
+  expect(sheet).toHaveTextContent(/Heading for about £[\d,]+, £[\d,]+ over, with 5 days left\./)
+  expect(within(sheet).getByRole('button', { name: 'Change the plan' })).toBeInTheDocument()
+})
