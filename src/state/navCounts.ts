@@ -8,9 +8,9 @@ import { useSharedEditing } from './sharedEditing'
 import { useStoredTransferPerson, viewerPerson } from './transferPerson'
 
 /**
- * The numbers beside the nav's destinations. Home: `homeBadge`, the tasks for this device's person
- * (`north.transferPerson`) and those with no owner that are undated or due within 3 days; a shared device (`both`) counts
- * them all. Spending: transactions to sort.
+ * The numbers beside the nav's destinations. Home: `homeBadge`, the tasks for the viewer (the
+ * signed-in adult, else this device's choice, `north.transferPerson`) and those with no owner that are undated or due
+ * within 3 days; a shared device (`both`) counts them all. Spending: transactions to sort.
  */
 export type NavCounts = { home?: number; spending?: number }
 

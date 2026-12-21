@@ -20,9 +20,9 @@ export type HomeLead =
   /** `waiting`: once yours are all made, who is still to make theirs. */
   | { kind: 'moves'; month: string; moves: HomeMove[]; waiting?: string; /** Your moves are all made and the joint ones wait on someone's pay: the card says so, in place of the list. */ settled?: string; /** Ticking your last open move hands the card to something else (a done, funded or joint card), so its Undo goes in a toast. */ closes?: boolean }
   /** Your pay is due and not confirmed: "Is your pay in?". `date` is when it arrives. */
+  | { kind: 'pay'; month: string; personId: string; name: string; date: string }
   /** Everyone's pay is in and the joint pot moves are open: `fact` is "6 moves, £2,940", and "Ben’s pay is in" when theirs unlocked it. */
   | { kind: 'joint'; task: HouseholdTask; fact: string }
-  | { kind: 'pay'; month: string; personId: string; name: string; date: string }
   | { kind: 'task'; task: HouseholdTask }
   | { kind: 'short'; potId: string; name: string; pence: number; fact: string }
   | { kind: 'check'; potId: string; name: string; fact: string }
