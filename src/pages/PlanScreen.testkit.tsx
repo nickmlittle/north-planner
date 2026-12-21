@@ -46,7 +46,7 @@ export function Screen({document,setDocument,month,view='plan'}:{document:Budget
   const [picked,setPicked]=useState(()=>month??`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`)
   const [browse,setBrowse]=useState<PlanBrowse>()
   return view==='month'
-    ?<SpendingScreen document={document} setDocument={setDocument} month={picked} onMonthChange={setPicked} onOpenTarget={()=>{}} onOpenPot={()=>{}} onSort={()=>{}}/>
+    ?<SpendingScreen document={document} setDocument={setDocument} month={picked} onMonthChange={setPicked} onOpenPot={()=>{}} onSort={()=>{}}/>
     :<PlanScreen document={document} setDocument={setDocument} month={picked} onMonthChange={setPicked} onOpenSettings={openSettings} browse={browse} onBrowse={setBrowse}/>
 }
 

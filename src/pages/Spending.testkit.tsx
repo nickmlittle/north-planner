@@ -14,12 +14,12 @@ import type { SortSection } from '../domain/reviewFlow'
 export type SpendingSection = 'transactions' | 'sort'
 
 /** Sort's page or Spending's, on today's month until the test picks another. */
-export function SpendingOrSort({ view, step, document, setDocument, today, transactionId, onSort = () => {}, onMoves = () => {}, onOpenMonth = () => {}, onOpenCardSettings = () => {}, onOpenRules }: {
-  view: SpendingSection; step?: SortSection; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; today: string; transactionId?: string | null
+export function SpendingOrSort({ view, step, document, setDocument, today, transactionId, pot: startPot = null, onSort = () => {}, onMoves = () => {}, onOpenMonth = () => {}, onOpenCardSettings = () => {}, onOpenRules }: {
+  view: SpendingSection; step?: SortSection; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; today: string; transactionId?: string | null; /** The pot the route filters the record to. */ pot?: string | null
   onSort?: () => void; onMoves?: () => void; onOpenMonth?: (potId: string | null, month?: string) => void; onOpenCardSettings?: () => void; onOpenRules?: () => void
 }) {
   const [month, setMonth] = useState(today.slice(0, 7))
-  const [pot, setPot] = useState<string | null>(null)
+  const [pot, setPot] = useState<string | null>(startPot)
   if (view === 'sort') return <SortPage document={document} setDocument={setDocument} onOpenCardSettings={onOpenCardSettings} onOpenMonth={onOpenMonth} onMoves={onMoves} sortSection={step} today={today}/>
   return <SpendingScreen document={document} setDocument={setDocument} month={month} onMonthChange={next => { setMonth(next); setPot(null) }} potId={pot} onOpenPot={(next, at) => { setPot(next); if (at) setMonth(at); onOpenMonth(next, at) }}
     onSort={onSort} onOpenCardSettings={onOpenCardSettings} onOpenRules={onOpenRules} transactionId={transactionId} today={today}/>
@@ -54,12 +54,12 @@ export const tx = (id: string, date: string, description: string, amountPence: n
   id, cardId: 'amex', date, description, merchant: description, amountPence, kind: amountPence < 0 ? 'refund' : 'purchase', cardSuffix: '41001', statementKey: 'amex:2026-11-24', personId: 'ada', importedAt: '2026-11-09T10:00:00Z', ...overrides,
 })
 
-export function Harness({ initial, onChange = () => {}, onMoves, startView = 'sort', today = '2026-11-12', step = 'to-sort' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; onMoves?: () => void; startView?: SpendingSection; today?: string; step?: SortSection }) {
+export function Harness({ initial, onChange = () => {}, onMoves, pot, startView = 'sort', today = '2026-11-12', step = 'to-sort' }: { initial: BudgetDocument; onChange?: (document: BudgetDocument) => void; onMoves?: () => void; startView?: SpendingSection; pot?: string | null; today?: string; step?: SortSection }) {
   const [document, setDocument] = useState(initial)
   const [view, setView] = useState<SpendingSection>(startView)
   // The test's own link stands in for going to Spending.
   return <><button type="button" onClick={() => setView('transactions')}>Test: Transactions</button>
-    <SpendingOrSort step={step} onMoves={onMoves} document={document} view={view} onSort={() => setView('sort')} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/></>
+    <SpendingOrSort step={step} pot={pot} onMoves={onMoves} document={document} view={view} onSort={() => setView('sort')} onOpenCardSettings={() => {}} onOpenMonth={() => {}} today={today} setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/></>
 }
 
 export const toTransactions = () => fireEvent.click(screen.getByRole('button', { name: 'Test: Transactions' }))
