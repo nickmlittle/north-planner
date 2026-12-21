@@ -283,7 +283,19 @@ it('leaves a month behind us as it is: no next send, no question, and a stored c
 it('records the signed-in adult when they tick while viewing the other person’s run', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   let saved: BudgetDocument | undefined
-  render(<SharedEditingContext.Provider value={sharedAs('ben')}><Harness initial={household()} onSave={document => { saved = document }}/></SharedEditingContext.Provider>)
+  render(<SharedEditingContext.Provider value={sharedAs('ben')}><Harness initial={household()} person="ada" onSave={document => { saved = document }}/></SharedEditingContext.Provider>)
   fireEvent.click(button('Send £2,223.22 to Monzo Joint', 'Sent it'))
   expect(saved!.ticks!['2026-12']!['ada:fund:joint']).toMatchObject({ by: 'ben' })
+})
+
+it('follows the signed-in adult, with no device person: their moves, no “Who’s sending?”', () => {
+  render(<SharedEditingContext.Provider value={sharedAs('ben')}><Harness initial={household()}/></SharedEditingContext.Provider>)
+  expect(screen.queryByRole('region', { name: 'Who’s sending?' })).not.toBeInTheDocument()
+  expect(moves(part('Your pay'))).toEqual(expect.arrayContaining(['Send £1,796.27 to Monzo Joint']))
+})
+
+it('follows the signed-in adult over a different device choice', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  render(<SharedEditingContext.Provider value={sharedAs('ben')}><Harness initial={household()}/></SharedEditingContext.Provider>)
+  expect(screen.queryByRole('region', { name: 'Who’s sending?' })).not.toBeInTheDocument()
 })
