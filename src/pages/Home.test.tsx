@@ -575,7 +575,7 @@ it('when your last move funds the month, the card says it is funded', async () =
   fireEvent.click(within(status()).getByRole('button', { name: 'Sent it' }))
   const heading = within(status()).getByRole('heading', { level: 2 })
   expect(heading).toHaveTextContent('December is funded')
-  expect(cardMeta()).toMatch(/^Your £[\d,.]+ and Ben’s share are both in .+ · next payday \w+ \d+ \w+$/)
+  expect(cardMeta()).toMatch(/^Your £[\d,.]+ and Ben’s share are both in Joint · next payday \w+ \d+ \w+$/)
   expect(status().querySelector('.home-seal + div')).toContainElement(heading)
   expect(status()).toHaveClass('home-todo')
   expect(within(status()).queryByRole('button')).toBeNull()

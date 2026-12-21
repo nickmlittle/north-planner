@@ -86,6 +86,6 @@ it('says whose shares are in the joint account once the month is funded', () => 
   document = { ...document, ticks: { ...document.ticks, '2026-11': Object.fromEntries(tick('2026-11')), '2026-12': Object.fromEntries(tick('2026-12')) } }
   document = document.household.adults.reduce((next, adult) => confirmPay(next, '2026-12', adult.id, new Date('2026-11-27T09:00:00Z'), adult.id), document)
   const fact = (person: string) => { const lead = focusOn(document, '2026-11-30', person).lead; return lead.kind === 'funded' ? lead.fact : lead.kind }
-  expect(fact('both')).toMatch(/^Ada’s and Ben’s shares are both in .+ · next payday \w+ \d+ \w+$/)
-  expect(fact('ada')).toMatch(/^Your £[\d,.]+ and Ben’s share are both in .+ · next payday /)
+  expect(fact('both')).toMatch(/^Ada’s and Ben’s shares are both in Joint · next payday \w+ \d+ \w+$/)
+  expect(fact('ada')).toMatch(/^Your £[\d,.]+ and Ben’s share are both in Joint · next payday /)
 })

@@ -180,10 +180,9 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     const sends = paydaySteps(monthPaydayPlans(document, state.month).plans).filter(step => step.kind === 'fund' && joint.has(step.accountId))
     const yours = you ? sends.filter(step => step.personId === person).reduce((all, step) => all + step.amountPence, 0) : 0
     const theirs = adults.filter(adult => adult.id !== (you ? person : undefined) && sends.some(step => step.personId === adult.id))
-    const into = naming.nameAccount(sends[0]?.accountId ?? '')
     const parts = [...yours ? [`Your ${pounds(yours)}`] : [], ...theirs.length ? [`${list(theirs.map(adult => `${adult.name}’s`))} ${theirs.length > 1 ? 'shares' : 'share'}`] : []]
     const count = (yours ? 1 : 0) + theirs.length
-    const sentence = parts.length ? `${parts.join(' and ')} ${count === 1 ? 'is' : count === 2 ? 'are both' : 'are all'} in ${into}` : ''
+    const sentence = parts.length ? `${parts.join(' and ')} ${count === 1 ? 'is' : count === 2 ? 'are both' : 'are all'} in Joint` : ''
     return [sentence, payday && `next payday ${longDayDate(payday)}`].filter(Boolean).join(' · ')
   }
   const lead: HomeLead = funded ? { kind: 'funded', month: state.month, fact: fundedFact() }
