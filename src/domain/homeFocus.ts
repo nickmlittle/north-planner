@@ -29,7 +29,8 @@ export type HomeLead =
   | { kind: 'pot'; potId: string; name: string; fact: string }
   | { kind: 'first'; month: string }
   | { kind: 'fit'; month: string; /** Pence the plan is over your pay. */ over: number; task?: HouseholdTask }
-  | { kind: 'funded'; month: string; fact?: string }
+  /** `fact`: "Your £3,100 and Ben’s share are both in Joint · next payday Thursday 28 January". */
+  | { kind: 'funded'; month: string; fact: string }
   | { kind: 'quiet' }
 
 /**
@@ -173,7 +174,19 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     const day = dates.size === 1 && [...dates][0] ? ` on ${longDayDate([...dates][0]!)}` : ''
     return `Joint pot moves wait for ${list(ids.map(owns))} pay${day}`
   }
-  const lead: HomeLead = funded ? { kind: 'funded', month: state.month, ...payday ? { fact: `Next payday ${longDay(payday)}` } : {} }
+  /** What the funded card says: the sends into a joint account, yours then the others', and when the next pay lands. */
+  const fundedFact = () => {
+    const joint = new Set(document.budget.accounts.filter(account => account.ownerPersonIds.length > 1).map(account => account.id))
+    const sends = paydaySteps(monthPaydayPlans(document, state.month).plans).filter(step => step.kind === 'fund' && joint.has(step.accountId))
+    const yours = you ? sends.filter(step => step.personId === person).reduce((all, step) => all + step.amountPence, 0) : 0
+    const theirs = adults.filter(adult => adult.id !== (you ? person : undefined) && sends.some(step => step.personId === adult.id))
+    const into = naming.nameAccount(sends[0]?.accountId ?? '')
+    const parts = [...yours ? [`Your ${pounds(yours)}`] : [], ...theirs.length ? [`${list(theirs.map(adult => `${adult.name}’s`))} ${theirs.length > 1 ? 'shares' : 'share'}`] : []]
+    const count = (yours ? 1 : 0) + theirs.length
+    const sentence = parts.length ? `${parts.join(' and ')} ${count === 1 ? 'is' : count === 2 ? 'are both' : 'are all'} in ${into}` : ''
+    return [sentence, payday && `next payday ${longDayDate(payday)}`].filter(Boolean).join(' · ')
+  }
+  const lead: HomeLead = funded ? { kind: 'funded', month: state.month, fact: fundedFact() }
     : moves.length && !handedOn ? { kind: 'moves', month: moves[0]!.month, moves, ...!left.length && waiting.length ? { waiting: `Waiting for ${list(waiting)}.` } : {}, ...!left.length && jointWait ? { settled: settled() } : {}, ...closes ? { closes } : {} }
     : askPay && you && askPay.due ? { kind: 'pay', month: askPay.target.view === 'payday' ? askPay.target.month : state.month, personId: you.id, name: you.name, date: askPay.due }
     : sharedPayday ? { kind: 'task', task: sharedPayday }

@@ -566,15 +566,22 @@ it('when your moves are done, says so and what is still waiting', () => {
 })
 
 
-it('when your last move funds the month, the card says it is funded', () => {
+it('when your last move funds the month, the card says it is funded', async () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   const initial = tickMonth(adasPayday(), '2026-12')
   const mine = paydaySteps(monthPaydayPlans(initial, '2026-12').plans).filter(row => row.personId === 'ada').at(-1)!
   delete initial.ticks!['2026-12']![mine.key]
   render(<Live initial={initial} today="2026-11-30" onOpen={vi.fn()}/>)
   fireEvent.click(within(status()).getByRole('button', { name: 'Sent it' }))
-  expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('All moves ticked')
-  expect(cardMeta()).toMatch(/^Household · December is funded · /)
+  const heading = within(status()).getByRole('heading', { level: 2 })
+  expect(heading).toHaveTextContent('December is funded')
+  expect(cardMeta()).toMatch(/^Your £[\d,.]+ and Ben’s share are both in .+ · next payday \w+ \d+ \w+$/)
+  expect(status().querySelector('.home-seal + div')).toContainElement(heading)
+  expect(status()).toHaveClass('home-todo')
+  expect(within(status()).queryByRole('button')).toBeNull()
+  // The last Sent it offers Undo in a toast, and focus lands on the title.
+  expect(screen.getAllByText(/^£[\d,.]+ sent$/).some(node => !node.classList.contains('home-move__amount'))).toBe(true)
+  await waitFor(() => expect(heading).toHaveFocus())
 })
 
 /** Two of Ada's Amex purchases asking Ada (the baseline, example figures). */

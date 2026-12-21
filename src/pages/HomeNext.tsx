@@ -61,7 +61,7 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
       <p className="home-calm">Nothing needs you today</p>
       {next && (onNext ? <button type="button" className="button button--quiet home-upcoming" onClick={onNext}>{next}<ChevronRight className="chevron" {...contentIcon}/></button> : <p className="supporting">{next}</p>)}
     </>}
-    {lead.kind !== 'quiet' && <div key={key} className={'home-next' + (lead.kind === 'moves' && lead.settled ? ' home-next--done' : '') + (key === firstKey ? '' : ' is-new')}>
+    {lead.kind !== 'quiet' && <div key={key} className={'home-next' + (lead.kind === 'funded' || lead.kind === 'moves' && lead.settled ? ' home-next--done' : '') + (key === firstKey ? '' : ' is-new')}>
       {lead.kind === 'task' && <>
         <h2 className="home-next__title">{taskTitle(lead.task, words)}</h2>
         {meta(taskDetail(lead.task, household, words))}
@@ -119,9 +119,10 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
       </>}
       {lead.kind === 'funded' && <>
         {seal}
-        <h2 className="home-next__title">All moves ticked</h2>
-        {meta(`${formatMonth(lead.month).split(' ')[0]} is funded`, lead.fact)}
-        <button type="button" className="button button--quiet home-next__link" onClick={() => onOpen({ view: 'payday', month: lead.month })}>Open payday<ChevronRight className="chevron" {...contentIcon}/></button>
+        <div>
+          <h2 className="home-next__title" tabIndex={-1}>{formatMonth(lead.month).split(' ')[0]} is funded</h2>
+          {lead.fact && <p className="home-next__meta">{lead.fact}</p>}
+        </div>
       </>}
     </div>}
     </>}
