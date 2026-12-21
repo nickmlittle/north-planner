@@ -450,6 +450,8 @@ export type SectionTarget =
   | { view: 'spending'; pot?: string; month?: string }
   | { flow: 'check'; person?: string; pot?: string }
   | { flow: 'payday'; month: string; person?: string }
+  /** Do my transfers; `joint` opens the joint pot moves. */
+  | { flow: 'transfers'; month: string; joint?: true }
   /** `editItemId`, `reviewPersonId`, `income`: what Plan opens with. */
   | { view: 'plan'; month: string; editItemId?: string; reviewPersonId?: string; income?: boolean }
   | { view: 'settings'; section: string }

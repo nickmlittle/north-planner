@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type Dispatc
 import type { Session } from '@supabase/supabase-js'
 import { householdReady, type BudgetDocument } from './domain/budgetDocument'
 import type { BudgetImpact } from './domain/budgetImpact'
+import { HOUSEHOLD } from './domain/personTransfers'
+import { paydayMonths } from './domain/sectionsModel'
 import { nowMonth, planRowMonth } from './domain/householdState'
 import { targetLocation, type AppTarget } from './state/targets'
 import { HomeBack } from './pages/HomeBack'
@@ -36,6 +38,7 @@ const PlanScreen = lazy(() => import('./pages/PlanScreen').then(module => ({ def
 const SpendingScreen = lazy(() => import('./pages/SpendingScreen').then(module => ({ default: module.SpendingScreen })))
 const CheckPots = lazy(() => import('./pages/CheckPots').then(module => ({ default: module.CheckPots })))
 const PaydayFlow = lazy(() => import('./pages/PaydayFlow').then(module => ({ default: module.PaydayFlow })))
+const TransfersFlow = lazy(() => import('./pages/TransfersFlow').then(module => ({ default: module.TransfersFlow })))
 const SortPage = lazy(() => import('./pages/SortPage').then(module => ({ default: module.SortPage })))
 const PayPage = lazy(() => import('./pages/PayPage').then(module => ({ default: module.PayPage })))
 const QuestionsPage = lazy(() => import('./pages/QuestionsPage').then(module => ({ default: module.QuestionsPage })))
@@ -74,16 +77,23 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
   const parsed = parseNavigation(search)
   const setupComplete = householdReady(document.household) && document.workflow.setupComplete
   // Spending opens on the calendar month, the one being spent, even once Home has turned to next month; Plan at the
-  // month Home's Plan row shows, and Sort and Moves at Home's now month. A link that names a month keeps it.
+  // month Home's Plan row shows, Do my transfers at payday's live month, and Sort and Moves at Home's now month. A link
+  // that names a month keeps it.
   const today = localDate()
   const homeMonth = parsed.monthGiven || !setupComplete ? null
-    : parsed.view === 'plan' ? planRowMonth(document, today) : parsed.view === 'spending' ? monthOf(today) : parsed.view === 'flow' ? nowMonth(document, today) : null
+    : parsed.view === 'plan' ? planRowMonth(document, today) : parsed.view === 'spending' ? monthOf(today) : parsed.flow === 'transfers' ? paydayMonths(document, today).live.month : parsed.view === 'flow' ? nowMonth(document, today) : null
   // An old link to one transaction opens Spending on the month it's in.
   const linked = parsed.view === 'spending' && parsed.transaction ? cardTracker(document).transactions.find(row => row.id === parsed.transaction) : undefined
   const navigation = linked ? { ...parsed, month: monthOf(linked.date) } : homeMonth ? { ...parsed, month: homeMonth } : parsed
   // Route incomplete households through the setup wizard.
   const view: PlannerView = setupComplete ? navigation.view : 'settings'
   useEffect(() => setPageTitle(documentTitle(navigation, document, document.workflow.setupComplete)))
+  // Sending the last move makes the next month the live one, so the month a run opened on is written into its link: neither
+  // that nor a reload moves it on. The page may have gone Home already.
+  const transfersMonth = parsed.flow === 'transfers' && homeMonth
+  useEffect(() => {
+    if (transfersMonth && parseNavigation(window.location.search).flow === 'transfers') navigateTo({ month: transfersMonth }, { replace: true, historyState: window.history.state })
+  }, [transfersMonth])
   const counts = useNavCounts(document)
   const cardWork = useCardLoop(document)
   /**
@@ -140,6 +150,8 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
   const openMoves = (from = 'Sort', sorted = 0) => navigateTo({ view: 'flow', flow: 'moves' }, { historyState: { northBackTo: from, ...sorted ? { northSorted: sorted } : {}, ...from === 'Sort' && (window.history.state?.northOpened || window.history.state?.northFromHome) ? { northPastSort: true } : {} } })
   // Moves returns to whatever opened it; a link opened cold has nothing behind it, so it lands on Spending.
   const leaveFlow = () => window.history.length > 1 && (window.history.state?.northBackTo || window.history.state?.northFromHome) ? window.history.back() : navigateTo({ view: 'spending' })
+  // Do my transfers has no history of its own: Close goes back to the Home that opened it, or to Home in its place.
+  const leaveTransfers = () => window.history.length > 1 && window.history.state?.northFromHome ? window.history.back() : navigateTo({ view: 'home' }, { replace: true })
   // After Moved, the toast shows where Moves returned to: "Sorted 4 · moved £140.59", with Undo.
   const { show: showToast, toast } = useToast()
   // Moved from Sort ends where the loop was opened, past Sort; "← Sort" still goes to Sort.
@@ -158,8 +170,10 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
     {saveLabel === 'Save failed' && <button type="button" className="button button--outline" onClick={retry}>Try again</button>}
     <button type="button" className="button button--quiet" onClick={() => navigateTo({ view: 'settings', section: 'account' })}>Details</button>
   </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Sign-in and this device.' : 'Your changes aren’t saved. Check your connection, then try again.'}</Notice></div>
+  // Do my transfers fills the screen, and its Close takes the place of the navigation and the back link.
+  const bare = view === 'flow' && navigation.flow === 'transfers'
   // Opened from a Home task or row: "← Home" above the page.
-  const fromHome = view !== 'home' && setupComplete && !!window.history.state?.northFromHome
+  const fromHome = view !== 'home' && !bare && setupComplete && !!window.history.state?.northFromHome
   // Moves, Check pots and Your questions name the page that opened them when it wasn't Home.
   const openedFrom = (view === 'flow' && (navigation.flow === 'moves' || navigation.flow === 'check' || navigation.flow === 'questions' || navigation.flow === 'pay' || navigation.flow === 'payday') && typeof window.history.state?.northBackTo === 'string') ? window.history.state.northBackTo as string : undefined
   const flow = view === 'flow' ? navigation.flow : null
@@ -184,7 +198,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
     view={spending} onBack={() => navigateTo({ section: null, pot: null, transaction: null })} potId={filteredPot} onOpenPot={(pot, month) => openPot(pot, month)} transactionId={navigation.transaction} onSort={openSort}
     onOpenRecord={group => navigateTo({ section: 'transactions', pot: null, transaction: null }, { historyState: group ? { northRecordGroup: group } : null })}
     onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenRules={() => navigateTo({ view: 'settings', section: 'rules' })}/></Suspense>
-  return <AppLayout navigation={{ currentView: current, ownHeading, warning: error, saveStatus: status, email, people: document.household.adults, who: document.household.adults.find(adult => adult.id === shared?.adultId)?.name.trim(), onSignOut, onSelectView: selectView, setupComplete, counts, loop, hideLoop, homeTitle: formatMonth(navigation.month) }}>
+  return <AppLayout bare={bare} navigation={{ currentView: current, ownHeading, warning: error, saveStatus: status, email, people: document.household.adults, who: document.household.adults.find(adult => adult.id === shared?.adultId)?.name.trim(), onSignOut, onSelectView: selectView, setupComplete, counts, loop, hideLoop, homeTitle: formatMonth(navigation.month) }}>
     {saveNotice}
     {fromHome ? <HomeBack onBack={() => window.history.length > 1 ? window.history.back() : navigateTo({ view: 'home' })}/>
       : openedFrom && <HomeBack label={openedFrom} onBack={leaveCheck}/>}
@@ -199,6 +213,8 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
       : view === 'plan' ? planPage
       : flow === 'payday' ? <Suspense fallback={loading()}><PaydayFlow document={document} setDocument={setDocument} month={navigation.month} person={navigation.person} today={today} onMonthChange={month => navigateTo({ month })}
         onOpenTarget={target => openTarget(target, 'Payday')} onEditIncome={() => navigateTo({ view: 'plan', month: navigation.month, planDestination: null }, { historyState: { northEditIncome: true } })} affectedTransfers={affectedTransfers}/></Suspense>
+      : flow === 'transfers' ? <Suspense fallback={loading()}><TransfersFlow key={`${navigation.month}:${navigation.person === HOUSEHOLD}`} document={document} setDocument={setDocument} month={navigation.month} joint={navigation.person === HOUSEHOLD} today={today} onClose={leaveTransfers}
+        onPayday={() => navigateTo({ view: 'flow', flow: 'payday', month: navigation.month }, { replace: true, historyState: window.history.state })} onJoint={() => navigateTo({ month: navigation.month, person: HOUSEHOLD }, { replace: true, historyState: window.history.state })}/></Suspense>
       : flow === 'questions' ? <Suspense fallback={loading()}><QuestionsPage document={document} setDocument={setDocument} person={navigation.person} today={today} onMoves={() => openMoves('Your questions')}/></Suspense>
       : flow === 'pay' ? <Suspense fallback={loading()}><PayPage document={document} setDocument={setDocument} statementKey={navigation.statement} today={today} onMove={() => openMoves('Pay')} onAnswer={personId => navigateTo({ view: 'flow', flow: 'questions', person: personId }, { historyState: { northBackTo: 'Pay' } })} onSort={openSort}/></Suspense>
       : flow === 'sort' ? <Suspense fallback={loading()}><SortPage document={document} setDocument={setDocument} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenMonth={(pot, month) => openPot(pot, month)} onMoves={sorted => openMoves('Sort', sorted)}/></Suspense>

@@ -5,7 +5,8 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { planHeading, preloadScreens, savedTransferDocument } from './App.testkit'
-import type { BudgetDocument } from './domain/budgetDocument'
+import { readFileSync } from 'node:fs'
+import { decodeBudgetDocument, type BudgetDocument } from './domain/budgetDocument'
 import { scopedHistory, historyScope, clearSignedInNavigation } from './state/signedInNavigation'
 
 type Session = { user: { id: string; email: string } } | null
@@ -309,4 +310,19 @@ it('does not say an item added during a conflict is in the shared budget', async
   fireEvent.change(form.getByLabelText('Category'), { target: { value: 'bills' } })
   fireEvent.click(form.getByRole('button', { name: 'Add item' }))
   expect(await screen.findByText('Internet added · only in your draft, not the shared budget')).toBeInTheDocument()
+})
+
+it('shows a failed save above Do my transfers, which has no navigation to say so', async () => {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync('docs/fixtures/plan-transfers-baseline.json', 'utf8')))!
+  const at = new Date().toISOString()
+  seeded.payConfirmations = { '2099-01': { ada: { at, by: 'ada' } } }
+  api.getHouseholdBudgetRoute.mockImplementation(async (userId: string) => ({ ...sharedRoute(userId), scope: { ...sharedRoute(userId).scope, adultId: 'ada' } }))
+  api.readHouseholdBudget.mockResolvedValue({ kind: 'loaded', current: { revision: 1, document: seeded }, previous: null })
+  api.submitHouseholdBudget.mockResolvedValue({ kind: 'uncertain', reason: 'transport-error' })
+  window.history.replaceState(null, '', '/?view=flow&month=2099-01&flow=transfers')
+  await open()
+  fireEvent.click(await screen.findByRole('button', { name: 'Sent it' }, { timeout: 5000 }))
+  const retry = await screen.findByRole('button', { name: 'Try again' }, { timeout: 3000 })
+  expect(retry.compareDocumentPosition(screen.getByRole('button', { name: 'Close' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
 })

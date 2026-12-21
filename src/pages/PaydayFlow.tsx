@@ -21,7 +21,8 @@ import { ChangeRows } from './ChangeRows'
 import { MonthHeading } from './MonthHeading'
 import { planChangeRows } from './planRows'
 import { copyText } from './copyHint'
-import { dayOf, plural, pounds } from './spendingFormat'
+import { nettingText, waitsText, whenOf } from './paydayText'
+import { plural, pounds } from './spendingFormat'
 import { useSharedEditing } from '../state/sharedEditing'
 
 type Props = {
@@ -39,9 +40,6 @@ type Props = {
   today?: string
 }
 
-const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-/** "09:41" today, "23 December, 09:41" another day. */
-const whenOf = (iso: string, today: string) => localDate(new Date(iso)) === today ? timeOf(iso) : `${dayOf(iso)}, ${timeOf(iso)}`
 const list = (values: string[]) => values.length < 2 ? values.join('') : `${values.slice(0, -1).join(', ')} and ${values.at(-1)}`
 
 function reviewReasonText(reason: NeedsReviewReason) {
@@ -123,14 +121,8 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const changedFrom = new Map(changes.steps.map(row => [row.step.id, row.from]))
   const affected = affectedTransfers?.month === month ? affectedTransfers.accounts.map(account => account.accountId) : []
 
-  /** "£310.00 = your £350.00 to Ada, less Ada's £40.00 to you", once, on the netted send. */
-  const nettingText = (step: PaydayStepLine) => {
-    if (!step.netting) return undefined
-    const owner = ownerOf(step), own = owner === deviceId, other = name(step.netting.personId)
-    return `${pounds(step.amount)} = ${own ? 'your' : `${name(owner)}’s`} ${pounds(step.netting.ownPence)} to ${other}, less ${other}’s ${pounds(step.netting.otherPence)} to ${own ? 'you' : name(owner)}`
-  }
   const waitingText = (step: PaydayStepLine) => {
-    const waits = (step.waitingOn ?? []).flatMap(key => state.people.flatMap(row => row.steps.filter(item => item.id === key).map(item => `${row.person === deviceId ? 'your' : `${name(row.person)}’s`} ${pounds(item.amount)}`)))
+    const waits = waitsText(step, state.people, personId => personId === deviceId ? 'your' : `${name(personId)}’s`)
     return waits.length ? `Waiting for ${list(waits)}` : undefined
   }
   /** A ticked step's time, and who ticked a joint move. */
@@ -150,7 +142,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   /** One move: Copy and Sent it until it's made, then when it was and Undo. Early is before the money it needs has arrived. */
   const stepRow = (step: PaydayStepLine, joint = false) => {
     const was = changedFrom.get(step.id), open = stepOpen(step), early = open && !!step.waitingOn?.length
-    const notes = [nettingText(step), !joint && early ? waitingText(step) : undefined, affected.includes(step.to) && step.kind === 'send' ? 'Changed by recent edit' : undefined,
+    const notes = [nettingText(step, name, ownerOf(step) === deviceId), !joint && early ? waitingText(step) : undefined, affected.includes(step.to) && step.kind === 'send' ? 'Changed by recent edit' : undefined,
       step.changedFrom !== undefined ? `Changed, ${pounds(step.changedFrom)} already sent${step.amount < step.changedFrom ? `, ${pounds(copyPenceOf(step))} less is needed` : ''}` : was !== undefined && sitting && open ? `Changed, was ${pounds(was)}` : undefined]
     return <MoveStep key={step.id} text={stepText(step)} notes={notes} copyPence={copyPenceOf(step)} done={!open} state={tickedText(step, joint)} early={early} copied={copiedId === step.id} onCopy={() => copyStep(step)} onSent={() => tick(step, step.amount)} onUndo={() => tick(step, null)}/>
   }
