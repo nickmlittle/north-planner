@@ -123,13 +123,13 @@ function context(document: Doc, month: string, today: string): Context {
  * the bills North assumes went out on theirs, and what the previous month's covers took, on the 1st. Anything dated
  * after `last` but already counted lands on the last day, so the end is what `monthSpending` counts.
  */
-function running(ctx: Context, potId: string, month: string, last: number): number[] {
+function running(ctx: Context, potId: string, month: string, last: number, withBills = true): number[] {
   if (last < 0) return []
   const key = `pot:${potId}`
   const steps = Array<number>(last + 1).fill(0)
   const put = (date: string, pence: number) => { steps[Math.min(Number(date.slice(8)), last)]! += pence }
   for (const row of monthTransactions(ctx.tracker, month)) put(row.date, countedTotals(row, ctx.held).get(key)?.pence ?? 0)
-  for (const bill of ctx.bills(month)) if (bill.destination.kind === 'pot' && bill.destination.potId === potId) put(bill.date, potBillTotals([bill], potId).assumedPaidPence)
+  if (withBills) for (const bill of ctx.bills(month)) if (bill.destination.kind === 'pot' && bill.destination.potId === potId) put(bill.date, potBillTotals([bill], potId).assumedPaidPence)
   for (const cover of ctx.tracker.months[shiftMonth(month, -1)]?.covers ?? []) if (cover.potId === potId && cover.source.kind === 'next-month') put(`${month}-01`, cover.amountPence)
   let total = 0
   return steps.map(step => total += step)
@@ -151,6 +151,8 @@ function potFigures(ctx: Context, potId: string): PotFigures {
   // Only the sorted months in which the pot had a plan are comparable.
   const months = ctx.sorted.filter(month => (ctx.planned(month).get(key)?.pence ?? 0) > 0)
   const history = months.map(month => running(ctx, potId, month, daysInMonth(month)))
+  // What the sorted months add from here, less their bills: this month's own bills are counted separately.
+  const plain = months.map(month => running(ctx, potId, month, daysInMonth(month), false))
   const comparisonPence = months.length
     ? Array.from({ length: ctx.length + 1 }, (_, day) => Math.round(history.reduce((sum, row) => sum + at(row, day), 0) / history.length))
     : Array.from({ length: ctx.length + 1 }, (_, day) => Math.round(plannedPence * day / ctx.length))
@@ -165,11 +167,13 @@ function potFigures(ctx: Context, potId: string): PotFigures {
     return { ...base, heavy: plannedPence > 0 && ctx.month === monthOf(ctx.today) && over >= limitFor(plannedPence), close: false, overPence: over }
   }
   if (ctx.last < 0) return { ...base, heavy: false, close: false, overPence: 0 }
-  // No plan, no estimate: it's shown as spent. And the sorted months carry each bill on its real day, so a paid bill
-  // dated after the recorded day (already in `spentPence`) is taken out of what they add from here.
+  // No plan, no estimate: it's shown as spent. With sorted months, the estimate is what's spent (bills to today included),
+  // plus what they add from here apart from bills, plus this month's bills still to come.
   if (plannedPence <= 0) return { ...base, heavy: false, close: false, overPence: 0 }
-  const laterBills = months.length ? ctx.bills(ctx.month).filter(bill => bill.destination.kind === 'pot' && bill.destination.potId === potId && Number(bill.date.slice(8)) > ctx.last).reduce((total, bill) => total + potBillTotals([bill], potId).assumedPaidPence, 0) : 0
-  const estimatePence = spentPence + at(comparisonPence, ctx.length) - at(comparisonPence, ctx.last) - laterBills
+  const average = (day: number) => plain.reduce((sum, row) => sum + at(row, day), 0) / plain.length
+  const estimatePence = months.length
+    ? spentPence + Math.round(average(ctx.length) - average(ctx.last)) + potBillTotals(ctx.bills(ctx.month), potId).assumedDuePence
+    : spentPence + at(comparisonPence, ctx.length) - at(comparisonPence, ctx.last)
   const over = estimatePence - plannedPence
   const heavy = plannedPence > 0 && over >= limitFor(plannedPence)
   return { ...base, estimatePence, heavy, close: plannedPence > 0 && !heavy && Math.round(estimatePence / 100) * 100 > plannedPence, overPence: over }

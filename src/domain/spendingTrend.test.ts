@@ -153,6 +153,40 @@ describe('potTrend', () => {
     expect(trend.estimatePence).toBe(row.spentPence)
   })
 
+  describe('bills that differ from the sorted months', () => {
+    /** Eating out with £5 of card spend on the 20th of each sorted month, £10 on 15 December, and these bills in the sorted months and in December. */
+    const eating = (sortedBill: BudgetItem | undefined, decemberBill: BudgetItem | undefined) => {
+      const rows = ['2026-09', '2026-10', '2026-11'].map(month => tx(`${month}-20`, 'eating', 500))
+      const document = household([...rows, tx('2026-12-15', 'eating', 1000)])
+      const base = [item('e', 'eating', 15000)]
+      document.budget.snapshots['2026-08'] = { items: [...base, ...sortedBill ? [sortedBill] : []] }
+      document.budget.snapshots['2026-12'] = { items: [...base, ...decemberBill ? [decemberBill] : []] }
+      const trend = potTrend(document, 'eating', MONTH, TODAY)
+      const row = monthSpending(document, MONTH, TODAY).rows.find(row => row.key === 'pot:eating')!
+      expect(trend.spentPence).toBe(row.spentPence)
+      expect(trend.estimatePence).toBeGreaterThanOrEqual(trend.spentPence)
+      return trend
+    }
+    const bill = (pence: number, day: number) => item('eb', 'eating', pence, { bill: { paidBy: 'direct-debit', day } })
+
+    it('counts a bill that is new this month once, as spent', () => {
+      expect(eating(undefined, bill(2000, 18))).toMatchObject({ spentPence: 3000, estimatePence: 3500 })
+    })
+
+    it('counts a bill that moved day once', () => {
+      expect(eating(bill(2000, 5), bill(2000, 18))).toMatchObject({ spentPence: 3000, estimatePence: 3500 })
+    })
+
+    it('counts a bill whose amount changed at its new amount', () => {
+      expect(eating(bill(2000, 18), bill(2500, 18))).toMatchObject({ spentPence: 3500, estimatePence: 4000 })
+    })
+
+    it('adds a bill still to come this month once', () => {
+      expect(eating(bill(2000, 25), bill(2000, 25))).toMatchObject({ spentPence: 1000, estimatePence: 3500 })
+      expect(eating(undefined, bill(2000, 25))).toMatchObject({ spentPence: 1000, estimatePence: 3500 })
+    })
+  })
+
   it('adds what the previous month’s next-month cover took', () => {
     const document = household([...december()])
     document.card!.months = { '2026-11': { covers: [{ potId: 'groceries', amountPence: 2500, source: { kind: 'next-month' } }] } } as never
