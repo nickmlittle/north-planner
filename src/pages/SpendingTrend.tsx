@@ -90,7 +90,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const returns = month === monthOf(today) ? expectingBack(tracker, today).length : 0
   const paid = payments(tracker).filter(row => monthOf(row.date) === month).length
 
-  const months = recordMonths(tracker, [month, monthOf(today)]).filter(value => value <= monthOf(today))
+  const months = recordMonths(tracker, month, today)
   const header = <PageHeader titleText="Spending" titlePrefix="Spending, " monthLabel={formatMonth(month)} titleInDate date={longDayDate(today)} basis={spendingBasis(recorded)}
     // On a phone the header sits outside the page, so the title carries the foundation's styles itself.
     title={<div className="north-foundation"><BudgetOptionsMenu label="Month" heading={{ id: 'spending-month', text: label }} options={months.map(value => ({ label: formatMonth(value), current: value === month, onSelect: () => { if (value !== month) onMonthChange(value) } }))}/></div>}

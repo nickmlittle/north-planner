@@ -32,9 +32,11 @@ describe('recordPence', () => {
   })
 })
 
-it('lists the months with anything in them, newest first, with this month and the one in view', () => {
-  expect(recordMonths({ transactions: [tx('a', '2026-10-02', 1), tx('b', '2026-12-02', 1), tx('c', '2026-12-09', 1)] }, ['2026-11', '2026-12'])).toEqual(['2026-12', '2026-11', '2026-10'])
-  expect(recordMonths({ transactions: [] }, ['2026-11'])).toEqual(['2026-11'])
+it('lists the months with anything in them, newest first, with this month and the one in view, and none to come', () => {
+  expect(recordMonths({ transactions: [tx('a', '2026-10-02', 1), tx('b', '2026-12-02', 1), tx('c', '2026-12-09', 1)] }, '2026-11', '2026-12-20')).toEqual(['2026-12', '2026-11', '2026-10'])
+  expect(recordMonths({ transactions: [] }, '2026-11', '2026-11-20')).toEqual(['2026-11'])
+  expect(recordMonths({ transactions: [tx('a', '2026-10-02', 1)] }, '2026-10', '2026-11-28')).toEqual(['2026-11', '2026-10'])
+  expect(recordMonths({ transactions: [] }, '2026-12', '2026-11-28')).toEqual(['2026-11'])
 })
 
 it('says a payment came from the Amex pot only once a bill the pot covers had closed', () => {

@@ -4,6 +4,8 @@ import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { decodeBudgetDocument } from '../domain/budgetDocument'
+import { monthPaydayPlans } from '../domain/monthStages'
+import { paydaySteps } from '../domain/transferTicks'
 import { SpendingRecordView } from './SpendingRecordView'
 import { SpendingScreen } from './SpendingScreen'
 
@@ -65,6 +67,15 @@ describe('Spending’s page', () => {
     expect(screen.getByRole('menuitem', { name: 'November 2026' })).toHaveAttribute('aria-current', 'true')
     fireEvent.click(screen.getByRole('menuitem', { name: 'December 2026' }))
     expect(onMonthChange).toHaveBeenCalledWith('2026-12')
+  })
+
+  it('lists the same months as the trend, not Home’s next month once payday has turned it', () => {
+    const document = seed()
+    // December's payday all ticked on 30 November: Home is December, but Spending is still November's.
+    document.ticks = { ...document.ticks, '2026-12': Object.fromEntries(paydaySteps(monthPaydayPlans(document, '2026-12').plans).map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-30T19:00:00Z' }])) }
+    render(page({ document, month: '2026-11', today: '2026-11-30' }))
+    fireEvent.click(screen.getByRole('button', { name: 'November' }))
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['November 2026', 'October 2026'])
   })
 
   it('has Home’s back link to Spending when the trend leads, and not when opened from Home', () => {
