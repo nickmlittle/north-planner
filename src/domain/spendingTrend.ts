@@ -248,20 +248,17 @@ export function sideTrend(document: Doc, side: Side, month: string, today: strin
   const comparison: TrendComparison = { kind: months.length > 1 ? 'usual' : months.length ? 'month' : 'pace', months }
   const basis = ctx.sorted.length ? 'estimate' as const : 'pace' as const
   const estimatePence = basis === 'estimate' && ctx.last >= 0 ? sum(figures => figures.estimatePence ?? figures.spentPence) : undefined
-  // Heavy, close and the gap are judged on the planned pots only: a pot with no plan never makes its side heavy on its
-  // own, as on Home. The line, the estimate and the sums still include it, so the rows add up to the section.
-  const planned = all.filter(figures => figures.plannedPence > 0)
-  const judge = (pick: (figures: PotFigures) => number) => planned.reduce((total, figures) => total + pick(figures), 0)
-  const judgedPlanned = judge(figures => figures.plannedPence), judgedSpent = judge(figures => figures.spentPence)
-  const judgedEstimate = estimatePence === undefined ? undefined : judge(figures => figures.estimatePence ?? figures.spentPence)
+  // Heavy, close and the gap are judged on the side's sums, so an unplanned pot's spending counts as it does in the
+  // rows. A side with no plan at all has nothing to be over, so it is never heavy.
+  const expectedPence = sum(figures => figures.expectedPence)
   let heavy = false, close = false, overPence = 0
-  if (judgedEstimate !== undefined) {
-    overPence = judgedEstimate - judgedPlanned
-    heavy = judgedPlanned > 0 && overPence >= limitFor(judgedPlanned)
-    close = judgedPlanned > 0 && !heavy && Math.round(judgedEstimate / 100) * 100 > judgedPlanned
+  if (estimatePence !== undefined) {
+    overPence = estimatePence - plannedPence
+    heavy = plannedPence > 0 && overPence >= limitFor(plannedPence)
+    close = plannedPence > 0 && !heavy && Math.round(estimatePence / 100) * 100 > plannedPence
   } else if (basis === 'pace') {
-    overPence = judgedSpent - judge(figures => figures.expectedPence)
-    heavy = judgedPlanned > 0 && month === monthOf(today) && overPence >= limitFor(judgedPlanned)
+    overPence = spentPence - expectedPence
+    heavy = plannedPence > 0 && month === monthOf(today) && overPence >= limitFor(plannedPence)
   }
   const heavyPotIds = pots.filter(pot => pot.figures.heavy).map(pot => pot.potId)
 
@@ -270,7 +267,7 @@ export function sideTrend(document: Doc, side: Side, month: string, today: strin
 
   const ended = ctx.last === ctx.length
   // Money not placed yet could be the difference: more than the room left under the plan, when nothing is heavy already.
-  const sortTips = !heavy && judgedPlanned > 0 && toSortPence > 0 && toSortPence > judgedPlanned - (judgedEstimate ?? judgedSpent)
+  const sortTips = !heavy && plannedPence > 0 && toSortPence > 0 && toSortPence > plannedPence - (estimatePence ?? spentPence)
   const status: SideTrend['status'] = ended ? undefined
     : ctx.last < 0 ? ctx.stale ? 'stale' : undefined
       : heavy || heavyPotIds.length ? 'attention'

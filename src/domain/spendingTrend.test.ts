@@ -321,41 +321,51 @@ describe('sideTrend', () => {
       document.card!.upToDate = { amex: new Date('2026-12-20T09:00:00Z').toISOString() }
       return document
     }
-    const agrees = (document: BudgetDocument) => {
-      const side = sideTrend(document, 'household', MONTH, TODAY)
+    const homeStatuses = (document: BudgetDocument) => {
       const home = monthSpending(document, MONTH, TODAY).rows
-      expect(home.find(row => row.key === 'pot:groceries')!.status).toBe('on-track')
-      expect(home.find(row => row.key === 'pot:eating')!.status).toBe('one-offs')
-      return side
+      return [home.find(row => row.key === 'pot:groceries')!.status, home.find(row => row.key === 'pot:eating')!.status]
     }
 
-    it('counts its spending in the sums, but never makes the side heavy (sorted history)', () => {
-      const side = agrees(unplanned([...history(), ...december(), tx('2026-12-11', 'eating', 9000)]))
+    it('counts a small unplanned spend in the sums and stays on track (sorted history)', () => {
+      const side = sideTrend(unplanned([...history(), ...december(), tx('2026-12-11', 'eating', 2000)]), 'household', MONTH, TODAY)
       expect(side.plannedPence).toBe(30000)
-      expect(side.spentPence).toBe(14000 + 9000)
+      expect(side.spentPence).toBe(14000 + 2000)
       expect(side.estimatePence).toBe(side.pots.reduce((total, row) => total + (row.trend.estimatePence ?? row.trend.spentPence), 0))
       expect(side.heavy).toBe(false)
-      expect(side.heavyPotIds).toEqual([])
-      expect(side.overPence).toBe(side.pots.find(row => row.potId === 'groceries')!.trend.overPence)
       expect(side.status).toBe('on-track')
     })
 
-    it('never makes the side heavy on an even pace either', () => {
-      const side = agrees(unplanned([...december(), tx('2026-12-11', 'eating', 9000)]))
-      expect(side.basis).toBe('pace')
-      expect(side.spentPence).toBe(14000 + 9000)
-      expect(side.heavy).toBe(false)
-      expect(side.overPence).toBe(side.pots.find(row => row.potId === 'groceries')!.trend.overPence)
-      expect(side.status).toBe('on-track')
-    })
-
-    it('still sums the rows to the section when nothing at all is planned', () => {
-      const document = unplanned([...history(), ...december(), tx('2026-12-11', 'eating', 90000)])
-      document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.id !== 'g')
+    it('counts a large unplanned spend against the plan: the side is heavy with no pot named (sorted history)', () => {
+      const document = unplanned([...history(), ...december(), tx('2026-12-11', 'eating', 40000)])
       const side = sideTrend(document, 'household', MONTH, TODAY)
-      expect(side.plannedPence).toBe(0)
-      expect(side.heavy).toBe(false)
-      expect(side.status).toBe('on-track')
+      expect(homeStatuses(document)).toEqual(['on-track', 'one-offs'])
+      expect(side.heavyPotIds).toEqual([])
+      expect(side.heavy).toBe(true)
+      expect(side.overPence).toBe(side.estimatePence! - 30000)
+      expect(side.status).toBe('attention')
+    })
+
+    it('does the same on an even pace', () => {
+      const small = sideTrend(unplanned([...december(), tx('2026-12-11', 'eating', 2000)]), 'household', MONTH, TODAY)
+      expect(small.basis).toBe('pace')
+      expect(small.heavy).toBe(false)
+      expect(small.status).toBe('on-track')
+      const side = sideTrend(unplanned([...december(), tx('2026-12-11', 'eating', 40000)]), 'household', MONTH, TODAY)
+      expect(side.heavyPotIds).toEqual([])
+      expect(side.heavy).toBe(true)
+      expect(side.status).toBe('attention')
+    })
+
+    it('is never heavy when the side has no plan at all', () => {
+      for (const rows of [[...history(), ...december(), tx('2026-12-11', 'eating', 90000)], [...december(), tx('2026-12-11', 'eating', 90000)]]) {
+        const document = unplanned(rows)
+        document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.id !== 'g')
+        const side = sideTrend(document, 'household', MONTH, TODAY)
+        expect(side.plannedPence).toBe(0)
+        expect(side.heavy).toBe(false)
+        expect(side.close).toBe(false)
+        expect(side.status).toBe('on-track')
+      }
     })
   })
 
