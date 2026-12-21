@@ -1,9 +1,6 @@
 /* Spending as a month trend: each side's sentence and chart, its pots, then the way into the record. Cards, headings and
    status come from the shared foundation; the chart is TrendChart's. */
 .trend-body { display: flex; flex-direction: column; gap: var(--space-7); }
-/* The page's heading is the month, which picks the month. */
-.page-header-date .section-title { font-size: var(--text-2xl); font-weight: var(--weight-bold); line-height: 1.25; }
-.page-header-date .budget-options-menu.is-heading .section-title button { min-height: var(--target); margin-block: calc((var(--text-2xl) * 1.25 - var(--target)) / 2); }
 
 .trend-sections { display: flex; flex-direction: column; gap: var(--space-7); }
 .trend-section { min-width: 0; }

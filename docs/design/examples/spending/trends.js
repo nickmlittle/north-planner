@@ -168,7 +168,7 @@ $('switch').innerHTML = '<span>Sorted history:</span>' + Object.entries(SWITCH).
 $('head').innerHTML = `<div class="t-head">
     <div class="menu"><h2 class="t-title"><button type="button" aria-expanded="false" data-opens="months">December${DOWN}</button></h2>
       <ul class="menu__list" id="months" hidden><li><a href="#2026-12" aria-current="true">December 2026</a></li><li><a href="#2026-11">November 2026</a></li><li><a href="#2026-10">October 2026</a></li><li><a href="#2026-09">September 2026</a></li></ul></div>
-    <p class="supporting t-basis"><span>Sunday 20 December</span> · <span>spending recorded to 19 December</span></p>
+    <p class="date">Sunday 20 December</p><p class="supporting">Spending recorded to 19 December</p>
   </div>
   <div class="page-head__actions"><a class="button button--outline t-upload" href="#upload">Upload</a>
     <div class="menu"><button class="button button--outline button--icon" type="button" aria-label="More Spending options" aria-expanded="false" data-opens="options">${DOTS}</button>

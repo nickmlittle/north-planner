@@ -178,6 +178,8 @@ These components come from the Home examples, which show each one in use: [quiet
 
 Show the date and what the figures are based on, such as **Tuesday 8 December** and “Spending recorded to 7 December”. When one source lags the rest, name it after the shared date: “Spending recorded to 18 December · Amex to 7 December”. This is the one place the lagging date is given. The line breaks only at the “·”, never inside a part. On the phone, the person’s initial on the right links to account and settings, with a 44px target. The circle ends on the page gutter; its target overhangs the gutter and the header’s two lines.
 
+Home and Spending show one month, so its name leads the header as the page’s title, **December**, in 28px bold over the same date and basis lines as every other dated page. On Spending the title is the month menu, **December ⌄**.
+
 Pay, Check pots and Your questions use the same dated header with the spending basis and keep their task titles visible below it. Settings and Setup use the date and keep their titles visible.
 
 A page opened from another starts with a **back link** that names it, ← **Sort**: a [quiet button](#button) in small type on the page’s left edge, 8px above the date. On the phone it follows the header instead, above the first section.

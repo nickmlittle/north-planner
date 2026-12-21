@@ -9,10 +9,9 @@
 
 /* The header: Home's month title, which here picks the month. */
 .page-head { align-items: flex-start; }
-.t-title { font: 700 24px/30px var(--font-ui); margin: 0; }
-.t-title button { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target); margin-block: calc((30px - var(--target)) / 2); padding: 0; border: 0; background: none; font: inherit; color: var(--text); cursor: pointer; }
+.t-title { font: 700 28px/35px var(--font-ui); margin: 0; }
+.t-title button { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target); margin-block: calc((35px - var(--target)) / 2); padding: 0; border: 0; background: none; font: inherit; color: var(--text); cursor: pointer; }
 .t-title .chevron { color: var(--text-muted); }
-.t-basis span { white-space: nowrap; }
 .page-head__actions { display: flex; align-items: center; gap: var(--space-2); }
 .menu { position: relative; }
 .menu__list { position: absolute; z-index: 2; inset-block-start: calc(100% + var(--space-1)); min-width: 200px; margin: 0; padding: var(--space-1) 0; list-style: none; background: var(--surface); border: var(--card-border) solid var(--lichen); border-radius: var(--radius-card); box-shadow: 0 8px 24px #12241c30; }
