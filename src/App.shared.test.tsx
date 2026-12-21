@@ -329,3 +329,28 @@ it('shows a failed save above Do my transfers, which has no navigation to say so
   expect(retry.compareDocumentPosition(screen.getByRole('button', { name: 'Close' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
 })
+
+it('shows the joint move Ben has made when Ada comes back to the list', async () => {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync('docs/fixtures/plan-transfers-baseline.json', 'utf8')))!
+  const at = new Date().toISOString()
+  seeded.payConfirmations = { '2099-01': { ada: { at, by: 'ada' }, ben: { at, by: 'ben' } } }
+  api.getHouseholdBudgetRoute.mockImplementation(async (userId: string) => ({ ...sharedRoute(userId), scope: { ...sharedRoute(userId).scope, adultId: 'ada' } }))
+  api.readHouseholdBudget.mockResolvedValue({ kind: 'loaded', current: { revision: 1, document: seeded }, previous: null })
+  window.history.replaceState(null, '', '/?view=flow&month=2099-01&flow=transfers&person=household')
+  await open()
+  await screen.findByRole('heading', { name: 'Joint pot moves' }, { timeout: 5000 })
+  const row = (pot: string) => within([...document.querySelectorAll<HTMLElement>('.funnel-list .step')].find(step => step.textContent.includes(` to ${pot}`))!)
+  const amountPence = Math.round(Number(row('Bills').getByRole('button', { name: /^Copy/ }).textContent.replace(/[^\d.]/g, '')) * 100)
+  const next = row('Groceries').getByRole('button', { name: 'Sent it' })
+  next.focus()
+
+  const pot = seeded.budget.pots.find(({ name }) => name === 'Bills')!
+  const ticked = { ...seeded, ticks: { ...seeded.ticks, '2099-01': { [`household:move:${pot.id}`]: { amountPence, at, by: 'ben' } } } }
+  api.readHouseholdBudget.mockResolvedValue({ kind: 'loaded', current: { revision: 2, document: ticked }, previous: null })
+  await act(async () => { window.dispatchEvent(new Event('focus')) })
+  expect(row('Bills').getByText('Made by Ben')).toBeInTheDocument()
+  expect(row('Bills').queryByRole('button', { name: /^Copy/ })).not.toBeInTheDocument()
+  expect(row('Bills').queryByRole('button', { name: 'Sent it' })).not.toBeInTheDocument()
+  expect(next).toHaveFocus()
+  expect(api.submitHouseholdBudget).not.toHaveBeenCalled()
+})

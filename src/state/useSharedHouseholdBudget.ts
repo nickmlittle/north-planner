@@ -118,6 +118,8 @@ function createEditor(scope: HouseholdBudgetScope) {
   let unstored: HouseholdBudgetDraft[] = [] // Drafts to review that storage refused.
   let generation = 0
   let stopped = false // The screen has gone. Late work from it is ignored.
+  let reads = 0 // Started on coming back to the app.
+  let reading: Promise<unknown> | null = null // The last of those.
   let timer: number | undefined
   let snapshot = opening
   const listeners = new Set<() => void>()
@@ -229,6 +231,7 @@ function createEditor(scope: HouseholdBudgetScope) {
     // Keep memory-only work hidden in case the same membership is readable again.
     if (dirty && !durable && document) unstored = [...unstored, currentDraft()]
     generation++
+    reading = null
     cancelTimer()
     access = 'unavailable'
     problem = null
@@ -261,7 +264,7 @@ function createEditor(scope: HouseholdBudgetScope) {
     return true
   }
 
-  async function establishLatest() {
+  async function establishLatest(returning = false) {
     const started = generation
     const read = await readHouseholdBudget(scope)
     if (started !== generation) return false
@@ -269,6 +272,8 @@ function createEditor(scope: HouseholdBudgetScope) {
       loseAccess()
       return false
     }
+    // A save sent since then gives its own answer. This may be that very save, which mustn't make an open form stale.
+    if (returning && attempt) return false
     if (read.kind !== 'loaded') {
       problem = read.kind
       emit()
@@ -397,8 +402,23 @@ function createEditor(scope: HouseholdBudgetScope) {
     await send(attempt!, true)
   }
 
+  /** Nothing is unsaved, so show the latest budget. `seen` is how many reads had started when the person came back. */
+  async function catchUp(seen: number) {
+    const started = generation
+    await reading // One at a time. It began before they came back, so it may miss what has changed since.
+    if (started !== generation) return
+    // One return fires several events, and the first to get here reads for them all.
+    if (reads !== seen || dirty) return emit()
+    reads++
+    reading = establishLatest(true)
+    await reading
+  }
+
   async function resume() {
+    const seen = reads
     if (access !== 'ready' || !(await verify()) || inFlight) return
+    // A hold, a rejection and an unresolved attempt are all dirty too.
+    if (!dirty) return catchUp(seen)
     if (!attempt) await pump()
     else if (!reloaded) await resend()
     emit()
@@ -590,6 +610,7 @@ function createEditor(scope: HouseholdBudgetScope) {
     return () => {
       stopped = true
       generation++
+      reading = null
       inFlight = false
       cancelTimer()
       claims.releaseAll()
