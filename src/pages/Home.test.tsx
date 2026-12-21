@@ -159,14 +159,15 @@ it('says why a section has its status, over the page, until Escape or a press el
   expect(button).toHaveAttribute('aria-expanded', 'false')
 })
 
-it('keeps the phone list in order of priority, so an urgent task is ahead of the household’s', () => {
+it('keeps the phone list in order of priority, so your own task isn’t folded behind the household’s', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
-  // Ada hasn't said her pay is in, so her moves aren't tasks yet; Ben has, and his are due in three days.
-  renderHome(confirmPay(seed(), '2026-12', 'ben', new Date('2026-11-24T09:00:00Z'), 'ben'), '2026-11-24')
+  // Ada hasn't said her pay is in, so her moves aren't tasks yet; Ben has, and his are due in three days. Ada has two Amex questions of her own.
+  renderHome(confirmPay(askingAda(), '2026-12', 'ben', new Date('2026-11-24T09:00:00Z'), 'ben'), '2026-11-24')
   const shown = () => within(tasks()).getAllByRole('listitem').map(row => `${row.querySelector('.task-meta')!.textContent!.split(' · ')[0]}: ${row.querySelector('.task-title')!.textContent}`)
-  expect(shown().slice(0, 2)).toEqual(['Household: Upload Amex transactions', 'Household: Ben’s moves'])
+  expect(shown()).toEqual(['Household: Upload Amex transactions', 'Household: Ben’s moves', 'Household: Breakdown cover’s price'])
   allTasks()
-  expect(shown()).toHaveLength(4)
+  // Ada's own question sits between household rows: the list is ordered by priority, not grouped by section.
+  expect(shown()).toEqual(['Household: Upload Amex transactions', 'Household: Ben’s moves', 'Household: Breakdown cover’s price', 'Yours: Answer 2 Amex questions', 'Household: Sort 4 new transactions'])
 })
 
 it('keeps the to-dos in one list on phones, and under each section from 768px', () => {
