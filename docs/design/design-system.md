@@ -632,7 +632,7 @@ These scenarios test the Upload, Sort and Moves loop for the Amex, from Ada’s 
 | [Plan, the month](examples/plan/the-month.html) | Sunday 13 December, two days before payday. January has 19 items and £1,541.76 to spare. | Whether each person’s answer reads before the items, and whether an item can be edited without losing the list. |
 | [Payday, your moves](examples/payday/your-moves.html) | Tuesday 15 December. Ada’s pay is in and one of five moves is sent; Ben is paid on 24 December. | Whether one list is enough to work from in a banking app, and whether waiting joint moves read as later rather than blocked. |
 
-Spending has two views. The trend leads, with Household and Yours side by side from 1180px, and the record of transactions is one tap away; a link to a month lands on that month, and a link to a pot or a row lands on the record.
+Spending has two views. The trend leads, with Household and Yours side by side from 1180px (on a shared device each adult stacks beside Household, as on Home), and the record of transactions is one tap away; a link to a month lands on that month, and a link to a pot or a row lands on the record.
 
 ### Layout being tested
 
