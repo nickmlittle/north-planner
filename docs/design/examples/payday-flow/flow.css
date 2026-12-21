@@ -1,0 +1,74 @@
+/* Payday flow proposal: Confirm your pay on Home, the Do my transfers funnel, and what each adult owes the household.
+   Built on Home's split layout (../home/split.css) and the shared components. Synthetic figures. */
+
+/* ——— The dark card's stack of actions ——— */
+.next .next__actions { display: flex; flex-direction: column; gap: var(--space-1); }
+.next .next__actions .button--quiet { background: none; color: var(--nav-text); align-self: flex-start; padding-inline: 0; }
+.next .next__facts { display: grid; gap: var(--space-1); }
+.next .next__facts p { margin: 0; }
+
+/* ——— Coming up: a date you can change for this month only ——— */
+.m-events .date-edit { --line: var(--small-line); font-weight: 600; margin-inline: 0; padding-inline: 0; }
+.m-events .date-edit svg { color: var(--text-muted); margin-inline-start: var(--space-1); }
+.m-events li.is-other .m-what strong { font-weight: 400; color: var(--text-muted); }
+
+/* ——— What you owe the household: the one line under a personal section's title ——— */
+.owes { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--target); margin: 0; padding: 0; border: 0; background: none; font: var(--type-small); text-align: start; color: var(--text); width: 100%; }
+.owes__text { display: inline-flex; align-items: baseline; gap: var(--space-2); }
+.owes__text svg { align-self: center; color: var(--text-muted); }
+.owes strong { font-weight: 600; }
+a.owes { text-decoration: none; cursor: pointer; }
+a.owes:hover .owes__text strong { text-decoration: underline; }
+.owner > .owes { margin-block-start: calc(-1 * var(--space-1)); }
+
+/* ——— The cover choice in Find ——— */
+.choice--usual { background: var(--linen); }
+.choice .tag { font: var(--type-caption); font-weight: 600; color: var(--text-muted); }
+.sheet-mock .sheet-note { margin-block-start: var(--space-3); }
+
+/* ——— Reviewer's switch ——— */
+.switch { margin-block-end: var(--space-2); }
+
+/* ——— The funnel: one move at a time, full screen ——— */
+.funnel-page { flex: 1 1 auto; min-width: 0; min-height: 100dvh; display: flex; flex-direction: column; background: var(--surface-page); }
+.funnel-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); max-width: 640px; width: 100%; margin-inline: auto; }
+.funnel-top .button--quiet { padding-inline: 0; }
+.funnel-top .count { font: var(--type-small); color: var(--text-muted); }
+.funnel-progress { display: flex; gap: var(--space-1); max-width: 640px; width: calc(100% - 2 * var(--space-4)); margin-inline: auto; }
+.funnel-progress span { flex: 1; height: 4px; border-radius: var(--radius-bar); background: var(--track); }
+.funnel-progress span.is-done { background: var(--ink); }
+.funnel-progress span.is-now { background: var(--oak); }
+.funnel-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--space-5); max-width: 640px; width: 100%; margin-inline: auto; padding: var(--space-6) var(--space-4); }
+.funnel-body h1 { font: 700 28px/35px var(--font-ui); text-wrap: balance; }
+.funnel-body .lede { font: var(--type-body); color: var(--text-muted); text-wrap: pretty; }
+.funnel-card { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); }
+.funnel-amount { font: 700 44px/52px var(--font-ui); letter-spacing: -.01em; margin: 0; }
+.funnel-to { font: var(--type-heading); margin: 0; }
+.funnel-route { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-4); font: var(--type-small); }
+.funnel-route dt { color: var(--text-muted); }
+.funnel-route dd { margin: 0; font-weight: 600; }
+.funnel-actions { display: flex; flex-direction: column; gap: var(--space-2); }
+.funnel-actions .button { width: 100%; }
+.funnel-actions .row { display: flex; justify-content: space-between; gap: var(--space-3); }
+.funnel-list { display: flex; flex-direction: column; }
+.funnel-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: var(--space-3); align-items: center; padding-block: var(--space-3); border-top: var(--hairline) solid var(--divider); }
+.funnel-list li:first-child { border-top: 0; }
+.funnel-list strong { font-weight: 600; }
+.funnel-list .supporting { grid-column: 2; }
+.funnel-list .is-done { color: var(--text-muted); }
+.funnel-list .is-waiting { color: var(--text-muted); }
+.funnel-seal { width: 56px; height: 56px; fill: none; stroke: var(--fern); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+@media (min-width: 768px) {
+  .funnel-body { padding-block: var(--space-7); }
+  .funnel-actions { flex-direction: row-reverse; }
+  .funnel-actions .button { width: auto; flex: 1; }
+  .funnel-actions .row { flex: none; }
+}
+
+/* A link styled as a button keeps the button's look. */
+a.button { text-decoration: none; }
+
+/* Cleared down: the done card folds up and fades once its tick has been seen. */
+.next--done { transition: max-height .5s cubic-bezier(.2, .8, .2, 1), opacity .4s ease-out, padding .5s cubic-bezier(.2, .8, .2, 1), transform .5s cubic-bezier(.2, .8, .2, 1); }
+.next--done.is-clearing { max-height: 0 !important; opacity: 0; padding-block: 0; transform: translateY(-8px) scale(.98); overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .next--done { transition: none; } }

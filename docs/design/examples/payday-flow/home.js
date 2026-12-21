@@ -1,0 +1,256 @@
+/* global document, location, URLSearchParams, addEventListener, matchMedia, setTimeout */
+// Draws each state of the payday-you-confirm proposal on Home. The dark card is today's stop on the Coming up line.
+// Nothing about moves shows before a person confirms their pay. Ticks last until the page is reloaded.
+const STATES = {
+  before: 'Before pay',
+  date: 'Change a date',
+  expected: 'Pay expected',
+  confirmed: 'Pay in',
+  waiting: 'My moves done',
+  ready: 'Joint moves ready',
+  funded: 'Funded',
+  ben: 'Ben’s view',
+  cover: 'Cover a short pot',
+}
+const asked = new URLSearchParams(location.search).get('state')
+const state = asked in STATES ? asked : 'expected'
+const $ = (id) => document.getElementById(id)
+
+const icon = (path) => `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`
+const ALERT = icon('<circle cx="8" cy="8" r="6.25"/><path d="M8 4.75v3.75M8 11.25h.01"/>')
+const CHECK = icon('<path d="M3 8.5l3.2 3L13 4.5"/>')
+const CLOCK = icon('<circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/>')
+const PENCIL = icon('<path d="M10.5 3.5l2 2L6 12l-2.8.8L4 10z"/>')
+const CHEVRON = `<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg>`
+const SEAL = '<svg class="seal" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M20 33l8 8 16-17"/></svg>'
+
+const shared = false // each person signs in as themselves, so Home never shows two adults
+const ben = state === 'ben'
+const money = (n) => '£' + n.toLocaleString('en-GB', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })
+
+// ——— What day it is, and how far each person's pay has got ———
+// adaPay: 'due' (not yet), 'asked' (today, to confirm), 'in'. benPay: 'due', 'in'.
+const DAY = {
+  before: { date: 'Monday 21 December', recorded: 20, ada: 'due', ben: 'due' },
+  date: { date: 'Monday 21 December', recorded: 20, ada: 'due', ben: 'due' },
+  expected: { date: 'Wednesday 23 December', recorded: 22, ada: 'asked', ben: 'due' },
+  confirmed: { date: 'Wednesday 23 December', recorded: 22, ada: 'in', ben: 'due' },
+  waiting: { date: 'Wednesday 23 December', recorded: 22, ada: 'in', ben: 'due' },
+  ready: { date: 'Thursday 24 December', recorded: 23, ada: 'in', ben: 'in' },
+  funded: { date: 'Thursday 24 December', recorded: 23, ada: 'in', ben: 'in' },
+  ben: { date: 'Monday 21 December', recorded: 20, ada: 'due', ben: 'due' },
+  cover: { date: 'Monday 21 December', recorded: 20, ada: 'due', ben: 'due' },
+}[state]
+
+// ——— Pots ———
+const pot = (id, name, figure, meta, fill, extra = {}) => ({ id, name, figure, meta, fill, ...extra })
+const covered = {}
+let cleared = false // the done card has cleared away, leaving the calm line
+function pots() {
+  const subs = covered.subs
+    ? pot('subs', 'Subscriptions', 'Covered', 'Bills covered it with £37.55', null)
+    : pot('subs', 'Subscriptions', '£37.55 short', 'More has been spent than it holds', null, { short: true, amount: 37.55, name2: 'Subscriptions' })
+  return {
+    household: [
+      subs,
+      pot('groceries', 'Groceries', '£124 left', 'of £450 · about £11 a day', 28, { pace: 33 }),
+      pot('spending', 'Spending', '£253 left', 'of £400 · about £23 a day', 63, { pace: 33 }),
+    ],
+    ada: [
+      pot('ada-spending', 'Spending', '£163 left', 'of £200 · about £14 a day', 82, { pace: 33 }),
+      covered.giving ? pot('giving', 'Giving', 'Covered', 'Your Spending covered it with £20', null) : pot('giving', 'Giving', '£20 short', 'More has been spent than it holds', null, { short: true, amount: 20, name2: 'Giving' }),
+      pot('tax', 'Tax savings', '£1,650 saved', 'of £2,400 · on pace for 1 February', 69, { pace: 68 }),
+    ],
+    ben: [
+      pot('ben-spending', 'Spending', '£271 left', 'of £280 · about £24 a day', 97, { pace: 33 }),
+      pot('ben-travel', 'Travel', '£120 left', 'of £120 · about £10 a day', 100, { pace: 33 }),
+    ],
+  }
+}
+
+// ——— Owed to the household: one line under a personal section's title ———
+const OWED = { ada: 212.4, ben: 0 }
+function owes(who, you) {
+  const name = you ? 'you' : who === 'ada' ? 'Ada' : 'Ben'
+  if (!OWED[who]) return `<p class="owes"><span class="owes__text">${CHECK}<span><strong>Nothing needed from ${name}</strong> for December’s spending</span></span></p>`
+  return `<a class="owes" href="#moves"><span class="owes__text">${CLOCK}<span><strong>${money(OWED[who])} to send</strong> to Joint for ${you ? 'your' : 'Ada’s'} Amex spending</span></span>${CHEVRON}</a>`
+}
+
+// ——— Today's stop on the line: the dark card ———
+function today() {
+  const next = (title, meta, actions) => `<div class="next"><div><h2>${title}</h2><p>${meta}</p></div>${actions ?? ''}</div>`
+  const doneCard = (title, meta) => `<div class="next next--done">${SEAL}<div><h2 tabindex="-1">${title}</h2><p>${meta}</p></div></div>`
+  if (state === 'expected') {
+    return next('Is your pay in?', 'Ada · expected today · £3,100',
+      `<div class="next__actions"><button type="button" class="button" data-confirm>Yes, it’s in</button><button type="button" class="button button--quiet" data-notyet>Not yet</button></div>`)
+  }
+  if (state === 'confirmed') {
+    return next('Your pay is in', 'Three moves, £2,750 · joint pot moves wait for Ben’s pay',
+      `<div class="next__actions"><a class="button" href="transfers.html">Do my transfers</a></div>`)
+  }
+  if (state === 'waiting') return doneCard('Your moves are done', 'Joint pot moves wait for Ben’s pay on Thursday 24 December')
+  if (state === 'ready') {
+    return next('Joint pot moves are ready', 'Household · six moves, £2,940 · Ben’s pay is in',
+      `<div class="next__actions"><a class="button" href="transfers.html?step=joint">Do the joint pot moves</a></div>`)
+  }
+  if (state === 'funded') return doneCard('January is funded', 'Your £3,100 and Ben’s share are both in Joint · next payday Thursday 28 January')
+  if (state === 'cover' && !covered.subs) {
+    return next('Subscriptions is £37.55 short', 'Household · More has been spent than it holds',
+      `<div class="next__actions"><button type="button" class="button" data-find="subs">Find £37.55</button></div>`)
+  }
+  if (state === 'cover' && !cleared) return doneCard('Subscriptions is covered', '£37.55 moved from Bills')
+  return `<div class="m-calm"><strong>Nothing needs you today</strong><span class="supporting">${state === 'cover' ? 'Subscriptions is covered' : ben ? 'Your pay is due on Thursday 24 December' : 'Your pay is due on Wednesday 23 December'}</span></div>`
+}
+
+// ——— Dated stops to payday. Your own pay date changes for this month only; Ben’s changes on his Home. ———
+function events() {
+  const adaDate = state === 'before' || state === 'cover' || state === 'date'
+  const rows = []
+  if (ben) {
+    rows.push(`<li class="is-other"><span class="m-what"><strong>Ada’s pay</strong><span class="supporting">Wednesday 23 December</span></span></li>`)
+    rows.push(`<li><span class="m-what"><strong>Your pay</strong><span class="supporting"><button type="button" class="button button--quiet date-edit" data-date aria-label="Change your pay date for December, now Thursday 24 December">Thursday 24 December${PENCIL}</button></span></span></li>`)
+    rows.push(`<li><span class="m-what"><strong>Broadband £32</strong><span class="supporting">28 December · Household</span></span></li>`)
+  } else if (adaDate) {
+    rows.push(`<li><span class="m-what"><strong>Your pay</strong><span class="supporting"><button type="button" class="button button--quiet date-edit" data-date aria-label="Change your pay date for December, now Wednesday 23 December">Wednesday 23 December${PENCIL}</button></span></span></li>`)
+    rows.push(`<li class="is-other"><span class="m-what"><strong>Ben’s pay</strong><span class="supporting">Thursday 24 December</span></span></li>`)
+    rows.push(`<li><span class="m-what"><strong>Broadband £32</strong><span class="supporting">28 December · Household</span></span></li>`)
+  } else if (DAY.ben === 'due') {
+    rows.push(`<li class="is-other"><span class="m-what"><strong>Ben’s pay</strong><span class="supporting">Due Thursday 24 December</span></span></li>`)
+    rows.push(`<li><span class="m-what"><strong>Broadband £32</strong><span class="supporting">28 December · Household</span></span></li>`)
+  } else {
+    rows.push(`<li><span class="m-what"><strong>Rent £1,450</strong><span class="supporting">1 January · Household</span></span></li>`)
+    rows.push(`<li><span class="m-what"><strong>Payday</strong><span class="supporting">Thursday 28 January · in 35 days</span></span></li>`)
+  }
+  return `<ol class="m-events" aria-label="Coming up">${rows.join('')}</ol>`
+}
+
+// ——— Things to do and each section ———
+const taskRow = (t) => t.waiting
+  ? `<li class="task-waiting"><div class="task-link"><span class="task-text"><span class="task-title">${t.title}</span><span class="task-meta supporting">${t.meta}</span></span></div></li>`
+  : `<li><a class="task-link" href="${t.href}"><span class="task-text"><span class="task-title">${t.title}</span><span class="task-meta supporting">${t.meta}</span></span>${CHEVRON}</a></li>`
+
+function jointTask() {
+  if (state === 'confirmed' || state === 'waiting') return { title: 'Joint pot moves', meta: 'Household · waiting for Ben’s pay', waiting: true }
+  if (state === 'ready') return { title: 'Do the joint pot moves', meta: 'Household · six moves, £2,940', href: 'transfers.html?step=joint' }
+}
+
+function sections() {
+  const p = pots()
+  const jt = jointTask()
+  const ours = { key: 'household', title: 'Household', pots: p.household, status: { kind: covered.subs ? '' : 'attention', text: covered.subs ? 'On track' : 'Needs attention' }, why: covered.subs ? 'Bills before payday are covered and spending is on pace.' : 'Subscriptions holds £37.55 less than has been spent.', tasks: jt ? [jt] : [] }
+  const givingShort = !ben && !covered.giving
+  const mine = { key: 'ada', title: 'Yours', pots: ben ? p.ben : p.ada, status: { kind: givingShort ? 'attention' : '', text: givingShort ? 'Needs attention' : 'On track' }, why: givingShort ? 'Giving holds £20 less than has been spent.' : 'Spending is on pace.', tasks: [], owes: owes(ben ? 'ben' : 'ada', true) }
+  return [ours, mine]
+}
+
+function potRow(p) {
+  const figure = p.short ? `<span class="tracker__figure status status--item">${ALERT}${p.figure}</span>` : `<span class="tracker__figure">${p.figure}</span>`
+  const bar = p.fill == null ? '' : `<span class="tracker__bar" aria-hidden="true" style="--value:${p.fill}%;--pace:${p.pace}%"><span class="tracker__fill"></span>${p.pace ? '<span class="tracker__pace"></span>' : ''}</span>`
+  const action = p.short ? `<button type="button" class="card-action pot-action" data-find="${p.id}">Find ${money(p.amount)} for ${p.name2}${CHEVRON}</button>` : ''
+  return `<li><button type="button" class="tracker figure-row${bar ? '' : ' tracker--status'}" data-pot="${p.id}"><span class="tracker__name">${p.name}</span>${figure}${bar}<span class="tracker__meta supporting">${p.meta}</span></button>${action}</li>`
+}
+
+function section(s) {
+  const mark = s.status.kind === 'attention' ? ALERT : CHECK
+  return `<section class="section owner sec-${s.key}" aria-labelledby="h-${s.key}">
+    <div class="section-head owner-head"><h2 class="section-title" id="h-${s.key}">${s.title}</h2>
+      <button type="button" class="why-button status${s.status.kind ? ' status--' + s.status.kind : ''}" data-why="${s.key}" aria-expanded="false" aria-controls="why-${s.key}">${mark}${s.status.text}</button>
+      <p class="why card" id="why-${s.key}" hidden>${s.why}</p></div>
+    ${s.owes ?? ''}
+    <ul class="trackers" aria-label="${s.title} pots">${s.pots.map(potRow).join('')}</ul>
+    ${s.tasks.length ? `<ul class="m-tasks" aria-label="${s.title}: things to do">${s.tasks.map(taskRow).join('')}</ul>` : ''}
+  </section>`
+}
+
+function allTasks(all) {
+  const rows = all.flatMap(s => s.tasks.map(taskRow))
+  return rows.length ? `<section class="section m-todo-all" aria-labelledby="h-todo"><div class="section-head"><h2 class="section-title" id="h-todo">To do</h2></div><ul class="m-tasks" style="display:block;margin:0">${rows.join('')}</ul></section>` : ''
+}
+
+function draw() {
+  const all = sections()
+  $('home').className = 'm-grid' + (shared ? ' m-grid--shared' : '')
+  $('home').innerHTML = `<div class="m-col1">
+      <div class="section-head m-head1"><h2 class="section-title">Coming up</h2></div>
+      <div class="m-line"><div class="m-today">${today()}</div>${events()}</div>
+    </div>${allTasks(all)}${all.map(section).join('')}`
+}
+
+// ——— Change your pay date, for this month only ———
+function dateSheet() {
+  $('sheet').dataset.back = '[data-date]'
+  $('sheet').innerHTML = `<h2 id="sheet-title">When is your pay this month?</h2>
+    <p class="supporting">It’s the 28th every month. 28 December is a bank holiday, so it would land on Thursday 24 December.</p>
+    <label class="choice" style="margin-block-start:var(--space-3)"><span><strong>Pay date for December</strong><input type="date" value="2026-12-23" style="font:inherit;margin-block-start:var(--space-1);min-height:var(--target);padding-inline:var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text)"></span></label>
+    <p class="supporting sheet-note">Only for December. January goes back to the 28th.</p>
+    <button type="button" class="button button--primary" data-save-date>Save</button><button type="button" class="button" data-close>Cancel</button>`
+  $('sheet').showModal()
+}
+
+// ——— Find: the usual cover comes first, and is one tap ———
+let findFor = 'subs'
+function findSheet(id = 'subs') {
+  findFor = id
+  const g = id === 'giving'
+  $('sheet').dataset.back = `[data-find="${id}"]`
+  $('sheet').innerHTML = `<h2 id="sheet-title">Find ${g ? '£20 for Giving' : '£37.55 for Subscriptions'}</h2><p class="supporting">Move it in your banking app, then record it here.</p>
+    <fieldset><legend class="visually-hidden">Take it from</legend>
+      ${g ? `<label class="choice choice--usual"><input type="radio" name="from" value="Spending" checked><span><strong>Spending</strong><span class="supporting">Yours · £163 now, £143 after</span><span class="tag">Usual cover for Giving</span></span></label>
+      <label class="choice"><input type="radio" name="from" value="Tax savings"><span><strong>Tax savings</strong><span class="supporting">Yours · £1,650 now, £1,630 after</span></span></label>` : `<label class="choice choice--usual"><input type="radio" name="from" value="Bills" checked><span><strong>Bills</strong><span class="supporting">Household · £214 now, £176 after</span><span class="tag">Usual cover for Subscriptions</span></span></label>
+      <label class="choice"><input type="radio" name="from" value="Spending"><span><strong>Spending</strong><span class="supporting">Household · £253 now, £215 after</span></span></label>
+      <label class="choice"><input type="radio" name="from" value="Groceries"><span><strong>Groceries</strong><span class="supporting">Household · £124 now, £86 after</span></span></label>`}
+    </fieldset>
+    <button type="button" class="button button--primary" data-moved>I’ve moved ${g ? '£20' : '£37.55'}</button>
+    <button type="button" class="button button--quiet" style="width:auto;margin-inline:auto;display:flex">Change the usual cover</button>
+    <button type="button" class="button" data-close>Cancel</button>`
+  $('sheet').showModal()
+}
+
+$('sheet').onclick = (event) => {
+  if (event.target.closest('[data-close]')) $('sheet').close()
+  if (event.target.closest('[data-save-date]')) { $('sheet').close() }
+  if (event.target.closest('[data-moved]')) { covered[findFor] = true; draw(); $('sheet').close(); if (findFor === 'subs') clearDown() }
+}
+// ——— Done: the card ticks, holds for a breath, then clears away and leaves a calm line ———
+// The seal draws itself (flow.css), the card waits so the tick is seen, then it folds up and fades. Reduced motion skips the fold.
+function clearDown() {
+  const card = document.querySelector('.m-today .next--done')
+  if (!card) return
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+  setTimeout(() => {
+    const finish = () => { cleared = true; draw() }
+    if (reduce) return finish()
+    card.style.maxHeight = card.offsetHeight + 'px'
+    card.getBoundingClientRect()
+    card.classList.add('is-clearing')
+    card.addEventListener('transitionend', (e) => { if (e.propertyName === 'max-height') finish() }, { once: false })
+  }, 2000)
+}
+
+$('sheet').addEventListener('close', () => document.querySelector($('sheet').dataset.back)?.focus())
+
+const closeWhy = () => document.querySelectorAll('[data-why]').forEach(button => { button.setAttribute('aria-expanded', 'false'); $(button.getAttribute('aria-controls')).hidden = true })
+addEventListener('keydown', (event) => { if (event.key === 'Escape') closeWhy() })
+addEventListener('click', (event) => { if (!event.target.closest('.owner-head')) closeWhy() })
+
+$('home').onclick = (event) => {
+  const target = event.target.closest('button')
+  if (!target) return
+  const { why, find, date, confirm } = target.dataset
+  if (why) { const was = target.getAttribute('aria-expanded') === 'true'; closeWhy(); target.setAttribute('aria-expanded', !was); $('why-' + why).hidden = was }
+  if (find) findSheet(find)
+  if (date !== undefined) dateSheet()
+  if (confirm !== undefined) location.search = '?state=confirmed'
+  if (target.dataset.notyet !== undefined) location.search = '?state=before'
+}
+
+$('switch').innerHTML = '<span>Example state:</span>' + Object.entries(STATES).map(([key, name]) => `<a href="?state=${key}"${key === state ? ' aria-current="page"' : ''}>${name}</a>`).join('')
+if (ben) {
+  document.querySelectorAll('.avatar').forEach((a) => { a.textContent = a.parentElement.matches('.sidebar-account') ? 'B' : 'B' })
+  document.querySelector('.sidebar-account').lastChild.textContent = 'Ben'
+}
+$('month').textContent = 'December'
+$('date').textContent = DAY.date
+$('basis').textContent = `Spending recorded to ${DAY.recorded} December`
+draw()
+if (state === 'date') dateSheet()
