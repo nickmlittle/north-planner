@@ -42,7 +42,7 @@ type Props = TaskWords & {
 export function HomeNext({ lead, done, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onSent, onUndo, payPence, onPayIn, onPayNotYet, focusRef, ...words }: Props) {
   const action = (label: string, run: () => void) => <button type="button" className="button home-next__action" onClick={run}>{label}</button>
   const meta = (...parts: (string | undefined)[]) => <p className="home-next__meta">{[side, ...parts].filter(Boolean).join(' · ')}</p>
-  const key = done ? 'done' : lead.kind === 'task' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
+  const key = done ? 'done' : lead.kind === 'task' || lead.kind === 'joint' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
   // Only a card that arrives while you're here slides in.
   const [firstKey] = useState(key)
 
@@ -69,6 +69,11 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
           {action('Check price', () => onOpen(lead.task.target, lead.task))}
           <SamePrice task={lead.task} onSamePrice={onSamePrice}/>
         </div> : action(lead.task.kind === 'pay-bill' ? 'Pay it' : lead.task.action, () => onOpen(lead.task.target, lead.task))}
+      </>}
+      {lead.kind === 'joint' && <>
+        <h2 className="home-next__title">Joint pot moves are ready</h2>
+        {meta(lead.fact)}
+        {action('Do the joint pot moves', () => onOpen(lead.task.target, lead.task))}
       </>}
       {lead.kind === 'pay' && <>
         <h2 className="home-next__title">Is your pay in?</h2>

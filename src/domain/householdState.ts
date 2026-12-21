@@ -556,6 +556,8 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
     const meta = own && next
       ? [`${done + 1} of ${plural(mine.length, `${monthName(month)} move`)}`, after.length ? `then ${after.length} more: ${after.map(step => `${step.kind === 'fund' ? nameAccount(step.accountId) : `your ${potNamed(step.potId!)}`} ${pounds(step.amountPence)}`).join(' · ')}` : ''].filter(Boolean).join(' · ')
       : `${plural(left.length, 'move')} · ${pounds(sum(left, step => step.amountPence))}`
+    // Someone else's moves are theirs to make: a signed-in adult's Home shows the household and their own side.
+    if (!own && person !== 'both' && document.household.adults.some(adult => adult.id === person)) continue
     add({
       key: `send:${month}:${plan.personId}`, kind: 'send', owner: personOwner(plan.personId), title, meta, action: 'Open payday', target,
       ...arrival ? { due: arrival.date } : {},

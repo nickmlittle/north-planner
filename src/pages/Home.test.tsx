@@ -160,17 +160,15 @@ it('says why a section has its status, over the page, until Escape or a press el
   expect(button).toHaveAttribute('aria-expanded', 'false')
 })
 
-it('keeps the phone list in order of priority, so your own task isn’t folded behind the household’s', () => {
+it('keeps the phone list in order of priority, so your own task isn’t grouped behind the household’s', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
-  // Ada hasn't said her pay is in, so her moves aren't tasks yet; Ben has, and his are due in three days. Ada has two Amex questions of her own.
+  // Ada hasn't said her pay is in, so her moves aren't tasks yet; Ben has, but his moves are not on her Home. Ada has two Amex questions of her own.
   renderHome(confirmPay(askingAda(), '2026-12', 'ben', new Date('2026-11-24T09:00:00Z'), 'ben'), '2026-11-24')
   const shown = () => within(tasks()).getAllByRole('listitem').filter(row => !row.classList.contains('task-waiting')).map(row => `${row.querySelector('.task-meta')!.textContent!.split(' · ')[0]}: ${row.querySelector('.task-title')!.textContent}`)
-  expect(shown()).toEqual(['Household: Upload Amex transactions', 'Household: Ben’s moves', 'Household: Breakdown cover’s price'])
   // Ben has confirmed and Ada hasn't: the joint row waits, after the real tasks.
   expect(within(tasks()).getAllByRole('listitem').at(-1)).toHaveTextContent(/Joint pot moves.*Household · waiting for your pay/)
-  allTasks()
   // Ada's own question sits between household rows: the list is ordered by priority, not grouped by section.
-  expect(shown()).toEqual(['Household: Upload Amex transactions', 'Household: Ben’s moves', 'Household: Breakdown cover’s price', 'Yours: Answer 2 Amex questions', 'Household: Sort 4 new transactions'])
+  expect(shown()).toEqual(['Household: Upload Amex transactions', 'Household: Breakdown cover’s price', 'Yours: Answer 2 Amex questions', 'Household: Sort 4 new transactions'])
 })
 
 it('keeps the to-dos in one list on phones, and under each section from 768px', () => {
@@ -556,6 +554,8 @@ it('when your moves are done, says so and what is still waiting', () => {
   render(<Live initial={adasPayday()} today="2026-11-27" onOpen={vi.fn()}/>)
   for (let made = 0; made < 5; made++) fireEvent.click(within(status()).getAllByRole('button', { name: 'Sent it' })[0]!)
   expect(cardMeta()).toMatch(/^Yours · Your moves are done\. Waiting for .*Ben’s moves.*\.$/)
+  // The list stays, with its own Undo: the last Sent it offers no toast.
+  expect(screen.queryAllByText(/^£[\d,.]+ sent$/).filter(node => !node.classList.contains('home-move__amount'))).toHaveLength(0)
   // Made moves fold, leaving the last one's Undo.
   expect(within(status()).getByRole('button', { name: '5 of 5, show all sent' })).toBeInTheDocument()
   expect(within(status()).getAllByRole('button', { name: 'Undo' })).toHaveLength(1)
@@ -896,4 +896,32 @@ it('the last Sent it turns the list into the done card and offers Undo in a toas
   fireEvent.click(within(toast!.parentElement!).getByRole('button', { name: 'Undo' }))
   expect(Object.keys(latest.ticks!['2027-01']!)).toHaveLength(mine.length - 1)
   expect(within(status()).getByRole('list', { name: 'Your payday moves' })).toBeInTheDocument()
+})
+
+/** 24 December: both have said their pay is in, and Ada's own moves were ticked yesterday. */
+const jointReady = (adaLast = false) => {
+  let doc = confirmPay({ ...seed(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } } as BudgetDocument, '2027-01', 'ben', new Date(adaLast ? '2026-12-23T08:00:00Z' : '2026-12-24T09:00:00Z'), 'ben')
+  doc = confirmPay(doc, '2027-01', 'ada', new Date(adaLast ? '2026-12-24T09:00:00Z' : '2026-12-23T09:00:00Z'), 'ada')
+  const mine = paydaySteps(monthPaydayPlans(doc, '2027-01').plans).filter(step => step.personId === 'ada')
+  return { ...doc, ticks: { '2027-01': Object.fromEntries(mine.map(step => [step.key, { amountPence: step.amountPence, at: '2026-12-23T12:00:00Z' }])) } } as BudgetDocument
+}
+
+it('ready: the card leads with the joint pot moves, once everyone’s pay is in, and the list does not repeat it', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  const onOpen = renderHome(jointReady(), '2026-12-24')
+  const card = status()
+  expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent('Joint pot moves are ready')
+  expect(cardMeta()).toMatch(/^Household · \d+ moves, £[\d,.]+ · Ben’s pay is in$/)
+  fireEvent.click(within(card).getByRole('button', { name: 'Do the joint pot moves' }))
+  expect(onOpen).toHaveBeenCalledWith({ flow: 'payday', month: '2027-01' })
+  expect(screen.queryByText('Joint pot moves')).toBeNull()
+  expect(screen.queryByText('Ben’s moves')).toBeNull()
+})
+
+it('ready: no clause about the other pay when you were the one who confirmed last', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  renderHome(jointReady(true), '2026-12-24')
+  expect(cardMeta()).toMatch(/^Household · \d+ moves, £[\d,.]+$/)
 })

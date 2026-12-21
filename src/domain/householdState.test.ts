@@ -201,14 +201,18 @@ describe('worked examples', () => {
   })
 
   it('3 · 24 December, payday: Ben’s sends first, with no plan task as January fits; Ada’s and the joint moves are due 30 December', () => {
-    const result = state(paid(payday()), '2026-12-24', 'ada')
+    const result = state(paid(payday()), '2026-12-24', 'both')
     expect(kinds(result.tasks).filter(kind => kind !== 'renewal')).toEqual(['send', 'send', 'joint-moves'])
+    // Ada’s own Home shows the household and her own moves, not Ben’s.
+    expect(kinds(state(paid(payday()), '2026-12-24', 'ada').tasks).filter(kind => kind !== 'renewal')).toEqual(['send', 'joint-moves'])
     expect(result.tasks[0]).toMatchObject({ owner: { kind: 'person', personId: 'ben' }, title: 'Send January’s money', meta: expect.stringMatching(/^\d moves · £[\d,.]+$/), due: '2026-12-24' })
     // Both are due because Ben's pay landed today: the line says so, in amber.
     expect(result.status.urgency).toEqual({ text: 'Ben’s pay has landed', tone: 'warning' })
     expect(state(paid(payday()), '2026-12-24', 'ben').status.urgency).toEqual({ text: 'Your pay has landed', tone: 'warning' })
     // Not sent the next day: overdue.
-    expect(state(paid(payday()), '2026-12-25', 'ada').status.urgency).toEqual({ text: '1 overdue', tone: 'warning' })
+    expect(state(paid(payday()), '2026-12-25', 'both').status.urgency).toEqual({ text: '1 overdue', tone: 'warning' })
+    // Ben’s overdue moves are not on Ada’s Home.
+    expect(state(paid(payday()), '2026-12-25', 'ada').status.urgency).toBeUndefined()
     expect(result.tasks[1]).toMatchObject({ owner: { kind: 'person', personId: 'ada' }, due: '2026-12-30' })
     expect(result.month).toBe('2026-12')
     expect(result.rows.plan).toMatchObject({ state: 'ok', lines: [expect.stringMatching(/^January fits · /), expect.any(String)] })
@@ -795,7 +799,8 @@ describe('payday waits for each person to confirm their pay', () => {
     const joint = result.tasks.filter(row => row.kind === 'joint-moves')
     expect(joint).toHaveLength(1)
     expect(joint[0]!.waitingFor).toBeUndefined()
-    expect(result.tasks.filter(row => row.kind === 'send')).toHaveLength(2)
+    expect(result.tasks.filter(row => row.kind === 'send')).toHaveLength(1)
+    expect(state(doc, '2026-12-24', 'both').tasks.filter(row => row.kind === 'send')).toHaveLength(2)
   })
 
   it('names the person still to confirm', () => {
