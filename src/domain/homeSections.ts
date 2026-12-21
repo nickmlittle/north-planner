@@ -118,7 +118,8 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
       ? [`${formatMonth(state.plan.month).split(' ')[0]} is ${formatGBP(state.plan.over / 100)} more than your pay.`] : []
     // Every task on this side counts, the one on the card too. "Make it fit" would only repeat the plan's reason.
     const due = state.tasks.flatMap(task => {
-      if (task.waitingFor || task.kind === 'make-fit' && plan.length) return []
+      // The pay question is the dark card's to ask: it isn't a reason for Yours to need attention.
+      if (task.waitingFor || task.kind === 'confirm-pay' || task.kind === 'make-fit' && plan.length) return []
       if (!task.due || daysBetween(today, task.due) > URGENT_DAYS || place(taskSide(document, task, person)) !== side) return []
       return [task.due < today ? `Overdue: ${task.title}.` : `Due ${dueDay(task.due, today)}: ${task.title}.`]
     })
