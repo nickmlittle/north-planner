@@ -89,7 +89,7 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
 .home-event.is-short::after { background: var(--ink); }
 .home-event > span:first-child { display: flex; flex-direction: column; min-width: 0; }
 .home-event.is-other strong { font-weight: var(--weight-regular); color: var(--moss); }
-.home-event .date-edit { --button-line: var(--small-line); font-weight: 600; margin-inline: 0; padding-inline: 0; }
+.home-event .date-edit { --button-line: var(--small-line); font-weight: var(--weight-medium); margin-inline: 0; padding-inline: 0; }
 .home-event .date-edit svg { color: var(--moss); margin-inline-start: var(--space-1); }
 .home-event .status { white-space: nowrap; font: var(--type-small); font-weight: var(--weight-medium); }
 

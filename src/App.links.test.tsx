@@ -152,7 +152,7 @@ it('counts Home’s tasks in the nav, opens a task’s screen with “← Home�
   render(<App />)
   await screen.findByRole('region', { name: 'Next' })
   // Bea funds her own account: her send is one of the things to do, on the card or in the list.
-  const send = screen.getByText(/^Bea’s/).closest<HTMLElement>('li, .home-next')!
+  const send = screen.getByText(/^Bea’s moves/).closest<HTMLElement>('li, .home-next')!
   expect(screen.queryByText(/Bring the plan back/)).toBeNull()
   fireEvent.click(within(send).getByRole('button'))
   // It lands on Bea's Payday.
