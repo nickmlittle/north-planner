@@ -59,12 +59,13 @@ function TransfersFrame({ count, segments, onClose, children, toast }: { count: 
   </div>
 }
 
-/** How soon after a screen appears a press on its main button is the tail of a double tap on the one before. */
+/** How soon after a screen appears a press on one of its buttons is the tail of a double tap on the one before. */
 const DOUBLE_TAP_MS = 500
 
 /**
- * A new screen, each time `shown` changes: focus goes to its heading and the page to its top, but not on opening. The
- * main button sits where the last one did, so it asks `settled` first: false while a press can only be a double tap.
+ * A new screen, each time `shown` changes: focus goes to its heading and the page to its top, but not on opening. Its
+ * buttons can sit where the last screen's did (a sent move has no Copy, so Undo moves up under Sent it), so each asks
+ * `settled` first: false while a press can only be a double tap.
  */
 function useScreenChange(shown: string): () => boolean {
   const last = useRef<string>(undefined)
@@ -132,7 +133,7 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose }: Omi
 
   return <TransfersFrame count={step ? `Your moves · ${index + 1} of ${steps.length}` : 'Your moves'} segments={steps.map((row, place) => !stepOpen(row) ? 'done' : place === index ? 'now' : 'todo')} onClose={onClose} toast={toast}>
     {step ? <TransferMove key={`${step.id}:${step.amount}:${step.changedFrom}`} document={document} month={month} today={today} step={step} people={paydayMonth(document, month, opened).people} last={index === steps.length - 1}
-      onSent={() => { if (settled()) send(step) }} onUndo={() => undo(step.id)} onNext={() => { if (settled()) go(index + 1) }} onSkip={() => go(index + 1)} onBack={index ? () => go(index - 1) : undefined}/>
+      onSent={() => { if (settled()) send(step) }} onUndo={() => { if (settled()) undo(step.id) }} onNext={() => { if (settled()) go(index + 1) }} onSkip={() => { if (settled()) go(index + 1) }} onBack={index ? () => { if (settled()) go(index - 1) } : undefined}/>
       : <YourMovesDone left={transfersEnd(document, month, viewer, opened).yoursToSend} onHome={() => { if (settled()) onClose() }}/>}
   </TransfersFrame>
 }

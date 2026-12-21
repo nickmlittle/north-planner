@@ -103,6 +103,7 @@ it('Back onto a sent move shows when it was, with Next and Undo', () => {
   press('Next')
   expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
   press('Back')
+  clock += 1000
   fireEvent.click(document.querySelector<HTMLElement>('.funnel-actions .row button:last-child')!)
   expect(ticks()).toEqual({})
   expect(heading()).toHaveAccessibleName('Send £2,215.45 to Monzo Joint')
@@ -130,6 +131,7 @@ it('asks only for the difference when the plan went up after the move was sent',
   expect(toast().getByText('£215.45 sent')).toBeInTheDocument()
   // Undo on the sent screen puts the earlier £2,000 back, so it isn't asked for again.
   press('Back')
+  clock += 1000
   fireEvent.click(document.querySelector<HTMLElement>('.funnel-actions .row button:last-child')!)
   expect(ticks()['ada:fund:joint']!.amountPence).toBe(200000)
 })
@@ -372,7 +374,7 @@ it('hides the toast once its move is undone on screen, and only then', () => {
   press('Sent it')
   press('Back')
   press('Back')
-  const undo = () => fireEvent.click(document.querySelector<HTMLElement>('.funnel-actions .row button:last-child')!)
+  const undo = () => { clock += 1000; fireEvent.click(document.querySelector<HTMLElement>('.funnel-actions .row button:last-child')!) }
   undo()
   expect(toast().getByText('£704.75 sent')).toBeInTheDocument()
   press('Skip for now')
@@ -405,4 +407,34 @@ it('records the signed-in adult, whatever the device says', () => {
   open(confirmed(), { signedIn: 'ada' })
   press('Sent it')
   expect(ticks()['ada:fund:joint']!.by).toBe('ada')
+})
+
+/** The buttons under the card, not the toast's Undo. */
+const tapUnder = (name: string) => fireEvent.click(within(document.querySelector<HTMLElement>('.funnel-actions')!).getByRole('button', { name }))
+
+it('keeps the next move’s tick when a double tap lands on its Undo', () => {
+  const before = setTicks('ada:fund:saving')
+  open(before)
+  press('Sent it')
+  tapUnder('Undo')
+  expect(ticks()['ada:fund:saving']).toEqual(before.ticks![MONTH]!['ada:fund:saving'])
+  expect(heading()).toHaveAccessibleName('Sent 09:41 £704.75 to Monzo Joint Savings')
+  clock += 500
+  tapUnder('Undo')
+  expect(ticks()['ada:fund:saving']).toBeUndefined()
+})
+
+it('stays on the next move when a double tap lands on its Back or Skip', () => {
+  open()
+  press('Sent it')
+  tapUnder('Back')
+  expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
+  tapUnder('Skip for now')
+  expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
+  clock += 500
+  tapUnder('Skip for now')
+  expect(heading()).toHaveAccessibleName('Send £698.72 to Starling Ada')
+  clock += 500
+  tapUnder('Back')
+  expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
 })
