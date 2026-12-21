@@ -343,6 +343,8 @@ function openTransfers(url: string, { confirmed = true, person = 'ada', state = 
   render(<StrictMode><App/></StrictMode>)
 }
 const firstMove = () => screen.findByRole('heading', { level: 1, name: 'Send £2,215.45 to Monzo Joint' }, { timeout: 5000 })
+/** A press this soon after the screen changes is taken for a double tap. */
+const settle = () => new Promise(done => setTimeout(done, 550))
 const savedTicks = () => Object.keys(JSON.parse(localStorage.getItem(budgetStorageKey)!).ticks?.['2027-01'] ?? {})
 
 it('Do my transfers has no navigation, and opened cold it closes to Home with the ticks kept', async () => {
@@ -355,6 +357,7 @@ it('Do my transfers has no navigation, and opened cold it closes to Home with th
   // The month is written into the link, so a reload stays on it.
   await waitFor(() => expect(window.location.search).toBe('?view=flow&month=2027-01&flow=transfers'))
   const entries = window.history.length
+  await settle()
   fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(window.location.search).toBe('?view=home')
@@ -366,9 +369,12 @@ it('Do my transfers opened from Home closes back to that Home', async () => {
   window.history.replaceState({ here: 'home' }, '', '/?view=home')
   openTransfers('/?view=flow&month=2027-01&flow=transfers', { state: { northFromHome: true } })
   await firstMove()
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   await waitFor(() => expect(window.location.search).toBe('?view=home'))
   expect(window.history.state).toEqual({ here: 'home' })
+  expect(savedTicks()).toEqual(['ada:fund:joint'])
 })
 
 it('Do my transfers goes to Home until your pay is confirmed', async () => {

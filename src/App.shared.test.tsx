@@ -321,7 +321,10 @@ it('shows a failed save above Do my transfers, which has no navigation to say so
   api.submitHouseholdBudget.mockResolvedValue({ kind: 'uncertain', reason: 'transport-error' })
   window.history.replaceState(null, '', '/?view=flow&month=2099-01&flow=transfers')
   await open()
-  fireEvent.click(await screen.findByRole('button', { name: 'Sent it' }, { timeout: 5000 }))
+  const sent = await screen.findByRole('button', { name: 'Sent it' }, { timeout: 5000 })
+  // A press this soon after the page opens is taken for a double tap.
+  await act(() => new Promise(done => setTimeout(done, 550)))
+  fireEvent.click(sent)
   const retry = await screen.findByRole('button', { name: 'Try again' }, { timeout: 3000 })
   expect(retry.compareDocumentPosition(screen.getByRole('button', { name: 'Close' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument()

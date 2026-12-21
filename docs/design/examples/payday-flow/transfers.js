@@ -59,8 +59,8 @@ function moveScreen(i) {
       <p class="supporting" id="copied" aria-live="polite"></p>`}
     </div>
     <div class="funnel-actions">
-      ${isSent ? '<button type="button" class="button button--primary" id="next">Next</button>' : '<button type="button" class="button button--primary" id="sent">Sent it</button>'}
-      <span class="row">${i > 0 ? '<button type="button" class="button button--quiet" id="back">Back</button>' : '<span></span>'}${isSent ? '<button type="button" class="button button--quiet" id="undo">Undo</button>' : `<button type="button" class="button button--quiet" id="skip">${last ? 'Skip to the end' : 'Skip for now'}</button>`}</span>
+      ${isSent ? '<button type="button" class="button button--primary" id="next">Next</button>' : `<button type="button" class="button button--primary" id="sent">${already ? 'Got it' : 'Sent it'}</button>`}
+      ${already && !i ? '' : `<span class="row">${i > 0 ? '<button type="button" class="button button--quiet" id="back">Back</button>' : '<span></span>'}${already ? '' : isSent ? '<button type="button" class="button button--quiet" id="undo">Undo</button>' : `<button type="button" class="button button--quiet" id="skip">${last ? 'Skip to the end' : 'Skip for now'}</button>`}</span>`}
     </div>`
   const onward = () => go(last ? 'done' : String(i + 2))
   if (isSent) {
@@ -69,7 +69,7 @@ function moveScreen(i) {
   } else {
     if ($('copy')) $('copy').onclick = () => { navigator.clipboard?.writeText(String(m.amount)).catch(() => {}); $('copied').textContent = `${money(m.amount)} copied` }
     $('sent').onclick = () => { sent.add(i); onward() }
-    $('skip').onclick = onward
+    if ($('skip')) $('skip').onclick = onward
   }
   if ($('back')) $('back').onclick = () => go(String(i))
 }

@@ -33,6 +33,12 @@ export function transfersRun(document: BudgetDocument, month: string, personId: 
 /** Where to open: the next move to make, else one still open but waiting. */
 export const resumeAt = (steps: readonly PaydayStepLine[]): string | undefined => (nextStepOf(steps) ?? steps.find(stepOpen))?.id
 
+/**
+ * Sent, and the plan has come down since: nothing is left to send. Still open, so it holds up the month until its tick
+ * says the plan's amount.
+ */
+export const alreadyCovered = (step: PaydayStepLine) => step.changedFrom !== undefined && step.changedFrom > step.amount
+
 /** How many moves are still to make, and what they come to: a changed one counts only what's left to send. */
 export function leftOf(steps: readonly PaydayStepLine[]): { count: number; pence: number } {
   const open = steps.filter(stepOpen)
@@ -60,9 +66,9 @@ export function purposeOf(document: BudgetDocument, month: string, step: PaydayS
 /**
  * How things stand once your run ends, over the whole month: a move left unsent is never called made or done, even
  * when it's behind us. `joint`: no joint moves, waiting on someone's pay (`waitingOn`), open, or made. `othersLeft`:
- * the other adults with moves unsent. `behind`: the month is before the live one and isn't funded.
+ * the other adults with moves unsent. `yoursToSend` leaves out of `yoursLeft` the moves already covered. `behind`: the month is before the live one and isn't funded.
  */
-export function transfersEnd(document: BudgetDocument, month: string, personId: string, today: string): { funded: boolean; yoursLeft: number; joint: 'none' | 'waiting' | 'ready' | 'made'; waitingOn: string[]; othersLeft: string[]; behind: boolean } {
+export function transfersEnd(document: BudgetDocument, month: string, personId: string, today: string): { funded: boolean; yoursLeft: number; yoursToSend: number; joint: 'none' | 'waiting' | 'ready' | 'made'; waitingOn: string[]; othersLeft: string[]; behind: boolean } {
   const state = paydayMonth(document, month, today)
   const { yours, joint } = stepsOf(state, personId)
   const behind = paydayBehind(document, today)
@@ -71,6 +77,7 @@ export function transfersEnd(document: BudgetDocument, month: string, personId: 
   return {
     funded,
     yoursLeft: leftOf(yours).count,
+    yoursToSend: leftOf(yours.filter(step => !alreadyCovered(step))).count,
     joint: !joint.length ? 'none' : !joint.some(stepOpen) ? 'made' : unconfirmed.length ? 'waiting' : 'ready',
     waitingOn: unconfirmed,
     othersLeft: state.people.filter(row => row.person !== personId && row.steps.some(stepOpen)).map(row => row.person),

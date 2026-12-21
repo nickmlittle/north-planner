@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { payState } from '../domain/payConfirmation'
-import { copyPenceOf, needsLess, stepOpen } from '../domain/paydayFlow'
+import { copyPenceOf, stepOpen } from '../domain/paydayFlow'
 import { paydayMonth, type PaydayStepLine } from '../domain/sectionsModel'
-import { resumeAt, tickSteps, transfersEnd, transfersRun, undoSteps } from '../domain/transfersRun'
+import { alreadyCovered, resumeAt, tickSteps, transfersEnd, transfersRun, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
 import { useToast } from '../components/ui/useToast'
 import { useSharedEditing } from '../state/sharedEditing'
@@ -59,57 +59,81 @@ function TransfersFrame({ count, segments, onClose, children, toast }: { count: 
   </div>
 }
 
-/** Moves the focus to the screen's heading each time `shown` changes, never on opening. */
-function useHeadingFocus(shown: string) {
-  const last = useRef(shown)
+/** How soon after a screen appears a press on its main button is the tail of a double tap on the one before. */
+const DOUBLE_TAP_MS = 500
+
+/**
+ * A new screen, each time `shown` changes: focus goes to its heading and the page to its top, but not on opening. The
+ * main button sits where the last one did, so it asks `settled` first: false while a press can only be a double tap.
+ */
+function useScreenChange(shown: string): () => boolean {
+  const last = useRef<string>(undefined)
+  const since = useRef(0)
   useEffect(() => {
     if (last.current === shown) return
+    const opening = last.current === undefined
     last.current = shown
+    since.current = performance.now()
+    if (opening) return
     window.document.querySelector<HTMLElement>('.funnel-body h1')?.focus({ preventScroll: true })
-    window.document.querySelector('.funnel-page')?.scrollTo?.({ top: 0 })
+    // The document scrolls on a phone, and the page itself from 768px.
+    for (const scroller of [window.document.documentElement, window.document.querySelector('.funnel-page')]) if (scroller) scroller.scrollTop = 0
   }, [shown])
+  return () => performance.now() - since.current >= DOUBLE_TAP_MS
 }
 
 /** Your moves, in the order they had on opening, then how they ended. */
 function YourMoves({ document, setDocument, month, today, viewer, onClose }: Omit<Props, 'joint' | 'onPayday'> & { viewer: string }) {
   const signedIn = useSharedEditing()?.adultId
-  const { show: showToast, toast } = useToast()
-  const { yours } = transfersRun(document, month, viewer, today)
-  const [order] = useState(() => yours.map(step => step.id))
+  const { show: showToast, hide: hideToast, toast } = useToast()
+  // The day it opened decides which moves are in the run: left open as the month turns, none of them goes. Words use `today`.
+  const [opened] = useState(today)
+  const { yours } = transfersRun(document, month, viewer, opened)
+  const [order, setOrder] = useState(() => yours.map(step => step.id))
   /** The move on screen; none once past the last. */
   const [at, setAt] = useState(() => resumeAt(yours))
   /** What this visit recorded, so Undo puts back what was there before (an earlier, smaller send). */
   const recorded = useRef(new Map<string, { at: string; before?: StepTick }>())
+  /** The move the toast is about. */
+  const toasted = useRef<string>(undefined)
 
-  // The plan can change while this is open: a move that's gone is passed over, and a new one comes at the end.
-  const steps = [...order.flatMap(id => yours.find(step => step.id === id) ?? []), ...yours.filter(step => !order.includes(step.id))]
-  const from = at === undefined ? -1 : order.indexOf(at)
-  const step = at === undefined ? undefined : steps.find(row => row.id === at) ?? steps.find(row => order.indexOf(row.id) > from)
+  // The plan can change while this is open. A new move joins the end, and one that goes keeps its place in the order, so
+  // the screen passes to the move after it.
+  const added = yours.filter(step => !order.includes(step.id)).map(step => step.id)
+  if (added.length) setOrder([...order, ...added])
+  const steps = order.flatMap(id => yours.find(step => step.id === id) ?? [])
+  const step = at === undefined ? undefined : steps.find(row => order.indexOf(row.id) >= order.indexOf(at))
   const index = step ? steps.indexOf(step) : -1
   const go = (to: number) => setAt(steps[to]?.id)
-  useHeadingFocus(step ? `${step.id}:${stepOpen(step)}` : 'end')
+  const settled = useScreenChange(step ? [step.id, stepOpen(step), step.amount, step.changedFrom].join(':') : 'end')
 
+  /** Takes this visit's press back, unless the tick has changed since. */
+  const takeBack = (current: BudgetDocument, id: string, press: { at: string; before?: StepTick }) => undoSteps(current, month, [id], press.at, press.before ? { [id]: press.before } : {})
   const undo = (id: string) => {
     const press = recorded.current.get(id)
-    setDocument(current => press && current.ticks?.[month]?.[id]?.at === press.at
-      ? undoSteps(current, month, [id], press.at, press.before ? { [id]: press.before } : {})
-      : setStepTick(current, month, id, null))
+    setDocument(current => press && current.ticks?.[month]?.[id]?.at === press.at ? takeBack(current, id, press) : setStepTick(current, month, id, null))
+    if (toasted.current === id) hideToast()
   }
   const send = (row: PaydayStepLine) => {
-    const now = new Date(), before = document.ticks?.[month]?.[row.id]
-    recorded.current.set(row.id, { at: now.toISOString(), before })
-    setDocument(current => tickSteps(current, month, [row], now, signedIn ?? viewer).document)
-    // What went: the difference on a move that grew, and all of the earlier send on one that shrank.
-    const sent = needsLess(row) ? row.changedFrom! : copyPenceOf(row)
-    // Undo is Sent it in reverse: the tick goes, and the move is back on screen. Only this press's tick, never one made since.
-    showToast(`${pounds(sent)} sent`, { label: 'Undo', onClick: () => { setDocument(current => undoSteps(current, month, [row.id], now.toISOString(), before ? { [row.id]: before } : {})); setAt(row.id) } })
+    const now = new Date()
+    const press: { at: string; before?: StepTick } = { at: now.toISOString() }
+    recorded.current.set(row.id, press)
+    setDocument(current => {
+      // Read here, not from the screen: a tick can arrive in the same moment. Running twice reads the same one.
+      press.before = current.ticks?.[month]?.[row.id]
+      return tickSteps(current, month, [row], now, signedIn ?? viewer).document
+    })
+    const covered = alreadyCovered(row), made = row.kind === 'send' ? 'sent' : 'moved'
+    toasted.current = row.id
+    // Undo is Sent it in reverse: the tick goes, and the move is back on screen.
+    showToast(`${pounds(covered ? row.changedFrom! : copyPenceOf(row))} ${covered ? `already ${made}` : made}`, { label: 'Undo', onClick: () => { setDocument(current => takeBack(current, row.id, press)); setAt(row.id) } })
     go(index + 1)
   }
 
   return <TransfersFrame count={step ? `Your moves · ${index + 1} of ${steps.length}` : 'Your moves'} segments={steps.map((row, place) => !stepOpen(row) ? 'done' : place === index ? 'now' : 'todo')} onClose={onClose} toast={toast}>
-    {step ? <TransferMove key={`${step.id}:${step.amount}:${step.changedFrom}`} document={document} month={month} today={today} step={step} people={paydayMonth(document, month, today).people} last={index === steps.length - 1}
-      onSent={() => send(step)} onUndo={() => undo(step.id)} onNext={() => go(index + 1)} onBack={index ? () => go(index - 1) : undefined}/>
-      : <YourMovesDone left={transfersEnd(document, month, viewer, today).yoursLeft} onHome={onClose}/>}
+    {step ? <TransferMove key={`${step.id}:${step.amount}:${step.changedFrom}`} document={document} month={month} today={today} step={step} people={paydayMonth(document, month, opened).people} last={index === steps.length - 1}
+      onSent={() => { if (settled()) send(step) }} onUndo={() => undo(step.id)} onNext={() => { if (settled()) go(index + 1) }} onSkip={() => go(index + 1)} onBack={index ? () => go(index - 1) : undefined}/>
+      : <YourMovesDone left={transfersEnd(document, month, viewer, opened).yoursToSend} onHome={() => { if (settled()) onClose() }}/>}
   </TransfersFrame>
 }
 

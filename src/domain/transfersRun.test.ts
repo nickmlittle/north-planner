@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { monthPaydayPlans } from './monthStages'
 import { confirmPay } from './payConfirmation'
-import { fundedWords, leftOf, purposeOf, resumeAt, tickSteps, transfersEnd, transfersRun, undoSteps } from './transfersRun'
+import { alreadyCovered, fundedWords, leftOf, purposeOf, resumeAt, tickSteps, transfersEnd, transfersRun, undoSteps } from './transfersRun'
 import { stepOpen } from './paydayFlow'
 import { paydaySteps, setStepTick } from './transferTicks'
 
@@ -62,10 +62,10 @@ it('says nothing when the only item is named after where it goes', () => {
 
 it('says how the end stands', () => {
   const end = (document: BudgetDocument) => transfersEnd(document, MONTH, 'ada', TODAY)
-  expect(end(confirmed())).toEqual({ funded: false, yoursLeft: 5, joint: 'ready', waitingOn: [], othersLeft: ['ben'], behind: false })
+  expect(end(confirmed())).toEqual({ funded: false, yoursLeft: 5, yoursToSend: 5, joint: 'ready', waitingOn: [], othersLeft: ['ben'], behind: false })
   expect(end(confirmPay(seed(), MONTH, 'ada', new Date('2026-12-23T09:00:00Z'), 'ada'))).toMatchObject({ joint: 'waiting', waitingOn: ['ben'] })
-  expect(end(ticked(confirmed(), [...of('household'), ...of('ada')]))).toEqual({ funded: false, yoursLeft: 0, joint: 'made', waitingOn: [], othersLeft: ['ben'], behind: false })
-  expect(end(ticked(confirmed(), all.map(step => step.key)))).toEqual({ funded: true, yoursLeft: 0, joint: 'made', waitingOn: [], othersLeft: [], behind: false })
+  expect(end(ticked(confirmed(), [...of('household'), ...of('ada')]))).toEqual({ funded: false, yoursLeft: 0, yoursToSend: 0, joint: 'made', waitingOn: [], othersLeft: ['ben'], behind: false })
+  expect(end(ticked(confirmed(), all.map(step => step.key)))).toEqual({ funded: true, yoursLeft: 0, yoursToSend: 0, joint: 'made', waitingOn: [], othersLeft: [], behind: false })
 })
 
 const NOW = new Date('2026-12-23T12:00:00.000Z')
@@ -152,4 +152,17 @@ it('undoes back to a tick that was confirmed later', () => {
   const document = { ...confirmed(), ticks: { [MONTH]: { [id]: { amountPence: 200000, at: '2026-12-23T10:00:00.000Z', confirmedLater: true as const } } } }
   const sent = tickSteps(document, MONTH, [{ id, amount: amountOf(id) }], NOW, 'ada')
   expect(undoSteps(sent.document, MONTH, sent.ticked, NOW.toISOString(), document.ticks[MONTH]).ticks).toStrictEqual(document.ticks)
+})
+
+it('tells a move whose plan went down apart: nothing left to send, but not made', () => {
+  const at = new Date('2026-12-23T10:00:00Z')
+  const others = ticked(confirmed(), all.map(step => step.key).filter(id => id !== 'ada:fund:joint'))
+  const down = setStepTick(others, MONTH, 'ada:fund:joint', amountOf('ada:fund:joint') + 1000, at, 'ada')
+  const up = setStepTick(others, MONTH, 'ada:fund:joint', amountOf('ada:fund:joint') - 1000, at, 'ada')
+  const covered = (document: BudgetDocument) => run(document).yours.filter(alreadyCovered).map(step => step.id)
+  expect(covered(down)).toEqual(['ada:fund:joint'])
+  expect(covered(up)).toEqual([])
+  expect(covered(others)).toEqual([])
+  expect(transfersEnd(down, MONTH, 'ada', TODAY)).toMatchObject({ funded: false, yoursLeft: 1, yoursToSend: 0 })
+  expect(transfersEnd(up, MONTH, 'ada', TODAY)).toMatchObject({ funded: false, yoursLeft: 1, yoursToSend: 1 })
 })

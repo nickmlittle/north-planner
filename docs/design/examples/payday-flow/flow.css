@@ -43,6 +43,8 @@ a.owes:hover .owes__text strong { text-decoration: underline; }
 .funnel-card { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); }
 .funnel-amount { font: 700 44px/52px var(--font-ui); letter-spacing: -.01em; margin: 0; }
 .funnel-to { font: var(--type-heading); margin: 0; }
+/* "£1,400.00 copied" sits in the space already under Copy, so saying it moves nothing. */
+.funnel-card .button + .supporting { height: var(--small-line); margin-block: calc((var(--space-5) - var(--space-4) - var(--small-line)) / 2) calc((var(--space-4) - var(--space-5) - var(--small-line)) / 2); }
 .funnel-route { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-4); font: var(--type-small); }
 .funnel-route dt { color: var(--text-muted); }
 .funnel-route dd { margin: 0; font-weight: 600; }

@@ -2,6 +2,9 @@
 .toast{position:fixed;z-index:1500;bottom:var(--space-5);right:var(--space-5);margin:0;padding:var(--space-2) var(--space-4);border-radius:var(--radius-lg);background:var(--hedgerow);color:var(--white);font-size:var(--text-sm);font-weight:var(--weight-medium);box-shadow:var(--shadow-pop);pointer-events:none}
 .toast.has-action{display:flex;align-items:center;gap:var(--space-3);pointer-events:auto}
 .toast-action{min-height:0;margin:0;padding:0;border:0;background:transparent;color:var(--white);font:inherit;font-weight:var(--weight-bold);text-decoration:underline;cursor:pointer}
+/* A 44px target round the small text. It lies under the toast's own words and buttons, so it only takes the space between them. */
+.toast-action{position:relative}
+.toast-action::before{content:'';position:absolute;z-index:-1;top:50%;right:calc(-1 * var(--space-2));left:calc(-1 * var(--space-2));height:var(--target);transform:translateY(-50%)}
 .toast:empty{padding:0;background:transparent;box-shadow:none}
 
 @media (max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse){

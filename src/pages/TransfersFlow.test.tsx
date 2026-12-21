@@ -7,38 +7,51 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { confirmPay } from '../domain/payConfirmation'
 import { setStepTick } from '../domain/transferTicks'
+import { SharedEditingContext } from '../state/sharedEditing'
+import { sharedAs } from './shared.testkit'
 import { TransfersFlow } from './TransfersFlow'
 
 const MONTH = '2027-01'
 const NOW = new Date(2026, 11, 23, 9, 41)
 const seed = () => ({ ...decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!, payDates: { [MONTH]: { ada: '2026-12-23', ben: '2026-12-24' } } }) as BudgetDocument
+const AMOUNTS: Record<string, number> = { 'ada:fund:joint': 221545, 'ada:fund:saving': 70475, 'ada:fund:ada': 69872, 'ada:fund:ben': 81074 }
+const setTicks = (...keys: string[]) => keys.reduce((next, key) => setStepTick(next, MONTH, key, AMOUNTS[key]!, NOW, 'ada'), confirmed())
 const confirmed = () => confirmPay(seed(), MONTH, 'ada', NOW, 'ada')
 
 let saved: BudgetDocument
 let change: (next: (document: BudgetDocument) => BudgetDocument) => void
 const onClose = vi.fn(), onPayday = vi.fn(), onJoint = vi.fn()
-function open(document = confirmed(), { month = MONTH, today = '2026-12-23', joint = false } = {}) {
+let turnDay: (day: string) => void
+function open(document = confirmed(), { month = MONTH, today: opened = '2026-12-23', joint = false, signedIn = undefined as string | undefined } = {}) {
   function Harness() {
+    const [today, setToday] = useState(opened)
+    turnDay = setToday
     const [value, setValue] = useState(document)
     saved = value
     change = setValue
     return <TransfersFlow document={value} setDocument={setValue} month={month} today={today} joint={joint} onClose={onClose} onPayday={onPayday} onJoint={onJoint}/>
   }
-  return render(<StrictMode><Harness/></StrictMode>)
+  return render(<StrictMode><SharedEditingContext.Provider value={signedIn ? sharedAs(signedIn) : null}><Harness/></SharedEditingContext.Provider></StrictMode>)
 }
 const ticks = () => saved.ticks?.[MONTH] ?? {}
 const heading = () => screen.getByRole('heading', { level: 1 })
-const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+/** The page's clock. `tap` presses at once, as the second half of a double tap does; `press` takes a second first. */
+let clock = 0
+const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const press = (name: string) => { clock += 1000; tap(name) }
+const segments = () => [...document.querySelectorAll('.funnel-progress span')].map(segment => segment.className.replace('is-', '') || 'todo')
 const toast = () => within(document.querySelector<HTMLElement>('.toast')!)
 const fact = (term: string) => screen.queryByText(term, { selector: 'dt' })?.nextElementSibling?.textContent
 
 beforeEach(() => {
+  clock = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => clock)
   localStorage.setItem('north.transferPerson', 'ada')
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   vi.stubGlobal('navigator', { ...window.navigator, clipboard: { writeText: vi.fn(async () => {}) } })
 })
-afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.clearAllMocks() })
 
 it('opens on the first move, in one heading, with its facts', () => {
   open()
@@ -128,13 +141,12 @@ it('never asks for a move again when the plan went down after it was sent', () =
   expect(heading()).not.toHaveTextContent(/Send/)
   expect(fact('Changed')).toBe('£10.00 less is needed now')
   expect(screen.queryByRole('button', { name: /^Copy/ })).not.toBeInTheDocument()
-  // Skip and Back only move.
-  press('Skip for now')
-  press('Back')
-  expect(ticks()).toEqual({ 'ada:fund:joint': earlier })
-  press('Sent it')
+  expect(screen.queryByRole('button', { name: /^(Skip|Back)/ })).not.toBeInTheDocument()
+  // Nothing here invites a second send.
+  expect(screen.queryByRole('button', { name: 'Sent it' })).not.toBeInTheDocument()
+  press('Got it')
   expect(ticks()).toEqual({ 'ada:fund:joint': { amountPence: 221545, at: NOW.toISOString(), by: 'ada' } })
-  expect(toast().getByText('£2,225.45 sent')).toBeInTheDocument()
+  expect(toast().getByText('£2,225.45 already sent')).toBeInTheDocument()
   fireEvent.click(toast().getByRole('button', { name: 'Undo' }))
   expect(ticks()).toEqual({ 'ada:fund:joint': earlier })
   expect(heading()).toHaveAccessibleName('Already sent £2,225.45 to Monzo Joint')
@@ -225,4 +237,172 @@ it('closes once, however often it’s pressed', () => {
   press('Close')
   press('Close')
   expect(onClose).toHaveBeenCalledTimes(1)
+})
+
+it('takes a double tap on Sent it as one press', () => {
+  open()
+  press('Sent it')
+  tap('Sent it')
+  expect(Object.keys(ticks())).toEqual(['ada:fund:joint'])
+  expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
+  expect(screen.getByRole('button', { name: 'Sent it' })).toBeEnabled()
+  clock += 499
+  tap('Sent it')
+  expect(Object.keys(ticks())).toEqual(['ada:fund:joint'])
+  clock += 1
+  tap('Sent it')
+  expect(Object.keys(ticks())).toEqual(['ada:fund:joint', 'ada:fund:saving'])
+})
+
+it('takes a double tap on Next as one press', () => {
+  open()
+  press('Sent it')
+  press('Back')
+  press('Next')
+  tap('Sent it')
+  expect(Object.keys(ticks())).toEqual(['ada:fund:joint'])
+  press('Sent it')
+  expect(Object.keys(ticks())).toEqual(['ada:fund:joint', 'ada:fund:saving'])
+})
+
+it('ignores the tail of the double tap that opened it, or that ended it', () => {
+  open(setTicks('ada:fund:joint', 'ada:fund:saving', 'ada:fund:ada', 'ada:fund:ben'))
+  tap('Sent it')
+  expect(ticks()['ada:move:ada-spend']).toBeUndefined()
+  press('Sent it')
+  tap('Back to Home')
+  expect(onClose).not.toHaveBeenCalled()
+  press('Back to Home')
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the run it opened with when the month turns', () => {
+  open(confirmed(), { today: '2026-12-31' })
+  press('Skip for now')
+  act(() => turnDay('2027-01-01'))
+  expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
+  expect(screen.getByText('Your moves · 2 of 5', { selector: '.count' })).toBeInTheDocument()
+  // The words follow the real day.
+  press('Sent it')
+  press('Back')
+  expect(heading()).toHaveAccessibleName('Sent 23 December, 09:41 £704.75 to Monzo Joint Savings')
+})
+
+it('starts each move at the top, whichever part of the page scrolls', () => {
+  open()
+  window.document.documentElement.scrollTop = 44
+  const page = window.document.querySelector('.funnel-page')!
+  page.scrollTop = 30
+  press('Skip for now')
+  expect(window.document.documentElement.scrollTop).toBe(0)
+  expect(page.scrollTop).toBe(0)
+})
+
+/** The plan with a new pot of Ada's, so one more move. */
+const withPot = (document: BudgetDocument): BudgetDocument => {
+  const next = structuredClone(document)
+  next.budget.pots.push({ id: 'ada-new', name: 'Bikes', accountId: 'ada' })
+  for (const snapshot of Object.values(next.budget.snapshots)) {
+    const item = snapshot.items.find(row => row.destination.kind === 'pot' && row.destination.potId === 'ada-spend')!
+    snapshot.items.push({ ...item, id: 'bike', name: 'Bike', destination: { kind: 'pot', potId: 'ada-new' } })
+  }
+  return next
+}
+const without = (potId: string) => (document: BudgetDocument): BudgetDocument => {
+  const next = structuredClone(document)
+  for (const snapshot of Object.values(next.budget.snapshots)) snapshot.items = snapshot.items.filter(row => !(row.destination.kind === 'pot' && row.destination.potId === potId))
+  return next
+}
+
+it('stays in place when a move is added, and ends when that last one goes', () => {
+  open()
+  for (let move = 0; move < 4; move++) press('Skip for now')
+  act(() => change(withPot))
+  expect(heading()).toHaveAccessibleName('Move £1,135.42 to your Spending')
+  expect(screen.getByText('Your moves · 5 of 6', { selector: '.count' })).toBeInTheDocument()
+  press('Skip for now')
+  expect(heading().textContent).toContain('to your Bikes')
+  act(() => change(without('ada-new')))
+  // Nothing comes after it, so this is the end, not a jump back to the first move.
+  expect(heading()).toHaveAccessibleName('5 of your moves are still to send')
+})
+
+it('goes on to the next move when the one on screen goes', () => {
+  open(withPot(confirmed()))
+  const names = () => heading().textContent!
+  for (let move = 0; move < 4; move++) press('Skip for now')
+  const [gone, next] = names().includes('Bikes') ? ['ada-new', 'Spending'] : ['ada-spend', 'Bikes']
+  act(() => change(without(gone!)))
+  expect(names()).toContain(`to your ${next}`)
+})
+
+it('shows the replacement when the last move is swapped for another', () => {
+  open()
+  for (let move = 0; move < 4; move++) press('Skip for now')
+  act(() => change(document => without('ada-spend')(withPot(document))))
+  expect(heading().textContent).toContain('to your Bikes')
+  expect(screen.getByText('Your moves · 5 of 5', { selector: '.count' })).toBeInTheDocument()
+})
+
+it('Undo keeps a tick that arrived in the same moment as the press', () => {
+  open()
+  const arrived = { amountPence: 200000, at: '2026-12-23T09:40:59.000Z', by: 'ben' }
+  clock += 1000
+  act(() => {
+    change(document => ({ ...document, ticks: { [MONTH]: { 'ada:fund:joint': arrived } } }))
+    screen.getByRole('button', { name: 'Sent it' }).click()
+  })
+  expect(ticks()['ada:fund:joint']!.amountPence).toBe(221545)
+  fireEvent.click(toast().getByRole('button', { name: 'Undo' }))
+  expect(ticks()['ada:fund:joint']).toEqual(arrived)
+})
+
+it('Undo in the toast leaves a tick someone has changed since', () => {
+  open()
+  press('Sent it')
+  act(() => change(document => setStepTick(document, MONTH, 'ada:fund:joint', 221545, new Date('2026-12-23T10:30:00.000Z'), 'ben')))
+  fireEvent.click(toast().getByRole('button', { name: 'Undo' }))
+  expect(ticks()['ada:fund:joint']).toEqual({ amountPence: 221545, at: '2026-12-23T10:30:00.000Z', by: 'ben' })
+  expect(heading()).toHaveAccessibleName('Sent 10:30 £2,215.45 to Monzo Joint')
+})
+
+it('hides the toast once its move is undone on screen, and only then', () => {
+  open()
+  press('Sent it')
+  press('Sent it')
+  press('Back')
+  press('Back')
+  const undo = () => fireEvent.click(document.querySelector<HTMLElement>('.funnel-actions .row button:last-child')!)
+  undo()
+  expect(toast().getByText('£704.75 sent')).toBeInTheDocument()
+  press('Skip for now')
+  undo()
+  expect(document.querySelector('.toast')).toBeEmptyDOMElement()
+  expect(ticks()).toEqual({})
+})
+
+it('says a pot move is moved', () => {
+  open(setTicks('ada:fund:joint', 'ada:fund:saving', 'ada:fund:ada', 'ada:fund:ben'))
+  press('Sent it')
+  expect(toast().getByText('£1,135.42 moved')).toBeInTheDocument()
+  cleanup()
+  open(setStepTick(confirmed(), MONTH, 'ada:move:ada-spend', 100000, NOW, 'ada'))
+  for (let move = 0; move < 4; move++) press('Skip for now')
+  expect(fact('Changed')).toBe('£1,000.00 already moved')
+})
+
+it('fills a segment for each move sent, and marks the one on screen', () => {
+  open()
+  press('Skip for now')
+  press('Sent it')
+  expect(segments()).toEqual(['todo', 'done', 'now', 'todo', 'todo'])
+  press('Back')
+  expect(segments()).toEqual(['todo', 'done', 'todo', 'todo', 'todo'])
+})
+
+it('records the signed-in adult, whatever the device says', () => {
+  localStorage.setItem('north.transferPerson', 'ben')
+  open(confirmed(), { signedIn: 'ada' })
+  press('Sent it')
+  expect(ticks()['ada:fund:joint']!.by).toBe('ada')
 })
