@@ -28,6 +28,12 @@
 .trend-record button.task-link.trend-link { border-block-start: var(--hairline) solid var(--divider); }
 .trend-record .task-link .chevron { color: var(--moss); }
 
+/* Phones, one section at a time: the shown section starts 16px under the row, and the first link overhangs its target
+   into that gap. */
+.trend-body:has(> .section-tabs) { gap: var(--space-4); }
+.trend-sections:not(:has(> :not([hidden]))) { display: none; }
+.trend-record[data-section-panel] { margin-block-start: calc(-1 * var(--space-2)); }
+
 /* From 1180px, Household and Yours side by side: the width answers two questions at once. The page takes Home's width so
    each side has room for its chart. The sections share one grid's rows (heading, sentence, chart, pots), so their charts
    and pots line up however long a sentence runs. On a shared device each adult stacks beside Household, as on Home, and

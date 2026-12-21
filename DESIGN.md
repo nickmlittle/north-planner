@@ -132,7 +132,7 @@ Tokens live in [src/styles.css](src/styles.css); shared components in [src/found
 
 North is a financial planner first, furnished like a calm, well-made room: plaster-pale walls, paper surfaces, stone borders and one deep bottle-green region for navigation, like painted joinery. The contrast between light walls and dark joinery is what makes it recognisable; an all-beige palette would read as a generic tasteful default. It is warm and understated, never rustic: no heritage serifs, menu-board styling, cool greys, stark whites or saturated dashboard colours.
 
-Structure comes from type, alignment and spacing before containers. Not everything gets a card, icon or badge. The phone comes first; desktop arranges the same content in the same order into columns and a side panel rather than adding different content.
+Structure comes from type, alignment and spacing before containers. Not everything gets a card, icon or badge. The phone comes first and shows Home’s and Spending’s sections one at a time; desktop arranges the same content in the same order into columns and a side panel rather than adding different content.
 
 **Key Characteristics:**
 - One sans family (Onest) for everything, including the wordmark.
@@ -147,7 +147,7 @@ What made Home work. Apply them when Spending, Plan or a new page is designed; t
 
 1. **Whose money.** Household and Yours stay separate, each with its own status. A thing follows its account, so a shared card is household spending whoever holds it.
 2. **One thing leads.** At most one Hedgerow card, for the next thing to do. Everything else is quieter, and with nothing to do there’s no card to fill.
-3. **Width has a job.** A wide screen puts different questions side by side rather than stretching one list or leaving half the screen empty. The phone stacks the same content.
+3. **Width has a job.** A wide screen puts different questions side by side rather than stretching one list or leaving half the screen empty. The phone takes them one at a time: a row of their names under the header, each carrying its section’s status.
 4. **Say what it means.** Pace and outcomes are in words, not only bars, and no figure or prediction is shown unless it’s true.
 5. **Act in place.** An action is confirmed where it was done, with Undo.
 
@@ -199,7 +199,7 @@ Three weights only: 400, 600, 700 (800 for the wordmark alone). The header’s t
 
 ## Layout
 
-- **Phone, below 768px:** one column, 16px gutters (20px from 641px), a fixed Hedgerow tab bar (60px plus the safe area) and a date header that stays pinned when upright, gaining a hairline once the page scrolls (Plan’s date gives way to its month) and scrolling away on its side.
+- **Phone, below 768px:** one column, 16px gutters (20px from 641px), a fixed Hedgerow tab bar (60px plus the safe area) and a date header that stays pinned when upright, gaining a hairline once the page scrolls (Plan’s date gives way to its month) and scrolling away on its side. Home and Spending show one section at a time under section tabs that pin beneath it.
 - **From 768px:** a Hedgerow sidebar, 232px expanded or a 68px icon rail, replaces the tab bar; 48px side gutters; the page is at most 1208px including them.
 - **From 1180px:** a 320px side panel (Things to do, pots, More for the month) sits beside the main column, divided by a Lichen line and 32px. Below 1180px it follows the main content.
 - **Home:** its own columns. From 1380px Coming up, Household and Yours, up to 1504px and centred; from 1100px Coming up beside the two stacked; below, one column. The next-up card is today’s stop on the Coming up line.
@@ -234,13 +234,15 @@ Focus is one 2px ring, 2px outside, in Ink, or Paper on Hedgerow. A row that fil
 
 **Navigation.** Hedgerow surfaces; sidebar labels are light, tab-bar labels Hedgerow muted. The selected item, the sidebar row and the tab bar’s 56×28px icon shape alike, is Hedgerow raised with Paper text and 6px corners, and its label goes to 700. The tab bar lays destinations out by column, so a fourth fits without new rules. Counts (to do on Home, to sort on Spending) are pills: Paper with Hedgerow text on the tab-bar icons and on the selected sidebar row, a faint light tint elsewhere in the expanded sidebar, and a dot on the collapsed rail.
 
+**Section tabs.** Below 768px, Home and Spending show one section at a time under a row of their names, which pins under the date header and draws the pinned area’s Lichen line. Names are Small at 600 in Moss, at least 44px square and spread across the row; the shown one is Ink at 700 over a 2px Ink line. A section that needs attention or isn’t up to date carries its 14px status icon after the name, its word in the accessible name and again at the top of the section, 16px under the row, where the section’s own heading gives way to the name. Tap only; the history entry keeps the chosen section, so Back returns to it, and a linked pot opens on its own.
+
 **Segmented.** A Linen tray, 2px inset, holding 44px options in Body at 600; the chosen option is raised on Paper.
 
 **Sheets.** A centred Paper dialog on desktop (440, 560 or 720px), a bottom sheet with a handle on the phone, and an edge or in-panel sheet for editing beside a list. Heading type in Ink; Linen lines under the header and over the footer. Confirmations and filter sheets end with an Ink main button and a quiet second choice (**Cancel**, **Clear**); on the phone a confirmation keeps both on one line, the main button taking the rest.
 
 **Menus and month picker.** A Paper card with a Lichen border, 8px corners and the Pop shadow; items 44px with 6px corners. The month picker (`MonthHeading`, on Plan and Payday) opens from the month in a section heading, with no arrows beside it: a 4-column grid of 44px months, the shown month with a 2px Ink border, Oak marks for changes.
 
-**Shared parts.** Use `Sheet`, `Segmented`, `FieldError` and `MoveStep` (the row for a transfer someone copies and ticks) rather than rebuilding them. A list in a card decides its layout by the card’s width, not the screen’s (Check pots is a table from 600px inside its card; a transaction row’s action moves under its text below 560px). Product patterns (trackers with missing data, payday, moves, sort, the spending record) are specified in [design-system.md](docs/design/design-system.md#components).
+**Shared parts.** Use `Sheet`, `Segmented`, `Tabs`, `useSectionTabs`, `FieldError` and `MoveStep` (the row for a transfer someone copies and ticks) rather than rebuilding them. A list in a card decides its layout by the card’s width, not the screen’s (Check pots is a table from 600px inside its card; a transaction row’s action moves under its text below 560px). Product patterns (trackers with missing data, payday, moves, sort, the spending record) are specified in [design-system.md](docs/design/design-system.md#components).
 
 ## Do's and Don'ts
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type HTMLAttributes } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { contentIcon } from '../components/ui'
 import type { HomeTarget, HouseholdTask } from '../domain/householdState'
@@ -36,12 +36,12 @@ export function SectionTasks({ tasks, title, household, ...actions }: Actions & 
  * Phones: every to-do in one list under the card, each labelled with its side. `limit` of them show, then Show N
  * more; one more than the limit is shown rather than hidden behind a row as tall. A limit of none folds them all.
  */
-export function TodoList({ rows, limit, ...actions }: Actions & { rows: { task: HouseholdTask; label: string; household: boolean }[]; limit: number }) {
+export function TodoList({ rows, limit, panel, ...actions }: Actions & { rows: { task: HouseholdTask; label: string; household: boolean }[]; limit: number; panel?: HTMLAttributes<HTMLElement> }) {
   const [expanded, setExpanded] = useState(false)
   if (!rows.length) return null
   const canExpand = rows.length > limit + 1
   const shown = canExpand && !expanded ? rows.slice(0, limit) : rows
-  return <section className="home-list" aria-labelledby="home-list-title">
+  return <section className="home-list" aria-labelledby="home-list-title" {...panel}>
     <h2 className="section-title" id="home-list-title">To do</h2>
     <ul className="home-tasks" id="home-task-list">
       {shown.map(row => <TaskRow key={row.task.key} {...row} {...actions}/>)}

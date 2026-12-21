@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type HTMLAttributes } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { contentIcon } from '../components/ui'
 import { daysBetween } from '../domain/cardTracker'
@@ -9,11 +9,11 @@ import { plural, pounds } from './spendingFormat'
 const SHOWN = 6
 
 /** What's still to pay up to payday, soonest first. */
-export function ComingUp({ rows, today, sideName }: { rows: ComingUpRow[]; today: string; sideName: (side: string) => string }) {
+export function ComingUp({ rows, today, sideName, panel }: { rows: ComingUpRow[]; today: string; sideName: (side: string) => string; panel?: HTMLAttributes<HTMLElement> }) {
   const [expanded, setExpanded] = useState(false)
   if (!rows.length) return null
   const shown = expanded ? rows : rows.slice(0, SHOWN)
-  return <section className="home-coming" aria-labelledby="home-coming-title">
+  return <section className="home-coming" aria-labelledby="home-coming-title" {...panel}>
     <h2 className="section-title" id="home-coming-title">Coming up</h2>
     <ol className="home-events" id="home-events">{shown.map(row => {
       const days = daysBetween(today, row.date)

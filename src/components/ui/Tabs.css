@@ -1,8 +1,33 @@
-/* Tabs. Tokens only (styles.tokens.test.ts). */
-.tabs{display:flex;gap:var(--space-5);margin:0;border-bottom:1px solid var(--lichen);overflow-x:auto;scrollbar-width:none}
-.tab{display:inline-flex;align-items:center;gap:var(--space-2);flex:none;min-height:44px;margin:0 0 -1px;padding:0;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--moss);font:inherit;font-size:var(--text-md);font-weight:var(--weight-medium);cursor:pointer}
+/* Tabs. Tokens only (styles.tokens.test.ts). Names in Small type at 600 in Moss; the chosen one Ink at 700 over a 2px Ink
+   line, each a 44px target. A Lichen line runs under the row. */
+.tabs{display:flex;gap:var(--space-5);margin:0;border-bottom:var(--hairline) solid var(--lichen);overflow-x:auto;scrollbar-width:none}
+.tab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);flex:none;min-width:var(--target);min-height:var(--target);margin:0;padding:0;border:0;background:transparent;color:var(--moss);font:var(--type-small);font-weight:var(--weight-medium);white-space:nowrap;cursor:pointer}
 .tab:hover{color:var(--ink)}
-.tab[aria-selected=true]{border-bottom-color:var(--hedgerow);color:var(--ink)}
-.tab:focus-visible{outline-offset:-2px}
+.tab[aria-selected=true]{color:var(--ink);font-weight:var(--weight-bold)}
+.tab[aria-selected=true]::after{content:"";position:absolute;inset-inline:0;inset-block-end:calc(-1 * var(--hairline));height:var(--focus-width);background:var(--ink)}
+.tab:focus-visible{outline-offset:calc(-1 * var(--focus-width))}
 .tab-count{min-width:20px;padding:2px var(--space-2);border-radius:var(--radius-pill);background:var(--linen);color:var(--moss);font-size:var(--text-xs);line-height:1.2;text-align:center}
 .tab-panel{min-width:0;padding-top:var(--space-4)}
+
+/* Section tabs (useSectionTabs): below 768px a page shows one section at a time. The row pins under the date header and
+   spans the gutters, so its line is the pinned area's lower edge; the names spread to fill it, each target spacing them. */
+.section-tabs{position:sticky;z-index:70;inset-block-start:0;justify-content:space-between;gap:0;overflow:visible;margin-inline:calc(-1 * var(--page-gutter-left,var(--space-4))) calc(-1 * var(--page-gutter-right,var(--space-4)));padding-inline:var(--page-gutter-left,var(--space-4)) var(--page-gutter-right,var(--space-4));background:var(--surface-page)}
+.section-tab-mark{display:inline-flex;color:var(--status-attention)}
+.section-tab-mark.status--incomplete{color:var(--ink)}
+.section-tab-mark svg{width:14px;height:14px}
+@media (orientation: portrait){
+  .section-tabs{inset-block-start:calc(var(--page-date-header-height,0px) + 1.25 * var(--text-2xl))}
+  /* The row's line is the pinned area's edge, so the header doesn't draw its own. */
+  html:has(.section-tabs) .mobile-app-header::after{display:none}
+  html:has(.section-tabs){scroll-padding-top:calc(var(--page-date-header-height,0px) + 1.25 * var(--text-2xl) + var(--target))}
+}
+/* A section's own display (flex, grid) would otherwise keep a hidden one showing. */
+.north-foundation [data-section-panel][hidden]{display:none}
+/* Scoped as the foundation's own rules are, so these win on weight, not order. Inside a section tab, the heading gives way to the name in the row and the status leads, on the start edge, 16px
+   under the row. A heading row with nothing but the title folds away. A list's first row overhangs its 44px target into
+   that gap, so its text starts 16px under the row too. */
+.north-foundation [data-section-panel] :is(.section-title,.quiet-heading){position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.north-foundation [data-section-panel] .section-head{min-height:0;margin:0}
+.north-foundation [data-section-panel] .section-head:not(:has(.status)){display:contents}
+.north-foundation [data-section-panel] .section-head :is(.status,.home-status){margin-inline-start:0;padding-block-end:0}
+.north-foundation [data-section-panel]:focus-visible{outline-offset:var(--space-1)}

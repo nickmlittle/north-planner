@@ -11,9 +11,20 @@
 <link rel="stylesheet" href="../components.css">
 <link rel="stylesheet" href="../sort/sort.css">
 <link rel="stylesheet" href="trends.css">
+<style>
+/* The app's phone header stays pinned; the row of section names pins under it. */
+@media (max-width: 767px) {
+  .page-head { position: sticky; top: 0; z-index: 4; margin-block-start: calc(-1 * var(--space-4)); padding-block: var(--space-4) var(--space-3); background: var(--surface-page); }
+  #body.has-section-tabs { gap: var(--space-4); }
+  .t-sections:not(:has(> :not([hidden]))) { display: none; }
+  /* The first link overhangs its target into the gap under the row. */
+  .has-section-tabs .t-record { margin-block-start: calc(-1 * var(--space-2)); }
+}
+</style>
 </head>
 <body>
-<!-- Spending as a month trend. Sunday 20 December 2026, Ada's view, spending recorded to 19 December.
+<!-- Under 768px a row of section names under the header shows one section at a time.
+     Spending as a month trend. Sunday 20 December 2026, Ada's view, spending recorded to 19 December.
      ?history=0|1|3 shows the page with no sorted months, November only, or September to November.
      Synthetic figures. Ben's own pots are not shown: Spending follows Home's Household and Yours.
      What's still to sort is on the household's card, so it counts against Household.
@@ -39,5 +50,13 @@
 <dialog id="sheet" class="card t-sheet" aria-labelledby="sheet-title"></dialog>
 <div class="t-tip" id="tip" aria-hidden="true" hidden></div>
 <script src="trends.js"></script>
+<script src="../sections.js"></script>
+<script>
+// Household, Yours (or each adult) and Transactions take turns. A chart is drawn at its width, so a section shown again redraws.
+sectionTabs({ root: document.getElementById('body'), label: 'Spending sections', panels: () => [
+  ...[...document.querySelectorAll('#body .t-section')].map(el => { const title = el.querySelector('.section-title'); return { id: title.id, name: title.textContent, el, status: () => el.querySelector('.section-head .status') } }),
+  { id: 'transactions', name: 'Transactions', el: document.querySelector('#body .t-record') },
+], onShow: () => draw() })
+</script>
 </body>
 </html>

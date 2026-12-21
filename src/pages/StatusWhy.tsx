@@ -1,14 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, CircleAlert, Clock } from 'lucide-react'
 import { contentIcon } from '../components/ui'
 import type { SectionStatus } from '../domain/homeSections'
+import { STATUS } from './sectionStatus'
 
-const STATUS = {
-  attention: ['Needs attention', 'status--attention', CircleAlert],
-  stale: ['Not up to date', 'status--incomplete', Clock],
-  unchecked: ['Needs a balance', 'status--incomplete', Clock],
-  'on-track': ['On track', '', Check],
-} as const
 
 /** A section's status as it is worded and marked everywhere: its icon and word. Home's presses to say why; Spending's only says it. */
 export function StatusMark({ status }: { status: SectionStatus }) {

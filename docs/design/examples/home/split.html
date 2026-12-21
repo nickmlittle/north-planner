@@ -11,9 +11,23 @@
 <link rel="stylesheet" href="../components.css">
 <link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="split.css">
+<style>
+/* The app's phone header stays pinned; the row of section names pins under it. */
+@media (max-width: 767px) {
+  .page-head { position: sticky; top: 0; z-index: 4; margin-block-start: calc(-1 * var(--space-4)); padding-block: var(--space-4) var(--space-3); background: var(--surface-page); }
+  /* The row follows today's card and leads the shown section by 16px. */
+  .m-grid.has-section-tabs > .section-tabs { order: 2; margin-block-end: calc(var(--space-4) - var(--space-6)); }
+  .has-section-tabs .m-head1 { display: none; }
+  /* Why a status says what it does opens under it, clear of the row. */
+  .has-section-tabs .why { inset-block: calc(100% + var(--space-1)) auto; inset-inline: 0 auto; }
+  /* The first to-do and the first stop overhang their targets into the gap under the row. */
+  .has-section-tabs :is(.m-todo-all, .m-events) { margin-block-start: calc(-1 * var(--space-2)); }
+}
+</style>
 </head>
 <body>
-<!-- Proposal. ?state=attention|quiet|stale|over|payday|shared|unpinned. The dark card is today on the Coming up line. Tuesday 8 December 2026, Ada's view. Synthetic figures.
+<!-- Under 768px a row of section names under the header shows one section at a time.
+     Proposal. ?state=attention|quiet|stale|over|payday|shared|unpinned. The dark card is today on the Coming up line. Tuesday 8 December 2026, Ada's view. Synthetic figures.
      The Amex and Joint Monzo are joint accounts, so their tasks are Household; a question put to Ada by name is hers. -->
 <nav class="sidebar" aria-label="Main">
   <p class="wordmark">north.</p>
@@ -40,5 +54,14 @@
 <dialog id="sheet" class="card sheet-mock" aria-labelledby="sheet-title"></dialog>
 <div class="toast-mock" id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Undo</button></div>
 <script src="split.js"></script>
+<script src="../sections.js"></script>
+<script>
+// Today's card stays above the row on every section; To do, Household, Yours (or each adult) and Coming up take turns.
+sectionTabs({ root: document.getElementById('home'), label: 'Home sections', panels: () => [
+  { id: 'todo', name: 'To do', el: document.querySelector('#home .m-todo-all') },
+  ...[...document.querySelectorAll('#home .owner')].map(el => ({ id: el.className.match(/sec-(\w+)/)[1], name: el.querySelector('.section-title').textContent, el, status: () => el.querySelector('.why-button') })),
+  { id: 'coming', name: 'Coming up', el: document.querySelector('#home .m-events') },
+] })
+</script>
 </body>
 </html>

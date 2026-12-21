@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type HTMLAttributes, type ReactNode } from 'react'
 import { Check, ChevronDown, ChevronRight, CircleAlert, Clock } from 'lucide-react'
 import { contentIcon } from '../components/ui'
 import { destinationNames } from '../domain/accountNames'
@@ -23,10 +23,12 @@ type Props = {
   onPlan: () => void
   /** Its to-dos, where they sit under their section. */
   children?: ReactNode
+  /** As one of the phone's section tabs. */
+  panel?: HTMLAttributes<HTMLElement>
 }
 
 /** Whose money a part of Home is: its status, its pots on one card, and what there is to do. */
-export function HomeSection({ section, document, person, month, today, stale, onOpenPot, onSetOwner, onPlan, children }: Props) {
+export function HomeSection({ section, document, person, month, today, stale, onOpenPot, onSetOwner, onPlan, children, panel }: Props) {
   const ownerName = (owner: string) => owner === 'joint' ? 'Joint' : owner === person ? 'Yours' : owner === 'needs-owner' ? 'No owner' : document.household.adults.find(adult => adult.id === owner)?.name ?? 'Someone'
   /** Two pots of one name in a section say whose each is, or which account where one owner has both. */
   const titled = ({ potId, name, owner }: SectionPot) => {
@@ -43,7 +45,7 @@ export function HomeSection({ section, document, person, month, today, stale, on
   const listed = expanded ? [...shown, ...hidden] : shown
   const whose = section.side === 'household' ? 'household' : section.side === person ? 'your' : `${section.title}’s`
 
-  return <section className={'home-owner' + (section.side === 'household' ? ' home-owner--household' : ' home-owner--person')} aria-labelledby={headingId}>
+  return <section className={'home-owner' + (section.side === 'household' ? ' home-owner--household' : ' home-owner--person')} aria-labelledby={headingId} {...panel}>
     <div className="section-head">
       <h2 className="section-title" id={headingId}>{section.title}</h2>
       {section.status && <StatusWhy status={section.status} reasons={section.reasons}/>}
