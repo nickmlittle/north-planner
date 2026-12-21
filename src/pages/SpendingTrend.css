@@ -28,16 +28,18 @@
 .trend-record button.task-link.trend-link { border-block-start: var(--hairline) solid var(--divider); }
 .trend-record .task-link .chevron { color: var(--moss); }
 
-/* Wide, the page takes Home's width, so each side has room for its chart. */
-@media (min-width: 1100px) {
-  .spending-trend.north-foundation.page-frame { width: 100%; max-width: 1504px; }
-}
-
-/* Household and Yours side by side: the width answers two questions at once. On a shared device each adult stacks
-   beside Household, as on Home. Transactions take one column. */
+/* From 1180px, Household and Yours side by side: the width answers two questions at once. The page takes Home's width so
+   each side has room for its chart. The sections share one grid's rows (heading, sentence, chart, pots), so their charts
+   and pots line up however long a sentence runs. On a shared device each adult stacks beside Household, as on Home, and
+   Transactions take the space under Household; beside a lone section they take the other column. */
 @media (min-width: 1180px) {
-  .trend-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: var(--space-7); align-items: start; }
-  .trend-section--household { grid-column: 1; grid-row: 1 / span 2; }
+  .spending-trend.north-foundation.page-frame { width: 100%; max-width: 1504px; }
+  .trend-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-7); row-gap: 0; align-items: start; }
+  .trend-sections { display: contents; }
+  .trend-section { display: grid; grid-template-rows: subgrid; grid-row: span 4; align-items: start; }
+  .trend-section--household { grid-column: 1; }
   .trend-sections:has(.trend-section--household) .trend-section:not(.trend-section--household) { grid-column: 2; }
-  .trend-record { width: calc((100% - var(--space-7)) / 2); }
+  .trend-section:nth-child(n + 3) { margin-block-start: var(--space-7); }
+  .trend-record { grid-column: 1; grid-row: 5 / span 4; margin-block-start: var(--space-7); }
+  .trend-sections:has(> .trend-section:only-child) + .trend-record { grid-column: 2; grid-row: 1 / span 4; margin-block-start: 0; }
 }

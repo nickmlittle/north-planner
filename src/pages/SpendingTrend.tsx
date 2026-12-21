@@ -1,6 +1,6 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { ChevronRight, FileText } from 'lucide-react'
-import { contentIcon, PageHeader, TrendChart, useMobilePresentation } from '../components/ui'
+import { contentIcon, PageHeader, TrendChart, trendEndTexts, useMobilePresentation } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import { destinationNames } from '../domain/accountNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
@@ -99,25 +99,30 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
     ]}/>}/>
 
   const shownPot = !!openPotId && !!potDetail(document, openPotId, today, month)
-  const potRow = (potId: string, name: string, trend: PotTrend, props: ReturnType<typeof trendChartProps>) => {
-    const line = potLine(trend)
+  // A section's one pot says what its sentence and chart already say, so its row keeps only its name and figure.
+  const potRow = (potId: string, name: string, trend: PotTrend, props: ReturnType<typeof trendChartProps>, alone: boolean) => {
+    const line = alone ? '' : potLine(trend)
     const figure = formatGBP(trend.spentPence / 100)
     const plan = trend.plannedPence > 0 ? `of ${planPounds(trend.plannedPence)}` : ''
     return <li key={potId} data-pot={potId}>
       <button type="button" className="trend-pot" aria-haspopup="dialog" aria-label={[name, [figure, plan].filter(Boolean).join(' '), line].filter(Boolean).join(', ')} onClick={() => setOpenPotId(potId)}>
         <span className="trend-pot__name">{name}</span>
         <span className="trend-pot__figure">{figure}{plan && <span className="muted"> {plan}</span>}</span>
-        <span className="trend-pot__line">{line}</span>
-        <span className="trend-pot__mini"><TrendChart size="mini" {...props} label=""/></span>
+        {!alone && <span className="trend-pot__line">{line}</span>}
+        {!alone && <span className="trend-pot__mini"><TrendChart size="mini" {...props} label=""/></span>}
       </button>
     </li>
   }
+
+  // Every section's chart shares one label gutter, so plots side by side end together.
+  const charts = sections.map(({ section, trend }) => trendChartProps(trend, section.title, month))
+  const alignWith = charts.flatMap(trendEndTexts)
 
   return <>
     <div className="page-frame spending-trend north-foundation">
       {header}
       <div className="trend-body">
-        <div className="trend-sections">{sections.map(({ section, trend }) => {
+        <div className="trend-sections">{sections.map(({ section, trend }, index) => {
           const id = `spending-${section.side}`
           const heavyId = trend.heavyPotIds[0]
           const heavy = heavyId ? trend.pots.find(row => row.potId === heavyId) : undefined
@@ -131,12 +136,14 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
               {trend.status && <StatusMark status={trend.status}/>}
             </div>
             <p className="trend-sentence">{sentence}</p>
-            <div className="trend-chartbox"><TrendChart size="section" {...trendChartProps(trend, section.title, month)}/></div>
-            <ul className="trend-pots card" aria-label={`${section.title} pots`}>
-              {trend.pots.map(row => potRow(row.potId, titled(row.potId), row.trend, trendChartProps(row.trend, titled(row.potId), month)))}
-            </ul>
-            {fixed && <p className="trend-other supporting">{fixed}</p>}
-            {trend.savingsSpent.map(row => <p key={row.potId} className="trend-other supporting">{savingsLine(potName(row.potId), row.pence)}</p>)}
+            <div className="trend-chartbox"><TrendChart size="section" {...charts[index]!} alignWith={alignWith}/></div>
+            <div className="trend-detail">
+              <ul className="trend-pots card" aria-label={`${section.title} pots`}>
+                {trend.pots.map(row => potRow(row.potId, titled(row.potId), row.trend, trendChartProps(row.trend, titled(row.potId), month), trend.pots.length === 1))}
+              </ul>
+              {fixed && <p className="trend-other supporting">{fixed}</p>}
+              {trend.savingsSpent.map(row => <p key={row.potId} className="trend-other supporting">{savingsLine(potName(row.potId), row.pence)}</p>)}
+            </div>
           </section>
         })}</div>
         {(task || inMonth > 0 || returns > 0 || paid > 0) && <section className="trend-record" aria-labelledby="spending-transactions">

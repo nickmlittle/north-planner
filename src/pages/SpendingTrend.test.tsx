@@ -173,14 +173,19 @@ describe('Spending’s trend', () => {
   })
 
   describe('pots', () => {
-    it('rows give the figure, a line and are grouped by side, in order', () => {
+    it('rows give the figure, a line and a small chart, grouped by side, in order; a section’s only pot keeps just its figure', () => {
       render(page(household([...history(), ...december()])))
       const household_ = within(screen.getByRole('list', { name: 'Household pots' }))
       expect(household_.getAllByRole('button').map(row => row.getAttribute('aria-label'))).toEqual([
         'Groceries, £140.00 of £300, Heading for about £240',
         'Eating out, £20.00 of £170, Heading for about £20',
       ])
-      expect(within(screen.getByRole('list', { name: 'Yours pots' })).getAllByRole('button').map(row => row.getAttribute('aria-label'))).toEqual(['Treats, £10.00 of £120, Heading for about £10'])
+      expect(screen.getByRole('list', { name: 'Household pots' }).querySelectorAll('.trend-pot__line, .trend-pot__mini')).toHaveLength(4)
+      // Yours has one pot: its sentence and chart already say where it's heading.
+      const yours = screen.getByRole('list', { name: 'Yours pots' })
+      expect(within(yours).getAllByRole('button').map(row => row.getAttribute('aria-label'))).toEqual(['Treats, £10.00 of £120'])
+      expect(yours.querySelectorAll('.trend-pot__line, .trend-pot__mini')).toHaveLength(0)
+      expect(screen.getByRole('region', { name: 'Yours' }).querySelector('.trend-sentence')).toHaveTextContent(/heading for about £10\b/)
       expect(screen.queryByText('Lunches')).toBeNull()
     })
 

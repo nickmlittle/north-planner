@@ -222,7 +222,7 @@ The layout is the same at every width. On the phone, trackers in a section share
 
 Put a tracker that needs attention first, the soonest due first. Otherwise keep the person’s usual order, so trackers move only when something changes: Groceries leads when all is well, and Bills moves ahead of it when it’s short.
 
-**On Spending’s trend,** a pot row is a button that opens the [pot panel](#pot-panel): the name, “£166.80 of £300”, one line (“Heading for about £226”, or “£17 slower than an even pace” before any month is sorted) and a mini [trend chart](#trend-chart). For an earlier month the line says how it ended, “Ended £12 over”.
+**On Spending’s trend,** a pot row is a button that opens the [pot panel](#pot-panel): the name, “£166.80 of £300”, one line (“Heading for about £226”, or “£17 slower than an even pace” before any month is sorted) and a mini [trend chart](#trend-chart). For an earlier month the line says how it ended, “Ended £12 over”. A section’s only pot keeps just its name and figure, because the section’s sentence and chart already say the rest.
 
 **Pace is one rule.** A tracked pot is heavy when, once months are sorted, its estimate is at least £10 and 10% over plan; with none, when it is that far past an even pace. Home, Sort, upload and Spending all follow it, and the words follow the basis: “heading £67 over” for an estimate, today’s even-pace wording otherwise. A section is judged the same way on its pots together, and a tracked pot with spending but no plan counts towards it. When that takes the section over, Home and Spending both say **Needs attention** and name it: “£90.00 went on Gifts, which has no plan.” On Home it is one of the section’s reasons; on Spending it follows the section’s sentence. When the pots are over only together, Home’s reason is “Spending is heading about £27 over plan.”
 
@@ -248,7 +248,7 @@ A short bills pot’s one main button is **Find £270 for Bills**, which asks wh
 - **Heading for** is a dotted Oak line, always straight, from the dot to the month-end estimate. It is drawn only once a month is sorted.
 - **How you usually do** is a Pebble line, 2px: the average of up to three sorted months by day of the month, or the one sorted month, named. With none it is the plan’s even pace, and it has no label because it ends at the plan.
 - **The plan** is a Lichen level, 1.5px.
-- **Labels** sit at the line ends, in a gutter sized to the longest: **about £611** in Ink at 600, **usually £540** or **November £512**, **plan £550**, nudged apart so they never overlap. The only axis text is the recorded day under the dot, “19 December”. There is no key and no y-axis.
+- **Labels** sit at the line ends, in a gutter sized to the longest on the page, so charts side by side end together: **about £611** in Ink at 600, **usually £540** or **November £512**, **plan £550**, nudged apart so they never overlap. The only axis text is the recorded day under the dot, “19 December”. There is no key and no y-axis.
 - **Sizes:** section 190–260px tall, panel 180px, mini 88×36.
 - **Hover** shows a crosshair and a tooltip for the day, for a pointer only; it flips left when it would cover the end labels. Touch and keyboard get the sentences. The section and panel charts are `role="img"` with the figures in their label; the mini chart and the tooltip are `aria-hidden`.
 - **A month that has ended** has no dot, no dotted line and no recorded day. One with nothing recorded yet shows the comparison and the plan alone.
@@ -632,7 +632,7 @@ These scenarios test the Upload, Sort and Moves loop for the Amex, from Ada’s 
 | [Plan, the month](examples/plan/the-month.html) | Sunday 13 December, two days before payday. January has 19 items and £1,541.76 to spare. | Whether each person’s answer reads before the items, and whether an item can be edited without losing the list. |
 | [Payday, your moves](examples/payday/your-moves.html) | Tuesday 15 December. Ada’s pay is in and one of five moves is sent; Ben is paid on 24 December. | Whether one list is enough to work from in a banking app, and whether waiting joint moves read as later rather than blocked. |
 
-Spending has two views. The trend leads, with Household and Yours side by side from 1180px (on a shared device each adult stacks beside Household, as on Home), and the record of transactions is one tap away; a link to a month lands on that month, and a link to a pot or a row lands on the record.
+Spending has two views. The trend leads, with Household and Yours side by side from 1180px, sharing rows so their charts and pots line up however long a sentence runs. On a shared device each adult stacks beside Household, as on Home, and Transactions take the space under Household; beside a lone section they take the other column. The record of transactions is one tap away; a link to a month lands on that month, and a link to a pot or a row lands on the record.
 
 ### Layout being tested
 
