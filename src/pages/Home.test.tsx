@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { arrivalDate, confirmPay, snoozePay } from '../domain/payConfirmation'
 import { longDayDate } from '../formatting/date'
@@ -871,7 +871,7 @@ it('words the waiting row for the one reading it', () => {
   expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for your pay')
 })
 
-it('the last Sent it turns the list into the done card and offers Undo in a toast; earlier ones do not', () => {
+it('the last Sent it turns the list into the done card and offers Undo in a toast; earlier ones do not', async () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   desktop()
   const doc = adaDone()
@@ -888,6 +888,8 @@ it('the last Sent it turns the list into the done card and offers Undo in a toas
   expect(toasted()).toHaveLength(0)
   fireEvent.click(sentButtons()[0]!)
   expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Your moves are done')
+  // The pressed button is gone: focus goes to the title, so it is announced.
+  await waitFor(() => expect(within(status()).getByRole('heading', { level: 2 })).toHaveFocus())
   const [toast] = toasted()
   expect(toast).toBeDefined()
   expect(Object.keys(latest.ticks!['2027-01']!)).toHaveLength(mine.length)

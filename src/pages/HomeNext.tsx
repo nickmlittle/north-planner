@@ -84,7 +84,7 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
       {lead.kind === 'moves' && lead.settled && <>
         {seal}
         <div>
-          <h2 className="home-next__title">Your moves are done</h2>
+          <h2 className="home-next__title" tabIndex={-1}>Your moves are done</h2>
           <p className="home-next__meta">{lead.settled}</p>
         </div>
       </>}

@@ -183,7 +183,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const paceNote = (potId: string) => { const pot = spendingPot(potId); return pot?.weeklyPence !== undefined && daysInMonth(state.month) - Number(today.slice(8)) + 1 > 7 ? paceLine(pot) || undefined : undefined }
   useEffect(() => {
     if (!acted.current) return
-    const timer = window.setTimeout(() => { if (globalThis.document.activeElement === globalThis.document.body) card.current?.focus({ preventScroll: true }) })
+    const timer = window.setTimeout(() => { if (globalThis.document.activeElement === globalThis.document.body) (card.current?.querySelector<HTMLElement>('h2[tabindex="-1"]') ?? card.current)?.focus({ preventScroll: true }) })
     return () => window.clearTimeout(timer)
   }, [document, uploading, checking, openPotId, renewal])
   const cardName = cardTracker(document).cards[0]?.name
