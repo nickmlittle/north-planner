@@ -13,6 +13,7 @@
 .home-next :is(button, a):focus-visible { outline-color: var(--nav-focus); }
 .home-next .button--quiet { color: var(--nav-text); }
 .home-page .home-next__link { margin-block-start: var(--space-3); }
+.home-page .home-next__link.home-next__link--under { margin-block-start: calc(var(--space-1) + (var(--button-line) - var(--target)) / 2); }
 .home-next__pair { display: flex; align-items: center; gap: var(--space-4); margin-block-start: var(--space-4); }
 .home-page .home-next__pair .home-next__action { flex: 1; width: auto; margin: 0; }
 .home-page .home-next__pair .home-task-quick { margin: 0; }
