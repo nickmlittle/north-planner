@@ -28,8 +28,8 @@ it('talks about an even pace without an estimate', () => {
 it('says how a month ended, on the figure as it is shown', () => {
   expect(potSentence({ ...base, ended: true, spentPence: 31200, plannedPence: 30000, overPence: 1200 })).toBe('Ended £12 over.')
   expect(potSentence({ ...base, ended: true, spentPence: 30030, plannedPence: 30000, overPence: 30 })).toBe('Ended at £300.30 of the £300 plan.')
-  expect(potSentence({ ...base, ended: true, spentPence: 25000, overPence: -5000 })).toBe('Ended at £250.00 of the £300 plan.')
-  expect(potSentence({ ...base, ended: true, spentPence: 2500, plannedPence: 0, overPence: 0 })).toBe('Ended at £25.00.')
+  expect(potSentence({ ...base, ended: true, spentPence: 25000, overPence: -5000 })).toBe('Ended at £250 of the £300 plan.')
+  expect(potSentence({ ...base, ended: true, spentPence: 2500, plannedPence: 0, overPence: 0 })).toBe('Ended at £25.')
 })
 
 it('names two sorted months, and counts a single day', () => {
@@ -66,7 +66,7 @@ it('gives a pot’s row line: heading, close, over, how it ended, or its pace', 
 })
 
 const side: SideTrend = { ...base, runningPence: Array.from({ length: 20 }, (_, d) => d * 1720), spentPence: 32670, comparisonPence: Array.from({ length: 32 }, (_, d) => Math.round(d * 54000 / 31)), estimatePence: 53900, plannedPence: 55000, overPence: -1100,
-  potIds: [], heavyPotIds: [], pots: [], savingsSpent: [], toSortPence: 0, status: 'on-track', fixedCosts: { paidPence: 0, allPence: 0, toCome: 0 } }
+  potIds: [], heavyPotIds: [], pots: [], savingsSpent: [], toSortPence: 0, missingDays: 0, status: 'on-track', fixedCosts: { paidPence: 0, allPence: 0, toCome: 0 } }
 const words = { month: 'December', name: 'Household' }
 
 describe('a section’s sentence', () => {
@@ -109,8 +109,8 @@ describe('a section’s sentence', () => {
 
   it('says nothing is recorded yet, and how a past month ended', () => {
     expect(sectionSentence({ ...side, runningPence: [] }, { ...words, recorded: '30 November' })).toBe('Nothing recorded for December yet · spending recorded to 30 November')
-    expect(sectionSentence({ ...side, ended: true, spentPence: 51200, overPence: -3800 }, words)).toBe('Ended at £512.00 of the £550 plan.')
-    expect(sectionSentence({ ...side, ended: true, spentPence: 57400, overPence: 2400 }, words)).toBe('Ended at £574.00: £24 over the £550 plan.')
+    expect(sectionSentence({ ...side, ended: true, spentPence: 51200, overPence: -3800 }, words)).toBe('Ended at £512 of the £550 plan.')
+    expect(sectionSentence({ ...side, ended: true, spentPence: 57400, overPence: 2400 }, words)).toBe('Ended at £574: £24 over the £550 plan.')
   })
 })
 
@@ -120,4 +120,21 @@ it('words the fixed costs, the savings spending and the sort task line', () => {
   expect(fixedCostsLine({ paidPence: 0, allPence: 0, toCome: 0 })).toBe('')
   expect(savingsLine('Holidays', 64000)).toBe('Spent from Holidays · £640')
   expect(stillToSort('2026-12', 11169)).toBe('£111.69 isn’t in December’s figures yet')
+})
+
+describe('a section that is behind on the upload', () => {
+  const behind = { ...side, status: 'stale' as const, missingDays: 12 }
+  it('says how much is missing, after what it already says', () => {
+    expect(sectionSentence(behind, { ...words, card: 'Amex' })).toBe('£326.70 so far, heading for about £539 of the £550 plan. About what you usually spend, from September to November. 12 days of Amex spending aren’t in yet.')
+    expect(sectionSentence({ ...behind, missingDays: 1 }, { ...words, card: 'Amex' })).toMatch(/1 day of Amex spending isn’t in yet\.$/)
+  })
+  it('says it after what is still to sort', () => {
+    const tip = { ...behind, toSortPence: 30000 }
+    expect(sectionSentence(tip, { ...words, card: 'Amex' })).toMatch(/could take Household over\. .*12 days of Amex spending aren’t in yet\.$/)
+  })
+  it('is unchanged when the upload is up to date', () => {
+    expect(sectionSentence({ ...behind, missingDays: 0 }, { ...words, card: 'Amex' })).toBe(sectionSentence(side, words))
+    expect(sectionSentence(behind, words)).toBe(sectionSentence(side, words))
+    expect(sectionSentence({ ...behind, status: 'attention' }, { ...words, card: 'Amex' })).toBe(sectionSentence(side, words))
+  })
 })

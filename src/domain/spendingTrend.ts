@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, daysInMonth, firstDayOf, isWaiting, lastDayOf, monthOf, needsSort, parseStatementKey, shiftMonth, statementWindow, type CardTracker } from './cardTracker'
+import { cardTracker, daysBetween, daysInMonth, firstDayOf, isWaiting, lastDayOf, monthOf, needsSort, parseStatementKey, shiftMonth, statementWindow, type CardTracker } from './cardTracker'
 import { countedTotals, heldOut, heldPence, type Held } from './expectingBack'
 import { monthTransactions, PACE_AHEAD_MIN_PENCE, PACE_AHEAD_SHARE, plannedByDestination } from './monthFigures'
 import { accountSide, potSide, type Side } from './ownership'
@@ -58,6 +58,8 @@ export type SideTrend = TrendFigures & {
   status: 'on-track' | 'attention' | 'stale' | undefined
   /** The side's bills to bills-and-savings pots: paid and all, and how many are still to come. */
   fixedCosts: { paidPence: number; allPence: number; toCome: number }
+  /** Days of card spending not uploaded yet while the upload is behind, as the pot panel counts them; 0 when it is up to date. */
+  missingDays: number
 }
 
 /** The newest day with card spending, as Home's "spending recorded to". */
@@ -103,6 +105,8 @@ type Context = {
   last: number
   sorted: string[]
   stale: boolean
+  /** Days from the recorded day to today while stale. */
+  missingDays: number
   cardId?: string
   payerSide?: Side
   bills: (month: string) => MonthBill[]
@@ -120,6 +124,7 @@ function context(document: Doc, month: string, today: string): Context {
     document, month, today, length, tracker, held: heldOut(tracker, today), last, sorted: sortedBefore(tracker, recorded, month),
     // Without a card there is nothing to be behind on.
     stale: !!flow && !flow.bringIn.fresh,
+    missingDays: flow && !flow.bringIn.fresh && recorded ? daysBetween(recorded, today) : 0,
     ...flow ? { cardId: flow.card.id, payerSide: accountSide(document, flow.card.payFromAccountId) } : {},
     bills: key => bills.get(key) ?? bills.set(key, monthBills(document, key, today)).get(key)!,
     planned: key => planned.get(key) ?? planned.set(key, plannedByDestination(document, key)).get(key)!,
@@ -274,6 +279,6 @@ export function sideTrend(document: Doc, side: Side, month: string, today: strin
 
   return {
     runningPence, comparisonPence, comparison, ...estimatePence !== undefined ? { estimatePence } : {}, plannedPence, spentPence, basis, heavy, close, overPence: ended ? spentPence - plannedPence : overPence, ended, daysLeft: ctx.length - Math.max(ctx.last, 0),
-    potIds: pots.map(pot => pot.potId), heavyPotIds, pots: pots.map(pot => ({ potId: pot.potId, trend: strip(pot.figures) })), savingsSpent, toSortPence, status, fixedCosts,
+    potIds: pots.map(pot => pot.potId), heavyPotIds, pots: pots.map(pot => ({ potId: pot.potId, trend: strip(pot.figures) })), savingsSpent, toSortPence, status, fixedCosts, missingDays: ended ? 0 : ctx.missingDays,
   }
 }

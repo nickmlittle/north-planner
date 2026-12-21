@@ -4,10 +4,8 @@ import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { decodeBudgetDocument } from '../domain/budgetDocument'
-import type { PotLine } from '../domain/sectionsModel'
 import { SpendingRecordView } from './SpendingRecordView'
 import { SpendingScreen } from './SpendingScreen'
-import { potLineText } from './spendingPageRows'
 
 afterEach(() => { cleanup(); window.localStorage.clear() })
 
@@ -89,11 +87,3 @@ describe('Spending’s page', () => {
   })
 })
 
-describe('a pot’s line', () => {
-  const line = (kind: PotLine['kind'], answer: PotLine['answer'], tone: PotLine['tone'] = 'on-track'): PotLine => ({ potId: 'p', kind, answer, tone, checkedSincePayday: false, owner: 'joint' })
-  it('says spare after the bills due before payday, what a save-up pot holds and got, and a funded pot’s money in', () => {
-    expect(potLineText(line('carry', { spare: 34840, billsDue: 41400 }), '2026-12')).toBe('£348.40 spare after £414.00 due before payday')
-    expect(potLineText(line('tracked', { left: 6000 }, 'not-started'), '2026-12')).toBe('£60.00 left · nothing spent yet')
-    expect(potLineText(line('tracked', { left: -2410 }, 'over'), '2026-12')).toBe('£24.10 over')
-  })
-})

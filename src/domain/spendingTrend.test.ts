@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { monthSpending, PACE_AHEAD_MIN_PENCE, PACE_AHEAD_SHARE } from './cardSpending'
-import { emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from './cardTracker'
+import { daysBetween, emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from './cardTracker'
 import type { BudgetDestination, BudgetItem } from './monthlyBudget'
 import { monthToSort, potTrend, potTrendsFor, recordedDay, sideTrend, sortedMonths } from './spendingTrend'
 
@@ -377,6 +377,14 @@ describe('sideTrend', () => {
 
     it('is Not up to date when the upload is stale', () => {
       expect(sideTrend(household([...history(), ...december()]), 'household', MONTH, TODAY).status).toBe('stale')
+    })
+
+    it('counts the days of card spending that are missing while the upload is stale, and none when it is fresh', () => {
+      const rows = [...history(), ...december()]
+      const stale = sideTrend(household(rows), 'household', MONTH, TODAY)
+      expect(stale.missingDays).toBe(daysBetween(recordedDay(household(rows), TODAY)!, TODAY))
+      expect(stale.missingDays).toBeGreaterThan(0)
+      expect(sideTrend(fresh(household(rows)), 'household', MONTH, TODAY).missingDays).toBe(0)
     })
 
     it('is Not up to date when what is still to sort is more than the room left', () => {

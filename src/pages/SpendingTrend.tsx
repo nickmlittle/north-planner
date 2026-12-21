@@ -122,7 +122,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
           const id = `spending-${section.side}`
           const heavyId = trend.heavyPotIds[0]
           const heavy = heavyId ? trend.pots.find(row => row.potId === heavyId) : undefined
-          const sentence = sectionSentence(trend, { month: label, name: section.title, ...recorded ? { recorded: longDay(recorded) } : {}, ...heavy ? { heavyPot: { name: potName(heavy.potId), trend: heavy.trend } } : {} })
+          const sentence = sectionSentence(trend, { month: label, name: section.title, ...card ? { card: card.name } : {}, ...recorded ? { recorded: longDay(recorded) } : {}, ...heavy ? { heavyPot: { name: potName(heavy.potId), trend: heavy.trend } } : {} })
           const fixed = fixedCostsLine(trend.fixedCosts)
           // Two pots of one name in a section say which account each is in.
           const titled = (potId: string) => trend.pots.filter(row => potName(row.potId) === potName(potId)).length > 1 ? nameFull({ kind: 'pot', potId }) : potName(potId)

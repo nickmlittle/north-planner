@@ -117,6 +117,12 @@ describe('Spending’s trend', () => {
     it('is Not up to date when the upload is stale', () => {
       render(page(household([...history(), ...december()], { fresh: false })))
       expect(status('Household')).toHaveTextContent('Not up to date')
+      expect(sentence('Household')).toMatch(/ \d+ days? of Amex spending (aren’t|isn’t) in yet\.$/)
+    })
+
+    it('says nothing about the upload when it is up to date', () => {
+      render(page(household([...history(), ...december()], { fresh: true })))
+      expect(sentence('Household')).not.toMatch(/in yet/)
     })
 
     it('talks about an even pace with no sorted month, and says what still to sort could do, counting this month’s rows only', () => {
@@ -138,7 +144,7 @@ describe('Spending’s trend', () => {
     it('gives a past month no status and says how it ended, and what each pot did', () => {
       render(page(household([...history(), ...december()]), { month: '2026-11' }))
       expect(status('Household')).toBeNull()
-      expect(sentence('Household')).toBe('Ended at £320.00 of the £470 plan.')
+      expect(sentence('Household')).toBe('Ended at £320 of the £470 plan.')
       expect(screen.getByRole('button', { name: /^Groceries, £300\.00 of £300, Ended on plan$/ })).toBeInTheDocument()
       expect(screen.getByRole('img', { name: /^Household, November 2026: £320\.00 so far, plan £470\.00$/ })).toBeInTheDocument()
     })
@@ -196,7 +202,7 @@ describe('Spending’s trend', () => {
       render(page(household([...history(), ...december()]), { month: '2026-11' }))
       fireEvent.click(screen.getByRole('button', { name: /^Groceries, / }))
       const dialog = screen.getByRole('dialog', { name: 'Groceries' })
-      expect(within(dialog).getByText(/^Ended at £300\.00 of the £300 plan\./)).toBeInTheDocument()
+      expect(within(dialog).getByText(/^Ended at £300 of the £300 plan\./)).toBeInTheDocument()
     })
   })
 
