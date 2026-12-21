@@ -180,13 +180,12 @@ function tracked(): BudgetDocument {
   document.card = { ...emptyCardTracker(), cards: [amex], pots: { rent: { kind: 'carries-over' } }, transactions: rows }
   return document
 }
-const sheetFor = (potId: string, linkLabel?: string) => render(<PotSheet document={tracked()} setDocument={() => {}} potId={potId} month="2026-12" today="2026-12-20" onClose={() => {}} onTransactions={() => {}} onCheck={() => {}} onToast={() => {}} linkLabel={linkLabel}/>)
+const sheetFor = (potId: string, linkLabel?: string, document = tracked(), month = '2026-12', today = '2026-12-20') => render(<PotSheet document={document} setDocument={() => {}} potId={potId} month={month} today={today} onClose={() => {}} onTransactions={() => {}} onCheck={() => {}} onToast={() => {}} linkLabel={linkLabel}/>)
 
 it('shows a tracked pot its sentence and its chart under the figure', () => {
   sheetFor('groceries')
   const sheet = screen.getByRole('dialog', { name: 'Groceries' })
-  expect(sheet).toHaveTextContent('Heading for about')
-  expect(sheet).toHaveTextContent('Usually about £300, from September to November.')
+  expect(sheet).toHaveTextContent(/Heading for about £\d+\. Usually about £300, from September to November\./)
   expect(within(sheet).getByRole('img', { name: /Groceries, December/ })).toBeInTheDocument()
 })
 
@@ -203,4 +202,18 @@ it('names the link to the record as it is told to, and as Spending by default', 
   unmount()
   sheetFor('groceries', 'All Groceries transactions')
   expect(screen.getByRole('button', { name: 'All Groceries transactions' })).toBeInTheDocument()
+})
+
+it('draws a past month that is not recorded to its end like the current one, and says nothing of pace for a pot with no plan', () => {
+  // November seen on 2 December, recorded to 28 November: the dot and the estimate stay.
+  const document = tracked()
+  document.card!.transactions = document.card!.transactions.filter(row => row.date <= '2026-11-28' && row.date >= '2026-09-01')
+  const { container, unmount } = sheetFor('groceries', undefined, document, '2026-11', '2026-12-02')
+  expect(screen.getByRole('dialog')).not.toHaveTextContent('Ended')
+  expect(container.ownerDocument.querySelector('.trend-ahead')).not.toBeNull()
+  unmount()
+  const unplanned = tracked()
+  unplanned.budget.snapshots['2026-08']!.items = unplanned.budget.snapshots['2026-08']!.items.filter(item => item.id !== 'g')
+  sheetFor('groceries', undefined, unplanned)
+  expect(screen.getByRole('dialog')).not.toHaveTextContent(/even pace|Heading for/)
 })

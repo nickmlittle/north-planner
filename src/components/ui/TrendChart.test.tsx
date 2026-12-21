@@ -14,7 +14,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 400, bottom: 200, width: 400, height: 200, x: 0, y: 0, toJSON: () => ({}) })
 })
-afterEach(cleanup)
+afterEach(() => { cleanup(); Reflect.deleteProperty(document, 'fonts') })
 
 it('is an image with the figures as its label, and draws the estimate as a dotted line', () => {
   const { container } = render(<TrendChart {...base}/>)
@@ -85,5 +85,4 @@ it('measures its labels again once the fonts have loaded, and not after it has g
   loaded()
   await ready
   expect(error).not.toHaveBeenCalled()
-  Reflect.deleteProperty(document, 'fonts')
 })

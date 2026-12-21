@@ -5,7 +5,7 @@ import { potSentence } from './trendWords'
 const base: PotTrend = {
   runningPence: Array.from({ length: 21 }, (_, d) => d * 1000), comparisonPence: Array.from({ length: 32 }, (_, d) => d * 800),
   comparison: { kind: 'usual', months: ['2026-11', '2026-10', '2026-09'] }, estimatePence: 22600, plannedPence: 30000, spentPence: 20000,
-  basis: 'estimate', heavy: false, close: false, overPence: -7400,
+  basis: 'estimate', heavy: false, close: false, overPence: -7400, ended: false, daysLeft: 11,
 }
 
 it('says where the pot is heading, what usually happens, and the months it rests on', () => {
@@ -25,9 +25,25 @@ it('talks about an even pace without an estimate', () => {
   expect(potSentence({ ...pace, overPence: 20 })).toBe('On an even pace, with 11 days left.')
 })
 
-it('says how a month ended', () => {
-  expect(potSentence({ ...base, spentPence: 31200, plannedPence: 30000 }, true)).toBe('Ended £12 over.')
-  expect(potSentence({ ...base, spentPence: 25000 }, true)).toBe('Ended at £250.00 of the £300 plan.')
+it('says how a month ended, on the figure as it is shown', () => {
+  expect(potSentence({ ...base, ended: true, spentPence: 31200, plannedPence: 30000, overPence: 1200 })).toBe('Ended £12 over.')
+  expect(potSentence({ ...base, ended: true, spentPence: 30030, plannedPence: 30000, overPence: 30 })).toBe('Ended at £300.30 of the £300 plan.')
+  expect(potSentence({ ...base, ended: true, spentPence: 25000, overPence: -5000 })).toBe('Ended at £250.00 of the £300 plan.')
+  expect(potSentence({ ...base, ended: true, spentPence: 2500, plannedPence: 0, overPence: 0 })).toBe('Ended at £25.00.')
+})
+
+it('names two sorted months, and counts a single day', () => {
+  expect(potSentence({ ...base, comparison: { kind: 'usual', months: ['2026-11', '2026-10'] } })).toContain('from October to November.')
+  expect(potSentence({ ...base, comparison: { kind: 'month', months: ['2026-11'] }, daysLeft: 1 })).toBe('Heading for about £226, with 1 day left.')
+})
+
+it('speaks of no estimate or even pace for a pot with no plan', () => {
+  expect(potSentence({ ...base, plannedPence: 0, estimatePence: undefined, basis: 'pace', comparison: { kind: 'pace', months: [] }, overPence: 1200 })).toBe('')
+  expect(potSentence({ ...base, plannedPence: 0, estimatePence: undefined })).toBe('')
+})
+
+it('draws a past month that is not fully recorded as the current one', () => {
+  expect(potSentence({ ...base, ended: false, daysLeft: 2 })).toBe('Heading for about £226. Usually about £248, from September to November.')
 })
 
 it('says nothing before anything is recorded', () => {

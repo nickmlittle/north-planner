@@ -36,6 +36,10 @@ export type TrendFigures = {
   close: boolean
   /** Signed: the estimate less the plan, or with an even pace what's spent less what an even pace would have spent. */
   overPence: number
+  /** The month is fully recorded: its line runs to the last day, with no dot or estimate to draw. */
+  ended: boolean
+  /** Days of the month after the recorded day (the whole month when nothing is recorded). */
+  daysLeft: number
 }
 
 export type PotTrend = TrendFigures
@@ -161,7 +165,7 @@ function potFigures(ctx: Context, potId: string): PotFigures {
   // Bills come out on their day, not steadily: expect the ones so far, plus the rest of the plan at an even pace.
   const expectedPence = bills.soFarPence + Math.round(Math.max(0, plannedPence - bills.allPence) * paceDay(ctx) / ctx.length)
   const basis = ctx.sorted.length ? 'estimate' as const : 'pace' as const
-  const base = { runningPence: line, comparisonPence, comparison, plannedPence, spentPence, basis, expectedPence, hasBills: bills.count > 0 }
+  const base = { runningPence: line, comparisonPence, comparison, plannedPence, spentPence, basis, ended: ctx.last === ctx.length, daysLeft: ctx.length - Math.max(ctx.last, 0), expectedPence, hasBills: bills.count > 0 }
   if (basis === 'pace') {
     const over = spentPence - expectedPence
     return { ...base, heavy: plannedPence > 0 && ctx.month === monthOf(ctx.today) && over >= limitFor(plannedPence), close: false, overPence: over }
@@ -244,7 +248,7 @@ export function sideTrend(document: Doc, side: Side, month: string, today: strin
   const fixedCosts = { paidPence: bills.filter(bill => bill.state === 'paid').reduce((total, bill) => total + bill.amountPence, 0), allPence: bills.reduce((total, bill) => total + bill.amountPence, 0), toCome: bills.filter(bill => bill.state === 'due').length }
 
   return {
-    runningPence, comparisonPence, comparison, ...estimatePence !== undefined ? { estimatePence } : {}, plannedPence, spentPence, basis, heavy, close, overPence,
+    runningPence, comparisonPence, comparison, ...estimatePence !== undefined ? { estimatePence } : {}, plannedPence, spentPence, basis, heavy, close, overPence, ended, daysLeft: ctx.length - Math.max(ctx.last, 0),
     potIds: pots.map(pot => pot.potId), heavyPotIds, toSortPence, status, fixedCosts,
   }
 }
