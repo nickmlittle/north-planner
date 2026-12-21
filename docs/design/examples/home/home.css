@@ -82,6 +82,7 @@
 /* Task rows are unboxed, so the chevron's stroke ends on the content edge, not its 16px box. */
 .task-link .chevron { margin-inline-end: calc(-1 * var(--space-1)); }
 .task-link:hover .task-title { text-decoration: underline; }
+.task-waiting .task-link:hover .task-title { text-decoration: none; }
 .task-text { display: flex; flex-direction: column; }
 
 

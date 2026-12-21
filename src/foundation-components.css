@@ -558,3 +558,4 @@ button.budget-v3-amount:is(:hover, :focus-visible) .budget-v3-amount-icon { opac
 
 }
 .task-waiting .task-link { color: var(--moss); cursor: default; }
+.task-waiting .task-link:hover .task-title { text-decoration: none; }
