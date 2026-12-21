@@ -15,7 +15,7 @@ import { copyText } from './copyHint'
 import { sortNames } from './sortDestinations'
 import { SortPots } from './SortPots'
 import { direction } from './sortText'
-import { plural, pounds, spendingBasis } from './spendingFormat'
+import { plural, pounds, sentAllLabel, spendingBasis } from './spendingFormat'
 import './MovesPage.css'
 import { useSharedEditing } from '../state/sharedEditing'
 
@@ -43,8 +43,6 @@ function lead({ totalPence, intoPence, backPence }: MovesModel, rows: number, do
       : `What ${amex} took from your pots${backPence ? `, less ${pounds(backPence)} going back` : ''}`,
   }
 }
-
-const sendAll = (left: number, total: number) => left < total ? left === 1 ? 'Sent the last one' : `Sent the other ${left}` : left === 2 ? 'Sent both' : `Sent all ${left}`
 
 /**
  * Moves: the transfers behind Sort's one amount, as steps grouped by the account they leave, the Amex pot's own first,
@@ -145,7 +143,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
             account.accountId === model.homeAccountId ? 'Same account as the Amex pot' : `By bank transfer${model.homeAccountId ? ` to ${labels.get(model.homeAccountId)}` : ''}`, account.rows, from))}
           {model.backTo.length > 0 && group('back', 'Back out of the Amex pot', 'What it no longer needs', model.backTo, back)}
           {/* A lone step has its own Sent it, so there's nothing to send together. */}
-          {(!left || rows.length > 1) && <li className="moves-all"><button type="button" className="button button--primary" onClick={finish}>{left ? sendAll(left, rows.length) : 'Done'}</button></li>}
+          {(!left || rows.length > 1) && <li className="moves-all"><button type="button" className="button button--primary" onClick={finish}>{left ? sentAllLabel(left, rows.length) : 'Done'}</button></li>}
         </ul>
       </section>
       {pots.length > 0 && <aside className="tasks" aria-label="Pots and where they stand">

@@ -13,6 +13,8 @@ export const pounds = (pence: number) => formatGBP(pence / 100)
 /** "£62.40", or "−£24.99" for a refund. */
 export const signedPounds = (pence: number) => pence < 0 ? `−${pounds(-pence)}` : pounds(pence)
 export const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`
+/** The button that records every move left: "Sent all 4", "Sent both", then "Sent the other 3" and "Sent the last one". */
+export const sentAllLabel = (left: number, total: number) => left === 1 ? 'Sent the last one' : left < total ? `Sent the other ${left}` : left === 2 ? 'Sent both' : `Sent all ${left}`
 
 /** A rebuilt page's header, under the date: what its figures are based on. */
 export const spendingBasis = (through?: string) => through ? `Spending recorded to ${longDay(through)}` : 'No spending recorded yet'

@@ -6,7 +6,7 @@ import App from './App'
 import { budgetStorageKey } from './state/useBudgetDocument'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { decodeBudgetDocument, newBudgetDocument } from './domain/budgetDocument'
+import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './domain/budgetDocument'
 import { completeSetup, expectNoBudgetNavigation, paydayHeading, planHeading, preloadScreens, spendingHeading, withCard } from './App.testkit'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
@@ -331,10 +331,11 @@ it('Payday opens from Plan with a back link to Plan', async () => {
 })
 
 /** The test household on Ada's payday, her pay confirmed or not, on her device. */
-function openTransfers(url: string, { confirmed = true, person = 'ada', state = null as unknown } = {}) {
+function openTransfers(url: string, { confirmed = true, person = 'ada', state = null as unknown, change = undefined as undefined | ((document: BudgetDocument) => void) } = {}) {
   const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
   seeded.payDates = { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } }
   if (confirmed) seeded.payConfirmations = { '2027-01': { ada: { at: '2026-12-23T09:00:00.000Z', by: 'ada' } } }
+  change?.(seeded)
   localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
   localStorage.setItem('north.transferPerson', person)
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -375,6 +376,20 @@ it('Do my transfers opened from Home closes back to that Home', async () => {
   await waitFor(() => expect(window.location.search).toBe('?view=home'))
   expect(window.history.state).toEqual({ here: 'home' })
   expect(savedTicks()).toEqual(['ada:fund:joint'])
+})
+
+it('goes on from your last move to the joint pot moves, with focus on their heading', async () => {
+  const at = '2026-12-23T09:00:00.000Z'
+  const sent = { 'ada:fund:joint': 221545, 'ada:fund:saving': 70475, 'ada:fund:ada': 69872, 'ada:fund:ben': 81074, 'ada:move:ada-spend': 113542 }
+  openTransfers('/?view=flow&month=2027-01&flow=transfers', { change: document => {
+    document.payConfirmations!['2027-01']!.ben = { at, by: 'ben' }
+    document.ticks = { '2027-01': Object.fromEntries(Object.entries(sent).map(([key, amountPence]) => [key, { amountPence, at, by: 'ada' }])) }
+  } })
+  const onward = await screen.findByRole('button', { name: 'Do the joint pot moves' }, { timeout: 5000 })
+  await settle()
+  fireEvent.click(onward)
+  expect(await screen.findByRole('heading', { level: 1, name: 'Joint pot moves' })).toHaveFocus()
+  expect(window.location.search).toBe('?view=flow&month=2027-01&flow=transfers&person=household')
 })
 
 it('Do my transfers goes to Home until your pay is confirmed', async () => {

@@ -1,5 +1,6 @@
 /* global document, location, URLSearchParams, navigator */
 // The Do my transfers funnel: Ada's three moves one screen at a time, then what's left for Ben, then the joint pot moves.
+// ?step=jointwait is that list before Ben's share is in, and ?step=jointaccounts is it with a second joint account.
 // ?step=needs adds a fourth move, which includes money Ben sends. ?step=less is the first move, sent before its plan went down.
 const $ = (id) => document.getElementById(id)
 const money = (n) => '£' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -27,11 +28,13 @@ if (asked === 'needs') mine.push(needsBen)
 // £1,410 went before the plan came down to £1,400: what went is the headline, and nothing asks for it again.
 if (asked === 'less') Object.assign(mine[0], { went: 1410, changed: '£10.00 less is needed now' })
 // 'sent' is Back onto the second move, already sent; 'needs' is the fourth move; 'less' is the first. All are ordinary move screens.
-let step = { sent: '2', needs: '4', less: '1' }[asked] ?? asked // '1' to '4' | 'done' | 'doneready' | 'joint' | 'made' | 'funded'
+let step = { sent: '2', needs: '4', less: '1', jointwait: 'joint', jointaccounts: 'joint' }[asked] ?? asked // '1' to '4' | 'done' | 'doneready' | 'joint' | 'made' | 'funded'
 const sent = new Set()
 const sentBefore = asked === 'sent' ? 2 : /^\d$/.test(step) ? Number(step) - 1 : mine.length
 mine.slice(0, sentBefore).forEach((_, i) => sent.add(i))
-if (step === 'joint') Object.assign(joint[0], { done: true, by: 'Ben' })
+const early = asked === 'jointwait' // Ben has confirmed, but not sent the £1,540 that goes with Ada's £1,400.
+if (asked === 'jointaccounts') joint[5].from = 'Joint Savings'
+if (step === 'joint' && !early) Object.assign(joint[0], { done: true, by: 'Ben' })
 if (step === 'made') joint.forEach((m) => { m.done = true })
 const ownDone = () => step === 'done' || step === 'doneready'
 
@@ -88,9 +91,9 @@ function doneScreen() {
       : '<a class="button button--primary" href="home.html?state=waiting">Back to Home</a>'}</div>`
 }
 
-// A joint row is a payday step: Copy under the text while it's to make, then when it was sent or who made it, and Undo either way.
-const jointRow = (m, i) => `<li class="step step--${m.done ? 'done' : 'todo'}">
-      <span class="step__marker">${m.done ? DONE : CIRCLE}</span>
+// A joint row is a payday step, dashed until the money it needs is in, though it can still be ticked: Copy under the text while it's to make, then when it was sent or who made it, and Undo either way.
+const jointRow = (m, i) => `<li class="step step--${m.done ? 'done' : early ? 'todo step--early' : 'todo'}">
+      <span class="step__marker">${m.done ? DONE : early ? WAIT : CIRCLE}</span>
       <span class="step__line"><span class="step__text" id="move-${i}">${money(m.amount)} to ${m.to}</span>${m.done ? `<span class="step__state supporting">${m.by ? `Made by ${m.by}` : 'Sent 09:41'}</span>` : ''}</span>
       ${m.done
         ? `<button type="button" class="button button--quiet step__undo" aria-describedby="move-${i}" data-undo="${i}">Undo</button>`
@@ -101,8 +104,14 @@ const jointRow = (m, i) => `<li class="step step--${m.done ? 'done' : 'todo'}">
 function jointScreen() {
   const left = joint.filter((m) => !m.done).length
   if (!left) { go('funded'); return }
-  $('body').innerHTML = `<div><h1>Joint pot moves</h1><p class="lede">Out of Joint, into each pot. Ben’s pay and yours are both in, so either of you can make these.</p></div>
-    <ul class="funnel-list card" style="padding:var(--space-2) var(--space-5)">${joint.map(jointRow).join('')}</ul>
+  const accounts = [...new Set(joint.map((m) => m.from))] // Named above their moves only when there's more than one.
+  const rows = joint.map((m, i) => ({ from: m.from, html: jointRow(m, i) }))
+  const style = 'style="padding:var(--space-2) var(--space-5)"'
+  const list = accounts.length < 2 ? `<ul class="funnel-list card" ${style}>${rows.map((row) => row.html).join('')}</ul>`
+    : `<div class="funnel-list card" ${style}>${accounts.map((from) => `<h2 class="pot-group">${from}</h2><ul>${rows.filter((row) => row.from === from).map((row) => row.html).join('')}</ul>`).join('')}</div>`
+  const line = early ? 'Ready once Ben’s £1,540.00 is sent' : `Out of ${accounts.length < 2 ? 'Joint' : 'your joint accounts'}, into each pot. Ben’s pay and yours are both in, so either of you can make these.`
+  $('body').innerHTML = `<div><h1>Joint pot moves</h1><p class="lede">${line}</p></div>
+    ${list}
     <div class="funnel-actions"><button type="button" class="button button--primary" id="all">${left === 1 ? 'Sent the last one' : left === joint.length ? `Sent all ${left}` : `Sent the other ${left}`}</button></div>`
   $('body').onclick = (event) => {
     const t = event.target.closest('button')

@@ -16,6 +16,7 @@ import { TransfersFlow } from './TransfersFlow'
 const MONTH = '2027-01'
 const NOW = new Date(2026, 11, 23, 9, 41)
 const seed = () => ({ ...decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!, payDates: { [MONTH]: { ada: '2026-12-23', ben: '2026-12-24' } } }) as BudgetDocument
+const JOINT_POTS = ['bills', 'groceries', 'holidays', 'emergency']
 const AMOUNTS: Record<string, number> = { 'ada:fund:joint': 221545, 'ada:fund:saving': 70475, 'ada:fund:ada': 69872, 'ada:fund:ben': 81074 }
 const setTicks = (...keys: string[]) => keys.reduce((next, key) => setStepTick(next, MONTH, key, AMOUNTS[key]!, NOW, 'ada'), confirmed())
 const confirmed = () => confirmPay(seed(), MONTH, 'ada', NOW, 'ada')
@@ -221,7 +222,9 @@ it('checks the pay once: an Undo elsewhere doesn’t throw anyone out', () => {
 it.each<[string, () => BudgetDocument, Parameters<typeof open>[1]]>([
   ['pay that isn’t confirmed', seed, {}],
   ['a month behind us', () => confirmPay(seed(), '2026-10', 'ada', NOW, 'ada'), { month: '2026-10' }],
-  ['the joint moves, for now', confirmed, { joint: true }],
+  ['joint pot moves when Ben’s pay isn’t confirmed', confirmed, { joint: true }],
+  ['joint pot moves of a month behind us', () => confirmPay(confirmPay(seed(), '2026-10', 'ada', NOW, 'ada'), '2026-10', 'ben', NOW, 'ben'), { month: '2026-10', joint: true }],
+  ['joint pot moves when the plan has none', () => JOINT_POTS.reduce((next, pot) => without(pot)(next), bothConfirmed()), { joint: true }],
 ])('goes Home, once, for %s', async (_, document, options) => {
   open(document(), options)
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
@@ -606,7 +609,7 @@ it('names your own pay when its confirmation is undone while this is open', () =
 })
 
 it('says nothing of joint pot moves when the plan has none', () => {
-  open(['bills', 'groceries', 'holidays', 'emergency'].reduce((next, pot) => without(pot)(next), confirmed()))
+  open(JOINT_POTS.reduce((next, pot) => without(pot)(next), confirmed()))
   // Nothing goes into Joint Savings now, so there are four.
   for (let move = 0; move < 4; move++) press('Sent it')
   expect(heading()).toHaveAccessibleName('Your moves are done')
@@ -656,4 +659,323 @@ it('has no joint row in a household of one', () => {
   expect(states().length).toBeGreaterThan(0)
   expect(states().flat()).not.toContain('Joint pot moves')
   expect(lede()).toBeUndefined()
+})
+
+// ——— The joint pot moves ———
+
+const jointKey = (pot: string) => `household:move:${pot}`
+/** Everyone's own moves are sent, and none of the joint ones. */
+const shared = () => tickAll(bothConfirmed(), ...JOINT_POTS.map(jointKey))
+const JOINT: Record<string, number> = { bills: 96558, groceries: 32547, holidays: 158636, emergency: 148923 }
+const jointTicks = () => Object.fromEntries(Object.entries(ticks()).filter(([key]) => key.startsWith('household:')).map(([key, tick]) => [key.split(':')[2]!, tick]))
+const madeBy = (by: string, ...pots: string[]) => (document: BudgetDocument) => pots.reduce((next, pot) => setStepTick(next, MONTH, jointKey(pot), JOINT[pot]!, new Date('2026-12-23T08:15:00.000Z'), by), document)
+const openJoint = (document = shared(), options: Parameters<typeof open>[1] = {}) => open(document, { ...options, joint: true })
+/** One move's row, by the pot it goes to. */
+const row = (pot: string) => rows().find(item => item.querySelector('.step__text')!.textContent!.endsWith(` to ${pot}`))!
+const inRow = (pot: string, name: string) => within(row(pot)).getByRole('button', { name })
+const tapRow = (pot: string, name: string) => fireEvent.click(inRow(pot, name))
+const pressRow = (pot: string, name: string) => { clock += 1000; tapRow(pot, name) }
+const stateOf = (pot: string) => row(pot).querySelector('.step__state')?.textContent
+const groups = () => within(document.querySelector<HTMLElement>('.funnel-body')!).queryAllByRole('heading', { level: 2 }).map(group => [group.textContent, ...within(group.nextElementSibling as HTMLElement).getAllByRole('listitem').map(item => item.querySelector('.step__text')!.textContent)])
+const PAY_IN = 'Ben’s pay and yours are both in, so either of you can make these.'
+
+it('lists the joint pot moves under the account each leaves', () => {
+  openJoint()
+  expect(heading()).toHaveAccessibleName('Joint pot moves')
+  expect(screen.getByText('Joint pot moves · 0 of 4', { selector: '.count' })).toBeInTheDocument()
+  expect(lede()).toBe(`Out of your joint accounts, into each pot. ${PAY_IN}`)
+  expect(groups()).toEqual([
+    ['Monzo Joint', '£965.58 to Bills', '£325.47 to Groceries', '£1,586.36 to Holidays'],
+    ['Monzo Joint Savings', '£1,489.23 to Emergency'],
+  ])
+  expect(segments()).toEqual(['now', 'todo', 'todo', 'todo'])
+  expect(under()).toEqual(['Sent all 4'])
+  expect(onClose).not.toHaveBeenCalled()
+})
+
+it('names no account when there is only one', () => {
+  openJoint(tickAll(without('emergency')(bothConfirmed()), ...JOINT_POTS.map(jointKey)))
+  expect(groups()).toEqual([])
+  expect(rows()).toHaveLength(3)
+  expect(lede()).toBe(`Out of Joint, into each pot. ${PAY_IN}`)
+})
+
+it('Sent it on a row records that move, and its Undo takes the focus', () => {
+  openJoint()
+  pressRow('Bills', 'Sent it')
+  expect(jointTicks()).toEqual({ bills: { amountPence: 96558, at: NOW.toISOString(), by: 'ada' } })
+  expect(stateOf('Bills')).toBe('Sent 09:41')
+  expect(inRow('Bills', 'Undo')).toHaveFocus()
+  expect(screen.getByText('Joint pot moves · 1 of 4', { selector: '[role=status]' })).toBeInTheDocument()
+  expect(segments()).toEqual(['done', 'now', 'todo', 'todo'])
+  expect(under()).toEqual(['Sent the other 3'])
+  // The row has its own Undo, so there's no toast.
+  expect(document.querySelector('.toast')).toBeEmptyDOMElement()
+  pressRow('Bills', 'Undo')
+  expect(jointTicks()).toEqual({})
+  expect(inRow('Bills', 'Sent it')).toHaveFocus()
+})
+
+it('says who made a move, and lets either of you undo it', () => {
+  openJoint(madeBy('ben', 'bills')(shared()))
+  expect(stateOf('Bills')).toBe('Made by Ben')
+  pressRow('Bills', 'Undo')
+  expect(jointTicks()).toEqual({})
+})
+
+it('says when a move was made if nobody is named, and when it was only confirmed later', () => {
+  const at = new Date(2026, 11, 22, 8, 15).toISOString()
+  const document = shared()
+  openJoint({ ...document, ticks: { [MONTH]: { ...document.ticks![MONTH], [jointKey('bills')]: { amountPence: 96558, at }, [jointKey('groceries')]: { amountPence: 32547, at, by: 'ben', confirmedLater: true } } } })
+  expect(stateOf('Bills')).toBe('Sent 22 December, 08:15')
+  expect(stateOf('Groceries')).toBe('Confirmed later · Ben · 22 December, 08:15')
+})
+
+it('sends all of them, or what’s left, and its Undo restores only those', () => {
+  openJoint()
+  press('Sent all 4')
+  expect(Object.keys(jointTicks()).sort()).toEqual([...JOINT_POTS].sort())
+  expect(toast().getByText('4 moves sent')).toBeInTheDocument()
+  // Until the funded screen, the list stays with every row done.
+  expect(rows()).toHaveLength(4)
+  expect(segments()).toEqual(['done', 'done', 'done', 'done'])
+  expect(under()).toEqual(['Back to Home'])
+  press('Back to Home')
+  expect(onClose).toHaveBeenCalledTimes(1)
+  cleanup()
+
+  openJoint(madeBy('ben', 'bills')(shared()))
+  const bens = jointTicks().bills
+  press('Sent the other 3')
+  expect(jointTicks()).toEqual({ bills: bens, ...Object.fromEntries(['groceries', 'holidays', 'emergency'].map(pot => [pot, { amountPence: JOINT[pot], at: NOW.toISOString(), by: 'ada' }])) })
+  expect(toast().getByText('3 moves sent')).toBeInTheDocument()
+  clock += 1000
+  fireEvent.click(toast().getByRole('button', { name: 'Undo' }))
+  expect(jointTicks()).toEqual({ bills: bens })
+  expect(heading()).toHaveFocus()
+  pressRow('Groceries', 'Sent it')
+  pressRow('Holidays', 'Sent it')
+  press('Sent the last one')
+  expect(toast().getByText('1 move sent')).toBeInTheDocument()
+  expect(jointTicks().bills).toEqual(bens)
+})
+
+it('never touches a move someone else made in the same moment', () => {
+  openJoint()
+  clock += 1000
+  act(() => {
+    change(madeBy('ben', 'bills'))
+    screen.getByRole('button', { name: 'Sent all 4' }).click()
+  })
+  const at = '2026-12-23T08:15:00.000Z'
+  expect(jointTicks().bills).toEqual({ amountPence: 96558, at, by: 'ben' })
+  expect(toast().getByText('3 moves sent')).toBeInTheDocument()
+  clock += 1000
+  fireEvent.click(toast().getByRole('button', { name: 'Undo' }))
+  expect(jointTicks()).toEqual({ bills: { amountPence: 96558, at, by: 'ben' } })
+  // The same for one row, even when the other person's plan had another amount.
+  clock += 1000
+  act(() => {
+    change(document => setStepTick(document, MONTH, jointKey('groceries'), 30000, new Date(at), 'ben'))
+    inRow('Groceries', 'Sent it').click()
+  })
+  expect(jointTicks().groceries).toEqual({ amountPence: 30000, at, by: 'ben' })
+  // And an Undo aimed at a tick that has since been replaced.
+  clock += 1000
+  const later = '2026-12-23T09:30:00.000Z'
+  act(() => {
+    change(document => setStepTick(document, MONTH, jointKey('bills'), 96558, new Date(later), 'ben'))
+    inRow('Bills', 'Undo').click()
+  })
+  expect(jointTicks().bills!.at).toBe(later)
+})
+
+it('says what the joint pot moves are ready after, and still lets them be ticked', () => {
+  openJoint(['ben:fund:joint', 'ben:fund:saving'].reduce((next, key) => setStepTick(next, MONTH, key, null), shared()))
+  expect(lede()).toBe('Ready once Ben’s £1,552.27 and Ben’s £784.48 are sent')
+  expect(rows().every(item => item.classList.contains('step--early'))).toBe(true)
+  pressRow('Bills', 'Sent it')
+  expect(jointTicks().bills!.by).toBe('ada')
+  // Only Joint Savings still waits.
+  act(() => change(document => setStepTick(document, MONTH, 'ben:fund:joint', 155227, NOW, 'ben')))
+  expect(lede()).toBe('Ready once Ben’s £784.48 is sent')
+  expect(row('Groceries')).not.toHaveClass('step--early')
+  expect(row('Emergency')).toHaveClass('step--early')
+  act(() => change(document => setStepTick(document, MONTH, 'ada:fund:saving', null)))
+  expect(lede()).toBe('Ready once your £704.75 and Ben’s £784.48 are sent')
+})
+
+it('never says pay is in that nobody has confirmed', () => {
+  openJoint(tickAll(undatedBen(), ...JOINT_POTS.map(jointKey)))
+  expect(lede()).toBe('Out of your joint accounts, into each pot. Either of you can make these.')
+  cleanup()
+  openJoint(bothConfirmed())
+  act(() => change(document => ({ ...document, payConfirmations: {} })))
+  expect(lede()).not.toContain('pay')
+  expect(onClose).not.toHaveBeenCalled()
+})
+
+it('says only where the money goes in a household of one, which has no joint pot moves to list', () => {
+  openJoint()
+  act(() => change(document => ({ ...document, household: { ...document.household, adults: document.household.adults.filter(adult => adult.id === 'ada') } })))
+  expect(lede()).toBe('Out of Joint, into each pot.')
+  expect(document.querySelector('.funnel-list')).toBeNull()
+  expect(under()).toEqual(['Back to Home'])
+})
+
+it('opens again with the ticks as saved', () => {
+  const view = openJoint()
+  pressRow('Groceries', 'Sent it')
+  view.unmount()
+  act(() => { vi.setSystemTime(new Date(2026, 11, 23, 18, 5)) })
+  openJoint(saved)
+  expect(stateOf('Groceries')).toBe('Sent 09:41')
+  expect(inRow('Bills', 'Sent it')).toBeInTheDocument()
+  expect(segments()).toEqual(['now', 'done', 'todo', 'todo'])
+  expect(screen.getByText('Joint pot moves · 1 of 4', { selector: '.count' })).toBeInTheDocument()
+})
+
+it('keeps Copied on its row when another is ticked, until another is copied', async () => {
+  openJoint()
+  const copied = () => rows().filter(item => item.querySelector('.step__copy-state')?.textContent).map(item => [item.querySelector('.step__text')!.textContent, item.querySelector('.step__copy-state')!.textContent])
+  pressRow('Bills', 'Copy £965.58')
+  await waitFor(() => expect(copied()).toEqual([['£965.58 to Bills', 'Copied']]))
+  expect(window.navigator.clipboard.writeText).toHaveBeenLastCalledWith('965.58')
+  expect(screen.getByText('£965.58 copied', { selector: '[role=status]' })).toBeInTheDocument()
+  pressRow('Groceries', 'Sent it')
+  expect(copied()).toEqual([['£965.58 to Bills', 'Copied']])
+  pressRow('Holidays', 'Copy £1,586.36')
+  await waitFor(() => expect(copied()).toEqual([['£1,586.36 to Holidays', 'Copied']]))
+  vi.mocked(window.navigator.clipboard.writeText).mockRejectedValue(new Error('denied'))
+  pressRow('Emergency', 'Copy £1,489.23')
+  await waitFor(() => expect(copied()).toEqual([['£1,489.23 to Emergency', 'Couldn’t copy']]))
+  expect(screen.getByText('Couldn’t copy £1,489.23. Type 1489.23 in your banking app.', { selector: '[role=status]' })).toBeInTheDocument()
+})
+
+it('asks for and copies only the difference when a joint move’s plan went up', async () => {
+  const earlier = { amountPence: 90000, at: '2026-12-22T08:15:00.000Z', by: 'ben' }
+  const document = shared()
+  openJoint({ ...document, ticks: { [MONTH]: { ...document.ticks![MONTH], [jointKey('bills')]: earlier } } })
+  expect(row('Bills').querySelector('.step__text')).toHaveTextContent('£65.58 to Bills')
+  expect(within(row('Bills')).getByText('Changed, £900.00 already moved')).toBeInTheDocument()
+  pressRow('Bills', 'Copy £65.58')
+  await waitFor(() => expect(row('Bills').querySelector('.step__copy-state')).toHaveTextContent('Copied'))
+  expect(window.navigator.clipboard.writeText).toHaveBeenLastCalledWith('65.58')
+  pressRow('Bills', 'Sent it')
+  expect(jointTicks().bills!.amountPence).toBe(96558)
+  // Undo puts the £900 back, so it isn't asked for again.
+  pressRow('Bills', 'Undo')
+  expect(jointTicks().bills).toEqual(earlier)
+})
+
+it('never asks for a joint move again when its plan went down', () => {
+  const earlier = { amountPence: 97558, at: '2026-12-22T08:15:00.000Z', by: 'ben' }
+  const document = shared()
+  openJoint({ ...document, ticks: { [MONTH]: { ...document.ticks![MONTH], [jointKey('bills')]: earlier } } })
+  expect(row('Bills').querySelector('.step__text')).toHaveTextContent('Already moved £975.58 to Bills')
+  expect(within(row('Bills')).getByText('£10.00 less is needed now')).toBeInTheDocument()
+  expect(within(row('Bills')).getAllByRole('button').map(button => button.textContent)).toEqual(['Got it'])
+  // It isn't one of those to send.
+  press('Sent the other 3')
+  expect(toast().getByText('3 moves sent')).toBeInTheDocument()
+  expect(jointTicks().bills).toEqual(earlier)
+  expect(under()).toEqual(['Back to Home'])
+  expect(screen.getByText('Joint pot moves · 3 of 4', { selector: '.count' })).toBeInTheDocument()
+  pressRow('Bills', 'Got it')
+  expect(jointTicks().bills).toEqual({ amountPence: 96558, at: NOW.toISOString(), by: 'ada' })
+  pressRow('Bills', 'Undo')
+  expect(jointTicks().bills).toEqual(earlier)
+})
+
+it('takes a double tap on a row as one press', () => {
+  openJoint()
+  pressRow('Bills', 'Sent it')
+  tapRow('Bills', 'Undo')
+  clock += 499
+  tapRow('Bills', 'Undo')
+  expect(Object.keys(jointTicks())).toEqual(['bills'])
+  clock += 1
+  tapRow('Bills', 'Undo')
+  tapRow('Bills', 'Sent it')
+  expect(jointTicks()).toEqual({})
+})
+
+it('records different rows ticked quickly, one after another', () => {
+  openJoint()
+  pressRow('Bills', 'Sent it')
+  clock += 120
+  tapRow('Groceries', 'Sent it')
+  clock += 120
+  tapRow('Holidays', 'Sent it')
+  expect(Object.keys(jointTicks()).sort()).toEqual(['bills', 'groceries', 'holidays'])
+})
+
+it('takes a double tap on Sent all as one press', () => {
+  openJoint()
+  press('Sent all 4')
+  tap('Back to Home')
+  expect(onClose).not.toHaveBeenCalled()
+  expect(Object.keys(jointTicks())).toHaveLength(4)
+  press('Back to Home')
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
+
+it('ignores a second tap in the same place, whatever has moved there', () => {
+  openJoint()
+  clock += 1000
+  const at = { detail: 1, clientX: 300, clientY: 400 }
+  fireEvent.click(inRow('Bills', 'Sent it'), at)
+  clock += 120
+  fireEvent.click(inRow('Groceries', 'Sent it'), { ...at, clientY: 410 })
+  expect(Object.keys(jointTicks())).toEqual(['bills'])
+  // The next row down is somewhere else.
+  fireEvent.click(inRow('Groceries', 'Sent it'), { ...at, clientY: 460 })
+  expect(Object.keys(jointTicks())).toEqual(['bills', 'groceries'])
+  clock += 1000
+  fireEvent.click(screen.getByRole('button', { name: 'Sent the other 2' }), at)
+  clock += 120
+  fireEvent.click(toast().getByRole('button', { name: 'Undo' }), at)
+  expect(Object.keys(jointTicks())).toHaveLength(4)
+})
+
+it('ignores a press that opened it, or that was on its way when the list changed', () => {
+  openJoint()
+  tap('Sent all 4')
+  expect(jointTicks()).toEqual({})
+  clock += 1000
+  act(() => change(madeBy('ben', 'bills')))
+  // Ada was pressing Sent it, which is now Undo on the move Ben made.
+  tapRow('Bills', 'Undo')
+  expect(stateOf('Bills')).toBe('Made by Ben')
+  tap('Close')
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
+
+it('hides the toast once one of its moves is undone on its row', () => {
+  openJoint()
+  press('Sent all 4')
+  pressRow('Bills', 'Undo')
+  expect(document.querySelector('.toast')).toBeEmptyDOMElement()
+  expect(Object.keys(jointTicks())).toHaveLength(3)
+})
+
+it('keeps the joint list it opened with when the month turns, and words follow the day', () => {
+  openJoint(shared(), { today: '2026-12-31' })
+  pressRow('Bills', 'Sent it')
+  act(() => turnDay('2027-01-01'))
+  expect(rows()).toHaveLength(4)
+  expect(stateOf('Bills')).toBe('Sent 23 December, 09:41')
+})
+
+it('records the signed-in adult on a joint move', () => {
+  openJoint(shared(), { signedIn: 'ben' })
+  pressRow('Bills', 'Sent it')
+  expect(jointTicks().bills!.by).toBe('ben')
+  expect(stateOf('Bills')).toBe('Sent 09:41')
+})
+
+it('hands the joint moves to Payday on a device for both of you', () => {
+  localStorage.setItem('north.transferPerson', 'both')
+  openJoint()
+  expect(onPayday).toHaveBeenCalledTimes(1)
 })

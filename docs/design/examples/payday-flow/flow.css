@@ -62,6 +62,12 @@ a.owes:hover .owes__text strong { text-decoration: underline; }
 .funnel-list .is-waiting { color: var(--text-muted); }
 /* A joint row's marker stays on its first line when the text wraps. */
 .funnel-list .step { align-items: start; }
+/* The shared label (../sort/sort.css) above each joint account's rows, and the shared early step (../payday/payday.css). */
+.pot-group { font: var(--type-small); font-weight: 600; color: var(--text-muted); padding: 0; margin: 0; }
+.funnel-list .pot-group { padding-block-start: var(--space-3); }
+.funnel-list ul + .pot-group { border-top: var(--hairline) solid var(--divider); }
+.step--early.step--todo .step__marker { color: var(--control-border); }
+.step--early.step--todo .step__text { font-weight: 400; }
 .funnel-seal { width: 56px; height: 56px; fill: none; stroke: var(--fern); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 @media (min-width: 768px) {
   .funnel-body { padding-block: var(--space-7); }

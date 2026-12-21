@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { monthPaydayPlans } from './monthStages'
 import { confirmPay } from './payConfirmation'
-import { alreadyCovered, fundedWords, jointWaitWords, leftOf, purposeOf, resumeAt, tickSteps, transfersEnd, transfersRun, undoSteps } from './transfersRun'
+import { alreadyCovered, fundedWords, jointWaitWords, leftOf, purposeOf, resumeAt, tickShown, tickSteps, transfersEnd, transfersRun, undoSteps } from './transfersRun'
 import { stepOpen } from './paydayFlow'
 import { paydaySteps, setStepTick } from './transferTicks'
 
@@ -184,4 +184,20 @@ it.each<[string, () => BudgetDocument, string[], string, string]>([
   ['two people on the same date', sameDay, ['ada', 'ben'], 'your and Ben’s pay', ' on Thursday 24 December'],
 ])('words what the joint pot moves wait for: %s', (_, document, waitingOn, pay, day) => {
   expect(jointWaitWords(document(), MONTH, waitingOn, 'ada', TODAY)).toEqual({ pay, line: `Joint pot moves wait for ${pay}${day}` })
+})
+
+it('ticks what was shown, and leaves a move whose tick has changed since', () => {
+  const id = 'household:move:bills', other = 'household:move:groceries'
+  const changed = setStepTick(confirmed(), MONTH, other, 30000, new Date('2026-12-22T10:00:00Z'), 'ben')
+  const shown = run(changed).joint.filter(step => step.id === id || step.id === other)
+  // Nothing has moved: both are ticked, and the smaller one is kept for Undo.
+  const sent = tickShown(changed, MONTH, shown, NOW, 'ada')
+  expect(sent.ticked).toEqual([id, other])
+  expect(sent.before).toEqual({ [other]: changed.ticks![MONTH]![other] })
+  expect(undoSteps(sent.document, MONTH, sent.ticked, NOW.toISOString(), sent.before)).toEqual(changed)
+  // Ben ticks one, and undoes the other, before the press lands.
+  const arrived = setStepTick(ticked(changed, [id], 'ben'), MONTH, other, null)
+  const late = tickShown(arrived, MONTH, shown, NOW, 'ada')
+  expect(late.ticked).toEqual([])
+  expect(late.document).toBe(arrived)
 })

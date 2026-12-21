@@ -103,6 +103,16 @@ export function tickSteps(document: BudgetDocument, month: string, steps: readon
   return { document: open.reduce((next, step) => setStepTick(next, month, step.id, step.amount, now, by), document), ticked: open.map(step => step.id) }
 }
 
+/**
+ * Tick the moves on screen, against the latest document. One whose tick isn't the one shown is left alone: someone
+ * else's has just arrived, and the first record stands. `before` is what each tick replaced.
+ */
+export function tickShown(document: BudgetDocument, month: string, shown: readonly PaydayStepLine[], now: Date, by?: string): { document: BudgetDocument; ticked: string[]; before: Record<string, StepTick> } {
+  const ticks = document.ticks?.[month]
+  const same = shown.filter(step => ticks?.[step.id]?.at === step.ticked?.at)
+  return { ...tickSteps(document, month, same, now, by), before: Object.fromEntries(same.flatMap(step => ticks?.[step.id] ? [[step.id, ticks[step.id]!]] : [])) }
+}
+
 /** Undo a press: each tick it recorded (still stamped `at`) goes back to what was there `before`. */
 export function undoSteps(document: BudgetDocument, month: string, ticked: readonly string[], at: string, before: Readonly<Record<string, StepTick>>): BudgetDocument {
   return ticked.reduce((next, id) => next.ticks?.[month]?.[id]?.at === at ? restoreStepTick(next, month, id, before[id]) : next, document)
