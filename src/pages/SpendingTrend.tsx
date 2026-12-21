@@ -1,6 +1,6 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { ChevronRight, FileText } from 'lucide-react'
-import { contentIcon, PageHeader, TrendChart, trendEndTexts, useMobilePresentation } from '../components/ui'
+import { contentIcon, PageHeader, TrendChart, trendEndTexts, useMobilePresentation, useSectionTabs } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import { destinationNames } from '../domain/accountNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
@@ -25,6 +25,7 @@ import { destinationNamer } from './cardLabels'
 import { ManualEntrySheet } from './ManualEntrySheet'
 import { PotSheet } from './PotSheet'
 import { StatusMark } from './StatusWhy'
+import { statusTab } from './sectionStatus'
 import { spendingBasis } from './spendingFormat'
 import { trendChartProps } from './trendChartProps'
 import { UploadSheet } from './UploadSheet'
@@ -114,6 +115,13 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
     </li>
   }
 
+  // Phones show one section at a time: Household, Yours (or each adult) and Transactions.
+  const record = !!task || inMonth > 0 || returns > 0 || paid > 0
+  const tabs = useSectionTabs({ label: 'Spending sections', tabs: [
+    ...sections.map(({ section, trend }) => ({ id: section.side, label: section.title, ...statusTab(trend.status) })),
+    ...record ? [{ id: 'transactions', label: 'Transactions' }] : [],
+  ] })
+
   // Every section's chart shares one label gutter, so plots side by side end together.
   const charts = sections.map(({ section, trend }) => trendChartProps(trend, section.title, month))
   const alignWith = charts.flatMap(trendEndTexts)
@@ -122,6 +130,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
     <div className="page-frame spending-trend north-foundation">
       {header}
       <div className="trend-body">
+        {tabs.tablist}
         <div className="trend-sections">{sections.map(({ section, trend }, index) => {
           const id = `spending-${section.side}`
           const heavyId = trend.heavyPotIds[0]
@@ -130,7 +139,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
           const fixed = fixedCostsLine(trend.fixedCosts)
           // Two pots of one name in a section say which account each is in.
           const titled = (potId: string) => trend.pots.filter(row => potName(row.potId) === potName(potId)).length > 1 ? nameFull({ kind: 'pot', potId }) : potName(potId)
-          return <section key={section.side} className={`trend-section${section.side === 'household' ? ' trend-section--household' : ''}`} aria-labelledby={id}>
+          return <section key={section.side} className={`trend-section${section.side === 'household' ? ' trend-section--household' : ''}`} aria-labelledby={id} {...tabs.panel(section.side)}>
             <div className="section-head">
               <h2 className="section-title" id={id}>{section.title}</h2>
               {trend.status && <StatusMark status={trend.status}/>}
@@ -146,7 +155,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
             </div>
           </section>
         })}</div>
-        {(task || inMonth > 0 || returns > 0 || paid > 0) && <section className="trend-record" aria-labelledby="spending-transactions">
+        {record && <section className="trend-record" aria-labelledby="spending-transactions" {...tabs.panel('transactions')}>
           <h2 className="quiet-heading" id="spending-transactions">Transactions</h2>
           {task && <button type="button" className="task-link" onClick={onSort}>
             <span className="task-text"><span className="task-title">{task.title}</span><span className="task-meta supporting">{toSort > 0 ? stillToSort(month, toSort) : task.meta}</span></span>

@@ -89,7 +89,7 @@ Use one main colour against a neutral background for a single measure. Where cat
 
 Create calm through hierarchy, organisation and consistency. Separate distinct sections generously; keep related figures compact and consistently spaced. Avoid oversized cards, excess padding and headings that add little. Say each thing once: don’t stack a label, a heading and a link that repeat the same words.
 
-**Design for the phone first.** On the phone, prioritise a glanceable picture and minimise unnecessary scrolling. Desktop shows the same content in the same reading order, with the same type and spacing scales. It uses the extra space by arranging that content, for example into columns or a side panel, not by adding different content.
+**Design for the phone first.** On the phone, prioritise a glanceable picture and minimise unnecessary scrolling: Home and Spending show one section at a time under [section tabs](#section-tabs), so each is about a screen. Desktop shows the same content in the same reading order, with the same type and spacing scales. It uses the extra space by arranging that content, for example into columns or a side panel, not by adding different content.
 
 ### Shape and elevation
 
@@ -197,6 +197,15 @@ When the whole picture needs the next step, not one tracker, put it under the se
 A section that shows one month at a time has the month as its heading, **December ⌄**, which opens a menu of the months with something in them, newest first, with the current one at 600. It names the year only when it isn’t this one. What the month came to sits on the right, where a status would: “£918.66 spent”. When the list is narrowed it counts what’s showing instead: “14 transactions · £225.60”.
 
 Content that isn’t needed every time folds under its heading: closed, the chevron points right, and the heading gives the count, **Payments to Amex · 1**.
+
+### Section tabs
+
+**Current behaviour:** below 768px, Home and Spending show one section at a time. A row of the sections’ names, a [tablist](../../src/components/ui/Tabs.tsx) built by `useSectionTabs`, sits under Home’s card and at the top of Spending, and pins under the date header; its Lichen line replaces the header’s hairline. Names are Small at 600 in Moss, spread across the row with at least 44 by 44px each, and the shown one is Ink at 700 over a 2px Ink line. Home’s are **To do**, **Household**, **Yours** (each adult, named, on a shared device) and **Coming up**; Spending’s are **Household**, **Yours** and **Transactions**. A section with nothing in it has no name.
+
+- **Status.** A name whose section needs attention or isn’t up to date carries that status’s 14px icon, ochre or Ink. The icon stands without its word, the one exception to pairing them, because the word is in the tab’s accessible name (“Household, Needs attention”) and leads the section as soon as it shows. On track has no icon.
+- **In the section.** The section’s heading gives way to the name in the row, kept for screen readers, and its status starts on the left edge 16px under the row. Why a status says what it does opens under it. A list’s first row overhangs its target into that gap, so its text also starts 16px under the row.
+- **Choosing.** A tap shows a section in place of the others; there is no swipe. The arrow keys, Home and End move along the row, and the shown section can take focus. A pinned row stays where it is; otherwise the page keeps its place. The history entry keeps the chosen section, so Back returns to it, without changing the link. Each visit opens on the first name, and a link to a pot on Home opens on the pot’s section.
+- **From 768px** there is no row and every section shows, as before.
 
 ### Status
 
@@ -430,7 +439,7 @@ The full sort panel uses the same outlined pot choices as the in-row picker. It 
 
 - **Whose it is:** a pot follows its account, and a card belongs to whoever owns the account that pays it. The other person’s own pots don’t show on your Home.
 - **Each section** has a status, its pots on one shared card at every width, a note and its to-dos. Both use ochre when both need attention. Pressing a status says why, over the page, so nothing moves; Escape or a press elsewhere closes it. The status ends on the same edge as the figures in the card below.
-- **To-dos** sit under their section from 768px. On phones they form one **To do** list under the card, each labelled with its side.
+- **To-dos** sit under their section from 768px. On phones they form one **To do** list, each labelled with its side, the first of Home’s [section tabs](#section-tabs) under the card.
 - **Coming up** is one line of dated stops to payday. A bill its pot can’t pay says **Short** and has a filled dot. Six rows, then **Show N more**.
 
 | State | Card |
@@ -632,10 +641,10 @@ These scenarios test the Upload, Sort and Moves loop for the Amex, from Ada’s 
 | [Plan, the month](examples/plan/the-month.html) | Sunday 13 December, two days before payday. January has 19 items and £1,541.76 to spare. | Whether each person’s answer reads before the items, and whether an item can be edited without losing the list. |
 | [Payday, your moves](examples/payday/your-moves.html) | Tuesday 15 December. Ada’s pay is in and one of five moves is sent; Ben is paid on 24 December. | Whether one list is enough to work from in a banking app, and whether waiting joint moves read as later rather than blocked. |
 
-Spending has two views. The trend leads, with Household and Yours side by side from 1180px, sharing rows so their charts and pots line up however long a sentence runs. On a shared device each adult stacks beside Household, as on Home, and Transactions take the space under Household; beside a lone section they take the other column. The record of transactions is one tap away; a link to a month lands on that month, and a link to a pot or a row lands on the record.
+Spending has two views. The trend leads, one section at a time under [section tabs](#section-tabs) on the phone, with Household and Yours side by side from 1180px, sharing rows so their charts and pots line up however long a sentence runs. On a shared device each adult stacks beside Household, as on Home, and Transactions take the space under Household; beside a lone section they take the other column. The record of transactions is one tap away; a link to a month lands on that month, and a link to a pot or a row lands on the record.
 
 ### Layout being tested
 
-- **Phone:** the page header, then the household picture, the personal picture and, after a full-width divider, Things to do. The quiet state fits on one screen without scrolling. Needs attention scrolls: its explanation, notes and card action push the second task below the bottom bar. On payday, the payday card comes first, and the Household plan and Personal plan headings stay above the bottom bar in both payday states; on one person paid, with two steps still to make, the personal heading clears it by 12px, so the card has no room to grow. On payday expected, an amount warning, the longest message, adds one line and the personal heading still clears the bar by 46px. After **Not yet**, Home fits on one screen at 375 × 812 with **Confirm your pay** first in Things to do; on a shorter phone, such as 320 × 568, Things to do scrolls below the bar, as it does for Needs attention.
+- **Phone:** the page header, Home’s card, then the [section tabs](#section-tabs), one section showing. At 375 × 812 Home’s To do, Yours and Coming up and Spending’s Yours and Transactions fit on one screen; Household, the longest on both pages, scrolls by up to about one tracker row. At 320 × 568 most sections scroll.
 - **From 768px:** the same content in the same order, with the sidebar. The household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do follows them. The payday card spans that grid above them, and its amount label, field and buttons share one line.
 - **From 1180px:** Things to do moves to a separate side panel: 48px from the cards, then a Lichen divider and 32px inside it. Its heading is centred on the first section heading’s line.

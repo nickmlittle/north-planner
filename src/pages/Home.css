@@ -89,6 +89,13 @@ button.home-move__amount::after { content: ""; position: absolute; inset: calc((
 .home-event > span:first-child { display: flex; flex-direction: column; min-width: 0; }
 .home-event .status { white-space: nowrap; font: var(--type-small); font-weight: var(--weight-medium); }
 
+/* Phones, one section at a time: the row follows today's card and leads the shown section by 16px. The first to-do and
+   the first stop overhang their targets into that gap, and why a status says what it does opens under it, clear of the row. */
+.home-split > .section-tabs { margin-block-end: calc(var(--space-4) - var(--space-6)); }
+.home-owners:not(:has(> :not([hidden]))) { display: none; }
+.home-page :is(.home-list, .home-coming)[data-section-panel] { margin-block-start: calc(-1 * var(--space-2)); }
+.home-page [data-section-panel] .home-why { inset-block: calc(100% + var(--space-1)) auto; inset-inline: 0 auto; }
+
 /* A section's pots share one card at every width. */
 @media (min-width: 768px) {
   .home-page .home-owner .trackers { display: flex; flex-direction: column; gap: 0; background: var(--paper); border: var(--card-border) solid var(--lichen); border-radius: var(--radius-card); overflow: hidden; }

@@ -1,8 +1,11 @@
 /* global document, location, ResizeObserver, URLSearchParams */
 // Spending as a month trend: a running total for the month, where it's heading, and how you usually do.
 // ?history=0|1|3 — how many earlier months are fully sorted.
+// ?state=quiet|stale|shared|lone — on track, the Amex 12 days behind, a shared device, or nothing tracked for you.
 const params = new URLSearchParams(location.search)
 const HISTORY = ['0', '1', '3'].includes(params.get('history')) ? Number(params.get('history')) : 3
+const STATES = { attention: 'Needs attention', quiet: 'On track', stale: 'Amex out of date', shared: 'Shared device', lone: 'Nothing of yours' }
+const STATE = params.get('state') in STATES ? params.get('state') : 'attention'
 const $ = id => document.getElementById(id)
 const DAY = 19, LENGTH = 31, DAYS_LEFT = LENGTH - DAY
 const MONTH_LENGTHS = [30, 31, 30, 31] // September, October, November, December
@@ -35,6 +38,21 @@ const SECTIONS = [
       { id: 'eating-out-yours', name: 'Eating out', plan: 60, spent: [58, 74, 73, 22.40], buys: 4, shops: ['Pret', 'Leon', 'Itsu'], mine: true },
     ] },
 ]
+// Each state changes the month's figures, not the rules that judge them.
+if (STATE === 'quiet' || STATE === 'stale') {
+  SECTIONS[0].pots[0].spent[3] = 148.20
+  SECTIONS[0].pots[1].spent[3] = 64.80
+  SECTIONS[0].pots[2].spent[3] = 26.40
+}
+if (STATE === 'stale') SECTIONS.forEach(s => { s.stale = true })
+if (STATE === 'shared') {
+  SECTIONS[1].seed = 'yours'; SECTIONS[1].id = 'ada'; SECTIONS[1].name = 'Ada'
+  SECTIONS.push({ id: 'ben', name: 'Ben', fixed: 'Fixed costs £42 paid · phone',
+    pots: [{ id: 'ben-spending', name: 'Spending', plan: 200, spent: [171, 188, 192, 96.40], buys: 6, shops: ['Pret', 'Waterstones', 'Decathlon'] }] })
+}
+if (STATE === 'lone') SECTIONS.splice(1, 1)
+if (STATE === 'quiet' || STATE === 'stale') { TO_SORT.count = 1; TO_SORT.pence = 1240 }
+
 function seeded(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
 // Purchases in pence that add up to the month's total, and the running total by day (index d is the end of day d).
 function month(total, buys, days, rand) {
@@ -52,7 +70,7 @@ const add = (a, b) => a.map((v, i) => v + b[i])
 
 for (const s of SECTIONS) {
   s.pots.forEach((p, n) => {
-    const rand = seeded(17 + n * 31 + s.id.length * 7)
+    const rand = seeded(17 + n * 31 + (s.seed ?? s.id).length * 7)
     const made = p.spent.map((total, m) => month(total, Math.round(p.buys * (m === 3 ? DAY / LENGTH : 1)) || 1, m === 3 ? DAY : MONTH_LENGTHS[m], rand))
     p.months = made.map(m => m.cum)
     p.rows = [...made[3].picks].sort((a, b) => b.day - a.day).map((pick, i) => ({ name: p.shops[i % p.shops.length], pence: pick.pence, date: `${pick.day} December`, who: p.mine || i % 2 ? 'Your card' : 'Ben’s card' }))
@@ -91,6 +109,7 @@ function judge(s) {
   // Room left under the plan: at the estimate, or with no estimate, what's left of it now.
   const room = HISTORY ? s.plan - o.end : s.plan - o.so
   const sortCouldTip = s.sortsHere && !o.heavy && TO_SORT.pence / 100 > room
+  if (s.stale) return { status: STALE, sentence: `${exact(o.so)} recorded so far. 12 days of Amex spending aren’t in yet, so it will probably end above about ${round(o.end)}.` }
   const status = o.heavy || potOver.length ? ATTENTION : sortCouldTip ? STALE : ON
   const parts = []
   if (HISTORY) parts.push(o.heavy ? `${exact(o.so)} so far, heading for about ${round(o.end)}: ${round(o.over)} over the ${round(s.plan)} plan.` : o.close ? `${exact(o.so)} so far, heading for about ${round(o.end)}, close to the ${round(s.plan)} plan.` : `${exact(o.so)} so far, heading for about ${round(o.end)} of the ${round(s.plan)} plan.`)
@@ -165,13 +184,15 @@ function section(s) {
 }
 
 const SWITCH = { 3: 'Three sorted months', 1: 'November only', 0: 'None sorted yet' }
-$('switch').innerHTML = '<span>Sorted history:</span>' + Object.entries(SWITCH).reverse().map(([k, n]) => `<a href="?history=${k}"${Number(k) === HISTORY ? ' aria-current="page"' : ''}>${n}</a>`).join('')
+const link = (key, value) => { const next = new URLSearchParams(location.search); next.set(key, value); return '?' + next }
+$('switch').innerHTML = '<span>Sorted history:</span>' + Object.entries(SWITCH).reverse().map(([k, n]) => `<a href="${link('history', k)}"${Number(k) === HISTORY ? ' aria-current="page"' : ''}>${n}</a>`).join('')
+  + '<span>Example state:</span>' + Object.entries(STATES).map(([k, n]) => `<a href="${link('state', k)}"${k === STATE ? ' aria-current="page"' : ''}>${n}</a>`).join('')
 
 // The header: the month is the title and picks the month, as Home's title names it.
 $('head').innerHTML = `<div class="t-head">
     <div class="menu"><h2 class="t-title"><button type="button" aria-expanded="false" data-opens="months">December${DOWN}</button></h2>
       <ul class="menu__list" id="months" hidden><li><a href="#2026-12" aria-current="true">December 2026</a></li><li><a href="#2026-11">November 2026</a></li><li><a href="#2026-10">October 2026</a></li><li><a href="#2026-09">September 2026</a></li></ul></div>
-    <p class="date">Sunday 20 December</p><p class="supporting">Spending recorded to 19 December</p>
+    <p class="date">Sunday 20 December</p><p class="supporting">Spending recorded to 19 December${STATE === 'stale' ? ' · Amex to 7 December' : ''}</p>
   </div>
   <div class="page-head__actions"><a class="button button--outline t-upload" href="#upload">Upload</a>
     <div class="menu"><button class="button button--outline button--icon" type="button" aria-label="More Spending options" aria-expanded="false" data-opens="options">${DOTS}</button>
@@ -180,7 +201,7 @@ $('head').innerHTML = `<div class="t-head">
 
 $('body').innerHTML = `<div class="t-sections">${SECTIONS.map(section).join('')}</div>
   <section class="t-record" aria-labelledby="record"><h2 class="quiet-heading" id="record">Transactions</h2>
-    <a class="task-link" href="../sort/just-uploaded.html"><span class="task-text"><span class="task-title">Sort ${TO_SORT.count} Amex transactions</span><span class="task-meta supporting">${exact(TO_SORT.pence / 100)} isn’t in these figures yet</span></span>${CHEVRON}</a>
+    <a class="task-link" href="../sort/just-uploaded.html"><span class="task-text"><span class="task-title">Sort ${TO_SORT.count} Amex transaction${TO_SORT.count === 1 ? "" : "s"}</span><span class="task-meta supporting">${exact(TO_SORT.pence / 100)} isn’t in these figures yet</span></span>${CHEVRON}</a>
     <a class="t-link" href="#all">All 41 December transactions${CHEVRON}</a><a class="t-link" href="#back">Expecting back · 1${CHEVRON}</a><a class="t-link" href="#payments">Payments to Amex · 1${CHEVRON}</a></section>`
 
 // Charts are drawn at their real width, so text stays the same size at every width.
@@ -189,6 +210,8 @@ function draw() {
   const alignWith = SECTIONS.flatMap(s => endLabels(s, outlook(s)).map(e => e.text))
   document.querySelectorAll('[data-big]').forEach(box => {
     const s = find(box.dataset.big), w = box.clientWidth
+    // A section out of view has no width; it's drawn when shown.
+    if (!w) return
     box.innerHTML = trendChart(s, outlook(s), { width: w, height: Math.round(Math.min(260, Math.max(190, w * .42))), id: s.id, alignWith })
   })
   document.querySelectorAll('[data-mini]').forEach(box => {

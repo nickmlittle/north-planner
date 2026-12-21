@@ -155,3 +155,35 @@
   .tracker { height: 100%; }
   .tracker-card .tracker { height: auto; flex: 1 1 auto; }
 }
+
+/* Section tabs (sections.js). Below 768px a page with two or more sections shows one at a time. Their names sit in a row
+   under the pinned header: Small type at 600 in Moss, the shown one Ink at 700 over a 2px Ink line, each a 44px target.
+   The row spans the gutters, so its Lichen line is the pinned area's lower edge, and the names spread to fill it.
+   A name that needs attention or isn't up to date carries its status icon, coloured as the status is. The status word
+   leads the section itself, where the heading would be: the name in the row is the section's heading. */
+.section-tabs {
+  position: sticky; z-index: 3; top: var(--pinned, 0px);
+  display: flex; justify-content: space-between;
+  margin-inline: calc(-1 * var(--space-4)); padding-inline: var(--space-4);
+  background: var(--surface-page); border-bottom: var(--hairline) solid var(--border);
+}
+.section-tab {
+  position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1);
+  min-width: var(--target); min-height: var(--target); padding: 0; border: 0; background: none;
+  font: var(--type-small); font-weight: 600; color: var(--text-muted); white-space: nowrap; cursor: pointer;
+}
+.section-tab:hover { color: var(--text); }
+.section-tab[aria-selected="true"] { color: var(--text); font-weight: 700; }
+.section-tab[aria-selected="true"]::after { content: ""; position: absolute; inset-inline: 0; inset-block-end: -1px; height: 2px; background: var(--ink); }
+.section-tab:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
+.section-tab__status { display: inline-flex; color: var(--status-attention); }
+.section-tab__status.status--incomplete { color: var(--text); }
+.section-tab__status svg { width: 14px; height: 14px; }
+/* Inside a tab, a section's heading gives way to the name in the row; its status leads, on the start edge, 16px under
+   the row. A list's first row overhangs its 44px target into that gap, so its text starts 16px under the row too. */
+.has-section-tabs :is(.section-title, .quiet-heading) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.has-section-tabs .section-head { min-height: 0; margin: 0; }
+.has-section-tabs .section-head .status { margin-inline-start: 0; padding-block-end: 0; }
+.has-section-tabs [role="tabpanel"]:focus-visible { outline-offset: var(--space-1); }
+/* A heading row with nothing but the title folds away; the row's name labels the section. */
+.has-section-tabs .section-head:not(:has(.status)) { display: contents; }
