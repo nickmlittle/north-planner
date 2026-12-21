@@ -81,7 +81,12 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
         {meta(lead.fact)}
         {action(`Find ${pounds(lead.pence).replace(/\.00$/, '')}`, () => onFind(lead.potId))}
       </>}
-      {lead.kind === 'moves' && <>
+      {lead.kind === 'moves' && lead.settled && <>
+        {seal}
+        <h2 className="home-next__title">Your moves are done</h2>
+        <p className="home-next__meta">{lead.settled}</p>
+      </>}
+      {lead.kind === 'moves' && !lead.settled && <>
         <HomeMoves month={lead.month} moves={lead.moves} side={side} waiting={lead.waiting} onSent={onSent} onUndo={onUndo}/>
         <button type="button" className="button button--quiet home-next__link" onClick={() => onOpen({ view: 'payday', month: lead.month })}>Payday details<ChevronRight className="chevron" {...contentIcon}/></button>
       </>}

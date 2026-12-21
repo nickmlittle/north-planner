@@ -167,7 +167,7 @@ it('keeps the phone list in order of priority, so your own task isn’t folded b
   const shown = () => within(tasks()).getAllByRole('listitem').filter(row => !row.classList.contains('task-waiting')).map(row => `${row.querySelector('.task-meta')!.textContent!.split(' · ')[0]}: ${row.querySelector('.task-title')!.textContent}`)
   expect(shown()).toEqual(['Household: Upload Amex transactions', 'Household: Ben’s moves', 'Household: Breakdown cover’s price'])
   // Ben has confirmed and Ada hasn't: the joint row waits, after the real tasks.
-  expect(within(tasks()).getAllByRole('listitem').at(-1)).toHaveTextContent(/Joint pot moves.*Household · waiting for Ada’s pay/)
+  expect(within(tasks()).getAllByRole('listitem').at(-1)).toHaveTextContent(/Joint pot moves.*Household · waiting for your pay/)
   allTasks()
   // Ada's own question sits between household rows: the list is ordered by priority, not grouped by section.
   expect(shown()).toEqual(['Household: Upload Amex transactions', 'Household: Ben’s moves', 'Household: Breakdown cover’s price', 'Yours: Answer 2 Amex questions', 'Household: Sort 4 new transactions'])
@@ -841,4 +841,32 @@ it('confirmed on a phone: the waiting row is in the To do list, not counted in S
   expect(row).toHaveClass('task-waiting')
   expect(within(row).queryByRole('button')).toBeNull()
   expect(within(region('To do')).queryByRole('button', { name: /more/ })).toBeNull()
+})
+
+/** 23 December: Ada has confirmed and ticked every move of hers. */
+const adaDone = () => {
+  const doc = confirmedAda()
+  const mine = paydaySteps(monthPaydayPlans(doc, '2027-01').plans).filter(step => step.personId === 'ada')
+  return { ...doc, ticks: { ...doc.ticks, '2027-01': Object.fromEntries(mine.map(step => [step.key, { amountPence: step.amountPence, at: '2026-12-23T12:00:00Z' }])) } } as BudgetDocument
+}
+
+it('waiting: once your moves are done, the card is the done card naming Ben’s pay and date; the row stays', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  renderHome(adaDone(), '2026-12-23')
+  const card = status()
+  expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent('Your moves are done')
+  expect(card).toHaveTextContent('Joint pot moves wait for Ben’s pay on Thursday 24 December')
+  expect(card.querySelector('.home-seal')).not.toBeNull()
+  expect(within(card).queryByRole('list', { name: 'Your payday moves' })).toBeNull()
+  expect(within(card).queryByRole('button', { name: 'Undo' })).toBeNull()
+  expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for Ben’s pay')
+  expect(within(region('Coming up')).getByText('Ben’s pay').closest('li')).toHaveTextContent('Due Thursday 24 December')
+})
+
+it('words the waiting row for the one reading it', () => {
+  window.localStorage.setItem('north.transferPerson', 'ben')
+  desktop()
+  renderHome(confirmedAda(), '2026-12-23')
+  expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for your pay')
 })

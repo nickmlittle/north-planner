@@ -69,6 +69,8 @@ export type HouseholdTask = {
   next: string
   /** A greyed row waiting on someone's pay to land ("Ben’s pay"): shown, never counted in the badge, the count, the urgency or the rest. */
   waitingFor?: string
+  /** Who `waitingFor` is waiting on, so a Home can word it for whoever is reading. */
+  waitingOn?: string[]
   /** A `send` task's person's next step, for Copy and Sent it on their own device. */
   step?: TaskStep
   target: HomeTarget
@@ -570,7 +572,7 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
     const names = unconfirmed.map(personId => `${name(personId)}’s`)
     const waitingFor = unconfirmed.length ? `${names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`} pay` : undefined
     add({ key: `joint:${month}`, kind: 'joint-moves', owner: EITHER, title: `Move ${monthName(month)}’s money into the joint pots`, action: 'Open payday',
-      meta: `${plural(joint.length, 'move')} · ${pounds(sum(joint, step => step.amountPence))}`, ...landing ? { due: landing } : {}, ...waitingFor ? { waitingFor } : {}, target })
+      meta: `${plural(joint.length, 'move')} · ${pounds(sum(joint, step => step.amountPence))}`, ...landing ? { due: landing } : {}, ...waitingFor ? { waitingFor, waitingOn: unconfirmed } : {}, target })
   }
 }
 

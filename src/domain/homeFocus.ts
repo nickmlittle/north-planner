@@ -1,8 +1,9 @@
 import type { BudgetDocument } from './budgetDocument'
 import { potSide } from './ownership'
 import { potDetail } from './potDetail'
-import { dueDay, longDay } from '../formatting/date'
+import { dueDay, longDay, longDayDate } from '../formatting/date'
 import { nextPayLands } from './recurringBills'
+import { arrivalDate } from './payConfirmation'
 import { localDate } from './cardTracker'
 import { monthFunded, type HouseholdState, type HouseholdTask, type SpendingPot } from './householdState'
 import { monthPaydayPlans } from './monthStages'
@@ -17,7 +18,7 @@ export type HomeMove = { month: string; key: string; personId: string; amountPen
 
 export type HomeLead =
   /** `waiting`: once yours are all made, who is still to make theirs. */
-  | { kind: 'moves'; month: string; moves: HomeMove[]; waiting?: string }
+  | { kind: 'moves'; month: string; moves: HomeMove[]; waiting?: string; /** Your moves are all made and the joint ones wait on someone's pay: the card says so, in place of the list. */ settled?: string }
   /** Your pay is due and not confirmed: "Is your pay in?". `date` is when it arrives. */
   | { kind: 'pay'; month: string; personId: string; name: string; date: string }
   | { kind: 'task'; task: HouseholdTask }
@@ -86,6 +87,10 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   // ——— Payday: your moves once the money is in, or finished today ———
   // A row waiting on someone's pay is shown by Home but never counts as a task.
   const real = state.tasks.filter(task => !task.waitingFor)
+  const nameOf = (personId: string) => adults.find(adult => adult.id === personId)?.name ?? 'someone'
+  const owns = (personId: string) => personId === person ? 'your' : `${nameOf(personId)}’s`
+  const waitingRows = state.tasks.filter(task => task.waitingFor).map(task => task.waitingOn ? { ...task, waitingFor: `${list(task.waitingOn.map(owns))} pay` } : task)
+  const jointWait = state.tasks.find(task => task.kind === 'joint-moves' && task.waitingOn?.length)
   const sendTask = real.find(task => task.kind === 'send' && task.owner.kind === 'person' && task.owner.personId === person)
   const sendMonth = sendTask?.target.view === 'payday' ? sendTask.target.month : undefined
   const paydayOpen = real.some(task => task.kind === 'send' || task.kind === 'joint-moves')
@@ -144,8 +149,15 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     return `${stale ? 'At least ' : ''}${pounds(pence)} over${biggest ? `. Biggest: ${biggest.name} ${pounds(biggest.pence)}` : ''}`
   }
   const payday = funded ? nextPayLands(document, today) : undefined
+  /** "Joint pot moves wait for Ben’s pay on Thursday 24 December": the date is given when everyone waited on lands the same day. */
+  const settled = () => {
+    const ids = jointWait!.waitingOn!
+    const dates = new Set(ids.map(id => arrivalDate(document, moves[0]!.month, id)))
+    const day = dates.size === 1 && [...dates][0] ? ` on ${longDayDate([...dates][0]!)}` : ''
+    return `Joint pot moves wait for ${list(ids.map(owns))} pay${day}`
+  }
   const lead: HomeLead = funded ? { kind: 'funded', month: state.month, ...payday ? { fact: `Next payday ${longDay(payday)}` } : {} }
-    : moves.length ? { kind: 'moves', month: moves[0]!.month, moves, ...!left.length && waiting.length ? { waiting: `Waiting for ${list(waiting)}.` } : {} }
+    : moves.length ? { kind: 'moves', month: moves[0]!.month, moves, ...!left.length && waiting.length ? { waiting: `Waiting for ${list(waiting)}.` } : {}, ...!left.length && jointWait ? { settled: settled() } : {} }
     : askPay && you && askPay.due ? { kind: 'pay', month: askPay.target.view === 'payday' ? askPay.target.month : state.month, personId: you.id, name: you.name, date: askPay.due }
     : sharedPayday ? { kind: 'task', task: sharedPayday }
     // A plan over your pay is the thing to do, unless a short bills pot is.
@@ -163,7 +175,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     .sort((a, b) => Number(b.kind === 'upload') - Number(a.kind === 'upload'))
   // A first run's card, and a "Make it fit" card, are already the way into the plan.
   const plan = lead.kind === 'first' || lead.kind === 'fit' ? undefined : !state.plan.fits ? `Make ${monthName(state.plan.month)} fit` : unplanned ? 'Open plan' : undefined
-  return { lead, rest, waiting: state.tasks.filter(task => task.waitingFor), ...plan ? { plan } : {} }
+  return { lead, rest, waiting: waitingRows, ...plan ? { plan } : {} }
 }
 
 /** The card is saying something else has been covered, so what would have led it goes back to the to-dos and plan link. */
