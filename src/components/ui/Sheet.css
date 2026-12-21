@@ -80,6 +80,8 @@
 .north-foundation.sheet .sheet-close:hover { background: var(--surface-page); }
 .north-foundation.sheet .sheet-body { font: inherit; }
 .north-foundation.sheet .sheet-body p { margin-block: 0; }
+/* A sheet whose form starts at the top gives it the 12px the other sheets' bodies give theirs. */
+.north-foundation.sheet:is(.renewal-sheet, .pay-date-sheet) .sheet-body { padding-block-start: var(--space-3); }
 .north-foundation.sheet .button { white-space: normal; }
 /* A quiet button's target overhangs its words, so a footer holding one measures its gap from the words. */
 .north-foundation.sheet .sheet-footer { border-top-color: var(--divider); }
