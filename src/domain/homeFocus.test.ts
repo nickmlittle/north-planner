@@ -67,3 +67,15 @@ it('does not count a joint row that is waiting for someone’s pay', () => {
   expect(focus.rest.some(task => task.waitingFor)).toBe(false)
   expect(focus.lead).not.toMatchObject({ kind: 'task', task: { kind: 'joint-moves' } })
 })
+
+it('leads with the joint moves once everyone has confirmed, even before the later pay is expected', () => {
+  let document = { ...seed(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } } as ReturnType<typeof seed>
+  for (const id of ['ada', 'ben']) document = confirmPay(document, '2027-01', id, new Date('2026-12-23T09:00:00Z'), id)
+  // Ada's own moves are made.
+  document.ticks = { '2027-01': Object.fromEntries(paydaySteps(monthPaydayPlans(document, '2027-01').plans).filter(step => step.personId === 'ada').map(step => [step.key, { amountPence: step.amountPence, at: '2026-12-23T12:00:00Z' }])) }
+  const state = householdState(document, '2026-12-23', 'ada')
+  Object.assign(state.plan, { fits: true })
+  const focus = homeFocus(state, document, '2026-12-23', 'ada', naming)
+  expect(focus.lead).toMatchObject({ kind: 'joint', task: { kind: 'joint-moves', due: '2026-12-24' } })
+  expect(focus.rest.some(task => task.kind === 'joint-moves')).toBe(false)
+})

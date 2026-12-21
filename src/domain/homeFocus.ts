@@ -110,7 +110,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   // The joint pot moves wait on someone's pay (for this month's moves), or are open now that everyone's is in.
   const jointFor = (task: HouseholdTask) => task.kind === 'joint-moves' && task.target.view === 'payday' && (!moves.length || task.target.month === moves[0]!.month)
   const jointWait = state.tasks.find(task => jointFor(task) && task.waitingOn?.length)
-  const jointReady = real.find(task => task.kind === 'joint-moves' && !!task.due && task.due <= today)
+  const jointReady = real.find(task => jointFor(task) && !task.waitingFor && !!task.due)
   /** Your moves are done and the joint ones are the next thing: the list gives way to that card. */
   const handedOn = !!jointReady && !!moves.length && !left.length
   // On a shared device nobody's moves are listed, so payday leads once a pay has landed.

@@ -146,7 +146,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const foundState = found && potDetail(document, found.potId, today, state.month)?.state
   const paid = found && foundState && foundState !== 'short' && found.ids.every(id => cardTracker(document).potMoves?.some(move => move.id === id)) ? found : undefined
   // A short pot or payday moves matter more than saying so: then Undo goes in a toast.
-  const outranked = !!paid && (current.lead.kind === 'short' || current.lead.kind === 'moves')
+  const outranked = !!paid && (current.lead.kind === 'short' || current.lead.kind === 'moves' || current.lead.kind === 'joint')
   const done = outranked ? undefined : paid
   const focus = done ? focusBehindDone(current) : current
   const undoFound = (ids: string[]) => { setDocument(latest => ids.reduce(removePotMove, latest)); setFound(undefined) }

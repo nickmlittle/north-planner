@@ -551,7 +551,11 @@ it('when your moves are done, says so and what is still waiting', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   // Home reads "ticked today" from the tick's own time.
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-27T10:00:00') })
-  render(<Live initial={adasPayday()} today="2026-11-27" onOpen={vi.fn()}/>)
+  // The joint moves are already made, so only Ben's moves are left to wait for.
+  const initial = adasPayday()
+  const joint = paydaySteps(monthPaydayPlans(initial, '2026-12').plans).filter(step => step.personId !== 'ada' && step.personId !== 'ben')
+  initial.ticks!['2026-12'] = Object.fromEntries(joint.map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-26T09:00:00Z' }]))
+  render(<Live initial={initial} today="2026-11-27" onOpen={vi.fn()}/>)
   for (let made = 0; made < 5; made++) fireEvent.click(within(status()).getAllByRole('button', { name: 'Sent it' })[0]!)
   expect(cardMeta()).toMatch(/^Yours · Your moves are done\. Waiting for .*Ben’s moves.*\.$/)
   // The list stays, with its own Undo: the last Sent it offers no toast.
@@ -924,4 +928,23 @@ it('ready: no clause about the other pay when you were the one who confirmed las
   desktop()
   renderHome(jointReady(true), '2026-12-24')
   expect(cardMeta()).toMatch(/^Household · \d+ moves, £[\d,.]+$/)
+})
+
+it('ready: covering a short pot keeps the joint card, with Undo in a toast', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  // More pay each, so the plan fits and "Make January fit" is not what would lead.
+  const doc = jointReady()
+  for (const source of doc.budget.incomeSources) source.baseAmountPence = source.baseAmountPence * 13 / 10
+  render(<Live initial={doc} today="2026-12-24" onOpen={vi.fn()}/>)
+  fireEvent.click(within(potRow('Bills')).getAllByRole('button')[0]!)
+  const sheet = screen.getByRole('dialog', { name: 'Bills' })
+  fireEvent.click(within(sheet).getByRole('button', { name: /^Find £[\d,.]+ for Bills/ }))
+  fireEvent.click(within(sheet).getByRole('radio', { name: /^Holidays/ }))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Take it from here' }))
+  fireEvent.click(within(sheet).getAllByRole('button', { name: 'Sent it' }).at(-1)!)
+  // Covering a pot from its sheet leaves the joint card where it is, and Undo goes in a toast.
+  expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Joint pot moves are ready')
+  expect(screen.getByText(/moved to Bills$/)).toHaveClass('toast')
+  expect(within(screen.getByText(/moved to Bills$/).parentElement!).getByRole('button', { name: 'Undo' })).toBeInTheDocument()
 })
