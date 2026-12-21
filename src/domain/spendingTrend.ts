@@ -54,6 +54,8 @@ export type SideTrend = TrendFigures & {
   savingsSpent: Array<{ potId: string; pence: number }>
   /** The month's rows still to sort or waiting on the card, less expected back. Only on the side that pays the card. */
   toSortPence: number
+  /** What is still to sort could take the side over its plan: more than the room left, with nothing heavy yet. Drives the status and the sentence. */
+  sortTips: boolean
   /** `undefined` once the month is fully recorded, or when nothing is recorded yet and the upload is fresh. */
   status: 'on-track' | 'attention' | 'stale' | undefined
   /** The side's bills to bills-and-savings pots: paid and all, and how many are still to come. */
@@ -239,21 +241,27 @@ export function sideTrend(document: Doc, side: Side, month: string, today: strin
   const pots = sidePots(ctx, side)
   const all = pots.map(pot => pot.figures)
   const sum = (pick: (figures: PotFigures) => number) => all.reduce((total, figures) => total + pick(figures), 0)
-  const plannedPence = sum(figures => figures.plannedPence), spentPence = sum(figures => figures.spentPence), expectedPence = sum(figures => figures.expectedPence)
+  const plannedPence = sum(figures => figures.plannedPence), spentPence = sum(figures => figures.spentPence)
   const runningPence = ctx.last < 0 ? [] : sumLines(all.map(figures => figures.runningPence), ctx.last + 1)
   const comparisonPence = sumLines(all.map(figures => figures.comparisonPence), ctx.length + 1)
   const months = [...new Set(all.flatMap(figures => figures.comparison.months))].sort().reverse()
   const comparison: TrendComparison = { kind: months.length > 1 ? 'usual' : months.length ? 'month' : 'pace', months }
   const basis = ctx.sorted.length ? 'estimate' as const : 'pace' as const
   const estimatePence = basis === 'estimate' && ctx.last >= 0 ? sum(figures => figures.estimatePence ?? figures.spentPence) : undefined
+  // Heavy, close and the gap are judged on the planned pots only: a pot with no plan never makes its side heavy on its
+  // own, as on Home. The line, the estimate and the sums still include it, so the rows add up to the section.
+  const planned = all.filter(figures => figures.plannedPence > 0)
+  const judge = (pick: (figures: PotFigures) => number) => planned.reduce((total, figures) => total + pick(figures), 0)
+  const judgedPlanned = judge(figures => figures.plannedPence), judgedSpent = judge(figures => figures.spentPence)
+  const judgedEstimate = estimatePence === undefined ? undefined : judge(figures => figures.estimatePence ?? figures.spentPence)
   let heavy = false, close = false, overPence = 0
-  if (estimatePence !== undefined) {
-    overPence = estimatePence - plannedPence
-    heavy = plannedPence > 0 && overPence >= limitFor(plannedPence)
-    close = plannedPence > 0 && !heavy && Math.round(estimatePence / 100) * 100 > plannedPence
+  if (judgedEstimate !== undefined) {
+    overPence = judgedEstimate - judgedPlanned
+    heavy = judgedPlanned > 0 && overPence >= limitFor(judgedPlanned)
+    close = judgedPlanned > 0 && !heavy && Math.round(judgedEstimate / 100) * 100 > judgedPlanned
   } else if (basis === 'pace') {
-    overPence = spentPence - expectedPence
-    heavy = plannedPence > 0 && month === monthOf(today) && overPence >= limitFor(plannedPence)
+    overPence = judgedSpent - judge(figures => figures.expectedPence)
+    heavy = judgedPlanned > 0 && month === monthOf(today) && overPence >= limitFor(judgedPlanned)
   }
   const heavyPotIds = pots.filter(pot => pot.figures.heavy).map(pot => pot.potId)
 
@@ -261,11 +269,12 @@ export function sideTrend(document: Doc, side: Side, month: string, today: strin
   const toSortPence = ctx.payerSide === side ? toSortOf(ctx) : 0
 
   const ended = ctx.last === ctx.length
-  const room = plannedPence - (estimatePence ?? spentPence)
+  // Money not placed yet could be the difference: more than the room left under the plan, when nothing is heavy already.
+  const sortTips = !heavy && judgedPlanned > 0 && toSortPence > 0 && toSortPence > judgedPlanned - (judgedEstimate ?? judgedSpent)
   const status: SideTrend['status'] = ended ? undefined
     : ctx.last < 0 ? ctx.stale ? 'stale' : undefined
       : heavy || heavyPotIds.length ? 'attention'
-        : ctx.stale || toSortPence > 0 && toSortPence > room ? 'stale' : 'on-track'
+        : ctx.stale || sortTips ? 'stale' : 'on-track'
 
   const bills = ctx.bills(month).filter(bill => bill.destination.kind === 'pot' && potGroup(document, bill.destination.potId) === 'bills-and-savings' && potSide(document, bill.destination.potId) === side)
   const fixedCosts = { paidPence: bills.filter(bill => bill.state === 'paid').reduce((total, bill) => total + bill.amountPence, 0), allPence: bills.reduce((total, bill) => total + bill.amountPence, 0), toCome: bills.filter(bill => bill.state === 'due').length }
@@ -279,6 +288,6 @@ export function sideTrend(document: Doc, side: Side, month: string, today: strin
 
   return {
     runningPence, comparisonPence, comparison, ...estimatePence !== undefined ? { estimatePence } : {}, plannedPence, spentPence, basis, heavy, close, overPence: ended ? spentPence - plannedPence : overPence, ended, daysLeft: ctx.length - Math.max(ctx.last, 0),
-    potIds: pots.map(pot => pot.potId), heavyPotIds, pots: pots.map(pot => ({ potId: pot.potId, trend: strip(pot.figures) })), savingsSpent, toSortPence, status, fixedCosts, missingDays: ended ? 0 : ctx.missingDays,
+    potIds: pots.map(pot => pot.potId), heavyPotIds, pots: pots.map(pot => ({ potId: pot.potId, trend: strip(pot.figures) })), savingsSpent, toSortPence, sortTips, status, fixedCosts, missingDays: ended ? 0 : ctx.missingDays,
   }
 }

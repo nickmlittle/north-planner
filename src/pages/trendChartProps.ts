@@ -13,7 +13,7 @@ export function trendChartProps(trend: PotTrend | SideTrend, name: string, month
   const name_ = monthName(month)
   const heading = !ended && estimatePence !== undefined && runningPence.length > 1 ? estimatePence : undefined
   const figures = [
-    runningPence.length > 1 ? `${formatGBP(spentPence / 100)} so far` : 'nothing recorded yet',
+    runningPence.length < 2 ? 'nothing recorded yet' : ended ? `ended at ${formatGBP(spentPence / 100)}` : `${formatGBP(spentPence / 100)} so far`,
     ...heading !== undefined ? [`heading for about ${formatGBPWhole(Math.round(heading / 100))}`] : [],
     `plan ${formatGBP(plannedPence / 100)}`,
   ]

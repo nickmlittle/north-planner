@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { ChevronRight, FileText } from 'lucide-react'
 import { contentIcon, PageHeader, TrendChart, useMobilePresentation } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
@@ -66,25 +66,26 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const tracker = cardTracker(document)
   const card = tracker.cards[0]
   const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
-  const accounts = shortAccountLabels(document.budget.accounts, document.household.adults)
-  const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => accounts.get(id) ?? 'Account' }
-  const state = householdState(document, today, person, naming)
-  const focus = homeFocus(state, document, today, person, naming)
   const [sheet, setSheet] = useState<'upload' | 'manual' | null>(null)
   const [openPotId, setOpenPotId] = useState<string | null>(null)
 
-  const recorded = recordedDay(document, today)
+  // What the page works out from the document: kept while only a sheet or a toast changes.
+  const { state, recorded, sections, toSort } = useMemo(() => {
+    const accounts = shortAccountLabels(document.budget.accounts, document.household.adults)
+    const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => accounts.get(id) ?? 'Account' }
+    const state = householdState(document, today, person, naming)
+    const focus = homeFocus(state, document, today, person, naming)
+    const sections = homeSections(state, document, focus, today, person).flatMap(section => {
+      const trend = sideTrend(document, section.side, month, today)
+      return trend.pots.length ? [{ section, trend }] : []
+    })
+    return { state, recorded: recordedDay(document, today), sections, toSort: monthToSort(document, month, today) }
+  }, [document, month, today, person])
   const label = monthName(month)
   const potName = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'
   const nameFull = destinationNames(document.budget, document.household.adults)
 
-  const sections = homeSections(state, document, focus, today, person).flatMap(section => {
-    const trend = sideTrend(document, section.side, month, today)
-    return trend.pots.length ? [{ section, trend }] : []
-  })
-
   const task = state.tasks.find(item => item.kind === 'card-loop')
-  const toSort = monthToSort(document, month, today)
   const inMonth = allTransactions(tracker).filter(row => monthOf(row.date) === month).length
   const returns = month === monthOf(today) ? expectingBack(tracker, today).length : 0
   const paid = payments(tracker).filter(row => monthOf(row.date) === month).length

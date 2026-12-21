@@ -146,7 +146,7 @@ describe('Spending’s trend', () => {
       expect(status('Household')).toBeNull()
       expect(sentence('Household')).toBe('Ended at £320 of the £470 plan.')
       expect(screen.getByRole('button', { name: /^Groceries, £300\.00 of £300, Ended on plan$/ })).toBeInTheDocument()
-      expect(screen.getByRole('img', { name: /^Household, November 2026: £320\.00 so far, plan £470\.00$/ })).toBeInTheDocument()
+      expect(screen.getByRole('img', { name: /^Household, November 2026: ended at £320\.00, plan £470\.00$/ })).toBeInTheDocument()
     })
 
     it('draws a past month that is not fully recorded as the current month', () => {

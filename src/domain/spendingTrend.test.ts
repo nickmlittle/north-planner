@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { monthSpending, PACE_AHEAD_MIN_PENCE, PACE_AHEAD_SHARE } from './cardSpending'
-import { daysBetween, emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from './cardTracker'
+import { emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from './cardTracker'
 import type { BudgetDestination, BudgetItem } from './monthlyBudget'
 import { monthToSort, potTrend, potTrendsFor, recordedDay, sideTrend, sortedMonths } from './spendingTrend'
 
@@ -314,17 +314,61 @@ describe('sideTrend', () => {
     expect(sideTrend(household(rows), 'household', '2026-11', TODAY).toSortPence).toBe(9999)
   })
 
-  it('counts an unplanned pot’s spending in the side’s sums without making the side heavy or inflating its estimate', () => {
-    const document = household([...history(), ...december(), tx('2026-12-11', 'eating', 90000)])
-    document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.id !== 'g' && row.id !== 'e' && row.id !== 'eb')
-    const side = sideTrend(document, 'household', MONTH, TODAY)
-    expect(side.plannedPence).toBe(0)
-    expect(side.spentPence).toBe(14000 + 90000)
-    expect(side.estimatePence).toBe(14000 + 90000)
-    expect(side.heavy).toBe(false)
-    expect(side.heavyPotIds).toEqual([])
+  describe('a tracked pot with no plan beside a planned one on track', () => {
+    const unplanned = (rows: CardTransaction[]) => {
+      const document = household(rows)
+      document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.id !== 'e' && row.id !== 'eb')
+      document.card!.upToDate = { amex: new Date('2026-12-20T09:00:00Z').toISOString() }
+      return document
+    }
+    const agrees = (document: BudgetDocument) => {
+      const side = sideTrend(document, 'household', MONTH, TODAY)
+      const home = monthSpending(document, MONTH, TODAY).rows
+      expect(home.find(row => row.key === 'pot:groceries')!.status).toBe('on-track')
+      expect(home.find(row => row.key === 'pot:eating')!.status).toBe('one-offs')
+      return side
+    }
+
+    it('counts its spending in the sums, but never makes the side heavy (sorted history)', () => {
+      const side = agrees(unplanned([...history(), ...december(), tx('2026-12-11', 'eating', 9000)]))
+      expect(side.plannedPence).toBe(30000)
+      expect(side.spentPence).toBe(14000 + 9000)
+      expect(side.estimatePence).toBe(side.pots.reduce((total, row) => total + (row.trend.estimatePence ?? row.trend.spentPence), 0))
+      expect(side.heavy).toBe(false)
+      expect(side.heavyPotIds).toEqual([])
+      expect(side.overPence).toBe(side.pots.find(row => row.potId === 'groceries')!.trend.overPence)
+      expect(side.status).toBe('on-track')
+    })
+
+    it('never makes the side heavy on an even pace either', () => {
+      const side = agrees(unplanned([...december(), tx('2026-12-11', 'eating', 9000)]))
+      expect(side.basis).toBe('pace')
+      expect(side.spentPence).toBe(14000 + 9000)
+      expect(side.heavy).toBe(false)
+      expect(side.overPence).toBe(side.pots.find(row => row.potId === 'groceries')!.trend.overPence)
+      expect(side.status).toBe('on-track')
+    })
+
+    it('still sums the rows to the section when nothing at all is planned', () => {
+      const document = unplanned([...history(), ...december(), tx('2026-12-11', 'eating', 90000)])
+      document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.id !== 'g')
+      const side = sideTrend(document, 'household', MONTH, TODAY)
+      expect(side.plannedPence).toBe(0)
+      expect(side.heavy).toBe(false)
+      expect(side.status).toBe('on-track')
+    })
+  })
+
+  it('says still-to-sort could tip a side only when it is more than the room left under the plan and nothing is heavy', () => {
+    const document = household([...history(), ...december(), tx('2026-12-18', null, 99999)])
     document.card!.upToDate = { amex: new Date('2026-12-20T09:00:00Z').toISOString() }
-    expect(sideTrend(document, 'household', MONTH, TODAY).status).toBe('on-track')
+    const side = sideTrend(document, 'household', MONTH, TODAY)
+    expect(side.sortTips).toBe(true)
+    expect(side.status).toBe('stale')
+    const small = household([...history(), ...december(), tx('2026-12-18', null, 500)])
+    small.card!.upToDate = document.card!.upToDate
+    expect(sideTrend(small, 'household', MONTH, TODAY).sortTips).toBe(false)
+    expect(sideTrend(document, 'ada', MONTH, TODAY).sortTips).toBe(false)
   })
 
   it('gives each pot its own trend, in order, and the money spent from a side’s savings pots', () => {
@@ -382,8 +426,8 @@ describe('sideTrend', () => {
     it('counts the days of card spending that are missing while the upload is stale, and none when it is fresh', () => {
       const rows = [...history(), ...december()]
       const stale = sideTrend(household(rows), 'household', MONTH, TODAY)
-      expect(stale.missingDays).toBe(daysBetween(recordedDay(household(rows), TODAY)!, TODAY))
-      expect(stale.missingDays).toBeGreaterThan(0)
+      expect(recordedDay(household(rows), TODAY)).toBe('2026-12-19')
+      expect(stale.missingDays).toBe(1)
       expect(sideTrend(fresh(household(rows)), 'household', MONTH, TODAY).missingDays).toBe(0)
     })
 

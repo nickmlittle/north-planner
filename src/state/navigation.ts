@@ -7,7 +7,7 @@ export type PlannerView = 'home' | 'spending' | 'plan' | 'settings' | 'flow'
 export type NavDestination = 'home' | 'spending' | 'plan' | 'settings' | 'sort'
 /** Work opened from a task or a line: Sort, Moves, Payday, Check pots, Your questions and Pay. */
 export type Flow = 'sort' | 'moves' | 'payday' | 'check' | 'questions' | 'pay'
-/** An old link to Spending's transactions, which had a page of their own. It opens Spending, on the row it names. */
+/** `section=transactions` opens Spending's record of transactions (rather than the month's trend), on the row it names. */
 export type SpendingSection = 'transactions'
 /** Settings' areas; `section` scrolls to one. */
 export type SettingsSection = 'household' | 'accounts' | 'cards' | 'rules' | 'account'

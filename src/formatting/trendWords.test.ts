@@ -66,7 +66,7 @@ it('gives a pot’s row line: heading, close, over, how it ended, or its pace', 
 })
 
 const side: SideTrend = { ...base, runningPence: Array.from({ length: 20 }, (_, d) => d * 1720), spentPence: 32670, comparisonPence: Array.from({ length: 32 }, (_, d) => Math.round(d * 54000 / 31)), estimatePence: 53900, plannedPence: 55000, overPence: -1100,
-  potIds: [], heavyPotIds: [], pots: [], savingsSpent: [], toSortPence: 0, missingDays: 0, status: 'on-track', fixedCosts: { paidPence: 0, allPence: 0, toCome: 0 } }
+  potIds: [], heavyPotIds: [], pots: [], savingsSpent: [], toSortPence: 0, sortTips: false, missingDays: 0, status: 'on-track', fixedCosts: { paidPence: 0, allPence: 0, toCome: 0 } }
 const words = { month: 'December', name: 'Household' }
 
 describe('a section’s sentence', () => {
@@ -102,8 +102,8 @@ describe('a section’s sentence', () => {
 
   it('says what still to sort could do, only when it is more than the room left', () => {
     expect(sectionSentence({ ...side, toSortPence: 500 }, words)).not.toContain('still to sort')
-    expect(sectionSentence({ ...side, toSortPence: 11169, estimatePence: 50000 }, words)).toContain('The £111.69 still to sort could take Household over.')
-    expect(sectionSentence({ ...side, toSortPence: 11169, estimatePence: 50000 }, { month: 'December', name: 'Yours' })).toContain('could take you over.')
+    expect(sectionSentence({ ...side, toSortPence: 11169, sortTips: true }, words)).toContain('The £111.69 still to sort could take Household over.')
+    expect(sectionSentence({ ...side, toSortPence: 11169, sortTips: true }, { month: 'December', name: 'Yours' })).toContain('could take you over.')
     expect(sectionSentence({ ...side, toSortPence: 0, estimatePence: 56000, close: true }, words)).not.toContain('still to sort')
   })
 
@@ -129,7 +129,7 @@ describe('a section that is behind on the upload', () => {
     expect(sectionSentence({ ...behind, missingDays: 1 }, { ...words, card: 'Amex' })).toMatch(/1 day of Amex spending isn’t in yet\.$/)
   })
   it('says it after what is still to sort', () => {
-    const tip = { ...behind, toSortPence: 30000 }
+    const tip = { ...behind, toSortPence: 30000, sortTips: true }
     expect(sectionSentence(tip, { ...words, card: 'Amex' })).toMatch(/could take Household over\. .*12 days of Amex spending aren’t in yet\.$/)
   })
   it('is unchanged when the upload is up to date', () => {

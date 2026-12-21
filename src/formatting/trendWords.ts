@@ -81,8 +81,7 @@ export function sectionSentence(side: SideTrend, { month, recorded, name, heavyP
     parts.push(`${so} so far, ${gap < 1 ? 'on an even pace' : `${formatGBPWhole(gap)} ${overPence > 0 ? 'faster' : 'slower'} than an even pace`}.`)
   }
   if (!heavy && heavyPot) parts.push(estimatePence !== undefined ? `${heavyPot.name} could go over by about ${whole(heavyPot.trend.overPence)}.` : `${heavyPot.name} is ${potLine(heavyPot.trend)}.`)
-  // Money not placed yet could be the difference: against the room left under the plan.
-  if (!heavy && plannedPence > 0 && toSortPence > 0 && toSortPence > plannedPence - (estimatePence ?? spentPence)) parts.push(`The ${formatGBP(toSortPence / 100)} still to sort could take ${name === 'Yours' ? 'you' : name} over.`)
+  if (side.sortTips) parts.push(`The ${formatGBP(toSortPence / 100)} still to sort could take ${name === 'Yours' ? 'you' : name} over.`)
   if (estimatePence !== undefined && comparison.kind === 'usual' && comparison.months.length) {
     const from = monthName(comparison.months.at(-1)!), to = monthName(comparison.months[0]!)
     const difference = Math.round(estimatePence / 100) - Math.round((comparisonPence.at(-1) ?? 0) / 100)

@@ -1,6 +1,6 @@
 # Spending: the month as a trend
 
-**Status:** draft for approval · 21 December 2026 · branch `spending-redesign`
+**Status:** approved · 21 December 2026 · branch `spending-redesign`
 
 **Example:** [docs/design/examples/spending/trends.html](../../design/examples/spending/trends.html). `?history=3|1|0` shows it with three sorted months, one, or none. The review switch at the top is not part of the design.
 

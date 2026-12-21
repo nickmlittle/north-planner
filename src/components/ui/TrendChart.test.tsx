@@ -26,6 +26,16 @@ it('is an image with the figures as its label, and draws the estimate as a dotte
   expect(screen.getByText('19 December')).toBeInTheDocument()
 })
 
+it('keeps a negative running total inside the plot, above the date label', () => {
+  const { container } = render(<TrendChart {...base} running={Array.from({ length: 20 }, (_, d) => -d * 500)} estimate={undefined}/>)
+  const svg = container.querySelector('svg')!
+  const bottom = Number(svg.getAttribute('height')) - 26
+  const ys = [...container.querySelector('.trend-now')!.getAttribute('d')!.matchAll(/ (-?[\d.]+)(?=L|$)/g)].map(m => Number(m[1]))
+  expect(ys.length).toBeGreaterThan(1)
+  expect(Math.max(...ys)).toBeLessThanOrEqual(bottom)
+  expect(Number(container.querySelector('.trend-base')!.getAttribute('y1'))).toBeLessThan(bottom)
+})
+
 it('draws no dotted line, and no estimate label, without an estimate', () => {
   const { container } = render(<TrendChart {...base} estimate={undefined} comparisonLabel={undefined}/>)
   expect(container.querySelector('.trend-ahead')).toBeNull()

@@ -93,7 +93,9 @@ export function TrendChart({ running, comparison, estimate, plan, length, record
   const plotH = height - top - bottom
   const max = Math.max(plan, estimate ?? 0, ...comparison, ...running, 1) * 1.06
   const x = (d: number) => left + d / length * plotW
-  const y = (v: number) => top + plotH - v / max * plotH
+  // A refund can take a running total below nothing: the scale reaches down to it, so it stays inside the plot.
+  const min = Math.min(0, ...comparison, ...running)
+  const y = (v: number) => top + plotH - (v - min) / (max - min) * plotH
   const line = (values: number[]) => values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('')
 
   // End labels sit at their line's height, nudged apart so they never overlap, and kept inside the chart.
