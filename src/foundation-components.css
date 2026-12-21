@@ -132,6 +132,9 @@ button.pay-row:hover { background: var(--surface-page); }
 /* Task rows are unboxed, so the chevron's stroke ends on the content edge, not its 16px box. */
 .task-link .chevron { margin-inline-end: calc(-1 * var(--space-1)); }
 .task-link:hover .task-title { text-decoration: underline; text-underline-offset: 3px; }
+/* A row waiting on someone's pay is said, not offered: it reads quiet and doesn't invite a click. */
+.task-waiting .task-link { color: var(--moss); cursor: default; }
+.task-waiting .task-link:hover .task-title { text-decoration: none; }
 .task-text { display: flex; flex-direction: column; min-width: 0; }
 .chevron { color: var(--moss); }
 
@@ -557,5 +560,3 @@ button.budget-v3-amount:is(:hover, :focus-visible) .budget-v3-amount-icon { opac
 }
 
 }
-.task-waiting .task-link { color: var(--moss); cursor: default; }
-.task-waiting .task-link:hover .task-title { text-decoration: none; }
