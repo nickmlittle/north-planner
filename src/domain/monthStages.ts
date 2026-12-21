@@ -1,5 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
+import { payDateOverride } from './payConfirmation'
 import { moneyArrives } from './workingDays'
 import { resolveBudget } from './monthlyBudget'
 import { orderTransferAccounts, paydayPlans } from './personTransfers'
@@ -17,9 +18,9 @@ export function monthPaydayPlans(document: Pick<BudgetDocument, 'budget' | 'hous
 }
 
 /** When a month's money arrives: each employment source's payday, in the month before. */
-export function moneyArrivesDates(document: Pick<BudgetDocument, 'budget' | 'household'>, month: string): string[] {
+export function moneyArrivesDates(document: Pick<BudgetDocument, 'budget' | 'household' | 'payDates'>, month: string): string[] {
   const adults = new Set(document.household.adults.map(person => person.id))
-  const dates = document.budget.incomeSources.filter(source => source.type === 'employment' && source.payday && adults.has(source.personId)).map(source => moneyArrives(month, source.payday!))
+  const dates = document.budget.incomeSources.filter(source => source.type === 'employment' && source.payday && adults.has(source.personId)).map(source => payDateOverride(document, month, source.personId) ?? moneyArrives(month, source.payday!))
   return [...new Set(dates)].sort()
 }
 

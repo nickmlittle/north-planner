@@ -16,9 +16,12 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 
+/** The one-off date a person's pay for `month` arrives, when they've set one. */
+export const payDateOverride = (document: Pick<BudgetDocument, 'payDates'>, month: string, personId: string): string | undefined => document.payDates?.[month]?.[personId]
+
 /** The day a person's pay for `month` arrives: their one-off date, else the latest of their salaries' usual days. */
 export function arrivalDate(document: Pick<BudgetDocument, 'budget' | 'payDates'>, month: string, personId: string): string | undefined {
-  const override = document.payDates?.[month]?.[personId]
+  const override = payDateOverride(document, month, personId)
   if (override) return override
   return document.budget.incomeSources
     .filter(source => source.type === 'employment' && source.payday && source.personId === personId)

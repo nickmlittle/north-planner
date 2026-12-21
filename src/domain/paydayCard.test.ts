@@ -27,3 +27,14 @@ it('has no row for someone without a salary date or pay', () => {
   document.budget.incomeSources = document.budget.incomeSources.filter(source => source.personId === 'ada')
   expect(paydayArrivals(document, transfersFor(document, '2026-12'), '2026-12', '2026-11-30').map(row => row.personId)).toEqual(['ada'])
 })
+
+it('uses a one-off pay date for the month it names, even in the previous month', () => {
+  const document = householdWithPayAccounts()
+  const usual = paydayArrivals(document, transfersFor(document, '2027-01'), '2027-01', '2026-12-21')
+  document.payDates = { '2027-01': { ada: '2026-12-23' } }
+  const rows = paydayArrivals(document, transfersFor(document, '2027-01'), '2027-01', '2026-12-21')
+  expect(rows.find(row => row.personId === 'ada')).toMatchObject({ date: '2026-12-23', landed: false })
+  expect(rows.find(row => row.personId === 'ben')).toEqual(usual.find(row => row.personId === 'ben'))
+  expect(paydayArrivals(document, transfersFor(document, '2027-01'), '2027-01', '2026-12-23').find(row => row.personId === 'ada')!.landed).toBe(true)
+  expect(paydayArrivals(document, transfersFor(document, '2026-12'), '2026-12', '2026-11-30')).toEqual(paydayArrivals({ ...document, payDates: undefined } as BudgetDocument, transfersFor(document, '2026-12'), '2026-12', '2026-11-30'))
+})
