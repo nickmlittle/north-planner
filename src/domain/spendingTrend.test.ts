@@ -3,7 +3,7 @@ import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { monthSpending, PACE_AHEAD_MIN_PENCE, PACE_AHEAD_SHARE } from './cardSpending'
 import { emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from './cardTracker'
 import type { BudgetDestination, BudgetItem } from './monthlyBudget'
-import { monthToSort, potTrend, potTrendsFor, recordedDay, sideTrend, sortedMonths } from './spendingTrend'
+import { monthToSort, potTrend, potTrendsFor, recordedDay, sideTrend } from './spendingTrend'
 
 const TODAY = '2026-12-20'
 const MONTH = '2026-12'
@@ -45,7 +45,10 @@ const history = (): CardTransaction[] => [
 /** December to the 19th: £80 on the 3rd and £60 on the 10th, plus £10 of Treats on the 19th, which sets the recorded day. */
 const december = (): CardTransaction[] => [tx('2026-12-03', 'groceries', 8000), tx('2026-12-10', 'groceries', 6000), tx('2026-12-19', 'treats', 1000)]
 
-describe('recordedDay and sortedMonths', () => {
+/** The sorted months a trend compares with, read through Groceries, which has a plan in every month. */
+const sortedMonths = (document: BudgetDocument, month: string, today: string) => potTrend(document, 'groceries', month, today).comparison.months
+
+describe('recordedDay and the sorted months', () => {
   it('reads the recorded day from the newest uploaded row', () => {
     expect(recordedDay(household(december()), TODAY)).toBe('2026-12-19')
     expect(recordedDay(household([]), TODAY)).toBeUndefined()
@@ -295,14 +298,14 @@ describe('sideTrend', () => {
     const document = household([...history(), ...december(), tx('2026-12-04', 'eating', 3000)])
     const household_ = sideTrend(document, 'household', MONTH, TODAY)
     const groceries = potTrend(document, 'groceries', MONTH, TODAY), eating = potTrend(document, 'eating', MONTH, TODAY)
-    expect(household_.potIds.sort()).toEqual(['eating', 'groceries'])
+    expect(household_.pots.map(row => row.potId).sort()).toEqual(['eating', 'groceries'])
     expect(household_.plannedPence).toBe(groceries.plannedPence + eating.plannedPence)
     expect(household_.runningPence.at(-1)).toBe(groceries.spentPence + eating.spentPence)
     expect(household_.comparisonPence[31]).toBe(groceries.comparisonPence[31]! + eating.comparisonPence[31]!)
     expect(household_.estimatePence).toBe(groceries.estimatePence! + eating.estimatePence!)
     expect(household_.basis).toBe('estimate')
     const ada = sideTrend(document, 'ada', MONTH, TODAY)
-    expect(ada.potIds).toEqual(['treats'])
+    expect(ada.pots.map(row => row.potId)).toEqual(['treats'])
     expect(ada.runningPence.at(-1)).toBe(1000)
   })
 
@@ -386,8 +389,8 @@ describe('sideTrend', () => {
     document.budget.pots.push({ id: 'holidays', name: 'Holidays', accountId: 'joint' })
     document.card!.pots = { ...document.card!.pots, holidays: { kind: 'saving' } }
     const side = sideTrend(document, 'household', MONTH, TODAY)
-    expect(side.pots.map(row => row.potId)).toEqual(side.potIds)
-    expect(side.pots[0]!.trend).toEqual(potTrend(document, side.potIds[0]!, MONTH, TODAY))
+    expect(side.pots.map(row => row.potId)).toEqual(['groceries', 'eating'])
+    expect(side.pots[0]!.trend).toEqual(potTrend(document, 'groceries', MONTH, TODAY))
     expect(side.savingsSpent).toEqual([{ potId: 'holidays', pence: 65000 }])
     expect(sideTrend(document, 'ada', MONTH, TODAY).savingsSpent).toEqual([])
   })

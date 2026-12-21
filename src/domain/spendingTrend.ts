@@ -45,10 +45,8 @@ export type TrendFigures = {
 export type PotTrend = TrendFigures
 
 export type SideTrend = TrendFigures & {
-  /** The side's tracked pots that have a plan or any spending, in budget order. */
-  potIds: string[]
   heavyPotIds: string[]
-  /** Each of those pots' own trend, in the same order. */
+  /** The side's tracked pots that have a plan, spending or a bill this month, each with its own trend, in budget order. */
   pots: Array<{ potId: string; trend: PotTrend }>
   /** What was spent from the side's savings pots this month, for the ones with any. */
   savingsSpent: Array<{ potId: string; pence: number }>
@@ -81,6 +79,7 @@ function uploadedFrom(tracker: CardTracker): string | undefined {
   return from
 }
 
+/** Up to three fully sorted months within the six before `month`, newest first. */
 function sortedBefore(tracker: CardTracker, recorded: string | undefined, month: string): string[] {
   const from = uploadedFrom(tracker)
   if (!from || !recorded) return []
@@ -92,9 +91,6 @@ function sortedBefore(tracker: CardTracker, recorded: string | undefined, month:
   }
   return found
 }
-
-/** Up to three fully sorted months within the six before `month`, newest first. */
-export const sortedMonths = (document: Doc, month: string, today: string): string[] => sortedBefore(cardTracker(document), recordedDay(document, today), month)
 
 type Context = {
   document: Doc
@@ -285,6 +281,6 @@ export function sideTrend(document: Doc, side: Side, month: string, today: strin
 
   return {
     runningPence, comparisonPence, comparison, ...estimatePence !== undefined ? { estimatePence } : {}, plannedPence, spentPence, basis, heavy, close, overPence: ended ? spentPence - plannedPence : overPence, ended, daysLeft: ctx.length - Math.max(ctx.last, 0),
-    potIds: pots.map(pot => pot.potId), heavyPotIds, pots: pots.map(pot => ({ potId: pot.potId, trend: strip(pot.figures) })), savingsSpent, toSortPence, sortTips, status, fixedCosts, missingDays: ended ? 0 : ctx.missingDays,
+    heavyPotIds, pots: pots.map(pot => ({ potId: pot.potId, trend: strip(pot.figures) })), savingsSpent, toSortPence, sortTips, status, fixedCosts, missingDays: ended ? 0 : ctx.missingDays,
   }
 }

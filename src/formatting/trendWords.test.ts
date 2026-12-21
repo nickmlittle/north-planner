@@ -66,7 +66,7 @@ it('gives a pot’s row line: heading, close, over, how it ended, or its pace', 
 })
 
 const side: SideTrend = { ...base, runningPence: Array.from({ length: 20 }, (_, d) => d * 1720), spentPence: 32670, comparisonPence: Array.from({ length: 32 }, (_, d) => Math.round(d * 54000 / 31)), estimatePence: 53900, plannedPence: 55000, overPence: -1100,
-  potIds: [], heavyPotIds: [], pots: [], savingsSpent: [], toSortPence: 0, sortTips: false, missingDays: 0, status: 'on-track', fixedCosts: { paidPence: 0, allPence: 0, toCome: 0 } }
+  heavyPotIds: [], pots: [], savingsSpent: [], toSortPence: 0, sortTips: false, missingDays: 0, status: 'on-track', fixedCosts: { paidPence: 0, allPence: 0, toCome: 0 } }
 const words = { month: 'December', name: 'Household' }
 
 describe('a section’s sentence', () => {
