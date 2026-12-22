@@ -3,15 +3,13 @@ import { useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
-import type { HomeLead } from '../domain/homeFocus'
 import { monthPaydayPlans } from '../domain/monthStages'
 import { paydaySteps } from '../domain/transferTicks'
 import { saveUsualCover } from '../domain/usualCover'
 import { Home } from './Home'
-import { HomeNext } from './HomeNext'
 
 const TODAY = '2026-12-18'
-const at = '2026-12-18T08:00:00.000Z'
+const at = '2026-12-18T08:00:00.000Z', before = '2026-12-01T09:00:00.000Z'
 
 /** Whether the device asks for reduced motion. */
 let reduced = false
@@ -23,8 +21,12 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); delete (Element.prototype as Partial<Element>).animate; window.localStorage.clear() })
 
-/** Bills is £45 short with House as its usual cover, and nothing else needs doing. */
-function household(): BudgetDocument {
+/** The months' moves, made at these times; a step can be left out. */
+const ticked = (document: BudgetDocument, times: Record<string, string>, only: (key: string) => boolean = () => true): BudgetDocument => ({ ...document, ticks: { ...document.ticks, ...Object.fromEntries(Object.entries(times).map(([month, at]) => [month,
+  Object.fromEntries(paydaySteps(monthPaydayPlans(document, month).plans).filter(step => only(step.key)).map(step => [step.key, { amountPence: step.amountPence, at }]))])) } })
+
+/** Bills is £45 short with House as its usual cover, and nothing else needs doing but a renewal, if asked for. */
+function household(renewal = false): BudgetDocument {
   const document = newBudgetDocument()
   document.household = { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }] }
   document.workflow.setupComplete = true
@@ -33,11 +35,12 @@ function household(): BudgetDocument {
   document.budget.pots = ['Bills', 'House', 'Car'].map(name => ({ id: name.toLowerCase(), name, accountId: 'joint' }))
   // Enough to fit the plan, and not a salary, so Home asks nothing about pay.
   document.budget.incomeSources = ['ada', 'ben'].map(personId => ({ id: personId, personId, name: 'Freelance', type: 'additional' as const, baseAmountPence: 100000, changes: {} }))
-  document.budget.snapshots = { '2026-11': { items: [{ id: 'rent', name: 'Rent', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 42000, amountPence: 42000, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20 } }] } }
+  document.budget.snapshots = { '2026-11': { items: [{ id: 'rent', name: 'Rent', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 42000, amountPence: 42000, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20 } },
+    ...renewal ? [{ id: 'insurance', name: 'Insurance', categoryId: 'c', funding: 'equal' as const, frequency: 'annually' as const, entryAmountPence: 6000, amountPence: 500, destination: { kind: 'pot' as const, potId: 'car' }, bill: { paidBy: 'direct-debit' as const, day: 21, month: 12 } }] : []] } }
   document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: Object.fromEntries(document.budget.pots.map(pot => [pot.id, { kind: 'carries-over' as const, checkedBalance: { pence: pot.id === 'bills' ? 37500 : 10000, at } }])),
     potMoves: [{ id: 'earlier', at, from: { kind: 'pot', potId: 'car' }, to: { kind: 'pot', potId: 'house' }, pence: 100 }] }
   // Both months' moves were made before today.
-  document.ticks = Object.fromEntries(['2026-12', '2027-01'].map(month => [month, Object.fromEntries(paydaySteps(monthPaydayPlans(document, month).plans).map(step => [step.key, { amountPence: step.amountPence, at: '2026-12-01T09:00:00.000Z' }]))]))
+  document.ticks = ticked(document, { '2026-12': before, '2027-01': before }).ticks
   return saveUsualCover(document, 'bills', { kind: 'pot', potId: 'house' })
 }
 /** A pot's checked balance. Without one Home asks for it, when nothing presses more. */
@@ -137,7 +140,7 @@ it('stays, with its Undo and no toast, while something else would lead', () => {
   shortAgain()
 })
 
-it.each([['during the hold', 1000], ['during the fold', 2100]])('stays when something arrives %s, and holds afresh once that goes', (_, ms) => {
+it.each([['during the hold', 1000], ['during the fold', 2100]])('stays for good when something arrives %s, even once that goes', (_, ms) => {
   live(household())
   cover()
   pass(ms)
@@ -150,12 +153,27 @@ it.each([['during the hold', 1000], ['during the fold', 2100]])('stays when some
   expect(heading()).toHaveTextContent('Bills is covered')
   expect(toast()).toBeNull()
   act(() => change(noToDo))
-  // One toast for each find.
+  pass(10000)
   expect(toast()).toBeNull()
-  pass(1999)
   expect(doneCard()).not.toHaveClass('is-clearing')
-  pass(601)
-  calm()
+  fireEvent.click(cardUndo()!)
+  shortAgain()
+})
+
+it('leaves the last to-do its own toast and Undo, and stays with its own', () => {
+  live(household(true))
+  cover()
+  expect(toast()).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /^Same price/ }))
+  expect(screen.getByText('Insurance: same price')).toHaveClass('toast')
+  expect(toast()).toBeNull()
+  pass(5000)
+  expect(doneCard()).not.toHaveClass('is-clearing')
+  fireEvent.click(within(screen.getByText('Insurance: same price')).getByRole('button', { name: 'Undo' }))
+  expect(saved.bills?.renewals?.insurance).toBeUndefined()
+  expect(heading()).toHaveTextContent('Bills is covered')
+  fireEvent.click(cardUndo()!)
+  shortAgain()
 })
 
 it('takes the toast with it when the card’s own Undo is pressed', () => {
@@ -167,13 +185,105 @@ it('takes the toast with it when the card’s own Undo is pressed', () => {
   expect(toast()).toBeNull()
 })
 
-it('says it once when another pot goes short during the hold', () => {
+it('leaves another toast alone when the card’s own Undo is pressed', () => {
+  live(household(true))
+  cover()
+  fireEvent.click(screen.getByRole('button', { name: /^Same price/ }))
+  fireEvent.click(cardUndo()!)
+  shortAgain()
+  expect(screen.getByText('Insurance: same price')).toBeInTheDocument()
+  cleanup()
+
   live(household())
   cover()
-  pass(7000)
-  act(() => change(checked('bills', 37000)))
-  expect(heading()).toHaveTextContent('Bills is £5 short')
+  act(() => change(document => ({ ...toDo(document), budget: household(true).budget })))
+  expect(toast()).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^Same price/ }))
+  fireEvent.click(cardUndo()!)
+  shortAgain()
+  expect(screen.getByText('Insurance: same price')).toBeInTheDocument()
+})
+
+it('doesn’t come back when its pot goes short again and is paid up by someone else', () => {
+  for (const start of [household(), toDo(household())]) {
+    live(start)
+    cover()
+    act(() => change(checked('bills', 37000)))
+    expect(heading()).toHaveTextContent('Bills is £5 short')
+    act(() => change(checked('bills', 37500)))
+    expect(doneCard()).toBeNull()
+    expect(region()).not.toHaveTextContent('Bills is covered')
+    cleanup()
+  }
+})
+
+it('keeps a later find’s card when an earlier one’s Undo is pressed in its toast', () => {
+  live(household())
+  cover()
+  // House now owes £80, so what it gave leaves it £25 short; a renewal is left after that.
+  act(() => change(document => {
+    const budget = household(true).budget
+    budget.snapshots['2026-11']!.items.push({ id: 'water', name: 'Water', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 8000, amountPence: 8000, destination: { kind: 'pot', potId: 'house' }, bill: { paidBy: 'direct-debit', day: 22 } })
+    return ticked({ ...document, budget }, { '2026-12': before, '2027-01': before })
+  }))
+  fireEvent.click(within(region()).getByRole('button', { name: 'Find £25' }))
+  pass(500)
+  fireEvent.click(screen.getByRole('radio', { name: /^Car/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+  expect(heading()).toHaveTextContent('House is covered')
+  // Someone else has since topped Bills up and removed the first find's move, so its Undo changes nothing.
+  const [, first, second] = saved.card!.potMoves!
+  act(() => change(document => { const next = checked('bills', 42000)(document); return { ...next, card: { ...next.card!, potMoves: next.card!.potMoves!.filter(move => move.id !== first!.id) } } }))
+  fireEvent.click(toastUndo())
+  expect(heading()).toHaveTextContent('House is covered')
+  fireEvent.click(cardUndo()!)
+  expect(saved.card!.potMoves!.map(move => move.id)).not.toContain(second!.id)
+})
+
+/** House owes more than it holds. */
+const houseShort = (document: BudgetDocument) => ticked({ ...document, budget: { ...document.budget, snapshots: { '2026-11': { items: [...document.budget.snapshots['2026-11']!.items,
+  { id: 'water', name: 'Water', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 8000, amountPence: 8000, destination: { kind: 'pot', potId: 'house' }, bill: { paidBy: 'direct-debit', day: 22 } }] } } } }, { '2026-12': before, '2027-01': before })
+/** Ada's January moves are made today and nobody else's are, so her moves lead. */
+const movesLead = (document: BudgetDocument) => ticked(document, { '2027-01': at }, key => key.startsWith('ada:'))
+
+it.each<[string, typeof toDo, string]>([
+  ['another pot goes short', houseShort, 'House is £25 short'],
+  ['its own pot goes short again', checked('bills', 37000), 'Bills is £5 short'],
+  ['payday moves lead', movesLead, 'Your moves are done'],
+])('leaves its Undo in a toast when %s, one at a time', (_, takeOver, title) => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  // Its first toast is still up: that one finishes in its own time.
+  live(household())
+  cover()
   pass(1000)
+  act(() => change(takeOver))
+  expect(heading()).toHaveTextContent(title)
+  pass(6900)
+  expect(screen.getAllByText('£45.00 moved to Bills')).toHaveLength(1)
+  pass(200)
+  expect(toast()).toBeNull()
+  cleanup()
+
+  // It stood with its own Undo after that toast had gone.
+  live(household())
+  cover()
+  act(() => change(toDo))
+  pass(9000)
+  expect(toast()).toBeNull()
+  act(() => change(takeOver))
+  expect(heading()).toHaveTextContent(title)
+  fireEvent.click(toastUndo())
+  expect(saved.card!.potMoves!.map(move => move.id)).toEqual(['earlier'])
+  cleanup()
+
+  // It had already cleared, and its Undo with it.
+  live(household())
+  cover()
+  pass(2600)
+  pass(9000)
+  act(() => change(takeOver))
+  expect(heading()).toHaveTextContent(title)
   expect(toast()).toBeNull()
 })
 
@@ -220,22 +330,29 @@ it('keeps focus on the card’s region, and leaves it alone anywhere else', () =
   expect(undo).toHaveFocus()
 })
 
-it('keeps focus on the region when the card’s focused Undo goes', () => {
-  live(toDo(household()))
+it('never clears “Your moves are done” or “January is funded”', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  live(household())
   cover()
-  act(() => cardUndo()!.focus())
-  act(() => change(noToDo))
-  expect(region()).toHaveFocus()
-})
-
-it.each<[string, HomeLead]>([
-  ['Your moves are done', { kind: 'moves', month: '2026-12', left: { count: 0, pence: 0, check: 0 } as Extract<HomeLead, { kind: 'moves' }>['left'] }],
-  ['January is funded', { kind: 'funded', month: '2027-01', fact: '' }],
-])('never clears “%s”', (title, lead) => {
-  const none = () => {}
-  render(<HomeNext lead={lead} side="Yours" household={false} person="ada" today={TODAY} nameOf={id => id} cardName={undefined}
-    onOpen={none} onOpenPot={none} onCheck={none} onPlan={none} onFind={none} onSamePrice={none} onTransfers={none} onPayIn={none} onPayNotYet={none}/>)
+  pass(1000)
+  // January's last move is made: the covered card stays, and what's behind it does too.
+  act(() => change(document => ticked(document, { '2027-01': at })))
   pass(20000)
-  expect(heading()).toHaveTextContent(title)
+  expect(heading()).toHaveTextContent('Bills is covered')
+  expect(doneCard()).not.toHaveClass('is-clearing')
+  fireEvent.click(cardUndo()!)
+  expect(heading()).toHaveTextContent('January is funded')
+  pass(20000)
+  expect(heading()).toHaveTextContent('January is funded')
+  expect(doneCard()).not.toHaveClass('is-clearing')
+  cleanup()
+
+  live(household())
+  cover()
+  pass(1000)
+  act(() => change(document => ticked(document, { '2027-01': at }, key => key.startsWith('ada:'))))
+  expect(heading()).toHaveTextContent('Your moves are done')
+  pass(20000)
+  expect(heading()).toHaveTextContent('Your moves are done')
   expect(doneCard()).not.toHaveClass('is-clearing')
 })

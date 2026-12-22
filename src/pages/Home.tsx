@@ -83,7 +83,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const [renewal, setRenewal] = useState<{ itemId: string; date: string }>()
   // Go through them: a waiting group's rows over Home, so it ends back here.
   const [going, setGoing] = useState<GoThrough | null>(null)
-  const { show: showToast, hide: hideToast, toast } = useToast()
+  const { show, hide: hideToast, toast } = useToast()
+  // The find the last toast was for, so the card's Undo takes only its own toast with it.
+  const [toastFor, setToastFor] = useState<typeof found>()
+  const showToast: typeof show = (...said) => { setToastFor(undefined); show(...said) }
   // Uploading and checking balances happen over Home, so you end up back here.
   const [uploading, setUploading] = useState(false)
   const [checking, setChecking] = useState<{ person?: string; pot?: string }>()
@@ -91,10 +94,11 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // Your pay date, changed for one month from Coming up.
   const [editingPay, setEditingPay] = useState<{ month: string; personId: string; date: string; usual: UsualPayDay; range?: { min: string; max: string }; base: EditBase | null }>()
   const payEdit = useFormEdit(setDocument)
-  // The card's Find, finished: the card says so until you leave Home, or clears itself away when nothing else is left.
+  // The card's Find, finished: the card says so until you leave Home, or clears itself away when nothing else was left.
   const [found, setFound] = useState<{ potId: string; ids: string[]; from: string[] }>()
-  // The find whose card has cleared: a line under "Nothing needs you today" says it instead.
-  const [cleared, setCleared] = useState<typeof found>()
+  // What its card does, settled once its moves are in the budget. One that has stood with its own Undo stays, even if
+  // nothing is left later. Once cleared, a line under "Nothing needs you today" says it instead.
+  const [fate, setFate] = useState<{ find: typeof found; is: 'staying' | 'clearing' | 'cleared' }>()
   // Balances typed and not saved yet, so closing the check doesn't lose them.
   const [drafts] = useState<CheckDrafts>(() => new Map())
   // Acting on something often removes what you pressed: focus then goes to the card, not nowhere.
@@ -148,38 +152,43 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
   const current = homeFocus(state, document, today, person)
   // Only while those moves are still there and the pot is still here and paid up.
+  const landed = !!found && found.ids.every(id => cardTracker(document).potMoves?.some(move => move.id === id))
   const foundState = found && potDetail(document, found.potId, today, state.month)?.state
-  const paid = found && foundState && foundState !== 'short' && found.ids.every(id => cardTracker(document).potMoves?.some(move => move.id === id)) ? found : undefined
+  const paid = landed && foundState && foundState !== 'short' ? found : undefined
   // A short pot or payday moves matter more than saying so: then Undo goes in a toast.
   const outranked = !!paid && (current.lead.kind === 'short' || current.lead.kind === 'moves' || current.lead.kind === 'joint')
   const quiet = current.lead.kind === 'quiet'
-  const isCleared = !!paid && paid === cleared
+  const is = found && fate?.find === found ? fate.is : undefined
+  const isCleared = !!paid && is === 'cleared'
   const done = outranked || isCleared ? undefined : paid
-  /** Nothing else is left to do, so the card goes and its Undo is in a toast. */
-  const clears = !!done && quiet
+  /** Nothing else was left to do, so the card goes and its Undo is in a toast. */
+  const clears = !!done && quiet && is !== 'staying'
+  const settled = clears ? 'clearing' : 'staying'
+  if (done && is !== settled) setFate({ find: done, is: settled })
   const focus = done ? focusBehindDone(current) : current
-  const undoFound = (ids: string[]) => { if (!madeUndo(setDocument, latest => ids.reduce(removePotMove, latest))) showToast(CHANGED_SINCE); setFound(undefined) }
+  const undoFound = (find: NonNullable<typeof found>) => { if (!madeUndo(setDocument, latest => find.ids.reduce(removePotMove, latest))) showToast(CHANGED_SINCE); setFound(now => now === find ? undefined : now) }
   const paidName = document.budget.pots.find(pot => pot.id === paid?.potId)?.name ?? 'Pot'
   const covered = done && {
     name: paidName,
     fact: `${pounds(movedPence(document, done.ids)).replace(/\.00$/, '')} moved from ${list(done.from)}`,
-    ...clears ? { onCleared: () => setCleared(done) } : { onUndo: () => { if (toasted === done) hideToast(); undoFound(done.ids) } },
+    ...clears ? { onCleared: () => setFate({ find: done, is: 'cleared' }) } : { onUndo: () => { if (toastFor === done) hideToast(); undoFound(done) } },
   }
-  // The find whose Undo a toast holds, because its card gave way or will clear. One toast for each find.
-  const [toasted, setToasted] = useState<typeof found>()
-  if (paid && paid !== toasted && (outranked || clears)) setToasted(paid)
-  // Dropped once the card gives way, or what it left behind is no longer so, so it can't come back.
-  if (found && (outranked || found === cleared && !(isCleared && quiet))) setFound(undefined)
+  // The find whose Undo a toast holds, because its card gives way or will clear. Never two at once for one find.
+  const [toasted, setToasted] = useState<{ find: NonNullable<typeof found> }>()
+  const givesWay = landed && is !== 'cleared' && (outranked || foundState === 'short')
+  const toastUp = toastFor === found && !!toast.props.message
+  if (found && (givesWay ? !toastUp : clears && !is)) { setToasted({ find: found }); setToastFor(found) }
+  // Dropped once the card gives way, its pot is short again, its moves go, or something leads after it cleared, so it can't
+  // come back. Before its moves are in the budget there's nothing to judge.
+  if (found && (outranked || (landed || is) && !paid || isCleared && !quiet)) setFound(undefined)
   useEffect(() => {
     if (!toasted) return
-    const { potId, ids } = toasted
-    showToast(`${pounds(movedPence(document, ids))} moved to ${document.budget.pots.find(pot => pot.id === potId)!.name}`, { label: 'Undo', onClick: () => undoFound(ids) })
+    const { potId, ids } = toasted.find
+    show(`${pounds(movedPence(document, ids))} moved to ${document.budget.pots.find(pot => pot.id === potId)!.name}`, { label: 'Undo', onClick: () => undoFound(toasted.find) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toasted])
   const isDone = !!done
   useEffect(() => { if (isDone) card.current?.focus({ preventScroll: true }) }, [isDone])
-  // The card's Undo goes when it starts to clear, and may have had the focus.
-  useEffect(() => { if (clears) refocus() }, [clears])
   const fresh = state.spending?.fresh
   const basis = fresh ? spendingBasis(fresh.through) : undefined
   // The rise plays once, the first time Home opens.
