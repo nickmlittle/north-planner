@@ -215,7 +215,7 @@ Content that isn’t needed every time folds under its heading: closed, the chev
 2. **The [section tabs](#section-tabs),** with their warnings. One section shows.
 3. **A find box,** only in a section or page that is a list to search: Plan’s items and Spending’s transactions. Spending has **Filter** beside it; the filters that are on follow it in the page.
 
-Everything else scrolls away: the date, what the figures are based on, Home’s card and Plan’s group headings. Nothing pinned changes size. A section scrolls only when it is longer than the screen. One that fits stays still when dragged, so nothing slides under the pinned rows; a longer one keeps the phone’s bounce at its ends. On a phone held sideways only the section tabs stay, because the screen is too short for more.
+Everything else scrolls away: the date, what the figures are based on, Home’s card and Plan’s group headings. Nothing pinned changes size. Once the page is under them, the lowest pinned row draws one Lichen hairline as the pinned area’s edge: the title row until the tabs reach it, then the tabs’ line, then the find box. At the top of the page there is no edge. The date and what the figures are based on fade out over their first 24px of travel, so they are never seen cut by that edge. A section scrolls only when it is longer than the screen. One that fits stays still when dragged, so nothing slides under the pinned rows; a longer one keeps the phone’s bounce at its ends. On a phone held sideways only the section tabs stay, because the screen is too short for more.
 
 ### Status
 
