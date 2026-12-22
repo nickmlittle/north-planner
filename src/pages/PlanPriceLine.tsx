@@ -11,13 +11,12 @@ import { FieldError } from '../components/ui'
 import { balanceLabel, formatGBP } from '../formatting/money'
 import { nearMonth } from '../formatting/month'
 import { removalNote } from '../formatting/removalNote'
+import { FromMonth } from './FromMonth'
 import { useFormEdit } from '../state/sharedEditing'
 
 const pounds = (pence: number) => formatGBP(pence / 100)
 const typed = (pence: number) => (pence / 100).toFixed(2)
 const left = (document: BudgetDocument, month: string) => { const { spare, over } = planFit(document, month); return balanceLabel(spare - over) }
-/** Now, and the next 23 months. */
-const MONTHS = 24
 
 /**
  * The line under an item's row that changes its price, or stops it, from a month. It opens on now, on a change already
@@ -84,14 +83,11 @@ export function PlanPriceLine({ document, setDocument, item, now, from: opened, 
     // A stop is from a later month: this month's part is already in the plan.
     if (!stops && from === now) setFrom(shiftItemMonth(now, 1))
   }
-  const options = Array.from({ length: MONTHS }, (_, index) => shiftItemMonth(now, index))
   return <form ref={form} className="price-line" aria-label={`Change ${item.name}`} noValidate onSubmit={save}
     onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose() } }}>
     <div className="price-line__fields">
       {!stops && <label className="spending-field">New amount<span className="budget-money-field"><input ref={field} inputMode="decimal" autoComplete="off" value={amount} aria-invalid={error?.amount || undefined} aria-describedby={error?.amount ? errorId : undefined} onChange={event => { setAmount(event.target.value); setError(undefined) }}/></span></label>}
-      <label className="spending-field">From<select value={from} onChange={event => { setFrom(event.target.value); setError(undefined) }}>
-        {(options.includes(opened) ? options : [...options, opened]).map(value => <option key={value} value={value}>{value === now ? 'Now' : month(value)}</option>)}
-      </select></label>
+      <FromMonth now={now} value={from} onChange={value => { setFrom(value); setError(undefined) }}/>
     </div>
     <p className="note" role="status">{says()}</p>
     {error && <FieldError id={errorId} alert>{error.text}</FieldError>}

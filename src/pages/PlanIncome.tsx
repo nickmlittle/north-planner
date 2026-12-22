@@ -4,10 +4,11 @@ import { contentIcon, FieldError, Sheet } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { addIncomeSource, incomeEditScope, resolveIncomeSources, updateIncomeAtMonth, type ResolvedIncomeSource } from '../domain/monthlyBudget'
 import { incomeImpact, type PlanFit } from '../domain/sectionsModel'
-import { formatEditScope, formatMonth, monthName } from '../formatting/month'
+import { formatEditScope, formatMonth, monthName, nearMonth } from '../formatting/month'
 import { formatGBP } from '../formatting/money'
 import { shortAccountLabels } from './budgetLabels'
 import { ordinal } from './cardLabels'
+import { FromMonth } from './FromMonth'
 import { useFormEdit } from '../state/sharedEditing'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
 
@@ -21,29 +22,38 @@ const typeLabel = (type: IncomeType) => type === 'employment' ? 'Salary' : 'Othe
 /** "paid on the 28th or the working day before". */
 const paydayText = (payday: Payday) => `paid on the ${ordinal(payday.day)} or the ${payday.ifNotWorkingDay === 'previous' ? 'working day before' : 'next working day'}`
 
-/** Edit one source for the month: its amount (month-scoped, with the scope line) and, for salary, its payday and where it lands (every month). */
-function SourceForm({ document, source, month, formId, accounts, onSave }: { document: BudgetDocument; source: ResolvedIncomeSource; month: string; formId: string; accounts: Array<{ id: string; label: string }>; onSave: (amountPence: number | null, payday: Payday | null | undefined, landsIn: string | null | undefined) => void }) {
-  // What the field opened with: a source changed meanwhile doesn't make an untouched amount an edit.
-  const [openedPence] = useState(source.amountPence)
+/** Edit one source: its amount from a month on (with the scope line) and, for salary, its payday and where it lands (every month). */
+function SourceForm({ document, source, now, from, formId, accounts, onSave }: { document: BudgetDocument; source: ResolvedIncomeSource; now: string; from: string; formId: string; accounts: Array<{ id: string; label: string }>; onSave: (month: string, amountPence: number | null, payday: Payday | null | undefined, landsIn: string | null | undefined) => void }) {
+  const [month, setMonth] = useState(from)
+  const amountAt = (value: string) => resolveIncomeSources(document.budget, value).find(row => row.id === source.id)?.amountPence ?? source.amountPence
+  // What the field last showed for its month: a source changed meanwhile doesn't make an untouched amount an edit.
+  const [openedPence, setOpenedPence] = useState(source.amountPence)
   const [amount, setAmount] = useState(amountText(source.amountPence))
   const known = !!source.landsInAccountId && accounts.some(account => account.id === source.landsInAccountId)
   const [landsIn, setLandsIn] = useState(known ? source.landsInAccountId! : '')
   const [day, setDay] = useState(source.payday ? String(source.payday.day) : '')
   const [rule, setRule] = useState<'previous' | 'next'>(source.payday?.ifNotWorkingDay ?? 'previous')
   const scopeId = useId()
+  const chooseMonth = (value: string) => {
+    // Until an amount is typed, it's what the month already has.
+    if (pence(amount) === openedPence) setAmount(amountText(amountAt(value)))
+    setMonth(value)
+    setOpenedPence(amountAt(value))
+  }
   const save = (event: FormEvent) => {
     event.preventDefault()
     const typed = Number(day)
     // An empty day removes the payday; an invalid one leaves it as it was.
     const payday = source.type !== 'employment' ? undefined : !day.trim() ? null : Number.isInteger(typed) && typed >= 1 && typed <= 31 ? { day: typed, ifNotWorkingDay: rule } : undefined
-    onSave(pence(amount) === openedPence ? null : pence(amount), payday, source.type !== 'employment' ? undefined : landsIn || null)
+    onSave(month, pence(amount) === openedPence ? null : pence(amount), payday, source.type !== 'employment' ? undefined : landsIn || null)
   }
   return <form id={formId} className="spending-form" aria-label={`Edit ${source.name}`} onSubmit={save}>
     <div className="spending-field-wrap">
-      <label className="spending-field">Amount in {formatMonth(month)}<span className="budget-money-field"><input data-autofocus inputMode="decimal" aria-describedby={scopeId} value={amount} onChange={event => setAmount(event.target.value)}/></span></label>
+      <label className="spending-field">Amount<span className="budget-money-field"><input data-autofocus inputMode="decimal" aria-describedby={scopeId} value={amount} onChange={event => setAmount(event.target.value)}/></span></label>
       <p id={scopeId} className="supporting">Changes apply: {formatEditScope(incomeEditScope(source, month))}. £0 stops a source.</p>
     </div>
-    {pence(amount) !== source.amountPence && <IncomeImpactLines document={document} month={month} sourceId={source.id} amountPence={pence(amount)}/>}
+    <FromMonth now={now} first={source.baseEffectiveFrom} value={month} onChange={chooseMonth}/>
+    {pence(amount) !== amountAt(month) && <IncomeImpactLines document={document} month={month} sourceId={source.id} amountPence={pence(amount)}/>}
     {source.type === 'employment' && <fieldset className="form-part"><legend>Payday, every month</legend>
       <label className="spending-field">Paid on day<input inputMode="numeric" value={day} placeholder="28" onChange={event => setDay(event.target.value)}/></label>
       <label className="spending-field">On a weekend or bank holiday<select value={rule} onChange={event => setRule(event.target.value as 'previous' | 'next')}><option value="previous">The working day before</option><option value="next">The next working day</option></select></label>
@@ -53,9 +63,10 @@ function SourceForm({ document, source, month, formId, accounts, onSave }: { doc
   </form>
 }
 
-/** Add a recurring source from this month on. */
-function AddSourceForm({ document, month, formId, onSave }: { document: BudgetDocument; month: string; formId: string; onSave: (source: { personId: string; name: string; type: IncomeType; baseAmountPence: number }) => void }) {
+/** Add a recurring source from a month on. */
+function AddSourceForm({ document, now, from, formId, onSave }: { document: BudgetDocument; now: string; from: string; formId: string; onSave: (month: string, source: { personId: string; name: string; type: IncomeType; baseAmountPence: number }) => void }) {
   const adults = document.household.adults
+  const [month, setMonth] = useState(from)
   const [person, setPerson] = useState(adults[0]?.id ?? '')
   const [name, setName] = useState('')
   const [type, setType] = useState<IncomeType>('employment')
@@ -64,7 +75,7 @@ function AddSourceForm({ document, month, formId, onSave }: { document: BudgetDo
   const save = (event: FormEvent) => {
     event.preventDefault()
     if (!name.trim() || !person) { setError('Enter a name for this income.'); return }
-    onSave({ personId: person, name: name.trim(), type, baseAmountPence: pence(amount) })
+    onSave(month, { personId: person, name: name.trim(), type, baseAmountPence: pence(amount) })
   }
   return <form id={formId} className="spending-form" aria-label="Add income" onSubmit={save} noValidate>
     <p className="supporting">New income applies: {formatEditScope({ fromMonth: month, throughMonth: null })}.</p>
@@ -75,6 +86,7 @@ function AddSourceForm({ document, month, formId, onSave }: { document: BudgetDo
     </div>
     <label className="spending-field">Type<select value={type} onChange={event => setType(event.target.value as IncomeType)}><option value="employment">Salary (sets the split)</option><option value="additional">Other income</option></select></label>
     <label className="spending-field">Monthly amount<span className="budget-money-field"><input inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)}/></span></label>
+    <FromMonth now={now} value={month} onChange={setMonth}/>
   </form>
 }
 
@@ -103,9 +115,9 @@ function IncomeImpactLines({ document, month, sourceId, amountPence }: { documen
 
 /**
  * Income, from a person's Change on Plan: one sheet that lists each source and edits it in place. An amount changes from
- * this month on, with what that does to the plan; a salary's payday and where it lands are the same every month.
+ * now, or a later month, on, with what that does to the plan; a salary's payday and where it lands are the same every month.
  */
-export function IncomeSheet({ document, setDocument, month, notify, onClose }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; notify: (message: string) => void; onClose: () => void }) {
+export function IncomeSheet({ document, setDocument, now, from: month = now, notify, onClose }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; now: string; /** The month it lists, and changes start from. */ from?: string; notify: (message: string) => void; onClose: () => void }) {
   const formId = useId()
   const adults = document.household.adults
   const sources = resolveIncomeSources(document.budget, month)
@@ -127,9 +139,9 @@ export function IncomeSheet({ document, setDocument, month, notify, onClose }: {
   const landingAccounts = (personId: string) => document.budget.accounts.filter(account => account.ownerPersonIds.includes(personId))
     .sort((a, b) => a.ownerPersonIds.length - b.ownerPersonIds.length).map(account => ({ id: account.id, label: accountLabels.get(account.id) ?? account.name }))
 
-  const saveSource = (id: string, amountPence: number | null, payday: Payday | null | undefined, landsIn: string | null | undefined) => {
+  const saveSource = (id: string, from: string, amountPence: number | null, payday: Payday | null | undefined, landsIn: string | null | undefined) => {
     const failed = edit.apply(base, current => {
-      let budget = amountPence === null ? current.budget : updateIncomeAtMonth(current.budget, month, id, amountPence)
+      let budget = amountPence === null ? current.budget : updateIncomeAtMonth(current.budget, from, id, amountPence)
       if (payday !== undefined || landsIn !== undefined) budget = { ...budget, incomeSources: budget.incomeSources.map(row => {
         if (row.id !== id) return row
         const next = { ...row }
@@ -143,18 +155,18 @@ export function IncomeSheet({ document, setDocument, month, notify, onClose }: {
     })
     setKept(failed)
     if (failed) return
-    setEditing(null); notify('Income saved.')
+    setEditing(null); notify(amountPence !== null && from > month ? `Income saved from ${nearMonth(from, now)}.` : 'Income saved.')
   }
 
-  const sheetTitle = source ? `${title(source)}, ${formatMonth(month)}` : editing === 'new' ? 'Add income' : `Income, ${formatMonth(month)}`
+  const sheetTitle = source ? title(source) : editing === 'new' ? 'Add income' : `Income, ${formatMonth(month)}`
   const footer = editing ? <>
     <button type="button" className="button button--quiet" onClick={() => open(null)}>Cancel</button>
     <button type="submit" form={formId} className="button button--primary">{source ? 'Save income' : 'Add income'}</button>
   </> : <button type="button" className="button button--primary" onClick={onClose}>Done</button>
   return <Sheet title={sheetTitle} className="north-foundation plan-sheet" placement="panel" onClose={onClose} footer={footer}>
     {kept && <FieldError alert>{kept}</FieldError>}
-    {source ? <SourceForm key={source.id} document={document} source={source} month={month} formId={formId} accounts={landingAccounts(source.personId)} onSave={(amount, payday, landsIn) => saveSource(source.id, amount, payday, landsIn)}/>
-      : editing === 'new' ? <AddSourceForm document={document} month={month} formId={formId} onSave={row => { setDocument(current => ({ ...current, budget: addIncomeSource(current.budget, month, row) })); setEditing(null); notify(`${row.name} added.`) }}/>
+    {source ? <SourceForm key={source.id} document={document} source={source} now={now} from={month} formId={formId} accounts={landingAccounts(source.personId)} onSave={(from, amount, payday, landsIn) => saveSource(source.id, from, amount, payday, landsIn)}/>
+      : editing === 'new' ? <AddSourceForm document={document} now={now} from={month} formId={formId} onSave={(from, row) => { setDocument(current => ({ ...current, budget: addIncomeSource(current.budget, from, row) })); setEditing(null); notify(from > month ? `${row.name} added from ${nearMonth(from, now)}.` : `${row.name} added.`) }}/>
       : <div className="spending-form">
         {sources.length ? <ul className="records card" aria-label={`Income in ${formatMonth(month)}`}>{sources.map(row => <li key={row.id}>
           <button type="button" className="task-link" aria-label={`Edit ${title(row)}`} onClick={() => open(row.id)}><span className="task-text"><span className="task-title">{title(row)}</span><span className="task-meta supporting">{meta(row)}</span></span><ChevronRight className="chevron" {...contentIcon}/></button>

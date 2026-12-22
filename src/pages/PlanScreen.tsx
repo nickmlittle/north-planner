@@ -70,7 +70,7 @@ export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange
     <div className="plan-panel__rest">{ahead()}</div>
    </aside>}
  </>}</PageLayout>
- {income&&<IncomeSheet document={document} setDocument={setDocument} month={income} notify={notify} onClose={()=>setIncome(null)}/>}
+ {income&&<IncomeSheet document={document} setDocument={setDocument} now={now} from={income} notify={notify} onClose={()=>setIncome(null)}/>}
  {toast}
  </>
 }
