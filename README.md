@@ -92,7 +92,7 @@ Before reopening, note:
 
 ### Moving budgets to version 4, and back
 
-Apply `202612220001_dated_items_v4.sql` to production **before** merging the app that saves version 4: a push to `main` publishes, and without the migration every shared save would be refused. The older app keeps working after the migration. Each budget moves with its first edit in the new app. An older tab left open can't save over it: a shared edit is held as a draft and offered after a reload.
+Apply `202612220001_dated_items_v4.sql` to production **before** merging the app that saves version 4: a push to `main` publishes, and without the migration every shared save would be refused. The older app keeps working after the migration. Each budget moves with its first edit in the new app. An older tab left open can't save over it: a shared edit is kept as a draft, and after a reload it is listed under Settings, **Sign-in and this device**.
 
 To go back with every later edit kept, publish the older app and then, as the database owner, for each budget in version 4:
 
