@@ -37,6 +37,16 @@
 .home-owner .tracker { transition: transform .16s var(--ease), background-color .16s; }
 .home-owner .tracker:active { transform: scale(.98); }
 .home-owner .tracker__fill { transition: width .8s var(--ease); }
+/* What an adult still has to send for the card: one line between the heading and the pots, 4px nearer the heading. */
+.home-owes { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: var(--target); margin: calc(-1 * var(--space-1)) 0 0; padding: 0; border: 0; background: none; color: var(--ink); font: var(--type-small); text-align: start; }
+button.home-owes { cursor: pointer; }
+button.home-owes:hover strong { text-decoration: underline; }
+.home-owes strong { font-weight: var(--weight-medium); }
+.home-owes__text { display: inline-flex; align-items: baseline; gap: var(--space-2); }
+.home-owes__text svg { flex: none; align-self: center; color: var(--moss); }
+/* A second line sits under the words, and the icon stays with the first. */
+.home-owes__text .supporting { display: block; }
+.home-owes__text:has(.supporting) svg { align-self: start; margin-block-start: calc((var(--small-line) - var(--space-4)) / 2); }
 /* The last line of a section with pins: the rest of its pots. */
 .home-more { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: var(--target); padding: 0 var(--card-padding-inline); border: 0; background: none; color: inherit; font: var(--type-small); font-weight: var(--weight-medium); text-align: start; cursor: pointer; }
 .home-more:hover { background: var(--surface-page); }

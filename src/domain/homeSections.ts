@@ -2,6 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { daysBetween, daysInMonth, firstDayOf, monthOf } from './cardTracker'
 import { homePots, list, missingSpending, type HomeFocus } from './homeFocus'
 import { URGENT_DAYS, type HouseholdState, type HouseholdTask, type SpendingPot } from './householdState'
+import { owes, type Owes } from './owes'
 import { accountSide, potSide, taskSide, type Side } from './ownership'
 import type { PotLine } from './sectionsModel'
 import { dueDay } from '../formatting/date'
@@ -12,7 +13,7 @@ import { sideTrend } from './spendingTrend'
 
 /**
  * Home split into the household's and each person's own: pots, status with its reasons, and to-dos. It reads
- * `householdState` and `homeFocus`, and works out no balances of its own.
+ * `householdState`, `homeFocus` and `owes`, and works out no balances of its own.
  */
 
 export type SectionStatus = 'attention' | 'stale' | 'unchecked' | 'on-track'
@@ -37,6 +38,8 @@ export type HomeSection = {
   /** One of its pots is on an account with no owner. */
   unowned: boolean
   planLink?: string
+  /** What this adult still has to send for the card. Never the household's, and no part of the status. */
+  owes?: Owes
 }
 
 const pounds = (pence: number) => formatGBP(pence / 100).replace(/\.00$/, '')
@@ -74,7 +77,7 @@ export function soloAdult(state: HouseholdState, document: BudgetDocument, perso
   return shared ? undefined : adult.id
 }
 
-/** The household's section, then yours (one per adult on a shared device). A section with nothing in it is left out. */
+/** The household's section, then yours (one per adult on a shared device). A section with nothing in it, and nothing to send or come back, is left out. */
 export function homeSections(state: HouseholdState, document: BudgetDocument, focus: HomeFocus, today: string, person: string): HomeSection[] {
   const adults = document.household.adults
   const viewers = adults.filter(adult => person === 'both' || adult.id === person)
@@ -107,7 +110,8 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
     const tasks = focus.rest.filter(task => place(taskSide(document, task, person)) === side)
     const waiting = (focus.waiting ?? []).filter(task => place(taskSide(document, task, person)) === side)
     const planLink = household ? focus.plan : undefined
-    if (!rows.length && !tasks.length && !waiting.length && !planLink) return []
+    const owed = side === 'household' ? undefined : owes(document, side, today, stale)
+    if (!rows.length && !tasks.length && !waiting.length && !planLink && !owed?.sendPence && !owed?.backPence) return []
 
     const short = rows.flatMap(row => row.kind === 'bills' && row.attention ? [`${row.name} is ${pounds(-row.line.answer.spare!)} short.`] : [])
     const over = rows.flatMap(row => row.kind === 'tracked' && row.pot.tone === 'over'
@@ -156,6 +160,7 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
       waiting,
       unowned: mine.some(pot => pot.owner === 'needs-owner'),
       ...planLink ? { planLink } : {},
+      ...owed ? { owes: owed } : {},
     }]
   })
 }
