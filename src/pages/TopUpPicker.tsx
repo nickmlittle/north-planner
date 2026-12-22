@@ -19,6 +19,8 @@ type Props = {
   today: string
   /** The page's clock, for the ticks. */
   now?: () => Date
+  /** A source has been taken: from here on the amount asked for should stay as shown. */
+  onStart?: () => void
   /** Every step is ticked and nothing is still to find: the top-up is made. */
   onSteps: (steps: TopUpStep[]) => void
   /** Each Sent it, or its undo (`at` null), for a page that saves a step as soon as it's made. `id` is that send's own. */
@@ -34,7 +36,7 @@ type Props = {
  * ticked with Sent it, and keeps its amount whatever changes meanwhile: someone may be at their bank with it. Check pots uses it, and Pay's "£X to move first". A source says what it would hold after, and
  * whose it is when it's on another side from the short pot.
  */
-export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onSteps, onTick, nowOnly }: Props) {
+export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onStart, onSteps, onTick, nowOnly }: Props) {
   const list = useRef<HTMLOListElement>(null)
   const id = useId()
   const [chosen, setChosen] = useState<TopUpStep[]>([])
@@ -77,6 +79,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
 
   const take = () => {
     if (!selected || !valid) return
+    onStart?.()
     setChosen(current => [...current, { source: selected.source, pence: Math.min(typed, plan.stillToFindPence) }])
     setPick(null); setAmount(null)
   }

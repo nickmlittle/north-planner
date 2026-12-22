@@ -16,6 +16,8 @@ import { monthPaydayPlans } from '../domain/monthStages'
 import { monthlyContributionPence, resolveBudget, updateBudgetAtMonth } from '../domain/monthlyBudget'
 import { confirmPay, setPayDate } from '../domain/payConfirmation'
 import { pot, sortHousehold, tx } from '../domain/sort.testkit'
+import { potBalance } from '../domain/potBalances'
+import { recordPotMove, removePotMove } from '../domain/topUp'
 import { paydaySteps, setStepTick } from '../domain/transferTicks'
 import { Home } from './Home'
 import { PayPage } from './PayPage'
@@ -91,6 +93,27 @@ function billHousehold(): BudgetDocument {
   document.card = { ...emptyCardTracker(), pots: { bills: { kind: 'carries-over', checkedBalance: { pence: 15000, at: '2026-12-17T08:00:00.000Z' } } } }
   return document
 }
+/** Bills £45 short, with House (£100) and Car (£500) to take it from. `houseOwes` leaves House short once £45 has gone. */
+function findHousehold(houseOwes = false): BudgetDocument {
+  const document = billHousehold(), checked = (pence: number) => ({ kind: 'carries-over' as const, checkedBalance: { pence, at: '2026-12-17T08:00:00.000Z' } })
+  // No pay to ask about, so the short pot leads the card.
+  document.budget.incomeSources = []
+  document.budget.pots.push({ id: 'house', name: 'House', accountId: 'joint' }, { id: 'car', name: 'Car', accountId: 'joint' })
+  document.card!.pots = { bills: checked(37500), house: checked(10000), car: checked(50000) }
+  if (houseOwes) document.budget.snapshots['2026-11']!.items.push({ id: 'water', name: 'Water', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 8000, amountPence: 8000, destination: pot('house'), bill: { paidBy: 'direct-debit', day: 22 } })
+  return document
+}
+const benMoves = (pence: number, id = 'ben'): Change => document => recordPotMove(document, { id, from: pot('car'), to: pot('bills'), pence }, new Date('2026-12-18T09:30:00Z'))
+/** Take an amount, or all that's still to find, from a source. */
+const takeFrom = (source: RegExp, amount?: string) => {
+  if (amount) fireEvent.change(within(dialog()).getByLabelText('Amount'), { target: { value: amount } })
+  fireEvent.click(within(dialog()).getByRole('radio', { name: source }))
+  click('Take it from here', dialog())
+}
+const asks = (amount: string) => expect(within(dialog()).getByRole('group', { name: `Where do you want to take ${amount} from?` })).toBeInTheDocument()
+const openFind = () => { click(/^Open Bills, /); click('Find £45.00 for Bills', dialog()) }
+const potMoves = (document: BudgetDocument) => document.card!.potMoves
+const movesGone: Change = document => potMoves(document)!.reduce((next, move) => removePotMove(next, move.id), document)
 const NOVEMBER = 'amex:2026-11-24'
 function closedBill(): BudgetDocument {
   const document = billHousehold()
@@ -126,6 +149,8 @@ const cases: Case[] = [
     theirs: document => confirmPay(document, JANUARY, 'ada', LATER, 'ben'), read: document => document.payConfirmations?.[JANUARY]?.ada },
   { name: 'a bill marked paid', now: '2026-12-18', start: billHousehold, screen: home('2026-12-18'), press: () => { click(/^Open Bills, /); click('Mark Car insurance as paid'); click('Mark as paid', dialog()) },
     theirs: document => recordBillPayment(document, { ...document.card!.billPayments![0]!, pence: 41000 }, LATER), read: document => document.card!.billPayments },
+  { name: 'Find, in its toast', now: '2026-12-18', start: findHousehold, screen: home('2026-12-18'), press: () => { openFind(); takeFrom(/^House/); click('Sent it', dialog()) }, theirs: movesGone, read: potMoves },
+  { name: 'the card’s Find, once it has given way to another pot', now: '2026-12-18', start: () => findHousehold(true), screen: home('2026-12-18'), press: () => { click('Find £45'); takeFrom(/^House/); click('Sent it', dialog()) }, undo: pageUndo, theirs: movesGone, read: potMoves },
   { name: 'Paid it', now: '2026-12-18', start: closedBill, screen: (document, setDocument) => <PayPage document={document} setDocument={setDocument} statementKey={NOVEMBER} today="2026-12-18" onMove={() => {}} onAnswer={() => {}} onSort={() => {}}/>, press: () => click(/^Paid it/), undo: pageUndo,
     theirs: document => setSettleTick(document, NOVEMBER, SETTLE_PAY_KEY, 5000, LATER), read: document => document.card!.statements[NOVEMBER]?.ticks?.[SETTLE_PAY_KEY] },
   { name: 'Payday’s Sent it', now: '2026-12-24', start: bothIn, screen: payday, press: () => fireEvent.click(stepRow('ada:fund:joint', 'Sent it')), undo: pageUndo, theirs: benTicks('ada:fund:joint'), read: tick('ada:fund:joint') },
@@ -370,6 +395,84 @@ it.each(['the rule, then the purchase', 'the purchase, then the rule'])('keeps t
   expect(within(dialog()).getByRole('alert')).toHaveTextContent(HELD)
   await settle()
   expect(server().card!.rules).toEqual(rules)
+})
+
+// ——— Find, open as they top up the pot ———
+
+describe('Find, while they top up the pot', () => {
+  beforeEach(async () => { vi.setSystemTime(new Date('2026-12-18T10:00:00Z')); await show(findHousehold(), home('2026-12-18')) })
+  const billsHas = () => potBalance(server(), 'bills', '2026-12-18').balancePence
+
+  it('asks for what the pot still needs, and takes that', async () => {
+    openFind()
+    await app.otherSaves(benMoves(2000))
+    asks('£25.00')
+    expect(within(dialog()).getByLabelText('Amount')).toHaveValue('25.00')
+    takeFrom(/^House/)
+    click('Sent it', dialog())
+    expect(document.body).toHaveTextContent('£25.00 moved to Bills')
+    await settle()
+    expect(billsHas()).toBe(42000)
+  })
+
+  it('takes no more than the pot still needs, whatever was typed before', async () => {
+    openFind()
+    fireEvent.change(within(dialog()).getByLabelText('Amount'), { target: { value: '40.00' } })
+    await app.otherSaves(benMoves(2000))
+    takeFrom(/^House/)
+    expect(dialog()).toHaveTextContent('Move £25.00 from')
+  })
+
+  it.each([['the pot', openFind], ['the card', () => click('Find £45')]])('gives way to the pot’s answer once it’s covered, and stays there: from %s', async (_, open) => {
+    open()
+    await app.otherSaves(benMoves(4500))
+    expect(document.activeElement).toHaveTextContent(/^Covered$/)
+    expect(dialog()).toContainElement(document.activeElement as HTMLElement)
+    expect(within(dialog()).queryByRole('group', { name: /^Find/ })).not.toBeInTheDocument()
+    await app.otherSaves(document => removePotMove(document, 'ben'))
+    expect(dialog()).toHaveTextContent('£45.00 short')
+    expect(within(dialog()).queryByRole('group', { name: /^Find/ })).not.toBeInTheDocument()
+    click('Find £45.00 for Bills', dialog())
+    asks('£45.00')
+  })
+
+  it.each([2000, 4500])('keeps the amount taken when they then move in %i', async pence => {
+    openFind()
+    takeFrom(/^House/)
+    await app.otherSaves(benMoves(pence))
+    expect(dialog()).toHaveTextContent('Move £45.00 from')
+    click('Sent it', dialog())
+    expect(document.body).toHaveTextContent('£45.00 moved to Bills')
+    await settle()
+    expect(potMoves(server())!.filter(move => move.id !== 'ben').map(move => move.pence)).toEqual([4500])
+    expect(billsHas()).toBe(42000 + pence)
+  })
+
+  it('counts a part already sent once, and keeps the rest as shown', async () => {
+    openFind()
+    takeFrom(/^House/, '20.00')
+    click('Sent it', dialog())
+    asks('£25.00')
+    await settle()
+    await app.otherSaves(benMoves(1000))
+    asks('£25.00')
+    takeFrom(/^Car/)
+    click('Sent it', dialog())
+    expect(document.body).toHaveTextContent('£45.00 moved to Bills')
+    await settle()
+    expect(billsHas()).toBe(43000)
+  })
+
+  it('lets go of the amount on Cancel', async () => {
+    openFind()
+    takeFrom(/^House/)
+    await app.otherSaves(benMoves(2000))
+    click('Cancel', dialog())
+    click('Find £25.00 for Bills', dialog())
+    asks('£25.00')
+    await app.otherSaves(benMoves(1000, 'ben-2'))
+    asks('£15.00')
+  })
 })
 
 // ——— The sort panel, open on a row as they change it ———

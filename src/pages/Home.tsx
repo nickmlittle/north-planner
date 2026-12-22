@@ -152,7 +152,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const outranked = !!paid && (current.lead.kind === 'short' || current.lead.kind === 'moves' || current.lead.kind === 'joint')
   const done = outranked ? undefined : paid
   const focus = done ? focusBehindDone(current) : current
-  const undoFound = (ids: string[]) => { setDocument(latest => ids.reduce(removePotMove, latest)); setFound(undefined) }
+  const undoFound = (ids: string[]) => { if (!madeUndo(setDocument, latest => ids.reduce(removePotMove, latest))) showToast(CHANGED_SINCE); setFound(undefined) }
   const covered = done && {
     name: document.budget.pots.find(pot => pot.id === done.potId)?.name ?? 'Pot',
     fact: `${pounds(movedPence(document, done.ids)).replace(/\.00$/, '')} moved from ${list(done.from)}`,
