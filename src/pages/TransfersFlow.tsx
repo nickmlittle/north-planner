@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { flushSync } from 'react-dom'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { jointWaitingOn } from '../domain/jointGate'
-import { alreadyCovered, stepOpen } from '../domain/paydayFlow'
+import { alreadyCovered, stepOpen, toMake } from '../domain/paydayFlow'
 import { paydayMonth, type PaydayStepLine } from '../domain/sectionsModel'
 import { canSend, endingOf, monthMoves, movesOf, resumeAt, tickSteps, transfersEnd, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
@@ -87,7 +87,9 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
   const added = yours.filter(step => !order.includes(step.id)).map(step => step.id)
   if (added.length) setOrder([...order, ...added])
   const steps = order.flatMap(id => yours.find(step => step.id === id) ?? [])
-  const step = at === undefined ? undefined : steps.find(row => order.indexOf(row.id) >= order.indexOf(at))
+  // With no joint pot moves, nothing at the end says the month still waits for a move already covered, so that leads to it.
+  const step = (at === undefined ? undefined : steps.find(row => order.indexOf(row.id) >= order.indexOf(at)))
+    ?? (!joint.length && !steps.some(toMake) ? steps.find(alreadyCovered) : undefined)
   hold(step ? [step.id] : [])
   const index = step ? steps.indexOf(step) : -1
   /** The end, unless a move there was no reason to stop at has become covered since: it needs its Got it first. */

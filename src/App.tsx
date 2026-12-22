@@ -164,14 +164,17 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
     showToast(done.text, done.undo ? { label: 'Undo', onClick: () => { if (!madeUndo(setDocument, done.undo!)) showToast(CHANGED_SINCE) } } : undefined)
   }
   const loading = () => <PageSkeleton/>
-  // A save that failed (or a conflict to resolve) is news on every screen, not only in the sidebar. Local-only never shows it.
+  // Do my transfers fills the screen, and its Close takes the place of the navigation and the back link.
+  const bare = view === 'flow' && navigation.flow === 'transfers'
+  // A save that failed (or a conflict to resolve) is news on every screen, not only in the sidebar. A local-only budget
+  // leaves it to the header, so it's shown on the pages without one.
   const saveLabel = saveStatusLabel(status, error)
   const retry = () => setDocument(current => ({ ...current }))
   // A shared budget has its own notice, with its own ways out.
-  const saveNotice = shared ? <SharedBudgetNotice/> : moved ? <MovedBudget/> : onSignOut && (saveLabel === 'Save failed' || saveLabel === 'Choose a version') && <div className="north-foundation"><Notice tone="critical" actions={<>
+  const saveNotice = shared ? <SharedBudgetNotice/> : moved ? <MovedBudget/> : (onSignOut || bare) && (saveLabel === 'Save failed' || saveLabel === 'Choose a version') && <div className="north-foundation"><Notice tone="critical" actions={<>
     {saveLabel === 'Save failed' && <button type="button" className="button button--outline" onClick={retry}>Try again</button>}
     <button type="button" className="button button--quiet" onClick={() => navigateTo({ view: 'settings', section: 'account' })}>Details</button>
-  </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Sign-in and this device.' : 'Your changes aren’t saved. Check your connection, then try again.'}</Notice></div>
+  </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Sign-in and this device.' : onSignOut ? 'Your changes aren’t saved. Check your connection, then try again.' : error}</Notice></div>
   // Do my transfers and Home hand the focus to each other's heading, however one was left for the other: a button, Close,
   // or the browser's Back and Forward. A link or a reload has no page before it, so it moves nothing.
   const page = view === 'flow' ? navigation.flow : view
@@ -179,8 +182,6 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
   if (visit.page !== page) setVisit({ page, from: visit.page })
   // Parked before the new page's own effects run, for it to take (`useParkedFocus`).
   useLayoutEffect(() => { if (visit.page === 'transfers' && visit.from) parkFocus() }, [visit])
-  // Do my transfers fills the screen, and its Close takes the place of the navigation and the back link.
-  const bare = view === 'flow' && navigation.flow === 'transfers'
   // Opened from a Home task or row: "← Home" above the page.
   const fromHome = view !== 'home' && !bare && setupComplete && !!window.history.state?.northFromHome
   // Moves, Check pots and Your questions name the page that opened them when it wasn't Home.

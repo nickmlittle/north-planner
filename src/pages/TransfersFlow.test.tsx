@@ -1440,6 +1440,32 @@ it('never comes back to a move that was skipped, even once it’s covered', () =
   isMade('January is funded once your last move is checked.')
 })
 
+it('leads to the Got it of a move that holds up a month with no joint pot moves, and never says yours are done', () => {
+  const noJoint = tickAll(JOINT_POTS.reduce((next, pot) => without(pot)(next), bothConfirmed()))
+  const pence = noJoint.ticks![MONTH]!['ada:fund:ada']!.amountPence
+  open(noJoint, LATER)
+  expect(heading()).toHaveAccessibleName('January is funded')
+  clock += 1000
+  cover('ada:fund:ada', pence)
+  expect(heading()).toHaveAccessibleName('Already sent £708.72 to Starling Ada')
+  expect(heading()).toHaveFocus()
+  expect(document.querySelector('.funnel-seal')).toBeNull()
+  // A press meant for Back to Home.
+  tap('Got it')
+  expect(ticks()['ada:fund:ada']!.amountPence).toBe(pence + 1000)
+  press('Got it')
+  expect(ticks()['ada:fund:ada']!.amountPence).toBe(pence)
+  expect(heading()).toHaveAccessibleName('January is funded')
+  cleanup()
+  // Ben's still to send, so the month isn't funded: only then are yours done.
+  open(untick('ben:fund:ada')(noJoint), LATER)
+  expect(heading()).toHaveAccessibleName('Your moves are done')
+  clock += 1000
+  cover('ada:fund:ada', pence)
+  press('Got it')
+  expect(heading()).toHaveAccessibleName('Your moves are done')
+})
+
 it('goes straight to the end once Sent it leaves none of yours, past those already sent', () => {
   open(untick('ada:fund:joint')(funded()), LATER)
   press('Sent it')

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type FocusEvent } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type FocusEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Toast, type ToastAction } from './Toast'
 
 /** Said after every toast while it's set, so a confirmation can't be read as more than it is. */
@@ -22,6 +22,8 @@ export function useToast() {
   /** The time the toast with an action has left, counted from `since` while it isn't held. */
   const clock = useRef<{ left: number; since: number }>(undefined)
   const held = useRef({ pointer: false, focus: false })
+  /** Where the pointer last was. */
+  const pointer = useRef({ x: 0, y: 0 })
   const cameFrom = useRef<Element>(null)
   useEffect(() => () => { clearTimeout(timer.current); clearTimeout(refocus.current) }, [])
 
@@ -61,6 +63,20 @@ export function useToast() {
   }
   // A new message with other buttons can take the focused one away, and React says nothing of that.
   useEffect(() => { if (held.current.focus && !box.current?.contains(document.activeElement)) hold('focus', false) })
+  // So can the one under the pointer, or a shorter message can leave the pointer outside, and no leave is heard for either.
+  useEffect(() => {
+    if (!held.current.pointer || !box.current) return
+    const { left, right, top, bottom } = box.current.getBoundingClientRect(), { x, y } = pointer.current
+    if (x < left || x > right || y < top || y > bottom) hold('pointer', false)
+  })
+  useEffect(() => {
+    const moved = (event: PointerEvent) => {
+      pointer.current = { x: event.clientX, y: event.clientY }
+      if (held.current.pointer && !box.current?.contains(event.target as Node)) hold('pointer', false)
+    }
+    window.addEventListener('pointermove', moved)
+    return () => window.removeEventListener('pointermove', moved)
+  })
   const show = (text: string, action?: ToastAction | ToastAction[]) => {
     keepFocus()
     const actions = [action ?? []].flat().map(row => ({ label: row.label, onClick: () => { hide(); row.onClick() } }))
@@ -77,7 +93,7 @@ export function useToast() {
   const text = noted ? `${message.text.replace(/\.$/, '')} · ${note}` : message.text
   return { show, hide, toast: <Toast message={text} action={message.action} hold={{
     ref: box,
-    onPointerEnter: () => hold('pointer', true),
+    onPointerEnter: (event: ReactPointerEvent) => { pointer.current = { x: event.clientX, y: event.clientY }; hold('pointer', true) },
     onPointerLeave: () => hold('pointer', false),
     onFocus: (event: FocusEvent) => {
       if (!box.current?.contains(event.relatedTarget)) cameFrom.current = event.relatedTarget

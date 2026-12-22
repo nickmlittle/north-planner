@@ -171,7 +171,7 @@ describe('your own move', () => {
     expect(heading()).toHaveAccessibleName('Send £2,215.45 to Monzo Joint')
   })
 
-  it('lets go once Ben sends that move, at whatever he sent', async () => {
+  it('lets go once Ben sends that move, whatever the amount', async () => {
     await show(january(), transfers(false))
     await app.comesBack(both(plan(20000), tick(MINE, 233853, 'ben', NOW)))
     expect(heading()).toHaveAccessibleName('Sent 10:00 £2,338.53 to Monzo Joint')

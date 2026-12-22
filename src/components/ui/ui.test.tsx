@@ -201,6 +201,35 @@ it('useToast leaves focus where it came from, or on the page, when it goes with 
   expect(screen.getByRole('button', { name: 'Copy' })).toHaveFocus()
 })
 
+/** Where the toast is, as its message changes: jsdom lays nothing out. */
+const toastFrom = (left: () => number) => vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) { const x = this.classList.contains('toast') ? left() : 0; return new DOMRect(x, 700, 400 - x, 48) })
+/** jsdom's pointer events carry no place. */
+const point = (type: string, target: Element, clientX: number) => act(() => { target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY: 720 })) })
+
+it('useToast isn’t held by a pointer that a shorter message has left behind', () => {
+  let left = 100
+  const rect = toastFrom(() => left)
+  toastPage()
+  // React hears pointerenter as pointerover. The button under the pointer goes with its message, so no leave follows.
+  point('pointerover', status(), 120)
+  left = 200
+  fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+  pass(8000)
+  expect(status()).toBeEmptyDOMElement()
+  // Still under it: still held.
+  left = 100
+  fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+  point('pointerover', status(), 120)
+  fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+  pass(60000)
+  expect(status()).toHaveTextContent('Moved')
+  // The next move elsewhere says it has gone, without a leave.
+  point('pointermove', document.getElementById('content')!, 20)
+  pass(8000)
+  expect(status()).toBeEmptyDOMElement()
+  rect.mockRestore()
+})
+
 it('useToast isn’t held by a focused action that a new message took away', () => {
   vi.useFakeTimers()
   function Harness() { const { show, toast } = useToast(); return <><main id="content" tabIndex={-1}><button type="button" onClick={() => show('Ahead', { label: 'Open', onClick: () => {} })}>First</button><button type="button" onClick={() => show('Moved', { label: 'Undo', onClick: () => {} })}>Second</button></main>{toast}</> }

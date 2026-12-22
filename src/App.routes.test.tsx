@@ -438,3 +438,35 @@ it('Do my transfers opens Payday on a device for both of you', async () => {
   await paydayHeading()
   expect(window.location.search).toBe('?view=flow&month=2027-01&flow=payday')
 })
+
+it('says a local budget isn’t saved in Do my transfers, which has no header to say it', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 23, 10))
+  const seeded = JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8'))
+  localStorage.setItem(budgetStorageKey, JSON.stringify({ ...seeded, payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } }, payConfirmations: { '2027-01': { ada: { at: '2026-12-23T09:00:00.000Z' } } } }))
+  localStorage.setItem('north.transferPerson', 'ada')
+  window.history.replaceState(null, '', '/?view=flow&flow=transfers&month=2027-01')
+  render(<App/>)
+  const sent = await screen.findByRole('button', { name: 'Sent it' })
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  const store = Storage.prototype.setItem
+  let full = true
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (full && key === budgetStorageKey) throw new DOMException('full', 'QuotaExceededError')
+    store.call(this, key, value)
+  })
+  // Past the double-tap guard.
+  const at = performance.now()
+  vi.spyOn(performance, 'now').mockReturnValue(at + 1000)
+  fireEvent.click(sent)
+  expect(screen.getByRole('alert')).toHaveTextContent('Browser storage is unavailable or full. Changes will last only for this session.')
+  // Only where the header can't say it.
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await screen.findByRole('region', { name: 'Next' })
+  expect(document.querySelector('.notice.is-critical')).toBeNull()
+  act(() => navigateTo({ view: 'flow', flow: 'transfers', month: '2027-01' }))
+  full = false
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(Object.keys(JSON.parse(localStorage.getItem(budgetStorageKey)!).ticks['2027-01'])).toHaveLength(1)
+})
