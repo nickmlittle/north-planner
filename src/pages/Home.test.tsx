@@ -862,7 +862,7 @@ it('a device for both of you asks for what Payday asks for: the rest of a topped
   expect(row()).toHaveTextContent('1 move has changed since it was sent')
   expect(row()).not.toHaveTextContent('£')
   onPayday(jointAt(1000))
-  expect(screen.getByText(/£2,225\.45 already sent, £10\.00 less is needed/)).toBeInTheDocument()
+  expect(screen.getByText(/^Already sent £2,225\.45 to /)).toBeInTheDocument()
   cleanup()
   window.localStorage.clear()
   renderHome(adaBut(bothConfirmed(), [], 1000), '2026-12-24')

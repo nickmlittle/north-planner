@@ -180,11 +180,28 @@ it('a move whose amount grew after it was sent asks for the rest', () => {
   expect(saved!.ticks!['2026-12']!['ada:fund:joint']).toMatchObject({ amountPence: 222322 })
 })
 
-it('a move whose amount shrank after it was sent says how much less is needed', () => {
+it('a move whose amount shrank after it was sent is already sent, with only its Got it', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
-  render(<Harness initial={ticked(household(), { 'ada:fund:joint': 222422 }, 'ada')}/>)
-  expect(stepOf('Send £2,223.22 to Monzo Joint')).toHaveTextContent('Changed, £2,224.22 already sent, £1.00 less is needed')
-  expect(button('Send £2,223.22 to Monzo Joint', 'Copy £1.00')).toBeInTheDocument()
+  let saved: BudgetDocument | undefined
+  render(<Harness initial={ticked(household(), { 'ada:fund:joint': 222422 }, 'ada')} onSave={document => { saved = document }}/>)
+  const text = 'Already sent £2,224.22 to Monzo Joint'
+  expect(stepOf(text)).toHaveTextContent('£1.00 less is needed now')
+  expect(within(stepOf(text)).getAllByRole('button').map(each => each.textContent)).toEqual(['Got it'])
+  // There's nothing of it to send, so the next one is copied.
+  expect(writeText).toHaveBeenCalledTimes(1)
+  expect(writeText).toHaveBeenCalledWith('518.98')
+  fireEvent.click(button(text, 'Got it'))
+  expect(saved!.ticks!['2026-12']!['ada:fund:joint']).toMatchObject({ amountPence: 222322 })
+  expect(within(stepOf('Send £2,223.22 to Monzo Joint')).getByText(/^Sent /)).toBeInTheDocument()
+})
+
+it('says a joint pot move whose amount shrank was already moved', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  render(<Harness initial={ticked(household(), { 'household:move:groceries': 33547 }, 'ada')}/>)
+  const text = 'Already moved £335.47 to Groceries'
+  expect(button(text, 'Got it')).toBeInTheDocument()
+  // It has gone already, so it waits for nobody.
+  expect(stepOf(text)).not.toHaveClass('step--early')
 })
 
 it('says when the plan is more than the pay, once, opening Plan', () => {

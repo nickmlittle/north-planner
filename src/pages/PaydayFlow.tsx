@@ -5,10 +5,11 @@ import type { BudgetImpact } from '../domain/budgetImpact'
 import { localDate, shiftMonth } from '../domain/cardTracker'
 import { householdState } from '../domain/householdState'
 import { paydayArrivals } from '../domain/paydayCard'
-import { copyPenceOf, fundedSummary, monthFundedState, nextStepOf, paydayChanges, paySitting, stepGroups, stepOpen, stepState, type PaydayChanges, type StepGroup } from '../domain/paydayFlow'
-import { paydayMonth, paydayMonths, planState, type PaydayPerson, type PaydayStepLine } from '../domain/sectionsModel'
+import { alreadyCovered, copyPenceOf, fundedSummary, monthFundedState, nextStepOf, paydayChanges, paySitting, stepGroups, stepOpen, stepState, type PaydayChanges, type StepGroup } from '../domain/paydayFlow'
+import { paydayMonths, planState, type PaydayPerson, type PaydayStepLine } from '../domain/sectionsModel'
 import { HOUSEHOLD } from '../domain/personTransfers'
 import { restoreStepTick, setStepTick } from '../domain/transferTicks'
+import { tickSteps } from '../domain/transfersRun'
 import { noting, undoing, type Press } from '../domain/undo'
 import type { NeedsReviewReason } from '../domain/personTransfers'
 import { contentIcon, EmptyState, MoveStep, PageHeader, useMobilePresentation, useStepCopy } from '../components/ui'
@@ -23,10 +24,11 @@ import { MonthHeading } from './MonthHeading'
 import { planChangeRows } from './planRows'
 import { copyText } from './copyHint'
 import { CHANGED_SINCE, madeUndo } from './placing'
-import { useOthersChanges } from './onePress'
-import { nettingText, waitsText, whenOf } from './paydayText'
+import { useAskedAgain, useOthersChanges } from './onePress'
+import { movePence, nettingText, waitsText, whenOf } from './paydayText'
 import { plural, pounds } from './spendingFormat'
 import { useSharedEditing } from '../state/sharedEditing'
+import { useHeldMonth } from './useHeldMoves'
 
 type Props = {
   document: BudgetDocument
@@ -69,7 +71,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const sender = desk && storedSender && ids.includes(storedSender) ? storedSender : undefined
   /** Whoever is at this device: its person, or the desk's sender. Their steps are "your", and their ticks are theirs. */
   const deviceId = device === 'both' ? sender : device
-  const state = paydayMonth(document, month, today)
+  const { state, hold } = useHeldMonth(document, month, today)
   const name = (personId: string) => adults.find(adult => adult.id === personId)?.name ?? 'Person'
   const label = (accountId: string) => shortLabels.get(accountId) ?? 'Account'
   const potName = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'
@@ -86,6 +88,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
 
   // The other person may be ticking these at the same time.
   const { own, waits } = useOthersChanges([...state.people.flatMap(row => row.steps), ...state.joint.steps].map(step => ({ id: step.id, state: stepState(step) })), month)
+  const again = useAskedAgain()
   const guard = (event: MouseEvent) => { const button = (event.target as Element).closest('button'); if (button && waits(button, event.detail > 0)) event.stopPropagation() }
 
   const ownerOf = (step: PaydayStepLine) => step.id.split(':')[0]!
@@ -93,19 +96,26 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const potOf = (step: PaydayStepLine) => ownerOf(step) === HOUSEHOLD ? potName(step.to) : `${ownerOf(step) === deviceId ? 'your' : `${name(ownerOf(step))}’s`} ${potName(step.to)}`
   const stepName = (step: PaydayStepLine) => step.kind === 'move' ? `Move to ${potOf(step)}` : `Send to ${step.netting ? name(step.netting.personId) : label(step.to)}`
   const ownSteps = mine?.steps ?? []
-  // Nobody's run until someone is sending: Start never copies someone else's step.
-  const run = viewer ? [...ownSteps, ...state.joint.ready ? state.joint.steps : []].filter(step => !behindIds.has(step.id)) : []
+  // Nothing is on screen until someone is sending.
+  hold(viewer ? [...ownSteps, ...state.joint.steps].map(step => step.id) : [])
+  // Nobody's run until someone is sending: Start never copies someone else's step, nor one with nothing left to send.
+  const run = viewer ? [...ownSteps, ...state.joint.ready ? state.joint.steps : []].filter(step => !behindIds.has(step.id) && !alreadyCovered(step)) : []
   const next = nextStepOf(run)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const copyStep = (step: PaydayStepLine) => { setCopiedId(null); void copy(copyPenceOf(step), false).then(done => { if (done) own(() => setCopiedId(step.id)) }) }
   /** Sent it: ticks the step (recording who), copies the next in your run, and toasts with Undo. */
   const tick = (step: PaydayStepLine, amountPence: number | null) => {
+    if (amountPence !== null && again.tail(step.id)) return
     const by = signedIn ?? deviceId ?? viewer ?? undefined
     const press: Press = {}, now = new Date()
     const tickIn = (current: BudgetDocument) => current.ticks?.[month]?.[step.id]
-    own(() => setDocument(noting(press, current => setStepTick(current, month, step.id, amountPence, now, by))))
+    own(() => setDocument(noting(press, current => amountPence === null ? setStepTick(current, month, step.id, null) : tickSteps(current, month, [{ id: step.id, amount: amountPence }], now, by).document)))
+    // The plan dropped it in the same moment, so nothing was recorded.
+    if (amountPence !== null && press.after && !tickIn(press.after)) return
+    if (amountPence === null) again.undone()
+    else again.sent(step.id)
     const takeBack = undoing(press, tickIn, (current, before) => restoreStepTick(current, month, step.id, tickIn(before)))
-    const undo = { label: 'Undo', onClick: () => own(() => { if (!madeUndo(setDocument, takeBack)) showToast(CHANGED_SINCE) }) }
+    const undo = { label: 'Undo', onClick: () => own(() => { again.undone(); if (!madeUndo(setDocument, takeBack)) showToast(CHANGED_SINCE) }) }
     if (amountPence === null) { showToast(`${stepName(step)} unticked`, undo); return }
     const following = nextStepOf(run, step.id)
     if (!following) { showToast(`${stepName(step)} ticked`, undo); return }
@@ -141,18 +151,18 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     if (joint) return `${step.ticked.by ? name(step.ticked.by) : 'Ticked'} · ${when}`
     return `${step.kind === 'send' ? 'Sent' : 'Moved'} ${when}${step.ticked.by && step.ticked.by !== ownerOf(step) ? ` · ticked by ${name(step.ticked.by)}` : ''}`
   }
-  /** "Send £1,400.00 to Monzo Joint". One sent at another amount since asks for the rest: "Send £50.00 more to Monzo Joint". */
+  /** "Send £1,400.00 to Monzo Joint". One the plan has raised since asks for the rest, "Send £50.00 more to Monzo Joint"; one it has lowered asks for nothing, "Already sent £1,400.00 to Monzo Joint". */
   const stepText = (step: PaydayStepLine) => {
     const to = step.kind === 'move' ? potName(step.to) : step.netting ? name(step.netting.personId) : label(step.to)
-    const more = step.changedFrom !== undefined && step.amount > step.changedFrom
-    return `${step.kind === 'send' ? 'Send' : 'Move'} ${pounds(more ? copyPenceOf(step) : step.amount)}${more ? ' more' : ''} to ${to}`
+    const verb = alreadyCovered(step) ? step.kind === 'send' ? 'Already sent' : 'Already moved' : step.kind === 'send' ? 'Send' : 'Move'
+    return `${verb} ${pounds(movePence(step))}${step.changedFrom !== undefined && !alreadyCovered(step) ? ' more' : ''} to ${to}`
   }
   /** One move: Copy and Sent it until it's made, then when it was and Undo. Early is before the money it needs has arrived. */
   const stepRow = (step: PaydayStepLine, joint = false) => {
-    const was = changedFrom.get(step.id), open = stepOpen(step), early = open && !!step.waitingOn?.length
+    const was = changedFrom.get(step.id), open = stepOpen(step), covered = alreadyCovered(step), early = open && !covered && !!step.waitingOn?.length
     const notes = [nettingText(step, name, ownerOf(step) === deviceId), !joint && early ? waitingText(step) : undefined, affected.includes(step.to) && step.kind === 'send' ? 'Changed by recent edit' : undefined,
-      step.changedFrom !== undefined ? `Changed, ${pounds(step.changedFrom)} already sent${step.amount < step.changedFrom ? `, ${pounds(copyPenceOf(step))} less is needed` : ''}` : was !== undefined && sitting && open ? `Changed, was ${pounds(was)}` : undefined]
-    return <MoveStep key={step.id} stepId={step.id} text={stepText(step)} notes={notes} copyPence={copyPenceOf(step)} done={!open} state={tickedText(step, joint)} early={early} copied={copiedId === step.id} onCopy={() => copyStep(step)} onSent={() => tick(step, step.amount)} onUndo={() => tick(step, null)}/>
+      covered ? `${pounds(copyPenceOf(step))} less is needed now` : step.changedFrom !== undefined ? `Changed, ${pounds(step.changedFrom)} already sent` : was !== undefined && sitting && open ? `Changed, was ${pounds(was)}` : undefined]
+    return <MoveStep key={step.id} stepId={step.id} text={stepText(step)} notes={notes} copyPence={copyPenceOf(step)} done={!open} state={tickedText(step, joint)} early={early} covered={covered} copied={copiedId === step.id} onCopy={() => copyStep(step)} onSent={() => tick(step, step.amount)} onUndo={() => tick(step, null)}/>
   }
   const doneOf = (steps: readonly PaydayStepLine[]) => steps.filter(step => !stepOpen(step)).length
   const groupTitle = (group: StepGroup) => `${group.source === 'from' ? 'From ' : group.source === 'in' ? 'In ' : ''}${label(group.accountId)}`

@@ -5,7 +5,7 @@ import { useStepCopy } from '../components/ui/useStepCopy'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
 import { freshness } from '../domain/householdState'
-import { movesModel, tickAllMoves, tickMove, untickMove, type MoveRow, type MovesModel } from '../domain/moves'
+import { holdRows, movesModel, tickAllMoves, tickMove, untickMove, type HeldRows, type MoveRow, type MovesModel } from '../domain/moves'
 import { reviewFlow } from '../domain/reviewFlow'
 import { sortPots } from '../domain/sortPreview'
 import { longDayDate } from '../formatting/date'
@@ -18,6 +18,10 @@ import { direction } from './sortText'
 import { plural, pounds, sentAllLabel, spendingBasis } from './spendingFormat'
 import './MovesPage.css'
 import { useSharedEditing } from '../state/sharedEditing'
+import { useAskedAgain } from './onePress'
+import { useHeld } from './useHeldMoves'
+
+const NONE: HeldRows = new Map()
 
 /** What sending the moves did, for the toast where Moves returns to: "Sorted 4 · moved £140.59", and its Undo. */
 export type MovesDone = { text: string; undo?: (current: BudgetDocument) => BudgetDocument }
@@ -47,10 +51,13 @@ function lead({ totalPence, intoPence, backPence }: MovesModel, rows: number, do
 /**
  * Moves: the transfers behind Sort's one amount, as steps grouped by the account they leave, the Amex pot's own first,
  * then any money going back out of it. Sent it ticks one and records who and when; the last button ticks the rest and
- * returns to what opened Moves, with the toast.
+ * returns to what opened Moves, with the toast. Both record the rows as first shown (`holdRows`).
  */
 export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = localDate(), now = () => new Date() }: Props) {
-  const model = movesModel(document, today)
+  const { held, hold } = useHeld(NONE)
+  const model = movesModel(document, today, held)
+  hold(holdRows(held, model))
+  const again = useAskedAgain()
   const { copy } = useStepCopy()
   const me = useViewerPerson(document.household.adults.map(adult => adult.id))
   const signedIn = useSharedEditing()?.adultId
@@ -82,7 +89,10 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
   const pots = sortPots(document, { placements: [], placed: [], moving: ids, person: me, today }).filter(pot => moving.has(pot.potId))
 
   const tick = (move: MoveRow, text: string) => {
-    setDocument(current => move.tickId ? untickMove(current, move.tickId) : tickMove(current, move.key, by, now(), today))
+    if (!move.tickId && again.tail(move.key)) return
+    setDocument(current => move.tickId ? untickMove(current, move.tickId) : tickMove(current, move.key, by, now(), today, move))
+    if (move.tickId) again.undone()
+    else again.sent(move.key)
     setSaid(move.tickId ? `${text}: back to do. No money was moved.` : `${text}: done`)
     focusStep.current = move.key
   }
@@ -92,8 +102,10 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
     setSaid(worked ? `${pounds(move.pence)} copied` : `Couldn’t copy ${pounds(move.pence)}. Type ${copyText(move.pence)} in your banking app.`)
   }
   const finish = () => {
-    const result = tickAllMoves(document, by, now(), today)
-    setDocument(result.document)
+    const at = now(), id = crypto.randomUUID()
+    const result = tickAllMoves(document, by, at, today, rows, id)
+    // Recorded on the latest budget: someone else can have moved one in the same moment.
+    setDocument(current => tickAllMoves(current, by, at, today, rows, id).document)
     const text = pounds(Math.abs(model.totalPence))
     // Every step already done: this records nothing, so there's nothing to undo.
     onDone({ text: sorted ? `Sorted ${sorted} · moved ${text}` : `Moved ${text}`, ...result.document !== document ? { undo: result.undo } : {} })

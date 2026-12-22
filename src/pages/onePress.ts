@@ -211,6 +211,22 @@ export function useOnePress(rows: readonly Row[]) {
   return { guard: { onClickCapture, onKeyDownCapture, onFocusCapture, onBlurCapture }, record, own: others.own }
 }
 
+/**
+ * A row whose plan changed while it was open asks for the rest as soon as it's sent, with Sent it still under the finger.
+ * A second press on it in the half second after is the tail of a double tap, not another send. `useOnePress` and
+ * `useScreenChange` see to this themselves.
+ */
+export function useAskedAgain() {
+  const last = useRef<{ id: string; at: number }>(undefined)
+  return {
+    sent: (id: string) => { last.current = { id, at: performance.now() } },
+    /** Undo in between: Sent it is meant again. */
+    undone: () => { last.current = undefined },
+    /** Whether a press to send this one has to be ignored. */
+    tail: (id: string) => last.current?.id === id && performance.now() - last.current.at < DOUBLE_TAP_MS,
+  }
+}
+
 /** The button that took the pressed one's place: Undo for Sent it, and back. */
 export const focusStep = (row: Element | undefined) => row?.querySelector<HTMLElement>('.step__sent, .step__undo')?.focus({ preventScroll: true })
 

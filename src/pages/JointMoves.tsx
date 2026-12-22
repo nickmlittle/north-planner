@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction }
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { payState } from '../domain/payConfirmation'
 import { alreadyCovered, copyPenceOf, stepGroups, stepOpen, stepState, toMake, type StepGroup } from '../domain/paydayFlow'
-import { paydayMonth, type PaydayPerson, type PaydayStepLine } from '../domain/sectionsModel'
+import type { PaydayPerson, PaydayStepLine } from '../domain/sectionsModel'
 import { endingOf, tickShown, transfersEnd, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
 import { MoveStep, useStepCopy } from '../components/ui'
@@ -17,6 +17,7 @@ import { endFrame, movePence, whenOf } from './paydayText'
 import { CHANGED_SINCE } from './placing'
 import { plural, pounds, sentAllLabel } from './spendingFormat'
 import { TransfersFrame } from './TransfersFrame'
+import { useHeldMonth } from './useHeldMoves'
 
 /** One press: its stamp, the moves it recorded, and what each replaced. */
 type Recorded = { at: string; ticked: string[]; before: Record<string, StepTick> }
@@ -68,7 +69,9 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   const { show: showToast, hide: hideToast, toast } = useToast()
   // The day it opened decides what's in the list; words use `today`.
   const [opened] = useState(today)
-  const { people, joint: { steps } } = paydayMonth(document, month, opened)
+  const { state, hold } = useHeldMonth(document, month, opened)
+  const { people, joint: { steps } } = state
+  hold(steps.map(step => step.id))
   // Beside its Copy until another, and only while that's still the amount to send.
   const [copied, setCopied] = useState<{ id: string; pence: number; worked: boolean }>()
   /** What this visit recorded, by move, so Undo puts back an earlier, smaller move. */
@@ -78,7 +81,7 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   const groups = stepGroups(steps)
   const { guard, record, own } = useOnePress(groups.flatMap(group => group.steps).map(step => ({ id: step.id, state: stepState(step) })))
   useParkedFocus()
-  const end = transfersEnd(document, month, viewer, opened)
+  const end = transfersEnd(document, month, viewer, opened, state)
   const ending = endingOf(end)
   const settled = useScreenChange(ending ?? 'list')
   useHeldHeading(!ending)
@@ -94,9 +97,9 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   // What the last press did. A change from elsewhere moves the count, and that's the news then.
   const [said, setSaid] = useState<{ text: string; count: string }>()
   if (said && said.count !== count) setSaid(undefined)
-  const latestCount = useRef(count), latestEnding = useRef(ending)
-  useLayoutEffect(() => { latestCount.current = count; latestEnding.current = ending })
-  const say = (text: string) => setSaid({ text, count: latestCount.current })
+  const latest = useRef({ count, ending, steps })
+  useLayoutEffect(() => { latest.current = { count, ending, steps } })
+  const say = (text: string) => setSaid({ text, count: latest.current.count })
   /** What a move is called on its row and in what's said of it. One already part made asks for the rest. */
   const textOf = (step: PaydayStepLine) => `${alreadyCovered(step) ? 'Already moved ' : ''}${pounds(movePence(step))}${toMake(step) && step.changedFrom !== undefined ? ' more' : ''} to ${potName(step)}`
 
@@ -117,8 +120,8 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
     const { press, row } = send([step])
     focusStep(row)
     if (!press.ticked.length) return
-    if (!latestEnding.current) return say(`${textOf(step)}: done`)
-    // Its row has gone, and its Undo with it.
+    // Its row can have gone, or asks for the rest when the plan changed while it was open: either way its Undo isn't there.
+    if (!latest.current.ending && latest.current.steps.some(row => row.id === step.id && !stepOpen(row))) return say(`${textOf(step)}: done`)
     offerUndo(press, `${pounds(movePence(step))} ${alreadyCovered(step) ? 'already moved' : 'sent'}`)
   }
   const undo = (step: PaydayStepLine) => {

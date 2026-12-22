@@ -3,7 +3,7 @@ import { monthFunded } from './householdState'
 import { behindKeys, jointWaitingOn, whosePay } from './jointGate'
 import { monthPaydayPlans } from './monthStages'
 import { arrivalDate, payState } from './payConfirmation'
-import { alreadyCovered, leftOf, nextStepOf, stepOpen } from './paydayFlow'
+import { alreadyCovered, leftOf, monthFundedState, nextStepOf, stepOpen, type PaydayMonthState } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
 import { nextPayLands } from './recurringBills'
 import { paydayBehind, paydayMonth, type PaydayStepLine } from './sectionsModel'
@@ -19,15 +19,16 @@ import { formatGBP } from '../formatting/money'
  */
 
 /** One person's steps and the joint ones. */
-function stepsOf(state: ReturnType<typeof paydayMonth>, personId: string) {
+function stepsOf(state: PaydayMonthState, personId: string) {
   return { yours: state.people.find(row => row.person === personId)?.steps ?? [], joint: state.joint.steps }
 }
 
 /** Your steps for the whole month and the joint ones. Yours waiting on someone's money come last. */
-export function monthMoves(document: BudgetDocument, month: string, personId: string, today: string): { yours: PaydayStepLine[]; joint: PaydayStepLine[] } {
-  const { yours, joint } = stepsOf(paydayMonth(document, month, today), personId)
+export function movesOf(state: PaydayMonthState, personId: string): { yours: PaydayStepLine[]; joint: PaydayStepLine[] } {
+  const { yours, joint } = stepsOf(state, personId)
   return { yours: [...yours].sort((a, b) => Number(!!a.waitingOn?.length) - Number(!!b.waitingOn?.length)), joint }
 }
+export const monthMoves = (document: BudgetDocument, month: string, personId: string, today: string) => movesOf(paydayMonth(document, month, today), personId)
 
 /** Where to open: the next move to make, else one still open but waiting. */
 export const resumeAt = (steps: readonly PaydayStepLine[]): string | undefined => (nextStepOf(steps) ?? steps.find(stepOpen))?.id
@@ -56,14 +57,14 @@ export type TransfersEnd = { funded: boolean; yoursLeft: number; yoursToSend: nu
  * How things stand once your run ends, over the whole month: a move left unsent is never called made or done, even
  * when it's behind us. `joint`: no joint moves, waiting on someone's pay (`waitingOn`), open, or made. `othersLeft`:
  * the other adults with moves open. `yoursToSend` leaves out of `yoursLeft` the moves already covered, and `othersToSend`
- * leaves out of `othersLeft` whoever has only those. `behind`: the month is before the live one and isn't funded.
+ * leaves out of `othersLeft` whoever has only those. `behind`: the month is before the live one and isn't funded. `state`
+ * is the month as the page shows it (`heldMonth`): a move still open there is still to send.
  */
-export function transfersEnd(document: BudgetDocument, month: string, personId: string, today: string): TransfersEnd {
-  const state = paydayMonth(document, month, today)
+export function transfersEnd(document: BudgetDocument, month: string, personId: string, today: string, state: PaydayMonthState = paydayMonth(document, month, today)): TransfersEnd {
   const { yours, joint } = stepsOf(state, personId)
   const behind = paydayBehind(document, today)
   const unconfirmed = joint.some(stepOpen) ? jointWaitingOn(document, month, today, behindKeys(behind.of(month))) : []
-  const funded = monthFunded(document, month)
+  const funded = monthFunded(document, month) && monthFundedState(state)
   const others = state.people.filter(row => row.person !== personId && row.steps.some(stepOpen))
   return {
     funded,
@@ -89,11 +90,12 @@ export type Ending = 'funded' | 'made'
 export const endingOf = ({ funded, joint }: TransfersEnd): Ending | undefined => funded ? 'funded' : joint === 'made' ? 'made' : undefined
 
 /**
- * Tick moves as sent. One already ticked at this amount keeps its record (who sent it, and when), so `ticked` lists
- * only what this press recorded.
+ * Tick moves as sent, at the amount given: what the page showed. One already ticked at this amount keeps its record (who
+ * sent it, and when), and one the plan has dropped has nothing to record, so `ticked` lists only what this press recorded.
  */
 export function tickSteps(document: BudgetDocument, month: string, steps: readonly { id: string; amount: number }[], now: Date, by?: string): { document: BudgetDocument; ticked: string[] } {
-  const open = steps.filter(step => stepStatus(document.ticks?.[month], step.id, step.amount).state !== 'done')
+  const planned = new Set(paydaySteps(monthPaydayPlans(document, month).plans).map(step => step.key))
+  const open = steps.filter(step => planned.has(step.id) && stepStatus(document.ticks?.[month], step.id, step.amount).state !== 'done')
   return { document: open.reduce((next, step) => setStepTick(next, month, step.id, step.amount, now, by), document), ticked: open.map(step => step.id) }
 }
 

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { flushSync } from 'react-dom'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { jointWaitingOn } from '../domain/jointGate'
 import { alreadyCovered, stepOpen } from '../domain/paydayFlow'
 import { paydayMonth, type PaydayStepLine } from '../domain/sectionsModel'
-import { canSend, endingOf, monthMoves, resumeAt, tickSteps, transfersEnd, undoSteps } from '../domain/transfersRun'
+import { canSend, endingOf, monthMoves, movesOf, resumeAt, tickSteps, transfersEnd, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
 import { useToast } from '../components/ui/useToast'
 import { useSharedEditing } from '../state/sharedEditing'
@@ -16,6 +17,7 @@ import { pounds } from './spendingFormat'
 import { TransferMove } from './TransferMove'
 import { CHANGED_SINCE, madeUndo } from './placing'
 import { TransfersFrame } from './TransfersFrame'
+import { useHeldMonth } from './useHeldMoves'
 import { YourMovesDone } from './YourMovesDone'
 
 type Props = {
@@ -66,7 +68,8 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
   // The day it opened decides which moves are in the run: left open as the month turns, none of them goes. Words use `today`.
   const [opened] = useState(today)
   // The whole month's, so none on screen or listed goes when a tick elsewhere puts the month behind.
-  const { yours, joint } = monthMoves(document, month, viewer, opened)
+  const { state, hold } = useHeldMonth(document, month, opened)
+  const { yours, joint } = movesOf(state, viewer)
   const [order, setOrder] = useState(() => yours.map(step => step.id))
   /** The move on screen; none once past the last. */
   const [at, setAt] = useState(() => resumeAt(yours))
@@ -85,6 +88,7 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
   if (added.length) setOrder([...order, ...added])
   const steps = order.flatMap(id => yours.find(step => step.id === id) ?? [])
   const step = at === undefined ? undefined : steps.find(row => order.indexOf(row.id) >= order.indexOf(at))
+  hold(step ? [step.id] : [])
   const index = step ? steps.indexOf(step) : -1
   /** The end, unless a move there was no reason to stop at has become covered since: it needs its Got it first. */
   const finish = (sent?: string) => {
@@ -96,7 +100,7 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
     ended.current = false
     setAt(steps[to]!.id)
   }
-  const end = transfersEnd(document, month, viewer, opened)
+  const end = transfersEnd(document, month, viewer, opened, state)
   // Any of yours left to send are listed instead.
   const ending = end.funded || !end.yoursToSend ? endingOf(end) : undefined
   // The end's main button changes when the joint pot moves open, or yours are all sent: that counts as a new screen too.
@@ -113,11 +117,16 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
     const now = new Date()
     const press: { at: string; before?: StepTick } = { at: now.toISOString() }
     recorded.current.set(row.id, press)
-    setDocument(current => {
+    let latest = document
+    // On screen at once, for what it leads to.
+    flushSync(() => setDocument(current => {
       // Read here, not from the screen: a tick can arrive in the same moment. Running twice reads the same one.
       press.before = current.ticks?.[month]?.[row.id]
-      return tickSteps(current, month, [row], now, signedIn ?? viewer).document
-    })
+      return latest = tickSteps(current, month, [row], now, signedIn ?? viewer).document
+    }))
+    const sent = monthMoves(latest, month, viewer, opened).yours.find(step => step.id === row.id)
+    // The plan dropped it in the same moment, so nothing was recorded and the next move is already on screen.
+    if (!sent) return
     skipped.current.delete(row.id)
     const wasEnded = ended.current
     const covered = alreadyCovered(row), made = row.kind === 'send' ? 'sent' : 'moved'
@@ -128,6 +137,8 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
       ended.current = wasEnded
       setAt(row.id)
     } })
+    // The plan changed while it was open, so this one isn't done: it now asks for the rest, or for its Got it.
+    if (stepOpen(sent)) return setAt(row.id)
     // With none of yours open, the rest are only moves already sent.
     if (wasEnded || !steps.some(other => other.id !== row.id && stepOpen(other))) finish(row.id)
     else go(index + 1, row.id)
@@ -137,7 +148,7 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
   // status line doesn't say it too.
   const last = !step && ending ? endFrame(ending, month, joint.length || steps.length) : undefined
   return <TransfersFrame count={step ? `Your moves · ${index + 1} of ${steps.length}` : last?.count ?? 'Your moves'} segments={last?.segments ?? steps.map((row, place) => !stepOpen(row) ? 'done' : place === index ? 'now' : 'todo')} ended={!step} onClose={onClose} said={last && ''} toast={toast}>
-    {step ? <TransferMove key={`${step.id}:${step.amount}:${step.changedFrom}`} document={document} month={month} today={today} step={step} people={paydayMonth(document, month, opened).people} last={index === steps.length - 1}
+    {step ? <TransferMove key={`${step.id}:${step.amount}:${step.changedFrom}`} document={document} month={month} today={today} step={step} people={state.people} last={index === steps.length - 1}
       onSent={() => { if (settled()) send(step) }} onUndo={() => { if (settled()) undo(step.id) }} onNext={() => { if (settled()) go(index + 1) }} onSkip={() => { if (settled()) { skipped.current.add(step.id); go(index + 1) } }} onBack={index ? () => { if (settled()) go(index - 1) } : undefined}/>
       : ending ? <MonthEnd document={document} month={month} today={today} viewer={viewer} ending={ending} end={end} onHome={() => { if (settled()) onClose() }}/>
       : <YourMovesDone document={document} month={month} today={today} viewer={viewer} steps={steps} end={end}
