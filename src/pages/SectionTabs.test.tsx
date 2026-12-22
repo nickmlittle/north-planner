@@ -130,3 +130,23 @@ it('leaves history alone from 768px', () => {
   renderTrend()
   expect(window.history.state).toBeNull()
 })
+
+/** The app's header, where a phone's title row goes. */
+function withHeader(run: (slot: HTMLElement) => void) {
+  const header = document.createElement('header')
+  header.className = 'mobile-app-header'
+  header.innerHTML = '<div id="mobile-header-page-slot"></div>'
+  document.body.append(header)
+  try { run(header.firstElementChild as HTMLElement) } finally { cleanup(); header.remove() }
+}
+
+it('puts Spending’s month and ⋯ in the title row, and its date in the page', () => {
+  screenIs(true)
+  withHeader(slot => {
+    const { container } = renderTrend()
+    expect(within(slot).getByRole('button', { name: 'November' })).toBeTruthy()
+    expect(within(slot).getByRole('button', { name: 'More Spending options' })).toBeTruthy()
+    expect(slot.textContent).not.toContain('Spending recorded to')
+    expect(container.textContent).toContain('Spending recorded to')
+  })
+})
