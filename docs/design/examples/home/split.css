@@ -135,3 +135,14 @@ button.task-link { width: 100%; padding-inline: 0; border: 0; background: none; 
 .sheet-mock .guess p { margin: 0; }
 .sheet-mock .guess__where { font-weight: 600; }
 .sheet-mock .guess > .button { grid-column: 2; grid-row: 1 / span 2; width: auto; margin: 0; }
+
+/* A price going up: Keep it where it stands, as a renewal's Same price, and both answers in the sheet. */
+.next__pair { display: flex; align-items: center; gap: var(--space-4); }
+.next__pair .button:not(.button--quiet) { flex: 1; }
+.next .button--quiet { background: none; color: inherit; align-self: center; }
+.m-tasks .task-quick { --line: var(--small-line); font: var(--type-small); font-weight: 600; margin-block-end: var(--space-2); }
+.sheet-prices { margin-block-start: var(--space-3); }
+.sheet-prices .figure-row + .figure-row { border-top: var(--hairline) solid var(--divider); }
+.sheet-by { margin-block-start: var(--space-3); }
+.sheet-mock .sheet-edit { width: auto; }
+.sheet-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }

@@ -30,7 +30,7 @@
   const items = [
     item('Mortgage', 'Home', 114034, BILLS), item('Council tax', 'Home', 18500, BILLS), item('Electricity and gas', 'Home', 14800, BILLS),
     item('Water', 'Home', 4150, BILLS), item('Broadband', 'Home', 3400, BILLS), item('Home insurance', 'Home', 2400, BILLS, 'Income ratio', { yearly: true }),
-    item('Film club', 'Subscriptions', 299, SUBS, 'Income ratio', { prices: [{ from: NOW, pence: 299 }, { from: JUN, pence: 899 }], day: 14 }),
+    item('Film club', 'Subscriptions', 299, SUBS, 'Income ratio', { prices: [{ from: NOW, pence: 299 }, { from: JUN, pence: 899 }], remind: true, day: 14 }),
     item('Groceries', 'Food and household', 28000, 'Groceries · Monzo Joint', 'Income ratio', { prices: [{ from: 0, pence: 26000 }, { from: NOW - 1, pence: 28000 }, { from: JAN, pence: 30000 }] }),
     item('Eating out', 'Food and household', 15000, 'Eating out · Monzo Joint', 'Equal split'), item('Household', 'Food and household', 10000, 'Household · Monzo Joint', 'Equal split'),
     item('Car insurance', 'Travel', 5100, BILLS, 'Income ratio', { yearly: true }), item('Fuel', 'Travel', 12000, 'Monzo Joint', 'Custom split'),
@@ -189,7 +189,7 @@
   const options = (list, value) => list.map((text) => `<option${text === value ? ' selected' : ''}>${safe(text)}</option>`).join('');
   function edit(row, title = '') {
     finding = null; income.open = false; $('[data-save]').hidden = false; $('[data-save]').disabled = false; $('[data-later]').textContent = 'Cancel'; open = null; isNew = !row; chosen = !!row;
-    draft = row ? structuredClone(row) : { id: `i${next += 1}`, title, prices: [{ from: shown, pence: undefined }], day: 8, ...guess(title) };
+    draft = row ? structuredClone(row) : { id: `i${next += 1}`, title, prices: [{ from: shown, pence: undefined }], remind: true, day: 8, ...guess(title) };
     $('#title-item').textContent = isNew ? 'Add item' : 'Edit item'; $('[data-save]').textContent = isNew ? 'Add item' : 'Save item';
     drawForm(); draw(); show(); $(isNew ? title ? '[name="price"]' : '[name="title"]' : '#title-item').focus({ preventScroll: true });
   }
@@ -205,12 +205,18 @@
       ${upcoming().map((price) => `<div class="dated later" data-from="${price.from}">${price.pence === null ? '<div class="field">Then<span class="dated__now">It stops</span></div>' : `<label class="field">Then<span class="money-field"><span aria-hidden="true">£</span><input inputmode="decimal" value="${price.pence === undefined ? '' : plain(price.pence * times)}"></span></label>`}<label class="field">From<select>${monthOptions(Math.max(start.from, shown) + 1, price.from)}</select></label><button class="button button--quiet button--icon" type="button" aria-label="Remove this change">${icon(CROSS)}</button></div>`).join('')}
       <p class="note" data-schedule hidden></p>
       <div class="later-actions"><button class="button button--quiet" type="button" data-then>${upcoming().length ? 'Another change' : 'Price changes later'}</button>${upcoming().some((price) => price.pence === null) ? '' : '<button class="button button--quiet" type="button" data-ends>It stops</button>'}</div>
+      <div class="divided" data-reminder hidden><label class="check"><input type="checkbox" name="remind"${draft.remind ? ' checked' : ''}><span>Tell me before it goes up</span></label><label class="field" data-cancel-by>Cancel by<input type="date" name="cancel"><span class="supporting">Home reminds you two weeks before.</span></label></div>
       ${chosen ? `<div class="divided"><label class="field">Goes to<select name="dest">${options(places, draft.dest)}<option>New pot…</option></select></label><div class="field-pair field-pair--words"><label class="field">Category<select name="category">${options(CATEGORIES, draft.category)}</select></label><label class="field">Paid for by<select name="funding">${options([...new Set([draft.funding, ...FUNDING])], draft.funding)}</select></label></div></div><div class="divided"><label class="check"><input type="checkbox"><span>Recurring bill<span class="supporting">Comes out on a set date, like council tax, insurance or a subscription.</span></span></label></div>`
         : `<div class="card guess"><p class="guess__where" data-where></p><p class="supporting" data-why></p><button class="button button--quiet" type="button" data-choose>Change</button></div>`}
       ${isNew ? '' : '<div class="divided"><div class="row-actions"><button class="button button--quiet" type="button" data-copy>Duplicate</button><button class="button button--quiet" type="button" data-remove>Remove item</button></div></div>'}`;
     drawWords();
   }
+  // The day before the rise's payment, until another date is chosen for that rise.
+  const rising = () => draft.yearly ? undefined : upcoming().find((price, index, all) => price.pence > ((index ? all[index - 1] : base()).pence ?? Infinity));
+  const cancelBy = (rise) => { if (draft.cancel?.from === rise.from) return draft.cancel.date; const date = new Date(Date.UTC(Math.floor(rise.from / 12), rise.from % 12, (draft.day ?? 1) - 1)); return date.toISOString().slice(0, 10); };
   function drawWords() {
+    const rise = rising(); $('[data-reminder]').hidden = !rise; $('[data-cancel-by]').hidden = !draft.remind;
+    if (rise) $('[name="cancel"]').value = cancelBy(rise);
     if (!chosen) { $('[data-where]').textContent = draft.dest; $('[data-why]').textContent = `${draft.title.trim() ? `${draft.why} · ` : ''}${draft.category} · ${draft.funding}`; }
     const first = upcoming()[0], line = $('[data-schedule]'), span = first && first.from - base().from, per = draft.yearly ? ' a year' : '', amount = (price) => money(price.pence * (draft.yearly ? 12 : 1)) + per;
     line.hidden = !(isNew && first && base().pence !== undefined && first.pence !== undefined);
@@ -235,6 +241,8 @@
     if (finding) { if (event.target.name === 'source') pickSource(event.target.value); return; }
     const field = event.target, row = field.closest('.later');
     if (row && field.matches('select')) { const price = draft.prices.find((entry) => entry.from === Number(row.dataset.from)), wanted = Number(field.value); if (!draft.prices.some((entry) => entry.from === wanted)) price.from = wanted; draft.prices.sort((a, b) => a.from - b.from); drawForm(); $(`.later[data-from="${price.from}"] select`).focus(); }
+    if (field.name === 'remind') { draft.remind = field.checked; drawWords(); }
+    if (field.name === 'cancel') draft.cancel = field.value ? { from: rising().from, date: field.value } : undefined;
     if (field.name === 'every') { const yearly = field.value === 'Year'; draft.prices.forEach((price) => { if (price.pence) price.pence = Math.round(yearly ? price.pence / 12 : price.pence * 12); }); draft.yearly = yearly; drawForm(); $('[name="every"]').focus(); }
     // The first payment's date says which month it starts in and the day it's taken.
     if (field.name === 'starts' && field.value) { const [year, number, day] = field.value.split('-').map(Number), by = Math.max(NOW, year * 12 + number - 1) - base().from; draft.day = day; draft.prices.forEach((price) => { price.from += by; }); if (by && upcoming().length) { drawForm(); $('[name="starts"]').focus(); } else drawWords(); }
