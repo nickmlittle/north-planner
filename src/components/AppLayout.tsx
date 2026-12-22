@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
 import { PlannerHeader, type PlannerHeaderProps } from './PlannerHeader'
 import { useFieldAboveKeyboard } from './ui/keyboard'
+import { usePageFits } from './ui/pageFits'
 
 /** `bare`: a full-screen task with its own way out, so no navigation and no space kept for it. */
 export function AppLayout({ children, navigation, bare = false }: { children: ReactNode; navigation: PlannerHeaderProps; bare?: boolean }) {
   useFieldAboveKeyboard()
+  usePageFits()
   const focusContent = () => window.document.getElementById('content')?.focus()
   return <div className={`planner-app-shell${bare ? ' planner-app-shell--bare' : ''}`}>
     {/* The first stop on every screen: past the navigation to the page. */}
