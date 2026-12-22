@@ -63,3 +63,12 @@ export function destinationNames(budget: Pick<MonthlyBudget, 'accounts' | 'pots'
     return pot ? `${pot.name} · ${account(pot.accountId)}` : 'Pot'
   }
 }
+
+/** The same in a sentence: a pot by its own name, unless another pot shares it. */
+export function shortDestinationNames(budget: Pick<MonthlyBudget, 'accounts' | 'pots'>, adults: Adult[]) {
+  const full = destinationNames(budget, adults)
+  return (destination: BudgetDestination) => {
+    const pot = destination.kind === 'pot' ? budget.pots.find(row => row.id === destination.potId) : undefined
+    return pot && budget.pots.filter(row => row.name === pot.name).length === 1 ? pot.name : full(destination)
+  }
+}

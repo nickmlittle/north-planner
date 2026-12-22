@@ -1,7 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
 import { isAccountTypeId } from './accountTypes'
-import { formatMonth } from '../formatting/month'
-import { DEFAULT_REMIND_WEEKS, REMIND_WEEKS, changeBudgetThrough, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, validDestination, type BillPaidBy, type BudgetAccount, type BudgetCategory, type BudgetDestination, type BudgetFrequency, type BudgetItem, type BudgetPot, type FundingRule, type RecurringBill } from './monthlyBudget'
+import { laterPrices, setLaterPrices, type PriceChange } from './itemPrices'
+import { DEFAULT_REMIND_WEEKS, REMIND_WEEKS, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, validDestination, type BillPaidBy, type BudgetAccount, type BudgetCategory, type BudgetDestination, type BudgetFrequency, type BudgetItem, type BudgetPot, type FundingRule, type RecurringBill } from './monthlyBudget'
 
 /**
  * The editor's recurring-bill fields, as typed. They're kept while the box is unticked or the frequency changes, so
@@ -33,8 +33,8 @@ export type BudgetItemDraft = {
   touched: boolean
 }
 export type DraftField = 'name' | 'amount' | 'frequency' | 'funding' | 'contributions' | 'customShares' | 'singleFunderId' | 'billDay' | 'billMonth'
-export type BatchError = { rowId?: string; field: DraftField | 'category' | 'destination' | 'rows' | 'until'; message: string }
-export type BudgetItemBatch = { rows: BudgetItemDraft[]; categoryId: string; newCategory?: BudgetCategory; destination: DestinationSelection; editingId?: string; until?: string /* The last month the change applies; absent: no end. */ }
+export type BatchError = { rowId?: string; field: DraftField | 'category' | 'destination' | 'rows' | 'prices' | 'firstPayment'; message: string }
+export type BudgetItemBatch = { rows: BudgetItemDraft[]; categoryId: string; newCategory?: BudgetCategory; destination: DestinationSelection; editingId?: string; /** Every price after this one, or a stop. Absent: they stay as they are. */ prices?: PriceChange[] }
 
 export function newBillDraft(): BillDraft {
   return { on: false, paidBy: 'direct-debit', cardId: '', day: '', month: '', remindWeeks: String(DEFAULT_REMIND_WEEKS) }
@@ -116,8 +116,7 @@ export function readItemDraft(row: BudgetItemDraft, categoryId: string, destinat
 }
 
 export function commitItemBatch(document: BudgetDocument, month: string, batch: BudgetItemBatch): { document: BudgetDocument; items: BudgetItem[] } | { error: BatchError } {
-  const fail = (field: 'category' | 'destination' | 'rows' | 'until', message: string) => ({ error: { field, message } })
-  if (batch.until && batch.until < month) return fail('until', `Choose a month from ${formatMonth(month).split(' ')[0]} on.`)
+  const fail = (field: 'category' | 'destination' | 'rows' | 'prices', message: string) => ({ error: { field, message } })
   let budget = document.budget
   const personIds = document.household.adults.map(person => person.id)
   const category = batch.newCategory
@@ -157,5 +156,10 @@ export function commitItemBatch(document: BudgetDocument, month: string, batch: 
     if (items.length !== 1 || items[0]!.id !== batch.editingId || !existing.some(row => row.id === batch.editingId)) return fail('rows', 'This item is no longer available to edit. Reopen the editor.')
   } else if (items.some(item => existing.some(row => row.id === item.id))) return fail('rows', 'These items have already been saved. Reopen the editor.')
   const change = (old: BudgetItem[]) => batch.editingId ? old.map(row => row.id === batch.editingId ? items[0]! : row) : [...old, ...items]
-  return { document: { ...document, budget: batch.until ? changeBudgetThrough(budget, month, batch.until, change) : updateBudgetAtMonth(budget, month, change) }, items }
+  const saved = updateBudgetAtMonth(budget, month, change), { prices } = batch
+  if (!prices) return { document: { ...document, budget: saved }, items }
+  const [item] = items, before = existing.find(row => row.id === item!.id)
+  const planned = laterPrices(saved.items.find(row => row.id === item!.id)!, month)
+  if (item!.funding === 'fixed' && prices.some(({ from, pence }) => pence !== null && !(before?.funding === 'fixed' && planned.some(row => row.from === from && row.pence === pence)))) return fail('prices', 'Fixed amounts add up to one price. Pay for it another way, or remove the later price.')
+  return { document: { ...document, budget: setLaterPrices(saved, item!.id, month, prices, before && before.frequency !== item!.frequency ? item!.frequency : undefined) }, items }
 }

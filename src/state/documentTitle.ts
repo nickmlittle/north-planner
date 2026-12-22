@@ -2,13 +2,13 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { parseStatementKey } from '../domain/cardTracker'
 import { HOUSEHOLD } from '../domain/personTransfers'
 import { formatMonth } from '../formatting/month'
-import type { NavigationState } from './navigation'
+import { currentMonth, type NavigationState } from './navigation'
 
 /**
  * The browser tab's title: "<Screen> · <Month> · North" where the screen follows the selected month,
- * "<Screen> · North" where it doesn't. A pot or bill page names itself: "Groceries · November 2026 · North".
+ * "<Screen> · North" where it doesn't. Plan names a month only when it's an earlier one. A pot or bill page names itself: "Groceries · November 2026 · North".
  */
-export function documentTitle(navigation: NavigationState, document: Pick<BudgetDocument, 'budget'>, setupComplete = true): string {
+export function documentTitle(navigation: NavigationState, document: Pick<BudgetDocument, 'budget'>, setupComplete = true, thisMonth = currentMonth()): string {
   if (!setupComplete) return 'Set up · North'
   const month = formatMonth(navigation.month)
   if (navigation.view === 'flow') {
@@ -20,7 +20,7 @@ export function documentTitle(navigation: NavigationState, document: Pick<Budget
     if (navigation.flow === 'transfers') return navigation.person === HOUSEHOLD ? 'Joint pot moves · North' : 'Do my transfers · North'
     return navigation.flow === 'payday' ? `Payday · ${name} · North` : navigation.flow === 'check' ? 'Check pots · North' : navigation.flow === 'questions' ? 'Your questions · North' : 'Sort · North'
   }
-  if (navigation.view === 'plan') return `Plan · ${month} · North`
+  if (navigation.view === 'plan') return navigation.month < thisMonth ? `Plan · ${month} · North` : 'Plan · North'
   if (navigation.view === 'spending') {
     const pot = navigation.pot ? document.budget.pots.find(row => row.id === navigation.pot)?.name : undefined
     return `${pot ?? 'Spending'} · ${month} · North`

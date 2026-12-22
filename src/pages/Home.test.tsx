@@ -152,7 +152,7 @@ it('leads a short bills pot with Find, naming its side, and opens the pot on fin
   expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Bills is £45 short')
   expect(cardMeta()).toMatch(/^Household · /)
   fireEvent.click(within(status()).getByRole('button', { name: 'Find £45' }))
-  const sheet = screen.getByRole('dialog', { name: 'Bills' })
+  const sheet = screen.getByRole('dialog', { name: 'Find £45 for Bills' })
   expect(within(sheet).getByRole('group', { name: /^Find £45.* for Bills$/ })).toBeInTheDocument()
 })
 
@@ -987,6 +987,7 @@ it('ready: no clause about the other pay when you were the one who confirmed las
 it('ready: covering a short pot keeps the joint card, with Undo in a toast', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   desktop()
+  vi.useFakeTimers({ toFake: ['performance'] })
   // More pay each, so the plan fits and "Make January fit" is not what would lead.
   const doc = jointReady()
   for (const source of doc.budget.incomeSources) source.baseAmountPence = source.baseAmountPence * 13 / 10
@@ -994,9 +995,10 @@ it('ready: covering a short pot keeps the joint card, with Undo in a toast', () 
   fireEvent.click(within(potRow('Bills')).getAllByRole('button')[0]!)
   const sheet = screen.getByRole('dialog', { name: 'Bills' })
   fireEvent.click(within(sheet).getByRole('button', { name: /^Find £[\d,.]+ for Bills/ }))
-  fireEvent.click(within(sheet).getByRole('radio', { name: /^Holidays/ }))
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Take it from here' }))
-  fireEvent.click(within(sheet).getAllByRole('button', { name: 'Sent it' }).at(-1)!)
+  const select = within(sheet).getByLabelText<HTMLSelectElement>('Take it from')
+  fireEvent.change(select, { target: { value: within(select).getByRole<HTMLOptionElement>('option', { name: /^Holidays/ }).value } })
+  vi.advanceTimersByTime(500)
+  fireEvent.click(within(sheet).getByRole('button', { name: /^I’ve moved/ }))
   // Covering a pot from its sheet leaves the joint card where it is, and Undo goes in a toast.
   expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Joint pot moves are ready')
   expect(screen.getByText(/moved to Bills$/)).toHaveClass('toast')

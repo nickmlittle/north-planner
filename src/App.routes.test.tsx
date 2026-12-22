@@ -11,8 +11,6 @@ import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './
 import { completeSetup, expectNoBudgetNavigation, paydayHeading, planHeading, preloadScreens, spendingHeading, withCard } from './App.testkit'
 import { setMonth } from './test/months'
 
-// Small fixtures still drive search and filters; the threshold has its own test.
-vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
 afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 beforeAll(preloadScreens)
 
@@ -53,12 +51,14 @@ it('keeps the selected mobile destination and month in the URL and browser histo
   const firstLength = window.history.length
   fireEvent.click(plan)
   expect(window.history.length).toBe(firstLength)
-  const heading = document.querySelector<HTMLElement>('.month-heading button')!
-  fireEvent.click(heading)
-  fireEvent.click(screen.getByRole('button', { name: 'Next year' }))
-  fireEvent.click(screen.getByRole('button', { name: /^March \d{4}/ }))
+  act(() => navigateTo({ month: `${new Date().getFullYear() + 1}-03` }))
   const selectedMonth = new URLSearchParams(window.location.search).get('month')
-  expect(selectedMonth).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/)
+  expect(selectedMonth).toMatch(/-03$/)
+  // Plan's own tab goes back to now.
+  fireEvent.click(plan)
+  expect(window.location.search).toBe('?view=plan')
+  window.history.back()
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get('month')).toBe(selectedMonth))
   // Another tab opens at Home's month, not the month last viewed on Plan.
   fireEvent.click(spending)
   expect(window.location.search).toBe('?view=spending')
@@ -136,11 +136,11 @@ it('opens old Transfers links on the Payday flow, and keeps Plan’s search acro
   expect(screen.getByRole('heading', { level: 1, name: 'Payday, February 2026' })).toBeInTheDocument()
   fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
   await planHeading()
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Groceries' } })
+  fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: 'Groceries' } })
   fireEvent.click(within(nav).getByRole('button', { name: /^Spending/ }))
   await spendingHeading()
   fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
-  expect(screen.getByLabelText('Search items')).toHaveValue('Groceries')
+  expect(screen.getByLabelText('Find or add an item')).toHaveValue('Groceries')
 })
 
 it('gates direct budget URLs until household setup is complete', () => {

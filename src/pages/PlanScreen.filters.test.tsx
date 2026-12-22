@@ -1,51 +1,24 @@
 // @vitest-environment jsdom
+/** Plan's list: how it's grouped, what it says of each item now and next, and finding or adding in one box. */
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { setItemPrice } from '../domain/itemPrices'
+import { updateBudgetAtMonth } from '../domain/monthlyBudget'
 import { PlanScreen } from './PlanScreen'
+import { desktop, phone } from './PlanScreen.testkit'
 import { setMonth } from '../test/months'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.sessionStorage.clear(); window.localStorage.clear() })
-/** Desktop has Expand all in the toolbar; phones keep it in the Filter sheet. */
-const expandAll = () => { const direct = screen.queryByRole('button', { name: 'Expand all' }); if (direct) { fireEvent.click(direct); return } fireEvent.click(screen.getByRole('button', { name: /^Filter/ })); fireEvent.click(within(screen.getByRole('dialog', { name: 'Filter' })).getByRole('button', { name: 'Expand all' })) }
 
-function withItems(count: number): BudgetDocument {
-  const document = newBudgetDocument()
-  document.household = { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }] }
-  document.budget.accounts = [{ id: 'joint', name: 'Household', provider: 'Monzo', ownerPersonIds: ['ada'] }]
-  document.budget.categories = [{ id: 'bills', name: 'Bills' }]
-  setMonth(document.budget, '2026-11', Array.from({ length: count }, (_, i) => ({
-    id: `item-${i}`, name: `Item ${i}`, categoryId: 'bills', destination: { kind: 'account' as const, accountId: 'joint' },
-    frequency: 'monthly' as const, entryAmountPence: 100, amountPence: 100, funding: 'equal' as const,
-  })))
-  return document
-}
-
-it('hides search and filters while the month has fewer than five items', () => {
-  render(<PlanScreen document={withItems(4)} setDocument={vi.fn()} month="2026-11"/>)
-  expandAll()
-  expect(screen.getByText('Item 3')).toBeVisible()
-  expect(screen.queryByLabelText('Search items')).not.toBeInTheDocument()
-  expect(screen.queryByLabelText('Owner')).not.toBeInTheDocument()
-})
-
-it('shows search with matching owner and category filters from five items', () => {
-  render(<PlanScreen document={withItems(5)} setDocument={vi.fn()} month="2026-11"/>)
-  expect(screen.getByLabelText('Search items')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
-  const owner = screen.getByLabelText('Owner'), category = screen.getByLabelText('Category')
-  expect(owner).toHaveDisplayValue('All')
-  expect(category).toHaveDisplayValue('All')
-})
-
-/** Two adults, a joint and a personal account, two categories: enough to tell owner grouping from category grouping. */
+/** Two adults, a joint and a personal account, two categories: enough to tell grouping by category from by destination. */
 function household(): BudgetDocument {
   const document = newBudgetDocument()
   document.household = { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }] }
   document.budget.accounts = [
-    { id: 'joint', name: 'Current', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] },
-    { id: 'ada-own', name: 'Spending', provider: 'Starling', ownerPersonIds: ['ada'] },
+    { id: 'joint', name: 'Current account', provider: 'Monzo', accountTypeId: 'current-account', ownerPersonIds: ['ada', 'ben'] },
+    { id: 'ada-own', name: 'Current account', provider: 'Starling', accountTypeId: 'current-account', ownerPersonIds: ['ada'] },
   ]
   document.budget.categories = [{ id: 'bills', name: 'Bills' }, { id: 'fun', name: 'Fun' }]
   const item = (id: string, name: string, categoryId: string, accountId: string) => ({ id, name, categoryId, destination: { kind: 'account' as const, accountId }, frequency: 'monthly' as const, entryAmountPence: 100, amountPence: 100, funding: 'equal' as const })
@@ -55,203 +28,190 @@ function household(): BudgetDocument {
   ])
   return document
 }
-const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
-const bandNames = (dataGroup: string) => [...document.querySelectorAll(`tr[data-budget-group="${dataGroup}"] .plan-group-name`)].map(name => name.firstChild!.textContent!.trim())
-const itemNames = () => [...document.querySelectorAll('.budget-v3-item-name')].map(button => button.textContent)
-
-/** Desktop: Owner and Category live in the Filter sheet. */
-function filterDesktop(label: 'Owner' | 'Category', value: string) {
-  fireEvent.click(screen.getByRole('button', { name: /^Filter/ }))
-  fireEvent.change(within(screen.getByRole('dialog', { name: 'Filter' })).getByLabelText(label), { target: { value } })
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Filter' })).getByRole('button', { name: 'Done' }))
+/** Rent goes up in January and again in March, Gas stops in February, and a trip starts in January. */
+function changing(): BudgetDocument {
+  const document = household()
+  let budget = setItemPrice(setItemPrice(setItemPrice(document.budget, 'rent', { from: '2027-01', pence: 200 }), 'rent', { from: '2027-03', pence: 300 }), 'gas', { from: '2027-02', pence: null })
+  budget = updateBudgetAtMonth(budget, '2027-01', items => [...items, { ...items[0]!, id: 'trip', name: 'Trip', categoryId: 'fun', entryAmountPence: 500, amountPence: 500 }])
+  return { ...document, budget }
 }
+const show = (document = household(), props: Partial<Parameters<typeof PlanScreen>[0]> = {}) => render(<PlanScreen document={document} setDocument={vi.fn()} today="2026-11-10" {...props}/>)
+const bands = () => [...document.querySelectorAll('.plan-group')].map(row => row.querySelector('.plan-group-name')!.textContent)
+const names = () => [...document.querySelectorAll('.budget-v3-item-name')].map(button => button.textContent)
+const find = () => screen.getByLabelText('Find or add an item')
+const search = (value: string) => fireEvent.change(find(), { target: { value } })
+const row = (name: string) => screen.getByRole('button', { name }).closest('tr')!
 
-it('groups the desktop Plan by category only, across owners', () => {
+it('starts folded, with each group’s count, total and changes', () => {
   desktop()
-  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  expect(screen.getByRole('table', { name: 'Budget items by category' })).toBeInTheDocument()
-  expect(bandNames('owner')).toEqual([])
-  expect(bandNames('category')).toEqual(['Bills', 'Fun'])
-  // Desktop opens every group by default.
-  expect(itemNames()).toEqual(['Rent', 'Gas', 'Phone', 'Cinema', 'Books'])
-})
-
-it('narrows the desktop Plan with the Owner and Category filters', () => {
-  desktop()
-  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  filterDesktop('Owner', 'Ada')
-  expect(bandNames('category')).toEqual(['Bills', 'Fun'])
-  expect(itemNames()).toEqual(['Phone', 'Books'])
-  filterDesktop('Owner', 'All')
-  filterDesktop('Category', 'fun')
-  expect(bandNames('category')).toEqual(['Fun'])
-  expect(itemNames()).toEqual(['Cinema', 'Books'])
-})
-
-it('groups phones by category too, with Owner left to the filter', () => {
-  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
-  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  expect(bandNames('category')).toEqual(['Bills', 'Fun'])
-  expect(screen.getByRole('button', { name: 'Bills, 3 items, £3.00' })).toHaveAttribute('aria-expanded', 'false')
-})
-
-it('opens desktop groups by default with each total, collapses and reopens them, and totals what is shown', () => {
-  desktop()
-  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  const card = screen.getByRole('region', { name: 'Budget items' })
+  show(changing())
+  expect(bands()).toEqual(['Bills 3', 'Fun 2'])
+  expect(names()).toEqual([])
+  expect(screen.getByRole('button', { name: 'Bills, 3 items, £3.00, 2 changes' })).toHaveAttribute('aria-expanded', 'false')
   expect(screen.getByRole('heading', { level: 2, name: '5 items' })).toBeVisible()
-  expect(within(card).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Item', 'Monthly', 'Actions'])
-  const bills = document.querySelector('tr[data-budget-group="category"]')!
-  expect(bills.querySelector('.plan-group-total')).toHaveTextContent('£3.00')
-  // No Total row: the answer says it.
-  expect(card.querySelector('tfoot')).toBeNull()
-  expect(itemNames()).toEqual(['Rent', 'Gas', 'Phone', 'Cinema', 'Books'])
+  expect(document.querySelector('.month-figure')).toHaveTextContent('£5.00 a month')
+  fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+  expect(names()).toEqual(['Rent', 'Gas', 'Phone', 'Cinema', 'Books', 'Trip'])
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
+  expect(names()).toEqual([])
+})
+
+it('shows Now and Next change', () => {
+  desktop()
+  show(changing())
+  fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+  const cells = (name: string) => [...row(name).querySelectorAll('td')].map(cell => cell.textContent)
+  expect(screen.getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Collapse all', 'Now', 'Next change'])
+  expect(cells('Rent')).toEqual(['£1.00', '£2.00from January, +1 later'])
+  expect(cells('Gas')).toEqual(['£1.00', 'Stopsfrom February'])
+  expect(cells('Trip')).toEqual(['Not yet', 'Starts, £5.00from January'])
+  expect(cells('Phone')).toEqual(['£1.00', 'Plan a change'])
+})
+
+it('says the next change under the name on a phone', () => {
+  phone()
+  show(changing())
+  fireEvent.click(screen.getByRole('button', { name: /^Bills,/ }))
   fireEvent.click(screen.getByRole('button', { name: /^Fun,/ }))
-  expect(itemNames()).toEqual(['Rent', 'Gas', 'Phone'])
-  fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
-  expect(itemNames()).toEqual([])
-  expect(screen.getByRole('button', { name: 'Expand all' })).toBeInTheDocument()
-  fireEvent.click(bills.querySelector('.plan-amount-cell')!)
-  expect(itemNames()).toEqual(['Rent', 'Gas', 'Phone'])
+  expect(row('Rent').querySelector('th')).toHaveTextContent('then £2.00 from January, +1 later')
+  expect(row('Gas').querySelector('th')).toHaveTextContent('Stops from February')
+  expect(row('Trip').querySelector('th')).toHaveTextContent('Starts January at £5.00')
+  expect(row('Phone').querySelector('th')).toHaveTextContent('Equal split · Destination: Starling Ada')
+  expect(screen.queryByRole('button', { name: /^(Expand|Collapse) all$/ })).toBeNull()
+  expect(screen.queryByRole('group', { name: 'Group items by' })).toBeNull()
 })
 
-it('keeps groups closed for the rest of the session, and opens them again in a new one', () => {
+it('an earlier month lists what it had, with nothing to press but its groups', () => {
   desktop()
-  const { unmount } = render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
-  unmount()
-  const again = render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  expect(itemNames()).toEqual([])
-  again.unmount()
-  window.sessionStorage.clear()
-  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  expect(itemNames()).toEqual(['Rent', 'Gas', 'Phone', 'Cinema', 'Books'])
+  show(changing(), { month: '2026-11', today: '2027-04-10', onMonthChange: vi.fn() })
+  fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+  expect(screen.getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Collapse all', 'November'])
+  expect(names()).toEqual(['Rent', 'Gas', 'Phone', 'Cinema', 'Books'])
+  expect(within(screen.getByRole('table')).getAllByRole('button').map(button => button.textContent)).toEqual(['Collapse all', 'Bills 3', 'Fun 2'])
+  search('Now TV')
+  expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull()
 })
 
-it('names the owner and category of each desktop search result', () => {
+it('keeps what was opened for the rest of the session, and each grouping its own', () => {
   desktop()
-  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  const contexts = (query: string) => { fireEvent.change(screen.getByLabelText('Search items'), { target: { value: query } }); return [...document.querySelectorAll('.budget-v3-result-context')].map(context => context.textContent) }
-  expect(contexts('Phone')).toEqual(['Ada · Bills'])
-  expect(contexts('Cinema')).toEqual(['Joint · Fun'])
-})
-
-it('puts Owner and Category in one Filter sheet on desktop, with a count, removable chips and Clear filters', () => {
-  desktop()
-  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  expect(screen.queryByLabelText('Owner')).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
-  filterDesktop('Owner', 'Ada')
-  expect(screen.getByRole('button', { name: 'Filter · 1' })).toHaveAttribute('aria-expanded', 'false')
-  expect(within(screen.getByRole('group', { name: 'Filters on' })).getByRole('button', { name: 'Remove filter: Ada’s accounts' })).toBeInTheDocument()
-  expect(itemNames()).toEqual(['Phone', 'Books'])
-  filterDesktop('Category', 'fun')
-  expect(itemNames()).toEqual(['Books'])
-  fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Fun' }))
-  expect(itemNames()).toEqual(['Phone', 'Books'])
-  fireEvent.click(screen.getByRole('button', { name: /^Filter/ }))
-  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-  expect(itemNames()).toEqual(['Rent', 'Gas', 'Phone', 'Cinema', 'Books'])
-  expect(screen.queryByRole('group', { name: 'Filters on' })).not.toBeInTheDocument()
-})
-
-it('puts phone filters in a sheet behind one Filter button that counts what is active, with + in the header', () => {
-  const onChange = vi.fn()
-  render(<PlanScreen document={household()} setDocument={onChange} month="2026-11"/>)
-  expect(screen.queryByLabelText('Owner')).not.toBeInTheDocument()
-  expandAll()
-  const filter = screen.getByRole('button', { name: 'Filter' })
-  fireEvent.click(filter)
-  let sheet = screen.getByRole('dialog', { name: 'Filter' })
-  expect(within(sheet).getByRole('button', { name: 'Clear filters' })).toBeDisabled()
-  fireEvent.change(within(sheet).getByLabelText('Category'), { target: { value: 'fun' } })
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }))
-  expect(screen.queryByRole('dialog', { name: 'Filter' })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Filter · 1' })).toHaveFocus()
-  expect(itemNames()).toEqual(['Cinema', 'Books'])
-  fireEvent.click(screen.getByRole('button', { name: 'Filter · 1' }))
-  sheet = screen.getByRole('dialog', { name: 'Filter' })
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Clear filters' }))
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }))
-  expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
-  const add = document.querySelector<HTMLElement>('.page-header-icon')!
-  expect(add).toHaveAccessibleName('Add item')
-  fireEvent.click(add)
-  expect(screen.getByRole('form', { name: 'Add item' })).toBeInTheDocument()
+  const first = show()
+  fireEvent.click(screen.getByRole('button', { name: /^Bills,/ }))
+  first.unmount()
+  const second = show()
+  expect(names()).toEqual(['Rent', 'Gas', 'Phone'])
+  const switcher = screen.getByRole('group', { name: 'Group items by' })
+  fireEvent.click(within(switcher).getByRole('button', { name: 'Destination' }))
+  expect(screen.getByRole('table', { name: 'Budget items by destination' })).toBeInTheDocument()
+  expect(bands()).toEqual(['Monzo Joint 3', 'Starling Ada 2'])
+  expect(names()).toEqual([])
+  fireEvent.click(screen.getByRole('button', { name: /^Starling Ada,/ }))
+  // The group names the destination, so each item names its category instead.
+  expect(row('Phone').querySelector('th')).toHaveTextContent('Equal split · Category: Bills')
+  second.unmount()
+  show()
+  expect(screen.getByRole('button', { name: 'Destination' })).toHaveAttribute('aria-pressed', 'true')
+  expect(names()).toEqual(['Phone', 'Books'])
 })
 
 it('falls back to Category when this device previously saved Dates', () => {
   desktop()
   localStorage.setItem('north.plan.grouping', 'dates')
-  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  const views = within(screen.getByRole('group', { name: 'Group items by' }))
-  expect(views.getByRole('button', { name: 'Category' })).toHaveAttribute('aria-pressed', 'true')
-  expect(views.queryByRole('button', { name: 'Dates' })).not.toBeInTheDocument()
+  show()
+  expect(within(screen.getByRole('group', { name: 'Group items by' })).getByRole('button', { name: 'Category' })).toHaveAttribute('aria-pressed', 'true')
 })
 
-it('switches between Category and Destination bands, remembers the choice, and keeps each grouping’s open groups', () => {
-  desktop()
-  const { unmount } = render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  const switcher = screen.getByRole('group', { name: 'Group items by' })
-  expect(within(switcher).getByRole('button', { name: 'Category' })).toHaveAttribute('aria-pressed', 'true')
-  fireEvent.click(screen.getByRole('button', { name: /^Bills,/ }))
-  expect(itemNames()).toEqual(['Cinema', 'Books'])
-  fireEvent.click(within(switcher).getByRole('button', { name: 'Destination' }))
-  expect(within(switcher).getByRole('button', { name: 'Destination' })).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.getByRole('table', { name: 'Budget items by destination' })).toBeInTheDocument()
-  expect(bandNames('destination')).toHaveLength(2)
-  expect(itemNames()).toEqual(['Rent', 'Gas', 'Cinema', 'Phone', 'Books'])
-  // Each person's part of every row, then the Total.
-  const card = screen.getByRole('region', { name: 'Budget items' })
-  expect(within(card).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Item', 'Ada', 'Ben', 'Total', 'Actions'])
-  const joint = document.querySelector('tr[data-budget-group="destination"]')!
-  expect([...joint.querySelectorAll('td')].map(cell => cell.textContent)).toEqual(['£1.50', '£1.50', '£3.00', ''])
-  // Destination bands name the account, so each item's line names its category instead.
-  expect(document.querySelector('.budget-v3-item-meta')).toHaveTextContent('Category: Bills')
-  fireEvent.click(document.querySelector<HTMLButtonElement>('tr[data-budget-group="destination"] th button')!)
-  expect(itemNames()).toEqual(['Phone', 'Books'])
-  unmount()
-  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  expect(screen.getByRole('button', { name: 'Destination' })).toHaveAttribute('aria-pressed', 'true')
-  expect(itemNames()).toEqual(['Phone', 'Books'])
-  fireEvent.click(screen.getByRole('button', { name: 'Category' }))
-  expect(itemNames()).toEqual(['Cinema', 'Books'])
+it.each([['a phone', phone], ['a wide screen', desktop]])('a search lists matches with no groups, on %s', (_, width) => {
+  width()
+  show()
+  search('bills')
+  expect(bands()).toEqual([])
+  expect(names()).toEqual(['Rent', 'Gas', 'Phone'])
+  search('starling')
+  expect(names()).toEqual(['Phone', 'Books'])
+  search('')
+  expect(bands()).toEqual(['Bills 3', 'Fun 2'])
 })
 
-it('hides the grouping switch while searching', () => {
-  desktop()
-  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
-  expect(screen.queryByRole('group', { name: 'Group items by' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Expand all' })).not.toBeInTheDocument()
+it('the find box shows with one item, and not before there’s a plan', () => {
+  const document = household()
+  setMonth(document.budget, '2026-11', [{ id: 'one', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'joint' }, frequency: 'monthly', entryAmountPence: 100, amountPence: 100, funding: 'equal' }])
+  show(document)
+  expect(find()).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Filter/ })).toBeNull()
+  cleanup()
+  document.budget.items = []
+  show(document)
+  expect(screen.queryByLabelText('Find or add an item')).toBeNull()
 })
 
-it('splits an open category by whose account each item goes to, with subtotals', () => {
+it('offers Add “Now TV” after the matches, unless an item has exactly that name', () => {
   desktop()
-  render(<PlanScreen document={household()} setDocument={vi.fn()} month="2026-11"/>)
-  fireEvent.click(screen.getByRole('button', { name: /^Fun,/ }))
-  const rows = [...document.querySelectorAll('.plan-card tbody tr')].map(row => row.classList.contains('plan-subgroup') ? `# ${row.textContent}` : row.classList.contains('budget-v3-item') ? `${row.querySelector('.budget-v3-item-name')!.textContent}${row.classList.contains('is-nested') ? ' (nested)' : ''}` : null).filter(Boolean)
-  expect(rows).toEqual(['# Joint accounts£2.00', 'Rent (nested)', 'Gas (nested)', '# Ada’s accounts£1.00', 'Phone (nested)'])
-  // Searching lists matches directly, without the second level.
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
-  expect(document.querySelector('.plan-subgroup')).toBeNull()
+  show()
+  search('Now TV')
+  expect(screen.getByRole('heading', { level: 2, name: 'Not in your plan' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Add “Now TV”' }))
+  expect(within(screen.getByRole('dialog', { name: 'Add item' })).getByLabelText('Name')).toHaveValue('Now TV')
+  cleanup()
+  show()
+  search('ga')
+  expect(names()).toEqual(['Gas'])
+  expect(screen.getByRole('button', { name: 'Add “ga”' })).toBeInTheDocument()
+  search(' gas ')
+  expect(screen.queryByRole('button', { name: /^Add “/ })).toBeNull()
 })
 
-it('renames a category, or adds one, from a group’s ⋯', () => {
+it('Return opens the first match’s price, or Add with the name when nothing matches', () => {
   desktop()
+  show()
+  search('gas')
+  fireEvent.keyDown(find(), { key: 'Enter' })
+  expect(within(screen.getByRole('form', { name: 'Change Gas' })).getByLabelText('New amount')).toHaveFocus()
+  cleanup()
+  show()
+  fireEvent.keyDown(find(), { key: 'Enter' })
+  expect(screen.queryByRole('form')).toBeNull()
+  search('Now TV')
+  fireEvent.keyDown(find(), { key: 'Enter' })
+  expect(within(screen.getByRole('dialog', { name: 'Add item' })).getByLabelText('Name')).toHaveValue('Now TV')
+})
+
+it('someone’s items keep their chip while searching, and say when it hides a match', () => {
+  desktop()
+  show(household(), { reviewPersonId: 'ada' })
+  expect(names()).toEqual(['Phone', 'Books'])
+  search('Cinema')
+  expect(names()).toEqual([])
+  expect(screen.getByText('No items match “Cinema” in Ada’s accounts')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /^Add “/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Ada’s accounts' }))
+  expect(names()).toEqual(['Cinema'])
+})
+
+it('lists a name’s match before one by account or category, so Return changes the one meant', () => {
+  desktop()
+  // Every account here is a Current account.
+  show({ ...household(), budget: { ...household().budget, items: [...household().budget.items].reverse() } })
+  search('rent')
+  expect(names()[0]).toBe('Rent')
+  expect(names()).toHaveLength(5)
+  fireEvent.keyDown(find(), { key: 'Enter' })
+  expect(screen.getByRole('form', { name: 'Change Rent' })).toBeInTheDocument()
+})
+
+it.each([['a phone', phone], ['a wide screen', desktop]])('renames a category, or adds one, from a group’s ⋯, on %s', (_, width) => {
+  width()
   let saved: BudgetDocument | undefined
-  function Live() { const [document, setDocument] = useState(household()); saved = document; return <PlanScreen document={document} setDocument={setDocument} month="2026-11"/> }
+  function Live() { const [document, setDocument] = useState(household()); saved = document; return <PlanScreen document={document} setDocument={setDocument} today="2026-11-10"/> }
   render(<Live/>)
   fireEvent.click(screen.getByRole('button', { name: 'More actions for Fun' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Rename Fun' }))
   const dialog = screen.getByRole('dialog', { name: 'Rename Fun' })
   fireEvent.change(within(dialog).getByLabelText('Category name'), { target: { value: 'Going out' } })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save category' }))
-  expect(bandNames('category')).toEqual(['Bills', 'Going out'])
+  expect(bands()).toEqual(['Bills 3', 'Going out 2'])
   fireEvent.click(screen.getByRole('button', { name: 'More actions for Bills' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Add a category' }))
   fireEvent.change(within(screen.getByRole('dialog', { name: 'Add a category' })).getByLabelText('Category name'), { target: { value: 'Holidays' } })
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Add a category' })).getByRole('button', { name: 'Add category' }))
-  expect(saved!.budget.categories.map(row => row.name)).toEqual(['Bills', 'Going out', 'Holidays'])
+  expect(saved!.budget.categories.map(category => category.name)).toEqual(['Bills', 'Going out', 'Holidays'])
 })

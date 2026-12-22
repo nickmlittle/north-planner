@@ -16,16 +16,16 @@ const settle = () => vi.advanceTimersByTime(500)
 const TODAY = '2026-12-18'
 const at = '2026-12-18T08:00:00.000Z'
 
-/** Bills is £45 short for insurance on the 20th; House and Car have money. */
+/** Bills is £45 short for insurance on the 20th; House and Car have money, and Jar has £1. */
 function household(): BudgetDocument {
   const document = newBudgetDocument()
   document.household = { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }] }
   document.workflow.setupComplete = true
   document.budget.accounts = [{ id: 'joint', name: 'Joint', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }]
   document.budget.categories = [{ id: 'c', name: 'Home' }]
-  document.budget.pots = ['Bills', 'House', 'Car'].map(name => ({ id: name.toLowerCase(), name, accountId: 'joint' }))
+  document.budget.pots = ['Bills', 'House', 'Car', 'Jar'].map(name => ({ id: name.toLowerCase(), name, accountId: 'joint' }))
   setMonths(document.budget, { '2026-11': [{ id: 'insurance', name: 'Car insurance', categoryId: 'c', funding: 'equal', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }] })
-  document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: Object.fromEntries(document.budget.pots.map(pot => [pot.id, { kind: 'carries-over' as const, checkedBalance: { pence: pot.id === 'bills' ? 37500 : 10000, at } }])) }
+  document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: Object.fromEntries(document.budget.pots.map(pot => [pot.id, { kind: 'carries-over' as const, checkedBalance: { pence: pot.id === 'bills' ? 37500 : pot.id === 'jar' ? 100 : 10000, at } }])) }
   return document
 }
 
@@ -41,10 +41,18 @@ const live = (initial: BudgetDocument) => <Live initial={initial} onChange={(nex
 
 const card = () => screen.getByRole('region', { name: 'Next' })
 const heading = () => within(card()).getByRole('heading', { level: 2 })
-const sheet = () => screen.getByRole('dialog', { name: 'Bills' })
+const sheet = () => screen.getByRole('dialog', { name: /^(Find £\S+ for )?Bills$/ })
 const cardFind = (label = 'Find £45') => fireEvent.click(within(card()).getByRole('button', { name: label }))
-/** Take `amount` (or all that's still to find) from a source, and send it. */
+/** Take `amount` (or all that's still to find) from a source, and send it. Less than all of it needs the picker, which a source that holds too little opens. */
 const send = (source: RegExp, amount?: string) => {
+  const select = within(sheet()).queryByLabelText<HTMLSelectElement>('Take it from')
+  if (select && !amount) {
+    fireEvent.change(select, { target: { value: within(select).getByRole<HTMLOptionElement>('option', { name: source }).value } })
+    settle()
+    fireEvent.click(within(sheet()).getByRole('button', { name: /^I’ve moved/ }))
+    return
+  }
+  if (select) fireEvent.change(select, { target: { value: 'pot:jar' } })
   if (amount) fireEvent.change(within(sheet()).getByLabelText('Amount'), { target: { value: amount } })
   fireEvent.click(within(sheet()).getByRole('radio', { name: source }))
   fireEvent.click(within(sheet()).getByRole('button', { name: 'Take it from here' }))
@@ -138,14 +146,14 @@ it('leads with a pot the move made short, keeping Undo in a toast', () => {
 it('keeps every move sent before Start again', () => {
   render(live(household()))
   cardFind()
-  const every = () => { for (const source of [/^Joint/, /^House/, /^Car/]) send(source, '1.00') }
+  const every = () => { for (const source of [/^Joint/, /^House/, /^Car/, /^Jar/]) send(source, '1.00') }
   every()
   fireEvent.click(within(sheet()).getByRole('button', { name: 'Start again' }))
-  // Only what's left of the £45: the £3 already sent isn't asked for again.
-  expect(within(sheet()).getByRole('group', { name: 'Where do you want to take £42.00 from?' })).toBeInTheDocument()
+  // Only what's left of the £45: the £4 already sent isn't asked for again.
+  expect(within(sheet()).getByRole('group', { name: 'Where do you want to take £41.00 from?' })).toBeInTheDocument()
   every()
-  expect(saved.card!.potMoves!.map(move => move.pence)).toEqual([100, 100, 100, 100, 100, 100])
-  expect(spare()).toBe(38100)
+  expect(saved.card!.potMoves!.map(move => move.pence)).toEqual([100, 100, 100, 100, 100, 100, 100, 100])
+  expect(spare()).toBe(38300)
 })
 
 it('says nothing about a pot that has gone', () => {
@@ -196,14 +204,17 @@ describe('with a usual cover', () => {
   const form = () => screen.getByRole('dialog', { name: 'Usual cover for Bills' })
   const press = (name: string, inside = find()) => fireEvent.click(within(inside).getByRole('button', { name }))
   const chosen = () => within(screen.getByRole('dialog')).getAllByRole('radio').filter(radio => (radio as HTMLInputElement).checked)
+  const suggested = () => find().querySelector('.guess')?.textContent
+  const select = () => within(find()).getByLabelText('Take it from')
+  const takeFrom = (value: string) => { if (!within(find()).queryByLabelText('Take it from')) press('Change'); fireEvent.change(select(), { target: { value } }) }
   const picker = () => within(sheet()).getByRole('group', { name: 'Where do you want to take £45.00 from?' })
   const moves = () => saved.card!.potMoves?.map(move => [move.from, move.to, move.pence])
 
   it('covers the pot in one tap, and only on that tap', () => {
     render(live(withCover()))
     cardFind()
-    expect(within(find()).getAllByRole('radio')[0]).toHaveAccessibleName(/^House.*Usual cover for Bills$/)
-    expect(chosen()).toEqual([within(find()).getAllByRole('radio')[0]])
+    expect(suggested()).toBe('From House£100.00 there · your usual coverChange')
+    expect(within(find()).queryByRole('combobox')).toBeNull()
     expect(within(find()).getByRole('group', { name: 'Find £45 for Bills' })).toHaveFocus()
     settle()
     expect(moves()).toBeUndefined()
@@ -227,7 +238,7 @@ describe('with a usual cover', () => {
   it('takes from another source without changing the usual cover', () => {
     render(live(withCover()))
     cardFind()
-    fireEvent.click(within(find()).getByRole('radio', { name: /^Car/ }))
+    takeFrom('pot:car')
     settle()
     press('I’ve moved £45')
     expect(moves()).toEqual([[pot('car'), pot('bills'), 4500]])
@@ -272,12 +283,13 @@ describe('with a usual cover', () => {
     expect(chosen()).toEqual([])
   })
 
-  it.each([['none is set', () => household()], ['it has been deleted', () => withCover(pot('gone'))]])('gives the plain picker when %s', (_, start) => {
+  it.each([['none is set', () => household()], ['it has been deleted', () => withCover(pot('gone'))]])('asks with one select, and nothing chosen, when %s', (_, start) => {
     render(live(start()))
     cardFind()
-    expect(within(picker()).getAllByRole('radio')).toHaveLength(3)
-    expect(chosen()).toEqual([])
-    expect(sheet()).not.toHaveTextContent('Usual cover')
+    expect(select()).toHaveValue('')
+    expect(within(select()).getAllByRole('option').map(option => option.textContent)).toEqual(['Choose a pot or account', 'Joint', 'House · £100.00 there', 'Car · £100.00 there', 'Jar · £1.00 there'])
+    expect(within(find()).getByRole('button', { name: 'I’ve moved £45' })).toBeDisabled()
+    expect(within(find()).queryByRole('button', { name: 'Change the usual cover' })).toBeNull()
   })
 
   it('changes the usual cover and comes back to Find with it chosen', () => {
@@ -291,15 +303,14 @@ describe('with a usual cover', () => {
     settle()
     press('Save', form())
     expect(usualCover(saved, 'bills')).toEqual(pot('car'))
-    expect(within(find()).getAllByRole('radio')[0]).toHaveAccessibleName(/^Car.*Usual cover for Bills$/)
-    expect(chosen()).toEqual([within(find()).getAllByRole('radio')[0]])
+    expect(suggested()).toBe('From Car£100.00 there · your usual coverChange')
     expect(within(find()).getByRole('group', { name: 'Find £45 for Bills' })).toHaveFocus()
     // A double tap on Save isn't a tap on what took its place.
     press('I’ve moved £45')
     expect(moves()).toBeUndefined()
   })
 
-  it('comes back to the picker with no usual cover', () => {
+  it('comes back to the select with no usual cover', () => {
     render(live(withCover()))
     cardFind()
     settle()
@@ -308,37 +319,35 @@ describe('with a usual cover', () => {
     settle()
     press('Save', form())
     expect(usualCover(saved, 'bills')).toBeUndefined()
-    expect(within(picker()).getAllByRole('radio')).toHaveLength(3)
-    expect(chosen()).toEqual([])
+    expect(select()).toHaveValue('')
   })
 
   it('changes nothing on Cancel, not even the source chosen', () => {
     const initial = withCover()
     render(live(initial))
     cardFind()
-    fireEvent.click(within(find()).getByRole('radio', { name: /^Car/ }))
+    takeFrom('pot:car')
     settle()
     press('Change the usual cover')
     fireEvent.change(within(form()).getByLabelText('Take it from'), { target: { value: 'pot:car' } })
     settle()
     press('Cancel', form())
     expect(saved).toEqual(initial)
-    expect(within(find()).getAllByRole('radio')[0]).toHaveAccessibleName(/^House/)
-    expect(chosen()).toEqual([within(find()).getByRole('radio', { name: /^Car/ })])
+    expect(select()).toHaveValue('pot:car')
   })
 
   it('does one thing on a double tap of the card’s Find, Change, or Save', () => {
     render(live(withCover()))
     cardFind()
     press('Cancel')
-    fireEvent.click(within(find()).getByRole('radio', { name: /^Car/ }))
+    takeFrom('pot:car')
     settle()
     press('Change the usual cover')
     press('Save', form())
     expect(form()).toBeInTheDocument()
     settle()
     press('Cancel', form())
-    expect(chosen()).toEqual([within(find()).getByRole('radio', { name: /^Car/ })])
+    expect(select()).toHaveValue('pot:car')
     settle()
     press('Change the usual cover')
     settle()
@@ -354,13 +363,33 @@ describe('with a usual cover', () => {
       press('Find £45.00 for Bills', sheet())
       const open = screen.getByRole('dialog')
       press('Cancel', open)
-      expect(within(open).getAllByRole('radio').length).toBeGreaterThan(1)
+      expect(within(open).getByRole('button', { name: 'I’ve moved £45' })).toBeInTheDocument()
       settle()
       press('Cancel', open)
       press('Find £45.00 for Bills', sheet())
-      expect(within(open).queryByRole('radio')).not.toBeInTheDocument()
+      expect(within(open).queryByRole('button', { name: 'I’ve moved £45' })).not.toBeInTheDocument()
       cleanup()
     }
+  })
+
+  it('keeps Copy, and once copied holds the amount and where it’s from', () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+    render(live(withCover()))
+    cardFind()
+    press('Copy £45')
+    act(() => change(current => saveUsualCover({ ...current, card: { ...current.card!, pots: { ...current.card!.pots, house: { kind: 'carries-over', checkedBalance: { pence: 100, at } }, bills: { kind: 'carries-over', checkedBalance: { pence: 41000, at } } } } }, 'bills', pot('car'))))
+    expect(select()).toHaveValue('pot:house')
+    settle()
+    press('I’ve moved £45')
+    expect(moves()).toEqual([[pot('house'), pot('bills'), 4500]])
+  })
+
+  it('opens the picker for a source that holds too little', () => {
+    render(live(withCover()))
+    cardFind()
+    takeFrom('pot:jar')
+    expect(within(picker()).getByRole('radio', { name: /^Jar/ })).toBeChecked()
+    expect(within(sheet()).getByLabelText('Amount')).toHaveValue('45.00')
   })
 
   it('still closes at once', () => {

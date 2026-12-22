@@ -228,10 +228,9 @@ it('keeps a later find’s card when an earlier one’s Undo is pressed in its t
     return ticked({ ...document, budget }, { '2026-12': before, '2027-01': before })
   }))
   fireEvent.click(within(region()).getByRole('button', { name: 'Find £25' }))
+  fireEvent.change(screen.getByLabelText('Take it from'), { target: { value: 'pot:car' } })
   pass(500)
-  fireEvent.click(screen.getByRole('radio', { name: /^Car/ }))
-  fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+  fireEvent.click(screen.getByRole('button', { name: 'I’ve moved £25' }))
   expect(heading()).toHaveTextContent('House is covered')
   // Someone else has since topped Bills up and removed the first find's move, so its Undo changes nothing.
   const [, first, second] = saved.card!.potMoves!

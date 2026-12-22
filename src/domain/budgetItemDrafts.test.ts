@@ -138,3 +138,20 @@ it('saves only staged records belonging to the selected path and keeps existing 
   expect(resolveBudget(edit.document.budget, '2026-11').items.map(item => item.name)).toEqual(['Updated', 'Same name'])
   expect(commitItemBatch(edit.document, '2026-11', { ...batch([row('gone')]), editingId: 'gone' })).toMatchObject({ error: { field: 'rows' } })
 })
+
+it('saves an item with its later prices, and leaves them alone when it isn’t given any', () => {
+  const result = commitItemBatch(fixture(), '2026-12', { ...batch([row('tv', { amount: '7.99' })]), prices: [{ from: '2027-01', pence: 299 }, { from: '2027-03', pence: null }] })
+  if ('error' in result) throw new Error(result.error.message)
+  const at = (budget: typeof result.document.budget, month: string) => resolveBudget(budget, month).items[0]?.amountPence
+  expect(['2026-12', '2027-01', '2027-03'].map(month => at(result.document.budget, month))).toEqual([799, 299, undefined])
+  const renamed = commitItemBatch(result.document, '2026-12', { ...batch([row('tv', { name: 'Telly', amount: '7.99' })]), editingId: 'tv' })
+  if ('error' in renamed) throw new Error(renamed.error.message)
+  expect(resolveBudget(renamed.document.budget, '2027-01').items[0]).toMatchObject({ name: 'Telly', amountPence: 299 })
+  expect(at(renamed.document.budget, '2027-03')).toBeUndefined()
+})
+
+it('says when a later price can’t go with fixed amounts, and still lets the item stop', () => {
+  const fixed = batch([row('tv', { amount: '10', funding: 'fixed', contributions: { nick: '4', immy: '6' } })])
+  expect(commitItemBatch(fixture(), '2026-12', { ...fixed, prices: [{ from: '2027-01', pence: 299 }] })).toEqual({ error: { field: 'prices', message: 'Fixed amounts add up to one price. Pay for it another way, or remove the later price.' } })
+  expect(commitItemBatch(fixture(), '2026-12', { ...fixed, prices: [{ from: '2027-01', pence: null }] })).toHaveProperty('document')
+})

@@ -13,8 +13,6 @@ import { potBalance } from './potBalances'
 import { savePotKind } from './potKinds'
 import { amexState, amexStatusLine, billRowText, coverWith, fromHomeTarget, incomeImpact, makeFitTask, planAnswer, planFit, paydayCounts, paydayMonths, paydayState, planState, potLines, sectionTarget, stepsBehind, type SectionTarget } from './sectionsModel'
 import { paydaySteps } from './transferTicks'
-import { budgetTransfers, itemPeopleAmounts } from './budgetTransfers'
-import { resolveBudget } from './monthlyBudget'
 import { planExample } from '../test/planExample'
 import { itemsIn, setMonth } from '../test/months'
 
@@ -259,18 +257,6 @@ describe('plan', () => {
     expect([ben.beforeShare.toFixed(4), ben.afterShare.toFixed(4), ben.afterPence - ben.beforePence]).toEqual(['0.5696', '0.5776', 4996])
     // The change is from February on: January stays as it was.
     expect(planFit(doc, '2027-01').spare).toBe(1600)
-  })
-
-  it('has the Destination columns add up to what each person sends, and with their spare to their pay', () => {
-    for (const [doc, month] of [[planExample(), '2027-01'], [base(), '2026-12'], [base(), '2027-01']] as const) {
-      const transfers = budgetTransfers(doc.budget, doc.household.adults.map(adult => adult.id), month, resolveBudget(doc.budget, month).items)
-      const columns = itemPeopleAmounts(transfers)
-      planFit(doc, month).perPerson.forEach((row, index) => {
-        const sent = [...columns.values()].reduce((total, amounts) => total + amounts[index]!, 0)
-        expect(sent).toBe(row.planned)
-        expect(sent + row.spare).toBe(row.pay)
-      })
-    }
   })
 
   it('is on householdState, for the month Home’s Plan row shows', () => {

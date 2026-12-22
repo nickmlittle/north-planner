@@ -3,23 +3,22 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { budgetStorageKey } from './state/useBudgetDocument'
-import { completeSetup, planHeading, preloadScreens, savedTransferDocument, withCard } from './App.testkit'
+import { completeSetup, inFebruary, planHeading, preloadScreens, savedTransferDocument, withCard } from './App.testkit'
 
-// Small fixtures still drive search and filters; the threshold has its own test.
-vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
-afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 beforeAll(preloadScreens)
 
 it('previews an edit and routes its saved account change to the same month’s Payday', async () => {
+  inFebruary()
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
   window.history.replaceState(null, '', '/?view=plan&month=2026-02')
   render(<App />)
-  expect(await planHeading()).toHaveTextContent('Plan, February 2026')
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
+  expect(await planHeading()).toHaveTextContent(/^Plan$/)
+  fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: 'Rent' } })
   fireEvent.click(screen.getByRole('button', { name: 'Rent' }))
   const form = screen.getByRole('dialog', { name: 'Edit item' })
-  fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: '101' } })
-  const impact = within(form).getByRole('region', { name: 'Impact preview' })
+  fireEvent.change(within(form).getByLabelText('Price'), { target: { value: '101' } })
+  const impact = within(form).getByRole('status')
   expect(impact).toHaveTextContent('£100.00')
   expect(impact.compareDocumentPosition(within(form).getByRole('button', { name: 'Save item' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   fireEvent.click(within(form).getByRole('button', { name: 'Save item' }))
@@ -62,39 +61,35 @@ it('has no keyboard shortcuts or search palette', async () => {
   expect(within(navigation).getByRole('button', { name: /^Home/ }).tabIndex).toBe(0)
 })
 
-it("gives Plan and Payday a month heading that opens the picker, and no options menu", async () => {
+it('gives Payday a month heading that opens the picker, and Plan none', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(withCard()))
-  const { unmount } = render(<App />)
-  for (const [route, headingName] of [
-    ['/?view=plan&month=2026-01', /^Plan, /],
-    ['/?view=flow&flow=payday&month=2026-01', /^Payday, /],
-  ] as const) {
-    unmount()
-    window.history.replaceState(null, '', route)
-    const view = render(<App />)
-    await screen.findByRole('heading', { level: 1, name: headingName }, { timeout: 5000 })
-    const month = screen.getByRole('heading', { level: 2, name: /^(Payday for )?January 2026$/ })
-    expect(within(month).getByRole('button')).toHaveAttribute('aria-haspopup', 'dialog')
-    expect(screen.queryByRole('button', { name: 'Plan options' })).toBeNull()
-    view.unmount()
-  }
+  window.history.replaceState(null, '', '/?view=flow&flow=payday&month=2026-01')
+  render(<App />)
+  await screen.findByRole('heading', { level: 1, name: /^Payday, / }, { timeout: 5000 })
+  expect(within(screen.getByRole('heading', { level: 2, name: 'Payday for January 2026' })).getByRole('button')).toHaveAttribute('aria-haspopup', 'dialog')
+  cleanup()
+  window.history.replaceState(null, '', '/?view=plan')
+  render(<App />)
+  await planHeading()
+  expect(document.querySelector('.month-heading')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Plan options' })).toBeNull()
 })
 
-it('Plan’s search and filters survive a visit to Spending', async () => {
+it('Plan’s search survives a visit to Spending', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
   window.history.replaceState(null, '', '/?view=plan&month=2026-02')
   render(<App />)
   await planHeading()
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
+  fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: 'Rent' } })
   const visit = async (search: string) => {
     window.history.pushState(null, '', search)
     fireEvent(window, new PopStateEvent('popstate'))
-    await waitFor(() => expect(screen.queryByLabelText('Search items')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByLabelText('Find or add an item')).not.toBeInTheDocument())
   }
   for (const search of ['/?view=spending&month=2026-02', '/?view=spending&month=2026-02&pot=groceries', '/?view=flow&flow=sort&month=2026-02']) {
     await visit(search)
     window.history.pushState(null, '', '/?view=plan&month=2026-02')
     fireEvent(window, new PopStateEvent('popstate'))
-    expect((await screen.findByLabelText('Search items') as HTMLInputElement).value, search).toBe('Rent')
+    expect((await screen.findByLabelText('Find or add an item') as HTMLInputElement).value, search).toBe('Rent')
   }
 })

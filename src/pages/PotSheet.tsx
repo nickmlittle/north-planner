@@ -1,6 +1,6 @@
 import { FieldError } from '../components/ui/FieldError'
 import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { ChevronDown, ChevronRight, CircleAlert, Clock } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, CircleAlert, Clock } from 'lucide-react'
 import { contentIcon, Sheet, TrendChart, useAmountCopy } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { recordBillPayment, removeBillPayment, updateBillPrice } from '../domain/billPayments'
@@ -10,8 +10,8 @@ import { renewalPriceEditable } from '../domain/recurringBills'
 import { potDetail, type DetailRow, type DueRow, type PotDetail } from '../domain/potDetail'
 import { potTrend } from '../domain/spendingTrend'
 import { potGroup } from '../domain/potKinds'
-import { destinationNames } from '../domain/accountNames'
-import { holdsEnough, recordPotMove, removePotMove, topUpSources } from '../domain/topUp'
+import { destinationNames, shortDestinationNames } from '../domain/accountNames'
+import { holdsEnough, topUpSources } from '../domain/topUp'
 import { saveUsualCover, usualCover } from '../domain/usualCover'
 import { dueDay, longDay } from '../formatting/date'
 import { potSentence } from '../formatting/trendWords'
@@ -19,7 +19,10 @@ import { trendChartProps } from './trendChartProps'
 import { BillPaymentForm, type BillPaymentDraft } from './BillPaymentForm'
 import { plural, pounds, shortPounds } from './spendingFormat'
 import { TopUpPicker } from './TopUpPicker'
-import { UsualCoverFind, UsualCoverForm } from './UsualCoverFind'
+import { CoverForm, MovedButton } from './CoverForm'
+import { coverView, type CoverChoice } from './coverChoice'
+import { UsualCoverForm } from './UsualCoverForm'
+import { usePotMoves } from './usePotMoves'
 import './PotSheet.css'
 import { potFocusTarget } from './potFocus'
 import { useSettled } from './onePress'
@@ -60,11 +63,11 @@ type Props = {
 }
 
 /**
- * Finding money, while it's open. `held` is the amount once it's been copied or a source taken, with the usual cover it was
- * shown with, if it was one tap: neither changes under someone at their bank. `pick` is the source chosen, if not left on the
- * usual cover, in either layout, and `changing` the form for another usual cover, with the budget it opened on.
+ * Finding money, while it's open. `held` is the amount once it's been copied or a source taken: it doesn't change under
+ * someone at their bank, and nor does where it's from. `changing` is the form for another usual cover, with the budget it
+ * opened on.
  */
-type Finding = { held?: { pence: number; cover?: BudgetDestination }; pick?: string; changing?: { base: EditBase | null } }
+type Finding = { held?: { pence: number }; choice: CoverChoice; changing?: { base: EditBase | null } }
 
 const signed = (pence: number) => pence < 0 ? `−${pounds(-pence)}` : pounds(Math.abs(pence))
 
@@ -124,20 +127,16 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const paced = detail?.kind === 'paced'
   const trend = useMemo(() => paced && potGroup(document, potId) === 'tracked' ? potTrend(document, potId, month, today) : undefined, [paced, document, potId, month, today])
   // Find asks for what the pot still needs until it's copied or a source is taken; from then it holds the amount that was shown.
-  const [finding, setFinding] = useState<Finding | null>(() => find && detail?.state === 'short' ? {} : null)
+  const [finding, setFinding] = useState<Finding | null>(() => find && detail?.state === 'short' ? { choice: {} } : null)
   const findPence = finding?.held?.pence ?? detail?.pence ?? 0
   const sources = finding ? topUpSources(document, { kind: 'pot', potId }, today) : []
-  /** A usual cover is one tap unless North knows it holds too little: then the picker can lower the amount and split it. */
-  const oneTap = (cover: BudgetDestination | undefined) => sources.some(row => sameDestination(row.source, cover) && holdsEnough(row, findPence)) ? cover : undefined
   const usual = finding ? usualCover(document, potId) : undefined
-  const cover = finding?.held ? finding.held.cover : oneTap(usual)
+  const view = coverView({ sources, usual, pence: findPence, choice: finding?.choice ?? {}, held: !!finding?.held })
+  const choose = (choice: CoverChoice) => setFinding(current => current && { ...current, choice })
   const amountCopy = useAmountCopy(findPence)
   // Covered by someone else before a source was taken: there's nothing to find, so the pot shows its answer.
   if (finding && !finding.held && !finding.changing && detail && detail.state !== 'short') setFinding(null)
-  // Tells one visit's moves from another's.
-  const [opened] = useState(() => Date.now().toString(36))
-  // Every Sent it is its own move, even from a source used before; `live` is the one each source's Undo takes back.
-  const sends = useRef(0), live = useRef(new Map<string, string>())
+  const moves = usePotMoves(setDocument, potId, 'find')
   const found = useRef(false)
   // An overspent pot opens on what was spent.
   const [open, setOpen] = useState<Record<string, boolean>>((): Record<string, boolean> => onPlan && detail?.state === 'over' ? { spent: true } : {})
@@ -152,9 +151,9 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const mark = (row: DetailRow) => { setKept(undefined); setMarkingBase(budgetEdit.capture()); setMarking(row) }
   const formId = useId()
   // Swapping between the pot, Find and its forms takes the focused button with it: send focus to what replaced it.
-  const answerRef = useRef<HTMLParagraphElement>(null), findRef = useRef<HTMLDivElement>(null), made = useRef<{ id: string; from: BudgetDestination; pence: number }[]>([])
+  const answerRef = useRef<HTMLParagraphElement>(null), findRef = useRef<HTMLDivElement>(null)
   const wasAway = useRef(false)
-  const away = marking ? 'marking' : !finding ? '' : finding.changing ? 'changing' : cover ? 'one tap' : 'picker'
+  const away = marking ? 'marking' : !finding ? '' : finding.changing ? 'changing' : view.split ? 'picker' : 'one tap'
   useEffect(() => {
     if (away) findRef.current?.focus()
     else if (wasAway.current) answerRef.current?.focus()
@@ -171,26 +170,11 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const card = cardTracker(document).cards[0]?.name ?? 'card'
   const missing = staleThrough && detail.usesCard ? `${plural(daysBetween(staleThrough, today), 'day')} of ${card} spending ${daysBetween(staleThrough, today) === 1 ? 'isn’t' : 'aren’t'} in yet, so ${name} may have less.` : ''
   const checked = detail.checkedAt ? longDay(localDate(new Date(detail.checkedAt))) : ''
-  const footer = marking ? <>
-      <button type="button" className="button button--quiet" onClick={() => setMarking(null)}>Cancel</button>
-      <button type="submit" form={formId} className="button button--primary">{marking.bill!.payment ? 'Save' : 'Mark as paid'}</button>
-    </> : cover || finding?.changing ? undefined
-    : finding !== null ? <button type="button" className="button button--quiet" onClick={cancelFind}>Cancel</button>
-    : short || state === 'unchecked' && onCheck
-      ? <button type="button" className="button button--primary" onClick={short ? () => { if (settled()) setFinding({}) } : onCheck}>{short ? `Find ${pounds(detail.pence)} for ${name}` : 'Check balance'}</button>
-      // Nothing covers an overspend, so what there is to do is see what went and change the plan.
-      : onPlan && kind === 'paced' && (state === 'over' || ahead) ? <button type="button" className="button button--primary" onClick={onPlan}>Change the plan</button>
-      : undefined
-
   const names = destinationNames(document.budget, document.household.adults)
   // Two people can each have a "Spending" pot: then the title says whose this is.
   const title = document.budget.pots.filter(pot => pot.name === name).length > 1 ? names({ kind: 'pot', potId }) : name
 
-  /** A source in a sentence: the pot's name, with its account when another pot shares it. */
-  const sourceName = (source: BudgetDestination) => {
-    const pot = source.kind === 'pot' ? document.budget.pots.find(row => row.id === source.potId) : undefined
-    return pot && document.budget.pots.filter(row => row.name === pot.name).length === 1 ? pot.name : names(source)
-  }
+  const sourceName = shortDestinationNames(document.budget, document.household.adults)
 
   /** Save the record, or (`null`) take it away, with Undo back to what was there. */
   const record = (row: DetailRow, draft: BillPaymentDraft | null) => {
@@ -210,39 +194,46 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         if (!madeUndo(setDocument, undoing(press, paymentIn, current => before ? recordBillPayment(current, before, new Date(before.at)) : removeBillPayment(current, itemId, billMonth)))) onToast(CHANGED_SINCE)
       })
   }
-  /** Save money found as it's moved, so it isn't forgotten if the panel closes. */
-  const move = (from: BudgetDestination, pence: number, at: Date) => {
-    const id = `find:${potId}:${opened}:${++sends.current}`
-    made.current = [...made.current, { id, from, pence }]
-    setDocument(current => recordPotMove(current, { id, from, to: { kind: 'pot', potId }, pence }, at))
-    return id
-  }
   /** The shortfall is found: say what was moved since the last time it was, some of it perhaps before a Cancel, with Undo for all of that. */
   const finish = () => {
-    const moves = made.current, ids = moves.map(row => row.id)
-    made.current = []
+    const { ids, from, pence, undo } = moves.finish()
     setFinding(null)
-    if (find && onFound) { found.current = true; onFound(ids, [...new Set(moves.map(row => sourceName(row.from)))]) }
-    else onToast(`${pounds(moves.reduce((sum, row) => sum + row.pence, 0))} moved to ${name}`, () => { if (!madeUndo(setDocument, current => ids.reduce(removePotMove, current))) onToast(CHANGED_SINCE) })
+    if (find && onFound) { found.current = true; onFound(ids, [...new Set(from.map(sourceName))]) }
+    else onToast(`${pounds(pence)} moved to ${name}`, () => { if (!undo()) onToast(CHANGED_SINCE) })
     // Home opened this to fix the pot: done, so show Home.
     if (find) onClose()
   }
   const changeCover = () => {
     if (!settled()) return
     setKept(undefined)
-    setFinding(current => ({ ...current, changing: { base: budgetEdit.capture() } }))
+    setFinding(current => current && ({ ...current, changing: { base: budgetEdit.capture() } }))
   }
   const closeCoverForm = () => { if (!settled()) return; setKept(undefined); setFinding(current => current && { ...current, changing: undefined }) }
   const saveCover = (next: BudgetDestination | undefined) => {
     if (!settled()) return
     const failed = budgetEdit.apply(finding!.changing!.base, current => saveUsualCover(current, potId, next))
     setKept(failed)
-    if (!failed) setFinding(current => current && { held: current.held && { ...current.held, cover: oneTap(next) } })
+    // The new one starts afresh: suggested, or the picker when it holds too little.
+    const row = sources.find(source => sameDestination(source.source, next))
+    if (!failed) setFinding(current => current && { held: current.held, choice: row && !holdsEnough(row, findPence) ? { split: true } : {} })
   }
+  const footer = marking ? <>
+      <button type="button" className="button button--quiet" onClick={() => setMarking(null)}>Cancel</button>
+      <button type="submit" form={formId} className="button button--primary">{marking.bill!.payment ? 'Save' : 'Mark as paid'}</button>
+    </> : finding?.changing ? undefined
+    : finding !== null ? <>
+      <button type="button" className="button button--quiet" onClick={cancelFind}>Cancel</button>
+      {!view.split && <MovedButton pence={findPence} selected={view.selected} usual={usual} onMoved={(source, pence) => { moves.move(source, pence, new Date()); finish() }}/>}
+    </>
+    : short || state === 'unchecked' && onCheck
+      ? <button type="button" className="button button--primary" onClick={short ? () => { if (settled()) setFinding({ choice: {} }) } : onCheck}>{short ? `Find ${pounds(detail.pence)} for ${name}` : 'Check balance'}</button>
+      // Nothing covers an overspend, so what there is to do is see what went and change the plan.
+      : onPlan && kind === 'paced' && (state === 'over' || ahead) ? <button type="button" className="button button--primary" onClick={onPlan}>Change the plan</button>
+      : undefined
   const spentHere = spent.filter(row => !row.elsewhere)
   const sentence = trend ? potSentence(trend) : ''
 
-  return <Sheet title={marking ? marking.name : finding?.changing ? `Usual cover for ${title}` : cover ? `Find ${shortPounds(findPence)} for ${title}` : title} placement={placement} dismissOnScrim className="north-foundation pot-sheet" onClose={onClose} footer={footer}
+  return <Sheet title={marking ? marking.name : finding?.changing ? `Usual cover for ${title}` : finding && !view.split ? `Find ${shortPounds(findPence)} for ${title}` : title} placement={placement} dismissOnScrim className="north-foundation pot-sheet" onClose={onClose} footer={footer}
     returnFocusTo={() => found.current ? window.document.querySelector<HTMLElement>('.home-todo') : potFocusTarget(potId)}>
     {marking
       ? <div ref={findRef} tabIndex={-1} role="group" aria-label={`${marking.bill!.payment ? 'Change' : 'Mark'} ${marking.name}${marking.bill!.payment ? '' : ' as paid'}`}>
@@ -259,26 +250,23 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
           <button type="button" className="button button--quiet" onClick={closeCoverForm}>Cancel</button>
         </div>
       </div>
-      : cover
-      ? <div ref={findRef} tabIndex={-1} role="group" aria-label={`Find ${shortPounds(findPence)} for ${name}`}>
-        <UsualCoverFind document={document} potId={potId} potName={name} sources={sources} cover={cover} pence={findPence}
-          chosen={finding?.pick} onChoose={pick => setFinding(current => ({ ...current, pick }))}
-          copied={finding?.held ? amountCopy.result : ''} onCopy={() => { setFinding(current => ({ ...current, held: { pence: findPence, cover } })); void amountCopy.copyAmount() }}
-          onMoved={(source, pence) => { move(source, pence, new Date()); finish() }}
-          onChangeCover={changeCover} onCancel={cancelFind}/>
+      : finding && !view.split
+      ? <div ref={findRef} tabIndex={-1} role="group" aria-label={`Find ${shortPounds(findPence)} for ${name}`} className="usual-cover">
+        <p className="supporting">Move it in your banking app, then record it here.</p>
+        <span className="step__actions">
+          <button type="button" className="button button--quiet" onClick={() => {
+            setFinding(current => current && { ...current, held: { pence: findPence }, choice: { ...current.choice, ...view.selected ? { pick: destinationKey(view.selected.source) } : {} } })
+            void amountCopy.copyAmount()
+          }}>Copy {shortPounds(findPence)}</button>
+          <span className="step__copy-state" role="status">{finding.held && amountCopy.result && <>{amountCopy.result === 'Copied' && <Check {...contentIcon}/>}{amountCopy.result}</>}</span>
+        </span>
+        <CoverForm document={document} potId={potId} sources={sources} {...view} onChoose={choose}/>
+        {view.usually && <button type="button" className="button button--quiet form-start" onClick={changeCover}>Change the usual cover</button>}
       </div>
       : finding !== null
       ? <div ref={findRef} tabIndex={-1} aria-label={`Find ${pounds(findPence)} for ${name}`} role="group">
-        <TopUpPicker document={document} target={{ kind: 'pot', potId }} shortPence={findPence} today={today} usual={usual} picked={finding.pick} onPick={pick => setFinding(current => ({ ...current, pick }))} onStart={() => setFinding({ held: { pence: findPence } })}
-          onTick={(step, at) => {
-            const key = destinationKey(step.source)
-            if (at) { live.current.set(key, move(step.source, step.pence, at)); return }
-            const id = live.current.get(key)!
-            live.current.delete(key)
-            made.current = made.current.filter(row => row.id !== id)
-            setDocument(current => removePotMove(current, id))
-          }}
-          onSteps={finish}/>
+        <TopUpPicker document={document} target={{ kind: 'pot', potId }} shortPence={findPence} today={today} usual={usual} picked={finding.choice.pick} onPick={pick => choose({ pick, split: true })} onStart={() => setFinding({ held: { pence: findPence }, choice: { split: true } })}
+          onTick={moves.tick} onSteps={finish}/>
       </div>
       : <div className="pot-detail">
         <div className="pot-answer">

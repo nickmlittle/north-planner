@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-/** Plan under the phone's shared layout: its month in the title row, then Items or Pay. */
+/** Plan under the phone's shared layout: what's to spare in the title row, then Items, Coming up or Pay. */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { setItemPrice } from '../domain/itemPrices'
 import { PlanScreen } from './PlanScreen'
-import { filterValue, goToMonth } from './PlanScreen.testkit'
 
 let phone = true, listeners = new Set<() => void>()
 beforeEach(() => {
@@ -25,8 +25,8 @@ const seed = (change: (document: BudgetDocument) => void = () => {}) => { const 
 const spare = (document: BudgetDocument) => { for (const source of document.budget.incomeSources) source.baseAmountPence *= 2 }
 type Props = Partial<Parameters<typeof PlanScreen>[0]>
 function Plan({ initial, ...props }: Props & { initial: BudgetDocument }) {
-  const [document, setDocument] = useState(initial), [month, setMonth] = useState('2027-01')
-  return <PlanScreen document={document} setDocument={setDocument} month={month} onMonthChange={setMonth} today="2026-12-08" onOpenPayday={vi.fn()} {...props}/>
+  const [document, setDocument] = useState(initial), [month, setMonth] = useState<string | null>(null)
+  return <PlanScreen document={document} setDocument={setDocument} month={month ?? undefined} onMonthChange={setMonth} today="2027-01-08" onOpenPayday={vi.fn()} {...props}/>
 }
 const show = (props: Props = {}, change?: (document: BudgetDocument) => void) => render(<Plan initial={seed(change)} {...props}/>)
 const slot = () => document.getElementById('mobile-header-page-slot')!
@@ -34,20 +34,20 @@ const tabs = () => screen.queryAllByRole('tab').map(tab => tab.getAttribute('ari
 const tab = (name: RegExp) => screen.getByRole('tab', { name })
 const selected = () => screen.getByRole('tab', { selected: true }).textContent
 
-it('has its month, the answer and + in the title row, and the date in the page', () => {
+it('has its name and what’s to spare in the title row, and the date in the page', () => {
   const { container } = show()
-  expect(within(slot()).getByRole('button', { name: 'January' })).toBeInTheDocument()
-  expect(within(slot()).getByText('£1,141.87 over your pay')).toHaveClass('status--attention')
-  expect(within(slot()).getByRole('button', { name: 'Add item' })).toBeInTheDocument()
-  expect(screen.getAllByRole('heading', { level: 1 }).map(heading => heading.textContent)).toEqual(['Plan, January 2027'])
-  expect(slot()).not.toHaveTextContent('Tuesday 8 December')
-  expect(container).toHaveTextContent('Tuesday 8 December')
-  expect(container).not.toHaveTextContent('over your pay')
+  expect(within(slot()).getAllByText('Plan').length).toBeGreaterThan(0)
+  expect(within(slot()).getByText('£1,141.87 over')).toHaveClass('status--attention')
+  expect(screen.queryByRole('button', { name: 'Add item' })).toBeNull()
+  expect(screen.getAllByRole('heading', { level: 1 }).map(heading => heading.textContent)).toEqual(['Plan'])
+  expect(slot()).not.toHaveTextContent('Friday 8 January')
+  expect(container).toHaveTextContent('Friday 8 January')
+  expect(within(container).queryByText('£1,141.87 over')).toBeNull()
 })
 
-it('shows Items or Pay, and Pay says when someone is over', () => {
+it('shows Items, Coming up or Pay, and Pay says when someone is over', () => {
   show()
-  expect(tabs()).toEqual(['Items', 'Pay, Needs attention'])
+  expect(tabs()).toEqual(['Items', 'Coming up', 'Pay, Needs attention'])
   expect(tab(/^Pay/).querySelector('.section-tab-mark.status--attention svg')).toBeTruthy()
   expect(selected()).toBe('Items')
   cleanup()
@@ -62,21 +62,29 @@ it('Items is the find box and the list; how many and how much show only for what
   expect(within(items).getByRole('table')).toBeInTheDocument()
   expect(within(items).getByRole('status')).toHaveClass('visually-hidden')
   expect(within(items).getByRole('status')).toHaveTextContent(/^\d+ items · £[\d,.]+ a month$/)
-  fireEvent.change(within(items).getByLabelText('Search items'), { target: { value: 'groceries' } })
+  fireEvent.change(within(items).getByLabelText('Find or add an item'), { target: { value: 'groceries' } })
   expect(within(items).getByRole('status')).not.toHaveClass('visually-hidden')
   expect(within(items).getByRole('status')).toHaveTextContent(/^\d+ items? · £[\d,.]+ a month$/)
   // Outside the pinned row, so the row never grows.
-  expect(within(items).getByLabelText('Search items').closest('.find')).not.toContainElement(within(items).getByRole('status'))
+  expect(within(items).getByLabelText('Find or add an item').closest('.find')).not.toContainElement(within(items).getByRole('status'))
 })
 
-it('Pay is each person’s part, then what else there is to do with the month', () => {
+it('Coming up warns when a later month doesn’t fit, and the plan now does', () => {
+  show({}, document => { spare(document); document.budget = setItemPrice(document.budget, document.budget.items[0]!.id, { from: '2027-03', pence: 99999900 }) })
+  expect(tabs()).toEqual(['Items', 'Coming up, Needs attention', 'Pay'])
+  fireEvent.click(tab(/^Coming up/))
+  expect(within(screen.getByRole('tabpanel', { name: /^Coming up/ })).getByRole('heading', { level: 3, name: /^March.* over$/ })).toBeInTheDocument()
+})
+
+it('Pay is each person’s part, and Payday follows Coming up', () => {
   const onOpenPayday = vi.fn()
   show({ onOpenPayday })
   fireEvent.click(tab(/^Pay/))
   const pay = screen.getByRole('tabpanel', { name: 'Pay, Needs attention' })
   for (const name of ['Ada', 'Ben']) expect(within(within(pay).getByRole('group', { name })).getByRole('button', { name: 'Change' })).toBeVisible()
-  fireEvent.click(within(pay).getByRole('button', { name: /^Payday for January/ }))
-  expect(onOpenPayday).toHaveBeenCalledWith('2027-01')
+  fireEvent.click(tab(/^Coming up/))
+  fireEvent.click(within(screen.getByRole('tabpanel', { name: 'Coming up' })).getByRole('button', { name: /^Payday for February/ }))
+  expect(onOpenPayday).toHaveBeenCalledWith('2027-02')
   expect(screen.queryByRole('complementary')).toBeNull()
 })
 
@@ -87,7 +95,7 @@ it('Show someone’s items goes to Items with their filter on, and takes the foc
   fireEvent.click(screen.getByRole('button', { name: 'Show Ada’s items' }))
   expect(selected()).toBe('Items')
   expect(document.activeElement).toBe(screen.getByRole('tabpanel', { name: 'Items' }))
-  expect(filterValue('Owner')).toBe('Ada')
+  expect(screen.getByRole('button', { name: 'Remove filter: Ada’s accounts' })).toBeVisible()
 })
 
 it('opens on Pay for a link to income, and on Items for a link to an item or someone’s items', () => {
@@ -106,13 +114,13 @@ it('opens on Pay for a link to income, and on Items for a link to an item or som
   window.history.replaceState(null, '')
   show({ reviewPersonId: 'ben' })
   expect(selected()).toBe('Items')
-  expect(filterValue('Owner')).toBe('Ben')
+  expect(screen.getByRole('button', { name: 'Remove filter: Ben’s accounts' })).toBeVisible()
 })
 
 it('shows one destination’s items alone', () => {
   show({ planDestination: { kind: 'pot', id: 'groceries' }, onClearPlanDestination: vi.fn() })
   expect(tabs()).toEqual([])
-  expect(within(slot()).queryByText(/your pay|to spare/)).toBeNull()
+  expect(within(slot()).queryByText(/ over$| to spare$/)).toBeNull()
   expect(screen.getByRole('button', { name: 'Clear destination filter' })).toBeInTheDocument()
   expect(screen.getByRole('table')).toBeVisible()
   expect(screen.queryByRole('group', { name: 'Ada' })).toBeNull()
@@ -127,20 +135,17 @@ it('has no sections before there’s a plan or pay, and both once there’s pay'
   expect(tabs()).toEqual(['Items', 'Pay'])
 })
 
-it('keeps the section and the search through another month, and through turning the phone', () => {
+it('keeps the section and the search through turning the phone', () => {
   show()
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'groceries' } })
+  fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: 'groceries' } })
   fireEvent.click(tab(/^Pay/))
-  goToMonth('February')
-  expect(within(slot()).getByRole('button', { name: 'February' })).toBeInTheDocument()
-  expect(selected()).toMatch(/^Pay/)
   act(() => { phone = false; listeners.forEach(run => run()) })
   expect(screen.queryByRole('tab')).toBeNull()
   expect(document.documentElement.style.getPropertyValue('--pinned-title')).toBe('')
   act(() => { phone = true; listeners.forEach(run => run()) })
   expect(selected()).toMatch(/^Pay/)
   fireEvent.click(tab(/^Items/))
-  expect(screen.getByLabelText('Search items')).toHaveValue('groceries')
+  expect(screen.getByLabelText('Find or add an item')).toHaveValue('groceries')
 })
 
 it('pins no group heading: an open group’s own heading stays in the list', async () => {

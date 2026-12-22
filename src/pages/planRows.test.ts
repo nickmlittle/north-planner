@@ -10,7 +10,7 @@ const adults = document.household.adults
 const items = resolveBudget(document.budget, '2026-11').items
 const short = shortAccountLabels(document.budget.accounts, adults)
 const labels = planItemLabels(document, short)
-const all = { query: '', owner: 'All', category: 'All' }
+const all = { query: '', owner: 'All' }
 const itemTo = (accountId: string, potId?: string) => items.find(item => potId ? item.destination.kind === 'pot' && item.destination.potId === potId : item.destination.kind === 'account' && item.destination.accountId === accountId)!
 
 it('bands rows by category only, in first-appearance order, at every screen size', () => {
@@ -27,36 +27,19 @@ it('puts items whose category has gone in one Uncategorised group', () => {
   expect(groups.map(group => [group.name, group.items.length])).toEqual([['Uncategorised', 2]])
 })
 
-it('bands by destination in Transfers order: each account, then Direct and its pots in budget order as a second level', () => {
-  const accountOrder = ['joint', 'saving', 'ada', 'ben']
-  const { groups } = groupPlanItems(items, all, labels, 'destination', accountOrder)
-  expect(groups.map(group => group.name)).toEqual(['Monzo Joint', 'Monzo Joint Savings', 'Starling Ada', 'Nationwide Ben'])
-  expect(groups[0]!.key).toBe('destination:account:joint')
+it('bands by destination in Transfers order: each account’s own items, then its pots in the budget’s order', () => {
+  const { groups } = groupPlanItems(items, all, labels, 'destination', ['joint', 'saving', 'ada', 'ben'])
+  const names = groups.map(group => group.name)
+  expect(names.slice(0, 4)).toEqual(['Monzo Joint', 'Bills · Monzo Joint', 'Groceries · Monzo Joint', 'Holidays · Monzo Joint'])
+  expect([...new Set(names.map(name => name.split(' · ').at(-1)))]).toEqual(['Monzo Joint', 'Monzo Joint Savings', 'Starling Ada', 'Nationwide Ben'])
+  expect(groups.slice(0, 2).map(group => group.key)).toEqual(['destination:account:joint', 'destination:pot:bills'])
   expect(groups.flatMap(group => group.items)).toHaveLength(items.length)
-  expect(groups[0]!.subgroups.map(subgroup => subgroup.name)).toEqual(['Direct', 'Bills pot', 'Groceries pot', 'Holidays pot'])
-  expect(groups[0]!.subgroups.flatMap(subgroup => subgroup.items)).toHaveLength(groups[0]!.items.length)
-  expect(groups[0]!.subgroups[1]!.items.every(item => item.destination.kind === 'pot' && item.destination.potId === 'bills')).toBe(true)
-  // An account whose items all go one way lists them directly.
-  expect(groups.filter(group => new Set(group.items.map(item => item.destination.kind === 'pot' ? item.destination.potId : 'direct')).size === 1).every(group => group.subgroups.length === 0)).toBe(true)
 })
 
-it('splits a category by whose account the money goes to, Joint first, skipping categories with one owner', () => {
-  const { groups } = groupPlanItems(items, all, labels, 'category', [], ['Joint', 'Ada', 'Ben', 'Needs owner'])
-  for (const group of groups) {
-    const owners = [...new Set(group.items.map(item => labels.ownerGroup(item)))]
-    if (owners.length < 2) { expect(group.subgroups).toEqual([]); continue }
-    expect(group.subgroups.map(subgroup => subgroup.name)).toEqual(['Joint', 'Ada', 'Ben', 'Needs owner'].filter(owner => owners.includes(owner)).map(owner => owner === 'Joint' ? 'Joint accounts' : owner === 'Needs owner' ? 'Accounts needing an owner' : `${owner}’s accounts`))
-    expect(group.subgroups.flatMap(subgroup => subgroup.items)).toHaveLength(group.items.length)
-  }
-  expect(groups.some(group => group.subgroups.length > 1)).toBe(true)
-})
-
-it('applies search, Owner and Category together, and returns nothing when none match', () => {
+it('applies search and whose items together, and returns nothing when none match', () => {
   const ada = groupPlanItems(items, { ...all, owner: 'Ada' }, labels)
   expect(ada.matching.length).toBeGreaterThan(0)
   expect(ada.matching.every(item => labels.ownerGroup(item) === 'Ada')).toBe(true)
-  const home = groupPlanItems(items, { ...all, category: 'c0' }, labels)
-  expect(home.groups.map(group => group.name)).toEqual(['Home'])
   expect(groupPlanItems(items, { ...all, query: 'zzzz' }, labels)).toEqual({ groups: [], matching: [] })
 })
 

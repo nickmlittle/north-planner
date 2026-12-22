@@ -216,7 +216,7 @@ const MONTH_START_LAST_DAY = 7
 /**
  * The month-start windows `today` falls in, the earliest month first: this month's until its 7th, and next month's from
  * 3 days before this one ends or its first payday if that's earlier. Usually one; an early payday can overlap the two.
- * They decide which month Plan opens at, when pay dates are asked for, and when checking pots is a task.
+ * They decide which month Home's Plan row is about, when pay dates are asked for, and when checking pots is a task.
  */
 function monthStartWindows(document: Pick<BudgetDocument, 'budget' | 'household' | 'payDates'>, today: string): Array<{ month: string; from: string; until: string }> {
   const current = monthOf(today)
@@ -227,7 +227,7 @@ function monthStartWindows(document: Pick<BudgetDocument, 'budget' | 'household'
   }).filter(window => window.from <= today && today <= window.until)
 }
 
-/** The month Home's Plan row shows, which Plan opens at: the month starting (its window), next month in its payday week, else now. */
+/** The month Home's Plan row shows, which Plan opens on Coming up at when it's a later one: the month starting (its window), next month in its payday week, else now. */
 export function planRowMonth(document: BudgetDocument, today: string, now = nowMonth(document, today)): string {
   const window = monthStartWindows(document, today).find(row => resolveBudget(document.budget, row.month).items.length > 0)?.month
   if (window) return window
@@ -673,7 +673,7 @@ function ownerGroups(document: BudgetDocument, pots: SpendingPot[], person: stri
 // ——— The rows ———
 
 /**
- * Home's Plan row: the plan's answer, word for word as Plan opens with it. "January fits · £16.00 to
+ * Home's Plan row: the plan's answer for its month. "January fits · £16.00 to
  * spare" or "January is £118.00 more than your pay", then each person's spare or over (yours first).
  */
 function planRow(document: BudgetDocument, now: string, today: string, person: string, name: (personId: string) => string): HomeRow {

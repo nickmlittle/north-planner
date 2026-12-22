@@ -6,7 +6,7 @@ import { budgetStorageKey } from './state/useBudgetDocument'
 import { decodeBudgetDocument, newBudgetDocument } from './domain/budgetDocument'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { paydayHeading, preloadScreens, savedMixedTransferDocument, savedTransferDocument } from './App.testkit'
+import { inFebruary, paydayHeading, planHeading, preloadScreens, savedMixedTransferDocument, savedTransferDocument } from './App.testkit'
 import { sortTransaction } from './domain/cardSorting'
 import { monthPaydayPlans } from './domain/monthStages'
 import { paydaySteps } from './domain/transferTicks'
@@ -14,8 +14,6 @@ import { sortFlow } from './domain/reviewFlow'
 import { navigateTo } from './state/navigation'
 import { setMonth } from './test/months'
 
-// Small fixtures still drive search and filters; the threshold has its own test.
-vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
 afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 beforeAll(preloadScreens)
 
@@ -93,6 +91,7 @@ it('payday from both sides: each confirms and sends theirs in Do my transfers, B
 }, 20000)
 
 it('scopes Plan to a pot destination link for the selected month', async () => {
+  inFebruary()
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=plan&month=2026-02&planDestination=pot%3Abills-pot')
   render(<App />)
@@ -101,21 +100,22 @@ it('scopes Plan to a pot destination link for the selected month', async () => {
   expect(banner).toHaveTextContent('Bills pot · Monzo Alex')
   expect(count()).toHaveTextContent('1 item, £50.00 a month')
   expect(screen.queryByRole('button', { name: /Alex, 1 item\b/ })).not.toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'unmatched' } })
-  expect(count()).toHaveTextContent('0 items, £0.00 a month')
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: '' } })
+  fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: 'unmatched' } })
+  expect(count()).toHaveTextContent(/^Not in your plan$/)
+  fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: '' } })
   const item = screen.getByRole('button', { name: 'Power' })
   expect(screen.queryByRole('button', { name: 'Rent' })).not.toBeInTheDocument()
   fireEvent.click(item)
   const form = screen.getByRole('dialog', { name: 'Edit item' })
-  expect(form).toHaveTextContent('February 2026')
-  fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: '75' } })
+  expect(within(form).getByRole('status')).toHaveTextContent('this month, no change')
+  fireEvent.change(within(form).getByLabelText('Price'), { target: { value: '75' } })
   fireEvent.click(within(form).getByRole('button', { name: 'Save item' }))
   expect(form).not.toBeInTheDocument()
   expect(count()).toHaveTextContent('1 item, £75.00 a month')
 })
 
 it('distinguishes direct-account items and can clear the contextual Plan filter', async () => {
+  inFebruary()
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=plan&month=2026-02&planDestination=direct%3Aaccount-1')
   render(<App />)
@@ -130,6 +130,7 @@ it('distinguishes direct-account items and can clear the contextual Plan filter'
 })
 
 it('shows both direct and pot items when Plan opens an account’s destination', async () => {
+  inFebruary()
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=plan&month=2026-02&planDestination=account%3Aaccount-1')
   render(<App />)
@@ -140,6 +141,7 @@ it('shows both direct and pot items when Plan opens an account’s destination',
 })
 
 it('keeps a direct Plan destination URL understandable when its pot is unavailable', async () => {
+  inFebruary()
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
   window.history.replaceState(null, '', '/?view=budget&budgetView=plan&month=2026-02&planDestination=pot%3Amissing')
   render(<App />)
@@ -152,6 +154,7 @@ it('keeps a direct Plan destination URL understandable when its pot is unavailab
 })
 
 it('keeps a scoped empty Plan state after removal and opens an empty Payday', async () => {
+  inFebruary()
   // A desk with no device person: Payday asks who's sending, and remembers it.
   localStorage.setItem('north.paydaySender', 'alex')
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
@@ -172,6 +175,7 @@ it('keeps a scoped empty Plan state after removal and opens an empty Payday', as
 })
 
 it('offers View Payday for a direct filtered link in the selected month', async () => {
+  inFebruary()
   // A desk with no device person: Payday asks who's sending, and remembers it.
   localStorage.setItem('north.paydaySender', 'alex')
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))
@@ -492,4 +496,40 @@ it('Pay → Sort → Moves → Moved comes back to Pay, and its back link names 
   fireEvent.click(await screen.findByRole('button', { name: /^Sent (all|both)/ }))
   await screen.findByRole('heading', { name: 'Pay the November bill' })
   expect(window.location.search).toContain('flow=pay')
+})
+
+it('Plan opens at now, on Coming up for a later month, and read only for an earlier one, which Back to now leaves', async () => {
+  seedBaseline()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 8, 9))
+  window.history.replaceState(null, '', '/?view=plan')
+  render(<App />)
+  expect(await planHeading()).toHaveTextContent(/^Plan$/)
+  expect(document.title).toBe('Plan · North')
+  cleanup()
+  window.history.replaceState(null, '', '/?view=plan&month=2027-02')
+  render(<App />)
+  expect(await screen.findByRole('heading', { level: 3, name: /^February/ })).toHaveFocus()
+  expect(document.title).toBe('Plan · North')
+  cleanup()
+  window.history.replaceState(null, '', '/?view=plan&month=2026-11')
+  render(<App />)
+  expect(await planHeading()).toHaveTextContent('Plan, November 2026')
+  expect(document.title).toBe('Plan · November 2026 · North')
+  fireEvent.click(screen.getByRole('button', { name: 'Back to now' }))
+  expect(window.location.search).toBe('?view=plan')
+  expect(await planHeading()).toHaveTextContent(/^Plan$/)
+})
+
+it('Payday’s income link from an earlier month opens Income as it is now', async () => {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  seeded.budget.incomeSources = []
+  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2027, 1, 3, 9))
+  localStorage.setItem('north.paydaySender', 'ada')
+  window.history.replaceState(null, '', '/?view=flow&flow=payday&month=2027-01')
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit income' }, { timeout: 4000 }))
+  expect(await screen.findByRole('dialog', { name: /^Income, February 2027/ })).toBeInTheDocument()
 })

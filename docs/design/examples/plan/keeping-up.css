@@ -104,3 +104,24 @@
   .has-section-tabs > .tasks { border-top: 0; padding-block-start: 0; }
   .find:has(> .segmented) { display: block; }
 }
+
+
+/* A category's ⋯, beside its name: Plan is where one is renamed. */
+.kept .group-name { display: flex; align-items: center; min-width: 0; }
+.kept .group-name .menu__list { inset-inline-end: 0; }
+.kept .group-name .menu__list button { width: 100%; min-height: var(--target); padding-inline: var(--space-4); border: 0; background: none; color: var(--text); font: var(--type-body); text-align: start; white-space: nowrap; cursor: pointer; }
+.kept .group-name .menu__list button:hover { background: var(--surface-page); }
+
+/* Covering it: nothing to record until a source is chosen, and what each one holds goes under its name. */
+.sheet__foot .button--primary:disabled { background: var(--track); color: var(--text-muted); cursor: default; }
+.pot-option__holds { display: block; font-weight: 400; }
+.kept .group-name .group-toggle { flex: 1; min-width: 0; }
+.kept .pot-option:has(.pot-option__holds) { padding-block: var(--space-2); }
+/* On a phone the ⋯ follows the amount, and items' amounts keep the same edge. */
+@container (max-width: 639.98px) {
+  .kept .group-head { display: flex; }
+  .kept .group-name { display: contents; }
+  .kept .group-name .menu { order: 1; margin-inline-end: -14px; }
+  .kept .item { padding-inline-end: calc(var(--card-padding-inline) + 22px); }
+  .kept .adjust { margin-inline-end: -22px; }
+}
