@@ -377,6 +377,8 @@ main[tabindex="-1"]:focus{outline:none}
   .mobile-utility-trigger{grid-area:account;justify-self:end;display:flex;align-items:center;justify-content:center;gap:2px;flex:none;min-width:44px;min-height:44px;margin:0 calc(-1 * var(--space-3)) 0 0;padding:var(--space-1);border:0;border-radius:var(--radius-md);background:transparent;color:var(--pale-pebble);font:inherit;cursor:pointer}
   /* The desktop sidebar on its side: pine, with a linen pill on the current page. */
   html{scroll-padding-bottom:calc(var(--tabbar-height) + var(--space-4))}
+  /* A page that fits has nowhere to go, so the phone must not drag it under the pinned title. Longer pages keep their bounce. */
+  html[data-page-fits]{overscroll-behavior-y:none}
   .mobile-bottom-nav{position:fixed;z-index:80;inset:auto 0 0;box-sizing:border-box;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:calc(60px + env(safe-area-inset-bottom,0px));padding:var(--space-1) max(var(--space-2),env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(var(--space-2),env(safe-area-inset-left,0px));background:var(--hedgerow)}
   .mobile-bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:48px;margin:0;padding:2px;border:0;border-radius:var(--radius-md);background:transparent;color:var(--on-pine-muted);font:var(--weight-medium) var(--text-sm) var(--font-family);cursor:pointer}
   .mobile-nav-icon{position:relative;display:grid;place-items:center;width:var(--tab-icon-width);height:var(--tab-icon-height);border-radius:var(--radius-control);transition:background-color .16s ease}
