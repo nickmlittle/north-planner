@@ -5,7 +5,9 @@
   html:has(.section-tabs){--pinned-tabs:calc(var(--target) + var(--hairline))}
   /* A table's rows clear what's pinned through the page's own scroll padding, not a second allowance. */
   .page-layout--phone{--page-sticky-top:0px}
-  html:has(.page-layout--phone){scroll-padding-top:calc(var(--pinned-title,0px) + var(--pinned-tabs,0px) + var(--pinned-find,0px))}
+  /* What's scrolled or tabbed to clears the pinned rows by its own margin. Padding on the page would count the pinned
+     rows' own controls as covered, and scroll the page to show them. */
+  .page-layout--phone :is(a,button,input,select,summary,textarea,section,li,tr,[tabindex],[id]):not(.page-find *,.section-tabs *,dialog *,[role=dialog] *){scroll-margin-top:calc(var(--pinned-title,0px) + var(--pinned-tabs,0px) + var(--pinned-find,0px))}
 
   /* The page itself scrolls here. A frame that scrolled on its own would hold the pinned rows in it. */
   .planner-app-content .north-foundation.page-frame.page-layout--phone{overflow:visible}
@@ -15,6 +17,8 @@
   /* The × is as tall as the box, so the box holds its height when it shows. */
   .page-find .find__field{height:var(--target)}
   .page-find-on{margin-block:var(--space-1) var(--space-3)}
+  /* While a search or filter is on, a short list leaves room for the row to stay where it was pinned (PageFind). */
+  html:has(.page-find[data-narrowed]):not(:has([data-section-panel][hidden] .page-find)) body{min-height:calc(var(--find-room,-100lvh) + 100lvh)}
   /* Beside the page's other parts, the row's own padding is the space round it, not the gap between parts. */
   .page-layout--phone .pictures>.page-find{margin-block:calc(-1 * var(--space-2)) calc(-1 * var(--space-6))}
   .page-layout--phone .pictures>.page-find-on{margin-block-end:calc(var(--space-3) - var(--space-6))}
@@ -34,6 +38,8 @@
   .page-title-row .page-header-date{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;column-gap:var(--space-3);min-width:0}
   .mobile-app-header:has(.page-title-row) :is(.page-header-menu,.mobile-utility-trigger){margin-block:calc((1.25 * var(--text-2xl) - var(--target)) / 2)}
   .page-title-figure{grid-area:figure;min-width:0}
+  /* The ⋯ menu hangs from its button, with the account to its right, so a narrow phone has less than its usual width. */
+  .page-title-row .page-header-menu .budget-options-list{min-width:min(280px,calc(100vw - 2 * var(--space-4) - var(--target) - var(--space-2)))}
   /* The date and what the figures are based on start the page, close under the row they belong to. */
   .north-foundation.page-frame.page-layout--phone{padding-block-start:0}
   .page-date{margin-block-end:calc(var(--space-6) - var(--space-3))}

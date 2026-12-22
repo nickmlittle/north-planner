@@ -1,6 +1,15 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { pinnedFrom } from './pinned'
 import { usePhoneLayout } from './usePhoneLayout'
+
+/** Notes where a pinned row pins, before its list changes: a shorter page would scroll back at once and carry the row down
+ *  with it. PageLayout.css keeps the page tall enough for that place while the list is narrowed. */
+function keepRoom(row: HTMLElement | null) {
+  const from = row ? pinnedFrom(row) : undefined
+  const root = document.documentElement.style
+  if (from === undefined) root.removeProperty('--find-room')
+  else root.setProperty('--find-room', `${from}px`)
+}
 
 /**
  * The find box over a page's or a section's list, with its Filter. On a phone it pins under the title row and tabs for as
@@ -24,8 +33,12 @@ export function PageFind({ query, className = '', chips, children }: {
     const from = query && phone && row.current ? pinnedFrom(row.current) : undefined
     if (from !== undefined && from < window.scrollY) window.scrollTo(0, from)
   }, [query, phone])
+  useEffect(() => phone ? () => keepRoom(null) : undefined, [phone])
+  // Typing changes the list as it goes; a press may open Filter, which changes it from a sheet.
+  const note = phone ? () => keepRoom(row.current) : undefined
   return <>
-    <div ref={row} className={`find${phone ? ' page-find' : ''}${className && ` ${className}`}`}>{children}{!phone && chips}</div>
+    <div ref={row} className={`find${phone ? ' page-find' : ''}${className && ` ${className}`}`} data-narrowed={phone && query ? '' : undefined}
+      onInputCapture={note} onPointerDownCapture={note} onFocusCapture={note}>{children}{!phone && chips}</div>
     {phone && chips && <div className="page-find-on">{chips}</div>}
   </>
 }

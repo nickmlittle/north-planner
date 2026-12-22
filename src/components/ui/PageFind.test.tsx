@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { PageFind } from './PageFind'
 
 const screenIs = (phone: boolean) => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: phone, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
@@ -41,4 +41,35 @@ it('starts new results directly under a pinned row, and leaves the page alone ot
   scrollY = 20
   rerender(find('g'))
   expect(scrollTo).not.toHaveBeenCalled()
+})
+
+it('keeps the page tall enough for a pinned row to stay put while few or no results show, and no longer', () => {
+  screenIs(true)
+  let scrollY = 900
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scrollY)
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const place = 200 - scrollY
+    return { top: this.style.position === 'static' ? place : Math.max(100, place) } as DOMRect
+  })
+  const style = window.getComputedStyle.bind(window)
+  vi.spyOn(window, 'getComputedStyle').mockImplementation(element => (element as HTMLElement).classList.contains('page-find') ? { position: 'sticky', top: '100px' } as CSSStyleDeclaration : style(element))
+  const room = () => document.documentElement.style.getPropertyValue('--find-room')
+  const narrowed = () => document.querySelector('.page-find')!.hasAttribute('data-narrowed')
+  const { rerender, unmount } = render(find(''))
+  // Before the list changes, because a shorter page scrolls back at once.
+  fireEvent.input(screen.getByLabelText('Search'), { target: { value: 'g' } })
+  expect(room()).toBe('100px')
+  expect(narrowed()).toBe(false)
+  rerender(find('g'))
+  expect(narrowed()).toBe(true)
+  // Searching from the top needs no room.
+  scrollY = 0
+  fireEvent.input(screen.getByLabelText('Search'), { target: { value: 'gr' } })
+  expect(room()).toBe('')
+  scrollY = 900
+  fireEvent.pointerDown(screen.getByLabelText('Search'))
+  expect(room()).toBe('100px')
+  unmount()
+  expect(room()).toBe('')
 })
