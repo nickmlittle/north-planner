@@ -17,22 +17,36 @@ export const parkFocus = () => window.document.getElementById('content')?.focus(
 export const useParkedFocus = () => useEffect(() => { if (window.document.activeElement?.id === 'content') startAtTop() }, [])
 
 /**
+ * For a page that can turn to something else with its button in the same place: false in the half second after `shown`
+ * changes, whoever changed it, while a press can only be meant for what was there before.
+ */
+export function useSettled(shown: string, opening = false): () => boolean {
+  const last = useRef<string>(undefined)
+  const since = useRef(-Infinity)
+  useEffect(() => {
+    if (last.current === shown) return
+    if (opening || last.current !== undefined) since.current = performance.now()
+    last.current = shown
+  }, [shown, opening])
+  return () => performance.now() - since.current >= DOUBLE_TAP_MS
+}
+
+/**
  * A new screen, each time `shown` changes: focus goes to its heading and the page to its top, but not on opening. Its
  * buttons can sit where the last screen's did (a sent move has no Copy, so Undo moves up under Sent it), so each asks
  * `settled` first: false while a press can only be a double tap.
  */
 export function useScreenChange(shown: string): () => boolean {
+  const settled = useSettled(shown, true)
   const last = useRef<string>(undefined)
-  const since = useRef(0)
   useEffect(() => {
     if (last.current === shown) return
     const opening = last.current === undefined
     last.current = shown
-    since.current = performance.now()
     if (opening) return
     startAtTop()
   }, [shown])
-  return () => performance.now() - since.current >= DOUBLE_TAP_MS
+  return settled
 }
 
 /**

@@ -87,16 +87,16 @@ export function recordsTopUp(document: Pick<BudgetDocument, 'card'>, target: Bud
   return !!card?.setAside && target.kind === 'pot' && target.potId === card.setAside.potId
 }
 
+export const topUpId = (id: string, index = 0) => `top-up:${id}:${index}`
 /**
  * A made top-up of the Amex pot: each step a move into it from its source, so the source holds that much less (a pot's
  * balance, or the buffer's). Any other target is returned unchanged: its check records the topped-up figure, and a move
  * between two other pots has no stored record yet.
  */
-export function recordTopUp<T extends Pick<BudgetDocument, 'card'>>(document: T, target: BudgetDestination, steps: readonly TopUpStep[], now: Date): T {
+export function recordTopUp<T extends Pick<BudgetDocument, 'card'>>(document: T, target: BudgetDestination, steps: readonly TopUpStep[], now: Date, id: string = now.toISOString()): T {
   const card = loopCard(cardTracker(document))
   if (!card || !recordsTopUp(document, target)) return document
-  const at = now.toISOString()
-  return steps.reduce((next, step, index) => recordGapMove(next, card.id, -step.pence, now, `top-up:${at}:${index}`, step.source), document)
+  return steps.reduce((next, step, index) => recordGapMove(next, card.id, -step.pence, now, topUpId(id, index), step.source), document)
 }
 
 /**

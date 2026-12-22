@@ -10,7 +10,9 @@ import { billSum } from '../domain/billSum'
 import { markWaiting } from '../domain/cardSorting'
 import { SETTLE_PAY_KEY, setSettleTick } from '../domain/cardStatements'
 import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
+import { floatTopUpId } from '../domain/payFloat'
 import { recordMove } from '../domain/setAside'
+import { recordGapMove, undoGapMove } from '../domain/setAsideCheck'
 import { pot, tx } from '../domain/sort.testkit'
 import { PayPage } from './PayPage'
 import { renderShared } from './shared.testkit'
@@ -172,5 +174,186 @@ describe('Upload again', () => {
     expect(asked()!.replace(/[£,.]/g, '')).toBe(String(now))
     fireEvent.click(screen.getByRole('button', { name: 'Paid it' }))
     expect(latest.card!.statements[NOV]!.ticks![SETTLE_PAY_KEY]!.amountPence).toBe(now)
+  })
+})
+
+const button = (name: string | RegExp, within_: HTMLElement = document.body) => within(within_).getByRole('button', { name })
+const ticks = () => Object.fromEntries(Object.entries(app.server.document.card!.statements).flatMap(([key, each]) => each.ticks?.[SETTLE_PAY_KEY] ? [[key, each.ticks[SETTLE_PAY_KEY].amountPence]] : []))
+const undoToast = async () => { fireEvent.click(button('Undo', document.querySelector<HTMLElement>('.toast')!)); await settle() }
+
+describe('Paid it, when no bill is named', () => {
+  const two = add(row('december', 7700, { date: '2026-12-02', statementKey: DEC }))
+  const LATER = new Date('2026-12-28T10:00:00Z')
+  const showTwo = async () => { vi.setSystemTime(LATER); app = renderShared(api, two(household()), page(null, '2026-12-28')); await settle() }
+
+  const payDecember: Change = document => setSettleTick(document, DEC, SETTLE_PAY_KEY, 7700, LATER)
+
+  it('pays one bill for a double tap, and the next for a press meant for it', async () => {
+    await showTwo()
+    expect(asked()).toBe('£77.00')
+    fireEvent.click(button('Paid it'))
+    expect(asked()).toBe('£50.00')
+    fireEvent.click(button('Paid it'))
+    await act(() => vi.advanceTimersByTimeAsync(400))
+    fireEvent.click(button('Paid it'))
+    await settle()
+    expect(ticks()).toEqual({ [DEC]: 7700 })
+    await press('Paid it')
+    expect(ticks()).toEqual({ [NOV]: 5000, [DEC]: 7700 })
+  })
+
+  it('ignores a press that lands as Ben’s payment turns the page to the next bill', async () => {
+    await showTwo()
+    await app.comesBack(payDecember)
+    expect(asked()).toBe('£50.00')
+    fireEvent.click(button('Paid it'))
+    await settle()
+    expect(ticks()).toEqual({ [DEC]: 7700 })
+    await press('Paid it')
+    expect(ticks()).toEqual({ [NOV]: 5000, [DEC]: 7700 })
+  })
+})
+
+describe('Paid it, when Ben has paid the bill', () => {
+  const bens: Change = document => setSettleTick(document, NOV, SETTLE_PAY_KEY, 4900, new Date('2026-12-17T10:00:00Z'))
+
+  it('changes nothing, and shows Ben’s payment', async () => {
+    await show(household())
+    const paidIt = button('Paid it')
+    // Ben's payment is in the budget and not drawn yet.
+    act(() => { app.editor.current.setDocument(bens); fireEvent.click(paidIt) })
+    await settle()
+    expect(paid()).toBe(4900)
+    expect(screen.getByText(/^Paid 17 December · £49\.00/)).toBeInTheDocument()
+    expect(document.querySelector('.toast')).not.toHaveTextContent('Paid the November bill')
+  })
+
+  it('Undo leaves a payment Ben makes after Ada’s', async () => {
+    await show(household())
+    await press('Paid it')
+    await app.comesBack(bens)
+    await undoToast()
+    expect(paid()).toBe(4900)
+    expect(document.querySelector('.toast')).toHaveTextContent('Changed since, so it wasn’t undone')
+  })
+})
+
+describe('a top-up on Pay', () => {
+  const gaps = () => (app.server.document.card!.gapMoves ?? []).map(each => each.pence)
+  const steps = () => [...document.querySelectorAll<HTMLElement>('.top-up .step')]
+  const lines = () => steps().map(each => each.querySelector('.step__text')!.textContent)
+  const isCopied = (each: HTMLElement) => /Copied/.test(each.textContent!)
+  const take = async (index: number, amount?: string) => {
+    if (amount) fireEvent.change(screen.getByLabelText('Amount'), { target: { value: amount } })
+    fireEvent.click(screen.getAllByRole('radio')[index]!)
+    await press('Take it from here')
+  }
+  const copyStep = (each: HTMLElement) => act(async () => { fireEvent.click(button(/^Copy/, each)) })
+  /** Ben sorts £15.00 of the £36.00 question and moves it in, and the other £21.00 is still to answer. */
+  const benMoves: Change = document => recordMove({ ...document, card: { ...document.card!, transactions: [...document.card!.transactions.map(each => each.id === 'question' ? { ...each, amountPence: 2100 } : each),
+    row('bens', 1500, { sort: { lines: [{ amountPence: 1500, destination: pot('bills') }], by: 'person', at: NOW.toISOString() } })] } }, 'amex', ['bens'], NOW, 'm2')
+
+  /** Ben tops the pot up by this much too. */
+  const benTops = (pence: number): Change => document => recordGapMove(document, 'amex', -pence, NOW, floatTopUpId(NOV, 'ben'), { kind: 'account', accountId: 'joint' })
+
+  it.each([['less', benMoves, 'The Amex pot is £21.00 short', []], ['nothing', benTops(3600), '✓ The Amex pot covers it', [-3600]]])('records the move as it was shown when %s is short now', async (_, change, now, bens) => {
+    await show(household())
+    await press('Top up')
+    await take(0)
+    await copyStep(steps()[0]!)
+    await app.comesBack(change)
+    expect(document.body).toHaveTextContent(now)
+    expect(lines()).toEqual(['Move £36.00 from Monzo Joint into the Amex pot'])
+    expect(isCopied(steps()[0]!)).toBe(true)
+    expect(clip()).toBe('36.00')
+    await press('Sent it')
+    expect(gaps()).toEqual([...bens, -3600])
+    expect(document.querySelector('.toast')).toHaveTextContent('Moved £36.00 into the Amex pot')
+  })
+
+  it('asks for the rest when more is short, and keeps the move', async () => {
+    await show(benTops(1500)(household()))
+    await press('Top up')
+    await take(0)
+    await app.comesBack(document => undoGapMove(document, floatTopUpId(NOV, 'ben')))
+    expect(lines()).toEqual(['Move £21.00 from Monzo Joint into the Amex pot'])
+    expect(screen.getByText('£15.00 still to find')).toBeInTheDocument()
+    await press('Sent it')
+    expect(gaps()).toEqual([-2100])
+    expect(screen.getByText('£15.00 still to find')).toBeInTheDocument()
+  })
+
+  it('records each move as it’s sent, and takes back only that one', async () => {
+    await show(household())
+    await press('Top up')
+    await take(0, '20.00')
+    fireEvent.click(button('Sent it'))
+    await settle()
+    expect(gaps()).toEqual([-2000])
+    expect(screen.getByText('£16.00 still to find')).toBeInTheDocument()
+    await take(0)
+    expect(lines()).toEqual(['Move £20.00 from Monzo Joint into the Amex pot', 'Move £16.00 from Bills · Monzo Joint into the Amex pot'])
+    fireEvent.click(button('Undo', steps()[0]!))
+    await settle()
+    expect(gaps()).toEqual([])
+    fireEvent.click(button('Sent it', steps()[1]!))
+    await settle()
+    expect(gaps()).toEqual([-1600])
+    // Leaving now keeps what was sent, and asks only for the rest.
+    cleanup()
+    await show(app.server.document)
+    expect(screen.getByText(/The Amex pot is/)).toHaveTextContent('£20.00 short')
+  })
+
+  it('says Copied beside one step at a time, and not once the bill or a list is copied', async () => {
+    await show(household())
+    await press('Top up')
+    await take(0, '20.00')
+    await take(0)
+    const [first, second] = steps() as [HTMLElement, HTMLElement]
+    await copyStep(first)
+    expect([first, second].map(isCopied)).toEqual([true, false])
+    await copyStep(second)
+    expect(clip()).toBe('16.00')
+    expect([first, second].map(isCopied)).toEqual([false, true])
+    await act(async () => { fireEvent.click(button('Copy £50.00')) })
+    expect([first, second].map(isCopied)).toEqual([false, false])
+  })
+
+  it('starts afresh once the bill has been paid and unticked', async () => {
+    await show(household())
+    await press('Top up')
+    await take(0, '20.00')
+    await press('Sent it')
+    await app.comesBack(pay(5000))
+    await app.comesBack(pay(null))
+    expect(screen.getByText(/The Amex pot is/)).toHaveTextContent('£16.00 short')
+    expect(steps()).toEqual([])
+    await press('Top up')
+    expect(screen.getByText('Where do you want to take £16.00 from?')).toBeInTheDocument()
+  })
+
+  it('doesn’t pay the bill with the tail of a double tap on its last Sent it', async () => {
+    await show(household())
+    await press('Top up')
+    await take(0)
+    fireEvent.click(button('Sent it'))
+    fireEvent.click(button('Paid it'))
+    await settle()
+    expect(gaps()).toEqual([-3600])
+    expect(paid()).toBeUndefined()
+    await press('Paid it')
+    expect(paid()).toBe(5000)
+  })
+
+  it('goes when the page turns to another bill', async () => {
+    vi.setSystemTime(new Date('2026-12-28T10:00:00Z'))
+    app = renderShared(api, add(row('december', 7700, { date: '2026-12-02', statementKey: DEC }))(household()), page(null, '2026-12-28'))
+    await settle()
+    await press('Top up')
+    await take(0)
+    await app.comesBack(document => setSettleTick(document, DEC, SETTLE_PAY_KEY, 7700, NOW))
+    expect(asked()).toBe('£50.00')
+    expect(steps()).toEqual([])
   })
 })

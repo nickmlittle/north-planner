@@ -9,7 +9,9 @@ import { savePotKind } from '../domain/potKinds'
 import { potLines } from '../domain/sectionsModel'
 import { potChecks } from '../domain/potChecks'
 import { cardTracker } from '../domain/cardTracker'
+import { tickAllMoves } from '../domain/moves'
 import { CheckPots } from './CheckPots'
+import { pounds } from './spendingFormat'
 import { renderShared, sharedAs } from './shared.testkit'
 import { SharedEditingContext } from '../state/sharedEditing'
 
@@ -233,6 +235,24 @@ it('keeps a typed balance when the figure it was typed against changed', async (
   fireEvent.change(bank('Bills'), { target: { value: '2' } })
   fireEvent.click(within(potRow('Bills')).getByRole('button', { name: 'Leave it' }))
   expect(checked(app.editor.current.document!, 'bills')).toMatchObject({ pence: 200, by: 'ada' })
+})
+
+it('records a top-up as it was shown when the figures change before it’s sent, and asks for the bank’s figure again', async () => {
+  const start = seed(), north = potChecks(start, potLines(start, TODAY.slice(0, 7), TODAY), TODAY).accounts.flatMap(account => account.rows).find(row => row.potId === 'amex-pot')!.north!
+  const app = shared()
+  await screen.findByRole('region', { name: 'Monzo Joint' })
+  fireEvent.change(bank('Amex'), { target: { value: String((north - 580) / 100) } })
+  fireEvent.click(within(potRow('Amex')).getByRole('button', { name: 'Top up' }))
+  chooseFirst(within(potRow('Amex')))
+  fireEvent.click(within(potRow('Amex')).getByRole('button', { name: 'Take it from here' }))
+  // Ben makes the moves: the pot should hold more.
+  await app.otherSaves(document => tickAllMoves(document, 'ben', new Date(`${TODAY}T08:00:00.000Z`), TODAY).document)
+  expect(potRow('Amex').querySelector('.check-north')).not.toHaveTextContent(new RegExp(`^${pounds(north)}`))
+  expect(potRow('Amex').querySelector('.step__text')).toHaveTextContent('Move £5.80 from Monzo Joint into the Amex pot')
+  fireEvent.click(within(potRow('Amex')).getByRole('button', { name: 'Sent it' }))
+  expect(cardTracker(app.editor.current.document!).gapMoves?.map(move => move.pence)).toEqual([-580])
+  expect(checked(app.editor.current.document!, 'amex-pot')).toEqual(checked(start, 'amex-pot'))
+  expect(screen.getByRole('alert')).toHaveTextContent('type the figure again')
 })
 
 it('in a conflict, says to open the latest budget first, and drops that message once it is open', async () => {

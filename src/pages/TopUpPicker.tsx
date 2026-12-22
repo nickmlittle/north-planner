@@ -21,8 +21,8 @@ type Props = {
   now?: () => Date
   /** Every step is ticked and nothing is still to find: the top-up is made. */
   onSteps: (steps: TopUpStep[]) => void
-  /** Each Sent it, or its undo (`at` null), for a page that saves a step as soon as it's made. */
-  onTick?: (step: TopUpStep, at: Date | null) => void
+  /** Each Sent it, or its undo (`at` null), for a page that saves a step as soon as it's made. `id` is that send's own. */
+  onTick?: (step: TopUpStep, at: Date | null, id: string) => void
   /** For a page whose top-up records nothing against the source: say what it holds, not what it would hold after. */
   nowOnly?: boolean
 }
@@ -31,17 +31,19 @@ type Props = {
  * Topping up a short pot (no buffer): "Where do you want to take £X from?", every other account and pot, those on the
  * short pot's side first (Monzo Joint's main balance leading its side), with what North has where it knows. The whole amount comes from the choice
  * unless it's lowered. Nothing is chosen for you; while it doesn't cover everything, "£Y still to find" asks again. Each source becomes one move,
- * ticked with Sent it. Check pots uses it, and Pay's "£X to move first". A source says what it would hold after, and
+ * ticked with Sent it, and keeps its amount whatever changes meanwhile: someone may be at their bank with it. Check pots uses it, and Pay's "£X to move first". A source says what it would hold after, and
  * whose it is when it's on another side from the short pot.
  */
 export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onSteps, onTick, nowOnly }: Props) {
   const list = useRef<HTMLOListElement>(null)
   const id = useId()
   const [chosen, setChosen] = useState<TopUpStep[]>([])
-  const [ticks, setTicks] = useState<Record<string, StepTick>>({})
+  const [ticks, setTicks] = useState<Record<string, StepTick & { id: string }>>({})
+  const [opened] = useState(() => Date.now().toString(36))
+  const sends = useRef(0)
   // Sent before a Start again: already moved, so not asked for again, and handed over with the rest.
   const [sent, setSent] = useState<TopUpStep[]>([])
-  const plan = topUpPlan(shortPence - sent.reduce((sum, step) => sum + step.pence, 0), chosen)
+  const plan = { steps: chosen, stillToFindPence: topUpPlan(shortPence, [...sent, ...chosen]).stillToFindPence }
   // With nothing saved per tick, the document still counts money sent before a Start again as in its source.
   const stillThere = (row: TopUpSource): TopUpSource => onTick || row.northHasPence === undefined ? row
     : { ...row, northHasPence: row.northHasPence - sent.reduce((sum, step) => sum + (sameDestination(step.source, row.source) ? step.pence : 0), 0) }
@@ -83,15 +85,17 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
     setChosen([]); setTicks({}); setPick(null); setAmount(null)
   }
   const tick = (key: string, pence: number | null) => {
-    const next = { ...ticks }
+    const next = { ...ticks }, at = now()
+    const id = pence === null ? ticks[key]!.id : `${opened}-${++sends.current}`
     if (pence === null) delete next[key]
-    else next[key] = { amountPence: pence, at: now().toISOString() }
+    else next[key] = { amountPence: pence, at: at.toISOString(), id }
     setTicks(next)
     const step = plan.steps.find(row => keyOf(row) === key)
-    if (step) onTick?.(step, pence === null ? null : now())
+    if (step) onTick?.(step, pence === null ? null : at, id)
     if (!plan.stillToFindPence && plan.steps.every(step => next[keyOf(step)]?.amountPence === step.pence)) onSteps([...sent, ...plan.steps])
   }
 
+  if (!plan.steps.length && !plan.stillToFindPence) return null
   return <div className="top-up">
     {plan.steps.length > 0 && <ol ref={list} className="steps" aria-label="Moves for the top-up">
       {plan.steps.map(step => { const made = ticks[keyOf(step)]; return <MoveStep key={keyOf(step)} text={stepText(step)} copyPence={step.pence} done={!!made} state={made && `Sent ${dayOf(made.at)}`} onSent={() => tick(keyOf(step), step.pence)} onUndo={() => tick(keyOf(step), null)}/> })}
