@@ -1,0 +1,117 @@
+/* Plan, keeping it up to date: each item's amount now and its next change, one line to change either, and a short Add.
+   Everything else is plan.css. */
+.kept { container-type: inline-size; isolation: isolate; }
+.kept > li + li { border-top: var(--hairline) solid var(--border); }
+.kept .line { grid-template-columns: minmax(0, 1fr) auto; }
+.kept .item__meta { grid-column: 1; }
+.kept .line > .line__amount:not(button) { padding-inline-end: 0; }
+.kept .item--open { background: var(--surface-page); }
+.kept .group-head .line__amount { grid-column: 2; }
+.columns-head { display: none; }
+.next { grid-column: 1 / -1; justify-self: start; position: relative; min-height: var(--target); margin-block: -13px; padding: 0; border: 0; background: none; color: var(--text); font: var(--type-small); font-weight: 600; text-align: start; cursor: pointer; font-variant-numeric: tabular-nums lining-nums; }
+.next:hover { text-decoration: underline; }
+.next--none { display: none; }
+.item:has(.next:not(.next--none)) .item__meta { display: none; }
+@container (min-width: 640px) {
+  .kept .line { grid-template-columns: minmax(0, 1fr) 7.5rem 9.5rem; column-gap: var(--space-4); }
+  .kept .columns-head { display: grid; align-items: center; min-height: var(--target); font: var(--type-small); color: var(--text-muted); text-align: end; border-bottom: var(--hairline) solid var(--border); }
+  .columns-head .button { justify-self: start; --line: var(--small-line); font: var(--type-small); font-weight: 600; }
+  .next, .next--none { grid-column: 3; grid-row: 1 / span 2; justify-self: end; align-self: start; display: grid; justify-items: end; align-content: start; margin: 0; min-height: var(--target); min-width: 100%; font: var(--type-body); font-variant-numeric: tabular-nums lining-nums; }
+  .next span { font: var(--type-small); color: var(--text-muted); }
+  .next .then { display: none; }
+  .next--none { color: var(--text-muted); font: var(--type-small); font-weight: 600; opacity: 0; align-content: center; }
+  .item:is(:hover, :focus-within) .next--none { opacity: 1; }
+  .item:has(.next:not(.next--none)) .item__meta { display: block; }
+}
+@media (hover: none) { .next--none { opacity: 1; } }
+
+/* The one-line change: a price, when it starts, or that it stops. */
+.adjust { grid-column: 1 / -1; position: relative; display: flex; flex-direction: column; gap: var(--space-3); margin-block-start: var(--space-3); }
+.adjust__fields { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.adjust .field { font: var(--type-small); font-weight: 600; gap: var(--space-1); }
+.adjust .money-field { width: 9rem; box-sizing: border-box; font: var(--type-body); }
+.adjust select { min-width: 12rem; }
+.adjust [hidden] { display: none; }
+
+/* On a wide screen the month's two answers sit side by side, so the items start higher. */
+@media (min-width: 768px) {
+  .people--pair { display: grid; grid-template-columns: 1fr 1fr; }
+  .people--pair > li + li { border-top: 0; border-inline-start: var(--hairline) solid var(--divider); }
+}
+
+/* Add and edit. */
+.later { display: grid; grid-template-columns: 1fr 1.25fr 28px; gap: var(--space-3); align-items: end; }
+.later .button--icon { margin-inline-start: -14px; }
+.later--ends { grid-template-columns: 1fr 28px; }
+.later-actions { display: flex; gap: var(--space-5); flex-wrap: wrap; margin-block-start: calc(-1 * var(--space-2)); }
+.guess { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); align-items: center; padding: var(--space-3) var(--card-padding-inline); }
+.guess p { margin: 0; }
+.guess__where { font-weight: 600; }
+.guess > :nth-child(1) { grid-column: 1; }
+.guess > .button { grid-column: 2; grid-row: 1 / span 2; }
+.ahead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); width: 100%; }
+.ahead span:last-child { font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.said { position: fixed; z-index: 5; inset-block-end: calc(var(--tabbar-height) + var(--space-4)); inset-inline: var(--space-4); margin: 0 auto; width: fit-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); background: var(--ink); color: var(--paper); font-weight: 600; box-shadow: 0 8px 24px #12241c30; }
+.said:empty { display: none; }
+@media (min-width: 768px) { .said { inset-block-end: var(--space-5); } }
+
+/* Review only: the page in a phone's width. */
+.phone-frame { display: block; width: 375px; height: 812px; margin: 24px auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-page); }
+
+/* Fields in a narrow line: the amount gives way, and beside the list the month goes under it. */
+.item--open .adjust .money-field { margin: 0; }
+.later { grid-template-columns: 7rem minmax(0, 1fr) 28px; }
+.later--ends { grid-template-columns: minmax(0, 1fr) 28px; }
+.later .money-field input, .field-pair .money-field input { min-width: 0; }
+.later select { text-overflow: ellipsis; }
+.sheet--panel .later:not(.later--ends) { grid-template-columns: minmax(0, 1fr) 28px; }
+.sheet--panel .later:not(.later--ends) > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+
+/* Find or add: matches come without their groups, and what isn't there can be added from the same words. */
+.kept--found .item { padding-inline-start: var(--card-padding-inline); }
+.kept--found .columns-head .button { visibility: hidden; }
+.add-found { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 48px; padding: 0 var(--card-padding-inline); border: 0; border-radius: var(--radius-card-inner); background: none; color: var(--text); font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
+.add-found:hover { background: var(--surface-page); }
+.add-found:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
+.group-changes { display: none; }
+@container (min-width: 640px) { .group-changes { display: block; text-align: end; } }
+
+/* A price and when it's from, one line each, so a start and a later price read the same way. */
+.dated { position: relative; display: grid; grid-template-columns: 1fr 1.15fr; gap: var(--space-3); align-items: end; }
+.dated .money-field input { min-width: 0; }
+.dated select { text-overflow: ellipsis; }
+.dated__now { display: flex; align-items: center; min-height: var(--target); font-weight: 400; }
+.sheet--panel .later:not(.later--ends), .later { grid-template-columns: 1fr 1.15fr; }
+.sheet--panel .dated.later > :nth-child(2) { grid-column: 2; grid-row: 1; }
+.dated.later > .button--icon { position: absolute; inset-inline-end: -14px; inset-block-start: -10px; margin: 0; }
+.paid { justify-items: start; }
+
+.coming + .coming { margin-block-start: var(--space-4); }
+.coming h3 { margin: 0; font: inherit; font-weight: 600; }
+.coming .task-link + .task-link { border-top: var(--hairline) solid var(--divider); }
+[data-ahead] { margin-block-end: var(--space-4); }
+.look-back { border-top: var(--hairline) solid var(--divider); }
+.look-back .menu__list { inset-inline: auto 0; }
+
+.guess[hidden], .field[hidden] { display: none; }
+
+/* The phone's shared layout, as on Home and Spending: the title row stays, with the page's figure or control and the
+   account in it; the date under it scrolls away; then a pinned row of section names and one section showing. A section
+   that's a list pins its find box too. Nothing pinned changes size.
+   Regrouping and looking back are for a wide screen, and the box does what the + did. */
+.phone-title, .phone-date { display: none; }
+@media (max-width: 767px) {
+  .page-head { position: sticky; top: 0; z-index: 4; margin-block: calc(-1 * var(--space-4)) calc(-1 * var(--space-6)); padding-block: var(--space-3) var(--space-1); background: var(--surface-page); }
+  .page-head > div:first-child { flex: 1; min-width: 0; }
+  .page-head .date { display: none; }
+  .phone-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--space-3); }
+  .phone-title > :first-child { font: 700 28px/36px var(--font-ui); }
+  .phone-date { display: block; font: var(--type-small); font-weight: 600; margin-block-end: calc(-1 * var(--space-3)); }
+  .phone-answer { font-variant-numeric: tabular-nums lining-nums; }
+  .page-head__add, .find > .segmented, .look-back { display: none; }
+  .plan-pay > .section-head, .plan-list > .section-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .plan-list .month-figure { display: none; }
+  .home-grid.has-section-tabs { gap: var(--space-4); }
+  .has-section-tabs > .tasks { border-top: 0; padding-block-start: 0; }
+  .find:has(> .segmented) { display: block; position: sticky; z-index: 2; top: calc(var(--pinned, 0px) + var(--target) + 1px); margin-block: calc(-1 * var(--space-2)); padding-block: var(--space-2); background: var(--surface-page); }
+}
