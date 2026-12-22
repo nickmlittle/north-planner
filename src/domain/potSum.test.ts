@@ -9,6 +9,7 @@ import { carriedOverByMonth, potSum } from './potSum'
 import { potLines } from './sectionsModel'
 import { potChecks } from './potChecks'
 import { recordMove } from './setAside'
+import { dropMonth, itemsIn, setMonth, setMonths } from '../test/months'
 
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
 let next = 0
@@ -27,7 +28,7 @@ function household(): BudgetDocument {
   document.budget.accounts = [{ id: 'joint', name: 'Monzo Joint', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }]
   document.budget.pots = [{ id: 'amex-pot', name: 'Amex', accountId: 'joint', kind: 'credit-card' }, { id: 'groceries', name: 'Groceries', accountId: 'joint' }, { id: 'bills', name: 'Bills', accountId: 'joint' }]
   const item = (id: string, potId: string, pence: number) => ({ id, name: id, categoryId: 'c', entryAmountPence: pence, amountPence: pence, frequency: 'monthly' as const, destination: pot(potId), funding: 'proportional' as const })
-  document.budget.snapshots['2026-11'] = { items: [item('g', 'groceries', 52000), item('b', 'bills', 15000)] }
+  setMonth(document.budget, '2026-11', [item('g', 'groceries', 52000), item('b', 'bills', 15000)])
   document.ticks = { '2026-11': { 'household:move:groceries': { amountPence: 52000, at: at('2026-11-01').toISOString() } } }
   document.card = {
     ...emptyCardTracker(),
@@ -59,8 +60,8 @@ describe('the pot sum', () => {
     const raw = JSON.parse(readFileSync(new URL('../../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8'))
     const document = decodeBudgetDocument(raw)!
     // Begin the plan in December, with no earlier activity for Groceries.
-    document.budget.snapshots['2026-12'] = document.budget.snapshots['2026-10']!
-    delete document.budget.snapshots['2026-10']
+    setMonth(document.budget, '2026-12', itemsIn(document.budget, '2026-10'))
+    dropMonth(document.budget, '2026-10')
     document.card!.transactions = []
     delete document.card!.pots.groceries
     const today = '2027-02-03'
@@ -83,7 +84,7 @@ describe('the pot sum', () => {
 
   it('treats omitted leftovers in a closed month as zero after covers', () => {
     const document = household()
-    document.budget.snapshots['2026-10'] = document.budget.snapshots['2026-11']!
+    setMonth(document.budget, '2026-10', itemsIn(document.budget, '2026-11'))
     document.card!.transactions = [tx('2026-10-05', pot('groceries'), 55000)]
     // Close stores only positive leftovers; this £30 overspend was covered externally.
     document.card!.months['2026-10'] = { closedAt: '2026-11-01T09:00:00Z', leftovers: {}, covers: [{ potId: 'groceries', amountPence: 3000, source: { kind: 'account', accountId: 'joint' } }] }
@@ -97,7 +98,7 @@ describe('the pot sum', () => {
 
   it('keeps a closed month unknown when its omitted leftover could mean a historical kind change', () => {
     let document = household()
-    document.budget.snapshots['2026-10'] = document.budget.snapshots['2026-11']!
+    setMonth(document.budget, '2026-10', itemsIn(document.budget, '2026-11'))
     document.card!.transactions = [tx('2026-10-05', pot('groceries'), 50000)]
     document = savePotKind(document, 'groceries', 'funded-only')
     document.card!.months['2026-10'] = { closedAt: '2026-11-01T09:00:00Z', leftovers: {} }
@@ -108,7 +109,7 @@ describe('the pot sum', () => {
 
   it('works out a closed month’s Left from its spend at Close when no leftover was saved', () => {
     const document = household()
-    document.budget.snapshots['2026-10'] = document.budget.snapshots['2026-11']!
+    setMonth(document.budget, '2026-10', itemsIn(document.budget, '2026-11'))
     // £500 spent by Close; a £30 refund sorted later doesn't change what Close saw.
     document.card!.transactions.push(tx('2026-10-05', pot('groceries'), 50000), tx('2026-10-30', pot('groceries'), -3000))
     document.card!.months['2026-10'] = { closedAt: '2026-11-01T09:00:00Z', leftovers: {}, covers: [], closedSpent: { 'pot:groceries': 50000 } }
@@ -129,8 +130,8 @@ describe('the pot sum', () => {
 
   it('works out a closed month’s Left after its covers, and what the month before took', () => {
     const document = household()
-    document.budget.snapshots['2026-09'] = document.budget.snapshots['2026-11']!
-    document.budget.snapshots['2026-10'] = document.budget.snapshots['2026-11']!
+    setMonth(document.budget, '2026-09', itemsIn(document.budget, '2026-11'))
+    setMonth(document.budget, '2026-10', itemsIn(document.budget, '2026-11'))
     document.card!.transactions.push(tx('2026-09-05', pot('groceries'), 52000), tx('2026-10-05', pot('groceries'), 55000))
     // September moved £20 into October; October went £50 over (£30 + £20 taken), covered from the joint account.
     document.card!.months = {
@@ -147,7 +148,7 @@ describe('the pot sum', () => {
 
   it('keeps a closed month unknown with no spend recorded at Close and no saved leftover', () => {
     const document = household()
-    document.budget.snapshots['2026-10'] = document.budget.snapshots['2026-11']!
+    setMonth(document.budget, '2026-10', itemsIn(document.budget, '2026-11'))
     document.card!.transactions.push(tx('2026-10-05', pot('groceries'), 50000))
     document.card!.months['2026-10'] = { closedAt: '2026-11-01T09:00:00Z', leftovers: {} }
     expect(carriedOverByMonth(document, 'groceries', '2026-11', '2026-11-16').known).toBe(false)
@@ -156,7 +157,7 @@ describe('the pot sum', () => {
 
   it('counts an overspend moved to next month once, before the month is closed', () => {
     const document = household()
-    document.budget.snapshots['2026-10'] = document.budget.snapshots['2026-11']!
+    setMonth(document.budget, '2026-10', itemsIn(document.budget, '2026-11'))
     document.card!.transactions.push(tx('2026-10-05', pot('groceries'), 55000))
     // October is £30 over; a draft cover moves it to November, which takes it (Left £520 − £110 − £30).
     document.card!.months['2026-10'] = { covers: [{ potId: 'groceries', amountPence: 3000, source: { kind: 'next-month' } }] }
@@ -168,8 +169,7 @@ describe('the pot sum', () => {
 
   it('keeps an imported baseline expectation unknown without a start, even with dated activity', () => {
     const document = household()
-    document.budget.importedBaseline = document.budget.snapshots['2026-11']!.items
-    document.budget.snapshots = {}
+    setMonths(document.budget, {}, itemsIn(document.budget, '2026-11'))
     document.card!.months = {}
     document.card!.transactions = []
     document.card!.pots.groceries = {}

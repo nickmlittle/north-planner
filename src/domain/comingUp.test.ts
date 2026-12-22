@@ -3,6 +3,7 @@ import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { comingUp } from './comingUp'
 import { confirmPay, setPayDate, snoozePay, undoConfirmPay } from './payConfirmation'
 import { potDetail } from './potDetail'
+import { itemsIn, setMonth, setMonths } from '../test/months'
 
 const TODAY = '2026-12-08'
 const item = { categoryId: 'c', funding: 'equal' as const, frequency: 'monthly' as const }
@@ -19,12 +20,12 @@ function household(checked = 30000): BudgetDocument {
   ]
   document.budget.pots = [{ id: 'bills', name: 'Bills', accountId: 'joint' }, { id: 'ben-bills', name: 'Ben’s bills', accountId: 'ben' }]
   document.budget.incomeSources = [{ id: 'a', personId: 'ada', name: 'Job', type: 'employment', baseAmountPence: 300000, changes: {}, payday: { day: 24, ifNotWorkingDay: 'previous' } }]
-  document.budget.snapshots = { '2026-12': { items: [
+  setMonths(document.budget, { '2026-12': [
     bill('broadband', 'Broadband', 3200, 'bills', 18),
     bill('council', 'Council tax', 18500, 'bills', 11),
     bill('water', 'Water', 4000, 'bills', 28),
     bill('phone', 'Ben’s phone', 1500, 'ben-bills', 15),
-  ] } }
+  ] })
   document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: {
     bills: { kind: 'carries-over', checkedBalance: { pence: checked, at: '2026-12-08T08:00:00.000Z' } },
     'ben-bills': { kind: 'carries-over' },
@@ -80,7 +81,7 @@ describe('comingUp', () => {
   it('lists a card bill due on payday, before Payday, and no pot bill that day', () => {
     const document = carded()
     document.budget.incomeSources[0]!.payday = { day: 19, ifNotWorkingDay: 'next' }
-    document.budget.snapshots['2026-12']!.items.push(bill('gas', 'Gas', 1000, 'bills', 21))
+    setMonth(document.budget, '2026-12', [...itemsIn(document.budget, '2026-12'), bill('gas', 'Gas', 1000, 'bills', 21)])
     const rows = comingUp(document, TODAY, 'ada')
     const payday = rows.at(-1)!.date
     document.card!.cards[0]!.dueDaysAfterClose = Number(payday.slice(8)) + 6

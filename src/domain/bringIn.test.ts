@@ -5,6 +5,7 @@ import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
 import { savePotKind } from './potKinds'
+import { setMonth } from '../test/months'
 
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
 const sorted = (destination: BudgetDestination, amountPence: number) => ({ lines: [{ amountPence, destination }], by: 'person' as const, at: 'x' })
@@ -20,7 +21,7 @@ function household(): BudgetDocument {
   document.budget.accounts = [{ id: 'joint', name: 'Monzo Joint', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }]
   document.budget.pots = [{ id: 'amex-pot', name: 'Amex', accountId: 'joint', kind: 'credit-card' }, { id: 'groceries', name: 'Groceries', accountId: 'joint' }, { id: 'bills', name: 'Bills', accountId: 'joint' }]
   const item = (id: string, potId: string, pence: number) => ({ id, name: id, categoryId: 'c', entryAmountPence: pence, amountPence: pence, frequency: 'monthly' as const, destination: pot(potId), funding: 'proportional' as const })
-  document.budget.snapshots['2026-11'] = { items: [item('g', 'groceries', 30000), item('b', 'bills', 20000)] }
+  setMonth(document.budget, '2026-11', [item('g', 'groceries', 30000), item('b', 'bills', 20000)])
   const earlier: CardTransaction = { id: 'old', cardId: 'amex', date: '2026-11-03', description: 'TESCO', merchant: 'TESCO', amountPence: 10000, kind: 'purchase', cardSuffix: '41001', statementKey: 'amex:2026-11-24', importedAt: 'x', sort: sorted(pot('groceries'), 10000) }
   document.card = {
     ...emptyCardTracker(),

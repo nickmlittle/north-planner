@@ -6,6 +6,7 @@ import { resolveBudget } from '../domain/monthlyBudget'
 import { formatEditScope } from '../formatting/month'
 import { planExample } from '../test/planExample'
 import { BudgetItemEditor } from './BudgetItemEditor'
+import { itemsIn, setMonths } from '../test/months'
 
 afterEach(() => { cleanup(); window.localStorage.clear() })
 
@@ -54,7 +55,7 @@ it('an open-ended change reads From <Month Year>, and says when the month itself
 
 it('says no change to the month when the balance stays the same', () => {
   const document = planExample()
-  document.budget.snapshots = { '2027-01': document.budget.snapshots['2027-01']! }
+  setMonths(document.budget, { '2027-01': itemsIn(document.budget, '2027-01') })
   const item = resolveBudget(document.budget, '2027-02').items.find(row => row.id === 'groceries')!
   render(<BudgetItemEditor document={document} month="2027-02" item={item} onSave={vi.fn()} onClose={vi.fn()}/>)
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Food' } })

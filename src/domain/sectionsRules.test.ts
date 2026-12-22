@@ -12,6 +12,7 @@ import { checkPotBalance, potBalance } from './potBalances'
 import { potSum } from './potSum'
 import { billsBeforePayday, monthBills, nextPayLands } from './recurringBills'
 import { paydaySteps } from './transferTicks'
+import { dropMonth, editEveryMonth, setMonth } from '../test/months'
 
 /** The rules North got wrong that survive the redesign, on Ada and Ben's baseline. */
 
@@ -55,9 +56,9 @@ describe('spare runs to the next payday', () => {
   const withBills = () => {
     const doc = base()
     // A veg box on the 20th and a gym on the 29th, both by direct debit from the Bills pot.
-    for (const snapshot of Object.values(doc.budget.snapshots)) snapshot.items = [...snapshot.items,
-      { ...snapshot.items[0]!, id: 'veg', name: 'Veg box', entryAmountPence: 3000, amountPence: 3000, funding: 'equal', destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20 } },
-      { ...snapshot.items[0]!, id: 'gym', name: 'Gym', entryAmountPence: 3600, amountPence: 3600, funding: 'equal', destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 29 } }]
+    editEveryMonth(doc.budget, items => [...items,
+      { ...items[0]!, id: 'veg', name: 'Veg box', entryAmountPence: 3000, amountPence: 3000, funding: 'equal', destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20 } },
+      { ...items[0]!, id: 'gym', name: 'Gym', entryAmountPence: 3600, amountPence: 3600, funding: 'equal', destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 29 } }])
     return doc
   }
   const due = (doc: BudgetDocument, months: string[], today: string, before: string) => months.flatMap(month => monthBills(doc, month, today))
@@ -91,8 +92,8 @@ describe('the plan’s first month', () => {
   it('is the first month with planned items', () => {
     const doc = base()
     expect(planStartMonth(doc.budget)).toBe('2026-10')
-    delete doc.budget.snapshots['2026-10']
-    doc.budget.snapshots['2026-11'] = { items: resolveBudget(base().budget, '2026-11').items }
+    dropMonth(doc.budget, '2026-10')
+    setMonth(doc.budget, '2026-11', resolveBudget(base().budget, '2026-11').items)
     expect(planStartMonth(doc.budget)).toBe('2026-11')
   })
 })

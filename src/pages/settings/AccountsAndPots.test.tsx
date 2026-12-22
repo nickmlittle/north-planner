@@ -11,6 +11,7 @@ import { accountOptionLabels, accountOwnerGroups } from '../budgetLabels'
 import { useBudgetDocument, budgetStorageKey } from '../../state/useBudgetDocument'
 import { AccountsAndPots } from './AccountsAndPots'
 import { CategorySheet } from '../PlanCategory'
+import { itemsIn, setMonths } from '../../test/months'
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks() })
 
@@ -139,7 +140,7 @@ it('disables Create when every selected account already has the pot', () => {
 it('reassigns a pot without changing its ID or budget-item destinations across months', () => {
   const initial = seed()
   const item = { id: 'bill', name: 'Bill', categoryId: 'financing', entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly' as const, destination: { kind: 'pot' as const, potId: 'bills' }, funding: 'fixed' as const, contributions: [{ personId: 'ada', amountPence: 10000 }] }
-  initial.budget.snapshots = { '2026-11': { items: [item] }, '2026-12': { items: [item] } }
+  setMonths(initial.budget, { '2026-11': [item], '2026-12': [item] })
   const result = setup(initial)
   edit('Bills')
   const form = screen.getByRole('form', { name: 'Edit pot' })
@@ -149,8 +150,8 @@ it('reassigns a pot without changing its ID or budget-item destinations across m
   expect(rows().slice(0, 2)).toEqual(['Nationwide JointNationwide · Mortgage · Joint', 'BillsTracked'])
   for (const month of ['2026-11', '2026-12']) {
     const budget = result.current().budget
-    expect(budget.snapshots[month]?.items[0]?.destination).toEqual({ kind: 'pot', potId: 'bills' })
-    expect(budgetTransfers(budget, ['ada', 'ben'], month, budget.snapshots[month]!.items).accounts[0]?.accountId).toBe('mortgage')
+    expect(itemsIn(budget, month)[0]?.destination).toEqual({ kind: 'pot', potId: 'bills' })
+    expect(budgetTransfers(budget, ['ada', 'ben'], month, itemsIn(budget, month)).accounts[0]?.accountId).toBe('mortgage')
   }
 })
 
@@ -258,7 +259,7 @@ it('deletes an unused pot after a confirmation, then returns to the list with a 
 
 it('refuses to delete a pot that is still used, and says what uses it', () => {
   const initial = seed()
-  initial.budget.snapshots = { '2026-12': { items: [{ id: 'bill', name: 'Bill', categoryId: 'financing', entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly', destination: { kind: 'pot', potId: 'bills' }, funding: 'fixed', contributions: [{ personId: 'ada', amountPence: 10000 }] }] } }
+  setMonths(initial.budget, { '2026-12': [{ id: 'bill', name: 'Bill', categoryId: 'financing', entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly', destination: { kind: 'pot', potId: 'bills' }, funding: 'fixed', contributions: [{ personId: 'ada', amountPence: 10000 }] }] })
   const result = setup(initial)
   edit('Bills')
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))

@@ -14,6 +14,7 @@ import { paydaySteps, setStepTick } from '../domain/transferTicks'
 import { SharedEditingContext } from '../state/sharedEditing'
 import { sharedAs } from './shared.testkit'
 import { TransfersFlow } from './TransfersFlow'
+import { editEveryMonth, setMonth } from '../test/months'
 
 const MONTH = '2027-01'
 const NOW = new Date(2026, 11, 23, 9, 41)
@@ -311,15 +312,15 @@ it('starts each move at the top, whichever part of the page scrolls', () => {
 const withPot = (document: BudgetDocument): BudgetDocument => {
   const next = structuredClone(document)
   next.budget.pots.push({ id: 'ada-new', name: 'Bikes', accountId: 'ada' })
-  for (const snapshot of Object.values(next.budget.snapshots)) {
-    const item = snapshot.items.find(row => row.destination.kind === 'pot' && row.destination.potId === 'ada-spend')!
-    snapshot.items.push({ ...item, id: 'bike', name: 'Bike', destination: { kind: 'pot', potId: 'ada-new' } })
-  }
+  editEveryMonth(next.budget, items => {
+    const item = items.find(row => row.destination.kind === 'pot' && row.destination.potId === 'ada-spend')!
+    items.push({ ...item, id: 'bike', name: 'Bike', destination: { kind: 'pot', potId: 'ada-new' } })
+  })
   return next
 }
 const without = (potId: string) => (document: BudgetDocument): BudgetDocument => {
   const next = structuredClone(document)
-  for (const snapshot of Object.values(next.budget.snapshots)) snapshot.items = snapshot.items.filter(row => !(row.destination.kind === 'pot' && row.destination.potId === potId))
+  editEveryMonth(next.budget, items => items.filter(row => !(row.destination.kind === 'pot' && row.destination.potId === potId)))
   return next
 }
 
@@ -644,7 +645,7 @@ it('says a household of one is funded, with nothing of anything joint', () => {
   document.budget.accounts = [{ id: 'current', name: 'Current', provider: 'Monzo', ownerPersonIds: ['ada'] }]
   document.budget.pots = [{ id: 'rent', name: 'Rent', accountId: 'current' }]
   document.budget.incomeSources = [{ id: 'pay', personId: 'ada', name: 'Pay', type: 'employment', baseAmountPence: 200000, changes: {}, payday: { day: 23, ifNotWorkingDay: 'previous' } }]
-  document.budget.snapshots['2026-12'] = { items: [{ id: 'b', name: 'Rent', categoryId: 'c', entryAmountPence: 90000, amountPence: 90000, frequency: 'monthly', destination: { kind: 'pot', potId: 'rent' }, funding: 'proportional' }] }
+  setMonth(document.budget, '2026-12', [{ id: 'b', name: 'Rent', categoryId: 'c', entryAmountPence: 90000, amountPence: 90000, frequency: 'monthly', destination: { kind: 'pot', potId: 'rent' }, funding: 'proportional' }])
   open(tickAll(confirmPay(document, MONTH, 'ada', NOW, 'ada')))
   expect(heading()).toHaveAccessibleName('January is funded')
   expect(lede()).toBe('Next payday is Friday 22 January.')
@@ -1089,7 +1090,9 @@ it('ignores a tap on rows that moved up as one above was taken out of the plan',
   lay({ Bills: 100, Holidays: 160, Emergency: 220 })
   act(() => change(document => {
     const groceries = document.budget.pots.find(pot => pot.name === 'Groceries')!.id
-    return { ...document, budget: { ...document.budget, snapshots: Object.fromEntries(Object.entries(document.budget.snapshots).map(([month, snapshot]) => [month, { ...snapshot, items: snapshot.items.filter(item => !(item.destination.kind === 'pot' && item.destination.potId === groceries)) }])) } }
+    const next = structuredClone(document)
+    editEveryMonth(next.budget, items => items.filter(item => !(item.destination.kind === 'pot' && item.destination.potId === groceries)))
+    return next
   }))
   expect(rows()).toHaveLength(3)
   fireEvent.click(inRow('Holidays', 'Sent it'), at(165))

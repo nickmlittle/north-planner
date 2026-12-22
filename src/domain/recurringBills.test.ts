@@ -7,6 +7,7 @@ import { nextPayLands, answerRenewal, billDate, billTracked, billsOnCard, monthB
 import { monthSpending } from './cardSpending'
 import { potBalance, potFlows } from './potBalances'
 import { noting, type Press } from './undo'
+import { editEveryMonth, editIn, itemsIn, savedPlan, setMonth } from '../test/months'
 
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(new URL('../../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8')))!
 const named = (document: BudgetDocument, name: string) => resolveBudget(document.budget, '2026-11').items.find(item => item.name === name)!
@@ -45,10 +46,10 @@ describe('validRecurringBill', () => {
     const document = seed()
     expect(validMonthlyBudget(document.budget)).toBe(true)
     const broken = structuredClone(document)
-    broken.budget.snapshots['2026-10']!.items[2]!.bill = { paidBy: 'direct-debit', day: 31 }
+    editIn(broken.budget, '2026-10', items => { items[2]!.bill = { paidBy: 'direct-debit', day: 31 } })
     expect(decodeBudgetDocument(broken)).toBeNull()
     const older = structuredClone(document)
-    for (const snapshot of Object.values(older.budget.snapshots)) for (const item of snapshot.items) delete item.bill
+    editEveryMonth(older.budget, items => { for (const item of items) delete item.bill })
     expect(decodeBudgetDocument(older)).not.toBeNull()
   })
 })
@@ -131,7 +132,7 @@ describe('cards and bills', () => {
     const document = seed()
     expect(billsOnCard(document, 'amex')).toEqual(['Streamflix', 'Breakdown cover'])
     const renamed = structuredClone(document)
-    renamed.budget.snapshots['2027-03']!.items = renamed.budget.snapshots['2027-03']!.items.map((item: BudgetItem) => item.name === 'Streamflix' ? { ...item, name: 'Streamflix Premium' } : item)
+    setMonth(renamed.budget, '2027-03', itemsIn(renamed.budget, '2027-03').map((item: BudgetItem) => item.name === 'Streamflix' ? { ...item, name: 'Streamflix Premium' } : item))
     expect(billsOnCard(renamed, 'amex')).toEqual(['Streamflix Premium', 'Breakdown cover'])
     expect(billsOnCard(document, 'other')).toEqual([])
   })
@@ -139,7 +140,7 @@ describe('cards and bills', () => {
 
 /** Every snapshot of the seed, changed the same way. */
 const everyMonth = (document: BudgetDocument, change: (items: BudgetItem[]) => BudgetItem[]) => {
-  for (const snapshot of Object.values(document.budget.snapshots)) snapshot.items = change(snapshot.items)
+  editEveryMonth(document.budget, change)
   return document
 }
 
@@ -186,7 +187,7 @@ describe('monthBills', () => {
 
   it('uses each month’s own plan', () => {
     const document = seed()
-    document.budget.snapshots['2027-01'] = { items: resolveBudget(document.budget, '2026-12').items.map(item => item.name === 'Water' ? { ...item, bill: { paidBy: 'direct-debit', day: 20 } } : item) }
+    setMonth(document.budget, '2027-01', resolveBudget(document.budget, '2026-12').items.map(item => item.name === 'Water' ? { ...item, bill: { paidBy: 'direct-debit', day: 20 } } : item))
     expect(monthBills(document, '2026-12', '2026-11-11').find(bill => bill.name === 'Water')?.date).toBe('2026-12-05')
     expect(monthBills(document, '2027-01', '2026-11-11').find(bill => bill.name === 'Water')?.date).toBe('2027-01-20')
   })
@@ -359,7 +360,7 @@ describe('renewals', () => {
     const press: Press = {}
     const after = noting(press, current => answerRenewal(current, id, '2027-01-12', { entryAmountPence: 130000, day: 12, month: 1 }))(document)
     const undone = undoRenewalAnswer(press, id, '2027-01-12')(after)
-    expect(undone.budget.snapshots).toEqual(document.budget.snapshots)
+    expect(savedPlan(undone.budget)).toEqual(savedPlan(document.budget))
     expect(undone.bills).toEqual({ renewals: {} })
     const lastYear: BudgetDocument = { ...document, bills: { renewals: { [id]: '2026-01-12' } } }
     expect(undoRenewalAnswer(press, id, '2027-01-12')(noting(press, current => answerRenewal(current, id, '2027-01-12'))(lastYear)).bills!.renewals[id]).toBe('2026-01-12')

@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { arrivalDate, confirmPay, snoozePay } from '../domain/payConfirmation'
 import { longDayDate } from '../formatting/date'
-import { resolveBudget } from '../domain/monthlyBudget'
+import { resolveBudget, type BudgetItem } from '../domain/monthlyBudget'
 import { checkRuleSorts, markWaiting, sortTransaction, unsortTransaction } from '../domain/cardSorting'
 import { cardTracker } from '../domain/cardTracker'
 import { checkPotBalance } from '../domain/potBalances'
@@ -21,6 +21,7 @@ import { sharedAs } from './shared.testkit'
 import { TodoList } from './HomeTasks'
 import { ComingUp } from './ComingUp'
 import type { ComingUpRow } from '../domain/comingUp'
+import { editEveryMonth, setMonth } from '../test/months'
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); window.localStorage.clear() })
 const month = '2026-11'
@@ -268,7 +269,7 @@ it('a shared device lists nobody’s moves, and heads a section for each adult',
 
 it('nothing to do says so, and offers no Next while payday waits for confirmation', () => {
   const document = household()
-  document.budget.snapshots[month] = { items: [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'joint' }, entryAmountPence: 100000, amountPence: 100000, frequency: 'monthly', funding: 'proportional' }] }
+  setMonth(document.budget, month, [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'joint' }, entryAmountPence: 100000, amountPence: 100000, frequency: 'monthly', funding: 'proportional' }])
   document.ticks = { [month]: { 'ada:fund:joint': { amountPence: 75000, at: '2026-11-01T09:00:00Z' }, 'ben:fund:joint': { amountPence: 25000, at: '2026-11-01T09:00:00Z' } } }
   const onOpen = renderHome(document)
   expect(status().querySelector('.home-next')).toBeNull()
@@ -369,8 +370,8 @@ it('asks for a price it can read, and links to the item editor', () => {
 it('only offers Same price for an item split by fixed amounts', () => {
   const document = seed()
   const id = insurance(document, 'Breakdown cover', '2026-11').id
-  const fixed = (items: BudgetDocument['budget']['snapshots'][string]['items']) => items.map(item => item.id === id ? { ...item, funding: 'fixed' as const, contributions: [{ personId: document.household.adults[0]!.id, amountPence: item.amountPence }] } : item)
-  document.budget.snapshots = Object.fromEntries(Object.entries(document.budget.snapshots).map(([key, snapshot]) => [key, { ...snapshot, items: fixed(snapshot.items) }]))
+  const fixed = (items: BudgetItem[]) => items.map(item => item.id === id ? { ...item, funding: 'fixed' as const, contributions: [{ personId: document.household.adults[0]!.id, amountPence: item.amountPence }] } : item)
+  editEveryMonth(document.budget, fixed)
   render(<Live initial={document} today="2026-11-30" onOpen={vi.fn()}/>)
   openRenewal('Breakdown cover’s price')
   const sheet = screen.getByRole('dialog')
@@ -604,7 +605,7 @@ it('says the plan shortfall behind the household’s status, with one way to fix
 
 it('says why Household offers Open plan when nothing is planned for the month', () => {
   const document = household()
-  document.budget.snapshots['2027-01'] = { items: [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'joint' }, entryAmountPence: 100000, amountPence: 100000, frequency: 'monthly', funding: 'proportional' }] }
+  setMonth(document.budget, '2027-01', [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'joint' }, entryAmountPence: 100000, amountPence: 100000, frequency: 'monthly', funding: 'proportional' }])
   renderHome(document)
   expect(within(region('Household')).getByRole('button', { name: 'Open plan' })).toBeInTheDocument()
   expect(within(region('Household')).getByText('Nothing planned for November.')).toBeInTheDocument()
@@ -709,7 +710,7 @@ it('Cancel leaves the pay date alone', () => {
 it('a quiet day says when your pay is due', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   const document = household()
-  document.budget.snapshots[month] = { items: [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'joint' }, entryAmountPence: 100000, amountPence: 100000, frequency: 'monthly', funding: 'proportional' }] }
+  setMonth(document.budget, month, [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'joint' }, entryAmountPence: 100000, amountPence: 100000, frequency: 'monthly', funding: 'proportional' }])
   document.ticks = { [month]: { 'ada:fund:joint': { amountPence: 75000, at: '2026-11-01T09:00:00Z' }, 'ben:fund:joint': { amountPence: 25000, at: '2026-11-01T09:00:00Z' } } }
   renderHome(document)
   expect(status()).toHaveTextContent('Nothing needs you today')

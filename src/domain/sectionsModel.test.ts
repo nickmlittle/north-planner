@@ -16,6 +16,7 @@ import { paydaySteps } from './transferTicks'
 import { budgetTransfers, itemPeopleAmounts } from './budgetTransfers'
 import { resolveBudget } from './monthlyBudget'
 import { planExample } from '../test/planExample'
+import { itemsIn, setMonth } from '../test/months'
 
 /** The sections' model, on Ada and Ben's baseline with example figures. */
 
@@ -236,10 +237,11 @@ describe('plan', () => {
     expect(planAnswer(fit, name)).toEqual({ headline: 'January fits · £16.00 to spare', people: 'Ben £9.11 · Ada £6.89 to spare' })
     expect(planAnswer(fit, name, 'ada').people).toBe('Ada £6.89 · Ben £9.11 to spare')
     // January adds Groceries +£30.00, Gym £36.00 and Photo album £68.00: £118.00 more than your pay, each person over by their share.
-    const january = doc.budget.snapshots['2027-01']!.items
+    const january = itemsIn(doc.budget, '2027-01')
     const groceries = january.find(row => row.id === 'groceries')!
     Object.assign(groceries, { entryAmountPence: 314500, amountPence: 314500 })
     january.push({ ...groceries, id: 'gym', name: 'Gym', entryAmountPence: 3600, amountPence: 3600 }, { ...groceries, id: 'album', name: 'Photo album', entryAmountPence: 6800, amountPence: 6800 })
+    setMonth(doc.budget, '2027-01', january)
     const over = planFit(doc, '2027-01')
     // The penny split by item puts Ben at £67.22 after rounding each item separately.
     expect(planAnswer(over, name)).toEqual({ headline: 'January is £118.00 more than your pay', people: 'Ben £67.22 over · Ada £50.78 over' })

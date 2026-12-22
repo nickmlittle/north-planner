@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { CardSettings } from './CardSettings'
+import { setMonths } from '../test/months'
 
 afterEach(cleanup)
 
@@ -127,7 +128,7 @@ it('warns which recurring bills are paid on a card before removing it', () => {
   const document = household()
   document.budget.categories = [{ id: 'home', name: 'Home' }]
   const bill = (id: string, name: string, cardId?: string) => ({ id, name, categoryId: 'home', entryAmountPence: 1000, amountPence: 1000, frequency: 'monthly' as const, destination: { kind: 'pot' as const, potId: 'buffer' }, funding: 'equal' as const, bill: { paidBy: 'card' as const, ...cardId ? { cardId } : {}, day: 2 } })
-  document.budget.snapshots = { '2026-10': { items: [bill('tv', 'Streamflix', 'amex'), bill('phone', 'Phone')] }, '2026-12': { items: [bill('tv', 'Streamflix', 'amex'), bill('cover', 'Breakdown cover', 'amex')] } }
+  setMonths(document.budget, { '2026-10': [bill('tv', 'Streamflix', 'amex'), bill('phone', 'Phone')], '2026-12': [bill('tv', 'Streamflix', 'amex'), bill('cover', 'Breakdown cover', 'amex')] })
   document.card = { cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', cardholders: [] }], transactions: [], rules: [], statements: {}, months: {}, pots: {}, imports: [] }
   expect(decodeBudgetDocument(document)).not.toBeNull()
   render(<Harness initial={document} onChange={() => {}}/>)

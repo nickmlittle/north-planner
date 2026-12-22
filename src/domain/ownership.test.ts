@@ -3,8 +3,9 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument } from './budgetDocument'
 import type { HouseholdTask, Owner, TaskKind } from './householdState'
-import { resolveBudget } from './monthlyBudget'
+import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { accountSide, potSide, taskSide } from './ownership'
+import { editEveryMonth } from '../test/months'
 
 /** Ada and Ben's baseline, with an account that has no owner. */
 const seed = () => {
@@ -62,11 +63,11 @@ describe('taskSide', () => {
     const document = seed()
     const item = resolveBudget(document.budget, '2026-11').items.find(row => row.bill)!
     const renewal = task('renewal', { kind: 'either' }, { view: 'renewal', itemId: item.id, date: '2026-11-20' })
-    const stored = Object.values(document.budget.snapshots).flatMap(snapshot => snapshot.items).filter(row => row.id === item.id)
-    for (const row of stored) row.destination = { kind: 'pot', potId: 'ada-spend' }
+    const goesTo = (destination: BudgetDestination) => editEveryMonth(document.budget, items => items.map(row => row.id === item.id ? { ...row, destination } : row))
+    goesTo({ kind: 'pot', potId: 'ada-spend' })
     expect(taskSide(document, renewal, 'ada')).toBe('ada')
     expect(taskSide(document, renewal, 'ben')).toBe('household')
-    for (const row of stored) row.destination = { kind: 'account', accountId: 'ben' }
+    goesTo({ kind: 'account', accountId: 'ben' })
     expect(taskSide(document, renewal, 'ben')).toBe('ben')
   })
 

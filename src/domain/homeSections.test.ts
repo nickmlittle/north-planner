@@ -5,6 +5,7 @@ import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './
 import { homeFocus, type HomeFocus } from './homeFocus'
 import { homeSections, paceWords } from './homeSections'
 import { householdState, type HouseholdState, type HouseholdTask, type Owner, type SpendingPot, type TaskKind } from './householdState'
+import { setMonths } from '../test/months'
 
 const TODAY = '2026-11-10'
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
@@ -209,7 +210,7 @@ describe('what each adult owes for the Amex', () => {
 
   it('is only so far with an upload due and nothing planned yet', () => {
     const document = seed()
-    document.budget.snapshots = {}
+    setMonths(document.budget, {})
     document.card!.transactions = document.card!.transactions.filter(row => row.sort || row.kind === 'payment')
     document.card!.pots['ada-spend'] = { kind: 'carries-over', checkedBalance: { pence: 100000, at: `${DAY}T08:00:00.000Z` } }
     const read = () => {

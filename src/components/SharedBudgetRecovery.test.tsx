@@ -6,6 +6,7 @@ import { changed, startingBudget } from './sharedDraft.testkit'
 import { SharedRecoveryContext, sharedStatusLabel, type SharedRecovery } from '../state/sharedRecovery'
 import { SharedBudgetNotice, SharedDrafts } from './SharedBudgetRecovery'
 import { saveStatusLabel } from './saveStatus'
+import { itemsIn, setMonth } from '../test/months'
 
 const scope = { userId: 'u', householdId: 'h', membershipId: 'm', adultId: 'alex' }
 const draft = (id: string, document = changed(next => { next.household.name = 'New name' })): HouseholdBudgetDraft =>
@@ -102,7 +103,7 @@ it('refreshes on request', async () => {
 })
 
 it('lists drafts and discards one only after it is confirmed', async () => {
-  const value = recovery({ drafts: [draft('one'), draft('two', changed(next => { next.budget.snapshots['2026-02']!.items.pop() }))] })
+  const value = recovery({ drafts: [draft('one'), draft('two', changed(next => { setMonth(next.budget, '2026-02', itemsIn(next.budget, '2026-02').slice(0, -1)) }))] })
   show(value)
   const rows = screen.getAllByRole('listitem')
   expect(rows).toHaveLength(2)

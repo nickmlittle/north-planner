@@ -12,6 +12,7 @@ import { paydaySteps, setStepTick } from '../domain/transferTicks'
 import { SharedEditingContext } from '../state/sharedEditing'
 import { PaydayFlow } from './PaydayFlow'
 import { sharedAs } from './shared.testkit'
+import { editEveryMonth, itemsIn, setMonth } from '../test/months'
 
 const writeText = vi.fn(async (text: string) => { void text })
 beforeEach(() => { writeText.mockClear(); Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true }) })
@@ -22,7 +23,7 @@ const TODAY = '2026-11-30'
 function household() {
   const document = decodeBudgetDocument(JSON.parse(readFileSync(resolve(__dirname, '../../docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
   document.budget.pots.splice(2, 0, { id: 'going-out', name: 'Going out', accountId: 'joint' })
-  for (const snapshot of Object.values(document.budget.snapshots)) for (const item of snapshot.items) if (item.name === 'Dining out') item.destination = { kind: 'pot', potId: 'going-out' }
+  editEveryMonth(document.budget, items => { for (const item of items) if (item.name === 'Dining out') item.destination = { kind: 'pot', potId: 'going-out' } })
   for (const source of document.budget.incomeSources) { source.baseAmountPence = source.personId === 'ada' ? 420000 : 350000; source.landsInAccountId = source.personId }
   return document
 }
@@ -145,7 +146,7 @@ it('a joint move can still be ticked before the money is in', () => {
 it('N changes since <last month> folds open in place', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   const document = household()
-  document.budget.snapshots['2026-12'] = { items: document.budget.snapshots['2026-10']!.items.map(item => item.name === 'Groceries' ? { ...item, amountPence: item.amountPence + 3000, entryAmountPence: item.amountPence + 3000 } : item) }
+  setMonth(document.budget, '2026-12', itemsIn(document.budget, '2026-10').map(item => item.name === 'Groceries' ? { ...item, amountPence: item.amountPence + 3000, entryAmountPence: item.amountPence + 3000 } : item))
   const { unmount } = render(<Harness initial={document}/>)
   // One line, folded: the rows open in place and fold shut again.
   expect(screen.queryByRole('region', { name: 'Changes since November' })).not.toBeInTheDocument()
@@ -240,7 +241,7 @@ it('keeps warnings actionable, withholds an account that needs a look, and has a
   const empty = render(<Harness initial={document} month="2026-12"/>)
   expect(screen.getByText('Nothing to send yet')).toBeVisible()
   empty.unmount()
-  document.budget.snapshots['2026-12'] = { items: [{ id: 'unresolved', name: 'Unfunded', categoryId: 'bills', destination: { kind: 'account', accountId: 'a1' }, entryAmountPence: 1000, amountPence: 1000, frequency: 'monthly', funding: 'proportional' }] }
+  setMonth(document.budget, '2026-12', [{ id: 'unresolved', name: 'Unfunded', categoryId: 'bills', destination: { kind: 'account', accountId: 'a1' }, entryAmountPence: 1000, amountPence: 1000, frequency: 'monthly', funding: 'proportional' }])
   render(<Harness initial={document}/>)
   expect(screen.getByText(/1 item can’t be funded yet/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Edit income' })).toBeInTheDocument()

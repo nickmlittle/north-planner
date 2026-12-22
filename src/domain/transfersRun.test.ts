@@ -7,6 +7,7 @@ import { confirmPay } from './payConfirmation'
 import { canSend, fundedWords, jointWaitWords, madeWords, monthMoves, purposeOf, resumeAt, tickShown, tickSteps, transfersEnd, undoSteps, type TransfersEnd } from './transfersRun'
 import { alreadyCovered, leftOf, movesLeft } from './paydayFlow'
 import { paydaySteps, setStepTick } from './transferTicks'
+import { editEveryMonth } from '../test/months'
 
 const MONTH = '2027-01'
 const TODAY = '2026-12-23'
@@ -49,7 +50,7 @@ it('says what a move is for', () => {
 
 it('says nothing when the only item is named after where it goes', () => {
   const document = seed()
-  for (const snapshot of Object.values(document.budget.snapshots)) for (const item of snapshot.items) if (item.destination.kind === 'pot' && item.destination.potId === 'ada-spend') item.name = 'Spending'
+  editEveryMonth(document.budget, items => { for (const item of items) if (item.destination.kind === 'pot' && item.destination.potId === 'ada-spend') item.name = 'Spending' })
   expect(purposeOf(document, MONTH, run(document).yours.at(-1)!)).toBeUndefined()
 })
 
@@ -97,9 +98,7 @@ it('words the funded month from what you sent', () => {
   expect(words(seed()).nextPay).toBe('Thursday 28 January')
   // Nothing of Ada's to send: only Ben's share is named.
   const document = seed()
-  for (const snapshot of Object.values(document.budget.snapshots)) for (const item of snapshot.items) {
-    if (item.destination.kind !== 'pot' || item.destination.potId !== 'ada-spend') Object.assign(item, { funding: 'single', singleFunderId: 'ben' })
-  }
+  editEveryMonth(document.budget, items => items.map(item => item.destination.kind !== 'pot' || item.destination.potId !== 'ada-spend' ? { ...item, funding: 'single', singleFunderId: 'ben' } : item))
   expect(words(document).shares).toBe('Ben’s share is in Joint')
   // No pay day set anywhere: there is no next pay to name.
   const undated = { ...seed(), payDates: {} }

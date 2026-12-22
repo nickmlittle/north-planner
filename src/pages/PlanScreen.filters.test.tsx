@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { PlanScreen } from './PlanScreen'
+import { setMonth } from '../test/months'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.sessionStorage.clear(); window.localStorage.clear() })
 /** Desktop has Expand all in the toolbar; phones keep it in the Filter sheet. */
@@ -14,10 +15,10 @@ function withItems(count: number): BudgetDocument {
   document.household = { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }] }
   document.budget.accounts = [{ id: 'joint', name: 'Household', provider: 'Monzo', ownerPersonIds: ['ada'] }]
   document.budget.categories = [{ id: 'bills', name: 'Bills' }]
-  document.budget.snapshots['2026-11'] = { items: Array.from({ length: count }, (_, i) => ({
+  setMonth(document.budget, '2026-11', Array.from({ length: count }, (_, i) => ({
     id: `item-${i}`, name: `Item ${i}`, categoryId: 'bills', destination: { kind: 'account' as const, accountId: 'joint' },
     frequency: 'monthly' as const, entryAmountPence: 100, amountPence: 100, funding: 'equal' as const,
-  })) }
+  })))
   return document
 }
 
@@ -48,10 +49,10 @@ function household(): BudgetDocument {
   ]
   document.budget.categories = [{ id: 'bills', name: 'Bills' }, { id: 'fun', name: 'Fun' }]
   const item = (id: string, name: string, categoryId: string, accountId: string) => ({ id, name, categoryId, destination: { kind: 'account' as const, accountId }, frequency: 'monthly' as const, entryAmountPence: 100, amountPence: 100, funding: 'equal' as const })
-  document.budget.snapshots['2026-11'] = { items: [
+  setMonth(document.budget, '2026-11', [
     item('rent', 'Rent', 'bills', 'joint'), item('gas', 'Gas', 'bills', 'joint'), item('phone', 'Phone', 'bills', 'ada-own'),
     item('cinema', 'Cinema', 'fun', 'joint'), item('books', 'Books', 'fun', 'ada-own'),
-  ] }
+  ])
   return document
 }
 const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))

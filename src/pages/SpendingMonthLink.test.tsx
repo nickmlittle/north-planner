@@ -7,6 +7,7 @@ import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
 import { openPanel, SpendingOrSort, type SpendingSection } from './Spending.testkit'
 import { SpendingScreen } from './SpendingScreen'
 import type { SortSection } from '../domain/reviewFlow'
+import { setMonth } from '../test/months'
 
 /** Links to a pot or a transaction on Spending, and how fresh its spending is. */
 
@@ -27,7 +28,7 @@ function household(): BudgetDocument {
   document.budget.accounts = [{ id: 'joint', name: 'Joint', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }]
   document.budget.pots = [{ id: 'groceries', name: 'Groceries', accountId: 'joint' }]
   document.budget.categories = [{ id: 'c', name: 'Food' }]
-  document.budget.snapshots['2026-11'] = { items: [{ id: 'g', name: 'Groceries', categoryId: 'c', entryAmountPence: 45000, amountPence: 45000, frequency: 'monthly', destination: { kind: 'pot', potId: 'groceries' }, funding: 'equal' }] }
+  setMonth(document.budget, '2026-11', [{ id: 'g', name: 'Groceries', categoryId: 'c', entryAmountPence: 45000, amountPence: 45000, frequency: 'monthly', destination: { kind: 'pot', potId: 'groceries' }, funding: 'equal' }])
   document.card = { ...emptyCardTracker(), cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', cardholders: [{ suffix: '41001', personId: 'ada' }] }] }
   document.card.transactions = [
     tx('tesco-1', '2026-11-06', 'TESCO STORES', 13581, { sort: to({ kind: 'pot', potId: 'groceries' }, 13581) }),

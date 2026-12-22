@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { foldMainBalance } from './mainBalance'
 import { noting, sameValue, undoing, type Press } from './undo'
+import { itemsIn, plannedMonths, savedPlan } from '../test/months'
 
 it('compares values however their keys are ordered, but not lists', () => {
   expect(sameValue({ a: 1, b: { c: [1, { d: 2, e: 3 }] } }, { b: { c: [1, { e: 3, d: 2 }] }, a: 1 })).toBe(true)
@@ -30,10 +31,10 @@ it('undoes a record that saving wrote another way: one that names an account goe
   start.budget.accounts = [{ id: 'joint', name: 'Joint', ownerPersonIds: [] }]
   start.budget.pots = [{ id: 'spending', name: 'Spending', accountId: 'joint', main: true }]
   const rent = { id: 'rent', name: 'Rent', categoryId: 'home', funding: 'equal', frequency: 'monthly', entryAmountPence: 100, amountPence: 100, destination: { kind: 'account', accountId: 'joint' } } as const
-  const read = (document: BudgetDocument) => document.budget.snapshots
-  const press: Press = {}, change = (document: BudgetDocument): BudgetDocument => ({ ...document, budget: { ...document.budget, snapshots: { '2026-12': { items: [rent] } } } })
+  const read = (document: BudgetDocument) => savedPlan(document.budget)
+  const press: Press = {}, change = (document: BudgetDocument): BudgetDocument => ({ ...document, budget: { ...document.budget, ...plannedMonths({ '2026-12': [rent] }) } })
   noting(press, change)(start)
   const saved = foldMainBalance(change(start))
-  expect(saved.budget.snapshots['2026-12']!.items[0]!.destination).toEqual({ kind: 'pot', potId: 'spending' })
-  expect(undoing(press, read, (current, before) => ({ ...current, budget: { ...current.budget, snapshots: read(before) } }))(saved)).toEqual(start)
+  expect(itemsIn(saved.budget, '2026-12')[0]!.destination).toEqual({ kind: 'pot', potId: 'spending' })
+  expect(undoing(press, read, (current, before) => ({ ...current, budget: { ...current.budget, ...read(before) } }))(saved)).toEqual(start)
 })

@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import { decodeBudgetDocument } from '../domain/budgetDocument'
 import { PlanScreen } from './PlanScreen'
 import { Harness, SeededHarness, goToMonth, desktop, addItem, filterBy, filterValue, seededDocument } from './PlanScreen.testkit'
+import { dropMonth, setMonth, setMonths } from '../test/months'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
@@ -22,7 +23,7 @@ it('prompts for the first item, and for income only while there is none',()=>{
   expect(screen.getByRole('dialog',{name:'Add item'})).toBeVisible()
   cleanup()
   const withIncome=seededDocument()
-  withIncome.budget.snapshots={}
+  setMonths(withIncome.budget, {})
   withIncome.budget.incomeSources=[{id:'pay',personId:'nick',name:'Pay',type:'employment',baseAmountPence:200000,changes:{}}]
   render(<SeededHarness initial={withIncome}/>)
   expect(screen.queryByRole('button',{name:'Add income'})).not.toBeInTheDocument()
@@ -46,7 +47,7 @@ it('filters by owner and expands or collapses category groups',()=>{render(<Harn
 
 it('starts groups closed and keeps the open ones across filters, months and remounts',()=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
-  initial.budget.snapshots[month]={items:[{id:'hierarchy-item',name:'Groceries',categoryId:'bills',destination:{kind:'pot',potId:'p1'},entryAmountPence:12000,amountPence:12000,frequency:'monthly',funding:'equal'}]}
+  setMonth(initial.budget, month, [{id:'hierarchy-item',name:'Groceries',categoryId:'bills',destination:{kind:'pot',potId:'p1'},entryAmountPence:12000,amountPence:12000,frequency:'monthly',funding:'equal'}])
   const {unmount}=render(<SeededHarness initial={initial}/>)
   const category=screen.getByRole('button',{name:/^Bills,/})
   expect(category).toHaveAttribute('aria-expanded','false')
@@ -209,7 +210,7 @@ it('⋯ on a row offers Remove, which asks first',()=>{
 it('an edit that runs on says From January, and one that stops at the next budget date says the months',async()=>{
   desktop()
   const document=baseline()
-  document.budget={...document.budget,snapshots:Object.fromEntries(Object.entries(document.budget.snapshots).filter(([key])=>key<='2027-01'))}
+  dropMonth(document.budget,'2027-03')
   render(<PlanScreen document={document} setDocument={vi.fn()} month="2027-01" today="2026-12-08"/>)
   await act(async()=>{await new Promise(resolve=>setTimeout(resolve,20))})
   fireEvent.click(screen.getAllByRole('button',{name:/^Edit amount for /})[0]!)

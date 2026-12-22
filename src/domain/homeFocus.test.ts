@@ -7,6 +7,7 @@ import { householdState } from './householdState'
 import { confirmPay } from './payConfirmation'
 import { monthPaydayPlans } from './monthStages'
 import { paydaySteps, setStepTick } from './transferTicks'
+import { itemsIn, setMonth } from '../test/months'
 
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const focusOn = (document: ReturnType<typeof seed>, today: string, person = 'both') => homeFocus(householdState(document, today, person), document, today, person)
@@ -179,11 +180,11 @@ function funded(options: { cy?: boolean; wholePounds?: boolean } = {}) {
   if (options.cy) document = { ...document, household: { ...document.household, adults: [...document.household.adults, { id: 'cy', name: 'Cy' }] } }
   if (options.wholePounds) {
     // Ada's sends into the joint accounts come to £2,921.00 exactly.
-    const snapshots = document.budget.snapshots
-    snapshots['2026-12'] ??= structuredClone(snapshots['2026-10']!)
-    const item = snapshots['2026-12'].items.find(row => row.funding === 'proportional' || row.funding === 'equal')!
+    const items = itemsIn(document.budget, '2026-12')
+    const item = items.find(row => row.funding === 'proportional' || row.funding === 'equal')!
     item.amountPence += 160
     item.entryAmountPence += 160
+    setMonth(document.budget, '2026-12', items)
   }
   const tick = (month: string) => paydaySteps(monthPaydayPlans(document, month).plans).map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-30T19:00:00Z' }])
   document = { ...document, ticks: { ...document.ticks, '2026-11': Object.fromEntries(tick('2026-11')), '2026-12': Object.fromEntries(tick('2026-12')) } }

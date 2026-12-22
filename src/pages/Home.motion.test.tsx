@@ -7,6 +7,7 @@ import { monthPaydayPlans } from '../domain/monthStages'
 import { paydaySteps } from '../domain/transferTicks'
 import { saveUsualCover } from '../domain/usualCover'
 import { Home } from './Home'
+import { itemsIn, plannedMonths, setMonth, setMonths } from '../test/months'
 
 const TODAY = '2026-12-18'
 const at = '2026-12-18T08:00:00.000Z', before = '2026-12-01T09:00:00.000Z'
@@ -35,8 +36,8 @@ function household(renewal = false): BudgetDocument {
   document.budget.pots = ['Bills', 'House', 'Car'].map(name => ({ id: name.toLowerCase(), name, accountId: 'joint' }))
   // Enough to fit the plan, and not a salary, so Home asks nothing about pay.
   document.budget.incomeSources = ['ada', 'ben'].map(personId => ({ id: personId, personId, name: 'Freelance', type: 'additional' as const, baseAmountPence: 100000, changes: {} }))
-  document.budget.snapshots = { '2026-11': { items: [{ id: 'rent', name: 'Rent', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 42000, amountPence: 42000, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20 } },
-    ...renewal ? [{ id: 'insurance', name: 'Insurance', categoryId: 'c', funding: 'equal' as const, frequency: 'annually' as const, entryAmountPence: 6000, amountPence: 500, destination: { kind: 'pot' as const, potId: 'car' }, bill: { paidBy: 'direct-debit' as const, day: 21, month: 12 } }] : []] } }
+  setMonths(document.budget, { '2026-11': [{ id: 'rent', name: 'Rent', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 42000, amountPence: 42000, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20 } },
+    ...renewal ? [{ id: 'insurance', name: 'Insurance', categoryId: 'c', funding: 'equal' as const, frequency: 'annually' as const, entryAmountPence: 6000, amountPence: 500, destination: { kind: 'pot' as const, potId: 'car' }, bill: { paidBy: 'direct-debit' as const, day: 21, month: 12 } }] : []] })
   document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: Object.fromEntries(document.budget.pots.map(pot => [pot.id, { kind: 'carries-over' as const, checkedBalance: { pence: pot.id === 'bills' ? 37500 : 10000, at } }])),
     potMoves: [{ id: 'earlier', at, from: { kind: 'pot', potId: 'car' }, to: { kind: 'pot', potId: 'house' }, pence: 100 }] }
   // Both months' moves were made before today.
@@ -223,7 +224,7 @@ it('keeps a later find’s card when an earlier one’s Undo is pressed in its t
   // House now owes £80, so what it gave leaves it £25 short; a renewal is left after that.
   act(() => change(document => {
     const budget = household(true).budget
-    budget.snapshots['2026-11']!.items.push({ id: 'water', name: 'Water', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 8000, amountPence: 8000, destination: { kind: 'pot', potId: 'house' }, bill: { paidBy: 'direct-debit', day: 22 } })
+    setMonth(budget, '2026-11', [...itemsIn(budget, '2026-11'), { id: 'water', name: 'Water', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 8000, amountPence: 8000, destination: { kind: 'pot', potId: 'house' }, bill: { paidBy: 'direct-debit', day: 22 } }])
     return ticked({ ...document, budget }, { '2026-12': before, '2027-01': before })
   }))
   fireEvent.click(within(region()).getByRole('button', { name: 'Find £25' }))
@@ -242,8 +243,8 @@ it('keeps a later find’s card when an earlier one’s Undo is pressed in its t
 })
 
 /** House owes more than it holds. */
-const houseShort = (document: BudgetDocument) => ticked({ ...document, budget: { ...document.budget, snapshots: { '2026-11': { items: [...document.budget.snapshots['2026-11']!.items,
-  { id: 'water', name: 'Water', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 8000, amountPence: 8000, destination: { kind: 'pot', potId: 'house' }, bill: { paidBy: 'direct-debit', day: 22 } }] } } } }, { '2026-12': before, '2027-01': before })
+const houseShort = (document: BudgetDocument) => ticked({ ...document, budget: { ...document.budget, ...plannedMonths({ '2026-11': [...itemsIn(document.budget, '2026-11'),
+  { id: 'water', name: 'Water', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 8000, amountPence: 8000, destination: { kind: 'pot', potId: 'house' }, bill: { paidBy: 'direct-debit', day: 22 } }] }) } }, { '2026-12': before, '2027-01': before })
 /** Ada's January moves are made today and nobody else's are, so her moves lead. */
 const movesLead = (document: BudgetDocument) => ticked(document, { '2027-01': at }, key => key.startsWith('ada:'))
 

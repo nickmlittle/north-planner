@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './domain/budgetDocument'
 import { completeSetup, expectNoBudgetNavigation, paydayHeading, planHeading, preloadScreens, spendingHeading, withCard } from './App.testkit'
+import { setMonth } from './test/months'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
@@ -125,7 +126,7 @@ it('opens old Transfers links on the Payday flow, and keeps Plan’s search acro
   // Search appears from five items.
   saved.budget.accounts = [{ id: 'joint', name: 'Joint', provider: 'Monzo', ownerPersonIds: ['alex'] }]
   saved.budget.categories = [{ id: 'home', name: 'Home' }]
-  saved.budget.snapshots['2026-02'] = { items: ['Groceries', 'Rent', 'Power', 'Water', 'Phone'].map((name, index) => ({ id: `i${index}`, name, categoryId: 'home', destination: { kind: 'account' as const, accountId: 'joint' }, frequency: 'monthly' as const, entryAmountPence: 1000, amountPence: 1000, funding: 'equal' as const })) }
+  setMonth(saved.budget, '2026-02', ['Groceries', 'Rent', 'Power', 'Water', 'Phone'].map((name, index) => ({ id: `i${index}`, name, categoryId: 'home', destination: { kind: 'account' as const, accountId: 'joint' }, frequency: 'monthly' as const, entryAmountPence: 1000, amountPence: 1000, funding: 'equal' as const })))
   localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
   window.history.replaceState(null, '', '/?view=budget&budgetView=transfers&month=2026-02')
   render(<App />)

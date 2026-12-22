@@ -4,6 +4,7 @@ import { afterEach, expect, it } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { Home } from './Home'
+import { setMonths } from '../test/months'
 
 afterEach(() => { cleanup(); window.localStorage.clear() })
 const TODAY = '2026-12-18'
@@ -18,7 +19,7 @@ function household(pins?: string[]): BudgetDocument {
   document.budget.categories = [{ id: 'c', name: 'Home' }]
   const joint = ['Bills', 'Car', 'Gifts', 'Holidays', 'Repairs']
   document.budget.pots = [...joint.map(name => ({ id: name.toLowerCase(), name, accountId: 'joint' })), { id: 'bikes', name: 'Bikes', accountId: 'hers' }, { id: 'books', name: 'Books', accountId: 'hers' }]
-  document.budget.snapshots = { '2026-11': { items: [{ id: 'insurance', name: 'Car insurance', categoryId: 'c', funding: 'equal', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }] } }
+  setMonths(document.budget, { '2026-11': [{ id: 'insurance', name: 'Car insurance', categoryId: 'c', funding: 'equal', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }] })
   document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: Object.fromEntries(document.budget.pots.map(pot => [pot.id, { kind: 'carries-over' as const, checkedBalance: { pence: pot.id === 'bills' ? 15000 : 10000, at } }])) }
   if (pins) document.pins = pins
   return document

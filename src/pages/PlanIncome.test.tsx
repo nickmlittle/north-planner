@@ -3,9 +3,10 @@ import { afterEach, expect, it } from 'vitest'
 import { useState } from 'react'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
-import { resolveIncomeSources } from '../domain/monthlyBudget'
+import { budgetDateMarkers, resolveIncomeSources } from '../domain/monthlyBudget'
 import { planExample } from '../test/planExample'
 import { IncomeSheet } from './PlanIncome'
+import { setMonths } from '../test/months'
 
 afterEach(cleanup)
 
@@ -99,7 +100,7 @@ it('shows what an income edit does to each person, with the joint items re-split
 it('says each source’s own range, keeps budget dates, and drops an unsaved draft on Cancel', () => {
   const start = seed()
   start.household.adults = [{ id: 'nick', name: 'Nick' }, { id: 'immy', name: 'Immy' }]
-  start.budget.snapshots = { '2026-11': { items: [] }, '2027-03': { items: [] } }
+  setMonths(start.budget, { '2026-11': [], '2027-03': [] })
   start.budget.incomeSources = [
     { id: 'pay', personId: 'nick', name: 'Salary', type: 'employment', baseAmountPence: 200000, changes: { '2027-02': 300000 } },
     { id: 'gift', personId: 'immy', name: 'Gift', type: 'additional', baseAmountPence: 10000, changes: { '2027-01': 20000 } },
@@ -121,7 +122,7 @@ it('says each source’s own range, keeps budget dates, and drops an unsaved dra
   expect(result.saved().budget.incomeSources[0]?.changes).toEqual({ '2026-12': 230000, '2027-02': 300000 })
   expect(result.saved().budget.incomeSources[1]?.changes).toEqual({ '2027-01': 20000 })
   // Income changes never create a budget date.
-  expect(Object.keys(result.saved().budget.snapshots)).toEqual(['2026-11', '2027-03'])
+  expect(budgetDateMarkers(result.saved().budget)).toEqual(['2026-11', '2027-03'])
 })
 
 it('sets where a salary lands, from the person’s own and joint accounts, and shows it on the row', () => {

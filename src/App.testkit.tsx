@@ -3,6 +3,7 @@ import { expect } from 'vitest'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { newBudgetDocument } from './domain/budgetDocument'
 import { emptyCardTracker } from './domain/cardTracker'
+import { itemsIn, setMonth } from './test/months'
 
 /**
  * Loads the screens App opens lazily. App's tests are split across files, and each file starts with none loaded: a screen's
@@ -41,14 +42,14 @@ export function savedTransferDocument() {
   saved.workflow.setupComplete = true
   saved.budget.accounts = [{ id: 'account-1', name: 'Current account', provider: 'Monzo', accountTypeId: 'current-account', ownerPersonIds: ['alex'] }]
   saved.budget.categories = [{ id: 'bills', name: 'Bills' }]
-  saved.budget.snapshots['2026-02'] = { items: [{ id: 'bill', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'account-1' }, entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly', funding: 'equal' }] }
+  setMonth(saved.budget, '2026-02', [{ id: 'bill', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'account-1' }, entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly', funding: 'equal' }])
   return saved
 }
 
 export function savedMixedTransferDocument() {
   const saved = savedTransferDocument()
   saved.budget.pots = [{ id: 'bills-pot', name: 'Bills pot', accountId: 'account-1' }]
-  saved.budget.snapshots['2026-02']!.items.push({ id: 'power', name: 'Power', categoryId: 'bills', destination: { kind: 'pot', potId: 'bills-pot' }, entryAmountPence: 5000, amountPence: 5000, frequency: 'monthly', funding: 'equal' })
+  setMonth(saved.budget, '2026-02', [...itemsIn(saved.budget, '2026-02'), { id: 'power', name: 'Power', categoryId: 'bills', destination: { kind: 'pot', potId: 'bills-pot' }, entryAmountPence: 5000, amountPence: 5000, frequency: 'monthly', funding: 'equal' }])
   return saved
 }
 

@@ -2,7 +2,9 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { newBudgetDocument } from '../domain/budgetDocument'
+import { budgetDateMarkers } from '../domain/monthlyBudget'
 import { Harness, MonthRulesHarness, SeededHarness, addAnother, addItem, createAccountInPicker, desktop, expandAll, goToMonth, fillItem, filterBy, filterValue, monthRulesDocument, openOtherDestination, openSeededEditor, openSettings, savedBudget, seededDocument } from './PlanScreen.testkit'
+import { everyItem, itemsIn, setMonth } from '../test/months'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
@@ -54,7 +56,7 @@ it('navigates an existing account and pot and saves the selected stable pot ID',
   fireEvent.click(within(form).getByRole('button', { name: 'Spending' }))
   expect(within(form).getByText(/Spending · Monzo Nick/)).toBeVisible()
   fireEvent.click(within(form).getByRole('button', { name: 'Add item' }))
-  const items = Object.values(savedBudget().snapshots).flatMap(snapshot => snapshot.items)
+  const items = everyItem(savedBudget())
   expect(items).toHaveLength(1)
   expect(items[0]!.destination).toEqual({ kind: 'pot', potId: 'p1' })
   expect(items[0]).toMatchObject({ funding: 'single', singleFunderId: 'nick' })
@@ -64,7 +66,7 @@ it('navigates an existing account and pot and saves the selected stable pot ID',
 it('keeps the saved destination while changing branches and asks to finish or keep it before saving', () => {
   const initial = seededDocument()
   const month = `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
-  initial.budget.snapshots[month] = { items: [{ id: 'item1', name: 'Groceries', categoryId: 'bills', destination: { kind: 'pot', potId: 'p1' }, entryAmountPence: 12000, amountPence: 12000, frequency: 'monthly', funding: 'equal' }] }
+  setMonth(initial.budget, month, [{ id: 'item1', name: 'Groceries', categoryId: 'bills', destination: { kind: 'pot', potId: 'p1' }, entryAmountPence: 12000, amountPence: 12000, frequency: 'monthly', funding: 'equal' }])
   render(<SeededHarness initial={initial}/>)
   expandAll()
   fireEvent.click(screen.getByRole('button', { name: 'Groceries' }))
@@ -82,8 +84,8 @@ it('keeps the saved destination while changing branches and asks to finish or ke
   expect(within(form).getByLabelText('Funding')).toHaveValue('equal')
   fireEvent.click(within(form).getByRole('button', { name: 'The account itself' }))
   fireEvent.click(within(form).getByRole('button', { name: 'Save item' }))
-  expect(savedBudget().snapshots[month]!.items[0]!.destination).toEqual({ kind: 'account', accountId: 'a2' })
-  expect(savedBudget().snapshots[month]!.items[0]!.funding).toBe('equal')
+  expect(itemsIn(savedBudget(), month)[0]!.destination).toEqual({ kind: 'account', accountId: 'a2' })
+  expect(itemsIn(savedBudget(), month)[0]!.funding).toBe('equal')
 })
 
 it('does not persist a staged account or pot when the item is cancelled', () => {
@@ -119,12 +121,12 @@ it('creates a pot under an existing account only when the item is saved', () => 
   expect(savedBudget().pots).toHaveLength(2)
   expect(savedBudget().pots[1]!.name).toBe('Fuel')
   expect(savedBudget().pots[1]!.accountId).toBe('a1')
-  expect(Object.values(savedBudget().snapshots).flatMap(snapshot => snapshot.items)[0]!.destination).toEqual({ kind: 'pot', potId: savedBudget().pots[1]!.id })
+  expect(everyItem(savedBudget())[0]!.destination).toEqual({ kind: 'pot', potId: savedBudget().pots[1]!.id })
 })
 
 it('prioritises name, amount, where it goes, then category and funding in the single-item editor', () => {
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
-  initial.budget.snapshots[month]={items:[{id:'item1',name:'Groceries',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:12000,amountPence:12000,frequency:'monthly',funding:'equal'}]}
+  setMonth(initial.budget, month, [{id:'item1',name:'Groceries',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:12000,amountPence:12000,frequency:'monthly',funding:'equal'}])
   render(<SeededHarness initial={initial}/>)
   fireEvent.change(screen.getByLabelText('Search items'),{target:{value:'Groceries'}})
   fireEvent.click(screen.getByRole('button',{name:'Groceries'}))
@@ -171,7 +173,7 @@ it('adds one item and starts another, keeping where it goes, the category and th
   fireEvent.click(within(form).getByRole('button', { name: 'Add item' }))
   expect(screen.queryByRole('dialog', { name: 'Add item' })).not.toBeInTheDocument()
   const budget = savedBudget()
-  const items = Object.values(budget.snapshots).flatMap(snapshot => snapshot.items)
+  const items = everyItem(budget)
   expect(items.map(item => [item.name, item.amountPence])).toEqual([['Subscription', 1001], ['Annual subscription', 1000]])
   expect(new Set(items.map(item => item.categoryId)).size).toBe(1)
   expect(budget.categories).toHaveLength(1)
@@ -188,10 +190,10 @@ it('blocks an invalid item and focuses its first invalid field', () => {
   fireEvent.click(within(form).getByRole('button', { name: 'Add item' }))
   expect(within(form).getByRole('alert')).toHaveTextContent('Enter a non-negative amount')
   expect(within(form).getByLabelText('Amount')).toHaveFocus()
-  expect(savedBudget().snapshots).toEqual({})
+  expect(everyItem(savedBudget())).toEqual([])
   fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: '20' } })
   fireEvent.click(within(form).getByRole('button', { name: 'Add item' }))
-  expect(Object.values(savedBudget().snapshots).flatMap(snapshot => snapshot.items)).toHaveLength(1)
+  expect(everyItem(savedBudget())).toHaveLength(1)
 })
 
 it('shows monthly funding previews for every funding type and validates annual fixed contributions', () => {
@@ -230,7 +232,7 @@ it('shows monthly funding previews for every funding type and validates annual f
   expect(within(row).getByText('£3.34')).toBeVisible()
   expect(within(row).getByText('£6.67')).toBeVisible()
   fireEvent.click(within(form).getByRole('button', { name: 'Add item' }))
-  expect(Object.values(savedBudget().snapshots).flatMap(snapshot => snapshot.items)[0]).toMatchObject({ funding: 'custom', customShares: { nick: 1, immy: 2 } })
+  expect(everyItem(savedBudget())[0]).toMatchObject({ funding: 'custom', customShares: { nick: 1, immy: 2 } })
 })
 
 it('shows missing income without blocking an income-ratio item from saving', () => {
@@ -275,7 +277,7 @@ it('protects changed drafts through Cancel, backdrop and Escape, then restores f
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Discard this item?' })).getByRole('button', { name: 'Discard' }))
   expect(form).not.toBeInTheDocument()
   expect(trigger).toHaveFocus()
-  expect(savedBudget().snapshots).toEqual({})
+  expect(everyItem(savedBudget())).toEqual([])
 })
 
 it('protects unfinished inline destination details and traps Tab within the dialog', () => {
@@ -314,7 +316,7 @@ it('changes the category and destination without losing what was entered', () =>
   expect(within(form).getByLabelText('Amount')).toHaveValue('12')
   fireEvent.click(within(form).getByRole('button', { name: 'The account itself' }))
   fireEvent.click(within(form).getByRole('button', { name: 'Add item' }))
-  const items = Object.values(savedBudget().snapshots).flatMap(snapshot => snapshot.items)
+  const items = everyItem(savedBudget())
   expect(items.map(item => item.name)).toEqual(['First'])
   expect(items.every(item => item.categoryId === 'subscriptions' && item.destination.kind === 'account' && item.destination.accountId === 'a2')).toBe(true)
 })
@@ -334,7 +336,7 @@ it('defaults a personal account, and the next item, to its owner rather than the
   expect(within(form).getByLabelText('Funding')).toHaveValue('single')
   expect(within(form).getByLabelText('Person')).toHaveValue('immy')
   fireEvent.click(within(form).getByRole('button', { name: 'Add item' }))
-  const items = Object.values(savedBudget().snapshots).flatMap(snapshot => snapshot.items)
+  const items = everyItem(savedBudget())
   expect(items).toHaveLength(2)
   expect(items.every(item => item.funding === 'single' && item.singleFunderId === 'immy')).toBe(true)
 })
@@ -377,10 +379,10 @@ it('keeps an open group heading in view, operable, as boundaries cross and resul
   const initial=seededDocument()
   const month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.categories.push({id:'other',name:'Other'})
-  initial.budget.snapshots[month]={items:[
+  setMonth(initial.budget, month, [
     {id:'sticky-item',name:'Groceries',categoryId:'bills',destination:{kind:'pot',potId:'p1'},entryAmountPence:12000,amountPence:12000,frequency:'monthly',funding:'equal'},
     {id:'other-item',name:'Gifts',categoryId:'other',destination:{kind:'pot',potId:'p1'},entryAmountPence:3000,amountPence:3000,frequency:'monthly',funding:'equal'},
-  ]}
+  ])
   render(<SeededHarness initial={initial}/>)
   fireEvent.click(screen.getByRole('button',{name:/^Bills,/}))
   const wrap=document.querySelector<HTMLDivElement>('.budget-v3-table-wrap')!
@@ -425,7 +427,7 @@ it.each([
 ])('leads Plan with its answer: $text',({income,text})=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.incomeSources=[{id:'job',personId:'nick',name:'Job',type:'employment',baseAmountPence:income,changes:{}}]
-  initial.budget.snapshots[month]={items:[{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:1000,amountPence:1000,frequency:'monthly',funding:'single',singleFunderId:'nick'}]}
+  setMonth(initial.budget, month, [{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:1000,amountPence:1000,frequency:'monthly',funding:'single',singleFunderId:'nick'}])
   render(<SeededHarness initial={initial}/>)
   const status=document.querySelector('.section-head .status')!
   expect(status).toHaveTextContent(text)
@@ -439,10 +441,10 @@ it('shows mobile items under category groups and filters them by owner',()=>{
   vi.stubGlobal('matchMedia',vi.fn().mockReturnValue({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()}))
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.categories.push({id:'other',name:'Other'})
-  initial.budget.snapshots[month]={items:[
+  setMonth(initial.budget, month, [
     {id:'food',name:'Groceries',categoryId:'bills',destination:{kind:'pot',potId:'p1'},entryAmountPence:12000,amountPence:12000,frequency:'monthly',funding:'equal'},
     {id:'home',name:'Mortgage',categoryId:'bills',destination:{kind:'account',accountId:'a2'},entryAmountPence:80000,amountPence:80000,frequency:'monthly',funding:'equal'},
-  ]}
+  ])
   render(<SeededHarness initial={initial}/>)
   const table=screen.getByRole('table',{name:'Budget items by category'})
   expect(table.querySelectorAll('.plan-group')).toHaveLength(1)
@@ -461,7 +463,7 @@ it('shows mobile items under category groups and filters them by owner',()=>{
 
 it('preserves a budget when its removal from the month picker is cancelled',()=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
-  initial.budget.snapshots[month]={items:[]}
+  setMonth(initial.budget, month, [])
   render(<SeededHarness initial={initial}/>)
   const trigger=document.querySelector<HTMLElement>('.month-heading button')!
   trigger.focus();fireEvent.click(trigger)
@@ -485,7 +487,7 @@ it('keeps income editing on Plan without a page overflow menu',()=>{
 
 it('preserves month, search and owner when switching views',()=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
-  initial.budget.snapshots[month]={items:[{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'pot',potId:'p1'},entryAmountPence:1000,amountPence:1000,frequency:'monthly',funding:'equal'}]}
+  setMonth(initial.budget, month, [{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'pot',potId:'p1'},entryAmountPence:1000,amountPence:1000,frequency:'monthly',funding:'equal'}])
   const {rerender}=render(<SeededHarness initial={initial}/>)
   goToMonth('March',1)
   const selectedMonth=document.querySelector('.month-heading')!.textContent
@@ -535,9 +537,9 @@ it('shows scope before full and inline edits and preserves later saved budgets',
   expect(amount).toHaveAccessibleDescription('Changes December 2026–February 2027')
   fireEvent.change(amount, { target: { value: '120' } })
   fireEvent.click(within(screen.getByRole('form', { name: 'Quick edit amount for Rent' })).getByRole('button', { name: 'Save' }))
-  expect(savedBudget().snapshots['2026-12']?.items[0]?.amountPence).toBe(12000)
-  expect(savedBudget().snapshots['2026-11']?.items[0]?.amountPence).toBe(10000)
-  expect(savedBudget().snapshots['2027-03']?.items[0]?.amountPence).toBe(10000)
+  expect(itemsIn(savedBudget(), '2026-12')[0]?.amountPence).toBe(12000)
+  expect(itemsIn(savedBudget(), '2026-11')[0]?.amountPence).toBe(10000)
+  expect(itemsIn(savedBudget(), '2027-03')[0]?.amountPence).toBe(10000)
 })
 
 it('confirms the exact item-removal range', () => {
@@ -549,8 +551,8 @@ it('confirms the exact item-removal range', () => {
   const dialog = screen.getByRole('dialog', { name: 'Remove Rent?' })
   expect(dialog).toHaveTextContent('December 2026–February 2027: ')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Remove item' }))
-  expect(savedBudget().snapshots['2026-12']?.items).toEqual([])
-  expect(savedBudget().snapshots['2027-03']?.items).toHaveLength(1)
+  expect(itemsIn(savedBudget(), '2026-12')).toEqual([])
+  expect(itemsIn(savedBudget(), '2027-03')).toHaveLength(1)
 })
 
 it('explains what replaces a cleared budget, including when there is no previous budget', () => {
@@ -560,8 +562,8 @@ it('explains what replaces a cleared budget, including when there is no previous
   const dialog = screen.getByRole('dialog', { name: 'Clear the November 2026 budget?' })
   expect(dialog).toHaveTextContent('November 2026–February 2027 will use no budget.')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Clear the November 2026 budget' }))
-  expect(savedBudget().snapshots['2026-11']).toBeUndefined()
-  expect(savedBudget().snapshots['2027-03']?.items).toHaveLength(1)
+  expect(budgetDateMarkers(savedBudget())).not.toContain('2026-11')
+  expect(itemsIn(savedBudget(), '2027-03')).toHaveLength(1)
 })
 
 it('shows the balance change of a removal directly above its confirm button', () => {
@@ -605,7 +607,7 @@ it('puts the full editor’s scope and impact in the footer, directly above Save
 
 it('distinguishes an inherited empty snapshot from a missing budget', () => {
   const initial = monthRulesDocument()
-  initial.budget.snapshots['2026-11'] = { items: [] }
+  setMonth(initial.budget, '2026-11', [])
   render(<MonthRulesHarness initial={initial}/>)
   expect(screen.getByText('No items for December 2026 yet')).toBeVisible()
   expect(screen.queryByText('No plan for December 2026 yet')).not.toBeInTheDocument()
@@ -616,7 +618,7 @@ it('does not create a new budget boundary when an inherited amount is left uncha
   fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   fireEvent.click(screen.getByRole('button', { name: 'Edit amount for Rent' }))
   fireEvent.blur(screen.getByRole('textbox', { name: 'Monthly amount for Rent' }))
-  expect(Object.keys(savedBudget().snapshots)).toEqual(['2026-11', '2027-03'])
+  expect(budgetDateMarkers(savedBudget())).toEqual(['2026-11', '2027-03'])
 })
 
 it('keeps Plan actions in their sections and has no page header overflow menu', () => {
@@ -632,7 +634,7 @@ it('says each person’s spare or over, and opens your own items on a phone, nev
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   const other=initial.household.adults[1]!
   initial.budget.incomeSources=[{id:'nick-job',personId:'nick',name:'Job',type:'employment',baseAmountPence:300000,changes:{}},{id:'other-job',personId:other.id,name:'Job',type:'employment',baseAmountPence:100000,changes:{}}]
-  initial.budget.snapshots[month]={items:[{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:150000,amountPence:150000,frequency:'monthly',funding:'single',singleFunderId:'nick'},{id:'treat',name:'Treats',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:400000,amountPence:400000,frequency:'monthly',funding:'single',singleFunderId:'nick'}]}
+  setMonth(initial.budget, month, [{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:150000,amountPence:150000,frequency:'monthly',funding:'single',singleFunderId:'nick'},{id:'treat',name:'Treats',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:400000,amountPence:400000,frequency:'monthly',funding:'single',singleFunderId:'nick'}])
   localStorage.setItem('north.transferPerson',other.id)
   const view=render(<SeededHarness initial={initial}/>)
   expect(screen.getByText('£1,500.00 over your pay')).toBeVisible()

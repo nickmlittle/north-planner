@@ -3,6 +3,7 @@ import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './
 import { emptyCardTracker } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
 import { potReferenceTotal, potReferences, removePot } from './potRemoval'
+import { itemsIn, savedPlan, setAlways, setMonth } from '../test/months'
 
 const month = '2026-12'
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
@@ -14,7 +15,7 @@ function household(): BudgetDocument {
   document.budget.categories = [{ id: 'fun', name: 'Fun' }]
   document.budget.accounts = [{ id: 'joint', name: 'Joint', ownerPersonIds: ['ada', 'ben'] }, { id: 'ada-current', name: 'Current', ownerPersonIds: ['ada'] }]
   document.budget.pots = [{ id: 'bills', name: 'Bills', accountId: 'joint' }, { id: 'extra', name: 'Extra', accountId: 'joint' }, { id: 'treats', name: 'Treats', accountId: 'ada-current' }]
-  document.budget.snapshots[month] = { items: [{ id: 'rent', name: 'Rent', categoryId: 'fun', entryAmountPence: 50000, amountPence: 50000, frequency: 'monthly', funding: 'proportional', destination: pot('bills') }] }
+  setMonth(document.budget, month, [{ id: 'rent', name: 'Rent', categoryId: 'fun', entryAmountPence: 50000, amountPence: 50000, frequency: 'monthly', funding: 'proportional', destination: pot('bills') }])
   document.card = { ...emptyCardTracker(), cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', cardholders: [] }],
     pots: { extra: { kind: 'tracked', pace: 'steady', checkedBalance: { pence: 1000, at: '2026-12-01T09:00:00.000Z' } }, bills: { checkedBalance: { pence: 5000, at: '2026-12-01T09:00:00.000Z' } } } }
   return document
@@ -29,7 +30,7 @@ describe('removing a pot', () => {
     if (!result.removed) return
     expect(result.document.budget.pots.map(row => row.id)).toEqual(['bills', 'treats'])
     expect(result.document.budget.accounts).toBe(before.budget.accounts)
-    expect(result.document.budget.snapshots).toBe(before.budget.snapshots)
+    expect(savedPlan(result.document.budget)).toStrictEqual(savedPlan(before.budget))
     expect(result.document.card!.pots).toEqual({ bills: before.card!.pots.bills })
     expect(decodeBudgetDocument(JSON.parse(JSON.stringify(result.document)))).not.toBeNull()
   })
@@ -54,8 +55,8 @@ describe('removing a pot', () => {
 
   it('refuses a pot a plan item goes to, and counts items in every month and the baseline', () => {
     const document = household()
-    document.budget.snapshots['2027-01'] = { items: [{ ...document.budget.snapshots[month]!.items[0]! }] }
-    document.budget.importedBaseline = [{ ...document.budget.snapshots[month]!.items[0]! }]
+    setMonth(document.budget, '2027-01', [itemsIn(document.budget, month)[0]!])
+    setAlways(document.budget, [itemsIn(document.budget, month)[0]!])
     expect(potReferences(document, 'bills')).toEqual({ ...zero, planItems: 3 })
     const result = removePot(document, 'bills')
     expect(result).toEqual({ removed: false, references: { ...zero, planItems: 3 } })
@@ -118,7 +119,7 @@ describe('removing a pot', () => {
   it('counts an account-level destination as the main pot, and refuses it', () => {
     const document = household()
     document.budget.pots[1] = { ...document.budget.pots[1]!, main: true }
-    document.budget.snapshots[month]!.items.push({ ...document.budget.snapshots[month]!.items[0]!, id: 'spend', destination: { kind: 'account', accountId: 'joint' } })
+    setMonth(document.budget, month, [...itemsIn(document.budget, month), { ...itemsIn(document.budget, month)[0]!, id: 'spend', destination: { kind: 'account', accountId: 'joint' } }])
     expect(potReferenceTotal(potReferences(document, 'extra'))).toBe(1)
     expect(removePot(document, 'extra').removed).toBe(false)
   })

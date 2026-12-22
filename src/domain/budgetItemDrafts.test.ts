@@ -3,6 +3,7 @@ import { decodeBudgetDocument, newBudgetDocument } from './budgetDocument'
 import { commitItemBatch, moneyPence, newItemDraft, readItemDraft, type BudgetItemBatch, type BudgetItemDraft } from './budgetItemDrafts'
 import { budgetTransfers } from './budgetTransfers'
 import { resolveBudget } from './monthlyBudget'
+import { itemsIn, setMonth } from '../test/months'
 
 function fixture() {
   const document = newBudgetDocument()
@@ -31,7 +32,7 @@ it('adds rows with unique IDs and repeated names in one snapshot while ignoring 
   expect(result.items.map(item => item.id)).toEqual(['one', 'two'])
   expect(result.items.map(item => item.name)).toEqual(['Same name', 'Same name'])
   expect(result.items[1]!.amountPence).toBe(1000)
-  expect(result.document.budget.snapshots['2026-11']!.items).toHaveLength(2)
+  expect(itemsIn(result.document.budget, '2026-11')).toHaveLength(2)
   expect(document).toEqual(original)
 })
 
@@ -121,7 +122,7 @@ it('saves only staged records belonging to the selected path and preserves month
   const document = fixture()
   const seed = commitItemBatch(document, '2026-10', batch([row('old')]))
   if ('error' in seed) throw new Error(seed.error.message)
-  seed.document.budget.snapshots['2026-12'] = { items: [] }
+  setMonth(seed.document.budget, '2026-12', [])
   const request = batch([row('new')])
   request.destination.stagedAccount = { id: 'abandoned', name: 'Other', accountTypeId: 'other', provider: 'Bank', ownerPersonIds: ['nick'] }
   request.destination.stagedPot = { id: 'abandoned-pot', name: 'Unused', accountId: 'abandoned' }

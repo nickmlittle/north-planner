@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { newBudgetDocument } from './budgetDocument'
 import { budgetImpact } from './budgetImpact'
 import { updateBudgetAtMonth } from './monthlyBudget'
+import { setMonth } from '../test/months'
 
 function fixture() {
   const document = newBudgetDocument()
@@ -9,7 +10,7 @@ function fixture() {
   document.budget.categories = [{ id: 'bills', name: 'Bills' }]
   document.budget.accounts = [{ id: 'first', name: 'First', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }, { id: 'second', name: 'Second', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }]
   document.budget.incomeSources = [{ id: 'pay', personId: 'ada', name: 'Pay', type: 'employment', baseAmountPence: 10001, changes: {} }]
-  document.budget.snapshots['2026-11'] = { items: [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'first' }, entryAmountPence: 10001, amountPence: 10001, frequency: 'monthly', funding: 'equal' }] }
+  setMonth(document.budget, '2026-11', [{ id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'account', accountId: 'first' }, entryAmountPence: 10001, amountPence: 10001, frequency: 'monthly', funding: 'equal' }])
   return document
 }
 

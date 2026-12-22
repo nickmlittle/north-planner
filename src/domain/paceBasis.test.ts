@@ -8,6 +8,7 @@ import type { BudgetDestination, BudgetItem } from './monthlyBudget'
 import { aheadText, impactText, optionPaceText } from '../formatting/paceLabels'
 import { verdict } from './verdict'
 import * as trend from './spendingTrend'
+import { setMonth } from '../test/months'
 
 vi.mock('./spendingTrend', async importOriginal => {
   const actual = await importOriginal<typeof import('./spendingTrend')>()
@@ -38,7 +39,7 @@ function household(transactions: CardTransaction[]): BudgetDocument {
   document.budget.categories = [{ id: 'c', name: 'Spending' }]
   document.budget.accounts = [{ id: 'joint', name: 'Joint', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }]
   document.budget.pots = [{ id: 'groceries', name: 'Groceries', accountId: 'joint' }, { id: 'eating', name: 'Eating out', accountId: 'joint' }]
-  document.budget.snapshots['2026-08'] = { items: [item('g', 'groceries', 30000), item('e', 'eating', 15000)] }
+  setMonth(document.budget, '2026-08', [item('g', 'groceries', 30000), item('e', 'eating', 15000)])
   // Checked up to date on the 20th, so Home isn't behind until it's a few days old.
   document.card = { ...emptyCardTracker(), cards: [card], transactions, upToDate: { amex: '2026-12-20T08:00:00.000Z' } }
   return document

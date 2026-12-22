@@ -19,6 +19,7 @@ import { checkMatching, checksFor, potChecks } from './potChecks'
 import { potLines, sectionTarget } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 import { paydaySteps } from './transferTicks'
+import { editEveryMonth, itemsIn, setMonth, setMonths } from '../test/months'
 
 /**
  * Home's model, on Ada and Ben's baseline with example figures. `quiet()` represents 8 December, December funded, October and November closed, November's bill all in the Amex pot.
@@ -109,12 +110,12 @@ const task = (result: HouseholdState, kind: HouseholdTask['kind']) => [...result
 function payday() {
   const doc = quiet()
   for (const source of doc.budget.incomeSources) source.payday = source.personId === 'ben' ? { day: 24, ifNotWorkingDay: 'previous' } : { day: 30, ifNotWorkingDay: 'previous' }
-  const items = structuredClone(doc.budget.snapshots['2026-12']?.items ?? doc.budget.snapshots['2026-10']!.items) as BudgetItem[]
+  const items = structuredClone(itemsIn(doc.budget, '2026-12') ?? itemsIn(doc.budget, '2026-10')) as BudgetItem[]
   const up = items.find(item => item.name === 'Broadband')!
   up.amountPence += 1200; up.entryAmountPence += 1200
   items.push({ ...items[0]!, id: 'item-new-jan', name: 'Swimming lessons', entryAmountPence: 3600, amountPence: 3600, frequency: 'monthly' })
   delete (items.at(-1) as BudgetItem).bill
-  doc.budget.snapshots['2027-01'] = { items }
+  setMonth(doc.budget, '2027-01', items)
   // The November bill was paid on 18 December.
   doc.card!.statements['amex:2026-11-24'] = { ...doc.card!.statements['amex:2026-11-24']!, ticks: { [SETTLE_PAY_KEY]: { amountPence: billSum(doc, 'amex:2026-11-24', '2026-12-18')!.billPence, at: '2026-12-18T09:00:00.000Z' } } }
   return moveAndCheck(imported(doc, '2026-12-23T07:30:00.000Z', '2026-12-07', 0), '2026-12-23T07:40:00.000Z')
@@ -552,7 +553,7 @@ describe('each task: available, due and owner', () => {
 
   it('set-pay-dates: only while the month start is open', () => {
     const doc = quiet()
-    doc.budget.snapshots['2027-01'] = structuredClone(doc.budget.snapshots['2026-12'] ?? doc.budget.snapshots['2026-10']!)
+    setMonth(doc.budget, '2027-01', itemsIn(doc.budget, '2026-12'))
     delete doc.budget.incomeSources[1]!.payday
     expect(task(state(doc, '2026-12-28'), 'set-pay-dates')).toMatchObject({ owner: { kind: 'either' }, title: 'Set when your pay lands', meta: 'Ben’s salary has no payday', target: { view: 'plan', income: true } })
     expect(task(state(doc, '2026-12-10'), 'set-pay-dates')).toBeUndefined()
@@ -622,7 +623,7 @@ describe('each task: available, due and owner', () => {
 
   it('a first run has no plan task and no Spending', () => {
     const doc = base()
-    doc.budget.snapshots = {}
+    setMonths(doc.budget, {})
     const result = state(doc, '2026-11-10')
     expect(result.tasks.map(row => row.title)).not.toContain('Plan November')
     expect(result.spending).toBeUndefined()
@@ -775,10 +776,8 @@ describe('payday waits for each person to confirm their pay', () => {
   it('an adult with a pay date but no sends of their own does not hold the joint moves', () => {
     const doc = calendar()
     // Ben funds everything, so Ada has a pay date but nothing to send.
-    for (const snapshot of Object.values(doc.budget.snapshots)) {
-      snapshot.items = snapshot.items.filter(item => !(item.destination.kind === 'pot' && item.destination.potId === 'ada-spend'))
-      for (const item of snapshot.items) { item.funding = 'single'; item.singleFunderId = 'ben' }
-    }
+    editEveryMonth(doc.budget, items => items.filter(item => !(item.destination.kind === 'pot' && item.destination.potId === 'ada-spend'))
+      .map(item => ({ ...item, funding: 'single', singleFunderId: 'ben' })))
     expect(paydaySteps(monthPaydayPlans(doc, '2027-01').plans).some(step => step.personId === 'ada')).toBe(false)
     const result = state(confirm(doc, 'ben', '2026-12-24T09:00:00.000Z'), '2026-12-24', 'both')
     expect(result.tasks.find(row => row.kind === 'joint-moves')).toBeDefined()
