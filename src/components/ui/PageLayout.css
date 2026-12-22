@@ -27,8 +27,13 @@
     html:has(.page-find):not(:has([data-section-panel][hidden] .page-find)){--pinned-find:calc(var(--target) + 2 * var(--space-2))}
   }
 
-  /* The lowest pinned row draws the pinned area's edge, so the title row doesn't draw its own above it. */
+  /* The lowest pinned row draws the pinned area's edge, once the page is under it (pinnedRows.ts): the title row until the
+     tabs reach it, then the tabs' own line, then a list's find row. The title row doesn't draw its own above them. */
   html:has(.section-tabs,.page-find) .mobile-app-header::after{display:none}
+  html:not(:has(.section-tabs[data-stuck])) .mobile-app-header.is-scrolled::after{display:block;opacity:1}
+  .page-find[data-stuck]{box-shadow:0 var(--hairline) 0 var(--lichen)}
+  /* The date fades over its first 24px of travel (--page-lift, pinnedRows.ts), so it's never seen cut in half by the edge. */
+  .page-date{opacity:calc(1 - var(--page-lift,0))}
 
   /* The title row: the name, then the ⋯ or + and the account, all centred on the name's line. Beside one of those buttons
      the figure has its own line under them, so a longer one never changes the row's height. */
