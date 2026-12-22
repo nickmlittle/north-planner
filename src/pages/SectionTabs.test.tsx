@@ -2,10 +2,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { decodeBudgetDocument } from '../domain/budgetDocument'
 import { Home } from './Home'
 import { SpendingScreen } from './SpendingScreen'
+import { navigateTo } from '../state/navigation'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear(); window.history.replaceState(null, '') })
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
@@ -41,7 +42,7 @@ it('shows Home one section at a time on a phone, under the card, each name carry
   expect(within(panel).getByRole('list', { name: 'Household pots' })).toBeTruthy()
   expect(screen.queryByRole('tabpanel', { name: 'To do' })).toBeNull()
   // Kept in the history entry, so Back returns to it; the link doesn't change.
-  expect(window.history.state).toEqual({ northSection: 'household' })
+  expect(window.history.state).toEqual({ northSection: { page: 'Home sections', id: 'household' } })
 })
 
 it('names each adult on a shared device', () => {
@@ -68,7 +69,7 @@ it('moves between sections with the arrow keys, Home and End, keeping focus on t
 
 it('returns to the section the history entry chose, and a linked pot opens on its own section', () => {
   screenIs(true)
-  window.history.replaceState({ northSection: 'coming' }, '')
+  window.history.replaceState({ northSection: { page: 'Home sections', id: 'coming' } }, '')
   renderHome()
   expect(selected('Home sections').textContent).toBe('Coming up')
   cleanup()
@@ -95,4 +96,37 @@ it('shows Spending one section at a time on a phone: Household, Yours and Transa
   fireEvent.click(within(row('Spending sections')).getByRole('tab', { name: 'Transactions' }))
   expect(within(screen.getByRole('tabpanel', { name: 'Transactions' })).getByRole('button', { name: /All 10 November transactions/ })).toBeTruthy()
   expect(screen.queryByRole('region', { name: 'Household' })).toBeNull()
+})
+
+const renderTrend = () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  return render(<SpendingScreen view="trend" document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-11-09"/>)
+}
+const choose = (page: string, name: RegExp) => fireEvent.click(within(row(page)).getByRole('tab', { name }))
+
+it('returns to each entry’s own section while the page stays on screen', async () => {
+  screenIs(true)
+  renderTrend()
+  choose('Spending sections', /^Transactions/)
+  // Changing month is a new entry on the same page: it keeps the section.
+  act(() => navigateTo({ view: 'spending', month: '2026-10' }))
+  expect(selected('Spending sections').textContent).toBe('Transactions')
+  choose('Spending sections', /^Household/)
+  act(() => window.history.back())
+  await waitFor(() => expect(selected('Spending sections').textContent).toBe('Transactions'))
+  act(() => window.history.forward())
+  await waitFor(() => expect(selected('Spending sections').textContent).toBe('Household'))
+})
+
+it('never takes another page’s section', () => {
+  screenIs(true)
+  window.history.replaceState({ northSection: { page: 'Home sections', id: 'ada' } }, '')
+  renderTrend()
+  expect(selected('Spending sections').textContent).toBe('Household')
+})
+
+it('leaves history alone from 768px', () => {
+  screenIs(false)
+  renderTrend()
+  expect(window.history.state).toBeNull()
 })
