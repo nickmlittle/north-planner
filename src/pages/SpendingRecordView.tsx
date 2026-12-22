@@ -15,6 +15,7 @@ import { paidFromAmexPot, recordMonths, recordPence } from '../domain/spendingRe
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
 import { useViewerPerson } from '../state/transferPerson'
+import { useSurprises } from '../state/surprises'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { HomeBack } from './HomeBack'
 import { destinationNamer } from './cardLabels'
@@ -58,13 +59,15 @@ type Props = {
 
 /**
  * Spending's record: one month's transactions, each with the pot it's in. A pot filters it. A purchase opens in place to
- * move it to another pot; a refund, a split or a waiting row has its full panel.
+ * move it to another pot; a refund, a split or a waiting row has its full panel. So has a purchase the other adult is keeping
+ * a surprise, and that panel only says so.
  */
 export function SpendingRecordView({ document, setDocument, month, onMonthChange, potId = null, onOpenPot, transactionId = null, onSort, onBack, onOpenCardSettings = () => {}, onOpenRules = () => {}, today = localDate() }: Props) {
   const mobile = useMobilePresentation()
   const tracker = cardTracker(document)
   const card = tracker.cards[0]
   const person = useViewerPerson(document.household.adults.map(adult => adult.id))
+  const surprises = useSurprises()
   const names = sortNames(document, person)
   const fullName = destinationNamer(document)
 
@@ -149,7 +152,7 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
   }
   const rowOf = (id: string | undefined | null) => tracker.transactions.find(row => row.id === id)
   const openRow = (row: CardTransaction) => {
-    if (row.waiting || !placesInOne(row)) { close(); setPanel(row.id); return }
+    if (surprises?.hidden.has(row.id) || row.waiting || !placesInOne(row)) { close(); setPanel(row.id); return }
     const destination = row.sort?.lines[0]?.destination ?? lastTimeSuggestion(document, row)
     openForm(row.id, destination)
   }

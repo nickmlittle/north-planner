@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate } from '../domain/cardTracker'
-import { goThroughCounts, goThroughStep, handleRow, type GoThrough } from '../domain/goThrough'
+import { goThroughCounts, goThroughStep, goThroughWithout, handleRow, type GoThrough } from '../domain/goThrough'
+import { useSurprises } from '../state/surprises'
 import { SortSheet } from './SortSheet'
 import { SplitEditor } from './SplitEditor'
 import { goThroughEnded } from './spendingFormat'
@@ -26,7 +27,9 @@ type Props = {
  * Spending, Home and Close <Month> open it over their own page, so the household ends where it started.
  */
 export function GoThroughSheet({ document, setDocument, start, today = localDate(), onOpenMonth, onStep, onEnd, returnFocusTo }: Props) {
-  const [going, setGoing] = useState(start)
+  // A purchase the other adult is keeping a surprise isn't theirs to answer, so the queue opens without it.
+  const hidden = useSurprises()?.hidden
+  const [going, setGoing] = useState(() => hidden ? goThroughWithout(document, start, hidden) : start)
   const [splitting, setSplitting] = useState<string | null>(null)
   const ended = useRef(false)
   const step = goThroughStep(document, going)

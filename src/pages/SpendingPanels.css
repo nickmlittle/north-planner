@@ -36,6 +36,18 @@
 .sort-rule-note p{margin:0;color:var(--ink)}
 .sort-always-fields{display:grid;gap:var(--space-2);padding-bottom:var(--space-2)}
 .sort-always-hint{color:var(--moss);font-size:var(--text-sm)}
+/* Keep this a surprise: the day and Show it now sit under the tick box's words, on its text edge. */
+.surprise{--surprise-box:20px;--surprise-inset:calc((var(--target) - var(--body-line)) / 2);display:grid}
+.surprise .spending-check{align-items:flex-start;padding-block:var(--surprise-inset)}
+.surprise .spending-check input{flex:none;margin-top:2px}
+.surprise .spending-check .supporting{display:block;font-weight:var(--weight-regular)}
+.surprise>.field-error{padding-inline-start:calc(var(--surprise-box) + var(--space-2));padding-block-end:var(--space-2)}
+.surprise__more{display:grid;gap:var(--space-3);padding-inline-start:calc(var(--surprise-box) + var(--space-2))}
+.sort-always .surprise__more{padding-block-end:var(--space-2)}
+.surprise__day{display:flex;flex-wrap:wrap;align-items:end;gap:var(--space-2) var(--space-4)}
+.surprise__day .spending-field input{width:10rem;max-width:100%}
+.surprise__more .note,.surprise__revealed,.surprise__kept{margin:0}
+.surprise__revealed{padding-block:calc((var(--target) - var(--body-line)) / 2)}
 .sort-options{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
 .sort-option svg{width:18px;height:18px;color:var(--ink)}
 .sort-option-text{display:grid;gap:2px;min-width:0}

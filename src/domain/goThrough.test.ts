@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { clearWaiting, markWaiting, sortTransaction, transactionsWaiting } from './cardSorting'
 import { emptyCardTracker, type CardTransaction } from './cardTracker'
-import { goThroughCounts, goThroughStep, handleRow, startGoThrough, type GoThrough } from './goThrough'
+import { goThroughCounts, goThroughStep, goThroughWithout, handleRow, startGoThrough, type GoThrough } from './goThrough'
 
 // Go through them: a waiting group, one row at a time, with the queue fixed when it opens.
 const NOV = 'amex:2026-11-24'
@@ -36,6 +36,16 @@ describe('the go-through queue', () => {
     expect(state).toEqual({ scope: { kind: 'group', on: askAda }, ids: ['zara', 'boots', 'works'], totalPence: 6800 + 2345 + 2099, handled: [] })
     const step = goThroughStep(document, state)!
     expect([step.current.id, step.position, step.next?.id]).toEqual(['zara', 1, 'boots'])
+  })
+
+  it('leaves out rows that aren’t the adult’s to answer, with their part of the total, and is the same queue when there are none', () => {
+    const document = household()
+    const state = adaGroup(document)
+    expect(goThroughWithout(document, state, new Set(['lewis']))).toBe(state)
+    const without = goThroughWithout(document, state, new Set(['zara']))
+    expect(without).toEqual({ ...state, ids: ['boots', 'works'], totalPence: 2345 + 2099 })
+    expect(goThroughStep(document, without)).toMatchObject({ current: { id: 'boots' }, position: 1, next: { id: 'works' } })
+    expect(goThroughStep(document, goThroughWithout(document, state, new Set(state.ids)))).toBeUndefined()
   })
 
   it('Skip keeps the mark and moves on; the last row has no next', () => {

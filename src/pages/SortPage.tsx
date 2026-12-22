@@ -13,6 +13,7 @@ import { placedWhy, reviewFlow, sortFlow, type SortSection } from '../domain/rev
 import { lastMoveRound, placesInOne, sortMove, sortPots, type Placement, type SortPot } from '../domain/sortPreview'
 import { longDayDate } from '../formatting/date'
 import { useViewerPerson } from '../state/transferPerson'
+import { useSurprises } from '../state/surprises'
 import { GoThroughSheet } from './GoThroughSheet'
 import { CHANGED_SINCE, madeUndo, restoring, undoable, unmarking, useOpenRow, withoutStop, type RowEvent } from './placing'
 import { lastTimeSuggestion, sortNames } from './sortDestinations'
@@ -74,6 +75,7 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
   const [event, setEvent] = useState<RowEvent | null>(null)
   const [said, setSaid] = useState('')
   const happened = (next: RowEvent) => { setEvent(next); setSaid(next.text) }
+  const surprises = useSurprises()
 
   const flow = sortFlow(document, today)
   const toSort = flow?.toSort ?? []
@@ -175,6 +177,8 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
   const closeRow = () => { if (open) focusNext.current = [open.id]; close() }
   /** A row's name or its Choose a pot: in place for a purchase in one pot; a refund or a split needs the full panel. */
   const openInPlace = (row: CardTransaction) => {
+    // A purchase the other adult is keeping a surprise opens its panel, which only says so.
+    if (surprises?.hidden.has(row.id)) { close(); setSheet({ id: row.id }); return }
     if (!placesInOne(row)) { close(); setSheet({ id: row.id, pick: unchecked.get(row.id)?.why.kind === 'cancels' }); return }
     const destination = row.sort?.lines[0]?.destination ?? suggestionFor(row)
     openForm(row.id, destination)

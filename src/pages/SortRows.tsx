@@ -10,6 +10,7 @@ import { longDay } from '../formatting/date'
 import { lastTimeSuggestion, type SortNames } from './sortDestinations'
 import { cardOf, potEffect } from './sortText'
 import { signedPounds } from './spendingFormat'
+import { useSurprises } from '../state/surprises'
 import './SortRows.css'
 
 /** How many likely pots show before More pots. */
@@ -18,9 +19,9 @@ const LIKELY = 4
 /**
  * One transaction: its name and amount, a supporting line, and either one action at the row's edge (Sort) or the pot it's
  * in (Spending's record). The name opens the row and its target covers it; the action sits above that. While it's open,
- * `children` is the form under its lines.
+ * `children` is the form under its lines. A purchase the other adult is keeping a surprise has no action and no form.
  */
-export function TransactionRow({ document, transaction, person, why, date = longDay(transaction.date), amountPence = transaction.amountPence, pot, label, marked = false, action, onOpen, children }: {
+export function TransactionRow({ document, transaction, person, why, date = longDay(transaction.date), amountPence = transaction.amountPence, pot, label, marked = false, action: rowAction, onOpen, children: rowForm }: {
   document: Pick<BudgetDocument, 'household'>
   transaction: CardTransaction
   person: string
@@ -40,6 +41,8 @@ export function TransactionRow({ document, transaction, person, why, date = long
   children?: ReactNode
 }) {
   const id = useId()
+  const hidden = useSurprises()?.hidden.has(transaction.id)
+  const action = hidden ? undefined : rowAction, children = hidden ? undefined : rowForm
   return <li className={`txn${children ? ' txn--open' : ''}${marked ? ' txn--marked' : ''}`}>
     <p className="txn__name" id={id}>{children || !onOpen ? transaction.description : <button type="button" aria-label={label} data-sort-row={action ? undefined : transaction.id} onClick={onOpen}>{transaction.description}</button>}</p>
     <p className="txn__amount">{signedPounds(amountPence)}</p>
