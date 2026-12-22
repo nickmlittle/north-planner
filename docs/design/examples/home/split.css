@@ -146,3 +146,5 @@ button.task-link { width: 100%; padding-inline: 0; border: 0; background: none; 
 .sheet-by { margin-block-start: var(--space-3); }
 .sheet-mock .sheet-edit { width: auto; }
 .sheet-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+/* On the phone a sheet's buttons stack, as the app's do. */
+@media (max-width: 767px) { .sheet-pair { grid-template-columns: 1fr; gap: 0; } }

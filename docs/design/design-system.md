@@ -425,7 +425,7 @@ A small Paper panel of months. On Payday the month in the [section heading](#sec
 - **Coming up** lists later changes by month, pay included, with what each month leaves. A month that doesn’t fit says so there. A link to a later month opens Plan here. Then [task links](#task-link) lead to Payday and, from 768px, **Look back**, which shows an earlier month, read only, with **Back to now**. It is the side panel from 1180px and follows the items below that.
 - **On the phone** the title row is **Plan** and its answer, and **Items**, **Coming up** and **Pay** take turns under it. There is no +, because the box adds.
 
-**Adding** asks for the name, price, how often, the first payment’s date and any later price or stop. The pot, category and split are suggested from similar items and shown before saving, with **Change** for those, a new pot and the bill’s details. The foot says whether it fits: “It fits: £1,808.77 to spare → £1,800.78 to spare this month”. Saving returns to the new item’s row.
+**Adding** asks for the name, price, how often, the first payment’s date and any later price or stop. The pot, category and split are suggested from similar items and shown before saving, with **Change** for those, a new pot and the bill’s details. When a later monthly price is higher, **Tell me before it goes up** and **Cancel by** follow the prices: ticked for a new item, unticked for one already in the plan, with the date filled in as the day before the payment. [Home](#keep-reviews-calm) does the reminding. The foot says whether it fits: “It fits: £1,808.77 to spare → £1,800.78 to spare this month”. Saving returns to the new item’s row.
 
 **Covering it.** When the first payment is this month and its pot can’t cover it, the same sheet ends by moving the money, in the form Home’s [Find](#pot-panel) takes: the pot’s usual cover as one line, with **Change** opening a single select, or that select with nothing chosen when there is no usual cover. Then **I’ve moved £7.99** or **Not now**. The item is saved either way. Say the pot may be short when its balance isn’t known.
 
@@ -580,7 +580,18 @@ Put routine prompts in **Things to review**. A renewal can appear around one mon
 > **Home insurance renews in a month**  
 > It might be time to get some quotes.
 
-Offer **dismiss** and **snooze**. Dismissing a review prompt should not hide a separate funding shortfall. If the renewal amount or date is uncertain, make that clear.
+**A price about to rise.** For an item ticked **Tell me before it goes up**, Home says so from two weeks before the date to cancel by, in the renewal’s layout:
+
+> **Film club goes up to £8.99**  
+> Household · on 14 June · cancel by 13 June
+
+- **Keep it** answers where it stands and leaves the plan alone. **Decide**, or the row, opens the sheet: the price now and from June, the date to cancel by, **I’ve cancelled it** and **Keep it**, then **Different price? Edit the item**. [Price going up](examples/home/split.html?state=rise)
+- **I’ve cancelled it** is only in the sheet, because it changes the plan: the item stops from the month of the rise. North can’t cancel for anyone, so the words say it’s been done. Both answers have Undo.
+- When only the month is known, say “in June · cancel by 31 May”. A date to cancel by that has passed is “cancel-by was 15 May”.
+- There is no snooze: it stays until it’s answered. Once the price is up it says “went up to £8.99” for four weeks, and cancelling stops the next payment.
+- Each rise is asked about once. Yearly bills have their renewal reminder instead, never both.
+
+For other prompts, offer **dismiss** and **snooze**. Dismissing a review prompt should not hide a separate funding shortfall. If the renewal amount or date is uncertain, make that clear.
 
 #### Home content and hierarchy
 

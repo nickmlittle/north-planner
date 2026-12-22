@@ -221,7 +221,7 @@ function answerRise(value) {
 }
 function riseDialog() {
   $('sheet').dataset.back = '[data-rise]'
-  $('sheet').innerHTML = `<h2 id="sheet-title">${RISE.title}</h2><p class="supporting">14 June 2027 · Direct Debit · Subscriptions</p>
+  $('sheet').innerHTML = `<h2 id="sheet-title">${RISE.title}</h2><p class="supporting">14 June 2027 · Direct debit · Subscriptions</p>
     <div class="card sheet-prices"><div class="figure-row pay-row"><span class="pay-row__name">Now</span><span class="pay-row__figure">£2.99 a month</span></div><div class="figure-row pay-row"><span class="pay-row__name">From June</span><span class="pay-row__figure">£8.99 a month</span></div></div>
     <p class="sheet-by"><strong>Cancel by 13 June</strong> if you don’t want it. Cancel with Film club first, then record it here.</p>
     <button type="button" class="button button--quiet sheet-edit" data-close>Different price? Edit the item</button>
