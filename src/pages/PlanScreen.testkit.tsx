@@ -60,11 +60,11 @@ export function addItem(name='Apple TV',amount='8.99',nickname='',funding?:strin
   openAdd()
   const dialog=screen.getByRole('dialog',{name:'Add item'})
   fireEvent.change(within(dialog).getByLabelText('Name'),{target:{value:name}})
-  fireEvent.change(within(dialog).getByLabelText('Amount'),{target:{value:amount}})
+  fireEvent.change(within(dialog).getByLabelText('Price'),{target:{value:amount}})
   fireEvent.change(within(dialog).getByLabelText('New category'),{target:{value:'Subscriptions'}})
   createAccountInPicker(dialog,'Nick','Monzo',nickname)
   fireEvent.click(within(dialog).getByRole('button',{name:'The account itself'}))
-  if(funding)fireEvent.change(within(dialog).getByLabelText('Funding'),{target:{value:funding}})
+  if(funding)fireEvent.change(within(dialog).getByLabelText('Paid for by'),{target:{value:funding}})
   fireEvent.click(within(dialog).getByRole('button',{name:'Add item'}))
 }
 
@@ -100,12 +100,9 @@ export function openSeededEditor() {
 /** The editor holds one item: fill its name and amount. */
 export function fillItem(form: HTMLElement, name: string, amount: string) {
   fireEvent.change(within(form).getByLabelText('Name'), { target: { value: name } })
-  fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: amount } })
+  fireEvent.change(within(form).getByLabelText('Price'), { target: { value: amount } })
   return form
 }
-
-/** Add this one and start another. */
-export const addAnother = (form: HTMLElement) => fireEvent.click(within(form.closest('[role="dialog"]') ?? form).getByRole('button', { name: 'Add and start another' }))
 
 export function monthRulesDocument() {
   const initial = seededDocument()

@@ -411,6 +411,8 @@ button.card-action { width: 100%; border: 0; background: none; font: inherit; fo
 :is(.budget-v3-amount, .plan-next):hover { text-decoration: underline; }
 .budget-v3-amount { margin-block: calc((var(--body-line) - var(--target)) / 2); margin-inline-end: calc(-1 * var(--space-2)); padding: 0 var(--space-2); }
 .plan-next { margin-block: calc((var(--small-line) - var(--target)) / 2); padding: 0; font: var(--type-small); font-weight: var(--weight-medium); text-align: start; }
+/* One line under the name, on past the amount above it. */
+.budget-v3-table-wrap:not(.is-wide) .plan-next { display: block; white-space: nowrap; }
 .is-wide .plan-next { display: inline-grid; align-content: start; justify-items: end; margin-block: calc((var(--body-line) - var(--target)) / 2); margin-inline-end: calc(-1 * var(--space-2)); padding: calc((var(--target) - var(--body-line)) / 2) var(--space-2) 0; font: var(--type-body); }
 .is-wide .plan-next--none { color: var(--moss); font: var(--type-small); font-weight: var(--weight-medium); }
 @media (hover: hover) {
@@ -420,6 +422,16 @@ button.card-action { width: 100%; border: 0; background: none; font: inherit; fo
 /* Changing a price: one line under its row. */
 .budget-v3-table .budget-v3-inline-row > td { padding: 0 var(--card-padding-inline) var(--space-4) 40px; }
 .budget-v3-table-wrap:not(:has(.plan-group)) .budget-v3-inline-row > td { padding-inline-start: var(--card-padding-inline); }
+/* A price and when it's from, one line each, so a start and a later price read the same way. */
+.item-later { position: relative; display: grid; grid-template-columns: 1fr 1.15fr; gap: var(--space-3); align-items: end; }
+.item-later select { text-overflow: ellipsis; }
+.item-later__text { display: flex; align-items: center; min-height: var(--target); font-weight: var(--weight-regular); }
+.item-later > .button--icon { position: absolute; inset-inline-end: calc(-1 * var(--space-3)); inset-block-start: calc(-1 * var(--space-3)); margin: 0; }
+.item-later-actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin-block-start: calc(-1 * var(--space-2)); }
+.item-guess { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--card-padding-inline); }
+.item-guess p { margin: 0; }
+.item-guess__where { font-weight: var(--weight-medium); }
+.item-guess > .button { flex: none; }
 .price-line { display: grid; gap: var(--space-3); }
 .price-line__fields { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
 .price-line .spending-field { gap: var(--space-1); font: var(--type-small); font-weight: var(--weight-medium); }

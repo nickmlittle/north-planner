@@ -18,7 +18,7 @@ export function usePlanView({ budget, items, month, view, planDestination, planI
  const [grouping,setGrouping]=useState(readPlanGrouping)
  const chooseGrouping=(value:PlanGroupingChoice)=>{rememberPlanGrouping(value);setGrouping(value)}
  useEffect(()=>rememberOpenPlanGroups(openGroups),[openGroups])
- const {query,updateSearch,captureBrowseScroll}=usePlanSearch({month,planDestination,mobilePresentation,initialQuery:initialBrowse?.query})
+ const {query,updateSearch,endSearch,captureBrowseScroll}=usePlanSearch({month,planDestination,mobilePresentation,initialQuery:initialBrowse?.query})
  const destinationItems=items.filter(item=>matchesPlanDestination(item,planDestination,labels))
  // "Review Immy's items": the Plan filtered to the accounts that person owns, with every group holding them open.
  const reviewPerson=(personId:string)=>{const name=adults.find(person=>person.id===personId)?.name;if(!name)return;setOwnerFilter(name);if(query)updateSearch('');const {groups}=groupPlanItems(destinationItems,{query:'',owner:name},labels,grouping,transferAccounts.map(account=>account.accountId));setOpenGroups(open=>({...open,...Object.fromEntries(groups.map(group=>[group.key,true]))}))}
@@ -30,7 +30,7 @@ export function usePlanView({ budget, items, month, view, planDestination, planI
  const revealGroup=view==='plan'&&!planDestination?planItemGroup:undefined
  const [revealedGroup,setRevealedGroup]=useState<string|undefined>()
  if(revealGroup!==revealedGroup){setRevealedGroup(revealGroup);if(revealGroup&&!openGroups[revealGroup])setOpenGroups({...openGroups,[revealGroup]:true})}
- return {query,updateSearch,captureBrowseScroll,ownerFilter,setOwnerFilter,openGroups,setOpenGroups,grouping,chooseGrouping,destinationItems,reviewPerson}
+ return {query,updateSearch,endSearch,captureBrowseScroll,ownerFilter,setOwnerFilter,openGroups,setOpenGroups,grouping,chooseGrouping,destinationItems,reviewPerson}
 }
 
 /** What Plan's search and chip hold, kept by the app across a trip to Spending (reset on reload). */

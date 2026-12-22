@@ -17,7 +17,7 @@ const named = (document: BudgetDocument, name: string) => resolveBudget(document
 /** Opens the editor on an item; `saved()` is the item as the editor last saved it. */
 function edit(name: string, document = seed()) {
   let saved: BudgetItem | undefined
-  render(<BudgetItemEditor document={document} month={MONTH} item={named(document, name)} onClose={() => {}} onSave={batch => {
+  render(<BudgetItemEditor document={document} month={MONTH} today="2026-11-08" item={named(document, name)} onClose={() => {}} onSave={batch => {
     const result = commitItemBatch(document, MONTH, batch)
     if ('error' in result) return result.error
     saved = result.items[0]

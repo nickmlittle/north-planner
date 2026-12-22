@@ -35,5 +35,8 @@ export function usePlanSearch({ month, planDestination, mobilePresentation, init
     })
   }
 
-  return { query, updateSearch, captureBrowseScroll }
+  /** Clears it without going back: something else says where the page goes next. */
+  const endSearch = () => { browseScroll.current = null; setQuery('') }
+
+  return { query, updateSearch, endSearch, captureBrowseScroll }
 }

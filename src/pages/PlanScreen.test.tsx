@@ -37,7 +37,7 @@ it('keeps mobile Plan headings and funding context in a semantic two-column tabl
   expect(screen.queryByLabelText('More actions for Apple TV')).not.toBeInTheDocument()
 })
 
-it('shows annual entry frequency and the monthly equivalent',()=>{render(<Harness/>);openAdd();const dialog=screen.getByRole('dialog',{name:'Add item'});fireEvent.change(within(dialog).getByLabelText('Amount'),{target:{value:'720'}});fireEvent.change(within(dialog).getByLabelText('Every'),{target:{value:'annually'}});expect(within(dialog).getByText('£60.00 a month')).toBeVisible()})
+it('shows annual entry frequency and the monthly equivalent',()=>{render(<Harness/>);openAdd();const dialog=screen.getByRole('dialog',{name:'Add item'});fireEvent.change(within(dialog).getByLabelText('Price'),{target:{value:'720'}});fireEvent.change(within(dialog).getByLabelText('Every'),{target:{value:'annually'}});expect(within(dialog).getByText('£60.00 a month')).toBeVisible()})
 
 it('searches destination details in flat results',()=>{render(<Harness/>);addItem();fireEvent.change(screen.getByLabelText('Find or add an item'),{target:{value:'Monzo'}});expect(screen.getByRole('button',{name:'Apple TV'})).toBeVisible();expect(document.querySelector('.month-figure')).toHaveTextContent('1 item, £8.99 a month');expect(document.querySelector('.plan-group')).not.toBeInTheDocument()})
 
@@ -166,8 +166,7 @@ it('on a phone the find box adds, so the title row has no + once there’s a pla
   expect(screen.queryByRole('button',{name:'Add item'})).toBeNull()
   openAdd('Now TV')
   const form=screen.getByRole('dialog',{name:'Add item'})
-  fireEvent.change(within(form).getByLabelText('Amount'),{target:{value:'7.99'}})
-  fireEvent.click(within(form).getByRole('button',{name:/Monzo Nick/}))
+  fireEvent.change(within(form).getByLabelText('Price'),{target:{value:'7.99'}})
   fireEvent.click(within(form).getByRole('button',{name:'Add item'}))
   expect(screen.getByRole('button',{name:'Now TV'})).toBeVisible()
   expect(screen.getByLabelText('Find or add an item')).toHaveValue('')

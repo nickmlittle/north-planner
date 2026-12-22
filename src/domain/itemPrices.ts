@@ -1,4 +1,4 @@
-import { monthlyContributionPence, shiftItemMonth, type BudgetItem } from './budgetItem'
+import { monthlyContributionPence, shiftItemMonth, type BudgetFrequency, type BudgetItem } from './budgetItem'
 import { changeMonths, detailsAt, itemOf, spanAt, withChange, type DatedItem, type ItemDetails } from './datedItems'
 import { updateBudgetAtMonth, type MonthlyBudget } from './monthlyBudget'
 
@@ -85,3 +85,21 @@ export function removePriceChange(budget: MonthlyBudget, itemId: string, month: 
 }
 
 const splitOf = ({ funding, singleFunderId, customShares, contributions }: BudgetItem) => ({ funding, singleFunderId, customShares, contributions })
+
+/**
+ * Every later price of an item at once, as its form lists them: what isn't listed goes, and what's already so is left
+ * alone. `frequency` is given when how often it's paid has changed, since that reaches each later price too.
+ */
+export function setLaterPrices(budget: MonthlyBudget, itemId: string, month: string, prices: readonly PriceChange[], frequency?: BudgetFrequency): MonthlyBudget {
+  const planned = (from: MonthlyBudget) => { const item = from.items.find(row => row.id === itemId); return item ? laterPrices(item, month) : [] }
+  const listed = (change: PriceChange) => prices.some(row => row.from === change.from && (row.pence === null) === (change.pence === null))
+  const kept = planned(budget).reverse().filter(change => !listed(change)).reduce((next, change) => removePriceChange(next, itemId, change.from), budget)
+  const item = kept.items.find(row => row.id === itemId), bill = item && detailsAt(item, month)?.bill
+  // In date order: a stop takes what follows with it, so anything listed after it is put back.
+  return [...prices].sort((a, b) => a.from.localeCompare(b.from)).reduce((next, change) => {
+    const { pence } = change
+    if (!planned(next).some(row => row.from === change.from && row.pence === pence)) next = setItemPrice(next, itemId, change)
+    return pence === null || !frequency ? next : updateBudgetAtMonth(next, change.from, items => items.map(row => row.id !== itemId || row.frequency === frequency ? row
+      : { ...row, frequency, bill, entryAmountPence: pence, amountPence: monthlyContributionPence(pence, frequency) }))
+  }, kept)
+}

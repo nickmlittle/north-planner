@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { BudgetItem } from './budgetItem'
 import { itemsAt, type DatedItem } from './datedItems'
-import { laterPrices, removePriceChange, setItemPrice } from './itemPrices'
+import { laterPrices, removePriceChange, setItemPrice, setLaterPrices } from './itemPrices'
 import { defaultMonthlyBudget, updateBudgetAtMonth, validMonthlyBudget, type MonthlyBudget } from './monthlyBudget'
 
 const pot = (potId: string) => ({ kind: 'pot' as const, potId })
@@ -96,4 +96,39 @@ it('keeps every item in the dated fixture valid', () => {
         expect(validMonthlyBudget(removePriceChange(next, item.id, row.from)), `${item.id} without ${row.from}`).toBe(true)
     }
   }
+})
+
+describe('setLaterPrices', () => {
+  const setAll = (budget: MonthlyBudget, list: { from: string; pence: number | null }[], frequency?: 'monthly' | 'annually') => setLaterPrices(budget, 'film', '2026-12', list, frequency)
+
+  it('saves the list as given, and nothing when it’s already so', () => {
+    const list = [{ from: '2027-01', pence: 299 }, { from: '2027-04', pence: null }]
+    const budget = setAll(plan(), list)
+    expect(later(budget)).toEqual(list)
+    expect(prices(budget, '2026-12', '2027-01', '2027-03', '2027-04')).toEqual([1000, 299, 299, null])
+    expect(setAll(budget, list)).toBe(budget)
+    expect(validMonthlyBudget(budget)).toBe(true)
+  })
+  it('takes away what isn’t in the list', () => {
+    const budget = setAll(plan(), [{ from: '2027-01', pence: 299 }, { from: '2027-04', pence: null }])
+    expect(setAll(budget, [])).toEqual(plan())
+  })
+  it('moving a stop later keeps the return after it', () => {
+    const budget = setAll(plan(), [{ from: '2027-01', pence: null }, { from: '2027-06', pence: 1100 }])
+    const moved = setAll(budget, [{ from: '2027-03', pence: null }, { from: '2027-06', pence: 1100 }])
+    expect(prices(moved, '2027-02', '2027-03', '2027-05', '2027-06')).toEqual([1000, null, null, 1100])
+    expect(validMonthlyBudget(moved)).toBe(true)
+  })
+  it('a new how often reaches every later price', () => {
+    const yearly = updateBudgetAtMonth(set(plan(), '2027-06', 1500), '2026-12', rows => rows.map(row => ({ ...row, frequency: 'annually' as const, amountPence: 83 })))
+    const budget = setAll(yearly, [{ from: '2027-06', pence: 12000 }], 'annually')
+    expect(at(budget, '2027-06')).toMatchObject({ frequency: 'annually', entryAmountPence: 12000, amountPence: 1000 })
+  })
+  it('a new how often takes the bill’s new date with it', () => {
+    const bill = { paidBy: 'direct-debit' as const, day: 8 }, yearly = { ...bill, month: 12, remindWeeks: 4 as const }
+    const before = updateBudgetAtMonth(set(plan({ bill }), '2027-06', 1500), '2026-12', rows => rows.map(row => ({ ...row, frequency: 'annually' as const, amountPence: 83, bill: yearly })))
+    const budget = setAll(before, [{ from: '2027-06', pence: 12000 }], 'annually')
+    expect(at(budget, '2027-06')).toMatchObject({ frequency: 'annually', entryAmountPence: 12000, bill: yearly })
+    expect(validMonthlyBudget(budget)).toBe(true)
+  })
 })

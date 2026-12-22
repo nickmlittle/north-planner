@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { setItemPrice } from '../domain/itemPrices'
 import { PlanScreen } from './PlanScreen'
@@ -95,10 +95,56 @@ describe.each([['a phone', true], ['a wide screen', false]] as const)('on %s', (
       show(month)
       expect(screen.getByRole('dialog', { name: 'Edit item' })).toBeInTheDocument()
       onSection('Items')
+      // A later month starts, or shows, that month's price.
+      expect(screen.queryAllByLabelText('From').map(select => (select as HTMLSelectElement).value)).toEqual(['2027-03'])
       expect(window.history.state?.northEditItem).toBeUndefined()
       cleanup()
       window.history.replaceState(null, '')
     }
+  })
+
+  it('an item opened from a later month starts a price change there', () => {
+    window.history.replaceState({ northEditItem: seed().document.budget.items[1]!.id }, '')
+    show('2027-05')
+    expect(screen.getByLabelText('From')).toHaveValue('2027-05')
+  })
+
+  it('adding from Coming up shows the new item in Items, with focus', () => {
+    const { item } = show('2027-03')
+    fireEvent.click(within(screen.getByRole('heading', { level: 3, name: /^March/ }).closest('section')!).getByRole('button', { name: new RegExp(item.spans[0]!.starts.name) }))
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }))
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Second one' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add item' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    onSection('Items')
+    expect(screen.getByRole('button', { name: 'Second one' })).toHaveFocus()
+  })
+
+  it('after adding, the page stays at the new item, not where the search began', async () => {
+    const moves: string[] = [], into = Element.prototype.scrollIntoView
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => { moves.push('page') })
+    Element.prototype.scrollIntoView = function (this: Element) { moves.push(this.textContent!) }
+    try {
+      show()
+      fireEvent.focus(screen.getByLabelText('Find or add an item'))
+      fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: 'Second one' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Add “Second one”' }))
+      fireEvent.change(screen.getByLabelText('Price'), { target: { value: '5' } })
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add item' }))
+      await act(() => new Promise(done => setTimeout(done, 60)))
+      expect(moves.at(-1)).toBe('Second one')
+    } finally { Element.prototype.scrollIntoView = into }
+  })
+
+  it('a new item the person’s chip would hide takes the chip away', () => {
+    show(undefined, { reviewPersonId: 'ada' })
+    expect(screen.getByRole('button', { name: /^Remove filter: / })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: 'Second one' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add “Second one”' }))
+    fireEvent.change(screen.getByLabelText('Price'), { target: { value: '5' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add item' }))
+    expect(screen.queryByRole('button', { name: /^Remove filter: / })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Second one' })).toHaveFocus()
   })
 
   it('income opens Income, on Pay', () => {

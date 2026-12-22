@@ -1,28 +1,35 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown, X } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { budgetTransfers } from '../domain/budgetTransfers'
-import { commitItemBatch, itemDraft, moneyPence, newBillDraft, newItemDraft, readItemDraft, type BatchError, type BillDraft, type BudgetItemBatch, type BudgetItemDraft, type DestinationSelection } from '../domain/budgetItemDrafts'
-import { editScopeOf, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, validDestination, type BudgetDestination, type BudgetItem, type FundingRule } from '../domain/monthlyBudget'
-import { formatEditScope, formatMonth, monthName } from '../formatting/month'
-import { formatGBP } from '../formatting/money'
+import { commitItemBatch, itemDraft, moneyPence, newItemDraft, readItemDraft, type BatchError, type BillDraft, type BudgetItemBatch, type BudgetItemDraft, type DestinationSelection } from '../domain/budgetItemDrafts'
+import { shiftItemMonth } from '../domain/budgetItem'
+import { potSettings } from '../domain/cardSpending'
+import { detailsAt } from '../domain/datedItems'
+import { laterPrices } from '../domain/itemPrices'
+import { firstPaymentBill, suggestedDraft, suggestItem } from '../domain/itemSuggestion'
+import { monthlyContributionPence, resolveBudget, updateBudgetAtMonth, type BudgetDestination, type BudgetFrequency, type BudgetItem, type FundingRule } from '../domain/monthlyBudget'
+import { planFit } from '../domain/sectionsModel'
+import { monthName, nearMonth } from '../formatting/month'
+import { balanceLabel, formatGBP } from '../formatting/money'
 import { DestinationPicker } from './DestinationPicker'
 import { budgetImpact } from '../domain/budgetImpact'
-import { ImpactPreview } from '../components/ImpactPreview'
 import { PHONE_QUERY } from '../breakpoints'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { contentIcon, FieldError, Sheet } from '../components/ui'
 import { destinationLabel, shortAccountLabels } from './budgetLabels'
-import { shiftMonth } from '../domain/cardTracker'
+import { FromMonth } from './FromMonth'
 import { RemovalImpact } from './budget/RemovalImpact'
 import { RecurringBillFields } from './RecurringBillFields'
 
 type Props = {
   document: BudgetDocument
+  /** The month an edit starts: this one, or the item's first if it hasn't started. */
   month: string
+  today: string
   item?: BudgetItem
-  /** Saves one item. `another` keeps the editor open for the next one. `kept`: why it wasn't saved, with the input left as it is. */
-  onSave: (batch: BudgetItemBatch, options: { another: boolean }) => BatchError | { kept: string } | undefined
+  /** Saves one item. A new one starts in its first payment's month. `kept`: why it wasn't saved, with the input left as it is. */
+  onSave: (batch: BudgetItemBatch, firstPayment?: string) => BatchError | { kept: string } | undefined
   onClose: () => void
   /** Edit mode: remove the item after the editor's own confirm. */
   onRemove?: () => string | undefined | void
@@ -32,18 +39,14 @@ type Props = {
   template?: BudgetItem
   /** Add mode: what was typed in the find box. */
   name?: string
+  /** Edit mode: a later month to start a price change from. */
+  from?: string
 }
 const pounds = (pence: number) => formatGBP(pence / 100)
 const fundingOptions: Array<{ value: FundingRule; label: string }> = [
   { value: 'proportional', label: 'Income ratio' }, { value: 'equal', label: 'Equal split' },
   { value: 'single', label: 'One person' }, { value: 'fixed', label: 'Fixed amounts' }, { value: 'custom', label: 'Custom split' },
 ]
-const isFunding = (value: string | null): value is FundingRule => fundingOptions.some(option => option.value === value)
-
-/** This device's last choices when adding, so a run of similar items needs fewer clicks. */
-const LAST = { destination: 'north.lastDestination', category: 'north.lastCategory', funding: 'north.lastFunding' }
-const readLast = (key: string) => { try { return window.localStorage.getItem(key) } catch { return null } }
-const rememberLast = (key: string, value: string) => { try { window.localStorage.setItem(key, value) } catch { /* A convenience only. */ } }
 const destinationKey = (destination: BudgetDestination) => destination.kind === 'pot' ? `pot:${destination.potId}` : `account:${destination.accountId}`
 const sameDestination = (a?: BudgetDestination, b?: BudgetDestination) => !!a && !!b && destinationKey(a) === destinationKey(b)
 
@@ -58,61 +61,85 @@ function destinationFunding(document: BudgetDocument, selection: DestinationSele
   return personalOwner ? { funding: 'single', singleFunderId: personalOwner.id } : { funding: 'proportional', singleFunderId: document.household.adults[0]?.id ?? '' }
 }
 
-/** Up to five destinations this month's items use most, the device's last-used first. */
+/** Up to five destinations this month's items use most. */
 function frequentDestinations(document: BudgetDocument, month: string): BudgetDestination[] {
   const counts = new Map<string, { destination: BudgetDestination; count: number }>()
   for (const row of resolveBudget(document.budget, month).items) {
     const key = destinationKey(row.destination)
     counts.set(key, { destination: row.destination, count: (counts.get(key)?.count ?? 0) + 1 })
   }
-  const ranked = [...counts.values()].sort((a, b) => b.count - a.count).map(row => row.destination)
-  let last: BudgetDestination | undefined
-  try { last = JSON.parse(readLast(LAST.destination) ?? 'null') ?? undefined } catch { last = undefined }
-  const lastValid = last && validDestination(last, document.budget) ? [last] : []
-  return [...lastValid, ...ranked.filter(row => !lastValid.some(first => sameDestination(first, row)))].slice(0, 5)
+  return [...counts.values()].sort((a, b) => b.count - a.count).map(row => row.destination).slice(0, 5)
+}
+
+/** A price after this one, as typed. No amount: it stops. `every`: how often it's paid from then, for one already planned. */
+type LaterPrice = { key: string; from: string; amount: string | null; every?: BudgetFrequency }
+const monthsBetween = (from: string, to: string) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
+
+function plannedPrices(document: BudgetDocument, item: BudgetItem, month: string, from?: string): LaterPrice[] {
+  const row = document.budget.items.find(candidate => candidate.id === item.id)
+  if (!row) return []
+  const read = (when: string, pence: number | null): LaterPrice => ({ key: when, from: when, amount: pence === null ? null : (pence / 100).toFixed(2), every: detailsAt(row, when)?.price.frequency })
+  const planned = laterPrices(row, month).map(change => read(change.from, change.pence))
+  const there = from && from > month && !planned.some(change => change.from === from) ? detailsAt(row, from) : null
+  return there && there.split.funding !== 'fixed' ? [...planned, read(from!, there.price.entryAmountPence)].sort((a, b) => a.from.localeCompare(b.from)) : planned
 }
 
 /**
- * One editor for adding and editing an item, in the order people think: name, amount and how often, where it goes
- * (the destinations used most, then Somewhere else for the full picker), then category and funding. Adding offers
- * "Add and start another", which keeps where it goes, the category and the funding. Beside the list where the page has a
- * side panel, at the right edge on a tablet, from the bottom on a phone.
+ * One form for adding and editing an item: its name, its price and how often, a new one's first payment, and later prices
+ * or a stop. Where it goes, who pays and its bill come after. For a new item they're copied from one like it and shown as
+ * one line, until Change. Beside the list where the page has a side panel, at the right edge on a tablet, from the bottom
+ * on a phone.
  */
-export function BudgetItemEditor({ document, month, item, onSave, onClose, onRemove, onDuplicate, template, name }: Props) {
+export function BudgetItemEditor({ document, month, today, item, onSave, onClose, onRemove, onDuplicate, template, name = '', from }: Props) {
   const adults = document.household.adults
+  const now = today.slice(0, 7)
   const formId = useId()
   const source = item ?? template
   // A card no longer in North counts as Another card.
   const knownCard = (draft: BudgetItemDraft): BudgetItemDraft => draft.bill.cardId && !document.card?.cards.some(card => card.id === draft.bill.cardId) ? { ...draft, bill: { ...draft.bill, cardId: '' } } : draft
-  const firstDraft = () => {
-    if (item) return knownCard(itemDraft(item))
-    if (template) return knownCard({ ...itemDraft(template), id: crypto.randomUUID(), name: `${template.name} (copy)` })
-    const funding = readLast(LAST.funding)
-    return { ...newItemDraft(crypto.randomUUID(), adults[0]?.id ?? ''), ...isFunding(funding) ? { funding } : {}, ...name ? { name } : {} }
+  const [firstPayment, setFirstPayment] = useState(() => month > now ? `${month}-01` : today)
+  const dated = /^\d{4}-\d{2}-\d{2}$/.test(firstPayment) && firstPayment.slice(0, 7) >= now
+  const start = item || !dated ? month : firstPayment.slice(0, 7)
+  /** A new item as one already in the plan suggests, with what's been typed kept. */
+  const suggested = (name: string, typed?: BudgetItemDraft) => {
+    const suggestion = suggestItem(document, start, name)
+    if (!suggestion) return undefined
+    const { draft, ...where } = suggestedDraft(suggestion, typed?.id ?? crypto.randomUUID(), name, dated ? firstPayment : today)
+    return { row: knownCard({ ...draft, ...typed ? { amount: typed.amount, frequency: typed.frequency, bill: { ...draft.bill, day: typed.bill.day, month: typed.bill.month }, touched: true } : {} }), ...where }
   }
-  const [row, setRow] = useState<BudgetItemDraft>(firstDraft)
-  const lastCategory = readLast(LAST.category)
-  const [categoryId, setCategoryId] = useState(() => source?.categoryId ?? (document.budget.categories.some(category => category.id === lastCategory) ? lastCategory! : document.budget.categories[0]?.id ?? '__new__'))
+  const [first] = useState(() => {
+    if (item) return { row: knownCard(itemDraft(item)), categoryId: item.categoryId, destination: item.destination }
+    if (template) return { row: knownCard({ ...itemDraft(template), id: crypto.randomUUID(), name: `${template.name} (copy)` }), categoryId: template.categoryId, destination: template.destination }
+    const plain = newItemDraft(crypto.randomUUID(), adults[0]?.id ?? '')
+    return suggested(name) ?? { row: { ...plain, name, bill: { ...plain.bill, ...firstPaymentBill(firstPayment) } }, categoryId: document.budget.categories[0]?.id ?? '__new__', destination: undefined }
+  })
+  const [row, setRow] = useState<BudgetItemDraft>(first.row)
+  // Until its details are chosen, a new item's follow its name.
+  const [chosen, setChosen] = useState(() => !!source || !first.destination)
+  const [categoryId, setCategoryId] = useState(first.categoryId)
   const [newCategoryName, setNewCategoryName] = useState('')
-  const [newCategoryId, setNewCategoryId] = useState(() => crypto.randomUUID())
-  const [destination, setDestination] = useState<DestinationSelection>(source ? { destination: source.destination } : {})
+  const [newCategoryId] = useState(() => crypto.randomUUID())
+  const [destination, setDestination] = useState<DestinationSelection>(first.destination ? { destination: first.destination } : {})
+  const [later, setLater] = useState(() => item ? plannedPrices(document, item, month, from) : [])
   const [frequent] = useState(() => frequentDestinations(document, month))
   const [otherOpen, setOtherOpen] = useState(false)
   const [pickerSession, setPickerSession] = useState(0)
   const [destinationTouched, setDestinationTouched] = useState(false)
   const [destinationBrowsing, setDestinationBrowsing] = useState(false)
-  const [until, setUntil] = useState('')
   const [error, setError] = useState<BatchError>()
   const [kept, setKept] = useState<string>()
-  const [initial] = useState(() => JSON.stringify({ row, categoryId, destination }))
+  const entries = JSON.stringify({ row: { ...row, touched: false }, categoryId, destination, later, firstPayment })
+  const [initial] = useState(entries)
   const formRef = useRef<HTMLFormElement>(null)
-  const fundingOverridden = useRef(!!template)
-  const dirty = destinationTouched || !!newCategoryName || !!until || initial !== JSON.stringify({ row, categoryId, destination })
+  const fundingOverridden = useRef(!!template), billDated = useRef(false), saved = useRef<string>(undefined)
+  const dirty = destinationTouched || !!newCategoryName || initial !== entries
   const [discarding, setDiscarding] = useState<false | 'close' | 'duplicate'>(false)
   const [removing, setRemoving] = useState(false)
   const close = () => { if (dirty) setDiscarding('close'); else onClose() }
   const duplicate = () => { if (dirty) setDiscarding('duplicate'); else onDuplicate?.() }
+  /** What to focus once it's drawn, as a selector inside the form. */
   const pendingFocus = useRef<string | null>(null)
+  const errorKey = ({ rowId, field }: BatchError) => `[data-error-key="${rowId ? `${rowId}:` : ''}${field}"]`
 
   // Phones: the sheet fills the visual viewport, so the footer stays above the keyboard.
   useEffect(() => {
@@ -130,15 +157,44 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
 
   useLayoutEffect(() => {
     if (!pendingFocus.current) return
-    formRef.current?.querySelector<HTMLElement>(`[data-error-key="${pendingFocus.current}"]`)?.focus()
+    formRef.current?.querySelector<HTMLElement>(pendingFocus.current)?.focus()
     pendingFocus.current = null
   })
 
   const update = (patch: Partial<BudgetItemDraft>) => {
     if ('funding' in patch || 'singleFunderId' in patch || 'contributions' in patch || 'customShares' in patch) fundingOverridden.current = true
-    setRow(current => ({ ...current, ...patch, touched: true }))
+    const next = { ...row, ...patch, touched: true }
+    setRow(next)
     setError(undefined)
+    if (!chosen && needsCarryOver(next, destination.destination)) setChosen(true)
   }
+  // A yearly bill needs a pot that keeps its money, and only the details can say so.
+  const needsCarryOver = ({ bill, frequency }: BudgetItemDraft, value?: BudgetDestination) => bill.on && frequency === 'annually' && value?.kind === 'pot' && !potSettings(document, value.potId).carriesOver
+  const rename = (name: string) => {
+    const next = chosen ? undefined : suggested(name, row)
+    if (!next) { update({ name }); return }
+    setRow(next.row)
+    setCategoryId(next.categoryId)
+    setDestination({ destination: next.destination })
+    setError(undefined)
+    if (needsCarryOver(next.row, next.destination)) setChosen(true)
+  }
+  /** The first payment sets the month it starts and, for a bill, the day. What follows it moves too. */
+  const startOn = (date: string) => {
+    setFirstPayment(date)
+    setError(undefined)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.slice(0, 7) < now) return
+    const by = monthsBetween(start, date.slice(0, 7))
+    if (by) setLater(rows => rows.map(price => ({ ...price, from: shiftItemMonth(price.from, by) })))
+    if (!billDated.current) setRow(current => ({ ...current, bill: { ...current.bill, ...firstPaymentBill(date) } }))
+  }
+  const change = (key: string, patch: Partial<LaterPrice>) => { setLater(rows => rows.map(price => price.key === key ? { ...price, ...patch } : price).sort((a, b) => a.from.localeCompare(b.from))); setError(undefined) }
+  const addLater = (amount: '' | null) => {
+    const key = crypto.randomUUID()
+    setLater(rows => [...rows, { key, from: shiftItemMonth(rows.at(-1)?.from ?? start, 1), amount }])
+    pendingFocus.current = `[data-later="${key}"] ${amount === null ? 'select' : 'input'}`
+  }
+  const removeLater = (key: string) => { setLater(rows => rows.filter(price => price.key !== key)); setError(undefined); pendingFocus.current = '.item-later-actions button' }
   const changeDestination = (value: DestinationSelection) => {
     setDestination(value)
     setDestinationTouched(true)
@@ -146,36 +202,35 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
     if (!item && value.destination && !fundingOverridden.current) setRow(current => ({ ...current, ...destinationFunding(document, value) }))
   }
   const chooseChip = (value: BudgetDestination) => { setOtherOpen(false); changeDestination({ destination: value }) }
-  const openOther = () => { setOtherOpen(true); setPickerSession(session => session + 1); pendingFocus.current = 'destination-picker' }
+  const openOther = () => { setOtherOpen(true); setPickerSession(session => session + 1); pendingFocus.current = '[data-error-key="destination-picker"]' }
 
   const batchFor = (draft: BudgetItemDraft): BudgetItemBatch => ({
     rows: [draft], categoryId: categoryId === '__new__' ? '' : categoryId,
     ...(categoryId === '__new__' ? { newCategory: { id: newCategoryId, name: newCategoryName } } : {}),
-    destination, ...(item ? { editingId: item.id } : {}), ...(until ? { until } : {}),
+    destination, ...(item ? { editingId: item.id } : {}), 
+    prices: later.map(price => ({ from: price.from, pence: price.amount === null ? null : moneyPence(price.amount) ?? 0 })),
   })
-  const save = (another: boolean) => {
-    if (draftImpact && 'error' in draftImpact) return
-    const result = otherOpen && destinationBrowsing ? { field: 'destination' as const, message: 'Finish choosing a destination, or keep the current one.' } : onSave(batchFor({ ...row, touched: true }), { another: another && !item })
+  /** What the form can see is wrong before anything is saved. */
+  const unfinished = (): BatchError | undefined => {
+    if (!row.name.trim() || moneyPence(row.amount) === undefined) return undefined
+    if (!item && !dated) return { field: 'firstPayment', message: firstPayment ? `Choose a date from 1 ${monthName(now)} on.` : 'Choose a date.' }
+    const blank = later.find(price => price.amount !== null && moneyPence(price.amount) === undefined)
+    if (blank) return { rowId: blank.key, field: 'prices', message: 'Enter £0 or more, like 12.50.' }
+    return otherOpen && destinationBrowsing ? { field: 'destination', message: 'Finish choosing a destination, or keep the current one.' } : undefined
+  }
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    // A second press before the form closes would add it again.
+    if (saved.current === entries || blocked) return
+    const result = unfinished() ?? onSave(batchFor({ ...row, touched: true }), item ? undefined : firstPayment)
     setKept(result && 'kept' in result ? result.kept : undefined)
     if (result && 'kept' in result) return
-    const failure: BatchError | undefined = result
-    setError(failure)
-    if (failure) { formRef.current?.querySelector<HTMLElement>(`[data-error-key="${failure.rowId ? `${failure.rowId}:` : ''}${failure.field}"]`)?.focus(); return }
-    if (item) return
-    if (destination.destination) rememberLast(LAST.destination, JSON.stringify(destination.destination))
-    if (categoryId !== '__new__') rememberLast(LAST.category, categoryId)
-    rememberLast(LAST.funding, row.funding)
-    if (!another) return
-    // Start the next one: keep where it goes, the category and the funding; clear the name and amount.
-    const next = { ...row, id: crypto.randomUUID(), name: '', amount: '', bill: newBillDraft(), touched: false }
-    if (categoryId === '__new__') { setCategoryId(newCategoryId); setNewCategoryName(''); setNewCategoryId(crypto.randomUUID()) }
-    setDestination(current => ({ destination: current.destination }))
-    setOtherOpen(false)
-    setUntil('')
-    setRow(next)
-    pendingFocus.current = `${next.id}:name`
+    setError(result)
+    if (!result) { saved.current = entries; return }
+    // The details may be folded away, so it's focused once they show.
+    pendingFocus.current = errorKey(result)
+    if (!['name', 'amount', 'frequency', 'firstPayment', 'prices'].includes(result.field)) setChosen(true)
   }
-  const onSubmit = (event: FormEvent) => { event.preventDefault(); save(false) }
   const previewBudget = {
     ...document.budget,
     accounts: destination.stagedAccount ? [...document.budget.accounts, destination.stagedAccount] : document.budget.accounts,
@@ -195,53 +250,72 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
   const moneyRow = { ...row, bill: { ...row.bill, on: false } }
   const read = readItemDraft({ ...moneyRow, name: row.name || 'Preview' }, categoryId, destination.destination ?? { kind: 'account', accountId: 'preview' }, adults.map(person => person.id))
   const preview = 'item' in read ? budgetTransfers(previewBudget, adults.map(person => person.id), month, [read.item]) : undefined
-  const entered = row.touched || !!row.name.trim() || !!row.amount.trim()
-  const financialChange = !item ? entered : moneyPence(row.amount) !== item.entryAmountPence || row.frequency !== item.frequency || row.funding !== item.funding || row.singleFunderId !== (item.singleFunderId ?? '') || JSON.stringify(row.contributions) !== JSON.stringify(itemDraft(item).contributions) || JSON.stringify(row.customShares) !== JSON.stringify(itemDraft(item).customShares) || !sameDestination(destination.destination, item.destination)
-  const draftResult = financialChange ? commitItemBatch(document, month, batchFor({ ...moneyRow, touched: true })) : undefined
-  const draftImpact = draftResult && 'document' in draftResult ? budgetImpact(document, draftResult.document, month, draftResult.items.map(saved => saved.id)) : undefined
+  const entered = !!item || !!row.name.trim() || !!row.amount.trim()
+  const ready = !!row.name.trim() && moneyPence(row.amount) !== undefined && later.every(price => price.amount === null || moneyPence(price.amount) !== undefined)
+  const draftResult = ready ? commitItemBatch(document, start, batchFor({ ...moneyRow, touched: true })) : undefined
+  const after = draftResult && 'document' in draftResult ? draftResult.document : undefined
+  const impact = after && budgetImpact(document, after, start, [row.id]), blocked = !!impact && 'error' in impact
+  /** "It fits: £12.00 to spare → £4.01 to spare this month", for the month it starts. */
+  const effect = (() => {
+    if (!after || blocked) return ''
+    const [was, will] = [document, after].map(plan => { const { spare, over } = planFit(plan, start); return spare - over }) as [number, number]
+    const when = start === now ? 'this month' : `in ${nearMonth(start, now)}`
+    return was === will ? `${balanceLabel(will)} ${when}, no change` : `${will < 0 ? 'Doesn’t fit' : 'It fits'}: ${balanceLabel(was)} → ${balanceLabel(will)} ${when}`
+  })()
   const monthly = monthlyContributionPence(moneyPence(row.amount) ?? 0, row.frequency)
   const fixedTotal = adults.reduce((sum, person) => sum + (moneyPence(row.contributions[person.id] ?? '') ?? 0), 0)
   const noAccounts = !document.budget.accounts.length
-  const destinationName = (() => {
-    const value = destination.destination
-    if (!value) return undefined
-    if (value.kind === 'pot') return previewBudget.pots.find(pot => pot.id === value.potId)?.name
-    return accountLabels.get(value.accountId)
-  })()
-  const updateBill = (patch: Partial<BillDraft>) => update({ bill: { ...row.bill, ...patch } })
+  const destinationName = destination.destination && (destination.destination.kind === 'pot' ? previewBudget.pots.find(pot => pot.id === (destination.destination as { potId: string }).potId)?.name : accountLabels.get(destination.destination.accountId))
+  const updateBill = (patch: Partial<BillDraft>) => { if ('day' in patch || 'month' in patch) billDated.current = true; update({ bill: { ...row.bill, ...patch } }) }
+  const suggestion = chosen ? undefined : suggestItem(document, start, row.name)
+  const funding = row.funding === 'single' ? `${adults.find(person => person.id === row.singleFunderId)?.name ?? 'One person'} pays` : fundingOptions.find(option => option.value === row.funding)!.label
+  const why = suggestion && [...row.name.trim() ? [suggestion.why === 'usual' ? 'Where most of your items go' : `Like ${suggestion.like.name}`] : [], document.budget.categories.find(category => category.id === categoryId)?.name, funding].filter(Boolean).join(' · ')
+  const each = (value: string) => `${pounds(moneyPence(value)!)}${row.frequency === 'annually' ? ' a year' : ''}`
+  const next = later[0], span = next && monthsBetween(start, next.from)
+  const schedule = !item && next && ready ? `${each(row.amount)} for ${span} ${span === 1 ? 'month' : 'months'}, then ${next.amount === null ? 'it stops' : each(next.amount)}.` : undefined
 
-  // "From February 2027" when the edit runs on, the range when it stops, and a plain word when this month itself keeps its balance.
-  // The whole draft counts here, not only its money. An unfinished bill is read as the saved one.
-  const scope = (() => {
-    const whole = item && !until ? [row, { ...row, bill: itemDraft(item).bill }].map(draft => commitItemBatch(document, month, batchFor({ ...draft, touched: true }))).find(result => 'document' in result) : undefined
-    return whole && 'document' in whole ? editScopeOf(document.budget, whole.document.budget, month) : { fromMonth: month, throughMonth: null }
-  })()
-  const unchanged = !draftImpact || ('impact' in draftImpact && draftImpact.impact.beforeBalancePence === draftImpact.impact.afterBalancePence)
-  const scopeText = until ? `Changes apply: ${formatEditScope({ fromMonth: month, throughMonth: until })}. Then back as before.`
-    : scope.throughMonth ? `Changes apply: ${formatEditScope(scope)}.`
-    : `From ${formatMonth(month)}${unchanged ? ` · no change to ${monthName(month)}` : ''}`
-
-  const blocked = !!draftImpact && 'error' in draftImpact
   const footer = <>
-    {kept && <FieldError alert>{kept}</FieldError>}
-    <ImpactPreview compact scopeText={scopeText} result={draftImpact} document={draftResult && 'document' in draftResult ? draftResult.document : document} onRetry={() => setRow(current => ({ ...current }))}/>
-    {!item && <button type="button" className="button button--quiet" disabled={!entered || blocked} onClick={() => save(true)}>Add and start another</button>}
+    {(kept || error?.field === 'rows') && <FieldError alert>{kept ?? error!.message}</FieldError>}
+    {blocked ? <p className="impact" role="alert">{(impact as { error: string }).error}</p> : <p className="impact" role="status">{effect}</p>}
     <button type="button" className="button button--quiet" onClick={close}>Cancel</button>
-    <button type="submit" form={formId} className="button button--primary" disabled={(!item && !entered) || blocked}>{item ? 'Save item' : 'Add item'}</button>
+    <button type="submit" form={formId} className="button button--primary" disabled={!entered || blocked}>{item ? 'Save item' : 'Add item'}</button>
   </>
   return <>
-    <Sheet title={item ? 'Edit item' : 'Add item'} description={formatMonth(month)} placement="panel" onClose={close} dismissOnScrim className="north-foundation plan-sheet item-editor-sheet" footer={footer} returnFocusTo={() => globalThis.document.querySelector<HTMLElement>('.budget-v3-table-wrap')}>
+    <Sheet title={item ? 'Edit item' : 'Add item'} placement="panel" onClose={close} dismissOnScrim className="north-foundation plan-sheet item-editor-sheet" footer={footer} returnFocusTo={() => globalThis.document.querySelector<HTMLElement>('.budget-v3-table-wrap')}>
       <form ref={formRef} id={formId} className="item-editor spending-form" aria-label={item ? 'Edit item' : 'Add item'} noValidate onSubmit={onSubmit}>
-        <div className="spending-field-wrap"><label className="spending-field">Name<input data-autofocus data-error-key={`${row.id}:name`} value={row.name} aria-invalid={fieldError('name')} aria-describedby={describedBy('name')} onChange={event => update({ name: event.target.value })}/></label>{errorText('name')}</div>
+        <div className="spending-field-wrap"><label className="spending-field">Name<input data-autofocus={name ? undefined : true} autoComplete="off" data-error-key={`${row.id}:name`} value={row.name} aria-invalid={fieldError('name')} aria-describedby={describedBy('name')} onChange={event => rename(event.target.value)}/></label>{errorText('name')}</div>
         <div className="spending-field-wrap">
           <div className="form-pair">
-            <label className="spending-field">Amount<span className="budget-money-field"><input inputMode="decimal" data-error-key={`${row.id}:amount`} value={row.amount} aria-invalid={fieldError('amount')} aria-describedby={describedBy('amount')} onChange={event => update({ amount: event.target.value })}/></span></label>
+            <label className="spending-field">Price<span className="budget-money-field"><input data-autofocus={name ? true : undefined} inputMode="decimal" autoComplete="off" data-error-key={`${row.id}:amount`} value={row.amount} aria-invalid={fieldError('amount')} aria-describedby={describedBy('amount')} onChange={event => update({ amount: event.target.value })}/></span></label>
             <label className="spending-field">Every<select data-error-key={`${row.id}:frequency`} value={row.frequency} onChange={event => update({ frequency: event.target.value as BudgetItemDraft['frequency'] })}><option value="monthly">Month</option><option value="annually">Year</option></select></label>
           </div>
           {row.frequency === 'annually' && <p className="note">{moneyPence(row.amount) !== undefined ? `${pounds(monthly)} a month` : 'Enter the yearly amount'}</p>}
           {errorText('amount')}{errorText('frequency')}
         </div>
 
+        {!item && <div className="spending-field-wrap"><label className="spending-field">First payment<input type="date" data-error-key="firstPayment" min={`${now}-01`} value={firstPayment} aria-invalid={error?.field === 'firstPayment'} aria-describedby={error?.field === 'firstPayment' ? `${formId}-first-error` : undefined} onChange={event => startOn(event.target.value)}/></label>
+          {error?.field === 'firstPayment' && <FieldError id={`${formId}-first-error`} alert>{error.message}</FieldError>}
+        </div>}
+        {later.map(price => {
+          const wrong = error?.field === 'prices' && error.rowId === price.key, others = later.filter(other => other !== price).map(other => other.from)
+          // Paid at another interval from then, so its amount isn't the one above's kind, and moving it would change what it is.
+          const other = !!item && row.frequency === item.frequency && price.amount !== null && !!price.every && price.every !== row.frequency
+          return <div key={price.key} className="spending-field-wrap" data-later={price.key}><div className="item-later">
+            {price.amount === null ? <div className="spending-field">Then<span className="item-later__text">It stops</span></div>
+              : <label className="spending-field">{other ? `Then, a ${price.every === 'annually' ? 'year' : 'month'}` : 'Then'}<span className="budget-money-field"><input inputMode="decimal" autoComplete="off" data-error-key={`${price.key}:prices`} value={price.amount} aria-invalid={wrong} aria-describedby={wrong ? `${price.key}-error` : undefined} onChange={event => change(price.key, { amount: event.target.value })}/></span></label>}
+            {other ? <div className="spending-field">From<span className="item-later__text">{nearMonth(price.from, now)}</span></div>
+              : <FromMonth now={now} first={shiftItemMonth(start, 1)} taken={others} value={price.from} onChange={from => change(price.key, { from })}/>}
+            <button type="button" className="button button--quiet button--icon" aria-label="Remove this change" onClick={() => removeLater(price.key)}><X {...contentIcon}/></button>
+          </div>{wrong && <FieldError id={`${price.key}-error`} alert>{error.message}</FieldError>}</div>
+        })}
+        {schedule && <p className="note">{schedule}</p>}
+        {error?.field === 'prices' && !error.rowId && <div data-error-key="prices" tabIndex={-1}><FieldError alert>{error.message}</FieldError></div>}
+        <div className="item-later-actions">
+          {row.funding !== 'fixed' && <button type="button" className="button button--quiet" onClick={() => addLater('')}>{later.length ? 'Another change' : 'Price changes later'}</button>}
+          {!later.some(price => price.amount === null) && <button type="button" className="button button--quiet" onClick={() => addLater(null)}>It stops</button>}
+        </div>
+        {suggestion && <div className="card item-guess"><div><p className="item-guess__where">{chipLabel(destination.destination!)}</p><p className="supporting">{why}</p></div><button type="button" className="button button--quiet" onClick={() => { setChosen(true); pendingFocus.current = '.item-editor-goes [aria-pressed="true"]' }}>Change</button></div>}
+        {!suggestion && <div className="form-divided">
         <fieldset className="form-part item-editor-goes" data-error-key="destination" tabIndex={-1}>
           <legend>Goes to</legend>
           {error?.field === 'destination' && <FieldError alert>{error.message}</FieldError>}
@@ -259,7 +333,7 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
             {error?.field === 'category' && <FieldError id={`${formId}-category-error`} alert>{error.message}</FieldError>}
           </div>
           <div className="spending-field-wrap">
-            <label className="spending-field">Funding<select data-error-key={`${row.id}:funding`} value={row.funding} onChange={event => update({ funding: event.target.value as FundingRule })}>{fundingOptions.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
+            <label className="spending-field">Paid for by<select data-error-key={`${row.id}:funding`} value={row.funding} onChange={event => update({ funding: event.target.value as FundingRule })}>{fundingOptions.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
             {errorText('funding')}
           </div>
         </div>
@@ -267,11 +341,8 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
         {row.funding === 'fixed' && <SplitFields title="Fixed amounts" what="fixed amount" field="contributions" adults={adults} row={row} errorId={describedBy('contributions')} error={errorText('contributions')} onChange={contributions => update({ contributions })}><p className="supporting">{fixedTotal > monthly ? `${pounds(fixedTotal - monthly)} over` : `${pounds(monthly - fixedTotal)} unassigned`}</p></SplitFields>}
         {row.funding === 'custom' && <SplitFields title="Relative weights" what="relative weight" field="customShares" adults={adults} row={row} errorId={describedBy('customShares')} error={errorText('customShares')} onChange={customShares => update({ customShares })}/>}
         <p className="note item-editor-split">{preview?.unresolvedItemIds.length ? 'Add employment income to work out funding.' : adults.map((person, index) => <span key={person.id}>{index > 0 && ' · '}{person.name} <span>{preview ? pounds(preview.people.find(entry => entry.personId === person.id)?.plannedPence ?? 0) : '—'}</span></span>)}</p>
-        <div className="spending-field-wrap">
-          <label className="spending-field">Until<select data-error-key="until" value={until} aria-invalid={error?.field === 'until'} onChange={event => { setUntil(event.target.value); setError(undefined) }}><option value="">No end</option>{Array.from({ length: 24 }, (_, index) => shiftMonth(month, index)).map(value => <option key={value} value={value}>{formatMonth(value)}</option>)}</select></label>
-          {error?.field === 'until' && <FieldError alert>{error.message}</FieldError>}
-        </div>
         <RecurringBillFields document={document} rowId={row.id} bill={row.bill} frequency={row.frequency} entryAmountPence={moneyPence(row.amount)} destination={destination.destination} destinationName={destinationName} error={error} onChange={updateBill}/>
+        </div>}
         {item && (onDuplicate || onRemove) && <div className="form-divided form-actions">
           {onDuplicate && <button type="button" className="button button--quiet" onClick={duplicate}>Duplicate</button>}
           {onRemove && <button type="button" className="button button--quiet" onClick={() => setRemoving(true)}>Remove item</button>}

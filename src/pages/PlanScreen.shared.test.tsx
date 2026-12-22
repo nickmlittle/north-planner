@@ -46,7 +46,7 @@ it('saves an open form as usual when nothing changed underneath it', async () =>
   const app = plan()
   fireEvent.click(await screen.findByRole('button', { name: 'Power' }))
   const form = screen.getByRole('dialog', { name: 'Edit item' })
-  fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: '75' } })
+  fireEvent.change(within(form).getByLabelText('Price'), { target: { value: '75' } })
   fireEvent.click(within(form).getByRole('button', { name: 'Save item' }))
   expect(form).not.toBeInTheDocument()
   expect(power(app.editor.current.document!).amountPence).toBe(7500)
