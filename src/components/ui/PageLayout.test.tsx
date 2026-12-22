@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { PageLayout, type PageLayoutParts } from './PageLayout'
@@ -78,4 +80,10 @@ it('shows a section from inside the page, and can take the focus there', () => {
   act(() => parts.show('two', { focus: true }))
   expect(screen.getByRole('tab', { name: 'Two' })).toHaveAttribute('aria-selected', 'true')
   expect(document.activeElement).toBe(screen.getByRole('tabpanel', { name: 'Two' }))
+})
+
+it.each(['Home', 'SpendingTrend', 'SpendingRecordView', 'PlanScreen'])('%s leaves the header, the tabs and anything pinned to the layout', page => {
+  const source = readFileSync(resolve(process.cwd(), `src/pages/${page}.tsx`), 'utf8')
+  expect(source).toContain('<PageLayout')
+  expect(source).not.toMatch(/<PageHeader|useSectionTabs|--pinned-/)
 })
