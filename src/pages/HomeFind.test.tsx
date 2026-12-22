@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import type { BudgetDestination } from '../domain/monthlyBudget'
 import { potBalance } from '../domain/potBalances'
+import { saveUsualCover, usualCover } from '../domain/usualCover'
 import { Home } from './Home'
 
 afterEach(() => { cleanup(); window.localStorage.clear() })
@@ -146,4 +148,170 @@ it('says nothing about a pot that has gone', () => {
   send(/^House/)
   act(() => change(current => ({ ...current, budget: { ...current.budget, pots: current.budget.pots.filter(pot => pot.id !== 'bills') } })))
   expect(card()).not.toHaveTextContent('covered')
+})
+
+it('says and undoes all it took when some was sent before Cancel', () => {
+  render(live(household()))
+  fireEvent.click(document.querySelector<HTMLElement>('li[data-pot="bills"] button')!)
+  fireEvent.click(within(sheet()).getByRole('button', { name: 'Find £45.00 for Bills' }))
+  send(/^House/, '20.00')
+  fireEvent.click(within(sheet()).getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(within(sheet()).getByRole('button', { name: 'Find £25.00 for Bills' }))
+  send(/^Car/)
+  expect(screen.getByText('£45.00 moved to Bills')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(saved.card!.potMoves).toBeUndefined()
+})
+
+it('says and undoes only its own moves when the pot is found for again in the same panel', () => {
+  render(live(household()))
+  fireEvent.click(document.querySelector<HTMLElement>('li[data-pot="bills"] button')!)
+  fireEvent.click(within(sheet()).getByRole('button', { name: 'Find £45.00 for Bills' }))
+  send(/^House/)
+  act(() => change(current => ({ ...current, card: { ...current.card!, pots: { ...current.card!.pots, bills: { kind: 'carries-over', checkedBalance: { pence: 36500, at } } } } })))
+  fireEvent.click(within(sheet()).getByRole('button', { name: /^Find £\d+\.00 for Bills$/ }))
+  const left = 42000 - spare()!
+  send(/^Car/)
+  expect(screen.getByText(`£${left / 100}.00 moved to Bills`)).toBeInTheDocument()
+  expect(saved.card!.potMoves).toHaveLength(2)
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(saved.card!.potMoves!.map(move => [move.from, move.pence])).toEqual([[{ kind: 'pot', potId: 'house' }, 4500]])
+})
+
+// ——— A usual cover ———
+
+describe('with a usual cover', () => {
+  const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
+  const withCover = (cover = pot('house')) => saveUsualCover(household(), 'bills', cover)
+  const find = () => screen.getByRole('dialog', { name: 'Find £45 for Bills' })
+  const form = () => screen.getByRole('dialog', { name: 'Usual cover for Bills' })
+  const press = (name: string, inside = find()) => fireEvent.click(within(inside).getByRole('button', { name }))
+  const settle = () => vi.advanceTimersByTime(500)
+  const chosen = () => within(screen.getByRole('dialog')).getAllByRole('radio').filter(radio => (radio as HTMLInputElement).checked)
+  const picker = () => within(sheet()).getByRole('group', { name: 'Where do you want to take £45.00 from?' })
+  const moves = () => saved.card!.potMoves?.map(move => [move.from, move.to, move.pence])
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['performance'] }) })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('covers the pot in one tap, and only on that tap', () => {
+    render(live(withCover()))
+    cardFind()
+    expect(within(find()).getAllByRole('radio')[0]).toHaveAccessibleName(/^House.*Usual cover for Bills$/)
+    expect(chosen()).toEqual([within(find()).getAllByRole('radio')[0]])
+    expect(within(find()).getByRole('group', { name: 'Find £45 for Bills' })).toHaveFocus()
+    settle()
+    expect(moves()).toBeUndefined()
+    const button = within(find()).getByRole('button', { name: 'I’ve moved £45' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(moves()).toEqual([[pot('house'), pot('bills'), 4500]])
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(heading()).toHaveTextContent('Bills is covered')
+    expect(card()).toHaveTextContent('£45 moved from House')
+  })
+
+  it('records nothing on a double tap of the card’s Find', () => {
+    render(live(withCover()))
+    cardFind()
+    press('I’ve moved £45')
+    expect(moves()).toBeUndefined()
+    expect(find()).toBeInTheDocument()
+  })
+
+  it('takes from another source without changing the usual cover', () => {
+    render(live(withCover()))
+    cardFind()
+    fireEvent.click(within(find()).getByRole('radio', { name: /^Car/ }))
+    settle()
+    press('I’ve moved £45')
+    expect(moves()).toEqual([[pot('car'), pot('bills'), 4500]])
+    expect(usualCover(saved, 'bills')).toEqual(pot('house'))
+  })
+
+  it('says so in a toast from the pot’s own panel, and Undo removes only that move', () => {
+    const initial = withCover()
+    initial.card!.potMoves = [{ id: 'earlier', at, from: pot('car'), to: pot('house'), pence: 100 }]
+    render(live(initial))
+    fireEvent.click(document.querySelector<HTMLElement>('li[data-pot="bills"] button')!)
+    press('Find £45.00 for Bills', sheet())
+    settle()
+    press('I’ve moved £45')
+    expect(sheet()).toHaveTextContent('Covered')
+    expect(screen.getByText('£45.00 moved to Bills')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(saved.card!.potMoves).toEqual(initial.card!.potMoves)
+  })
+
+  it('goes back to the pot on Cancel', () => {
+    render(live(withCover()))
+    cardFind()
+    press('Cancel')
+    expect(sheet()).toHaveTextContent('£45.00 short')
+    expect(moves()).toBeUndefined()
+  })
+
+  it('gives the picker, with the usual cover first and chosen, when it holds too little', () => {
+    const initial = withCover()
+    initial.card!.pots.house = { kind: 'carries-over', checkedBalance: { pence: 2000, at } }
+    render(live(initial))
+    cardFind()
+    const first = within(picker()).getAllByRole('radio')[0]!
+    expect(first).toHaveAccessibleName(/^House.*Usual cover for Bills$/)
+    expect(chosen()).toEqual([first])
+    // It can't cover it all, so the amount can be lowered and the rest found elsewhere.
+    fireEvent.change(within(sheet()).getByLabelText('Amount'), { target: { value: '20.00' } })
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Take it from here' }))
+    expect(sheet()).toHaveTextContent('£25.00 still to find')
+    expect(chosen()).toEqual([])
+  })
+
+  it.each([['none is set', () => household()], ['it has been deleted', () => withCover(pot('gone'))]])('gives the plain picker when %s', (_, start) => {
+    render(live(start()))
+    cardFind()
+    expect(within(picker()).getAllByRole('radio')).toHaveLength(3)
+    expect(chosen()).toEqual([])
+    expect(sheet()).not.toHaveTextContent('Usual cover')
+  })
+
+  it('changes the usual cover and comes back to Find with it chosen', () => {
+    render(live(withCover()))
+    cardFind()
+    press('Change the usual cover')
+    expect(within(form()).getByLabelText('Take it from')).toHaveValue('pot:house')
+    expect(form()).toContainElement(document.activeElement as HTMLElement)
+    fireEvent.change(within(form()).getByLabelText('Take it from'), { target: { value: 'pot:car' } })
+    settle()
+    press('Save', form())
+    expect(usualCover(saved, 'bills')).toEqual(pot('car'))
+    expect(within(find()).getAllByRole('radio')[0]).toHaveAccessibleName(/^Car.*Usual cover for Bills$/)
+    expect(chosen()).toEqual([within(find()).getAllByRole('radio')[0]])
+    expect(within(find()).getByRole('group', { name: 'Find £45 for Bills' })).toHaveFocus()
+    // A double tap on Save isn't a tap on what took its place.
+    press('I’ve moved £45')
+    expect(moves()).toBeUndefined()
+  })
+
+  it('comes back to the picker with no usual cover', () => {
+    render(live(withCover()))
+    cardFind()
+    press('Change the usual cover')
+    fireEvent.change(within(form()).getByLabelText('Take it from'), { target: { value: '' } })
+    press('Save', form())
+    expect(usualCover(saved, 'bills')).toBeUndefined()
+    expect(within(picker()).getAllByRole('radio')).toHaveLength(3)
+    expect(chosen()).toEqual([])
+  })
+
+  it('changes nothing on Cancel, not even the source chosen', () => {
+    const initial = withCover()
+    render(live(initial))
+    cardFind()
+    fireEvent.click(within(find()).getByRole('radio', { name: /^Car/ }))
+    press('Change the usual cover')
+    fireEvent.change(within(form()).getByLabelText('Take it from'), { target: { value: 'pot:car' } })
+    press('Cancel', form())
+    expect(saved).toEqual(initial)
+    expect(within(find()).getAllByRole('radio')[0]).toHaveAccessibleName(/^House/)
+    expect(chosen()).toEqual([within(find()).getByRole('radio', { name: /^Car/ })])
+  })
 })

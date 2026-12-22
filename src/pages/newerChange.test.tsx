@@ -18,6 +18,7 @@ import { confirmPay, setPayDate } from '../domain/payConfirmation'
 import { pot, sortHousehold, tx } from '../domain/sort.testkit'
 import { potBalance } from '../domain/potBalances'
 import { recordPotMove, removePotMove } from '../domain/topUp'
+import { saveUsualCover, usualCover } from '../domain/usualCover'
 import { paydaySteps, setStepTick } from '../domain/transferTicks'
 import { Home } from './Home'
 import { PayPage } from './PayPage'
@@ -472,6 +473,132 @@ describe('Find, while they top up the pot', () => {
     asks('£25.00')
     await app.otherSaves(benMoves(1000, 'ben-2'))
     asks('£15.00')
+  })
+})
+
+describe('the usual cover’s Find, while they change the budget', () => {
+  const today = '2026-12-18'
+  const open = async (initial: BudgetDocument = saveUsualCover(findHousehold(), 'bills', pot('house'))) => {
+    vi.setSystemTime(new Date('2026-12-18T10:00:00Z'))
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as Navigator, { clipboard: { writeText: () => Promise.resolve() } }))
+    await show(initial, home(today))
+    openFind()
+    await settle()
+  }
+  const mine = () => potMoves(server())?.filter(move => !move.id.startsWith('ben')).map(move => [move.from, move.pence])
+  const setCover = (cover: Parameters<typeof saveUsualCover>[2]): Change => document => saveUsualCover(document, 'bills', cover)
+  const houseHas = (pence: number): Change => document => ({ ...document, card: { ...document.card!, pots: { ...document.card!.pots, house: { ...document.card!.pots.house, checkedBalance: { pence, at: '2026-12-18T09:30:00.000Z' } } } } })
+
+  it('says and records what the pot still needs when nothing was copied', async () => {
+    await open()
+    fireEvent.click(within(dialog()).getByRole('radio', { name: /^Car/ }))
+    await app.otherSaves(benMoves(2000))
+    expect(dialog()).toHaveAccessibleName('Find £25 for Bills')
+    expect(within(dialog()).getByRole('radio', { name: /^Car/ })).toBeChecked()
+    // Changed just as it's pressed: not recorded.
+    click('I’ve moved £25', dialog())
+    expect(dialog()).toHaveAccessibleName('Find £25 for Bills')
+    await settle()
+    click('I’ve moved £25', dialog())
+    expect(document.body).toHaveTextContent('£25.00 moved to Bills')
+    await settle()
+    expect(mine()).toEqual([[pot('car'), 2500]])
+  })
+
+  it.each([2000, 4500])('keeps and records a copied amount when they then move in %i', async pence => {
+    await open()
+    click('Copy £45', dialog())
+    await act(async () => {})
+    expect(dialog()).toHaveTextContent('Copied')
+    await app.otherSaves(benMoves(pence))
+    expect(dialog()).toHaveAccessibleName('Find £45 for Bills')
+    expect(dialog()).toHaveTextContent('Copied')
+    click('I’ve moved £45', dialog())
+    await settle()
+    expect(mine()).toEqual([[pot('house'), 4500]])
+  })
+
+  it('lets go of a copied amount on Cancel, and no longer says it was copied', async () => {
+    await open()
+    click('Copy £45', dialog())
+    await act(async () => {})
+    click('Cancel', dialog())
+    click('Find £45.00 for Bills', dialog())
+    expect(dialog()).not.toHaveTextContent('Copied')
+    await app.otherSaves(benMoves(2000))
+    expect(dialog()).toHaveAccessibleName('Find £25 for Bills')
+  })
+
+  it('gives way to the pot’s answer once they have covered it', async () => {
+    await open()
+    await app.otherSaves(benMoves(4500))
+    expect(dialog()).toHaveAccessibleName('Bills')
+    expect(document.activeElement).toHaveTextContent(/^Covered$/)
+  })
+
+  it('turns to the picker when the usual cover no longer holds enough, but not once the amount is copied', async () => {
+    await open()
+    await app.otherSaves(houseHas(1000))
+    asks('£45.00')
+    expect(dialog()).toContainElement(document.activeElement as HTMLElement)
+    await app.otherSaves(houseHas(10000))
+    click('Copy £45', dialog())
+    await app.otherSaves(houseHas(1000))
+    expect(dialog()).toHaveTextContent('North has only £10.00 there.')
+    await app.otherSaves(setCover(undefined))
+    expect(within(dialog()).getByRole('radio', { name: /^House/ })).toBeChecked()
+    await settle()
+    click('I’ve moved £45', dialog())
+    await settle()
+    expect(mine()).toEqual([[pot('house'), 4500]])
+  })
+
+  it('keeps the picker once a source is taken, though the usual cover now holds enough', async () => {
+    await open(houseHas(1000)(saveUsualCover(findHousehold(), 'bills', pot('house'))))
+    takeFrom(/^Car/, '20.00')
+    await app.otherSaves(houseHas(10000))
+    asks('£25.00')
+    expect(dialog()).toHaveTextContent('Move £20.00 from')
+  })
+
+  it('keeps the form and its choice when they have saved since it opened', async () => {
+    await open()
+    click('Change the usual cover', dialog())
+    fireEvent.change(within(dialog()).getByLabelText('Take it from'), { target: { value: 'pot:car' } })
+    await app.otherSaves(rename)
+    click('Save', dialog())
+    expect(within(dialog()).getByRole('alert')).toHaveTextContent(HELD)
+    expect(within(dialog()).getByLabelText('Take it from')).toHaveValue('pot:car')
+    await settle()
+    expect(usualCover(server(), 'bills')).toEqual(pot('house'))
+    click('Cancel', dialog())
+    expect(dialog()).toHaveAccessibleName('Find £45 for Bills')
+    expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('keeps the form open when they cover the pot, then shows the pot’s answer', async () => {
+    await open()
+    click('Change the usual cover', dialog())
+    await app.otherSaves(benMoves(4500))
+    expect(dialog()).toHaveAccessibleName('Usual cover for Bills')
+    click('Cancel', dialog())
+    expect(dialog()).toHaveAccessibleName('Bills')
+    expect(dialog()).toHaveTextContent('Covered')
+  })
+
+  it('keeps a copied amount through a change of usual cover', async () => {
+    await open()
+    click('Copy £45', dialog())
+    await act(async () => {})
+    click('Change the usual cover', dialog())
+    fireEvent.change(within(dialog()).getByLabelText('Take it from'), { target: { value: 'pot:car' } })
+    click('Save', dialog())
+    await settle()
+    await app.otherSaves(benMoves(2000))
+    expect(dialog()).toHaveTextContent('Copied')
+    click('I’ve moved £45', dialog())
+    await settle()
+    expect(mine()).toEqual([[pot('car'), 4500]])
   })
 })
 

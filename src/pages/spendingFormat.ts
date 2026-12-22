@@ -10,6 +10,8 @@ import type { BillSum } from '../domain/billSum'
 import type { GoThroughScope } from '../domain/goThrough'
 
 export const pounds = (pence: number) => formatGBP(pence / 100)
+/** "£45", or "£37.55": as Home's card says it. */
+export const shortPounds = (pence: number) => pounds(pence).replace(/\.00$/, '')
 /** "£62.40", or "−£24.99" for a refund. */
 export const signedPounds = (pence: number) => pence < 0 ? `−${pounds(-pence)}` : pounds(pence)
 export const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`
