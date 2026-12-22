@@ -214,3 +214,24 @@ it('has nothing to answer when every question is a surprise', () => {
   expect(screen.queryByRole('group', { name: 'Your answer' })).not.toBeInTheDocument()
   expect(screen.queryByText(SURPRISE_LABEL)).not.toBeInTheDocument()
 })
+
+it('drops a question that becomes a surprise while the page is open', () => {
+  const { document, ids } = asking()
+  const done = async () => ({ kind: 'done' as const })
+  const view = (hiddenRows: string[]) => {
+    const hidden = new Set(hiddenRows)
+    const masked: BudgetDocument = { ...document, card: { ...document.card!, transactions: document.card!.transactions.map(item => hidden.has(item.id) ? { ...item, description: SURPRISE_LABEL, merchant: SURPRISE_LABEL } : item) } }
+    const surprises: Surprises = { hidden, markOf: () => undefined, canMark: item => item.kind !== 'payment' && item.personId === 'ben', mark: done, setDay: done, reveal: done }
+    return <SurprisesContext.Provider value={surprises}><QuestionsPage document={masked} setDocument={() => {}} person="ada" today={TODAY} onMoves={() => {}}/></SurprisesContext.Provider>
+  }
+  const { rerender } = render(view([]))
+  expect(screen.getByRole('heading', { level: 1, name: 'Your questions · 1 of 2' })).toBeInTheDocument()
+  rerender(view([ids[0]!]))
+  expect(screen.getByRole('heading', { level: 1, name: 'Your questions · 1 of 1' })).toBeInTheDocument()
+  expect(screen.getByText(row(ids[1]!).description)).toBeInTheDocument()
+  expect(screen.queryByText(SURPRISE_LABEL)).not.toBeInTheDocument()
+  rerender(view(ids))
+  expect(screen.getByText('No questions for you.')).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Your answer' })).not.toBeInTheDocument()
+  expect(screen.queryByText(SURPRISE_LABEL)).not.toBeInTheDocument()
+})

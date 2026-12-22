@@ -28,12 +28,13 @@ type Props = {
 /**
  * Your questions: the cardholder's own go-through, on their device, as a page ("Your questions · 1 of 2"). The queue
  * is fixed when the page opens, so the count never shifts. Once every row is gone through it ends with "All answered ·
- * £X to move" and Make the moves, as Sort does. A purchase the other adult is keeping a surprise is never a question.
+ * £X to move" and Make the moves, as Sort does. A purchase the other adult is keeping a surprise is never a question, and
+ * one that becomes a surprise while the page is open stops being one.
  */
 export function QuestionsPage({ document, setDocument, person, today = localDate(), onMoves, now = () => new Date() }: Props) {
   const device = useViewerPerson(document.household.adults.map(adult => adult.id))
   const hidden = useSurprises()?.hidden
-  const [going, setGoing] = useState<GoThrough | null>(() => {
+  const [queue, setGoing] = useState<GoThrough | null>(() => {
     const groups = transactionsWaiting(document).filter(group => group.on.kind === 'person')
     const wanted = person ?? (device === 'both' ? undefined : device)
     const group = groups.find(row => row.on.kind === 'person' && row.on.personId === wanted) ?? (wanted ? undefined : groups[0])
@@ -41,6 +42,9 @@ export function QuestionsPage({ document, setDocument, person, today = localDate
     const queue = hidden ? goThroughWithout(document, startGoThrough(group), hidden) : startGoThrough(group)
     return queue.ids.length ? queue : null
   })
+  // A question that becomes a surprise while the page is open leaves the queue too.
+  const asked = queue && hidden?.size ? goThroughWithout(document, queue, hidden) : queue
+  const going = asked?.ids.length ? asked : null
   const [splitting, setSplitting] = useState<string | null>(null)
   const step = going && goThroughStep(document, going)
   const personId = going?.scope.on.kind === 'person' ? going.scope.on.personId : ''

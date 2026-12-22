@@ -20,7 +20,7 @@
 .bring-in-owners .button{justify-self:start;min-height:var(--target)}
 .bring-in-actions,.spending-form-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-2)}
 .spending-check{display:flex;align-items:center;gap:var(--space-2);min-height:var(--target);font-weight:var(--weight-medium)}
-.spending-check input{width:20px;height:20px;margin:0}
+.spending-check input{flex:none;width:20px;height:20px;margin:0}
 @media(max-width:640px){.bring-in-actions,.spending-form-actions{flex-direction:column}.bring-in-actions button,.spending-form-actions button,.bring-in-file{width:100%}}
 
 .sort-all-toggle svg{width:18px;height:18px}
@@ -36,10 +36,13 @@
 .sort-rule-note p{margin:0;color:var(--ink)}
 .sort-always-fields{display:grid;gap:var(--space-2);padding-bottom:var(--space-2)}
 .sort-always-hint{color:var(--moss);font-size:var(--text-sm)}
+/* The panel's tick boxes sit on one edge, each at the top of its words when they wrap. */
+.sort-always>.spending-check{align-items:flex-start;padding-block:calc((var(--target) - var(--body-line)) / 2)}
+.sort-always>.spending-check input{margin-top:2px}
 /* Keep this a surprise: the day and Show it now sit under the tick box's words, on its text edge. */
 .surprise{--surprise-box:20px;--surprise-inset:calc((var(--target) - var(--body-line)) / 2);display:grid}
 .surprise .spending-check{align-items:flex-start;padding-block:var(--surprise-inset)}
-.surprise .spending-check input{flex:none;margin-top:2px}
+.surprise .spending-check input{margin-top:2px}
 .surprise .spending-check .supporting{display:block;font-weight:var(--weight-regular)}
 .surprise>.field-error{padding-inline-start:calc(var(--surprise-box) + var(--space-2));padding-block-end:var(--space-2)}
 .surprise__more{display:grid;gap:var(--space-3);padding-inline-start:calc(var(--surprise-box) + var(--space-2))}
