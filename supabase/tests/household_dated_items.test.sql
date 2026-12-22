@@ -96,5 +96,30 @@ select lives_ok($$select private.activate_household_budget((select household fro
 select lives_ok($$select private.reopen_legacy_budget((select household from switched), 3)$$, 'and switched back');
 select is((select document from public.budgets where user_id = pg_temp.account('d')), pg_temp.document(4, 'Dee'), 'as it was');
 
+-- The way back: the budget as it is now, written as version 3 by scripts/budget-to-v3.mjs.
+create function pg_temp.restore(expected integer, document jsonb, household uuid default 'a1000000-0000-0000-0000-000000000001', account uuid default null) returns integer language sql as $$
+  select private.restore_v3_budget(household, account, expected, document)
+$$;
+select throws_ok($$select pg_temp.restore(7, pg_temp.document(3, 'Back'))$$, '22023', 'Budget changed since it was read', 'a budget saved since is not restored over');
+select throws_ok($$select pg_temp.restore(8, pg_temp.document(4, 'Back'))$$, '22023', 'Restoring needs a version 3 budget', 'only version 3 is restored');
+select throws_ok($$select pg_temp.restore(8, pg_temp.document(3, 'Back') #- '{budget,pots}')$$, '22023', 'Invalid household budget document', 'and only a whole one');
+select throws_ok($$select pg_temp.restore(8, pg_temp.document(3, 'Back'), account => pg_temp.account('d'))$$, '22023', 'Restoring needs one household or one account', 'both targets are refused');
+select throws_ok($$select pg_temp.restore(8, pg_temp.document(3, 'Back'), household => null)$$, '22023', 'Restoring needs one household or one account', 'and so is neither');
+select throws_ok($$select pg_temp.restore(8, pg_temp.document(3, 'Back'), household => gen_random_uuid())$$, '22023', 'Budget changed since it was read', 'and a household with no budget');
+select is(pg_temp.stored(), '4 New again 8', 'none of which changes anything');
+select is(pg_temp.restore(8, pg_temp.document(3, 'New again')), 9, 'the budget goes back to version 3 at the next revision');
+select is(pg_temp.stored(), '3 New again 9', 'with the edit made on version 4');
+select is(coalesce(current_setting('north.allow_older_format', true), ''), 'off', 'the guard is back on straight after');
+select tests.authenticate(pg_temp.account('a'));
+select is(public.read_household_budget_snapshot('a1000000-0000-0000-0000-000000000001', 'a2000000-0000-0000-0000-00000000000a') -> 'previous', 'null'::jsonb, 'an older North finds no version it cannot read');
+select is(pg_temp.save(9, 6, pg_temp.document(3, 'Old app again')), '{"status":"saved","revision":10}', 'and saves again');
+select is(pg_temp.save(10, 7, pg_temp.document(4, 'New once more')), '{"status":"saved","revision":11}', 'version 4 can be saved again later');
+select throws_ok($$select pg_temp.restore(11, pg_temp.document(3))$$, '42501', null, 'a signed-in account cannot restore');
+reset role;
+select ok(not has_function_privilege('service_role', 'private.restore_v3_budget(uuid,uuid,integer,jsonb)', 'execute'), 'restoring is left to the database owner');
+update public.budgets set revision = 12 where user_id = pg_temp.account('d');
+select is(pg_temp.restore(12, pg_temp.document(3, 'Dee back'), household => null, account => pg_temp.account('d')), 13, 'an account’s own budget goes back too');
+select is((select document from public.budgets where user_id = pg_temp.account('d')), pg_temp.document(3, 'Dee back'), 'as it was given');
+
 select * from finish();
 rollback;

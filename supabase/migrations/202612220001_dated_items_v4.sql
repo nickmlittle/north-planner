@@ -216,3 +216,48 @@ create trigger guard_budget_format before update of document on public.budgets
 revoke all on function private.v4_details_shaped(jsonb, boolean), private.v4_item(jsonb),
   private.v4_items_valid(jsonb, jsonb, jsonb, jsonb, jsonb), private.v4_budget_valid(jsonb, jsonb), private.guard_budget_format()
   from public, anon, authenticated, service_role;
+
+-- The way back to an older North. An administrator reads the budget, writes it as version 3 with
+-- scripts/budget-to-v3.mjs, and gives it here with the revision read. Later edits are in it, as it's today's budget.
+create function private.restore_v3_budget(target_household uuid, target_user uuid, expected_revision integer, document jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  current_revision integer;
+begin
+  if num_nonnulls(target_household, target_user) <> 1 then
+    raise exception 'Restoring needs one household or one account' using errcode = '22023';
+  end if;
+  if document -> 'version' is distinct from '3'::jsonb then
+    raise exception 'Restoring needs a version 3 budget' using errcode = '22023';
+  end if;
+  if target_household is not null then
+    -- Shared saves take this lock first.
+    perform private.lock_household_memberships(target_household);
+    perform private.validate_household_budget_save(target_household, document);
+    select budget.revision into current_revision from public.household_budgets as budget where budget.household_id = target_household for update;
+  else
+    perform private.validate_household_budget_document(document);
+    select budget.revision into current_revision from public.budgets as budget where budget.user_id = target_user for update;
+  end if;
+  if current_revision is null or current_revision is distinct from expected_revision then
+    raise exception 'Budget changed since it was read' using errcode = '22023';
+  end if;
+
+  perform set_config('north.allow_older_format', 'on', true);
+  if target_household is not null then
+    update public.household_budgets as budget set document = $4, revision = current_revision + 1 where budget.household_id = target_household;
+    -- An older North can't open a budget when the version before it is one it can't read.
+    delete from private.household_prior_budgets as prior where prior.household_id = target_household;
+  else
+    update public.budgets as budget set document = $4, revision = current_revision + 1 where budget.user_id = target_user;
+  end if;
+  perform set_config('north.allow_older_format', 'off', true);
+  return current_revision + 1;
+end;
+$$;
+
+revoke all on function private.restore_v3_budget(uuid, uuid, integer, jsonb) from public, anon, authenticated, service_role;

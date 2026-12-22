@@ -22,6 +22,9 @@ const original = {
 const edited = { ...original, household: { ...original.household, name: 'Edited budget' } };
 const other = { ...original, household: { ...original.household, name: 'Other budget' } };
 
+const datedEdit = { ...original, version: 4, household: { ...original.household, name: 'Version 4' }, budget: { ...original.budget, items: [] } };
+delete datedEdit.budget.snapshots;
+
 async function authenticate(client, user) {
   await client.query(
     "select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true)",
@@ -203,6 +206,24 @@ async function checkCompetingSaves(holder, waiter, fixture, replay) {
   console.log(`PASS: ${replay ? 'same_key_same_payload' : 'same_revision_distinct_keys'}`);
 }
 
+/** An older North and this one save from the same revision: one lands, whichever it is, and the other is told. */
+async function checkCompetingFormats(holder, waiter, fixture, dated) {
+  const copied = { ...edited, household: { ...edited.household, name: 'Version 3' } };
+  const first = dated ? datedEdit : copied, second = dated ? copied : datedEdit;
+  const result = await race(holder, waiter, fixture,
+    () => save(holder, fixture, fixture.memberships[0], 7, randomUUID(), first),
+    () => save(waiter, fixture, fixture.memberships[2], 7, randomUUID(), second), fixture.users[2]);
+  assert.ifError(result.error);
+  assert.deepEqual(result.first, { status: 'saved', revision: 8 });
+  assert.deepEqual(result.value, { status: 'conflict', revision: 8 });
+  assert.deepEqual(await asUser(waiter, fixture.users[2], () => readSnapshot(waiter, fixture, fixture.memberships[2])), {
+    revision: 8, document: first, previous: { revision: 7, document: original },
+  });
+  const { rows } = await holder.query('select revision, document from private.budget_format_originals where household_id = $1', [fixture.household]);
+  assert.deepEqual(rows, dated ? [{ revision: 7, document: original }] : []);
+  console.log(`PASS: version_${dated ? '4_beats_3' : '3_beats_4'}_from_the_same_revision`);
+}
+
 async function checkSaveBehindRevocation(holder, waiter, fixture, replay, rejoin) {
   const member = fixture.users[2];
   const membership = fixture.memberships[2];
@@ -351,6 +372,8 @@ async function runRaces(connection) {
 
     await checkCompetingSaves(holder, waiter, await addFixture(true), false);
     await checkCompetingSaves(holder, waiter, await addFixture(true), true);
+    await checkCompetingFormats(holder, waiter, await addFixture(true), false);
+    await checkCompetingFormats(holder, waiter, await addFixture(true), true);
     for (const rejoin of [false, true]) {
       for (const replay of [false, true]) {
         await checkSaveBehindRevocation(holder, waiter, await addFixture(true), replay, rejoin);
