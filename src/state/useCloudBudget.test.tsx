@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { User } from '@supabase/supabase-js'
-import { newBudgetDocument } from '../domain/budgetDocument'
+import { exportV3Document, newBudgetDocument } from '../domain/budgetDocument'
 
 const backend = vi.hoisted(() => ({ row: null as null | { document: unknown; revision: number }, calls: [] as string[], moved: false }))
 const movedError = { code: 'PT426', message: 'This budget has moved to a shared household. Update North to continue.' }
@@ -55,7 +55,7 @@ it('says the budget has moved when a save is refused after the switch to a share
   backend.moved = true
   act(() => result.current.setDocument(current => ({ ...current, household: { ...current.household, name: 'Late' } })))
   await waitFor(() => expect(result.current.moved).toBe(true), { timeout: 2000 })
-  expect(localStorage.getItem('north.budget.pending.user-1.v3')).toContain('Late')
+  expect(localStorage.getItem('north.budget.pending.user-1.v4')).toContain('Late')
 })
 
 it('takes no more edits once moved, and leaves the refused copy in the browser as it was', async () => {
@@ -65,11 +65,11 @@ it('takes no more edits once moved, and leaves the refused copy in the browser a
   backend.moved = true
   act(() => result.current.setDocument(current => ({ ...current, household: { ...current.household, name: 'Late' } })))
   await waitFor(() => expect(result.current.moved).toBe(true), { timeout: 2000 })
-  const kept = localStorage.getItem('north.budget.pending.user-1.v3')
+  const kept = localStorage.getItem('north.budget.pending.user-1.v4')
   act(() => result.current.setDocument(current => ({ ...current, household: { ...current.household, name: 'Later still' } })))
   expect(result.current.document?.household.name).toBe('Late')
   expect(result.current.status).toBe('Not saved')
-  expect(localStorage.getItem('north.budget.pending.user-1.v3')).toBe(kept)
+  expect(localStorage.getItem('north.budget.pending.user-1.v4')).toBe(kept)
 })
 
 it('says the budget has moved when the load is refused', async () => {
@@ -85,13 +85,13 @@ it('offers cloud and device choices when a pending copy differs', async () => {
   const pending = newBudgetDocument()
   pending.household.name = 'Device'
   backend.row = { document: remote, revision: 2 }
-  localStorage.setItem('north.budget.pending.user-1.v3', JSON.stringify(pending))
+  localStorage.setItem('north.budget.pending.user-1.v4', JSON.stringify(pending))
   const { result } = renderHook(() => useCloudBudget(user))
   await waitFor(() => expect(result.current.conflict).not.toBeNull())
   expect(result.current.document?.household.name).toBe('Device')
   act(() => result.current.chooseConflict('cloud'))
   expect(result.current.document?.household.name).toBe('Cloud')
-  expect(localStorage.getItem('north.budget.pending.user-1.v3')).toBeNull()
+  expect(localStorage.getItem('north.budget.pending.user-1.v4')).toBeNull()
 })
 
 it('retries the device version against the latest cloud revision after a conflict', async () => {
@@ -100,7 +100,7 @@ it('retries the device version against the latest cloud revision after a conflic
   const pending = newBudgetDocument()
   pending.household.name = 'Device'
   backend.row = { document: remote, revision: 2 }
-  localStorage.setItem('north.budget.pending.user-1.v3', JSON.stringify(pending))
+  localStorage.setItem('north.budget.pending.user-1.v4', JSON.stringify(pending))
   const { result } = renderHook(() => useCloudBudget(user))
   await waitFor(() => expect(result.current.conflict).not.toBeNull())
   act(() => result.current.chooseConflict('device'))
@@ -109,24 +109,24 @@ it('retries the device version against the latest cloud revision after a conflic
   expect(backend.row?.document).toMatchObject({ household: { name: 'Device' } })
 })
 
-it('ignores old pending drafts and treats a v1 cloud row as an empty v3 budget', async () => {
+it('ignores old pending drafts and treats a v1 cloud row as an empty budget', async () => {
   backend.row = { document: { version: 1, budget: { categories: ['Bills'] } }, revision: 2 }
   localStorage.setItem('north.budget.pending.user-1.v1', JSON.stringify({ old: true }))
   const { result } = renderHook(() => useCloudBudget(user))
-  await waitFor(() => expect(result.current.document?.version).toBe(3))
+  await waitFor(() => expect(result.current.document?.version).toBe(4))
   expect(result.current.document?.budget.categories).toEqual([])
   expect(localStorage.getItem('north.budget.pending.user-1.v1')).toBeNull()
   act(() => result.current.setDocument(current => ({ ...current, household: { ...current.household, name: 'Fresh' } })))
   await waitFor(() => expect(backend.row?.revision).toBe(3), { timeout: 2000 })
-  expect(backend.row?.document).toMatchObject({ version: 3, household: { name: 'Fresh' } })
+  expect(backend.row?.document).toMatchObject({ version: 4, household: { name: 'Fresh' } })
 })
 it('migrates a cloud v2 document through the existing revision update', async () => {
   backend.row = { document: { version: 2, household: { name: 'Cloud v2', adults: [{ id: 'nick', name: 'Nick' }] }, workflow: { setupComplete: true }, budget: { accounts: [], pots: [], categories: [], incomes: [], lines: [], monthOverrides: {} } }, revision: 7 }
   const { result } = renderHook(() => useCloudBudget(user))
   await waitFor(() => expect(result.current.status).toBe('Saved'), { timeout: 2000 })
-  expect(result.current.document?.version).toBe(3)
+  expect(result.current.document?.version).toBe(4)
   expect(backend.row?.revision).toBe(8)
-  expect(backend.row?.document).toMatchObject({ version: 3, household: { name: 'Cloud v2' } })
+  expect(backend.row?.document).toMatchObject({ version: 4, household: { name: 'Cloud v2' } })
 })
 it('keeps an unreadable pending draft recoverable instead of clearing it', async () => {
   const raw = '{broken pending v2'
@@ -136,4 +136,49 @@ it('keeps an unreadable pending draft recoverable instead of clearing it', async
   await waitFor(() => expect(result.current.status).toBe('Not saved'))
   expect(result.current.error).toMatch(/original data remains/)
   expect(localStorage.getItem('north.budget.pending.user-1.v2')).toBe(raw)
+})
+
+describe('a budget saved before version 4', () => {
+  const v3 = (name: string) => { const document = newBudgetDocument(); document.household.name = name; return exportV3Document(document) }
+  const oldKey = 'north.budget.pending.user-1.v3', key = 'north.budget.pending.user-1.v4', recovery = 'north.budget.recovery.pending.user-1.v3'
+
+  it('opens as saved with nothing sent, and saves the next edit in the new format', async () => {
+    const row = backend.row = { document: v3('Account'), revision: 5 }
+    const { result } = renderHook(() => useCloudBudget(user))
+    await waitFor(() => expect(result.current.status).toBe('Saved'))
+    expect(result.current).toMatchObject({ dirty: false, document: { version: 4 } })
+    await new Promise(resolve => setTimeout(resolve, 600))
+    expect(backend.row).toBe(row)
+    act(() => result.current.setDocument(current => ({ ...current, household: { ...current.household, name: 'Edited' } })))
+    await waitFor(() => expect(backend.row?.revision).toBe(6), { timeout: 2000 })
+    expect(backend.row?.document).toMatchObject({ version: 4, household: { name: 'Edited' } })
+  })
+
+  it('offers an old unsaved draft beside a newer account budget', async () => {
+    const remote = newBudgetDocument(); remote.household.name = 'Account'
+    backend.row = { document: remote, revision: 6 }
+    localStorage.setItem(oldKey, JSON.stringify(v3('Old draft')))
+    const { result } = renderHook(() => useCloudBudget(user))
+    await waitFor(() => expect(result.current.status).toBe('Choose a version'))
+    expect(result.current.document).toMatchObject({ version: 4, household: { name: 'Old draft' } })
+    expect(result.current.conflict?.household.name).toBe('Account')
+    act(() => result.current.chooseConflict('cloud'))
+    expect(localStorage.getItem(oldKey)).toBeNull()
+  })
+
+  it('uses the new draft when there are two, and keeps the old one’s text', async () => {
+    const remote = newBudgetDocument(); remote.household.name = 'Account'
+    const draft = newBudgetDocument(); draft.household.name = 'New draft'
+    const old = JSON.stringify(v3('Old draft'))
+    backend.row = { document: remote, revision: 6 }
+    localStorage.setItem(oldKey, old)
+    localStorage.setItem(key, JSON.stringify(draft))
+    const { result } = renderHook(() => useCloudBudget(user))
+    await waitFor(() => expect(result.current.document?.household.name).toBe('New draft'))
+    act(() => result.current.chooseConflict('device'))
+    await waitFor(() => expect(result.current.status).toBe('Saved'), { timeout: 2000 })
+    expect(localStorage.getItem(recovery)).toBe(old)
+    expect(localStorage.getItem(oldKey)).toBeNull()
+    expect(localStorage.getItem(key)).toBeNull()
+  })
 })

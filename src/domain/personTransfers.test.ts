@@ -6,6 +6,7 @@ import { resolveBudget } from './monthlyBudget'
 import { orderTransferAccounts, paydayLayout, paydayPlans, personTransferPlans, sendPence, stepSources, type PersonTransferPlans, type TransferAccount } from './personTransfers'
 import { buildTransferInstructions, type TransferInstructions } from './transferInstructions'
 import { paydaySteps, planSteps, restoreStepTick, setStepTick, waitingOn, waitingSteps } from './transferTicks'
+import { editEveryMonth, setMonth } from '../test/months'
 
 function baseline() {
   const document = decodeBudgetDocument(JSON.parse(readFileSync(new URL('../../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8')))
@@ -108,7 +109,7 @@ it('puts unowned accounts last and marks accounts the instructions flag for revi
 function householdWithPayAccounts() {
   const document = baseline()
   document.budget.pots.splice(2, 0, { id: 'going-out', name: 'Going out', accountId: 'joint' })
-  for (const snapshot of Object.values(document.budget.snapshots)) for (const item of snapshot.items) if (item.name === 'Dining out') item.destination = { kind: 'pot', potId: 'going-out' }
+  editEveryMonth(document.budget, items => { for (const item of items) if (item.name === 'Dining out') item.destination = { kind: 'pot', potId: 'going-out' } })
   for (const source of document.budget.incomeSources) { source.baseAmountPence = source.personId === 'ada' ? 420000 : 350000; source.landsInAccountId = source.personId }
   return document
 }
@@ -176,10 +177,10 @@ it('cancels out two equal transfers: nobody sends, and nothing waits for them', 
   const document = householdWithPayAccounts()
   // Each puts £200.00 into the other's Spending.
   const fixed = (id: string, potId: string, mine: number, theirs: number, owner: string, other: string) => ({ id, name: id, categoryId: 'c1', entryAmountPence: mine + theirs, amountPence: mine + theirs, frequency: 'monthly' as const, destination: { kind: 'pot' as const, potId }, funding: 'fixed' as const, contributions: [{ personId: owner, amountPence: mine }, { personId: other, amountPence: theirs }] })
-  for (const snapshot of Object.values(document.budget.snapshots)) {
-    snapshot.items = snapshot.items.filter(item => !(item.destination?.kind === 'pot' && ['ada-spend', 'ben-spend'].includes(item.destination.potId)))
-    snapshot.items.push(fixed('a', 'ada-spend', 40000, 20000, 'ada', 'ben'), fixed('b', 'ben-spend', 30000, 20000, 'ben', 'ada'))
-  }
+  editEveryMonth(document.budget, items => [
+    ...items.filter(item => !(item.destination?.kind === 'pot' && ['ada-spend', 'ben-spend'].includes(item.destination.potId))),
+    fixed('a', 'ada-spend', 40000, 20000, 'ada', 'ben'), fixed('b', 'ben-spend', 30000, 20000, 'ben', 'ada'),
+  ])
   const plans = payday(document)
   const ada = plans.people[0]!.rows.find(row => row.accountId === 'ben')!, ben = plans.people[1]!.rows.find(row => row.accountId === 'ada')!
   expect([ada.fundingPence, ben.fundingPence]).toEqual([20000, 20000])
@@ -195,7 +196,7 @@ it('nets only between two pay accounts: not without a landing account, one way, 
   expect(steps(noSources).filter(([key]) => key === 'ada:fund:ben' || key === 'ben:fund:ada').map(([key, pence]) => [key, pence])).toEqual([['ada:fund:ben', 81074], ['ben:fund:ada', 43670]])
   // One way only: Ben no longer funds Ada's Spending, so Ada sends her full share.
   const oneWay = householdWithPayAccounts()
-  for (const snapshot of Object.values(oneWay.budget.snapshots)) for (const item of snapshot.items) if (item.destination?.kind === 'pot' && item.destination.potId === 'ada-spend') { item.funding = 'single'; item.singleFunderId = 'ada' }
+  editEveryMonth(oneWay.budget, items => { for (const item of items) if (item.destination?.kind === 'pot' && item.destination.potId === 'ada-spend') { item.funding = 'single'; item.singleFunderId = 'ada' } })
   expect(steps(payday(oneWay)).find(([key]) => key === 'ada:fund:ben')?.[1]).toBe(81074)
   // Ben's pay lands in Monzo Joint: Ada's transfer to Nationwide Ben isn't to his pay account, so nothing nets.
   const joint = householdWithPayAccounts()
@@ -237,7 +238,7 @@ it('changes nothing for one adult', () => {
   document.budget.accounts = [{ id: 'current', name: 'Current', provider: 'Monzo', ownerPersonIds: ['solo'] }]
   document.budget.pots = [{ id: 'bills', name: 'Bills', accountId: 'current' }]
   document.budget.incomeSources = [{ id: 'pay', personId: 'solo', name: 'Pay', type: 'employment', baseAmountPence: 200000, changes: {} }]
-  document.budget.snapshots['2026-10'] = { items: [{ id: 'b', name: 'Rent', categoryId: 'c', entryAmountPence: 90000, amountPence: 90000, frequency: 'monthly', destination: { kind: 'pot', potId: 'bills' }, funding: 'proportional' }] }
+  setMonth(document.budget, '2026-10', [{ id: 'b', name: 'Rent', categoryId: 'c', entryAmountPence: 90000, amountPence: 90000, frequency: 'monthly', destination: { kind: 'pot', potId: 'bills' }, funding: 'proportional' }])
   const ids = ['solo'], month = '2026-12', instructions = buildTransferInstructions(document, month)
   const old = personTransferPlans(budgetTransfers(document.budget, ids, month, resolveBudget(document.budget, month).items).accounts, instructions, ids)
   const now = payday(document)
@@ -247,7 +248,7 @@ it('changes nothing for one adult', () => {
 
 it('withholds a joint account’s household moves while it needs review', () => {
   const document = householdWithPayAccounts()
-  for (const snapshot of Object.values(document.budget.snapshots)) snapshot.items.push({ id: 'x', name: 'Unknown', categoryId: snapshot.items[0]!.categoryId, entryAmountPence: 1000, amountPence: 1000, frequency: 'monthly', destination: { kind: 'pot', potId: 'groceries' }, funding: 'single' })
+  editEveryMonth(document.budget, items => [...items, { id: 'x', name: 'Unknown', categoryId: items[0]!.categoryId, entryAmountPence: 1000, amountPence: 1000, frequency: 'monthly', destination: { kind: 'pot', potId: 'groceries' }, funding: 'single' }])
   const plans = payday(document)
   expect(plans.needsReview.map(row => row.accountId)).toEqual(['joint'])
   expect(plans.household.map(row => row.accountId)).toEqual(['saving'])

@@ -4,6 +4,7 @@ import { monthSpending, PACE_AHEAD_MIN_PENCE, PACE_AHEAD_SHARE } from './cardSpe
 import { emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from './cardTracker'
 import type { BudgetDestination, BudgetItem } from './monthlyBudget'
 import { monthToSort, potTrend, potTrendsFor, recordedDay, sideTrend } from './spendingTrend'
+import { itemsIn, setMonth } from '../test/months'
 
 const TODAY = '2026-12-20'
 const MONTH = '2026-12'
@@ -31,7 +32,7 @@ function household(transactions: CardTransaction[], plan: BudgetItem[] = []): Bu
     { id: 'groceries', name: 'Groceries', accountId: 'joint' }, { id: 'eating', name: 'Eating out', accountId: 'joint' },
     { id: 'rent', name: 'Rent', accountId: 'joint' }, { id: 'treats', name: 'Treats', accountId: 'ada-own' },
   ]
-  document.budget.snapshots['2026-08'] = { items: [item('g', 'groceries', 30000), item('e', 'eating', 15000), item('eb', 'eating', 2000, { bill: { paidBy: 'direct-debit', day: 5 } }), item('t', 'treats', 12000), item('r', 'rent', 100000, { bill: { paidBy: 'direct-debit', day: 1 } }), ...plan] }
+  setMonth(document.budget, '2026-08', [item('g', 'groceries', 30000), item('e', 'eating', 15000), item('eb', 'eating', 2000, { bill: { paidBy: 'direct-debit', day: 5 } }), item('t', 'treats', 12000), item('r', 'rent', 100000, { bill: { paidBy: 'direct-debit', day: 1 } }), ...plan])
   document.card = { ...emptyCardTracker(), cards: [card], pots: { rent: { carriesOver: true }, treats: { kind: 'tracked' } }, transactions }
   return document
 }
@@ -130,8 +131,8 @@ describe('potTrend', () => {
     const rows = [...history(), tx('2026-09-09', 'treats', 3000), tx('2026-12-02', 'treats', 4000), ...december()]
     const document = household(rows)
     // Treats is planned from August, so give it a month with no plan by planning it only from December.
-    document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.id !== 't')
-    document.budget.snapshots['2026-12'] = { items: [...document.budget.snapshots['2026-08']!.items, item('t', 'treats', 12000)] }
+    setMonth(document.budget, '2026-08', itemsIn(document.budget, '2026-08').filter(row => row.id !== 't'))
+    setMonth(document.budget, '2026-12', [...itemsIn(document.budget, '2026-08'), item('t', 'treats', 12000)])
     const trend = potTrend(document, 'treats', MONTH, TODAY)
     expect(trend.comparison).toEqual({ kind: 'pace', months: [] })
     expect(trend.basis).toBe('estimate')
@@ -172,8 +173,8 @@ describe('potTrend', () => {
       const rows = ['2026-09', '2026-10', '2026-11'].map(month => tx(`${month}-20`, 'eating', 500))
       const document = household([...rows, tx('2026-12-15', 'eating', 1000)])
       const base = [item('e', 'eating', 15000)]
-      document.budget.snapshots['2026-08'] = { items: [...base, ...sortedBill ? [sortedBill] : []] }
-      document.budget.snapshots['2026-12'] = { items: [...base, ...decemberBill ? [decemberBill] : []] }
+      setMonth(document.budget, '2026-08', [...base, ...sortedBill ? [sortedBill] : []])
+      setMonth(document.budget, '2026-12', [...base, ...decemberBill ? [decemberBill] : []])
       const trend = potTrend(document, 'eating', MONTH, TODAY)
       const row = monthSpending(document, MONTH, TODAY).rows.find(row => row.key === 'pot:eating')!
       expect(trend.spentPence).toBe(row.spentPence)
@@ -239,7 +240,7 @@ describe('potTrend', () => {
   it('shows a tracked pot with spending but no plan as spent, with no more estimate than that, and never heavy', () => {
     const noPlan = (rows: CardTransaction[]) => {
       const document = household([...rows, tx('2026-12-11', 'eating', 1200)])
-      document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.id !== 'e' && row.id !== 'eb')
+      setMonth(document.budget, '2026-08', itemsIn(document.budget, '2026-08').filter(row => row.id !== 'e' && row.id !== 'eb'))
       return document
     }
     const sorted = noPlan([...history(), ...december()])
@@ -256,7 +257,7 @@ describe('heavy and close', () => {
   const withPlan = (plan: number, spent: number) => {
     const rows = ['2026-09', '2026-10', '2026-11'].map(month => tx(`${month}-05`, 'treats', 1000))
     const document = household([...rows, tx('2026-12-19', 'treats', spent)])
-    document.budget.snapshots['2026-08']!.items = [item('t', 'treats', plan)]
+    setMonth(document.budget, '2026-08', [item('t', 'treats', plan)])
     return potTrend(document, 'treats', MONTH, TODAY)
   }
 
@@ -329,7 +330,7 @@ describe('sideTrend', () => {
   describe('a tracked pot with no plan beside a planned one on track', () => {
     const unplanned = (rows: CardTransaction[]) => {
       const document = household(rows)
-      document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.id !== 'e' && row.id !== 'eb')
+      setMonth(document.budget, '2026-08', itemsIn(document.budget, '2026-08').filter(row => row.id !== 'e' && row.id !== 'eb'))
       document.card!.upToDate = { amex: new Date('2026-12-20T09:00:00Z').toISOString() }
       return document
     }
@@ -371,7 +372,7 @@ describe('sideTrend', () => {
     it('is never heavy when the side has no plan at all', () => {
       for (const rows of [[...history(), ...december(), tx('2026-12-11', 'eating', 90000)], [...december(), tx('2026-12-11', 'eating', 90000)]]) {
         const document = unplanned(rows)
-        document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.id !== 'g')
+        setMonth(document.budget, '2026-08', itemsIn(document.budget, '2026-08').filter(row => row.id !== 'g'))
         const side = sideTrend(document, 'household', MONTH, TODAY)
         expect(side.plannedPence).toBe(0)
         expect(side.heavy).toBe(false)
@@ -422,7 +423,7 @@ describe('sideTrend', () => {
   it('reports fixed costs from the side’s bills pots', () => {
     const document = household(december())
     expect(sideTrend(document, 'household', MONTH, TODAY).fixedCosts).toEqual({ paidPence: 100000, allPence: 100000, toCome: 0 })
-    document.budget.snapshots['2026-08']!.items.push(item('r2', 'rent', 4500, { bill: { paidBy: 'direct-debit', day: 28 } }))
+    setMonth(document.budget, '2026-08', [...itemsIn(document.budget, '2026-08'), item('r2', 'rent', 4500, { bill: { paidBy: 'direct-debit', day: 28 } })])
     expect(sideTrend(document, 'household', MONTH, TODAY).fixedCosts).toEqual({ paidPence: 100000, allPence: 104500, toCome: 1 })
     expect(sideTrend(document, 'ada', MONTH, TODAY).fixedCosts).toEqual({ paidPence: 0, allPence: 0, toCome: 0 })
   })

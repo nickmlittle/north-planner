@@ -7,6 +7,7 @@ import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument
 import { PlanScreen } from './PlanScreen'
 import { SpendingScreen } from './SpendingScreen'
 import type { PlanBrowse } from './budget/usePlanView'
+import { setMonths } from '../test/months'
 
 /** Phones keep Owner and Category in the Filter sheet: open it, choose, close. */
 export function filterBy(label: 'Owner' | 'Category', value: string) {
@@ -123,7 +124,7 @@ export const addAnother = (form: HTMLElement) => fireEvent.click(within(form.clo
 export function monthRulesDocument() {
   const initial = seededDocument()
   const item = { id: 'rent', name: 'Rent', categoryId: 'bills', destination: { kind: 'pot' as const, potId: 'p1' }, entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly' as const, funding: 'proportional' as const }
-  initial.budget.snapshots = { '2026-11': { items: [item] }, '2027-03': { items: [item] } }
+  setMonths(initial.budget, { '2026-11': [item], '2027-03': [{ ...item, entryAmountPence: 11000, amountPence: 11000 }] })
   initial.budget.incomeSources = [
     { id: 'pay', personId: 'nick', name: 'Salary', type: 'employment', baseAmountPence: 200000, changes: { '2027-02': 300000 } },
     { id: 'gift', personId: 'immy', name: 'Gift', type: 'additional', baseAmountPence: 10000, changes: { '2027-01': 20000 } },

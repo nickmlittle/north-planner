@@ -12,6 +12,7 @@ import { monthPaydayPlans } from './domain/monthStages'
 import { paydaySteps } from './domain/transferTicks'
 import { sortFlow } from './domain/reviewFlow'
 import { navigateTo } from './state/navigation'
+import { setMonth } from './test/months'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
@@ -161,7 +162,7 @@ it('keeps a scoped empty Plan state after removal and opens an empty Payday', as
   fireEvent.click(await screen.findByRole('button', { name: 'Rent' }))
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Edit item' })).getByRole('button', { name: 'Remove item' }))
   const confirmDialog = screen.getByRole('dialog', { name: 'Remove Rent?' })
-  expect(confirmDialog).toHaveTextContent('February 2026 onward: £100.00 over → ')
+  expect(confirmDialog).toHaveTextContent('From February 2026: £100.00 over → ')
   fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Remove item' }))
   expect(document.querySelector('.month-figure')).toHaveTextContent('0 items')
   expect(screen.getByText(/No items go to/)).toBeVisible()
@@ -220,7 +221,7 @@ it('counts Home’s tasks in the nav, opens a task’s screen with “← Home�
   saved.budget.categories = [{ id: 'bills', name: 'Bills' }]
   saved.budget.accounts = [{ id: 'bea', name: 'Current', provider: 'Monzo', ownerPersonIds: ['b'] }]
   saved.budget.incomeSources = [{ id: 'ia', personId: 'a', name: 'Job', type: 'employment', baseAmountPence: 100000, changes: {}, payday: { day: 1, ifNotWorkingDay: 'previous' } }, { id: 'ib', personId: 'b', name: 'Job', type: 'employment', baseAmountPence: 10000, changes: {}, payday: { day: 1, ifNotWorkingDay: 'previous' } }]
-  saved.budget.snapshots[month] = { items: [{ id: 'gym', name: 'Gym', categoryId: 'bills', destination: { kind: 'account', accountId: 'bea' }, entryAmountPence: 14000, amountPence: 14000, frequency: 'monthly', funding: 'single', singleFunderId: 'b' }] }
+  setMonth(saved.budget, month, [{ id: 'gym', name: 'Gym', categoryId: 'bills', destination: { kind: 'account', accountId: 'bea' }, entryAmountPence: 14000, amountPence: 14000, frequency: 'monthly', funding: 'single', singleFunderId: 'b' }])
   // Bea has said her pay is in, so her send is a task.
   saved.payConfirmations = { [month]: { b: { at: new Date().toISOString() } } }
   localStorage.setItem(budgetStorageKey, JSON.stringify(saved))

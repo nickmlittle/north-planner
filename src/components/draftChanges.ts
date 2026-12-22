@@ -1,5 +1,7 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { resolveBudget, type BudgetItem } from '../domain/monthlyBudget'
+import { itemVersions } from '../domain/datedItems'
+import { budgetDateMarkers, resolveBudget } from '../domain/monthlyBudget'
+import { copiesFromItems } from '../domain/monthlyCopies'
 import { HOUSEHOLD } from '../domain/personTransfers'
 import { sameValue as same } from '../domain/undo'
 import { formatGBP } from '../formatting/money'
@@ -64,7 +66,7 @@ function format(value: unknown, key: string, names: Names): string {
 function namesIn(documents: BudgetDocument[]): Names {
   const names: Names = new Map([[HOUSEHOLD, 'Household']])
   for (const { household, budget, card } of documents) {
-    const items = [...budget.importedBaseline ?? [], ...Object.values(budget.snapshots).flatMap(snapshot => snapshot.items)]
+    const items = budget.items.flatMap(itemVersions)
     for (const row of [...household.adults, ...budget.accounts, ...budget.pots, ...budget.categories, ...items, ...budget.incomeSources, ...card?.cards ?? []]) if (row.name) names.set(row.id, row.name)
     for (const adult of household.adults) if (adult.name) names.set(`person:${adult.id}`, adult.name)
     for (const rule of card?.rules ?? []) names.set(rule.id, `Rule “${rule.contains}”`)
@@ -150,11 +152,14 @@ export function draftChanges(base: BudgetDocument, draft: BudgetDocument): Draft
     ...base.household.name === draft.household.name ? [] : [{ kind: 'Changed' as const, label: 'Household', detail: `Name ${base.household.name} → ${draft.household.name}` }],
     ...rowChanges(base.household.adults, draft.household.adults, names),
   ])
-  add('Plan · earlier items', rowChanges(was.importedBaseline, is.importedBaseline, names))
-  // Compare what each month shows: a first edit in a month copies every item into it.
-  for (const month of [...new Set([...Object.keys(was.snapshots), ...Object.keys(is.snapshots)])].sort()) {
-    const items = (budget: typeof was): BudgetItem[] => resolveBudget(budget, month).items
-    add(`Plan · ${formatMonth(month)}`, rowChanges(items(was), items(is), names))
+  const always = (budget: typeof was) => copiesFromItems(budget.items).importedBaseline
+  let running = rowChanges(always(was), always(is), names)
+  add('Plan · earlier items', running)
+  // Each change once, in the month it's from: it's still there in the later months where something else changes.
+  for (const month of [...new Set([...budgetDateMarkers(was), ...budgetDateMarkers(is)])].sort()) {
+    const now = rowChanges(resolveBudget(was, month).items, resolveBudget(is, month).items, names)
+    add(`Plan · ${formatMonth(month)}`, now.filter(change => !running.some(earlier => same(earlier, change))))
+    running = now
   }
   add('Income', [
     ...rowChanges(was.incomeSources, is.incomeSources, names),

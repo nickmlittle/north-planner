@@ -5,8 +5,10 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { savedMixedTransferDocument } from '../App.testkit'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { PlanDestination } from '../state/navigation'
+import { updateBudgetAtMonth } from '../domain/monthlyBudget'
 import { PlanScreen } from './PlanScreen'
 import { renderShared } from './shared.testkit'
+import { itemsIn } from '../test/months'
 
 const api = vi.hoisted(() => ({ getHouseholdBudgetRoute: vi.fn(), readHouseholdBudget: vi.fn(), submitHouseholdBudget: vi.fn() }))
 vi.mock('../state/householdBudgetApi', async original => ({ ...await original<typeof import('../state/householdBudgetApi')>(), ...api }))
@@ -18,9 +20,9 @@ function paid() {
   return document
 }
 const plan = (planDestination: PlanDestination | null = { kind: 'pot', id: 'bills-pot' }) => renderShared(api, paid(), (document, setDocument) => <PlanScreen document={document} setDocument={setDocument} month="2026-02" today="2026-02-10" planDestination={planDestination}/>)
-const items = (document: BudgetDocument) => document.budget.snapshots['2026-02']!.items
+const items = (document: BudgetDocument) => itemsIn(document.budget, '2026-02')
 const power = (document: BudgetDocument) => items(document).find(item => item.id === 'power')!
-const theirAmount = (pence: number) => (document: BudgetDocument): BudgetDocument => ({ ...document, budget: { ...document.budget, snapshots: { ...document.budget.snapshots, '2026-02': { ...document.budget.snapshots['2026-02']!, items: items(document).map(item => item.id === 'power' ? { ...item, entryAmountPence: pence, amountPence: pence } : item) } } } })
+const theirAmount = (pence: number) => (document: BudgetDocument): BudgetDocument => ({ ...document, budget: updateBudgetAtMonth(document.budget, '2026-02', items => items.map(item => item.id === 'power' ? { ...item, entryAmountPence: pence, amountPence: pence } : item)) })
 
 it('keeps a renamed item in its open editor when the other person changed its amount', async () => {
   const app = plan()

@@ -411,7 +411,7 @@ The selected destination has a Hedgerow raised shape and Paper text as well as a
 
 ### Month picker
 
-The month in a [section heading](#section-heading) is the control that changes it: **January** with a chevron pointing down opens a year of months in a small Paper panel, with arrows for the year. A dot marks a month whose plan changed and a ring one whose income changed, with a key underneath. The month shown has a 2px Ink border. Plan and Payday share it, because a plan can reach any month; Spending keeps its short list of months with transactions. On Plan, going back to an earlier budget is the panel’s last line. There are no arrows beside the heading.
+The month in a [section heading](#section-heading) is the control that changes it: **January** with a chevron pointing down opens a year of months in a small Paper panel, with arrows for the year. A dot marks a month whose plan changed and a ring one whose income changed, with a key underneath. The month shown has a 2px Ink border. Plan and Payday share it, because a plan can reach any month; Spending keeps its short list of months with transactions. There are no arrows beside the heading.
 
 ### Plan
 

@@ -3,7 +3,7 @@ import { Check, ChevronDown } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { budgetTransfers } from '../domain/budgetTransfers'
 import { commitItemBatch, itemDraft, moneyPence, newBillDraft, newItemDraft, readItemDraft, type BatchError, type BillDraft, type BudgetItemBatch, type BudgetItemDraft, type DestinationSelection } from '../domain/budgetItemDrafts'
-import { budgetEditScope, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, validDestination, type BudgetDestination, type BudgetItem, type FundingRule } from '../domain/monthlyBudget'
+import { editScopeOf, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, validDestination, type BudgetDestination, type BudgetItem, type FundingRule } from '../domain/monthlyBudget'
 import { formatEditScope, formatMonth, monthName } from '../formatting/month'
 import { formatGBP } from '../formatting/money'
 import { DestinationPicker } from './DestinationPicker'
@@ -14,6 +14,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { contentIcon, FieldError, Sheet } from '../components/ui'
 import { destinationLabel, shortAccountLabels } from './budgetLabels'
 import { shiftMonth } from '../domain/cardTracker'
+import { RemovalImpact } from './budget/RemovalImpact'
 import { RecurringBillFields } from './RecurringBillFields'
 
 type Props = {
@@ -208,7 +209,11 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
   const updateBill = (patch: Partial<BillDraft>) => update({ bill: { ...row.bill, ...patch } })
 
   // "From February 2027" when the edit runs on, the range when it stops, and a plain word when this month itself keeps its balance.
-  const scope = budgetEditScope(document.budget, month)
+  // The whole draft counts here, not only its money. An unfinished bill is read as the saved one.
+  const scope = (() => {
+    const whole = item && !until ? [row, { ...row, bill: itemDraft(item).bill }].map(draft => commitItemBatch(document, month, batchFor({ ...draft, touched: true }))).find(result => 'document' in result) : undefined
+    return whole && 'document' in whole ? editScopeOf(document.budget, whole.document.budget, month) : { fromMonth: month, throughMonth: null }
+  })()
   const unchanged = !draftImpact || ('impact' in draftImpact && draftImpact.impact.beforeBalancePence === draftImpact.impact.afterBalancePence)
   const scopeText = until ? `Changes apply: ${formatEditScope({ fromMonth: month, throughMonth: until })}. Then back as before.`
     : scope.throughMonth ? `Changes apply: ${formatEditScope(scope)}.`
@@ -288,6 +293,6 @@ function SplitFields({ title, what, field, adults, row, errorId, error, onChange
 function RemoveConfirm({ document, month, item, onCancel, onConfirm }: { document: BudgetDocument; month: string; item: BudgetItem; onCancel: () => void; onConfirm: () => void }) {
   const next = { ...document, budget: updateBudgetAtMonth(document.budget, month, items => items.filter(row => row.id !== item.id)) }
   return <ConfirmDialog title={`Remove ${item.name}?`} confirmLabel="Remove item" onCancel={onCancel} onConfirm={onConfirm} returnFocusTo={() => globalThis.document.querySelector<HTMLElement>('.budget-v3-table-wrap')}>
-    <ImpactPreview scopeText={formatEditScope(budgetEditScope(document.budget, month))} result={budgetImpact(document, next, month, [])} document={next}/>
+    <RemovalImpact document={document} next={next} month={month} item={item}/>
   </ConfirmDialog>
 }

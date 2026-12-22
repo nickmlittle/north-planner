@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { potDetail } from './potDetail'
+import { setMonths } from '../test/months'
 
 const TODAY = '2026-12-18'
 
@@ -12,11 +13,11 @@ function household(checked: number | null = 15000): BudgetDocument {
   document.budget.pots = [{ id: 'bills', name: 'Bills', accountId: 'joint' }, { id: 'groceries', name: 'Groceries', accountId: 'joint' }]
   document.budget.incomeSources = [{ id: 'a', personId: 'ada', name: 'Job', type: 'employment', baseAmountPence: 300000, changes: {}, payday: { day: 31, ifNotWorkingDay: 'previous' } }]
   const item = { categoryId: 'c', funding: 'equal' as const, frequency: 'monthly' as const }
-  document.budget.snapshots = { '2026-11': { items: [
+  setMonths(document.budget, { '2026-11': [
     { ...item, id: 'insurance', name: 'Car insurance', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } },
     { ...item, id: 'council', name: 'Council tax', entryAmountPence: 39500, amountPence: 39500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 1 } },
     { ...item, id: 'food', name: 'Food', entryAmountPence: 45000, amountPence: 45000, destination: { kind: 'pot', potId: 'groceries' } },
-  ] } }
+  ] })
   document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: { bills: { kind: 'carries-over', ...checked === null ? {} : { checkedBalance: { pence: checked, at: '2026-12-18T08:00:00.000Z' } } } } }
   return document
 }

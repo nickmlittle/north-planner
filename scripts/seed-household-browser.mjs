@@ -18,7 +18,8 @@ const usage = `node scripts/seed-household-browser.mjs <command>
   status                                              revisions, routing and memberships
   revoke ben                                          Ada removes Ben
   rejoin ben                                          Ben returns under a new membership ID
-  reopen                                              hand the budget back to the legacy table`
+  reopen                                              hand the budget back to the legacy table
+  restore-v3                                          put the shared budget back to version 3, with every edit kept`
 
 const people = { ada: 'ada@example.test', ben: 'ben@example.test' }
 const fixture = () => JSON.parse(readFileSync(new URL('../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8'))
@@ -177,8 +178,18 @@ async function reopen(client) {
   console.log(`Reopened the legacy budget at revision ${row.result.revision}.`)
 }
 
+/** The steps the README gives for production: read, convert, restore at the revision read. */
+async function restoreV3(client) {
+  const mapping = await backfilled(client, await accounts(client))
+  const { rows: [shared] } = await client.query('select revision, document from public.household_budgets where household_id = $1', [mapping.household_id])
+  const converted = spawnSync(process.execPath, [fileURLToPath(new URL('./budget-to-v3.mjs', import.meta.url))], { input: JSON.stringify(shared.document), encoding: 'utf8', maxBuffer: 1 << 28 })
+  if (converted.status !== 0) throw new Error('The shared budget could not be written as version 3.')
+  const { rows: [row] } = await client.query('select private.restore_v3_budget($1, null, $2, $3) as revision', [mapping.household_id, shared.revision, converted.stdout])
+  console.log(`Restored version 3 at revision ${row.revision}.`)
+}
+
 async function main([command, ...args]) {
-  const commands = ['seed', 'env', 'link', 'activate', 'status', 'revoke', 'rejoin', 'reopen']
+  const commands = ['seed', 'env', 'link', 'activate', 'status', 'revoke', 'rejoin', 'reopen', 'restore-v3']
   if (!commands.includes(command)) throw new Error(usage)
   if (command === 'seed') {
     const runnerArgs = args.filter(arg => arg === '--allow-local-reset')
@@ -200,7 +211,7 @@ async function main([command, ...args]) {
     console.log(data.properties.action_link)
     return
   }
-  const run = { activate: client => activate(client, args), status: status_, revoke: client => revoke(client, args[0]), rejoin: client => rejoin(client, args[0]), reopen }
+  const run = { activate: client => activate(client, args), status: status_, revoke: client => revoke(client, args[0]), rejoin: client => rejoin(client, args[0]), reopen, 'restore-v3': restoreV3 }
   return withDatabase(connection, run[command])
 }
 

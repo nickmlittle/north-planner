@@ -7,6 +7,7 @@ import type { BudgetDestination, BudgetItem } from '../domain/monthlyBudget'
 import { movesModel, tickMove } from '../domain/moves'
 import { Home } from './Home'
 import { SpendingScreen } from './SpendingScreen'
+import { editIn, itemsIn, setMonth } from '../test/months'
 
 // Ada's own device unless a test says it is shared.
 beforeEach(() => window.localStorage.setItem('north.transferPerson', 'ada'))
@@ -42,8 +43,8 @@ function household(transactions: CardTransaction[], { fresh = true }: { fresh?: 
     { id: 'groceries', name: 'Groceries', accountId: 'joint' }, { id: 'eating', name: 'Eating out', accountId: 'joint' },
     { id: 'rent', name: 'Rent', accountId: 'joint' }, { id: 'treats', name: 'Treats', accountId: 'ada-own' }, { id: 'lunches', name: 'Lunches', accountId: 'ben-own' },
   ]
-  document.budget.snapshots['2026-08'] = { items: [item('g', 'groceries', 30000), item('e', 'eating', 15000), item('eb', 'eating', 2000, { bill: { paidBy: 'direct-debit', day: 5 } }), item('t', 'treats', 12000), item('l', 'lunches', 9000),
-    item('r', 'rent', 100000, { bill: { paidBy: 'direct-debit', day: 1 } })] }
+  setMonth(document.budget, '2026-08', [item('g', 'groceries', 30000), item('e', 'eating', 15000), item('eb', 'eating', 2000, { bill: { paidBy: 'direct-debit', day: 5 } }), item('t', 'treats', 12000), item('l', 'lunches', 9000),
+    item('r', 'rent', 100000, { bill: { paidBy: 'direct-debit', day: 1 } })])
   document.card = { ...emptyCardTracker(), cards: [card], pots: { rent: { carriesOver: true }, treats: { kind: 'tracked' }, lunches: { kind: 'tracked' } }, transactions, ...fresh ? { upToDate: { amex: new Date(`${TODAY}T09:00:00Z`).toISOString() } } : {} }
   return document
 }
@@ -120,7 +121,7 @@ describe('Spending’s trend', () => {
       const document = household([...history(), ...december(), tx('2026-12-12', 'gifts', 9000)])
       document.budget.pots.push({ id: 'gifts', name: 'Gifts', accountId: 'joint' })
       // Groceries' £300 is Household's only plan.
-      document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.destination.kind !== 'pot' || row.destination.potId !== 'eating')
+      setMonth(document.budget, '2026-08', itemsIn(document.budget, '2026-08').filter(row => row.destination.kind !== 'pot' || row.destination.potId !== 'eating'))
       render(page(document))
       expect(status('Household')).toHaveTextContent('Needs attention')
       expect(sentence('Household')).toBe('£230.00 so far, heading for about £330: £30 over the £300 plan. £90.00 went on Gifts, which has no plan. About £30 more than usual, from September to November.')
@@ -192,7 +193,7 @@ describe('Spending’s trend', () => {
 
     it('gives a plan as it is set, with its pence, as Home does', () => {
       const document = household([...history(), ...december()])
-      document.budget.snapshots['2026-08']!.items.find(row => row.id === 'g')!.amountPence = 32547
+      editIn(document.budget, '2026-08', items => items.map(row => row.id === 'g' ? { ...row, entryAmountPence: 32547, amountPence: 32547 } : row))
       render(page(document))
       expect(within(screen.getByRole('list', { name: 'Household pots' })).getAllByRole('button')[0]).toHaveTextContent(/^Groceries£140\.00 of £325\.47/)
     })
@@ -323,7 +324,7 @@ describe('Spending’s trend', () => {
 it('has the same sections whatever is still to send for the Amex', () => {
   const document = household([...history(), ...december()])
   // Ada's Treats has spending and no plan, so what it owes is all Home has for Ada.
-  document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.id !== 't')
+  setMonth(document.budget, '2026-08', itemsIn(document.budget, '2026-08').filter(row => row.id !== 't'))
   document.budget.pots.push({ id: 'amex-pot', name: 'Amex', accountId: 'joint' })
   document.card!.cards = [{ ...card, setAside: { potId: 'amex-pot', fromCloseDate: '2026-12-24' } }]
   const ticked = tickMove(document, 'pot:treats', 'ada', new Date(`${TODAY}T10:00:00`), TODAY)

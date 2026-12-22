@@ -2,6 +2,7 @@
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { markWaiting } from './cardSorting'
 import { emptyCardTracker, type CardTransaction, type TransactionSort } from './cardTracker'
+import { setMonth } from '../test/months'
 
 export const TODAY = '2026-12-20'
 export const pot = (potId: string) => ({ kind: 'pot' as const, potId })
@@ -40,8 +41,8 @@ export function sortHousehold({ waiting = false }: { waiting?: boolean } = {}): 
   document.budget.categories = [{ id: 'spending', name: 'Spending' }]
   const item = (potId: string, pounds: number, name = potId) => ({ id: `item-${potId}`, name, categoryId: 'spending', entryAmountPence: pounds * 100, amountPence: pounds * 100, frequency: 'monthly' as const, destination: pot(potId), funding: 'equal' as const })
   const items = [item('groceries', 300), item('eating-out', 150), item('household', 100), item('transport', 80), item('bills', 900), item('ada-treats', 120), item('ada-eating', 60), item('climbing', 50)]
-  document.budget.snapshots['2026-11'] = { items }
-  document.budget.snapshots['2026-12'] = { items }
+  setMonth(document.budget, '2026-11', items)
+  setMonth(document.budget, '2026-12', items)
   document.card = {
     ...emptyCardTracker(),
     cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', cardholders: [{ suffix: '41001', personId: 'ada' }, { suffix: '41009', personId: 'ben' }], setAside: { potId: 'amex-pot', fromCloseDate: '2026-12-24' } }],

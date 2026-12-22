@@ -1,0 +1,2149 @@
+{
+  "version": 4,
+  "household": {
+    "name": "Baseline household",
+    "adults": [
+      {
+        "id": "ada",
+        "name": "Ada"
+      },
+      {
+        "id": "ben",
+        "name": "Ben"
+      }
+    ]
+  },
+  "workflow": {
+    "setupComplete": true
+  },
+  "budget": {
+    "accounts": [
+      {
+        "id": "joint",
+        "name": "Current account",
+        "provider": "Monzo",
+        "ownerPersonIds": [
+          "ada",
+          "ben"
+        ]
+      },
+      {
+        "id": "ada",
+        "name": "Current account",
+        "provider": "Starling",
+        "ownerPersonIds": [
+          "ada"
+        ]
+      },
+      {
+        "id": "ben",
+        "name": "Current account",
+        "provider": "Nationwide",
+        "ownerPersonIds": [
+          "ben"
+        ]
+      },
+      {
+        "id": "saving",
+        "name": "Savings account",
+        "provider": "Monzo",
+        "ownerPersonIds": [
+          "ada",
+          "ben"
+        ]
+      }
+    ],
+    "pots": [
+      {
+        "id": "bills",
+        "name": "Bills",
+        "accountId": "joint"
+      },
+      {
+        "id": "groceries",
+        "name": "Groceries",
+        "accountId": "joint"
+      },
+      {
+        "id": "holidays",
+        "name": "Holidays",
+        "accountId": "joint"
+      },
+      {
+        "id": "emergency",
+        "name": "Emergency",
+        "accountId": "saving"
+      },
+      {
+        "id": "ada-spend",
+        "name": "Spending",
+        "accountId": "ada"
+      },
+      {
+        "id": "ben-spend",
+        "name": "Spending",
+        "accountId": "ben"
+      },
+      {
+        "id": "amex-pot",
+        "name": "Amex",
+        "accountId": "joint",
+        "kind": "credit-card"
+      }
+    ],
+    "categories": [
+      {
+        "id": "c0",
+        "name": "Home"
+      },
+      {
+        "id": "c1",
+        "name": "Utilities"
+      },
+      {
+        "id": "c2",
+        "name": "Transport"
+      },
+      {
+        "id": "c3",
+        "name": "Family"
+      },
+      {
+        "id": "c4",
+        "name": "Lifestyle"
+      },
+      {
+        "id": "c5",
+        "name": "Savings"
+      }
+    ],
+    "incomeSources": [
+      {
+        "id": "pay-ada",
+        "personId": "ada",
+        "name": "Salary",
+        "type": "employment",
+        "baseAmountPence": 400000,
+        "changes": {},
+        "payday": {
+          "day": 28,
+          "ifNotWorkingDay": "previous"
+        }
+      },
+      {
+        "id": "pay-ben",
+        "personId": "ben",
+        "name": "Salary",
+        "type": "employment",
+        "baseAmountPence": 250000,
+        "changes": {},
+        "payday": {
+          "day": 28,
+          "ifNotWorkingDay": "next"
+        }
+      }
+    ],
+    "incomePolicies": [],
+    "items": [
+      {
+        "id": "item-01",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Groceries",
+              "categoryId": "c0",
+              "destination": {
+                "kind": "pot",
+                "potId": "groceries"
+              },
+              "price": {
+                "entryAmountPence": 32547,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "equal"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-02",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Rent",
+              "categoryId": "c0",
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              },
+              "price": {
+                "entryAmountPence": 5213,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "single",
+                "singleFunderId": "ada"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-03",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Council tax",
+              "categoryId": "c0",
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              },
+              "price": {
+                "entryAmountPence": 5926,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "custom",
+                "customShares": {
+                  "ada": 3,
+                  "ben": 2
+                }
+              },
+              "bill": {
+                "paidBy": "direct-debit",
+                "day": 1
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-04",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Electricity",
+              "categoryId": "c0",
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              },
+              "price": {
+                "entryAmountPence": 6639,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "fixed",
+                "contributions": [
+                  {
+                    "personId": "ada",
+                    "amountPence": 3319
+                  },
+                  {
+                    "personId": "ben",
+                    "amountPence": 3320
+                  }
+                ]
+              },
+              "bill": {
+                "paidBy": "direct-debit",
+                "day": 18
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-05",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Streamflix",
+              "categoryId": "c0",
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              },
+              "price": {
+                "entryAmountPence": 7352,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              },
+              "bill": {
+                "paidBy": "card",
+                "cardId": "amex",
+                "day": 2
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-06",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Water",
+              "categoryId": "c0",
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              },
+              "price": {
+                "entryAmountPence": 8065,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              },
+              "bill": {
+                "paidBy": "direct-debit",
+                "day": 5
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-07",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Broadband",
+              "categoryId": "c0",
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              },
+              "price": {
+                "entryAmountPence": 8778,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              },
+              "bill": {
+                "paidBy": "direct-debit",
+                "day": 22
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-08",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Mobile plans",
+              "categoryId": "c1",
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              },
+              "price": {
+                "entryAmountPence": 9491,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              },
+              "bill": {
+                "paidBy": "card",
+                "day": 9
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-09",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Home insurance",
+              "categoryId": "c1",
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              },
+              "price": {
+                "entryAmountPence": 122448,
+                "frequency": "annually"
+              },
+              "split": {
+                "funding": "proportional"
+              },
+              "bill": {
+                "paidBy": "direct-debit",
+                "day": 12,
+                "month": 1,
+                "remindWeeks": 4
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-10",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Car insurance",
+              "categoryId": "c1",
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              },
+              "price": {
+                "entryAmountPence": 131004,
+                "frequency": "annually"
+              },
+              "split": {
+                "funding": "equal"
+              },
+              "bill": {
+                "paidBy": "direct-debit",
+                "day": 3,
+                "month": 3,
+                "remindWeeks": 6
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-11",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Breakdown cover",
+              "categoryId": "c1",
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              },
+              "price": {
+                "entryAmountPence": 139560,
+                "frequency": "annually"
+              },
+              "split": {
+                "funding": "single",
+                "singleFunderId": "ben"
+              },
+              "bill": {
+                "paidBy": "card",
+                "cardId": "amex",
+                "day": 6,
+                "month": 12,
+                "remindWeeks": 4
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-12",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "TV licence",
+              "categoryId": "c1",
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              },
+              "price": {
+                "entryAmountPence": 148116,
+                "frequency": "annually"
+              },
+              "split": {
+                "funding": "custom",
+                "customShares": {
+                  "ada": 3,
+                  "ben": 2
+                }
+              },
+              "bill": {
+                "paidBy": "direct-debit",
+                "day": 1,
+                "month": 4,
+                "remindWeeks": 2
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-13",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Childcare",
+              "categoryId": "c1",
+              "destination": {
+                "kind": "account",
+                "accountId": "joint"
+              },
+              "price": {
+                "entryAmountPence": 13056,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "fixed",
+                "contributions": [
+                  {
+                    "personId": "ada",
+                    "amountPence": 6528
+                  },
+                  {
+                    "personId": "ben",
+                    "amountPence": 6528
+                  }
+                ]
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-14",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "School meals",
+              "categoryId": "c1",
+              "destination": {
+                "kind": "account",
+                "accountId": "joint"
+              },
+              "price": {
+                "entryAmountPence": 13769,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-15",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Streaming",
+              "categoryId": "c2",
+              "destination": {
+                "kind": "account",
+                "accountId": "joint"
+              },
+              "price": {
+                "entryAmountPence": 14482,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-16",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Gym",
+              "categoryId": "c2",
+              "destination": {
+                "kind": "account",
+                "accountId": "joint"
+              },
+              "price": {
+                "entryAmountPence": 15195,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-17",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Pharmacy",
+              "categoryId": "c2",
+              "destination": {
+                "kind": "account",
+                "accountId": "joint"
+              },
+              "price": {
+                "entryAmountPence": 15908,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-18",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Dental",
+              "categoryId": "c2",
+              "destination": {
+                "kind": "account",
+                "accountId": "joint"
+              },
+              "price": {
+                "entryAmountPence": 16621,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-19",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Clothing",
+              "categoryId": "c2",
+              "destination": {
+                "kind": "pot",
+                "potId": "holidays"
+              },
+              "price": {
+                "entryAmountPence": 17334,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "equal"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-20",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Haircuts",
+              "categoryId": "c2",
+              "destination": {
+                "kind": "pot",
+                "potId": "holidays"
+              },
+              "price": {
+                "entryAmountPence": 18047,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "single",
+                "singleFunderId": "ada"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-21",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Pet food",
+              "categoryId": "c2",
+              "destination": {
+                "kind": "pot",
+                "potId": "holidays"
+              },
+              "price": {
+                "entryAmountPence": 18760,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "custom",
+                "customShares": {
+                  "ada": 3,
+                  "ben": 2
+                }
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-22",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Vet",
+              "categoryId": "c3",
+              "destination": {
+                "kind": "pot",
+                "potId": "holidays"
+              },
+              "price": {
+                "entryAmountPence": 19473,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "fixed",
+                "contributions": [
+                  {
+                    "personId": "ada",
+                    "amountPence": 9736
+                  },
+                  {
+                    "personId": "ben",
+                    "amountPence": 9737
+                  }
+                ]
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-23",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Birthdays",
+              "categoryId": "c3",
+              "destination": {
+                "kind": "pot",
+                "potId": "holidays"
+              },
+              "price": {
+                "entryAmountPence": 20186,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-24",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Christmas",
+              "categoryId": "c3",
+              "destination": {
+                "kind": "pot",
+                "potId": "holidays"
+              },
+              "price": {
+                "entryAmountPence": 20899,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-25",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Holiday",
+              "categoryId": "c3",
+              "destination": {
+                "kind": "pot",
+                "potId": "holidays"
+              },
+              "price": {
+                "entryAmountPence": 21612,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-26",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Emergency savings",
+              "categoryId": "c3",
+              "destination": {
+                "kind": "pot",
+                "potId": "holidays"
+              },
+              "price": {
+                "entryAmountPence": 22325,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-27",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Home repairs",
+              "categoryId": "c3",
+              "destination": {
+                "kind": "pot",
+                "potId": "emergency"
+              },
+              "price": {
+                "entryAmountPence": 23038,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-28",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Garden",
+              "categoryId": "c3",
+              "destination": {
+                "kind": "pot",
+                "potId": "emergency"
+              },
+              "price": {
+                "entryAmountPence": 23751,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "equal"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-29",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Coffee",
+              "categoryId": "c4",
+              "destination": {
+                "kind": "pot",
+                "potId": "emergency"
+              },
+              "price": {
+                "entryAmountPence": 24464,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "single",
+                "singleFunderId": "ben"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-30",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Dining out",
+              "categoryId": "c4",
+              "destination": {
+                "kind": "pot",
+                "potId": "emergency"
+              },
+              "price": {
+                "entryAmountPence": 25177,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "custom",
+                "customShares": {
+                  "ada": 3,
+                  "ben": 2
+                }
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-31",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Cinema",
+              "categoryId": "c4",
+              "destination": {
+                "kind": "pot",
+                "potId": "emergency"
+              },
+              "price": {
+                "entryAmountPence": 25890,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "fixed",
+                "contributions": [
+                  {
+                    "personId": "ada",
+                    "amountPence": 12945
+                  },
+                  {
+                    "personId": "ben",
+                    "amountPence": 12945
+                  }
+                ]
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-32",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Books",
+              "categoryId": "c4",
+              "destination": {
+                "kind": "pot",
+                "potId": "emergency"
+              },
+              "price": {
+                "entryAmountPence": 26603,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-33",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Subscriptions",
+              "categoryId": "c4",
+              "destination": {
+                "kind": "pot",
+                "potId": "ada-spend"
+              },
+              "price": {
+                "entryAmountPence": 27316,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-34",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Parking",
+              "categoryId": "c4",
+              "destination": {
+                "kind": "pot",
+                "potId": "ada-spend"
+              },
+              "price": {
+                "entryAmountPence": 28029,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-35",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Road tax",
+              "categoryId": "c4",
+              "destination": {
+                "kind": "pot",
+                "potId": "ada-spend"
+              },
+              "price": {
+                "entryAmountPence": 28742,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-36",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Charity",
+              "categoryId": "c5",
+              "destination": {
+                "kind": "pot",
+                "potId": "ada-spend"
+              },
+              "price": {
+                "entryAmountPence": 29455,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "proportional"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-37",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Pension top-up",
+              "categoryId": "c5",
+              "destination": {
+                "kind": "pot",
+                "potId": "ben-spend"
+              },
+              "price": {
+                "entryAmountPence": 30168,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "equal"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-38",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Travel insurance",
+              "categoryId": "c5",
+              "destination": {
+                "kind": "pot",
+                "potId": "ben-spend"
+              },
+              "price": {
+                "entryAmountPence": 30881,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "single",
+                "singleFunderId": "ada"
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-39",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Appliances",
+              "categoryId": "c5",
+              "destination": {
+                "kind": "pot",
+                "potId": "ben-spend"
+              },
+              "price": {
+                "entryAmountPence": 31594,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "custom",
+                "customShares": {
+                  "ada": 3,
+                  "ben": 2
+                }
+              }
+            },
+            "changes": {}
+          }
+        ]
+      },
+      {
+        "id": "item-40",
+        "spans": [
+          {
+            "from": "2026-10",
+            "starts": {
+              "name": "Weekend trips",
+              "categoryId": "c5",
+              "destination": {
+                "kind": "pot",
+                "potId": "ben-spend"
+              },
+              "price": {
+                "entryAmountPence": 32307,
+                "frequency": "monthly"
+              },
+              "split": {
+                "funding": "fixed",
+                "contributions": [
+                  {
+                    "personId": "ada",
+                    "amountPence": 16153
+                  },
+                  {
+                    "personId": "ben",
+                    "amountPence": 16154
+                  }
+                ]
+              }
+            },
+            "changes": {}
+          }
+        ]
+      }
+    ]
+  },
+  "card": {
+    "cards": [
+      {
+        "id": "amex",
+        "name": "Amex",
+        "closeDay": 24,
+        "dueDaysAfterClose": 25,
+        "payFromAccountId": "joint",
+        "cardholders": [
+          {
+            "suffix": "41001",
+            "personId": "ada"
+          },
+          {
+            "suffix": "41009",
+            "personId": "ben"
+          }
+        ],
+        "setAside": {
+          "potId": "amex-pot",
+          "fromCloseDate": "2026-11-24"
+        }
+      }
+    ],
+    "transactions": [
+      {
+        "id": "AT268000000000000000001",
+        "cardId": "amex",
+        "date": "2026-10-02",
+        "description": "GREEN GROCER LONDON",
+        "merchant": "GREEN GROCER",
+        "amountPence": 6420,
+        "kind": "purchase",
+        "cardSuffix": "41001",
+        "statementKey": "amex:2026-10-24",
+        "personId": "ada",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-10-27T08:00:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 6420,
+              "destination": {
+                "kind": "pot",
+                "potId": "groceries"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-grocer",
+          "at": "2026-10-27T08:00:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000002",
+        "cardId": "amex",
+        "date": "2026-10-03",
+        "description": "CORNER CAFE 0042 BRISTOL",
+        "merchant": "CORNER CAFE",
+        "amountPence": 980,
+        "kind": "purchase",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-10-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-10-27T08:00:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 980,
+              "destination": {
+                "kind": "pot",
+                "potId": "ben-spend"
+              }
+            }
+          ],
+          "by": "person",
+          "at": "2026-10-27T08:00:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000003",
+        "cardId": "amex",
+        "date": "2026-10-05",
+        "description": "STREAMFLIX LONDON",
+        "merchant": "STREAMFLIX",
+        "amountPence": 1999,
+        "kind": "purchase",
+        "cardSuffix": "41001",
+        "statementKey": "amex:2026-10-24",
+        "personId": "ada",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-10-27T08:00:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 1999,
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-stream",
+          "at": "2026-10-27T08:00:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000004",
+        "cardId": "amex",
+        "date": "2026-10-06",
+        "description": "FUEL STOP 118 READING",
+        "merchant": "FUEL STOP",
+        "amountPence": 6140,
+        "kind": "purchase",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-10-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-10-27T08:00:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 6140,
+              "destination": {
+                "kind": "pot",
+                "potId": "ben-spend"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-fuel",
+          "at": "2026-10-27T08:00:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000005",
+        "cardId": "amex",
+        "date": "2026-10-08",
+        "description": "GREEN GROCER LONDON",
+        "merchant": "GREEN GROCER",
+        "amountPence": 5875,
+        "kind": "purchase",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-10-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-10-27T08:00:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 5875,
+              "destination": {
+                "kind": "pot",
+                "potId": "groceries"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-grocer",
+          "at": "2026-10-27T08:00:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000006",
+        "cardId": "amex",
+        "date": "2026-10-10",
+        "description": "BOOK NOOK YORK",
+        "merchant": "BOOK NOOK",
+        "amountPence": 1499,
+        "kind": "purchase",
+        "cardSuffix": "41001",
+        "statementKey": "amex:2026-10-24",
+        "personId": "ada",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-10-27T08:00:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 1499,
+              "destination": {
+                "kind": "pot",
+                "potId": "ada-spend"
+              }
+            }
+          ],
+          "by": "person",
+          "at": "2026-10-27T08:00:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000007",
+        "cardId": "amex",
+        "date": "2026-10-12",
+        "description": "MARKET HALL DELI BATH",
+        "merchant": "MARKET HALL DELI",
+        "amountPence": 4210,
+        "kind": "purchase",
+        "cardSuffix": "41001",
+        "statementKey": "amex:2026-10-24",
+        "personId": "ada",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-10-27T08:00:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 4210,
+              "destination": {
+                "kind": "pot",
+                "potId": "groceries"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-deli",
+          "at": "2026-10-27T08:00:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000008",
+        "cardId": "amex",
+        "date": "2026-10-14",
+        "description": "SEASIDE INN WHITBY",
+        "merchant": "SEASIDE INN",
+        "amountPence": 18000,
+        "kind": "purchase",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-10-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-10-27T08:00:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 18000,
+              "destination": {
+                "kind": "pot",
+                "potId": "holidays"
+              }
+            }
+          ],
+          "by": "person",
+          "at": "2026-10-27T08:00:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000009",
+        "cardId": "amex",
+        "date": "2026-10-16",
+        "description": "GREEN GROCER LONDON",
+        "merchant": "GREEN GROCER",
+        "amountPence": 7135,
+        "kind": "purchase",
+        "cardSuffix": "41001",
+        "statementKey": "amex:2026-10-24",
+        "personId": "ada",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-10-27T08:00:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 7135,
+              "destination": {
+                "kind": "pot",
+                "potId": "groceries"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-grocer",
+          "at": "2026-10-27T08:00:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000010",
+        "cardId": "amex",
+        "date": "2026-10-18",
+        "description": "HOMEWARE HUT LEEDS",
+        "merchant": "HOMEWARE HUT",
+        "amountPence": 4500,
+        "kind": "purchase",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-10-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-10-27T08:00:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 4500,
+              "destination": {
+                "kind": "account",
+                "accountId": "joint"
+              }
+            }
+          ],
+          "by": "person",
+          "at": "2026-10-27T08:00:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000011",
+        "cardId": "amex",
+        "date": "2026-10-20",
+        "description": "CORNER CAFE 0042 BRISTOL",
+        "merchant": "CORNER CAFE",
+        "amountPence": 1240,
+        "kind": "purchase",
+        "cardSuffix": "41001",
+        "statementKey": "amex:2026-10-24",
+        "personId": "ada",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-10-27T08:00:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 1240,
+              "destination": {
+                "kind": "pot",
+                "potId": "ada-spend"
+              }
+            }
+          ],
+          "by": "person",
+          "at": "2026-10-27T08:00:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000012",
+        "cardId": "amex",
+        "date": "2026-10-22",
+        "description": "GREEN GROCER LONDON",
+        "merchant": "GREEN GROCER",
+        "amountPence": 6690,
+        "kind": "purchase",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-10-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-10-27T08:00:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 6690,
+              "destination": {
+                "kind": "pot",
+                "potId": "groceries"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-grocer",
+          "at": "2026-10-27T08:00:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000013",
+        "cardId": "amex",
+        "date": "2026-10-24",
+        "description": "MARKET HALL DELI BATH",
+        "merchant": "MARKET HALL DELI",
+        "amountPence": 2715,
+        "kind": "purchase",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 2715,
+              "destination": {
+                "kind": "pot",
+                "potId": "groceries"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-deli",
+          "at": "2026-11-09T19:30:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000014",
+        "cardId": "amex",
+        "date": "2026-10-26",
+        "description": "FUEL STOP 118 READING",
+        "merchant": "FUEL STOP",
+        "amountPence": 5510,
+        "kind": "purchase",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 5510,
+              "destination": {
+                "kind": "pot",
+                "potId": "ben-spend"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-fuel",
+          "at": "2026-11-09T19:30:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000015",
+        "cardId": "amex",
+        "date": "2026-10-28",
+        "description": "GREEN GROCER LONDON",
+        "merchant": "GREEN GROCER",
+        "amountPence": 8360,
+        "kind": "purchase",
+        "cardSuffix": "41001",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ada",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 8360,
+              "destination": {
+                "kind": "pot",
+                "potId": "groceries"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-grocer",
+          "at": "2026-11-09T19:30:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000016",
+        "cardId": "amex",
+        "date": "2026-10-30",
+        "description": "PHONE CO ONLINE",
+        "merchant": "PHONE CO",
+        "amountPence": 1500,
+        "kind": "purchase",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 1500,
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              }
+            }
+          ],
+          "by": "person",
+          "at": "2026-11-09T19:30:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000017",
+        "cardId": "amex",
+        "date": "2026-11-01",
+        "description": "MARKET HALL DELI BATH",
+        "merchant": "MARKET HALL DELI",
+        "amountPence": 7490,
+        "kind": "purchase",
+        "cardSuffix": "41001",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ada",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 7490,
+              "destination": {
+                "kind": "pot",
+                "potId": "groceries"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-deli",
+          "at": "2026-11-09T19:30:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000018",
+        "cardId": "amex",
+        "date": "2026-11-02",
+        "description": "HOMEWARE HUT LEEDS",
+        "merchant": "HOMEWARE HUT",
+        "amountPence": 8997,
+        "kind": "purchase",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z"
+      },
+      {
+        "id": "AT268000000000000000019",
+        "cardId": "amex",
+        "date": "2026-11-03",
+        "description": "BOOK NOOK YORK",
+        "merchant": "BOOK NOOK",
+        "amountPence": 1250,
+        "kind": "purchase",
+        "cardSuffix": "41001",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ada",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 1250,
+              "destination": {
+                "kind": "pot",
+                "potId": "ada-spend"
+              }
+            }
+          ],
+          "by": "person",
+          "at": "2026-11-09T19:30:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000020",
+        "cardId": "amex",
+        "date": "2026-11-04",
+        "description": "GREEN GROCER LONDON",
+        "merchant": "GREEN GROCER",
+        "amountPence": 4460,
+        "kind": "purchase",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 4460,
+              "destination": {
+                "kind": "pot",
+                "potId": "groceries"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-grocer",
+          "at": "2026-11-09T19:30:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000021",
+        "cardId": "amex",
+        "date": "2026-11-05",
+        "description": "HOMEWARE HUT LEEDS",
+        "merchant": "HOMEWARE HUT",
+        "amountPence": -2499,
+        "kind": "refund",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z"
+      },
+      {
+        "id": "AT268000000000000000022",
+        "cardId": "amex",
+        "date": "2026-11-05",
+        "description": "STREAMFLIX LONDON",
+        "merchant": "STREAMFLIX",
+        "amountPence": 1999,
+        "kind": "purchase",
+        "cardSuffix": "41001",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ada",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 1999,
+              "destination": {
+                "kind": "pot",
+                "potId": "bills"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-stream",
+          "at": "2026-11-09T19:30:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000023",
+        "cardId": "amex",
+        "date": "2026-11-06",
+        "description": "FUEL STOP 118 READING",
+        "merchant": "FUEL STOP",
+        "amountPence": 5820,
+        "kind": "purchase",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 5820,
+              "destination": {
+                "kind": "pot",
+                "potId": "ben-spend"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-fuel",
+          "at": "2026-11-09T19:30:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000024",
+        "cardId": "amex",
+        "date": "2026-11-07",
+        "description": "CORNER CAFE 0042 BRISTOL",
+        "merchant": "CORNER CAFE",
+        "amountPence": 1800,
+        "kind": "purchase",
+        "cardSuffix": "41009",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ben",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z"
+      },
+      {
+        "id": "AT268000000000000000025",
+        "cardId": "amex",
+        "date": "2026-11-08",
+        "description": "PAYMENT RECEIVED - THANK YOU",
+        "merchant": "PAYMENT RECEIVED - THANK YOU",
+        "amountPence": -35000,
+        "kind": "payment",
+        "cardSuffix": "41001",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ada",
+        "importedAt": "2026-11-09T19:30:00.000Z"
+      },
+      {
+        "id": "AT268000000000000000026",
+        "cardId": "amex",
+        "date": "2026-11-08",
+        "description": "GREEN GROCER LONDON",
+        "merchant": "GREEN GROCER",
+        "amountPence": 6240,
+        "kind": "purchase",
+        "cardSuffix": "41001",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ada",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z",
+        "sort": {
+          "lines": [
+            {
+              "amountPence": 6240,
+              "destination": {
+                "kind": "pot",
+                "potId": "groceries"
+              }
+            }
+          ],
+          "by": "rule",
+          "ruleId": "rule-grocer",
+          "at": "2026-11-09T19:30:00.000Z"
+        }
+      },
+      {
+        "id": "AT268000000000000000027",
+        "cardId": "amex",
+        "date": "2026-11-08",
+        "description": "TRAIN TICKETS ONLINE",
+        "merchant": "TRAIN TICKETS",
+        "amountPence": 11281,
+        "kind": "purchase",
+        "cardSuffix": "41001",
+        "statementKey": "amex:2026-11-24",
+        "personId": "ada",
+        "amexCategory": "General Purchases",
+        "importedAt": "2026-11-09T19:30:00.000Z"
+      }
+    ],
+    "rules": [
+      {
+        "id": "rule-grocer",
+        "contains": "GREEN GROCER",
+        "destination": {
+          "kind": "pot",
+          "potId": "groceries"
+        },
+        "createdAt": "2026-10-01T09:00:00.000Z"
+      },
+      {
+        "id": "rule-deli",
+        "contains": "MARKET HALL",
+        "destination": {
+          "kind": "pot",
+          "potId": "groceries"
+        },
+        "createdAt": "2026-10-01T09:00:00.000Z"
+      },
+      {
+        "id": "rule-stream",
+        "contains": "STREAMFLIX",
+        "destination": {
+          "kind": "pot",
+          "potId": "bills"
+        },
+        "createdAt": "2026-10-01T09:00:00.000Z"
+      },
+      {
+        "id": "rule-fuel",
+        "contains": "FUEL STOP",
+        "cardSuffix": "41009",
+        "destination": {
+          "kind": "pot",
+          "potId": "ben-spend"
+        },
+        "createdAt": "2026-10-01T09:00:00.000Z"
+      }
+    ],
+    "moves": [
+      {
+        "id": "move-1",
+        "cardId": "amex",
+        "at": "2026-11-06T18:00:00.000Z",
+        "transactions": [
+          {
+            "transactionId": "AT268000000000000000013",
+            "lines": [
+              {
+                "amountPence": 2715,
+                "destination": {
+                  "kind": "pot",
+                  "potId": "groceries"
+                }
+              }
+            ]
+          },
+          {
+            "transactionId": "AT268000000000000000014",
+            "lines": [
+              {
+                "amountPence": 5510,
+                "destination": {
+                  "kind": "pot",
+                  "potId": "ben-spend"
+                }
+              }
+            ]
+          },
+          {
+            "transactionId": "AT268000000000000000015",
+            "lines": [
+              {
+                "amountPence": 8360,
+                "destination": {
+                  "kind": "pot",
+                  "potId": "groceries"
+                }
+              }
+            ]
+          },
+          {
+            "transactionId": "AT268000000000000000016",
+            "lines": [
+              {
+                "amountPence": 1500,
+                "destination": {
+                  "kind": "pot",
+                  "potId": "bills"
+                }
+              }
+            ]
+          },
+          {
+            "transactionId": "AT268000000000000000017",
+            "lines": [
+              {
+                "amountPence": 7490,
+                "destination": {
+                  "kind": "pot",
+                  "potId": "groceries"
+                }
+              }
+            ]
+          },
+          {
+            "transactionId": "AT268000000000000000019",
+            "lines": [
+              {
+                "amountPence": 1250,
+                "destination": {
+                  "kind": "pot",
+                  "potId": "ada-spend"
+                }
+              }
+            ]
+          },
+          {
+            "transactionId": "AT268000000000000000020",
+            "lines": [
+              {
+                "amountPence": 4460,
+                "destination": {
+                  "kind": "pot",
+                  "potId": "groceries"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "statements": {
+      "amex:2026-10-24": {
+        "cardId": "amex",
+        "closeDate": "2026-10-24",
+        "amexSummary": {
+          "previousPence": 42000,
+          "paymentsAndCreditsPence": 0,
+          "chargesPence": 64688,
+          "totalPence": 106688,
+          "at": "2026-10-27T08:00:00.000Z"
+        },
+        "finalImportAt": "2026-10-27T08:00:00.000Z"
+      },
+      "amex:2026-11-24": {
+        "cardId": "amex",
+        "closeDate": "2026-11-24",
+        "amexSummary": {
+          "previousPence": 0,
+          "paymentsAndCreditsPence": -37499,
+          "chargesPence": 67422,
+          "totalPence": 29923,
+          "at": "2026-11-09T19:30:00.000Z"
+        }
+      }
+    },
+    "months": {},
+    "pots": {
+      "bills": {
+        "carriesOver": true,
+        "pace": "none",
+        "checkedBalance": {
+          "pence": 124000,
+          "at": "2026-10-31T10:00:00.000Z"
+        }
+      },
+      "emergency": {
+        "pace": "none"
+      },
+      "groceries": {
+        "checkedBalance": {
+          "pence": 84000,
+          "at": "2026-10-31T10:00:00.000Z"
+        }
+      },
+      "amex-pot": {
+        "checkedBalance": {
+          "pence": 0,
+          "at": "2026-10-31T10:00:00.000Z"
+        }
+      }
+    },
+    "imports": [
+      {
+        "at": "2026-10-27T08:00:00.000Z",
+        "cardId": "amex",
+        "fileName": "activity.xlsx",
+        "statementKey": "amex:2026-10-24",
+        "rows": 12,
+        "added": 12,
+        "skipped": 0,
+        "sortedByRules": 7,
+        "latestDate": "2026-10-22",
+        "matchesSummary": true
+      },
+      {
+        "at": "2026-11-09T19:30:00.000Z",
+        "cardId": "amex",
+        "fileName": "activity (1).xlsx",
+        "statementKey": "amex:2026-11-24",
+        "rows": 15,
+        "added": 15,
+        "skipped": 0,
+        "sortedByRules": 8,
+        "latestDate": "2026-11-08",
+        "matchesSummary": true
+      }
+    ]
+  }
+}

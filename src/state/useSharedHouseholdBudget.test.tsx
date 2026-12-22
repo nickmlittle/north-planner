@@ -2,9 +2,11 @@
 import { Activity, StrictMode, useState, type ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
-import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { decodeBudgetDocument, exportV3Document, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import type { HouseholdBudgetAttempt, HouseholdBudgetScope, HouseholdBudgetSubmit } from './householdBudgetApi'
 import { listHouseholdDrafts, storeHouseholdDraft } from './householdBudgetDraft'
+import { updateBudgetAtMonth, type BudgetItem } from '../domain/monthlyBudget'
+import { draftChanges } from '../components/draftChanges'
 import { useSharedHouseholdBudget } from './useSharedHouseholdBudget'
 
 const api = vi.hoisted(() => ({ getHouseholdBudgetRoute: vi.fn(), readHouseholdBudget: vi.fn(), submitHouseholdBudget: vi.fn() }))
@@ -23,7 +25,7 @@ function commit(attempt: HouseholdBudgetAttempt): HouseholdBudgetSubmit {
   if (receipt !== undefined) return { kind: 'saved', revision: receipt }
   if (attempt.baseRevision !== server.revision) return { kind: 'conflict', revision: server.revision }
   server.revision += 1
-  server.document = attempt.document
+  server.document = decodeBudgetDocument(attempt.document)!
   server.receipts.set(attempt.requestId, server.revision)
   return { kind: 'saved', revision: server.revision }
 }
@@ -1328,4 +1330,63 @@ it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])('never forgets a save that starts just as t
   await tick(2000)
   // Whichever came first, the screen shows what was saved.
   expect(nameOf(hook)).toBe(server.document.household.name)
+})
+
+/** What an older North left in storage, exactly as it wrote it. */
+function oldDraft(id: string, revision: number, base: BudgetDocument, document: BudgetDocument, unresolved: boolean) {
+  const raw = {
+    id, versionId: `${id}-version`, scope, base: { revision, document: exportV3Document(base) }, document: exportV3Document(document),
+    attempt: unresolved ? { baseRevision: revision, requestId: `${id}-request`, document: exportV3Document(document) } : null,
+  }
+  localStorage.setItem(`north.household-budget-draft.v1.${JSON.stringify([scope.userId, scope.householdId, scope.membershipId, scope.adultId])}.draft.${JSON.stringify(id)}`, JSON.stringify(raw))
+  return raw
+}
+
+it('finishes an older North’s unresolved save with its own text, and saves nothing more', async () => {
+  const old = oldDraft('old-editor', 1, named('Start'), named('From the old app'), true)
+  const hook = await open()
+  expect(hook.result.current).toMatchObject({ save: 'uncertain' })
+  expect(nameOf(hook)).toBe('From the old app')
+  await tick(2000)
+  expect(sent()).toHaveLength(0)
+  await call(hook.result.current.retry)
+  expect(sent()).toHaveLength(1)
+  expect(sent()[0]).toEqual(old.attempt)
+  await tick(2000)
+  expect(sent()).toHaveLength(1)
+  expect(hook.result.current).toMatchObject({ access: 'ready', save: 'saved' })
+  expect(hook.result.current.document).toMatchObject({ version: 4, household: { name: 'From the old app' } })
+  expect(stored().drafts).toHaveLength(0)
+})
+
+it('offers an older North’s draft for review, listing only its own edits', async () => {
+  const rent: BudgetItem = { id: 'rent', name: 'Rent', categoryId: 'c', entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly', destination: { kind: 'account', accountId: 'a' }, funding: 'equal' }
+  const start = named('Start')
+  start.budget.categories = [{ id: 'c', name: 'Bills' }]
+  start.budget.accounts = [{ id: 'a', name: 'Bank', ownerPersonIds: ['ada'] }]
+  start.budget = updateBudgetAtMonth(start.budget, '2026-11', () => [rent, { ...rent, id: 'gym', name: 'Gym' }])
+  const edited = { ...start, budget: updateBudgetAtMonth(start.budget, '2027-01', items => items.map(item => item.id === 'rent' ? { ...item, entryAmountPence: 12000, amountPence: 12000 } : item)) }
+  server.document = start
+  oldDraft('old-editor', 1, start, edited, false)
+  const hook = await open()
+  expect(hook.result.current).toMatchObject({ save: 'saved' })
+  const [draft] = hook.result.current.drafts
+  expect(draft).toMatchObject({ document: { version: 4 }, base: { document: { version: 4 } } })
+  const groups = draftChanges(draft!.base.document, draft!.document)
+  expect(groups).toHaveLength(1)
+  expect(JSON.stringify(groups)).toContain('Plan · January 2027')
+  expect(sent()).toHaveLength(0)
+})
+
+it('keeps an older North’s draft when its save was overtaken by one in the new format', async () => {
+  oldDraft('old-editor', 1, named('Start'), named('Old edit'), true)
+  otherSave('New format')
+  const hook = await open()
+  await call(hook.result.current.retry)
+  expect(hook.result.current).toMatchObject({ save: 'conflict' })
+  expect(server.document.household.name).toBe('New format')
+  cleanup()
+  const again = await open()
+  expect(nameOf(again)).toBe('New format')
+  expect(again.result.current.drafts.map(draft => draft.document.household.name)).toEqual(['Old edit'])
 })

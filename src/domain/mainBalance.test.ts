@@ -8,6 +8,7 @@ import { checkPotBalance, potBalance } from './potBalances'
 import { buildTransferInstructions } from './transferInstructions'
 import { topUpSources } from './topUp'
 import { validMonthlyBudget, type BudgetDestination } from './monthlyBudget'
+import { itemsIn, setMonth } from '../test/months'
 
 const month = '2026-12'
 const account = (accountId: string): BudgetDestination => ({ kind: 'account', accountId })
@@ -21,7 +22,7 @@ function household(main: boolean): BudgetDocument {
   document.budget.pots = [{ id: 'going-out', name: main ? 'Spending' : 'Going out', accountId: 'joint', ...main ? { main: true as const } : {} }, { id: 'bills', name: 'Bills', accountId: 'joint' }]
   document.budget.incomeSources = [{ id: 'a', name: 'Pay', personId: 'ada', type: 'employment', baseAmountPence: 200000, changes: {} }, { id: 'b', name: 'Pay', personId: 'ben', type: 'employment', baseAmountPence: 100000, changes: {} }]
   const item = (id: string, destination: BudgetDestination, amountPence: number) => ({ id, name: id, categoryId: 'fun', entryAmountPence: amountPence, amountPence, frequency: 'monthly' as const, funding: 'proportional' as const, destination })
-  document.budget.snapshots[month] = { items: [item('fun', pot('going-out'), 30000), item('rent', pot('bills'), 50000)] }
+  setMonth(document.budget, month, [item('fun', pot('going-out'), 30000), item('rent', pot('bills'), 50000)])
   document.card = { ...emptyCardTracker(), cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', cardholders: [] }] }
   return document
 }
@@ -77,11 +78,11 @@ describe('a pot flagged as its account’s main balance', () => {
     const document = household(true)
     document.card!.transactions = [{ id: 't', cardId: 'amex', date: '2026-12-01', description: 'X', merchant: 'X', amountPence: 1500, kind: 'purchase', cardSuffix: '1', statementKey: 'amex:2026-12-24', importedAt: 'x', sort: { lines: [{ amountPence: 1500, destination: account('joint') }], by: 'person', at: 'x' } }]
     document.card!.rules = [{ id: 'r', contains: 'X', destination: account('joint'), createdAt: 'x' }]
-    document.budget.snapshots[month]!.items.push({ id: 'direct', name: 'direct', categoryId: 'fun', entryAmountPence: 100, amountPence: 100, frequency: 'monthly', funding: 'proportional', destination: account('joint') })
+    setMonth(document.budget, month, [...itemsIn(document.budget, month), { id: 'direct', name: 'direct', categoryId: 'fun', entryAmountPence: 100, amountPence: 100, frequency: 'monthly', funding: 'proportional', destination: account('joint') }])
     const folded = foldMainBalance(document)
     expect(folded.card!.transactions[0]!.sort!.lines[0]!.destination).toEqual(pot('going-out'))
     expect(folded.card!.rules[0]!.destination).toEqual(pot('going-out'))
-    expect(folded.budget.snapshots[month]!.items.at(-1)!.destination).toEqual(pot('going-out'))
+    expect(itemsIn(folded.budget, month).at(-1)!.destination).toEqual(pot('going-out'))
     expect(foldMainBalance(folded)).toBe(folded)
     const plain = household(false)
     plain.card = document.card

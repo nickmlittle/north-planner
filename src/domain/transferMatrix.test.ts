@@ -3,6 +3,7 @@ import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
 import { monthlyContributionPence, resolveBudget, type BudgetItem } from './monthlyBudget'
 import { buildTransferMatrixModel, type MatrixAmounts, type TransferMatrixModel } from './transferMatrix'
+import { itemsIn, editIn, setAlways, setMonth } from '../test/months'
 
 const month = '2026-11'
 const item = (id: string, amountPence: number, changes: Partial<BudgetItem> = {}): BudgetItem => ({
@@ -30,13 +31,13 @@ function mixedHousehold(): BudgetDocument {
     { id: 'ben-pay', personId: 'ben', name: 'Job', type: 'employment', baseAmountPence: 10000, changes: {} },
     { id: 'gift', personId: 'ada', name: 'Gift', type: 'additional', baseAmountPence: 90000, changes: {} },
   ]
-  document.budget.snapshots[month] = { items: [
+  setMonth(document.budget, month, [
     item('Rent', 10001),
     item('Fixed', 307, { funding: 'fixed', contributions: [{ personId: 'ada', amountPence: 7 }, { personId: 'ben', amountPence: 300 }] }),
     item('Power', 101, { funding: 'equal', destination: { kind: 'pot', potId: 'bills-pot' } }),
     item('Reserve', 5, { funding: 'custom', customShares: { ada: 1, ben: 3 }, categoryId: 'saving', destination: { kind: 'pot', potId: 'bills-pot' } }),
     item('Personal saving', 99, { funding: 'single', singleFunderId: 'ben', categoryId: 'saving', destination: { kind: 'account', accountId: 'personal' } }),
-  ] }
+  ])
   return document
 }
 
@@ -106,7 +107,7 @@ describe('transfer matrix mapping', () => {
   it('propagates unresolved proportional funding through direct and pot parents while retaining known amounts', () => {
     const document = mixedHousehold()
     document.budget.incomeSources = document.budget.incomeSources.filter(source => source.type === 'additional')
-    document.budget.snapshots[month]!.items.push(item('Unknown pot share', 11, { destination: { kind: 'pot', potId: 'bills-pot' } }))
+    setMonth(document.budget, month, [...itemsIn(document.budget, month), item('Unknown pot share', 11, { destination: { kind: 'pot', potId: 'bills-pot' } })])
     const model = buildTransferMatrixModel(document, month)
     expect(model.totals).toMatchObject({ plannedPence: 10524, allocatedPence: 512, unallocatedPence: 10012, incomplete: true })
     expect(model.accounts[0]!.allocations.map(row => row.incomplete)).toEqual([true, true])
@@ -119,10 +120,10 @@ describe('transfer matrix mapping', () => {
 
   it('identifies allocation gaps that the existing unresolved list does not cover', () => {
     const document = mixedHousehold()
-    document.budget.snapshots[month]!.items = [
+    setMonth(document.budget, month, [
       item('No single funder', 13, { funding: 'single' }),
       item('No custom weight', 17, { funding: 'custom', customShares: {} }),
-    ]
+    ])
     const model = buildTransferMatrixModel(document, month)
     expect(budgetTransfers(document.budget, ['ada', 'ben'], month, resolveBudget(document.budget, month).items).unresolvedItemIds).toEqual([])
     expect(model.totals).toMatchObject({ plannedPence: 30, allocatedPence: 0, unallocatedPence: 30, incomplete: true })
@@ -135,7 +136,7 @@ describe('transfer matrix mapping', () => {
     document.household.adults = Array.from({ length: count }, (_, index) => ({ id: `person-${index}`, name: `Person ${index}` }))
     document.budget.accounts = [{ id: 'joint', name: 'Household', ownerPersonIds: [] }]
     document.budget.incomeSources = []
-    document.budget.snapshots[month]!.items = [item('One penny', 1, { funding: 'equal' })]
+    setMonth(document.budget, month, [item('One penny', 1, { funding: 'equal' })])
     const model = buildTransferMatrixModel(document, month)
     expect(model.contributors.map(person => person.personId)).toEqual(document.household.adults.map(person => person.id))
     expect(model.totals.byPerson.map(person => person.amountPence)).toEqual(count === 1 ? [1] : [1, 0, 0])
@@ -148,12 +149,12 @@ describe('transfer matrix mapping', () => {
     document.budget.accounts = [{ id: 'joint', name: 'Unassigned', ownerPersonIds: [] }]
     document.budget.pots = [{ id: 'zero', name: 'Zero pot', accountId: 'joint' }]
     document.budget.categories = [{ id: 'bills', name: 'Bills' }]
-    document.budget.snapshots[month] = { items: [item('Zero direct', 0), item('Zero pot', 0, { destination: { kind: 'pot', potId: 'zero' } })] }
+    setMonth(document.budget, month, [item('Zero direct', 0), item('Zero pot', 0, { destination: { kind: 'pot', potId: 'zero' } })])
     const zero = buildTransferMatrixModel(document, month)
     expect(zero.accounts[0]!.allocations).toHaveLength(2)
     expect(zero.totals.incomplete).toBe(false)
     expectReconciliation(document, zero)
-    document.budget.snapshots[month]!.items.push(item('No adults', 1, { funding: 'equal' }))
+    setMonth(document.budget, month, [...itemsIn(document.budget, month), item('No adults', 1, { funding: 'equal' })])
     const gap = buildTransferMatrixModel(document, month)
     expect(gap.totals).toMatchObject({ plannedPence: 1, allocatedPence: 0, incomplete: true })
     expectReconciliation(document, gap)
@@ -162,7 +163,7 @@ describe('transfer matrix mapping', () => {
   it('uses inherited items with selected-month incomes and retains stable row IDs', () => {
     const document = mixedHousehold()
     document.budget.incomeSources[0]!.changes['2027-01'] = 10000
-    document.budget.snapshots['2027-03'] = { items: [] }
+    setMonth(document.budget, '2027-03', [])
     const original = buildTransferMatrixModel(document, month)
     const inherited = buildTransferMatrixModel(document, '2027-02')
     expect(inherited).toMatchObject({ month: '2027-02', sourceMonth: month, nextBudgetMonth: '2027-03', hasExplicitBudget: false, importedBaseline: false })
@@ -176,9 +177,9 @@ describe('transfer matrix mapping', () => {
   it('supports imported baselines and uses the already normalised monthly amount of annual items', () => {
     const document = mixedHousehold()
     const annualPence = 10001
-    document.budget.importedBaseline = [item('Annual cover', monthlyContributionPence(annualPence, 'annually'), {
+    setAlways(document.budget, [item('Annual cover', monthlyContributionPence(annualPence, 'annually'), {
       entryAmountPence: annualPence, frequency: 'annually', funding: 'equal',
-    })]
+    })])
     const model = buildTransferMatrixModel(document, '2026-10')
     expect(model).toMatchObject({ sourceMonth: null, hasExplicitBudget: false, importedBaseline: true, nextBudgetMonth: month })
     expect(model.totals).toMatchObject({ plannedPence: 833, allocatedPence: 833 })
@@ -187,13 +188,13 @@ describe('transfer matrix mapping', () => {
 
   it('keeps IDs unique across row kinds and stable across renaming and reordering', () => {
     const document = mixedHousehold()
-    document.budget.snapshots[month]!.items.push(item('joint', 0))
+    setMonth(document.budget, month, [...itemsIn(document.budget, month), item('joint', 0)])
     const before = buildTransferMatrixModel(document, month)
     const ids = before.accounts.flatMap(account => [account.id, ...account.allocations.flatMap(row => [row.id, ...row.items.map(item => item.id)])])
     expect(new Set(ids).size).toBe(ids.length)
     document.budget.accounts.reverse()
     document.budget.accounts.find(account => account.id === 'joint')!.name = 'Renamed'
-    document.budget.snapshots[month]!.items.reverse()
+    editIn(document.budget, month, items => items.reverse())
     const after = buildTransferMatrixModel(document, month)
     expect(allItems(after).map(item => item.id).sort()).toEqual(allItems(before).map(item => item.id).sort())
     expectReconciliation(document, after)
@@ -204,7 +205,7 @@ describe('transfer matrix mapping', () => {
     if (reference === 'account') document.budget.accounts = []
     if (reference === 'pot') document.budget.pots = []
     if (reference === 'category') document.budget.categories = []
-    if (reference === 'contributor') document.budget.snapshots[month]!.items[1]!.contributions![0]!.personId = 'unknown'
+    if (reference === 'contributor') editIn(document.budget, month, items => { items[1]!.contributions![0]!.personId = 'unknown' })
     expect(() => buildTransferMatrixModel(document, month)).toThrow('Transfer matrix requires a valid budget document')
   })
 })

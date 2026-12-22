@@ -40,13 +40,14 @@ function parseDraft(raw: string): HouseholdBudgetDraft | null {
     const draft = JSON.parse(raw) as Partial<HouseholdBudgetDraft> | null
     if (!draft || typeof draft.id !== 'string' || !draft.id || typeof draft.versionId !== 'string' || !draft.versionId
       || !draft.scope || !scopeIds(draft.scope).every(id => typeof id === 'string' && id.length > 0)
-      || !draft.base || !isBudgetRevision(draft.base.revision) || !decodeBudgetDocument(draft.base.document)
-      || !decodeBudgetDocument(draft.document)
+      || !draft.base || !isBudgetRevision(draft.base.revision)
       || (draft.attempt !== null && (!isHouseholdBudgetAttempt(draft.attempt) || draft.attempt.baseRevision !== draft.base.revision))) {
       return null
     }
+    const base = decodeBudgetDocument(draft.base.document), document = decodeBudgetDocument(draft.document)
+    if (!base || !document) return null
     // Keep the full base for review and the exact original attempt for a receipt retry.
-    return draft as HouseholdBudgetDraft
+    return { ...draft as HouseholdBudgetDraft, base: { ...draft.base, document: base }, document }
   } catch {
     return null
   }

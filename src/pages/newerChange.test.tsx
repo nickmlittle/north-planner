@@ -29,6 +29,7 @@ import { renderShared } from './shared.testkit'
 import { SortPage } from './SortPage'
 import { SpendingRecordView } from './SpendingRecordView'
 import { TransfersFlow } from './TransfersFlow'
+import { itemsIn, setMonth, setMonths } from '../test/months'
 
 const api = vi.hoisted(() => ({ getHouseholdBudgetRoute: vi.fn(), readHouseholdBudget: vi.fn(), submitHouseholdBudget: vi.fn() }))
 vi.mock('../state/householdBudgetApi', async original => ({ ...await original<typeof import('../state/householdBudgetApi')>(), ...api }))
@@ -91,7 +92,7 @@ function billHousehold(): BudgetDocument {
   document.budget.categories = [{ id: 'c', name: 'Home' }]
   document.budget.pots = [{ id: 'bills', name: 'Bills', accountId: 'joint' }, { id: 'amex-pot', name: 'Amex', accountId: 'joint', kind: 'credit-card' }]
   document.budget.incomeSources = [{ id: 'a', personId: 'ada', name: 'Job', type: 'employment', baseAmountPence: 300000, changes: {}, payday: { day: 31, ifNotWorkingDay: 'previous' } }]
-  document.budget.snapshots = { '2026-11': { items: [{ id: 'insurance', name: 'Car insurance', categoryId: 'c', funding: 'equal', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }] } }
+  setMonths(document.budget, { '2026-11': [{ id: 'insurance', name: 'Car insurance', categoryId: 'c', funding: 'equal', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }] })
   document.card = { ...emptyCardTracker(), pots: { bills: { kind: 'carries-over', checkedBalance: { pence: 15000, at: '2026-12-17T08:00:00.000Z' } } } }
   return document
 }
@@ -102,7 +103,7 @@ function findHousehold(houseOwes = false): BudgetDocument {
   document.budget.incomeSources = []
   document.budget.pots.push({ id: 'house', name: 'House', accountId: 'joint' }, { id: 'car', name: 'Car', accountId: 'joint' })
   document.card!.pots = { bills: checked(37500), house: checked(10000), car: checked(50000) }
-  if (houseOwes) document.budget.snapshots['2026-11']!.items.push({ id: 'water', name: 'Water', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 8000, amountPence: 8000, destination: pot('house'), bill: { paidBy: 'direct-debit', day: 22 } })
+  if (houseOwes) setMonth(document.budget, '2026-11', [...itemsIn(document.budget, '2026-11'), { id: 'water', name: 'Water', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 8000, amountPence: 8000, destination: pot('house'), bill: { paidBy: 'direct-debit', day: 22 } }])
   return document
 }
 const benMoves = (pence: number, id = 'ben'): Change => document => recordPotMove(document, { id, from: pot('car'), to: pot('bills'), pence }, new Date('2026-12-18T09:30:00Z'))

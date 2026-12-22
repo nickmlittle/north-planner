@@ -7,6 +7,7 @@ import type { BudgetDestination } from '../domain/monthlyBudget'
 import { potBalance } from '../domain/potBalances'
 import { saveUsualCover, usualCover } from '../domain/usualCover'
 import { Home } from './Home'
+import { itemsIn, setMonth, setMonths } from '../test/months'
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['performance'] }) })
 afterEach(() => { cleanup(); vi.useRealTimers(); window.localStorage.clear() })
@@ -23,7 +24,7 @@ function household(): BudgetDocument {
   document.budget.accounts = [{ id: 'joint', name: 'Joint', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }]
   document.budget.categories = [{ id: 'c', name: 'Home' }]
   document.budget.pots = ['Bills', 'House', 'Car'].map(name => ({ id: name.toLowerCase(), name, accountId: 'joint' }))
-  document.budget.snapshots = { '2026-11': { items: [{ id: 'insurance', name: 'Car insurance', categoryId: 'c', funding: 'equal', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }] } }
+  setMonths(document.budget, { '2026-11': [{ id: 'insurance', name: 'Car insurance', categoryId: 'c', funding: 'equal', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }] })
   document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: Object.fromEntries(document.budget.pots.map(pot => [pot.id, { kind: 'carries-over' as const, checkedBalance: { pence: pot.id === 'bills' ? 37500 : 10000, at } }])) }
   return document
 }
@@ -123,7 +124,7 @@ it('says nothing on the card when the money was found from the pot itself, keepi
 it('leads with a pot the move made short, keeping Undo in a toast', () => {
   const initial = household()
   // House holds £100 and owes £80 on the 22nd, so taking £45 leaves it short.
-  initial.budget.snapshots['2026-11']!.items.push({ id: 'water', name: 'Water', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 8000, amountPence: 8000, destination: { kind: 'pot', potId: 'house' }, bill: { paidBy: 'direct-debit', day: 22 } })
+  setMonth(initial.budget, '2026-11', [...itemsIn(initial.budget, '2026-11'), { id: 'water', name: 'Water', categoryId: 'c', funding: 'equal', frequency: 'monthly', entryAmountPence: 8000, amountPence: 8000, destination: { kind: 'pot', potId: 'house' }, bill: { paidBy: 'direct-debit', day: 22 } }])
   render(live(initial))
   cardFind()
   send(/^House/)

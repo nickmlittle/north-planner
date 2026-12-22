@@ -5,6 +5,7 @@ import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument
 import { emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from '../domain/cardTracker'
 import type { BudgetItem } from '../domain/monthlyBudget'
 import { Home } from './Home'
+import { setMonth } from '../test/months'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear() })
 
@@ -25,7 +26,7 @@ function household(early: number, late: number, spent: number, history = true): 
   document.budget.categories = [{ id: 'c', name: 'Spending' }]
   document.budget.accounts = [{ id: 'joint', name: 'Joint', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }]
   document.budget.pots = [{ id: 'groceries', name: 'Groceries', accountId: 'joint' }, { id: 'eating', name: 'Eating out', accountId: 'joint' }]
-  document.budget.snapshots['2026-08'] = { items: [item('g', 'groceries', 30000), item('e', 'eating', 15000)] }
+  setMonth(document.budget, '2026-08', [item('g', 'groceries', 30000), item('e', 'eating', 15000)])
   const past = ['09', '10', '11'].flatMap(month => [tx(`2026-${month}-06`, 'groceries', early), tx(`2026-${month}-25`, 'groceries', late)])
   document.card = { ...emptyCardTracker(), cards: [card], transactions: [...history ? past : [], tx('2026-12-10', 'groceries', spent), tx('2026-12-19', 'eating', 100)], upToDate: { amex: '2026-12-20T08:00:00.000Z' } }
   return document

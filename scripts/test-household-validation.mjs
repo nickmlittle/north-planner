@@ -7,7 +7,7 @@ import process from 'node:process'
 import { URL } from 'node:url'
 import pg from 'pg'
 import { runnerImport } from 'vite'
-import { largeDocument, mutations, namedCases, richDocument } from './household-validation-corpus.mjs'
+import { allNamedCases, largeDocument, mutations, richDocument } from './household-validation-corpus.mjs'
 import { prepareLocalDatabase, root } from './test-household-db.mjs'
 
 async function loadDecoder() {
@@ -26,17 +26,13 @@ async function databaseVerdicts(client, texts) {
 }
 
 async function checkParity(client, accepts) {
-  const baseline = readFileSync(new URL('../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8')
-  const corpus = [['baseline fixture', baseline, true]]
-  for (const [name, change, expected] of namedCases) {
-    const document = richDocument()
-    const replaced = change(document)
-    corpus.push([name, JSON.stringify(replaced === undefined ? document : replaced), expected])
-  }
+  const fixture = name => readFileSync(new URL(`../docs/fixtures/${name}.json`, import.meta.url), 'utf8')
+  const corpus = [['version 3 fixture', fixture('plan-transfers-baseline'), true], ['version 4 fixture', fixture('plan-dated-items'), true]]
+  for (const [name, document, expected] of allNamedCases()) corpus.push([name, JSON.stringify(document), expected])
   for (const [name, text, expected] of corpus) assert.equal(accepts(text), expected, `The decoder's verdict on "${name}" changed.`)
   let mutated = 0
-  for (const [name, document] of mutations()) {
-    corpus.push([name, JSON.stringify(document)])
+  for (const version of [3, 4]) for (const [name, document] of mutations(version)) {
+    corpus.push([`version ${version}: ${name}`, JSON.stringify(document)])
     mutated++
   }
 
@@ -54,14 +50,16 @@ async function checkParity(client, accepts) {
 }
 
 async function checkLargeDocument(client, accepts) {
-  const text = JSON.stringify(largeDocument())
-  assert.equal(accepts(text), true)
-  const started = performance.now()
-  assert.deepEqual(await databaseVerdicts(client, [text]), [true])
-  const elapsed = performance.now() - started
-  // A save validates the stored and the replacement documents inside the API role's 8 second limit.
-  assert.ok(elapsed < 4000, `Validating 6,000 card rows took ${Math.round(elapsed)}ms.`)
-  console.log(`PASS: 6,000 card rows validate in ${Math.round(elapsed)}ms`)
+  for (const [version, size] of [[3, '6,000 card rows'], [4, '6,000 card rows and 7,200 plan changes']]) {
+    const text = JSON.stringify(largeDocument(version))
+    assert.equal(accepts(text), true)
+    const started = performance.now()
+    assert.deepEqual(await databaseVerdicts(client, [text]), [true])
+    const elapsed = performance.now() - started
+    // A save validates the stored and the replacement documents inside the API role's 8 second limit.
+    assert.ok(elapsed < 4000, `Validating ${size} took ${Math.round(elapsed)}ms.`)
+    console.log(`PASS: ${size} validate in ${Math.round(elapsed)}ms`)
+  }
 }
 
 async function checkRejectedSaves(client) {
@@ -104,11 +102,9 @@ async function checkRejectedSaves(client) {
     const before = await stored()
     const invalid = { code: '22023', message: 'Invalid household budget document' }
     let rejected = 0
-    for (const [name, change, expected] of namedCases) {
+    for (const [name, document, expected] of allNamedCases()) {
       if (expected) continue
-      const document = richDocument()
-      const replaced = change(document)
-      assert.deepEqual(await save(8, replaced === undefined ? document : replaced), invalid, name)
+      assert.deepEqual(await save(8, document), invalid, name)
       rejected++
     }
     assert.deepEqual(await stored(), before)

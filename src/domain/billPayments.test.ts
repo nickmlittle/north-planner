@@ -7,6 +7,7 @@ import { potDetail } from './potDetail'
 import { potReferences } from './potRemoval'
 import { carriedOverByMonth } from './potSum'
 import { billsBeforePayday, monthBills, potBillTotals } from './recurringBills'
+import { setMonths } from '../test/months'
 
 const TODAY = '2026-12-18'
 const NOW = new Date('2026-12-18T12:00:00Z')
@@ -18,7 +19,7 @@ function household(): BudgetDocument {
   document.budget.categories = [{ id: 'home', name: 'Home' }]
   document.budget.pots = [{ id: 'bills', name: 'Bills', accountId: 'joint' }, { id: 'spare', name: 'Spare', accountId: 'joint' }]
   document.budget.incomeSources = [{ id: 'a', personId: 'ada', name: 'Job', type: 'employment', baseAmountPence: 300000, changes: {}, payday: { day: 31, ifNotWorkingDay: 'previous' } }]
-  document.budget.snapshots = { '2026-11': { items: [{ id: 'insurance', name: 'Car insurance', categoryId: 'home', funding: 'equal', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }] } }
+  setMonths(document.budget, { '2026-11': [{ id: 'insurance', name: 'Car insurance', categoryId: 'home', funding: 'equal', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }] })
   const at = '2026-12-18T08:00:00.000Z'
   document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: { bills: { kind: 'carries-over', checkedBalance: { pence: 15000, at } }, spare: { kind: 'carries-over', checkedBalance: { pence: 100000, at } } } }
   return document

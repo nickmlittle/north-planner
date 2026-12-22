@@ -1,5 +1,7 @@
 // Deterministic synthetic household for budgeting and card-spending tests.
 import { writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { runnerImport } from 'vite'
 
 const names = [
   'Groceries', 'Rent', 'Council tax', 'Electricity', 'Gas', 'Water', 'Broadband', 'Mobile plans',
@@ -168,3 +170,9 @@ const document = {
   card,
 }
 writeFileSync(new globalThis.URL('../docs/fixtures/plan-transfers-baseline.json', import.meta.url), `${JSON.stringify(document, null, 2)}\n`)
+
+// The same household as North saves it now, with each item once and its changes dated. The one above is how version 3 saved it.
+const { module } = await runnerImport('/src/domain/budgetDocument.ts', { configFile: false, root: fileURLToPath(new globalThis.URL('..', import.meta.url)), logLevel: 'error' })
+const dated = module.decodeBudgetDocument(document)
+if (!dated) throw new Error('The version 3 fixture does not open.')
+writeFileSync(new globalThis.URL('../docs/fixtures/plan-dated-items.json', import.meta.url), `${JSON.stringify(dated, null, 2)}\n`)

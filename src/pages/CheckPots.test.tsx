@@ -18,6 +18,7 @@ import { Home } from './Home'
 import { pounds } from './spendingFormat'
 import { renderShared, sharedAs } from './shared.testkit'
 import { SharedEditingContext } from '../state/sharedEditing'
+import { itemsIn, setMonths } from '../test/months'
 
 const api = vi.hoisted(() => ({ getHouseholdBudgetRoute: vi.fn(), readHouseholdBudget: vi.fn(), submitHouseholdBudget: vi.fn() }))
 vi.mock('../state/householdBudgetApi', async original => ({ ...await original<typeof import('../state/householdBudgetApi')>(), ...api }))
@@ -63,8 +64,7 @@ it('follows the signed-in adult over a different device choice', () => {
 
 it('asks for a first balance when a migrated plan has no reliable start', () => {
   const document = seed()
-  document.budget.importedBaseline = document.budget.snapshots['2026-10']!.items
-  document.budget.snapshots = {}
+  setMonths(document.budget, {}, itemsIn(document.budget, '2026-10'))
   document.card!.pots['ben-spend'] = {}
   let saved: BudgetDocument | undefined
   render(<Harness initial={document} person="ben" onChange={next => { saved = next }}/>)

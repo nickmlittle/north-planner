@@ -8,6 +8,7 @@ import { potBalance } from '../domain/potBalances'
 import { parseNavigation } from '../state/navigation'
 import { Home } from './Home'
 import { PotSheet } from './PotSheet'
+import { itemsIn, setMonth, setMonths } from '../test/months'
 
 afterEach(() => { cleanup(); window.localStorage.clear() })
 const TODAY = '2026-12-18'
@@ -20,7 +21,7 @@ function household(checked: number | null = 15000): BudgetDocument {
   document.budget.categories = [{ id: 'c', name: 'Home' }]
   document.budget.pots = [{ id: 'bills', name: 'Bills', accountId: 'joint' }, { id: 'spare', name: 'Spare', accountId: 'joint' }]
   document.budget.incomeSources = [{ id: 'a', personId: 'ada', name: 'Job', type: 'employment', baseAmountPence: 300000, changes: {}, payday: { day: 31, ifNotWorkingDay: 'previous' } }]
-  document.budget.snapshots = { '2026-11': { items: [{ id: 'insurance', name: 'Car insurance', categoryId: 'c', funding: 'equal', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }] } }
+  setMonths(document.budget, { '2026-11': [{ id: 'insurance', name: 'Car insurance', categoryId: 'c', funding: 'equal', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }] })
   const at = '2026-12-18T08:00:00.000Z'
   document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: { bills: { kind: 'carries-over', ...checked === null ? {} : { checkedBalance: { pence: checked, at } } }, spare: { kind: 'carries-over', checkedBalance: { pence: 100000, at } } } }
   return document
@@ -153,7 +154,7 @@ it('picks the answer from the date, takes another source, and offers a changed p
   expect(potBalance(saved!, 'bills', TODAY).balancePence).toBe(15000)
   expect(sheet).toHaveTextContent('You paid £395.00 for Car insurance. Your plan says £420.00.')
   fireEvent.click(within(sheet).getByRole('button', { name: 'Update from January' }))
-  expect(saved!.budget.snapshots['2027-01']!.items[0]!.entryAmountPence).toBe(39500)
+  expect(itemsIn(saved!.budget, '2027-01')[0]!.entryAmountPence).toBe(39500)
   expect(sheet).not.toHaveTextContent('Your plan says')
   // It can be changed or taken back later, from what has gone out.
   fireEvent.click(within(sheet).getByRole('button', { name: /^Gone out/ }))
@@ -182,7 +183,7 @@ function tracked(): BudgetDocument {
   document.budget.accounts = [{ id: 'joint', name: 'Joint', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }]
   document.budget.pots = [{ id: 'groceries', name: 'Groceries', accountId: 'joint' }, { id: 'rent', name: 'Rent', accountId: 'joint' }]
   const item = (id: string, potId: string, pence: number, extra = {}) => ({ id, name: id, categoryId: 'c', entryAmountPence: pence, amountPence: pence, frequency: 'monthly' as const, destination: { kind: 'pot' as const, potId }, funding: 'equal' as const, ...extra })
-  document.budget.snapshots['2026-08'] = { items: [item('g', 'groceries', 30000), item('r', 'rent', 100000, { bill: { paidBy: 'direct-debit', day: 1 } })] }
+  setMonth(document.budget, '2026-08', [item('g', 'groceries', 30000), item('r', 'rent', 100000, { bill: { paidBy: 'direct-debit', day: 1 } })])
   const rows = [
     ...['09', '10', '11'].flatMap(m => [buy(`a${m}`, `2026-${m}-05`, 'groceries', 20000), buy(`b${m}`, `2026-${m}-25`, 'groceries', 10000)]),
     buy('d1', '2026-12-03', 'groceries', 8000), buy('d2', '2026-12-19', 'groceries', 6000),
@@ -223,7 +224,7 @@ it('draws a past month that is not recorded to its end like the current one, and
   expect(container.ownerDocument.querySelector('.trend-ahead')).not.toBeNull()
   unmount()
   const unplanned = tracked()
-  unplanned.budget.snapshots['2026-08']!.items = unplanned.budget.snapshots['2026-08']!.items.filter(item => item.id !== 'g')
+  setMonth(unplanned.budget, '2026-08', itemsIn(unplanned.budget, '2026-08').filter(item => item.id !== 'g'))
   sheetFor('groceries', undefined, unplanned)
   expect(screen.getByRole('dialog')).not.toHaveTextContent(/even pace|Heading for/)
 })

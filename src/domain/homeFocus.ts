@@ -114,7 +114,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   const toCheck = bills.filter(row => row.line.answer.spare === undefined)
   const stale = !!state.spending?.fresh.stale && tracked.length > 0
   const unplanned = state.rows.plan.state === 'warn' && state.plan.fits
-  const empty = !Object.values(document.budget.snapshots).some(snapshot => snapshot.items.length)
+  const empty = !document.budget.items.length
   /** Your moves are finished: what the month still waits for. */
   const settled = () => {
     if (jointWait) return jointWaitWords(document, movesMonth, jointWait.waitingOn!, person, today).line

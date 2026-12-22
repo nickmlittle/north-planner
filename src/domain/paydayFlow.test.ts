@@ -5,6 +5,7 @@ import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { copyPenceOf, fundedSummary, monthFundedState, nextStepOf, paydayChanges, paySitting, stepGroups } from './paydayFlow'
 import { paydayMonth, type PaydayStepLine } from './sectionsModel'
 import { restoreStepTick, setStepTick, validTransferTicks } from './transferTicks'
+import { itemsIn, setMonth } from '../test/months'
 
 /** The baseline fixture with pay landing in each person's own account (example figures). */
 function household(): BudgetDocument {
@@ -65,7 +66,7 @@ it('stores, restores and validates who ticked a step', () => {
 
 it('sums the record from every step, and lists plan changes from the month before', () => {
   const document = household()
-  document.budget.snapshots['2026-12'] = { items: document.budget.snapshots['2026-10']!.items.map(item => item.name === 'Groceries' ? { ...item, amountPence: item.amountPence + 3000, entryAmountPence: item.amountPence + 3000 } : item) }
+  setMonth(document.budget, '2026-12', itemsIn(document.budget, '2026-10').map(item => item.name === 'Groceries' ? { ...item, amountPence: item.amountPence + 3000, entryAmountPence: item.amountPence + 3000 } : item))
   const state = paydayMonth(document, '2026-12', TODAY)
   const changes = paydayChanges(document, state, 'ada')
   expect(changes.plan.items.map(change => change.item.name)).toEqual(['Groceries'])

@@ -4,6 +4,7 @@ import { leftByDestination, monthSpending, paceIfPlaced, potSettings } from './c
 import { impactText, impactTone, optionPaceText } from '../formatting/paceLabels'
 import { emptyCardTracker, type CardTransaction, type SplitLine } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
+import { itemsIn, setMonth, setMonths } from '../test/months'
 
 const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
 const joint: BudgetDestination = { kind: 'account', accountId: 'joint' }
@@ -31,7 +32,7 @@ function household(): BudgetDocument {
     { id: 'treats', name: 'Treats', accountId: 'ada-own' }, { id: 'fuel', name: 'Fuel', accountId: 'ben-own' }, { id: 'rainy', name: 'Rainy day', accountId: 'saver' },
   ]
   const item = (id: string, potId: string, pence: number) => ({ id, name: id, categoryId: 'c', entryAmountPence: pence, amountPence: pence, frequency: 'monthly' as const, destination: pot(potId), funding: 'equal' as const })
-  document.budget.snapshots['2026-10'] = { items: [item('g', 'groceries', 52000), item('e', 'eating', 15000), item('b', 'bills', 15000), item('t', 'treats', 20000), item('f', 'fuel', 12000), item('r', 'rainy', 50000)] }
+  setMonth(document.budget, '2026-10', [item('g', 'groceries', 52000), item('e', 'eating', 15000), item('b', 'bills', 15000), item('t', 'treats', 20000), item('f', 'fuel', 12000), item('r', 'rainy', 50000)])
   document.card = {
     ...emptyCardTracker(),
     cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', cardholders: [] }],
@@ -137,7 +138,7 @@ describe('monthSpending', () => {
     expect(december).toMatchObject({ day: 31, daysInMonth: 31, daysLeft: 0 })
     expect(december.rows.find(row => row.key === 'pot:groceries')).toMatchObject({ expectedPence: 52000, status: 'on-track', leftPence: 0 })
     const empty = household()
-    empty.budget.snapshots = {}
+    setMonths(empty.budget, {})
     empty.card!.transactions = [tx('2026-11-03', [[pot('groceries'), 1000]])]
     expect(monthSpending(empty, '2026-11', '2026-11-12').rows).toEqual([expect.objectContaining({ key: 'pot:groceries', plannedPence: 0, status: 'one-offs' })])
   })
@@ -162,7 +163,7 @@ describe('carry-over pots', () => {
     const { annualCosts } = await import('./cardSpending')
     const { potBalance, checkPotBalance } = await import('./potBalances')
     const document = household()
-    document.budget.snapshots['2026-10']!.items.push({ id: 'car-ins', name: 'Car insurance', categoryId: 'c', entryAmountPence: 61200, amountPence: 5100, frequency: 'annually', destination: pot('bills'), funding: 'equal' })
+    setMonth(document.budget, '2026-10', [...itemsIn(document.budget, '2026-10'), { id: 'car-ins', name: 'Car insurance', categoryId: 'c', entryAmountPence: 61200, amountPence: 5100, frequency: 'annually', destination: pot('bills'), funding: 'equal' }])
     document.card!.transactions = [
       tx('2026-10-10', [[pot('bills'), 8600]], { statementKey: 'amex:2026-10-24' }),
       tx('2026-10-28', [[pot('bills'), 1299]], { statementKey: 'amex:2026-11-24' }),

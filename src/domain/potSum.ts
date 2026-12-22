@@ -91,8 +91,8 @@ export function carriedOverByMonth(document: Pick<BudgetDocument, 'budget' | 'ca
     if (key < end && saved !== undefined) leftovers.set(key, saved)
   }
   const start = planStartMonth(document.budget)
-  // Imported baselines apply indefinitely into the past and have no reliable starting month.
-  let known = !document.budget.importedBaseline?.length
+  // Imported items apply indefinitely into the past and have no reliable starting month.
+  let known = document.budget.items.every(item => item.spans[0]!.from !== undefined)
   for (let key = start ?? end; key < end; key = shiftMonth(key, 1)) {
     if (leftovers.has(key)) continue
     const record = tracker.months[key]

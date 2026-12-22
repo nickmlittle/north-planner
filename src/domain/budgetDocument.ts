@@ -3,7 +3,9 @@ import { validTransferTicks, type TransferTicks } from './transferTicks'
 import { validPayConfirmations, validPayDates, type PayConfirmations, type PayDates } from './payConfirmation'
 import { validCardTracker, type CardTracker } from './cardTracker'
 import { validBillsState, type BillsState } from './recurringBills'
-import { defaultMonthlyBudget, validDestination, validMonthlyBudget, type BudgetItem, type BudgetSnapshot, type IncomePolicyValue, type MonthlyBudget } from './monthlyBudget'
+import { itemVersions } from './datedItems'
+import { defaultMonthlyBudget, validCopiedBudget, validDestination, validMonthlyBudget, type BudgetItem, type CopiedBudget, type IncomePolicyValue, type MonthlyBudget } from './monthlyBudget'
+import { copiesFromItems, itemsFromCopies, sameEveryMonth, type MonthlyCopies } from './monthlyCopies'
 
 /** Legacy saved scenarios, decoded and preserved with the household document. */
 type ScenarioCut = { potId: string } & ({ pence: number } | { percent: number })
@@ -34,7 +36,7 @@ function validScenarios(value: unknown): value is Scenario[] {
 
 export interface BudgetPerson { id: string; name: string }
 export interface BudgetDocument {
-  version: 3
+  version: 4
   household: { name: string; adults: BudgetPerson[] }
   workflow: { setupComplete: boolean }
   budget: MonthlyBudget
@@ -68,17 +70,22 @@ interface V2Budget {
 }
 
 export function newBudgetDocument(): BudgetDocument {
-  return { version: 3, household: { name: '', adults: [] }, workflow: { setupComplete: false }, budget: defaultMonthlyBudget() }
+  return { version: 4, household: { name: '', adults: [] }, workflow: { setupComplete: false }, budget: defaultMonthlyBudget() }
 }
 
+/**
+ * A saved document, checked. One saved before version 4 has its monthly copies turned into dated items here, in memory:
+ * it's saved that way with the next edit. If any month would differ, it's refused and the saved one left alone.
+ */
 export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const value = raw as Partial<BudgetDocument>
   const household = value.household
-  if (value.version !== 3 || !value.workflow || typeof value.workflow.setupComplete !== 'boolean' || !household || typeof household.name !== 'string' || !Array.isArray(household.adults)) return null
+  const version = (raw as { version?: unknown }).version
+  if (version !== 3 && version !== 4 || !value.workflow || typeof value.workflow.setupComplete !== 'boolean' || !household || typeof household.name !== 'string' || !Array.isArray(household.adults)) return null
   if (household.adults.some(person => !person || typeof person.id !== 'string' || !person.id || typeof person.name !== 'string')) return null
-  if (new Set(household.adults.map(person => person.id)).size !== household.adults.length || !validMonthlyBudget(value.budget)) return null
-  const budget = value.budget
+  if (new Set(household.adults.map(person => person.id)).size !== household.adults.length || !(version === 4 ? validMonthlyBudget(value.budget) : validCopiedBudget(value.budget))) return null
+  const budget = value.budget as MonthlyBudget & CopiedBudget
   const people = new Set(household.adults.map(person => person.id))
   const validateItems = (items: BudgetItem[]) => items.every(item =>
     (item.singleFunderId === undefined || people.has(item.singleFunderId)) &&
@@ -86,7 +93,7 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
     (item.contributions ?? []).every(contribution => people.has(contribution.personId)))
   if (budget.accounts.some(account => account.ownerPersonIds.some(id => !people.has(id)))) return null
   if (budget.incomeSources.some(source => !people.has(source.personId)) || budget.incomePolicies.some(policy => !people.has(policy.personId))) return null
-  if (Object.values(budget.snapshots).some(snapshot => !validateItems(snapshot.items)) || (budget.importedBaseline && !validateItems(budget.importedBaseline))) return null
+  if (!validateItems(version === 4 ? allItems(value.budget!) : [...budget.importedBaseline ?? [], ...Object.values(budget.snapshots).flatMap(snapshot => snapshot.items)])) return null
   if (budget.incomePolicies.some(policy => [policy.base, ...Object.values(policy.changes)].some(rule => rule.surplusDestination && !validDestination(rule.surplusDestination, budget)))) return null
   if (value.ticks !== undefined && !validTransferTicks(value.ticks)) return null
   // A bad pay section is dropped, not refused: like a bad pin it must not lock a budget.
@@ -95,9 +102,11 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
   if (value.card !== undefined && !validCardTracker(value.card, budget, people)) return null
   if (value.bills !== undefined && !validBillsState(value.bills)) return null
   if (value.scenarios !== undefined && !validScenarios(value.scenarios)) return null
+  const document = version === 4 ? value as BudgetDocument : withDatedItems(value as unknown as V3Document)
+  if (!document) return null
   // Ignore saved monthly plan checks when decoding a budget. A bad pin is dropped too: it must not lock a budget.
   if ('planChecks' in value || 'pins' in value || !payConfirmations || !payDates) {
-    const rest = { ...value } as Record<string, unknown>
+    const rest = { ...document } as Record<string, unknown>
     delete rest.planChecks
     if (!payConfirmations) delete rest.payConfirmations
     if (!payDates) delete rest.payDates
@@ -106,7 +115,23 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
     else delete rest.pins
     return foldMainBalance(rest as unknown as BudgetDocument)
   }
-  return foldMainBalance(value as BudgetDocument)
+  return foldMainBalance(document)
+}
+
+/** A document as version 3 saved it. */
+export type V3Document = Omit<BudgetDocument, 'version' | 'budget'> & { version: 3; budget: CopiedBudget }
+
+function withDatedItems(document: V3Document): BudgetDocument | null {
+  const { snapshots, importedBaseline, ...budget } = document.budget
+  const copies: MonthlyCopies = { snapshots, ...importedBaseline ? { importedBaseline } : {} }
+  const items = itemsFromCopies(copies)
+  return sameEveryMonth(copies, items) ? { ...document, version: 4, budget: { ...budget, items } } : null
+}
+
+/** The document as version 3 saved it, for going back to an older North. Every month has the same items and amounts. */
+export function exportV3Document(document: BudgetDocument): V3Document {
+  const { items, ...budget } = document.budget
+  return { ...document, version: 3, budget: { ...budget, ...copiesFromItems(items) } }
 }
 
 export function migrateV2BudgetDocument(raw: unknown): BudgetDocument | null {
@@ -161,7 +186,7 @@ export function migrateV2BudgetDocument(raw: unknown): BudgetDocument | null {
     if (!pot || !categoryId) return []
     return [{ id: line.id, name: line.name, categoryId, entryAmountPence: line.entryAmountPence, frequency: line.frequency, amountPence: line.amountPence, destination: { kind: 'pot' as const, potId: line.potId }, funding: line.funding, ...(line.singleFunderId ? { singleFunderId: line.singleFunderId } : {}), ...(line.customShares ? { customShares: line.customShares } : {}) }]
   })
-  const snapshots: Record<string, BudgetSnapshot> = {}
+  const snapshots: MonthlyCopies['snapshots'] = {}
   for (const [month, row] of Object.entries(old.monthOverrides ?? {})) if (row.lines) snapshots[month] = { items: mapItems(row.lines), imported: true }
   const overrideMonths = Object.keys(old.monthOverrides ?? {}).filter(month => old.monthOverrides?.[month]?.lines).sort()
   for (const month of overrideMonths) {
@@ -203,7 +228,7 @@ export function migrateV2BudgetDocument(raw: unknown): BudgetDocument | null {
     }
   }
   const importedBaseline = old.lines.length ? mapItems(old.lines) : undefined
-  const document: BudgetDocument = {
+  const document: V3Document = {
     version: 3,
     household: { name: household.name, adults: adults.map(person => ({ ...person })) },
     workflow: { setupComplete: source.workflow.setupComplete },
@@ -252,7 +277,5 @@ export function removeAdult(document: BudgetDocument, id: string): BudgetDocumen
   return { ...document, household: { ...document.household, adults: document.household.adults.filter(person => person.id !== id) } }
 }
 
-function allItems(budget: MonthlyBudget) {
-  return [...(budget.importedBaseline ?? []), ...Object.values(budget.snapshots).flatMap(snapshot => snapshot.items)]
-}
+const allItems = (budget: MonthlyBudget): BudgetItem[] => budget.items.flatMap(itemVersions)
 

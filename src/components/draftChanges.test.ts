@@ -3,6 +3,7 @@ import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument
 import { emptyCardTracker } from '../domain/cardTracker'
 import { draftChanges } from './draftChanges'
 import { changed, startingBudget } from './sharedDraft.testkit'
+import { editIn, itemsIn, setMonth } from '../test/months'
 
 const lines = (base: BudgetDocument, draft: BudgetDocument) => draftChanges(base, draft)
   .flatMap(section => section.changes.map(row => [section.title, row.kind, row.label, row.detail].filter(Boolean).join(' | ')))
@@ -12,21 +13,21 @@ it('says nothing when nothing differs', () => {
 })
 
 it('names a changed amount against the original', () => {
-  const draft = changed(document => { const item = document.budget.snapshots['2026-02']!.items[0]!; item.entryAmountPence = item.amountPence = 12550 })
+  const draft = changed(document => { editIn(document.budget, '2026-02', items => { items[0]!.entryAmountPence = items[0]!.amountPence = 12550 }) })
   expect(lines(startingBudget(), draft)).toEqual(['Plan · February 2026 | Changed | Rent | Amount £100.00 → £125.50'])
 })
 
 it('shows only the months a change reaches, not every item copied into a new month', () => {
   const draft = changed(document => {
-    const items = structuredClone(document.budget.snapshots['2026-02']!.items)
+    const items = itemsIn(document.budget, '2026-02')
     items[0]!.name = 'Mortgage'
-    document.budget.snapshots['2026-03'] = { items }
+    setMonth(document.budget, '2026-03', items)
   })
   expect(lines(startingBudget(), draft)).toEqual(['Plan · March 2026 | Changed | Mortgage | Name Rent → Mortgage'])
 })
 
 it('names a removed item with its amount and where it went', () => {
-  const draft = changed(document => { document.budget.snapshots['2026-02']!.items.splice(1, 1) })
+  const draft = changed(document => { setMonth(document.budget, '2026-02', itemsIn(document.budget, '2026-02').filter((_, index) => index !== 1)) })
   expect(lines(startingBudget(), draft)).toEqual(['Plan · February 2026 | Removed | Power | £50.00 · Bills pot'])
 })
 

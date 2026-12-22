@@ -4,16 +4,18 @@ import { foldMainBalance } from '../domain/mainBalance'
 import { decodeBudgetDocument, migrateV2BudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { supabase } from './supabase'
 
-const pendingKey = (userId: string) => `north.budget.pending.${userId}.v3`
+const pendingKey = (userId: string) => `north.budget.pending.${userId}.v4`
+const copiedPendingKey = (userId: string) => `north.budget.pending.${userId}.v3`
+const copiedRecoveryKey = (userId: string) => `north.budget.recovery.pending.${userId}.v3`
 const legacyPendingKey = (userId: string) => `north.budget.pending.${userId}.v2`
 type State = { document: BudgetDocument | null; revision: number; status: string; error: string; dirty: boolean; conflict: BudgetDocument | null; moved: boolean }
 /** The server's refusal once this account's budget is a shared household's. */
 const movedCode = 'PT426'
 function readPending(userId: string): { document: BudgetDocument | null; error: string } {
   try {
-    const v3 = localStorage.getItem(pendingKey(userId))
-    if (v3) {
-      const document = decodeBudgetDocument(JSON.parse(v3))
+    const saved = localStorage.getItem(pendingKey(userId)) ?? localStorage.getItem(copiedPendingKey(userId))
+    if (saved) {
+      const document = decodeBudgetDocument(JSON.parse(saved))
       return document ? { document, error: '' } : { document: null, error: 'The pending budget draft could not be read. Its original data remains in this browser.' }
     }
     const v2 = localStorage.getItem(legacyPendingKey(userId))
@@ -26,7 +28,14 @@ function keepPending(userId: string, document: BudgetDocument) {
   try { localStorage.setItem(pendingKey(userId), JSON.stringify(document)) } catch { /* The save error is visible in the app. */ }
 }
 function clearPending(userId: string) {
-  try { localStorage.removeItem(pendingKey(userId)); localStorage.removeItem(legacyPendingKey(userId)) } catch { /* The cloud copy is authoritative. */ }
+  try {
+    const newer = localStorage.getItem(pendingKey(userId)), older = localStorage.getItem(copiedPendingKey(userId))
+    localStorage.removeItem(pendingKey(userId))
+    localStorage.removeItem(legacyPendingKey(userId))
+    // With both, the older one was passed over: a tab on an older North may have left it. Keep its text before clearing it.
+    if (newer && older) localStorage.setItem(copiedRecoveryKey(userId), older)
+    localStorage.removeItem(copiedPendingKey(userId))
+  } catch { /* The cloud copy is authoritative. */ }
 }
 
 export function useCloudBudget(user: User) {

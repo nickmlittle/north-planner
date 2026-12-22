@@ -9,6 +9,7 @@ import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
 import { SpendingScreen } from './SpendingScreen'
 import { SortPage } from './SortPage'
 import type { SortSection } from '../domain/reviewFlow'
+import { setMonth } from '../test/months'
 
 /** Spending's record, and the Sort page its task opens. */
 export type SpendingSection = 'transactions' | 'sort'
@@ -112,7 +113,7 @@ export function monthHousehold(): BudgetDocument {
   document.card!.pots = { ...document.card!.pots, treats: { kind: 'tracked' } }
   document.budget.categories = [{ id: 'c', name: 'Spending' }]
   const item = (id: string, potId: string, pence: number) => ({ id, name: id, categoryId: 'c', entryAmountPence: pence, amountPence: pence, frequency: 'monthly' as const, destination: { kind: 'pot' as const, potId }, funding: 'equal' as const })
-  document.budget.snapshots['2026-11'] = { items: [item('g', 'groceries', 52000), item('e', 'eating', 15000), item('t', 'treats', 20000)] }
+  setMonth(document.budget, '2026-11', [item('g', 'groceries', 52000), item('e', 'eating', 15000), item('t', 'treats', 20000)])
   const sorted = (potId: string, pence: number) => ({ lines: [{ amountPence: pence, destination: { kind: 'pot' as const, potId } }], by: 'person' as const, at: 'x' })
   document.card!.transactions = [
     tx('g1', '2026-11-01', 'MARKET HALL DELI', 7490, { sort: sorted('groceries', 7490) }), tx('g2', '2026-11-03', 'GREEN GROCER', 8835, { sort: sorted('groceries', 8835) }),

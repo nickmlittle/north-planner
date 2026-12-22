@@ -1,5 +1,6 @@
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import type { BudgetItem } from '../domain/monthlyBudget'
+import { setMonths } from './months'
 
 const item = (id: string, name: string, pence: number, destination: BudgetItem['destination'], funding: Pick<BudgetItem, 'funding' | 'singleFunderId'>, categoryId = 'home'): BudgetItem =>
   ({ id, name, categoryId, entryAmountPence: pence, amountPence: pence, frequency: 'monthly', destination, ...funding })
@@ -25,11 +26,11 @@ export function planExample(): BudgetDocument {
     { id: 'ben-pay', personId: 'ben', name: 'Salary', type: 'employment', baseAmountPence: 450000, changes: {}, payday: { day: 30, ifNotWorkingDay: 'previous' }, landsInAccountId: 'nationwide-ben' },
     { id: 'ada-pay', personId: 'ada', name: 'Salary', type: 'employment', baseAmountPence: 340000, changes: {}, payday: { day: 28, ifNotWorkingDay: 'previous' }, landsInAccountId: 'starling-ada' },
   ]
-  document.budget.snapshots = { '2027-01': { items: [
+  setMonths(document.budget, { '2027-01': [
     item('bills', 'Bills', 311500, { kind: 'pot', potId: 'bills' }, { funding: 'proportional' }),
     item('groceries', 'Groceries', 311500, { kind: 'pot', potId: 'groceries' }, { funding: 'proportional' }),
     item('ben-own', 'Ben’s spending', 94215, { kind: 'account', accountId: 'monzo-ben' }, { funding: 'single', singleFunderId: 'ben' }, 'own'),
     item('ada-own', 'Ada’s spending', 71185, { kind: 'account', accountId: 'monzo-ada' }, { funding: 'single', singleFunderId: 'ada' }, 'own'),
-  ] } }
+  ] })
   return document
 }
