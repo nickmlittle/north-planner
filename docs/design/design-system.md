@@ -166,7 +166,7 @@ A future forecast could use spending frequency and typical amounts, or planned e
 
 The examples use the following component rules. Current app behaviour is marked separately.
 
-- **Shell.** Every page shares the page header, navigation, main column and side panel. The phone tab bar sets the clearance for page content and sticky actions. The desktop sidebar carries the wordmark. Side-panel headings use small semibold type in Moss. [Shell styles](examples/shell.css)
+- **Shell.** Every page except [Do my transfers](#do-my-transfers) shares the page header, navigation, main column and side panel. The phone tab bar sets the clearance for page content and sticky actions. The desktop sidebar carries the wordmark. Side-panel headings use small semibold type in Moss. [Shell styles](examples/shell.css)
 - **Cards and rows.** Tracker groups, payday cards, transaction lists and Moves cards use the Paper surface, Lichen border and 8px corners. A 1px Linen hairline divides adjacent records. Tracker and pay rows share the same padded grid. The name and figure occupy the first line, and supporting text spans both columns. [Component styles](examples/components.css)
 - **Supporting text and notes.** Use small type in Moss for context such as the source date, amount basis or move state. Use a small Ink note to explain what a figure means or what confirming it will do. A sentence introducing a whole section uses body type. [Tracker](#tracker) · [Pay row](#pay-row)
 - **Figures.** Standalone amounts use proportional numerals. Use tabular numerals for an amount being edited or a column of transaction amounts. Apply the numeric variant after the font shorthand, which resets it. [Typography](#typography)
@@ -286,6 +286,12 @@ A **disabled** button looks it: a filled one turns Linen with Moss text, an outl
 
 Keep the visible label as the accessible name, so people using voice control can say what they see. A button that shows and hides content may be named by what it holds, such as “1 of 3 done”, when its chevron and `aria-expanded` say it opens. When a short label relies on its row, describe it with that row’s text instead: **Sent it** is described by “Send £1,400 to Joint”.
 
+### Toast
+
+**Current behaviour:** a toast confirms what a press did, such as “Pay confirmed”, at the bottom right on desktop and above the tab bar on phones. It stays for 2.5 seconds, or 8 with an action such as **Undo**. One with an action waits while the pointer is on it or it has the focus, then stays at least 2.5 seconds more.
+
+Its **Undo** puts back only what the press changed. When someone has changed that since, nothing changes and the message says “Changed since, so it wasn’t undone”.
+
 ### Amount field
 
 An amount field has a visible label above it on the phone and beside it from 768px, such as **Amount in**. The £ sits inside the field, in Moss, outside the value, so the value can be edited on its own. It uses `inputmode="decimal"`, tabular figures at 600, a Pebble border at 3:1, a 6px radius and a 44px height. Its focus ring wraps the whole field. It is never narrower than 9 characters, so £10,800.00 shows in full; where the field, **Confirm** and **Not yet** can’t share a line, below 360px, **Not yet** wraps under **Confirm**, its text still ending on the content edge. Pre-fill it with the likeliest amount, such as last month’s pay, so the usual case is one tap, and say underneath what confirming will do, in Ink because it interprets the figure, with the figure to move at 600, since it’s what the person carries to their bank: “**£2,550** above what you live on: you’ll move it to Contractor savings”. It says “you’ll move it” because North doesn’t move money, and it names the person’s own pot, chosen with the amount they live on, never one North picked. Until the figure is edited, that line starts with where it came from, in Moss: “From last month · ”, so a pre-fill never reads as a fact North already knows; it goes at the first keystroke. The first tap selects the whole pre-fill, since it is a guess to replace, and the whole field, £ included, is the target. The keyboard’s return key reads Done. A pre-filled figure is never confirmed without its effect in view. The field itself shows the pre-filled amount, so don’t repeat it in a line nearby.
@@ -325,11 +331,11 @@ Payday steps are the moves one person makes after their pay arrives. Moves of th
 
 - **To do:** an open Ink circle and text at 600, with a quiet **Copy** of the amount underneath in small type, and **Sent it**, a small outline button, at the row’s right edge across both lines. Every step still to make has them, so the amount for each transfer is in view and one tap from the clipboard, and the tap that records a move has its own form, well clear of Copy. **Sent it** is described by its step’s text.
 - **Done:** a check in a circle, text in Moss, and “Done” after it, with a quiet **Undo** in small type at the row’s right edge, where **Sent it** was, described by its step’s text. Undo only removes the tick: the step goes back to do, the status says “Send £1,400 to Joint: back to do. No money was moved.”, and focus moves to its **Sent it**.
-- **Waiting:** on Home the joint pot moves row waits greyed in Household, “Joint pot moves · Household · waiting for Ben’s pay” (“waiting for your pay” on that adult’s own Home), with no button or chevron; it never counts toward the badge, status or urgency. Elsewhere, a dashed Pebble circle and what it waits for after its text, for a step that needs someone else first: **Joint pot moves** · “Waiting for Ben’s share”. Name the real trigger, the other person’s share arriving, not just their payday; their row below already shows the date. A waiting step stays in view. When someone else makes it, it becomes done with who made it as its word, **Joint pot moves** · “Made by Ben”, and has no **Undo**: it isn’t yours to untick. It folds with your done steps but isn’t counted in your progress.
+- **Waiting:** on Home the joint pot moves row waits greyed in Household, “Joint pot moves · Household · waiting for Ben’s pay” (“waiting for your pay” on that adult’s own Home), with no button or chevron; it never counts toward the badge, status or urgency. Elsewhere, a dashed Pebble circle and what it waits for after its text, for a step that needs someone else first: **Joint pot moves** · “Waiting for Ben’s share”. Name the real trigger, the other person’s share arriving, not just their payday; their row below already shows the date. A waiting step stays in view. When someone else makes it, it becomes done with who made it as its word, **Joint pot moves** · “Made by Ben”, and keeps its **Undo**, because either person can correct the joint record. It folds with your done steps but isn’t counted in your progress.
 
 Once the month is funded, the steps are a receipt: each is done with its word and nothing else, no **Copy**, **Sent it** or **Undo**, because unticking a move would quietly un-fund a month the card calls finished. Progress becomes a plain label, **Your 3 moves**, with no check, since the outcome above already says it.
 
-**Sent it** ticks the step in place: it becomes done, the progress counts it, focus moves to its **Undo** and the status says “Send £1,400 to Joint: done”. A step ticked while done steps are folded stays in view, with its Undo, until the list is folded again, so a mistaken tick can be seen and undone straight away. On Home, the **Sent it** that finishes your moves turns the list into a card, so the Undo moves to a toast, “£1,400 sent” with **Undo**. Earlier ticks keep the inline Undo, and focus lands on the done card’s heading.
+**Sent it** ticks the step in place: it becomes done, the progress counts it, focus moves to its **Undo** and the status says “Send £1,400 to Joint: done”. A step ticked while done steps are folded stays in view, with its Undo, until the list is folded again, so a mistaken tick can be seen and undone straight away. In [Do my transfers](#do-my-transfers) your own moves are a screen each, so **Sent it** goes on to the next and its Undo is in a [toast](#toast).
 
 A step with no actions reads on one line, its word after its text, and wraps when the line is too narrow. Steps sit 12px apart in the body of your pay row, without hairlines, because they are one set of moves and part of your pay. Steps to make come before waiting ones, the one others wait for first, such as the send to Joint. There is no hint to start with it: the joint pot moves need every share, so nothing is late until the last one arrives.
 
@@ -384,7 +390,7 @@ Moves opens Sort’s one amount into the transfers that make it up, so it keeps 
 
 ### Navigation
 
-**Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar. Desktop uses a sidebar with the same destinations, which can collapse to icons. The phone header is the [page header](#page-header) instead, on every page. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
+**Current behaviour:** the app has three destinations, **Home, Spending and Plan**, with Settings under the person’s account. Spending shows a count of transactions to sort, such as “Spending, 3 to sort”. Phone uses a bottom bar. Desktop uses a sidebar with the same destinations, which can collapse to icons. The phone header is the [page header](#page-header) instead, on every page. [Do my transfers](#do-my-transfers) fills the screen, with neither. See [PlannerHeader](../../src/components/PlannerHeader.tsx).
 
 The selected destination has a Hedgerow raised shape and Paper text as well as a bolder label, so it doesn’t rely on weight alone: behind the icon on the phone (56 by 28px), behind the whole row in the sidebar (232px wide when expanded), both with the 6px control radius. The phone bar shares its width equally among its destinations, so a fourth fits without a gap, and shows each count as a Paper badge on the icon. The count belongs to the destination, never to a second line or button under it.
 
@@ -414,6 +420,30 @@ Payday is one card in the [payday card](#payday-card)’s layout, under **Payday
 - **A changed amount** says so on its step: “Changed, was £280.00”, or “Send £20.00 more to Monzo Joint” with “Changed, £1,380.00 already sent”.
 - **Once funded,** the card leads with ✓ **January is funded** and **Check your pots**, and folds each set of moves. **Current behaviour:** they keep their **Undo** there.
 - **On a computer nobody has claimed,** the card asks **Who’s sending?** first.
+- **When someone else changes a move,** a press on its row, or a tap on a row that has just shifted, is ignored for half a second. **Copy** always works.
+
+### Do my transfers
+
+**Current behaviour:** Home’s card opens your moves full screen, one at a time, then the joint pot moves as a list. There is no header or navigation: **Close** returns to Home with every tick kept, beside a count, “Your moves · 1 of 3”, over a bar with a segment for each move. Everything sits in one column, at most 640px wide. It opens once you have confirmed your pay, on the first move still to make. On a device set to both adults, Payday opens instead, and someone with no pay date uses Payday too. [The example](examples/payday-flow/index.html)
+
+**Each move** leads with its amount in 44px type and where it goes, then **From** and **What it’s for**. A move that needs someone else’s money comes last. The first move has no **Back**.
+
+| Move | Says | Buttons |
+| --- | --- | --- |
+| To make | “Send”, or “Move” inside your own account | **Copy £1,400.00**, **Sent it**, **Back** and **Skip for now**, or **Skip to the end** on the last |
+| Needs someone else’s money | The same, with **Waiting for** “Ben’s £250.00” | The same |
+| Sent, and now needs more | Only the difference, with **Changed** “£1,380.00 already sent” | The same |
+| Sent, and now needs less | “Already sent” and what went, with **Changed** “£10.00 less is needed now” | **Got it** and **Back** |
+| Sent | “Sent 09:41” | **Next**, **Back** and **Undo** |
+
+- **After your last move,** the heading is “Your moves are done”, or “2 of your moves are still to send” with “Skipped ones stay on Home.” Your moves are listed, then **Joint pot moves**: “Ready”, or dashed with “Waiting for Ben’s pay” or “Waiting for your moves”. When they are ready, **Do the joint pot moves** is the main button; otherwise it is **Back to Home**.
+- **Joint pot moves** are [payday steps](#payday-steps) in one card, under each account’s name when there is more than one. The line above says “Out of Joint, into each pot. Ben’s pay and yours are both in, so either of you can make these.”, or “Ready once Ben’s £1,540.00 is sent”, when the rows are dashed but can still be ticked. A done row says “Sent 09:41” or “Made by Ben”, with **Undo** either way. The main button ticks the rest: **Sent all 6**, **Sent the other 5** or **Sent the last one**. It leaves out a move that now needs less, which keeps its own **Got it**.
+- **Made:** when every joint move is made but someone’s own aren’t, the heading is “Joint pot moves are made”, with “January is funded once Ben’s moves are sent.”
+- **Funded:** when every move is ticked, the heading is “January is funded”, with whose shares are in the joint account and the next payday.
+- **The seal,** a Fern ring and check that draws itself once, shows only over “Your moves are done” and “January is funded”. “Joint pot moves are made” has none, because a tick there would read as January funded.
+- **Undo:** **Sent it** on one of your moves shows “£1,400.00 sent” in a [toast](#toast), and its **Undo** brings that move back on screen. On the joint list a row’s Undo is in place; the toast is for the main button, “6 moves sent”, and for the tick that ends the list. Undoing a top-up made on the same visit puts back the earlier, smaller send.
+- **The toast’s place:** on phones it sits at the bottom edge under a move, and at the top, under the bar, on the screens after your last move and on the joint list. On desktop it is at the bottom right.
+- **One press records one move.** For half a second after a screen appears, its buttons ignore a press, except **Close** and **Copy**, so a double tap never reaches the next move. On the joint list the same goes for a second press on the same row or in the same place, a row someone else has just changed, and a tap on a row that has just shifted.
 
 ### Confirmation
 
@@ -451,9 +481,11 @@ The full sort panel uses the same outlined pot choices as the in-row picker. It 
 | Pot over plan or running ahead | First task, else Look at Groceries |
 | Balance unchecked | First task, else Check the Emergency balance |
 | Pay due, not confirmed | **Is your pay in?** with **Yes, it’s in** and a quiet **Not yet**; no moves until it is answered |
-| Payday | Your moves: each amount copies, then Sent it |
+| Pay confirmed | **Your pay is in**, with “3 moves, £2,750” or “2 moves left, £1,350”, and **Do my transfers** |
+| Only a changed move left | **Your pay is in**, with “1 move has changed since you sent it”, and **Do my transfers** |
 | Your moves done | **Your moves are done**, with the date the joint pot moves wait for |
-| Joint pot moves ready | **Joint pot moves are ready**, with **Do the joint pot moves** opening Payday |
+| Joint pot moves ready | **Joint pot moves are ready**, once your own are made, with **Do the joint pot moves** opening their list |
+| Joint pot moves made | **Your moves are done**, with “Waiting for Ben’s moves.” |
 | Funded | **January is funded**: every move is ticked, with the next payday |
 | First run | Start your plan |
 
@@ -572,7 +604,7 @@ Home adapts as payday approaches:
 
 On the days it leads, payday is the first section on Home, introduced by a [section heading](#section-heading) that names the month it funds, **Payday for January**, and links to the Payday flow. Say “for”: pay that arrives in December funds January, so “January payday” would read as a payday that happens in January. It is the name Plan already gives the same flow. It leads by position, not colour: it has no section status, because it is a journey rather than an assessment, and its progress lives in the card. The household and personal pictures follow unchanged. On the phone, the Household plan and Personal plan headings both stay on the first screen in both states.
 
-**Current behaviour:** on your expected pay day the card asks **Is your pay in?** with **Yes, it’s in** and a quiet **Not yet**, which asks again tomorrow; both have an Undo in a toast. Each adult confirms their own pay, which unlocks only their own moves; another adult’s pay shows as a date, never a status. Your moves wait until you confirm, and ticking one also counts. The joint pot moves wait greyed in Household until every adult has confirmed, then lead as **Joint pot moves are ready**, opening the Payday flow. **Your moves are done** and **January is funded** are done cards.
+**Current behaviour:** on your expected pay day the card asks **Is your pay in?** with **Yes, it’s in** and a quiet **Not yet**, which asks again tomorrow; both have an Undo in a toast. Each adult confirms their own pay, which unlocks only their own moves; another adult’s pay shows as a date, never a status. Your moves wait until you confirm, then the card is **Your pay is in**, opening [Do my transfers](#do-my-transfers); ticking one on Payday also counts as confirming. The joint pot moves wait greyed in Household until every adult has confirmed, then, once your own are made, lead as **Joint pot moves are ready**, opening their list. **Your moves are done** and **January is funded** are done cards.
 
 **Proposals needing validation.** The rules below describe intended behaviour. Today the app keeps a “live on” setting without using it, and unlocks the joint pot moves when every adult has confirmed pay, not when every share is ticked.
 
@@ -582,7 +614,7 @@ On the days it leads, payday is the first section on Home, introduced by a [sect
 - **The amount someone lives on sets the split.** A person whose pay varies can set a monthly amount to live on. Their share of joint items and their steps use that amount, not what arrived. Pay above it becomes a step of its own into a savings pot, such as Contractor savings. Pay below it becomes a top-up step from a source they choose, with that pot as the default. The pot is part of the live-on setting, set with the amount, so North never assumes where money goes. A different amount changes only that step, never the split.
 - **Joint pot moves wait for every share.** Each person sends their share to the joint account on their own payday and ticks it. The joint pot moves unlock once every share is ticked, not when pay is confirmed, and either owner makes them once. The journey accounts for steps already completed so that money isn’t moved twice.
 - **Ring-fence next month’s money.** Money that arrives early for next month is left out of this month’s picture. A shortfall this month may offer it only as a named choice that says what it does to next month, such as “Use £45 of Ada’s January share. January’s bills will be £45 short until it’s topped up.”
-- **The Payday flow is the full list.** The section heading on Home links to it. It shows every step with nothing folded: where the money comes from and goes, such as “From Monzo to Joint”, with **Copy** and **Sent it**. A waiting step says what it asks of the person, such as “Nothing to do until Ben sends his share”. Home shows the steps still to make; the flow is where to check an account or a reason.
+- **The Payday flow is the full list.** The section heading on Home links to it. It shows every step with nothing folded: where the money comes from and goes, such as “From Monzo to Joint”, with **Copy** and **Sent it**. A waiting step says what it asks of the person, such as “Nothing to do until Ben sends his share”. [Do my transfers](#do-my-transfers) is where to make them; the flow is where to check an account or a reason.
 - **Not yet** could move the prompt into Things to do as **Confirm your pay** · “Due today · then your payday moves”, opening the Payday flow, with Home returning to its usual order and a polite “Moved to Things to do”. The app asks again the next morning instead.
 
 If delayed funding puts a commitment at risk, surface that financial consequence separately—even when the payday prompt itself is quiet.
