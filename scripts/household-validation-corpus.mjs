@@ -70,6 +70,7 @@ function copiedDocument() {
   return {
     version: 3,
     pins: ['groceries', 'deleted-pot'],
+    priceReminders: { single: { cancelBy: { rise: '2027-06', date: '2027-06-13' }, answered: { rise: '2027-06', at: '2027-06-08T09:00:00.000Z' } }, 'deleted-item': {} },
     household: { name: 'Synthetic household', adults: [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }] },
     workflow: { setupComplete: true },
     budget: {
@@ -216,6 +217,8 @@ export const namedCases = [
   ['pins as text', set(['pins'], 'groceries'), true],
   ['pins with a number', set(['pins'], ['groceries', 1]), true],
   ['null pins', set(['pins'], null), true],
+  ['price reminders as text', set(['priceReminders'], 'single'), true],
+  ['a price reminder with a bad month', set(['priceReminders', 'single', 'cancelBy', 'rise'], 'June'), true],
   ['empty setup document', () => ({ version: 3, household: { name: '', adults: [] }, workflow: { setupComplete: false }, budget: { accounts: [], pots: [], categories: [], snapshots: {}, incomeSources: [], incomePolicies: [] } }), true],
   ['version 3.0 is the number 3', d => { d.version = 3.0 }, true],
   ['legacy v2 document', d => { d.version = 2 }, false],
