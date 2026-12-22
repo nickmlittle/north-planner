@@ -1,6 +1,6 @@
 # One phone layout for Home, Spending and Plan
 
-**Status:** for review · 22 December 2026 · branch `phone-layout` · step 2 of 4 towards [Plan, kept up to date](../../design/design-system.md#plan-kept-up-to-date)
+**Status:** approved · 22 December 2026 · branch `phone-layout` · step 2 of 4 towards [Plan, kept up to date](../../design/design-system.md#plan-kept-up-to-date)
 
 Figures and names here are synthetic.
 
