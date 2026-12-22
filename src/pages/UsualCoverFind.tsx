@@ -63,7 +63,8 @@ export function UsualCoverFind({ document, potId, potName, sources, cover, pence
 /** Choosing a pot's usual cover, or none. The page around it has its Save. */
 export function UsualCoverForm({ id, document, potId, onSave }: { id: string; document: BudgetDocument; potId: string; onSave: (cover: BudgetDestination | undefined) => void }) {
   const [value, setValue] = useState(() => { const cover = usualCover(document, potId); return cover ? destinationKey(cover) : '' })
-  const groups = usualCoverOptions(document, potId)
+  // As they were when it opened, like the budget it saves from: a pot deleted since is still what was chosen.
+  const [groups] = useState(() => usualCoverOptions(document, potId))
   return <form id={id} noValidate onSubmit={event => {
     event.preventDefault()
     onSave(groups.flatMap(group => group.options).find(option => option.value === value)?.destination)

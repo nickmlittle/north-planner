@@ -15,6 +15,7 @@ import { emptyCardTracker } from '../domain/cardTracker'
 import { monthPaydayPlans } from '../domain/monthStages'
 import { monthlyContributionPence, resolveBudget, updateBudgetAtMonth } from '../domain/monthlyBudget'
 import { confirmPay, setPayDate } from '../domain/payConfirmation'
+import { removePot } from '../domain/potRemoval'
 import { pot, sortHousehold, tx } from '../domain/sort.testkit'
 import { potBalance } from '../domain/potBalances'
 import { recordPotMove, removePotMove } from '../domain/topUp'
@@ -579,6 +580,21 @@ describe('the usual cover’s Find, while they change the budget', () => {
     click('Cancel', dialog())
     expect(dialog()).toHaveAccessibleName('Find £45 for Bills')
     expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('keeps the choice, and doesn’t save, when they delete the chosen pot while the form is open', async () => {
+    await open()
+    click('Change the usual cover', dialog())
+    fireEvent.change(within(dialog()).getByLabelText('Take it from'), { target: { value: 'pot:car' } })
+    await app.otherSaves(document => { const gone = removePot(document, 'car'); return gone.removed ? gone.document : document })
+    await settle()
+    expect(within(dialog()).getByLabelText('Take it from')).toHaveValue('pot:car')
+    click('Save', dialog())
+    expect(within(dialog()).getByRole('alert')).toHaveTextContent(HELD)
+    expect(within(dialog()).getByLabelText('Take it from')).toHaveValue('pot:car')
+    await settle()
+    expect(usualCover(server(), 'bills')).toEqual(pot('house'))
+    expect(server().budget.pots.some(row => row.id === 'car')).toBe(false)
   })
 
   it('keeps the form open when they cover the pot, then shows the pot’s answer', async () => {
