@@ -3,11 +3,13 @@ import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import type { SurpriseMark } from '../domain/surprises'
+import { SurprisesContext, type Surprises } from '../state/surprises'
 import { UploadSheet } from './UploadSheet'
 import { SpendingScreen } from './SpendingScreen'
 import { Harness, SpendingOrSort, fixture, household, monthHousehold, openPanel, refundHousehold, sortingHousehold, splitHousehold, toMonth, toTransactions, tx } from './Spending.testkit'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); window.localStorage.clear() })
 
 it('asks for a card before anything else', () => {
   const document = household()
@@ -408,4 +410,69 @@ it('Cancel on a split from Spending’s transactions goes back to that row’s s
   fireEvent.click(within(openPanel(/^TRAIN TICKETS ONLINE, £112.81/)).getByRole('button', { name: 'Split across pots' }))
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Split TRAIN TICKETS ONLINE' })).getByRole('button', { name: 'Cancel' }))
   expect(screen.getByRole('dialog', { name: /^Sort TRAIN TICKETS ONLINE/ })).toBeInTheDocument()
+})
+
+const shared = (marks: SurpriseMark[] = []): Surprises => ({
+  hidden: new Set(), markOf: id => marks.find(mark => mark.transactionId === id), canMark: row => row.kind !== 'payment' && row.personId === 'ada',
+  mark: vi.fn(async () => ({ kind: 'done' as const })), setDay: vi.fn(async () => ({ kind: 'done' as const })), reveal: vi.fn(async () => ({ kind: 'done' as const })),
+})
+const withBens = () => {
+  const document = sortingHousehold()
+  document.card!.transactions.push(
+    tx('bens', '2026-11-06', 'HOMEWARE HUT LEEDS', 2499, { cardSuffix: '41009', personId: 'ben', sort: { lines: [{ amountPence: 2499, destination: { kind: 'pot', potId: 'groceries' } }], by: 'person', at: 'x' } }),
+    tx('paid', '2026-11-08', 'PAYMENT RECEIVED - THANK YOU', -35000, { kind: 'payment' }),
+  )
+  return document
+}
+
+it('has Keep this a surprise on the open row of the purchaser’s own purchase, placed or not, above Place in', () => {
+  render(<SurprisesContext.Provider value={shared()}><Harness startView="transactions" initial={withBens()}/></SurprisesContext.Provider>)
+  fireEvent.click(screen.getByRole('button', { name: /^GREEN GROCER LONDON/ }))
+  const placed = screen.getByRole('form', { name: 'Place GREEN GROCER LONDON' })
+  const box = within(placed).getByLabelText(/^Keep this a surprise/)
+  expect(box).not.toBeChecked()
+  expect(within(placed).getByText('Ben sees “Surprise purchase”, the amount, the date and the pot.')).toBeInTheDocument()
+  expect(placed.querySelector('.more-pots')!.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(box.compareDocumentPosition(within(placed).getByRole('button', { name: 'Place in Groceries' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(within(placed).getByRole('button', { name: /^Change the rule/, hidden: true })).toBeInTheDocument()
+  // One that isn't placed yet, in the record and in Sort.
+  fireEvent.click(screen.getByRole('button', { name: /^TRAIN TICKETS ONLINE, £112.81/ }))
+  expect(within(screen.getByRole('form', { name: 'Place TRAIN TICKETS ONLINE' })).getByLabelText(/^Keep this a surprise/)).not.toBeChecked()
+  cleanup()
+  render(<SurprisesContext.Provider value={shared()}><Harness initial={withBens()}/></SurprisesContext.Provider>)
+  fireEvent.click(screen.getAllByRole('button', { name: 'TRAIN TICKETS ONLINE' })[0]!)
+  expect(within(screen.getByRole('form', { name: 'Place TRAIN TICKETS ONLINE' })).getByLabelText(/^Keep this a surprise/)).not.toBeChecked()
+})
+
+it('leaves Keep this a surprise off the open row off a shared household, and on the other adult’s purchase', () => {
+  const { unmount } = render(<Harness startView="transactions" initial={withBens()}/>)
+  fireEvent.click(screen.getByRole('button', { name: /^GREEN GROCER LONDON/ }))
+  expect(screen.getByRole('form', { name: 'Place GREEN GROCER LONDON' })).toBeInTheDocument()
+  expect(screen.queryByLabelText(/^Keep this a surprise/)).not.toBeInTheDocument()
+  unmount()
+  render(<SurprisesContext.Provider value={shared()}><Harness startView="transactions" initial={withBens()}/></SurprisesContext.Provider>)
+  fireEvent.click(screen.getByRole('button', { name: /^HOMEWARE HUT LEEDS/ }))
+  expect(screen.getByRole('form', { name: 'Place HOMEWARE HUT LEEDS' })).toBeInTheDocument()
+  expect(screen.queryByLabelText(/^Keep this a surprise/)).not.toBeInTheDocument()
+})
+
+it('marks the purchase from its open row at once, without placing, moving or closing it', async () => {
+  const onChange = vi.fn()
+  const surprises = shared()
+  const { rerender } = render(<SurprisesContext.Provider value={surprises}><Harness startView="transactions" initial={withBens()} onChange={onChange}/></SurprisesContext.Provider>)
+  fireEvent.click(screen.getByRole('button', { name: /^GREEN GROCER LONDON/ }))
+  fireEvent.click(screen.getByLabelText(/^Keep this a surprise/))
+  await waitFor(() => expect(surprises.mark).toHaveBeenCalledWith('grocer'))
+  expect(onChange).not.toHaveBeenCalled()
+  expect(screen.getByRole('form', { name: 'Place GREEN GROCER LONDON' })).toBeInTheDocument()
+  // Once the mark is read back the box is ticked for good, with the day and Show it now; the row is still open, in its pot.
+  rerender(<SurprisesContext.Provider value={shared([{ transactionId: 'grocer', purchaserId: 'ada' }])}><Harness startView="transactions" initial={withBens()} onChange={onChange}/></SurprisesContext.Provider>)
+  const form = screen.getByRole('form', { name: 'Place GREEN GROCER LONDON' })
+  expect(within(form).getByLabelText(/^Keep this a surprise/)).toBeChecked()
+  expect(within(form).getByLabelText(/^Keep this a surprise/)).toBeDisabled()
+  expect(within(form).getByLabelText('Show it to Ben on')).toBeInTheDocument()
+  expect(within(form).getByRole('button', { name: 'Show it now' })).toBeInTheDocument()
+  expect(within(form).getByRole('button', { name: 'Place in Groceries' })).toBeDisabled()
+  expect(within(form).getByRole('button', { name: /^Change the rule/, hidden: true })).toBeInTheDocument()
+  expect(onChange).not.toHaveBeenCalled()
 })

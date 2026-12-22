@@ -49,6 +49,8 @@
 .sort-always .surprise__more{padding-block-end:var(--space-2)}
 .surprise__day{display:flex;flex-wrap:wrap;align-items:end;gap:var(--space-2) var(--space-4)}
 .surprise__day .spending-field input{width:10rem;max-width:100%}
+/* Show it now is as tall as the field, so its words sit level with the day. */
+.north-foundation .surprise__day .button--quiet{margin-block:0}
 .surprise__more .note,.surprise__revealed,.surprise__kept{margin:0}
 /* Hiding a gift during an upload: the uploader's new purchases in one card of rows, each a tick box with its date under the name and its amount at the edge. */
 .bring-in-picked,.bring-in-sheet .sheet-body>.note{margin:0}
