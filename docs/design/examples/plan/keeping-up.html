@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plan, keeping it up to date · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<link rel="stylesheet" href="../sort/sort.css">
+<link rel="stylesheet" href="../spending/spending.css">
+<link rel="stylesheet" href="plan.css">
+<link rel="stylesheet" href="keeping-up.css">
+</head>
+<body>
+<!-- Scenario: the household's plan as it is now, Tuesday 8 December, Ada's view. Synthetic figures: Ada £2,850.00, Ben £2,300.00.
+     Film club is £2.99 for 6 months, then £8.99 from June. Groceries go up and Summer holiday starts in January.
+     To try: Electricity and gas to £165.00 from January; add Now TV at £7.99, then £2.99 from January. Add ?phone for 375 wide. -->
+<nav class="sidebar" aria-label="Main">
+  <p class="wordmark">north.</p>
+  <ul>
+    <li><a href="#home"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg>Home</a></li>
+    <li><a href="#spending" aria-label="Spending, 3 to sort"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Spending<span class="badge" aria-hidden="true">3</span></a></li>
+    <li><a href="#plan" aria-current="page"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Plan</a></li>
+  </ul>
+  <a class="sidebar-account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span>Ada</a>
+</nav>
+
+<main>
+  <div class="page">
+    <h1 class="visually-hidden">Plan</h1>
+    <div class="page-head">
+      <div>
+        <div class="phone-title"><p aria-hidden="true">Plan</p><p data-answer></p></div>
+        <p class="date">Tuesday 8 December</p>
+      </div>
+      <div class="page-head__actions">
+        <button class="button button--outline page-head__add" type="button" aria-label="Add item" data-add><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.25v9.5M3.25 8h9.5"/></svg><span>Add item</span></button>
+        <a class="account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span></a>
+      </div>
+    </div>
+
+    <p class="phone-date">Tuesday 8 December</p>
+    <div class="home-grid">
+      <section class="section plan-pay" aria-labelledby="month">
+        <div class="section-head">
+          <h2 class="section-title" id="month" data-title></h2>
+          <button class="button button--quiet small-quiet" type="button" data-back hidden>Back to now</button>
+          <p class="status" role="status" data-status></p>
+        </div>
+        <ul id="people" class="people people--pair card" aria-label="Each person’s part of the month" data-people></ul>
+      </section>
+
+      <section class="section plan-list" aria-labelledby="items">
+        <div class="section-head">
+          <h2 class="section-title" id="items" data-count></h2>
+          <p class="month-figure" data-total></p>
+        </div>
+        <div class="find">
+          <label class="find__field"><svg class="" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.25"/><path d="M10.2 10.2L13.5 13.5"/></svg><span class="visually-hidden">Find or add an item</span><input type="search" enterkeyhint="go" placeholder="Find or add an item" autocomplete="off" data-search></label>
+          <div class="segmented" role="group" aria-label="Group items by"><button type="button" data-group-by="category" aria-pressed="true">Category</button><button type="button" data-group-by="destination" aria-pressed="false">Destination</button></div>
+        </div>
+        <ul class="kept card" aria-label="Items" data-items></ul>
+      </section>
+
+      <aside class="tasks" aria-label="Coming up in the plan">
+        <h2 class="quiet-heading" data-ahead-title>Coming up</h2>
+        <div data-ahead></div>
+        <a class="task-link" style="border-top:var(--hairline) solid var(--divider)" href="../payday/your-moves.html"><span class="task-text"><span class="task-title">Payday for January</span><span class="task-meta supporting">Who sends what, and where</span></span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
+        <div class="menu look-back"><button class="task-link" type="button" aria-expanded="false" data-opens="months"><span class="task-text"><span class="task-title">Look back</span><span class="task-meta supporting">See the plan as it was in an earlier month</span></span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button><div class="menu__list month-picker" id="months" role="dialog" aria-label="Choose an earlier month" hidden><div class="month-picker__grid" data-months></div></div></div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<dialog class="sheet sheet--edge" id="sheet-item" aria-labelledby="title-item">
+  <form data-item-form novalidate style="display:contents">
+    <div class="sheet__head"><h2 id="title-item" tabindex="-1">Add item</h2><button class="button button--quiet button--icon" type="button" aria-label="Close" data-close><svg class="" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></div>
+    <div class="sheet__body" data-form></div>
+    <div class="sheet__foot"><p class="note" role="status" data-effect></p><button class="button button--quiet" type="button" data-close data-later>Cancel</button><button class="button button--primary" type="submit" data-save>Add item</button></div>
+  </form>
+</dialog>
+<p class="said" role="status"></p>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#home"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg></span>Home</a>
+  <a href="#spending" aria-label="Spending, 3 to sort"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span class="badge" aria-hidden="true">3</span></span>Spending</a>
+  <a href="#plan" aria-current="page"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>Plan</a>
+</nav>
+<script src="../sections.js" defer></script>
+<script src="keeping-up.js" defer></script>
+</body>
+</html>

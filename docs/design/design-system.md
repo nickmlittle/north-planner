@@ -207,6 +207,16 @@ Content that isn’t needed every time folds under its heading: closed, the chev
 - **Choosing.** A tap shows a section in place of the others; there is no swipe. The arrow keys, Home and End move along the row, and the shown section can take focus. A pinned row stays where it is; otherwise the page keeps its place. The history entry keeps the chosen section, so Back returns to it, without changing the link. Each visit opens on the first name, and a link to a pot on Home opens on the pot’s section.
 - **From 768px** there is no row and every section shows, as before.
 
+### Phone page layout
+
+**Agreed, not built yet.** Below 768px, Home, Spending and Plan share one layout, and each page supplies only its content. [Plan, keeping it up to date](examples/plan/keeping-up.html?phone) draws it. What stays pinned, in this order:
+
+1. **The title row:** the page’s name, its figure or control, and the account. Home has **December**, Spending **December ⌄** and its ⋯, and Plan **Plan** with **£1,808.77 to spare**. Where they don’t fit on one line, the figure goes under the name.
+2. **The [section tabs](#section-tabs),** with their warnings. One section shows.
+3. **A find box,** only in a section or page that is a list to search: Plan’s items and Spending’s transactions.
+
+Everything else scrolls away: the date, what the figures are based on, and Home’s card. Nothing pinned changes size. A section scrolls only when it is longer than the screen.
+
 ### Status
 
 A status pairs an icon with a word, such as ✓ **On track**, ✓ **Covered**, or an alert icon with **Needs attention**. Never rely on colour alone.
@@ -414,6 +424,18 @@ Plan answers “does the month fit?” first, then lists what is in it. [The mon
 - **Adding** is **Add item** in the page header, and a + button with that name on the phone, so the header stays one line.
 
 **Editing an item or income** opens beside the list from 1180px, in the side panel’s place and without dimming the page, so the list stays readable and usable. From 768px to 1179px the same panel slides over the page’s right edge, and on the phone it comes up from the bottom. The main button and the effect line stay in view at its foot. **Duplicate** and **Remove item** come at the end of the form rather than beside **Save item**. An amount can also be changed in its row.
+
+### Plan, kept up to date
+
+**Agreed, not built yet;** it replaces the month view above. Plan is for keeping an existing plan up to date, often on the phone just after signing up for something. Creating a first plan is a separate flow. [Keeping it up to date](examples/plan/keeping-up.html)
+
+- **One plan, as it is now.** Dates belong to changes, not to the page. The answer is what’s to spare this month. It is what the plan leaves of the pay, so it doesn’t say the money is still there.
+- **Now and Next change.** Each item shows its price now and the next one with its month, “£2.99 from January”; on the phone, “then £2.99 from January” under the name. A price runs until that item’s own next change, whatever else changes in between. Choosing either opens one line under the row: the new amount, from when, or that it stops.
+- **Find or add** is one box. Groups start folded, a search lists matches without their groups, and Return opens the first one’s price. Words that match no item’s name can be added from the same box.
+- **Coming up** lists later changes by month, with what each month leaves. A month that doesn’t fit says so there. **Look back** shows an earlier month, read only, on a wide screen.
+- **Adding** asks for the name, price, how often, the first payment’s date and any later price. The pot, category and split are suggested from similar items, shown before saving, with **Change**. The foot says whether it fits: “It fits: £1,808.77 to spare → £1,800.78 to spare this month”.
+- **Covering it.** When the first payment is this month and the pot can’t cover it, adding ends by moving the money: one suggested source, the pot’s usual cover, with **Change** opening a single select, then **I’ve moved £7.99** or **Not now**. Say the pot may be short when its balance isn’t known. Home’s Find takes the same form.
+- **A price about to rise.** An introductory price offers **Tell me before it goes up**. Home then says “Now TV goes up to £8.99 on 14 June. Cancel before then if you don’t want it.”
 
 ### Payday page
 
