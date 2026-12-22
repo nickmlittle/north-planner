@@ -122,4 +122,6 @@
   .kept .group-head { display: flex; }
   .kept .group-name { display: contents; }
   .kept .group-name .menu { order: 1; margin-inline-end: -14px; }
+  .kept .item { padding-inline-end: calc(var(--card-padding-inline) + 22px); }
+  .kept .adjust { margin-inline-end: -22px; }
 }
