@@ -16,11 +16,11 @@ afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks() })
 
 function seed() {
   const document = newBudgetDocument()
-  document.household = { name: 'Home', adults: [{ id: 'nick', name: 'Nick' }, { id: 'immy', name: 'Immy' }] }
+  document.household = { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }] }
   document.budget.accounts = [
-    { id: 'mortgage', name: 'Mortgage', provider: 'Nationwide', accountTypeId: 'mortgage', ownerPersonIds: ['nick', 'immy'] },
-    { id: 'current', name: 'Current account', provider: 'Monzo', accountTypeId: 'current-account', ownerPersonIds: ['nick'] },
-    { id: 'isa', name: 'S&S ISA', provider: 'HL', accountTypeId: 'stocks-shares-isa', ownerPersonIds: ['immy'] },
+    { id: 'mortgage', name: 'Mortgage', provider: 'Nationwide', accountTypeId: 'mortgage', ownerPersonIds: ['ada', 'ben'] },
+    { id: 'current', name: 'Current account', provider: 'Monzo', accountTypeId: 'current-account', ownerPersonIds: ['ada'] },
+    { id: 'isa', name: 'S&S ISA', provider: 'HL', accountTypeId: 'stocks-shares-isa', ownerPersonIds: ['ben'] },
   ]
   document.budget.pots = [{ id: 'bills', name: 'Bills', accountId: 'current' }]
   document.budget.categories = [{ id: 'financing', name: 'Financing' }]
@@ -49,7 +49,7 @@ it('lists accounts by owner (Joint, then each adult), with their pots under them
   setup()
   expect(screen.getByText('Shared by every month.')).toBeInTheDocument()
   expect(rows()).toEqual([
-    'Nationwide JointNationwide · Mortgage · Joint', 'Monzo NickMonzo · Current account · Nick', 'BillsTracked', 'HL ImmyHL · S&S ISA · Immy',
+    'Nationwide JointNationwide · Mortgage · Joint', 'Monzo AdaMonzo · Current account · Ada', 'BillsTracked', 'HL BenHL · S&S ISA · Ben',
   ])
   expect(within(screen.getByRole('list')).getAllByText(/^\d+ pots?$/).map(node => node.textContent)).toEqual(['0 pots', '1 pot', '0 pots'])
 })
@@ -65,9 +65,9 @@ it('requires account details, flags a missing owner, and adds a typed account wi
   expect(within(form).getByRole('alert')).toHaveTextContent('account type')
   expect(result.current().budget.accounts).toHaveLength(4)
   change(form, 'Bank / provider', 'Barclays'); change(form, 'Account type', 'cash-isa')
-  fireEvent.click(within(form).getByLabelText('Nick'))
+  fireEvent.click(within(form).getByLabelText('Ada'))
   submit('Add account')
-  expect(result.current().budget.accounts[4]).toMatchObject({ name: 'Cash ISA', provider: 'Barclays', accountTypeId: 'cash-isa', ownerPersonIds: ['nick'] })
+  expect(result.current().budget.accounts[4]).toMatchObject({ name: 'Cash ISA', provider: 'Barclays', accountTypeId: 'cash-isa', ownerPersonIds: ['ada'] })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByRole('status')).toHaveTextContent('Account added.')
 })
@@ -78,11 +78,11 @@ it('edits an account in a sheet, and the list follows the new owner', () => {
   const form = screen.getByRole('form', { name: 'Edit account' })
   expect(within(form).getByLabelText('Nickname (optional)')).toHaveValue('')
   change(form, 'Nickname (optional)', 'Home loan')
-  fireEvent.click(within(form).getByLabelText('Immy'))
+  fireEvent.click(within(form).getByLabelText('Ben'))
   submit('Save account')
-  expect(result.current().budget.accounts[0]).toMatchObject({ name: 'Home loan', ownerPersonIds: ['nick'] })
-  // Nick's accounts sort by provider: Monzo, then Nationwide.
-  expect(rows().slice(0, 3)).toEqual(['Monzo NickMonzo · Current account · Nick', 'BillsTracked', 'Home loanNationwide · Mortgage · Nick'])
+  expect(result.current().budget.accounts[0]).toMatchObject({ name: 'Home loan', ownerPersonIds: ['ada'] })
+  // Ada's accounts sort by provider: Monzo, then Nationwide.
+  expect(rows().slice(0, 3)).toEqual(['Monzo AdaMonzo · Current account · Ada', 'BillsTracked', 'Home loanNationwide · Mortgage · Ada'])
 })
 
 it('closes the editor with Escape without saving', () => {
@@ -96,12 +96,12 @@ it('closes the editor with Escape without saving', () => {
 
 it('uses person IDs for owner groups even when people have the same name', () => {
   const initial = seed()
-  initial.household.adults[1]!.name = 'Nick'
+  initial.household.adults[1]!.name = 'Ada'
   initial.budget.accounts.push({ id: 'old', name: 'Old', ownerPersonIds: [] })
-  expect(accountOwnerGroups(initial.budget.accounts, initial.household.adults).map(group => group.key)).toEqual(['joint', 'person:nick', 'person:immy', 'unassigned'])
+  expect(accountOwnerGroups(initial.budget.accounts, initial.household.adults).map(group => group.key)).toEqual(['joint', 'person:ada', 'person:ben', 'unassigned'])
   setup(initial)
   fireEvent.click(screen.getByRole('button', { name: 'Add pot' }))
-  expect(within(screen.getByRole('form', { name: 'Add pot' })).getAllByRole('button', { name: 'Select all Nick accounts' })).toHaveLength(2)
+  expect(within(screen.getByRole('form', { name: 'Add pot' })).getAllByRole('button', { name: 'Select all Ada accounts' })).toHaveLength(2)
 })
 
 it('creates pots on several accounts in one update and skips existing case-insensitive names', () => {
@@ -127,18 +127,18 @@ it('disables Create when every selected account already has the pot', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Add pot' }))
   const form = screen.getByRole('form', { name: 'Add pot' })
   change(form, 'Pot name', ' bills ')
-  fireEvent.click(within(form).getByRole('button', { name: 'Select all Nick accounts' }))
+  fireEvent.click(within(form).getByRole('button', { name: 'Select all Ada accounts' }))
   expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create 0 pots' })).toBeDisabled()
   expect(within(form).getByText('All selected accounts already have this pot.')).toBeVisible()
   fireEvent.submit(form)
   expect(result.current().budget.pots).toHaveLength(1)
-  fireEvent.click(within(form).getByRole('button', { name: 'Clear all Nick accounts' }))
+  fireEvent.click(within(form).getByRole('button', { name: 'Clear all Ada accounts' }))
   expect(within(form).getByText('Select at least one account.')).toBeVisible()
 })
 
 it('reassigns a pot without changing its ID or budget-item destinations across months', () => {
   const initial = seed()
-  const item = { id: 'bill', name: 'Bill', categoryId: 'financing', entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly' as const, destination: { kind: 'pot' as const, potId: 'bills' }, funding: 'fixed' as const, contributions: [{ personId: 'nick', amountPence: 10000 }] }
+  const item = { id: 'bill', name: 'Bill', categoryId: 'financing', entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly' as const, destination: { kind: 'pot' as const, potId: 'bills' }, funding: 'fixed' as const, contributions: [{ personId: 'ada', amountPence: 10000 }] }
   initial.budget.snapshots = { '2026-11': { items: [item] }, '2026-12': { items: [item] } }
   const result = setup(initial)
   edit('Bills')
@@ -150,7 +150,7 @@ it('reassigns a pot without changing its ID or budget-item destinations across m
   for (const month of ['2026-11', '2026-12']) {
     const budget = result.current().budget
     expect(budget.snapshots[month]?.items[0]?.destination).toEqual({ kind: 'pot', potId: 'bills' })
-    expect(budgetTransfers(budget, ['nick', 'immy'], month, budget.snapshots[month]!.items).accounts[0]?.accountId).toBe('mortgage')
+    expect(budgetTransfers(budget, ['ada', 'ben'], month, budget.snapshots[month]!.items).accounts[0]?.accountId).toBe('mortgage')
   }
 })
 
@@ -223,8 +223,8 @@ it('renames and adds categories from Plan’s sheet, rejecting duplicates; label
   const labels = seed()
   labels.budget.accounts.push({ ...labels.budget.accounts[1]!, id: 'duplicate' })
   const names = accountOptionLabels(labels.budget.accounts, labels.household.adults)
-  expect(names.get('current')).toBe('Nick · Monzo · Current account (Account 1)')
-  expect(names.get('duplicate')).toBe('Nick · Monzo · Current account (Account 2)')
+  expect(names.get('current')).toBe('Ada · Monzo · Current account (Account 1)')
+  expect(names.get('duplicate')).toBe('Ada · Monzo · Current account (Account 2)')
 })
 
 it('puts Delete at the start of a pot’s footer, with Cancel and Save, and not on an account', () => {
@@ -234,7 +234,7 @@ it('puts Delete at the start of a pot’s footer, with Cancel and Save, and not 
   expect(buttons.filter(name => ['Delete', 'Cancel', 'Save pot'].includes(name!))).toEqual(['Delete', 'Cancel', 'Save pot'])
   expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' })).toHaveClass('card-settings-remove-card')
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
-  edit('Monzo Nick')
+  edit('Monzo Ada')
   expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
 })
 
@@ -258,7 +258,7 @@ it('deletes an unused pot after a confirmation, then returns to the list with a 
 
 it('refuses to delete a pot that is still used, and says what uses it', () => {
   const initial = seed()
-  initial.budget.snapshots = { '2026-12': { items: [{ id: 'bill', name: 'Bill', categoryId: 'financing', entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly', destination: { kind: 'pot', potId: 'bills' }, funding: 'fixed', contributions: [{ personId: 'nick', amountPence: 10000 }] }] } }
+  initial.budget.snapshots = { '2026-12': { items: [{ id: 'bill', name: 'Bill', categoryId: 'financing', entryAmountPence: 10000, amountPence: 10000, frequency: 'monthly', destination: { kind: 'pot', potId: 'bills' }, funding: 'fixed', contributions: [{ personId: 'ada', amountPence: 10000 }] }] } }
   const result = setup(initial)
   edit('Bills')
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
@@ -317,7 +317,7 @@ it('offers a Bills and savings pot a usual cover, and saves it beside its kind, 
   expect(result.current().card!.pots.bills).toEqual({ ...tracking, usualCover: { kind: 'pot', potId: 'rainy' } })
   expect(decodeBudgetDocument(JSON.parse(JSON.stringify(result.current())))).toEqual(result.current())
   edit('Bills')
-  expect(chosen()).toBe('Rainy day · Monzo Nick')
+  expect(chosen()).toBe('Rainy day · Monzo Ada')
 })
 
 it('names the pot in the note as typed, or as saved while the name is empty', () => {
@@ -336,7 +336,7 @@ it.each([
 ])('leaves a pot’s tracking alone when only its name is saved: %s', (_, tracking, shown) => {
   const initial = covering(tracking)
   initial.budget.pots.find(pot => pot.id === 'rainy')!.main = true
-  initial.budget.accounts[1]!.ownerPersonIds = ['nick', 'immy']
+  initial.budget.accounts[1]!.ownerPersonIds = ['ada', 'ben']
   initial.budget.pots[0]!.kind = 'savings'
   const result = setup(initial)
   edit('Bills')
@@ -382,13 +382,13 @@ it('offers the cover as soon as a Tracked pot is changed to Bills and savings, a
 it('keeps the form and its choice when the save is held by someone else’s change', () => {
   const initial = covering()
   const setDocument = vi.fn()
-  render(<SharedEditingContext.Provider value={{ adultId: 'nick', activeAdultIds: ['nick', 'immy'], protectedAdultIds: [], capture: () => ({ document: initial, revision: 1, editVersion: 0 }), apply: () => ({ kind: 'held', draftId: 'draft' }) }}>
+  render(<SharedEditingContext.Provider value={{ adultId: 'ada', activeAdultIds: ['ada', 'ben'], protectedAdultIds: [], capture: () => ({ document: initial, revision: 1, editVersion: 0 }), apply: () => ({ kind: 'held', draftId: 'draft' }) }}>
     <AccountsAndPots document={initial} setDocument={setDocument} notify={() => {}}/>
   </SharedEditingContext.Provider>)
   edit('Bills')
   change(potForm(), 'Usual cover', 'pot:rainy')
   submit('Save pot')
   expect(screen.getByRole('alert')).toHaveTextContent(heldMessage)
-  expect(chosen()).toBe('Rainy day · Monzo Nick')
+  expect(chosen()).toBe('Rainy day · Monzo Ada')
   expect(setDocument).not.toHaveBeenCalled()
 })
