@@ -177,6 +177,16 @@ describe('maskDocument', () => {
     expect(waiting?.description).toBe(SURPRISE_LABEL)
   })
 
+  it('never shows a hidden row as waiting on anyone but its purchaser', () => {
+    const base = fixture()
+    const asking = (on: NonNullable<CardTransaction['waiting']>['on']): BudgetDocument => ({ ...base, card: { ...base.card!, transactions: base.card!.transactions.map(transaction => transaction.id === UNSORTED_GIFT ? { ...transaction, waiting: { on, note: 'Is the size right?', at: '2026-11-09T20:00:00.000Z' } } : transaction) } })
+    const shown = (real: BudgetDocument) => row(maskDocument(real, hiddenIds(real, { marks: [{ transactionId: UNSORTED_GIFT, purchaserId: 'ada' }], seenIds: new Set(ids(real)) }, 'ben', NOW)), UNSORTED_GIFT)!.waiting
+    // Ada asked Ben about her own gift: Ben can't answer a row he can't see, so it isn't one of his questions.
+    expect(shown(asking({ kind: 'person', personId: 'ben' }))).toEqual({ on: { kind: 'person', personId: 'ada' }, at: '2026-11-09T20:00:00.000Z' })
+    expect(shown(asking({ kind: 'person', personId: 'ada' }))).toEqual({ on: { kind: 'person', personId: 'ada' }, at: '2026-11-09T20:00:00.000Z' })
+    expect(shown(asking({ kind: 'discuss' }))).toEqual({ on: { kind: 'discuss' }, at: '2026-11-09T20:00:00.000Z' })
+  })
+
   it('holds an unsorted hidden row with no person for talking through', () => {
     const base = fixture()
     const real: BudgetDocument = { ...base, card: { ...base.card!, transactions: base.card!.transactions.map(transaction => { if (transaction.id !== UNSORTED_GIFT) return transaction; const next = { ...transaction }; delete next.personId; return next }) } }

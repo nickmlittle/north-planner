@@ -103,7 +103,10 @@ function SortPanel({ document, setDocument, transaction, onClose, onSorted, onMa
   const placedPot = current?.kind === 'pot' ? document.budget.pots.find(pot => pot.id === current.potId) : undefined
   const [ticked, setAlways] = useState(false)
   // The purchaser's own surprise, not shown yet: no rule is offered for its shop, and none is made.
-  const surprise = surpriseState(useSurprises(), transaction, now())
+  const surprises = useSurprises()
+  const surprise = surpriseState(surprises, transaction, now())
+  // A purchase kept from whoever is looking is never one a refund can be linked to.
+  const hidden = surprises?.hidden
   const always = ticked && surprise !== 'on'
   const [ruleText, setRuleText] = useState(defaultRuleText(transaction.merchant))
   const [onlyThisCard, setOnlyThisCard] = useState(false)
@@ -171,7 +174,7 @@ function SortPanel({ document, setDocument, transaction, onClose, onSorted, onMa
   const plan = purchase ? refundPlan(purchase, transaction) : undefined
   const refundBack = plan?.kind === 'single' ? plan.destination : undefined
   // A return for an order with items ticked Back is linked to it instead (health 9b); the plain refund match steps aside.
-  const isReturn = transaction.kind === 'refund' && (ordersWithReturns(tracker, transaction, today).length > 0 || !!linkedOrder(tracker, transaction))
+  const isReturn = transaction.kind === 'refund' && (ordersWithReturns(tracker, transaction, today, hidden).length > 0 || !!linkedOrder(tracker, transaction))
   const placeRefund = (choice: RefundChoice, label: string, by: 'purchase' | 'pot' = 'purchase') => {
     if (!purchase) return
     const at = edit.time(base, now)

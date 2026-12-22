@@ -160,3 +160,30 @@ it('shows a hidden row that nobody has placed read-only too, with no pot', () =>
   expect(within(dialog).getByText('8 November · Ada’s card')).toBeInTheDocument()
   expect(within(dialog).getAllByRole('button')).toHaveLength(1)
 })
+
+it('never offers a purchase kept as a surprise as the one a refund or a return is for', () => {
+  rememberTransferPerson('ben')
+  const kept = () => {
+    const document = withTrain()
+    const at = '2026-11-09T09:00:00.000Z'
+    document.card!.transactions = [
+      tx('refund', '2026-11-10', 'SHOE SHOP', -3000),
+      tx('gift', '2026-11-08', SURPRISE_LABEL, 12000, { sort: { lines: [{ amountPence: 9000, destination: { kind: 'pot', potId: 'going-out' } }, { amountPence: 3000, destination: { kind: 'pot', potId: 'going-out' }, expectingBack: true }], by: 'person', at } }),
+    ]
+    return document
+  }
+  // Off a shared household nothing is hidden, so a row of that name is an order like any other.
+  const { unmount } = render(<Sheet initial={kept()}/>)
+  expect(within(screen.getByRole('list', { name: 'Orders with returns out' })).getByRole('button', { name: /^Surprise purchase/ })).toBeInTheDocument()
+  unmount()
+
+  const onChange = vi.fn()
+  render(<SurprisesContext.Provider value={shared([], ['gift'])}><Sheet initial={kept()} onChange={onChange}/></SurprisesContext.Provider>)
+  const dialog = screen.getByRole('dialog', { name: 'Sort SHOE SHOP' })
+  expect(within(dialog).queryByRole('heading', { name: 'Is this a return?' })).not.toBeInTheDocument()
+  if (!within(dialog).queryByRole('heading', { name: 'Which purchase is it from?' })) fireEvent.click(within(dialog).getByRole('button', { name: 'Which purchase is it from?' }))
+  expect(within(dialog).getByText('No purchase it could be.')).toBeInTheDocument()
+  expect(within(dialog).queryByRole('button', { name: 'See everything' })).not.toBeInTheDocument()
+  expect(dialog).not.toHaveTextContent(SURPRISE_LABEL)
+  expect(onChange).not.toHaveBeenCalled()
+})

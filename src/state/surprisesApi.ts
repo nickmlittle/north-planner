@@ -27,22 +27,33 @@ function decodeMark(row: unknown): SurpriseMark | null {
   }
 }
 
-/** Every mark in the household, newest first. One row that can't be read fails the whole read. */
+/** Rows asked for at a time: under any cap the server puts on one answer, so no mark is cut off unseen. */
+const PAGE = 500
+
+/**
+ * Every mark in the household, newest first. It is read a page at a time until a page comes back with no rows, each
+ * starting after the rows already read, so a server that answers with fewer rows than asked for still gives them all.
+ * The order ends on the table's key, so it is the same for every page. One page or one row that can't be read fails the
+ * whole read.
+ */
 export async function readSurprises(scope: HouseholdBudgetScope): Promise<SurprisesRead> {
   if (!supabase) return { kind: 'failed' }
   try {
-    const { data, error } = await supabase.from('household_surprises')
-      .select('transaction_id, purchaser_adult_id, reveal_on, reveal_at, revealed_at')
-      .eq('household_id', scope.householdId)
-      .order('created_at', { ascending: false })
-    if (error || !Array.isArray(data)) return { kind: 'failed' }
     const marks: SurpriseMark[] = []
-    for (const row of data as unknown[]) {
-      const mark = decodeMark(row)
-      if (!mark) return { kind: 'failed' }
-      marks.push(mark)
+    for (;;) {
+      const { data, error } = await supabase.from('household_surprises')
+        .select('transaction_id, purchaser_adult_id, reveal_on, reveal_at, revealed_at')
+        .eq('household_id', scope.householdId)
+        .order('created_at', { ascending: false }).order('transaction_id').order('purchaser_adult_id')
+        .range(marks.length, marks.length + PAGE - 1)
+      if (error || !Array.isArray(data)) return { kind: 'failed' }
+      if (!data.length) return { kind: 'loaded', marks }
+      for (const row of data as unknown[]) {
+        const mark = decodeMark(row)
+        if (!mark) return { kind: 'failed' }
+        marks.push(mark)
+      }
     }
-    return { kind: 'loaded', marks }
   } catch {
     return { kind: 'failed' }
   }

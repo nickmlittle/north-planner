@@ -21,13 +21,14 @@ const answered = (tracker: Pick<CardTracker, 'transactions'>, purchase: CardTran
 /**
  * Purchases a refund could be a refund of, best first: on the same card ending, dated within 180 days before it, with
  * enough left unrefunded to cover it, and not the exact purchase of another refund still to sort. By default only the same merchant; `anyMerchant` lists every purchase on the card
- * (for "Show all purchases"). An exact amount comes first, then the most recent.
+ * (for "Show all purchases"). An exact amount comes first, then the most recent. `leftOut`: purchases never offered,
+ * the ones kept from whoever is looking.
  */
-export function refundCandidates(tracker: Pick<CardTracker, 'transactions'>, refund: CardTransaction, anyMerchant = false): CardTransaction[] {
+export function refundCandidates(tracker: Pick<CardTracker, 'transactions'>, refund: CardTransaction, anyMerchant = false, leftOut?: ReadonlySet<string>): CardTransaction[] {
   if (refund.kind !== 'refund') return []
   const amount = -refund.amountPence, from = addDays(refund.date, -REFUND_LOOKBACK_DAYS), merchant = merchantOf(refund)
   const order = new Map(tracker.transactions.map((row, index) => [row.id, index]))
-  return tracker.transactions.filter(row => row.kind === 'purchase' && row.id !== refund.id && row.cardSuffix === refund.cardSuffix && (anyMerchant || merchantOf(row) === merchant)
+  return tracker.transactions.filter(row => row.kind === 'purchase' && row.id !== refund.id && !leftOut?.has(row.id) && row.cardSuffix === refund.cardSuffix && (anyMerchant || merchantOf(row) === merchant)
     && row.date <= refund.date && row.date >= from && row.amountPence - refundedPence(tracker, row.id, refund.id) >= amount
     && (row.amountPence === amount || !answered(tracker, row, refund.id)))
     .sort((a, b) => Number(b.amountPence === amount) - Number(a.amountPence === amount) || byNewest(a, b, order))
@@ -37,11 +38,11 @@ export function refundCandidates(tracker: Pick<CardTracker, 'transactions'>, ref
  * What "Which purchase is it from?" offers: `closest`, up to three purchases from the refund's own shop, nearest amount
  * first; `rest`, every other purchase on the card it could be, behind "See everything".
  */
-export function refundChoices(tracker: Pick<CardTracker, 'transactions'>, refund: CardTransaction): { closest: CardTransaction[]; rest: CardTransaction[] } {
+export function refundChoices(tracker: Pick<CardTracker, 'transactions'>, refund: CardTransaction, leftOut?: ReadonlySet<string>): { closest: CardTransaction[]; rest: CardTransaction[] } {
   const amount = -refund.amountPence
-  const closest = refundCandidates(tracker, refund).sort((a, b) => Math.abs(a.amountPence - amount) - Math.abs(b.amountPence - amount)).slice(0, 3)
+  const closest = refundCandidates(tracker, refund, false, leftOut).sort((a, b) => Math.abs(a.amountPence - amount) - Math.abs(b.amountPence - amount)).slice(0, 3)
   const shown = new Set(closest.map(row => row.id))
-  return { closest, rest: refundCandidates(tracker, refund, true).filter(row => !shown.has(row.id)) }
+  return { closest, rest: refundCandidates(tracker, refund, true, leftOut).filter(row => !shown.has(row.id)) }
 }
 
 /**

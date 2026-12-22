@@ -54,8 +54,8 @@ const markKey = (transactionId: string, purchaserId: string) => JSON.stringify([
 
 /**
  * The budget as the other adult sees it: each hidden row reads "Surprise purchase", and loses its Amex category, the
- * rule that placed it, each line's item and note, and any waiting note. A hidden row nobody has sorted or parked is
- * shown waiting on its purchaser, so it is in nobody else's To sort. Returns the same object when nothing is hidden.
+ * rule that placed it, each line's item and note, and any waiting note. A hidden row nobody has sorted or parked, or
+ * one that asks someone, is shown waiting on its purchaser, so it is in nobody else's To sort or questions. Returns the same object when nothing is hidden.
  */
 export function maskDocument(document: BudgetDocument, hidden: ReadonlySet<string>): BudgetDocument {
   if (!hidden.size || !document.card) return document
@@ -71,7 +71,9 @@ function maskRow(row: CardTransaction): CardTransaction {
     delete sort.ruleId
     next.sort = sort
   } else if (row.kind !== 'payment') {
-    next.waiting = row.waiting ? { on: row.waiting.on, at: row.waiting.at } : waitingOnPurchaser(row)
+    const held = waitingOnPurchaser(row)
+    // Asking someone else would put it among the questions of an adult who can't see it.
+    next.waiting = row.waiting ? { on: row.waiting.on.kind === 'person' ? held.on : row.waiting.on, at: row.waiting.at } : held
   }
   return next
 }

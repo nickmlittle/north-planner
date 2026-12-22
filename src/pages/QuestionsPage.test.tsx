@@ -11,6 +11,8 @@ import { cardTracker } from '../domain/cardTracker'
 import { someGoingBack } from '../domain/expectingBack'
 import { pounds } from './spendingFormat'
 import { QuestionsPage } from './QuestionsPage'
+import { SURPRISE_LABEL } from '../domain/surprises'
+import { SurprisesContext, type Surprises } from '../state/surprises'
 
 afterEach(() => { cleanup(); window.localStorage.clear() })
 
@@ -178,4 +180,37 @@ it('Not mine tells two joint pots with the same name apart', () => {
   const bills = within(screen.getByRole('group', { name: 'Whose is it?' })).getAllByRole('button', { name: /^Bills/ }).map(button => button.textContent)
   expect(bills).toHaveLength(2)
   expect(new Set(bills).size).toBe(2)
+})
+
+/** Ben's screens in a shared household: these rows of Ada's are kept from him, and read Surprise purchase. */
+function asBen(document: BudgetDocument, hiddenRows: string[]) {
+  const hidden = new Set(hiddenRows)
+  const masked: BudgetDocument = { ...document, card: { ...document.card!, transactions: document.card!.transactions.map(item => hidden.has(item.id) ? { ...item, description: SURPRISE_LABEL, merchant: SURPRISE_LABEL } : item) } }
+  const done = async () => ({ kind: 'done' as const })
+  const surprises: Surprises = { hidden, markOf: () => undefined, canMark: item => item.kind !== 'payment' && item.personId === 'ben', mark: done, setDay: done, reveal: done }
+  const onChange = vi.fn()
+  render(<SurprisesContext.Provider value={surprises}><QuestionsPage document={masked} setDocument={onChange} person="ada" today={TODAY} onMoves={() => {}}/></SurprisesContext.Provider>)
+  return onChange
+}
+
+it('leaves a purchase kept as a surprise out of the questions, and out of their count', () => {
+  const { document, ids } = asking()
+  latest = document
+  const onChange = asBen(document, [ids[0]!])
+  expect(screen.getByRole('heading', { level: 1, name: 'Your questions · 1 of 1' })).toBeInTheDocument()
+  expect(screen.getByText(row(ids[1]!).description)).toBeInTheDocument()
+  expect(screen.queryByText(SURPRISE_LABEL)).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
+  expect(screen.getByRole('heading', { level: 1, name: 'Your questions' })).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Your answer' })).not.toBeInTheDocument()
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+it('has nothing to answer when every question is a surprise', () => {
+  const { document, ids } = asking()
+  asBen(document, ids)
+  expect(screen.getByRole('heading', { level: 1, name: 'Your questions' })).toBeInTheDocument()
+  expect(screen.getByText('No questions for you.')).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Your answer' })).not.toBeInTheDocument()
+  expect(screen.queryByText(SURPRISE_LABEL)).not.toBeInTheDocument()
 })
