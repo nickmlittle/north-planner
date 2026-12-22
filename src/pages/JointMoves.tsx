@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { payState } from '../domain/payConfirmation'
-import { alreadyCovered, copyPenceOf, stepGroups, stepOpen, stepState, type StepGroup } from '../domain/paydayFlow'
+import { alreadyCovered, copyPenceOf, stepGroups, stepOpen, stepState, toMake, type StepGroup } from '../domain/paydayFlow'
 import { paydayMonth, type PaydayPerson, type PaydayStepLine } from '../domain/sectionsModel'
 import { endingOf, tickShown, transfersEnd, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
@@ -17,9 +17,6 @@ import { endFrame, movePence, whenOf } from './paydayText'
 import { CHANGED_SINCE } from './placing'
 import { plural, pounds, sentAllLabel } from './spendingFormat'
 import { TransfersFrame } from './TransfersFrame'
-
-/** Still to make: a move that already went for more than is needed now has nothing left to send. */
-const toMake = (step: PaydayStepLine) => stepOpen(step) && !alreadyCovered(step)
 
 /** One press: its stamp, the moves it recorded, and what each replaced. */
 type Recorded = { at: string; ticked: string[]; before: Record<string, StepTick> }

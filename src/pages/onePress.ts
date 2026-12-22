@@ -13,7 +13,7 @@ export function startAtTop() {
 
 /** Going on to the joint pot moves replaces this page. Its button goes, so focus waits on the page around it... */
 export const parkFocus = () => window.document.getElementById('content')?.focus({ preventScroll: true })
-/** ...for the next page to take to its heading. Opened any other way, focus stays where it is. */
+/** ...for the next page to take to its heading, as it does when Home opens it. From a link or a reload, focus stays where it is. */
 export const useParkedFocus = () => useEffect(() => { if (window.document.activeElement?.id === 'content') startAtTop() }, [])
 
 /**

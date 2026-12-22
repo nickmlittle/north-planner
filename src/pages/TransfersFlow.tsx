@@ -10,7 +10,7 @@ import { useSharedEditing } from '../state/sharedEditing'
 import { useViewerPerson } from '../state/transferPerson'
 import { JointMoves } from './JointMoves'
 import { MonthEnd } from './MonthEnd'
-import { parkFocus, useScreenChange } from './onePress'
+import { parkFocus, useParkedFocus, useScreenChange } from './onePress'
 import { endFrame, movePence } from './paydayText'
 import { pounds } from './spendingFormat'
 import { TransferMove } from './TransferMove'
@@ -62,6 +62,7 @@ export function TransfersFlow({ joint, onClose, onPayday, ...props }: Props) {
 function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoint }: Omit<Props, 'joint' | 'onPayday'> & { viewer: string }) {
   const signedIn = useSharedEditing()?.adultId
   const { show: showToast, hide: hideToast, toast } = useToast()
+  useParkedFocus()
   // The day it opened decides which moves are in the run: left open as the month turns, none of them goes. Words use `today`.
   const [opened] = useState(today)
   // The whole month's, so none on screen or listed goes when a tick elsewhere puts the month behind.

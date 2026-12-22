@@ -106,15 +106,6 @@ export const waitingOn = (step: { waitsFor: readonly string[] }, ticks: Readonly
 
 type OrderedStep = PaydayStep & { personId: string; waitsFor: readonly string[] }
 
-/**
- * The step to copy next: the first of `steps`, in order, that still needs doing and isn't waiting for anyone's
- * money. `after` leaves out the step just ticked (its tick may not have landed yet); `personId` keeps to one person's
- * run, because you tick in one banking app at a time.
- */
-export function nextStep<Step extends OrderedStep>(steps: readonly Step[], ticks: Readonly<Record<string, StepTick>> | undefined, { after, personId }: { after?: string; personId?: string } = {}): Step | undefined {
-  return steps.find(step => step.key !== after && (!personId || step.personId === personId) && stepStatus(ticks, step.key, step.amountPence).state !== 'done' && !waitingOn(step, ticks).length)
-}
-
 /** What a step is still waiting for: the unticked steps it waits on, with whose they are and their amounts. */
 export function waitingSteps<Step extends OrderedStep>(steps: readonly Step[], step: Pick<Step, 'waitsFor'>, ticks: Readonly<Record<string, StepTick>> | undefined): Step[] {
   return waitingOn(step, ticks).flatMap(key => steps.find(row => row.key === key) ?? [])

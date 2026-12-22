@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { householdReady, type BudgetDocument } from './domain/budgetDocument'
 import type { BudgetImpact } from './domain/budgetImpact'
@@ -18,6 +18,7 @@ import { AppLayout } from './components/AppLayout'
 import { ModalDialog } from './components/ModalDialog'
 import { UpdateToast } from './components/UpdateToast'
 import { Notice, PageSkeleton, ToastNoteContext, useToast } from './components/ui'
+import { parkFocus } from './pages/onePress'
 import { CHANGED_SINCE, madeUndo } from './pages/placing'
 import { saveStatusLabel } from './components/saveStatus'
 import { cardTracker, localDate, monthOf } from './domain/cardTracker'
@@ -171,10 +172,13 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
     {saveLabel === 'Save failed' && <button type="button" className="button button--outline" onClick={retry}>Try again</button>}
     <button type="button" className="button button--quiet" onClick={() => navigateTo({ view: 'settings', section: 'account' })}>Details</button>
   </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Sign-in and this device.' : 'Your changes aren’t saved. Check your connection, then try again.'}</Notice></div>
-  // Home takes the focus only when it follows Do my transfers, however that was left: Close, its last button or Back.
+  // Do my transfers and Home hand the focus to each other's heading, however one was left for the other: a button, Close,
+  // or the browser's Back and Forward. A link or a reload has no page before it, so it moves nothing.
   const page = view === 'flow' ? navigation.flow : view
-  const [visit, setVisit] = useState({ page, fromTransfers: false })
-  if (visit.page !== page) setVisit({ page, fromTransfers: page === 'home' && visit.page === 'transfers' })
+  const [visit, setVisit] = useState<{ page: typeof page; from?: typeof page }>({ page })
+  if (visit.page !== page) setVisit({ page, from: visit.page })
+  // Parked before the new page's own effects run, for it to take (`useParkedFocus`).
+  useLayoutEffect(() => { if (visit.page === 'transfers' && visit.from) parkFocus() }, [visit])
   // Do my transfers fills the screen, and its Close takes the place of the navigation and the back link.
   const bare = view === 'flow' && navigation.flow === 'transfers'
   // Opened from a Home task or row: "← Home" above the page.
@@ -214,7 +218,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
       : view === 'settings'
       ? <Suspense fallback={loading()}><SettingsPage document={document} setDocument={setDocument} section={setupComplete ? navigation.section as SettingsSection | null : 'household'} onSelectSection={section => navigateTo({ view: 'settings', section })} setupComplete={setupComplete} today={today} status={status} warning={error} email={email} onSignOut={onSignOut}/></Suspense>
       : view === 'home'
-      ? <Suspense fallback={loading()}><Home document={document} setDocument={setDocument} month={navigation.month} onOpen={openFromHome} potId={navigation.pot} onPotChange={changeHomePot} fromTransfers={visit.fromTransfers}/></Suspense>
+      ? <Suspense fallback={loading()}><Home document={document} setDocument={setDocument} month={navigation.month} onOpen={openFromHome} potId={navigation.pot} onPotChange={changeHomePot} fromTransfers={visit.from === 'transfers'}/></Suspense>
       : view === 'plan' ? planPage
       : flow === 'payday' ? <Suspense fallback={loading()}><PaydayFlow document={document} setDocument={setDocument} month={navigation.month} person={navigation.person} today={today} onMonthChange={month => navigateTo({ month })}
         onOpenTarget={target => openTarget(target, 'Payday')} onEditIncome={() => navigateTo({ view: 'plan', month: navigation.month, planDestination: null }, { historyState: { northEditIncome: true } })} affectedTransfers={affectedTransfers}/></Suspense>

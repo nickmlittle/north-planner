@@ -393,6 +393,22 @@ it('gives Home’s card the focus on the browser’s Back from Do my transfers, 
   expect(document.body).toHaveFocus()
 })
 
+it('puts focus on the page’s heading when Do my transfers opens from Home, and again on Forward, but not from a link', async () => {
+  openTransfers('/?view=flow&month=2027-01&flow=transfers')
+  await firstMove()
+  await settle()
+  expect(document.body).toHaveFocus()
+  cleanup()
+  openTransfers('/?view=home')
+  fireEvent.click(await screen.findByRole('button', { name: 'Do my transfers' }, { timeout: 5000 }))
+  expect(await firstMove()).toHaveFocus()
+  expect(document.title).toBe('Do my transfers · North')
+  window.history.back()
+  await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Your pay is in' })).toHaveFocus())
+  window.history.forward()
+  expect(await firstMove()).toHaveFocus()
+})
+
 it('goes on from your last move to the joint pot moves, with focus on their heading', async () => {
   const at = '2026-12-23T09:00:00.000Z'
   const sent = { 'ada:fund:joint': 221545, 'ada:fund:saving': 70475, 'ada:fund:ada': 69872, 'ada:fund:ben': 81074, 'ada:move:ada-spend': 113542 }

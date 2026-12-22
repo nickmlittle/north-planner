@@ -135,10 +135,10 @@ it('has nothing to send for a step that went down since it was ticked', () => {
 
 it('leaves moves already covered out of what is left to send, and counts them only when nothing else is', () => {
   const id = 'ada:fund:joint', at = new Date('2026-12-23T10:00:00Z')
-  expect(movesLeft(run(seed()).yours)).toEqual({ count: 5, pence: 556508 })
-  expect(movesLeft(run(setStepTick(seed(), MONTH, id, 300000, at, 'ada')).yours)).toEqual({ count: 4, pence: 556508 - 221545 })
-  expect(movesLeft(run(setStepTick(ticked(seed(), of('ada')), MONTH, id, 300000, at, 'ada')).yours)).toEqual({ count: 0, pence: 0, check: 1 })
-  expect(movesLeft(run(ticked(seed(), of('ada'))).yours)).toEqual({ count: 0, pence: 0 })
+  expect(movesLeft(run(seed()).yours)).toEqual({ count: 5, pence: 556508, started: false })
+  expect(movesLeft(run(setStepTick(seed(), MONTH, id, 300000, at, 'ada')).yours)).toEqual({ count: 4, pence: 556508 - 221545, started: true })
+  expect(movesLeft(run(setStepTick(ticked(seed(), of('ada')), MONTH, id, 300000, at, 'ada')).yours)).toEqual({ count: 0, pence: 0, check: 1, started: true })
+  expect(movesLeft(run(ticked(seed(), of('ada'))).yours)).toEqual({ count: 0, pence: 0, started: true })
 })
 
 it('ticks without a name when nobody is named', () => {

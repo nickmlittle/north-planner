@@ -15,6 +15,7 @@ import { monthPaydayPlans } from '../domain/monthStages'
 import { paydaySteps, setStepTick } from '../domain/transferTicks'
 import type { HouseholdTask } from '../domain/householdState'
 import { Home } from './Home'
+import { PaydayFlow } from './PaydayFlow'
 import { SharedEditingContext } from '../state/sharedEditing'
 import { sharedAs } from './shared.testkit'
 import { TodoList } from './HomeTasks'
@@ -807,7 +808,10 @@ it('part-way: the card says what is left', () => {
 
 it('with only moves already covered left, the card opens them without asking for money', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
-  expectTransfers(renderHome(adaBut(bothConfirmed(), [], 1000), '2026-12-23'), '5 moves to check')
+  expectTransfers(renderHome(adaBut(bothConfirmed(), [], 1000), '2026-12-23'), '5 moves have changed since you sent them')
+  cleanup()
+  const one = adaBut(adaBut(bothConfirmed(), ['ada:fund:joint']), ['ada:fund:saving', 'ada:fund:ada', 'ada:fund:ben', 'ada:move:ada-spend'], 1000)
+  expectTransfers(renderHome(one, '2026-12-23'), '1 move has changed since you sent it')
 })
 
 it('done, with the joint moves made: the card waits for Ben’s moves', () => {
@@ -834,6 +838,55 @@ it('a device for both of you still opens Payday for each person’s moves', () =
   const row = todo('Bea’s moves')
   fireEvent.click(within(row).getAllByRole('button')[0]!)
   expect(onOpen).toHaveBeenCalledWith({ flow: 'payday', month: '2027-01', person: 'ben' })
+})
+
+it('a device for both of you asks for what Payday asks for: the rest of a topped-up move, and nothing for one already covered', () => {
+  const others = ['ada:fund:saving', 'ada:fund:ada', 'ada:fund:ben', 'ada:move:ada-spend']
+  /** Ada's moves all sent, the one to Joint at this much more than the plan. */
+  const jointAt = (more: number) => adaBut(adaBut(bothConfirmed(), ['ada:fund:joint']), others, more)
+  const onPayday = (doc: BudgetDocument) => {
+    cleanup()
+    render(<PaydayFlow document={doc} setDocument={vi.fn()} month="2027-01" person="ada" today="2026-12-24" onMonthChange={vi.fn()} onOpenTarget={vi.fn()} onEditIncome={vi.fn()}/>)
+    // A shared device asks who's sending first.
+    fireEvent.click(screen.getByRole('button', { name: 'Ada' }))
+  }
+  const asked = () => [...document.querySelectorAll('.step--todo .step__text')].map(text => text.textContent)
+  const row = () => { allTasks(); return todo('Ada’s moves') }
+  renderHome(jointAt(-1000), '2026-12-24')
+  expect(row()).toHaveTextContent('1 move · £10.00')
+  onPayday(jointAt(-1000))
+  expect(asked()).toContainEqual(expect.stringMatching(/^Send £10\.00 more to /))
+  cleanup()
+  window.localStorage.clear()
+  renderHome(jointAt(1000), '2026-12-24')
+  expect(row()).toHaveTextContent('1 move has changed since it was sent')
+  expect(row()).not.toHaveTextContent('£')
+  onPayday(jointAt(1000))
+  expect(screen.getByText(/£2,225\.45 already sent, £10\.00 less is needed/)).toBeInTheDocument()
+  cleanup()
+  window.localStorage.clear()
+  renderHome(adaBut(bothConfirmed(), [], 1000), '2026-12-24')
+  expect(row()).toHaveTextContent('5 moves have changed since they were sent')
+})
+
+it('says why Yours needs attention with only what is left to send', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  const others = ['ada:fund:saving', 'ada:fund:ada', 'ada:fund:ben', 'ada:move:ada-spend']
+  renderHome(adaBut(adaBut(bothConfirmed(), ['ada:fund:joint']), others, -1000), '2026-12-23')
+  expect(why('Yours')).toHaveTextContent('Send £10.00 more to Monzo Joint.')
+  cleanup()
+  renderHome(adaBut(adaBut(bothConfirmed(), ['ada:fund:joint']), others, 1000), '2026-12-23')
+  expect(why('Yours')).toHaveTextContent('Check January’s moves.')
+  expect(why('Yours')).not.toHaveTextContent('Send')
+})
+
+it('describes the card’s heading by its line, so coming back to it says what is left', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const described = (doc: BudgetDocument, today: string) => { cleanup(); renderHome(doc, today); return within(status()).getByRole('heading', { level: 2 }) }
+  expect(described(confirmedAda(), '2026-12-23')).toHaveAccessibleDescription('5 moves, £5,565.08 · joint pot moves wait for Ben’s pay')
+  expect(described(adaDone(), '2026-12-23')).toHaveAccessibleDescription('Joint pot moves wait for Ben’s pay on Thursday 24 December')
+  expect(described(jointReady(), '2026-12-24')).toHaveAccessibleDescription('Household · 4 moves, £4,366.64 · Ben’s pay is in')
 })
 
 it('back from Do my transfers, focus goes to the card’s heading; an ordinary visit leaves it alone', () => {

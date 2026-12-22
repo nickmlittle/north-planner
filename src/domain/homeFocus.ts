@@ -5,7 +5,7 @@ import { dueDay, longDay } from '../formatting/date'
 import { localDate } from './cardTracker'
 import { monthFunded, type HouseholdState, type HouseholdTask, type SpendingPot } from './householdState'
 import { whosePay } from './jointGate'
-import { movesLeft, stepOpen, type MovesLeft } from './paydayFlow'
+import { movesLeft, movesLeftText, stepOpen, type MovesLeft } from './paydayFlow'
 import { potGroup } from './potKinds'
 import type { PaydayStepLine, PotLine } from './sectionsModel'
 import { canSend, fundedWords, jointWaitWords, monthMoves, transfersEnd } from './transfersRun'
@@ -15,10 +15,10 @@ import { formatMonth } from '../formatting/month'
 
 export type HomeLead =
   /**
-   * Your moves, made in Do my transfers. `left`: what it will ask for; `started`: some are made. `joint`: "joint pot moves
-   * wait for Ben’s pay". `settled`: yours are all made, and the done card says what the month still waits for.
+   * Your moves, made in Do my transfers. `left`: what it will ask for. `joint`: "joint pot moves wait for Ben’s pay".
+   * `settled`: yours are all made, and the done card says what the month still waits for.
    */
-  | { kind: 'moves'; month: string; left: MovesLeft; started: boolean; joint?: string; settled?: string }
+  | { kind: 'moves'; month: string; left: MovesLeft; joint?: string; settled?: string }
   /** Your pay is due and not confirmed: "Is your pay in?". `date` is when it arrives. */
   | { kind: 'pay'; month: string; personId: string; name: string; date: string }
   /** Everyone's pay is in and the joint pot moves are open: `fact` is "6 moves, £2,940", and "Ben’s pay is in" when theirs unlocked it. */
@@ -42,12 +42,6 @@ export type HomeFocus = { lead: HomeLead; rest: HouseholdTask[]; waiting?: House
 const pounds = (pence: number) => formatGBP(pence / 100)
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
 export { list }
-
-/** "4 moves, £4,366.64", "1 move left, £1,135.42" once some are `started`, or "1 move to check" when it's already covered. */
-export function movesLeftText({ count, pence, check }: MovesLeft, started = false): string {
-  const moves = (number: number) => `${number} ${number === 1 ? 'move' : 'moves'}`
-  return check ? `${moves(check)} to check` : `${moves(count)}${started ? ' left' : ''}, ${pounds(pence).replace(/\.00$/, '')}`
-}
 
 /** The people whose pots count towards this Home: the household's, and yours (everyone's on a shared device). */
 export function homePots(state: Pick<HouseholdState, 'spending' | 'pots'>, document: BudgetDocument, person: string) {
@@ -103,7 +97,9 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   // The joint pot moves wait on someone's pay (for this month's moves), or are open now that everyone's is in.
   const jointFor = (task: HouseholdTask) => task.kind === 'joint-moves' && task.target.view === 'payday' && (!moves.length || task.target.month === movesMonth)
   const jointWait = state.tasks.find(task => jointFor(task) && task.waitingOn?.length)
-  const jointReady = real.find(task => jointFor(task) && !task.waitingFor && !!task.due)
+  /** Some of yours for that month are still open, so the joint moves could need money that isn't there: a row, not the card. */
+  const beforeYours = (task: HouseholdTask) => !!you && task.kind === 'joint-moves' && task.target.view === 'payday' && monthMoves(document, task.target.month, person, today).yours.some(stepOpen)
+  const jointReady = real.find(task => jointFor(task) && !task.waitingFor && !!task.due && !beforeYours(task))
   /** Your moves are done and the joint ones are the next thing: that card takes over. */
   const handedOn = !!jointReady && yoursMade
   // On a shared device nobody's moves are listed, so payday leads once a pay has landed.
@@ -127,8 +123,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   }
   const movesLead = (): HomeLead => {
     const done = yoursMade ? settled() : undefined
-    return { kind: 'moves', month: movesMonth, left, started: moves.some(step => step.ticked),
-      ...!yoursMade && jointWait ? { joint: `joint pot moves wait for ${jointWaitWords(document, movesMonth, jointWait.waitingOn!, person, today).pay}` } : {}, ...done ? { settled: done } : {} }
+    return { kind: 'moves', month: movesMonth, left, ...!yoursMade && jointWait ? { joint: `joint pot moves wait for ${jointWaitWords(document, movesMonth, jointWait.waitingOn!, person, today).pay}` } : {}, ...done ? { settled: done } : {} }
   }
   /** Whose pay unlocked the joint moves: the last to confirm, unless that is you (or nobody is you). */
   const unlockedBy = (task: HouseholdTask) => {
@@ -142,7 +137,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   // While spending is missing, the upload that brings it in comes first.
   const upload = real.find(task => task.kind === 'upload')
   // "Make <Month> fit" is the way into the plan, so it is neither the card nor a row.
-  const first = real.find(task => !theirs(task) && task.kind !== 'make-fit' && !(moves.length && task === sendTask))
+  const first = real.find(task => !theirs(task) && task.kind !== 'make-fit' && !(moves.length && task === sendTask) && !beforeYours(task))
   // Your pay is due and you haven't said it's in: that comes before anything else but your moves.
   const askPay = state.tasks.find(task => task.kind === 'confirm-pay' && task.owner.kind === 'person' && task.owner.personId === person)
   const detail = (potId: string) => potDetail(document, potId, today, state.month)!

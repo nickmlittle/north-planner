@@ -1,8 +1,9 @@
-import { useState, type Ref } from 'react'
+import { useId, useState, type Ref } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Seal, contentIcon } from '../components/ui'
-import { movesLeftText, type HomeLead } from '../domain/homeFocus'
+import type { HomeLead } from '../domain/homeFocus'
 import type { HomeTarget, HouseholdTask } from '../domain/householdState'
+import { movesLeftText } from '../domain/paydayFlow'
 import { longDayDate } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
 import { SamePrice } from './HomeTasks'
@@ -43,7 +44,8 @@ const made = ({ left }: Extract<HomeLead, { kind: 'moves' }>) => !left.count && 
 /** Home's one thing to do, on the dark card; on a quiet day, a line of words. */
 export function HomeNext({ lead, done, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onTransfers, payPence, onPayIn, onPayNotYet, focusRef, ...words }: Props) {
   const action = (label: string, run: () => void) => <button type="button" className="button home-next__action" onClick={run}>{label}</button>
-  const meta = (...parts: (string | undefined)[]) => <p className="home-next__meta">{[side, ...parts].filter(Boolean).join(' · ')}</p>
+  const lineId = useId()
+  const meta = (...parts: (string | undefined)[]) => <p className="home-next__meta" id={lineId}>{[side, ...parts].filter(Boolean).join(' · ')}</p>
   const key = done ? 'done' : lead.kind === 'task' || lead.kind === 'joint' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
   // Only a card that arrives while you're here slides in.
   const [firstKey] = useState(key)
@@ -71,7 +73,7 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
         </div> : action(lead.task.kind === 'pay-bill' ? 'Pay it' : lead.task.action, () => onOpen(lead.task.target, lead.task))}
       </>}
       {lead.kind === 'joint' && <>
-        <h2 className="home-next__title" tabIndex={-1}>Joint pot moves are ready</h2>
+        <h2 className="home-next__title" tabIndex={-1} aria-describedby={lineId}>Joint pot moves are ready</h2>
         {meta(lead.fact)}
         {action('Do the joint pot moves', () => onOpen(lead.task.target, lead.task))}
       </>}
@@ -89,13 +91,13 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
       {lead.kind === 'moves' && made(lead) && <>
         <Seal className="home-seal"/>
         <div>
-          <h2 className="home-next__title" tabIndex={-1}>Your moves are done</h2>
-          {lead.settled && <p className="home-next__meta">{lead.settled}</p>}
+          <h2 className="home-next__title" tabIndex={-1} aria-describedby={lead.settled && lineId}>Your moves are done</h2>
+          {lead.settled && <p className="home-next__meta" id={lineId}>{lead.settled}</p>}
         </div>
       </>}
       {lead.kind === 'moves' && !made(lead) && <>
-        <h2 className="home-next__title" tabIndex={-1}>Your pay is in</h2>
-        <p className="home-next__meta">{[movesLeftText(lead.left, lead.started), lead.joint].filter(Boolean).join(' · ')}</p>
+        <h2 className="home-next__title" tabIndex={-1} aria-describedby={lineId}>Your pay is in</h2>
+        <p className="home-next__meta" id={lineId}>{[movesLeftText(lead.left, { yours: true }), lead.joint].filter(Boolean).join(' · ')}</p>
         {action('Do my transfers', () => onTransfers(lead.month))}
       </>}
       {lead.kind === 'check' && <>
@@ -121,8 +123,8 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
       {lead.kind === 'funded' && <>
         <Seal className="home-seal"/>
         <div>
-          <h2 className="home-next__title" tabIndex={-1}>{formatMonth(lead.month).split(' ')[0]} is funded</h2>
-          {lead.fact && <p className="home-next__meta">{lead.fact}</p>}
+          <h2 className="home-next__title" tabIndex={-1} aria-describedby={lead.fact ? lineId : undefined}>{formatMonth(lead.month).split(' ')[0]} is funded</h2>
+          {lead.fact && <p className="home-next__meta" id={lineId}>{lead.fact}</p>}
         </div>
       </>}
     </div>}

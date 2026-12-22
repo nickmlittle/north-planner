@@ -11,15 +11,15 @@ import { checksFor, potChecks } from './potChecks'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { paydayArrivals, type Arrival } from './paydayCard'
 import { arrivalDate } from './payConfirmation'
-import { movesLeft, type MovesLeft } from './paydayFlow'
+import { copyPenceOf, movesLeft, movesLeftText, nextStepOf, stepOpen, toMake, type MovesLeft } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
 import { potGroup } from './potKinds'
 import { weeklyPace } from './potSum'
 import { renewalsInView } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
-import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonth, paydayMonths as paydayModel, planAnswer, planState, potLines, spentOutside, type AmexState, type PaydayState, type PlanState, type PotLine } from './sectionsModel'
+import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonth, paydayMonths as paydayModel, planAnswer, planState, potLines, spentOutside, type AmexState, type PaydayState, type PaydayStepLine, type PlanState, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
-import { householdProgress, nextStep, paydaySteps, personProgress, stepStatus } from './transferTicks'
+import { householdProgress, paydaySteps, personProgress, stepStatus } from './transferTicks'
 import { dayDate } from '../formatting/date'
 import { formatGBP } from '../formatting/money'
 import { formatMonth } from '../formatting/month'
@@ -52,9 +52,6 @@ export type Owner = { kind: 'person'; personId: string } | { kind: 'either' }
 export type TaskKind = 'card-loop' | 'upload' | 'refunds' | 'questions' | 'discuss' | 'pay-bill' | 'send' | 'joint-moves'
   | 'set-pay-dates' | 'confirm-pay' | 'make-fit' | 'review-accounts' | 'check-pots' | 'amex-gap' | 'renewal'
 
-/** A payday step a task can tick in place (the device person's own next send). */
-export type TaskStep = { month: string; key: string; personId: string; amountPence: number }
-
 export type HouseholdTask = {
   key: string
   kind: TaskKind
@@ -75,8 +72,6 @@ export type HouseholdTask = {
   waitingOn?: string[]
   /** A `joint-moves` task's open moves, for a card that words them itself. */
   moves?: MovesLeft
-  /** A `send` task's person's next step, for Copy and Sent it on their own device. */
-  step?: TaskStep
   target: HomeTarget
 }
 
@@ -533,6 +528,8 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
   const open = (step: (typeof steps)[number]) => stepStatus(ticks, step.key, step.amountPence).state !== 'done'
   const target: HomeTarget = { view: 'payday', month }
   const states = payerStates(document, month, today, behind)
+  let read: ReturnType<typeof paydayMonth> | undefined
+  const stepLines = () => read ??= paydayMonth(document, month, today)
   for (const plan of plans.people) {
     const mine = steps.filter(step => step.personId === plan.personId)
     const left = mine.filter(open)
@@ -549,22 +546,23 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
       continue
     }
     if (states.get(plan.personId) !== 'confirmed' || !left.length) continue
-    const next = nextStep(steps, ticks, { personId: plan.personId })
+    // Read as Payday and Do my transfers read them: only what's left of a topped-up move, and nothing of one covered.
+    const lines = stepLines().people.find(row => row.person === plan.personId)!.steps
+    const toSend = lines.filter(toMake), next = nextStepOf(toSend)
+    const to = (step: PaydayStepLine) => step.kind === 'send' ? nameAccount(step.to) : `your ${potNamed(step.to)}`
     // "Send" only for sends: a move inside your own account is "Move to your Spending".
-    const label = (step: (typeof steps)[number]) => step.kind === 'fund' ? `Send ${pounds(step.amountPence)} to ${nameAccount(step.accountId)}` : `Move ${pounds(step.amountPence)} to your ${potNamed(step.potId!)}`
-    const done = mine.length - left.length
+    const label = (step: PaydayStepLine) => `${step.kind === 'send' ? 'Send' : 'Move'} ${pounds(copyPenceOf(step))}${step.changedFrom !== undefined ? ' more' : ''} to ${to(step)}`
     // Every remaining step is named, the send to the other person too.
-    const after = next ? left.filter(step => step.key !== next.key) : []
-    const title = own && next ? label(next) : `${left.every(step => step.kind === 'move') ? 'Move' : 'Send'} ${monthName(month)}’s money`
+    const after = toSend.filter(step => step !== next)
+    const title = !toSend.length ? `Check ${monthName(month)}’s moves` : own && next ? label(next) : `${toSend.every(step => step.kind === 'move') ? 'Move' : 'Send'} ${monthName(month)}’s money`
     const meta = own && next
-      ? [`${done + 1} of ${plural(mine.length, `${monthName(month)} move`)}`, after.length ? `then ${after.length} more: ${after.map(step => `${step.kind === 'fund' ? nameAccount(step.accountId) : `your ${potNamed(step.potId!)}`} ${pounds(step.amountPence)}`).join(' · ')}` : ''].filter(Boolean).join(' · ')
-      : `${plural(left.length, 'move')} · ${pounds(sum(left, step => step.amountPence))}`
+      ? [`${lines.filter(step => !stepOpen(step)).length + 1} of ${plural(lines.length, `${monthName(month)} move`)}`, after.length ? `then ${after.length} more: ${after.map(step => `${to(step)} ${pounds(copyPenceOf(step))}`).join(' · ')}` : ''].filter(Boolean).join(' · ')
+      : movesLeftText(movesLeft(lines), { yours: own, row: true })
     // Someone else's moves are theirs to make: a signed-in adult's Home shows the household and their own side.
     if (!own && person !== 'both' && document.household.adults.some(adult => adult.id === person)) continue
     add({
       key: `send:${month}:${plan.personId}`, kind: 'send', owner: personOwner(plan.personId), title, meta, action: 'Open payday', target,
       ...arrival ? { due: arrival.date } : {},
-      ...next ? { step: { month, key: next.key, personId: plan.personId, amountPence: next.amountPence } } : {},
     })
   }
   const joint = steps.filter(step => step.personId === HOUSEHOLD && open(step))
@@ -574,12 +572,11 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
     if (unconfirmed.length && unconfirmed.length === states.size) return
     const landing = arrivals.map(row => row.date).sort().at(-1)
     const waitingFor = unconfirmed.length ? whosePay(document, unconfirmed) : undefined
-    // Counted as Do my transfers counts them, so the two never ask for different amounts.
-    const moves = movesLeft(paydayMonth(document, month, today).joint.steps)
+    const moves = movesLeft(stepLines().joint.steps)
     add({ key: `joint:${month}`, kind: 'joint-moves', owner: EITHER, title: `Move ${monthName(month)}’s money into the joint pots`,
       // A device for both of you makes them on Payday.
       action: person === 'both' ? 'Open payday' : 'Do the joint pot moves', moves,
-      meta: moves.check ? `${plural(moves.check, 'move')} to check` : `${plural(moves.count, 'move')} · ${pounds(moves.pence)}`, ...landing ? { due: landing } : {}, ...waitingFor ? { waitingFor, waitingOn: unconfirmed } : {}, target })
+      meta: movesLeftText(moves, { row: true }), ...landing ? { due: landing } : {}, ...waitingFor ? { waitingFor, waitingOn: unconfirmed } : {}, target })
   }
 }
 

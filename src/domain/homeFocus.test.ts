@@ -80,20 +80,20 @@ const WAITS = 'joint pot moves wait for Ben’s pay'
 
 it('says how many moves are left and what they come to, and whose pay the joint ones wait for', () => {
   const lead = (document: ReturnType<typeof seed>) => focusOn(document, DAY, 'ada').lead
-  expect(lead(january('ada'))).toEqual({ kind: 'moves', month: JANUARY, left: { count: 5, pence: 556508 }, started: false, joint: WAITS })
+  expect(lead(january('ada'))).toEqual({ kind: 'moves', month: JANUARY, left: { count: 5, pence: 556508, started: false }, joint: WAITS })
   const partWay = (document: ReturnType<typeof seed>) => sent(document, key => ofAda(key) && key !== 'ada:move:ada-spend')
-  expect(lead(partWay(january('ada')))).toEqual({ kind: 'moves', month: JANUARY, left: { count: 1, pence: 113542 }, started: true, joint: WAITS })
-  expect(lead(partWay(january('ada', 'ben')))).toEqual({ kind: 'moves', month: JANUARY, left: { count: 1, pence: 113542 }, started: true })
+  expect(lead(partWay(january('ada')))).toEqual({ kind: 'moves', month: JANUARY, left: { count: 1, pence: 113542, started: true }, joint: WAITS })
+  expect(lead(partWay(january('ada', 'ben')))).toEqual({ kind: 'moves', month: JANUARY, left: { count: 1, pence: 113542, started: true } })
 })
 
 it('counts only what is left to send: the difference on a move that went up, and nothing on one that is covered', () => {
   const lead = (document: ReturnType<typeof seed>) => focusOn(document, DAY, 'ada').lead
   const joint = (key: string) => key === 'ada:fund:joint'
-  expect(lead(sent(january('ada'), joint, -1000))).toMatchObject({ left: { count: 5, pence: 556508 - 221545 + 1000 }, started: true })
-  expect(lead(sent(january('ada'), joint, 1000))).toMatchObject({ left: { count: 4, pence: 556508 - 221545 }, started: true })
+  expect(lead(sent(january('ada'), joint, -1000))).toMatchObject({ left: { count: 5, pence: 556508 - 221545 + 1000, started: true } })
+  expect(lead(sent(january('ada'), joint, 1000))).toMatchObject({ left: { count: 4, pence: 556508 - 221545, started: true } })
   // Only that one left: it still leads there, but there's nothing to send.
   const covered = sent(sent(january('ada', 'ben'), ofAda), joint, 1000)
-  expect(lead(covered)).toEqual({ kind: 'moves', month: JANUARY, left: { count: 0, pence: 0, check: 1 }, started: true })
+  expect(lead(covered)).toEqual({ kind: 'moves', month: JANUARY, left: { count: 0, pence: 0, check: 1, started: true } })
 })
 
 it('counts the joint pot moves as their page does', () => {
@@ -106,9 +106,9 @@ it('counts the joint pot moves as their page does', () => {
   const ready = sent(january('ada', 'ben'), ofAda)
   const bills = (key: string) => key === 'household:move:bills'
   expect(fact(ready)).toMatch(/^4 moves, £4,366\.64( ·|$)/)
-  expect(fact(sent(ready, bills, -1000))).toMatch(/^4 moves, £3,411\.06( ·|$)/)
-  expect(fact(sent(ready, bills, 1000))).toMatch(/^3 moves, £3,401\.06( ·|$)/)
-  expect(fact(sent(sent(ready, ofJoint), bills, 1000))).toMatch(/^1 move to check( ·|$)/)
+  expect(fact(sent(ready, bills, -1000))).toMatch(/^4 moves left, £3,411\.06( ·|$)/)
+  expect(fact(sent(ready, bills, 1000))).toMatch(/^3 moves left, £3,401\.06( ·|$)/)
+  expect(fact(sent(sent(ready, ofJoint), bills, 1000))).toMatch(/^1 move has changed since it was sent( ·|$)/)
 })
 
 it('waits for the other person’s moves once yours and the joint ones are made, whether or not their pay is in', () => {
@@ -123,6 +123,23 @@ it('never offers the pages to someone with no pay date, who can’t confirm it',
   expect(focusOn(document, DAY, 'ada').lead.kind).not.toBe('moves')
   // Made on Payday, they are still done.
   expect(focusOn(sent(document, ofAda), DAY, 'ada').lead).toMatchObject({ kind: 'moves', left: { count: 0 }, settled: expect.any(String) })
+})
+
+it('leads someone with no pay date to the joint moves only once their own are made, and keeps the row until then', () => {
+  const document = { ...january('ben'), payDates: { [JANUARY]: { ben: '2026-12-24' } } }
+  for (const source of document.budget.incomeSources) if (source.personId === 'ada') delete source.payday
+  const focus = (next: ReturnType<typeof seed>) => {
+    const state = householdState(next, '2026-12-24', 'ada')
+    Object.assign(state.plan, { fits: true })
+    return homeFocus(state, next, '2026-12-24', 'ada')
+  }
+  const benSent = sent(document, key => key.startsWith('ben:'))
+  for (const open of [benSent, sent(benSent, key => key === 'ada:fund:saving')]) {
+    const { lead, rest } = focus(open)
+    expect(lead).not.toMatchObject({ task: { kind: 'joint-moves' } })
+    expect(rest.some(task => task.kind === 'joint-moves')).toBe(true)
+  }
+  expect(focus(sent(benSent, ofAda)).lead).toMatchObject({ kind: 'joint' })
 })
 
 it('leads with the joint moves once everyone has confirmed, even before the later pay is expected', () => {
