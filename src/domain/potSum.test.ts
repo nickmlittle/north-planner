@@ -60,8 +60,9 @@ describe('the pot sum', () => {
     const raw = JSON.parse(readFileSync(new URL('../../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8'))
     const document = decodeBudgetDocument(raw)!
     // Begin the plan in December, with no earlier activity for Groceries.
-    setMonth(document.budget, '2026-12', itemsIn(document.budget, '2026-10'))
+    const items = itemsIn(document.budget, '2026-10')
     dropMonth(document.budget, '2026-10')
+    setMonth(document.budget, '2026-12', items)
     document.card!.transactions = []
     delete document.card!.pots.groceries
     const today = '2027-02-03'

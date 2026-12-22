@@ -1,6 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
 import type { BillPayment } from './cardTracker'
 import { addDays, daysBetween, daysInMonth, monthOf, shiftMonth } from './cardTracker'
+import { itemVersions } from './datedItems'
 import { payDateOverride } from './payConfirmation'
 import { sameValue, undoing, type Press } from './undo'
 import { moneyArrives } from './workingDays'
@@ -8,7 +9,7 @@ import { DEFAULT_REMIND_WEEKS, monthlyContributionPence, resolveBudget, updateBu
 
 /**
  * Recurring bills: plan items that come out on a set date. The details live on the
- * item (`BudgetItem.bill`), so they follow the plan's snapshot rules. Everything here is pure.
+ * item (`BudgetItem.bill`), so they change by month as it does. Everything here is pure.
  */
 
 /** A bill is seen through a card's statement only when it's on a card North tracks; otherwise it's assumed paid on its day. */
@@ -21,12 +22,10 @@ export function billTracked(bill: RecurringBill, document: Pick<BudgetDocument, 
  * counted once, by its latest name.
  */
 export function billsOnCard(document: Pick<BudgetDocument, 'budget'>, cardId: string): string[] {
-  const { snapshots, importedBaseline } = document.budget
-  const months = Object.keys(snapshots).sort()
-  const lists: BudgetItem[][] = [importedBaseline ?? [], ...months.map(month => snapshots[month]!.items)]
-  const names = new Map<string, string>()
-  for (const items of lists) for (const item of items) if (item.bill?.paidBy === 'card' && item.bill.cardId === cardId) names.set(item.id, item.name)
-  return [...names.values()]
+  return document.budget.items.flatMap(item => {
+    const paid = itemVersions(item).filter(row => row.bill?.paidBy === 'card' && row.bill.cardId === cardId)
+    return paid.length ? [paid.at(-1)!.name] : []
+  })
 }
 
 /** A bill's date in a month (YYYY-MM-DD): its day, or the month's last day (the 28th or 29th in February). */
@@ -214,7 +213,7 @@ export type RenewalChange = { entryAmountPence: number; day: BillDay; month: num
 
 /**
  * Answer a renewal: Same price records it; with a change, Save new price also edits
- * the item from the renewal's month, by snapshot rules. Unchanged when the item isn't a yearly bill that month.
+ * the item from the renewal's month on. Unchanged when the item isn't a yearly bill that month.
  */
 export function answerRenewal(document: BudgetDocument, itemId: string, date: string, change?: RenewalChange, now: Date = new Date()): BudgetDocument {
   const month = date.slice(0, 7)
@@ -259,14 +258,10 @@ export function undoRenewalAnswer(press: Press, itemId: string, date: string): (
     else delete answers[itemId]
     const undone: BudgetDocument = { ...current, bills: { renewals, ...Object.keys(answers).length ? { answers } : {} } }
     if (!repriced()) return undone
-    const snapshots = { ...current.budget.snapshots }
-    const was = before.budget.snapshots[month]
-    // Something else in the month has changed since, so only this item goes back.
-    if (!sameValue(snapshots[month], press.after!.budget.snapshots[month])) return { ...undone, budget: updateBudgetAtMonth(current.budget, month, items => items.map(row => row.id === itemId ? itemIn(before)! : row)) }
-    // A month the new price gave a plan of its own goes back to following the one before it.
-    if (was) snapshots[month] = was
-    else delete snapshots[month]
-    return { ...undone, budget: { ...current.budget, snapshots } }
+    // The item goes back whole, dates and all, unless another month of it has changed since. Then only this one does.
+    const dated = (document: BudgetDocument) => document.budget.items.find(row => row.id === itemId)
+    if (!sameValue(dated(current), dated(press.after!))) return { ...undone, budget: updateBudgetAtMonth(current.budget, month, items => items.map(row => row.id === itemId ? itemIn(before)! : row)) }
+    return { ...undone, budget: { ...current.budget, items: current.budget.items.map(row => row.id === itemId ? dated(before)! : row) } }
   })
 }
 

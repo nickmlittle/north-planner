@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import type { BudgetDestination, BudgetItem } from './monthlyBudget'
+import type { BudgetDestination } from './monthlyBudget'
 import { potFirst } from './monthlyBudget'
 
 /**
@@ -17,9 +17,13 @@ export function foldMainBalance<T extends Pick<BudgetDocument, 'budget' | 'card'
     if (next !== destination) changed = true
     return next
   }
-  const items = (list: BudgetItem[]) => list.map(item => item.destination.kind === 'account' && potFirst(budget, item.destination) !== item.destination ? { ...item, destination: fold(item.destination) } : item)
-  const snapshots = Object.fromEntries(Object.entries(budget.snapshots).map(([month, snapshot]) => [month, { ...snapshot, items: items(snapshot.items) }]))
-  const importedBaseline = budget.importedBaseline && items(budget.importedBaseline)
+  const details = <D extends { destination?: BudgetDestination }>(row: D): D => {
+    const destination = row.destination && fold(row.destination)
+    return destination === row.destination ? row : { ...row, destination }
+  }
+  const items = budget.items.map(item => ({ ...item, spans: item.spans.map(span => ({
+    ...span, starts: details(span.starts), changes: Object.fromEntries(Object.entries(span.changes).map(([month, change]) => [month, details(change)])),
+  })) }))
   const transactions = card?.transactions.map(row => !row.sort?.lines.some(line => line.destination.kind === 'account') ? row
     : { ...row, sort: { ...row.sort, lines: row.sort.lines.map(line => ({ ...line, destination: fold(line.destination) })) } })
   const rules = card?.rules.map(rule => ({
@@ -28,5 +32,5 @@ export function foldMainBalance<T extends Pick<BudgetDocument, 'budget' | 'card'
     ...rule.split ? { split: rule.split.map(part => ({ ...part, destination: fold(part.destination) })) } : {},
   }))
   if (!changed) return document
-  return { ...document, budget: { ...budget, snapshots, ...importedBaseline ? { importedBaseline } : {} }, ...card ? { card: { ...card, transactions: transactions!, rules: rules! } } : {} }
+  return { ...document, budget: { ...budget, items }, ...card ? { card: { ...card, transactions: transactions!, rules: rules! } } : {} }
 }

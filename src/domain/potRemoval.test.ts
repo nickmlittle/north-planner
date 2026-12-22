@@ -53,13 +53,13 @@ describe('removing a pot', () => {
     expect(result.removed && result.document.card!.pots).toStrictEqual({ bills: { checkedBalance: check }, treats: { usualCover: pot('bills') } })
   })
 
-  it('refuses a pot a plan item goes to, and counts items in every month and the baseline', () => {
+  it('refuses a pot a plan item goes to, and counts an item once however many months it has', () => {
     const document = household()
     setMonth(document.budget, '2027-01', [itemsIn(document.budget, month)[0]!])
     setAlways(document.budget, [itemsIn(document.budget, month)[0]!])
-    expect(potReferences(document, 'bills')).toEqual({ ...zero, planItems: 3 })
+    expect(potReferences(document, 'bills')).toEqual({ ...zero, planItems: 1 })
     const result = removePot(document, 'bills')
-    expect(result).toEqual({ removed: false, references: { ...zero, planItems: 3 } })
+    expect(result).toEqual({ removed: false, references: { ...zero, planItems: 1 } })
   })
 
   it('refuses a pot an income surplus lands in', () => {

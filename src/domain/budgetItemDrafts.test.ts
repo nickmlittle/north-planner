@@ -118,7 +118,7 @@ it('commits shared staged records once and rechecks the latest categories, pots 
   expect(commitItemBatch(deleted, '2026-11', batch())).toMatchObject({ error: { field: 'destination' } })
 })
 
-it('saves only staged records belonging to the selected path and preserves month inheritance and existing items', () => {
+it('saves only staged records belonging to the selected path and keeps existing items and their end dates', () => {
   const document = fixture()
   const seed = commitItemBatch(document, '2026-10', batch([row('old')]))
   if ('error' in seed) throw new Error(seed.error.message)
@@ -132,7 +132,7 @@ it('saves only staged records belonging to the selected path and preserves month
   expect(result.document.budget.pots).toHaveLength(1)
   expect(resolveBudget(result.document.budget, '2026-10').items.map(item => item.id)).toEqual(['old'])
   expect(resolveBudget(result.document.budget, '2026-11').items.map(item => item.id)).toEqual(['old', 'new'])
-  expect(resolveBudget(result.document.budget, '2026-12').items).toEqual([])
+  expect(resolveBudget(result.document.budget, '2026-12').items.map(item => item.id)).toEqual(['new'])
   const edit = commitItemBatch(result.document, '2026-11', { ...batch([row('old', { name: 'Updated' })]), editingId: 'old' })
   if ('error' in edit) throw new Error(edit.error.message)
   expect(resolveBudget(edit.document.budget, '2026-11').items.map(item => item.name)).toEqual(['Updated', 'Same name'])

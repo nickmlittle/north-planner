@@ -339,9 +339,9 @@ describe('renewals', () => {
     const item = (month: string) => resolveBudget(after.budget, month).items.find(row => row.id === id)!
     expect(item('2026-12')).toEqual(named(document, 'Home insurance'))
     expect(item('2027-01')).toMatchObject({ entryAmountPence: 130000, amountPence: 10833, bill: { paidBy: 'direct-debit', day: 20, month: 2 } })
-    // By snapshot rules it runs until the plan's next change, in March.
+    // It runs on: nothing about this item changes in March, when others do.
     expect(item('2027-02').entryAmountPence).toBe(130000)
-    expect(item('2027-03').entryAmountPence).toBe(named(document, 'Home insurance').entryAmountPence)
+    expect(item('2027-03').entryAmountPence).toBe(130000)
     expect(after.bills!.renewals[id]).toBe('2027-01-12')
     expect(decodeBudgetDocument(JSON.parse(JSON.stringify(after)))).not.toBeNull()
   })

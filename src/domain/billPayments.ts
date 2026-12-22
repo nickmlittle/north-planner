@@ -1,6 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { cardTracker, localDate, type BillPayment, type CardTracker } from './cardTracker'
-import { changeBudgetThrough, monthlyContributionPence } from './monthlyBudget'
+import { monthlyContributionPence, updateBudgetAtMonth } from './monthlyBudget'
 
 /**
  * A bill someone has said is paid: what it really cost, when, and what paid it. It takes the place of the payment North
@@ -34,9 +34,9 @@ export function alreadyInBalance(date: string, checkedAt: string): boolean | und
   return date < entered ? true : date > entered ? false : undefined
 }
 
-/** The item's price from `fromMonth` on: the yearly price for a yearly bill, otherwise the monthly amount. */
+/** The item's price from `fromMonth` until its next change of price: the yearly price for a yearly bill, otherwise the monthly amount. */
 export function updateBillPrice<T extends Pick<BudgetDocument, 'budget'>>(document: T, itemId: string, fromMonth: string, pence: number): T {
-  return { ...document, budget: changeBudgetThrough(document.budget, fromMonth, null, items => items.map(item => item.id === itemId
+  return { ...document, budget: updateBudgetAtMonth(document.budget, fromMonth, items => items.map(item => item.id === itemId
     ? { ...item, entryAmountPence: pence, amountPence: monthlyContributionPence(pence, item.frequency) }
     : item)) }
 }

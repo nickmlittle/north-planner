@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest'
-import { budgetEditScope, defaultMonthlyBudget, incomeEditScope, type IncomeSource } from '../domain/monthlyBudget'
+import { budgetEditScope, defaultMonthlyBudget, incomeEditScope, type BudgetItem, type IncomeSource } from '../domain/monthlyBudget'
 import { editScopeLead, formatEditScope, monthName } from './month'
 import { setMonths } from '../test/months'
 
 it('labels the inclusive edit range and excludes the next saved budget', () => {
   const budget = defaultMonthlyBudget()
-  setMonths(budget, { '2026-11': [], '2027-03': [] })
+  const rent = (pence: number): BudgetItem => ({ id: 'rent', name: 'Rent', categoryId: 'c', entryAmountPence: pence, amountPence: pence, frequency: 'monthly', destination: { kind: 'account', accountId: 'a' }, funding: 'equal' })
+  setMonths(budget, { '2026-11': [rent(10000)], '2027-03': [rent(11000)] })
   expect(budgetEditScope(budget, '2026-12')).toEqual({ fromMonth: '2026-12', throughMonth: '2027-02' })
   expect(formatEditScope(budgetEditScope(budget, '2026-12'))).toBe('December 2026–February 2027')
   expect(formatEditScope(budgetEditScope(budget, '2027-02'))).toBe('February 2027')

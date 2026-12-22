@@ -185,7 +185,7 @@ it('has no share column',()=>{
   expect(card.querySelector('.plan-share, .plan-share-cell, .plan-share-bar')).toBeNull()
 })
 
-it('editing an amount in place shows the months it covers · £X over → £Y over',async()=>{
+it('editing an amount in place says From January · £X over → £Y over',async()=>{
   desktop()
   showPlan()
   await act(async()=>{await new Promise(resolve=>setTimeout(resolve,20))})
@@ -194,7 +194,7 @@ it('editing an amount in place shows the months it covers · £X over → £Y ov
   // The line follows the typed amount after a short pause.
   await act(async()=>{await new Promise(resolve=>setTimeout(resolve,250))})
   const line=screen.getByRole('form',{name:/^Quick edit amount for /}).querySelector('.plan-inline-impact')!
-  expect(line.textContent).toMatch(/January–February · £1,141\.87 over → £[\d,.]+ over/)
+  expect(line.textContent).toMatch(/From January · £1,141\.87 over → £[\d,.]+ over/)
 })
 
 it('⋯ on a row offers Remove, which asks first',()=>{

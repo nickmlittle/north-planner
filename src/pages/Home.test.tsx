@@ -344,7 +344,7 @@ it('opens the Renewal sheet, previews a new price from the renewal’s month and
   fireEvent.change(within(sheet).getByLabelText(/New price/), { target: { value: '1300.00' } })
   const impact = within(sheet).getByRole('region', { name: 'From January' })
   expect(impact).toHaveTextContent('Bills sets aside £102.04 → £108.33 a month')
-  expect(impact).toHaveTextContent('Changes apply: January 2027–February 2027.')
+  expect(impact).toHaveTextContent('Changes apply: January 2027 onward.')
   expect(sheet).toHaveTextContent('12 January 2028')
   fireEvent.click(within(sheet).getByRole('button', { name: 'Save new price' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

@@ -502,7 +502,7 @@ it('offers no way back to an earlier budget, in a month with changes or without'
   expect(within(picker).queryByRole('button', { name: /^(Go back to|Clear) the/ })).not.toBeInTheDocument()
 })
 
-it('shows scope before full and inline edits and preserves later saved budgets', () => {
+it('shows scope before full and inline edits and keeps the item’s own later price', () => {
   render(<MonthRulesHarness/>)
   fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   fireEvent.click(screen.getByRole('button', { name: 'Rent' }))
@@ -516,7 +516,7 @@ it('shows scope before full and inline edits and preserves later saved budgets',
   fireEvent.click(within(screen.getByRole('form', { name: 'Quick edit amount for Rent' })).getByRole('button', { name: 'Save' }))
   expect(itemsIn(savedBudget(), '2026-12')[0]?.amountPence).toBe(12000)
   expect(itemsIn(savedBudget(), '2026-11')[0]?.amountPence).toBe(10000)
-  expect(itemsIn(savedBudget(), '2027-03')[0]?.amountPence).toBe(10000)
+  expect(itemsIn(savedBudget(), '2027-03')[0]?.amountPence).toBe(11000)
 })
 
 it('confirms the exact item-removal range', () => {
@@ -529,7 +529,7 @@ it('confirms the exact item-removal range', () => {
   expect(dialog).toHaveTextContent('December 2026–February 2027: ')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Remove item' }))
   expect(itemsIn(savedBudget(), '2026-12')).toEqual([])
-  expect(itemsIn(savedBudget(), '2027-03')).toHaveLength(1)
+  expect(itemsIn(savedBudget(), '2027-03')).toEqual([])
 })
 
 it('shows the balance change of a removal directly above its confirm button', () => {
@@ -561,15 +561,15 @@ it('puts the full editor’s scope and impact in the footer, directly above Save
   expect(impact.compareDocumentPosition(within(footer).getByRole('button', { name: 'Save item' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
-it('distinguishes an inherited empty snapshot from a missing budget', () => {
+it('tells a month whose items have all stopped from one with no plan', () => {
   const initial = monthRulesDocument()
-  setMonth(initial.budget, '2026-11', [])
+  setMonth(initial.budget, '2026-12', [])
   render(<MonthRulesHarness initial={initial}/>)
   expect(screen.getByText('No items for December 2026 yet')).toBeVisible()
   expect(screen.queryByText('No plan for December 2026 yet')).not.toBeInTheDocument()
 })
 
-it('does not create a new budget boundary when an inherited amount is left unchanged', () => {
+it('adds no date to the plan when an inherited amount is left unchanged', () => {
   render(<MonthRulesHarness/>)
   fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   fireEvent.click(screen.getByRole('button', { name: 'Edit amount for Rent' }))

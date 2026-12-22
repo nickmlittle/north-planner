@@ -43,7 +43,7 @@ export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange
  const addItem=()=>plan.current?.addItem()
  // The links' place beside the list, which the item and income sheets take while they're open. Below two columns the links follow the list.
  const beside=useSidePanel()
- const started=Object.keys(document.budget.snapshots).length>0||document.budget.importedBaseline!==undefined
+ const started=document.budget.items.length>0
  const heading=<MonthHeading id="plan-month" text={nearMonth(month,today)} month={month} today={today} onChange={setMonth} budgetMarkers={budgetDateMarkers(document.budget)} incomeMarkers={incomeDateMarkers(document.budget)}/>
  return <>
  <div className="page-frame page-frame--reading plan-page north-foundation">

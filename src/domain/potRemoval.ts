@@ -1,9 +1,10 @@
 import type { BudgetDocument } from './budgetDocument'
+import { itemVersions } from './datedItems'
 import { isPotHere } from './potBalances'
 
 /** What still refers to a pot. Each count is a number of records, so they add up to "things to move or remove first". */
 export interface PotReferences {
-  /** Plan items (any month, and the imported baseline) that go to the pot, and income surpluses that land in it. */
+  /** Plan items that go to the pot in any month, and income surpluses that land in it. */
   planItems: number
   /** Card transactions with a line sorted to the pot. */
   sorts: number
@@ -27,9 +28,8 @@ export function potReferences(document: Pick<BudgetDocument, 'budget' | 'card' |
   const { budget, card } = document
   const here = isPotHere(budget, potId)
   const count = (rows: Iterable<unknown>) => { let total = 0; for (const row of rows) if (row) total += 1; return total }
-  const items = [...budget.importedBaseline ?? [], ...Object.values(budget.snapshots).flatMap(snapshot => snapshot.items)]
   const surpluses = [...budget.incomeSources.map(source => source.surplusDestination), ...budget.incomePolicies.flatMap(policy => [policy.base, ...Object.values(policy.changes)].map(rule => rule.surplusDestination))]
-  const planItems = count(items.map(item => here(item.destination))) + count(surpluses.map(destination => destination && here(destination)))
+  const planItems = count(budget.items.map(item => itemVersions(item).some(row => here(row.destination)))) + count(surpluses.map(destination => destination && here(destination)))
   const sorts = count((card?.transactions ?? []).map(row => row.sort?.lines.some(line => here(line.destination))))
   const rules = count((card?.rules ?? []).map(rule => rule.destination && here(rule.destination) || rule.split?.some(part => here(part.destination))))
   const scenarios = count((document.scenarios ?? []).map(scenario => scenario.kind === 'want'

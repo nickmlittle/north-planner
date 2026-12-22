@@ -35,10 +35,10 @@ it('migrates a valid v2 local document without deleting its source before a save
   const legacy = { version: 2, household: { name: 'Home', adults: [{ id: 'nick', name: 'Nick' }] }, workflow: { setupComplete: true }, budget: { accounts: [], pots: [], categories: [], incomes: [], lines: [], monthOverrides: {} } }
   localStorage.setItem('north.budget.v2', JSON.stringify(legacy))
   const { result } = renderHook(() => useBudgetDocument())
-  expect(result.current.document.version).toBe(3)
+  expect(result.current.document.version).toBe(4)
   expect(localStorage.getItem('north.budget.v2')).toBeNull()
   expect(localStorage.getItem('north.budget.recovery.v3')).toBe(JSON.stringify(legacy))
   act(() => result.current.setDocument(current => ({ ...current, household: { ...current.household, name: 'Edited' } })))
-  expect(JSON.parse(localStorage.getItem(budgetStorageKey)!).version).toBe(3)
+  expect(JSON.parse(localStorage.getItem(budgetStorageKey)!).version).toBe(4)
   expect(localStorage.getItem('north.budget.v2')).toBeNull()
 })
