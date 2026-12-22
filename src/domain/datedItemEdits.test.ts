@@ -230,7 +230,10 @@ it('finds when a detail next changes', () => {
   expect(nextDate({ ...film, spans: [{ ...film.spans[0]!, to: '2027-08' }] }, '2027-06', ['price'])).toBe('2027-09')
 })
 
-it('leaves a valid budget, earlier months and other items alone, whatever is edited', () => {
+// The two below try thousands of random edits. A slow CI runner takes over Vitest's 5 seconds, so they have longer.
+const RANDOM_EDITS = { timeout: 30_000 }
+
+it('leaves a valid budget, earlier months and other items alone, whatever is edited', RANDOM_EDITS, () => {
   for (let seed = 1; seed <= 600; seed++) {
     const choose = chooser(seed)
     let items = itemsFromCopies(generatedCopies(seed))
@@ -255,7 +258,7 @@ it('leaves a valid budget, earlier months and other items alone, whatever is edi
   }
 })
 
-it('stays valid when edits keep landing on the same few prices and splits', () => {
+it('stays valid when edits keep landing on the same few prices and splits', RANDOM_EDITS, () => {
   const months = Array.from({ length: 10 }, (_, index) => shiftItemMonth('2026-02', index))
   for (let seed = 1; seed <= 4000; seed++) {
     const choose = chooser(seed)
