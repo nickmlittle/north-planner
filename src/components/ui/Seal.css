@@ -1,0 +1,6 @@
+/* Seal. Tokens only (styles.tokens.test.ts). */
+.seal { flex: none; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.seal :is(circle, path) { stroke-dasharray: 200; animation: seal-draw .8s var(--ease) both; }
+.seal path { animation-delay: .4s; }
+@keyframes seal-draw { from { stroke-dashoffset: 200; } }
+@media (prefers-reduced-motion: reduce) { .seal :is(circle, path) { animation: none; } }

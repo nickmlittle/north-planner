@@ -43,8 +43,10 @@ export function PageHeader({ title, titleText, titlePrefix, headingRef, monthLab
 }) {
   useEffect(() => {
     const previous = window.document.title
-    window.document.title = monthLabel ? `${titleText} · ${monthLabel} · North` : `${titleText} · North`
-    return () => { window.document.title = previous }
+    const own = monthLabel ? `${titleText} · ${monthLabel} · North` : `${titleText} · North`
+    window.document.title = own
+    // This page can go after the next one has set its title: it stays on screen while that one loads.
+    return () => { if (window.document.title === own) window.document.title = previous }
   }, [titleText, monthLabel])
   const mobile = useMobilePresentation()
   // The app header's slot on phones; absent when a page renders on its own (tests, setup).

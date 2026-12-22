@@ -4,8 +4,7 @@ import { cardLoop } from '../domain/cardLoop'
 import { transactionsToSort } from '../domain/cardSorting'
 import { cardTracker, localDate } from '../domain/cardTracker'
 import { homeBadge, householdState } from '../domain/householdState'
-import { useSharedEditing } from './sharedEditing'
-import { useStoredTransferPerson, viewerPerson } from './transferPerson'
+import { useViewerPerson } from './transferPerson'
 
 /**
  * The numbers beside the nav's destinations. Home: `homeBadge`, the tasks for the viewer (the
@@ -21,7 +20,7 @@ export function navCounts(document: BudgetDocument, today = localDate(), person 
 }
 
 export function useNavCounts(document: BudgetDocument): NavCounts {
-  const person = viewerPerson(useSharedEditing()?.adultId, useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const person = useViewerPerson(document.household.adults.map(adult => adult.id))
   return useMemo(() => navCounts(document, localDate(), person), [document, person])
 }
 

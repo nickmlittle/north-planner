@@ -1,7 +1,8 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
+import { flushSync } from 'react-dom'
 import { ChevronRight, Copy } from 'lucide-react'
 import { contentIcon, EmptyState, PageHeader } from '../components/ui'
-import { useStepCopy } from '../components/ui/useStepCopy'
+import { useStepCopy, writeClipboard } from '../components/ui/useStepCopy'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { billSum } from '../domain/billSum'
@@ -11,17 +12,23 @@ import { cardTracker } from '../domain/cardTracker'
 import { billOutstanding, floatParts, floatTopUpId, paidRecord, type FloatPart } from '../domain/payFloat'
 import { payCover } from '../domain/sectionsModel'
 import { potPhrase } from '../domain/setAside'
-import { recordGapMove } from '../domain/setAsideCheck'
-import { topUpPlan, type TopUpStep } from '../domain/topUp'
+import { recordGapMove, undoGapMove } from '../domain/setAsideCheck'
+import type { TopUpStep } from '../domain/topUp'
 import { reviewFlow } from '../domain/reviewFlow'
 import { dueDay, longDay, longDayDate } from '../formatting/date'
+import { noting, undoing, type Press } from '../domain/undo'
 import { formatMonth } from '../formatting/month'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
+import { CHANGED_SINCE, madeUndo } from './placing'
 import { dayOf, pounds, spendingBasis } from './spendingFormat'
 import { TopUpPicker } from './TopUpPicker'
 import { UploadSheet } from './UploadSheet'
+import { useHeld } from './useHeldMoves'
+import { useSettled } from './onePress'
 import './PayPage.css'
+
+const NONE: ReadonlyMap<string, number> = new Map()
 
 type Props = {
   document: BudgetDocument
@@ -71,14 +78,17 @@ function until(document: BudgetDocument, parts: readonly FloatPart[]): string {
  * Pay, a page of its own: the bill's amount (tap to copy) and whether the Amex pot covers it, what's still to move or
  * waiting on answers, a short pot's top-up, Upload again when the bill isn't all in, then Paid it (Undo in a toast). A
  * payment row in a later upload ticks Paid by itself. Afterwards it's the record. No pot check here: that's Check pots.
+ * What's shown is what someone pays at their bank, so an unpaid bill's amount holds from when it's first shown until it's
+ * paid, or an upload here changes it, and it's what Paid it records. A payment already recorded is never replaced.
  */
 export function PayPage({ document, setDocument, statementKey, today, now = () => new Date(), onMove, onAnswer, onSort }: Props) {
   const { show, toast } = useToast()
   const { copy, status: copied } = useStepCopy()
   const [uploading, setUploading] = useState(false)
-  const [topping, setTopping] = useState(false)
+  // The bill being topped up, and what's been sent for it since it was opened.
+  const [topping, setTopping] = useState<{ key: string; sentPence: number } | null>(null)
   const adultIds = document.household.adults.map(adult => adult.id)
-  const person = devicePerson(useStoredTransferPerson(), adultIds)
+  const person = useViewerPerson(adultIds)
   // A bill paid outside North (an old link) isn't Pay's to do: fall back to the bill that is.
   const key = statementKey && !paidOutside(document, statementKey) ? statementKey : billToPay(document, today)
   const summary = key ? statementSummary(document, key, today) : null
@@ -86,7 +96,14 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   const card = tracker.cards.find(row => row.id === summary?.cardId)
   const pot = document.budget.pots.find(row => row.id === card?.setAside?.potId)
   const bill = key ? billSum(document, key, today) : null
-  const cover = key ? payCover(document, key, today) : null
+  const record = key ? paidRecord(document, key) : null
+  const { held, hold } = useHeld(NONE, key ?? '')
+  const billPence = (key && !record ? held.get(key) : undefined) ?? bill?.billPence ?? 0
+  if (topping && (record || topping.key !== key)) setTopping(null)
+  // With no bill named, paying one turns the page to the next, with Paid it in the same place. A top-up made moves it up.
+  const settled = useSettled(`${key}:${!!topping}`)
+  hold(!key || !bill || record ? NONE : held.has(key) ? held : new Map([[key, billPence]]))
+  const cover = key ? payCover(document, key, today, billPence) : null
   const header = (title: string) => <PageHeader title={title} titleText={title} showTitle date={longDayDate(today)} basis={spendingBasis(reviewFlow(document, today)?.bringIn.through)}/>
   if (!key || !summary || !card || !pot || !bill || !cover) {
     return <div className="page-frame page-frame--reading pay-page north-foundation">
@@ -99,19 +116,26 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   const title = `Pay the ${month} bill`
   const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
   const payFrom = labels.get(pot.accountId) ?? 'the account'
-  const record = paidRecord(document, key)
 
-  const tickPaid = (pence: number | null) => setDocument(current => setSettleTick(current, key, SETTLE_PAY_KEY, pence, now()))
+  const untick = (current: BudgetDocument) => setSettleTick(current, key, SETTLE_PAY_KEY, null, now())
   const paidIt = () => {
-    tickPaid(bill.billPence)
-    show(`Paid the ${month} bill.`, { label: 'Undo', onClick: () => tickPaid(null) })
+    if (!settled()) return
+    const press: Press = {}, at = now()
+    const payment = (current: BudgetDocument) => cardTracker(current).statements[key]?.ticks?.[SETTLE_PAY_KEY]
+    flushSync(() => setDocument(noting(press, current => payment(current) ? current : setSettleTick(current, key, SETTLE_PAY_KEY, billPence, at))))
+    // Someone else's got there first: the page shows it.
+    if (press.before && payment(press.before)) return
+    const undo = undoing(press, payment, (current, before) => payment(before) ? current : untick(current))
+    show(`Paid the ${month} bill.`, { label: 'Undo', onClick: () => { if (!madeUndo(setDocument, undo)) show(CHANGED_SINCE) } })
+  }
+  // Each step is saved as it's sent, so money already moved isn't forgotten if the page is left.
+  const topUpTick = (step: TopUpStep, at: Date | null, id: string) => {
+    setDocument(current => at ? recordGapMove(current, card.id, -step.pence, at, floatTopUpId(key, id), step.source) : undoGapMove(current, floatTopUpId(key, id)))
+    setTopping(open => open && { ...open, sentPence: open.sentPence + (at ? step.pence : -step.pence) })
   }
   const toppedUp = (steps: TopUpStep[]) => {
-    const at = now()
-    const run = at.getTime().toString(36)
-    setDocument(current => steps.reduce((next, step, index) => recordGapMove(next, card.id, -step.pence, at, floatTopUpId(key, `${run}-${index}`), step.source), current))
-    setTopping(false)
-    const total = topUpPlan(cover.shortPence, steps).steps.reduce((sum, step) => sum + step.pence, 0)
+    setTopping(null)
+    const total = steps.reduce((sum, step) => sum + step.pence, 0)
     show(`Moved ${pounds(total)} into ${phrase} for the ${month} bill.`)
   }
 
@@ -119,7 +143,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
     {header(title)}
     <div className="pay-body section">
       <p className="pay-amount-line">
-        <button type="button" className="pay-amount button button--quiet" aria-label={`Copy ${pounds(bill.billPence)}`} onClick={() => void copy(bill.billPence)}><span>{pounds(bill.billPence)}</span><Copy aria-hidden="true"/></button>
+        <button type="button" className="pay-amount button button--quiet" aria-label={`Copy ${pounds(billPence)}`} onClick={() => void copy(billPence)}><span>{pounds(billPence)}</span><Copy aria-hidden="true"/></button>
         <span className="supporting"> · due {dueDay(summary.dueDate, today)}</span>
       </p>
       {copied}
@@ -136,7 +160,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
       <div className="pay-body section">
         <p className="pay-record">{parts.join(' · ')}</p>
         {outstanding > 0 && still.length > 0 && <p className="note">{pounds(outstanding)} still floated: {still.map(part => part.kind === 'waiting' && part.on?.kind === 'person' ? partName(document, part) : partName(document, part).toLowerCase()).join(', ')}. It moves into {phrase} once {until(document, still)}.</p>}
-        <p><button type="button" className="button button--quiet" onClick={() => tickPaid(null)}>Untick Paid</button></p>
+        <p><button type="button" className="button button--quiet" onClick={() => setDocument(untick)}>Untick Paid</button></p>
       </div>
       {toast}
     </div>
@@ -156,7 +180,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   const askFor = (part: FloatPart, name: string) => {
     const rows = tracker.transactions.filter(row => row.statementKey === key && !row.sort && row.waiting?.on.kind === 'person' && row.waiting.on.personId === asked(part))
     const text = [`${name}, a few ${card.name} rows need your answer:`, ...rows.map(row => `${longDay(row.date)} · ${row.merchant || row.description} · ${pounds(row.amountPence)}${row.waiting?.note ? ` · ${row.waiting.note}` : ''}`)].join('\n')
-    void (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('No clipboard'))).then(() => show(`Copied the list for ${name}.`), () => show('Couldn’t copy'))
+    void writeClipboard(text).then(() => show(`Copied the list for ${name}.`), () => show('Couldn’t copy'))
   }
   const payment = summary.payments[0]
 
@@ -164,8 +188,8 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
     {head}
     <div className="pay-body section">
       {cover.covered ? <p className="status">✓ {capitalFirst(phrase)} covers it</p>
-        : cover.shortPence > 0 ? <p className="status status--attention pay-short">{capitalFirst(phrase)} is {pounds(cover.shortPence)} short · <button type="button" className="button button--quiet" aria-expanded={topping} onClick={() => setTopping(open => !open)}>Top up<ChevronRight className="chevron" {...contentIcon}/></button></p> : null}
-      {topping && cover.shortPence > 0 && <TopUpPicker document={document} target={{ kind: 'pot', potId: pot.id }} shortPence={cover.shortPence} today={today} now={now} onSteps={toppedUp}/>}
+        : cover.shortPence > 0 ? <p className="status status--attention pay-short">{capitalFirst(phrase)} is {pounds(cover.shortPence)} short · <button type="button" className="button button--quiet" aria-expanded={!!topping} onClick={() => setTopping(open => open ? null : { key, sentPence: 0 })}>Top up<ChevronRight className="chevron" {...contentIcon}/></button></p> : null}
+      {topping && <TopUpPicker document={document} target={{ kind: 'pot', potId: pot.id }} shortPence={cover.shortPence + topping.sentPence} today={today} now={now} onTick={topUpTick} onSteps={toppedUp}/>}
 
       <div className="pay-step card">
         <p className="pay-step-name">Pay {card.name}</p>
@@ -185,7 +209,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
         {wholeBillMissing(document, key) && <p>Upload again to see the whole bill · <button type="button" className="button button--quiet" onClick={() => setUploading(true)}>Upload<ChevronRight className="chevron" {...contentIcon}/></button></p>}
       </section>
     </div>
-    {uploading && <UploadSheet document={document} setDocument={setDocument} file={null} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onSort() }}/>}
+    {uploading && <UploadSheet document={document} setDocument={update => { setDocument(update); hold(NONE) }} file={null} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onSort() }}/>}
     {toast}
   </div>
 }

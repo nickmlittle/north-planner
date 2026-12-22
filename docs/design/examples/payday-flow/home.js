@@ -1,13 +1,15 @@
 /* global document, location, URLSearchParams, addEventListener, matchMedia, setTimeout */
-// Draws each state of the payday-you-confirm proposal on Home. The dark card is today's stop on the Coming up line.
+// Draws each state of payday on Home. Only the owes line, the usual cover and the clear-down are proposals. The dark card is today's stop on the Coming up line.
 // Nothing about moves shows before a person confirms their pay. Ticks last until the page is reloaded.
 const STATES = {
   before: 'Before pay',
   date: 'Change a date',
   expected: 'Pay expected',
   confirmed: 'Pay in',
+  changed: 'Only a changed move left',
   waiting: 'My moves done',
   ready: 'Joint moves ready',
+  made: 'Only Ben’s moves left',
   funded: 'Funded',
   ben: 'Ben’s view',
   cover: 'Cover a short pot',
@@ -35,8 +37,10 @@ const DAY = {
   date: { date: 'Monday 21 December', recorded: 20, ada: 'due', ben: 'due' },
   expected: { date: 'Wednesday 23 December', recorded: 22, ada: 'asked', ben: 'due' },
   confirmed: { date: 'Wednesday 23 December', recorded: 22, ada: 'in', ben: 'due' },
+  changed: { date: 'Thursday 24 December', recorded: 23, ada: 'in', ben: 'in' },
   waiting: { date: 'Wednesday 23 December', recorded: 22, ada: 'in', ben: 'due' },
   ready: { date: 'Thursday 24 December', recorded: 23, ada: 'in', ben: 'in' },
+  made: { date: 'Thursday 24 December', recorded: 23, ada: 'in', ben: 'in' },
   funded: { date: 'Thursday 24 December', recorded: 23, ada: 'in', ben: 'in' },
   ben: { date: 'Monday 21 December', recorded: 20, ada: 'due', ben: 'due' },
   cover: { date: 'Monday 21 December', recorded: 20, ada: 'due', ben: 'due' },
@@ -88,7 +92,12 @@ function today() {
     return next('Your pay is in', 'Three moves, £2,750 · joint pot moves wait for Ben’s pay',
       `<div class="next__actions"><a class="button" href="transfers.html">Do my transfers</a></div>`)
   }
+  if (state === 'changed') { // Sent before the plan came down: nothing is left to send, only a Got it.
+    return next('Your pay is in', '1 move has changed since you sent it',
+      `<div class="next__actions"><a class="button" href="transfers.html?step=less">Do my transfers</a></div>`)
+  }
   if (state === 'waiting') return doneCard('Your moves are done', 'Joint pot moves wait for Ben’s pay on Thursday 24 December')
+  if (state === 'made') return doneCard('Your moves are done', 'Waiting for Ben’s moves.')
   if (state === 'ready') {
     return next('Joint pot moves are ready', 'Household · six moves, £2,940 · Ben’s pay is in',
       `<div class="next__actions"><a class="button" href="transfers.html?step=joint">Do the joint pot moves</a></div>`)
@@ -131,7 +140,7 @@ const taskRow = (t) => t.waiting
 
 function jointTask() {
   if (state === 'confirmed' || state === 'waiting') return { title: 'Joint pot moves', meta: 'Household · waiting for Ben’s pay', waiting: true }
-  if (state === 'ready') return { title: 'Do the joint pot moves', meta: 'Household · six moves, £2,940', href: 'transfers.html?step=joint' }
+  if (state === 'ready' || state === 'changed') return { title: 'Do the joint pot moves', meta: 'Household · six moves, £2,940', href: 'transfers.html?step=joint' }
 }
 
 function sections() {

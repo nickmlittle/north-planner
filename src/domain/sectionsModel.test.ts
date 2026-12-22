@@ -294,7 +294,7 @@ describe('targets name the step', () => {
     [task('make-fit', { target: { view: 'plan', month: '2027-01' } }), { view: 'plan', month: '2027-01' }],
     [task('set-pay-dates'), { view: 'plan', month: '2026-12', income: true }],
     [task('send', { key: 'send:2027-01:ben' }), { flow: 'payday', month: '2027-01', person: 'ben' }],
-    [task('joint-moves', { key: 'joint:2027-01' }), { flow: 'payday', month: '2027-01' }],
+    [task('joint-moves', { key: 'joint:2027-01' }), { flow: 'transfers', month: '2027-01', joint: true }],
     [task('check-pots'), { flow: 'check' }],
     [task('renewal', { target: { view: 'renewal', itemId: 'i', date: '2026-12-06' } }), { view: 'renewal', itemId: 'i', date: '2026-12-06' }],
     [task('review-accounts'), { view: 'settings', section: 'accounts' }],

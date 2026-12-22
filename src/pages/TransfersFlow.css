@@ -1,0 +1,87 @@
+/* Do my transfers: one move at a time, full screen, in one 640px column. */
+.north-foundation.funnel-page {
+  /* The notch and home indicator: there is no app header or tab bar to clear them. */
+  display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: var(--surface-page); font: var(--type-body);
+}
+.north-foundation {
+.funnel-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; max-width: 640px; margin-inline: auto; padding: var(--space-3) var(--space-4); border: 0; }
+.funnel-top .count { font: var(--type-small); color: var(--moss); }
+.funnel-progress { display: flex; gap: var(--space-1); width: calc(100% - 2 * var(--space-4)); max-width: 640px; margin-inline: auto; }
+.funnel-progress span { flex: 1; height: var(--track-height); border-radius: var(--radius-bar); background: var(--track); }
+.funnel-progress .is-now { background: var(--oak); }
+.funnel-progress .is-done { background: var(--ink); }
+.funnel-body { display: flex; flex: 1 0 auto; flex-direction: column; justify-content: center; gap: var(--space-5); width: 100%; max-width: 640px; margin-inline: auto; padding: var(--space-6) var(--space-4); }
+.funnel-body h1 { margin: 0; font-size: var(--text-2xl); font-weight: var(--weight-bold); line-height: 35px; text-wrap: balance; }
+.funnel-lede { color: var(--moss); text-wrap: pretty; }
+.funnel-seal { width: 56px; height: 56px; stroke: var(--fern); }
+.funnel-card { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); }
+/* The three lines are one heading, so they're read together. */
+.funnel-card h1 { display: flex; flex-direction: column; gap: var(--space-4); }
+.funnel-card h1 .supporting { font: var(--type-small); }
+.funnel-amount { font-size: var(--text-amount); line-height: 52px; letter-spacing: -.01em; }
+.funnel-to { font: var(--type-heading); }
+/* "£2,215.45 copied" sits in the space already under Copy, so saying it moves nothing. */
+.funnel-card .button + .supporting { height: var(--small-line); margin-block: calc((var(--space-5) - var(--space-4) - var(--small-line)) / 2) calc((var(--space-4) - var(--space-5) - var(--small-line)) / 2); }
+.funnel-route { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-4); font: var(--type-small); }
+.funnel-route dt { color: var(--moss); }
+.funnel-route dd { margin: 0; font-weight: var(--weight-medium); }
+/* A sent move has no Copy, so its facts end the card. */
+.funnel-route:last-child { margin-block-end: 0; }
+.funnel-list { padding: var(--space-2) var(--space-5); }
+.funnel-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: var(--space-3); align-items: center; padding-block: var(--space-3); border-top: var(--hairline) solid var(--divider); }
+.funnel-list li:first-child { border-top: 0; }
+.funnel-list strong { font-weight: var(--weight-medium); }
+.funnel-list .supporting { grid-column: 2; }
+.funnel-list :is(.is-done, .is-waiting) { color: var(--moss); }
+/* A long pot name wraps instead of running under Sent it. */
+.funnel-list :is(.step__text, .pot-group) { min-width: 0; overflow-wrap: anywhere; }
+/* A joint row's marker stays on its first line when the text wraps. */
+.funnel-list .step { align-items: start; }
+/* Each joint account's name above its moves, when there's more than one. */
+.funnel-list .pot-group { padding-block-start: var(--space-3); }
+.funnel-list ul + .pot-group { border-top: var(--hairline) solid var(--divider); }
+.funnel-actions { display: flex; flex-direction: column; gap: var(--space-2); }
+.funnel-actions .button { width: 100%; }
+.funnel-actions .row { display: flex; justify-content: space-between; gap: var(--space-3); }
+}
+@media (min-width: 768px) {
+  /* The desktop shell is the window's height and clips, so the page scrolls itself. */
+  .north-foundation.funnel-page { min-height: 0; overflow-y: auto; }
+  .north-foundation .funnel-body { padding-block: var(--space-7); }
+  .north-foundation .funnel-actions { flex-direction: row-reverse; }
+  .north-foundation .funnel-actions .button { width: auto; flex: 1; }
+  .north-foundation .funnel-actions .row { flex: none; }
+}
+@media (max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
+  /* There's no tab bar for the toast to clear, and higher up it would cover the buttons. */
+  .north-foundation.funnel-page .toast { bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
+  /* A short phone keeps room for it under them. */
+  @media (max-height: 720px) { .north-foundation .funnel-body { padding-block-end: calc(var(--space-7) + var(--space-5)); } }
+  @media (max-height: 620px) { .north-foundation .funnel-body { padding-block-start: var(--space-3); } }
+  /* The end's list fills the phone, so its toast goes at the top, under the progress and right of the seal. It scrolls
+     with them, so it never passes over anything. */
+  .north-foundation.funnel-page--end { position: relative; }
+  .north-foundation.funnel-page--end .toast {
+    --column-edge: calc(max((100% - 640px) / 2, 0px) + var(--space-4));
+    position: absolute; top: calc(env(safe-area-inset-top, 0px) + 2 * var(--space-3) + var(--body-line) + var(--track-height) + var(--space-2)); right: var(--column-edge); bottom: auto; left: auto;
+    /* Undo stays beside the words, so a longer toast (one not saved) is as short as it can be. */
+    flex-wrap: nowrap; max-width: calc(100% - 2 * var(--space-4)); transform: none;
+  }
+  .north-foundation.funnel-page--end:has(.funnel-seal) .toast { max-width: calc(100% - 2 * var(--space-4) - 56px - var(--space-3)); }
+  .north-foundation.funnel-page--end .funnel-body { padding-block: var(--space-6); }
+  /* With no seal beside it, the toast needs its own room above the heading. Two springs centre the screen as usual, and
+     the top one never closes past that room, so only a list that fills the phone starts lower. */
+  .north-foundation.funnel-page--end:not(:has(.funnel-seal)) .funnel-body {
+    justify-content: flex-start;
+    &::before, &::after { content: ""; flex: 1 0 0; }
+    &::before { min-height: calc(var(--space-5) + var(--space-4)); margin-block-end: calc(-1 * var(--space-5)); }
+    &::after { margin-block-start: calc(-1 * var(--space-5)); }
+  }
+}
+/* Held where it opened (useHeldHeading), however the list below it grows or shrinks. */
+.north-foundation.funnel-page.is-held .funnel-body {
+  justify-content: flex-start; padding-block-start: var(--held-top);
+  &::before { display: none; }
+}

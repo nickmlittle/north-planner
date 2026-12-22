@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Payday flow proposal · North design example</title>
+<title>Payday flow · North design example</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../tokens.css">
@@ -24,25 +24,34 @@ body { display: block; }
 <body>
 <main class="idx">
   <h1>Payday you confirm</h1>
-  <p class="supporting">Proposal. Each page is responsive: open it at 375, 1440 and 2000 wide. Ada is paid on Wednesday 23 December and Ben on Thursday 24 December. Synthetic figures.</p>
+  <p class="supporting">Sections 1 and 2 are built in the app. Section 3 is a proposal, as is the line under Yours on every Home page here. Each page is responsive: open it at 375, 1440 and 2000 wide. Ada is paid on Wednesday 23 December and Ben on Thursday 24 December. Synthetic figures.</p>
   <section><h2>1 · Confirm your pay, on Home</h2><ul>
     <li><a href="home.html?state=before"><strong>Before pay</strong><span class="supporting">Monday 21 December: no moves, and your pay date in Coming up can be changed</span></a></li>
     <li><a href="home.html?state=date"><strong>Change a date</strong><span class="supporting">A sheet: the date for December only</span></a></li>
     <li><a href="home.html?state=expected"><strong>Pay expected</strong><span class="supporting">Wednesday 23 December: “Is your pay in?”, Yes it’s in, Not yet</span></a></li>
     <li><a href="home.html?state=confirmed"><strong>Pay in</strong><span class="supporting">Do my transfers; joint pot moves wait for Ben’s pay</span></a></li>
+    <li><a href="home.html?state=changed"><strong>Only a changed move left</strong><span class="supporting">It was sent before the plan came down, so nothing is left to send</span></a></li>
     <li><a href="home.html?state=waiting"><strong>My moves done</strong><span class="supporting">Joint pot moves still waiting for Ben</span></a></li>
     <li><a href="home.html?state=ready"><strong>Joint moves ready</strong><span class="supporting">Thursday 24 December: Ben has confirmed</span></a></li>
+    <li><a href="home.html?state=made"><strong>Only Ben’s moves left</strong><span class="supporting">The joint pot moves are made, and Ben’s own aren’t all sent</span></a></li>
     <li><a href="home.html?state=funded"><strong>Funded</strong><span class="supporting">January is funded</span></a></li>
   </ul></section>
   <section><h2>2 · Do my transfers</h2><ul>
     <li><a href="transfers.html?step=1"><strong>Your moves, one at a time</strong><span class="supporting">Sent it advances; Skip for now and Back; Close returns to Home</span></a></li>
+    <li><a href="transfers.html?step=sent"><strong>Back onto a sent move</strong><span class="supporting">When it was sent, with Next and Undo</span></a></li>
+    <li><a href="transfers.html?step=needs"><strong>A move that needs Ben’s money</strong><span class="supporting">It comes last and says what it’s waiting for</span></a></li>
+    <li><a href="transfers.html?step=less"><strong>A move that needs less than was sent</strong><span class="supporting">What already went, and how much less is needed; Got it, with no Copy or Skip</span></a></li>
     <li><a href="transfers.html?step=done"><strong>Your moves are done</strong><span class="supporting">What is left: waiting for Ben</span></a></li>
-    <li><a href="transfers.html?step=joint"><strong>Joint pot moves</strong><span class="supporting">Unlocked once you have both confirmed</span></a></li>
+    <li><a href="transfers.html?step=doneready"><strong>Your moves are done, joint moves ready</strong><span class="supporting">Ben’s pay is in too: Do the joint pot moves</span></a></li>
+    <li><a href="transfers.html?step=joint"><strong>Joint pot moves</strong><span class="supporting">Unlocked once you have both confirmed; Ben has made one</span></a></li>
+    <li><a href="transfers.html?step=jointwait"><strong>Joint pot moves, waiting for Ben’s share</strong><span class="supporting">What they need first; dashed, but they can still be ticked</span></a></li>
+    <li><a href="transfers.html?step=jointaccounts"><strong>Joint pot moves from two accounts</strong><span class="supporting">Each account’s moves under its name</span></a></li>
+    <li><a href="transfers.html?step=made"><strong>Joint pot moves are made</strong><span class="supporting">January isn’t funded until Ben’s moves are sent</span></a></li>
     <li><a href="transfers.html?step=funded"><strong>Funded</strong><span class="supporting">The end of the flow</span></a></li>
   </ul></section>
-  <section><h2>3 · What you owe the household</h2><ul>
+  <section><h2>3 · What you owe the household, a proposal</h2><ul>
     <li><a href="home.html?state=ben"><strong>Ben’s own Home</strong><span class="supporting">“Nothing needed from you”: each person signs in as themselves, and sees their own side</span></a></li>
-    <li><a href="home.html?state=cover"><strong>Cover a short pot</strong><span class="supporting">Find £37.55 offers the usual cover first</span></a></li>
+    <li><a href="home.html?state=cover"><strong>Cover a short pot</strong><span class="supporting">Find £37.55 offers the usual cover first, then the covered card clears itself away</span></a></li>
   </ul></section>
 </main>
 </body>

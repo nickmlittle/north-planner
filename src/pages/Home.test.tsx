@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { arrivalDate, confirmPay, snoozePay } from '../domain/payConfirmation'
 import { longDayDate } from '../formatting/date'
@@ -12,9 +12,10 @@ import { checkRuleSorts, markWaiting, sortTransaction, unsortTransaction } from 
 import { cardTracker } from '../domain/cardTracker'
 import { checkPotBalance } from '../domain/potBalances'
 import { monthPaydayPlans } from '../domain/monthStages'
-import { paydaySteps } from '../domain/transferTicks'
+import { paydaySteps, setStepTick } from '../domain/transferTicks'
 import type { HouseholdTask } from '../domain/householdState'
 import { Home } from './Home'
+import { PaydayFlow } from './PaydayFlow'
 import { SharedEditingContext } from '../state/sharedEditing'
 import { sharedAs } from './shared.testkit'
 import { TodoList } from './HomeTasks'
@@ -517,73 +518,6 @@ it('has no How <Month> went, Plan/Payday/Amex rows or starting checklist', () =>
 const paid = (doc: BudgetDocument) => doc.household.adults.reduce((next, adult) => confirmPay(next, '2026-12', adult.id, new Date('2026-11-27T09:00:00Z'), adult.id), doc)
 const adasPayday = () => paid(tickMonth(seed(), '2026-11'))
 
-it('on Ada’s device: her moves on the card, each with Copy and Sent it; Sent it then Undo restores the tick exactly', () => {
-  window.localStorage.setItem('north.transferPerson', 'ada')
-  let latest: BudgetDocument | undefined
-  const initial = adasPayday()
-  render(<Live initial={initial} today="2026-11-27" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
-  expect(cardMeta()).toBe('Yours')
-  expect(within(status()).getByText('0 of 5')).toBeInTheDocument()
-  const moves = within(status()).getByRole('list', { name: 'Your payday moves' })
-  expect(within(moves).getAllByRole('button', { name: 'Sent it' })).toHaveLength(5)
-  expect(within(moves).getAllByRole('button', { name: /^Copy £[\d,.]+ for / })).toHaveLength(5)
-  const sent = within(moves).getAllByRole('button', { name: 'Sent it' })[0]!
-  expect(sent).toHaveAccessibleDescription(/^Send £/)
-  fireEvent.click(sent)
-  expect(Object.keys(latest!.ticks!['2026-12'] ?? {})).toHaveLength(1)
-  expect(within(status()).getByText('1 of 5')).toBeInTheDocument()
-  // Focus lands on the row's Undo.
-  expect(within(moves).getByRole('button', { name: 'Undo' })).toHaveFocus()
-  fireEvent.click(within(moves).getByRole('button', { name: 'Undo' }))
-  expect(latest!.ticks!['2026-12'] ?? {}).toEqual(initial.ticks?.['2026-12'] ?? {})
-})
-
-it('a move whose amount changed since it was ticked asks for the difference', () => {
-  window.localStorage.setItem('north.transferPerson', 'ada')
-  const initial = adasPayday()
-  const step = paydaySteps(monthPaydayPlans(initial, '2026-12').plans).find(row => row.personId === 'ada')!
-  initial.ticks!['2026-12'] = { [step.key]: { amountPence: step.amountPence - 1000, at: '2026-11-27T09:00:00Z' } }
-  render(<Live initial={initial} today="2026-11-27" onOpen={vi.fn()}/>)
-  expect(within(status()).getByRole('button', { name: /^Copy £10\.00 for / })).toBeInTheDocument()
-})
-
-it('when your moves are done, says so and what is still waiting', () => {
-  window.localStorage.setItem('north.transferPerson', 'ada')
-  // Home reads "ticked today" from the tick's own time.
-  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-27T10:00:00') })
-  // The joint moves are already made, so only Ben's moves are left to wait for.
-  const initial = adasPayday()
-  const joint = paydaySteps(monthPaydayPlans(initial, '2026-12').plans).filter(step => step.personId !== 'ada' && step.personId !== 'ben')
-  initial.ticks!['2026-12'] = Object.fromEntries(joint.map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-26T09:00:00Z' }]))
-  render(<Live initial={initial} today="2026-11-27" onOpen={vi.fn()}/>)
-  for (let made = 0; made < 5; made++) fireEvent.click(within(status()).getAllByRole('button', { name: 'Sent it' })[0]!)
-  expect(cardMeta()).toMatch(/^Yours · Your moves are done\. Waiting for .*Ben’s moves.*\.$/)
-  // The list stays, with its own Undo: the last Sent it offers no toast.
-  expect(screen.queryAllByText(/^£[\d,.]+ sent$/).filter(node => !node.classList.contains('home-move__amount'))).toHaveLength(0)
-  // Made moves fold, leaving the last one's Undo.
-  expect(within(status()).getByRole('button', { name: '5 of 5, show all sent' })).toBeInTheDocument()
-  expect(within(status()).getAllByRole('button', { name: 'Undo' })).toHaveLength(1)
-})
-
-
-it('when your last move funds the month, the card says it is funded', async () => {
-  window.localStorage.setItem('north.transferPerson', 'ada')
-  const initial = tickMonth(adasPayday(), '2026-12')
-  const mine = paydaySteps(monthPaydayPlans(initial, '2026-12').plans).filter(row => row.personId === 'ada').at(-1)!
-  delete initial.ticks!['2026-12']![mine.key]
-  render(<Live initial={initial} today="2026-11-30" onOpen={vi.fn()}/>)
-  fireEvent.click(within(status()).getByRole('button', { name: 'Sent it' }))
-  const heading = within(status()).getByRole('heading', { level: 2 })
-  expect(heading).toHaveTextContent('December is funded')
-  expect(cardMeta()).toMatch(/^Your £[\d,.]+ and Ben’s share are both in Joint · next payday \w+ \d+ \w+$/)
-  expect(status().querySelector('.home-seal + div')).toContainElement(heading)
-  expect(status()).toHaveClass('home-todo')
-  expect(within(status()).queryByRole('button')).toBeNull()
-  // The last Sent it offers Undo in a toast, and focus lands on the title.
-  expect(screen.getAllByText(/^£[\d,.]+ sent$/).some(node => !node.classList.contains('home-move__amount'))).toBe(true)
-  await waitFor(() => expect(heading).toHaveFocus())
-})
-
 /** Two of Ada's Amex purchases asking Ada (the baseline, example figures). */
 function askingAda(): BudgetDocument {
   let document = seed()
@@ -796,7 +730,8 @@ describe('Is your pay in?', () => {
     fireEvent.click(card().getByRole('button', { name: 'Yes, it’s in' }))
     expect(latest.payConfirmations?.['2026-12']?.ada?.at).toBeTruthy()
     expect(card().queryByText('Is your pay in?')).toBeNull()
-    expect(card().getByRole('list', { name: 'Your payday moves' })).toBeInTheDocument()
+    expect(card().getByRole('heading', { level: 2 })).toHaveTextContent('Your pay is in')
+    expect(card().getAllByRole('button').map(button => button.textContent)).toEqual(['Do my transfers'])
     expect(screen.getByText('Pay confirmed')).toBeInTheDocument()
   })
   it('attributes the confirmation to the signed-in adult', () => {
@@ -845,6 +780,128 @@ it('confirmed: the household shows Joint pot moves waiting for Ben’s pay, grey
   expect(within(region('Coming up')).getByText('Ben’s pay').closest('li')).toHaveTextContent('Due Thursday 24 December')
 })
 
+/** What the card for your moves says, and that its one button opens them. */
+const expectTransfers = (onOpen: ReturnType<typeof renderHome>, line: string) => {
+  expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Your pay is in')
+  expect(cardMeta()).toBe(line)
+  expect(within(status()).queryByRole('list')).toBeNull()
+  expect(within(status()).getAllByRole('button').map(button => button.textContent)).toEqual(['Do my transfers'])
+  fireEvent.click(within(status()).getByRole('button', { name: 'Do my transfers' }))
+  expect(onOpen).toHaveBeenLastCalledWith({ flow: 'transfers', month: '2027-01' })
+}
+/** Ada's January moves ticked, but for these. */
+const adaBut = (document: BudgetDocument, left: string[], more = 0) => paydaySteps(monthPaydayPlans(document, '2027-01').plans).filter(step => step.personId === 'ada' && !left.includes(step.key))
+  .reduce((next, step) => setStepTick(next, '2027-01', step.key, step.amountPence + more, new Date('2026-12-23T10:00:00Z'), 'ada'), document)
+const bothConfirmed = () => confirmPay(confirmedAda(), '2027-01', 'ben', new Date('2026-12-23T09:30:00Z'), 'ben')
+
+it('confirmed: the card says what there is to send and opens Do my transfers', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  expectTransfers(renderHome(confirmedAda(), '2026-12-23'), '5 moves, £5,565.08 · joint pot moves wait for Ben’s pay')
+})
+
+it('part-way: the card says what is left', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  expectTransfers(renderHome(adaBut(confirmedAda(), ['ada:move:ada-spend']), '2026-12-23'), '1 move left, £1,135.42 · joint pot moves wait for Ben’s pay')
+  cleanup()
+  expectTransfers(renderHome(adaBut(bothConfirmed(), ['ada:move:ada-spend']), '2026-12-23'), '1 move left, £1,135.42')
+})
+
+it('with only moves already covered left, the card opens them without asking for money', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  expectTransfers(renderHome(adaBut(bothConfirmed(), [], 1000), '2026-12-23'), '5 moves have changed since you sent them')
+  cleanup()
+  const one = adaBut(adaBut(bothConfirmed(), ['ada:fund:joint']), ['ada:fund:saving', 'ada:fund:ada', 'ada:fund:ben', 'ada:move:ada-spend'], 1000)
+  expectTransfers(renderHome(one, '2026-12-23'), '1 move has changed since you sent it')
+})
+
+it('done, with the joint moves made: the card waits for Ben’s moves', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const document = tickMonth(bothConfirmed(), '2027-01')
+  const ticks = Object.fromEntries(Object.entries(document.ticks!['2027-01']!).filter(([key]) => !key.startsWith('ben:')).map(([key, tick]) => [key, { ...tick, at: '2026-12-23T12:00:00Z' }]))
+  renderHome({ ...document, ticks: { '2027-01': ticks } }, '2026-12-23')
+  expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Your moves are done')
+  expect(cardMeta()).toBe('Waiting for Ben’s moves.')
+  expect(within(status()).queryByRole('button')).toBeNull()
+})
+
+it('folds the other to-dos behind one line on a phone while moves are left', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  renderHome(confirmedAda(), '2026-12-23')
+  expect(within(region('To do')).getByRole('button', { name: /^\d+ other things to do$/ })).toHaveAttribute('aria-expanded', 'false')
+})
+
+it('a device for both of you still opens Payday for each person’s moves', () => {
+  const doc = bothConfirmed()
+  doc.household.adults[1]!.name = 'Bea'
+  const onOpen = renderHome(doc, '2026-12-24')
+  allTasks()
+  const row = todo('Bea’s moves')
+  fireEvent.click(within(row).getAllByRole('button')[0]!)
+  expect(onOpen).toHaveBeenCalledWith({ flow: 'payday', month: '2027-01', person: 'ben' })
+})
+
+it('a device for both of you asks for what Payday asks for: the rest of a topped-up move, and nothing for one already covered', () => {
+  const others = ['ada:fund:saving', 'ada:fund:ada', 'ada:fund:ben', 'ada:move:ada-spend']
+  /** Ada's moves all sent, the one to Joint at this much more than the plan. */
+  const jointAt = (more: number) => adaBut(adaBut(bothConfirmed(), ['ada:fund:joint']), others, more)
+  const onPayday = (doc: BudgetDocument) => {
+    cleanup()
+    render(<PaydayFlow document={doc} setDocument={vi.fn()} month="2027-01" person="ada" today="2026-12-24" onMonthChange={vi.fn()} onOpenTarget={vi.fn()} onEditIncome={vi.fn()}/>)
+    // A shared device asks who's sending first.
+    fireEvent.click(screen.getByRole('button', { name: 'Ada' }))
+  }
+  const asked = () => [...document.querySelectorAll('.step--todo .step__text')].map(text => text.textContent)
+  const row = () => { allTasks(); return todo('Ada’s moves') }
+  renderHome(jointAt(-1000), '2026-12-24')
+  expect(row()).toHaveTextContent('1 move · £10.00')
+  onPayday(jointAt(-1000))
+  expect(asked()).toContainEqual(expect.stringMatching(/^Send £10\.00 more to /))
+  cleanup()
+  window.localStorage.clear()
+  renderHome(jointAt(1000), '2026-12-24')
+  expect(row()).toHaveTextContent('1 move has changed since it was sent')
+  expect(row()).not.toHaveTextContent('£')
+  onPayday(jointAt(1000))
+  expect(screen.getByText(/^Already sent £2,225\.45 to /)).toBeInTheDocument()
+  cleanup()
+  window.localStorage.clear()
+  renderHome(adaBut(bothConfirmed(), [], 1000), '2026-12-24')
+  expect(row()).toHaveTextContent('5 moves have changed since they were sent')
+})
+
+it('says why Yours needs attention with only what is left to send', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  desktop()
+  const others = ['ada:fund:saving', 'ada:fund:ada', 'ada:fund:ben', 'ada:move:ada-spend']
+  renderHome(adaBut(adaBut(bothConfirmed(), ['ada:fund:joint']), others, -1000), '2026-12-23')
+  expect(why('Yours')).toHaveTextContent('Send £10.00 more to Monzo Joint.')
+  cleanup()
+  renderHome(adaBut(adaBut(bothConfirmed(), ['ada:fund:joint']), others, 1000), '2026-12-23')
+  expect(why('Yours')).toHaveTextContent('Check January’s moves.')
+  expect(why('Yours')).not.toHaveTextContent('Send')
+})
+
+it('describes the card’s heading by its line, so coming back to it says what is left', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const described = (doc: BudgetDocument, today: string) => { cleanup(); renderHome(doc, today); return within(status()).getByRole('heading', { level: 2 }) }
+  expect(described(confirmedAda(), '2026-12-23')).toHaveAccessibleDescription('5 moves, £5,565.08 · joint pot moves wait for Ben’s pay')
+  expect(described(adaDone(), '2026-12-23')).toHaveAccessibleDescription('Joint pot moves wait for Ben’s pay on Thursday 24 December')
+  expect(described(jointReady(), '2026-12-24')).toHaveAccessibleDescription('Household · 4 moves, £4,366.64 · Ben’s pay is in')
+})
+
+it('back from Do my transfers, focus goes to the card’s heading; an ordinary visit leaves it alone', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  const home = (back: boolean) => render(<Home document={confirmedAda()} setDocument={vi.fn()} today="2026-12-23" onOpen={vi.fn()} fromTransfers={back}/>)
+  home(false)
+  expect(document.body).toHaveFocus()
+  cleanup()
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+  home(true)
+  expect(within(status()).getByRole('heading', { level: 2 })).toHaveFocus()
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  focus.mockRestore()
+})
+
 it('confirmed on a phone: the waiting row is in the To do list, not counted in Show more', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   renderHome(confirmedAda(), '2026-12-23')
@@ -869,8 +926,7 @@ it('waiting: once your moves are done, the card is the done card naming Ben’s 
   expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent('Your moves are done')
   expect(card).toHaveTextContent('Joint pot moves wait for Ben’s pay on Thursday 24 December')
   expect(card.querySelector('.home-seal')).not.toBeNull()
-  expect(within(card).queryByRole('list', { name: 'Your payday moves' })).toBeNull()
-  expect(within(card).queryByRole('button', { name: 'Undo' })).toBeNull()
+  expect(within(card).queryByRole('button')).toBeNull()
   expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for Ben’s pay')
   expect(within(region('Coming up')).getByText('Ben’s pay').closest('li')).toHaveTextContent('Due Thursday 24 December')
 })
@@ -880,33 +936,6 @@ it('words the waiting row for the one reading it', () => {
   desktop()
   renderHome(confirmedAda(), '2026-12-23')
   expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for your pay')
-})
-
-it('the last Sent it turns the list into the done card and offers Undo in a toast; earlier ones do not', async () => {
-  window.localStorage.setItem('north.transferPerson', 'ada')
-  desktop()
-  const doc = adaDone()
-  const mine = paydaySteps(monthPaydayPlans(doc, '2027-01').plans).filter(step => step.personId === 'ada')
-  const ticks = { ...doc.ticks!['2027-01']! }
-  delete ticks[mine.at(-1)!.key]
-  delete ticks[mine[0]!.key]
-  let latest!: BudgetDocument
-  render(<Live initial={{ ...doc, ticks: { ...doc.ticks, '2027-01': ticks } } as BudgetDocument} today="2026-12-23" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
-  const sentButtons = () => within(status()).getAllByRole('button', { name: 'Sent it' })
-  expect(sentButtons()).toHaveLength(2)
-  fireEvent.click(sentButtons()[0]!)
-  const toasted = () => screen.queryAllByText(/^£[\d,.]+ sent$/).filter(node => !node.classList.contains('home-move__amount'))
-  expect(toasted()).toHaveLength(0)
-  fireEvent.click(sentButtons()[0]!)
-  expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Your moves are done')
-  // The pressed button is gone: focus goes to the title, so it is announced.
-  await waitFor(() => expect(within(status()).getByRole('heading', { level: 2 })).toHaveFocus())
-  const [toast] = toasted()
-  expect(toast).toBeDefined()
-  expect(Object.keys(latest.ticks!['2027-01']!)).toHaveLength(mine.length)
-  fireEvent.click(within(toast!.parentElement!).getByRole('button', { name: 'Undo' }))
-  expect(Object.keys(latest.ticks!['2027-01']!)).toHaveLength(mine.length - 1)
-  expect(within(status()).getByRole('list', { name: 'Your payday moves' })).toBeInTheDocument()
 })
 
 /** 24 December: both have said their pay is in, and Ada's own moves were ticked yesterday. */
@@ -925,7 +954,7 @@ it('ready: the card leads with the joint pot moves, once everyone’s pay is in,
   expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent('Joint pot moves are ready')
   expect(cardMeta()).toMatch(/^Household · \d+ moves, £[\d,.]+ · Ben’s pay is in$/)
   fireEvent.click(within(card).getByRole('button', { name: 'Do the joint pot moves' }))
-  expect(onOpen).toHaveBeenCalledWith({ flow: 'payday', month: '2027-01' })
+  expect(onOpen).toHaveBeenCalledWith({ flow: 'transfers', month: '2027-01', joint: true })
   expect(screen.queryByText('Joint pot moves')).toBeNull()
   expect(screen.queryByText('Ben’s moves')).toBeNull()
 })
@@ -954,60 +983,4 @@ it('ready: covering a short pot keeps the joint card, with Undo in a toast', () 
   expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Joint pot moves are ready')
   expect(screen.getByText(/moved to Bills$/)).toHaveClass('toast')
   expect(within(screen.getByText(/moved to Bills$/).parentElement!).getByRole('button', { name: 'Undo' })).toBeInTheDocument()
-})
-
-it('payday from both sides: Ada confirms and ticks, Ben confirms and ticks, the joint moves lead, then January is funded', () => {
-  let latest = { ...seed(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } } as BudgetDocument
-  const visit = (person: string, day: string, hour = '10') => {
-    cleanup()
-    window.localStorage.setItem('north.transferPerson', person)
-    vi.setSystemTime(new Date(`${day}T${hour}:00:00`))
-    render(<Live initial={latest} today={day} onOpen={vi.fn()} onChange={document => { latest = document }}/>)
-  }
-  const title = () => within(status()).getByRole('heading', { level: 2 })
-  const toasts = () => screen.queryAllByText(/^£[\d,.]+ sent$/).filter(node => !node.classList.contains('home-move__amount'))
-  const sendAll = () => { while (within(status()).queryAllByRole('button', { name: 'Sent it' }).length) fireEvent.click(within(status()).getAllByRole('button', { name: 'Sent it' })[0]!) }
-  desktop()
-  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T10:00:00') })
-
-  // 23 December: Ada is asked, says yes, and ticks her moves. The last one hands the card on, with Undo in a toast.
-  visit('ada', '2026-12-23')
-  expect(title()).toHaveTextContent('Is your pay in?')
-  fireEvent.click(within(status()).getByRole('button', { name: 'Yes, it’s in' }))
-  sendAll()
-  expect(title()).toHaveTextContent('Your moves are done')
-  expect(cardMeta()).toBe('Joint pot moves wait for Ben’s pay on Thursday 24 December')
-  expect(toasts()).toHaveLength(1)
-  expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for Ben’s pay')
-
-  // Ben's Home the same day: his pay isn't due, and the joint row waits on him.
-  visit('ben', '2026-12-23')
-  expect(screen.queryByText('Is your pay in?')).toBeNull()
-  expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for your pay')
-
-  // 24 December: Ben is asked, confirms, and ticks his moves. His last one hands on to the joint card, with no clause about his own pay.
-  vi.setSystemTime(new Date('2026-12-24T10:00:00'))
-  visit('ben', '2026-12-24')
-  expect(title()).toHaveTextContent('Is your pay in?')
-  fireEvent.click(within(status()).getByRole('button', { name: 'Yes, it’s in' }))
-  sendAll()
-  expect(title()).toHaveTextContent('Joint pot moves are ready')
-  expect(cardMeta()).toMatch(/^Household · \d+ moves, £[\d,.]+$/)
-  expect(toasts()).toHaveLength(1)
-
-  // Ada's Home: the same card, naming Ben’s pay.
-  visit('ada', '2026-12-24')
-  expect(title()).toHaveTextContent('Joint pot moves are ready')
-  expect(cardMeta()).toMatch(/^Household · \d+ moves, £[\d,.]+ · Ben’s pay is in$/)
-
-  // Every joint move ticked: January is funded.
-  const joint = paydaySteps(monthPaydayPlans(latest, '2027-01').plans).filter(step => step.personId !== 'ada' && step.personId !== 'ben')
-  latest = { ...latest, ticks: { ...latest.ticks, '2027-01': { ...latest.ticks?.['2027-01'], ...Object.fromEntries(joint.map(step => [step.key, { amountPence: step.amountPence, at: '2026-12-24T12:00:00Z' }])) } } } as BudgetDocument
-  visit('ada', '2026-12-24')
-  expect(title()).toHaveTextContent('January is funded')
-  expect(cardMeta()).toMatch(/^Your £[\d,.]+ and Ben’s share are both in Joint · next payday /)
-  // Coming up: the bills, then the one Payday row (behind Show 1 more).
-  fireEvent.click(within(region('Coming up')).getByRole('button', { name: /^Show 1 more/ }))
-  const rows = within(region('Coming up')).getAllByRole('listitem')
-  expect(rows.at(-1)).toHaveTextContent(/^Payday.*(Thursday 28 January|\d+ \w+).*in \d+ days/)
 })

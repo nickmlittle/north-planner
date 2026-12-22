@@ -17,6 +17,8 @@ const table: Array<[AppTarget, string, Record<string, unknown>]> = [
   [{ view: 'spending' }, '?view=spending', {}],
   [{ flow: 'check' }, '?view=flow&flow=check', {}],
   [{ flow: 'payday', month: '2027-01', person: 'ben' }, '?view=flow&month=2027-01&flow=payday&person=ben', {}],
+  [{ flow: 'transfers', month: '2027-01' }, '?view=flow&month=2027-01&flow=transfers', {}],
+  [{ flow: 'transfers', month: '2027-01', joint: true }, '?view=flow&month=2027-01&flow=transfers&person=household', {}],
   [{ view: 'plan', month: '2027-01' }, '?view=plan&month=2027-01', {}],
   [{ view: 'plan', month: '2027-01', income: true }, '?view=plan&month=2027-01', { northEditIncome: true }],
   [{ view: 'settings', section: 'rules' }, '?view=settings&section=rules', {}],
@@ -32,6 +34,6 @@ it.each(table)('%o lands on %s', (target, search, extra) => {
 
 it('covers every kind of target the app opens', () => {
   const kinds = (target: SectionTarget) => 'flow' in target ? `flow:${target.flow}` : target.view
-  expect(new Set(table.map(([target]) => kinds(target)))).toEqual(new Set(['review', 'move', 'questions', 'bill', 'spending', 'flow:check', 'flow:payday', 'plan', 'settings']))
+  expect(new Set(table.map(([target]) => kinds(target)))).toEqual(new Set(['review', 'move', 'questions', 'bill', 'spending', 'flow:check', 'flow:payday', 'flow:transfers', 'plan', 'settings']))
   expect(parseNavigation('?view=flow&flow=payday&month=2027-01&person=ben')).toMatchObject({ view: 'flow', flow: 'payday', person: 'ben', month: '2027-01' })
 })

@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from 'react'
+import { useSharedEditing } from './sharedEditing'
 
 const TRANSFER_PERSON_KEY = 'north.transferPerson'
 /** Fired on this window when the choice changes here (the `storage` event covers other tabs). */
 const CHANGE_EVENT = 'north-transfer-person'
 
 /**
- * Whose this device is: Settings › Sign-in and this device › On this device writes it (local-only use), and Home, Payday
- * and the nav badge read it when nobody is signed in. A per-device preference, not an identity.
+ * Whose view it is: every page follows the signed-in adult (`useViewerPerson`). The choice stored here, which Settings ›
+ * Sign-in and this device › On this device writes, is the local-only fallback for when nobody is signed in. A per-device
+ * preference, not an identity.
  */
 
 /** Whose transfers this device shows: an adult id or 'both'. Null when never chosen. */
@@ -42,6 +44,11 @@ const subscribe = (callback: () => void) => {
 /** The stored choice, kept live: Settings, Payday, Home and the nav badge all follow a change. */
 export function useStoredTransferPerson(): string | null {
   return useSyncExternalStore(subscribe, readTransferPerson, () => null)
+}
+
+/** Whose view a page shows (`viewerPerson`), kept live. */
+export function useViewerPerson(adultIds: readonly string[]): string {
+  return viewerPerson(useSharedEditing()?.adultId, useStoredTransferPerson(), adultIds)
 }
 
 const PAYDAY_SENDER_KEY = 'north.paydaySender'

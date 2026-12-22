@@ -6,7 +6,7 @@ import { useMobilePresentation } from '../components/ui/useMobilePresentation'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, daysInMonth, localDate } from '../domain/cardTracker'
-import { focusBehindDone, homeFocus, list, type HomeLead, type HomeMove } from '../domain/homeFocus'
+import { focusBehindDone, homeFocus, list, type HomeLead } from '../domain/homeFocus'
 import { movedPence, removePotMove } from '../domain/topUp'
 import { homeSections, sideName, soloAdult } from '../domain/homeSections'
 import { comingUp } from '../domain/comingUp'
@@ -20,15 +20,16 @@ import { householdState, type HomeTarget, type HouseholdTask } from '../domain/h
 import { fromHomeTarget, sectionTarget } from '../domain/sectionsModel'
 import type { AppTarget } from '../state/targets'
 import { resolveBudget } from '../domain/monthlyBudget'
+import { noting, undoing, type Press } from '../domain/undo'
 import { answerRenewal, undoRenewalAnswer } from '../domain/recurringBills'
 import { formatMonth } from '../formatting/month'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { GoThroughSheet } from './GoThroughSheet'
 import { RenewalSheet } from './RenewalSheet'
+import { CHANGED_SINCE, madeUndo } from './placing'
 import { paceLine, pounds, spendingBasis } from './spendingFormat'
-import { useStoredTransferPerson, viewerPerson } from '../state/transferPerson'
-import { setStepTick } from '../domain/transferTicks'
+import { useViewerPerson } from '../state/transferPerson'
 import { HomeNext } from './HomeNext'
 import { PayDateSheet } from './PayDateSheet'
 import { HomeSection } from './HomeSection'
@@ -41,7 +42,8 @@ import { potFocusTarget } from './potFocus'
 import { UploadSheet } from './UploadSheet'
 import './Home.css'
 import type { CheckDrafts } from './CheckPots'
-import { useSharedEditing } from '../state/sharedEditing'
+import { useFormEdit, useSharedEditing } from '../state/sharedEditing'
+import type { EditBase } from '../state/useSharedHouseholdBudget'
 
 const CheckPots = lazy(() => import('./CheckPots').then(module => ({ default: module.CheckPots })))
 
@@ -64,6 +66,8 @@ type Props = {
   /** The pot opened over Home, when the app keeps it in the link. Without it Home keeps it itself. */
   potId?: string | null
   onPotChange?: (potId: string | null) => void
+  /** Back from Do my transfers, whose page took the focus with it. */
+  fromTransfers?: boolean
 }
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
@@ -72,7 +76,7 @@ const monthName = (month: string) => formatMonth(month).split(' ')[0]!
  * Home: one thing to do on the card, then the household's pots and yours with their to-dos, then what's coming up, all
  * from `householdState`, `homeFocus` and `homeSections`. Phones gather the to-dos into one list under the card.
  */
-export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = localDate(), potId: linkedPot, onPotChange }: Props) {
+export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = localDate(), potId: linkedPot, onPotChange, fromTransfers = false }: Props) {
   const [ownPot, setOwnPot] = useState<string | null>(null)
   const openPotId = onPotChange ? linkedPot ?? null : ownPot
   const setPot = onPotChange ?? setOwnPot
@@ -85,7 +89,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const [checking, setChecking] = useState<{ person?: string; pot?: string }>()
   const [finding, setFinding] = useState(false)
   // Your pay date, changed for one month from Coming up.
-  const [editingPay, setEditingPay] = useState<{ month: string; personId: string; date: string; usual: UsualPayDay; range?: { min: string; max: string } }>()
+  const [editingPay, setEditingPay] = useState<{ month: string; personId: string; date: string; usual: UsualPayDay; range?: { min: string; max: string }; base: EditBase | null }>()
+  const payEdit = useFormEdit(setDocument)
   // The card's Find, finished: the card says so until you leave Home.
   const [found, setFound] = useState<{ potId: string; ids: string[]; from: string[] }>()
   // Balances typed and not saved yet, so closing the check doesn't lose them.
@@ -93,6 +98,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // Acting on something often removes what you pressed: focus then goes to the card, not nowhere.
   const card = useRef<HTMLElement>(null)
   const acted = useRef(false)
+  /** Takes focus to the card's heading when what had it has gone, and never from anything else. */
+  const refocus = () => { if (globalThis.document.activeElement === globalThis.document.body) (card.current?.querySelector<HTMLElement>('h2[tabindex="-1"]') ?? card.current)?.focus({ preventScroll: true }) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (fromTransfers) refocus() }, [])
   const onOpen = (target: HomeTarget, task?: HouseholdTask) => {
     if (target.view === 'renewal') setRenewal({ itemId: target.itemId, date: target.date })
     // Your own questions open the Your questions page; anyone else's go through over Home.
@@ -107,41 +116,35 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     }
   }
   const signedIn = useSharedEditing()?.adultId
-  const answered = (text: string, undo: (current: BudgetDocument) => BudgetDocument) => showToast(text, { label: 'Undo', onClick: () => setDocument(undo) })
+  const answered = (text: string, undo: (current: BudgetDocument) => BudgetDocument) => showToast(text, { label: 'Undo', onClick: () => { if (!madeUndo(setDocument, undo)) showToast(CHANGED_SINCE) } })
   /** A renewal's Same price, in place: answers it without opening the sheet, with Undo. */
   const samePrice = (task: HouseholdTask) => {
     if (task.target.view !== 'renewal') return
     const { itemId, date } = task.target
-    setDocument(current => answerRenewal(current, itemId, date))
-    answered(`${resolveBudget(document.budget, date.slice(0, 7)).items.find(item => item.id === itemId)?.name ?? 'Renewal'}: same price`, undoRenewalAnswer(document, itemId, date))
-  }
-  /** Sent it: ticks the move, with Undo (the same functions as Payday). */
-  const sent = (move: HomeMove) => {
-    // The last one turns the list into a done card, which has no Undo of its own: it goes in a toast.
-    const last = focus.lead.kind === 'moves' && !!focus.lead.closes && focus.lead.moves.every(row => row.done || row.key === move.key)
-    setDocument(current => setStepTick(current, move.month, move.key, move.amountPence, new Date(), signedIn ?? move.personId))
-    if (last) showToast(`${pounds(move.pence)} sent`, { label: 'Undo', onClick: () => unsent(move) })
+    const press: Press = {}, now = new Date()
+    setDocument(noting(press, current => answerRenewal(current, itemId, date, undefined, now)))
+    answered(`${resolveBudget(document.budget, date.slice(0, 7)).items.find(item => item.id === itemId)?.name ?? 'Renewal'}: same price`, undoRenewalAnswer(press, itemId, date))
   }
   /** "Yes, it's in" and "Not yet" on the pay card, each undone by putting the person's record back. */
   const answerPay = (lead: Extract<HomeLead, { kind: 'pay' }>, change: (current: BudgetDocument) => BudgetDocument, text: string) => {
-    const before = document.payConfirmations?.[lead.month]?.[lead.personId]
-    setDocument(change)
-    answered(text, current => restorePayRecord(current, lead.month, lead.personId, before))
+    const press: Press = {}
+    const recordIn = (current: BudgetDocument) => current.payConfirmations?.[lead.month]?.[lead.personId]
+    setDocument(noting(press, change))
+    answered(text, undoing(press, recordIn, (current, before) => restorePayRecord(current, lead.month, lead.personId, recordIn(before))))
   }
-  const payIn = (lead: Extract<HomeLead, { kind: 'pay' }>) => answerPay(lead, current => confirmPay(current, lead.month, lead.personId, new Date(), signedIn), 'Pay confirmed')
+  const payIn = (lead: Extract<HomeLead, { kind: 'pay' }>) => { const now = new Date(); answerPay(lead, current => confirmPay(current, lead.month, lead.personId, now, signedIn), 'Pay confirmed') }
   const payNotYet = (lead: Extract<HomeLead, { kind: 'pay' }>) => answerPay(lead, current => snoozePay(current, lead.month, lead.personId, today), 'We’ll ask again tomorrow')
-  const unsent = (move: HomeMove) => setDocument(current => setStepTick(current, move.month, move.key, null))
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => names.get(id) ?? 'Account' }
   // Whose Home this is: the signed-in adult; in local-only mode this device's person (Payday's switch or Settings › On this device), unset being Both.
-  const person = viewerPerson(signedIn, useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const person = useViewerPerson(document.household.adults.map(adult => adult.id))
   const state = householdState(document, today, person, naming)
   // A link can name a pot that's gone or has no card (the Amex pot): it opens nothing.
   const shownPot = !!openPotId && !!potDetail(document, openPotId, today, state.month)
   // The now month: the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
   const name = monthName(state.month)
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
-  const current = homeFocus(state, document, today, person, naming)
+  const current = homeFocus(state, document, today, person)
   // Only while those moves are still there and the pot is still here and paid up.
   const foundState = found && potDetail(document, found.potId, today, state.month)?.state
   const paid = found && foundState && foundState !== 'short' && found.ids.every(id => cardTracker(document).potMoves?.some(move => move.id === id)) ? found : undefined
@@ -183,7 +186,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const paceNote = (potId: string) => { const pot = spendingPot(potId); return pot?.weeklyPence !== undefined && daysInMonth(state.month) - Number(today.slice(8)) + 1 > 7 ? paceLine(pot) || undefined : undefined }
   useEffect(() => {
     if (!acted.current) return
-    const timer = window.setTimeout(() => { if (globalThis.document.activeElement === globalThis.document.body) (card.current?.querySelector<HTMLElement>('h2[tabindex="-1"]') ?? card.current)?.focus({ preventScroll: true }) })
+    const timer = window.setTimeout(refocus)
     return () => window.clearTimeout(timer)
   }, [document, uploading, checking, openPotId, renewal])
   const cardName = cardTracker(document).cards[0]?.name
@@ -224,7 +227,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     }
   }
   // While you have moves to make, everything else waits behind one line.
-  const busy = focus.lead.kind === 'moves' && focus.lead.moves.some(move => !move.done)
+  const busy = focus.lead.kind === 'moves' && !!(focus.lead.left.count || focus.lead.left.check)
   const words = { person, today, nameOf, cardName }
   // The phone's one list runs most pressing first, whoever's each is; the sections only say whose.
   const todoRows = focus.rest.flatMap(task => {
@@ -244,7 +247,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     <div className="home-split">
       <HomeNext {...words} done={covered} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={state.status.next && state.upcoming[0] ? () => onOpen(state.upcoming[0]!.target, state.upcoming[0]) : undefined}
-        onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onSent={sent} onUndo={unsent} onPayIn={payIn} onPayNotYet={payNotYet}
+        onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onTransfers={forMonth => onOpenElsewhere({ flow: 'transfers', month: forMonth })} onPayIn={payIn} onPayNotYet={payNotYet}
         payPence={focus.lead.kind === 'pay' ? plannedPay(document, focus.lead.month, focus.lead.personId) : undefined}/>
       {tabs.tablist}
       {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} waiting={waitingRows} onOpen={onOpen} onSamePrice={samePrice} panel={tabs.panel('todo')}/>}
@@ -254,17 +257,17 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
       </HomeSection>)}</div>
       <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={tabs.panel('coming')} onEditPay={row => {
         const usual = row.month && row.personId ? usualPayDay(document, row.month, row.personId) : undefined
-        if (usual) setEditingPay({ month: row.month!, personId: row.personId!, date: row.date, usual, range: payDateRange(document, row.month!, row.personId!) })
+        if (usual) setEditingPay({ month: row.month!, personId: row.personId!, date: row.date, usual, range: payDateRange(document, row.month!, row.personId!), base: payEdit.capture() })
       }}/>
     </div>
     {toast}
     {editingPay && <PayDateSheet current={editingPay.date} usual={editingPay.usual} range={editingPay.range} onClose={() => setEditingPay(undefined)}
-      onSave={date => setDocument(latest => setPayDate(latest, editingPay.month, editingPay.personId, date))}/>}
+      onSave={date => payEdit.apply(editingPay.base, latest => setPayDate(latest, editingPay.month, editingPay.personId, date))}/>}
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={state.month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => { setFinding(false); setPot(null) }} find={finding}
       onTransactions={() => onOpen({ view: 'month', month: state.month, potId: openPotId })} onCheck={() => { setPot(null); setChecking({ pot: openPotId }) }}
       onPlan={() => onOpen({ view: 'plan', month: state.month, ...planItem(openPotId) })} note={paceNote(openPotId)} ahead={spendingPot(openPotId)?.tone === 'ahead'} pin={pinFor(openPotId)}
-      onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })} onFound={(ids, from) => setFound({ potId: openPotId, ids, from })}/>}
+      onToast={(text, undo) => showToast(text, undo && { label: 'Undo', onClick: undo })} onFound={(ids, from) => setFound({ potId: openPotId, ids, from })}/>}
     {uploading && <UploadSheet document={document} setDocument={setDocument} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onOpenElsewhere({ view: 'review', step: 'placed' }) }}/>}
     {checking && <Sheet title="Check pots" placement="sheet" size="lg" className="north-foundation home-check" onClose={() => setChecking(undefined)}>
       <Suspense fallback={null}><CheckPots embedded drafts={drafts} document={document} setDocument={setDocument} person={checking.person} potId={checking.pot ?? null} today={today}

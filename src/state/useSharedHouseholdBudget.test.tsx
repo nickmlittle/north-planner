@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { StrictMode } from 'react'
+import { Activity, StrictMode, useState, type ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
@@ -848,4 +848,484 @@ it('says why opening the latest budget did not happen', async () => {
   expect(outcome).toBe('failed')
   await call(async () => { outcome = await hook.result.current.openLatest() })
   expect(outcome).toBe('opened')
+})
+
+type Return = 'focus' | 'visible' | 'online'
+const fires = (...events: Return[]) => call(() => events.forEach(event =>
+  event === 'visible' ? document.dispatchEvent(new Event('visibilitychange')) : window.dispatchEvent(new Event(event))))
+/** One return, well after the last. Only the clock moves, so no save falls due. */
+const returns = (...events: Return[]) => {
+  vi.setSystemTime(Date.now() + 5000)
+  return fires(...events)
+}
+const shared = { kind: 'shared', scope }
+const reads = () => api.readHouseholdBudget.mock.calls.length
+
+it.each(['focus', 'visible', 'online'] as const)('shows the latest budget on coming back (%s), without writing anything', async event => {
+  const hook = await open()
+  const writes = vi.spyOn(Storage.prototype, 'setItem')
+  otherSave('Theirs')
+  await returns(event)
+  expect(nameOf(hook)).toBe('Theirs')
+  expect(hook.result.current).toMatchObject({ save: 'saved', problem: null, drafts: [] })
+  expect(hook.result.current.captureEditBase()).toMatchObject({ revision: 2 })
+  await tick(2000)
+  expect(writes).not.toHaveBeenCalled()
+  expect(api.submitHouseholdBudget).not.toHaveBeenCalled()
+})
+
+it('reads nothing while the page is hidden', async () => {
+  const hook = await open()
+  api.readHouseholdBudget.mockClear()
+  otherSave('Theirs')
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  await returns('visible')
+  expect(reads()).toBe(0)
+  expect(nameOf(hook)).toBe('Start')
+  visibility.mockRestore()
+})
+
+it('reads once for one return, however its access checks are timed, and again for the next', async () => {
+  const hook = await open()
+  api.readHouseholdBudget.mockClear()
+  await returns('focus', 'visible')
+  expect(reads()).toBe(1)
+
+  // One check answers after the other's read has already finished.
+  const slow = deferred<unknown>()
+  api.getHouseholdBudgetRoute.mockImplementationOnce(() => slow.promise)
+  otherSave('Theirs')
+  await returns('focus', 'visible')
+  await act(async () => slow.resolve({ kind: 'shared', scope }))
+  expect(reads()).toBe(2)
+  expect(nameOf(hook)).toBe('Theirs')
+})
+
+it('reads once for the events of one return, in whatever order their access checks answer', async () => {
+  const hook = await open()
+  api.readHouseholdBudget.mockClear()
+  const checks = [deferred<unknown>(), deferred<unknown>(), deferred<unknown>()]
+  for (const check of checks) api.getHouseholdBudgetRoute.mockImplementationOnce(() => check.promise)
+  otherSave('Theirs')
+  await returns('focus')
+  vi.setSystemTime(Date.now() + 300)
+  await fires('visible')
+  vi.setSystemTime(Date.now() + 300)
+  await fires('online')
+  await act(async () => checks[2]!.resolve(shared))
+  expect(nameOf(hook)).toBe('Theirs')
+  await act(async () => checks[0]!.resolve(shared))
+  await act(async () => checks[1]!.resolve(shared))
+  expect(reads()).toBe(1)
+})
+
+it('does not read for an earlier return once a later one has', async () => {
+  await open()
+  api.readHouseholdBudget.mockClear()
+  const slow = deferred<unknown>()
+  api.getHouseholdBudgetRoute.mockImplementationOnce(() => slow.promise)
+  await returns('focus')
+  await returns('focus')
+  await act(async () => slow.resolve(shared))
+  expect(reads()).toBe(1)
+})
+
+it('reads again when the app is left and opened straight away', async () => {
+  const hook = await open()
+  await returns('focus', 'visible')
+  otherSave('Theirs')
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  await fires('visible')
+  visibility.mockRestore()
+  await fires('visible')
+  expect(nameOf(hook)).toBe('Theirs')
+})
+
+it('reads on a later return though an earlier read never answered, and ignores that one when it does', async () => {
+  const hook = await open()
+  const hung = deferred<ReturnType<typeof snapshot>>()
+  const old = snapshot()
+  api.readHouseholdBudget.mockImplementationOnce(() => hung.promise)
+  await returns('focus')
+  otherSave('Theirs')
+  await returns('focus', 'visible', 'online')
+  expect(nameOf(hook)).toBe('Theirs')
+  const before = hook.result.current
+  const base = before.captureEditBase()
+  await act(async () => hung.resolve(old))
+  await tick(2000)
+  expect(hook.result.current.document).toBe(before.document)
+  expect(hook.result.current).toMatchObject({ save: 'saved', problem: null, drafts: [] })
+  expect(hook.result.current.captureEditBase()).toEqual(base)
+  expect(sent()).toHaveLength(0)
+  let outcome: unknown
+  act(() => { outcome = hook.result.current.applyFromBase(base!, rename('Form')) })
+  expect(outcome).toEqual({ kind: 'applied' })
+})
+
+it.each(['read', 'access check'] as const)('puts up no problem when an old %s fails after a newer one worked', async kind => {
+  const hook = await open()
+  const hung = deferred<unknown>()
+  const request = kind === 'read' ? api.readHouseholdBudget : api.getHouseholdBudgetRoute
+  request.mockImplementationOnce(() => hung.promise)
+  await returns('focus')
+  otherSave('Theirs')
+  await returns('focus')
+  await act(async () => hung.resolve(offline))
+  expect(hook.result.current).toMatchObject({ access: 'ready', problem: null })
+  expect(nameOf(hook)).toBe('Theirs')
+})
+
+it('reads again for the same return once its read has failed', async () => {
+  const hook = await open()
+  otherSave('Theirs')
+  api.readHouseholdBudget.mockClear()
+  api.readHouseholdBudget.mockResolvedValueOnce(offline)
+  await returns('focus')
+  expect(hook.result.current.problem).toBe(offline.kind)
+  vi.setSystemTime(Date.now() + 600)
+  await fires('online')
+  expect(nameOf(hook)).toBe('Theirs')
+  expect(hook.result.current.problem).toBeNull()
+  // That was this return's read, so the rest of its events need no other.
+  await fires('visible')
+  expect(reads()).toBe(2)
+})
+
+it.each([
+  ['an earlier event’s check answers after the read has failed', false],
+  ['a later event’s check answers before the read fails', true],
+])('never says all is well over an old budget: %s', async (_, checkFirst) => {
+  const hook = await open()
+  otherSave('Theirs')
+  const read = deferred<unknown>(), check = deferred<unknown>()
+  api.readHouseholdBudget.mockClear()
+  api.readHouseholdBudget.mockImplementationOnce(() => read.promise)
+  if (!checkFirst) api.getHouseholdBudgetRoute.mockImplementationOnce(() => check.promise)
+  await returns('focus', 'visible')
+  if (checkFirst) await fires('online')
+  await act(async () => read.resolve(offline))
+  expect(nameOf(hook)).toBe('Start')
+  expect(hook.result.current.problem).toBe(offline.kind)
+  if (!checkFirst) await act(async () => check.resolve(shared))
+  else await fires('focus')
+  expect(nameOf(hook)).toBe('Theirs')
+  expect(hook.result.current).toMatchObject({ save: 'saved', problem: null })
+})
+
+it('keeps a failed read’s problem when a read from before it answers, until one after it works', async () => {
+  const hook = await open()
+  const slow = deferred<ReturnType<typeof snapshot>>()
+  otherSave('Older')
+  const older = snapshot()
+  api.readHouseholdBudget.mockImplementationOnce(() => slow.promise)
+  await returns('focus')
+  otherSave('Theirs')
+  api.readHouseholdBudget.mockResolvedValueOnce(offline)
+  await returns('focus')
+  await act(async () => slow.resolve(older))
+  expect(nameOf(hook)).toBe('Older')
+  expect(hook.result.current.problem).toBe(offline.kind)
+  await act(async () => { await hook.result.current.retry() })
+  expect(nameOf(hook)).toBe('Theirs')
+  expect(hook.result.current.problem).toBeNull()
+})
+
+it('keeps the newest failure’s problem, though an older request fails after it', async () => {
+  const hook = await open()
+  const first = deferred<unknown>(), second = deferred<unknown>(), older = snapshot()
+  api.readHouseholdBudget.mockImplementationOnce(() => first.promise).mockImplementationOnce(() => second.promise).mockResolvedValueOnce(offline)
+  await returns('focus')
+  await returns('focus')
+  otherSave('Theirs')
+  await returns('focus')
+  await act(async () => first.resolve(offline))
+  await act(async () => second.resolve(older))
+  expect(nameOf(hook)).toBe('Start')
+  expect(hook.result.current.problem).toBe(offline.kind)
+})
+
+it('reads for any event while a read has failed, even one from an earlier return', async () => {
+  const hook = await open()
+  const slow = deferred<unknown>()
+  api.getHouseholdBudgetRoute.mockImplementationOnce(() => slow.promise)
+  await returns('focus')
+  otherSave('Theirs')
+  api.readHouseholdBudget.mockResolvedValueOnce(offline)
+  await returns('focus')
+  api.readHouseholdBudget.mockImplementationOnce(() => new Promise(() => {}))
+  await returns('focus')
+  // The first return's check, answered at last, while the third's read hangs.
+  await act(async () => slow.resolve(shared))
+  expect(nameOf(hook)).toBe('Theirs')
+  expect(hook.result.current.problem).toBeNull()
+})
+
+it('puts away a failed access check’s problem in the same return, by reading again', async () => {
+  const hook = await open()
+  await returns('focus')
+  api.getHouseholdBudgetRoute.mockResolvedValueOnce(offline)
+  await fires('visible')
+  expect(hook.result.current.problem).toBe(offline.kind)
+  otherSave('Theirs')
+  await fires('online')
+  expect(hook.result.current.problem).toBeNull()
+  expect(nameOf(hook)).toBe('Theirs')
+})
+
+it('puts away a failed access check’s problem over a held draft once a check works', async () => {
+  const hook = await open()
+  edit(hook, 'Mine')
+  otherSave('Theirs')
+  await tick(500)
+  expect(hook.result.current.save).toBe('conflict')
+  api.getHouseholdBudgetRoute.mockResolvedValueOnce(offline)
+  await returns('focus')
+  expect(hook.result.current.problem).toBe(offline.kind)
+  await returns('focus')
+  expect(hook.result.current).toMatchObject({ save: 'conflict', problem: null })
+})
+
+it('reads on a retry after a return’s access check failed, whatever an older check says meanwhile', async () => {
+  const hook = await open()
+  const slow = deferred<unknown>()
+  api.getHouseholdBudgetRoute.mockImplementationOnce(() => slow.promise)
+  await act(async () => { void hook.result.current.retry() })
+  otherSave('Theirs')
+  api.getHouseholdBudgetRoute.mockResolvedValueOnce(offline)
+  await returns('focus')
+  expect(hook.result.current.problem).toBe(offline.kind)
+  await act(async () => slow.resolve(shared))
+  expect(nameOf(hook)).toBe('Theirs')
+  expect(hook.result.current.problem).toBeNull()
+})
+
+it('puts up no problem when an old read fails after a save worked', async () => {
+  const hook = await open()
+  const hung = deferred<unknown>()
+  api.readHouseholdBudget.mockImplementationOnce(() => hung.promise)
+  await returns('focus')
+  edit(hook, 'Mine')
+  await tick(500)
+  await act(async () => hung.resolve(offline))
+  expect(hook.result.current).toMatchObject({ save: 'saved', problem: null })
+})
+
+it('still saves an edit made while a return’s read never answers', async () => {
+  const hook = await open()
+  api.readHouseholdBudget.mockImplementationOnce(() => new Promise(() => {}))
+  await returns('focus')
+  loseResponse()
+  edit(hook, 'Mine')
+  await tick(500)
+  expect(hook.result.current.save).toBe('uncertain')
+  await returns('online')
+  expect(sent()[1]).toEqual(sent()[0])
+  expect(server.document.household.name).toBe('Mine')
+})
+
+it('keeps unsaved work on coming back, and saves it as before', async () => {
+  const hook = await open()
+  api.readHouseholdBudget.mockClear()
+  edit(hook, 'Mine')
+  await returns('focus', 'visible')
+  expect(reads()).toBe(0)
+  expect(sent()).toHaveLength(1)
+  expect(server.document.household.name).toBe('Mine')
+  expect(nameOf(hook)).toBe('Mine')
+})
+
+it('keeps an uncertain save on coming back, and replays it before reading', async () => {
+  const hook = await open()
+  api.submitHouseholdBudget.mockResolvedValue(lost)
+  edit(hook, 'Mine')
+  await tick(500)
+  otherSave('Theirs')
+  api.readHouseholdBudget.mockClear()
+  await returns('focus', 'visible')
+  expect(reads()).toBe(0)
+  expect(sent()[1]).toEqual(sent()[0])
+  expect(hook.result.current.save).toBe('uncertain')
+  expect(nameOf(hook)).toBe('Mine')
+  expect(storedNames()).toEqual(['Mine'])
+})
+
+it('keeps a held draft and a rejected one on coming back', async () => {
+  const hook = await open()
+  api.submitHouseholdBudget.mockResolvedValueOnce({ kind: 'invalid-data' })
+  edit(hook, 'Refused')
+  await tick(500)
+  api.readHouseholdBudget.mockClear()
+  await returns('focus', 'visible')
+  expect(hook.result.current.save).toBe('rejected')
+  expect(nameOf(hook)).toBe('Refused')
+  expect(storedNames()).toEqual(['Refused'])
+  expect(reads()).toBe(0)
+
+  otherSave('Theirs')
+  edit(hook, 'Mine')
+  await tick(500)
+  expect(hook.result.current.save).toBe('conflict')
+  api.readHouseholdBudget.mockClear()
+  await returns('focus', 'visible')
+  expect(reads()).toBe(0)
+  expect(hook.result.current.save).toBe('conflict')
+  expect(nameOf(hook)).toBe('Mine')
+  expect(storedNames()).toEqual(['Mine'])
+})
+
+it('does not read over an edit made while access was being checked', async () => {
+  const hook = await open()
+  api.readHouseholdBudget.mockClear()
+  const checking = deferred<unknown>()
+  api.getHouseholdBudgetRoute.mockImplementationOnce(() => checking.promise)
+  await returns('focus')
+  edit(hook, 'Mine')
+  await act(async () => checking.resolve({ kind: 'shared', scope }))
+  expect(reads()).toBe(0)
+  expect(server.document.household.name).toBe('Mine')
+  expect(nameOf(hook)).toBe('Mine')
+})
+
+it('holds an edit made during the read when a newer budget arrives, as its save would have', async () => {
+  const hook = await open()
+  otherSave('Theirs')
+  const reading = deferred<ReturnType<typeof snapshot>>()
+  api.readHouseholdBudget.mockImplementationOnce(() => reading.promise)
+  await returns('focus')
+  edit(hook, 'Mine')
+  await act(async () => reading.resolve(snapshot()))
+  await tick(2000)
+  expect(hook.result.current).toMatchObject({ save: 'conflict' })
+  expect(nameOf(hook)).toBe('Mine')
+  expect(stored().drafts).toMatchObject([{ base: { revision: 1 }, document: { household: { name: 'Mine' } }, attempt: null }])
+  expect(server.document.household.name).toBe('Theirs')
+})
+
+it('saves an edit made during the read when nothing newer arrives', async () => {
+  const hook = await open()
+  const reading = deferred<ReturnType<typeof snapshot>>()
+  api.readHouseholdBudget.mockImplementationOnce(() => reading.promise)
+  await returns('focus')
+  edit(hook, 'Mine')
+  await act(async () => reading.resolve(snapshot()))
+  await tick(500)
+  expect(server).toMatchObject({ revision: 2, document: { household: { name: 'Mine' } } })
+  expect(hook.result.current).toMatchObject({ save: 'saved', drafts: [] })
+})
+
+it('keeps an open form current when the read sees our own save before its answer does', async () => {
+  const hook = await open()
+  const reading = deferred<ReturnType<typeof snapshot>>()
+  const saving = deferred<HouseholdBudgetSubmit>()
+  api.readHouseholdBudget.mockImplementationOnce(() => reading.promise)
+  api.submitHouseholdBudget.mockImplementationOnce(() => saving.promise)
+  await returns('focus')
+  edit(hook, 'Mine')
+  await tick(500)
+  const base = hook.result.current.captureEditBase()!
+  const answer = commit(sent()[0]!)
+  await act(async () => reading.resolve(snapshot()))
+  let outcome: unknown
+  act(() => { outcome = hook.result.current.applyFromBase(base, rename('Form')) })
+  expect(outcome).toEqual({ kind: 'applied' })
+  await act(async () => saving.resolve(answer))
+  await tick(500)
+  expect(server).toMatchObject({ revision: 3, document: { household: { name: 'Form' } } })
+  expect(hook.result.current).toMatchObject({ save: 'saved', drafts: [] })
+})
+
+it('leaves an open form alone when nothing has changed, and keeps it as a draft when something has', async () => {
+  const hook = await open()
+  const before = hook.result.current.document
+  const base = hook.result.current.captureEditBase()!
+  // The same revision, decoded afresh.
+  server.document = named('Start')
+  await returns('focus', 'visible')
+  expect(hook.result.current.document).toBe(before)
+  expect(hook.result.current.captureEditBase()).toEqual(base)
+
+  otherSave('Theirs')
+  await returns('focus')
+  let outcome: unknown
+  act(() => { outcome = hook.result.current.applyFromBase(base, rename('Form')) })
+  expect(outcome).toMatchObject({ kind: 'held' })
+  expect(nameOf(hook)).toBe('Theirs')
+  expect(storedNames()).toEqual(['Form'])
+
+  act(() => { outcome = hook.result.current.applyFromBase(hook.result.current.captureEditBase()!, rename('Reopened')) })
+  expect(outcome).toEqual({ kind: 'applied' })
+})
+
+it('keeps the budget when the read on coming back fails, and catches up on the next return', async () => {
+  const hook = await open()
+  const before = hook.result.current.document
+  otherSave('Theirs')
+  api.readHouseholdBudget.mockResolvedValueOnce(offline)
+  await returns('focus', 'visible')
+  expect(hook.result.current).toMatchObject({ access: 'ready', save: 'saved', problem: 'transport-error' })
+  expect(hook.result.current.document).toBe(before)
+  await returns('focus')
+  expect(hook.result.current.problem).toBeNull()
+  expect(nameOf(hook)).toBe('Theirs')
+})
+
+it('closes the budget when access ends during the read, and a late read does not hold up a new one', async () => {
+  const hook = await open()
+  api.readHouseholdBudget.mockResolvedValueOnce({ kind: 'unavailable' })
+  await returns('focus')
+  expect(hook.result.current).toMatchObject({ access: 'unavailable', document: null })
+  await call(hook.result.current.retry)
+
+  api.readHouseholdBudget.mockImplementationOnce(() => new Promise(() => {}))
+  await returns('focus')
+  api.getHouseholdBudgetRoute.mockResolvedValueOnce({ kind: 'unavailable' })
+  await returns('focus')
+  expect(hook.result.current.access).toBe('unavailable')
+  await call(hook.result.current.retry)
+  otherSave('Theirs')
+  await returns('focus')
+  expect(nameOf(hook)).toBe('Theirs')
+})
+
+it('ignores a read that answers after the screen has gone', async () => {
+  // The same editor comes back, so anything the late read had done would show.
+  function Screen({ children }: { children: ReactNode }) {
+    const [on, setOn] = useState(true)
+    return <><button onClick={() => setOn(!on)}/><Activity mode={on ? 'visible' : 'hidden'}>{children}</Activity></>
+  }
+  const hook = renderHook(() => useSharedHouseholdBudget(scope), { wrapper: Screen })
+  await tick()
+  const reading = deferred<ReturnType<typeof snapshot>>()
+  api.readHouseholdBudget.mockImplementationOnce(() => reading.promise)
+  await returns('focus', 'visible')
+  act(() => window.document.querySelector('button')!.click())
+  otherSave('Theirs')
+  await act(async () => reading.resolve(snapshot()))
+  act(() => window.document.querySelector('button')!.click())
+  await tick()
+  expect(nameOf(hook)).toBe('Start')
+  // It still reads for the next return.
+  await returns('focus')
+  expect(nameOf(hook)).toBe('Theirs')
+})
+
+it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])('never forgets a save that starts just as the latest budget is opened (%i)', async gap => {
+  const hook = await open()
+  edit(hook, 'Mine')
+  const reading = deferred<ReturnType<typeof snapshot>>()
+  const checking = deferred<unknown>()
+  api.readHouseholdBudget.mockImplementationOnce(() => reading.promise)
+  const old = snapshot()
+  await act(async () => { void hook.result.current.openLatest() })
+  api.getHouseholdBudgetRoute.mockImplementationOnce(() => checking.promise)
+  await returns('focus')
+  await act(async () => {
+    checking.resolve(shared)
+    for (let turn = 0; turn < gap; turn++) await Promise.resolve()
+    reading.resolve(old)
+  })
+  await tick(2000)
+  // Whichever came first, the screen shows what was saved.
+  expect(nameOf(hook)).toBe(server.document.household.name)
 })

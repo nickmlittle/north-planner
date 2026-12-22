@@ -2,15 +2,22 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useState } from 'react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { savePotKind } from '../domain/potKinds'
+import { checkPotBalance } from '../domain/potBalances'
+import { recordMove } from '../domain/setAside'
+import { pot, tx } from '../domain/sort.testkit'
 import { potLines } from '../domain/sectionsModel'
 import { potChecks } from '../domain/potChecks'
-import { cardTracker } from '../domain/cardTracker'
+import { cardTracker, emptyCardTracker } from '../domain/cardTracker'
+import { tickAllMoves } from '../domain/moves'
 import { CheckPots } from './CheckPots'
-import { renderShared } from './shared.testkit'
+import { Home } from './Home'
+import { pounds } from './spendingFormat'
+import { renderShared, sharedAs } from './shared.testkit'
+import { SharedEditingContext } from '../state/sharedEditing'
 
 const api = vi.hoisted(() => ({ getHouseholdBudgetRoute: vi.fn(), readHouseholdBudget: vi.fn(), submitHouseholdBudget: vi.fn() }))
 vi.mock('../state/householdBudgetApi', async original => ({ ...await original<typeof import('../state/householdBudgetApi')>(), ...api }))
@@ -21,9 +28,9 @@ afterEach(() => { cleanup(); localStorage.clear() })
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const TODAY = '2026-11-11'
 
-function Harness({ initial, person, potId, today = TODAY, onMoves, onDone, onChange = () => {} }: { initial: BudgetDocument; person: string; potId?: string; today?: string; onMoves?: () => void; onDone?: () => void; onChange?: (document: BudgetDocument) => void }) {
+function Harness({ initial, person, potId, today = TODAY, onMoves, onDone, onChange = () => {} }: { initial: BudgetDocument; person?: string; potId?: string; today?: string; onMoves?: () => void; onDone?: () => void; onChange?: (document: BudgetDocument) => void }) {
   const [document, setDocument] = useState(initial)
-  return <CheckPots document={document} person={person} {...potId ? { potId } : {}} {...onMoves ? { onMoves } : {}} {...onDone ? { onDone } : {}} today={today} now={() => new Date(`${today}T09:00:00.000Z`)}
+  return <CheckPots document={document} {...person ? { person } : {}} {...potId ? { potId } : {}} {...onMoves ? { onMoves } : {}} {...onDone ? { onDone } : {}} today={today} now={() => new Date(`${today}T09:00:00.000Z`)}
     setDocument={update => setDocument(current => { const next = typeof update === 'function' ? update(current) : update; onChange(next); return next })}/>
 }
 
@@ -44,6 +51,14 @@ it('shows your own accounts, the other person’s as one line, and Everything ma
   expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent(/^Checked 11 November · all 1 match or are explained/)
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
   expect(screen.getByRole('region', { name: 'Nationwide Ben' })).toHaveTextContent(/1 pot matches Nationwide · 11 November/)
+})
+
+it('follows the signed-in adult over a different device choice', () => {
+  localStorage.setItem('north.transferPerson', 'ada')
+  render(<SharedEditingContext.Provider value={sharedAs('ben')}><Harness initial={seed()}/></SharedEditingContext.Provider>)
+  expect(screen.getByRole('heading', { level: 2, name: 'Nationwide Ben' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { level: 2, name: 'Monzo Joint' })).not.toBeInTheDocument()
+  expect(screen.getByText(/^Ada’s pots · \d+ to check$/)).toBeInTheDocument()
 })
 
 it('asks for a first balance when a migrated plan has no reliable start', () => {
@@ -224,6 +239,97 @@ it('keeps a typed balance when the figure it was typed against changed', async (
   fireEvent.change(bank('Bills'), { target: { value: '2' } })
   fireEvent.click(within(potRow('Bills')).getByRole('button', { name: 'Leave it' }))
   expect(checked(app.editor.current.document!, 'bills')).toMatchObject({ pence: 200, by: 'ada' })
+})
+
+it('keeps a top-up’s move as it was shown when the figures change, and saves neither it nor the check until the bank’s figure is typed again', async () => {
+  const start = seed(), north = potChecks(start, potLines(start, TODAY.slice(0, 7), TODAY), TODAY).accounts.flatMap(account => account.rows).find(row => row.potId === 'amex-pot')!.north!
+  const app = shared()
+  await screen.findByRole('region', { name: 'Monzo Joint' })
+  fireEvent.change(bank('Amex'), { target: { value: String((north - 580) / 100) } })
+  fireEvent.click(within(potRow('Amex')).getByRole('button', { name: 'Top up' }))
+  chooseFirst(within(potRow('Amex')))
+  fireEvent.click(within(potRow('Amex')).getByRole('button', { name: 'Take it from here' }))
+  // Ben makes the moves: the pot should hold more.
+  await app.otherSaves(document => tickAllMoves(document, 'ben', new Date(`${TODAY}T08:00:00.000Z`), TODAY).document)
+  expect(potRow('Amex').querySelector('.check-north')).not.toHaveTextContent(new RegExp(`^${pounds(north)}`))
+  expect(potRow('Amex').querySelector('.step__text')).toHaveTextContent('Move £5.80 from Monzo Joint into the Amex pot')
+  fireEvent.click(within(potRow('Amex')).getByRole('button', { name: 'Sent it' }))
+  expect(cardTracker(app.editor.current.document!).gapMoves).toBeUndefined()
+  expect(checked(app.editor.current.document!, 'amex-pot')).toEqual(checked(start, 'amex-pot'))
+  expect(screen.getByRole('alert')).toHaveTextContent('type the figure again')
+})
+
+describe('a top-up of the Amex pot in two moves', () => {
+  const DAY = '2026-12-18', NOV = 'amex:2026-11-24', NOW = new Date(`${DAY}T10:00:00Z`)
+  const bought = (id: string, amountPence: number) => tx(id, '2026-11-20', id, amountPence, { statementKey: NOV, sort: { lines: [{ amountPence, destination: pot('bills') }], by: 'person', at: '2026-11-21T09:00:00.000Z' } })
+  /** The Amex pot was checked when it held the £136.00 it should. */
+  const household = () => {
+    const document = newBudgetDocument(), at = new Date('2026-11-30T09:00:00Z')
+    document.household = { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }] }
+    document.workflow.setupComplete = true
+    document.budget.accounts = [{ id: 'joint', name: 'Monzo Joint', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }]
+    document.budget.pots = [{ id: 'amex-pot', name: 'Amex', accountId: 'joint', kind: 'credit-card' }, { id: 'bills', name: 'Bills', accountId: 'joint' }, { id: 'holidays', name: 'Holidays', accountId: 'joint' }]
+    document.card = { ...emptyCardTracker(), cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', cardholders: [], setAside: { potId: 'amex-pot', fromCloseDate: '2026-11-24' } }], transactions: [bought('tesco', 13600)] }
+    return ([['amex-pot', 13600], ['bills', 50000], ['holidays', 30000]] as const).reduce((next, [potId, pence]) => checkPotBalance(next, potId, pence, at), recordMove(document, 'amex', ['tesco'], new Date('2026-11-29T09:00:00Z'), 'm1'))
+  }
+  const press = (name: string) => fireEvent.click(within(potRow('Amex')).getByRole('button', { name }))
+  const take = (source: RegExp, amount?: string) => {
+    if (amount) fireEvent.change(screen.getByLabelText('Amount'), { target: { value: amount } })
+    fireEvent.click(within(potRow('Amex')).getByRole('radio', { name: source }))
+    press('Take it from here')
+  }
+  /** Home says nothing is wrong with the Amex pot, to either person. */
+  const homeIsQuiet = (document: BudgetDocument) => {
+    for (const person of ['ada', 'ben']) {
+      localStorage.setItem('north.transferPerson', person)
+      const home = render(<Home document={document} setDocument={() => {}} month="2026-12" today={DAY} onOpen={() => {}}/>)
+      expect(home.container).toHaveTextContent('December')
+      expect(home.container).not.toHaveTextContent(/extra out of|Amex pot is/)
+      home.unmount()
+    }
+  }
+  const start = async () => {
+    const app = renderShared(api, household(), (document, setDocument) => <CheckPots document={document} setDocument={setDocument} person="ada" today={DAY} now={() => NOW}/>)
+    await screen.findByRole('region', { name: 'Monzo Joint' })
+    homeIsQuiet(app.editor.current.document!)
+    fireEvent.change(bank('Amex'), { target: { value: '100' } })
+    press('Top up')
+    take(/^Bills/, '20.00')
+    press('Sent it')
+    return app
+  }
+
+  it('says nothing on Home after the first, or after Cancel', async () => {
+    const app = await start()
+    expect(screen.getByText('£16.00 still to find')).toBeInTheDocument()
+    homeIsQuiet(app.editor.current.document!)
+    press('Cancel')
+    homeIsQuiet(app.editor.current.document!)
+    expect(cardTracker(app.editor.current.document!).gapMoves).toBeUndefined()
+  })
+
+  it('saves both with the check', async () => {
+    const app = await start()
+    take(/^Holidays/)
+    press('Sent it')
+    const saved = app.editor.current.document!
+    expect(cardTracker(saved).gapMoves?.map(move => move.pence)).toEqual([-2000, -1600])
+    expect(checked(saved, 'amex-pot')).toMatchObject({ pence: 13600, at: NOW.toISOString() })
+    homeIsQuiet(saved)
+  })
+
+  it('says nothing on Home when the check is out of date', async () => {
+    const app = await start()
+    take(/^Holidays/)
+    await app.otherSaves(document => recordMove({ ...document, card: { ...document.card!, transactions: [...document.card!.transactions, bought('late', 700)] } }, 'amex', ['late'], new Date(`${DAY}T09:00:00Z`), 'm2'))
+    homeIsQuiet(app.editor.current.document!)
+    press('Sent it')
+    expect(screen.getByRole('alert')).toHaveTextContent('type the figure again')
+    homeIsQuiet(app.editor.current.document!)
+    press('Cancel')
+    homeIsQuiet(app.editor.current.document!)
+    expect(cardTracker(app.editor.current.document!).gapMoves).toBeUndefined()
+  })
 })
 
 it('in a conflict, says to open the latest budget first, and drops that message once it is open', async () => {

@@ -1,4 +1,4 @@
-import { createContext, useContext, type Dispatch, type SetStateAction } from 'react'
+import { createContext, useContext, useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { ApplyResult, EditBase } from './useSharedHouseholdBudget'
 
@@ -31,15 +31,23 @@ export const unavailableMessage = 'North can’t save this right now. What you t
 /**
  * For a form or confirmation that submits what it showed when it opened. `capture` then; `apply` on submit.
  * `apply` returns why it didn't save, so the form keeps its input, or nothing when it did. Without a shared
- * household it's a plain `setDocument`.
+ * household it's a plain `setDocument`. A change that says when it was made takes `time`: submitted again after it was
+ * held, it's then the same change, so the same draft.
  */
 export function useFormEdit(setDocument: Dispatch<SetStateAction<BudgetDocument>>) {
   const shared = useSharedEditing()
+  const [held] = useState(() => new WeakMap<EditBase, Date>())
   return {
     capture: (): EditBase | null => shared?.capture() ?? null,
+    time(base: EditBase | null, now: () => Date = () => new Date()): Date {
+      const at = base && held.get(base) || now()
+      if (base) held.set(base, at)
+      return at
+    },
     apply(base: EditBase | null, update: (current: BudgetDocument) => BudgetDocument): string | undefined {
       if (!shared) { setDocument(update); return undefined }
       const result = base ? shared.apply(base, update) : { kind: 'unavailable' as const }
+      if (base && result.kind !== 'held') held.delete(base)
       if (result.kind === 'applied') return undefined
       return result.kind !== 'held' ? unavailableMessage : result.conflict ? heldInConflictMessage : heldMessage
     },

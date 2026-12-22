@@ -75,5 +75,5 @@ it('by item adds items and saves N items, with Sending back', () => {
   expect(within(dialog).getByText(/£40\.00 expecting back/)).toBeInTheDocument()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save 2 items' }))
   expect(lines(saved!)!.find(line => line.item === 'Return ticket')).toMatchObject({ amountPence: 4000, expectingBack: true })
-  expect(onSaved).toHaveBeenCalledWith(expect.stringContaining('£40.00 expecting back'))
+  expect(onSaved).toHaveBeenCalledWith(expect.stringContaining('£40.00 expecting back'), expect.anything())
 })

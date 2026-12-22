@@ -108,7 +108,7 @@ export function CardSettings({ document, setDocument, today = localDate(), notif
   const adults = document.household.adults
   const accountNames = shortAccountLabels(accounts, adults)
   const [editing, setEditing] = useState<CardAccount | 'new' | null>(null)
-  const [removing, setRemoving] = useState<CardAccount | null>(null)
+  const [removing, setRemoving] = useState<{ card: CardAccount; base: EditBase | null } | null>(null)
   const edit = useFormEdit(setDocument)
   const [base, setBase] = useState<EditBase | null>(null)
   const [kept, setKept] = useState<string>()
@@ -126,7 +126,7 @@ export function CardSettings({ document, setDocument, today = localDate(), notif
     </li>)}</ul> : <EmptyState title="No cards yet">Add a credit card to upload its transactions and pay its bills.</EmptyState>}
     <div className="settings-list-actions"><button type="button" className="button button--outline" onClick={() => open('new')}><Plus aria-hidden="true"/>Add a card</button></div>
     {editing && <Sheet className="north-foundation settings-editor" title={title} size="lg" onClose={() => setEditing(null)} footer={<>
-      {editing !== 'new' && cardRemovable(tracker, editing.id) && <button type="button" className="button button--quiet card-settings-remove-card" onClick={() => { setRemoving(editing); setEditing(null) }}>Remove card</button>}
+      {editing !== 'new' && cardRemovable(tracker, editing.id) && <button type="button" className="button button--quiet card-settings-remove-card" onClick={() => { setRemoving({ card: editing, base }); setEditing(null) }}>Remove card</button>}
       <button type="button" className="button button--quiet" onClick={() => setEditing(null)}>Cancel</button>
       <button type="submit" form={formId} className="button button--primary">Save card</button>
     </>}>
@@ -138,8 +138,8 @@ export function CardSettings({ document, setDocument, today = localDate(), notif
         setEditing(null); notify(`${card.name} saved.`)
       }}/>
     </Sheet>}
-    {removing && <ConfirmDialog title={`Remove ${removing.name}?`} confirmLabel="Remove card" onCancel={() => setRemoving(null)} onConfirm={() => { setDocument(current => removeCard(current, removing.id)); setRemoving(null); notify(`${removing.name} removed.`) }}>
-      <RemoveCardNote names={billsOnCard(document, removing.id)} card={removing.name}/>
+    {removing && <ConfirmDialog title={`Remove ${removing.card.name}?`} confirmLabel="Remove card" onCancel={() => setRemoving(null)} onConfirm={() => { const failed = edit.apply(removing.base, current => removeCard(current, removing.card.id)); setRemoving(null); notify(failed ?? `${removing.card.name} removed.`) }}>
+      <RemoveCardNote names={billsOnCard(document, removing.card.id)} card={removing.card.name}/>
     </ConfirmDialog>}
   </div>
 }

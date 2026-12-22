@@ -5,17 +5,17 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useEffect, useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { monthPaydayPlans } from '../domain/monthStages'
-import { paydaySteps } from '../domain/transferTicks'
+import { paydaySteps, setStepTick } from '../domain/transferTicks'
 import { SharedEditingContext } from '../state/sharedEditing'
 import { PaydayFlow } from './PaydayFlow'
 import { sharedAs } from './shared.testkit'
 
 const writeText = vi.fn(async (text: string) => { void text })
 beforeEach(() => { writeText.mockClear(); Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true }) })
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear(); window.sessionStorage.clear() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.localStorage.clear(); window.sessionStorage.clear() })
 
 const TODAY = '2026-11-30'
 /** Household with separate pay accounts: pay lands in each person's own account, and Dining out has a joint Going out pot. */
@@ -180,11 +180,28 @@ it('a move whose amount grew after it was sent asks for the rest', () => {
   expect(saved!.ticks!['2026-12']!['ada:fund:joint']).toMatchObject({ amountPence: 222322 })
 })
 
-it('a move whose amount shrank after it was sent says how much less is needed', () => {
+it('a move whose amount shrank after it was sent is already sent, with only its Got it', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
-  render(<Harness initial={ticked(household(), { 'ada:fund:joint': 222422 }, 'ada')}/>)
-  expect(stepOf('Send £2,223.22 to Monzo Joint')).toHaveTextContent('Changed, £2,224.22 already sent, £1.00 less is needed')
-  expect(button('Send £2,223.22 to Monzo Joint', 'Copy £1.00')).toBeInTheDocument()
+  let saved: BudgetDocument | undefined
+  render(<Harness initial={ticked(household(), { 'ada:fund:joint': 222422 }, 'ada')} onSave={document => { saved = document }}/>)
+  const text = 'Already sent £2,224.22 to Monzo Joint'
+  expect(stepOf(text)).toHaveTextContent('£1.00 less is needed now')
+  expect(within(stepOf(text)).getAllByRole('button').map(each => each.textContent)).toEqual(['Got it'])
+  // There's nothing of it to send, so the next one is copied.
+  expect(writeText).toHaveBeenCalledTimes(1)
+  expect(writeText).toHaveBeenCalledWith('518.98')
+  fireEvent.click(button(text, 'Got it'))
+  expect(saved!.ticks!['2026-12']!['ada:fund:joint']).toMatchObject({ amountPence: 222322 })
+  expect(within(stepOf('Send £2,223.22 to Monzo Joint')).getByText(/^Sent /)).toBeInTheDocument()
+})
+
+it('says a joint pot move whose amount shrank was already moved', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  render(<Harness initial={ticked(household(), { 'household:move:groceries': 33547 }, 'ada')}/>)
+  const text = 'Already moved £335.47 to Groceries'
+  expect(button(text, 'Got it')).toBeInTheDocument()
+  // It has gone already, so it waits for nobody.
+  expect(stepOf(text)).not.toHaveClass('step--early')
 })
 
 it('says when the plan is more than the pay, once, opening Plan', () => {
@@ -298,4 +315,107 @@ it('follows the signed-in adult over a different device choice', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
   render(<SharedEditingContext.Provider value={sharedAs('ben')}><Harness initial={household()}/></SharedEditingContext.Provider>)
   expect(screen.queryByRole('region', { name: 'Who’s sending?' })).not.toBeInTheDocument()
+  expect(moves(part('Your pay'))).toContain('Send £1,796.27 to Monzo Joint')
+})
+
+/** Ada's Payday with Ben's ticks arriving from elsewhere, and a clock for how soon each press follows them. */
+function withBen(initial: BudgetDocument = household()) {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  let clock = 5000
+  vi.spyOn(performance, 'now').mockImplementation(() => clock)
+  let change!: (next: (document: BudgetDocument) => BudgetDocument) => void, saved = initial
+  function Page() {
+    const [document, setDocument] = useState(initial)
+    useEffect(() => { saved = document; change = setDocument }, [document])
+    return <PaydayFlow document={document} setDocument={setDocument} month="2026-12" onMonthChange={() => {}} today={TODAY}/>
+  }
+  render(<Page/>)
+  return { change: (next: (document: BudgetDocument) => BudgetDocument) => act(() => change(next)), wait: (ms: number) => { clock += ms }, ticks: () => Object.keys(saved.ticks?.['2026-12'] ?? {}) }
+}
+const byBen = (key: keyof typeof ALL) => (document: BudgetDocument) => setStepTick(document, '2026-12', key, ALL[key], new Date(at), 'ben')
+const lay = (text: string, top: number) => Object.defineProperty(stepOf(text), 'offsetTop', { configurable: true, value: top })
+const TO_JOINT = 'Send £2,223.22 to Monzo Joint', TO_SAVING = 'Send £518.98 to Monzo Joint Savings', TO_BEN = 'Send £294.64 to Ben'
+
+it('ignores a press on a move the other person has just ticked, which would take their tick away', () => {
+  const page = withBen()
+  page.change(byBen('ada:fund:joint'))
+  fireEvent.click(button(TO_JOINT, 'Undo'))
+  expect(page.ticks()).toEqual(['ada:fund:joint'])
+  page.wait(500)
+  fireEvent.click(button(TO_JOINT, 'Undo'))
+  expect(page.ticks()).toEqual([])
+})
+
+it('ignores a tap on a move that has just moved because of them, but not one that hasn’t, nor the keyboard', () => {
+  const page = withBen()
+  lay(TO_JOINT, 100); lay(TO_SAVING, 160); lay(TO_BEN, 220)
+  page.change(document => ({ ...document }))
+  page.wait(1000)
+  lay(TO_BEN, 200)
+  page.change(byBen('ada:fund:saving'))
+  fireEvent.click(button(TO_BEN, 'Sent it'), { detail: 1 })
+  expect(page.ticks()).toEqual(['ada:fund:saving'])
+  fireEvent.click(button(TO_JOINT, 'Sent it'), { detail: 1 })
+  fireEvent.click(button(TO_BEN, 'Sent it'))
+  expect(page.ticks()).toEqual(['ada:fund:saving', 'ada:fund:joint', 'ada:fund:ben'])
+})
+
+it('ignores a tap on a move that something else on the page has moved, for half a second', () => {
+  const page = withBen()
+  lay(TO_JOINT, 100); lay(TO_SAVING, 160)
+  page.change(document => ({ ...document }))
+  page.wait(1000)
+  lay(TO_JOINT, 148); lay(TO_SAVING, 208)
+  page.change(document => ({ ...document, household: { ...document.household, name: 'Theirs' } }))
+  fireEvent.click(button(TO_JOINT, 'Sent it'), { detail: 1 })
+  expect(page.ticks()).toEqual([])
+  page.wait(500)
+  fireEvent.click(button(TO_JOINT, 'Sent it'), { detail: 1 })
+  expect(page.ticks()).toEqual(['ada:fund:joint'])
+})
+
+it('never waits for a move that another button of the page has just moved', () => {
+  const page = withBen()
+  lay(TO_JOINT, 100)
+  page.change(document => ({ ...document }))
+  page.wait(1000)
+  lay(TO_JOINT, 200)
+  fireEvent.click(document.querySelector('#payday-month button')!, { detail: 1 })
+  fireEvent.click(button(TO_JOINT, 'Sent it'), { detail: 1 })
+  expect(page.ticks()).toEqual(['ada:fund:joint'])
+})
+
+it('never waits for your own presses, however quick, or for opening the page', () => {
+  const page = withBen()
+  fireEvent.click(button(TO_JOINT, 'Sent it'), { detail: 1 })
+  fireEvent.click(button(TO_JOINT, 'Undo'), { detail: 1 })
+  expect(page.ticks()).toEqual([])
+  fireEvent.click(button(TO_JOINT, 'Sent it'), { detail: 1 })
+  fireEvent.click(within(document.querySelector<HTMLElement>('.toast')!).getByRole('button', { name: 'Undo' }))
+  fireEvent.click(button(TO_JOINT, 'Sent it'), { detail: 1 })
+  expect(page.ticks()).toEqual(['ada:fund:joint'])
+})
+
+it('does not take another month for their change', () => {
+  window.localStorage.setItem('north.transferPerson', 'ada')
+  vi.spyOn(performance, 'now').mockReturnValue(5000)
+  const saved = vi.fn(), page = (month: string) => <Harness initial={ticked(household(), { 'ada:fund:joint': ALL['ada:fund:joint'] })} month={month} onSave={saved}/>
+  const { rerender } = render(page('2026-12'))
+  // The same row, further down the other month's page.
+  Object.defineProperty(document.querySelector('[data-step="ada:fund:joint"]')!, 'offsetTop', { configurable: true, value: 60 })
+  rerender(page('2027-01'))
+  fireEvent.click(within(part('Your pay')).getAllByRole('button', { name: 'Sent it' })[0]!, { detail: 1 })
+  expect(Object.keys(saved.mock.lastCall![0].ticks)).toEqual(['2026-12', '2027-01'])
+})
+
+it('never waits for a move that Copied has just moved, once the clipboard has answered', async () => {
+  const page = withBen()
+  await within(stepOf(TO_JOINT)).findByText('Copied')
+  Object.defineProperty(stepOf(TO_BEN), 'offsetTop', { configurable: true, get: () => stepOf(TO_SAVING).textContent!.includes('Copied') ? 244 : 220 })
+  page.change(document => ({ ...document }))
+  page.wait(1000)
+  fireEvent.click(button(TO_SAVING, /^Copy/), { detail: 1 })
+  await within(stepOf(TO_SAVING)).findByText('Copied')
+  fireEvent.click(button(TO_BEN, 'Sent it'), { detail: 1 })
+  expect(page.ticks()).toEqual(['ada:fund:ben'])
 })

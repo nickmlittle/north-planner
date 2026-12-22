@@ -32,7 +32,6 @@ a.owes:hover .owes__text strong { text-decoration: underline; }
 /* ——— The funnel: one move at a time, full screen ——— */
 .funnel-page { flex: 1 1 auto; min-width: 0; min-height: 100dvh; display: flex; flex-direction: column; background: var(--surface-page); }
 .funnel-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); max-width: 640px; width: 100%; margin-inline: auto; }
-.funnel-top .button--quiet { padding-inline: 0; }
 .funnel-top .count { font: var(--type-small); color: var(--text-muted); }
 .funnel-progress { display: flex; gap: var(--space-1); max-width: 640px; width: calc(100% - 2 * var(--space-4)); margin-inline: auto; }
 .funnel-progress span { flex: 1; height: 4px; border-radius: var(--radius-bar); background: var(--track); }
@@ -44,9 +43,13 @@ a.owes:hover .owes__text strong { text-decoration: underline; }
 .funnel-card { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); }
 .funnel-amount { font: 700 44px/52px var(--font-ui); letter-spacing: -.01em; margin: 0; }
 .funnel-to { font: var(--type-heading); margin: 0; }
+/* "£1,400.00 copied" sits in the space already under Copy, so saying it moves nothing. */
+.funnel-card .button + .supporting { height: var(--small-line); margin-block: calc((var(--space-5) - var(--space-4) - var(--small-line)) / 2) calc((var(--space-4) - var(--space-5) - var(--small-line)) / 2); }
 .funnel-route { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-4); font: var(--type-small); }
 .funnel-route dt { color: var(--text-muted); }
 .funnel-route dd { margin: 0; font-weight: 600; }
+/* A sent move has no Copy, so its facts end the card. */
+.funnel-route:last-child { margin-block-end: 0; }
 .funnel-actions { display: flex; flex-direction: column; gap: var(--space-2); }
 .funnel-actions .button { width: 100%; }
 .funnel-actions .row { display: flex; justify-content: space-between; gap: var(--space-3); }
@@ -57,6 +60,14 @@ a.owes:hover .owes__text strong { text-decoration: underline; }
 .funnel-list .supporting { grid-column: 2; }
 .funnel-list .is-done { color: var(--text-muted); }
 .funnel-list .is-waiting { color: var(--text-muted); }
+/* A joint row's marker stays on its first line when the text wraps. */
+.funnel-list .step { align-items: start; }
+/* The shared label (../sort/sort.css) above each joint account's rows, and the shared early step (../payday/payday.css). */
+.pot-group { font: var(--type-small); font-weight: 600; color: var(--text-muted); padding: 0; margin: 0; }
+.funnel-list .pot-group { padding-block-start: var(--space-3); }
+.funnel-list ul + .pot-group { border-top: var(--hairline) solid var(--divider); }
+.step--early.step--todo .step__marker { color: var(--control-border); }
+.step--early.step--todo .step__text { font-weight: 400; }
 .funnel-seal { width: 56px; height: 56px; fill: none; stroke: var(--fern); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 @media (min-width: 768px) {
   .funnel-body { padding-block: var(--space-7); }

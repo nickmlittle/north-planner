@@ -5,7 +5,7 @@ import { budgetTransfers } from './budgetTransfers'
 import { resolveBudget } from './monthlyBudget'
 import { orderTransferAccounts, paydayLayout, paydayPlans, personTransferPlans, sendPence, stepSources, type PersonTransferPlans, type TransferAccount } from './personTransfers'
 import { buildTransferInstructions, type TransferInstructions } from './transferInstructions'
-import { nextStep, paydaySteps, planSteps, restoreStepTick, setStepTick, waitingOn, waitingSteps } from './transferTicks'
+import { paydaySteps, planSteps, restoreStepTick, setStepTick, waitingOn, waitingSteps } from './transferTicks'
 
 function baseline() {
   const document = decodeBudgetDocument(JSON.parse(readFileSync(new URL('../../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8')))
@@ -275,24 +275,6 @@ it('groups by the destination when the pay lands nowhere in particular', () => {
     expect(new Set(groups.map(group => group.accountId)).size).toBe(groups.length)
     expect(groups.reduce((sum, group) => sum + group.funds.length + group.moves.length, 0)).toBe(plan.rows.filter(row => row.fundingPence > 0).length + plan.moveCount)
   }
-})
-
-it('copies the first step that still needs doing, skipping ticked and waiting steps and the one just ticked', () => {
-  const all = paydaySteps(payday(householdWithPayAccounts()))
-  /** Ticks at each step's current amount. */
-  const done = (...keys: string[]) => Object.fromEntries(keys.map(key => [key, { amountPence: all.find(step => step.key === key)!.amountPence, at: '2026-11-27T09:00:00.000Z' }]))
-  expect(nextStep(all, undefined)?.key).toBe('ada:fund:joint')
-  expect(nextStep(all, done('ada:fund:joint'))?.key).toBe('ada:fund:saving')
-  // The one just ticked may not have landed yet.
-  expect(nextStep(all, undefined, { after: 'ada:fund:joint' })?.key).toBe('ada:fund:saving')
-  // Ben's move into Spending waits for Ada's net transfer, so his run ends after his two transfers.
-  expect(nextStep(all, done('ben:fund:joint', 'ben:fund:saving'), { personId: 'ben' })).toBeUndefined()
-  expect(nextStep(all, done('ben:fund:joint', 'ben:fund:saving', 'ada:fund:ben'), { personId: 'ben' })?.key).toBe('ben:move:ben-spend')
-  // The household's moves wait for both fundings of their account.
-  expect(nextStep(all, done('ada:fund:joint'), { personId: 'household' })).toBeUndefined()
-  expect(nextStep(all, done('ada:fund:joint', 'ben:fund:joint'), { personId: 'household' })?.key).toBe('household:move:bills')
-  // A step ticked at another amount still needs doing (the difference).
-  expect(nextStep(all, ticked('ada:fund:joint'))?.key).toBe('ada:fund:joint')
 })
 
 it('says what a step is waiting for until each is ticked, so one person’s late pay holds up the household moves', () => {

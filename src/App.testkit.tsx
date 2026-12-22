@@ -9,7 +9,7 @@ import { emptyCardTracker } from './domain/cardTracker'
  * first load can outlast a one-second wait on a CI runner. Preloading puts every file where the first test leaves the rest.
  */
 export const preloadScreens = () => Promise.all([
-  import('./pages/Home'), import('./pages/PlanScreen'), import('./pages/SpendingScreen'), import('./pages/CheckPots'), import('./pages/PaydayFlow'),
+  import('./pages/Home'), import('./pages/PlanScreen'), import('./pages/SpendingScreen'), import('./pages/CheckPots'), import('./pages/PaydayFlow'), import('./pages/TransfersFlow'),
   import('./pages/SortPage'), import('./pages/MovesPage'), import('./pages/SettingsPage'),
 ])
 

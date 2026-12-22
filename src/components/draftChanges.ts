@@ -1,6 +1,7 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { resolveBudget, type BudgetItem } from '../domain/monthlyBudget'
 import { HOUSEHOLD } from '../domain/personTransfers'
+import { sameValue as same } from '../domain/undo'
 import { formatGBP } from '../formatting/money'
 import { formatMonth } from '../formatting/month'
 
@@ -12,13 +13,6 @@ type Row = Record<string, unknown>
 type Names = Map<string, string>
 
 const isRow = (value: unknown): value is Row => !!value && typeof value === 'object' && !Array.isArray(value)
-/** Equal however the keys are ordered: a budget read back from the server can order them differently. */
-function same(a: unknown, b: unknown): boolean {
-  if (a === b) return true
-  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((value, index) => same(value, b[index]))
-  if (!isRow(a) || !isRow(b)) return false
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(key => same(a[key], b[key]))
-}
 
 const fieldLabels: Record<string, string> = {
   entryAmountPence: 'Amount', amountPence: 'Amount', baseAmountPence: 'Take-home pay', categoryId: 'Category', destination: 'Goes to',

@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
+import { StrictMode } from 'react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { budgetStorageKey } from './state/useBudgetDocument'
+import { navigateTo } from './state/navigation'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { decodeBudgetDocument, newBudgetDocument } from './domain/budgetDocument'
+import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './domain/budgetDocument'
 import { completeSetup, expectNoBudgetNavigation, paydayHeading, planHeading, preloadScreens, spendingHeading, withCard } from './App.testkit'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
-afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 beforeAll(preloadScreens)
 
 it('keeps the sidebar controls and routes between Settings, Spending and Plan', async () => {
@@ -327,4 +329,144 @@ it('Payday opens from Plan with a back link to Plan', async () => {
   fireEvent.click(back()[0]!)
   await waitFor(() => expect(window.location.search).toContain('view=plan'))
   await planHeading()
+})
+
+/** The test household on Ada's payday, her pay confirmed or not, on her device. */
+function openTransfers(url: string, { confirmed = true, person = 'ada', state = null as unknown, change = undefined as undefined | ((document: BudgetDocument) => void) } = {}) {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  seeded.payDates = { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } }
+  if (confirmed) seeded.payConfirmations = { '2027-01': { ada: { at: '2026-12-23T09:00:00.000Z', by: 'ada' } } }
+  change?.(seeded)
+  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+  localStorage.setItem('north.transferPerson', person)
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 23, 9, 41))
+  window.history.pushState(state, '', url)
+  render(<StrictMode><App/></StrictMode>)
+}
+const firstMove = () => screen.findByRole('heading', { level: 1, name: 'Send £2,215.45 to Monzo Joint' }, { timeout: 5000 })
+/** A press this soon after the screen changes is taken for a double tap. */
+const settle = () => new Promise(done => setTimeout(done, 550))
+const savedTicks = () => Object.keys(JSON.parse(localStorage.getItem(budgetStorageKey)!).ticks?.['2027-01'] ?? {})
+
+it('Do my transfers has no navigation, and opened cold it closes to Home with the ticks kept', async () => {
+  openTransfers('/?view=flow&flow=transfers')
+  await firstMove()
+  expect(document.title).toBe('Do my transfers · North')
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Skip to content' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Home$/ })).not.toBeInTheDocument()
+  // The month is written into the link, so a reload stays on it.
+  await waitFor(() => expect(window.location.search).toBe('?view=flow&month=2027-01&flow=transfers'))
+  const entries = window.history.length
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(window.location.search).toBe('?view=home')
+  expect(window.history.length).toBe(entries)
+  await waitFor(() => expect(savedTicks()).toEqual(['ada:fund:joint']))
+})
+
+it('Do my transfers opened from Home closes back to that Home', async () => {
+  window.history.replaceState({ here: 'home' }, '', '/?view=home')
+  openTransfers('/?view=flow&month=2027-01&flow=transfers', { state: { northFromHome: true } })
+  await firstMove()
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(window.location.search).toBe('?view=home'))
+  expect(window.history.state).toEqual({ here: 'home' })
+  expect(savedTicks()).toEqual(['ada:fund:joint'])
+})
+
+it('gives Home’s card the focus on the browser’s Back from Do my transfers, but not on another visit to Home', async () => {
+  window.history.replaceState({ here: 'home' }, '', '/?view=home')
+  openTransfers('/?view=flow&month=2027-01&flow=transfers', { state: { northFromHome: true } })
+  await firstMove()
+  window.history.back()
+  const title = await screen.findByRole('heading', { level: 2, name: 'Your pay is in' }, { timeout: 5000 })
+  await waitFor(() => expect(title).toHaveFocus())
+  act(() => navigateTo({ view: 'settings' }))
+  await waitFor(() => expect(title).not.toBeInTheDocument())
+  act(() => navigateTo({ view: 'home' }))
+  await screen.findByRole('heading', { level: 2, name: 'Your pay is in' }, { timeout: 5000 })
+  expect(document.body).toHaveFocus()
+})
+
+it('puts focus on the page’s heading when Do my transfers opens from Home, and again on Forward, but not from a link', async () => {
+  openTransfers('/?view=flow&month=2027-01&flow=transfers')
+  await firstMove()
+  await settle()
+  expect(document.body).toHaveFocus()
+  cleanup()
+  openTransfers('/?view=home')
+  fireEvent.click(await screen.findByRole('button', { name: 'Do my transfers' }, { timeout: 5000 }))
+  expect(await firstMove()).toHaveFocus()
+  expect(document.title).toBe('Do my transfers · North')
+  window.history.back()
+  await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Your pay is in' })).toHaveFocus())
+  window.history.forward()
+  expect(await firstMove()).toHaveFocus()
+})
+
+it('goes on from your last move to the joint pot moves, with focus on their heading', async () => {
+  const at = '2026-12-23T09:00:00.000Z'
+  const sent = { 'ada:fund:joint': 221545, 'ada:fund:saving': 70475, 'ada:fund:ada': 69872, 'ada:fund:ben': 81074, 'ada:move:ada-spend': 113542 }
+  openTransfers('/?view=flow&month=2027-01&flow=transfers', { change: document => {
+    document.payConfirmations!['2027-01']!.ben = { at, by: 'ben' }
+    document.ticks = { '2027-01': Object.fromEntries(Object.entries(sent).map(([key, amountPence]) => [key, { amountPence, at, by: 'ada' }])) }
+  } })
+  const onward = await screen.findByRole('button', { name: 'Do the joint pot moves' }, { timeout: 5000 })
+  await settle()
+  fireEvent.click(onward)
+  expect(await screen.findByRole('heading', { level: 1, name: 'Joint pot moves' })).toHaveFocus()
+  expect(window.location.search).toBe('?view=flow&month=2027-01&flow=transfers&person=household')
+})
+
+it('Do my transfers goes to Home until your pay is confirmed', async () => {
+  window.history.replaceState({ here: 'before' }, '', '/?view=plan')
+  window.history.pushState({ here: 'home' }, '', '/?view=home')
+  openTransfers('/?view=flow&month=2027-01&flow=transfers', { confirmed: false, state: { northFromHome: true } })
+  await waitFor(() => expect(window.location.search).toBe('?view=home'), { timeout: 5000 })
+  // Back once only, though StrictMode runs the check twice.
+  await new Promise(done => setTimeout(done, 50))
+  expect(window.history.state).toEqual({ here: 'home' })
+})
+
+it('Do my transfers opens Payday on a device for both of you', async () => {
+  openTransfers('/?view=flow&month=2027-01&flow=transfers', { person: 'both' })
+  await paydayHeading()
+  expect(window.location.search).toBe('?view=flow&month=2027-01&flow=payday')
+})
+
+it('says a local budget isn’t saved in Do my transfers, which has no header to say it', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 23, 10))
+  const seeded = JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8'))
+  localStorage.setItem(budgetStorageKey, JSON.stringify({ ...seeded, payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } }, payConfirmations: { '2027-01': { ada: { at: '2026-12-23T09:00:00.000Z' } } } }))
+  localStorage.setItem('north.transferPerson', 'ada')
+  window.history.replaceState(null, '', '/?view=flow&flow=transfers&month=2027-01')
+  render(<App/>)
+  const sent = await screen.findByRole('button', { name: 'Sent it' })
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  const store = Storage.prototype.setItem
+  let full = true
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (full && key === budgetStorageKey) throw new DOMException('full', 'QuotaExceededError')
+    store.call(this, key, value)
+  })
+  // Past the double-tap guard.
+  const at = performance.now()
+  vi.spyOn(performance, 'now').mockReturnValue(at + 1000)
+  fireEvent.click(sent)
+  expect(screen.getByRole('alert')).toHaveTextContent('Browser storage is unavailable or full. Changes will last only for this session.')
+  // Only where the header can't say it.
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await screen.findByRole('region', { name: 'Next' })
+  expect(document.querySelector('.notice.is-critical')).toBeNull()
+  act(() => navigateTo({ view: 'flow', flow: 'transfers', month: '2027-01' }))
+  full = false
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(Object.keys(JSON.parse(localStorage.getItem(budgetStorageKey)!).ticks['2027-01'])).toHaveLength(1)
 })

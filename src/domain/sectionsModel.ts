@@ -144,15 +144,15 @@ const AMEX_TASKS = new Set<HouseholdTask['kind']>(['card-loop', 'upload', 'refun
 
 const billMonth = (bill: Pick<BillSum, 'closeDate'>) => bill.closeDate.slice(0, 7)
 
-/** Whether the Amex pot can pay a bill. */
-export function payCover(document: BudgetDocument, statementKey: string, today: string): PayCover | null {
+/** Whether the Amex pot can pay a bill: `billPence` when a page is asking for an amount it showed earlier. */
+export function payCover(document: BudgetDocument, statementKey: string, today: string, billPence?: number): PayCover | null {
   const bill = billSum(document, statementKey, today)
   if (!bill) return null
   const card = potCard(document)
   if (!card) return null
   // The pot's other money: what's in it for the other bills, less what paid bills still owe it (their float).
   const others = sum(potBills(document, card.id, today).filter(row => row.statementKey !== statementKey), row => row.inPotPence) - floatOutstanding(document, card.id)
-  return coverWith({ ...bill, inPotPence: bill.inPotPence + floatTopUp(cardTracker(document), statementKey) }, others)
+  return coverWith({ ...bill, billPence: billPence ?? bill.billPence, inPotPence: bill.inPotPence + floatTopUp(cardTracker(document), statementKey) }, others)
 }
 
 /**
@@ -323,6 +323,23 @@ export function paydayMonths(document: BudgetDocument, today: string): { live: O
   return { live, older }
 }
 
+/**
+ * The live month, and any month's open steps that are behind us. `older` only weighs the month just before the live
+ * one (and nothing before last month): anything earlier is behind us whole.
+ */
+export function paydayBehind(document: BudgetDocument, today: string): { live: string; of: (month: string) => OlderUnticked[] } {
+  const { live, older } = paydayMonths(document, today)
+  const weighed = (month: string) => month === shiftMonth(live.month, -1) && month >= shiftMonth(monthOf(today), -1)
+  const of = (month: string): OlderUnticked[] => {
+    if (month >= live.month) return []
+    if (weighed(month)) return older
+    const state = paydayMonth(document, month, today)
+    return [...state.people, { person: HOUSEHOLD, steps: state.joint.steps }]
+      .flatMap(({ person, steps }) => steps.some(open) ? [{ month, person, steps: steps.filter(open) }] : [])
+  }
+  return { live: live.month, of }
+}
+
 /** Payday's live month for a person, with their older open steps (or the first, on a shared device). */
 export function paydayState(document: BudgetDocument, today: string, person = 'both'): PaydayState {
   const { live, older } = paydayMonths(document, today)
@@ -433,6 +450,8 @@ export type SectionTarget =
   | { view: 'spending'; pot?: string; month?: string }
   | { flow: 'check'; person?: string; pot?: string }
   | { flow: 'payday'; month: string; person?: string }
+  /** Do my transfers; `joint` opens the joint pot moves. */
+  | { flow: 'transfers'; month: string; joint?: true }
   /** `editItemId`, `reviewPersonId`, `income`: what Plan opens with. */
   | { view: 'plan'; month: string; editItemId?: string; reviewPersonId?: string; income?: boolean }
   | { view: 'settings'; section: string }
@@ -457,7 +476,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'set-pay-dates': return { view: 'plan', month, income: true }
     case 'confirm-pay':
     case 'send': { const [, sendMonth, person] = task.key.split(':'); return { flow: 'payday', month: sendMonth!, person: person! } }
-    case 'joint-moves': return { flow: 'payday', month: task.key.split(':')[1]! }
+    case 'joint-moves': return { flow: 'transfers', month: task.key.split(':')[1]!, joint: true }
     case 'check-pots': return { flow: 'check', ...task.owner.kind === 'person' ? { person: task.owner.personId } : {} }
     case 'renewal': return target.view === 'renewal' ? target : { view: 'plan', month }
     case 'review-accounts': return { view: 'settings', section: 'accounts' }

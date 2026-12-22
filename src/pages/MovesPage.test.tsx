@@ -9,6 +9,8 @@ import { cardTracker } from '../domain/cardTracker'
 import { movesModel } from '../domain/moves'
 import { sortTransaction } from '../domain/cardSorting'
 import { rememberTransferPerson } from '../state/transferPerson'
+import { SharedEditingContext } from '../state/sharedEditing'
+import { sharedAs } from './shared.testkit'
 import { MovesPage, type MovesDone } from './MovesPage'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear(); window.history.replaceState(null, '') })
@@ -79,6 +81,18 @@ it('Sent it ticks a step in place and Undo puts it back, with focus on the butto
   expect(sentIt('£19.99 from Bills')).toHaveFocus()
   expect(screen.getByRole('status')).toHaveTextContent('£19.99 from Bills: back to do. No money was moved.')
   expect(latest).toEqual(before)
+})
+
+it('follows the signed-in adult over a different device choice: their pots are Yours and they record the tick', () => {
+  rememberTransferPerson('ada')
+  // The Pots panel shows this month's spending, so the rows the moves cover are dated into December.
+  const document = baseline()
+  const moving = new Set(movesModel(document, TODAY).accounts.flatMap(account => account.rows).flatMap(row => row.items.map(item => item.transaction.id)))
+  document.card!.transactions = document.card!.transactions.map(row => moving.has(row.id) ? { ...row, date: '2026-12-03' } : row)
+  render(<SharedEditingContext.Provider value={sharedAs('ben')}><Page initial={document}/></SharedEditingContext.Provider>)
+  expect(within(screen.getByRole('list', { name: 'Pots, Yours' })).getByRole('button', { name: /^Open Spending/ })).toBeInTheDocument()
+  fireEvent.click(sentIt('£58.20 from Spending'))
+  expect(cardTracker(latest).moves!.at(-1)).toMatchObject({ by: 'ben' })
 })
 
 it('says who made a step someone else ticked', () => {

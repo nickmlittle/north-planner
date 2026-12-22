@@ -84,6 +84,22 @@ it('a source with no known balance can be chosen and typed into, and £Y still t
   expect(onSteps.mock.calls[0]![0].reduce((sum: number, step: { pence: number }) => sum + step.pence, 0)).toBe(580)
 })
 
+it('keeps a chosen move’s amount when what’s short changes, and asks for the rest', () => {
+  const onSteps = vi.fn()
+  const picker = (shortPence: number) => <TopUpPicker document={seed()} target={AMEX_POT} shortPence={shortPence} today={TODAY} onSteps={onSteps}/>
+  const { rerender } = render(picker(580))
+  chooseFirst(screen)
+  fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+  for (const [short, left] of [[200, null], [0, null], [900, '£3.20 still to find'], [100, null]] as const) {
+    rerender(picker(short))
+    expect(screen.getByRole('listitem')).toHaveTextContent(/^Move £5\.80 from Monzo Joint into the Amex pot/)
+    if (left) expect(screen.getByText(left)).toBeInTheDocument()
+    else expect(screen.queryByText(/still to find/)).not.toBeInTheDocument()
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+  expect(onSteps).toHaveBeenCalledWith([{ source: { kind: 'account', accountId: 'joint' }, pence: 580 }])
+})
+
 it('with nowhere to take it from at all, says so and offers no start again', () => {
   const document = newBudgetDocument()
   document.budget.accounts = [{ id: 'only', name: 'Current account', ownerPersonIds: [] }]

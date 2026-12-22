@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Check, ChevronRight } from 'lucide-react'
-import { contentIcon } from '../components/ui'
+import { contentIcon, FieldError } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { suggestions } from '../domain/cardSorting'
 import { destinationKey, monthOf, sameDestination, type CardTransaction } from '../domain/cardTracker'
@@ -54,7 +54,7 @@ export function TransactionRow({ document, transaction, person, why, date = long
  * Choosing a pot, under the row: the likely pots, then the rest by owner behind More pots. Choosing is a preview the pots
  * beside it show; only the filled button places the row. Escape and Cancel close it.
  */
-function PotForm({ document, transaction, names, chosen, current, effect, more, onChoose, onPlace, onSplit, onMore, onCancel }: {
+function PotForm({ document, transaction, names, chosen, current, effect, kept, more, onChoose, onPlace, onSplit, onMore, onCancel }: {
   document: BudgetDocument
   transaction: CardTransaction
   names: SortNames
@@ -63,6 +63,8 @@ function PotForm({ document, transaction, names, chosen, current, effect, more, 
   current?: BudgetDestination
   /** What the chosen pot does, in words, where the pots aren't beside the row. */
   effect?: string
+  /** Why it wasn’t placed. */
+  kept?: string
   /** The link that opens the full panel: "Ask or make a rule". */
   more: string
   onChoose: (destination: BudgetDestination) => void
@@ -101,6 +103,7 @@ function PotForm({ document, transaction, names, chosen, current, effect, more, 
       </div>
     </details>
     <div className="sort-panel__commit">
+      {kept && <FieldError alert>{kept}</FieldError>}
       {effect && <p className="sort-panel__effect">{effect}</p>}
       <div className="sort-panel__actions">
         <button type="submit" className="button button--primary" disabled={unchanged}>{chosen ? `Place in ${names.name(chosen)}` : 'Place in a pot'}</button>
@@ -120,6 +123,7 @@ export function RowForm({ document, transaction, names, person, today, stale, ch
   /** Spending is missing, so what's left is a ceiling. */
   stale: boolean
   chosen?: BudgetDestination
+  kept?: string
   onChoose: (destination: BudgetDestination) => void
   onPlace: (destination: BudgetDestination) => void
   onSplit: () => void

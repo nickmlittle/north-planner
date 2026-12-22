@@ -144,6 +144,7 @@
   --text-xl: 20px;
   --text-2xl: 28px;
   --text-display: 42px;
+  --text-amount: 44px;
   --text-display-fluid: clamp(32px, 3vw, 42px);
   --text-icon: 24px;
   --radius-sm: 4px;
@@ -496,6 +497,12 @@ main[tabindex="-1"]:focus{outline:none}
   .planner-app-content{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
   .page-frame{padding-top:var(--space-4)}
 }
+
+/* A full-screen task (Do my transfers): no sidebar or tab bar, so no space for them, and the page takes the height left
+   under a save notice. */
+.planner-app-shell--bare .planner-app-content{display:flex;flex-direction:column;min-height:100dvh;margin:0;padding:0;background:none}
+/* The page has no gutter of its own for a notice above the task. */
+.planner-app-shell--bare .planner-app-content>.north-foundation>.notice{margin:var(--space-4) var(--space-4) 0}
 
 /* Effective-month context is visible before an edit is committed. */
 

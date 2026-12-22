@@ -11,9 +11,10 @@ import { suggestions, sortTransaction } from '../domain/cardSorting'
 import { cardTracker, destinationKey, monthOf, parseDestinationValue, parsePence, type CardTransaction, type SplitLine } from '../domain/cardTracker'
 import { sortDestinationGroups, destinationNamer } from './cardLabels'
 import { pounds, signedPounds, transactionMeta } from './spendingFormat'
+import { noting, type Press } from '../domain/undo'
 import { useFormEdit } from '../state/sharedEditing'
 
-type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; transaction: CardTransaction; onClose: () => void; onSaved: (message: string) => void; now?: () => Date }
+type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; transaction: CardTransaction; onClose: () => void; /** What was saved, and what it did to the budget. */ onSaved: (message: string, press: Press) => void; now?: () => Date }
 type AmountLine = { key: number; destination: string; amount: string; note: string }
 type ItemLine = { key: number; item: string; amount: string; destination: string; back: boolean; covered: boolean }
 
@@ -77,13 +78,13 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
   const ready = !!result.lines && (mode === 'items' ? result.left >= 0 : result.left === 0)
   const save = () => {
     if (!result.lines) return
-    const at = now()
-    const next: SplitLine[] = result.lines
-    const failed = edit.apply(base, latest => sortTransaction(latest, transaction.id, next, at, mode === 'items' ? itemResult.discount : undefined))
+    const at = edit.time(base, now)
+    const next: SplitLine[] = result.lines, press: Press = {}
+    const failed = edit.apply(base, noting(press, latest => sortTransaction(latest, transaction.id, next, at, mode === 'items' ? itemResult.discount : undefined)))
     setKept(failed)
     if (failed) return
     const held = mode === 'items' && canHold ? next.filter(line => line.expectingBack && !line.notComingBackAt).reduce((sum, line) => sum + line.amountPence, 0) : 0
-    onSaved(held ? `${transaction.description}: ${pounds(held)} expecting back, held in its pot until the refund (or Not coming back).` : next.length > 1 ? `${transaction.description}: ${splitLabel(next).replace('Split · ', 'split across ')}.` : `Sorted to ${name(next[0]!.destination)}.`)
+    onSaved(held ? `${transaction.description}: ${pounds(held)} expecting back, held in its pot until the refund (or Not coming back).` : next.length > 1 ? `${transaction.description}: ${splitLabel(next).replace('Split · ', 'split across ')}.` : `Sorted to ${name(next[0]!.destination)}.`, press)
   }
 
   const select = (value: string, onChange: (value: string) => void, label: string) => <label className="spending-field split-destination">{label}<select value={value} onChange={event => onChange(event.target.value)}>

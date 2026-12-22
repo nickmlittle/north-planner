@@ -5,19 +5,23 @@ import { useStepCopy } from '../components/ui/useStepCopy'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
 import { freshness } from '../domain/householdState'
-import { movesModel, tickAllMoves, tickMove, untickMove, type MoveRow, type MovesModel } from '../domain/moves'
+import { holdRows, movesModel, tickAllMoves, tickMove, untickMove, type HeldRows, type MoveRow, type MovesModel } from '../domain/moves'
 import { reviewFlow } from '../domain/reviewFlow'
 import { sortPots } from '../domain/sortPreview'
 import { longDayDate } from '../formatting/date'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { copyText } from './copyHint'
 import { sortNames } from './sortDestinations'
 import { SortPots } from './SortPots'
 import { direction } from './sortText'
-import { plural, pounds, spendingBasis } from './spendingFormat'
+import { plural, pounds, sentAllLabel, spendingBasis } from './spendingFormat'
 import './MovesPage.css'
 import { useSharedEditing } from '../state/sharedEditing'
+import { useAskedAgain } from './onePress'
+import { useHeld } from './useHeldMoves'
+
+const NONE: HeldRows = new Map()
 
 /** What sending the moves did, for the toast where Moves returns to: "Sorted 4 · moved £140.59", and its Undo. */
 export type MovesDone = { text: string; undo?: (current: BudgetDocument) => BudgetDocument }
@@ -44,17 +48,18 @@ function lead({ totalPence, intoPence, backPence }: MovesModel, rows: number, do
   }
 }
 
-const sendAll = (left: number, total: number) => left < total ? left === 1 ? 'Sent the last one' : `Sent the other ${left}` : left === 2 ? 'Sent both' : `Sent all ${left}`
-
 /**
  * Moves: the transfers behind Sort's one amount, as steps grouped by the account they leave, the Amex pot's own first,
  * then any money going back out of it. Sent it ticks one and records who and when; the last button ticks the rest and
- * returns to what opened Moves, with the toast.
+ * returns to what opened Moves, with the toast. Both record the rows as first shown (`holdRows`).
  */
 export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = localDate(), now = () => new Date() }: Props) {
-  const model = movesModel(document, today)
+  const { held, hold } = useHeld(NONE)
+  const model = movesModel(document, today, held)
+  hold(holdRows(held, model))
+  const again = useAskedAgain()
   const { copy } = useStepCopy()
-  const me = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const me = useViewerPerson(document.household.adults.map(adult => adult.id))
   const signedIn = useSharedEditing()?.adultId
   const by = signedIn ?? (me === 'both' ? '' : me)
   const names = sortNames(document, me)
@@ -62,8 +67,9 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
   // Read once: how many rows were sorted on the way (Sort passes it).
   const [sorted] = useState(() => Number(window.history.state?.northSorted) || 0)
   const [said, setSaid] = useState('')
-  // Whether the last copy worked stays beside its button until another, so it's still there after a trip to the bank.
-  const [copied, setCopied] = useState<{ key: string; worked: boolean } | null>(null)
+  // Whether the last copy worked stays beside its button until another, or until that's no longer the amount to send, so
+  // it's still there after a trip to the bank.
+  const [copied, setCopied] = useState<{ key: string; pence: number; worked: boolean } | null>(null)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   // A ticked step swaps Sent it for Undo, so focus follows to the button in its place.
   const steps = useRef(new Map<string, HTMLLIElement>())
@@ -84,18 +90,23 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
   const pots = sortPots(document, { placements: [], placed: [], moving: ids, person: me, today }).filter(pot => moving.has(pot.potId))
 
   const tick = (move: MoveRow, text: string) => {
-    setDocument(current => move.tickId ? untickMove(current, move.tickId) : tickMove(current, move.key, by, now(), today))
+    if (!move.tickId && again.tail(move.key)) return
+    setDocument(current => move.tickId ? untickMove(current, move.tickId) : tickMove(current, move.key, by, now(), today, move))
+    if (move.tickId) again.undone()
+    else again.sent(move.key)
     setSaid(move.tickId ? `${text}: back to do. No money was moved.` : `${text}: done`)
     focusStep.current = move.key
   }
   const copyAmount = async (move: MoveRow) => {
     const worked = await copy(move.pence, false)
-    setCopied({ key: move.key, worked })
+    setCopied({ key: move.key, pence: move.pence, worked })
     setSaid(worked ? `${pounds(move.pence)} copied` : `Couldn’t copy ${pounds(move.pence)}. Type ${copyText(move.pence)} in your banking app.`)
   }
   const finish = () => {
-    const result = tickAllMoves(document, by, now(), today)
-    setDocument(result.document)
+    const at = now(), id = crypto.randomUUID()
+    const result = tickAllMoves(document, by, at, today, rows, id)
+    // Recorded on the latest budget: someone else can have moved one in the same moment.
+    setDocument(current => tickAllMoves(current, by, at, today, rows, id).document)
     const text = pounds(Math.abs(model.totalPence))
     // Every step already done: this records nothing, so there's nothing to undo.
     onDone({ text: sorted ? `Sorted ${sorted} · moved ${text}` : `Moved ${text}`, ...result.document !== document ? { undo: result.undo } : {} })
@@ -110,7 +121,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
       {move.tickId ? <button type="button" className="button button--quiet step__undo" aria-describedby={id} onClick={() => tick(move, text)}>Undo</button> : <>
         <span className="step__actions">
           <button type="button" className="button button--quiet" onClick={() => void copyAmount(move)}>Copy {pounds(move.pence)}</button>
-          {copied?.key === move.key && <span className="step__copy-state">{copied.worked ? <><Check {...contentIcon}/>Copied</> : 'Couldn’t copy'}</span>}
+          {copied?.key === move.key && copied.pence === move.pence && <span className="step__copy-state">{copied.worked ? <><Check {...contentIcon}/>Copied</> : 'Couldn’t copy'}</span>}
           {move.items.length === 1 ? <span className="step__row supporting">{move.items[0]!.transaction.description}</span>
             : <button type="button" className="button button--quiet step__covers" aria-expanded={shown} aria-describedby={id} onClick={() => setOpen(current => { const next = new Set(current); if (!next.delete(move.key)) next.add(move.key); return next })}>{plural(move.items.length, 'row')}<ChevronRight className="chevron" {...contentIcon}/></button>}
         </span>
@@ -145,7 +156,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
             account.accountId === model.homeAccountId ? 'Same account as the Amex pot' : `By bank transfer${model.homeAccountId ? ` to ${labels.get(model.homeAccountId)}` : ''}`, account.rows, from))}
           {model.backTo.length > 0 && group('back', 'Back out of the Amex pot', 'What it no longer needs', model.backTo, back)}
           {/* A lone step has its own Sent it, so there's nothing to send together. */}
-          {(!left || rows.length > 1) && <li className="moves-all"><button type="button" className="button button--primary" onClick={finish}>{left ? sendAll(left, rows.length) : 'Done'}</button></li>}
+          {(!left || rows.length > 1) && <li className="moves-all"><button type="button" className="button button--primary" onClick={finish}>{left ? sentAllLabel(left, rows.length) : 'Done'}</button></li>}
         </ul>
       </section>
       {pots.length > 0 && <aside className="tasks" aria-label="Pots and where they stand">

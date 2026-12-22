@@ -119,3 +119,126 @@ it('useToast carries two actions for 8s, and either one closes it', () => {
   expect(open).not.toHaveBeenCalled()
   expect(screen.getByRole('status')).toBeEmptyDOMElement()
 })
+
+/** A page with a button to press, and a toast with Undo. */
+function toastPage(onUndo = () => {}) {
+  vi.useFakeTimers()
+  function Harness() {
+    const { show, hide, toast } = useToast()
+    return <><main id="content" tabIndex={-1}><button type="button" onClick={() => show('Moved', { label: 'Undo', onClick: onUndo })}>Move</button><button type="button" onClick={() => show('Copied')}>Copy</button><button type="button" onClick={hide}>Hide</button></main>{toast}</>
+  }
+  render(<Harness/>)
+  fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+}
+const status = () => screen.getByRole('status')
+const pass = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+
+it('useToast waits while the pointer is on its action, then gives the rest of its time', () => {
+  toastPage()
+  pass(3000)
+  fireEvent.pointerEnter(status())
+  pass(60000)
+  expect(status()).toHaveTextContent('Moved')
+  fireEvent.pointerLeave(status())
+  pass(4999)
+  expect(status()).toHaveTextContent('Moved')
+  pass(1)
+  expect(status()).toBeEmptyDOMElement()
+})
+
+it('useToast waits while its action has the focus, and never goes the moment that ends', () => {
+  toastPage()
+  pass(7900)
+  const undo = screen.getByRole('button', { name: 'Undo' })
+  act(() => undo.focus())
+  fireEvent.pointerEnter(status())
+  fireEvent.pointerLeave(status())
+  pass(60000)
+  expect(undo).toHaveFocus()
+  act(() => screen.getByRole('button', { name: 'Move' }).focus())
+  pass(2499)
+  expect(status()).toHaveTextContent('Moved')
+  pass(1)
+  expect(status()).toBeEmptyDOMElement()
+  expect(screen.getByRole('button', { name: 'Move' })).toHaveFocus()
+})
+
+it('useToast starts afresh with each message, even one that comes while it’s held', () => {
+  toastPage()
+  fireEvent.pointerEnter(status())
+  fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+  pass(60000)
+  expect(status()).toHaveTextContent('Moved')
+  // Nothing to press on this one, so nothing holds it.
+  fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+  pass(2500)
+  expect(status()).toBeEmptyDOMElement()
+  fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+  pass(8000)
+  expect(status()).toBeEmptyDOMElement()
+})
+
+it('useToast leaves focus where it came from, or on the page, when it goes with the focus', () => {
+  toastPage()
+  const move = screen.getByRole('button', { name: 'Move' })
+  act(() => move.focus())
+  act(() => screen.getByRole('button', { name: 'Undo' }).focus())
+  fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+  pass(100)
+  expect(move).toHaveFocus()
+  cleanup()
+  toastPage()
+  act(() => screen.getByRole('button', { name: 'Undo' }).focus())
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  pass(100)
+  expect(document.getElementById('content')).toHaveFocus()
+  cleanup()
+  // An action that puts the focus somewhere itself keeps it there.
+  toastPage(() => screen.getByRole('button', { name: 'Copy' }).focus())
+  act(() => screen.getByRole('button', { name: 'Undo' }).focus())
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  pass(100)
+  expect(screen.getByRole('button', { name: 'Copy' })).toHaveFocus()
+})
+
+/** Where the toast is, as its message changes: jsdom lays nothing out. */
+const toastFrom = (left: () => number) => vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) { const x = this.classList.contains('toast') ? left() : 0; return new DOMRect(x, 700, 400 - x, 48) })
+/** jsdom's pointer events carry no place. */
+const point = (type: string, target: Element, clientX: number) => act(() => { target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY: 720 })) })
+
+it('useToast isn’t held by a pointer that a shorter message has left behind', () => {
+  let left = 100
+  const rect = toastFrom(() => left)
+  toastPage()
+  // React hears pointerenter as pointerover. The button under the pointer goes with its message, so no leave follows.
+  point('pointerover', status(), 120)
+  left = 200
+  fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+  pass(8000)
+  expect(status()).toBeEmptyDOMElement()
+  // Still under it: still held.
+  left = 100
+  fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+  point('pointerover', status(), 120)
+  fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+  pass(60000)
+  expect(status()).toHaveTextContent('Moved')
+  // The next move elsewhere says it has gone, without a leave.
+  point('pointermove', document.getElementById('content')!, 20)
+  pass(8000)
+  expect(status()).toBeEmptyDOMElement()
+  rect.mockRestore()
+})
+
+it('useToast isn’t held by a focused action that a new message took away', () => {
+  vi.useFakeTimers()
+  function Harness() { const { show, toast } = useToast(); return <><main id="content" tabIndex={-1}><button type="button" onClick={() => show('Ahead', { label: 'Open', onClick: () => {} })}>First</button><button type="button" onClick={() => show('Moved', { label: 'Undo', onClick: () => {} })}>Second</button></main>{toast}</> }
+  render(<Harness/>)
+  fireEvent.click(screen.getByRole('button', { name: 'First' }))
+  act(() => screen.getByRole('button', { name: 'Open' }).focus())
+  fireEvent.click(screen.getByRole('button', { name: 'Second' }))
+  pass(100)
+  expect(document.getElementById('content')).toHaveFocus()
+  pass(8000)
+  expect(status()).toBeEmptyDOMElement()
+})

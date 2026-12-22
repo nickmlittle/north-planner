@@ -18,7 +18,7 @@ export const taskTitle = (task: HouseholdTask, words: TaskWords) => task.kind ==
 export const taskDetail = (task: HouseholdTask, sayWhose: boolean, { person, today, nameOf }: TaskWords) => [
   // Check pots names its person in its title, and so does another person's moves.
   sayWhose && task.owner.kind === 'person' && task.kind !== 'check-pots' && task.kind !== 'send' ? task.owner.personId === person ? 'Yours' : `${nameOf(task.owner.personId)}’s` : '',
-  // Your own steps are listed on the card once your pay lands; until then the count is enough.
+  // A send's line can go on to name every step after the next one; its count is enough here.
   task.meta.split(' · then ')[0]!.replace(/^Then move them /, /^Sort 1 /.test(task.title) ? 'Then move it ' : 'Then move them ').replace(/^Last uploaded .*/, '').replace(/^Then move them into (.+): (£[\d,.]+) so far$/, '$2 so far for $1'),
   task.kind === 'pay-bill' && task.due && task.due < today ? 'overdue' : '',
 ].filter(Boolean).join(' · ')

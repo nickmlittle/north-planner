@@ -7,6 +7,7 @@ import { budgetImpact } from '../domain/budgetImpact'
 import { moneyPence } from '../domain/budgetItemDrafts'
 import { budgetEditScope, monthlyContributionPence, resolveBudget, type BillDay } from '../domain/monthlyBudget'
 import { answerRenewal, billTracked, renewalAfter, renewalPriceEditable, undoRenewalAnswer } from '../domain/recurringBills'
+import { noting, type Press } from '../domain/undo'
 import { formatEditScope } from '../formatting/month'
 import { MONTH_NAMES, paidByLabel } from './billLabels'
 import { destinationNamer } from './cardLabels'
@@ -69,17 +70,19 @@ export function RenewalSheet({ document, setDocument, itemId, date, today, onClo
 
   const sameText = `${item.name}: same price`
   const same = () => {
-    const failed = edit.apply(base, current => answerRenewal(current, itemId, date))
+    const press: Press = {}, now = edit.time(base)
+    const failed = edit.apply(base, noting(press, current => answerRenewal(current, itemId, date, undefined, now)))
     setKept(failed)
     if (failed) return
-    onAnswered(sameText, undoRenewalAnswer(document, itemId, date))
+    onAnswered(sameText, undoRenewalAnswer(press, itemId, date))
   }
   const save = () => {
     if (!change) { setError('Enter the yearly price, like 104.00.'); return }
-    const failed = edit.apply(base, current => answerRenewal(current, itemId, date, change))
+    const press: Press = {}, now = edit.time(base)
+    const failed = edit.apply(base, noting(press, current => answerRenewal(current, itemId, date, change, now)))
     setKept(failed)
     if (failed) return
-    onAnswered(changed ? `${item.name} saved from ${monthName}` : sameText, undoRenewalAnswer(document, itemId, date))
+    onAnswered(changed ? `${item.name} saved from ${monthName}` : sameText, undoRenewalAnswer(press, itemId, date))
   }
   const what = tracked
     ? `This year’s ${pounds(thisYear)} comes from ${destination} when you sort it from the ${cardName} bill.`

@@ -52,3 +52,9 @@ it('spaces the top of a foundation sheet’s body with a selector that matches t
   expect(read('components/ui/Sheet.css')).toContain('.north-foundation.sheet:is(.renewal-sheet, .pay-date-sheet) .sheet-body { padding-block-start: var(--space-3); }')
   expect(foundation).not.toMatch(/\.(renewal|pay-date)-sheet \.sheet-body/)
 })
+
+it('keeps the seal still under reduced motion, on any page', () => {
+  const seal = read('components/ui/Seal.css')
+  const drawing = seal.match(/(\.seal[^{}]*?) \{[^}]*animation: seal-draw/)![1]!
+  expect(seal).toContain(`@media (prefers-reduced-motion: reduce) { ${drawing} { animation: none; } }`)
+})

@@ -19,7 +19,7 @@ import type { PlanDestination } from '../state/navigation'
 import { PlanAnswer } from './PlanAnswer'
 import { CategorySheet } from './PlanCategory'
 import { itemPeopleAmounts } from '../domain/budgetTransfers'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import type { BudgetCategory } from '../domain/monthlyBudget'
 import { useFormEdit } from '../state/sharedEditing'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
@@ -32,7 +32,7 @@ type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument:
 /** Plan's two sections, the month's answer and its items, and adding and editing them. Rendered in PlanScreen's grid. */
 export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,heading,onEditIncome,notify,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onViewPayday,onViewAffectedTransfers,today}:Props) {
  const {resolved,items,adults,incomes,editScopeLabel,editScopeLead,labels,shortLabels,transferAccounts,ownerOrder,transfers}=budget
- const person=devicePerson(useStoredTransferPerson(),adults.map(adult=>adult.id))
+ const person=useViewerPerson(adults.map(adult=>adult.id))
  const [categorySheet,setCategorySheet]=useState<{category?:BudgetCategory}|null>(null)
  const edit=useFormEdit(setDocument)
  const itemPeople=itemPeopleAmounts(transfers)

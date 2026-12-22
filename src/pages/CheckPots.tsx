@@ -10,7 +10,7 @@ import { checkMatching, checkRow, checksFor, gapOf, matchingRows, potChecks, som
 import { longDay, longDayDate } from '../formatting/date'
 import { reviewFlow } from '../domain/reviewFlow'
 import { extraBack, recordsTopUp, recordTopUp } from '../domain/topUp'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { TopUpPicker } from './TopUpPicker'
@@ -30,7 +30,7 @@ export type CheckDrafts = Map<string, { text: string; on: EditBase | null }>
 type Props = {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
-  /** Whose pots: the link's person, else this device's. */
+  /** Whose pots: the link's person, else the viewer's. */
   person?: string | null
   /** A link's pot: only that pot. */
   potId?: string | null
@@ -61,8 +61,8 @@ type Names = { account: (accountId: string) => string; bank: (accountId: string)
  */
 export function CheckPots({ document, setDocument, person: linkPerson, potId, today = localDate(), now = () => new Date(), onMoves, onDone, embedded, onSaved, drafts }: Props) {
   const adults = document.household.adults
-  const stored = devicePerson(useStoredTransferPerson(), adults.map(adult => adult.id))
-  const person = linkPerson && adults.some(adult => adult.id === linkPerson) ? linkPerson : stored
+  const viewer = useViewerPerson(adults.map(adult => adult.id))
+  const person = linkPerson && adults.some(adult => adult.id === linkPerson) ? linkPerson : viewer
   const own = adults.some(adult => adult.id === person)
   const labels = shortAccountLabels(document.budget.accounts, adults)
   const destination = destinationNamer(document)
@@ -141,7 +141,8 @@ function CheckRecord({ latest, count, onAgain }: { latest?: string; count: numbe
   </section>
 }
 
-type Open = { key: string; kind: 'top-up' | 'explain' | 'back' } | null
+/** A top-up keeps the gap it opened on: the bank's figure was typed against that. */
+type Open = { key: string; kind: 'explain' | 'back' } | { key: string; kind: 'top-up'; pence: number } | null
 
 /** One account: its pots against the bank, then Everything matches · N. A checked account folds to one line. */
 function AccountCheck({ document, setDocument, account, names, by, today, now, onSaved, onTyping, rowsIn, drafts, ready }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; account: CheckAccount; names: Names; by?: string; today: string; now: () => Date; onSaved: (text: string) => void; onTyping: (accountId: string, typing: boolean) => void; drafts?: CheckDrafts; /** Put the cursor in the first field, once it has loaded. */ ready?: boolean; rowsIn: (document: BudgetDocument) => CheckRow[] }) {
@@ -201,22 +202,22 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
     return shown(rowsIn(base.document).find(other => other.key === row.key)) !== shown(row)
   }
   /** Applies to the budget as it is when every figure typed against still stands; otherwise it's kept to review. */
-  const applyCheck = (confirmed: CheckRow[], update: (current: BudgetDocument) => BudgetDocument) => {
+  const applyCheck = (confirmed: CheckRow[], update: (current: BudgetDocument, at: Date) => BudgetDocument) => {
     const stale = confirmed.map(row => ({ row, base: typedOn[row.key] })).find(({ row, base }) => base && moved(row, base))
     const standing = account.rows.filter(row => { const base = typedOn[row.key]; return base && !moved(row, base) })
-    const failed = edit.apply(stale?.base ?? edit.capture(), update)
+    const base = stale?.base ?? edit.capture(), at = edit.time(base, now)
+    const failed = edit.apply(base, current => update(current, at))
     setKept(failed === heldMessage ? `${failed} To check it against the latest figure, type the figure again.` : failed)
     // Your own save doesn't date the other figures still typed.
     if (!failed) { const latest = edit.capture(); setTypedOn(current => ({ ...current, ...Object.fromEntries(standing.map(row => [row.key, latest])) })) }
     return !failed
   }
   const save = (row: CheckRow, pence: number, text: string, why?: { reason: PotCheckReason; note?: string }, first: (current: BudgetDocument) => BudgetDocument = current => current) => {
-    if (!applyCheck([row], current => checkRow(first(current), row, pence, now(), by, why))) return
+    if (!applyCheck([row], (current, at) => checkRow(first(current), row, pence, at, by, why))) return
     clear(row.key); close(); onSaved(text)
   }
   const matchAll = () => {
-    const at = now()
-    if (!applyCheck(matching, current => checkMatching(current, matching, parsed, at, by))) return
+    if (!applyCheck(matching, (current, at) => checkMatching(current, matching, parsed, at, by))) return
     // The rest of the account is checked; a gap still to answer keeps its figure.
     setTyped(current => Object.fromEntries(Object.entries(current).filter(([key]) => !matching.some(row => row.key === key))))
     close(); setAgain(false)
@@ -236,6 +237,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
         const shows = parsed.get(row.key)
         const gap = shows === undefined ? undefined : gapOf(row, shows)
         const opened = open?.key === row.key ? open.kind : null
+        const topUp = open?.key === row.key && open.kind === 'top-up' ? open : null, target = { kind: 'pot' as const, potId: row.potId }
         const back = row.kind === 'amex' && gap && gap > 0 ? extraBack(document, gap) : undefined
         const elseButton = (onClick: () => void) => <button type="button" className="button button--quiet" onClick={onClick}>It’s something else</button>
         const result = invalid.has(row.key) ? <FieldError id={`${fieldId}-error`}>Enter it like 1240.00</FieldError>
@@ -243,7 +245,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
             <span className="check-actions">{elseButton(() => save(row, shows!, `${name}: something else. North follows ${bank} from here.`, { reason: 'other' }))}</span></span>
           : gap ? <span className="check-gap"><strong>{row.kind === 'amex' && gap < 0 ? `${pounds(-gap)} short` : `${pounds(Math.abs(gap))} ${gap > 0 ? 'more' : 'less'} in ${bank}`}</strong>
             <span className="check-actions">
-              {gap < 0 && <button type="button" className="button button--quiet" onClick={() => setOpen({ key: row.key, kind: 'top-up' })}>Top up</button>}
+              {gap < 0 && <button type="button" className="button button--quiet" onClick={() => setOpen({ key: row.key, kind: 'top-up', pence: -gap })}>Top up</button>}
               {back && <button type="button" className="button button--quiet" onClick={() => setOpen({ key: row.key, kind: 'back' })}>{back.text}</button>}
               <button type="button" className="button button--quiet" onClick={() => setOpen({ key: row.key, kind: 'explain' })}>Explain</button>
               <button type="button" className="button button--quiet" onClick={() => save(row, shows!, `${name}: North follows ${bank} from here.`)}>Leave it</button>
@@ -261,11 +263,11 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
           <span role="cell" className="check-input"><input ref={index === 0 ? first : undefined} aria-label={`${name} in ${bank}`} inputMode="decimal" value={text} aria-invalid={invalid.has(row.key) || undefined} aria-describedby={invalid.has(row.key) ? `${fieldId}-error` : undefined}
             onChange={event => { setTypedOn({ ...typedOn, [row.key]: edit.capture() }); setKept(undefined); setTyped({ ...typed, [row.key]: event.target.value }); if (open?.key === row.key) close() }}/></span>
           <span role="cell" className="check-result" aria-live="polite">{result}</span>
-          {opened === 'top-up' && gap && gap < 0 && <div className="check-panel card" role="cell">
-            <TopUpPicker document={document} target={{ kind: 'pot', potId: row.potId }} shortPence={-gap} today={today} now={now} nowOnly={!recordsTopUp(document, { kind: 'pot', potId: row.potId })} onSteps={steps => {
-              // Each source holds less by its step; the pot now shows what North has.
+          {topUp && <div className="check-panel card" role="cell">
+            <TopUpPicker document={document} target={target} shortPence={topUp.pence} today={today} now={now} nowOnly={!recordsTopUp(document, target)} onSteps={steps => {
+              // Each source holds less by its step; the pot now shows what North has. Saved together: a step without the check reads as extra in the pot.
               const at = now()
-              save(row, row.north!, `${name}: topped up ${pounds(-gap)}. It matches ${bank} now.`, undefined, current => recordTopUp(current, { kind: 'pot', potId: row.potId }, steps, at))
+              save(row, row.north!, `${name}: topped up ${pounds(topUp.pence)}. It matches ${bank} now.`, undefined, current => recordTopUp(current, target, steps, at))
             }}/>
             <span className="check-actions"><button type="button" className="button button--quiet" onClick={close}>Cancel</button></span>
           </div>}

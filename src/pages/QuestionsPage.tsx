@@ -7,7 +7,7 @@ import { cardTracker, localDate } from '../domain/cardTracker'
 import { goThroughStep, handleRow, startGoThrough, type GoThrough } from '../domain/goThrough'
 import { reviewFlow } from '../domain/reviewFlow'
 import { longDayDate } from '../formatting/date'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import { AnswerQuestion } from './AnswerQuestion'
 import { SplitEditor } from './SplitEditor'
 import { pounds, spendingBasis } from './spendingFormat'
@@ -30,7 +30,7 @@ type Props = {
  * £X to move" and Make the moves, as Sort does.
  */
 export function QuestionsPage({ document, setDocument, person, today = localDate(), onMoves, now = () => new Date() }: Props) {
-  const device = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const device = useViewerPerson(document.household.adults.map(adult => adult.id))
   const [going, setGoing] = useState<GoThrough | null>(() => {
     const groups = transactionsWaiting(document).filter(group => group.on.kind === 'person')
     const wanted = person ?? (device === 'both' ? undefined : device)

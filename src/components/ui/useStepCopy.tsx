@@ -1,8 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { formatGBP } from '../../formatting/money'
 import { copyHintSeen, copyText, rememberCopyHint } from '../../pages/copyHint'
 
 const pounds = (pence: number) => formatGBP(pence / 100)
+
+let copies = 0
+const watching = new Set<() => void>()
+const watch = (changed: () => void) => { watching.add(changed); return () => { watching.delete(changed) } }
+/** The last copy asked for anywhere, by number: what was said of an earlier one no longer holds. */
+export const lastCopy = () => copies
+export const useLastCopy = () => useSyncExternalStore(watch, lastCopy)
+export function writeClipboard(text: string): Promise<void> {
+  copies += 1
+  for (const changed of watching) changed()
+  return navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('No clipboard'))
+}
 
 /**
  * Copying amounts for the banking app, for one list of steps: tap an amount to copy the plain number ("2215.45"),
@@ -17,7 +29,7 @@ export function useStepCopy() {
   const copy = async (pence: number, announce = true) => {
     let message = `Copied ${pounds(pence)}`
     let succeeded = true
-    try { await navigator.clipboard.writeText(copyText(pence)) } catch { message = 'Couldn’t copy'; succeeded = false }
+    try { await writeClipboard(copyText(pence)) } catch { message = 'Couldn’t copy'; succeeded = false }
     setCopied(announce || message === 'Couldn’t copy' ? message : '')
     if (!hintSeen) { rememberCopyHint(); setHintSeen(true) }
     clearTimeout(clear.current)

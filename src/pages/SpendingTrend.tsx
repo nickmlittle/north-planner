@@ -18,7 +18,7 @@ import { formatGBP } from '../formatting/money'
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth, monthName } from '../formatting/month'
 import { fixedCostsLine, potLine, savingsLine, sectionSentence, stillToSort } from '../formatting/trendWords'
-import { devicePerson, useStoredTransferPerson } from '../state/transferPerson'
+import { useViewerPerson } from '../state/transferPerson'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
@@ -64,7 +64,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const { show: showToast, toast } = useToast()
   const tracker = cardTracker(document)
   const card = tracker.cards[0]
-  const person = devicePerson(useStoredTransferPerson(), document.household.adults.map(adult => adult.id))
+  const person = useViewerPerson(document.household.adults.map(adult => adult.id))
   const [sheet, setSheet] = useState<'upload' | 'manual' | null>(null)
   const [openPotId, setOpenPotId] = useState<string | null>(null)
 
@@ -73,7 +73,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
     const accounts = shortAccountLabels(document.budget.accounts, document.household.adults)
     const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => accounts.get(id) ?? 'Account' }
     const state = householdState(document, today, person, naming)
-    const focus = homeFocus(state, document, today, person, naming)
+    const focus = homeFocus(state, document, today, person)
     const sections = homeSections(state, document, focus, today, person).flatMap(section => {
       const trend = sideTrend(document, section.side, month, today)
       return trend.pots.length ? [{ section, trend }] : []
@@ -171,7 +171,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => setOpenPotId(null)}
       linkLabel={`All ${potName(openPotId)} transactions`} onTransactions={() => { const potId = openPotId; setOpenPotId(null); onOpenPot(potId, month) }}
-      onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })}/>}
+      onToast={(text, undo) => showToast(text, undo && { label: 'Undo', onClick: undo })}/>}
     {sheet === 'upload' && <UploadSheet document={document} setDocument={setDocument} onClose={() => setSheet(null)} onSort={() => { setSheet(null); onSort() }}/>}
     {sheet === 'manual' && <ManualEntrySheet document={document} setDocument={setDocument} today={today} onClose={() => setSheet(null)} onAdded={description => { setSheet(null); showToast(`Added ${description}`) }}/>}
   </>

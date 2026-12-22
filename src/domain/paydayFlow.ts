@@ -2,6 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { shiftMonth } from './cardTracker'
 import { planChanges, type PlanChanges } from './planChanges'
 import { paydayMonth, type PaydayPerson, type PaydayStepLine } from './sectionsModel'
+import { formatGBP } from '../formatting/money'
 
 /**
  * The Payday flow: one person's sitting, read from the model (`paydayMonth`). Pure. It
@@ -12,6 +13,43 @@ export type PaydayMonthState = ReturnType<typeof paydayMonth>
 
 /** A step still to do: not ticked, or ticked at another amount (the difference is still to send). */
 export const stepOpen = (step: PaydayStepLine) => !step.ticked || step.changedFrom !== undefined
+/**
+ * Sent, and the plan has come down since: nothing is left to send. Still open, so it holds up the month until its tick
+ * says the plan's amount.
+ */
+export const alreadyCovered = (step: PaydayStepLine) => step.changedFrom !== undefined && step.changedFrom > step.amount
+
+/** How many moves are still to make, and what they come to: a changed one counts only what's left to send. */
+export function leftOf(steps: readonly PaydayStepLine[]): { count: number; pence: number } {
+  const left = steps.filter(stepOpen)
+  return { count: left.length, pence: left.reduce((total, step) => total + Math.max(step.amount - (step.changedFrom ?? 0), 0), 0) }
+}
+
+/** Still to make: a move that already went for more than is needed now has nothing left to send. */
+export const toMake = (step: PaydayStepLine) => stepOpen(step) && !alreadyCovered(step)
+
+/** `check`: nothing is left to send, only this many moves already covered, each wanting its Got it. */
+export type MovesLeft = { count: number; pence: number; check?: number; /** Some of them are made. */ started: boolean }
+/** What Home says is left, as the pages ask for it: a move already covered is never counted as money to send. */
+export function movesLeft(steps: readonly PaydayStepLine[]): MovesLeft {
+  const covered = steps.filter(alreadyCovered).length
+  const left = { ...leftOf(steps.filter(toMake)), started: steps.some(step => !!step.ticked) }
+  return !left.count && covered ? { ...left, check: covered } : left
+}
+
+/**
+ * What's left, in words. A card says "4 moves, £4,366.64", or "3 moves left, £3,401.06" once some are made; a to-do row
+ * "4 moves · £4,366.64". With nothing left to send, "1 move has changed since you sent it", or "since it was sent" unless
+ * they're `yours`.
+ */
+export function movesLeftText({ count, pence, check, started }: MovesLeft, { yours = false, row = false } = {}): string {
+  const moves = (number: number) => `${number} ${number === 1 ? 'move' : 'moves'}`
+  if (check) return `${moves(check)} ${check === 1 ? 'has' : 'have'} changed since ${yours ? `you sent ${check === 1 ? 'it' : 'them'}` : check === 1 ? 'it was sent' : 'they were sent'}`
+  return row ? `${moves(count)} · ${formatGBP(pence / 100)}` : `${moves(count)}${started ? ' left' : ''}, ${formatGBP(pence / 100).replace(/\.00$/, '')}`
+}
+
+/** What its row asks for: another state is another button, or another amount. */
+export const stepState = (step: PaydayStepLine) => [stepOpen(step), step.amount, step.changedFrom].join(':')
 
 /**
  * One account's run of steps: "From Nationwide Ben · 4 sends", then "In Monzo Ben · 5 moves". A send with no known
