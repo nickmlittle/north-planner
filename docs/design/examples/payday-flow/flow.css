@@ -1,4 +1,4 @@
-/* Payday flow proposal: Confirm your pay on Home, the Do my transfers funnel, and what each adult owes the household.
+/* Payday flow, built in the app: Confirm your pay on Home, the Do my transfers funnel, what each adult owes the household, and the usual cover in Find.
    Built on Home's split layout (../home/split.css) and the shared components. Synthetic figures. */
 
 /* ——— The dark card's stack of actions ——— */
@@ -24,8 +24,7 @@ a.owes { text-decoration: none; cursor: pointer; }
 a.owes:hover .owes__text strong { text-decoration: underline; }
 .owner > .owes { margin-block-start: calc(-1 * var(--space-1)); }
 
-/* ——— The cover choice in Find ——— */
-.choice--usual { background: var(--linen); }
+/* ——— The cover choice in Find: a tag marks the usual one, so only the chosen row looks chosen ——— */
 .choice .tag { font: var(--type-caption); font-weight: 600; color: var(--text-muted); }
 .sheet-mock .sheet-note { margin-block-start: var(--space-3); }
 .sheet-mock .sheet-note:empty { margin: 0; }

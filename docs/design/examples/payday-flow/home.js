@@ -1,5 +1,5 @@
 /* global document, location, URLSearchParams, navigator, addEventListener, matchMedia, setTimeout, clearTimeout */
-// Draws each state of payday on Home. Only the owes line, the usual cover and the clear-down are proposals. The dark card is today's stop on the Coming up line.
+// Draws each state of payday on Home, as the app builds it. The dark card is today's stop on the Coming up line.
 // Nothing about moves shows before a person confirms their pay. Ticks last until the page is reloaded.
 const STATES = {
   before: 'Before pay',
@@ -54,8 +54,10 @@ const DAY = {
 const pot = (id, name, figure, meta, fill, extra = {}) => ({ id, name, figure, meta, fill, ...extra })
 const covered = {} // the source each covered pot was topped up from
 let cleared = false // the done card has cleared away, leaving the calm line
+// No pot is short on a day that says nothing needs you.
+const calm = ['before', 'sofar', 'back', 'date', 'ben'].includes(state)
 function pots() {
-  const subs = covered.subs
+  const subs = calm || covered.subs
     ? pot('subs', 'Subscriptions', 'Covered', '£0 spare · £12 still due', null)
     : pot('subs', 'Subscriptions', '£37.55 short', 'More has been spent than it holds', null, { short: true, amount: 37.55, name2: 'Subscriptions' })
   return {
@@ -66,8 +68,8 @@ function pots() {
     ],
     ada: [
       pot('ada-spending', 'Spending', '£163 left', 'of £200 · about £14 a day', 82, { pace: 33 }),
-      // Giving isn’t short in the cover state, so Subscriptions is the only thing to do there.
-      state === 'cover' ? pot('giving', 'Giving', '£30 left', 'of £50 · about £3 a day', 60, { pace: 33 })
+      // Nor in the cover state, so Subscriptions is the only thing to do there.
+      calm || state === 'cover' ? pot('giving', 'Giving', '£30 left', 'of £50 · about £3 a day', 60, { pace: 33 })
         : covered.giving ? pot('giving', 'Giving', 'Covered', '£0 spare', null) : pot('giving', 'Giving', '£20 short', 'More has been spent than it holds', null, { short: true, amount: 20, name2: 'Giving' }),
       pot('tax', 'Tax savings', '£1,650 saved', 'of £2,400 · on pace for 1 February', 69, { pace: 68 }),
     ],
@@ -155,9 +157,10 @@ function jointTask() {
 
 function sections() {
   const p = pots()
+  const subsShort = !calm && !covered.subs
   const jt = jointTask()
-  const ours = { key: 'household', title: 'Household', pots: p.household, status: { kind: covered.subs ? '' : 'attention', text: covered.subs ? 'On track' : 'Needs attention' }, why: covered.subs ? 'Bills before payday are covered and spending is on pace.' : 'Subscriptions holds £37.55 less than has been spent.', tasks: jt ? [jt] : [] }
-  const givingShort = !ben && !covered.giving && state !== 'cover'
+  const ours = { key: 'household', title: 'Household', pots: p.household, status: { kind: subsShort ? 'attention' : '', text: subsShort ? 'Needs attention' : 'On track' }, why: subsShort ? 'Subscriptions holds £37.55 less than has been spent.' : 'Bills before payday are covered and spending is on pace.', tasks: jt ? [jt] : [] }
+  const givingShort = !calm && !covered.giving && state !== 'cover'
   const mine = { key: 'ada', title: 'Yours', pots: ben ? p.ben : p.ada, status: { kind: givingShort ? 'attention' : '', text: givingShort ? 'Needs attention' : 'On track' }, why: givingShort ? 'Giving holds £20 less than has been spent.' : 'Spending is on pace.', tasks: [], owes: owes(ben ? 'ben' : 'ada', true) }
   return [ours, mine]
 }
@@ -221,7 +224,7 @@ const tooLittle = () => SHORT[findFor].sources.find(([name]) => name === chosen)
 function drawFind() {
   const { name, amount, sources } = SHORT[findFor]
   const first = usual[findFor]
-  const rows = [...sources].sort((a, b) => (b[0] === first) - (a[0] === first)).map(([source, holds]) => `<label class="choice${source === first ? ' choice--usual' : ''}"><input type="radio" name="from" value="${source}"${source === chosen ? ' checked' : ''}><span><strong>${source}</strong><span class="supporting">${holds}</span>${source === first ? `<span class="tag">Usual cover for ${name}</span>` : ''}</span></label>`)
+  const rows = [...sources].sort((a, b) => (b[0] === first) - (a[0] === first)).map(([source, holds]) => `<label class="choice"><input type="radio" name="from" value="${source}"${source === chosen ? ' checked' : ''}><span><strong>${source}</strong><span class="supporting">${holds}</span>${source === first ? `<span class="tag">Usual cover for ${name}</span>` : ''}</span></label>`)
   $('sheet').innerHTML = `<h2 id="sheet-title">Find ${money(amount)} for ${name}</h2><p class="supporting">Move it in your banking app, then record it here.</p>
     <div class="step__actions"><button type="button" class="button button--quiet" data-copy>Copy ${money(amount)}</button><span aria-live="polite"><span class="step__copy-state">${copied ? `${CHECK}Copied` : ''}</span></span></div>
     <fieldset><legend class="visually-hidden">Take it from</legend>${rows.join('')}</fieldset>

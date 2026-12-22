@@ -247,7 +247,12 @@ A pot opened from Home answers why its card says what it does, and says each thi
 
 A bill to come offers **Mark paid** beside its date, and one that has gone offers **Change**. The panel then takes the bill’s name and asks the amount, the date, what paid it, and **Is this already out of the £150 you entered on 18 December?** The dates answer that, except on the day of the check, when nothing is picked. A price that differs from the plan’s is offered to the plan from the next month, never written without asking. Bills on a card North tracks arrive through Upload, so they offer neither.
 
-A short bills pot’s one main button is **Find £270 for Bills**, which asks where to take it from. Each **Sent it** is saved at once as a move between the two, with Undo, and changes neither pot’s last check. An unchecked one’s is **Check balance**. The panel is a bottom sheet on the phone, takes the panel column from 1,180px, and has its own link, so Back closes it.
+A short bills pot’s one main button is **Find £270 for Bills**. What it records is saved at once as a move between the two pots, and changes neither’s last check. It asks for what the pot still needs, even as someone else tops it up, until the amount is copied or a source is taken; from then it keeps the amount shown.
+
+- **With a usual cover,** that source is first and already chosen, tagged “Usual cover for Bills”. Only the chosen source looks chosen, so the tag is all that marks the usual one. **Copy £270** is for the bank, and **I’ve moved £270** records it in one tap. Choosing another source is for this time only, and one North knows holds too little says “North has only £12.00 there.” **Change the usual cover** turns the panel into one select, ending in **No usual cover**, with **Save** and **Cancel**. Settings has the same select in a Bills and savings pot’s form.
+- **With none, or one North knows holds too little,** it asks where to take the money from, and the amount can be lowered and the rest found elsewhere. A usual cover is still first, tagged and chosen; otherwise nothing is. Each **Sent it** has its own Undo.
+
+An unchecked pot’s main button is **Check balance**. The panel is a bottom sheet on the phone, takes the panel column from 1,180px, and has its own link, so Back closes it.
 
 ### Trend chart
 
@@ -290,7 +295,7 @@ Keep the visible label as the accessible name, so people using voice control can
 
 **Current behaviour:** a toast confirms what a press did, such as “Pay confirmed”, at the bottom right on desktop and above the tab bar on phones. It stays for 2.5 seconds, or 8 with an action such as **Undo**. One with an action waits while the pointer is on it or it has the focus, then stays at least 2.5 seconds more.
 
-Its **Undo** puts back only what the press changed. After a payday tick, a pay date or confirmation, a payment, a sort or a card move, it checks first: when someone has changed that since, nothing changes and the message says “Changed since, so it wasn’t undone”. After several joint pot moves sent at once, it puts back the ones nobody has changed, and says so only when there are none. After a pin, or money found for a pot, it doesn’t check.
+Its **Undo** puts back only what the press changed. After a payday tick, a pay date or confirmation, a payment, a sort or a card move, it checks first: when someone has changed that since, nothing changes and the message says “Changed since, so it wasn’t undone”. After several joint pot moves sent at once, it puts back the ones nobody has changed, and says so only when there are none. After money found for a pot, it removes only that find’s moves, and says the same when they have all gone. After a pin, it doesn’t check.
 
 ### Amount field
 
@@ -470,14 +475,16 @@ The full sort panel uses the same outlined pot choices as the in-row picker. It 
 
 - **Whose it is:** Home follows the signed-in account’s adult; a device with no account keeps its own choice, in Settings › Sign-in and this device. A pot follows its account, and a card belongs to whoever owns the account that pays it. The other person’s own pots and moves don’t show on your Home.
 - **Each section** has a status, its pots on one shared card at every width, a note and its to-dos. Both use ochre when both need attention. Pressing a status says why, over the page, so nothing moves; Escape or a press elsewhere closes it. The status ends on the same edge as the figures in the card below.
+- **What an adult owes for the card** is one line of small type between their section’s heading and its pots, when there are two adults and a household pot pays the card. It adds up their open rows on [Moves](#moves), which an amount opens: “**£212.40 to send** to Monzo Joint for your Amex spending” or, with nothing to send, “**£12.50 to come back** to you from Monzo Joint”. With neither it is only words: ✓ “**Nothing needed from you** for Amex spending”, or with a clock “**Nothing needed so far**”, with “4 Amex rows are still to be sorted” under it, or alone when only an upload is due. On a shared device it names the adult. It never changes the section’s status, and only an amount brings up a section with nothing else in it.
 - **To-dos** sit under their section from 768px. On phones they form one **To do** list, each labelled with its side, the first of Home’s [section tabs](#section-tabs) under the card.
 - **Coming up** is one line of dated stops to payday, with each adult’s pay (**Your pay**, **Ben’s pay**, “Due Thursday 24 December”) until it is confirmed. Your own date is a button that opens **When is your pay this month?**, a sheet to move this month’s pay date within the allowed range; the month after goes back to the usual day. A quiet line says “Your pay is due on Thursday 24 December”. A bill its pot can’t pay says **Short** and has a filled dot. Six rows, then **Show N more**.
 
 | State | Card |
 | --- | --- |
 | Plan costs more than pay | Make November fit (after a short bills pot) |
-| Quiet | None; a line of words for what’s next |
+| Quiet | None; **Nothing needs you today**, over a line for what’s next |
 | Bills pot short | Bills is £X short, with **Find £X** opening on where to take it from |
+| Bills pot just covered | **Bills is covered**, with “£45 moved from House”, until it clears or you leave Home |
 | Spending out of date | Upload |
 | Pot over plan or running ahead | First task, else Look at Groceries |
 | Balance unchecked | First task, else Check the Emergency balance |
@@ -490,7 +497,9 @@ The full sort panel uses the same outlined pot choices as the in-row picker. It 
 | Funded | **January is funded**: every move is ticked, with the next payday |
 | First run | Start your plan |
 
-**Layout:** from 1,380px three columns, Coming up, Household and Yours (your side in the third), up to 1,504px and centred. From 1,100px to 1,379px, Coming up beside the sections stacked. In both, the card is today’s stop on the Coming up line, between its heading and its first date, and column headings and first edges are level. Below 1,100px, one column: card, Household, Yours, Coming up, with To do after the card on phones. [The example](examples/home/split.html) also draws pinned pots and more ways to find money, which are not built.
+**The covered card** follows the card’s own Find. Whether it clears is settled when the pot is covered. If nothing else would lead then, it holds for two seconds, so its tick is seen, then folds up and fades in half a second, leaving **Nothing needs you today** with “Bills is covered” in place of what’s next. Its **Undo** is in a [toast](#toast), since the card is going. Under reduced motion it holds as long, then goes without the fold. If something else is left, or arrives before it has gone, it keeps its own **Undo** and stays until you leave Home, even once that is done; another short pot or payday moves take its place, with **Undo** in a toast. **Your moves are done** and **January is funded** never clear.
+
+**Layout:** from 1,380px three columns, Coming up, Household and Yours (your side in the third), up to 1,504px and centred. From 1,100px to 1,379px, Coming up beside the sections stacked. In both, the card is today’s stop on the Coming up line, between its heading and its first date, and column headings and first edges are level. Below 1,100px, one column: card, Household, Yours, Coming up, with To do after the card on phones. [The example](examples/home/split.html) also draws more ways to find money, which are not built.
 
 Uploading, checking a balance, finding money for a pot and renewals open over Home, and a task finished in a sheet closes it. Motion is short, plays once and is off under reduced motion. Where the rest of this section differs, it is design direction rather than the app.
 
