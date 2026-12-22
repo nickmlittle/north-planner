@@ -14,9 +14,10 @@ export function usualCover(document: Pick<BudgetDocument, 'budget' | 'card'>, po
   return cover.kind === 'pot' && (cover.potId === potId || isSetAsidePot(document, cover.potId)) ? undefined : cover
 }
 
-/** Store a pot's usual cover, or remove it. */
+/** Store a pot's usual cover, or remove it. With none stored to remove, the document comes back unchanged. */
 export function saveUsualCover<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, cover: BudgetDestination | undefined): T {
   const tracker = cardTracker(document)
+  if (!cover && tracker.pots[potId]?.usualCover === undefined) return document
   const tracking = { ...tracker.pots[potId], usualCover: cover }
   if (!cover) delete tracking.usualCover
   return { ...document, card: { ...tracker, pots: { ...tracker.pots, [potId]: tracking } } }

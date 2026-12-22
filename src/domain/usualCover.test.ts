@@ -77,6 +77,15 @@ describe('saveUsualCover', () => {
     expect(saveUsualCover(document, 'subs', pot('fun')).card).toEqual({ ...emptyCardTracker(), pots: { subs: { usualCover: pot('fun') } } })
   })
 
+  it('leaves the document as it was when there is nothing to remove', () => {
+    const untracked = household()
+    delete untracked.card
+    expect(saveUsualCover(untracked, 'subs', undefined)).toBe(untracked)
+    const kept = household()
+    kept.card!.pots = { subs: { kind: 'saving' } }
+    expect(saveUsualCover(kept, 'subs', undefined)).toBe(kept)
+  })
+
   it('survives a change of group and a balance check', () => {
     const saved = saveUsualCover(household(), 'subs', pot('fun'))
     expect(savePotGroup(saved, 'subs', 'bills-and-savings').card!.pots.subs!.usualCover).toEqual(pot('fun'))

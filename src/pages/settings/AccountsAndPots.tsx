@@ -3,18 +3,19 @@ import { Landmark, Plus } from 'lucide-react'
 import { EmptyState, FieldError, ListRow, Sheet, StatusChip } from '../../components/ui'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import type { BudgetDocument } from '../../domain/budgetDocument'
-import type { BudgetAccount, BudgetPot } from '../../domain/monthlyBudget'
+import type { BudgetAccount, BudgetDestination, BudgetPot } from '../../domain/monthlyBudget'
 import { accountTypeLabel, isAccountTypeId } from '../../domain/accountTypes'
 import { createPotsForAccounts, planPotCreation } from '../../domain/bulkPots'
 import { POT_GROUP_LABELS, potGroup, savePotGroup, type PotGroup } from '../../domain/potKinds'
 import { potBalance } from '../../domain/potBalances'
 import { potReferences, potReferenceTotal, removePot, type PotReferences } from '../../domain/potRemoval'
-import { cardTracker } from '../../domain/cardTracker'
-import { coveredBy } from '../../domain/usualCover'
+import { cardTracker, destinationKey } from '../../domain/cardTracker'
+import { coveredBy, saveUsualCover, usualCover } from '../../domain/usualCover'
 import { list } from '../../formatting/list'
 import { formatGBP } from '../../formatting/money'
 import { AccountFields, type AccountFieldsValue } from '../AccountFields'
 import { accountOptionLabels, accountOwnerGroups, accountOwnerLabel, budgetCollator, shortAccountLabels } from '../budgetLabels'
+import { usualCoverOptions } from '../cardLabels'
 import { billName } from '../spendingFormat'
 import './settings.css'
 import { useFormEdit } from '../../state/sharedEditing'
@@ -45,14 +46,19 @@ function AccountForm({ document, account, formId, onSave }: { document: BudgetDo
   </form>
 }
 
-/** A pot's name, account and group. */
-function PotForm({ document, pot, formId, onSave }: { document: BudgetDocument; pot: BudgetPot; formId: string; onSave: (next: { name: string; accountId: string; group?: PotGroup; main: boolean }) => void }) {
+type PotChanges = { name: string; accountId: string; group?: PotGroup; main: boolean; cover?: { to: BudgetDestination | undefined } }
+
+/** A pot's name, account and group, and a Bills and savings pot's usual cover. */
+function PotForm({ document, pot, formId, onSave }: { document: BudgetDocument; pot: BudgetPot; formId: string; onSave: (next: PotChanges) => void }) {
   const [name, setName] = useState(pot.name)
   const [main, setMain] = useState(!!pot.main)
   const [accountId, setAccountId] = useState(pot.accountId)
   const [group, setGroup] = useState(() => potGroup(document, pot.id))
   // Saving the name or account alone leaves legacy settings intact.
   const [picked, setPicked] = useState(false)
+  const [savedCover] = useState(() => { const cover = usualCover(document, pot.id); return cover ? destinationKey(cover) : '' })
+  const [cover, setCover] = useState(savedCover)
+  const coverGroups = usualCoverOptions(document, pot.id)
   const [error, setError] = useState('')
   const { accounts } = document.budget
   const optionLabels = accountOptionLabels(accounts, document.household.adults)
@@ -61,7 +67,9 @@ function PotForm({ document, pot, formId, onSave }: { document: BudgetDocument; 
     event.preventDefault()
     if (!name.trim()) { setError('Enter a name.'); return }
     if (!accounts.some(account => account.id === accountId)) { setError('Choose an account for this pot.'); return }
-    onSave({ name: name.trim(), accountId, main, ...group && picked ? { group } : {} })
+    // Only a choice made here is saved, so a cover that can't be read, or one out of sight on a Tracked pot, stays as it was.
+    const coverChanged = group === 'bills-and-savings' && cover !== savedCover
+    onSave({ name: name.trim(), accountId, main, ...group && picked ? { group } : {}, ...coverChanged ? { cover: { to: coverGroups.flatMap(row => row.options).find(option => option.value === cover)?.destination } } : {} })
   }
   return <form id={formId} className="settings-form" aria-label="Edit pot" onSubmit={save} noValidate>
     <label>Pot name<input data-autofocus value={name} onChange={event => setName(event.target.value)}/></label>
@@ -72,6 +80,13 @@ function PotForm({ document, pot, formId, onSave }: { document: BudgetDocument; 
     {group && <fieldset className="settings-form-group"><legend>Kind</legend>
       {(['tracked', 'bills-and-savings'] as const).map(option => <label key={option} className="settings-form-check"><input type="radio" name="pot-kind" checked={group === option} onChange={() => { setGroup(option); setPicked(true); setError('') }}/>{POT_GROUP_LABELS[option]}</label>)}
     </fieldset>}
+    {group === 'bills-and-savings' && <>
+      <label>Usual cover<select value={cover} onChange={event => setCover(event.target.value)}>
+        {coverGroups.map(row => <optgroup key={row.key} label={row.label}>{row.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>)}
+        <option value="">No usual cover</option>
+      </select></label>
+      <p className="settings-form-note">Find offers this first when {name.trim() || pot.name} is short.</p>
+    </>}
     {error && <FieldError alert>{error}</FieldError>}
   </form>
 }
@@ -173,7 +188,8 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
         : editing.kind === 'pot' ? <PotForm document={document} pot={editing.pot} formId={formId} onSave={next => {
           const failed = edit.apply(base, current => {
             const renamed = { ...current, budget: { ...current.budget, pots: current.budget.pots.map(row => row.id === editing.pot.id ? { ...row, name: next.name, accountId: next.accountId, ...next.main ? { main: true as const } : { main: undefined } } : next.main && row.accountId === next.accountId ? { ...row, main: undefined } : row) } }
-            return next.group ? savePotGroup(renamed, editing.pot.id, next.group) : renamed
+            const grouped = next.group ? savePotGroup(renamed, editing.pot.id, next.group) : renamed
+            return next.cover ? saveUsualCover(grouped, editing.pot.id, next.cover.to) : grouped
           })
           setKept(failed)
           if (failed) return

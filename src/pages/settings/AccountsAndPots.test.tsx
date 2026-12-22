@@ -6,6 +6,7 @@ import { decodeBudgetDocument, newBudgetDocument } from '../../domain/budgetDocu
 import { emptyCardTracker } from '../../domain/cardTracker'
 import { budgetTransfers } from '../../domain/budgetTransfers'
 import { potKind } from '../../domain/potKinds'
+import { heldMessage, SharedEditingContext } from '../../state/sharedEditing'
 import { accountOptionLabels, accountOwnerGroups } from '../budgetLabels'
 import { useBudgetDocument, budgetStorageKey } from '../../state/useBudgetDocument'
 import { AccountsAndPots } from './AccountsAndPots'
@@ -287,4 +288,105 @@ it.each([
   submit('Delete pot')
   expect(result.current().budget.pots.map(pot => pot.id)).toEqual(covered)
   expect(covered.map(name => result.current().card!.pots[name])).toEqual(covered.map(() => ({})))
+})
+
+/** Bills carries over beside a Rainy day pot, and the Amex pot holds what the card owes. */
+function covering(tracking: Record<string, object> = { bills: { kind: 'carries-over' } }) {
+  const initial = seed()
+  initial.budget.pots.push({ id: 'rainy', name: 'Rainy day', accountId: 'current' }, { id: 'amex-pot', name: 'Amex pot', accountId: 'current' })
+  initial.card = { ...emptyCardTracker(), cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'current', cardholders: [], setAside: { potId: 'amex-pot', fromCloseDate: '2026-02-28' } }], pots: tracking }
+  return initial
+}
+const potForm = () => screen.getByRole('form', { name: 'Edit pot' })
+const coverSelect = () => within(potForm()).queryByRole('combobox', { name: 'Usual cover' })
+const chosen = () => (coverSelect() as HTMLSelectElement).selectedOptions[0]?.textContent
+const pickKind = (name: string) => fireEvent.click(within(potForm()).getByRole('radio', { name }))
+
+it('offers a Bills and savings pot a usual cover, and saves it beside its kind, pace and check', () => {
+  const tracking = { kind: 'saving' as const, pace: 'none' as const, checkedBalance: { pence: 500, at: '2026-12-01T09:00:00.000Z' } }
+  const result = setup(covering({ bills: tracking }))
+  edit('Bills')
+  expect(chosen()).toBe('No usual cover')
+  expect(within(potForm()).getByText('Find offers this first when Bills is short.')).toBeVisible()
+  const options = within(coverSelect()!).getAllByRole('option').map(option => (option as HTMLOptionElement).value)
+  expect(options).toContain('pot:rainy')
+  expect(options).not.toContain('pot:bills')
+  expect(options).not.toContain('pot:amex-pot')
+  change(potForm(), 'Usual cover', 'pot:rainy')
+  submit('Save pot')
+  expect(result.current().card!.pots.bills).toEqual({ ...tracking, usualCover: { kind: 'pot', potId: 'rainy' } })
+  expect(decodeBudgetDocument(JSON.parse(JSON.stringify(result.current())))).toEqual(result.current())
+  edit('Bills')
+  expect(chosen()).toBe('Rainy day · Monzo Nick')
+})
+
+it('names the pot in the note as typed, or as saved while the name is empty', () => {
+  setup(covering())
+  edit('Bills')
+  change(potForm(), 'Pot name', ' Household ')
+  expect(within(potForm()).getByText('Find offers this first when Household is short.')).toBeVisible()
+  change(potForm(), 'Pot name', ' ')
+  expect(within(potForm()).getByText('Find offers this first when Bills is short.')).toBeVisible()
+})
+
+it.each([
+  ['no tracking', {}],
+  ['a cover that was removed', { bills: { kind: 'carries-over', usualCover: { kind: 'pot', potId: 'gone' } } }],
+])('leaves a pot’s tracking alone when only its name is saved: %s', (_, tracking) => {
+  const initial = covering(tracking)
+  initial.budget.accounts[1]!.ownerPersonIds = ['nick', 'immy']
+  initial.budget.pots[0]!.kind = 'savings'
+  const result = setup(initial)
+  edit('Bills')
+  expect(chosen()).toBe('No usual cover')
+  change(potForm(), 'Pot name', 'Bills 2')
+  submit('Save pot')
+  expect(result.current().card!.pots).toEqual(tracking)
+})
+
+it('removes a saved cover when No usual cover is chosen', () => {
+  const result = setup(covering({ bills: { kind: 'carries-over', usualCover: { kind: 'pot', potId: 'rainy' } } }))
+  edit('Bills')
+  change(potForm(), 'Usual cover', '')
+  submit('Save pot')
+  expect(result.current().card!.pots.bills).toStrictEqual({ kind: 'carries-over' })
+})
+
+it('hides the usual cover for a Tracked pot and keeps the saved one', () => {
+  const cover = { kind: 'pot' as const, potId: 'rainy' }
+  const result = setup(covering({ bills: { kind: 'carries-over', usualCover: cover } }))
+  edit('Bills')
+  change(potForm(), 'Usual cover', '')
+  pickKind('Tracked')
+  expect(coverSelect()).not.toBeInTheDocument()
+  expect(within(potForm()).queryByText(/Find offers this first/)).not.toBeInTheDocument()
+  submit('Save pot')
+  expect(potKind(result.current(), 'bills')).toBe('tracked')
+  expect(result.current().card!.pots.bills!.usualCover).toEqual(cover)
+})
+
+it('offers the cover as soon as a Tracked pot is changed to Bills and savings, and none for the Amex pot', () => {
+  const result = setup(covering({}))
+  edit('Bills')
+  expect(coverSelect()).not.toBeInTheDocument()
+  pickKind('Bills and savings')
+  change(potForm(), 'Usual cover', 'pot:rainy')
+  submit('Save pot')
+  expect(result.current().card!.pots.bills).toMatchObject({ kind: 'carries-over', usualCover: { kind: 'pot', potId: 'rainy' } })
+  edit('Amex pot')
+  expect(coverSelect()).not.toBeInTheDocument()
+})
+
+it('keeps the form and its choice when the save is held by someone else’s change', () => {
+  const initial = covering()
+  const setDocument = vi.fn()
+  render(<SharedEditingContext.Provider value={{ adultId: 'nick', activeAdultIds: ['nick', 'immy'], protectedAdultIds: [], capture: () => ({ document: initial, revision: 1, editVersion: 0 }), apply: () => ({ kind: 'held', draftId: 'draft' }) }}>
+    <AccountsAndPots document={initial} setDocument={setDocument} notify={() => {}}/>
+  </SharedEditingContext.Provider>)
+  edit('Bills')
+  change(potForm(), 'Usual cover', 'pot:rainy')
+  submit('Save pot')
+  expect(screen.getByRole('alert')).toHaveTextContent(heldMessage)
+  expect(chosen()).toBe('Rainy day · Monzo Nick')
+  expect(setDocument).not.toHaveBeenCalled()
 })
