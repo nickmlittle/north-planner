@@ -2,8 +2,11 @@ import { useEffect, useRef, useState, type SetStateAction } from 'react'
 import { foldMainBalance } from '../domain/mainBalance'
 import { decodeBudgetDocument, migrateV2BudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 
-export const budgetStorageKey = 'north.budget.v3'
+export const budgetStorageKey = 'north.budget.v4'
+/** Read when there's nothing newer, and never written or removed: a tab still on an older North goes on using it. */
+const copiedStorageKey = 'north.budget.v3'
 const recoveryKey = 'north.budget.recovery.v3'
+const newRecoveryKey = 'north.budget.recovery.v4'
 const legacyStorageKey = 'north.budget.v2'
 type State = { document: BudgetDocument; error: string; recoveryOriginal: string; migratedFromV2: boolean }
 
@@ -11,7 +14,7 @@ function restore(): State {
   try {
     localStorage.removeItem('north.budget.v1')
     localStorage.removeItem('north.budget.recovery.v1')
-    const raw = localStorage.getItem(budgetStorageKey)
+    const raw = localStorage.getItem(budgetStorageKey) || localStorage.getItem(copiedStorageKey)
     if (!raw) {
       const legacy = localStorage.getItem(legacyStorageKey)
       if (!legacy) return { document: newBudgetDocument(), error: '', recoveryOriginal: '', migratedFromV2: false }
@@ -31,6 +34,11 @@ function restore(): State {
   }
 }
 
+/** The original goes to the version 4 key only when it was saved there: an earlier recovery copy stays. */
+function keepOriginal(original: string) {
+  localStorage.setItem(localStorage.getItem(budgetStorageKey) === original ? newRecoveryKey : recoveryKey, original)
+}
+
 export function useBudgetDocument() {
   const [state, setState] = useState(restore)
   const latest = useRef(state.document)
@@ -40,7 +48,7 @@ export function useBudgetDocument() {
     if (!state.migratedFromV2 || migrationPersistenceAttempted.current) return
     migrationPersistenceAttempted.current = true
     try {
-      if (recoveryOriginal.current) localStorage.setItem(recoveryKey, recoveryOriginal.current)
+      if (recoveryOriginal.current) keepOriginal(recoveryOriginal.current)
       localStorage.setItem(budgetStorageKey, JSON.stringify(state.document))
       localStorage.removeItem(legacyStorageKey)
       recoveryOriginal.current = ''
@@ -55,7 +63,7 @@ export function useBudgetDocument() {
     let error = ''
     let migratedFromV2 = state.migratedFromV2
     try {
-      if (recoveryOriginal.current) localStorage.setItem(recoveryKey, recoveryOriginal.current)
+      if (recoveryOriginal.current) keepOriginal(recoveryOriginal.current)
       localStorage.setItem(budgetStorageKey, JSON.stringify(document))
       if (migratedFromV2) localStorage.removeItem(legacyStorageKey)
       migratedFromV2 = false

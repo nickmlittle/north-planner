@@ -1,6 +1,8 @@
 <!doctype html><meta charset="utf-8"><title>Isolated baseline seed</title><script type="module">
 const response = await fetch('/docs/fixtures/plan-transfers-baseline.json')
 const data = await response.json()
+// Saved as version 3, so every seeded check opens it the way an old budget opens.
+localStorage.removeItem('north.budget.v4')
 localStorage.setItem('north.budget.v3', JSON.stringify(data))
 location.replace('/?view=budget&budgetView=plan&month=2026-11')
 </script>
