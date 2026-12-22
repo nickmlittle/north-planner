@@ -1,7 +1,7 @@
 import { isAccountTypeId, type AccountTypeId } from './accountTypes'
-import { monthlyContributionPence, REMIND_WEEKS, type BudgetDestination, type BudgetFrequency, type BudgetItem, type RecurringBill } from './budgetItem'
+import { validBudgetItem, type BudgetDestination, type BudgetItem } from './budgetItem'
 
-export { DEFAULT_REMIND_WEEKS, monthlyContributionPence, REMIND_WEEKS } from './budgetItem'
+export { DEFAULT_REMIND_WEEKS, monthlyContributionPence, REMIND_WEEKS, validRecurringBill } from './budgetItem'
 export type { BillDay, BillPaidBy, BudgetDestination, BudgetFrequency, BudgetItem, FixedContribution, FundingRule, RecurringBill, RemindWeeks } from './budgetItem'
 
 export type IncomeSourceType = 'employment' | 'additional'
@@ -176,23 +176,8 @@ export function validMonthlyBudget(value: unknown): value is MonthlyBudget {
   function validItems(items: unknown): items is BudgetItem[] {
     if (!Array.isArray(items)) return false
     const categoryIds = new Set(b.categories.map(category => category.id))
-    return ids(items) && items.every((raw: unknown) => {
-      if (!raw || typeof raw !== 'object') return false
-      const item = raw as BudgetItem
-      return typeof item.name === 'string' && !!item.name.trim() && categoryIds.has(item.categoryId) && Number.isSafeInteger(item.entryAmountPence) && item.entryAmountPence >= 0 && ['monthly', 'annually'].includes(item.frequency) && Number.isSafeInteger(item.amountPence) && item.amountPence === monthlyContributionPence(item.entryAmountPence, item.frequency) && validDestination(item.destination, b) && ['proportional', 'equal', 'custom', 'single', 'fixed'].includes(item.funding) && (item.singleFunderId === undefined || typeof item.singleFunderId === 'string') && (item.customShares === undefined || Object.values(item.customShares).every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0)) && (item.contributions === undefined || Array.isArray(item.contributions) && item.contributions.every((row: { personId: string; amountPence: number }) => typeof row.personId === 'string' && Number.isSafeInteger(row.amountPence) && row.amountPence >= 0) && new Set(item.contributions.map((row: { personId: string }) => row.personId)).size === item.contributions.length) && (item.funding !== 'fixed' || Array.isArray(item.contributions) && item.contributions.reduce((sum: number, row: { amountPence: number }) => sum + row.amountPence, 0) === item.amountPence) && (item.bill === undefined || validRecurringBill(item.bill, item.frequency))
-    })
+    return ids(items) && items.every((raw: unknown) => validBudgetItem(raw) && categoryIds.has(raw.categoryId) && validDestination(raw.destination, b))
   }
-}
-
-/** A recurring bill's shape, for an item of this frequency. */
-export function validRecurringBill(value: unknown, frequency: BudgetFrequency): value is RecurringBill {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const bill = value as RecurringBill
-  if (bill.paidBy !== 'direct-debit' && bill.paidBy !== 'card') return false
-  if (bill.cardId !== undefined && (bill.paidBy !== 'card' || typeof bill.cardId !== 'string' || !bill.cardId)) return false
-  if (bill.day !== 'last' && !(Number.isSafeInteger(bill.day) && bill.day >= 1 && bill.day <= 28)) return false
-  if (frequency === 'annually') return Number.isSafeInteger(bill.month) && bill.month! >= 1 && bill.month! <= 12 && (bill.remindWeeks === undefined || REMIND_WEEKS.includes(bill.remindWeeks))
-  return bill.month === undefined && bill.remindWeeks === undefined
 }
 
 /** The pot that is this account's main balance, if one is flagged. */
