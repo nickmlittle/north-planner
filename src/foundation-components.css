@@ -324,7 +324,6 @@ button.pot-option {
 .mark--plan { background: var(--progress); }
 .month-picker__key { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin-block-start: var(--space-3); }
 .month-picker__key span { display: inline-flex; align-items: center; gap: var(--space-1); }
-.button--quiet.month-picker__revert { --button-line: var(--small-line); margin-block-start: var(--space-2); margin-block-end: calc(-1 * var(--space-2)); font: var(--type-small); font-weight: var(--weight-medium); text-align: start; white-space: normal; }
 
 /* A pay row's figures with the action that changes them, and a pay row with its own next step under it. */
 .pay-row__meta--action { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }

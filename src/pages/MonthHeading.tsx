@@ -6,10 +6,9 @@ const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'Jul
 
 /**
  * The month a page is about, as its section heading ("January ⌄"). It opens a year of months, marking the chosen one, this
- * month, and months where the plan (dot) or income (ring) changed. When the month has its own plan, the picker's last line
- * offers going back to the one before.
+ * month, and months where the plan (dot) or income (ring) changed.
  */
-export function MonthHeading({ id, text, month, today, onChange, budgetMarkers = [], incomeMarkers = [], revertLabel, onRevert }: {
+export function MonthHeading({ id, text, month, today, onChange, budgetMarkers = [], incomeMarkers = [] }: {
   id: string
   text: string
   month: string
@@ -17,8 +16,6 @@ export function MonthHeading({ id, text, month, today, onChange, budgetMarkers =
   onChange: (month: string) => void
   budgetMarkers?: string[]
   incomeMarkers?: string[]
-  revertLabel?: string
-  onRevert?: () => void
 }) {
   const [open, setOpen] = useState(false), [year, setYear] = useState(Number(month.slice(0, 4)))
   const root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null)
@@ -47,7 +44,6 @@ export function MonthHeading({ id, text, month, today, onChange, budgetMarkers =
         </button>
       })}</div>
       {marks && <p className="month-picker__key supporting"><span><span className="mark mark--plan" aria-hidden="true"/>Plan changed</span><span><span className="mark" aria-hidden="true"/>Income changed</span></p>}
-      {revertLabel && onRevert && <button type="button" className="button button--quiet month-picker__revert" onClick={() => { close(); onRevert() }}>{revertLabel}</button>}
     </div>}
   </div>
 }

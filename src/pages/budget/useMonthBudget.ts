@@ -24,15 +24,11 @@ function monthBudget(document: BudgetDocument, month: string) {
  const total=items.reduce((sum,item)=>sum+item.amountPence,0)
  const transferAccounts=orderTransferAccounts(transfers.accounts,instructions,document.budget.accounts,adults.map(person=>person.id),accountLabels)
  const personPlans=paydayPlans(document,month,transferAccounts,instructions)
- const snapshotsWithoutMonth=()=>{const snapshots={...document.budget.snapshots};delete snapshots[month];return snapshots}
- const previousBudget=resolved.hasExplicitBudget?resolveBudget({...document.budget,snapshots:snapshotsWithoutMonth()},month):null
- const revertLabel=!previousBudget?undefined:previousBudget.sourceMonth?`Go back to the ${monthLabel(previousBudget.sourceMonth)} budget`:previousBudget.importedBaseline?'Go back to the imported budget':`Clear the ${monthLabel(month)} budget`
- const revertReplacement=!previousBudget?undefined:previousBudget.sourceMonth?`the budget from ${monthLabel(previousBudget.sourceMonth)}`:previousBudget.importedBaseline?'the imported legacy budget':'no budget'
  const available=transfers.availablePence
  const ownerOrder=planOwnerOrder(adults)
  // Only a carried-over budget needs a note: the month button already names the month, and the picker marks budget and income changes.
  const carriedOverNote=resolved.hasExplicitBudget?null:resolved.sourceMonth?`Carried over from ${resolved.sourceMonth.slice(0,4)===month.slice(0,4)?monthLabel(resolved.sourceMonth).split(' ')[0]:monthLabel(resolved.sourceMonth)}`:resolved.importedBaseline?'Carried over from the imported budget':null
- return {resolved,items,adults,editScopeLabel,editScopeLead,incomes,transfers,instructions,unfundedItems,shortLabels,labels,total,transferAccounts,personPlans,snapshotsWithoutMonth,revertLabel,revertReplacement,available,ownerOrder,carriedOverNote}
+ return {resolved,items,adults,editScopeLabel,editScopeLead,incomes,transfers,instructions,unfundedItems,shortLabels,labels,total,transferAccounts,personPlans,available,ownerOrder,carriedOverNote}
 }
 
 export type MonthBudget = ReturnType<typeof monthBudget>

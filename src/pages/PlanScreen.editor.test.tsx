@@ -461,20 +461,6 @@ it('shows mobile items under category groups and filters them by owner',()=>{
   expect(screen.getByRole('button',{name:'Clear filters'})).toBeVisible()
 })
 
-it('preserves a budget when its removal from the month picker is cancelled',()=>{
-  const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
-  setMonth(initial.budget, month, [])
-  render(<SeededHarness initial={initial}/>)
-  const trigger=document.querySelector<HTMLElement>('.month-heading button')!
-  trigger.focus();fireEvent.click(trigger)
-  const dialog=screen.getByRole('dialog',{name:'Choose a month'})
-  const remove=within(dialog).getByRole('button',{name:/^(Go back to|Clear) the .* budget$/})
-  fireEvent.click(remove)
-  fireEvent.click(within(screen.getByRole('dialog',{name:/budget\?$/})).getByRole('button',{name:'Cancel'}))
-  expect(savedBudget().snapshots[month]).toBeDefined()
-  expect(screen.queryByRole('dialog',{name:'Choose a month'})).not.toBeInTheDocument()
-})
-
 it('keeps income editing on Plan without a page overflow menu',()=>{
   render(<SeededHarness initial={seededDocument()}/>)
   openSettings.mockClear()
@@ -501,28 +487,19 @@ it('preserves month, search and owner when switching views',()=>{
   expect(document.querySelector('.month-heading')).toHaveTextContent(selectedMonth!)
 })
 
-it('identifies inherited months and hides going back in Plan', () => {
+it('says which month a plan is carried over from', () => {
   render(<MonthRulesHarness/>)
   expect(screen.getByText('Plan carried over from November')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /^(Go back to|Clear) the/ })).not.toBeInTheDocument()
-  fireEvent.click(document.querySelector<HTMLElement>('.month-heading button')!)
-  expect(within(screen.getByRole('dialog', { name: 'Choose a month' })).queryByRole('button', { name: /^(Go back to|Clear) the/ })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: /^December 2026/ }))
-  expect(screen.queryByRole('button', { name: /^(Go back to|Clear) the/ })).not.toBeInTheDocument()
 })
 
-it('says nothing under the month when it has its own budget, and offers going back from the month picker', () => {
+it('offers no way back to an earlier budget, in a month with changes or without', () => {
   render(<MonthRulesHarness month="2027-03"/>)
   expect(screen.queryByText(/carried over from/i)).not.toBeInTheDocument()
   expect(screen.queryByText(/Budget set|Income updated/)).not.toBeInTheDocument()
   fireEvent.click(document.querySelector<HTMLElement>('.month-heading button')!)
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose a month' })).getByRole('button', { name: 'Go back to the November 2026 budget' }))
-  expect(screen.queryByRole('dialog', { name: 'Choose a month' })).not.toBeInTheDocument()
-  const dialog = screen.getByRole('dialog', { name: 'Go back to the November 2026 budget?' })
-  expect(dialog).toHaveTextContent('will use the budget from November 2026.')
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Go back to the November 2026 budget' }))
-  expect(savedBudget().snapshots['2027-03']).toBeUndefined()
-  expect(savedBudget().snapshots['2026-11']).toBeDefined()
+  const picker = screen.getByRole('dialog', { name: 'Choose a month' })
+  expect(within(picker).getByRole('button', { name: /^March 2027.*plan changed/ })).toBeInTheDocument()
+  expect(within(picker).queryByRole('button', { name: /^(Go back to|Clear) the/ })).not.toBeInTheDocument()
 })
 
 it('shows scope before full and inline edits and preserves later saved budgets', () => {
@@ -555,17 +532,6 @@ it('confirms the exact item-removal range', () => {
   expect(itemsIn(savedBudget(), '2027-03')).toHaveLength(1)
 })
 
-it('explains what replaces a cleared budget, including when there is no previous budget', () => {
-  render(<MonthRulesHarness month="2026-11"/>)
-  fireEvent.click(document.querySelector<HTMLElement>('.month-heading button')!)
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose a month' })).getByRole('button', { name: 'Clear the November 2026 budget' }))
-  const dialog = screen.getByRole('dialog', { name: 'Clear the November 2026 budget?' })
-  expect(dialog).toHaveTextContent('November 2026–February 2027 will use no budget.')
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Clear the November 2026 budget' }))
-  expect(budgetDateMarkers(savedBudget())).not.toContain('2026-11')
-  expect(itemsIn(savedBudget(), '2027-03')).toHaveLength(1)
-})
-
 it('shows the balance change of a removal directly above its confirm button', () => {
   desktop()
   render(<MonthRulesHarness/>)
@@ -577,16 +543,6 @@ it('shows the balance change of a removal directly above its confirm button', ()
   expect(impact).toHaveTextContent('December 2026–February 2027: ')
   expect(impact).toHaveTextContent('£2,000.00 to spare → £2,100.00 to spare')
   expect(impact.compareDocumentPosition(within(dialog).getByRole('button', { name: 'Remove item' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-})
-
-it('shows the balance change of clearing a month budget', () => {
-  render(<MonthRulesHarness month="2026-11"/>)
-  fireEvent.click(document.querySelector<HTMLElement>('.month-heading button')!)
-  fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose a month' })).getByRole('button', { name: 'Clear the November 2026 budget' }))
-  const dialog = screen.getByRole('dialog', { name: 'Clear the November 2026 budget?' })
-  const impact = within(dialog).getByRole('region', { name: 'Impact preview' })
-  expect(impact).toHaveTextContent('November 2026–February 2027 will use no budget.')
-  expect(impact).toHaveTextContent('£2,000.00 to spare → £2,100.00 to spare')
 })
 
 it('puts the full editor’s scope and impact in the footer, directly above Save', () => {
