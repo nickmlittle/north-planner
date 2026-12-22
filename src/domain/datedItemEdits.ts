@@ -24,13 +24,22 @@ export function changeOf(before: ItemDetails, after: ItemDetails, details: reado
   return Object.fromEntries(DETAILS.filter(detail => kept.has(detail)).map(detail => [detail, after[detail] ?? null]))
 }
 
-/** Puts these details in force from `month`, leaving the month's other changes as they are. */
-function setDetails(span: ItemSpan, month: string, after: ItemDetails, details: readonly ItemDetail[]): ItemSpan {
+/**
+ * Puts these details in force from `month`, leaving the month's other changes as they are. A `planned` detail stays a
+ * change even when it now matches the month before.
+ */
+function setDetails(span: ItemSpan, month: string, after: ItemDetails, details: readonly ItemDetail[], planned: readonly ItemDetail[] = []): ItemSpan {
   if (span.from !== undefined && month <= span.from) return { ...span, starts: after }
   const before = detailsAt({ id: '', spans: [span] }, shiftItemMonth(month, -1))!
-  const untouched = Object.fromEntries(Object.entries(span.changes[month] ?? {}).filter(([detail]) => !details.includes(detail as ItemDetail)))
-  const change: ItemChange = { ...untouched, ...changeOf(before, after, details.filter(detail => !sameValue(before[detail], after[detail]))) }
-  return { ...span, changes: withMonth(span.changes, month, change) }
+  const own = span.changes[month] ?? {}, was = withChange(before, own)
+  // Only there for the detail being edited (see changeOf), and no longer different.
+  const leftOver = (detail: ItemDetail) => sameValue(before[detail], after[detail]) && (
+    detail === 'price' ? details.includes('split') && was.split.funding === 'fixed'
+      : detail === 'split' ? details.includes('price') && was.split.funding === 'fixed'
+        : detail === 'bill' && details.includes('price') && was.price.frequency !== before.price.frequency)
+  const kept = DETAILS.filter(detail => details.includes(detail) ? planned.includes(detail) || !sameValue(before[detail], after[detail])
+    : own[detail] !== undefined && !leftOver(detail))
+  return { ...span, changes: withMonth(span.changes, month, changeOf(before, after, kept)) }
 }
 
 function withMonth(changes: ItemSpan['changes'], month: string, change: ItemChange): ItemSpan['changes'] {
@@ -39,17 +48,26 @@ function withMonth(changes: ItemSpan['changes'], month: string, change: ItemChan
   return Object.fromEntries(Object.entries(next).sort(([a], [b]) => a.localeCompare(b)))
 }
 
-/** Later months keep the split and bill they had where the edited ones don't fit their own price. */
+/** Later months keep the split and bill they had where the edited ones don't fit their own price, and only for as long as they don't. */
 function keepLaterRight(edited: ItemSpan, original: ItemSpan, month: string): ItemSpan {
   let span = edited
   for (const later of changeMonths(edited).filter(key => key > month)) {
-    const now = detailsAt({ id: '', spans: [span] }, later)!, was = detailsAt({ id: '', spans: [original] }, later)!
+    const [before, wasBefore] = [span, original].map(row => detailsAt({ id: '', spans: [row] }, shiftItemMonth(later, -1))!) as [ItemDetails, ItemDetails]
+    const was = detailsAt({ id: '', spans: [original] }, later)!
     let change = span.changes[later]!
-    if (!splitFits(now)) change = { ...change, split: was.split }
-    if (!billFits(now)) {
+    // A fixed split goes back with the price it was made for.
+    if (!splitFits(withChange(before, change))) change = { ...change, price: was.price, split: was.split }
+    if (!billFits(withChange(before, change))) {
       if (change.price) change = { ...change, bill: was.bill ?? null }
       // A new bill date made for the old frequency means nothing now, so the edited bill runs on.
       else { change = { ...change }; delete change.bill }
+    }
+    for (const [detail, fits] of [['split', splitFits], ['bill', billFits]] as const) {
+      if (change[detail] === undefined || !change.price || change.split?.funding === 'fixed') continue
+      const rest = { ...change }
+      delete rest[detail]
+      const needed = !fits(withChange(wasBefore, rest)), same = sameValue(before[detail], withChange(before, change)[detail])
+      if (needed && same) change = rest
     }
     span = { ...span, changes: withMonth(span.changes, later, change) }
   }
@@ -124,12 +142,18 @@ export function editRange(items: DatedItem[], from: string, through: string, cha
         return Object.keys(rest).length ? [[month, rest]] : []
       })
       let span = setDetails({ ...original, changes: Object.fromEntries(inside) }, from, edit.after, details)
-      if (original.to === undefined || original.to >= back) span = setDetails(span, back, detailsAt(item, back)!, details)
+      if (original.to === undefined || original.to >= back) {
+        const after = detailsAt(item, back)!, own = original.changes[back] ?? {}
+        // A change already planned for then stays one, unless all it did was go back to what applied before the range.
+        const before = detailsAt({ id: '', spans: [original] }, shiftItemMonth(from, -1))
+        span = setDetails(span, back, after, details, details.filter(detail => own[detail] !== undefined && !(before && sameValue(before[detail], after[detail]))))
+      }
       return span
     }
     const fits = (span: ItemSpan) => {
       let now = span.starts
       return [now, ...changeMonths(span).map(month => now = withChange(now, span.changes[month]!))].every(row => splitFits(row) && billFits(row))
+        && Object.values(span.changes).every(row => row.split?.funding !== 'fixed' || row.price)
     }
     const narrow = apply(edit.details)
     // A split or bill changed inside the range was made for a price that no longer applies there.

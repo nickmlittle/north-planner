@@ -134,6 +134,51 @@ describe('details that depend on each other', () => {
   })
 })
 
+describe('details left behind by another edit', () => {
+  const yearly = { frequency: 'annually' as const, entryAmountPence: 12000, amountPence: 1000 }
+  it('keeps a later fixed split with its price when the same price is set until then', () => {
+    const planned = editMonth(start(item('film', 299)), '2027-06', set('film', { entryAmountPence: 899, amountPence: 899, ...fixed(500, 399) }))
+    const early = editRange(planned, '2027-01', '2027-05', price('film', 899))
+    const items = editMonth(early, '2027-01', price('film', 999))
+    expect(valid(items)).toBe(true)
+    expect(at(items, '2027-05')).toMatchObject({ amountPence: 999, funding: 'equal' })
+    expect(at(items, '2027-06')).toMatchObject({ amountPence: 899, ...fixed(500, 399) })
+  })
+  it('keeps a fixed split with its price when only the price is set back', () => {
+    const changed = editMonth(start(item('film', 1000, fixed(500, 500))), '2027-06', set('film', { ...yearly, ...fixed(600, 400) }))
+    const back = editMonth(changed, '2027-06', set('film', { frequency: 'monthly', entryAmountPence: 1000 }))
+    const items = editMonth(back, '2027-01', set('film', { entryAmountPence: 1200, amountPence: 1200, ...fixed(600, 600) }))
+    expect(valid(items)).toBe(true)
+    expect(at(items, '2027-06')).toMatchObject({ amountPence: 1000, ...fixed(600, 400) })
+  })
+  it('leaves no price behind when fixed amounts are tried and taken back', () => {
+    const tried = editMonth(start(item('energy', 14800)), '2027-01', set('energy', fixed(10000, 4800)))
+    for (const funding of ['equal', 'proportional'] as const) {
+      const back = editMonth(tried, '2027-01', set('energy', { funding, contributions: undefined }))
+      expect(pence(editMonth(back, '2026-11', price('energy', 16500)), 'energy', '2026-11', '2027-01', '2027-06')).toEqual([16500, 16500, 16500])
+    }
+    expect(editMonth(tried, '2027-01', set('energy', { funding: 'equal', contributions: undefined }))[0]!.spans[0]!.changes).toEqual({})
+  })
+  it('leaves no split behind in a later month either', () => {
+    const tried = editMonth(base(), '2027-01', set('film', fixed(200, 99)))
+    const back = editMonth(tried, '2027-01', set('film', { funding: 'equal', contributions: undefined }))
+    expect(back).toEqual(base())
+    expect(at(editMonth(back, '2027-01', set('film', { funding: 'proportional' })), '2027-06')).toMatchObject({ amountPence: 899, funding: 'proportional' })
+  })
+  it('leaves no bill behind when a yearly price is tried and taken back', () => {
+    const tried = editMonth(start(item('film', 1000)), '2027-06', set('film', { ...yearly }))
+    expect(editMonth(tried, '2027-06', set('film', { frequency: 'monthly', entryAmountPence: 1000 }))).toEqual(start(item('film', 1000)))
+  })
+  it('keeps a planned rise after the same price is set until the month before it', () => {
+    const early = editRange(base(), '2027-01', '2027-05', price('film', 899))
+    expect(pence(editMonth(early, '2027-01', price('film', 399)), 'film', '2027-01', '2027-05', '2027-06')).toEqual([399, 399, 899])
+  })
+  it('takes the way back out again when an Until edit is undone', () => {
+    const raised = editRange(start(item('film', 299)), '2027-01', '2027-05', price('film', 500))
+    expect(editRange(raised, '2027-01', '2027-05', price('film', 299))).toEqual(start(item('film', 299)))
+  })
+})
+
 describe('editRange', () => {
   it('goes back after Until', () => {
     const items = editRange(start(item('film', 299)), '2027-01', '2027-03', price('film', 500))
@@ -186,7 +231,7 @@ it('finds when a detail next changes', () => {
 })
 
 it('leaves a valid budget, earlier months and other items alone, whatever is edited', () => {
-  for (let seed = 1; seed <= 300; seed++) {
+  for (let seed = 1; seed <= 600; seed++) {
     const choose = chooser(seed)
     let items = itemsFromCopies(generatedCopies(seed))
     for (let step = 0; step < 6; step++) {
@@ -198,12 +243,40 @@ it('leaves a valid budget, earlier months and other items alone, whatever is edi
       items = through ? editRange(before, month, through, change) : editMonth(before, month, change)
       const label = `seed ${seed}, step ${step}, ${month}`
       expect(valid(items), label).toBe(true)
+      // A fixed split is only right for the price it was made for, so the two are never apart.
+      expect(items.flatMap(row => row.spans.flatMap(span => Object.values(span.changes))).filter(row => row.split?.funding === 'fixed' && !row.price), label).toEqual([])
       const months = [...new Set(['1990-01', shiftItemMonth(month, -1), month, ...itemDates(before), ...itemDates(items), '2150-01'])]
       for (const key of months) {
         const others = (rows: DatedItem[]) => itemsAt(rows, key).filter(row => key >= month ? row.id !== target.id : true)
         expect(others(items), `${label}, seen in ${key}`).toEqual(others(before))
         if (through && key > through && present) expect(itemsAt(items, key), `${label}, after Until in ${key}`).toEqual(itemsAt(before, key))
       }
+    }
+  }
+})
+
+it('stays valid when edits keep landing on the same few prices and splits', () => {
+  const months = Array.from({ length: 10 }, (_, index) => shiftItemMonth('2026-02', index))
+  for (let seed = 1; seed <= 4000; seed++) {
+    const choose = chooser(seed)
+    const some = (): BudgetItem => {
+      const [entryAmountPence, frequency, amountPence] = choose.pick([[1000, 'monthly', 1000], [2000, 'monthly', 2000], [12000, 'annually', 1000]] as const)
+      const ada = choose.pick([400, 500])
+      return item('film', entryAmountPence, { frequency, amountPence, ...choose.chance(0.5) ? fixed(ada, amountPence - ada) : { funding: choose.pick(['equal', 'proportional'] as const) },
+        ...choose.chance(0.5) ? { bill: { paidBy: 'direct-debit' as const, day: choose.pick([1, 2]), ...frequency === 'annually' ? { month: 3 } : {} } } : {} })
+    }
+    let items = editMonth([], '2026-01', () => [some()])
+    for (let step = 0; step < 5; step++) {
+      const before = items, month = choose.pick(months), through = choose.chance(0.4) ? shiftItemMonth(month, choose.below(5)) : undefined
+      const now = at(items, month)!, other = some()
+      // Sometimes only the split, as the editor allows without touching the price.
+      const next = choose.chance(0.4) && other.amountPence === now.amountPence ? { ...now, funding: other.funding, contributions: other.contributions } : other
+      items = through ? editRange(before, month, through, () => [next]) : editMonth(before, month, () => [next])
+      const label = `seed ${seed}, step ${step}, ${month}–${through ?? ''}`
+      expect(valid(items), label).toBe(true)
+      expect(Object.values(items[0]!.spans[0]!.changes).filter(row => row.split?.funding === 'fixed' && !row.price), label).toEqual([])
+      expect(at(items, month), label).toEqual(JSON.parse(JSON.stringify(next)))
+      for (const key of ['2026-01', ...months]) if (key < month || through && key > through) expect(at(items, key), `${label} in ${key}`).toEqual(at(before, key))
     }
   }
 })

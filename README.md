@@ -94,7 +94,13 @@ Before reopening, note:
 
 Apply `202612220001_dated_items_v4.sql` to production **before** merging the app that saves version 4: a push to `main` publishes, and without the migration every shared save would be refused. The older app keeps working after the migration. Each budget moves with its first edit in the new app. An older tab left open can't save over it: a shared edit is kept as a draft, and after a reload it is listed under Settings, **Sign-in and this device**.
 
-To go back with every later edit kept, publish the older app and then, as the database owner, for each budget in version 4:
+To go back with every later edit kept:
+
+1. Ask both people to check that North shows no unsaved changes or drafts, then close it everywhere. The older app can't read a version 4 draft, and a newer tab left open would save version 4 again.
+2. Publish the older app.
+3. As the database owner, do the steps below for each budget in version 4. Then open the older app.
+
+For each budget:
 
 1. Read the document and its revision, and save the document to a file outside the repository:
 
@@ -116,7 +122,9 @@ To go back with every later edit kept, publish the older app and then, as the da
 
 4. Delete both files.
 
-For an account's own budget, read `public.budgets` and call `private.restore_v3_budget(null, '<user id>', <revision>, '<document>')`. Close the newer app first: a tab still open on it would save version 4 again. A budget kept only in a browser still has its last version 3 copy under `north.budget.v3`, without the edits made since. If the budget is only wrong in one place, correct it in the app instead.
+For an account's own budget, read `public.budgets` and call `private.restore_v3_budget(null, '<user id>', <revision>, '<document>')`. A budget kept only in a browser still has its last version 3 copy under `north.budget.v3`, without the edits made since. If the budget is only wrong in one place, correct it in the app instead.
+
+Before publishing the newer app again after going back, clear what the first move left, or it can be preferred to newer work: in each browser, the `north.budget.v4` key and any `north.budget.pending.<user id>.v4` key; in the database, that budget's row in `private.budget_format_originals`, so a fresh original is kept.
 
 ### Rehearsing with two accounts
 

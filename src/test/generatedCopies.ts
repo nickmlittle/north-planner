@@ -20,10 +20,11 @@ const DESTINATIONS = [{ kind: 'pot', potId: 'bills' }, { kind: 'pot', potId: 'fu
 
 export function generatedItem(choose: Chooser, id: string): BudgetItem {
   const frequency = choose.chance(0.25) ? 'annually' as const : 'monthly' as const
-  const entryAmountPence = choose.chance(0.05) ? 0 : 1 + choose.below(200000)
+  // Often one of a few prices, so that edits land on a value the item already has in another month.
+  const entryAmountPence = choose.chance(0.05) ? 0 : choose.chance(0.5) ? choose.pick(frequency === 'annually' ? [12000, 24000] : [1000, 2000]) : 1 + choose.below(200000)
   const amountPence = monthlyContributionPence(entryAmountPence, frequency)
   const funding = choose.pick(['proportional', 'equal', 'custom', 'single', 'fixed'] as const)
-  const ada = choose.below(amountPence + 1)
+  const ada = choose.chance(0.5) ? Math.floor(amountPence / choose.pick([2, 4])) : choose.below(amountPence + 1)
   return {
     id, name: choose.pick(names), categoryId: choose.pick(['home', 'fun']), entryAmountPence, frequency, amountPence, destination: choose.pick(DESTINATIONS), funding,
     // Left behind by an earlier funding rule, as real budgets can have.
