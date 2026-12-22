@@ -79,7 +79,7 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   /** The moves the toast is about. */
   const toasted = useRef<string[]>([])
   const groups = stepGroups(steps)
-  const { guard, record } = useOnePress(groups.flatMap(group => group.steps).map(step => ({ id: step.id, state: stepState(step) })))
+  const { guard, record, own } = useOnePress(groups.flatMap(group => group.steps).map(step => ({ id: step.id, state: stepState(step) })))
   useParkedFocus()
   const end = transfersEnd(document, month, viewer, opened)
   const ending = endingOf(end)
@@ -158,7 +158,7 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   const copyAmount = async (step: PaydayStepLine) => {
     const pence = copyPenceOf(step)
     const worked = await copy(pence, false)
-    setCopied({ id: step.id, pence, worked })
+    own(() => setCopied({ id: step.id, pence, worked }))
     say(worked ? `${pounds(pence)} copied` : `Couldn’t copy ${pounds(pence)}. Type ${copyText(pence)} in your banking app.`)
   }
 

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
+import { foldMainBalance } from './mainBalance'
 import { noting, sameValue, undoing, type Press } from './undo'
 
 it('compares values however their keys are ordered, but not lists', () => {
@@ -22,4 +23,17 @@ it('undoes one record, on whatever the budget is by then, only while it’s as t
   expect(undo(since)).toEqual({ ...since, household: { ...since.household, name: 'Before' } })
   const theirs = name('Theirs')(since)
   expect(undo(theirs)).toBe(theirs)
+})
+
+it('undoes a record that saving wrote another way: one that names an account goes to its main pot', () => {
+  const start = newBudgetDocument()
+  start.budget.accounts = [{ id: 'joint', name: 'Joint', ownerPersonIds: [] }]
+  start.budget.pots = [{ id: 'spending', name: 'Spending', accountId: 'joint', main: true }]
+  const rent = { id: 'rent', name: 'Rent', categoryId: 'home', funding: 'equal', frequency: 'monthly', entryAmountPence: 100, amountPence: 100, destination: { kind: 'account', accountId: 'joint' } } as const
+  const read = (document: BudgetDocument) => document.budget.snapshots
+  const press: Press = {}, change = (document: BudgetDocument): BudgetDocument => ({ ...document, budget: { ...document.budget, snapshots: { '2026-12': { items: [rent] } } } })
+  noting(press, change)(start)
+  const saved = foldMainBalance(change(start))
+  expect(saved.budget.snapshots['2026-12']!.items[0]!.destination).toEqual({ kind: 'pot', potId: 'spending' })
+  expect(undoing(press, read, (current, before) => ({ ...current, budget: { ...current.budget, snapshots: read(before) } }))(saved)).toEqual(start)
 })

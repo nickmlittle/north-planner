@@ -98,12 +98,14 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const edit = useFormEdit(setDocument)
   const [waitBase, setWaitBase] = useState<EditBase | null>(null)
   const [kept, setKept] = useState<string>()
+  // "Not a return" and "Change the rule too" are about the purchase and rule shown as they were pressed.
+  const [answerBase, setAnswerBase] = useState<EditBase | null>(null)
   // A go-through keeps one sheet open (so a phone's sheet doesn't slide up again for every row) and starts each row
   // afresh: its suggestion chosen, nothing ticked, the lists closed.
   const [rowId, setRowId] = useState(transaction.id)
   if (rowId !== transaction.id) {
     setRowId(transaction.id); setAlways(false); setRuleText(defaultRuleText(transaction.merchant)); setOnlyThisCard(false); setChangeRule(false)
-    setShowAll(false); setFilter(''); setPicked(undefined); setWaitOn(null); setWaitNote(waiting?.note ?? ''); setKept(undefined); setPicking(leadsWithPurchase(transaction)); setUnlinked(false)
+    setShowAll(false); setFilter(''); setPicked(undefined); setWaitOn(null); setWaitNote(waiting?.note ?? ''); setKept(undefined); setAnswerBase(null); setPicking(leadsWithPurchase(transaction)); setUnlinked(false)
   }
   const skipRef = useRef<HTMLButtonElement>(null)
   const firstRow = useRef(true)
@@ -117,7 +119,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const waitUnchanged = !!waiting && sameReason(waitOn ?? undefined, waiting.on) && collapseWhitespace(waitNote) === (waiting.note ?? '')
   const saveWaiting = () => {
     if (!waitOn || waitUnchanged) return
-    const at = now(), press: Press = {}
+    const at = waiting ? edit.time(waitBase, now) : now(), press: Press = {}
     const update = noting(press, latest => markWaiting(latest, transaction.id, waitOn, waitNote, at))
     if (waiting) { const failed = edit.apply(waitBase, update); setKept(failed); if (failed) return }
     else setDocument(update)
@@ -171,18 +173,26 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
 
   const place = (destination: BudgetDestination) => {
     if (purchase && !always) { placeRefund(plan?.kind === 'single' && plan.lineIndex !== undefined && sameDestination(destination, plan.destination) ? { lineIndex: plan.lineIndex } : { destination }, name(destination)); return }
-    const at = now(), press: Press = {}
+    const answered = unlinked || changeRule && !!rule
+    const at = answered ? edit.time(answerBase, now) : now(), press: Press = {}
+    /** Whether it's placed. If not, the sheet says why. */
+    const submit = (change: (latest: BudgetDocument) => BudgetDocument) => {
+      if (!answered) { setDocument(noting(press, change)); return true }
+      const failed = edit.apply(answerBase, noting(press, change))
+      setKept(failed)
+      return !failed
+    }
     const lines = [{ amountPence: transaction.amountPence, destination }]
     let message = `Sorted to ${name(destination)}.`
     if (always && ruleText.trim()) {
       const draft = { contains: ruleText, destination, ...(onlyThisCard ? { cardSuffix: transaction.cardSuffix } : {}) }
       const { alsoSorted } = addRule(sortTransaction(plain(document), transaction.id, lines, at), draft, at)
-      setDocument(noting(press, latest => addRule(sortTransaction(plain(latest), transaction.id, lines, at), draft, at).document))
+      if (!submit(latest => addRule(sortTransaction(plain(latest), transaction.id, lines, at), draft, at).document)) return
       message += ` New rule for “${normaliseDescription(ruleText)}”${alsoSorted ? `, which sorted ${alsoSorted} more` : ''}.`
     } else if (rule && changeRule && rule.destination) {
-      setDocument(noting(press, latest => updateRule(sortTransaction(plain(latest), transaction.id, lines, at), rule.id, { contains: rule.contains, ...(rule.cardSuffix ? { cardSuffix: rule.cardSuffix } : {}), destination })))
+      if (!submit(latest => updateRule(sortTransaction(plain(latest), transaction.id, lines, at), rule.id, { contains: rule.contains, ...(rule.cardSuffix ? { cardSuffix: rule.cardSuffix } : {}), destination }))) return
       message += ` The rule for “${rule.contains}” now sorts to it too.`
-    } else setDocument(noting(press, latest => sortTransaction(plain(latest), transaction.id, lines, at)))
+    } else if (!submit(latest => sortTransaction(plain(latest), transaction.id, lines, at))) return
     onSorted(message, press)
   }
   const option = (destination: BudgetDestination, sub?: string) => {
@@ -223,7 +233,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
       {waitOn ? <>
         {kept && <FieldError alert>{kept}</FieldError>}
         <WaitingFields document={document} transaction={transaction} on={waitOn} note={waitNote} onChangeOn={setWaitOn} onChangeNote={setWaitNote} onSubmit={saveWaiting}/>
-        <button type="button" className="button button--quiet sort-waiting-cancel" onClick={() => { setWaitOn(null); setWaitNote(waiting.note ?? '') }}>Cancel</button>
+        <button type="button" className="button button--quiet sort-waiting-cancel" onClick={() => { setWaitOn(null); setWaitNote(waiting.note ?? ''); setKept(undefined) }}>Cancel</button>
       </> : <div className="sort-waiting-actions">
         <button type="button" className="button button--outline" onClick={() => { setKept(undefined); setWaitBase(edit.capture()); setWaitOn(waiting.on); setWaitNote(waiting.note ?? '') }} data-autofocus={goThrough ? undefined : true}>Change</button>
         <button type="button" className="button button--quiet" onClick={backToSort}>Back to To sort</button>
@@ -232,7 +242,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     {placedPot && onOpenMonth && <button type="button" className="button button--quiet sort-open-month" onClick={() => onOpenMonth(placedPot.id, transaction.date.slice(0, 7))}>{placedPot.name} transactions<ChevronRight aria-hidden="true"/></button>}
     {purchase || choosingPurchase ? null : rule ? <div className="sort-rule-note">
       <p>Sorted by your rule “{rule.contains}”{rule.cardSuffix ? ` on ${person ?? 'this'}’s card` : ''}.</p>
-      {rule.destination && <label className="spending-check"><input type="checkbox" checked={changeRule} onChange={event => setChangeRule(event.target.checked)}/>Change the rule too</label>}
+      {rule.destination && <label className="spending-check"><input type="checkbox" checked={changeRule} onChange={event => { setChangeRule(event.target.checked); if (!unlinked) setAnswerBase(edit.capture()) }}/>Change the rule too</label>}
     </div> : <div className="sort-always">
       <label className="spending-check"><input type="checkbox" checked={always} onChange={event => setAlways(event.target.checked)}/>Always put {merchant} in the pot I pick</label>
       {always && <div className="sort-always-fields">
@@ -241,9 +251,9 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
         {person && <label className="spending-check"><input type="checkbox" checked={onlyThisCard} onChange={event => setOnlyThisCard(event.target.checked)}/>Only on {person}’s card</label>}
       </div>}
     </div>}
-    <ReturnLink document={document} setDocument={setDocument} refund={transaction} today={today} now={now} onLinked={message => onSorted(message)}/>
+    <ReturnLink key={transaction.id} document={document} setDocument={setDocument} refund={transaction} today={today} now={now} onLinked={message => onSorted(message)}/>
     {picking && pickable && !isReturn && <RefundPicker document={document} refund={transaction} current={purchase} now={now} onPick={pick}
-      onNone={() => { setUnlinked(true); setPicking(false) }} onCancel={() => setPicking(false)}/>}
+      onNone={() => { setUnlinked(true); setPicking(false); setAnswerBase(edit.capture()) }} onCancel={() => setPicking(false)}/>}
     {!picking && pickable && !isReturn && !purchase && !unlinked && <div className="sort-refund">
       <p>No purchase matched this refund for sure. Link it to the one it’s for, or put it in a pot below.</p>
       <button type="button" className="button button--outline sort-refund-choose" onClick={() => setPicking(true)}>Which purchase is it from?</button>
@@ -265,6 +275,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     </div>}
     {!choosingPurchase && <>
     <h3 className="sort-sheet-question section-title">Where did it go?</h3>
+    {kept && !waitOn && <FieldError alert>{kept}</FieldError>}
     <ul className="sort-options" aria-label="Suggested pots and accounts">{refundBack && option(refundBack, 'Suggested · Where the purchase went')}{options.map((row, index) => option(row.destination, `${index === 0 && !refundBack ? 'Suggested · ' : ''}${reason(row.reason)}`))}</ul>
     {impact?.text && <p className={`sort-impact${impact.tone ? ` is-${impact.tone}` : ''}`}>{impact.text}</p>}
     <button type="button" className="button button--quiet sort-all-toggle" aria-expanded={showAll} aria-controls={`${id}-all`} onClick={() => setShowAll(value => !value)}>{showAll ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}All pots and accounts</button>

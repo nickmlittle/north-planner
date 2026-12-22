@@ -955,8 +955,14 @@ it('takes a double tap on Sent all as one press', () => {
 /** Where the page would put an element. */
 const place = (element: Element, top: number, height = 44) => vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({ left: 280, right: 340, top, bottom: top + height, width: 60, height, x: 280, y: top, toJSON: () => ({}) })
 const at = (y: number) => ({ detail: 1, clientX: 300, clientY: y })
-/** Where each row is on screen: jsdom lays nothing out. */
-const lay = (tops: Record<string, number>) => { for (const [pot, top] of Object.entries(tops)) place(row(pot), top) }
+const layAt = (element: HTMLElement, top: number) => { Object.defineProperty(element, 'offsetTop', { configurable: true, value: top }) }
+const main = () => document.querySelector<HTMLElement>('.funnel-actions button')!
+/** Ada scrolls the page. */
+const scrollTo = (top: number) => { const page = document.querySelector('.funnel-page')!; page.scrollTop = top; fireEvent.scroll(page) }
+/** Where each row is on the page: jsdom lays nothing out. */
+const lay = (tops: Record<string, number>) => { for (const [pot, top] of Object.entries(tops)) layAt(row(pot), top) }
+/** ...and for long enough that the page has nothing more to say about it. */
+const drawnThere = () => { act(() => change(document => ({ ...document }))); clock += 1000 }
 
 it('ignores a second tap in the same place, whatever has moved there', () => {
   openJoint()
@@ -1013,7 +1019,7 @@ it('ignores a press on a row someone else has just changed, on the main button, 
   clock += 1000
   // Bills folds as Ben ticks it, so the rows under it move up. Groceries is put above it, where nothing moves.
   lay({ Groceries: 100, Bills: 160, Holidays: 230, Emergency: 300 })
-  act(() => change(document => ({ ...document })))
+  drawnThere()
   lay({ Groceries: 100, Bills: 160, Holidays: 210, Emergency: 280 })
   act(() => change(madeBy('ben', 'bills')))
   // Ada was pressing Sent it, which is now Undo on the move Ben made.
@@ -1037,19 +1043,136 @@ it('does not wait on rows your own press moved, nor on a page scrolled since', (
   openJoint()
   clock += 1000
   lay({ Bills: 100, Groceries: 160, Holidays: 230, Emergency: 300 })
-  act(() => change(document => ({ ...document })))
+  drawnThere()
   lay({ Bills: 100, Groceries: 140, Holidays: 210, Emergency: 280 })
   fireEvent.click(inRow('Bills', 'Sent it'), at(100))
   clock += 60
   fireEvent.click(inRow('Groceries', 'Sent it'), at(140))
   expect(Object.keys(jointTicks())).toEqual(['bills', 'groceries'])
-  // Scrolled 50px down, every row is 50px further up the screen, but in the same place on the page.
+  // Scrolled 50px down, every row is 50px further up the screen, but Ada did that.
   clock += 1000
-  document.querySelector('.funnel-page')!.scrollTop = 50
-  lay({ Bills: 50, Groceries: 90, Holidays: 160, Emergency: 230 })
+  scrollTo(50)
   act(() => change(document => setStepTick(document, MONTH, jointKey('bills'), null)))
   fireEvent.click(inRow('Holidays', 'Sent it'), at(160))
   expect(Object.keys(jointTicks())).toEqual(['groceries', 'holidays'])
+})
+
+it('ignores a tap on any row the line above the list moved, though none of them changed', () => {
+  const document = shared(), key = paydaySteps(monthPaydayPlans(document, MONTH).plans).find(step => step.key.startsWith('ben:fund:'))!.key
+  openJoint(setStepTick(document, MONTH, key, null))
+  expect(lede()).toMatch(/ready once Ben’s/i)
+  clock += 1000
+  lay({ Bills: 160, Groceries: 220, Holidays: 280, Emergency: 340 })
+  layAt(main(), 420)
+  drawnThere()
+  // The longer line takes two more.
+  lay({ Bills: 208, Groceries: 268, Holidays: 328, Emergency: 388 })
+  layAt(main(), 468)
+  act(() => change(next => setStepTick(next, MONTH, key, document.ticks![MONTH]![key]!.amountPence, new Date(2026, 11, 23, 9), 'ben')))
+  expect(lede()).not.toMatch(/ready once/i)
+  fireEvent.click(inRow('Bills', 'Sent it'), at(225))
+  fireEvent.click(main(), at(470))
+  expect(jointTicks()).toEqual({})
+  // The keyboard has no place, so it presses what it's on.
+  tapRow('Holidays', 'Sent it')
+  expect(Object.keys(jointTicks())).toEqual(['holidays'])
+  clock += 500
+  fireEvent.click(inRow('Bills', 'Sent it'), at(225))
+  expect(Object.keys(jointTicks()).sort()).toEqual(['bills', 'holidays'])
+})
+
+it('ignores a tap on rows that moved up as one above was taken out of the plan', () => {
+  openJoint()
+  clock += 1000
+  lay({ Bills: 100, Groceries: 160, Holidays: 220, Emergency: 280 })
+  drawnThere()
+  lay({ Bills: 100, Holidays: 160, Emergency: 220 })
+  act(() => change(document => {
+    const groceries = document.budget.pots.find(pot => pot.name === 'Groceries')!.id
+    return { ...document, budget: { ...document.budget, snapshots: Object.fromEntries(Object.entries(document.budget.snapshots).map(([month, snapshot]) => [month, { ...snapshot, items: snapshot.items.filter(item => !(item.destination.kind === 'pot' && item.destination.potId === groceries)) }])) } }
+  }))
+  expect(rows()).toHaveLength(3)
+  fireEvent.click(inRow('Holidays', 'Sent it'), at(165))
+  expect(jointTicks()).toEqual({})
+  fireEvent.click(inRow('Bills', 'Sent it'), at(105))
+  expect(Object.keys(jointTicks())).toEqual(['bills'])
+  clock += 500
+  fireEvent.click(inRow('Holidays', 'Sent it'), at(165))
+  expect(Object.keys(jointTicks())).toEqual(['bills', 'holidays'])
+})
+
+/** Moves every row down 60px, as `cause` does. */
+const pushDown = async (cause: () => void) => {
+  lay({ Bills: 100, Groceries: 160, Holidays: 220, Emergency: 280 })
+  drawnThere()
+  await act(async () => { lay({ Bills: 160, Groceries: 220, Holidays: 280, Emergency: 340 }); cause() })
+}
+const banner = () => { const above = document.createElement('p'); document.body.prepend(above); return above }
+
+it.each([
+  ['a banner above the page', () => { banner() }],
+  ['its font arriving late', () => { document.fonts.dispatchEvent(new Event('loadingdone')) }],
+])('ignores a tap on a row moved by %s, for half a second and no longer', async (_, cause) => {
+  Object.defineProperty(document, 'fonts', { configurable: true, value: Object.assign(new EventTarget(), { ready: Promise.resolve() }) })
+  openJoint()
+  await act(async () => {})
+  await pushDown(cause)
+  clock += 499
+  fireEvent.click(inRow('Groceries', 'Sent it'), at(225))
+  expect(jointTicks()).toEqual({})
+  clock += 1
+  fireEvent.click(inRow('Groceries', 'Sent it'), at(225))
+  expect(Object.keys(jointTicks())).toEqual(['groceries'])
+  Reflect.deleteProperty(document, 'fonts')
+  document.querySelector('body > p')?.remove()
+})
+
+it('ignores a tap on a row moved as the page got shorter under it', () => {
+  openJoint()
+  clock += 1000
+  lay({ Bills: 100, Groceries: 160, Holidays: 220, Emergency: 280 })
+  scrollTo(80)
+  // Emergency, the last row, folds: the page can't scroll as far, so every row slides down the screen.
+  document.querySelector('.funnel-page')!.scrollTop = 60
+  act(() => change(madeBy('ben', 'emergency')))
+  fireEvent.click(inRow('Bills', 'Sent it'), at(45))
+  expect(Object.keys(jointTicks())).toEqual(['emergency'])
+})
+
+it('does not wait on rows moved by your own resize or by anything you press', async () => {
+  openJoint()
+  await pushDown(() => { window.dispatchEvent(new Event('resize')) })
+  // The page can settle a little after it.
+  clock += 50
+  await act(async () => { lay({ Groceries: 230 }); banner().remove() })
+  fireEvent.click(inRow('Groceries', 'Sent it'), at(235))
+  expect(Object.keys(jointTicks())).toEqual(['groceries'])
+  const opener = document.body.appendChild(document.createElement('button'))
+  opener.onclick = () => { banner() }
+  await pushDown(() => opener.click())
+  fireEvent.click(inRow('Holidays', 'Sent it'), at(285))
+  expect(Object.keys(jointTicks())).toEqual(['groceries', 'holidays'])
+  // Copied can wrap onto a line of its own, once the clipboard has answered.
+  lay({ Bills: 100, Emergency: 280 })
+  drawnThere()
+  Object.defineProperty(row('Emergency'), 'offsetTop', { configurable: true, get: () => row('Bills').textContent!.includes('Copied') ? 304 : 280 })
+  tapRow('Bills', 'Copy £965.58')
+  await waitFor(() => expect(row('Bills').querySelector('.step__copy-state')).toHaveTextContent('Copied'))
+  fireEvent.click(inRow('Emergency', 'Sent it'), at(310))
+  expect(Object.keys(jointTicks())).toEqual(['groceries', 'holidays', 'emergency'])
+  opener.remove()
+  document.querySelector('body > p')?.remove()
+})
+
+it('still waits on a row moved for you just after something you pressed', () => {
+  openJoint()
+  lay({ Bills: 100, Groceries: 160 })
+  drawnThere()
+  tapRow('Bills', 'Sent it')
+  lay({ Groceries: 208 })
+  act(() => change(document => ({ ...document })))
+  fireEvent.click(inRow('Groceries', 'Sent it'), at(215))
+  expect(Object.keys(jointTicks())).toEqual(['bills'])
 })
 
 it('keeps the focus on a row when someone else’s tick replaces its button', () => {

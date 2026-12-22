@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 
 /** How soon after a screen appears a press on one of its buttons is the tail of a double tap on the one before. */
@@ -50,59 +50,114 @@ type Row = { id: string; state: string }
 const stepsNow = () => [...window.document.querySelectorAll<HTMLElement>('[data-step]')]
 const stepOf = (id: string) => stepsNow().find(step => step.dataset.step === id)
 const idOf = (element: Element) => element.closest<HTMLElement>('[data-step]')?.dataset.step
-/** Where it is on the page, however far that has scrolled. */
-function topOf(element: Element) {
-  let top = element.getBoundingClientRect().top
-  for (let parent = element.parentElement; parent; parent = parent.parentElement) top += parent.scrollTop
+/** The list's main button, which records every move shown. */
+const MAIN = 'main'
+/** How far down the screen it's laid out, wherever an entrance animation has it for now. */
+function topOf(element: HTMLElement) {
+  let top = 0
+  for (let at: Element | null = element; at instanceof HTMLElement; at = at.offsetParent) top += at.offsetTop
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) top -= parent.scrollTop
   return top
 }
+const topsNow = () => {
+  const tops = new Map(stepsNow().map(step => [step.dataset.step!, topOf(step)]))
+  const main = window.document.querySelector<HTMLElement>('.funnel-actions button')
+  return main ? tops.set(MAIN, topOf(main)) : tops
+}
+/** A page can take this long to settle after a resize. */
+const RESIZING_MS = 100
 
-/**
- * Someone else's change can land just as a move is pressed. For half a second after it:
- * - a press on a row they changed waits, as Sent it can have turned into Undo;
- * - so does a tap on a row that moved because of it, as it was meant for what was there before. The keyboard has no
- *   place, so it still works there.
- * `own` makes a change of this person's, which holds nothing up. Another `view` is another list, not a change to this one.
- */
-export function useOthersChanges(rows: readonly Row[], view = '') {
-  const mine = useRef(false)
-  const last = useRef<{ view: string; states: Map<string, string>; tops: Map<string, number> }>(undefined)
-  /** When someone else last changed each row, moved each, and changed any of them. */
-  const changed = useRef(new Map<string, number>())
-  const moved = useRef(new Map<string, number>())
-  const any = useRef(-Infinity)
+/** Keeps what the rows were and where, to tell what someone else changed and what moved. See `useOthersChanges`. */
+function watchOthers() {
+  /** This person is doing it: a press of theirs, or what `own` makes. */
+  let mine = false
+  let resized = -Infinity
+  let seen: { view: string; states: Map<string, string> } | undefined
+  let tops: Map<string, number> | undefined
+  /** When someone else last changed each row, changed any of them, and when each last moved. */
+  const changed = new Map<string, number>(), moved = new Map<string, number>()
+  let any = -Infinity
   /** The rows they changed in what has just been drawn. */
-  const latest = useRef<readonly string[]>([])
-
-  useLayoutEffect(() => {
-    const now = performance.now(), before = last.current
-    const tops = new Map(stepsNow().map(step => [step.dataset.step!, topOf(step)]))
-    last.current = { view, states: new Map(rows.map(row => [row.id, row.state])), tops }
-    latest.current = []
-    if (!before || before.view !== view || mine.current) return
-    latest.current = rows.filter(row => before.states.get(row.id) !== row.state).map(row => row.id)
-    if (!latest.current.length && before.states.size === rows.length) return
-    any.current = now
-    for (const id of latest.current) changed.current.set(id, now)
-    for (const [id, top] of tops) if (Math.abs(top - (before.tops.get(id) ?? top)) >= 1) moved.current.set(id, now)
-  })
-
+  let latest: readonly string[] = []
   const recent = (time = -Infinity) => performance.now() - time < DOUBLE_TAP_MS
+
+  const look = () => {
+    const now = performance.now(), before = tops
+    tops = topsNow()
+    if (!before || mine || now - resized < RESIZING_MS) return
+    for (const [id, top] of tops) if (Math.abs(top - (before.get(id) ?? Infinity)) >= 1) moved.set(id, now)
+  }
+  const drawn = (rows: readonly Row[], view: string) => {
+    const before = seen
+    seen = { view, states: new Map(rows.map(row => [row.id, row.state])) }
+    latest = []
+    if (before?.view !== view) tops = undefined
+    look()
+    if (!before || before.view !== view || mine) return
+    latest = rows.filter(row => before.states.get(row.id) !== row.state).map(row => row.id)
+    if (!latest.length && before.states.size === rows.length) return
+    any = performance.now()
+    for (const id of latest) changed.set(id, any)
+  }
+  /** Sees what moves the rows without drawing them: a banner above, a late font, a scroll. */
+  const start = () => {
+    let timer: number | undefined
+    const pressed = () => { mine = true; window.clearTimeout(timer); timer = window.setTimeout(settle) }
+    // What the press changed is drawn now, so whatever comes next isn't its doing.
+    const settle = () => { window.clearTimeout(timer); flushSync(() => {}); look(); mine = false }
+    const scrolled = () => { tops = topsNow() }
+    const sized = () => { resized = performance.now(); tops = topsNow() }
+    const observer = new MutationObserver(look)
+    observer.observe(window.document.body, { subtree: true, childList: true, characterData: true, attributes: true })
+    const { fonts } = window.document
+    fonts?.addEventListener('loadingdone', look)
+    window.addEventListener('click', pressed, true)
+    window.addEventListener('click', settle)
+    window.addEventListener('scroll', scrolled, { capture: true, passive: true })
+    window.addEventListener('resize', sized)
+    return () => {
+      window.clearTimeout(timer)
+      mine = false
+      observer.disconnect()
+      fonts?.removeEventListener('loadingdone', look)
+      window.removeEventListener('click', pressed, true)
+      window.removeEventListener('click', settle)
+      window.removeEventListener('scroll', scrolled, true)
+      window.removeEventListener('resize', sized)
+    }
+  }
   return {
-    latest,
-    anyRecent: () => recent(any.current),
+    start, drawn,
+    latest: () => latest,
     /** Whether a press on this button has to wait. Copy records nothing, so it never does. */
     waits(button: Element, pointer: boolean) {
-      const id = button.closest('.step__actions') ? undefined : idOf(button)
-      return !!id && (recent(changed.current.get(id)) || pointer && recent(moved.current.get(id)))
+      const main = !!button.closest('.funnel-actions')
+      const id = button.closest('.step__actions') ? undefined : main ? MAIN : idOf(button)
+      return !!id && (recent(main ? any : changed.get(id)) || pointer && recent(moved.get(id)))
     },
     /** Makes the change on screen at once. */
     own(change: () => void) {
-      mine.current = true
+      const before = mine
+      mine = true
       flushSync(change)
-      mine.current = false
+      mine = before
     },
   }
+}
+
+/**
+ * Something else can change the page just as a move is pressed. For half a second after:
+ * - a press on a row someone else changed waits, as Sent it can have turned into Undo;
+ * - so does a tap on a row that has moved, whatever moved it, as it was meant for what was there before. The keyboard
+ *   has no place, so it still works there.
+ * What this person does holds nothing up: a press, a scroll, a resize, or a change made with `own`, which is for one that
+ * comes later than its press. Another `view` is another list, not a change to this one.
+ */
+export function useOthersChanges(rows: readonly Row[], view = '') {
+  const [others] = useState(watchOthers)
+  useLayoutEffect(() => others.drawn(rows, view))
+  useLayoutEffect(() => others.start(), [others])
+  return others
 }
 
 /**
@@ -110,7 +165,8 @@ export function useOthersChanges(rows: readonly Row[], view = '') {
  * ignored in the half second after:
  * - one that recorded something, on the same row or in the same place;
  * - the list opened;
- * - someone else's change to that row, or that moved it, or, for the main button, to any row.
+ * - someone else's change to that row, or, for the main button, to any row;
+ * - anything but this person moving it, if it's a tap.
  * Close and Copy record nothing, so they always work. Focus on a button someone else's change replaces goes to the new one.
  */
 export function useOnePress(rows: readonly Row[]) {
@@ -123,7 +179,7 @@ export function useOnePress(rows: readonly Row[]) {
   useLayoutEffect(() => { opened.current = performance.now() }, [])
   useLayoutEffect(() => {
     const was = focused.current
-    if (was?.id && !was.button.isConnected && window.document.activeElement === window.document.body && others.latest.current.includes(was.id)) focusStep(stepOf(was.id))
+    if (was?.id && !was.button.isConnected && window.document.activeElement === window.document.body && others.latest().includes(was.id)) focusStep(stepOf(was.id))
   })
 
   const onClickCapture = (event: MouseEvent) => {
@@ -138,8 +194,7 @@ export function useOnePress(rows: readonly Row[]) {
       const movedUnder = before.x >= box.left && before.x <= box.right && before.y >= box.top && before.y <= box.bottom
       return strayed <= SAME_PLACE_PX || movedUnder && strayed <= MOVED_UNDER_PX
     }
-    const byOthers = others.waits(button, press.pointer) || !!button.closest('.funnel-actions') && others.anyRecent()
-    if (before && recent(before.at) && (press.row === before.row || samePlace()) || recent(opened.current) || byOthers) event.stopPropagation()
+    if (before && recent(before.at) && (press.row === before.row || samePlace()) || recent(opened.current) || others.waits(button, press.pointer)) event.stopPropagation()
     else aimed.current = press
   }
   // Holding Enter would press the button that takes the pressed one's place, over and over.
@@ -153,7 +208,7 @@ export function useOnePress(rows: readonly Row[]) {
     others.own(change)
     return aimed.current?.row
   }
-  return { guard: { onClickCapture, onKeyDownCapture, onFocusCapture, onBlurCapture }, record }
+  return { guard: { onClickCapture, onKeyDownCapture, onFocusCapture, onBlurCapture }, record, own: others.own }
 }
 
 /** The button that took the pressed one's place: Undo for Sent it, and back. */

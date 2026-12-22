@@ -155,8 +155,8 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
   }
   const closeRow = () => { focusNext.current = { row: open?.id }; close() }
   const place = (row: CardTransaction, destination: BudgetDestination) => {
-    const at = new Date(), press: Press = {}
-    if (!placeOpen(noting(press, current => sortTransaction(current, row.id, [{ amountPence: row.amountPence, destination }], at)))) return
+    const press: Press = {}
+    if (!placeOpen((document, at) => noting(press, current => sortTransaction(current, row.id, [{ amountPence: row.amountPence, destination }], at))(document))) return
     focusNext.current = { row: row.id }
     happened({ text: `${row.description} placed in ${names.name(destination)}`, ...restoring(row, press) })
   }

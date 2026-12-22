@@ -172,7 +172,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   /** Save the record, or (`null`) take it away, with Undo back to what was there. */
   const record = (row: DetailRow, draft: BillPaymentDraft | null) => {
     const { itemId, month: billMonth, plannedPence, payment: before } = row.bill!
-    const press: Press = {}, now = new Date()
+    const press: Press = {}, now = budgetEdit.time(markingBase)
     const failed = budgetEdit.apply(markingBase, noting(press, current => draft ? recordBillPayment(current, { itemId, month: billMonth, ...draft }, now) : removeBillPayment(current, itemId, billMonth)))
     setKept(failed)
     if (failed) return

@@ -97,7 +97,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const run = viewer ? [...ownSteps, ...state.joint.ready ? state.joint.steps : []].filter(step => !behindIds.has(step.id)) : []
   const next = nextStepOf(run)
   const [copiedId, setCopiedId] = useState<string | null>(null)
-  const copyStep = (step: PaydayStepLine) => { setCopiedId(null); void copy(copyPenceOf(step), false).then(done => { if (done) setCopiedId(step.id) }) }
+  const copyStep = (step: PaydayStepLine) => { setCopiedId(null); void copy(copyPenceOf(step), false).then(done => { if (done) own(() => setCopiedId(step.id)) }) }
   /** Sent it: ticks the step (recording who), copies the next in your run, and toasts with Undo. */
   const tick = (step: PaydayStepLine, amountPence: number | null) => {
     const by = signedIn ?? deviceId ?? viewer ?? undefined

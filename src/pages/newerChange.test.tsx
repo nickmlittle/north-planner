@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { recordBillPayment } from '../domain/billPayments'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
-import { addRule, clearWaiting, markWaiting, sortTransaction } from '../domain/cardSorting'
+import { addRule, clearWaiting, markWaiting, sortTransaction, updateRule } from '../domain/cardSorting'
+import { pickRefundPurchase } from '../domain/cardRefunds'
 import { SETTLE_PAY_KEY, setSettleTick } from '../domain/cardStatements'
 import { emptyCardTracker } from '../domain/cardTracker'
 import { monthPaydayPlans } from '../domain/monthStages'
@@ -135,6 +136,7 @@ const cases: Case[] = [
   { name: 'the last joint pot move', now: '2026-12-24', start: () => tickBut(bothIn(), key => key === 'household:move:emergency'), screen: flow(true), press: () => click('Sent it'), undo: pageUndo, theirs: benTicks('household:move:emergency'), read: tick('household:move:emergency') },
   { name: 'Sort’s placing', now: '2026-12-20', start: sortHousehold, screen: sort, press: () => fireEvent.click(within(rowNamed('Boots')).getByRole('button', { name: 'Place in Household' })), theirs: sortTo('boots', 1800, 'climbing'), read: document => transaction(document, 'boots') },
   { name: 'Sort’s panel', now: '2026-12-20', start: sortHousehold, screen: sort, press: () => { openPanel('Pret A Manger'); choosePot(/^Bills/) }, theirs: sortTo('pret', 480, 'climbing'), read: document => transaction(document, 'pret') },
+  { name: 'Sort’s split', now: '2026-12-20', start: sortHousehold, screen: sort, press: () => { openForm('Pret A Manger'); click(/^Split/); click('Half each', dialog()); click('Save the split', dialog()) }, theirs: sortTo('pret', 480, 'climbing'), read: document => transaction(document, 'pret') },
   { name: 'Sort’s Ask Ben', now: '2026-12-20', start: sortHousehold, screen: sort, press: () => { openPanel('Pret A Manger'); click('Ask Ben', dialog()) }, theirs: document => markWaiting(document, 'pret', { kind: 'discuss' }, 'Ben’s note', LATER), read: document => transaction(document, 'pret') },
   { name: 'Spending’s placing', now: '2026-12-20', start: sortHousehold, screen: record, press: () => { openForm('Book Nook'); fireEvent.click(screen.getByRole('radio', { name: /Climbing/ })); click('Place in Climbing') }, theirs: sortTo('book', 4200, 'groceries'), read: document => transaction(document, 'book') },
   { name: 'Not coming back', now: '2026-12-20', start: returning, screen: record, press: () => { click(/^Expecting back/); click('Coat: not coming back') }, theirs: sortTo('amazon', 5299, 'climbing'), read: document => transaction(document, 'amazon') },
@@ -259,15 +261,97 @@ it.each([['Sort', sort, 'Corner Bakery', 'bakery', 1200], ['Spending', record, '
   const open = () => { openForm(name); fireEvent.click(screen.getByRole('radio', { name: /Climbing/ })) }
   open()
   await app.comesBack(sortTo(id, pence, 'transport'))
-  click('Place in Climbing')
-  expect(screen.getByRole('alert')).toHaveTextContent(HELD)
-  await settle()
+  // Pressed again it's the same draft, not another.
+  for (let press = 0; press < 3; press++) {
+    click('Place in Climbing')
+    expect(screen.getByRole('alert')).toHaveTextContent(HELD)
+    await settle()
+  }
+  expect(app.editor.current.drafts).toHaveLength(1)
   expect(transaction(server(), id).sort!.lines[0]!.destination).toEqual(pot('transport'))
   click('Cancel')
   open()
   click('Place in Climbing')
   await settle()
   expect(transaction(server(), id).sort!.lines[0]!.destination).toEqual(pot('climbing'))
+})
+
+/** Coat is going back; Hat isn't, yet. The refund came in for the coat. */
+const items = (hatToo = false) => [{ amountPence: 2000, destination: pot('groceries'), item: 'Coat', expectingBack: true as const }, { amountPence: 3299, destination: pot('groceries'), item: 'Hat', ...hatToo ? { expectingBack: true as const } : {} }]
+function withRefund() {
+  const document = sortTransaction(sortHousehold(), 'amazon', items(), new Date('2026-12-18T12:00:00Z'))
+  document.card!.transactions.push(tx('refund', '2026-12-19', 'AMAZON REFUND', -2000))
+  return document
+}
+const linesOf = (document: BudgetDocument, id: string) => transaction(document, id).sort?.lines
+const chooseOrder = () => fireEvent.click(within(within(dialog()).getByRole('list', { name: 'Orders with returns out' })).getByRole('button'))
+
+it('does not link a return to an order they changed since it was chosen, however often it’s pressed', async () => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  await show(withRefund(), sort)
+  fireEvent.click(within(rowNamed('AMAZON REFUND')).getAllByRole('button')[0]!)
+  chooseOrder()
+  expect(dialog()).toHaveTextContent('£20.00 expected · £20.00 came back')
+  await app.comesBack(document => sortTransaction(document, 'amazon', items(true), LATER))
+  for (let press = 0; press < 3; press++) {
+    click('Link it', dialog())
+    expect(within(dialog()).getByRole('alert')).toHaveTextContent(HELD)
+    await settle()
+  }
+  expect(linesOf(server(), 'amazon')!.map(line => line.notComingBackAt)).toEqual([undefined, undefined])
+  expect(transaction(server(), 'refund').sort).toBeUndefined()
+  expect(app.editor.current.drafts).toHaveLength(1)
+  // Chosen again, it shows both, and what's pressed is what's shown.
+  chooseOrder()
+  expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument()
+  expect(dialog()).toHaveTextContent('£52.99 expected · £20.00 came back')
+  click('More to come', dialog())
+  await settle()
+  expect(linesOf(server(), 'amazon')!.map(line => line.notComingBackAt)).toEqual([undefined, undefined])
+  expect(transaction(server(), 'refund').sort).toBeDefined()
+})
+
+it('links a return to the order as it was shown', async () => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  await show(withRefund(), sort)
+  fireEvent.click(within(rowNamed('AMAZON REFUND')).getAllByRole('button')[0]!)
+  chooseOrder()
+  click('Link it', dialog())
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await settle()
+  expect(linesOf(server(), 'amazon')!.map(line => !!line.notComingBackAt)).toEqual([true, false])
+})
+
+it('keeps the purchase they linked a refund to after “Not a return” was pressed here', async () => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  const start = sortHousehold()
+  start.card!.transactions.push(tx('refund', '2026-12-19', 'Boots', -1000))
+  const refundOf = (document: BudgetDocument) => document.card!.transactions.find(row => row.id === 'refund')!.refundOf
+  await show(start, sort)
+  fireEvent.click([...document.querySelectorAll<HTMLElement>('.txn')].find(row => row.textContent!.includes('10.00') && row.textContent!.includes('Boots'))!.querySelector('button')!)
+  click('Not this purchase…', dialog())
+  click(/^Not a return/, dialog())
+  await app.comesBack(document => pickRefundPurchase(document, 'refund', 'boots-old', LATER)!.document)
+  expect(refundOf(server())).toBeDefined()
+  choosePot(/^Bills/)
+  expect(within(dialog()).getByRole('alert')).toHaveTextContent(HELD)
+  await settle()
+  expect(refundOf(server())).toMatchObject({ transactionId: 'boots-old' })
+})
+
+it('keeps the rule they changed after “Change the rule too” was ticked here', async () => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  await show(sortHousehold(), sort)
+  fireEvent.click(screen.getByRole('button', { name: /^Placed/ }))
+  openForm('Green Grocer')
+  click('Change the rule')
+  fireEvent.click(within(dialog()).getByRole('checkbox', { name: 'Change the rule too' }))
+  await app.comesBack(document => updateRule(document, 'r-grocer', { contains: 'GREEN GROCER', destination: pot('climbing') }))
+  const rules = server().card!.rules
+  choosePot(/^Bills/)
+  expect(within(dialog()).getByRole('alert')).toHaveTextContent(HELD)
+  await settle()
+  expect(server().card!.rules).toEqual(rules)
 })
 
 it('places a row left open while another is placed and undone on the page', async () => {

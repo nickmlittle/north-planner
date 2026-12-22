@@ -70,7 +70,7 @@ export function RenewalSheet({ document, setDocument, itemId, date, today, onClo
 
   const sameText = `${item.name}: same price`
   const same = () => {
-    const press: Press = {}, now = new Date()
+    const press: Press = {}, now = edit.time(base)
     const failed = edit.apply(base, noting(press, current => answerRenewal(current, itemId, date, undefined, now)))
     setKept(failed)
     if (failed) return
@@ -78,7 +78,7 @@ export function RenewalSheet({ document, setDocument, itemId, date, today, onClo
   }
   const save = () => {
     if (!change) { setError('Enter the yearly price, like 104.00.'); return }
-    const press: Press = {}, now = new Date()
+    const press: Press = {}, now = edit.time(base)
     const failed = edit.apply(base, noting(press, current => answerRenewal(current, itemId, date, change, now)))
     setKept(failed)
     if (failed) return

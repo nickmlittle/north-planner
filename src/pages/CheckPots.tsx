@@ -201,22 +201,22 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
     return shown(rowsIn(base.document).find(other => other.key === row.key)) !== shown(row)
   }
   /** Applies to the budget as it is when every figure typed against still stands; otherwise it's kept to review. */
-  const applyCheck = (confirmed: CheckRow[], update: (current: BudgetDocument) => BudgetDocument) => {
+  const applyCheck = (confirmed: CheckRow[], update: (current: BudgetDocument, at: Date) => BudgetDocument) => {
     const stale = confirmed.map(row => ({ row, base: typedOn[row.key] })).find(({ row, base }) => base && moved(row, base))
     const standing = account.rows.filter(row => { const base = typedOn[row.key]; return base && !moved(row, base) })
-    const failed = edit.apply(stale?.base ?? edit.capture(), update)
+    const base = stale?.base ?? edit.capture(), at = edit.time(base, now)
+    const failed = edit.apply(base, current => update(current, at))
     setKept(failed === heldMessage ? `${failed} To check it against the latest figure, type the figure again.` : failed)
     // Your own save doesn't date the other figures still typed.
     if (!failed) { const latest = edit.capture(); setTypedOn(current => ({ ...current, ...Object.fromEntries(standing.map(row => [row.key, latest])) })) }
     return !failed
   }
   const save = (row: CheckRow, pence: number, text: string, why?: { reason: PotCheckReason; note?: string }, first: (current: BudgetDocument) => BudgetDocument = current => current) => {
-    if (!applyCheck([row], current => checkRow(first(current), row, pence, now(), by, why))) return
+    if (!applyCheck([row], (current, at) => checkRow(first(current), row, pence, at, by, why))) return
     clear(row.key); close(); onSaved(text)
   }
   const matchAll = () => {
-    const at = now()
-    if (!applyCheck(matching, current => checkMatching(current, matching, parsed, at, by))) return
+    if (!applyCheck(matching, (current, at) => checkMatching(current, matching, parsed, at, by))) return
     // The rest of the account is checked; a gap still to answer keeps its figure.
     setTyped(current => Object.fromEntries(Object.entries(current).filter(([key]) => !matching.some(row => row.key === key))))
     close(); setAgain(false)

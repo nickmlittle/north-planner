@@ -78,7 +78,7 @@ export function SplitEditor({ document, setDocument, transaction, onClose, onSav
   const ready = !!result.lines && (mode === 'items' ? result.left >= 0 : result.left === 0)
   const save = () => {
     if (!result.lines) return
-    const at = now()
+    const at = edit.time(base, now)
     const next: SplitLine[] = result.lines, press: Press = {}
     const failed = edit.apply(base, noting(press, latest => sortTransaction(latest, transaction.id, next, at, mode === 'items' ? itemResult.discount : undefined)))
     setKept(failed)

@@ -122,6 +122,8 @@ function createEditor(scope: HouseholdBudgetScope) {
   let stopped = false // The screen has gone. Late work from it is ignored.
   let asked = 0 // Requests made so far, and the newest of them to have worked.
   let worked = 0
+  let latest = 0 // The newest read or save to have worked: an access check says nothing about how old the budget is.
+  let unread: SharedBudgetProblem | null = null // Why the budget here may be old: a check or read failed, and nothing has settled it since.
   let returns = 0 // Times the person has come back, and the last of them to have started a read.
   let returnRead = 0
   let returnedAt = -Infinity
@@ -238,7 +240,7 @@ function createEditor(scope: HouseholdBudgetScope) {
     generation++
     cancelTimer()
     access = 'unavailable'
-    problem = null
+    problem = unread = null
     saved = base = null
     document = null
     attempt = null
@@ -253,8 +255,15 @@ function createEditor(scope: HouseholdBudgetScope) {
   /** An answer that a newer request has overtaken says nothing about how things are now. */
   function failed(asking: number, kind: SharedBudgetProblem) {
     if (asking < worked) return
-    problem = kind
+    problem = unread = kind
     emit()
+  }
+
+  /** The budget here is the server's latest. */
+  function upToDate(asking: number) {
+    worked = Math.max(worked, asking)
+    latest = Math.max(latest, asking)
+    problem = unread = null
   }
 
   async function verify() {
@@ -272,7 +281,8 @@ function createEditor(scope: HouseholdBudgetScope) {
       return false
     }
     worked = Math.max(worked, asking)
-    problem = null
+    // Unsaved work has its save to say how things are.
+    problem = dirty ? null : unread
     return true
   }
 
@@ -288,11 +298,13 @@ function createEditor(scope: HouseholdBudgetScope) {
     // A save sent since then gives its own answer. This may be that very save, which mustn't make an open form stale.
     if (returning && attempt) return false
     if (read.kind !== 'loaded') {
-      failed(asking, read.kind)
+      if (asking > latest) {
+        problem = unread = read.kind
+        emit()
+      }
       return false
     }
-    worked = Math.max(worked, asking)
-    problem = null
+    upToDate(asking)
     needsLatest = false
     see(read.current)
     reconcile()
@@ -321,7 +333,7 @@ function createEditor(scope: HouseholdBudgetScope) {
   async function load() {
     const started = ++generation
     access = 'loading'
-    problem = null
+    problem = unread = null
     emit()
     const read = await readHouseholdBudget(scope)
     if (started !== generation) return
@@ -374,7 +386,7 @@ function createEditor(scope: HouseholdBudgetScope) {
       needsLatest = true
       hold()
     } else {
-      problem = null
+      upToDate(asking)
       attempt = null
       reloaded = false
       // A replayed receipt can be older than the budget now, so read before going further.
@@ -427,7 +439,8 @@ function createEditor(scope: HouseholdBudgetScope) {
     if (!dirty) {
       if (returned <= returnRead) return emit()
       returnRead = returned
-      await establishLatest(true)
+      // If it fails, the next event reads, whichever return that belongs to.
+      if (!(await establishLatest(true)) && unread && returnRead === returned) returnRead = 0
       return
     }
     if (!attempt) await pump()
@@ -446,7 +459,7 @@ function createEditor(scope: HouseholdBudgetScope) {
     if (dirty && !durable) persist()
     emit()
     if (inFlight || !(await verify()) || inFlight) return
-    if (needsLatest) await establishLatest()
+    if (needsLatest || unread && !dirty) await establishLatest()
     else if (attempt) await resend()
     else await pump()
     emit()
@@ -476,7 +489,7 @@ function createEditor(scope: HouseholdBudgetScope) {
   }
 
   /** Drop what the editor holds and show the saved budget. The caller has dealt with the drafts. */
-  function showLatest(current: BudgetVersion) {
+  function showLatest(version: BudgetVersion) {
     cancelTimer()
     // A held draft keeps its ID, so this editor needs a new one.
     claims.releaseAll()
@@ -485,8 +498,8 @@ function createEditor(scope: HouseholdBudgetScope) {
     attempt = null
     dirty = held = rejected = needsLatest = reloaded = storedAttempt = false
     durable = true
-    problem = null
-    if (!saved || current.revision >= saved.revision) saved = current
+    problem = unread = null
+    if (!saved || version.revision >= saved.revision) saved = version
     // Always replace the document: an unsent draft can share the saved revision.
     base = saved
     document = saved.document

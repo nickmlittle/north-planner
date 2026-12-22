@@ -316,7 +316,7 @@ function withBen(initial: BudgetDocument = household()) {
   return { change: (next: (document: BudgetDocument) => BudgetDocument) => act(() => change(next)), wait: (ms: number) => { clock += ms }, ticks: () => Object.keys(saved.ticks?.['2026-12'] ?? {}) }
 }
 const byBen = (key: keyof typeof ALL) => (document: BudgetDocument) => setStepTick(document, '2026-12', key, ALL[key], new Date(at), 'ben')
-const lay = (text: string, top: number) => vi.spyOn(stepOf(text), 'getBoundingClientRect').mockReturnValue({ top } as DOMRect)
+const lay = (text: string, top: number) => Object.defineProperty(stepOf(text), 'offsetTop', { configurable: true, value: top })
 const TO_JOINT = 'Send £2,223.22 to Monzo Joint', TO_SAVING = 'Send £518.98 to Monzo Joint Savings', TO_BEN = 'Send £294.64 to Ben'
 
 it('ignores a press on a move the other person has just ticked, which would take their tick away', () => {
@@ -333,6 +333,7 @@ it('ignores a tap on a move that has just moved because of them, but not one tha
   const page = withBen()
   lay(TO_JOINT, 100); lay(TO_SAVING, 160); lay(TO_BEN, 220)
   page.change(document => ({ ...document }))
+  page.wait(1000)
   lay(TO_BEN, 200)
   page.change(byBen('ada:fund:saving'))
   fireEvent.click(button(TO_BEN, 'Sent it'), { detail: 1 })
@@ -340,6 +341,31 @@ it('ignores a tap on a move that has just moved because of them, but not one tha
   fireEvent.click(button(TO_JOINT, 'Sent it'), { detail: 1 })
   fireEvent.click(button(TO_BEN, 'Sent it'))
   expect(page.ticks()).toEqual(['ada:fund:saving', 'ada:fund:joint', 'ada:fund:ben'])
+})
+
+it('ignores a tap on a move that something else on the page has moved, for half a second', () => {
+  const page = withBen()
+  lay(TO_JOINT, 100); lay(TO_SAVING, 160)
+  page.change(document => ({ ...document }))
+  page.wait(1000)
+  lay(TO_JOINT, 148); lay(TO_SAVING, 208)
+  page.change(document => ({ ...document, household: { ...document.household, name: 'Theirs' } }))
+  fireEvent.click(button(TO_JOINT, 'Sent it'), { detail: 1 })
+  expect(page.ticks()).toEqual([])
+  page.wait(500)
+  fireEvent.click(button(TO_JOINT, 'Sent it'), { detail: 1 })
+  expect(page.ticks()).toEqual(['ada:fund:joint'])
+})
+
+it('never waits for a move that another button of the page has just moved', () => {
+  const page = withBen()
+  lay(TO_JOINT, 100)
+  page.change(document => ({ ...document }))
+  page.wait(1000)
+  lay(TO_JOINT, 200)
+  fireEvent.click(document.querySelector('#payday-month button')!, { detail: 1 })
+  fireEvent.click(button(TO_JOINT, 'Sent it'), { detail: 1 })
+  expect(page.ticks()).toEqual(['ada:fund:joint'])
 })
 
 it('never waits for your own presses, however quick, or for opening the page', () => {

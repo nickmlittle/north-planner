@@ -976,6 +976,76 @@ it.each(['read', 'access check'] as const)('puts up no problem when an old %s fa
   expect(nameOf(hook)).toBe('Theirs')
 })
 
+it('reads again for the same return once its read has failed', async () => {
+  const hook = await open()
+  otherSave('Theirs')
+  api.readHouseholdBudget.mockClear()
+  api.readHouseholdBudget.mockResolvedValueOnce(offline)
+  await returns('focus')
+  expect(hook.result.current.problem).toBe(offline.kind)
+  vi.setSystemTime(Date.now() + 600)
+  await fires('online')
+  expect(nameOf(hook)).toBe('Theirs')
+  expect(hook.result.current.problem).toBeNull()
+  // That was this return's read, so the rest of its events need no other.
+  await fires('visible')
+  expect(reads()).toBe(2)
+})
+
+it.each([
+  ['an earlier event’s check answers after the read has failed', false],
+  ['a later event’s check answers before the read fails', true],
+])('never says all is well over an old budget: %s', async (_, checkFirst) => {
+  const hook = await open()
+  otherSave('Theirs')
+  const read = deferred<unknown>(), check = deferred<unknown>()
+  api.readHouseholdBudget.mockClear()
+  api.readHouseholdBudget.mockImplementationOnce(() => read.promise)
+  if (!checkFirst) api.getHouseholdBudgetRoute.mockImplementationOnce(() => check.promise)
+  await returns('focus', 'visible')
+  if (checkFirst) await fires('online')
+  await act(async () => read.resolve(offline))
+  expect(nameOf(hook)).toBe('Start')
+  expect(hook.result.current.problem).toBe(offline.kind)
+  if (!checkFirst) await act(async () => check.resolve(shared))
+  else await fires('focus')
+  expect(nameOf(hook)).toBe('Theirs')
+  expect(hook.result.current).toMatchObject({ save: 'saved', problem: null })
+})
+
+it('keeps a failed read’s problem through an access check that reads nothing, until a retry reads', async () => {
+  const hook = await open()
+  const slow = deferred<unknown>(), hung = deferred<ReturnType<typeof snapshot>>()
+  api.getHouseholdBudgetRoute.mockImplementationOnce(() => slow.promise)
+  await returns('focus')
+  otherSave('Theirs')
+  api.readHouseholdBudget.mockResolvedValueOnce(offline)
+  await returns('focus')
+  api.readHouseholdBudget.mockImplementationOnce(() => hung.promise)
+  await returns('focus')
+  // The first return's check, answered at last, while the third's read hangs.
+  await act(async () => slow.resolve(shared))
+  expect(nameOf(hook)).toBe('Start')
+  expect(hook.result.current.problem).toBe(offline.kind)
+  await act(async () => { await hook.result.current.retry() })
+  expect(nameOf(hook)).toBe('Theirs')
+  expect(hook.result.current.problem).toBeNull()
+})
+
+it('reads on a retry after a return’s access check failed, whatever an older check says meanwhile', async () => {
+  const hook = await open()
+  const slow = deferred<unknown>()
+  api.getHouseholdBudgetRoute.mockImplementationOnce(() => slow.promise)
+  await act(async () => { void hook.result.current.retry() })
+  otherSave('Theirs')
+  api.getHouseholdBudgetRoute.mockResolvedValueOnce(offline)
+  await returns('focus')
+  expect(hook.result.current.problem).toBe(offline.kind)
+  await act(async () => slow.resolve(shared))
+  expect(nameOf(hook)).toBe('Theirs')
+  expect(hook.result.current.problem).toBeNull()
+})
+
 it('puts up no problem when an old read fails after a save worked', async () => {
   const hook = await open()
   const hung = deferred<unknown>()

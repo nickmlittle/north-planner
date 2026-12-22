@@ -165,9 +165,9 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
     else setEvent(null)
   }
   const place = (row: CardTransaction, destination: BudgetDestination, fromForm = false) => {
-    const at = new Date(), press: Press = {}
-    const change = noting(press, current => sortTransaction(current, row.id, [{ amountPence: row.amountPence, destination }], at))
-    if (!fromForm) { setDocument(change); close() }
+    const press: Press = {}
+    const change = (document: BudgetDocument, at: Date) => noting(press, current => sortTransaction(current, row.id, [{ amountPence: row.amountPence, destination }], at))(document)
+    if (!fromForm) { const at = new Date(); setDocument(current => change(current, at)); close() }
     else if (!placeOpen(change)) return
     focusNext.current = nextAfter(row.id)
     happened({ text: `${row.description} placed in ${names.name(destination)}`, ...restoring(row, press) })

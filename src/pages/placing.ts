@@ -67,8 +67,9 @@ export function useOpenRow(setDocument: SetDocument) {
     choose: (choice: BudgetDestination) => setOpen(row => row && { ...row, choice }),
     close: () => setOpen(null),
     /** Whether the open row was placed. If not, it says why. */
-    place(change: (current: BudgetDocument) => BudgetDocument) {
-      const kept = edit.apply(open?.base ?? null, change)
+    place(change: (current: BudgetDocument, at: Date) => BudgetDocument) {
+      const base = open?.base ?? null, at = edit.time(base)
+      const kept = edit.apply(base, current => change(current, at))
       setOpen(row => kept && row ? { ...row, kept } : null)
       return !kept
     },
