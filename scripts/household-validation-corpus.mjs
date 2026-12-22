@@ -1,7 +1,64 @@
-// Synthetic v3 documents for checking the database validator against North's decoder.
+// Synthetic version 3 and 4 documents for checking the database validator against North's decoder.
+
+/** The version 4 budget's items: one always there, one that changes in every way, a gap, an end, and a bill that stops. */
+function datedItems() {
+  const pot = potId => ({ kind: 'pot', potId })
+  const account = accountId => ({ kind: 'account', accountId })
+  const starts = extra => ({
+    name: 'Item', categoryId: 'food', destination: pot('groceries'), price: { entryAmountPence: 1000, frequency: 'monthly' }, split: { funding: 'proportional' }, ...extra,
+  })
+  return [
+    {
+      id: 'single',
+      spans: [{
+        starts: starts({ split: { funding: 'single', singleFunderId: 'ada' }, bill: { paidBy: 'card', cardId: 'amex', day: 'last' } }),
+        changes: {
+          '2026-11': { name: 'Renamed' },
+          '2027-02': {
+            name: 'Everything', categoryId: 'home', destination: account('joint'), price: { entryAmountPence: 1206, frequency: 'annually' },
+            split: { funding: 'custom', customShares: { ada: 60, ben: 40 } }, bill: { paidBy: 'direct-debit', day: 28, month: 12, remindWeeks: 0 },
+          },
+          '2027-03': { bill: null },
+        },
+      }],
+    },
+    {
+      id: 'custom',
+      spans: [
+        { from: '2026-01', to: '2026-06', starts: starts({ split: { funding: 'custom', customShares: { ada: 60, ben: 40 } } }), changes: { '2026-06': { destination: account('joint') } } },
+        { from: '2026-09', starts: starts({ destination: account('joint') }), changes: {} },
+      ],
+    },
+    {
+      id: 'fixed',
+      spans: [{
+        from: '2026-11', to: '2027-10',
+        starts: starts({ split: { funding: 'fixed', contributions: [{ personId: 'ada', amountPence: 400 }, { personId: 'ben', amountPence: 600 }] } }),
+        changes: { '2027-01': { price: { entryAmountPence: 1100, frequency: 'monthly' }, split: { funding: 'fixed', contributions: [{ personId: 'ada', amountPence: 500 }, { personId: 'ben', amountPence: 600 }] } } },
+      }],
+    },
+    {
+      id: 'yearly',
+      spans: [{
+        from: '2026-11',
+        starts: starts({ price: { entryAmountPence: 1206, frequency: 'annually' }, split: { funding: 'equal' }, bill: { paidBy: 'direct-debit', day: 28, month: 12, remindWeeks: 0 } }),
+        changes: {},
+      }],
+    },
+  ]
+}
 
 /** One document using every optional field the decoder reads. Kept compact so every path can be mutated. */
-export function richDocument() {
+export function richDocument(version = 3) {
+  const document = copiedDocument()
+  if (version === 3) return document
+  const budget = { ...document.budget, items: datedItems() }
+  delete budget.snapshots
+  delete budget.importedBaseline
+  return { ...document, version: 4, budget }
+}
+
+function copiedDocument() {
   const at = '2026-11-03T10:00:00.000Z'
   const pot = potId => ({ kind: 'pot', potId })
   const account = accountId => ({ kind: 'account', accountId })
@@ -151,7 +208,7 @@ function set(path, value) {
 const items = ['budget', 'snapshots', '2026-11', 'items']
 const row = ['card', 'transactions', 0]
 
-/** Hand-written boundaries: [name, change to the rich document, whether the decoder accepts it]. */
+/** Hand-written boundaries, on version 3: [name, change to the rich document, whether the decoder accepts it]. */
 export const namedCases = [
   ['every optional field', () => {}, true],
   ['no optional sections', d => { delete d.ticks; delete d.card; delete d.bills; delete d.scenarios; delete d.planChecks }, true],
@@ -265,9 +322,93 @@ export const namedCases = [
   ['unreadable usual cover', set(['card', 'pots', 'groceries', 'usualCover'], 'x'), true],
 ]
 
-/** A few years of card history, to keep validation well inside the API's statement timeout. */
-export function largeDocument() {
-  const document = richDocument()
+const film = { ...datedItems()[0].spans[0].starts, split: { funding: 'equal' }, bill: undefined }
+/** Sets one item's spans, each from a plain one that starts in October and has a change in January and June. */
+const spans = (...rows) => document => {
+  document.budget.items = [{ id: 'a', spans: rows.map(row => ({ from: '2026-10', starts: film, changes: { '2027-01': { destination: { kind: 'account', accountId: 'joint' } }, '2027-06': { price: { entryAmountPence: 899, frequency: 'monthly' } } }, ...row })) }]
+}
+const starting = extra => ({ starts: { ...film, ...extra }, changes: {} })
+const changed = change => spans({ changes: { '2027-01': change } })
+
+/** The same, on version 4. The first group are the rules for dates, as datedItems.test.ts has them. */
+export const datedCases = [
+  ['every optional field', () => {}, true],
+  ['no items', set(['budget', 'items'], []), true],
+  ['a gap', spans({ to: '2027-06' }, { from: '2027-08', changes: {} }), true],
+  ['spans that touch', spans({ to: '2027-06' }, { from: '2027-07', changes: {} }), true],
+  ['one month', spans({ to: '2026-10', changes: {} }), true],
+  ['undated with changes', spans({ from: undefined }), true],
+  ['a change to the value already in force', changed({ price: film.price }), true],
+  ['a change in the last month', spans({ to: '2027-06' }), true],
+  ['items that are not a list', set(['budget', 'items'], {}), false],
+  ['missing items', set(['budget', 'items'], undefined), false],
+  ['an item that is not a record', set(['budget', 'items', 0], null), false],
+  ['no spans', spans(), false],
+  ['spans that are not a list', set(['budget', 'items', 0, 'spans'], {}), false],
+  ['a repeated item id', set(['budget', 'items', 1, 'id'], 'single'), false],
+  ['an empty item id', set(['budget', 'items', 0, 'id'], ''), false],
+  ['overlapping spans', spans({ to: '2027-06' }, { from: '2027-06', changes: {} }), false],
+  ['spans out of order', spans({ from: '2027-08', to: '2027-09', changes: {} }, { changes: {} }), false],
+  ['a second span without a start', spans({ to: '2027-06' }, { from: undefined, changes: {} }), false],
+  ['a first span without an end', spans({}, { from: '2028-01', changes: {} }), false],
+  ['an end before the start', spans({ to: '2026-09', changes: {} }), false],
+  ['a change in the first month', spans({ changes: { '2026-10': { name: 'x' } } }), false],
+  ['a change before the start', spans({ changes: { '2026-09': { name: 'x' } } }), false],
+  ['a change after the end', spans({ to: '2027-05' }), false],
+  ['a month that does not exist', spans({ changes: { '2027-13': { name: 'x' } } }), false],
+  ['a start that is not a month', spans({ from: '2026' }), false],
+  ['a null start', spans({ from: null }), false],
+  ['a null end', spans({ to: null }), false],
+  ['an empty change', changed({}), false],
+  ['a change to nothing North knows', changed({ colour: 'red' }), false],
+  ['a known change beside something else', changed({ name: 'x', colour: 'red' }), true],
+  ['a null price', changed({ price: null }), false],
+  ['a null name', changed({ name: null }), false],
+  ['a missing starting price', spans(starting({ price: undefined })), false],
+  ['a missing starting split', spans(starting({ split: undefined })), false],
+  ['a null starting bill', spans(starting({ bill: null })), false],
+  ['a null bill where there was none', changed({ bill: null }), true],
+  ['fixed amounts that no longer add up', changed({ split: { funding: 'fixed', contributions: [{ personId: 'ada', amountPence: 1 }] } }), false],
+  ['a later price that a fixed split does not add up to', d => { delete d.budget.items[2].spans[0].changes['2027-01'].split }, false],
+  ['a yearly price with a monthly bill', spans({ starts: { ...film, bill: { paidBy: 'direct-debit', day: 5 } }, changes: { '2027-01': { price: { entryAmountPence: 1200, frequency: 'annually' } } } }), false],
+  ['a yearly price and its bill together', spans({ starts: { ...film, bill: { paidBy: 'direct-debit', day: 5 } }, changes: { '2027-01': { price: { entryAmountPence: 1200, frequency: 'annually' }, bill: { paidBy: 'direct-debit', day: 5, month: 1 } } } }), true],
+  ['a change to a missing pot', changed({ destination: { kind: 'pot', potId: 'gone' } }), false],
+  ['a change to a missing category', changed({ categoryId: 'gone' }), false],
+  ['a change to a missing funder', changed({ split: { funding: 'single', singleFunderId: 'gone' } }), false],
+  ['a funder set to null', changed({ split: { funding: 'equal', singleFunderId: null } }), false],
+  ['a price without a frequency', changed({ price: { entryAmountPence: 1 } }), false],
+  ['a fractional price', changed({ price: { entryAmountPence: 1.5, frequency: 'monthly' } }), false],
+  ['a blank name', changed({ name: ' ' }), false],
+  ['largest safe yearly price', changed({ price: { entryAmountPence: 9007199254740991, frequency: 'annually' } }), true],
+  ['first unsafe price', changed({ price: { entryAmountPence: 9007199254740992, frequency: 'monthly' } }), false],
+  ['monthly copies left behind', set(['budget', 'snapshots'], {}), false],
+  ['null monthly copies left behind', set(['budget', 'snapshots'], null), false],
+  ['an imported baseline left behind', set(['budget', 'importedBaseline'], []), false],
+  ['a version 4 budget called version 3', set(['version'], 3), false],
+  ['a version 3 budget called version 4', () => ({ ...richDocument(3), version: 4 }), false],
+  ['version 5', set(['version'], 5), false],
+  ['a bad income change month', d => { d.budget.incomeSources[0].changes['26-01'] = 1 }, false],
+  ['a pot on a missing account', set(['budget', 'pots', 1, 'accountId'], 'gone'), false],
+  ['a transaction on a missing card', set([...row, 'cardId'], 'gone'), false],
+]
+
+/** Every hand-written case for both versions: [name, document, whether the decoder accepts it]. */
+export function allNamedCases() {
+  return [[3, namedCases], [4, datedCases]].flatMap(([version, cases]) => cases.map(([name, change, expected]) => {
+    const document = richDocument(version)
+    return [`version ${version}: ${name}`, change(document) ?? document, expected]
+  }))
+}
+
+/** A few years of card history, and in version 4 of plan changes, to keep validation well inside the API's statement timeout. */
+export function largeDocument(version = 3) {
+  const document = richDocument(version)
+  if (version === 4) {
+    const month = index => `${2027 + Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, '0')}`
+    for (let item = 0; item < 300; item++) {
+      document.budget.items.push({ id: `bulk-${item}`, spans: [{ from: '2026-12', starts: film, changes: Object.fromEntries(Array.from({ length: 24 }, (_, index) => [month(index), { price: { entryAmountPence: 1000 + index, frequency: 'monthly' } }])) }] })
+    }
+  }
   const template = document.card.transactions[0]
   for (let index = 0; index < 6000; index++) document.card.transactions.push({ ...template, id: `bulk-${index}` })
   document.card.moves[0].transactions = document.card.transactions.filter(row => row.kind === 'purchase').map(row => ({
@@ -291,8 +432,8 @@ function paths(node, prefix = []) {
 const renames = ['', 'x', '2026-13', '2026-01', 'joint', 'groceries', 'amex', 'amex:2026-02-30', 'ada:move:a:b']
 
 /** Every value in the rich document, removed or swapped for another type, plus renamed keys and repeated array rows. */
-export function* mutations() {
-  const base = JSON.stringify(richDocument())
+export function* mutations(version = 3) {
+  const base = JSON.stringify(richDocument(version))
   for (const path of paths(JSON.parse(base))) {
     for (const value of replacements) {
       const document = JSON.parse(base)
