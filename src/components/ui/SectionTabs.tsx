@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react'
 import { Tabs } from './Tabs'
 import { tabElementId } from './tabIds'
+import { pinnedFrom } from './pinned'
 import { usePhoneLayout } from './usePhoneLayout'
 
 /** A section a page can show on its own: its name, and its status when it has one. */
@@ -43,14 +44,7 @@ export function useSectionTabs({ label, tabs, initial }: { label: string; tabs: 
 
   const select = (id: string) => {
     const bar = current ? document.getElementById(tabElementId(prefix, current))?.parentElement : undefined
-    if (bar && window.scrollY > 0) {
-      const top = parseFloat(getComputedStyle(bar).top) || 0
-      if (bar.getBoundingClientRect().top <= top + 1) {
-        bar.style.position = 'static'
-        keep.current = bar.getBoundingClientRect().top + window.scrollY - top
-        bar.style.position = ''
-      }
-    }
+    keep.current = bar && pinnedFrom(bar) || null
     setChosen(id)
   }
   /** Shows a section from inside the page. `focus` takes the focus there, when what was pressed goes with the old one. */

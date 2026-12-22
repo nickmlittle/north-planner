@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument } from '../domain/budgetDocument'
 import { monthPaydayPlans } from '../domain/monthStages'
 import { paydaySteps } from '../domain/transferTicks'
@@ -117,5 +117,60 @@ describe('Spending’s page', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add a transaction' }))
     expect(screen.getByRole('dialog', { name: 'Add a transaction' })).toBeInTheDocument()
   })
-})
 
+  describe('on a phone', () => {
+    const phone = () => {
+      vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+      const header = window.document.createElement('header')
+      header.className = 'mobile-app-header'
+      header.innerHTML = '<div id="mobile-header-page-slot"></div>'
+      window.document.body.append(header)
+      return header.firstElementChild as HTMLElement
+    }
+    afterEach(() => { cleanup(); window.document.querySelector('.mobile-app-header')?.remove(); vi.unstubAllGlobals() })
+
+    it('keeps the month, what it came to and ⋯ in the title row, once', () => {
+      const slot = phone()
+      const { container } = render(page())
+      expect(within(slot).getByRole('button', { name: 'November' })).toBeInTheDocument()
+      expect(within(slot).getByText(/^£[\d,.]+ spent$/)).toBeInTheDocument()
+      expect(within(slot).getByRole('button', { name: 'More Spending options' })).toBeInTheDocument()
+      expect(within(slot).getByRole('heading', { level: 1, name: 'Spending, November 2026' })).toBeInTheDocument()
+      expect(screen.getAllByRole('heading', { level: 2, name: 'November' })).toHaveLength(1)
+      expect(container).toHaveTextContent('Wednesday 11 November')
+      expect(slot).not.toHaveTextContent('Wednesday 11 November')
+      // The list is still named by its month.
+      expect(screen.getByRole('list', { name: 'November' })).toBeInTheDocument()
+    })
+
+    it('says what a search found in the title row, and keeps the find box in reach through Other months', () => {
+      const slot = phone()
+      render(page())
+      fireEvent.change(screen.getByLabelText('Search transactions'), { target: { value: 'grocer' } })
+      const figure = within(slot).getByText(/^\d+ transactions? · £[\d,.]+$/)
+      expect(figure).toHaveAttribute('aria-live', 'polite')
+      const row = screen.getByLabelText('Search transactions').closest('.find')!
+      expect(row.parentElement).toContainElement(screen.getByRole('button', { name: /^Other months/ }))
+    })
+
+    it('counts filters on the button, and lists them outside the pinned row', () => {
+      phone()
+      render(page({ potId: 'groceries' }))
+      const button = screen.getByRole('button', { name: 'Filter, 1 on' })
+      expect(button).toHaveTextContent('Filter · 1')
+      expect(button.closest('.find')).not.toContainElement(screen.getByRole('button', { name: 'Remove filter: Groceries' }))
+    })
+
+    it('names the month and asks for a card, with nothing to find', () => {
+      const slot = phone()
+      const document = seed()
+      document.card = undefined
+      render(page({ document }))
+      expect(slot).toHaveTextContent('November')
+      expect(within(slot).queryByRole('button')).toBeNull()
+      expect(within(slot).queryByText(/spent$/)).toBeNull()
+      expect(screen.queryByLabelText('Search transactions')).toBeNull()
+      expect(screen.getByText(/Add your card first/)).toBeInTheDocument()
+    })
+  })
+})

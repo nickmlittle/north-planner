@@ -5,8 +5,19 @@
   html:has(.section-tabs){--pinned-tabs:calc(var(--target) + var(--hairline))}
   html:has(.page-layout--phone){scroll-padding-top:calc(var(--pinned-title,0px) + var(--pinned-tabs,0px) + var(--pinned-find,0px))}
 
+  /* A list's find row, spanning the gutters as the tabs do. On a phone held sideways there's no room for it to stay. */
+  .page-find{margin-inline:calc(-1 * var(--page-gutter-left,var(--space-4))) calc(-1 * var(--page-gutter-right,var(--space-4)));padding:var(--space-2) var(--page-gutter-right,var(--space-4)) var(--space-2) var(--page-gutter-left,var(--space-4));background:var(--surface-page)}
+  .page-find-on{margin-block:var(--space-1) var(--space-3)}
+  /* Beside the page's other parts, the row's own padding is the space round it, not the gap between parts. */
+  .page-layout--phone .pictures>.page-find{margin-block:calc(-1 * var(--space-2)) calc(-1 * var(--space-6))}
+  .page-layout--phone .pictures>.page-find-on{margin-block-end:calc(var(--space-3) - var(--space-6))}
+  @media (orientation: portrait){
+    .page-find{position:sticky;z-index:70;inset-block-start:calc(var(--pinned-title,0px) + var(--pinned-tabs,0px))}
+    html:has(.page-find):not(:has([data-section-panel][hidden] .page-find)){--pinned-find:calc(var(--target) + 2 * var(--space-2))}
+  }
+
   /* The lowest pinned row draws the pinned area's edge, so the title row doesn't draw its own above it. */
-  html:has(.section-tabs) .mobile-app-header::after{display:none}
+  html:has(.section-tabs,.page-find) .mobile-app-header::after{display:none}
 
   /* The title row: the name, then the ⋯ or + and the account, all centred on the name's line. Beside one of those buttons
      the figure has its own line under them, so a longer one never changes the row's height. */

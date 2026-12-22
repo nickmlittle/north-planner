@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { SlidersHorizontal, Search, X } from 'lucide-react'
-import { contentIcon, FilterSheet, type FilterGroup } from '../components/ui'
+import { contentIcon, FilterSheet, PageFind, usePhoneLayout, type FilterGroup } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { returnedInFull } from '../domain/cardRefunds'
 import { totalsByDestination } from '../domain/cardSplits'
@@ -72,6 +72,7 @@ export function RecordFind({ document, names, query, onQuery, filters, onFilters
   filters: TransactionFilters
   onFilters: (filters: TransactionFilters) => void
 }) {
+  const phone = usePhoneLayout()
   const [filtering, setFiltering] = useState(false)
   const groups: FilterGroup[] = [
     { key: 'destinations', label: 'Pot or account', options: destinationGroups(document).flatMap(group => group.options.map(option => ({ value: option.value, label: option.label, group: group.label }))) },
@@ -84,11 +85,11 @@ export function RecordFind({ document, names, query, onQuery, filters, onFilters
     key, value, label: (key === 'destinations' ? destinations.get(value) : groups.find(group => group.key === key)?.options.find(option => option.value === value)?.label) ?? value,
   })))
   const count = activeCount(filters)
-  return <div className="find">
+  const chips = on.length > 0 && <div className="find__on" role="group" aria-label="Showing only">{on.map(chip => <button key={`${chip.key}:${chip.value}`} type="button" className="button button--outline button--small" data-filter-on aria-label={`Remove filter: ${chip.label}`}
+    onClick={() => onFilters({ ...filters, [chip.key]: (filters[chip.key] as string[]).filter(value => value !== chip.value) })}>{chip.label}<X {...contentIcon}/></button>)}</div>
+  return <PageFind query={[query.trim(), ...on.map(chip => `${chip.key}:${chip.value}`)].filter(Boolean).join('\n')} chips={chips}>
     <label className="find__field"><Search {...contentIcon}/><span className="visually-hidden">Search transactions</span><input type="search" placeholder="Search" value={query} onChange={event => onQuery(event.target.value)}/></label>
-    <button type="button" className="button button--outline" aria-label={count ? `Filter, ${count} on` : undefined} onClick={() => setFiltering(true)}><SlidersHorizontal {...contentIcon}/>Filter</button>
-    {on.length > 0 && <div className="find__on" role="group" aria-label="Showing only">{on.map(chip => <button key={`${chip.key}:${chip.value}`} type="button" className="button button--outline button--small" data-filter-on aria-label={`Remove filter: ${chip.label}`}
-      onClick={() => onFilters({ ...filters, [chip.key]: (filters[chip.key] as string[]).filter(value => value !== chip.value) })}>{chip.label}<X {...contentIcon}/></button>)}</div>}
+    <button type="button" className="button button--outline" aria-label={count ? `Filter, ${count} on` : undefined} onClick={() => setFiltering(true)}><SlidersHorizontal {...contentIcon}/>Filter{phone && count > 0 && ` · ${count}`}</button>
     {filtering && <FilterSheet groups={groups} selected={filters as unknown as Record<string, string[]>} onChange={(key, values) => onFilters({ ...filters, [key]: values })} onClear={() => onFilters(NO_FILTERS)} onClose={() => setFiltering(false)}/>}
-  </div>
+  </PageFind>
 }
