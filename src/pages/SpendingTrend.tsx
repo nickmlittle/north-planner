@@ -9,7 +9,7 @@ import { allTransactions } from '../domain/cardSorting'
 import { cardTracker, localDate, monthOf } from '../domain/cardTracker'
 import { expectingBack } from '../domain/expectingBack'
 import { homeFocus, list } from '../domain/homeFocus'
-import { homeSections } from '../domain/homeSections'
+import { holdsMore, homeSections } from '../domain/homeSections'
 import { householdState } from '../domain/householdState'
 import { potDetail } from '../domain/potDetail'
 import { recordMonths } from '../domain/spendingRecord'
@@ -74,7 +74,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
     const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => accounts.get(id) ?? 'Account' }
     const state = householdState(document, today, person, naming)
     const focus = homeFocus(state, document, today, person)
-    const sections = homeSections(state, document, focus, today, person).flatMap(section => {
+    const sections = homeSections(state, document, focus, today, person).filter(holdsMore).flatMap(section => {
       const trend = sideTrend(document, section.side, month, today)
       return trend.pots.length ? [{ section, trend }] : []
     })

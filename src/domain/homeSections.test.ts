@@ -207,6 +207,22 @@ describe('what each adult owes for the Amex', () => {
     expect(at('ada', state => { state.spending!.fresh.stale = true }, document)[1]!.owes).toMatchObject({ unsorted: 0, soFar: true })
   })
 
+  it('is only so far with an upload due and nothing planned yet', () => {
+    const document = seed()
+    document.budget.snapshots = {}
+    document.card!.transactions = document.card!.transactions.filter(row => row.sort || row.kind === 'payment')
+    document.card!.pots['ada-spend'] = { kind: 'carries-over', checkedBalance: { pence: 100000, at: `${DAY}T08:00:00.000Z` } }
+    const read = () => {
+      const state = householdState(document, DAY, 'ada')
+      expect(state.spending).toBeUndefined()
+      return homeSections(state, document, focus(), DAY, 'ada').find(section => section.side === 'ada')!
+    }
+    // The section's own status still says nothing of it.
+    expect(read()).toMatchObject({ status: 'on-track', owes: { sendPence: 0, unsorted: 0, soFar: true } })
+    document.card!.upToDate = { amex: `${DAY}T09:00:00.000Z` }
+    expect(read().owes).toMatchObject({ unsorted: 0, soFar: false })
+  })
+
   it('makes a section of its own only when something is to send or come back', () => {
     const sections = at('ben', without('ben'))
     expect(sections.map(section => section.side)).toEqual(['household', 'ben'])

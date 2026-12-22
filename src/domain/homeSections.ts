@@ -4,6 +4,7 @@ import { homePots, list, missingSpending, type HomeFocus } from './homeFocus'
 import { URGENT_DAYS, type HouseholdState, type HouseholdTask, type SpendingPot } from './householdState'
 import { owes, type Owes } from './owes'
 import { accountSide, potSide, taskSide, type Side } from './ownership'
+import { reviewFlow } from './reviewFlow'
 import type { PotLine } from './sectionsModel'
 import { dueDay } from '../formatting/date'
 import { formatGBP } from '../formatting/money'
@@ -41,6 +42,9 @@ export type HomeSection = {
   /** What this adult still has to send for the card. Never the household's, and no part of the status. */
   owes?: Owes
 }
+
+/** Whether a section has anything besides what its adult owes for the card. */
+export const holdsMore = ({ pots, tasks, waiting, planLink }: Pick<HomeSection, 'pots' | 'tasks' | 'waiting' | 'planLink'>) => !!(pots.length || tasks.length || waiting.length || planLink)
 
 const pounds = (pence: number) => formatGBP(pence / 100).replace(/\.00$/, '')
 
@@ -83,6 +87,8 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
   const viewers = adults.filter(adult => person === 'both' || adult.id === person)
   const { tracked, bills } = homePots(state, document, person)
   const stale = !!state.spending?.fresh.stale
+  // With nothing planned there's no spending state, but an upload can still be due.
+  const uploadDue = state.spending ? stale : reviewFlow(document, today)?.bringIn.fresh === false
   const potName = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'A pot'
   const sideOf = (owner: string): Side => owner === 'joint' || owner === 'needs-owner' ? 'household' : owner
 
@@ -110,8 +116,8 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
     const tasks = focus.rest.filter(task => place(taskSide(document, task, person)) === side)
     const waiting = (focus.waiting ?? []).filter(task => place(taskSide(document, task, person)) === side)
     const planLink = household ? focus.plan : undefined
-    const owed = side === 'household' ? undefined : owes(document, side, today, stale)
-    if (!rows.length && !tasks.length && !waiting.length && !planLink && !owed?.sendPence && !owed?.backPence) return []
+    const owed = side === 'household' ? undefined : owes(document, side, today, uploadDue)
+    if (!holdsMore({ pots: rows, tasks, waiting, planLink }) && !owed?.sendPence && !owed?.backPence) return []
 
     const short = rows.flatMap(row => row.kind === 'bills' && row.attention ? [`${row.name} is ${pounds(-row.line.answer.spare!)} short.`] : [])
     const over = rows.flatMap(row => row.kind === 'tracked' && row.pot.tone === 'over'
