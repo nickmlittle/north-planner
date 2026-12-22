@@ -83,7 +83,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const [renewal, setRenewal] = useState<{ itemId: string; date: string }>()
   // Go through them: a waiting group's rows over Home, so it ends back here.
   const [going, setGoing] = useState<GoThrough | null>(null)
-  const { show: showToast, toast } = useToast()
+  const { show: showToast, hide: hideToast, toast } = useToast()
   // Uploading and checking balances happen over Home, so you end up back here.
   const [uploading, setUploading] = useState(false)
   const [checking, setChecking] = useState<{ person?: string; pot?: string }>()
@@ -91,8 +91,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // Your pay date, changed for one month from Coming up.
   const [editingPay, setEditingPay] = useState<{ month: string; personId: string; date: string; usual: UsualPayDay; range?: { min: string; max: string }; base: EditBase | null }>()
   const payEdit = useFormEdit(setDocument)
-  // The card's Find, finished: the card says so until you leave Home.
+  // The card's Find, finished: the card says so until you leave Home, or clears itself away when nothing else is left.
   const [found, setFound] = useState<{ potId: string; ids: string[]; from: string[] }>()
+  // The find whose card has cleared: a line under "Nothing needs you today" says it instead.
+  const [cleared, setCleared] = useState<typeof found>()
   // Balances typed and not saved yet, so closing the check doesn't lose them.
   const [drafts] = useState<CheckDrafts>(() => new Map())
   // Acting on something often removes what you pressed: focus then goes to the card, not nowhere.
@@ -150,25 +152,34 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const paid = found && foundState && foundState !== 'short' && found.ids.every(id => cardTracker(document).potMoves?.some(move => move.id === id)) ? found : undefined
   // A short pot or payday moves matter more than saying so: then Undo goes in a toast.
   const outranked = !!paid && (current.lead.kind === 'short' || current.lead.kind === 'moves' || current.lead.kind === 'joint')
-  const done = outranked ? undefined : paid
+  const quiet = current.lead.kind === 'quiet'
+  const isCleared = !!paid && paid === cleared
+  const done = outranked || isCleared ? undefined : paid
+  /** Nothing else is left to do, so the card goes and its Undo is in a toast. */
+  const clears = !!done && quiet
   const focus = done ? focusBehindDone(current) : current
   const undoFound = (ids: string[]) => { if (!madeUndo(setDocument, latest => ids.reduce(removePotMove, latest))) showToast(CHANGED_SINCE); setFound(undefined) }
+  const paidName = document.budget.pots.find(pot => pot.id === paid?.potId)?.name ?? 'Pot'
   const covered = done && {
-    name: document.budget.pots.find(pot => pot.id === done.potId)?.name ?? 'Pot',
+    name: paidName,
     fact: `${pounds(movedPence(document, done.ids)).replace(/\.00$/, '')} moved from ${list(done.from)}`,
-    onUndo: () => undoFound(done.ids),
+    ...clears ? { onCleared: () => setCleared(done) } : { onUndo: () => { if (toasted === done) hideToast(); undoFound(done.ids) } },
   }
-  // The find the card gave way on: dropped here so it can't come back, and said in a toast once.
-  const [passedOver, setPassedOver] = useState<typeof found>()
-  if (outranked) { setPassedOver(paid); setFound(undefined) }
+  // The find whose Undo a toast holds, because its card gave way or will clear. One toast for each find.
+  const [toasted, setToasted] = useState<typeof found>()
+  if (paid && paid !== toasted && (outranked || clears)) setToasted(paid)
+  // Dropped once the card gives way, or what it left behind is no longer so, so it can't come back.
+  if (found && (outranked || found === cleared && !(isCleared && quiet))) setFound(undefined)
   useEffect(() => {
-    if (!passedOver) return
-    const { potId, ids } = passedOver
+    if (!toasted) return
+    const { potId, ids } = toasted
     showToast(`${pounds(movedPence(document, ids))} moved to ${document.budget.pots.find(pot => pot.id === potId)!.name}`, { label: 'Undo', onClick: () => undoFound(ids) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [passedOver])
+  }, [toasted])
   const isDone = !!done
   useEffect(() => { if (isDone) card.current?.focus({ preventScroll: true }) }, [isDone])
+  // The card's Undo goes when it starts to clear, and may have had the focus.
+  useEffect(() => { if (clears) refocus() }, [clears])
   const fresh = state.spending?.fresh
   const basis = fresh ? spendingBasis(fresh.through) : undefined
   // The rise plays once, the first time Home opens.
@@ -245,7 +256,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   return <div className={'page-frame home-page north-foundation' + (rise ? ' home-page--rise' : '')} onClickCapture={() => { acted.current = true }}>
     <PageHeader titleText="Home" titlePrefix="Home, " title={name} titleInDate date={longDayDate(today)} basis={basis}/>
     <div className="home-split">
-      <HomeNext {...words} done={covered} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
+      <HomeNext {...words} done={covered} doneNote={clears || isCleared ? `${paidName} is covered` : undefined} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={state.status.next && state.upcoming[0] ? () => onOpen(state.upcoming[0]!.target, state.upcoming[0]) : undefined}
         onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onTransfers={forMonth => onOpenElsewhere({ flow: 'transfers', month: forMonth })} onPayIn={payIn} onPayNotYet={payNotYet}
         payPence={focus.lead.kind === 'pay' ? plannedPay(document, focus.lead.month, focus.lead.personId) : undefined}/>

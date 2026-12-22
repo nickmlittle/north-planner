@@ -122,10 +122,19 @@ button.home-owes:hover strong { text-decoration: underline; }
 .home-page--rise .home-list { animation: home-in .55s .09s var(--ease) backwards; }
 .home-page--rise :is(.home-owner, .home-coming) { animation: home-in .55s .18s var(--ease) backwards; }
 .home-page--rise .home-owner .tracker__fill { animation: home-grow .9s .25s var(--ease) backwards; }
+/* The covered card folds up and fades once its tick has been seen, over the calm line it leaves: they share one cell, so
+   the page below settles on the line's height, and today's marker moves to the line with it. */
+.home-todo:has(> .is-clearing) { display: grid; grid-template-rows: auto auto 1fr; }
+.home-todo > .is-clearing { grid-area: 1 / 1 / -1 / 1; max-height: 0 !important; padding-block: 0; overflow: hidden; opacity: 0; transform: translateY(-8px) scale(.98); transition: max-height .5s var(--ease), opacity .4s ease-out, padding .5s var(--ease), transform .5s var(--ease); }
+.is-clearing ~ * { grid-column: 1; animation: home-fade .3s .2s ease-out backwards; }
+.is-clearing ~ .home-calm { grid-row: 1; }
+.is-clearing ~ .supporting { grid-row: 2; }
+.home-todo:has(> .is-clearing)::before, .home-todo:has(> .is-clearing)::after { transition: top .5s var(--ease); }
+@keyframes home-fade { from { opacity: 0; } }
 @keyframes home-in { from { opacity: 0; transform: translateY(16px); } }
 @keyframes home-grow { from { width: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .home-page, .home-page *, .home-page *::after { animation: none !important; transition: none !important; }
+  .home-page, .home-page *, .home-page *::before, .home-page *::after { animation: none !important; transition: none !important; }
 }
 
 /* Change your pay date for one month. */
