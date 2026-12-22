@@ -8,7 +8,6 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { setItemPrice } from '../domain/itemPrices'
 import { PlanScreen } from './PlanScreen'
-import { filterValue } from './PlanScreen.testkit'
 
 let phone = true, listeners = new Set<() => void>()
 beforeEach(() => {
@@ -35,11 +34,11 @@ const tabs = () => screen.queryAllByRole('tab').map(tab => tab.getAttribute('ari
 const tab = (name: RegExp) => screen.getByRole('tab', { name })
 const selected = () => screen.getByRole('tab', { selected: true }).textContent
 
-it('has its name, what’s to spare and + in the title row, and the date in the page', () => {
+it('has its name and what’s to spare in the title row, and the date in the page', () => {
   const { container } = show()
   expect(within(slot()).getAllByText('Plan').length).toBeGreaterThan(0)
   expect(within(slot()).getByText('£1,141.87 over')).toHaveClass('status--attention')
-  expect(within(slot()).getByRole('button', { name: 'Add item' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Add item' })).toBeNull()
   expect(screen.getAllByRole('heading', { level: 1 }).map(heading => heading.textContent)).toEqual(['Plan'])
   expect(slot()).not.toHaveTextContent('Friday 8 January')
   expect(container).toHaveTextContent('Friday 8 January')
@@ -63,11 +62,11 @@ it('Items is the find box and the list; how many and how much show only for what
   expect(within(items).getByRole('table')).toBeInTheDocument()
   expect(within(items).getByRole('status')).toHaveClass('visually-hidden')
   expect(within(items).getByRole('status')).toHaveTextContent(/^\d+ items · £[\d,.]+ a month$/)
-  fireEvent.change(within(items).getByLabelText('Search items'), { target: { value: 'groceries' } })
+  fireEvent.change(within(items).getByLabelText('Find or add an item'), { target: { value: 'groceries' } })
   expect(within(items).getByRole('status')).not.toHaveClass('visually-hidden')
   expect(within(items).getByRole('status')).toHaveTextContent(/^\d+ items? · £[\d,.]+ a month$/)
   // Outside the pinned row, so the row never grows.
-  expect(within(items).getByLabelText('Search items').closest('.find')).not.toContainElement(within(items).getByRole('status'))
+  expect(within(items).getByLabelText('Find or add an item').closest('.find')).not.toContainElement(within(items).getByRole('status'))
 })
 
 it('Coming up warns when a later month doesn’t fit, and the plan now does', () => {
@@ -96,7 +95,7 @@ it('Show someone’s items goes to Items with their filter on, and takes the foc
   fireEvent.click(screen.getByRole('button', { name: 'Show Ada’s items' }))
   expect(selected()).toBe('Items')
   expect(document.activeElement).toBe(screen.getByRole('tabpanel', { name: 'Items' }))
-  expect(filterValue('Owner')).toBe('Ada')
+  expect(screen.getByRole('button', { name: 'Remove filter: Ada’s accounts' })).toBeVisible()
 })
 
 it('opens on Pay for a link to income, and on Items for a link to an item or someone’s items', () => {
@@ -115,7 +114,7 @@ it('opens on Pay for a link to income, and on Items for a link to an item or som
   window.history.replaceState(null, '')
   show({ reviewPersonId: 'ben' })
   expect(selected()).toBe('Items')
-  expect(filterValue('Owner')).toBe('Ben')
+  expect(screen.getByRole('button', { name: 'Remove filter: Ben’s accounts' })).toBeVisible()
 })
 
 it('shows one destination’s items alone', () => {
@@ -138,7 +137,7 @@ it('has no sections before there’s a plan or pay, and both once there’s pay'
 
 it('keeps the section and the search through turning the phone', () => {
   show()
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'groceries' } })
+  fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: 'groceries' } })
   fireEvent.click(tab(/^Pay/))
   act(() => { phone = false; listeners.forEach(run => run()) })
   expect(screen.queryByRole('tab')).toBeNull()
@@ -146,7 +145,7 @@ it('keeps the section and the search through turning the phone', () => {
   act(() => { phone = true; listeners.forEach(run => run()) })
   expect(selected()).toMatch(/^Pay/)
   fireEvent.click(tab(/^Items/))
-  expect(screen.getByLabelText('Search items')).toHaveValue('groceries')
+  expect(screen.getByLabelText('Find or add an item')).toHaveValue('groceries')
 })
 
 it('pins no group heading: an open group’s own heading stays in the list', async () => {

@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { planHeading, preloadScreens, savedTransferDocument } from './App.testkit'
+import { openAdd } from './pages/PlanScreen.testkit'
 import { readFileSync } from 'node:fs'
 import { decodeBudgetDocument, type BudgetDocument } from './domain/budgetDocument'
 import { scopedHistory, historyScope, clearSignedInNavigation } from './state/signedInNavigation'
@@ -244,7 +245,7 @@ it('keeps an open form’s input, out of reach, when the budget moves', async ()
   await open()
   await goTo('/?view=plan')
   await planHeading()
-  fireEvent.click(screen.getAllByRole('button', { name: 'Add item' })[0]!)
+  openAdd()
   const form = screen.getByRole('dialog', { name: 'Add item' })
   const name = within(form).getByLabelText('Name')
   fireEvent.change(name, { target: { value: 'Internet' } })
@@ -302,7 +303,7 @@ it('does not say an item added during a conflict is in the shared budget', async
   await conflict()
   await goTo('/?view=plan')
   await planHeading()
-  fireEvent.click(screen.getAllByRole('button', { name: 'Add item' })[0]!)
+  openAdd()
   const form = within(screen.getByRole('dialog', { name: 'Add item' }))
   fireEvent.change(form.getByLabelText('Name'), { target: { value: 'Internet' } })
   fireEvent.change(form.getByLabelText('Amount'), { target: { value: '30' } })

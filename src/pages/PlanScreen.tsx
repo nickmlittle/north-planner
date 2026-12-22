@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { BudgetImpact } from '../domain/budgetImpact'
 import { localDate, monthOf } from '../domain/cardTracker'
-import { planAhead } from '../domain/planAhead'
+import { planAhead, planLines } from '../domain/planAhead'
 import { longDayDate } from '../formatting/date'
 import { formatMonth as monthLabel, nearMonth } from '../formatting/month'
 import { contentIcon, PageLayout, usePhoneLayout, useToast, type PageLayoutParts } from '../components/ui'
@@ -26,7 +26,7 @@ const getMobile = () => !window.matchMedia || window.matchMedia(MOBILE_QUERY).ma
 
 /**
  * Plan: the plan as it is now, its items, and what's coming up beside them. Dates belong to changes, not to the page. Its
- * browsing state (search, filters, open groups) and its dialogs live here.
+ * browsing state (search, chip, open groups) and its dialogs live here.
  */
 export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange,planDestination,onClearPlanDestination,onViewPayday,reviewPersonId,onViewAffectedTransfers,planItemId,today=localDate(),onOpenPayday,browse,onBrowse}:Props) {
  const mobilePresentation=useSyncExternalStore(subscribeMobile,getMobile,()=>false)
@@ -34,9 +34,11 @@ export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange
  const now=monthOf(today),linked=sharedMonth&&sharedMonth>now?sharedMonth:undefined,past=!!sharedMonth&&sharedMonth<now
  const month=past?sharedMonth:now
  const budget=useMonthBudget(document,month)
- const planView=usePlanView({budget,month,view:'plan',planDestination,planItemId,reviewPersonId,mobilePresentation,initialBrowse:browse})
- const {query,ownerFilter,categoryFilter}=planView
- useEffect(()=>{onBrowse?.({query,owner:ownerFilter,category:categoryFilter})},[onBrowse,query,ownerFilter,categoryFilter])
+ // An earlier month lists only what it had, with nothing after it.
+ const lines=useMemo(()=>past?budget.items.map(item=>({item,now:item})):planLines(document.budget,month),[document,month,past,budget.items])
+ const planView=usePlanView({budget,items:lines.map(line=>line.item),month,view:'plan',planDestination,planItemId,reviewPersonId,mobilePresentation,initialBrowse:browse})
+ const {query,ownerFilter}=planView
+ useEffect(()=>{onBrowse?.({query,owner:ownerFilter})},[onBrowse,query,ownerFilter])
  const plan=useRef<PlanPageHandle>(null)
  // Income opens from a person's Change, the empty plan, a pay change coming up, or a link that arrives with northEditIncome. It holds the month to change it from.
  const [income,setIncome]=useState<string|null>(()=>!past&&window.history.state?.northEditIncome?linked??now:null)
@@ -59,12 +61,11 @@ export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange
  return <>
  <PageLayout className="page-frame--reading plan-page north-foundation" bodyClassName="home-grid plan-grid"
   header={{title:past?`Plan, ${monthLabel(month)}`:'Plan',titleText:'Plan',monthLabel:past?monthLabel(month):undefined,date:longDayDate(today),
-   actions:past?undefined:<button type="button" className="button button--outline" onClick={addItem}><Plus {...contentIcon}/>Add item</button>,
-   menu:mobilePresentation&&!past?<button type="button" className="page-header-icon" aria-label="Add item" onClick={addItem}><Plus {...contentIcon}/></button>:undefined}}
+   actions:past?undefined:<button type="button" className="button button--outline" onClick={addItem}><Plus {...contentIcon}/>Add item</button>}}
   phoneTitle={<p className="page-header-title" aria-hidden="true">Plan</p>} figure={answered&&<div className="north-foundation"><PlanFigure document={document} month={month}/></div>}
   card={phone&&past&&<p className="plan-past"><span>The plan in {nearMonth(month,today)}</span><button type="button" className="button button--quiet" onClick={goNow}>Back to now</button></p>}
   sections={{label:'Plan sections',initial:arrival.section,tabs:answered?[{id:'items',label:'Items'},...started&&!past?[{id:'coming',label:'Coming up',...aheadOver?statusTab('attention'):{}}]:[],{id:'pay',label:'Pay',...over?statusTab('attention'):{}}]:[]}}>{parts=><>
-   <PlanPage ref={plan} parts={parts} past={past} onNow={goNow} today={today} document={document} setDocument={setDocument} month={month} budget={budget} planView={planView} mobilePresentation={mobilePresentation} onEditIncome={()=>setIncome(now)} notify={notify} scoped={scopedPlan} planDestination={planDestination} planItemId={planItemId} onClearPlanDestination={onClearPlanDestination} onViewPayday={onViewPayday} onViewAffectedTransfers={onViewAffectedTransfers}/>
+   <PlanPage ref={plan} parts={parts} past={past} onNow={goNow} today={today} document={document} setDocument={setDocument} month={month} budget={budget} lines={lines} planView={planView} mobilePresentation={mobilePresentation} onEditIncome={()=>setIncome(now)} notify={notify} scoped={scopedPlan} planDestination={planDestination} planItemId={planItemId} onClearPlanDestination={onClearPlanDestination} onViewPayday={onViewPayday} onViewAffectedTransfers={onViewAffectedTransfers}/>
    {parts.phone?answered&&!past&&ahead(parts):!scopedPlan&&(started||beside)&&<aside id={beside?PANEL_SLOT_ID:undefined} className="tasks plan-panel" aria-label="Coming up in the plan">
     <div className="plan-panel__rest">{ahead()}</div>
    </aside>}

@@ -14,8 +14,6 @@ import { sortFlow } from './domain/reviewFlow'
 import { navigateTo } from './state/navigation'
 import { setMonth } from './test/months'
 
-// Small fixtures still drive search and filters; the threshold has its own test.
-vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
 afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 beforeAll(preloadScreens)
 
@@ -102,9 +100,9 @@ it('scopes Plan to a pot destination link for the selected month', async () => {
   expect(banner).toHaveTextContent('Bills pot · Monzo Alex')
   expect(count()).toHaveTextContent('1 item, £50.00 a month')
   expect(screen.queryByRole('button', { name: /Alex, 1 item\b/ })).not.toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'unmatched' } })
-  expect(count()).toHaveTextContent('0 items, £0.00 a month')
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: '' } })
+  fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: 'unmatched' } })
+  expect(count()).toHaveTextContent(/^Not in your plan$/)
+  fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: '' } })
   const item = screen.getByRole('button', { name: 'Power' })
   expect(screen.queryByRole('button', { name: 'Rent' })).not.toBeInTheDocument()
   fireEvent.click(item)

@@ -9,33 +9,26 @@ import { SpendingScreen } from './SpendingScreen'
 import type { PlanBrowse } from './budget/usePlanView'
 import { setMonths } from '../test/months'
 
-/** Phones keep Owner and Category in the Filter sheet: open it, choose, close. */
-export function filterBy(label: 'Owner' | 'Category', value: string) {
-  fireEvent.click(screen.getByRole('button', { name: /^Filter/ }))
-  const sheet = screen.getByRole('dialog', { name: 'Filter' })
-  fireEvent.change(within(sheet).getByLabelText(label), { target: { value } })
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }))
-}
-
-export function filterValue(label: 'Owner' | 'Category') {
-  fireEvent.click(screen.getByRole('button', { name: /^Filter/ }))
-  const sheet = screen.getByRole('dialog', { name: 'Filter' })
-  const value = (within(sheet).getByLabelText(label) as HTMLSelectElement).value
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }))
-  return value
-}
-
+export const phone=()=>vi.stubGlobal('matchMedia',vi.fn().mockReturnValue({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()}))
 export const desktop=()=>vi.stubGlobal('matchMedia',vi.fn().mockReturnValue({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()}))
 
-/** Desktop has Expand all in the toolbar; phones keep it in the Filter sheet. */
-export const expandAll = () => { const direct = screen.queryByRole('button', { name: 'Expand all' }); if (direct) { fireEvent.click(direct); return } fireEvent.click(screen.getByRole('button', { name: /^Filter/ })); fireEvent.click(within(screen.getByRole('dialog', { name: 'Filter' })).getByRole('button', { name: 'Expand all' })) }
+/** Opens every group: Expand all where there's room, else each heading. */
+export const expandAll = () => { const all = screen.queryByRole('button', { name: 'Expand all' }); if (all) { fireEvent.click(all); return } document.querySelectorAll<HTMLElement>('.plan-group [aria-expanded="false"][data-group-control]').forEach(group => fireEvent.click(group)) }
+
+/** Add item, the first item's button, or the find box, which is how a phone adds. */
+export function openAdd(name = 'New item') {
+  const direct = screen.queryAllByRole('button', { name: /^Add (item|your first item)$/ })[0]
+  if (direct) { fireEvent.click(direct); return }
+  fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: name } })
+  fireEvent.click(screen.getByRole('button', { name: `Add “${name}”` }))
+}
 
 /** Income, accounts, pots and categories are edited in Settings; the budget only asks to go there. */
 export const openSettings=vi.fn()
 
 /** `view="month"` is Spending's page; anything else is Plan. */
 export function Screen({document,setDocument,month,view='plan'}:{document:BudgetDocument;setDocument:React.Dispatch<React.SetStateAction<BudgetDocument>>;month?:string;view?:'plan'|'month'}){
-  // The app keeps the month, and Plan's search and filters, while you visit Spending.
+  // The app keeps the month, and Plan's search, while you visit Spending.
   const thisMonth=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   const [picked,setPicked]=useState(()=>month??thisMonth)
   const [browse,setBrowse]=useState<PlanBrowse>()
@@ -64,7 +57,7 @@ export function createAccountInPicker(form: HTMLElement, owner='Nick', provider=
 }
 
 export function addItem(name='Apple TV',amount='8.99',nickname='',funding?:string) {
-  fireEvent.click(screen.getAllByRole('button',{name:'Add item'})[0]!)
+  openAdd()
   const dialog=screen.getByRole('dialog',{name:'Add item'})
   fireEvent.change(within(dialog).getByLabelText('Name'),{target:{value:name}})
   fireEvent.change(within(dialog).getByLabelText('Amount'),{target:{value:amount}})
@@ -96,7 +89,7 @@ export function SeededHarness({ initial, view = 'plan' }: { initial: BudgetDocum
 export function savedBudget() { return JSON.parse(screen.getByTestId('saved-budget').textContent!) as BudgetDocument['budget'] }
 
 export function openSeededEditor() {
-  fireEvent.click(screen.getAllByRole('button', { name: 'Add item' })[0]!)
+  openAdd()
   const form = screen.getByRole('dialog', { name: 'Add item' })
   openOtherDestination(form);fireEvent.click(within(form).getByRole('button', { name: 'Nick' }))
   fireEvent.click(within(form).getByRole('button', { name: 'Monzo · Current account' }))

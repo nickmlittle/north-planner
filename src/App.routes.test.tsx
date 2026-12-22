@@ -11,8 +11,6 @@ import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './
 import { completeSetup, expectNoBudgetNavigation, paydayHeading, planHeading, preloadScreens, spendingHeading, withCard } from './App.testkit'
 import { setMonth } from './test/months'
 
-// Small fixtures still drive search and filters; the threshold has its own test.
-vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
 afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 beforeAll(preloadScreens)
 
@@ -138,11 +136,11 @@ it('opens old Transfers links on the Payday flow, and keeps Plan’s search acro
   expect(screen.getByRole('heading', { level: 1, name: 'Payday, February 2026' })).toBeInTheDocument()
   fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
   await planHeading()
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Groceries' } })
+  fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: 'Groceries' } })
   fireEvent.click(within(nav).getByRole('button', { name: /^Spending/ }))
   await spendingHeading()
   fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
-  expect(screen.getByLabelText('Search items')).toHaveValue('Groceries')
+  expect(screen.getByLabelText('Find or add an item')).toHaveValue('Groceries')
 })
 
 it('gates direct budget URLs until household setup is complete', () => {

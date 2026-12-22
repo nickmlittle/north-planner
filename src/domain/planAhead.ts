@@ -18,6 +18,17 @@ export function itemNow(item: DatedItem, month: string): { now: BudgetItem | nul
   return { now, next: { from: change.from, ...change.pence === null ? { kind: 'stops' } : { kind: now ? 'price' : 'starts', amountPence: at(change.from)!.amountPence }, more: more.length } }
 }
 
+/** One line of the plan's list: the item as it is, or as it starts when it hasn't yet (`now` is null). */
+export type PlanLine = { item: BudgetItem; now: BudgetItem | null; next?: ItemNext }
+
+/** Everything in the plan at a month, with what's still to start. */
+export function planLines(budget: Pick<MonthlyBudget, 'items'>, month: string): PlanLine[] {
+  return budget.items.flatMap(row => {
+    const line = itemNow(row, month), item = line.now ?? (line.next && itemFrom(budget, row.id, month)?.item)
+    return item ? [{ item, ...line }] : []
+  })
+}
+
 /** An item to open: as it is that month, or as it starts when it hasn't yet, with the month its changes would start from. */
 export function itemFrom(budget: Pick<MonthlyBudget, 'items'>, itemId: string, month: string): { item: BudgetItem; month: string } | undefined {
   const row = budget.items.find(item => item.id === itemId)

@@ -30,6 +30,8 @@ type Props = {
   onDuplicate?: () => void
   /** Add mode: prefill the new item from this one ("Netflix (copy)"), keeping its funding when the destination changes. */
   template?: BudgetItem
+  /** Add mode: what was typed in the find box. */
+  name?: string
 }
 const pounds = (pence: number) => formatGBP(pence / 100)
 const fundingOptions: Array<{ value: FundingRule; label: string }> = [
@@ -76,7 +78,7 @@ function frequentDestinations(document: BudgetDocument, month: string): BudgetDe
  * "Add and start another", which keeps where it goes, the category and the funding. Beside the list where the page has a
  * side panel, at the right edge on a tablet, from the bottom on a phone.
  */
-export function BudgetItemEditor({ document, month, item, onSave, onClose, onRemove, onDuplicate, template }: Props) {
+export function BudgetItemEditor({ document, month, item, onSave, onClose, onRemove, onDuplicate, template, name }: Props) {
   const adults = document.household.adults
   const formId = useId()
   const source = item ?? template
@@ -86,7 +88,7 @@ export function BudgetItemEditor({ document, month, item, onSave, onClose, onRem
     if (item) return knownCard(itemDraft(item))
     if (template) return knownCard({ ...itemDraft(template), id: crypto.randomUUID(), name: `${template.name} (copy)` })
     const funding = readLast(LAST.funding)
-    return { ...newItemDraft(crypto.randomUUID(), adults[0]?.id ?? ''), ...isFunding(funding) ? { funding } : {} }
+    return { ...newItemDraft(crypto.randomUUID(), adults[0]?.id ?? ''), ...isFunding(funding) ? { funding } : {}, ...name ? { name } : {} }
   }
   const [row, setRow] = useState<BudgetItemDraft>(firstDraft)
   const lastCategory = readLast(LAST.category)

@@ -2,7 +2,7 @@ const OPEN_GROUPS_KEY = 'north.plan.open'
 
 /**
  * The Plan groups opened (true) or closed (false) in this browser session, by group key. A group with no entry
- * takes the default: open on desktop, closed on phones, so a new session starts open again on desktop.
+ * is closed, so a new session starts folded.
  */
 export function readOpenPlanGroups(): Record<string, boolean> {
   try {

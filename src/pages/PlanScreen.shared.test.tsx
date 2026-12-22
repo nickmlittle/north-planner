@@ -64,14 +64,14 @@ it('keeps the item editor open when removing an item the other person changed', 
   expect(power(app.editor.current.document!).amountPence).toBe(9000)
 })
 
-it('keeps a typed quick amount when the item changed under it', async () => {
+it('keeps a typed price when the item changed under it', async () => {
   const app = plan()
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit amount for Power' }))
-  const input = screen.getByLabelText('Monthly amount for Power')
+  fireEvent.click(await screen.findByRole('button', { name: /^Change Power,/ }))
+  const input = screen.getByLabelText('New amount')
   fireEvent.change(input, { target: { value: '60' } })
   await app.otherSaves(theirAmount(9000))
-  fireEvent.submit(screen.getByRole('form', { name: 'Quick edit amount for Power' }))
-  expect(screen.getByLabelText('Monthly amount for Power')).toHaveValue('60')
+  fireEvent.submit(screen.getByRole('form', { name: 'Change Power' }))
+  expect(screen.getByLabelText('New amount')).toHaveValue('60')
   expect(screen.getByRole('alert')).toHaveTextContent('didn’t save it to the shared budget')
   expect(power(app.editor.current.document!).amountPence).toBe(9000)
 })

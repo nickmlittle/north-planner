@@ -13,6 +13,8 @@ export interface GroupedTableColumn {
   wideOnly?: boolean
   /** Named for screen readers only, e.g. a column of row menus. */
   hiddenLabel?: boolean
+  /** A control in the heading's place, such as Expand all. */
+  control?: ReactNode
 }
 
 const ActiveGroups = createContext<readonly string[]>([])
@@ -86,7 +88,8 @@ export function GroupedTable({ columns, groups, renderStickyGroup, focusFallback
         const top = bounded ? rect.top : 0
         const bottom = bounded ? rect.bottom : window.innerHeight
         const header = wrap.querySelector('thead') as HTMLElement | null
-        const headerHeight = header && getComputedStyle(header).display !== 'none' ? header.getBoundingClientRect().height : 0
+        // Headings that scroll away leave nothing to clear.
+        const headerHeight = header && getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().height : 0
         wrap.style.setProperty('--grouped-viewport-top', `${bounded ? 0 : top}px`)
         wrap.style.setProperty('--grouped-wrap-left', `${Math.max(0, rect.left)}px`)
         wrap.style.setProperty('--grouped-wrap-width', `${Math.min(rect.width, (window.visualViewport?.width ?? window.innerWidth) - Math.max(0, rect.left))}px`)
@@ -193,7 +196,7 @@ export function GroupedTable({ columns, groups, renderStickyGroup, focusFallback
       <table className={`grouped-table ${className ?? ''}`}>
         <caption className="visually-hidden">{caption}</caption>
         <thead><tr>{columns.map(column => <th key={column.key} scope="col" className={column.wideOnly ? 'grouped-table-wide-only' : undefined}>
-          {column.hiddenLabel ? <span className="visually-hidden">{column.label}</span> : column.compactLabel ? <><span className="grouped-table-wide-label">{column.label}</span><span className="grouped-table-compact-label">{column.compactLabel}</span></> : column.label}
+          {column.control ?? (column.hiddenLabel ? <span className="visually-hidden">{column.label}</span> : column.compactLabel ? <><span className="grouped-table-wide-label">{column.label}</span><span className="grouped-table-compact-label">{column.compactLabel}</span></> : column.label)}
         </th>)}</tr></thead>
         {rowGroups ? children : <tbody>{children}</tbody>}
         {footer && <tfoot>{footer}</tfoot>}

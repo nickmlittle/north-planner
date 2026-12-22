@@ -5,8 +5,6 @@ import App from './App'
 import { budgetStorageKey } from './state/useBudgetDocument'
 import { completeSetup, inFebruary, planHeading, preloadScreens, savedTransferDocument, withCard } from './App.testkit'
 
-// Small fixtures still drive search and filters; the threshold has its own test.
-vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
 afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 beforeAll(preloadScreens)
 
@@ -16,7 +14,7 @@ it('previews an edit and routes its saved account change to the same month’s P
   window.history.replaceState(null, '', '/?view=plan&month=2026-02')
   render(<App />)
   expect(await planHeading()).toHaveTextContent(/^Plan$/)
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
+  fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: 'Rent' } })
   fireEvent.click(screen.getByRole('button', { name: 'Rent' }))
   const form = screen.getByRole('dialog', { name: 'Edit item' })
   fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: '101' } })
@@ -77,21 +75,21 @@ it('gives Payday a month heading that opens the picker, and Plan none', async ()
   expect(screen.queryByRole('button', { name: 'Plan options' })).toBeNull()
 })
 
-it('Plan’s search and filters survive a visit to Spending', async () => {
+it('Plan’s search survives a visit to Spending', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedTransferDocument()))
   window.history.replaceState(null, '', '/?view=plan&month=2026-02')
   render(<App />)
   await planHeading()
-  fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
+  fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: 'Rent' } })
   const visit = async (search: string) => {
     window.history.pushState(null, '', search)
     fireEvent(window, new PopStateEvent('popstate'))
-    await waitFor(() => expect(screen.queryByLabelText('Search items')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByLabelText('Find or add an item')).not.toBeInTheDocument())
   }
   for (const search of ['/?view=spending&month=2026-02', '/?view=spending&month=2026-02&pot=groceries', '/?view=flow&flow=sort&month=2026-02']) {
     await visit(search)
     window.history.pushState(null, '', '/?view=plan&month=2026-02')
     fireEvent(window, new PopStateEvent('popstate'))
-    expect((await screen.findByLabelText('Search items') as HTMLInputElement).value, search).toBe('Rent')
+    expect((await screen.findByLabelText('Find or add an item') as HTMLInputElement).value, search).toBe('Rent')
   }
 })

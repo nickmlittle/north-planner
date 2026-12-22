@@ -310,7 +310,7 @@ button.pot-option {
 .find__field input::placeholder { color: var(--moss); opacity: 1; }
 .find__field input::-webkit-search-cancel-button { display: none; }
 .find__on { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.find--alone { grid-template-columns: auto; justify-content: start; }
+.find--alone { grid-template-columns: minmax(0, 1fr); }
 .find__label { flex: 1; align-self: stretch; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .find__field .button--icon { margin-inline: calc(-1 * var(--space-3)); }
 
@@ -332,14 +332,13 @@ button.pot-option {
 button.card-action { width: 100%; border: 0; background: none; font: inherit; font-weight: var(--weight-medium); text-align: start; cursor: pointer; }
 
 /* Plan: the answer, its items, and what's coming up, which follows the items where it doesn't sit beside them. */
-&.plan-page { --amount-column: 7rem; --actions-column: 48px; }
+&.plan-page { --amount-column: 7rem; --next-column: 11.5rem; --actions-column: 48px; }
 .plan-grid > .section { min-width: 0; }
 .plan-items { scroll-margin-block-start: var(--space-4); }
 /* An empty plan is its month and how to start it, so the two sit together. */
 .plan-grid:has(.budget-first-run):not(:has(.payday-card)) { row-gap: var(--space-2); }
 .plan-panel:empty { border: 0; }
-.plan-arrange { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
-.plan-arrange .button--quiet, .plan-destination .button--quiet { --button-line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); }
+.plan-destination .button--quiet { --button-line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); }
 .plan-destination { display: grid; justify-items: start; gap: var(--space-4); margin-block-end: var(--space-4); }
 .plan-destination:focus { outline: none; }
 .plan-panel .quiet-heading { margin-block-start: 0; }
@@ -359,16 +358,26 @@ button.card-action { width: 100%; border: 0; background: none; font: inherit; fo
 .plan-panel:has(> .sheet--panel) > .plan-panel__rest, .plan-panel > .sheet--panel:has(~ .sheet--panel) { display: none; }
 
 /* The items: one card. A group's row is the only bold line, with its total over its items' amounts, and a Lichen line starts
-   the next group. The last column holds ⋯, so amounts keep one edge whether or not a row has one. */
+   the next group. With room, Now and Next change each have a column; without, the next change goes under the name, and the
+   space beside the amounts holds a group's ⋯. */
 .plan-card { min-width: 0; }
 .budget-v3-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: var(--type-body); }
 .budget-v3-table :is(th, td) { padding: 0; border: 0; font: inherit; text-align: start; vertical-align: top; white-space: normal; }
-.budget-v3-table .budget-v3-item > *, .budget-v3-table .plan-subgroup > * { border-block-start: var(--hairline) solid var(--divider); }
+.budget-v3-table .budget-v3-item > * { border-block-start: var(--hairline) solid var(--divider); }
 .budget-v3-table .plan-group > * { border-block-start: var(--hairline) solid var(--lichen); font-weight: var(--weight-medium); vertical-align: middle; }
 .budget-v3-table tbody tr:first-child > * { border-block-start: 0; }
-.budget-v3-table thead th:nth-last-child(2) { width: var(--amount-column); }
-.budget-v3-table thead th:last-child { width: var(--actions-column); }
-.budget-v3-table :is(.plan-amount-cell, .plan-person-cell) { padding-inline-start: var(--space-2); text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.budget-v3-table thead th:nth-child(2) { width: calc(var(--amount-column) + var(--actions-column)); }
+.budget-v3-table .plan-amount-cell { padding-inline: var(--space-2) var(--actions-column); text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+/* No group ⋯ to leave room for: a search, by destination, or an earlier month. */
+.budget-v3-table-wrap:not(:has(.plan-group-head)) .plan-amount-cell { padding-inline-end: var(--card-padding-inline); }
+.is-wide thead th { height: var(--target); padding-inline-end: var(--card-padding-inline); border-block-end: var(--hairline) solid var(--lichen); color: var(--moss); font: var(--type-small); text-align: end; vertical-align: middle; }
+.is-wide thead th:first-child { padding-inline: var(--card-padding-inline) 0; text-align: start; }
+.is-wide thead th:nth-child(2) { width: calc(var(--amount-column) + var(--card-padding-inline)); }
+.is-wide thead th:nth-child(3) { width: var(--next-column); }
+.is-wide thead .button--quiet { --button-line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); }
+.is-wide :is(.budget-v3-table, .plan-sticky-band) .plan-amount-cell { padding-inline-end: var(--card-padding-inline); }
+:is(.budget-v3-table, .plan-sticky-band) .plan-next-cell { padding-inline-end: var(--card-padding-inline); text-align: end; font-variant-numeric: tabular-nums lining-nums; }
+.plan-group .plan-next-cell, .plan-sticky-band .plan-next-cell { font: var(--type-small); }
 .plan-group { cursor: pointer; }
 :is(.plan-group, .budget-v3-item):hover, .budget-v3-item.is-editing, .budget-v3-inline-row { background: var(--surface-page); }
 /* The hover tint follows the card's own corners. */
@@ -382,81 +391,61 @@ button.card-action { width: 100%; border: 0; background: none; font: inherit; fo
 .plan-group-line { display: flex; align-items: center; gap: var(--space-2); }
 .plan-group-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .plan-group-total { font-variant-numeric: tabular-nums lining-nums; }
-.plan-group-people { display: block; padding-inline-start: var(--space-5); }
-.plan-group .plan-actions-cell .budget-options-menu, .budget-v3-row-menu { width: var(--target); margin-inline-start: 2px; }
+.plan-group-head { display: flex; align-items: center; }
+.plan-group-head > button { flex: 1; min-width: 0; }
+.plan-group-head .budget-options-menu { width: var(--target); margin-inline: 2px; }
+.budget-v3-table-wrap:not(.is-wide) :is(.plan-group > th, .plan-sticky-heading) > button[data-group-control] { padding-inline-end: var(--card-padding-inline); }
 
-.budget-v3-table .plan-subgroup > * { padding-block-start: var(--space-3); font: var(--type-small); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums lining-nums; color: var(--moss); }
-.budget-v3-table :is(.budget-v3-item, .plan-subgroup) > th { padding-inline-start: 40px; }
+.budget-v3-table .budget-v3-item > th { position: relative; padding-inline-start: 40px; }
 .budget-v3-table-wrap:not(:has(.plan-group)) .budget-v3-item > th { padding-inline-start: var(--card-padding-inline); }
 .budget-v3-item { cursor: pointer; }
 .budget-v3-table .budget-v3-item > * { padding-block: var(--space-3); }
-.budget-v3-table .plan-subgroup + .budget-v3-item > * { border-block-start: 0; padding-block-start: var(--space-2); }
 .budget-v3-item-name { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
-.budget-v3-item > th { position: relative; }
 .budget-v3-item-name:focus-visible { outline: none; }
 .budget-v3-item:has(> th .budget-v3-item-name:focus-visible) { outline: var(--focus-width) solid var(--focus); outline-offset: calc(-1px - var(--focus-width)); border-radius: var(--radius-card-inner); }
 /* Who pays and where it goes run under the amount, so a phone's row stays two lines. */
-:is(.budget-v3-item-meta, .budget-v3-result-context) { display: block; overflow-wrap: anywhere; }
-:not(.is-people, .is-editing) > th > :is(.budget-v3-item-meta, .budget-v3-result-context) { margin-inline-end: calc(-1 * var(--amount-column)); }
-.is-people .budget-v3-item > th > .supporting { margin-inline-end: 0; }
-/* An amount that can be changed where it is: a quiet button above the row's own link. */
-button.budget-v3-amount { position: relative; z-index: 1; min-height: var(--target); margin-block: calc((var(--body-line) - var(--target)) / 2); margin-inline-end: calc(-1 * var(--space-2)); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; font-variant-numeric: inherit; cursor: pointer; }
-button.budget-v3-amount:hover { text-decoration: underline; }
-button.budget-v3-amount:focus-visible { outline-offset: 0; }
-.budget-v3-amount.is-static { position: relative; }
-.budget-v3-amount-icon { position: absolute; inset-inline-end: 100%; margin-inline-end: var(--space-1); inset-block-start: calc(50% - 8px); color: var(--moss); }
-button.budget-v3-amount .budget-v3-amount-icon { opacity: 0; }
-button.budget-v3-amount:is(:hover, :focus-visible) .budget-v3-amount-icon { opacity: 1; }
-
-.budget-v3-row-menu { position: relative; margin-block: calc((var(--body-line) - var(--target)) / 2); }
-.budget-v3-row-menu[open] { z-index: 3; }
-.budget-v3-row-menu summary { display: grid; place-items: center; height: var(--target); border-radius: var(--radius-control); color: var(--moss); list-style: none; cursor: pointer; }
-.budget-v3-row-menu summary::-webkit-details-marker { display: none; }
-.budget-v3-row-menu:is([open], :hover) summary { background: var(--surface-page); color: var(--ink); }
-.budget-v3-item:hover .budget-v3-row-menu summary:hover { background: var(--track); }
-.budget-v3-menu-actions { position: absolute; z-index: 5; inset-block-start: 100%; inset-inline-end: 0; min-width: 160px; padding: var(--space-1); border: var(--hairline) solid var(--lichen); border-radius: var(--radius-card); background: var(--paper); box-shadow: var(--shadow-pop); }
-.budget-v3-row-menu[data-open-up=true] .budget-v3-menu-actions { inset-block: auto 100%; }
-.budget-v3-menu-actions button { display: block; width: 100%; min-height: var(--target); margin: 0; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-control); background: none; color: var(--ink); font: var(--type-body); text-align: start; cursor: pointer; }
-.budget-v3-menu-actions button:hover { background: var(--surface-page); }
+.budget-v3-item-meta { display: block; overflow-wrap: anywhere; }
+.budget-v3-table-wrap:not(.is-wide) .budget-v3-item-meta { margin-inline-end: calc(-1 * var(--amount-column)); }
+/* The amount now and the next change are quiet buttons above the row's own link. */
+:is(.budget-v3-amount, .plan-next) { position: relative; z-index: 1; min-height: var(--target); border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums lining-nums; cursor: pointer; }
+:is(.budget-v3-amount, .plan-next):hover { text-decoration: underline; }
+.budget-v3-amount { margin-block: calc((var(--body-line) - var(--target)) / 2); margin-inline-end: calc(-1 * var(--space-2)); padding: 0 var(--space-2); }
+.plan-next { margin-block: calc((var(--small-line) - var(--target)) / 2); padding: 0; font: var(--type-small); font-weight: var(--weight-medium); text-align: start; }
+.is-wide .plan-next { display: inline-grid; align-content: start; justify-items: end; margin-block: calc((var(--body-line) - var(--target)) / 2); margin-inline-end: calc(-1 * var(--space-2)); padding: calc((var(--target) - var(--body-line)) / 2) var(--space-2) 0; font: var(--type-body); }
+.is-wide .plan-next--none { color: var(--moss); font: var(--type-small); font-weight: var(--weight-medium); }
 @media (hover: hover) {
-  .budget-v3-row-menu:not([open]) summary:not(:focus-visible) { opacity: 0; }
-  .budget-v3-item:is(:hover, :focus-within) .budget-v3-row-menu summary { opacity: 1; }
+  .budget-v3-item:not(:hover, :focus-within) .plan-next--none { opacity: 0; }
 }
 
-/* By destination, each person's part has a column where there's room. */
-.is-people thead th { padding-block: var(--space-2); border-block-end: var(--hairline) solid var(--divider); color: var(--moss); font: var(--type-small); text-align: end; }
-.is-people thead th:first-child { width: auto; padding-inline-start: var(--card-padding-inline); text-align: start; }
-.is-people thead th:not(:first-child, :last-child) { width: var(--amount-column); }
-
-/* Changing an amount in place: the field takes the amount's column, and what it does sits under the row. */
-.budget-v3-item.is-editing .budget-money-field { width: 9rem; margin-block: -10px; margin-inline: auto var(--card-padding-inline); }
+/* Changing a price: one line under its row. */
 .budget-v3-table .budget-v3-inline-row > td { padding: 0 var(--card-padding-inline) var(--space-4) 40px; }
-.plan-inline-form { display: grid; gap: var(--space-3); }
-.plan-inline-impact strong { font-weight: var(--weight-medium); }
-.plan-inline-error { font: var(--type-small); }
-.plan-inline-keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
+.budget-v3-table-wrap:not(:has(.plan-group)) .budget-v3-inline-row > td { padding-inline-start: var(--card-padding-inline); }
+.price-line { display: grid; gap: var(--space-3); }
+.price-line__fields { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.price-line .spending-field { gap: var(--space-1); font: var(--type-small); font-weight: var(--weight-medium); }
+.price-line .budget-money-field { width: 9rem; font: var(--type-body); }
+.price-line select { min-width: 12rem; font: var(--type-body); }
+.price-line__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
+
+/* What isn't in the plan can be added from the same words. */
+.plan-add-found { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 48px; padding: 0 var(--card-padding-inline); border: 0; border-radius: var(--radius-card-inner); background: none; color: var(--ink); font: var(--type-body); font-weight: var(--weight-medium); text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.plan-add-found svg { flex: none; }
+.plan-add-found:hover { background: var(--surface-page); }
+.plan-add-found:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
+.grouped-table-wrap + .plan-add-found { border-block-start: var(--hairline) solid var(--divider); }
 
 /* An open group's row stays in view while its items scroll under it. */
 .plan-sticky-band { display: flex; align-items: center; min-height: 48px; border-block-end: var(--hairline) solid var(--lichen); background: var(--paper); font-weight: var(--weight-medium); cursor: pointer; }
 .plan-sticky-band.is-desktop { display: grid; grid-template-columns: var(--grouped-column-widths); }
 .plan-sticky-band > * { min-width: 0; }
-.plan-sticky-band .plan-amount-cell, .plan-sticky-band .plan-person-cell { padding-inline-start: var(--space-2); text-align: end; font-variant-numeric: tabular-nums lining-nums; }
+.plan-sticky-heading { flex: 1; }
+.plan-sticky-band .plan-amount-cell { padding-inline-start: var(--space-2); text-align: end; font-variant-numeric: tabular-nums lining-nums; }
 
 @media (max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
   /* Items or Pay starts 16px under the section names, and its list 8px under the find box, whose own padding is that gap. */
   .plan-grid:has(> .section-tabs) { gap: var(--space-4); }
   .plan-items > .page-find { margin-block: calc(-1 * var(--space-2)); }
   .plan-items > .page-find-on { margin-block: var(--space-1) 0; }
-  /* A phone's row opens the editor, which holds Duplicate and Remove, so it has no ⋯; the amounts keep the same edge. */
-  .budget-v3-table thead th:last-child { width: calc(var(--amount-column) + var(--actions-column)); }
-  .budget-v3-table thead th:first-child { width: auto; }
-  .budget-v3-table .plan-amount-cell { padding-inline-end: var(--actions-column); }
-  .budget-v3-table .is-editing .plan-amount-cell { padding-inline-end: 0; }
-  .plan-group-head { display: flex; align-items: center; }
-  .plan-group-head > button { flex: 1; min-width: 0; }
-  .plan-group-head .budget-options-menu { width: var(--target); margin-inline: 2px; }
-  .budget-v3-table-wrap button[data-group-control] { padding-inline-end: 0; }
-  .budget-v3-table-wrap .plan-group > th > button[data-group-control], .plan-sticky-band > button[data-group-control] { padding-inline-end: var(--actions-column); }
 }
 
 @media (min-width: 1180px) {

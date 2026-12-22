@@ -5,7 +5,7 @@ import { buildTransferInstructions, type TransferInstructions } from '../../doma
 import { resolveBudget, resolveIncomeSources } from '../../domain/monthlyBudget'
 import { orderTransferAccounts, paydayPlans } from '../../domain/personTransfers'
 import { accountOptionLabels, shortAccountLabels } from '../budgetLabels'
-import { planItemLabels, planOwnerOrder } from '../planRows'
+import { planItemLabels } from '../planRows'
 
 
 /** Everything Plan and Transfers both read from the document for one month. Pure: no state. */
@@ -23,8 +23,7 @@ function monthBudget(document: BudgetDocument, month: string) {
  const transferAccounts=orderTransferAccounts(transfers.accounts,instructions,document.budget.accounts,adults.map(person=>person.id),accountLabels)
  const personPlans=paydayPlans(document,month,transferAccounts,instructions)
  const available=transfers.availablePence
- const ownerOrder=planOwnerOrder(adults)
- return {resolved,items,adults,incomes,transfers,instructions,unfundedItems,shortLabels,labels,total,transferAccounts,personPlans,available,ownerOrder}
+ return {resolved,items,adults,incomes,transfers,instructions,unfundedItems,shortLabels,labels,total,transferAccounts,personPlans,available}
 }
 
 export type MonthBudget = ReturnType<typeof monthBudget>

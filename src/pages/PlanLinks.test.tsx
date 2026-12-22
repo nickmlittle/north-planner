@@ -68,7 +68,7 @@ describe.each([['a phone', true], ['a wide screen', false]] as const)('on %s', (
     const onMonthChange = vi.fn()
     show('2026-12', { onMonthChange })
     expect(screen.getAllByRole('heading', { level: 1 }).map(heading => heading.textContent)).toEqual(['Plan, December 2026'])
-    for (const name of [/^Add item/, /^Edit amount for/, /^Change/, /^More actions for/]) expect(screen.queryByRole('button', { name })).toBeNull()
+    for (const name of [/^Add item/, /^Plan a later change/, /^Change/, /^More actions for/]) expect(screen.queryByRole('button', { name })).toBeNull()
     expect(document.querySelector('.budget-v3-item-name')?.tagName ?? 'SPAN').toBe('SPAN')
     expect(screen.queryByRole('heading', { name: 'Coming up' })).toBeNull()
     visit(/^Pay/)
