@@ -1,9 +1,32 @@
-/* global document, history, matchMedia, MutationObserver, scrollTo, scrollY, addEventListener, window */
+/* global document, history, matchMedia, MutationObserver, ResizeObserver, scrollTo, scrollY, addEventListener, window */
 // Section tabs. Below 768px a page with two or more sections shows one at a time: a row of their names sits under the
-// pinned header, and choosing a name shows that section in place of the others. A name carries its section's status
+// pinned title row, and choosing a name shows that section in place of the others. A name carries its section's status
 // icon when it needs attention or isn't up to date, so a switch never hides a status. From 768px the page is unchanged.
 // ARIA tabs: ← → move and select, Home and End jump to the ends, Tab goes into the section. The choice lives in history
 // state, not the link, so Back returns to the same section and every existing link keeps its meaning.
+{
+  // The phone's page layout (.phone-layout): the date and what the figures rest on leave the pinned title row for the
+  // page, and anything marked data-phone-in="selector" joins what it names. A wider screen puts them all back.
+  const page = document.querySelector('.phone-layout'), phone = matchMedia('(max-width: 767px)')
+  if (page) {
+    const head = page.querySelector('.page-head'), date = document.createElement('div')
+    date.className = 'phone-date'
+    const moves = [...[...head.querySelectorAll('.date, .date ~ .supporting')].map(node => [node, date]),
+      ...[...page.querySelectorAll('[data-phone-in]')].map(node => [node, page.querySelector(node.dataset.phoneIn)])]
+      .map(([node, to]) => { const place = document.createComment(''); node.before(place); return { node, to, place } })
+    const arrange = () => {
+      if (phone.matches) head.after(date)
+      for (const { node, to, place } of moves) { if (phone.matches) to.append(node); else place.after(node) }
+      if (!phone.matches) date.remove()
+    }
+    arrange()
+    phone.addEventListener('change', arrange)
+    const pin = () => document.documentElement.style.setProperty('--pinned', (phone.matches ? head.offsetHeight : 0) + 'px')
+    new ResizeObserver(pin).observe(head)
+    pin()
+  }
+}
+
 window.sectionTabs = function sectionTabs({ root, label, panels, onShow = () => {} }) {
   const phone = matchMedia('(max-width: 767px)')
   let current = history.state?.section ?? null

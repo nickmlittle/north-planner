@@ -157,7 +157,7 @@
 }
 
 /* Section tabs (sections.js). Below 768px a page with two or more sections shows one at a time. Their names sit in a row
-   under the pinned header: Small type at 600 in Moss, the shown one Ink at 700 over a 2px Ink line, each a 44px target.
+   under the pinned title row: Small type at 600 in Moss, the shown one Ink at 700 over a 2px Ink line, each a 44px target.
    The row spans the gutters, so its Lichen line is the pinned area's lower edge, and the names spread to fill it.
    A name that needs attention or isn't up to date carries its status icon, coloured as the status is. The status word
    leads the section itself, where the heading would be: the name in the row is the section's heading. */
@@ -187,3 +187,10 @@
 .has-section-tabs [role="tabpanel"]:focus-visible { outline-offset: var(--space-1); }
 /* A heading row with nothing but the title folds away; the row's name labels the section. */
 .has-section-tabs .section-head:not(:has(.status)) { display: contents; }
+
+/* The phone's find box: pinned under the title row, and under the section names where the page has them. It pins with 8px
+   above and below, which its margins take back, so the list starts 8px under it. */
+@media (max-width: 767px) {
+  .phone-layout .find { position: sticky; z-index: 2; top: var(--pinned, 0px); margin-block: calc(-1 * var(--space-2)); padding-block: var(--space-2); background: var(--surface-page); }
+  .phone-layout .has-section-tabs .find { top: calc(var(--pinned, 0px) + var(--target) + 1px); }
+}

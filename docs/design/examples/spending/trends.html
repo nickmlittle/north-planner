@@ -12,9 +12,8 @@
 <link rel="stylesheet" href="../sort/sort.css">
 <link rel="stylesheet" href="trends.css">
 <style>
-/* The app's phone header stays pinned; the row of section names pins under it. */
+/* The phone's layout is shared (shell.css, sections.js); this is the page's own spacing inside it. */
 @media (max-width: 767px) {
-  .page-head { position: sticky; top: 0; z-index: 4; margin-block-start: calc(-1 * var(--space-4)); padding-block: var(--space-4) var(--space-3); background: var(--surface-page); }
   #body.has-section-tabs { gap: var(--space-4); }
   .t-sections:not(:has(> :not([hidden]))) { display: none; }
   /* The first link overhangs its target into the gap under the row. */
@@ -38,7 +37,7 @@
 </nav>
 
 <main>
-  <div class="page t-page">
+  <div class="page t-page phone-layout">
     <h1 class="visually-hidden">Spending</h1>
     <div class="switch" role="group" aria-label="Sorted history" id="switch"></div>
     <div class="page-head" id="head"></div>

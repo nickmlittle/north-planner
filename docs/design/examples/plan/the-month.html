@@ -28,7 +28,7 @@
 </nav>
 
 <main>
-  <div class="page">
+  <div class="page phone-layout">
     <h1 class="visually-hidden">Plan</h1>
     <div class="page-head">
       <div>
@@ -42,8 +42,8 @@
     </div>
 
     <div class="home-grid">
-      <section class="section" aria-labelledby="month">
-        <div class="section-head">
+      <section class="section plan-pay" aria-labelledby="month">
+        <div class="section-head" data-phone-in=".page-head > div">
           <div class="menu">
             <h2 class="section-title" id="month"><button type="button" aria-expanded="false" data-opens="months">January<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg></button></h2>
             <div class="menu__list month-picker" id="months" role="dialog" aria-label="Choose a month" hidden>
@@ -79,7 +79,7 @@
         </ul>
       </section>
 
-      <section class="section" aria-labelledby="items" data-when="fits over carried">
+      <section class="section plan-list" aria-labelledby="items" data-when="fits over carried">
         <div class="section-head">
           <h2 class="section-title" id="items" data-count>19 items</h2>
           <p class="month-figure" role="status" data-total>£3,608.24 a month</p>
@@ -426,7 +426,7 @@
         <div class="nothing" data-none hidden><p>No items match.</p><button class="button button--quiet" type="button" data-clear>Clear search and filters</button></div>
       </section>
 
-      <aside class="tasks" aria-label="More for January" data-when="fits over carried">
+      <aside class="tasks" data-phone-in=".plan-pay" aria-label="More for January" data-when="fits over carried">
         <h2 class="quiet-heading">More for January</h2>
         <button class="task-link" type="button" data-add data-when="fits"><span class="task-text"><span class="task-title">Anything new or one-off?</span><span class="task-meta supporting">Add it before payday</span></span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
         <button class="task-link" type="button" data-sheet="changes"><span class="task-text"><span class="task-title">2 changes since December</span><span class="task-meta supporting">Summer holiday and Groceries</span></span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
@@ -568,6 +568,23 @@
   <a href="#spending" aria-label="Spending, 3 to sort"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span class="badge" aria-hidden="true">3</span></span>Spending</a>
   <a href="#plan" aria-current="page"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>Plan</a>
 </nav>
+<script src="../sections.js"></script>
 <script src="plan.js" defer></script>
+<script>
+// Under 768px Items and Pay take turns, and what else there is to do with the month follows Pay. An empty plan has no sections.
+document.addEventListener('DOMContentLoaded', () => {
+  const page = document.querySelector('.page'), over = page.dataset.month === 'over'
+  window.planTabs = window.sectionTabs({ root: page.querySelector('.home-grid'), label: 'Plan sections', panels: () => page.dataset.month === 'empty' ? [] : [
+    { id: 'items', name: 'Items', el: page.querySelector('.plan-list') },
+    { id: 'pay', name: 'Pay', el: page.querySelector('.plan-pay'), status: () => {
+      if (!over) return null
+      const mark = page.querySelector('.plan-pay .status--item').cloneNode(true)
+      mark.className = 'status status--attention'
+      mark.lastChild.textContent = 'Needs attention'
+      return mark
+    } },
+  ] })
+})
+</script>
 </body>
 </html>

@@ -60,6 +60,20 @@ svg { flex: none; }
 }
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .date { font: var(--type-small); font-weight: 600; }
+
+/* The phone's page layout, on Home, Spending and Plan (.phone-layout on .page; sections.js moves what it needs to).
+   The title row stays, with the page's figure or control and the account in it, and the date under it scrolls away. Then
+   come a pinned row of section names with one section showing, and a list's pinned find box (components.css). Nothing
+   pinned changes size. Where the figure doesn't fit beside the name, it goes under it. */
+.phone-title { display: none; }
+@media (max-width: 767px) {
+  .phone-layout > .page-head { position: sticky; top: 0; z-index: 4; align-items: flex-start; margin-block: calc(-1 * var(--space-4)) calc(-1 * var(--space-6)); padding-block: var(--space-3) var(--space-1); background: var(--surface-page); }
+  .phone-layout > .page-head > div:first-child { flex: 1; min-width: 0; }
+  .phone-title, .phone-layout > .page-head .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-3); min-height: 0; margin: 0; }
+  .phone-title > :first-child, .phone-layout > .page-head .section-title { font: 700 28px/36px var(--font-ui); }
+  .phone-layout > .page-head :is(.status, .month-figure) { margin-inline-start: 0; padding: 0; font-variant-numeric: tabular-nums lining-nums; }
+  .phone-date { margin-block-end: calc(-1 * var(--space-3)); }
+}
 .account {
   display: inline-flex; align-items: center; justify-content: center;
   /* The 44px target overhangs the gutter and the two header lines, so the 32px circle ends on the gutter. */

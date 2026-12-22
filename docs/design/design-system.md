@@ -89,7 +89,7 @@ Use one main colour against a neutral background for a single measure. Where cat
 
 Create calm through hierarchy, organisation and consistency. Separate distinct sections generously; keep related figures compact and consistently spaced. Avoid oversized cards, excess padding and headings that add little. Say each thing once: don’t stack a label, a heading and a link that repeat the same words.
 
-**Design for the phone first.** On the phone, prioritise a glanceable picture and minimise unnecessary scrolling: Home and Spending show one section at a time under [section tabs](#section-tabs), so each is about a screen. Desktop shows the same content in the same reading order, with the same type and spacing scales. It uses the extra space by arranging that content, for example into columns or a side panel, not by adding different content.
+**Design for the phone first.** On the phone, prioritise a glanceable picture and minimise unnecessary scrolling: Home, Spending and Plan share one [layout](#phone-page-layout) that shows one section at a time, so each is about a screen. Desktop shows the same content in the same reading order, with the same type and spacing scales. It uses the extra space by arranging that content, for example into columns or a side panel, not by adding different content.
 
 ### Shape and elevation
 
@@ -176,9 +176,9 @@ These components come from the Home examples, which show each one in use: [quiet
 
 ### Page header
 
-Show the date and what the figures are based on, such as **Tuesday 8 December** and “Spending recorded to 7 December”. When one source lags the rest, name it after the shared date: “Spending recorded to 18 December · Amex to 7 December”. This is the one place the lagging date is given. The line breaks only at the “·”, never inside a part. On the phone, the person’s initial on the right links to account and settings, with a 44px target. The circle ends on the page gutter; its target overhangs the gutter and the header’s two lines.
+Show the date and what the figures are based on, such as **Tuesday 8 December** and “Spending recorded to 7 December”. When one source lags the rest, name it after the shared date: “Spending recorded to 18 December · Amex to 7 December”. This is the one place the lagging date is given. The line breaks only at the “·”, never inside a part. On the phone, the person’s initial on the right links to account and settings, with a 44px target. The circle ends on the page gutter; its target overhangs the gutter and the header’s two lines. Home, Spending and Plan keep only their title row in the phone’s header; the date and basis lines follow it in the page and scroll away ([Phone page layout](#phone-page-layout)).
 
-Home and Spending show one month, so its name leads the header as the page’s title, **December**, in 28px bold over the same date and basis lines as every other dated page. On Spending the title is the month menu, **December ⌄**.
+Home and Spending show one month, so its name leads the header as the page’s title, **December**, in 28px bold over the same date and basis lines as every other dated page. On Spending the title is the month menu, **December ⌄**. On the phone, Plan’s title is its month too, **January ⌄**.
 
 Pay, Check pots and Your questions use the same dated header with the spending basis and keep their task titles visible below it. Settings and Setup use the date and keep their titles visible.
 
@@ -200,22 +200,22 @@ Content that isn’t needed every time folds under its heading: closed, the chev
 
 ### Section tabs
 
-**Current behaviour:** below 768px, Home and Spending show one section at a time. A row of the sections’ names, a [tablist](../../src/components/ui/Tabs.tsx) built by `useSectionTabs`, sits under Home’s card and at the top of Spending, and pins under the date header; its Lichen line replaces the header’s hairline. Names are Small at 600 in Moss, spread across the row with at least 44 by 44px each, and the shown one is Ink at 700 over a 2px Ink line. Home’s are **To do**, **Household**, **Yours** (each adult, named, on a shared device) and **Coming up**; Spending’s are **Household**, **Yours** and **Transactions**. A section with nothing in it has no name.
+**Current behaviour:** below 768px, Home, Spending and Plan show one section at a time. A row of the sections’ names, a [tablist](../../src/components/ui/Tabs.tsx) built by `useSectionTabs`, sits under Home’s card and at the top of Spending and Plan, and pins under the title row; its Lichen line replaces the header’s hairline. Names are Small at 600 in Moss, spread across the row with at least 44 by 44px each, and the shown one is Ink at 700 over a 2px Ink line. Home’s are **To do**, **Household**, **Yours** (each adult, named, on a shared device) and **Coming up**; Spending’s are **Household**, **Yours** and **Transactions**; Plan’s are **Items** and **Pay**. A section with nothing in it has no name.
 
 - **Status.** A name whose section needs attention or isn’t up to date carries that status’s 14px icon, ochre or Ink. The icon stands without its word, the one exception to pairing them, because the word is in the tab’s accessible name (“Household, Needs attention”) and leads the section as soon as it shows. On track has no icon.
 - **In the section.** The section’s heading gives way to the name in the row, kept for screen readers, and its status starts on the left edge 16px under the row. Why a status says what it does opens under it. A list’s first row overhangs its target into that gap, so its text also starts 16px under the row.
-- **Choosing.** A tap shows a section in place of the others; there is no swipe. The arrow keys, Home and End move along the row, and the shown section can take focus. A pinned row stays where it is; otherwise the page keeps its place. The history entry keeps the chosen section, so Back returns to it, without changing the link. Each visit opens on the first name, and a link to a pot on Home opens on the pot’s section.
+- **Choosing.** A tap shows a section in place of the others; there is no swipe. The arrow keys, Home and End move along the row, and the shown section can take focus. A pinned row stays where it is; otherwise the page keeps its place. The history entry keeps the chosen section, so Back returns to it, without changing the link. Each visit opens on the first name, except that a link opens the section it is about: a pot’s on Home, and **Pay** for income on Plan.
 - **From 768px** there is no row and every section shows, as before.
 
 ### Phone page layout
 
-**Agreed, not built yet.** Below 768px, Home, Spending and Plan share one layout, and each page supplies only its content. [Plan, keeping it up to date](examples/plan/keeping-up.html?phone) draws it. What stays pinned, in this order:
+**Current behaviour:** below 768px, Home, Spending and Plan share one layout, [PageLayout](../../src/components/ui/PageLayout.tsx), and each page supplies only its content. [Home](examples/home/split.html), [Spending](examples/spending/trends.html), [its transactions](examples/spending/this-month.html) and [Plan](examples/plan/the-month.html) draw it. What stays pinned, in this order:
 
-1. **The title row:** the page’s name, its figure or control, and the account. Home has **December**, Spending **December ⌄** and its ⋯, and Plan **Plan** with **£1,808.77 to spare**. Where they don’t fit on one line, the figure goes under the name.
+1. **The title row:** the page’s name, its figure or control, and the account. Home has **December**, Spending **December ⌄** and its ⋯, Spending’s transactions the same with **£918.66 spent**, and Plan **January ⌄** with **£1,541.76 to spare** and its +. Where they don’t fit on one line, the figure goes under the name.
 2. **The [section tabs](#section-tabs),** with their warnings. One section shows.
-3. **A find box,** only in a section or page that is a list to search: Plan’s items and Spending’s transactions.
+3. **A find box,** only in a section or page that is a list to search: Plan’s items and Spending’s transactions. **Filter** sits beside it; the filters that are on follow it in the page.
 
-Everything else scrolls away: the date, what the figures are based on, and Home’s card. Nothing pinned changes size. A section scrolls only when it is longer than the screen.
+Everything else scrolls away: the date, what the figures are based on, Home’s card and Plan’s group headings. Nothing pinned changes size. A section scrolls only when it is longer than the screen. On a phone held sideways only the section tabs stay, because the screen is too short for more.
 
 ### Status
 
@@ -420,14 +420,15 @@ Plan answers “does the month fit?” first, then lists what is in it. [The mon
 - **The answer and the income are one card,** with a [pay row](#pay-row) for each person: the name and **£783.60 to spare**, or the alert icon and **£98.24 over**, then “£2,066.40 planned of £2,850.00 pay” with a quiet **Change**. The household’s figure is the heading’s status. **Change** opens income, which also holds the payday and the account pay lands in. The card scrolls away with the page; the effect line shows the balance while someone edits.
 - **The items are a grouped list,** one card with a heading row for each group: a chevron, the name at 600, its count, and its subtotal in the column the items’ amounts use. Items are indented to the group’s name, with the funding and destination in small Moss. Groups start folded on the phone. By destination, desktop adds a column for each person; on the phone each group says the same amounts in words, “Ada £1,400.00 · Ben £1,143.84”. Use it only where rows have groups and subtotals; a plain list is a card of rows.
 - **Search and Filter** sit above the list, in the same line as on Spending. An empty result says what was searched for and offers **Clear filters**.
-- **More for January,** the side panel, holds [task links](#task-link) to the month’s changes and Payday. Below 1180px it follows the items, because the items are what the page is for.
+- **More for January,** the side panel, holds [task links](#task-link) to the month’s changes and Payday. From 768px to 1179px it follows the items, because the items are what the page is for.
+- **On the phone** the month and its answer are the title row, and **Items** and **Pay** take turns under it. Items is the find box and the list; how many and how much show only when part of the list does. Pay is each person’s part, then the links from More for January. **Show Ada’s items** goes to Items with that filter on. One destination’s items show alone, without the two names, and an empty plan has neither.
 - **Adding** is **Add item** in the page header, and a + button with that name on the phone, so the header stays one line.
 
 **Editing an item or income** opens beside the list from 1180px, in the side panel’s place and without dimming the page, so the list stays readable and usable. From 768px to 1179px the same panel slides over the page’s right edge, and on the phone it comes up from the bottom. The main button and the effect line stay in view at its foot. **Duplicate** and **Remove item** come at the end of the form rather than beside **Save item**. An amount can also be changed in its row.
 
 ### Plan, kept up to date
 
-**Agreed, not built yet;** it replaces the month view above. Plan is for keeping an existing plan up to date, often on the phone just after signing up for something. Creating a first plan is a separate flow. [Keeping it up to date](examples/plan/keeping-up.html)
+**Agreed, not built yet;** it replaces the month view above, and on the phone its title becomes **Plan**, with **Coming up** between Items and Pay. Plan is for keeping an existing plan up to date, often on the phone just after signing up for something. Creating a first plan is a separate flow. [Keeping it up to date](examples/plan/keeping-up.html)
 
 - **One plan, as it is now.** Dates belong to changes, not to the page. The answer is what’s to spare this month. It is what the plan leaves of the pay, so it doesn’t say the money is still there.
 - **Now and Next change.** Each item shows its price now and the next one with its month, “£2.99 from January”; on the phone, “then £2.99 from January” under the name. A price runs until that item’s own next change, whatever else changes in between. Choosing either opens one line under the row: the new amount, from when, or that it stops.
@@ -710,6 +711,6 @@ Spending has two views. The trend leads, one section at a time under [section ta
 
 ### Layout being tested
 
-- **Phone:** the page header, Home’s card, then the [section tabs](#section-tabs), one section showing. At 375 × 812 Home’s To do, Yours and Coming up and Spending’s Yours and Transactions fit on one screen; Household, the longest on both pages, scrolls by up to about one tracker row. At 320 × 568 most sections scroll.
+- **Phone:** the [shared layout](#phone-page-layout): the title row, the date, Home’s card, then the [section tabs](#section-tabs), one section showing. At 375 × 812 Home’s To do, Yours and Coming up and Spending’s Yours and Transactions fit on one screen; Household, the longest on both pages, scrolls by up to about one tracker row. At 320 × 568 most sections scroll.
 - **From 768px:** the same content in the same order, with the sidebar. The household and personal pictures are stacked bands that share one card grid, so their headings and trackers align. Things to do follows them. The payday card spans that grid above them, and its amount label, field and buttons share one line.
 - **From 1180px:** Things to do moves to a separate side panel: 48px from the cards, then a Lichen divider and 32px inside it. Its heading is centred on the first section heading’s line.
