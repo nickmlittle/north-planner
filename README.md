@@ -14,7 +14,7 @@ Plan leads with what each adult has to spare or is over by, with **Change** for 
 
 ## How the figures work
 
-- **Plan.** Each saved month holds a complete item list, including an intentionally empty one. It applies until the next saved month. Income changes have separate effective dates for each source. An edit with an end month restores the prior plan after that month. Shared accounts and pots apply across months. [Monthly budgets](src/domain/monthlyBudget.ts)
+- **Plan.** Each item has its own dates. A change to its name, category, destination, price, split or bill runs until that same detail of that item next changes, whatever happens to other items. An added item runs on. Removing one ends it from that month, with anything planned for it later. An edit with an end month gives the item back what it had after that month. Income changes have separate effective dates for each source. Shared accounts and pots apply across months. [Monthly budgets](src/domain/monthlyBudget.ts)
 - **Funding.** Calculate shares per item in integer pence. Income ratios use employment pay. Other income adds to available money. Weighted splits distribute spare pennies by largest remainder, with ties in adult order. Annual costs contribute one twelfth each month, rounded to a penny. [Allocations](src/domain/budgetTransfers.ts)
 - **Payday.** Account funding includes the money for its pots. A pot move allocates that money inside the account. Funding already in the pay account needs no send. Mutual sends between two sole-owned pay accounts net to one transfer. Joint pot moves appear once. Incomplete accounts withhold their steps. Ticks record amounts actually confirmed, so a changed plan can show the difference. [Routing](src/domain/personTransfers.ts) · [Instructions](src/domain/transferInstructions.ts)
 - **Bills and pots.** A direct debit or untracked-card bill counts as spent on its date. It can be marked paid from the pot’s panel on Home, with the real amount, date and source, and whether the source’s entered balance already allows for it. [Bill payments](src/domain/billPayments.ts) A tracked-card bill counts through its sorted charge. A tracked pot carries the month's leftover or overspend forward automatically. A bills pot's spare balance allows for waiting moves and bills due before the next pay lands. [Bills](src/domain/recurringBills.ts) · [Pot figures](src/domain/potSum.ts)
@@ -30,18 +30,20 @@ Database verification uses the supported Node version and the pinned Supabase CL
 
 - `npm run test:db` to apply the migrations and run transactional pgTAP tests with synthetic users.
 - `npm run test:db:races` to check concurrent membership operations, shared saves, receipt replay, snapshot consistency and the cutover against live legacy writers, using independent database sessions and the local API.
-- `npm run test:db:validation` to compare the database's v3 document validator with `decodeBudgetDocument`. Change the two together.
+- `npm run test:db:validation` to compare the database's document validator, for versions 3 and 4, with `decodeBudgetDocument`. Change the two together.
 - `npm run test:db:runner` to check the local connection safeguards without Docker.
 
 The database, race and validation commands start and reset the dedicated local `north-household-test` stack. If another local Supabase project exists, review it before appending `-- --allow-local-reset` to the command to permit the dedicated stack reset.
 
 [App.tsx](src/App.tsx) handles setup, storage selection and [query-string navigation](src/state/navigation.ts). Pages read models from [src/domain](src/domain) and use [shared UI controls](src/components/ui), [PageFrame](src/components/PageFrame.tsx) and [CSS tokens](src/styles.css). Page and domain tests sit alongside the implementation. The app uses self-hosted Onest and the agreed colour foundation; existing screen layouts remain in place during the transition.
 
-Local budgets save under `north.budget.v3`. With cloud configuration, an account that has not been switched to a shared household has its own budget in `public.budgets`, with revision checks, pending local drafts and conflict resolution. A switched account opens the household’s budget instead, so which of the two an account uses is decided by the server, not by the build. Cloud client configuration uses both variables in [.env.example](.env.example).
+A budget is one JSON document. Version 4 holds each plan item once in `budget.items`, with the dates it applies and only the details that changed. [Dated items](src/domain/datedItems.ts) · [Edits](src/domain/datedItemEdits.ts) Version 3 held a copy of every item for each month that changed. A version 3 budget is converted in memory when it opens, checked month by month against the original, and saved as version 4 with the next edit. [Conversion](src/domain/monthlyCopies.ts)
+
+Local budgets save under `north.budget.v4`. A budget under `north.budget.v3` is read when there is no newer one, and never changed. With cloud configuration, an account that has not been switched to a shared household has its own budget in `public.budgets`, with revision checks, pending local drafts and conflict resolution. A switched account opens the household’s budget instead, so which of the two an account uses is decided by the server, not by the build. Cloud client configuration uses both variables in [.env.example](.env.example).
 
 The household migrations add separate storage for candidate household budgets, membership roles and access controls. An explicit service-role backfill copies a chosen legacy row and records its revision and JSON for drift checks. The legacy store remains authoritative until that budget is [switched over](#switching-a-budget-to-the-shared-household).
 
-Shared budget reads and saves through the authenticated RPCs require a private per-household activation marker. The migrations and backfill leave the gate empty. Every shared save is checked against the same v3 contract the app decodes. The database suites enable synthetic households on the dedicated local stack. Active owners and members of an enabled household can read the current budget and its one retained previous version, or save against a matching revision. An exact retry in the same membership incarnation returns the recorded revision. The client asks the server which budget an account uses; accounts that have not been switched keep their per-user budget. Coming back to the app, or back online, shows the latest shared budget when nothing is unsaved. A form opened on an older budget is kept as a draft instead of replacing the other person’s change, and says so. The Undo in the message after a payday tick, a payment or a sort leaves the record alone if someone has changed it since. This doesn’t cover a row’s own Undo. An app left open on the per-user budget through the switch says the budget has moved, takes no more changes and offers a reload; the refused change stays in that browser’s storage and has to be made again. [Supabase migrations](supabase/migrations) · [Backend rehearsal](docs/superpowers/reports/2026-12-18-shared-persistence-backend.md)
+Shared budget reads and saves through the authenticated RPCs require a private per-household activation marker. The migrations and backfill leave the gate empty. Every shared save is checked against the same contract the app decodes. Version 3 is still accepted until a budget is first saved as version 4; after that a database trigger refuses it. The version 3 original is kept in `private.budget_format_originals`. The database suites enable synthetic households on the dedicated local stack. Active owners and members of an enabled household can read the current budget and its one retained previous version, or save against a matching revision. An exact retry in the same membership incarnation returns the recorded revision. The client asks the server which budget an account uses; accounts that have not been switched keep their per-user budget. Coming back to the app, or back online, shows the latest shared budget when nothing is unsaved. A form opened on an older budget is kept as a draft instead of replacing the other person’s change, and says so. The Undo in the message after a payday tick, a payment or a sort leaves the record alone if someone has changed it since. This doesn’t cover a row’s own Undo. An app left open on the per-user budget through the switch says the budget has moved, takes no more changes and offers a reload; the refused change stays in that browser’s storage and has to be made again. [Supabase migrations](supabase/migrations) · [Backend rehearsal](docs/superpowers/reports/2026-12-18-shared-persistence-backend.md)
 
 ### Switching a budget to the shared household
 
@@ -64,7 +66,7 @@ select private.preflight_household_cutover(
 );
 ```
 
-It returns each link's verified email: check them against the adults. It refuses a source that is not the backfilled one or that changed, a candidate that changed since backfill, an unreviewed copy, an unverified account, an unexpected member and a document that fails validation. A v2 or v1 source is refused too; open it once in the current app so it saves as v3, and review it again.
+It returns each link's verified email: check them against the adults. It refuses a source that is not the backfilled one or that changed, a candidate that changed since backfill, an unreviewed copy, an unverified account, an unexpected member and a document that fails validation. A v2 or v1 source is refused too; open it once in the current app so it saves in the current format, and review it again.
 
 `private.activate_household_budget` takes the same arguments and does the switch in one transaction. It waits for legacy writes in progress and holds new ones, for every account, until the transaction ends, so commit or roll back straight away. To rehearse or abort, run it between `begin;` and `rollback;`: the legacy path stays in use. On commit:
 
@@ -88,6 +90,34 @@ Before reopening, note:
 - Reopening leaves both accounts with inactive assignments, and preflight refuses an account with one for any household.
 - A browser that still holds an unsaved change from the per-user app can show **Which budget should we keep?** afterwards. On the source account, **Replace it with this device** overwrites the reopened budget, shared edits included; choose **Use account version** to keep them.
 
+### Moving budgets to version 4, and back
+
+Apply `202612220001_dated_items_v4.sql` to production **before** merging the app that saves version 4: a push to `main` publishes, and without the migration every shared save would be refused. The older app keeps working after the migration. Each budget moves with its first edit in the new app. An older tab left open can't save over it: a shared edit is held as a draft and offered after a reload.
+
+To go back with every later edit kept, publish the older app and then, as the database owner, for each budget in version 4:
+
+1. Read the document and its revision, and save the document to a file outside the repository:
+
+   ```sql
+   select revision, document from public.household_budgets where household_id = '<household id>';
+   ```
+
+2. Write it as version 3. Use a checkout that has this script:
+
+   ```sh
+   node scripts/budget-to-v3.mjs < budget.json > budget-v3.json
+   ```
+
+3. Put it in place. It is refused if the budget has been saved since step 1; start again from there.
+
+   ```sql
+   select private.restore_v3_budget('<household id>', null, <that revision>, '<contents of budget-v3.json>');
+   ```
+
+4. Delete both files.
+
+For an account's own budget, read `public.budgets` and call `private.restore_v3_budget(null, '<user id>', <revision>, '<document>')`. Close the newer app first: a tab still open on it would save version 4 again. A budget kept only in a browser still has its last version 3 copy under `north.budget.v3`, without the edits made since. If the budget is only wrong in one place, correct it in the app instead.
+
 ### Rehearsing with two accounts
 
 This uses the dedicated local stack and synthetic Ada and Ben accounts. It needs Docker running with `docker` on `PATH`. `seed` resets that stack.
@@ -109,6 +139,7 @@ Give each account its own browser profile, or use one normal and one private win
 | `revoke ben` | Ada removes Ben. Ben’s app shows the household as unavailable once it next checks access. |
 | `rejoin ben` | Adds Ben again under a new membership ID, standing in for a future invitation. **Check access again** then opens the budget, and drafts from the old membership stay hidden. |
 | `reopen` | Closes the shared budget and writes it back to Ada’s legacy row. |
+| `restore-v3` | Puts the shared budget back to version 3 with every edit kept, for opening the older app again. |
 
 On iPhone, North opens in standalone mode when added to the Home Screen as a web app. On a phone held upright, the date and account header stays pinned on a solid page-coloured background, which also keeps iOS from blurring the top of the installed app; on Plan the date gives way to the month as the page scrolls.
 
