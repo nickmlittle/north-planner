@@ -1,0 +1,46 @@
+/* Surprises: what the purchase's panel, Upload and Add a transaction need that Sort, Spending and Plan don't already draw. */
+
+/* The purchase's panel: its amount over the date and card, then the pots as one-tap choices with what each has left. */
+.sheet--sort .sheet__body { gap: var(--space-3); }
+.sort-sheet-summary { display: grid; gap: 2px; }
+.sort-sheet-summary strong { font: var(--type-heading); }
+.sheet--sort h3 { margin: 0; }
+.sort-option { padding-block: var(--space-2); }
+.sort-option-text { display: grid; gap: 2px; min-width: 0; margin-inline-end: auto; }
+.sort-option-name { font-weight: 600; }
+.sort-option-left { flex: none; font: var(--type-small); font-weight: 600; color: var(--text-muted); }
+.pot-option[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.pot-option[aria-pressed="true"] .pot-option__tick { visibility: visible; }
+.sheet--sort .pot-options { grid-template-columns: minmax(0, 1fr); }
+.sheet--sort .sheet__body > .button--quiet { align-self: flex-start; }
+.sheet__body > .button--outline { align-self: flex-start; }
+
+/* The panel's tick boxes share one Pale pebble block; each is a 44px target. */
+.sort-always { display: grid; padding: 0 var(--space-3); border-radius: var(--radius-card); background: var(--surface-page); }
+.sort-always .check, .sort-always > p { padding-block: 10px; }
+
+/* Keep this a surprise: the day and Show it now sit under the tick box's words, on its text edge. */
+.surprise { display: grid; gap: var(--space-2); }
+.sort-always .surprise { gap: 0; }
+.surprise__more { display: grid; gap: var(--space-3); padding-inline-start: calc(20px + var(--space-3)); }
+.sort-always .surprise__more { padding-block-end: var(--space-3); }
+.surprise__day { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-4); }
+.surprise__day .field > input { width: 10rem; max-width: 100%; }
+.surprise__day .button--quiet { margin-block: 0; }
+
+/* Upload and Add a transaction: the app's centred sheet, 520px wide, with the form's buttons at its end. */
+@media (min-width: 768px) { .sheet--wide { width: min(520px, calc(100% - 48px)); } }
+.lead { color: var(--text-muted); }
+.file-button { align-self: flex-start; }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3) var(--space-5); }
+@media (max-width: 640px) { .file-button { align-self: stretch; } .form-actions .button--primary { flex: 1; } }
+
+/* The uploader's new purchases: one card of rows, each a tick box with its date under the name and its amount at the edge. */
+.pick-rows li + li { border-top: var(--hairline) solid var(--divider); }
+.pick-rows .check { grid-template-columns: 20px minmax(0, 1fr) auto; padding: var(--card-padding-block) var(--card-padding-inline); }
+.pick-rows .check:hover { background: var(--surface-page); }
+.pick-rows .amount { font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+
+/* Waiting on Sort: each group's label over its rows. */
+.sort-groups { display: flex; flex-direction: column; gap: var(--space-5); }
+.sort-group { display: flex; flex-direction: column; gap: var(--space-2); }
