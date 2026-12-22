@@ -384,7 +384,21 @@ it('does not take another month for their change', () => {
   vi.spyOn(performance, 'now').mockReturnValue(5000)
   const saved = vi.fn(), page = (month: string) => <Harness initial={ticked(household(), { 'ada:fund:joint': ALL['ada:fund:joint'] })} month={month} onSave={saved}/>
   const { rerender } = render(page('2026-12'))
+  // The same row, further down the other month's page.
+  Object.defineProperty(document.querySelector('[data-step="ada:fund:joint"]')!, 'offsetTop', { configurable: true, value: 60 })
   rerender(page('2027-01'))
   fireEvent.click(within(part('Your pay')).getAllByRole('button', { name: 'Sent it' })[0]!, { detail: 1 })
   expect(Object.keys(saved.mock.lastCall![0].ticks)).toEqual(['2026-12', '2027-01'])
+})
+
+it('never waits for a move that Copied has just moved, once the clipboard has answered', async () => {
+  const page = withBen()
+  await within(stepOf(TO_JOINT)).findByText('Copied')
+  Object.defineProperty(stepOf(TO_BEN), 'offsetTop', { configurable: true, get: () => stepOf(TO_SAVING).textContent!.includes('Copied') ? 244 : 220 })
+  page.change(document => ({ ...document }))
+  page.wait(1000)
+  fireEvent.click(button(TO_SAVING, /^Copy/), { detail: 1 })
+  await within(stepOf(TO_SAVING)).findByText('Copied')
+  fireEvent.click(button(TO_BEN, 'Sent it'), { detail: 1 })
+  expect(page.ticks()).toEqual(['ada:fund:ben'])
 })

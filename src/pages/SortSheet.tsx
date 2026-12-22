@@ -253,7 +253,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     </div>}
     <ReturnLink key={transaction.id} document={document} setDocument={setDocument} refund={transaction} today={today} now={now} onLinked={message => onSorted(message)}/>
     {picking && pickable && !isReturn && <RefundPicker document={document} refund={transaction} current={purchase} now={now} onPick={pick}
-      onNone={() => { setUnlinked(true); setPicking(false); setAnswerBase(edit.capture()) }} onCancel={() => setPicking(false)}/>}
+      onNone={() => { setUnlinked(true); setPicking(false); if (!changeRule) setAnswerBase(edit.capture()) }} onCancel={() => setPicking(false)}/>}
     {!picking && pickable && !isReturn && !purchase && !unlinked && <div className="sort-refund">
       <p>No purchase matched this refund for sure. Link it to the one it’s for, or put it in a pot below.</p>
       <button type="button" className="button button--outline sort-refund-choose" onClick={() => setPicking(true)}>Which purchase is it from?</button>

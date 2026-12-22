@@ -76,3 +76,19 @@ it('a split row shows no pot as chosen, and placing it again puts it all in one 
   fireEvent.click(within(within(dialog).getByRole('list', { name: 'Suggested pots and accounts' })).getAllByRole('button')[0]!)
   expect(saved!.card!.transactions[0]!.sort!.lines).toHaveLength(1)
 })
+
+it('forgets the order chosen for one refund when it goes on to the next', () => {
+  const document = withTrain()
+  document.card!.transactions = [
+    tx('coat', '2026-11-02', 'ASOS', 5000, { sort: { lines: [{ amountPence: 5000, destination: { kind: 'pot', potId: 'going-out' }, item: 'Coat', expectingBack: true }], by: 'person', at: '2026-11-03T09:00:00.000Z' } }),
+    tx('first', '2026-11-08', 'ASOS REFUND', -2000), tx('second', '2026-11-09', 'ASOS REFUND', -3000),
+  ]
+  const sheet = (id: string) => <SortSheet document={document} transaction={document.card!.transactions.find(row => row.id === id)!} setDocument={() => {}} onClose={() => {}} onSorted={() => {}} today="2026-11-12"/>
+  const { rerender } = render(sheet('first'))
+  const order = () => within(screen.getByRole('list', { name: 'Orders with returns out' })).getByRole('button')
+  fireEvent.click(order())
+  expect(screen.getByRole('button', { name: 'More to come' })).toBeInTheDocument()
+  rerender(sheet('second'))
+  expect(order()).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.queryByRole('button', { name: 'More to come' })).not.toBeInTheDocument()
+})

@@ -124,6 +124,7 @@ function createEditor(scope: HouseholdBudgetScope) {
   let worked = 0
   let latest = 0 // The newest read or save to have worked: an access check says nothing about how old the budget is.
   let unread: SharedBudgetProblem | null = null // Why the budget here may be old: a check or read failed, and nothing has settled it since.
+  let unreadAt = 0 // The request that failed.
   let returns = 0 // Times the person has come back, and the last of them to have started a read.
   let returnRead = 0
   let returnedAt = -Infinity
@@ -255,15 +256,21 @@ function createEditor(scope: HouseholdBudgetScope) {
   /** An answer that a newer request has overtaken says nothing about how things are now. */
   function failed(asking: number, kind: SharedBudgetProblem) {
     if (asking < worked) return
+    mayBeOld(asking, kind)
+  }
+
+  function mayBeOld(asking: number, kind: SharedBudgetProblem) {
     problem = unread = kind
+    unreadAt = Math.max(unreadAt, asking)
     emit()
   }
 
-  /** The budget here is the server's latest. */
+  /** The budget here was the server's latest when this was asked, which says nothing about a later request that failed. */
   function upToDate(asking: number) {
     worked = Math.max(worked, asking)
     latest = Math.max(latest, asking)
-    problem = unread = null
+    if (asking > unreadAt) unread = null
+    problem = unread
   }
 
   async function verify() {
@@ -298,10 +305,7 @@ function createEditor(scope: HouseholdBudgetScope) {
     // A save sent since then gives its own answer. This may be that very save, which mustn't make an open form stale.
     if (returning && attempt) return false
     if (read.kind !== 'loaded') {
-      if (asking > latest) {
-        problem = unread = read.kind
-        emit()
-      }
+      if (asking > latest) mayBeOld(asking, read.kind)
       return false
     }
     upToDate(asking)
@@ -430,17 +434,16 @@ function createEditor(scope: HouseholdBudgetScope) {
   }
 
   /**
-   * One return reads once: its first check to answer reads for them all. No read waits for another,
+   * One return reads once: its first check to answer reads for them all, unless something has failed since. No read waits for another,
    * as one may never answer, and a late one can't take the budget back because `see` keeps the newest.
    */
   async function resume(returned: number) {
     if (access !== 'ready' || !(await verify()) || inFlight) return
     // A hold, a rejection and an unresolved attempt are all dirty too.
     if (!dirty) {
-      if (returned <= returnRead) return emit()
+      if (returned <= returnRead && !unread) return emit()
       returnRead = returned
-      // If it fails, the next event reads, whichever return that belongs to.
-      if (!(await establishLatest(true)) && unread && returnRead === returned) returnRead = 0
+      await establishLatest(true)
       return
     }
     if (!attempt) await pump()

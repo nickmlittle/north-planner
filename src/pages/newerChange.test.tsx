@@ -354,6 +354,41 @@ it('keeps the rule they changed after “Change the rule too” was ticked here'
   expect(server().card!.rules).toEqual(rules)
 })
 
+it.each(['the rule, then the purchase', 'the purchase, then the rule'])('keeps the rule they changed between two answers here: %s', async order => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  const start = sortHousehold()
+  start.card!.transactions.push(tx('refund', '2026-12-19', 'ODD REFUND', -1000, { sort: { lines: [{ amountPence: -1000, destination: pot('groceries') }], by: 'rule', ruleId: 'r-grocer', at: '2026-12-19T12:00:00Z' } }))
+  await show(start, sort)
+  fireEvent.click(screen.getByRole('button', { name: /^Placed/ }))
+  fireEvent.click(within(rowNamed('ODD REFUND')).getAllByRole('button')[0]!)
+  const tickRule = () => fireEvent.click(within(dialog()).getByRole('checkbox', { name: 'Change the rule too' }))
+  const notReturn = () => { click('Which purchase is it from?', dialog()); click(/^Not a return/, dialog()) }
+  const [first, second] = order.startsWith('the rule') ? [tickRule, notReturn] : [notReturn, tickRule]
+  first()
+  await app.comesBack(document => updateRule(document, 'r-grocer', { contains: 'GREEN GROCER', destination: pot('climbing') }))
+  const rules = server().card!.rules
+  second()
+  choosePot(/^Bills/)
+  expect(within(dialog()).getByRole('alert')).toHaveTextContent(HELD)
+  await settle()
+  expect(server().card!.rules).toEqual(rules)
+})
+
+it('keeps one draft of a split they got in ahead of, however often it’s saved', async () => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  await show(sortHousehold(), sort)
+  openForm('Pret A Manger')
+  click(/^Split/)
+  click('Half each', dialog())
+  await app.comesBack(sortTo('pret', 480, 'climbing'))
+  for (let press = 0; press < 3; press++) {
+    click('Save the split', dialog())
+    expect(within(dialog()).getByRole('alert')).toHaveTextContent(HELD)
+    await settle()
+  }
+  expect(app.editor.current.drafts).toHaveLength(1)
+})
+
 it('places a row left open while another is placed and undone on the page', async () => {
   vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
   await show(sortHousehold(), sort)
