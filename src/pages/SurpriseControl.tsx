@@ -22,7 +22,8 @@ export function surpriseState(surprises: Surprises | null, transaction: Row & { 
 }
 
 /** The household's other adults, as the control names them: "Ben", "Ben and Cy". */
-function othersThan(document: Pick<BudgetDocument, 'household'>, personId: string | undefined): string {
+// eslint-disable-next-line react-refresh/only-export-components
+export function othersThan(document: Pick<BudgetDocument, 'household'>, personId: string | undefined): string {
   const names = document.household.adults.filter(adult => adult.id !== personId).map(adult => adult.name)
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? ''
 }
@@ -49,7 +50,8 @@ function rememberNote() {
   try { window.localStorage.setItem(NOTE_KEY, '1') } catch { /* Per-device convenience only. */ }
 }
 /** Whether to give the note, and what to call when the control is turned on: the first time stays up while it's open. */
-function useFirstNote(): [boolean, () => void] {
+// eslint-disable-next-line react-refresh/only-export-components
+export function useFirstNote(): [boolean, () => void] {
   const [given, setGiven] = useState(false)
   return [given, () => { if (!noteSeen()) { rememberNote(); setGiven(true) } }]
 }
@@ -134,6 +136,9 @@ function Later({ value, onChange, other, today, error }: { value: SurpriseChoice
     onToggle={checked => { if (checked) turnedOn(); onChange({ surprise: checked }) }} onDay={next => onChange({ surprise: true, ...next ? { revealOn: next } : {} })}/>
 }
 
+/** What keeping a surprise does and doesn't do, said once. */
+export const SurpriseNote = ({ other }: { other: string }) => <p className="note">This stops {other} coming across it by accident. It can’t stop someone who inspects the app’s data.</p>
+
 function Fields({ other, today, on, locked = false, more, day, note, problem, onToggle, onDay, onShowNow }: {
   other: string
   today: string
@@ -162,7 +167,7 @@ function Fields({ other, today, on, locked = false, more, day, note, problem, on
         {onShowNow && <button type="button" className="button button--quiet" onClick={onShowNow}>Show it now</button>}
       </div>
       {dayProblem && <FieldError id={`${id}-day`} alert>{dayProblem}</FieldError>}
-      {note && <p className="note">This stops {other} coming across it by accident. It can’t stop someone who inspects the app’s data.</p>}
+      {note && <SurpriseNote other={other}/>}
     </div>}
   </div>
 }

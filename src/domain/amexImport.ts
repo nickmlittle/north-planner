@@ -139,6 +139,20 @@ export type ImportResult = {
  * and refunds, records the summary on the statement and an ImportRecord. Pure: `now` is the import time.
  */
 export function importAmexExport(document: BudgetDocument, cardId: string, parsed: AmexExport, fileName: string, now: Date): { document: BudgetDocument; result: ImportResult } {
+  const { document: imported, result } = bringIn(document, cardId, parsed, fileName, now)
+  return { document: imported, result }
+}
+
+/**
+ * What an import would do, without doing it: its result and the rows it would add, as they would be saved. The same
+ * document, file and `now` give `importAmexExport` the same rows under the same IDs.
+ */
+export function previewAmexExport(document: BudgetDocument, cardId: string, parsed: AmexExport, fileName: string, now: Date): { result: ImportResult; added: CardTransaction[] } {
+  const { result, added } = bringIn(document, cardId, parsed, fileName, now)
+  return { result, added }
+}
+
+function bringIn(document: BudgetDocument, cardId: string, parsed: AmexExport, fileName: string, now: Date): { document: BudgetDocument; result: ImportResult; added: CardTransaction[] } {
   const tracker = cardTracker(document)
   const card = tracker.cards.find(row => row.id === cardId)
   if (!card) throw new AmexImportError('Add the card in Household first.')
@@ -193,6 +207,7 @@ export function importAmexExport(document: BudgetDocument, cardId: string, parse
       toSort: added.filter(row => row.kind !== 'payment' && !row.sort).length, payments: added.filter(row => row.kind === 'payment').length,
       summary, latestDate, unknownSuffixes, final, ...(periodEndDay !== card.closeDay ? { closeDayMismatch: periodEndDay } : {}),
     },
+    added,
   }
 }
 

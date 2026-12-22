@@ -47,6 +47,15 @@
 .surprise__day{display:flex;flex-wrap:wrap;align-items:end;gap:var(--space-2) var(--space-4)}
 .surprise__day .spending-field input{width:10rem;max-width:100%}
 .surprise__more .note,.surprise__revealed,.surprise__kept{margin:0}
+/* Hiding a gift during an upload: the uploader's new purchases in one card of rows, each a tick box with its date under the name and its amount at the edge. */
+.bring-in-picked,.bring-in-sheet .sheet-body>.note{margin:0}
+.bring-in-pick{margin:0;padding:0;overflow:hidden;list-style:none}
+.bring-in-pick li+li{border-top:var(--hairline) solid var(--divider)}
+.bring-in-pick .spending-check{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:start;gap:var(--space-3);padding:var(--card-padding-block) var(--card-padding-inline);cursor:pointer}
+.bring-in-pick .spending-check:hover{background:var(--surface-page)}
+.bring-in-pick .spending-check input{margin-top:2px}
+.bring-in-pick .supporting{display:block;font-weight:var(--weight-regular)}
+.bring-in-pick__amount{font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
 .surprise__revealed{padding-block:calc((var(--target) - var(--body-line)) / 2)}
 .sort-options{display:grid;gap:var(--space-2);margin:0;padding:0;list-style:none}
 .sort-option svg{width:18px;height:18px;color:var(--ink)}
