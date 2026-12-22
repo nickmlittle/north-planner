@@ -247,7 +247,7 @@ A pot opened from Home answers why its card says what it does, and says each thi
 
 A bill to come offers **Mark paid** beside its date, and one that has gone offers **Change**. The panel then takes the bill’s name and asks the amount, the date, what paid it, and **Is this already out of the £150 you entered on 18 December?** The dates answer that, except on the day of the check, when nothing is picked. A price that differs from the plan’s is offered to the plan from the next month, never written without asking. Bills on a card North tracks arrive through Upload, so they offer neither.
 
-A short bills pot’s one main button is **Find £270 for Bills**. What it records is saved at once as a move between the two pots, and changes neither’s last check. It asks for what the pot still needs, even as someone else tops it up, until the amount is copied or a source is taken; from then it keeps the amount shown.
+A short bills pot’s one main button is **Find £270 for Bills**. What it records is saved at once as a move from that source to the pot, and changes neither’s last check. It asks for what the pot still needs, even as someone else tops it up, until the amount is copied or a source is taken; from then it keeps the amount shown.
 
 - **With a usual cover,** that source is first and already chosen, tagged “Usual cover for Bills”. Only the chosen source looks chosen, so the tag is all that marks the usual one. **Copy £270** is for the bank, and **I’ve moved £270** records it in one tap. Choosing another source is for this time only, and one North knows holds too little says “North has only £12.00 there.” **Change the usual cover** turns the panel into one select, ending in **No usual cover**, with **Save** and **Cancel**. Settings has the same select in a Bills and savings pot’s form.
 - **With none, or one North knows holds too little,** it asks where to take the money from, and the amount can be lowered and the rest found elsewhere. A usual cover is still first, tagged and chosen; otherwise nothing is. Each **Sent it** has its own Undo.
@@ -484,7 +484,7 @@ The full sort panel uses the same outlined pot choices as the in-row picker. It 
 | Plan costs more than pay | Make November fit (after a short bills pot) |
 | Quiet | None; **Nothing needs you today**, over a line for what’s next |
 | Bills pot short | Bills is £X short, with **Find £X** opening on where to take it from |
-| Bills pot just covered | **Bills is covered**, with “£45 moved from House”, until it clears or you leave Home |
+| Bills pot just covered | **Bills is covered**, with “£45 moved from House”, until it clears, gives way or you leave Home |
 | Spending out of date | Upload |
 | Pot over plan or running ahead | First task, else Look at Groceries |
 | Balance unchecked | First task, else Check the Emergency balance |
@@ -497,9 +497,9 @@ The full sort panel uses the same outlined pot choices as the in-row picker. It 
 | Funded | **January is funded**: every move is ticked, with the next payday |
 | First run | Start your plan |
 
-**The covered card** follows the card’s own Find. Whether it clears is settled when the pot is covered. If nothing else would lead then, it holds for two seconds, so its tick is seen, then folds up and fades in half a second, leaving **Nothing needs you today** with “Bills is covered” in place of what’s next. Its **Undo** is in a [toast](#toast), since the card is going. Under reduced motion it holds as long, then goes without the fold. If something else is left, or arrives before it has gone, it keeps its own **Undo** and stays until you leave Home, even once that is done; another short pot or payday moves take its place, with **Undo** in a toast. **Your moves are done** and **January is funded** never clear.
+**The covered card** follows the card’s own Find. Whether it clears is settled when the pot is covered. If nothing else would lead then, it holds for two seconds, so its tick is seen, then folds up and fades in half a second, leaving **Nothing needs you today** with “Bills is covered” in place of what’s next. Its **Undo** is in a [toast](#toast), since the card is going. Under reduced motion it holds as long, then goes without the fold. If something else is left, or arrives before it has gone, it has its own **Undo** and stays until you leave Home, even once that is done; another short pot or payday moves take its place, with **Undo** in a toast. **Your moves are done** and **January is funded** don’t clear themselves away.
 
-**Layout:** from 1,380px three columns, Coming up, Household and Yours (your side in the third), up to 1,504px and centred. From 1,100px to 1,379px, Coming up beside the sections stacked. In both, the card is today’s stop on the Coming up line, between its heading and its first date, and column headings and first edges are level. Below 1,100px, one column: card, Household, Yours, Coming up, with To do after the card on phones. [The example](examples/home/split.html) also draws more ways to find money, which are not built.
+**Layout:** from 1,380px three columns, Coming up, Household and Yours (your side in the third), up to 1,504px and centred. From 1,100px to 1,379px, Coming up beside the sections stacked. In both, the card is today’s stop on the Coming up line, between its heading and its first date, and column headings and first edges are level. Below 1,100px, one column: card, Household, Yours, Coming up, with To do after the card on phones. [The example](examples/home/split.html) also draws a Find button for a short pot, under its row and in To do, and one-tap Find for a pot with no usual cover, which are not built.
 
 Uploading, checking a balance, finding money for a pot and renewals open over Home, and a task finished in a sheet closes it. Motion is short, plays once and is off under reduced motion. Where the rest of this section differs, it is design direction rather than the app.
 
