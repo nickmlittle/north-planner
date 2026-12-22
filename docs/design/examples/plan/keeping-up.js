@@ -1,7 +1,7 @@
 /* global document, window, location, structuredClone, URLSearchParams, setTimeout, clearTimeout */
 // Plan, keeping it up to date. Each item has dated prices, and a price runs until that item's own next one.
 // The page is always the plan now. Dates belong to changes, and Look back shows an earlier month, read only.
-// Links: ?open=add, ?find=elec and ?phone (this page at 375 wide). Nothing is kept after a reload.
+// Links: ?open=add, ?open=income, ?open=cover with &cover=none, unknown or little, ?find=elec and ?phone (this page at 375 wide). Nothing is kept after a reload.
 (() => {
   const params = new URLSearchParams(location.search);
   if (params.has('phone')) {
@@ -22,15 +22,15 @@
   // Months are counted, so "after 6 months" is an addition.
   const NOW = 2026 * 12 + 11;
   const name = (value, year = Math.floor(value / 12) !== Math.floor(NOW / 12) && value - NOW > 11) => new Intl.DateTimeFormat('en-GB', { month: 'long', ...year ? { year: 'numeric' } : {} }).format(new Date(Math.floor(value / 12), value % 12, 1));
-  const PAY = { Ada: 285000, Ben: 230000 }, CATEGORIES = ['Home', 'Subscriptions', 'Food and household', 'Travel', 'Personal', 'Savings'];
-  const FUNDING = ['Income ratio', 'Equal split', 'Ada pays', 'Ben pays', 'Custom split'];
+  const PAY = { Ada: 285000, Ben: 230000 }, RISE = { from: NOW + 4, who: 'Ben', pence: 238000 }, payAt = (who, when) => who === RISE.who && when >= RISE.from ? RISE.pence : PAY[who], CATEGORIES = ['Home', 'Subscriptions', 'Food and household', 'Travel', 'Personal', 'Savings'];
+  const FUNDING = ['Income ratio', 'Equal split', 'One person', 'Fixed amounts', 'Custom split'];
   let next = 0;
   const item = (title, category, pence, dest, funding = 'Income ratio', extra = {}) => ({ id: `i${next += 1}`, title, category, dest, funding, prices: [{ from: 0, pence }], ...extra });
   const BILLS = 'Bills · Monzo Joint', SUBS = 'Subscriptions · Monzo Joint', JAN = NOW + 1, JUN = NOW + 6;
   const items = [
     item('Mortgage', 'Home', 114034, BILLS), item('Council tax', 'Home', 18500, BILLS), item('Electricity and gas', 'Home', 14800, BILLS),
     item('Water', 'Home', 4150, BILLS), item('Broadband', 'Home', 3400, BILLS), item('Home insurance', 'Home', 2400, BILLS, 'Income ratio', { yearly: true }),
-    item('Film club', 'Subscriptions', 299, SUBS, 'Income ratio', { prices: [{ from: NOW, pence: 299 }, { from: JUN, pence: 899 }], remind: true, day: 14 }),
+    item('Film club', 'Subscriptions', 299, SUBS, 'Income ratio', { prices: [{ from: NOW, pence: 299 }, { from: JUN, pence: 899 }], day: 14 }),
     item('Groceries', 'Food and household', 28000, 'Groceries · Monzo Joint', 'Income ratio', { prices: [{ from: 0, pence: 26000 }, { from: NOW - 1, pence: 28000 }, { from: JAN, pence: 30000 }] }),
     item('Eating out', 'Food and household', 15000, 'Eating out · Monzo Joint', 'Equal split'), item('Household', 'Food and household', 10000, 'Household · Monzo Joint', 'Equal split'),
     item('Car insurance', 'Travel', 5100, BILLS, 'Income ratio', { yearly: true }), item('Fuel', 'Travel', 12000, 'Monzo Joint', 'Custom split'),
@@ -48,7 +48,7 @@
   const setPrice = (row, from, pence) => { row.prices = [...row.prices.filter((price) => price.from !== from), { from, pence }].sort((a, b) => a.from - b.from).filter((price, index, all) => index === 0 || price.pence !== all[index - 1].pence); };
   const share = (row, pence) => { const ada = { 'Income ratio': Math.round(pence * PAY.Ada / (PAY.Ada + PAY.Ben)), 'Equal split': Math.round(pence / 2), 'Ada pays': pence, 'Ben pays': 0, 'Custom split': Math.round(pence * 0.6) }[row.funding]; return { Ada: ada, Ben: pence - ada }; };
   const planned = (when, list = items) => list.reduce((sum, row) => { const part = share(row, at(row, when) ?? 0); return { Ada: sum.Ada + part.Ada, Ben: sum.Ben + part.Ben }; }, { Ada: 0, Ben: 0 });
-  const balance = (when, list = items) => { const part = planned(when, list); return PAY.Ada + PAY.Ben - part.Ada - part.Ben; };
+  const balance = (when, list = items) => { const part = planned(when, list); return payAt('Ada', when) + payAt('Ben', when) - part.Ada - part.Ben; };
   const trial = (row, change) => { const copy = structuredClone(row); change(copy); return items.some((old) => old.id === row.id) ? items.map((old) => old.id === row.id ? copy : old) : [...items, copy]; };
 
   let shown = NOW, group = 'category', open = null;
@@ -64,14 +64,15 @@
     status.classList.toggle('status--attention', left < 0);
     status.innerHTML = `${icon(left < 0 ? ALERT : TICK)}${left < 0 ? `${money(left)} over` : spare(left)}${past ? '' : ' this month'}`;
     $('[data-answer]').innerHTML = `${icon(left < 0 ? ALERT : TICK)}${spare(left)}`; $('[data-answer]').className = `${status.className} phone-answer`;
-    $('[data-people]').replaceChildren(...Object.keys(PAY).map((who) => { const own = PAY[who] - part[who]; return make(`<li><div class="pay-row figure-row"><p class="pay-row__name">${who}</p><p class="pay-row__figure${own < 0 ? ' status status--item' : ''}">${own < 0 ? icon(ALERT) : ''}${spare(own)}</p><p class="pay-row__meta pay-row__meta--action supporting"><span>${money(part[who])} planned of ${money(PAY[who])} pay</span><button class="button button--quiet" type="button" data-income aria-label="Change ${who}’s income">Change</button></p></div></li>`); }));
-    $$('[data-income]').forEach((button) => button.addEventListener('click', () => say('Income opens here, as it does today')));
+    $('[data-people]').replaceChildren(...Object.keys(PAY).map((who) => { const own = payAt(who, shown) - part[who]; return make(`<li><div class="pay-row figure-row"><p class="pay-row__name">${who}</p><p class="pay-row__figure${own < 0 ? ' status status--item' : ''}">${own < 0 ? icon(ALERT) : ''}${spare(own)}</p><p class="pay-row__meta pay-row__meta--action supporting"><span>${money(part[who])} planned of ${money(payAt(who, shown))} pay</span><button class="button button--quiet" type="button" data-income aria-label="Change ${who}’s income">Change</button></p></div></li>`); }));
+    $$('[data-income]').forEach((button) => button.addEventListener('click', () => income()));
     $('[data-months]').replaceChildren(...Array.from({ length: 6 }, (_, index) => NOW - 6 + index).map((value) => { const button = make(`<button type="button"${value === shown ? ' aria-current="true"' : ''} aria-label="${name(value)}">${name(value).slice(0, 3)}</button>`); button.addEventListener('click', () => go(value)); return button; }));
     // What's coming, by month: each change opens its own item.
-    const ahead = Array.from({ length: 24 }, (_, index) => NOW + 1 + index).map((value) => [value, items.filter((row) => row.prices.some((price) => price.from === value))]).filter(([, rows]) => rows.length);
+    const ahead = Array.from({ length: 24 }, (_, index) => NOW + 1 + index).map((value) => [value, items.filter((row) => row.prices.some((price) => price.from === value))]).filter(([value, rows]) => rows.length || value === RISE.from);
     $('[data-ahead]').replaceChildren(...ahead.map(([value, rows]) => {
       const left2 = balance(value), block = make(`<section class="coming"><h3 class="ahead"><span>${name(value)}</span><span class="${left2 < 0 ? 'status status--attention' : 'supporting'}">${left2 < 0 ? icon(ALERT) : ''}${spare(left2)}</span></h3></section>`);
       block.append(...rows.map((row) => { const before = at(row, value - 1), now = at(row, value), button = make(`<button class="task-link" type="button"><span class="task-text"><span class="task-title">${safe(row.title)}</span><span class="task-meta supporting">${now === null ? `Stops, was ${money(before)}` : before === null ? `Starts at ${money(now)}` : `${money(before)} → ${money(now)}`}</span></span>${icon(RIGHT, 'chevron')}</button>`); button.addEventListener('click', () => { shown = NOW; edit(row); }); return button; }));
+      if (value === RISE.from) { const pay = make(`<button class="task-link" type="button"><span class="task-text"><span class="task-title">${RISE.who}’s Salary</span><span class="task-meta supporting">${money(PAY[RISE.who])} → ${money(RISE.pence)}</span></span>${icon(RIGHT, 'chevron')}</button>`); pay.addEventListener('click', () => income(RISE.who, value)); block.append(pay); }
       return block;
     }));
     $('[data-ahead]').hidden = $('[data-ahead-title]').hidden = past || !ahead.length;
@@ -93,8 +94,9 @@
     if (words) list.append(make('<li><ul></ul></li>')); if (words) $('ul', list.lastElementChild).append(...live.map(drawRow));
     (words ? [] : keys).forEach((key, index) => {
       const rows = live.filter((row) => keyOf(row) === key), closed = folded.has(key), changes = shown === NOW ? rows.filter((row) => later(row, NOW).length).length : 0, count = rows.filter((row) => at(row, shown) !== null).length;
-      const block = make(`<li><div class="line group-head"><button class="group-toggle" type="button" aria-expanded="${!closed}" aria-controls="g${index}">${icon(RIGHT, 'chevron')}<span>${safe(key)} <span class="supporting">${count}<span class="visually-hidden"> items</span></span></span></button><span class="line__amount">${money(rows.reduce((sum, row) => sum + (at(row, shown) ?? 0), 0))}</span>${changes ? `<span class="group-changes supporting">${changes} ${changes === 1 ? 'change' : 'changes'}</span>` : ''}</div><ul id="g${index}"${closed ? ' hidden' : ''}></ul></li>`);
+      const block = make(`<li><div class="line group-head"><span class="group-name"><button class="group-toggle" type="button" aria-expanded="${!closed}" aria-controls="g${index}">${icon(RIGHT, 'chevron')}<span>${safe(key)} <span class="supporting">${count}<span class="visually-hidden"> items</span></span></span></button>${group === 'category' && shown === NOW ? `<span class="menu"><button class="button button--quiet button--icon" type="button" aria-label="More actions for ${safe(key)}" aria-expanded="false">${icon('M3.5 8v.01M8 8v.01M12.5 8v.01')}</button><span class="menu__list" hidden><button type="button">Rename ${safe(key)}</button><button type="button">Add a category</button></span></span>` : ''}</span><span class="line__amount">${money(rows.reduce((sum, row) => sum + (at(row, shown) ?? 0), 0))}</span>${changes ? `<span class="group-changes supporting">${changes} ${changes === 1 ? 'change' : 'changes'}</span>` : ''}</div><ul id="g${index}"${closed ? ' hidden' : ''}></ul></li>`);
       $('.group-toggle', block).addEventListener('click', () => { if (folded.has(key)) folded.delete(key); else folded.add(key); drawItems(); $(`[aria-controls="g${index}"]`).focus(); });
+      const more = $('.menu button', block); more?.addEventListener('click', () => { const list = $('.menu__list', block); list.hidden = !list.hidden; more.setAttribute('aria-expanded', String(!list.hidden)); });
       $('ul', block).append(...rows.map(drawRow));
       list.append(block);
     });
@@ -150,19 +152,32 @@
 
   // Add and edit share one form. Adding asks for a name and a price; where it goes is North's guess, shown before saving.
   const sheet = $('#sheet-item'), body = $('[data-form]');
-  // Adding after payday: the pot was filled before this item existed, so the last step finds its first payment. It's the
-  // app's Find, with the pot's usual cover first and chosen.
-  const SOURCES = [['Emergency · Monzo Joint Savings', 120000], ['Household · Monzo Joint', 6400], ['Eating out · Monzo Joint', 4250], ['Groceries · Monzo Joint', 11800]];
-  const potName = (dest) => dest.split(' · ')[0];
+  // Adding after payday: the pot was filled before this item existed, so the last step finds its first payment. Home's Find
+  // takes the same form. ?cover= shows a pot with no usual cover, one whose balance North doesn't know, and a source that holds too little.
+  const SOURCES = [['Emergency · Monzo Joint Savings', 120000], ['Household · Monzo Joint', 6400], ['Eating out · Monzo Joint', 4250], ['Groceries · Monzo Joint', 500]];
+  const potName = (dest) => dest.split(' · ')[0], holding = (source) => SOURCES.find(([name]) => name === source)?.[1] ?? 0, holds = (source) => `${money(holding(source))} there`;
   let finding = null;
   function find(row) {
-    const pence = row.prices[0].pence * (row.yearly ? 12 : 1), pot = potName(row.dest), usual = SOURCES[0][0]; finding = { row, pence, pot, from: usual };
+    const how = params.get('cover'), pence = row.prices[0].pence * (row.yearly ? 12 : 1), pot = potName(row.dest), usual = how === 'none' || how === 'little' ? '' : SOURCES[0][0], known = how !== 'unknown'; finding = { row, pence, pot, known, from: usual };
     $('#title-item').textContent = `Move ${money(pence)} to ${pot}`;
-    const holds = (source) => `${money(SOURCES.find(([name]) => name === source)[1])} there`;
-    body.innerHTML = `<p>${safe(row.title)} is in your plan. ${safe(pot)} needs ${money(pence)} more this month.</p>
-      <div class="card guess"><p class="guess__where">From ${potName(usual)}</p><p class="supporting">${holds(usual)} · your usual cover</p><button class="button button--quiet" type="button" data-other-source>Change</button></div>
-      <label class="field" data-sources hidden>Take it from<select name="source">${SOURCES.filter(([source]) => source !== row.dest).map(([source]) => `<option value="${source}">${potName(source)} · ${holds(source)}</option>`).join('')}</select></label>`;
-    $('[data-effect]').textContent = ''; $('[data-save]').disabled = false; $('[data-save]').textContent = `I’ve moved ${money(pence)}`; $('[data-later]').textContent = 'Not now'; $('#title-item').focus({ preventScroll: true });
+    body.innerHTML = `<p>${safe(row.title)} is in your plan. ${safe(pot)} ${known ? `needs ${money(pence)} more` : 'may be short'} this month.</p>
+      ${usual ? `<div class="card guess"><p class="guess__where">From ${potName(usual)}</p><p class="supporting">${holds(usual)} · your usual cover</p><button class="button button--quiet" type="button" data-other-source>Change</button></div>` : ''}
+      <label class="field" data-sources${usual ? ' hidden' : ''}>Take it from<select name="source">${usual ? '' : '<option value="" disabled selected>Choose a pot or account</option>'}${SOURCES.filter(([source]) => source !== row.dest).map(([source]) => `<option value="${source}">${potName(source)} · ${holds(source)}</option>`).join('')}</select></label>`;
+    $('[data-effect]').textContent = ''; $('[data-save]').hidden = false; $('[data-save]').disabled = !usual; $('[data-save]').textContent = `I’ve moved ${money(pence)}`; $('[data-later]').textContent = 'Not now'; $('#title-item').focus({ preventScroll: true });
+    if (how === 'little') pickSource('Groceries · Monzo Joint');
+  }
+  // A source that holds too little goes on to the picker, where the amount can be lowered and the rest found elsewhere.
+  function pickSource(source) {
+    finding.from = source; if (holding(source) >= finding.pence) { $('[data-save]').disabled = false; return; }
+    $('[data-save]').hidden = true; $('.guess', body)?.remove(); $('[data-sources]').remove();
+    body.append(make(`<fieldset class="field"><legend>Where do you want to take ${money(finding.pence)} from?</legend><div class="choices">${SOURCES.map(([name, has]) => `<label class="pot-option"><input type="radio" name="from"${name === source ? ' checked' : ''}><span>${potName(name)}<span class="supporting pot-option__holds">${money(has)} now, ${money(has - finding.pence).replace('£', has < finding.pence ? '−£' : '£')} after</span></span></label>`).join('')}</div></fieldset>`),
+      make(`<label class="field">Amount<span class="money-field"><span aria-hidden="true">£</span><input inputmode="decimal" value="${plain(finding.pence)}"></span></label>`), make('<button class="button button--primary" type="button">Take it from here</button>'));
+  }
+  // Income: the pay, and the month it changes from. Payday and where it lands follow, as they do in the app.
+  function income(who = 'Ada', from = NOW) {
+    finding = null; income.open = true; open = null; $('#title-item').textContent = `${who} · Salary`; $('[data-save]').hidden = false; $('[data-save]').disabled = false; $('[data-save]').textContent = 'Save income'; $('[data-later]').textContent = 'Cancel'; $('[data-effect]').textContent = '';
+    body.innerHTML = `<div class="dated"><label class="field">Monthly amount<span class="money-field"><span aria-hidden="true">£</span><input name="pay" inputmode="decimal" value="${plain(payAt(who, from))}"></span></label><label class="field">From<select>${monthOptions(NOW, from)}</select></label></div>`;
+    show(); $('#title-item').focus({ preventScroll: true });
   }
   let draft, isNew, chosen;
   const guess = (title) => {
@@ -173,15 +188,15 @@
   };
   const options = (list, value) => list.map((text) => `<option${text === value ? ' selected' : ''}>${safe(text)}</option>`).join('');
   function edit(row, title = '') {
-    finding = null; $('[data-later]').textContent = 'Cancel'; open = null; isNew = !row; chosen = !!row;
-    draft = row ? structuredClone(row) : { id: `i${next += 1}`, title, prices: [{ from: shown, pence: undefined }], remind: true, day: 8, ...guess(title) };
+    finding = null; income.open = false; $('[data-save]').hidden = false; $('[data-save]').disabled = false; $('[data-later]').textContent = 'Cancel'; open = null; isNew = !row; chosen = !!row;
+    draft = row ? structuredClone(row) : { id: `i${next += 1}`, title, prices: [{ from: shown, pence: undefined }], day: 8, ...guess(title) };
     $('#title-item').textContent = isNew ? 'Add item' : 'Edit item'; $('[data-save]').textContent = isNew ? 'Add item' : 'Save item';
     drawForm(); draw(); show(); $(isNew ? title ? '[name="price"]' : '[name="title"]' : '#title-item').focus({ preventScroll: true });
   }
   const base = () => draft.prices.filter((price) => price.from <= shown).at(-1) ?? draft.prices[0];
   const upcoming = () => draft.prices.filter((price) => price !== base() && price.from > base().from);
   function drawForm() {
-    const start = base(), isRise = upcoming().find((price, index, all) => price.pence > (index ? all[index - 1].pence : start.pence)), times = draft.yearly ? 12 : 1;
+    const start = base(), times = draft.yearly ? 12 : 1;
     body.innerHTML = `
       <label class="field">Name<input name="title" autocomplete="off" value="${safe(draft.title)}" placeholder=""></label>
       <div class="dated"><label class="field">Price<span class="money-field"><span aria-hidden="true">£</span><input name="price" inputmode="decimal" value="${start.pence === undefined ? '' : plain(start.pence * times)}"></span></label>
@@ -190,16 +205,13 @@
       ${upcoming().map((price) => `<div class="dated later" data-from="${price.from}">${price.pence === null ? '<div class="field">Then<span class="dated__now">It stops</span></div>' : `<label class="field">Then<span class="money-field"><span aria-hidden="true">£</span><input inputmode="decimal" value="${price.pence === undefined ? '' : plain(price.pence * times)}"></span></label>`}<label class="field">From<select>${monthOptions(Math.max(start.from, shown) + 1, price.from)}</select></label><button class="button button--quiet button--icon" type="button" aria-label="Remove this change">${icon(CROSS)}</button></div>`).join('')}
       <p class="note" data-schedule hidden></p>
       <div class="later-actions"><button class="button button--quiet" type="button" data-then>${upcoming().length ? 'Another change' : 'Price changes later'}</button>${upcoming().some((price) => price.pence === null) ? '' : '<button class="button button--quiet" type="button" data-ends>It stops</button>'}</div>
-      ${isRise ? `<div class="divided"><label class="check"><input type="checkbox" name="remind"${draft.remind ? ' checked' : ''}><span>Tell me before it goes up<span class="supporting" data-reminder></span></span></label>${draft.remind && !isNew ? `<label class="field">Taken on<select name="day"><option value="">I’m not sure</option>${Array.from({ length: 28 }, (_, index) => `<option value="${index + 1}"${draft.day === index + 1 ? ' selected' : ''}>The ${index + 1}${[1, 21].includes(index + 1) ? 'st' : [2, 22].includes(index + 1) ? 'nd' : [3, 23].includes(index + 1) ? 'rd' : 'th'}</option>`).join('')}</select></label>` : ''}</div>` : ''}
-      ${chosen ? `<div class="divided"><label class="field">Goes to<select name="dest">${options(places, draft.dest)}</select></label><div class="field-pair field-pair--words"><label class="field">Category<select name="category">${options(CATEGORIES, draft.category)}</select></label><label class="field">Paid for by<select name="funding">${options(FUNDING, draft.funding)}</select></label></div></div>`
+      ${chosen ? `<div class="divided"><label class="field">Goes to<select name="dest">${options(places, draft.dest)}<option>New pot…</option></select></label><div class="field-pair field-pair--words"><label class="field">Category<select name="category">${options(CATEGORIES, draft.category)}</select></label><label class="field">Paid for by<select name="funding">${options([...new Set([draft.funding, ...FUNDING])], draft.funding)}</select></label></div></div><div class="divided"><label class="check"><input type="checkbox"><span>Recurring bill<span class="supporting">Comes out on a set date, like council tax, insurance or a subscription.</span></span></label></div>`
         : `<div class="card guess"><p class="guess__where" data-where></p><p class="supporting" data-why></p><button class="button button--quiet" type="button" data-choose>Change</button></div>`}
       ${isNew ? '' : '<div class="divided"><div class="row-actions"><button class="button button--quiet" type="button" data-copy>Duplicate</button><button class="button button--quiet" type="button" data-remove>Remove item</button></div></div>'}`;
     drawWords();
   }
   function drawWords() {
     if (!chosen) { $('[data-where]').textContent = draft.dest; $('[data-why]').textContent = `${draft.title.trim() ? `${draft.why} · ` : ''}${draft.category} · ${draft.funding}`; }
-    const rise = upcoming().find((price, index, all) => price.pence > (index ? all[index - 1].pence : base().pence)), words = $('[data-reminder]');
-    if (words) words.textContent = `Home will say “${draft.title.trim() || 'It'} goes up to ${money(rise.pence)} ${draft.day ? `on ${draft.day} ${name(rise.from)}. Cancel before then` : `in ${name(rise.from)}. Cancel before it does`} if you don’t want it.”`;
     const first = upcoming()[0], line = $('[data-schedule]'), span = first && first.from - base().from, per = draft.yearly ? ' a year' : '', amount = (price) => money(price.pence * (draft.yearly ? 12 : 1)) + per;
     line.hidden = !(isNew && first && base().pence !== undefined && first.pence !== undefined);
     if (!line.hidden) line.textContent = `${amount(base())} for ${span} ${span === 1 ? 'month' : 'months'}, then ${first.pence === null ? 'it stops' : amount(first)}.`;
@@ -207,24 +219,23 @@
     const before = balance(start), now = ready ? balance(start, trial(draft, () => {})) : before;
     const month = start === NOW ? 'this month' : `in ${name(start)}`;
     $('[data-effect]').textContent = !ready ? '' : before === now ? `${spare(now)} ${month}, no change` : `${now < 0 ? 'Doesn’t fit' : 'It fits'}: ${spare(before)} → ${spare(now)} ${month}`;
-    $('[data-save]').disabled = !ready;
+    drawWords.ready = !!ready;
   }
   body.addEventListener('input', (event) => {
-    if (finding) return;
+    if (finding || income.open) return;
     const field = event.target, times = draft.yearly ? 12 : 1, row = field.closest('.later');
     if (field.name === 'title') { draft.title = field.value; if (isNew && !chosen) Object.assign(draft, guess(field.value)); }
     if (field.name === 'price') { const value = read(field.value); base().pence = value === undefined ? undefined : Math.round(value / times); }
-    if (row && field.matches('input')) { const value = read(field.value), price = draft.prices.find((entry) => entry.from === Number(row.dataset.from)), had = !!$('[name="remind"]'); price.pence = value === undefined ? undefined : Math.round(value / times); const has = upcoming().some((entry, index, all) => entry.pence > (index ? all[index - 1].pence : base().pence)); if (had !== has) { const place = field.selectionStart; const typed = field.value; drawForm(); const again = $(`.later[data-from="${row.dataset.from}"] input`); again.value = typed; again.focus(); again.setSelectionRange(place, place); return; } }
+    if (row && field.matches('input')) { const value = read(field.value), price = draft.prices.find((entry) => entry.from === Number(row.dataset.from)); price.pence = value === undefined ? undefined : Math.round(value / times); }
     if (['dest', 'category', 'funding'].includes(field.name)) draft[field.name] = field.value;
     drawWords();
   });
   body.addEventListener('change', (event) => {
-    if (finding) { finding.from = event.target.value; return; }
+    if (income.open) return;
+    if (finding) { if (event.target.name === 'source') pickSource(event.target.value); return; }
     const field = event.target, row = field.closest('.later');
     if (row && field.matches('select')) { const price = draft.prices.find((entry) => entry.from === Number(row.dataset.from)), wanted = Number(field.value); if (!draft.prices.some((entry) => entry.from === wanted)) price.from = wanted; draft.prices.sort((a, b) => a.from - b.from); drawForm(); $(`.later[data-from="${price.from}"] select`).focus(); }
-    if (field.name === 'remind') { draft.remind = field.checked; drawForm(); $('[name="remind"]').focus(); }
-    if (field.name === 'day') { draft.day = Number(field.value) || ''; drawWords(); }
-if (field.name === 'every') { const yearly = field.value === 'Year'; draft.prices.forEach((price) => { if (price.pence) price.pence = Math.round(yearly ? price.pence / 12 : price.pence * 12); }); draft.yearly = yearly; drawForm(); $('[name="every"]').focus(); }
+    if (field.name === 'every') { const yearly = field.value === 'Year'; draft.prices.forEach((price) => { if (price.pence) price.pence = Math.round(yearly ? price.pence / 12 : price.pence * 12); }); draft.yearly = yearly; drawForm(); $('[name="every"]').focus(); }
     // The first payment's date says which month it starts in and the day it's taken.
     if (field.name === 'starts' && field.value) { const [year, number, day] = field.value.split('-').map(Number), by = Math.max(NOW, year * 12 + number - 1) - base().from; draft.day = day; draft.prices.forEach((price) => { price.from += by; }); if (by && upcoming().length) { drawForm(); $('[name="starts"]').focus(); } else drawWords(); }
   });
@@ -240,8 +251,9 @@ if (field.name === 'every') { const yearly = field.value === 'Year'; draft.price
     if (button.matches('[data-copy]')) { const copy = structuredClone(draft); edit(); Object.assign(draft, copy, { id: draft.id, title: `${copy.title} (copy)` }); chosen = true; drawForm(); }
   });
   $('[data-item-form]').addEventListener('submit', (event) => {
-    event.preventDefault(); if ($('[data-save]').disabled) return;
-    if (finding) { const { row, pence, pot, from } = finding; sheet.close(); $(`[data-id="${row.id}"] .item__name button`)?.focus(); say(`${pot} is covered: ${money(pence)} from ${potName(from)}`); return; }
+    event.preventDefault(); if (!finding && !income.open && !drawWords.ready) { $('[data-effect]').textContent = 'Enter a name and a price, like 12.50.'; return; }
+    if (income.open) { sheet.close(); say('Income saved.'); return; }
+    if (finding) { const { row, pence, pot, from, known } = finding; sheet.close(); $(`[data-id="${row.id}"] .item__name button`)?.focus(); say(known ? `${pot} is covered: ${money(pence)} from ${potName(from)}` : `${money(pence)} moved to ${pot} from ${potName(from)}`); return; }
     const place = items.findIndex((row) => row.id === draft.id), change = upcoming()[0];
     draft.title = draft.title.trim(); if (place < 0) items.push(draft); else items[place] = draft;
     folded.delete(group === 'category' ? draft.category : draft.dest); $('[data-search]').value = ''; const short = isNew && draft.prices[0].from === NOW && draft.dest.includes(' · '); if (!short) sheet.close(); draw();
@@ -256,9 +268,9 @@ if (field.name === 'every') { const yearly = field.value === 'Year'; draft.price
     (beside ? panel : document.body).append(sheet); sheet.classList.toggle('sheet--panel', beside);
     if (beside) sheet.show(); else sheet.showModal();
   }
-  sheet.addEventListener('click', (event) => { if (event.target === sheet || event.target.closest('[data-close]')) { sheet.close(); if (finding) say(`${finding.pot} is still ${money(finding.pence)} short. Home will ask again.`); } });
+  sheet.addEventListener('click', (event) => { if (event.target === sheet || event.target.closest('[data-close]')) { sheet.close(); if (finding) say(`${finding.row.title} added`); } });
   const opens = $$('[data-opens]');
-  const closeMenus = () => opens.forEach((button) => { button.setAttribute('aria-expanded', 'false'); $(`#${button.dataset.opens}`).hidden = true; });
+  const closeMenus = () => { $$('.kept .menu__list').forEach((list) => { list.hidden = true; list.previousElementSibling.setAttribute('aria-expanded', 'false'); }); opens.forEach((button) => { button.setAttribute('aria-expanded', 'false'); $(`#${button.dataset.opens}`).hidden = true; }); };
   opens.forEach((button) => button.addEventListener('click', () => { const wasOpen = button.getAttribute('aria-expanded') === 'true'; closeMenus(); button.setAttribute('aria-expanded', String(!wasOpen)); $(`#${button.dataset.opens}`).hidden = wasOpen; }));
   document.addEventListener('click', (event) => { if (!event.target.closest('.menu')) closeMenus(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeMenus(); if (sheet.matches('.sheet--panel[open]')) sheet.close(); } });
@@ -279,5 +291,7 @@ if (field.name === 'every') { const yearly = field.value === 'Year'; draft.price
     { id: 'pay', name: 'Pay', el: $('.plan-pay'), status: () => $('[data-people] .status--item') && warning('Someone is over') },
   ] });
   if (params.get('open') === 'add') edit();
+  if (params.get('open') === 'income') income('Ben', RISE.from);
+  if (params.get('open') === 'cover') { const row = item('Now TV', 'Subscriptions', 799, SUBS, 'Income ratio', { prices: [{ from: NOW, pence: 799 }] }); items.push(row); draw(); show(); find(row); }
   if (params.get('find')) { $('[data-search]').value = params.get('find'); drawItems(); }
 })();

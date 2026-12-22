@@ -209,7 +209,7 @@ function dateSheet() {
   $('sheet').showModal()
 }
 
-// ——— Find: the usual cover comes first, and is one tap ———
+// ——— Find: one source, the usual cover, or a select with nothing chosen; the form Plan's cover step takes too ———
 // Each source: its name, what it holds, and what to say when that is less than the amount.
 const SHORT = {
   subs: { name: 'Subscriptions', amount: 37.55, sources: [['Bills', '£214 now, £176 after'], ['Spending', '£253 now, £215 after'], ['Groceries', '£124 now, £86 after'], ['Holidays', '£12 now', 'North has only £12.00 there.']] },
@@ -219,24 +219,28 @@ const usual = { subs: 'Bills', giving: 'Spending' } // saved until the page is r
 let findFor = 'subs'
 let chosen // the source picked in Find
 let copied = false
+let choosing = false // the select, in place of the usual cover
 const tooLittle = () => SHORT[findFor].sources.find(([name]) => name === chosen)?.[2] ?? ''
 
 function drawFind() {
   const { name, amount, sources } = SHORT[findFor]
-  const first = usual[findFor]
-  const rows = [...sources].sort((a, b) => (b[0] === first) - (a[0] === first)).map(([source, holds]) => `<label class="choice"><input type="radio" name="from" value="${source}"${source === chosen ? ' checked' : ''}><span><strong>${source}</strong><span class="supporting">${holds}</span>${source === first ? `<span class="tag">Usual cover for ${name}</span>` : ''}</span></label>`)
+  const first = usual[findFor], holds = (source) => `${sources.find(([title]) => title === source)[1].split(' now')[0]} there`
+  const source = first && !choosing
+    ? `<div class="card guess"><p class="guess__where">From ${first}</p><p class="supporting">${holds(first)} · your usual cover</p><button type="button" class="button button--quiet" data-other>Change</button></div>`
+    : `<label class="sheet-field">Take it from<select name="from">${chosen ? '' : '<option value="" disabled selected>Choose a pot or account</option>'}${sources.map(([title]) => `<option value="${title}"${title === chosen ? ' selected' : ''}>${title} · ${holds(title)}</option>`).join('')}</select></label>`
   $('sheet').innerHTML = `<h2 id="sheet-title">Find ${money(amount)} for ${name}</h2><p class="supporting">Move it in your banking app, then record it here.</p>
     <div class="step__actions"><button type="button" class="button button--quiet" data-copy>Copy ${money(amount)}</button><span aria-live="polite"><span class="step__copy-state">${copied ? `${CHECK}Copied` : ''}</span></span></div>
-    <fieldset><legend class="visually-hidden">Take it from</legend>${rows.join('')}</fieldset>
+    ${source}
     <p class="supporting sheet-note" id="too-little" aria-live="polite">${tooLittle()}</p>
     <button type="button" class="button button--primary" data-moved${chosen ? '' : ' disabled'}>I’ve moved ${money(amount)}</button>
-    <button type="button" class="button button--quiet" data-change style="width:auto;margin-inline:auto;display:flex">Change the usual cover</button>
+    ${first ? '<button type="button" class="button button--quiet" data-change style="width:auto;margin-inline:auto;display:flex">Change the usual cover</button>' : ''}
     <button type="button" class="button" data-close>Cancel</button>`
 }
 
 function findSheet(id = 'subs') {
   findFor = id
   chosen = usual[id]
+  choosing = !chosen
   copied = false
   $('sheet').dataset.back = `[data-find="${id}"]`
   drawFind()
@@ -252,7 +256,7 @@ function coverSheet() {
   $('sheet').querySelector('select').focus()
 }
 
-const backToFind = () => { drawFind(); $('sheet').querySelector('[data-change]').focus() }
+const backToFind = () => { drawFind(); ($('sheet').querySelector('[data-change]') ?? $('sheet').querySelector('select')).focus() }
 
 $('sheet').onchange = (event) => {
   if (event.target.name !== 'from') return
@@ -271,8 +275,9 @@ $('sheet').onclick = (event) => {
     copied = true
     $('sheet').querySelector('.step__copy-state').innerHTML = `${CHECK}Copied`
   }
+  if (target.dataset.other !== undefined) { choosing = true; drawFind(); $('sheet').querySelector('select').focus() }
   if (change !== undefined) coverSheet()
-  if (saveCover !== undefined) { usual[findFor] = chosen = $('sheet').querySelector('select').value || undefined; backToFind() }
+  if (saveCover !== undefined) { usual[findFor] = chosen = $('sheet').querySelector('select').value || undefined; choosing = !chosen; backToFind() }
   if (cancelCover !== undefined) backToFind()
   if (moved !== undefined) {
     covered[findFor] = chosen
