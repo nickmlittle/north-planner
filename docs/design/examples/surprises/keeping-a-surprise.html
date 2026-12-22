@@ -18,12 +18,16 @@
 <!-- Scenario: keeping a purchase a surprise, Tuesday 22 December 2026, on a budget Ada and Ben share. Synthetic figures.
      On 14 December Ada bought Ben a present at Fernley & Daughters, a made-up shop: £40.00 on her card, placed in Gifts (plan £100, £35 left).
      She can keep it a surprise: Ben then sees a row that reads “Surprise purchase” with its amount, date, card and pot, and nothing he can change.
-     Ada can choose a day for North to show it, 25 December here, or show it herself. The earliest day is tomorrow. Once shown it can’t be hidden again.
+     Ada can choose a day for North to show it, 25 December here, or show it herself. The earliest day is tomorrow. Once it is a surprise the tick box
+     stays ticked and can’t be unticked: Show it now is the way back, and once shown it can’t be hidden again.
      ?state= picks the view. Ada, on the purchase’s panel: off (the default), first (just ticked for the first time, with the one-off note), on, day, revealed.
      Ben: ben-record (Spending), ben-waiting (Sort, while Ada hasn’t placed it: it waits on Ada and is out of his To sort), ben-panel (its panel, read-only).
-     Ada, bringing it in: upload (the sheet with its tick box), upload-tick (her 5 new purchases of the file’s 12, to tick before anything is saved),
+     Ada, bringing it in: upload (the sheet with its tick box), upload-tick (her 5 new purchases of the file’s 12, newest first, to tick before anything
+     is saved; with one it reads “1 is on your card. Tick it if it’s a surprise.”, and with none “None are purchases on your card, so there’s nothing to
+     keep a surprise.” with no list or day),
      manual and manual-on (Add a transaction, with the control under Whose card; a form saves later, so it has no Show it now).
-     The control is only on a shared budget, and only on the purchaser’s own purchases. While a purchase is a surprise its panel doesn’t offer a rule for the shop. -->
+     The control is only on a shared budget, and only on the purchaser’s own purchases. While a purchase is a surprise its panel doesn’t offer a rule for the shop.
+     A purchase’s panel is a sheet at the screen’s edge from 768px, over the page, and a bottom sheet on the phone. -->
 <nav class="sidebar" aria-label="Main">
   <p class="wordmark">north.</p>
   <ul>
@@ -225,7 +229,7 @@
 <dialog class="sheet sheet--edge sheet--sort" data-open="off first on day revealed" aria-labelledby="title-sort">
   <div class="sheet__head"><h2 id="title-sort" tabindex="-1">Sort Fernley &amp; Daughters</h2><button class="button button--quiet button--icon" type="button" aria-label="Close"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></div>
   <div class="sheet__body">
-    <p class="sort-sheet-summary"><strong>£40.00</strong><span class="supporting">14 December · Your card</span></p>
+    <p class="sort-sheet-summary"><strong>£40.00</strong><span class="supporting">14 December · Ada ··1004</span></p>
     <a class="button button--quiet small-quiet" href="#gifts">Gifts transactions<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
     <div class="sort-always">
       <div data-when="off revealed"><label class="check"><input type="checkbox"><span>Always put Fernley &amp; Daughters in the pot I pick</span></label></div>
@@ -234,15 +238,15 @@
         
       </div>
       <div class="surprise" data-when="first">
-        <label class="check"><input type="checkbox" checked><span>Keep this a surprise</span></label>
+        <label class="check"><input type="checkbox" checked disabled><span>Keep this a surprise</span></label>
         <div class="surprise__more"><div class="surprise__day"><label class="field">Show it to Ben on<input type="date" min="2026-12-23"></label><button class="button button--quiet" type="button">Show it now</button></div><p class="note">This stops Ben coming across it by accident. It can’t stop someone who inspects the app’s data.</p></div>
       </div>
       <div class="surprise" data-when="on">
-        <label class="check"><input type="checkbox" checked><span>Keep this a surprise</span></label>
+        <label class="check"><input type="checkbox" checked disabled><span>Keep this a surprise</span></label>
         <div class="surprise__more"><div class="surprise__day"><label class="field">Show it to Ben on<input type="date" min="2026-12-23"></label><button class="button button--quiet" type="button">Show it now</button></div></div>
       </div>
       <div class="surprise" data-when="day">
-        <label class="check"><input type="checkbox" checked><span>Keep this a surprise</span></label>
+        <label class="check"><input type="checkbox" checked disabled><span>Keep this a surprise</span></label>
         <div class="surprise__more"><div class="surprise__day"><label class="field">Show it to Ben on<input type="date" min="2026-12-23" value="2026-12-25"></label><button class="button button--quiet" type="button">Show it now</button></div></div>
       </div>
       <p data-when="revealed">It was a surprise until 22 December. Ben can see it now.</p>
@@ -281,13 +285,16 @@
       <p>5 are on your card. Tick any that are a surprise. Nothing is saved yet.</p>
     </div>
     <ul class="card pick-rows" aria-label="Your new purchases">
-      <li><label class="check"><input type="checkbox" checked><span>Fernley &amp; Daughters<span class="supporting">14 December</span></span><span class="amount">£40.00</span></label></li>
-      <li><label class="check"><input type="checkbox"><span>Waterstones<span class="supporting">15 December</span></span><span class="amount">£12.99</span></label></li>
-      <li><label class="check"><input type="checkbox"><span>Trainline<span class="supporting">17 December</span></span><span class="amount">£27.40</span></label></li>
-      <li><label class="check"><input type="checkbox"><span>Sainsbury’s<span class="supporting">19 December</span></span><span class="amount">£31.85</span></label></li>
       <li><label class="check"><input type="checkbox"><span>Pret A Manger<span class="supporting">21 December</span></span><span class="amount">£4.25</span></label></li>
+      <li><label class="check"><input type="checkbox"><span>Sainsbury’s<span class="supporting">19 December</span></span><span class="amount">£31.85</span></label></li>
+      <li><label class="check"><input type="checkbox"><span>Trainline<span class="supporting">17 December</span></span><span class="amount">£27.40</span></label></li>
+      <li><label class="check"><input type="checkbox"><span>Waterstones<span class="supporting">15 December</span></span><span class="amount">£12.99</span></label></li>
+      <li><label class="check"><input type="checkbox" checked><span>Fernley &amp; Daughters<span class="supporting">14 December</span></span><span class="amount">£40.00</span></label></li>
     </ul>
-    <div class="surprise__day"><label class="field">Show them to Ben on<input type="date" min="2026-12-23"><span class="supporting">Leave empty to choose later.</span></label></div>
+    <div class="pick-day">
+      <div class="surprise__day"><label class="field">Show them to Ben on<input type="date" min="2026-12-23" aria-describedby="pick-day-hint"></label></div>
+      <span class="supporting" id="pick-day-hint">Leave empty to choose later.</span>
+    </div>
   </div>
   <div class="sheet__foot" data-when="upload-tick"><button class="button button--primary" type="button">Add 12 transactions</button></div>
 </dialog>

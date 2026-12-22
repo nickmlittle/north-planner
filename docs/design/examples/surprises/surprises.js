@@ -1,4 +1,4 @@
-/* global document, location, matchMedia, URLSearchParams */
+/* global document, location, URLSearchParams */
 // Surprises: ?state= picks what the page shows and who is looking. Nothing here changes a figure.
 (() => {
   const state = new URLSearchParams(location.search).get('state') ?? 'off';
@@ -9,8 +9,7 @@
 
   const sheet = document.querySelector(`dialog[data-open~="${state}"]`);
   if (!sheet) return;
-  // A purchase's panel takes the side panel's place where the page has one; otherwise it is a sheet over the page.
-  const side = document.querySelector('.page:not([hidden]) .tasks');
-  if (sheet.matches('.sheet--edge') && side && matchMedia('(min-width: 1180px)').matches) { side.append(sheet); sheet.classList.add('sheet--panel'); sheet.show(); } else sheet.showModal();
+  // Every sheet is over the page: a purchase's panel at the screen's edge, Upload and Add a transaction in the middle.
+  sheet.showModal();
   sheet.querySelector('h2').focus();
 })();

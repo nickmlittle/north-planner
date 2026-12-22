@@ -372,6 +372,19 @@ A transaction row is one Amex row in a list of rows to sort or already placed, i
 
 **Finding one:** a search field and a **Filter** button sit above the list. Each filter that’s on is a small outline button with a ✕, under them. The list shows the month; matches from other months go under a folded **Other months · 5**, opened for the person when the month has none.
 
+### Surprise
+
+On a budget two adults share, an adult can keep a purchase of their own from the other until a day they choose. It is one control for the purchaser and one row for everyone else. Neither appears on a budget one person keeps.
+
+- **The control is a tick box, Keep this a surprise.** On the purchase’s sort panel it shares the Pale pebble block with **Always put … in the pot I pick**, both boxes on one edge and each at the top of its words. In Add a transaction it follows **Whose card**. Unticked, a supporting line under its words says what the other adult will see: “Ben sees “Surprise purchase”, the amount, the date and the pot.” It shows only on the signed-in adult’s own purchases and refunds.
+- **Ticked, it opens the day.** The supporting line goes and a date field, **Show it to Ben on**, sits under the box’s words on their text edge, 10rem wide, its earliest day tomorrow. Empty means until the purchaser shows it. On the panel a quiet **Show it now** sits beside the field, and under it when there isn’t room. A form that saves later has no Show it now.
+- **On the panel each change saves at once.** Once saved, the box is ticked and disabled, and Always put is left out: a shop that’s a secret gets no rule. The way back is **Show it now**, which can’t be undone.
+- **The limit is said once.** The first time the box is ticked on a device, a note in small type follows the day: “This stops Ben coming across it by accident. It can’t stop someone who inspects the app’s data.” It stays while the control is open and isn’t shown again.
+- **What’s wrong is a field error:** “Choose a day from tomorrow on.” under the day, and a mark that couldn’t be saved under the box. A form says its purchase hasn’t been added.
+- **Once shown,** one sentence takes the control’s place: “It was a surprise until 22 December. Ben can see it now.” There is no box to tick again.
+- **During an upload,** a tick box, **I’ve bought a gift** · “Let me hide it before this is saved.”, sits above **Choose the Excel file**. Ticked, the file isn’t saved when it’s read. The sheet says how many transactions are new at 600, then “5 are on your card. Tick any that are a surprise. Nothing is saved yet.” (“1 is on your card. Tick it if it’s a surprise.”; with none, “None are purchases on your card, so there’s nothing to keep a surprise.” and no list). The uploader’s new purchases follow, newest first, as one card of rows divided by hairlines: a tick box, the description at 600 with its date under it in small Moss, and the amount at the row’s edge in tabular figures. Then **Show them to Ben on**, with “Leave empty to choose later.” under the field, and one filled button in the footer, **Add 12 transactions**, which names the whole file.
+- **The hidden row** is a [transaction row](#transaction-row) whose name reads **Surprise purchase**. It keeps its amount, date and whose card it is, and in the record its pot. It has no action and never opens in place. Its name opens a panel titled **Surprise purchase**: the amount over “14 December · Ada’s card · Gifts”, and one sentence, “Ada is keeping this a surprise, so that’s all North shows you.” Nothing in it can be changed. Before its purchaser has placed it, it sits under **Waiting** in the purchaser’s group, **Ask Ada**, and the record shows **Waiting** where its pot would be. It is never a question to answer, and a group of nothing but surprises has no **Copy the list** or **Go through them**. A search for the shop doesn’t find it.
+
 ### Upload result
 
 After an upload, the page opens with an item status, ✓ **Amex statement added**, and one line in small Moss: how many rows came in and how many were already there. “31 new rows · 3 were already in”. The dates are the header’s: “Spending recorded to 19 December”. There is one ✓ status above the rows, so the newest event replaces the older: the upload result on arrival, then the placed notice once a row is placed. **Up to date** describes only whether a source is current, as in the [status](#status) rule; a figure that rows still to sort could change says so beside the figure, as the pot’s note does.
@@ -703,6 +716,12 @@ These scenarios test the Upload, Sort and Moves loop for the Amex, from Ada’s 
 | --- | --- | --- |
 | [Month trend](examples/spending/trends.html) | Sunday 20 December, spending recorded to 19 December. Household and Yours each have a status, a sentence and a running-total chart, a row for each pot, and the Transactions group. `?history=3`, `1` or `0` shows three sorted months, one, or none. | Whether the page answers “how healthy is our month?” before it lists anything, and stays honest with little history. |
 | [This month, the record](examples/spending/this-month.html) | The same December as a list: 41 transactions, £918.66 spent, 4 still to sort. | Whether one list answers “where did it go?”, whether a pot is an obvious way to narrow it, and whether a transaction in the wrong pot can be moved where it’s found. |
+
+### Surprise validation scenario
+
+| Scenario | Situation | What it tests |
+| --- | --- | --- |
+| [Keeping a surprise](examples/surprises/keeping-a-surprise.html) | Tuesday 22 December, on a budget Ada and Ben share. On 14 December Ada bought Ben a £40.00 present on her card, in Gifts. `?state=` shows her panel with the box off, just ticked, on, with 25 December chosen and after it’s shown; Ben’s record, Waiting and panel; and the upload and Add a transaction that bring it in. | Whether hiding a gift takes one tick where the purchase already is, whether Ben’s row says enough for the figures to make sense and nothing more, and whether it’s clear that showing it can’t be undone. |
 
 ### Plan and Payday validation scenarios
 
