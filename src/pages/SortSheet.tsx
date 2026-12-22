@@ -60,7 +60,8 @@ const SHOWN = 6
 /**
  * Sort one transaction: tapping a pot places it; each pot shows its Left and pace. "Always put" makes a rule
  * from the tap. Not sure? asks the other person, or Talk it through, with an optional note: either moves the row to
- * Waiting. A split refund's parts place with one tap too.
+ * Waiting. A split refund's parts place with one tap too. Whatever is pressed submits the row as the panel opened on it,
+ * so someone else's change since is never replaced: the panel stays open and says so.
  */
 export function SortSheet({ document, setDocument, transaction, onClose, onSorted, onMarked, onSplit, now = () => new Date(), today = localDate(), onOpenMonth, goThrough, returnFocusTo, pickPurchase = false }: Props) {
   const compact = useMobilePresentation()
@@ -94,18 +95,19 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const canWait = !waiting && !transaction.sort && transaction.kind !== 'payment'
   const [waitOn, setWaitOn] = useState<WaitingOn | null>(null)
   const [waitNote, setWaitNote] = useState(waiting?.note ?? '')
-  // Changing a reason already there writes over what was shown when Change was pressed.
   const edit = useFormEdit(setDocument)
+  /** The budget the panel opened on this row with. */
+  const [base, setBase] = useState<EditBase | null>(() => edit.capture())
+  // Changing a reason already there writes over what was shown when Change was pressed.
   const [waitBase, setWaitBase] = useState<EditBase | null>(null)
-  const [kept, setKept] = useState<string>()
-  // "Not a return" and "Change the rule too" are about the purchase and rule shown as they were pressed.
-  const [answerBase, setAnswerBase] = useState<EditBase | null>(null)
+  /** Why the last press wasn't saved, said beside what was pressed. */
+  const [kept, setKept] = useState<{ by: 'waiting' | 'purchase' | 'pot' | 'ask' | 'unsort'; text: string }>()
   // A go-through keeps one sheet open (so a phone's sheet doesn't slide up again for every row) and starts each row
   // afresh: its suggestion chosen, nothing ticked, the lists closed.
   const [rowId, setRowId] = useState(transaction.id)
   if (rowId !== transaction.id) {
     setRowId(transaction.id); setAlways(false); setRuleText(defaultRuleText(transaction.merchant)); setOnlyThisCard(false); setChangeRule(false)
-    setShowAll(false); setFilter(''); setPicked(undefined); setWaitOn(null); setWaitNote(waiting?.note ?? ''); setKept(undefined); setAnswerBase(null); setPicking(leadsWithPurchase(transaction)); setUnlinked(false)
+    setShowAll(false); setFilter(''); setPicked(undefined); setWaitOn(null); setWaitNote(waiting?.note ?? ''); setKept(undefined); setBase(edit.capture()); setPicking(leadsWithPurchase(transaction)); setUnlinked(false)
   }
   const skipRef = useRef<HTMLButtonElement>(null)
   const firstRow = useRef(true)
@@ -116,18 +118,23 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     if (body) body.scrollTop = 0
     ;(body?.querySelector<HTMLButtonElement>('.sort-option[aria-pressed="true"]') ?? skipRef.current)?.focus()
   }, [transaction.id])
+  /** Submits a change to the row, and says whether it was saved. */
+  const submit = (by: NonNullable<typeof kept>['by'], change: (latest: BudgetDocument) => BudgetDocument, from = base) => {
+    const text = edit.apply(from, change)
+    setKept(text ? { by, text } : undefined)
+    return !text
+  }
+  const whyKept = (by: NonNullable<typeof kept>['by']) => kept?.by === by && <FieldError alert>{kept.text}</FieldError>
   const waitUnchanged = !!waiting && sameReason(waitOn ?? undefined, waiting.on) && collapseWhitespace(waitNote) === (waiting.note ?? '')
   const saveWaiting = () => {
     if (!waitOn || waitUnchanged) return
-    const at = waiting ? edit.time(waitBase, now) : now(), press: Press = {}
-    const update = noting(press, latest => markWaiting(latest, transaction.id, waitOn, waitNote, at))
-    if (waiting) { const failed = edit.apply(waitBase, update); setKept(failed); if (failed) return }
-    else setDocument(update)
+    const from = waiting ? waitBase : base, at = edit.time(from, now), press: Press = {}
+    if (!submit('waiting', noting(press, latest => markWaiting(latest, transaction.id, waitOn, waitNote, at)), from)) return
     const message = `${transaction.description} is waiting: ${waitingReason(document, waitOn)}.`
     if (!waiting && onMarked) onMarked(message, transaction.id, press)
     else onSorted(message)
   }
-  const backToSort = () => { setDocument(latest => clearWaiting(latest, transaction.id)); onSorted(`${transaction.description} is back in To sort.`) }
+  const backToSort = () => { if (submit('waiting', latest => clearWaiting(latest, transaction.id))) onSorted(`${transaction.description} is back in To sort.`) }
   const reason = (value: SuggestionReason) => value === 'last-used' ? 'Used last time' : value === 'own' ? `${person ?? 'Their'}’s card` : value === 'joint' ? 'Joint' : value === 'joint-account' ? 'One-offs' : 'Buffer'
   const merchant = transaction.merchant || normaliseDescription(transaction.description)
   // A refund goes back against its purchase: the same pot, the matching line of a split, or spread across it.
@@ -137,21 +144,20 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const refundBack = plan?.kind === 'single' ? plan.destination : undefined
   // A return for an order with items ticked Back is linked to it instead (health 9b); the plain refund match steps aside.
   const isReturn = transaction.kind === 'refund' && (ordersWithReturns(tracker, transaction, today).length > 0 || !!linkedOrder(tracker, transaction))
-  const placeRefund = (choice: RefundChoice, label: string) => {
+  const placeRefund = (choice: RefundChoice, label: string, by: 'purchase' | 'pot' = 'purchase') => {
     if (!purchase) return
-    const at = now()
-    setDocument(latest => sortRefund(latest, transaction.id, purchase.id, choice, at))
-    onSorted(`Sorted to ${label}.`)
+    const at = edit.time(base, now)
+    if (submit(by, latest => sortRefund(latest, transaction.id, purchase.id, choice, at))) onSorted(`Sorted to ${label}.`)
   }
   const pick = (purchaseId: string) => {
-    const at = now()
+    const at = edit.time(base, now)
     const picked = pickRefundPurchase(document, transaction.id, purchaseId, at)
-    if (!picked) return
-    setDocument(latest => pickRefundPurchase(latest, transaction.id, purchaseId, at)?.document ?? latest)
+    if (!picked || !submit('purchase', latest => pickRefundPurchase(latest, transaction.id, purchaseId, at)?.document ?? latest)) return
     const bought = tracker.transactions.find(row => row.id === purchaseId)
     if (picked.result === 'cancelled') onSorted(`Returned in full: ${transaction.description} cancels out ${bought?.description ?? 'the purchase'}${bought?.waiting ? ', which leaves Waiting' : ''}.`)
     else if (picked.result === 'sorted') { const back = sortDestination(cardTracker(picked.document).transactions.find(row => row.id === transaction.id)?.sort); onSorted(`Sorted back to ${back ? name(back) : 'its purchase'}.`) }
-    else { setPicking(false); setUnlinked(false) }
+    // Still open, to choose the part: its own link isn't a change to look out for.
+    else { setPicking(false); setUnlinked(false); setBase(edit.capture()) }
   }
   // While choosing a purchase, the pots and Place step aside: linking is the one action.
   const choosingPurchase = picking && pickable && !isReturn
@@ -159,8 +165,8 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const plain = <D extends BudgetDocument>(latest: D) => unlinked ? unlinkRefund(latest, transaction.id) : latest
   const askable = document.household.adults.filter(adult => adult.id !== me)
   const ask = (on: WaitingOn) => {
-    const at = now(), note = waitNote, press: Press = {}
-    setDocument(noting(press, latest => markWaiting(latest, transaction.id, on, note, at)))
+    const at = edit.time(base, now), press: Press = {}
+    if (!submit('ask', noting(press, latest => markWaiting(latest, transaction.id, on, waitNote, at)))) return
     const message = `${transaction.description} is waiting: ${waitingReason(document, on)}.`
     if (onMarked) onMarked(message, transaction.id, press)
     else onSorted(message)
@@ -172,27 +178,20 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const impact = chosen && !sameDestination(chosen, current) ? placeImpact(document, transaction, chosen, today) : undefined
 
   const place = (destination: BudgetDestination) => {
-    if (purchase && !always) { placeRefund(plan?.kind === 'single' && plan.lineIndex !== undefined && sameDestination(destination, plan.destination) ? { lineIndex: plan.lineIndex } : { destination }, name(destination)); return }
-    const answered = unlinked || changeRule && !!rule
-    const at = answered ? edit.time(answerBase, now) : now(), press: Press = {}
-    /** Whether it's placed. If not, the sheet says why. */
-    const submit = (change: (latest: BudgetDocument) => BudgetDocument) => {
-      if (!answered) { setDocument(noting(press, change)); return true }
-      const failed = edit.apply(answerBase, noting(press, change))
-      setKept(failed)
-      return !failed
-    }
+    if (purchase && !always) { placeRefund(plan?.kind === 'single' && plan.lineIndex !== undefined && sameDestination(destination, plan.destination) ? { lineIndex: plan.lineIndex } : { destination }, name(destination), 'pot'); return }
+    const at = edit.time(base, now), press: Press = {}
+    const placed = (change: (latest: BudgetDocument) => BudgetDocument) => submit('pot', noting(press, change))
     const lines = [{ amountPence: transaction.amountPence, destination }]
     let message = `Sorted to ${name(destination)}.`
     if (always && ruleText.trim()) {
       const draft = { contains: ruleText, destination, ...(onlyThisCard ? { cardSuffix: transaction.cardSuffix } : {}) }
       const { alsoSorted } = addRule(sortTransaction(plain(document), transaction.id, lines, at), draft, at)
-      if (!submit(latest => addRule(sortTransaction(plain(latest), transaction.id, lines, at), draft, at).document)) return
+      if (!placed(latest => addRule(sortTransaction(plain(latest), transaction.id, lines, at), draft, at).document)) return
       message += ` New rule for “${normaliseDescription(ruleText)}”${alsoSorted ? `, which sorted ${alsoSorted} more` : ''}.`
     } else if (rule && changeRule && rule.destination) {
-      if (!submit(latest => updateRule(sortTransaction(plain(latest), transaction.id, lines, at), rule.id, { contains: rule.contains, ...(rule.cardSuffix ? { cardSuffix: rule.cardSuffix } : {}), destination }))) return
+      if (!placed(latest => updateRule(sortTransaction(plain(latest), transaction.id, lines, at), rule.id, { contains: rule.contains, ...(rule.cardSuffix ? { cardSuffix: rule.cardSuffix } : {}), destination }))) return
       message += ` The rule for “${rule.contains}” now sorts to it too.`
-    } else if (!submit(latest => sortTransaction(plain(latest), transaction.id, lines, at))) return
+    } else if (!placed(latest => sortTransaction(plain(latest), transaction.id, lines, at))) return
     onSorted(message, press)
   }
   const option = (destination: BudgetDestination, sub?: string) => {
@@ -230,8 +229,8 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
       <p className="sort-waiting-head"><strong>Waiting · {waitingReason(document, waiting.on)}</strong><span>{(waited => waited === 'today' ? 'Marked today' : `For ${waited}`)(waitedFor(waiting.at, today))}</span></p>
       {waiting.note && !waitOn && <p className="sort-waiting-note">“{waiting.note}”</p>}
       {!waitOn && waitingNetPence(tracker, transaction) !== transaction.amountPence && <p className="sort-waiting-note">{pounds(transaction.amountPence)} bought · {pounds(transaction.amountPence - waitingNetPence(tracker, transaction))} came back · {pounds(waitingNetPence(tracker, transaction))} net</p>}
+      {whyKept('waiting')}
       {waitOn ? <>
-        {kept && <FieldError alert>{kept}</FieldError>}
         <WaitingFields document={document} transaction={transaction} on={waitOn} note={waitNote} onChangeOn={setWaitOn} onChangeNote={setWaitNote} onSubmit={saveWaiting}/>
         <button type="button" className="button button--quiet sort-waiting-cancel" onClick={() => { setWaitOn(null); setWaitNote(waiting.note ?? ''); setKept(undefined) }}>Cancel</button>
       </> : <div className="sort-waiting-actions">
@@ -242,7 +241,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     {placedPot && onOpenMonth && <button type="button" className="button button--quiet sort-open-month" onClick={() => onOpenMonth(placedPot.id, transaction.date.slice(0, 7))}>{placedPot.name} transactions<ChevronRight aria-hidden="true"/></button>}
     {purchase || choosingPurchase ? null : rule ? <div className="sort-rule-note">
       <p>Sorted by your rule “{rule.contains}”{rule.cardSuffix ? ` on ${person ?? 'this'}’s card` : ''}.</p>
-      {rule.destination && <label className="spending-check"><input type="checkbox" checked={changeRule} onChange={event => { setChangeRule(event.target.checked); if (!unlinked) setAnswerBase(edit.capture()) }}/>Change the rule too</label>}
+      {rule.destination && <label className="spending-check"><input type="checkbox" checked={changeRule} onChange={event => setChangeRule(event.target.checked)}/>Change the rule too</label>}
     </div> : <div className="sort-always">
       <label className="spending-check"><input type="checkbox" checked={always} onChange={event => setAlways(event.target.checked)}/>Always put {merchant} in the pot I pick</label>
       {always && <div className="sort-always-fields">
@@ -252,8 +251,9 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
       </div>}
     </div>}
     <ReturnLink key={transaction.id} document={document} setDocument={setDocument} refund={transaction} today={today} now={now} onLinked={message => onSorted(message)}/>
+    {whyKept('purchase')}
     {picking && pickable && !isReturn && <RefundPicker document={document} refund={transaction} current={purchase} now={now} onPick={pick}
-      onNone={() => { setUnlinked(true); setPicking(false); if (!changeRule) setAnswerBase(edit.capture()) }} onCancel={() => setPicking(false)}/>}
+      onNone={() => { setUnlinked(true); setPicking(false) }} onCancel={() => setPicking(false)}/>}
     {!picking && pickable && !isReturn && !purchase && !unlinked && <div className="sort-refund">
       <p>No purchase matched this refund for sure. Link it to the one it’s for, or put it in a pot below.</p>
       <button type="button" className="button button--outline sort-refund-choose" onClick={() => setPicking(true)}>Which purchase is it from?</button>
@@ -275,7 +275,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     </div>}
     {!choosingPurchase && <>
     <h3 className="sort-sheet-question section-title">Where did it go?</h3>
-    {kept && !waitOn && <FieldError alert>{kept}</FieldError>}
+    {whyKept('pot')}
     <ul className="sort-options" aria-label="Suggested pots and accounts">{refundBack && option(refundBack, 'Suggested · Where the purchase went')}{options.map((row, index) => option(row.destination, `${index === 0 && !refundBack ? 'Suggested · ' : ''}${reason(row.reason)}`))}</ul>
     {impact?.text && <p className={`sort-impact${impact.tone ? ` is-${impact.tone}` : ''}`}>{impact.text}</p>}
     <button type="button" className="button button--quiet sort-all-toggle" aria-expanded={showAll} aria-controls={`${id}-all`} onClick={() => setShowAll(value => !value)}>{showAll ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}All pots and accounts</button>
@@ -288,12 +288,14 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
     {canWait && <section className="sort-not-ready" aria-labelledby={`${id}-not-ready`}>
       <h3 className="sort-not-ready-title" id={`${id}-not-ready`}>Not sure?</h3>
       <label className="spending-field">Note (optional)<input className="waiting-note-input" value={waitNote} maxLength={WAITING_NOTE_MAX} onChange={event => setWaitNote(event.target.value)}/></label>
+      {whyKept('ask')}
       <div className="sort-not-ready-actions">
         {askable.map(adult => <button key={adult.id} type="button" className="button button--outline" onClick={() => ask({ kind: 'person', personId: adult.id })}>Ask {adult.name}</button>)}
         <button type="button" className="button button--outline" onClick={() => ask({ kind: 'discuss' })}>Talk it through</button>
       </div>
     </section>}
     </>}
-    {transaction.sort && <button type="button" className="button button--quiet sort-unsort" onClick={() => { setDocument(latest => unsortTransaction(latest, transaction.id)); onSorted(`${transaction.description} is back in To sort.`) }}>Move back to To sort</button>}
+    {whyKept('unsort')}
+    {transaction.sort && <button type="button" className="button button--quiet sort-unsort" onClick={() => { if (submit('unsort', latest => unsortTransaction(latest, transaction.id))) onSorted(`${transaction.description} is back in To sort.`) }}>Move back to To sort</button>}
   </ModalDialog>
 }

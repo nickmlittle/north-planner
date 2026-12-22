@@ -372,6 +372,123 @@ it.each(['the rule, then the purchase', 'the purchase, then the rule'])('keeps t
   expect(server().card!.rules).toEqual(rules)
 })
 
+// ——— The sort panel, open on a row as they change it ———
+
+const openPlaced = (name: string) => { fireEvent.click(screen.getByRole('button', { name: /^Placed/ })); openForm(name); click('Change the rule') }
+const refundRow = () => [...document.querySelectorAll<HTMLElement>('.txn')].find(row => row.textContent!.includes('10.00') && row.textContent!.includes('Boots'))!
+/** A £10 refund from Boots, which matches their £40 purchase. */
+const withBootsRefund = () => { const document = sortHousehold(); document.card!.transactions.push(tx('refund', '2026-12-19', 'Boots', -1000)); return document }
+const openWaiting = () => { fireEvent.click(screen.getByRole('button', { name: /^Waiting/ })); fireEvent.click(within(rowNamed('John Lewis')).getAllByRole('button')[0]!) }
+const panel: { name: string; start: () => BudgetDocument; open: () => void; act: () => void; id: string; theirs: Change }[] = [
+  { name: 'a pot', start: sortHousehold, open: () => openPanel('Pret A Manger'), act: () => choosePot(/^Bills/), id: 'pret', theirs: sortTo('pret', 480, 'climbing') },
+  { name: 'a pot and a rule', start: sortHousehold, open: () => openPanel('Pret A Manger'), act: () => { fireEvent.click(within(dialog()).getByLabelText(/^Always put/)); choosePot(/^Bills/) }, id: 'pret', theirs: sortTo('pret', 480, 'climbing') },
+  { name: 'Ask Ben', start: sortHousehold, open: () => openPanel('Pret A Manger'), act: () => click('Ask Ben', dialog()), id: 'pret', theirs: rename },
+  { name: 'Back to To sort', start: () => sortHousehold({ waiting: true }), open: openWaiting, act: () => click('Back to To sort', dialog()), id: 'lewis', theirs: document => markWaiting(clearWaiting(document, 'lewis'), 'lewis', { kind: 'person', personId: 'ada' }, 'Ben’s note', LATER) },
+  { name: 'the purchase’s pot, on a refund', start: withBootsRefund, open: () => fireEvent.click(within(refundRow()).getAllByRole('button')[0]!), act: () => fireEvent.click(within(within(dialog()).getByRole('list', { name: 'Suggested pots and accounts' })).getAllByRole('button')[0]!), id: 'refund', theirs: document => sortTransaction(document, 'refund', [{ amountPence: -1000, destination: pot('climbing') }], LATER) },
+  { name: 'another purchase, for a refund', start: withBootsRefund, open: () => fireEvent.click(within(refundRow()).getAllByRole('button')[0]!), act: () => {
+    const change = within(dialog()).queryByRole('button', { name: /^(Not this purchase…|Which purchase is it from\?)$/ })
+    if (change) fireEvent.click(change)
+    fireEvent.click(within(within(dialog()).getByRole('list', { name: 'Purchases it could be' })).getAllByRole('button')[0]!)
+    click('Link to this purchase', dialog())
+  }, id: 'refund', theirs: document => sortTransaction(document, 'refund', [{ amountPence: -1000, destination: pot('climbing') }], LATER) },
+  { name: 'Move back to To sort', start: sortHousehold, open: () => openPlaced('Green Grocer'), act: () => click('Move back to To sort', dialog()), id: 'grocer', theirs: sortTo('grocer', 8560, 'climbing') },
+]
+describe.each(panel)('$name, in the sort panel', ({ start, open, act: choose, id, theirs }) => {
+  const rowOf = (document: BudgetDocument) => { const { sort, waiting, refundOf } = document.card!.transactions.find(row => row.id === id)!; return { sort, waiting, refundOf } }
+  beforeEach(() => { vi.setSystemTime(new Date('2026-12-20T10:00:00Z')) })
+
+  it('goes through when nothing has changed', async () => {
+    await show(start(), sort)
+    open()
+    const before = rowOf(server())
+    choose()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await settle()
+    expect(rowOf(server())).not.toEqual(before)
+  })
+
+  it('never replaces what they did with the row since it opened, and says so', async () => {
+    await show(start(), sort)
+    open()
+    await app.comesBack(theirs)
+    const after = rowOf(server())
+    choose()
+    expect(within(dialog()).getByRole('alert')).toHaveTextContent(HELD)
+    await settle()
+    expect(rowOf(server())).toEqual(after)
+    expect(server().card!.rules).toEqual(start().card!.rules)
+  })
+})
+
+it('sorts from a panel opened again after it was held', async () => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  await show(sortHousehold(), sort)
+  openPanel('Pret A Manger')
+  await app.comesBack(rename)
+  choosePot(/^Bills/)
+  expect(within(dialog()).getByRole('alert')).toHaveTextContent(HELD)
+  click('Close', dialog())
+  await settle()
+  click('Ask or make a rule')
+  choosePot(/^Bills/)
+  await settle()
+  expect(transaction(server(), 'pret').sort!.lines[0]!.destination).toEqual(pot('bills'))
+  expect(server().household.name).toBe('Theirs')
+})
+
+it('goes through one waiting row after another from the budget each opened on', async () => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  const start = markWaiting(markWaiting(sortHousehold(), 'pret', { kind: 'discuss' }, undefined, LATER), 'boots', { kind: 'discuss' }, undefined, LATER)
+  await show(start, sort)
+  fireEvent.click(screen.getByRole('button', { name: /^Waiting/ }))
+  click(/^Go through/)
+  await app.comesBack(rename)
+  // The first is held; skipped, the next was opened on the budget as it is.
+  choosePot(/^Bills/)
+  expect(within(dialog()).getByRole('alert')).toHaveTextContent(HELD)
+  click(/^Skip/, dialog())
+  expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument()
+  choosePot(/^Bills/)
+  await settle()
+  const sorted = ['pret', 'boots'].filter(id => transaction(server(), id).sort)
+  expect(sorted).toHaveLength(1)
+})
+
+it('places a refund after linking it to a split purchase, in the same panel', async () => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  const start = sortTransaction(withBootsRefund(), 'boots-old', [{ amountPence: 1500, destination: pot('groceries') }, { amountPence: 2500, destination: pot('household') }], new Date('2026-12-05T10:00:00Z'))
+  await show(start, sort)
+  fireEvent.click(within(refundRow()).getAllByRole('button')[0]!)
+  const change = within(dialog()).queryByRole('button', { name: 'Not this purchase…' })
+  if (change) fireEvent.click(change)
+  fireEvent.click(within(within(dialog()).getByRole('list', { name: 'Purchases it could be' })).getByRole('button', { name: /Boots.*40\.00/ }))
+  click('Link to this purchase', dialog())
+  // Its own link isn't someone else's change.
+  fireEvent.click(within(within(dialog()).getByRole('list', { name: 'Parts of the purchase' })).getAllByRole('button')[0]!)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await settle()
+  expect(transaction(server(), 'refund').sort!.lines[0]!.destination).toEqual(pot('groceries'))
+})
+
+it('sorts after “Change the rule too” is unticked again, with “Not a return” pressed between', async () => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  const start = sortHousehold()
+  start.card!.transactions.push(tx('refund', '2026-12-19', 'ODD REFUND', -1000, { sort: { lines: [{ amountPence: -1000, destination: pot('groceries') }], by: 'rule', ruleId: 'r-grocer', at: '2026-12-19T12:00:00Z' } }))
+  await show(start, sort)
+  fireEvent.click(screen.getByRole('button', { name: /^Placed/ }))
+  fireEvent.click(within(rowNamed('ODD REFUND')).getAllByRole('button')[0]!)
+  const tickRule = () => fireEvent.click(within(dialog()).getByRole('checkbox', { name: 'Change the rule too' }))
+  tickRule()
+  click('Which purchase is it from?', dialog())
+  click(/^Not a return/, dialog())
+  tickRule()
+  choosePot(/^Bills/)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await settle()
+  expect(transaction(server(), 'refund').sort!.lines[0]!.destination).toEqual(pot('bills'))
+  expect(server().card!.rules).toEqual(start.card!.rules)
+})
+
 it('keeps one draft of a split they got in ahead of, however often it’s saved', async () => {
   vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
   await show(sortHousehold(), sort)
