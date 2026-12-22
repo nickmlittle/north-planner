@@ -1,4 +1,4 @@
-/* global document, Event, location, setTimeout, URLSearchParams */
+/* global document, Event, location, setTimeout, URLSearchParams, window */
 // Plan: groups fold, the list is regrouped, searched and filtered in place, an amount changes under its row, and the sheets
 // open. Saving only closes what was open, so no figure on the page changes. Links: ?group=destination, ?month=over|carried|empty
 // and ?open=edit|add|other|yearly|income|pay|filter|changes|remove|months|quick.

@@ -429,7 +429,7 @@ button.budget-v3-amount:is(:hover, :focus-visible) .budget-v3-amount-icon { opac
 .plan-sticky-band > * { min-width: 0; }
 .plan-sticky-band .plan-amount-cell, .plan-sticky-band .plan-person-cell { padding-inline-start: var(--space-2); text-align: end; font-variant-numeric: tabular-nums lining-nums; }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
   /* Items or Pay starts 16px under the section names, and its list 8px under the find box, whose own padding is that gap. */
   .plan-grid:has(> .section-tabs) { gap: var(--space-4); }
   .plan-items > .page-find { margin-block: calc(-1 * var(--space-2)); }

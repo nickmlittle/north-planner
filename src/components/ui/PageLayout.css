@@ -7,8 +7,13 @@
   .page-layout--phone{--page-sticky-top:0px}
   html:has(.page-layout--phone){scroll-padding-top:calc(var(--pinned-title,0px) + var(--pinned-tabs,0px) + var(--pinned-find,0px))}
 
+  /* The page itself scrolls here. A frame that scrolled on its own would hold the pinned rows in it. */
+  .planner-app-content .north-foundation.page-frame.page-layout--phone{overflow:visible}
+
   /* A list's find row, spanning the gutters as the tabs do. On a phone held sideways there's no room for it to stay. */
   .page-find{margin-inline:calc(-1 * var(--page-gutter-left,var(--space-4))) calc(-1 * var(--page-gutter-right,var(--space-4)));padding:var(--space-2) var(--page-gutter-right,var(--space-4)) var(--space-2) var(--page-gutter-left,var(--space-4));background:var(--surface-page)}
+  /* The × is as tall as the box, so the box holds its height when it shows. */
+  .page-find .find__field{height:var(--target)}
   .page-find-on{margin-block:var(--space-1) var(--space-3)}
   /* Beside the page's other parts, the row's own padding is the space round it, not the gap between parts. */
   .page-layout--phone .pictures>.page-find{margin-block:calc(-1 * var(--space-2)) calc(-1 * var(--space-6))}
