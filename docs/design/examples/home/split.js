@@ -1,7 +1,7 @@
 /* global document, location, URLSearchParams, addEventListener */
 // Draws each state of the household-and-yours Home proposal: the dark card is today's stop on the Coming up line.
 // Pins, ticks and moves last until the page is reloaded.
-const STATES = { attention: 'Needs attention', quiet: 'All on track', stale: 'Amex out of date', over: 'Plan over pay', payday: 'Payday', shared: 'Shared computer', unpinned: 'Nothing pinned' }
+const STATES = { attention: 'Needs attention', quiet: 'All on track', stale: 'Amex out of date', over: 'Plan over pay', payday: 'Payday', shared: 'Shared computer', unpinned: 'Nothing pinned', rise: 'Price going up', risebusy: 'Price going up, busy day' }
 const asked = new URLSearchParams(location.search).get('state')
 const state = asked in STATES ? asked : 'attention'
 const $ = (id) => document.getElementById(id)
@@ -17,6 +17,13 @@ const needsMoney = state === 'attention' || state === 'unpinned'
 const stale = state === 'stale'
 const paid = state === 'payday'
 const shared = state === 'shared'
+// Film club's intro price ends on 14 June. Tuesday 8 June has the same weekdays as December's states.
+const june = state === 'rise' || state === 'risebusy'
+const MONTH = june ? 'June' : 'December'
+/** What was answered: 'keep', 'cancelled', or nothing yet. */
+let answer
+const RISE = { title: 'Film club goes up to £8.99', meta: 'on 14 June · cancel by 13 June' }
+const keep = '<button type="button" class="button button--quiet task-quick" data-keep aria-label="Keep it: Film club goes up to £8.99">Keep it</button>'
 /** Money moved to a short pot, by the pot it went to: where it came from and how much. */
 const movedTo = {}
 const short = () => needsMoney && !movedTo.bills
@@ -32,7 +39,7 @@ function spare(id, name, left, plan, pace, note, extra) {
   return pot(id, name, `${money(now)} left`, `of ${money(plan)}${note ? ' · ' + note : ''}`, Math.round(now / plan * 100), { pace, plan, spare: now, ...extra })
 }
 function pots() {
-  const daily = (left) => `about £${Math.floor(left / 24)} a day`
+  const daily = (left) => `about £${Math.floor(left / (june ? 23 : 24))} a day`
   const groceries = stale ? pot('groceries', 'Groceries', 'Up to £202 left', 'of £300 · before 12 days of Amex', 67)
     : needsMoney ? spare('groceries', 'Groceries', 180, 300, 77, '£51 faster than an even pace') : spare('groceries', 'Groceries', 236, 300, 77, daily(236))
   const spending = stale ? pot('spending', 'Spending', 'Up to £640 left', 'of £900 · before 12 days of Amex', 71) : spare('spending', 'Spending', 680, 900, 74, daily(680))
@@ -80,6 +87,8 @@ function sections() {
     const why = '12 days of Amex spending aren’t in yet.'
     Object.assign(ours, { status: STALE, why, note: 'Groceries probably has less left.' })
     Object.assign(mine, { status: STALE, why, note: 'Spending may have less left too.', tasks: [questions] })
+  } else if (state === 'risebusy') {
+    if (!answer) ours.tasks = [{ ...task(RISE.title, 'On 14 June · cancel by 13 June'), rise: true }] // Sorting is on the card
   } else if (state === 'over') {
     Object.assign(ours, { status: ATTENTION, why: 'December’s plan is £141.87 more than the household’s pay.', tasks: [sort] })
   } else if (paid) {
@@ -99,7 +108,8 @@ function today() {
     ? `<div class="next next--done">${SEAL}<div><h2 tabindex="-1" id="done">Bills is covered</h2><p>£45 moved from ${movedTo.bills.name}</p></div><button type="button" class="button button--small" data-unmove="bills">Undo</button></div>`
     : next('Bills is £45 short', 'Household · before council tax on Friday', 'Find £45', ' data-find="bills"')
   if (state === 'over') return next('Make December fit', 'Household · £141.87 more than pay', 'Change the plan')
-  if (shared) return next('Sort 4 Amex transactions', 'Household · then move them into the Amex pot', 'Sort 4')
+  if (state === 'rise' && !answer) return `<div class="next"><div><h2>${RISE.title}</h2><p>Household · ${RISE.meta}</p></div><div class="next__pair"><button type="button" class="button" data-rise>Decide</button>${keep}</div></div>`
+  if (shared || state === 'risebusy') return next('Sort 4 Amex transactions', 'Household · then move them into the Amex pot', 'Sort 4')
   if (stale) return next('Upload Amex transactions', 'Household · 12 days aren’t in yet', 'Upload')
   if (paid) {
     const left = moves.filter(m => !m.done)
@@ -114,6 +124,7 @@ function today() {
 function events() {
   const rows = paid
     ? [['Monday 28 December', 'Ben’s pay', 'Household'], ['1 January', 'Rent £1,450', 'Household'], ['15 January', 'Donation £30', 'Yours']]
+    : june ? [['Friday 11 June', 'Council tax £185', 'Household'], ...answer === 'cancelled' ? [] : [['14 June', 'Film club £8.99', 'Household']], ['15 June', 'Donation £30', 'Yours'], ['18 June', 'Broadband £32', 'Household'], ['Thursday 24 June', 'Payday', 'in 16 days']]
     : [['Friday 11 December', 'Council tax £185', 'Household', short()], ['15 December', 'Donation £30', shared ? 'Ada' : 'Yours', givingShort()], ['18 December', 'Broadband £32', 'Household'], ['Thursday 24 December', 'Payday', 'in 16 days']]
   return `<ol class="m-events" aria-label="Coming up">${rows.map(([date, what, whose, gap]) => `<li class="${gap ? 'is-short' : ''}">
     <span class="m-what"><strong>${what}</strong><span class="supporting">${date} · ${whose}</span></span>
@@ -121,6 +132,7 @@ function events() {
 }
 
 const taskRow = (t, whose) => {
+  if (t.rise) return `<li><button type="button" class="task-link" data-rise><span class="task-text"><span class="task-title">${t.title}</span><span class="task-meta supporting">${whose ? `${whose} · ${RISE.meta}` : t.meta}</span></span>${CHEVRON}</button>${keep}</li>`
   if (t.find) return `<li><button type="button" class="task-link" data-find="${t.find}"><span class="task-text"><span class="task-title">${t.title}</span><span class="task-meta supporting">${whose ? whose + ' · ' : ''}${t.meta}</span></span>${CHEVRON}</button></li>`
   const text = `<span class="task-text"><span class="task-title">${t.title}</span><span class="task-meta supporting">${whose ? whose + ' · ' : ''}${t.meta}</span></span>`
   return t.waiting ? `<li class="task-waiting"><div class="task-link">${text}</div></li>` : `<li><a class="task-link" href="#task">${text}${CHEVRON}</a></li>`
@@ -172,7 +184,7 @@ function toast(text, pot, back) {
   $('toast-text').textContent = text
   $('toast').hidden = false
 }
-$('toast-undo').onclick = () => { undo.back(); $('toast').hidden = true; draw(); focusPot(undo.pot) }
+$('toast-undo').onclick = () => { undo.back(); $('toast').hidden = true; draw(); if (undo.pot) focusPot(undo.pot); else focusRise() }
 function focusPot(id) {
   const owner = Object.entries(pots()).find(([, list]) => list.some(p => p.id === id))[0]
   ;(document.querySelector(`[data-pot="${id}"]`) ?? document.querySelector(`[data-more="${owner}"]`))?.focus()
@@ -199,6 +211,24 @@ function potDialog(id) {
   $('sheet').showModal()
 }
 
+// ——— An intro price about to go up ———
+// The to-do is drawn twice, once for each width: focus goes to the one showing.
+const focusRise = () => [...document.querySelectorAll('[data-rise]')].find(button => button.offsetParent)?.focus()
+function answerRise(value) {
+  answer = value
+  draw(); if ($('sheet').open) $('sheet').close()
+  toast(value === 'keep' ? 'Film club: keeping it at £8.99' : 'Film club stops from June', null, () => { answer = undefined })
+}
+function riseDialog() {
+  $('sheet').dataset.back = '[data-rise]'
+  $('sheet').innerHTML = `<h2 id="sheet-title">${RISE.title}</h2><p class="supporting">14 June 2027 · Direct debit · Subscriptions</p>
+    <div class="card sheet-prices"><div class="figure-row pay-row"><span class="pay-row__name">Now</span><span class="pay-row__figure">£2.99 a month</span></div><div class="figure-row pay-row"><span class="pay-row__name">From June</span><span class="pay-row__figure">£8.99 a month</span></div></div>
+    <p class="sheet-by"><strong>Cancel by 13 June</strong> if you don’t want it. Cancel with Film club first, then record it here.</p>
+    <button type="button" class="button button--quiet sheet-edit" data-close>Different price? Edit the item</button>
+    <div class="sheet-pair"><button type="button" class="button button--outline" data-cancelled>I’ve cancelled it</button><button type="button" class="button button--primary" data-keep>Keep it</button></div>`
+  $('sheet').showModal()
+}
+
 // ——— Where the money comes from ———
 function findDialog(to) {
   const pounds = to === 'bills' ? 45 : 12
@@ -222,7 +252,11 @@ function findDialog(to) {
   $('sheet').showModal()
 }
 
-$('sheet').onclick = (event) => { if (event.target.closest('[data-close]')) $('sheet').close() }
+$('sheet').onclick = (event) => {
+  if (event.target.closest('[data-keep]')) answerRise('keep')
+  if (event.target.closest('[data-cancelled]')) answerRise('cancelled')
+  if (event.target.closest('[data-close]')) $('sheet').close()
+}
 // The row behind the sheet may have been redrawn: put focus back on what now stands for it.
 $('sheet').addEventListener('close', () => document.querySelector($('sheet').dataset.back)?.focus())
 
@@ -235,6 +269,8 @@ $('home').onclick = (event) => {
   if (!target) return
   const { why, pot: potId, find, more, move, unmove } = target.dataset
   if (why) { const was = target.getAttribute('aria-expanded') === 'true'; closeWhy(); target.setAttribute('aria-expanded', !was); $('why-' + why).hidden = was }
+  if ('rise' in target.dataset) riseDialog()
+  if ('keep' in target.dataset) answerRise('keep')
   if (potId) potDialog(potId)
   if (find) findDialog(find)
   if (more) { open[more] = !open[more]; draw(); document.querySelector(`[data-more="${more}"]`)?.focus() }
@@ -243,7 +279,7 @@ $('home').onclick = (event) => {
 }
 
 $('switch').innerHTML = '<span>Example state:</span>' + Object.entries(STATES).map(([key, name]) => `<a href="?state=${key}"${key === state ? ' aria-current="page"' : ''}>${name}</a>`).join('')
-$('month').textContent = 'December'
-$('date').textContent = `${paid ? 'Thursday 24' : 'Tuesday 8'} December`
-$('basis').textContent = stale ? 'Amex recorded to 26 November' : `Spending recorded to ${paid ? 23 : 7} December`
+$('month').textContent = MONTH
+$('date').textContent = `${paid ? 'Thursday 24' : 'Tuesday 8'} ${MONTH}`
+$('basis').textContent = stale ? 'Amex recorded to 26 November' : `Spending recorded to ${paid ? 23 : 7} ${MONTH}`
 draw()

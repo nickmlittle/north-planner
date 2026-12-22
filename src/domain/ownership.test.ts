@@ -59,7 +59,7 @@ describe('taskSide', () => {
     expect(taskSide(document, asked, 'ben')).toBe('household')
   })
 
-  it('puts a renewal on the side of the account its bill is paid from', () => {
+  it('puts a renewal or a price rise on the side of the account its bill is paid from', () => {
     const document = seed()
     const item = resolveBudget(document.budget, '2026-11').items.find(row => row.bill)!
     const renewal = task('renewal', { kind: 'either' }, { view: 'renewal', itemId: item.id, date: '2026-11-20' })
@@ -67,8 +67,11 @@ describe('taskSide', () => {
     goesTo({ kind: 'pot', potId: 'ada-spend' })
     expect(taskSide(document, renewal, 'ada')).toBe('ada')
     expect(taskSide(document, renewal, 'ben')).toBe('household')
+    const rise = task('price-rise', { kind: 'either' }, { view: 'price-rise', itemId: item.id, rise: '2026-11' })
+    expect(taskSide(document, rise, 'ada')).toBe('ada')
     goesTo({ kind: 'account', accountId: 'ben' })
     expect(taskSide(document, renewal, 'ben')).toBe('ben')
+    expect(taskSide(document, rise, 'ben')).toBe('ben')
   })
 
   it.each(['make-fit', 'set-pay-dates', 'review-accounts', 'discuss', 'joint-moves'] as const)('gives %s to the household', kind => {

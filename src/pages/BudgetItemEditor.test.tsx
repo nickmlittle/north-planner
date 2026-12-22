@@ -46,7 +46,7 @@ function open(options: { document?: BudgetDocument; edit?: string; month?: strin
   }
   render(<Page/>)
   const at = (when: string, find: string) => resolveBudget(saved.budget, when).items.find(row => row.id === find || row.name === find)
-  return { dialog: screen.getByRole('dialog'), saves, at, pence: (find: string, ...months: string[]) => months.map(when => at(when, find)?.entryAmountPence ?? null) }
+  return { dialog: screen.getByRole('dialog'), saves, at, reminders: () => saved.priceReminders, pence: (find: string, ...months: string[]) => months.map(when => at(when, find)?.entryAmountPence ?? null) }
 }
 const field = (label: string) => screen.getByLabelText(label)
 const type = (label: string, value: string) => fireEvent.change(field(label), { target: { value } })
@@ -284,4 +284,89 @@ it('a copy of a bill is due on its own first payment’s day, not the copied one
   expect(field('First payment')).toHaveValue('2026-12-08')
   press('Add item')
   expect(at('2026-12', 'Film club (copy)')?.bill).toEqual({ paidBy: 'direct-debit', day: 8 })
+})
+
+/** Film club, taken on the 3rd, going up in June. */
+const rising = () => { const document = plan(); return { ...document, budget: setItemPrice(document.budget, 'film', { from: '2027-06', pence: 1500 }) } }
+const tick = () => screen.queryByLabelText('Tell me before it goes up')
+
+it('a new item with a higher price later is ticked, with the day before its payment to cancel by', () => {
+  const { reminders, at } = open({ name: 'Now TV' })
+  type('Price', '2.99')
+  expect(tick()).toBeNull()
+  type('First payment', '2026-12-14')
+  press('Price changes later')
+  type('Then', '1.99')
+  expect(tick()).toBeNull()
+  type('Then', '8.99')
+  expect(tick()).toBeChecked()
+  expect(field('Cancel by')).toHaveValue('2027-01-13')
+  type('From', '2027-06')
+  expect(field('Cancel by')).toHaveValue('2027-06-13')
+  press('Add item')
+  expect(reminders()).toEqual({ [at('2026-12', 'Now TV')!.id]: {} })
+})
+
+it('keeps the first payment’s day for an item that isn’t a bill, and is never late for the 29th to 31st', () => {
+  const { reminders, at } = open({ name: 'Now TV' })
+  type('Price', '2.99')
+  type('First payment', '2026-12-29')
+  press('Price changes later')
+  type('Then', '8.99')
+  expect(field('Cancel by')).toHaveValue('2027-01-28')
+  type('From', '2027-02')
+  expect(field('Cancel by')).toHaveValue('2027-02-27')
+  type('From', '2027-06')
+  press('Change')
+  fireEvent.click(field('Recurring bill'))
+  expect(field('Cancel by')).toHaveValue('2027-06-28')
+  press('Add item')
+  expect(reminders()).toEqual({ [at('2026-12', 'Now TV')!.id]: { cancelBy: { rise: '2027-06', date: '2027-06-28' } } })
+})
+
+it('an item already in the plan is ticked only when asked, and unticking takes it off', () => {
+  const first = open({ document: rising(), edit: 'film' })
+  expect(tick()).not.toBeChecked()
+  expect(screen.queryByLabelText('Cancel by')).toBeNull()
+  fireEvent.click(tick()!)
+  expect(field('Cancel by')).toHaveValue('2027-06-02')
+  press('Save item')
+  expect(first.reminders()).toEqual({ film: {} })
+  cleanup()
+  const answered = { rise: '2027-03', at: '2027-03-01T09:00:00.000Z' }
+  const second = open({ document: { ...rising(), priceReminders: { film: { answered } } }, edit: 'film' })
+  expect(tick()).toBeChecked()
+  type('Cancel by', '2027-05-04')
+  press('Save item')
+  expect(second.reminders()).toEqual({ film: { cancelBy: { rise: '2027-06', date: '2027-05-04' }, answered } })
+  cleanup()
+  const third = open({ document: { ...rising(), priceReminders: { film: {} } }, edit: 'film' })
+  fireEvent.click(tick()!)
+  press('Save item')
+  expect(third.reminders()).toBeUndefined()
+})
+
+it('a date to cancel by is asked for when it’s cleared or too late, and worked out again when the rise moves', () => {
+  const { saves } = open({ document: { ...rising(), priceReminders: { film: {} } }, edit: 'film' })
+  type('Cancel by', '')
+  expect(field('Cancel by')).toHaveValue('')
+  press('Save item')
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose a date.')
+  expect(field('Cancel by')).toHaveFocus()
+  type('Cancel by', '2027-06-03')
+  press('Save item')
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose a date up to 2 June, before it goes up.')
+  expect(saves).not.toHaveBeenCalled()
+  type('From', '2027-08')
+  expect(field('Cancel by')).toHaveValue('2027-08-02')
+})
+
+it('a yearly item has no reminder of its own here', () => {
+  open({ name: 'Now TV' })
+  type('Price', '20')
+  press('Price changes later')
+  type('Then', '40')
+  expect(tick()).toBeChecked()
+  fireEvent.change(field('Every'), { target: { value: 'annually' } })
+  expect(tick()).toBeNull()
 })

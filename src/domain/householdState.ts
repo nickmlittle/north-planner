@@ -15,6 +15,7 @@ import { copyPenceOf, movesLeft, movesLeftText, nextStepOf, stepOpen, toMake, ty
 import { HOUSEHOLD } from './personTransfers'
 import { potGroup } from './potKinds'
 import { weeklyPace } from './potSum'
+import { priceRisesInView, type PriceRiseInView } from './priceReminders'
 import { renewalsInView } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
 import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonth, paydayMonths as paydayModel, planAnswer, planState, potLines, spentOutside, type AmexState, type PaydayState, type PaydayStepLine, type PlanState, type PotLine } from './sectionsModel'
@@ -42,15 +43,17 @@ export type HomeTarget =
   | { view: 'payday'; month: string; person?: string }
   /** Home's own Renewal sheet for a yearly bill's renewal on `date`. */
   | { view: 'renewal'; itemId: string; date: string }
+  /** Home's own sheet for a price going up in the month `rise`. */
+  | { view: 'price-rise'; itemId: string; rise: string }
   /** Go through them, over Home: one waiting group's rows. */
   | { view: 'go-through'; on: WaitingOn }
 
-/** Where Home sends a task it doesn't open itself (it opens the Renewal sheet and the go-through). */
-export type AppHomeTarget = Exclude<HomeTarget, { view: 'renewal' } | { view: 'go-through' }>
+/** Where Home sends a task it doesn't open itself (it opens the renewal and price rise sheets and the go-through). */
+export type AppHomeTarget = Exclude<HomeTarget, { view: 'renewal' } | { view: 'price-rise' } | { view: 'go-through' }>
 
 export type Owner = { kind: 'person'; personId: string } | { kind: 'either' }
 export type TaskKind = 'card-loop' | 'upload' | 'refunds' | 'questions' | 'discuss' | 'pay-bill' | 'send' | 'joint-moves'
-  | 'set-pay-dates' | 'confirm-pay' | 'make-fit' | 'review-accounts' | 'check-pots' | 'amex-gap' | 'renewal'
+  | 'set-pay-dates' | 'confirm-pay' | 'make-fit' | 'review-accounts' | 'check-pots' | 'amex-gap' | 'renewal' | 'price-rise'
 
 export type HouseholdTask = {
   key: string
@@ -238,6 +241,12 @@ export function planRowMonth(document: BudgetDocument, today: string, now = nowM
 
 // ——— The badge ———
 
+/** "Film club goes up to £8.99", then "went up" once it has. */
+export const riseTitle = ({ item, pence, late }: PriceRiseInView) => `${item.name} ${late ? 'went' : 'goes'} up to ${pounds(pence)}`
+/** "on 14 June · cancel by 13 June", as far as North knows. */
+const riseMeta = ({ rise, date, dayKnown, cancelBy, late }: PriceRiseInView, today: string) =>
+  [dayKnown ? `on ${dayDate(date)}` : `in ${monthName(rise)}`, ...late ? [] : [cancelBy < today ? `cancel-by was ${dayDate(cancelBy)}` : `cancel by ${dayDate(cancelBy)}`]].join(' · ')
+
 /** The nav badge: tasks for this person (or with no owner) that are undated or due within 3 days. `both`: every one. */
 export function homeBadge(state: Pick<HouseholdState, 'tasks'>, person: string, today: string): number {
   return state.tasks.filter(task => !task.waitingFor && (person === 'both' || task.owner.kind === 'either' || task.owner.personId === person) && (!task.due || daysBetween(today, task.due) <= URGENT_DAYS)).length
@@ -363,6 +372,13 @@ export function householdState(document: BudgetDocument, today: string = localDa
       due: row.date, next: `check ${row.item.name}’s price by ${dayDate(row.date)}`, target: { view: 'renewal', itemId: row.item.id, date: row.date } })
   }
 
+  // ——— Prices about to go up, or just gone up, that the household asked about ———
+  for (const row of priceRisesInView(document, today)) {
+    const passed = row.late || row.cancelBy < today
+    add({ key: `price-rise:${row.item.id}:${row.rise}`, kind: 'price-rise', owner: EITHER, title: riseTitle(row), action: 'Keep it',
+      meta: riseMeta(row, today), due: passed ? row.date : row.cancelBy, target: { view: 'price-rise', itemId: row.item.id, rise: row.rise } })
+  }
+
   // ——— Accounts that need review: their payday steps wait until they're fixed ———
   const { plans: nowPlans } = monthPaydayPlans(document, month)
   if (nowPlans.needsReview.length) {
@@ -414,7 +430,7 @@ function lazy<T>(make: () => T): PropertyDescriptor {
 // ——— Tasks ———
 
 /** The table's order: the last tie-break. */
-const TABLE: readonly TaskKind[] = ['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'confirm-pay', 'send', 'joint-moves', 'check-pots', 'renewal', 'review-accounts']
+const TABLE: readonly TaskKind[] = ['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'confirm-pay', 'send', 'joint-moves', 'check-pots', 'renewal', 'price-rise', 'review-accounts']
 
 const upcomingDate = (task: HouseholdTask) => task.availableFrom && (!task.due || task.availableFrom > task.due) ? task.availableFrom : task.due ?? task.availableFrom ?? '9999-12-31'
 

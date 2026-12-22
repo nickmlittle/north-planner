@@ -25,7 +25,7 @@ export const destinationSide = (document: Owned, destination: BudgetDestination)
 
 /**
  * Whose a task is, as `person` sees it (`'both'` on a shared device). Card tasks follow the account that pays the
- * card, a renewal the account its bill is paid from, and a task asked of you by name is yours. Anything else,
+ * card, a renewal or a price going up the account its item is paid from, and a task asked of you by name is yours. Anything else,
  * the other person's included, is the household's.
  */
 export function taskSide(document: BudgetDocument, task: HouseholdTask, person: string): Side {
@@ -38,8 +38,9 @@ function ownerSide(document: BudgetDocument, task: HouseholdTask): Side {
   if (['card-loop', 'upload', 'refunds', 'pay-bill', 'amex-gap'].includes(task.kind)) {
     return accountSide(document, loopCard(cardTracker(document))?.payFromAccountId)
   }
-  if (task.target.view !== 'renewal') return 'household'
-  const { itemId, date } = task.target
-  const destination = resolveBudget(document.budget, date.slice(0, 7)).items.find(item => item.id === itemId)?.destination
+  const { target } = task
+  if (target.view !== 'renewal' && target.view !== 'price-rise') return 'household'
+  const { itemId } = target
+  const destination = resolveBudget(document.budget, target.view === 'renewal' ? target.date.slice(0, 7) : target.rise).items.find(item => item.id === itemId)?.destination
   return destination ? destinationSide(document, destination) : 'household'
 }

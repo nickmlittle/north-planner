@@ -33,7 +33,7 @@ type Props = TaskWords & {
   onCheck: (potId: string) => void
   onPlan: () => void
   onFind: (potId: string) => void
-  onSamePrice: (task: HouseholdTask) => void
+  onQuickAnswer: (task: HouseholdTask) => void
   /** Opens Do my transfers for a month. */
   onTransfers: (month: string) => void
   /** What "Is your pay in?" is for: the pay in pence the plan expects. */
@@ -82,7 +82,7 @@ function useClearing(onCleared: (() => void) | undefined) {
 }
 
 /** Home's one thing to do, on the dark card; on a quiet day, a line of words. */
-export function HomeNext({ lead, done, doneNote, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onTransfers, payPence, onPayIn, onPayNotYet, focusRef, ...words }: Props) {
+export function HomeNext({ lead, done, doneNote, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onQuickAnswer, onTransfers, payPence, onPayIn, onPayNotYet, focusRef, ...words }: Props) {
   const action = (label: string, run: () => void) => <button type="button" className="button home-next__action" onClick={run}>{label}</button>
   const lineId = useId()
   const meta = (...parts: (string | undefined)[]) => <p className="home-next__meta" id={lineId}>{[side, ...parts].filter(Boolean).join(' · ')}</p>
@@ -109,9 +109,9 @@ export function HomeNext({ lead, done, doneNote, side, household, next, onNext, 
       {lead.kind === 'task' && <>
         <h2 className="home-next__title">{taskTitle(lead.task, words)}</h2>
         {meta(taskDetail(lead.task, household, words))}
-        {lead.task.kind === 'renewal' ? <div className="home-next__pair">
-          {action('Check price', () => onOpen(lead.task.target, lead.task))}
-          <SamePrice task={lead.task} onSamePrice={onSamePrice}/>
+        {lead.task.kind === 'renewal' || lead.task.kind === 'price-rise' ? <div className="home-next__pair">
+          {action(lead.task.kind === 'renewal' ? 'Check price' : 'Decide', () => onOpen(lead.task.target, lead.task))}
+          <SamePrice task={lead.task} onQuickAnswer={onQuickAnswer}/>
         </div> : action(lead.task.kind === 'pay-bill' ? 'Pay it' : lead.task.action, () => onOpen(lead.task.target, lead.task))}
       </>}
       {lead.kind === 'joint' && <>
