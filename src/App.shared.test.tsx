@@ -25,6 +25,8 @@ vi.mock('./state/supabase', () => ({ supabase: { auth: {
 } } }))
 const api = vi.hoisted(() => ({ getHouseholdBudgetRoute: vi.fn(), readHouseholdBudget: vi.fn(), submitHouseholdBudget: vi.fn() }))
 vi.mock('./state/householdBudgetApi', async original => ({ ...await original<typeof import('./state/householdBudgetApi')>(), ...api }))
+const surprises = vi.hoisted(() => ({ readSurprises: vi.fn() }))
+vi.mock('./state/surprisesApi', async original => ({ ...await original<typeof import('./state/surprisesApi')>(), ...surprises }))
 const cloud = vi.hoisted(() => ({ use: vi.fn() }))
 vi.mock('./state/useCloudBudget', () => ({ useCloudBudget: cloud.use }))
 
@@ -52,6 +54,7 @@ beforeEach(() => {
   api.getHouseholdBudgetRoute.mockReset().mockImplementation(async (userId: string) => sharedRoute(userId))
   api.readHouseholdBudget.mockReset().mockResolvedValue(budget('Shared home'))
   api.submitHouseholdBudget.mockReset()
+  surprises.readSurprises.mockReset().mockResolvedValue({ kind: 'loaded', marks: [] })
   cloud.use.mockReset().mockReturnValue({ document: named('My own'), setDocument: vi.fn(), status: 'Saved', error: '', conflict: null })
 })
 afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); window.history.replaceState(null, '', '/') })
@@ -352,4 +355,28 @@ it('shows the joint move Ben has made when Ada comes back to the list', async ()
   expect(row('Bills').queryByRole('button', { name: 'Sent it' })).not.toBeInTheDocument()
   expect(next).toHaveFocus()
   expect(api.submitHouseholdBudget).not.toHaveBeenCalled()
+})
+
+it('hides a purchase Ada has marked as a surprise from Ben, on screen and in the page behind it', async () => {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync('docs/fixtures/plan-transfers-baseline.json', 'utf8')))!
+  api.getHouseholdBudgetRoute.mockImplementation(async (userId: string) => ({ ...sharedRoute(userId), scope: { ...sharedRoute(userId).scope, adultId: 'ben' }, activeAdultIds: ['ada', 'ben'], protectedAdultIds: ['ada', 'ben'] }))
+  api.readHouseholdBudget.mockResolvedValue({ kind: 'loaded', current: { revision: 1, document: seeded }, previous: null })
+  surprises.readSurprises.mockResolvedValue({ kind: 'loaded', marks: [{ transactionId: 'AT268000000000000000027', purchaserId: 'ada' }] })
+  window.history.replaceState(null, '', '/?view=flow&flow=sort')
+  await open()
+  expect(await screen.findByText(/CORNER CAFE/, undefined, { timeout: 5000 })).toBeInTheDocument()
+  expect(document.body.textContent).not.toContain('TRAIN TICKETS')
+  expect(surprises.readSurprises).toHaveBeenCalledWith(expect.objectContaining({ householdId: 'household-1', adultId: 'ben' }))
+  expect(api.submitHouseholdBudget).not.toHaveBeenCalled()
+})
+
+it('hides every purchase of Ada\'s from Ben while the surprise marks can\'t be read', async () => {
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync('docs/fixtures/plan-transfers-baseline.json', 'utf8')))!
+  api.getHouseholdBudgetRoute.mockImplementation(async (userId: string) => ({ ...sharedRoute(userId), scope: { ...sharedRoute(userId).scope, adultId: 'ben' }, activeAdultIds: ['ada', 'ben'], protectedAdultIds: ['ada', 'ben'] }))
+  api.readHouseholdBudget.mockResolvedValue({ kind: 'loaded', current: { revision: 1, document: seeded }, previous: null })
+  surprises.readSurprises.mockResolvedValue({ kind: 'failed' })
+  window.history.replaceState(null, '', '/?view=flow&flow=sort')
+  await open()
+  expect(await screen.findByText(/CORNER CAFE/, undefined, { timeout: 5000 })).toBeInTheDocument()
+  expect(document.body.textContent).not.toContain('TRAIN TICKETS')
 })

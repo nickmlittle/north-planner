@@ -177,9 +177,10 @@ const without = (tracker: Tracked, refundId: string): Tracked => ({ ...tracker, 
 /**
  * Orders a refund could be the return for (health 9b): purchases with something still expected back, dated on or before
  * it. The same shop first, then the rest, newest first within each. The refund itself never counts against them.
+ * `leftOut`: orders never offered, the ones kept from whoever is looking.
  */
-export function ordersWithReturns(tracker: Tracked, refund: Pick<CardTransaction, 'id' | 'date' | 'merchant' | 'description'>, today: string = localDate()): HeldPurchase[] {
-  return expectingBack(without(tracker, refund.id), today).filter(row => row.purchase.date <= refund.date)
+export function ordersWithReturns(tracker: Tracked, refund: Pick<CardTransaction, 'id' | 'date' | 'merchant' | 'description'>, today: string = localDate(), leftOut?: ReadonlySet<string>): HeldPurchase[] {
+  return expectingBack(without(tracker, refund.id), today).filter(row => row.purchase.date <= refund.date && !leftOut?.has(row.purchase.id))
     .sort((a, b) => Number(merchantOf(b.purchase) === merchantOf(refund)) - Number(merchantOf(a.purchase) === merchantOf(refund)) || b.purchase.date.localeCompare(a.purchase.date))
 }
 

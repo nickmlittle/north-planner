@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Surprises, keeping a purchase a surprise · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<link rel="stylesheet" href="../sort/sort.css">
+<link rel="stylesheet" href="../spending/spending.css">
+<link rel="stylesheet" href="../plan/plan.css">
+<link rel="stylesheet" href="surprises.css">
+</head>
+<body>
+<!-- Scenario: keeping a purchase a surprise, Tuesday 22 December 2026, on a budget Ada and Ben share. Synthetic figures.
+     On 14 December Ada bought Ben a present at Fernley & Daughters, a made-up shop: £40.00 on her card, placed in Gifts (plan £100, £35 left).
+     She can keep it a surprise: Ben then sees a row that reads “Surprise purchase” with its amount, date, card and pot, and nothing he can change.
+     Ada can choose a day for North to show it, 25 December here, or show it herself. The earliest day is tomorrow. Once it is a surprise the tick box
+     stays ticked and can’t be unticked: Show it now is the way back, and once shown it can’t be hidden again.
+     ?state= picks the view. Ada, on the purchase’s panel: off (the default), first (just ticked for the first time, with the one-off note), on, day, revealed.
+     Ben: ben-record (Spending), ben-waiting (Sort, while Ada hasn’t placed it: it waits on Ada and is out of his To sort), ben-panel (its panel, read-only).
+     Ada, bringing it in: upload (the sheet with its tick box), upload-tick (her 5 new purchases of the file’s 12, newest first, to tick before anything
+     is saved; with one it reads “1 is on your card. Tick it if it’s a surprise.”, and with none “None are purchases on your card, so there’s nothing to
+     keep a surprise.” with no list or day),
+     manual and manual-on (Add a transaction, with the control under Whose card; a form saves later, so it has no Show it now).
+     The control is only on a shared budget, and only on the purchaser’s own purchases. While a purchase is a surprise its panel doesn’t offer a rule for the shop.
+     A purchase’s panel is a sheet at the screen’s edge from 768px, over the page, and a bottom sheet on the phone. -->
+<nav class="sidebar" aria-label="Main">
+  <p class="wordmark">north.</p>
+  <ul>
+    <li><a href="#home"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg>Home</a></li>
+    <li><a href="#spending" aria-current="page" aria-label="Spending, 1 to sort"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Spending<span class="badge" aria-hidden="true">1</span></a></li>
+    <li><a href="#plan"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Plan</a></li>
+  </ul>
+  <a class="sidebar-account" href="#account" aria-label="Account and settings"><span class="avatar" aria-hidden="true"><span data-when="ada">A</span><span data-when="ben">B</span></span><span data-when="ada">Ada</span><span data-when="ben">Ben</span></a>
+</nav>
+
+<main>
+  <div class="page phone-layout" data-when="record">
+    <h1 class="visually-hidden">Spending</h1>
+    <div class="page-head">
+      <div>
+        <p class="date">Tuesday 22 December</p>
+        <p class="supporting">Spending recorded to 21 December</p>
+      </div>
+      <div class="page-head__actions">
+        <a class="button button--outline page-head__upload" href="?state=upload"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2H4.75a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h6.5a1 1 0 0 0 1-1V4.5z"/><path d="M9.5 2v2.5h2.75M6 8.5h4M6 11h4"/></svg>Upload</a>
+        <div class="menu">
+          <button class="button button--outline button--icon" type="button" aria-label="More Spending options" aria-expanded="false"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.5"/></svg></button>
+        </div>
+        <a class="account" href="#account" aria-label="Account and settings"><span class="avatar" aria-hidden="true"><span data-when="ada">A</span><span data-when="ben">B</span></span></a>
+      </div>
+    </div>
+
+    <div class="home-grid">
+      <aside class="tasks" aria-label="Things to do and pots">
+        <section aria-labelledby="todo">
+          <h2 class="quiet-heading" id="todo">Things to do</h2>
+          <a class="task-link" href="#sort"><span class="task-text"><span class="task-title">Sort 1 transaction</span><span class="task-meta supporting">Then move them into the Amex pot: £412.60 so far</span></span><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
+        </section>
+        <section class="pots-panel" aria-label="Pots">
+          <h2 class="section-title pots-fold"><button type="button" aria-expanded="false">Pots<svg class="chevron chevron--opens" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></h2>
+          <div class="pots-body">
+            <h2 class="quiet-heading">Pots</h2>
+            <h3 class="pot-group">Joint</h3>
+            <ul class="trackers card">
+              <li><button type="button" class="tracker figure-row" aria-pressed="false">
+                <span class="tracker__name">Groceries</span>
+                <span class="tracker__figure">£61 left</span>
+                <span class="tracker__bar" role="img" aria-label="£61 of £300 left." style="--value: 20.3%; --pace: 32.3%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
+                <span class="tracker__meta supporting">of £300 · 10 days left</span>
+              </button></li>
+              <li><button type="button" class="tracker figure-row" aria-pressed="false">
+                <span class="tracker__name">Gifts</span>
+                <span class="tracker__figure">£35 left</span>
+                <span class="tracker__bar" role="img" aria-label="£35 of £100 left." style="--value: 35%; --pace: 32.3%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
+                <span class="tracker__meta supporting">of £100 · 10 days left</span>
+              </button></li>
+              <li><button type="button" class="tracker figure-row" aria-pressed="false">
+                <span class="tracker__name">Household</span>
+                <span class="tracker__figure">£26 left</span>
+                <span class="tracker__bar" role="img" aria-label="£26 of £100 left." style="--value: 26%; --pace: 32.3%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
+                <span class="tracker__meta supporting">of £100 · 10 days left</span>
+              </button></li>
+            </ul>
+          </div>
+        </section>
+      </aside>
+
+      <section class="section" aria-labelledby="month">
+        <div class="section-head" data-phone-in=".page-head > div">
+          <div class="menu">
+            <h2 class="section-title" id="month"><button type="button" aria-expanded="false">December<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg></button></h2>
+          </div>
+          <p class="month-figure">£812.40 spent</p>
+        </div>
+        <div class="find">
+          <label class="find__field"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.25"/><path d="M10.2 10.2L13.5 13.5"/></svg><span class="visually-hidden">Search transactions</span><input type="search" placeholder="Search"></label>
+          <button class="button button--outline" type="button"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/></svg>Filter</button>
+        </div>
+        <ul class="txns card ledger" aria-labelledby="month">
+          <li class="txn">
+            <p class="txn__name"><button type="button">Pret A Manger</button></p>
+            <p class="txn__meta supporting">21 December · <span data-when="ada">Your card</span><span data-when="ben">Ada’s card</span></p>
+            <p class="txn__pot txn__pot--todo">To sort</p>
+            <p class="txn__amount">£4.25</p>
+          </li>
+          <li class="txn">
+            <p class="txn__name"><button type="button">Sainsbury’s</button></p>
+            <p class="txn__meta supporting">19 December · <span data-when="ada">Your card</span><span data-when="ben">Ada’s card</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£31.85</p>
+          </li>
+          <li class="txn">
+            <p class="txn__name"><button type="button">Dunelm</button></p>
+            <p class="txn__meta supporting">18 December · <span data-when="ada">Ben’s card</span><span data-when="ben">Your card</span></p>
+            <p class="txn__pot">Household</p>
+            <p class="txn__amount">£12.00</p>
+          </li>
+          <li class="txn" data-when="off first on day revealed">
+            <p class="txn__name"><button type="button">Fernley &amp; Daughters</button></p>
+            <p class="txn__meta supporting">14 December · Your card</p>
+            <p class="txn__pot">Gifts</p>
+            <p class="txn__amount">£40.00</p>
+          </li>
+          <li class="txn" data-when="ben-record ben-panel">
+            <p class="txn__name"><button type="button">Surprise purchase</button></p>
+            <p class="txn__meta supporting">14 December · Ada’s card</p>
+            <p class="txn__pot">Gifts</p>
+            <p class="txn__amount">£40.00</p>
+          </li>
+          <li class="txn">
+            <p class="txn__name"><button type="button">Tesco</button></p>
+            <p class="txn__meta supporting">12 December · <span data-when="ada">Ben’s card</span><span data-when="ben">Your card</span></p>
+            <p class="txn__pot">Groceries</p>
+            <p class="txn__amount">£23.40</p>
+          </li>
+          <li class="txn">
+            <p class="txn__name"><button type="button">Boots</button></p>
+            <p class="txn__meta supporting">11 December · <span data-when="ada">Your card</span><span data-when="ben">Ada’s card</span></p>
+            <p class="txn__pot">Household</p>
+            <p class="txn__amount">£18.00</p>
+          </li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <div class="page" data-when="sort">
+    <h1 class="visually-hidden">Sort</h1>
+    <div class="page-head">
+      <div>
+        <p class="date">Tuesday 22 December</p>
+        <p class="supporting">Spending recorded to 21 December</p>
+      </div>
+      <div class="page-head__actions">
+        <a class="button button--outline page-head__upload" href="?state=upload"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2H4.75a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h6.5a1 1 0 0 0 1-1V4.5z"/><path d="M9.5 2v2.5h2.75M6 8.5h4M6 11h4"/></svg>Upload</a>
+        <a class="account" href="#account" aria-label="Account and settings"><span class="avatar" aria-hidden="true"><span data-when="ada">A</span><span data-when="ben">B</span></span></a>
+      </div>
+    </div>
+
+    <div class="home-grid">
+      <section class="section" aria-labelledby="to-sort">
+        <div class="section-head">
+          <h2 class="section-title" id="to-sort">To sort · 1</h2>
+        </div>
+        <ul class="txns card" aria-labelledby="to-sort">
+          <li class="txn">
+            <p class="txn__name"><a href="#pret" id="pret-name">Pret A Manger</a></p>
+            <p class="txn__amount">£4.25</p>
+            <p class="txn__meta supporting">21 December · Ada’s card</p>
+            <a class="button button--outline button--small txn__action" href="#pret" aria-describedby="pret-name">Choose a pot</a>
+          </li>
+        </ul>
+      </section>
+
+      <aside class="tasks" aria-label="Pots and moves">
+        <section aria-labelledby="pots">
+          <h2 class="quiet-heading" id="pots">Pots after placing</h2>
+          <h3 class="pot-group">Joint</h3>
+          <ul class="trackers card">
+            <li><a class="tracker figure-row" href="#groceries">
+              <span class="tracker__name">Groceries</span>
+              <span class="tracker__figure">£61 left</span>
+              <span class="tracker__bar" role="img" aria-label="£61 of £300 left." style="--value: 20.3%; --pace: 32.3%"><span class="tracker__fill"></span><span class="tracker__pace"></span></span>
+              <span class="tracker__meta supporting">of £300 · 10 days left</span>
+            </a></li>
+          </ul>
+        </section>
+        <section aria-labelledby="moves">
+          <h2 class="quiet-heading" id="moves">Moves</h2>
+          <div class="task-text moves">
+            <p class="task-title moves__figure">£372.60 to move into the Amex pot</p>
+            <p class="task-meta supporting">£376.85 once the Amex row is placed</p>
+          </div>
+        </section>
+      </aside>
+
+      <section class="section" aria-labelledby="waiting">
+        <div class="section-head">
+          <h2 class="section-title" id="waiting"><button type="button" aria-expanded="true">Waiting · 1<svg class="chevron chevron--opens" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></h2>
+        </div>
+        <div class="sort-groups">
+          <div class="sort-group">
+            <h3 class="pot-group">Ask Ada</h3>
+            <ul class="txns card" aria-label="Ask Ada">
+              <li class="txn">
+                <p class="txn__name"><a href="?state=ben-panel">Surprise purchase</a></p>
+                <p class="txn__amount">£40.00</p>
+                <p class="txn__meta supporting">14 December · Ada’s card</p>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="placed">
+        <div class="section-head">
+          <h2 class="section-title" id="placed"><a href="#placed-all">Placed · 22<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a></h2>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<dialog class="sheet sheet--edge sheet--sort" data-open="off first on day revealed" aria-labelledby="title-sort">
+  <div class="sheet__head"><h2 id="title-sort" tabindex="-1">Sort Fernley &amp; Daughters</h2><button class="button button--quiet button--icon" type="button" aria-label="Close"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></div>
+  <div class="sheet__body">
+    <p class="sort-sheet-summary"><strong>£40.00</strong><span class="supporting">14 December · Ada ··1004</span></p>
+    <a class="button button--quiet small-quiet" href="#gifts">Gifts transactions<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>
+    <div class="sort-always">
+      <div data-when="off revealed"><label class="check"><input type="checkbox"><span>Always put Fernley &amp; Daughters in the pot I pick</span></label></div>
+      <div class="surprise" data-when="off">
+        <label class="check"><input type="checkbox"><span>Keep this a surprise<span class="supporting">Ben sees “Surprise purchase”, the amount, the date and the pot.</span></span></label>
+        
+      </div>
+      <div class="surprise" data-when="first">
+        <label class="check"><input type="checkbox" checked disabled><span>Keep this a surprise</span></label>
+        <div class="surprise__more"><div class="surprise__day"><label class="field">Show it to Ben on<input type="date" min="2026-12-23"></label><button class="button button--quiet" type="button">Show it now</button></div><p class="note">This stops Ben coming across it by accident. It can’t stop someone who inspects the app’s data.</p></div>
+      </div>
+      <div class="surprise" data-when="on">
+        <label class="check"><input type="checkbox" checked disabled><span>Keep this a surprise</span></label>
+        <div class="surprise__more"><div class="surprise__day"><label class="field">Show it to Ben on<input type="date" min="2026-12-23"></label><button class="button button--quiet" type="button">Show it now</button></div></div>
+      </div>
+      <div class="surprise" data-when="day">
+        <label class="check"><input type="checkbox" checked disabled><span>Keep this a surprise</span></label>
+        <div class="surprise__more"><div class="surprise__day"><label class="field">Show it to Ben on<input type="date" min="2026-12-23" value="2026-12-25"></label><button class="button button--quiet" type="button">Show it now</button></div></div>
+      </div>
+      <p data-when="revealed">It was a surprise until 22 December. Ben can see it now.</p>
+    </div>
+    <h3 class="section-title">Where did it go?</h3>
+    <ul class="pot-options" aria-label="Suggested pots and accounts">
+      <li><button type="button" class="pot-option sort-option" aria-pressed="true"><span class="sort-option-text"><span class="sort-option-name">Gifts</span><span class="supporting">Suggested · Used last time</span></span><span class="sort-option-left">£35 left</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></button></li>
+      <li><button type="button" class="pot-option sort-option" aria-pressed="false"><span class="sort-option-text"><span class="sort-option-name">Treats · Yours</span><span class="supporting">Ada’s card</span></span><span class="sort-option-left">£64 left</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></button></li>
+      <li><button type="button" class="pot-option sort-option" aria-pressed="false"><span class="sort-option-text"><span class="sort-option-name">Household</span><span class="supporting">Joint</span></span><span class="sort-option-left">£26 left</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></button></li>
+      <li><button type="button" class="pot-option sort-option" aria-pressed="false"><span class="sort-option-text"><span class="sort-option-name">Groceries</span><span class="supporting">Joint</span></span><span class="sort-option-left">£61 left</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></button></li>
+    </ul>
+    <button type="button" class="button button--quiet" aria-expanded="false"><svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg>All pots and accounts</button>
+    <button type="button" class="button button--outline">Split across pots</button>
+    <button type="button" class="button button--quiet">Move back to To sort</button>
+  </div>
+</dialog>
+
+<dialog class="sheet sheet--edge sheet--sort" data-open="ben-panel" aria-labelledby="title-hidden">
+  <div class="sheet__head"><h2 id="title-hidden" tabindex="-1">Surprise purchase</h2><button class="button button--quiet button--icon" type="button" aria-label="Close"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></div>
+  <div class="sheet__body">
+    <p class="sort-sheet-summary"><strong>£40.00</strong><span class="supporting">14 December · Ada’s card · Gifts</span></p>
+    <p>Ada is keeping this a surprise, so that’s all North shows you.</p>
+  </div>
+</dialog>
+
+<dialog class="sheet sheet--wide" data-open="upload upload-tick" aria-labelledby="title-upload">
+  <div class="sheet__head"><h2 id="title-upload" tabindex="-1">Upload</h2><button class="button button--quiet button--icon" type="button" aria-label="Close"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></div>
+  <div class="sheet__body" data-when="upload">
+    <p class="lead">Download the Excel version of your transactions from Amex online, then choose the file here.</p>
+    <label class="check"><input type="checkbox"><span>I’ve bought a gift<span class="supporting">Let me hide it before this is saved.</span></span></label>
+    <label class="button button--primary file-button"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2H4.75a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h6.5a1 1 0 0 0 1-1V4.5z"/><path d="M9.5 2v2.5h2.75M6 8.5h4M6 11h4"/></svg>Choose the Excel file<input type="file" class="visually-hidden"></label>
+  </div>
+  <div class="sheet__body" data-when="upload-tick">
+    <div>
+      <p><strong>12 new transactions</strong></p>
+      <p>5 are on your card. Tick any that are a surprise. Nothing is saved yet.</p>
+    </div>
+    <ul class="card pick-rows" aria-label="Your new purchases">
+      <li><label class="check"><input type="checkbox"><span>Pret A Manger<span class="supporting">21 December</span></span><span class="amount">£4.25</span></label></li>
+      <li><label class="check"><input type="checkbox"><span>Sainsbury’s<span class="supporting">19 December</span></span><span class="amount">£31.85</span></label></li>
+      <li><label class="check"><input type="checkbox"><span>Trainline<span class="supporting">17 December</span></span><span class="amount">£27.40</span></label></li>
+      <li><label class="check"><input type="checkbox"><span>Waterstones<span class="supporting">15 December</span></span><span class="amount">£12.99</span></label></li>
+      <li><label class="check"><input type="checkbox" checked><span>Fernley &amp; Daughters<span class="supporting">14 December</span></span><span class="amount">£40.00</span></label></li>
+    </ul>
+    <div class="pick-day">
+      <div class="surprise__day"><label class="field">Show them to Ben on<input type="date" min="2026-12-23" aria-describedby="pick-day-hint"></label></div>
+      <span class="supporting" id="pick-day-hint">Leave empty to choose later.</span>
+    </div>
+  </div>
+  <div class="sheet__foot" data-when="upload-tick"><button class="button button--primary" type="button">Add 12 transactions</button></div>
+</dialog>
+
+<dialog class="sheet sheet--wide" data-open="manual manual-on" aria-labelledby="title-manual">
+  <div class="sheet__head"><h2 id="title-manual" tabindex="-1">Add a transaction</h2><button class="button button--quiet button--icon" type="button" aria-label="Close"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></div>
+  <form class="sheet__body" aria-label="Add a transaction">
+    <label class="field">Date<input type="date" value="2026-12-14" max="2026-12-22"></label>
+    <label class="field">Description<input value="Fernley &amp; Daughters" placeholder="As Amex shows it"></label>
+    <label class="field">Amount<input inputmode="decimal" value="40.00" placeholder="0.00"></label>
+    <label class="check"><input type="checkbox"><span>It’s a refund</span></label>
+    <label class="field">Whose card<select><option selected>Ada ··1004</option><option>Ben ··2011</option></select></label>
+    <div class="surprise" data-when="manual">
+        <label class="check"><input type="checkbox"><span>Keep this a surprise<span class="supporting">Ben sees “Surprise purchase”, the amount, the date and the pot.</span></span></label>
+        
+      </div>
+    <div class="surprise" data-when="manual-on">
+        <label class="check"><input type="checkbox" checked><span>Keep this a surprise</span></label>
+        <div class="surprise__more"><div class="surprise__day"><label class="field">Show it to Ben on<input type="date" min="2026-12-23" value="2026-12-25"></label></div></div>
+      </div>
+    <div class="form-actions"><button type="button" class="button button--quiet">Cancel</button><button type="submit" class="button button--primary">Add transaction</button></div>
+  </form>
+</dialog>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#home"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-6h-5v6H4z"/></svg></span>Home</a>
+  <a href="#spending" aria-current="page" aria-label="Spending, 1 to sort"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span class="badge" aria-hidden="true">1</span></span>Spending</a>
+  <a href="#plan"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>Plan</a>
+</nav>
+<script src="../sections.js"></script>
+<script src="surprises.js"></script>
+</body>
+</html>

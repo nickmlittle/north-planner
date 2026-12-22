@@ -1,14 +1,17 @@
 import './SpendingPanels.css'
-import { Notice } from '../components/ui'
+import { FieldError, Notice } from '../components/ui'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type Dispatch, type SetStateAction } from 'react'
 import { Check, FileSpreadsheet, TriangleAlert } from 'lucide-react'
 import { ModalDialog } from '../components/ModalDialog'
-import { AmexImportError, importAmexExport, readAmexExport, type ImportResult } from '../domain/amexImport'
+import { AmexImportError, importAmexExport, previewAmexExport, readAmexExport, type AmexExport, type ImportResult } from '../domain/amexImport'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { cardTracker, saveCard, type CardAccount } from '../domain/cardTracker'
+import { addDays, cardTracker, localDate, saveCard, type CardAccount, type CardTransaction } from '../domain/cardTracker'
+import { longDay } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
+import { useSurprises } from '../state/surprises'
 import { ordinal, shortDate } from './cardLabels'
 import { plural, pounds } from './spendingFormat'
+import { othersThan, surpriseDayError, SurpriseNote, useFirstNote } from './SurpriseControl'
 
 type Props = {
   document: BudgetDocument
@@ -32,26 +35,55 @@ function summaryText(result: ImportResult) {
   return `${parts.charAt(0).toUpperCase()}${parts.slice(1)}. Download the export again if it was taken before everything posted.`
 }
 
-/** Upload an Amex Excel export, see what came in and whether it matches Amex's summary, then sort. */
+/** A file that's been read and not saved: what it would add, and the uploader's own new purchases to tick. */
+type Picking = { kind: 'picking'; fileName: string; cardId: string; parsed: AmexExport; at: Date; result: ImportResult; mine: CardTransaction[] }
+
 const actualNow = () => new Date()
 
+/** How many of the new rows are the uploader's own purchases, and what to do about them. */
+const mineText = (count: number) => count === 0 ? 'None are purchases on your card, so there’s nothing to keep a surprise. Nothing is saved yet.'
+  : `${count === 1 ? '1 is on your card. Tick it if it’s a surprise.' : `${count} are on your card. Tick any that are a surprise.`} Nothing is saved yet.`
+
+/**
+ * Upload an Amex Excel export, see what came in and whether it matches Amex's summary, then sort. In a shared household
+ * an adult who has bought a gift can tick their own new purchases first: those are marked as surprises before the file
+ * is saved, and nothing is saved if a mark fails.
+ */
 export function UploadSheet({ document, setDocument, onClose, onSort, now = actualNow, file = null }: Props) {
   const id = useId()
   const cards = cardTracker(document).cards
   const [cardId, setCardId] = useState(cards[0]?.id ?? '')
-  const [state, setState] = useState<{ kind: 'idle' } | { kind: 'reading'; fileName: string } | { kind: 'error'; message: string } | { kind: 'done'; fileName: string; result: ImportResult }>({ kind: 'idle' })
+  const [state, setState] = useState<{ kind: 'idle' } | { kind: 'reading'; fileName: string } | { kind: 'error'; message: string } | Picking | { kind: 'done'; fileName: string; result: ImportResult }>({ kind: 'idle' })
   const [owners, setOwners] = useState<Record<string, string>>({})
   const card = cards.find(row => row.id === cardId)
   // The file input goes once a result shows, so focus moves to the result to stay in the dialog.
   const resultRef = useRef<HTMLParagraphElement>(null)
-  useEffect(() => { if (state.kind === 'done') resultRef.current?.focus() }, [state.kind])
+  useEffect(() => { if (state.kind === 'done' || state.kind === 'picking') resultRef.current?.focus() }, [state.kind])
+  const surprises = useSurprises()
+  const other = othersThan(document, document.household.adults.find(person => surprises?.canMark({ kind: 'purchase', personId: person.id }))?.id)
+  const canHide = !!surprises && !!other
+  const [gift, setGift] = useState(false)
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  const [day, setDay] = useState('')
+  const [problem, setProblem] = useState<{ on: 'day' | 'add'; text: string }>()
+  const [note, turnedOn] = useFirstNote()
+  const adding = useRef(false)
 
-  const load = async (file: File) => {
+  const load = async (file: File, atOnce = false) => {
     if (!card || state.kind === 'reading') return
     setState({ kind: 'reading', fileName: file.name })
     try {
       const parsed = await readAmexExport(new Uint8Array(await file.arrayBuffer()))
       const at = now()
+      if (gift && surprises && !atOnce) {
+        const preview = previewAmexExport(document, card.id, parsed, file.name, at)
+        // With nothing new there is nothing to hide, so it saves as usual.
+        if (preview.added.length > 0) {
+          setTicked(new Set()); setDay(''); setProblem(undefined)
+          setState({ kind: 'picking', fileName: file.name, cardId: card.id, parsed, at, result: preview.result, mine: preview.added.filter(row => row.kind === 'purchase' && surprises.canMark(row)) })
+          return
+        }
+      }
       // Worked out on the document as it is now, then applied to the latest one (it may have changed while reading).
       const { result } = importAmexExport(document, card.id, parsed, file.name, at)
       setDocument(current => importAmexExport(current, card.id, parsed, file.name, at).document)
@@ -73,8 +105,34 @@ export function UploadSheet({ document, setDocument, onClose, onSort, now = actu
   useEffect(() => {
     if (!file || dropped.current === file) return
     dropped.current = file
-    void loadRef.current(file)
+    void loadRef.current(file, true)
   }, [file])
+
+  const tick = (id: string, checked: boolean) => {
+    if (checked) turnedOn()
+    setTicked(current => { const next = new Set(current); if (checked) next.add(id); else next.delete(id); return next })
+    setProblem(undefined)
+  }
+  /** Marks first and the file second, so the other adult never sees a gift: if a mark fails, nothing is saved. */
+  const add = async (picked: Picking) => {
+    if (!surprises || adding.current) return
+    const ids = picked.mine.filter(row => ticked.has(row.id)).map(row => row.id)
+    const tooSoon = ids.length > 0 && surpriseDayError(day, localDate(now()))
+    if (tooSoon) { setProblem({ on: 'day', text: tooSoon }); return }
+    adding.current = true
+    setProblem(undefined)
+    for (const id of ids) {
+      const change = await surprises.mark(id, day || undefined)
+      if (change.kind === 'done') continue
+      adding.current = false
+      setProblem({ on: 'add', text: change.kind === 'refused' ? 'North can’t keep one of these a surprise, so nothing has been added.' : 'North couldn’t keep them a surprise, so nothing has been added. Check your connection, then try again.' })
+      return
+    }
+    adding.current = false
+    // The time the list was worked out at, so the rows saved are the rows that were listed, under the IDs just marked.
+    setDocument(current => importAmexExport(current, picked.cardId, picked.parsed, picked.fileName, picked.at).document)
+    setState({ kind: 'done', fileName: picked.fileName, result: picked.result })
+  }
 
   const saveOwners = (target: CardAccount, suffixes: string[]) => {
     const cardholders = [...target.cardholders, ...suffixes.filter(suffix => owners[suffix]).map(suffix => ({ suffix, personId: owners[suffix]! }))]
@@ -83,18 +141,44 @@ export function UploadSheet({ document, setDocument, onClose, onSort, now = actu
   const changeCloseDay = (target: CardAccount, closeDay: number) => setDocument(current => saveCard(current, { ...target, closeDay }))
 
   const result = state.kind === 'done' ? state.result : null
+  const picking = state.kind === 'picking' ? state : null
   const resultDate = result?.latestDate || result?.period.to
   // Endings still unknown after any saved here.
   const unknown = result && card ? result.unknownSuffixes.filter(suffix => !card.cardholders.some(row => row.suffix === suffix)) : []
   const mismatchDay = result?.closeDayMismatch !== undefined && card && card.closeDay !== result.closeDayMismatch ? result.closeDayMismatch : undefined
 
-  return <ModalDialog title="Upload" onClose={onClose} className="north-foundation bring-in-sheet" footer={result && <div className="bring-in-actions">
+  return <ModalDialog title="Upload" onClose={onClose} className="north-foundation bring-in-sheet" footer={picking ? <div className="bring-in-actions">
+    <button type="button" className="button button--primary" onClick={() => void add(picking)}>Add {plural(picking.result.added, 'transaction')}</button>
+  </div> : result && <div className="bring-in-actions">
     <button type="button" className="button button--outline" onClick={() => setState({ kind: 'idle' })}>Upload another file</button>
     {result.toSort > 0 ? <button type="button" className="button button--primary" onClick={onSort}>Sort {plural(result.toSort, 'transaction')}</button> : result.sortedByRules > 0 ? <button type="button" className="button button--primary" onClick={onSort}>Check {result.sortedByRules} placed</button> : <button type="button" className="button button--primary" onClick={onClose}>Done</button>}
   </div>}>
-    {!result && <>
+    {picking && <>
+      <div>
+        <p ref={resultRef} tabIndex={-1} className="bring-in-picked"><strong>{plural(picking.result.added, 'new transaction')}</strong></p>
+        <p className="bring-in-picked">{mineText(picking.mine.length)}</p>
+      </div>
+      {picking.mine.length > 0 && <>
+        <ul className="card bring-in-pick" aria-label="Your new purchases">
+          {picking.mine.map(row => <li key={row.id}><label className="spending-check"><input type="checkbox" checked={ticked.has(row.id)} onChange={event => tick(row.id, event.target.checked)}/>
+            <span>{row.description}<span className="supporting">{longDay(row.date)}</span></span><span className="bring-in-pick__amount">{pounds(row.amountPence)}</span>
+          </label></li>)}
+        </ul>
+        <div className="spending-field-wrap">
+          <div className="surprise__day"><label className="spending-field">Show them to {other} on<input type="date" min={addDays(localDate(now()), 1)} value={day} onChange={event => { setDay(event.target.value); setProblem(undefined) }} aria-invalid={problem?.on === 'day' || undefined} aria-describedby={`${id}-day`}/></label></div>
+          <span id={`${id}-day`} className="supporting">Leave empty to choose later.</span>
+          {problem?.on === 'day' && <FieldError alert>{problem.text}</FieldError>}
+        </div>
+        {note && <SurpriseNote other={other}/>}
+      </>}
+      {problem?.on === 'add' && <Notice tone="critical">{problem.text}</Notice>}
+    </>}
+    {!result && !picking && <>
       <p className="bring-in-lead">Download the Excel version of your transactions from Amex online, then choose the file here.</p>
       {cards.length > 1 && <label className="bring-in-field">Card<select value={cardId} onChange={event => setCardId(event.target.value)}>{cards.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}
+      {canHide && <div className="surprise"><label className="spending-check"><input type="checkbox" checked={gift} onChange={event => setGift(event.target.checked)}/>
+        <span>I’ve bought a gift<span className="supporting">Let me hide it before this is saved.</span></span>
+      </label></div>}
       <label className="button button--primary bring-in-file">
         <FileSpreadsheet aria-hidden="true"/>Choose the Excel file
         <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="visually-hidden" data-autofocus onChange={event => void choose(event)}/>

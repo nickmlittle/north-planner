@@ -10,10 +10,13 @@ import { startGoThrough, type GoThrough } from '../domain/goThrough'
 import { transactionsWaiting } from '../domain/cardSorting'
 import type { SortSection } from '../domain/reviewFlow'
 import { waitedFor, waitingReason, waitingReasons } from './spendingFormat'
+import { SURPRISE_LABEL } from '../domain/surprises'
+import { SurprisesContext, type Surprises } from '../state/surprises'
+import { rememberTransferPerson } from '../state/transferPerson'
 
 // Waiting on Spending: Set aside on top, then To sort, Waiting and Expecting back; opening a
 // waiting row shows its note first, with Change and Back to To sort.
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear() })
 const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
 
 const ada = (at: string, note?: string): WaitingMark => ({ on: { kind: 'person', personId: 'ada' }, at, ...note ? { note } : {} })
@@ -263,5 +266,78 @@ describe('Not sure? in the sort sheet', () => {
     expect(within(screen.getByRole('dialog')).queryByRole('region', { name: 'Not sure?' })).not.toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Close/ }))
     expect(within(openPanel(/^GREEN GROCER/)).queryByRole('region', { name: 'Not sure?' })).not.toBeInTheDocument()
+  })
+})
+
+describe('A surprise the other adult is keeping', () => {
+  /** Ben's view: Ada's gift reads Surprise purchase and waits on her; a rule placed another of hers. */
+  const hiding = (ids: string[]): Surprises => ({
+    hidden: new Set(ids), markOf: () => undefined, canMark: row => row.kind !== 'payment' && row.personId === 'ben',
+    mark: vi.fn(async () => ({ kind: 'done' as const })), setDay: vi.fn(async () => ({ kind: 'done' as const })), reveal: vi.fn(async () => ({ kind: 'done' as const })),
+  })
+  const withGift = () => {
+    const document = household()
+    document.card!.transactions = document.card!.transactions.map(row => row.id === 'zara' ? { ...row, description: SURPRISE_LABEL, merchant: SURPRISE_LABEL, waiting: ada('2026-11-19T20:00:00Z') } : row)
+    document.card!.transactions.push(tx('placed', '2026-11-21', SURPRISE_LABEL, 1500, { merchant: SURPRISE_LABEL, sort: { lines: [{ amountPence: 1500, destination: { kind: 'pot', potId: 'groceries' } }], by: 'rule', at: '2026-11-22T09:00:00Z' } }))
+    return document
+  }
+  const asBen = (ids: string[], initial = withGift(), startView: SpendingSection = 'sort', onChange?: (document: BudgetDocument) => void) => {
+    rememberTransferPerson('ben')
+    return render(<SurprisesContext.Provider value={hiding(ids)}><Harness initial={initial} startView={startView} onChange={onChange}/></SurprisesContext.Provider>)
+  }
+
+  it('opens read-only from Waiting, and Copy the list and Go through them leave it out', async () => {
+    desktop()
+    const writeText = vi.fn<(text: string) => Promise<void>>(async () => {})
+    vi.stubGlobal('navigator', { ...window.navigator, clipboard: { writeText } })
+    asBen(['zara', 'placed'])
+    fireEvent.click(screen.getByRole('button', { name: 'Waiting · 4' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Copy the list for Ada' }))
+    await screen.findAllByText(/^Copied the list for Ada/)
+    expect(writeText.mock.calls[0]![0]).toContain('BOOTS 1182 SIDCUP')
+    expect(writeText.mock.calls[0]![0]).not.toContain('Surprise purchase')
+    expect(writeText.mock.calls[0]![0].split('\n')).toHaveLength(3)
+
+    fireEvent.click(within(screen.getByRole('list', { name: 'Ask Ada' })).getByRole('button', { name: 'Surprise purchase' }))
+    const panel = screen.getByRole('dialog', { name: 'Surprise purchase' })
+    expect(within(panel).getAllByRole('button')).toHaveLength(1)
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go through them: Ask Ada' }))
+    const going = screen.getByRole('dialog', { name: 'Go through with Ada' })
+    expect(going).toHaveTextContent('1 of 2 · £44.44')
+    expect(going).toHaveTextContent('BOOTS 1182 SIDCUP')
+    expect(going).not.toHaveTextContent('Surprise purchase')
+  })
+
+  it('has no Copy the list or Go through them for a group of nothing but surprises', () => {
+    const document = withGift()
+    document.card!.transactions = document.card!.transactions.filter(row => !['boots', 'works'].includes(row.id))
+    asBen(['zara', 'placed'], document)
+    fireEvent.click(screen.getByRole('button', { name: 'Waiting · 2' }))
+    expect(screen.getByRole('list', { name: 'Ask Ada' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copy the list for Ada' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Go through them: Ask Ada' })).not.toBeInTheDocument()
+  })
+
+  it('has no Change under Placed, and its name opens it read-only', () => {
+    const onChange = vi.fn()
+    asBen(['zara', 'placed'], withGift(), 'sort', onChange)
+    fireEvent.click(screen.getByRole('button', { name: /^Placed · / }))
+    const row = within(screen.getByRole('list', { name: 'Placed' })).getByText('Surprise purchase').closest('li')!
+    expect(within(row).getAllByRole('button').map(button => button.textContent)).toEqual(['Surprise purchase'])
+    fireEvent.click(within(row).getByRole('button'))
+    expect(within(screen.getByRole('dialog', { name: 'Surprise purchase' })).getAllByRole('button')).toHaveLength(1)
+    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('doesn’t open in place in Spending’s record: its name opens it read-only', () => {
+    asBen(['zara', 'placed'], withGift(), 'transactions')
+    fireEvent.click(screen.getByRole('button', { name: /^Surprise purchase, £15\.00/ }))
+    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    const panel = screen.getByRole('dialog', { name: 'Surprise purchase' })
+    expect(within(panel).getByText('21 November · Ada’s card · Groceries')).toBeInTheDocument()
+    expect(within(panel).getAllByRole('button')).toHaveLength(1)
   })
 })

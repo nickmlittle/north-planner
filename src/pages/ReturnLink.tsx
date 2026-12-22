@@ -7,6 +7,7 @@ import { dayDate, destinationNamer, shortDate } from './cardLabels'
 import { FieldError } from '../components/ui/FieldError'
 import { pounds } from './spendingFormat'
 import { useFormEdit } from '../state/sharedEditing'
+import { useSurprises } from '../state/surprises'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
 
 /** "asos.com · 3 Nov". */
@@ -16,12 +17,13 @@ const orderName = (purchase: CardTransaction) => `${purchase.description} · ${s
  * Is this a return? (health 9b): a refund's sort sheet lists the orders with returns still out, the same shop first.
  * Choosing one shows what was expected against what came back, then **That's everything back** (the order is settled,
  * any difference is spending) or **More to come** (the rest stays expecting back). A linked refund says which order
- * it's for, with Change. Linking submits the order as it was shown when chosen: choose it again to see what's changed.
+ * it's for, with Change. An order the other adult is keeping a surprise is never offered. Linking submits the order as it was shown when chosen: choose it again to see what's changed.
  */
 export function ReturnLink({ document, setDocument, refund, today = localDate(), now = () => new Date(), onLinked }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; refund: CardTransaction; today?: string; now?: () => Date; onLinked: (message: string) => void }) {
   const tracker = cardTracker(document)
   const name = destinationNamer(document)
-  const orders = refund.kind === 'refund' ? ordersWithReturns(tracker, refund, today) : []
+  const hidden = useSurprises()?.hidden
+  const orders = refund.kind === 'refund' ? ordersWithReturns(tracker, refund, today, hidden) : []
   const linked = linkedOrder(tracker, refund)
   const [changing, setChanging] = useState(false)
   const [choice, setChoice] = useState<{ order: HeldPurchase; base: EditBase | null; kept?: string } | null>(null)

@@ -24,6 +24,13 @@ import { useViewerPerson } from '../state/transferPerson'
 import { WAITING_NOTE_MAX } from '../domain/cardTracker'
 import { pickerPace, placeImpact } from './sortPace'
 import { useFormEdit } from '../state/sharedEditing'
+import { useSurprises } from '../state/surprises'
+import { SURPRISE_LABEL } from '../domain/surprises'
+import { totalsByDestination } from '../domain/cardSplits'
+import { longDay } from '../formatting/date'
+import { sortNames } from './sortDestinations'
+import { cardOf } from './sortText'
+import { SurpriseControl, surpriseState } from './SurpriseControl'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
 
 type Props = {
@@ -61,9 +68,27 @@ const SHOWN = 6
  * Sort one transaction: tapping a pot places it; each pot shows its Left and pace. "Always put" makes a rule
  * from the tap. Not sure? asks the other person, or Talk it through, with an optional note: either moves the row to
  * Waiting. A split refund's parts place with one tap too. Whatever is pressed submits the row as the panel opened on it,
- * so someone else's change since is never replaced: the panel stays open and says so.
+ * so someone else's change since is never replaced: the panel stays open and says so. A purchase the other adult is
+ * keeping a surprise has a panel that only says so.
  */
-export function SortSheet({ document, setDocument, transaction, onClose, onSorted, onMarked, onSplit, now = () => new Date(), today = localDate(), onOpenMonth, goThrough, returnFocusTo, pickPurchase = false }: Props) {
+export function SortSheet(props: Props) {
+  const hidden = useSurprises()?.hidden.has(props.transaction.id)
+  return hidden ? <SurpriseSheet document={props.document} transaction={props.transaction} onClose={props.onClose} returnFocusTo={props.returnFocusTo}/> : <SortPanel {...props}/>
+}
+
+/** A surprise, as the adult it's kept from sees it: what it cost, when, on whose card and in which pot. Nothing to change. */
+function SurpriseSheet({ document, transaction, onClose, returnFocusTo }: Pick<Props, 'document' | 'transaction' | 'onClose' | 'returnFocusTo'>) {
+  const me = useViewerPerson(document.household.adults.map(adult => adult.id))
+  const purchaser = document.household.adults.find(adult => adult.id === transaction.personId)?.name
+  const places = totalsByDestination(transaction.sort?.lines ?? [])
+  const pot = places.length > 1 ? `Split across ${places.length}` : places[0] && sortNames(document, me).name(places[0].destination)
+  return <ModalDialog title={SURPRISE_LABEL} placement="panel" onClose={onClose} returnFocusTo={returnFocusTo} className="north-foundation sort-sheet">
+    <p className="sort-sheet-summary"><strong>{signedPounds(transaction.amountPence)}</strong><span>{[longDay(transaction.date), cardOf(document, transaction, me), pot].filter(Boolean).join(' · ')}</span></p>
+    <p className="surprise__kept">{purchaser ? `${purchaser} is keeping this a surprise` : 'This is being kept a surprise'}, so that’s all North shows you.</p>
+  </ModalDialog>
+}
+
+function SortPanel({ document, setDocument, transaction, onClose, onSorted, onMarked, onSplit, now = () => new Date(), today = localDate(), onOpenMonth, goThrough, returnFocusTo, pickPurchase = false }: Props) {
   const compact = useMobilePresentation()
   // Who's viewing: Not sure? offers only the other person (Ada's phone: Ask Ben); a shared device offers everyone.
   const me = useViewerPerson(document.household.adults.map(adult => adult.id))
@@ -76,7 +101,13 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const rule = transaction.sort?.by === 'rule' ? tracker.rules.find(row => row.id === transaction.sort?.ruleId) : undefined
   const current = sortDestination(transaction.sort)
   const placedPot = current?.kind === 'pot' ? document.budget.pots.find(pot => pot.id === current.potId) : undefined
-  const [always, setAlways] = useState(false)
+  const [ticked, setAlways] = useState(false)
+  // The purchaser's own surprise, not shown yet: no rule is offered for its shop, and none is made.
+  const surprises = useSurprises()
+  const surprise = surpriseState(surprises, transaction, now())
+  // A purchase kept from whoever is looking is never one a refund can be linked to.
+  const hidden = surprises?.hidden
+  const always = ticked && surprise !== 'on'
   const [ruleText, setRuleText] = useState(defaultRuleText(transaction.merchant))
   const [onlyThisCard, setOnlyThisCard] = useState(false)
   const [changeRule, setChangeRule] = useState(false)
@@ -143,7 +174,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const plan = purchase ? refundPlan(purchase, transaction) : undefined
   const refundBack = plan?.kind === 'single' ? plan.destination : undefined
   // A return for an order with items ticked Back is linked to it instead (health 9b); the plain refund match steps aside.
-  const isReturn = transaction.kind === 'refund' && (ordersWithReturns(tracker, transaction, today).length > 0 || !!linkedOrder(tracker, transaction))
+  const isReturn = transaction.kind === 'refund' && (ordersWithReturns(tracker, transaction, today, hidden).length > 0 || !!linkedOrder(tracker, transaction))
   const placeRefund = (choice: RefundChoice, label: string, by: 'purchase' | 'pot' = 'purchase') => {
     if (!purchase) return
     const at = edit.time(base, now)
@@ -204,6 +235,9 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
       {selected && !waitOn && <Check aria-hidden="true"/>}
     </button></li>
   }
+  // Always put is offered on a row no rule placed, unless it's a surprise still. The surprise tick box shares its block.
+  const offerRule = !purchase && !choosingPurchase && !rule && surprise !== 'on'
+  const canSurprise = surprise !== 'none' && document.household.adults.length > 1
   const groups = sortDestinationGroups(document).map(group => ({ ...group, options: group.options.filter(row => !filter.trim() || row.label.toLocaleLowerCase('en-GB').includes(filter.trim().toLocaleLowerCase('en-GB'))) })).filter(group => group.options.length)
 
   const next = goThrough?.step.next
@@ -239,16 +273,18 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
       </div>}
     </section>}
     {placedPot && onOpenMonth && <button type="button" className="button button--quiet sort-open-month" onClick={() => onOpenMonth(placedPot.id, transaction.date.slice(0, 7))}>{placedPot.name} transactions<ChevronRight aria-hidden="true"/></button>}
-    {purchase || choosingPurchase ? null : rule ? <div className="sort-rule-note">
+    {!purchase && !choosingPurchase && rule && <div className="sort-rule-note">
       <p>Sorted by your rule “{rule.contains}”{rule.cardSuffix ? ` on ${person ?? 'this'}’s card` : ''}.</p>
       {rule.destination && <label className="spending-check"><input type="checkbox" checked={changeRule} onChange={event => setChangeRule(event.target.checked)}/>Change the rule too</label>}
-    </div> : <div className="sort-always">
-      <label className="spending-check"><input type="checkbox" checked={always} onChange={event => setAlways(event.target.checked)}/>Always put {merchant} in the pot I pick</label>
-      {always && <div className="sort-always-fields">
+    </div>}
+    {(offerRule || canSurprise) && <div className="sort-always">
+      {offerRule && <label className="spending-check"><input type="checkbox" checked={always} onChange={event => setAlways(event.target.checked)}/>Always put {merchant} in the pot I pick</label>}
+      {offerRule && always && <div className="sort-always-fields">
         <label className="spending-field">Matching text<input value={ruleText} onChange={event => setRuleText(event.target.value)} aria-describedby={`${id}-match`}/></label>
         <span id={`${id}-match`} className="sort-always-hint">Any transaction whose description contains this.</span>
         {person && <label className="spending-check"><input type="checkbox" checked={onlyThisCard} onChange={event => setOnlyThisCard(event.target.checked)}/>Only on {person}’s card</label>}
       </div>}
+      {canSurprise && <SurpriseControl document={document} transaction={transaction} today={today}/>}
     </div>}
     <ReturnLink key={transaction.id} document={document} setDocument={setDocument} refund={transaction} today={today} now={now} onLinked={message => onSorted(message)}/>
     {whyKept('purchase')}

@@ -4,7 +4,8 @@ import { emptyCardTracker, type CardTransaction, type SplitLine } from './cardTr
 import { cancelOut, cancelsOut, findRefundMatch, pickRefundPurchase, refundChoices, matchRefundOnImport, refundCandidates, refundPurchase, payments, refundPlan, refundsOf, returnedInFull, sortRefund, spreadLines } from './cardRefunds'
 import { cardTracker, merchantOf } from './cardTracker'
 import { markWaiting } from './cardSorting'
-import { countedTotals, heldOut } from './expectingBack'
+import { hiddenIds, maskDocument } from './surprises'
+import { countedTotals, heldOut, ordersWithReturns } from './expectingBack'
 import { recordMove, toMove } from './setAside'
 import { checkPotBalance, potBalance } from './potBalances'
 import { monthSpending } from './cardSpending'
@@ -231,5 +232,45 @@ describe('a late refund', () => {
     expect(monthSpending(after, '2026-11', '2026-11-10').spentPence).toBe(monthSpending(before, '2026-11', '2026-11-10').spentPence - 2000)
     const october = (document: BudgetDocument) => ({ ...monthSpending(document, '2026-10', '2026-11-10'), sortedTo: undefined })
     expect(october(after)).toEqual(october(before))
+  })
+})
+
+describe('a purchase kept as a surprise', () => {
+  /** Ada's view: Ben is keeping his jeweller's purchase a surprise, and its returns are still out. Two refunds of Ben's aren't hidden. */
+  const kept = () => {
+    const real = household([
+      tx('gift', '2026-11-01', 'JEWEL BOX', 12000, { sort: sorted([{ amountPence: 9000, destination: pot('treats-ben') }, { amountPence: 3000, destination: pot('treats-ben'), item: 'Gift box', expectingBack: true }]) }),
+      tx('shoes', '2026-11-02', 'SHOE SHOP', 6000, { sort: sorted([{ amountPence: 6000, destination: pot('treats-ben') }]) }),
+      tx('jewel-refund', '2026-11-05', 'JEWEL BOX', -3000),
+      tx('other-refund', '2026-11-06', 'SHOE SHOP', -3000),
+    ])
+    const hidden = hiddenIds(real, { marks: [{ transactionId: 'gift', purchaserId: 'ben' }], seenIds: new Set(real.card!.transactions.map(row => row.id)) }, 'ada', now)
+    const tracker = cardTracker(maskDocument(real, hidden))
+    return { hidden, tracker, refund: (id: string) => tracker.transactions.find(row => row.id === id)! }
+  }
+
+  it('hides the purchase and neither refund', () => {
+    expect([...kept().hidden]).toEqual(['gift'])
+  })
+
+  it('is never the automatic match, even for a refund from its own shop', () => {
+    const { tracker, refund } = kept()
+    expect(findRefundMatch(tracker, refund('jewel-refund'))).toBeUndefined()
+    expect(refundPurchase(tracker, refund('jewel-refund'))).toBeUndefined()
+    expect(matchRefundOnImport(tracker, refund('jewel-refund'), 'x')).toBe(refund('jewel-refund'))
+  })
+
+  it('isn’t offered as the purchase a refund is from', () => {
+    const { tracker, refund, hidden } = kept()
+    // Without being told what's hidden, See everything lists it.
+    expect(refundChoices(tracker, refund('other-refund')).rest.map(row => row.id)).toEqual(['gift'])
+    expect(refundChoices(tracker, refund('other-refund'), hidden)).toEqual({ closest: [tracker.transactions.find(row => row.id === 'shoes')], rest: [] })
+    expect(refundCandidates(tracker, refund('other-refund'), true, hidden).map(row => row.id)).toEqual(['shoes'])
+  })
+
+  it('isn’t offered as the order a return is for', () => {
+    const { tracker, refund, hidden } = kept()
+    expect(ordersWithReturns(tracker, refund('other-refund'), '2026-11-10').map(row => row.purchase.id)).toEqual(['gift'])
+    expect(ordersWithReturns(tracker, refund('other-refund'), '2026-11-10', hidden)).toEqual([])
   })
 })

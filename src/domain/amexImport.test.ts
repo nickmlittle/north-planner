@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { AMEX_COLUMNS, AmexImportError, checkSummary, importAmexExport, importAmexWorkbook, NOT_AN_EXPORT, parseAmexDate, parsePeriod, readAmexExport, rowKind } from './amexImport'
+import { AMEX_COLUMNS, AmexImportError, checkSummary, importAmexExport, importAmexWorkbook, NOT_AN_EXPORT, parseAmexDate, parsePeriod, previewAmexExport, readAmexExport, rowKind } from './amexImport'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { emptyCardTracker, type CardAccount } from './cardTracker'
 import { matchRule, splitByPercent } from './cardSorting'
@@ -144,6 +144,19 @@ describe('bringing it in', () => {
     const second = await importAmexWorkbook(first.document, 'amex', newer, 'b.xlsx', midPeriod)
     expect(second.result).toMatchObject({ rows: 3, alreadyHere: 2, added: 1 })
     expect(second.document.card!.transactions.map(row => row.id)).toEqual(['R1', 'R2', 'R3'])
+  })
+
+  it('previews the rows an import would add, without changing the document', async () => {
+    const older = exportWith([row('03/11/2026', 'CORNER CAFE  BRISTOL', '-41001', 12.5, 'R1')])
+    const newer = await readAmexExport(exportWith([row('06/11/2026', 'FUEL STOP  READING', '-41009', 55.55, 'R3'), row('05/11/2026', 'AMEX REFUND  LONDON', '-41001', -5, 'R4'), row('03/11/2026', 'CORNER CAFE  BRISTOL', '-41001', 12.5, 'R1')]))
+    const start = (await importAmexWorkbook(household(), 'amex', older, 'a.xlsx', midPeriod)).document
+    const before = JSON.stringify(start)
+    const preview = previewAmexExport(start, 'amex', newer, 'b.xlsx', midPeriod)
+    expect(JSON.stringify(start)).toBe(before)
+    const imported = importAmexExport(start, 'amex', newer, 'b.xlsx', midPeriod)
+    expect(preview.result).toEqual(imported.result)
+    expect(preview.added.map(row => row.id)).toEqual(['R3', 'R4'])
+    expect(preview.added).toEqual(imported.document.card!.transactions.slice(start.card!.transactions.length))
   })
 
   it('deduplicates rows without a Reference by date, amount, description and card', async () => {

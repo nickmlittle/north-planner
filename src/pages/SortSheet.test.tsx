@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, type TransactionSort } from '../domain/cardTracker'
+import { SURPRISE_LABEL, type SurpriseMark } from '../domain/surprises'
+import { SurprisesContext, type Surprises } from '../state/surprises'
 import { rememberTransferPerson } from '../state/transferPerson'
 import { SortSheet } from './SortSheet'
 import { household, tx } from './Spending.testkit'
@@ -91,4 +93,97 @@ it('forgets the order chosen for one refund when it goes on to the next', () => 
   rerender(sheet('second'))
   expect(order()).toHaveAttribute('aria-pressed', 'false')
   expect(screen.queryByRole('button', { name: 'More to come' })).not.toBeInTheDocument()
+})
+
+/** A shared household as Ada's or Ben's screens see it: Ada's marks, and what's hidden from whoever is looking. */
+const shared = (marks: SurpriseMark[] = [], hidden: string[] = []): Surprises => ({
+  hidden: new Set(hidden), markOf: id => marks.find(mark => mark.transactionId === id), canMark: row => row.kind !== 'payment' && row.personId === 'ada' && !hidden.length,
+  mark: vi.fn(async () => ({ kind: 'done' as const })), setDay: vi.fn(async () => ({ kind: 'done' as const })), reveal: vi.fn(async () => ({ kind: 'done' as const })),
+})
+
+it('gives the purchaser Keep this a surprise under Always put, and neither off a shared household', () => {
+  const { unmount } = render(<Sheet initial={withTrain()}/>)
+  expect(screen.queryByLabelText(/^Keep this a surprise/)).not.toBeInTheDocument()
+  unmount()
+  render(<SurprisesContext.Provider value={shared()}><Sheet initial={withTrain()}/></SurprisesContext.Provider>)
+  expect(screen.getByLabelText('Always put TRAIN TICKETS ONLINE in the pot I pick')).toBeInTheDocument()
+  expect(screen.getByLabelText(/^Keep this a surprise/)).not.toBeChecked()
+})
+
+it('doesn’t offer a rule while the purchase is a surprise, and offers it again once it’s shown', () => {
+  let saved: BudgetDocument | undefined
+  const { unmount } = render(<SurprisesContext.Provider value={shared([{ transactionId: 'train', purchaserId: 'ada' }])}><Sheet initial={withTrain()} onChange={next => { saved = next }}/></SurprisesContext.Provider>)
+  expect(screen.getByLabelText(/^Keep this a surprise/)).toBeChecked()
+  expect(screen.queryByLabelText(/^Always put/)).not.toBeInTheDocument()
+  fireEvent.click(within(screen.getByRole('list', { name: 'Suggested pots and accounts' })).getByRole('button', { name: /^Going out · Joint/ }))
+  expect(saved!.card!.transactions[0]!.sort?.lines[0]?.destination).toEqual({ kind: 'pot', potId: 'going-out' })
+  expect(saved!.card!.rules).toEqual([])
+  unmount()
+  render(<SurprisesContext.Provider value={shared([{ transactionId: 'train', purchaserId: 'ada', revealedAt: '2026-11-10T09:00:00Z' }])}><Sheet initial={withTrain()}/></SurprisesContext.Provider>)
+  expect(screen.getByLabelText(/^Always put/)).toBeInTheDocument()
+  expect(screen.getByText('It was a surprise until 10 November. Ben can see it now.')).toBeInTheDocument()
+})
+
+it('makes no rule when Always put was ticked before the purchase became a surprise', () => {
+  let saved: BudgetDocument | undefined
+  const sheet = (marks: SurpriseMark[]) => <SurprisesContext.Provider value={shared(marks)}><Sheet initial={withTrain()} onChange={next => { saved = next }}/></SurprisesContext.Provider>
+  const { rerender } = render(sheet([]))
+  fireEvent.click(screen.getByLabelText(/^Always put/))
+  rerender(sheet([{ transactionId: 'train', purchaserId: 'ada' }]))
+  fireEvent.click(within(screen.getByRole('list', { name: 'Suggested pots and accounts' })).getByRole('button', { name: /^Going out · Joint/ }))
+  expect(saved!.card!.transactions[0]!.sort).toBeDefined()
+  expect(saved!.card!.rules).toEqual([])
+})
+
+it('shows the other adult a surprise read-only: the amount, the day, whose card and the pot, and nothing to press but Close', () => {
+  rememberTransferPerson('ben')
+  const document = withTrain()
+  document.card!.transactions = [tx('gift', '2026-11-08', SURPRISE_LABEL, 4000, { sort: { lines: [{ amountPence: 4000, destination: { kind: 'pot', potId: 'going-out' } }], by: 'person', at: '2026-11-09T09:00:00.000Z' } })]
+  const onChange = vi.fn()
+  render(<SurprisesContext.Provider value={shared([], ['gift'])}><Sheet initial={document} onChange={onChange} onSplit={() => {}}/></SurprisesContext.Provider>)
+  const dialog = screen.getByRole('dialog', { name: 'Surprise purchase' })
+  expect(within(dialog).getByText('£40.00')).toBeInTheDocument()
+  expect(within(dialog).getByText('8 November · Ada’s card · Going out')).toBeInTheDocument()
+  expect(within(dialog).getByText('Ada is keeping this a surprise, so that’s all North shows you.')).toBeInTheDocument()
+  expect(within(dialog).getAllByRole('button').map(button => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Close'])
+  expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument()
+  expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument()
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+it('shows a hidden row that nobody has placed read-only too, with no pot', () => {
+  rememberTransferPerson('ben')
+  const document = withTrain()
+  document.card!.transactions = [tx('gift', '2026-11-08', SURPRISE_LABEL, 4000, { waiting: { on: { kind: 'person', personId: 'ada' }, at: '2026-11-09T10:00:00Z' } })]
+  render(<SurprisesContext.Provider value={shared([], ['gift'])}><Sheet initial={document}/></SurprisesContext.Provider>)
+  const dialog = screen.getByRole('dialog', { name: 'Surprise purchase' })
+  expect(within(dialog).getByText('8 November · Ada’s card')).toBeInTheDocument()
+  expect(within(dialog).getAllByRole('button')).toHaveLength(1)
+})
+
+it('never offers a purchase kept as a surprise as the one a refund or a return is for', () => {
+  rememberTransferPerson('ben')
+  const kept = () => {
+    const document = withTrain()
+    const at = '2026-11-09T09:00:00.000Z'
+    document.card!.transactions = [
+      tx('refund', '2026-11-10', 'SHOE SHOP', -3000),
+      tx('gift', '2026-11-08', SURPRISE_LABEL, 12000, { sort: { lines: [{ amountPence: 9000, destination: { kind: 'pot', potId: 'going-out' } }, { amountPence: 3000, destination: { kind: 'pot', potId: 'going-out' }, expectingBack: true }], by: 'person', at } }),
+    ]
+    return document
+  }
+  // Off a shared household nothing is hidden, so a row of that name is an order like any other.
+  const { unmount } = render(<Sheet initial={kept()}/>)
+  expect(within(screen.getByRole('list', { name: 'Orders with returns out' })).getByRole('button', { name: /^Surprise purchase/ })).toBeInTheDocument()
+  unmount()
+
+  const onChange = vi.fn()
+  render(<SurprisesContext.Provider value={shared([], ['gift'])}><Sheet initial={kept()} onChange={onChange}/></SurprisesContext.Provider>)
+  const dialog = screen.getByRole('dialog', { name: 'Sort SHOE SHOP' })
+  expect(within(dialog).queryByRole('heading', { name: 'Is this a return?' })).not.toBeInTheDocument()
+  if (!within(dialog).queryByRole('heading', { name: 'Which purchase is it from?' })) fireEvent.click(within(dialog).getByRole('button', { name: 'Which purchase is it from?' }))
+  expect(within(dialog).getByText('No purchase it could be.')).toBeInTheDocument()
+  expect(within(dialog).queryByRole('button', { name: 'See everything' })).not.toBeInTheDocument()
+  expect(dialog).not.toHaveTextContent(SURPRISE_LABEL)
+  expect(onChange).not.toHaveBeenCalled()
 })

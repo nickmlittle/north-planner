@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import type { WaitingGroup } from './cardSorting'
+import { waitingNetPence, type WaitingGroup } from './cardSorting'
 import { cardTracker, type CardTransaction, type WaitingOn } from './cardTracker'
 
 /**
@@ -21,6 +21,14 @@ export type GoThrough = {
 export type GoThroughScope = { kind: 'group'; on: WaitingOn }
 
 export const startGoThrough = (group: WaitingGroup): GoThrough => ({ scope: { kind: 'group', on: group.on }, ids: group.rows.map(row => row.id), totalPence: group.totalPence, handled: [] })
+
+/** The queue without the rows the adult going through can't answer, and its total without theirs. The same queue when it has none of them. */
+export function goThroughWithout(document: Pick<BudgetDocument, 'card'>, state: GoThrough, leftOut: ReadonlySet<string>): GoThrough {
+  if (!state.ids.some(id => leftOut.has(id))) return state
+  const tracker = cardTracker(document)
+  const ids = state.ids.filter(id => !leftOut.has(id))
+  return { ...state, ids, totalPence: tracker.transactions.filter(row => ids.includes(row.id)).reduce((sum, row) => sum + waitingNetPence(tracker, row), 0) }
+}
 
 /** A row still to come: still waiting and not dealt with yet. */
 const stillToCome = (rows: Map<string, CardTransaction>, state: GoThrough) => (id: string) => {

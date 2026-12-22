@@ -6,6 +6,7 @@ import { sortDestination } from '../domain/cardSorting'
 import { pickRefundPurchase, refundChoices } from '../domain/cardRefunds'
 import { dayDate, destinationNamer } from './cardLabels'
 import { pounds, waitingReason } from './spendingFormat'
+import { useSurprises } from '../state/surprises'
 
 type Props = {
   document: BudgetDocument
@@ -24,7 +25,8 @@ type Props = {
  * Which purchase is it from?: up to three purchases from the refund's own shop on the same card, closest
  * amount first, with each one's pot or Waiting reason. "See everything" adds every other purchase it could be, with a
  * search. Choosing one says what linking it does (cancels out, goes back to a pot, or which part of a split) before
- * **Link to this purchase**. "Not a return" sorts it like any other row.
+ * **Link to this purchase**. "Not a return" sorts it like any other row. A purchase the other adult is keeping a
+ * surprise is never offered.
  */
 export function RefundPicker({ document, refund, current, onPick, onNone, onCancel, now = () => new Date() }: Props) {
   const id = useId()
@@ -34,7 +36,7 @@ export function RefundPicker({ document, refund, current, onPick, onNone, onCanc
   const [filter, setFilter] = useState('')
   const [chosen, setChosen] = useState<string | undefined>()
   const query = filter.trim().toLocaleLowerCase('en-GB')
-  const choices = refundChoices(tracker, refund)
+  const choices = refundChoices(tracker, refund, useSurprises()?.hidden)
   const rows = showAll ? [...choices.closest, ...choices.rest].filter(row => !query || row.description.toLocaleLowerCase('en-GB').includes(query)) : choices.closest
   const where = (row: CardTransaction) => row.waiting ? `Waiting · ${waitingReason(document, row.waiting.on)}` : row.sort ? (one => one ? name(one) : 'Split')(sortDestination(row.sort)) : 'To sort'
   const outcome = (purchaseId: string) => {
