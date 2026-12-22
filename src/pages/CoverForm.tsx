@@ -50,9 +50,16 @@ export function MovedButton({ pence, selected, usual, onMoved }: { pence: number
   }}>I’ve moved {shortPounds(pence)}</button>
 }
 
-/** Plan's cover step: its words and choice. It takes the place of the form that had focus, so it takes the focus. */
-export function CoverStep({ title, children }: { title: string; children: ReactNode }) {
+/** Plan's cover step: its words and choice. It takes the place of the form that had focus, so it takes the focus, and again when the picker takes the select's. */
+export function CoverStep({ title, picking, children }: { title: string; picking: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => ref.current?.focus({ preventScroll: true }), [])
+  useEffect(() => ref.current?.focus({ preventScroll: true }), [picking])
   return <div ref={ref} className="cover-step" role="group" aria-label={title} tabIndex={-1}>{children}</div>
+}
+
+/** Someone else has covered it, so the step leaves as this draws. */
+export function Covered({ onDone }: { onDone: () => void }) {
+  const left = useRef(false)
+  useEffect(() => { if (left.current) return; left.current = true; onDone() })
+  return null
 }

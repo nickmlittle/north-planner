@@ -28,10 +28,13 @@ const getMobile = () => !window.matchMedia || window.matchMedia(MOBILE_QUERY).ma
  * Plan: the plan as it is now, its items, and what's coming up beside them. Dates belong to changes, not to the page. Its
  * browsing state (search, chip, open groups) and its dialogs live here.
  */
-export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange,planDestination,onClearPlanDestination,onViewPayday,reviewPersonId,onViewAffectedTransfers,planItemId,today=localDate(),onOpenPayday,browse,onBrowse}:Props) {
+export function PlanScreen({document,setDocument,month:linkedMonth,onMonthChange,planDestination,onClearPlanDestination,onViewPayday,reviewPersonId,onViewAffectedTransfers,planItemId,today=localDate(),onOpenPayday,browse,onBrowse}:Props) {
  const mobilePresentation=useSyncExternalStore(subscribeMobile,getMobile,()=>false)
- // Worked out from today each time, so an open page follows it into a new month.
- const now=monthOf(today),linked=sharedMonth&&sharedMonth>now?sharedMonth:undefined,past=!!sharedMonth&&sharedMonth<now
+ // Worked out from today each time, so an open page follows it into a new month: a link to the month it was then meant now.
+ const now=monthOf(today),[arrivedIn,setArrivedIn]=useState({month:linkedMonth,now})
+ if(arrivedIn.month!==linkedMonth)setArrivedIn({month:linkedMonth,now})
+ const sharedMonth=linkedMonth===arrivedIn.now?undefined:linkedMonth
+ const linked=sharedMonth&&sharedMonth>now?sharedMonth:undefined,past=!!sharedMonth&&sharedMonth<now
  const month=past?sharedMonth:now
  const budget=useMonthBudget(document,month)
  // An earlier month lists only what it had, with nothing after it.

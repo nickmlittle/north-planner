@@ -3,7 +3,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { budgetImpact, type BudgetImpact } from '../domain/budgetImpact'
 import { moneyPence } from '../domain/budgetItemDrafts'
 import { detailsAt } from '../domain/datedItems'
-import { laterPrices, removePriceChange, setItemPrice } from '../domain/itemPrices'
+import { laterPrices, moreThanAPrice, removePriceChange, setItemPrice } from '../domain/itemPrices'
 import { shiftItemMonth } from '../domain/budgetItem'
 import type { BudgetItem, MonthlyBudget } from '../domain/monthlyBudget'
 import { planFit } from '../domain/sectionsModel'
@@ -48,9 +48,12 @@ export function PlanPriceLine({ document, setDocument, item, now, from: opened, 
 
   const pence = stops ? null : moneyPence(amount)
   const change = (budget: MonthlyBudget, value: number | null) => setItemPrice(budget, item.id, { from, pence: value }, planned ? opened : undefined)
+  /** The item then, when a price isn't all it would take to change it. */
+  const then = row && pence !== null ? detailsAt(row, from) : null
+  const elsewhere = then && moreThanAPrice(then) ? `It’s ${then.split.funding === 'fixed' ? 'split by fixed amounts' : 'paid yearly'} then. Press ${item.name} to change it.` : ''
   const month = (value: string) => nearMonth(value, now)
   const says = () => {
-    if (pence === undefined) return ''
+    if (pence === undefined || elsewhere) return elsewhere && !error ? elsewhere : ''
     const next = { ...document, budget: change(document.budget, pence) }
     const before = left(document, from), after = left(next, from)
     const saved = next.budget.items.find(candidate => candidate.id === item.id), following = saved && laterPrices(saved, from)[0]
@@ -62,6 +65,7 @@ export function PlanPriceLine({ document, setDocument, item, now, from: opened, 
   const save = (event: FormEvent) => {
     event.preventDefault()
     if (pence === undefined) { setError({ text: 'Enter £0 or more, like 12.50.', amount: true }); field.current?.focus(); return }
+    if (elsewhere) { setError({ text: elsewhere }); return }
     // The price it already has then, so there's nothing to save.
     if (pence === priceAt(from) && (!planned || from === opened)) { onClose(); return }
     const impact = budgetImpact(document, { ...document, budget: change(document.budget, pence) }, from, [item.id])

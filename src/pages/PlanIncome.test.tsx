@@ -203,3 +203,13 @@ it('adding income starts from the month chosen, and it can’t be changed from b
   edit('Ada · Rent from lodger')
   expect((field('From') as HTMLSelectElement).options[0]).toHaveValue('2027-02')
 })
+
+it('From starts at now for a source that began earlier, so no past month can change', () => {
+  const start = seed()
+  start.budget.incomeSources[0]!.baseEffectiveFrom = '2024-10'
+  setup(start, '2026-12')
+  edit('Ada · Salary')
+  const months = within(screen.getByLabelText('From')).getAllByRole('option').map(option => (option as HTMLOptionElement).value)
+  expect(months).toHaveLength(24)
+  expect([months[0], months.at(-1)]).toEqual(['2026-12', '2028-11'])
+})

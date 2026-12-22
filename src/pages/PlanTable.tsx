@@ -2,6 +2,8 @@ import { Fragment, useLayoutEffect, useRef, useState, type Dispatch, type ReactN
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { PlanPriceLine } from './PlanPriceLine'
+import { detailsAt } from '../domain/datedItems'
+import { moreThanAPrice } from '../domain/itemPrices'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { BudgetImpact } from '../domain/budgetImpact'
 import { shiftItemMonth, type BudgetItem } from '../domain/budgetItem'
@@ -98,7 +100,8 @@ export function PlanTable({ document, setDocument, month, today, groups, lines, 
   const open = (item: BudgetItem) => { setLine(null); onOpen(item) }
   /** Changes a price from a month under its row, or in the form when one number isn't enough. */
   const change = (item: BudgetItem, from: string) => {
-    if (!lines.get(item.id)?.now || item.frequency !== 'monthly' || item.funding === 'fixed') { open(item); return }
+    const dated = document.budget.items.find(row => row.id === item.id), then = dated && detailsAt(dated, from)
+    if (!lines.get(item.id)?.now || item.frequency !== 'monthly' || item.funding === 'fixed' || then && moreThanAPrice(then)) { open(item); return }
     setLine({ id: item.id, from, list: listKey })
   }
   const closeLine = (id: string) => {

@@ -24,7 +24,9 @@ const paydayText = (payday: Payday) => `paid on the ${ordinal(payday.day)} or th
 
 /** Edit one source: its amount from a month on (with the scope line) and, for salary, its payday and where it lands (every month). */
 function SourceForm({ document, source, now, from, formId, accounts, onSave }: { document: BudgetDocument; source: ResolvedIncomeSource; now: string; from: string; formId: string; accounts: Array<{ id: string; label: string }>; onSave: (month: string, amountPence: number | null, payday: Payday | null | undefined, landsIn: string | null | undefined) => void }) {
-  const [month, setMonth] = useState(from)
+  const [chosenMonth, setMonth] = useState(from)
+  // Left open into a new month, it changes that one.
+  const month = chosenMonth < now ? now : chosenMonth
   const amountAt = (value: string) => resolveIncomeSources(document.budget, value).find(row => row.id === source.id)?.amountPence ?? source.amountPence
   // What the field last showed for its month: a source changed meanwhile doesn't make an untouched amount an edit.
   const [openedPence, setOpenedPence] = useState(source.amountPence)
@@ -52,7 +54,7 @@ function SourceForm({ document, source, now, from, formId, accounts, onSave }: {
       <label className="spending-field">Amount<span className="budget-money-field"><input data-autofocus inputMode="decimal" aria-describedby={scopeId} value={amount} onChange={event => setAmount(event.target.value)}/></span></label>
       <p id={scopeId} className="supporting">Changes apply: {formatEditScope(incomeEditScope(source, month))}. £0 stops a source.</p>
     </div>
-    <FromMonth now={now} first={source.baseEffectiveFrom} value={month} onChange={chooseMonth}/>
+    <FromMonth now={now} first={source.baseEffectiveFrom && source.baseEffectiveFrom > now ? source.baseEffectiveFrom : now} value={month} onChange={chooseMonth}/>
     {pence(amount) !== amountAt(month) && <IncomeImpactLines document={document} month={month} sourceId={source.id} amountPence={pence(amount)}/>}
     {source.type === 'employment' && <fieldset className="form-part"><legend>Payday, every month</legend>
       <label className="spending-field">Paid on day<input inputMode="numeric" value={day} placeholder="28" onChange={event => setDay(event.target.value)}/></label>
@@ -66,7 +68,8 @@ function SourceForm({ document, source, now, from, formId, accounts, onSave }: {
 /** Add a recurring source from a month on. */
 function AddSourceForm({ document, now, from, formId, onSave }: { document: BudgetDocument; now: string; from: string; formId: string; onSave: (month: string, source: { personId: string; name: string; type: IncomeType; baseAmountPence: number }) => void }) {
   const adults = document.household.adults
-  const [month, setMonth] = useState(from)
+  const [chosenMonth, setMonth] = useState(from)
+  const month = chosenMonth < now ? now : chosenMonth
   const [person, setPerson] = useState(adults[0]?.id ?? '')
   const [name, setName] = useState('')
   const [type, setType] = useState<IncomeType>('employment')
@@ -117,8 +120,8 @@ function IncomeImpactLines({ document, month, sourceId, amountPence }: { documen
  * Income, from a person's Change on Plan: one sheet that lists each source and edits it in place. An amount changes from
  * now, or a later month, on, with what that does to the plan; a salary's payday and where it lands are the same every month.
  */
-export function IncomeSheet({ document, setDocument, now, from: month = now, notify, onClose }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; now: string; /** The month it lists, and changes start from. */ from?: string; notify: (message: string) => void; onClose: () => void }) {
-  const formId = useId()
+export function IncomeSheet({ document, setDocument, now, from = now, notify, onClose }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; now: string; /** The month it lists, and changes start from. */ from?: string; notify: (message: string) => void; onClose: () => void }) {
+  const formId = useId(), month = from < now ? now : from
   const adults = document.household.adults
   const sources = resolveIncomeSources(document.budget, month)
   const [editing, setEditing] = useState<string | 'new' | null>(null)

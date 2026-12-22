@@ -278,3 +278,10 @@ it('the form opens in the panel on desktop and as a dialog on a phone', () => {
   render(ui)
   expect(window.document.getElementById('workspace-panel')).toContainElement(screen.getByRole('dialog', { name: 'Edit item' }))
 })
+
+it('a copy of a bill is due on its own first payment’s day, not the copied one’s', () => {
+  const { at } = open({ template: film })
+  expect(field('First payment')).toHaveValue('2026-12-08')
+  press('Add item')
+  expect(at('2026-12', 'Film club (copy)')?.bill).toEqual({ paidBy: 'direct-debit', day: 8 })
+})

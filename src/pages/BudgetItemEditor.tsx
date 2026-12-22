@@ -112,7 +112,10 @@ export function BudgetItemEditor({ document, month, today, item, onSave, onClose
   }
   const [first] = useState(() => {
     if (item) return { row: knownCard(itemDraft(item)), categoryId: item.categoryId, destination: item.destination }
-    if (template) return { row: knownCard({ ...itemDraft(template), id: crypto.randomUUID(), name: `${template.name} (copy)` }), categoryId: template.categoryId, destination: template.destination }
+    if (template) {
+      const copied = itemDraft(template)
+      return { row: knownCard({ ...copied, id: crypto.randomUUID(), name: `${template.name} (copy)`, bill: { ...copied.bill, ...firstPaymentBill(firstPayment) } }), categoryId: template.categoryId, destination: template.destination }
+    }
     const plain = newItemDraft(crypto.randomUUID(), adults[0]?.id ?? '')
     return suggested(name) ?? { row: { ...plain, name, bill: { ...plain.bill, ...firstPaymentBill(firstPayment) } }, categoryId: document.budget.categories[0]?.id ?? '__new__', destination: undefined }
   })

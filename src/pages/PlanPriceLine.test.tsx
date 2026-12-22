@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { setItemPrice } from '../domain/itemPrices'
-import { updateBudgetAtMonth, type BudgetItem } from '../domain/monthlyBudget'
+import { resolveIncomeSources, updateBudgetAtMonth, type BudgetItem } from '../domain/monthlyBudget'
 import { itemsIn } from '../test/months'
 import { PlanScreen } from './PlanScreen'
 import { desktop, phone } from './PlanScreen.testkit'
@@ -159,4 +159,59 @@ it('works from the phone’s one column', () => {
   fireEvent.change(amount('Electricity and gas'), { target: { value: '150' } })
   fireEvent.submit(line('Electricity and gas'))
   expect(pence('energy', '2026-12')).toBe(15000)
+})
+
+/** Film club as it is now, but different from June. */
+const later = (change: Partial<BudgetItem>) => {
+  const document = plan()
+  return { ...document, budget: updateBudgetAtMonth(document.budget, '2027-06', items => items.map(item => item.id === 'film' ? { ...item, ...change } : item)) }
+}
+const YEARLY: Partial<BudgetItem> = { frequency: 'annually', entryAmountPence: 9900, amountPence: 825 }
+const FIXED: Partial<BudgetItem> = { funding: 'fixed', entryAmountPence: 1000, amountPence: 1000, contributions: [{ personId: 'ada', amountPence: 400 }, { personId: 'ben', amountPence: 600 }] }
+function LiveWith({ initial }: { initial: BudgetDocument }) { const [document, setDocument] = useState(initial); useEffect(() => { saved = document }, [document]); return <PlanScreen document={document} setDocument={setDocument} today="2026-12-08"/> }
+
+it.each([['yearly', YEARLY], ['fixed amounts', FIXED]])('a later change to %s opens the form, as one number isn’t enough', (_, change) => {
+  render(<LiveWith initial={later(change)}/>)
+  fireEvent.click(screen.getByRole('button', { name: /^Home,/ }))
+  press(/^Film club: then/)
+  expect(screen.queryByRole('form', { name: 'Change Film club' })).toBeNull()
+  expect(screen.getByRole('dialog', { name: 'Edit item' })).toBeInTheDocument()
+})
+
+it.each([['yearly', YEARLY, 'It’s paid yearly then.'], ['fixed amounts', FIXED, 'It’s split by fixed amounts then.']])('doesn’t say it saved a price in a month that’s %s', (_, change, why) => {
+  render(<LiveWith initial={later(change)}/>)
+  fireEvent.click(screen.getByRole('button', { name: /^Home,/ }))
+  press(/^Change Film club/)
+  const before = saved
+  fireEvent.change(amount('Film club'), { target: { value: '12' } })
+  from('Film club', '2027-08')
+  fireEvent.submit(line('Film club'))
+  expect(within(line('Film club')).getByRole('alert')).toHaveTextContent(why)
+  expect(saved).toBe(before)
+})
+
+it.each(['the form', 'Income'])('%s left open into a new month changes that month, not the one gone', what => {
+  const Dated = ({ today }: { today: string }) => { const [document, setDocument] = useState(plan); useEffect(() => { saved = document }, [document]); return <PlanScreen document={document} setDocument={setDocument} today={today}/> }
+  const { rerender } = render(<Dated today="2026-12-31"/>)
+  fireEvent.click(screen.getByRole('button', { name: /^Home,/ }))
+  const before = saved, pay = (month: string) => resolveIncomeSources(saved.budget, month)[0]!.amountPence
+  if (what === 'Income') { fireEvent.click(screen.getAllByRole('button', { name: /^Change( .*income)?$/ })[0]!); press('Edit Ada · Salary') }
+  else press('Electricity and gas')
+  const field = screen.getByLabelText(what === 'Income' ? 'Amount' : 'Price')
+  fireEvent.change(field, { target: { value: '165' } })
+  rerender(<Dated today="2027-01-01"/>)
+  expect(saved).toBe(before)
+  fireEvent.submit(field.closest('form')!)
+  expect(what === 'Income' ? [pay('2026-12'), pay('2027-01')] : [pence('energy', '2026-12'), pence('energy', '2027-01')]).toEqual([what === 'Income' ? 50000 : 14800, 16500])
+})
+
+it('closes when the month turns under it, and saves nothing', () => {
+  const Dated = ({ today }: { today: string }) => { const [document, setDocument] = useState(plan); useEffect(() => { saved = document }, [document]); return <PlanScreen document={document} setDocument={setDocument} today={today}/> }
+  const { rerender } = render(<Dated today="2026-12-31"/>)
+  fireEvent.click(screen.getByRole('button', { name: /^Home,/ }))
+  press(/^Change Electricity and gas/)
+  const before = saved
+  rerender(<Dated today="2027-01-01"/>)
+  expect(screen.queryByRole('form')).toBeNull()
+  expect(saved).toBe(before)
 })

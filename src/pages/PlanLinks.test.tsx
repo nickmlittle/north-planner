@@ -38,6 +38,33 @@ describe.each([['a phone', true], ['a wide screen', false]] as const)('on %s', (
   const onSection = (name: string) => { if (phone) expect(selected()).toBe(name) }
   const visit = (name: RegExp) => { if (phone) fireEvent.click(screen.getByRole('tab', { name })) }
 
+  it('adding from a pot’s link shows the new item, though it goes elsewhere', () => {
+    const clear = vi.fn(), { document } = seed()
+    // Most items go to Bills, so that's where a new one goes.
+    const other = document.budget.pots.find(row => row.name !== 'Bills')!
+    function Linked() {
+      const [current, setDocument] = useState(document), [id, setId] = useState<string | null>(other.id)
+      return <PlanScreen document={current} setDocument={setDocument} today={TODAY} onMonthChange={() => {}} planDestination={id ? { kind: 'pot', id } : null} onClearPlanDestination={() => { clear(); setId(null) }}/>
+    }
+    render(<Linked/>)
+    fireEvent.change(screen.getByLabelText('Find or add an item'), { target: { value: 'Zebra club' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add “Zebra club”' }))
+    const form = within(screen.getByRole('dialog')), where = form.getByText(/ · /, { selector: '.guess__where' }).textContent!
+    expect(where).not.toContain(other.name)
+    fireEvent.change(form.getByLabelText('Price'), { target: { value: '7.99' } })
+    fireEvent.click(form.getByRole('button', { name: 'Add item' }))
+    notNow()
+    expect(clear).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Zebra club' })).toHaveFocus()
+  })
+
+  it('a link naming this month follows today into the next one', () => {
+    const { rerender } = show('2027-01')
+    rerender(<Plan initial={seed().document} start="2027-01" today="2027-02-01"/>)
+    expect(screen.queryByRole('button', { name: 'Back to now' })).toBeNull()
+    expect(screen.getByLabelText('Find or add an item')).toBeInTheDocument()
+  })
+
   it('no month, or this month, is the plan now, titled Plan', () => {
     for (const month of [undefined, '2027-01']) {
       show(month)

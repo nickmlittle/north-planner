@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 /** Adding an item that its pot can't pay for this month: Plan offers to cover it, in the same sheet. */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { updateBudgetAtMonth, type BudgetDestination, type BudgetItem } from '../domain/monthlyBudget'
+import { recordPotMove } from '../domain/topUp'
 import { saveUsualCover } from '../domain/usualCover'
 import { itemsIn } from '../test/months'
 import { PlanScreen } from './PlanScreen'
+import { desktop } from './PlanScreen.testkit'
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['performance'] }) })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); window.localStorage.clear() })
@@ -29,8 +31,11 @@ function household({ subs = 0, usual }: { subs?: number | null; usual?: string }
   return usual ? saveUsualCover(document, 'subs', pot(usual)) : document
 }
 let saved: BudgetDocument
+/** Someone else's save arriving. */
+let arrives: (change: (document: BudgetDocument) => BudgetDocument) => void
 function Live({ initial }: { initial: BudgetDocument }) {
   const [document, setDocument] = useState(initial)
+  useEffect(() => { arrives = change => act(() => setDocument(current => saved = change(current))) }, [])
   return <PlanScreen document={document} setDocument={next => setDocument(current => saved = typeof next === 'function' ? next(current) : next)} today={TODAY} onMonthChange={() => {}}/>
 }
 function add(initial: BudgetDocument, { date, price = '7.99' }: { date?: string; price?: string } = {}) {
@@ -153,4 +158,65 @@ it('no step when the pot has enough, or the first payment is in a later month', 
     onItem()
     cleanup()
   }
+})
+
+const benMoves = (pence: number) => arrives(document => recordPotMove(document, { id: 'find:ben', from: pot('car'), to: pot('subs'), pence }, new Date(at)))
+
+it('asks only for what’s left when someone else moves some of it', () => {
+  add(household({ usual: 'house' }))
+  settle()
+  benMoves(300)
+  const left = screen.getByRole('dialog', { name: 'Move £4.99 to Subscriptions' })
+  expect(left).toHaveTextContent('Subscriptions needs £4.99 more this month.')
+  settle()
+  fireEvent.click(within(left).getByRole('button', { name: 'I’ve moved £4.99' }))
+  expect(moves()).toEqual([[pot('car'), pot('subs'), 300], [pot('house'), pot('subs'), 499]])
+  expect(screen.getByText('Subscriptions is covered: £4.99 from House')).toBeInTheDocument()
+})
+
+it('closes once someone else has covered it, and says so', () => {
+  add(household({ usual: 'house' }))
+  settle()
+  benMoves(799)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(moves()).toHaveLength(1)
+  expect(screen.getByText('Now TV added. Subscriptions is already covered.')).toBeInTheDocument()
+  onItem()
+})
+
+it('keeps an amount already taken from a source, whoever covers it meanwhile', () => {
+  add(household())
+  fireEvent.change(within(step()).getByLabelText('Take it from'), { target: { value: 'pot:car' } })
+  press('Take it from here')
+  benMoves(799)
+  press('Sent it')
+  expect(moves()).toEqual([[pot('car'), pot('subs'), 799], [pot('car'), pot('subs'), 799]])
+})
+
+it('keeps the source it showed when someone changes the usual cover', () => {
+  add(household({ usual: 'house' }))
+  settle()
+  arrives(document => saveUsualCover(document, 'subs', { kind: 'account', accountId: 'joint' }))
+  expect(step().querySelector('.guess')).toHaveTextContent('From House')
+  settle()
+  press('I’ve moved £7.99')
+  expect(moves()).toEqual([[pot('house'), pot('subs'), 799]])
+})
+
+it('gives way beside the list to the next thing pressed', () => {
+  desktop()
+  add(household({ usual: 'house' }))
+  settle()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Add item' })[0]!)
+  expect(screen.getByRole('dialog', { name: 'Add item' })).toBeInTheDocument()
+  expect(screen.getByText('Now TV added')).toBeInTheDocument()
+  expect(added()).toBe(true)
+})
+
+it('takes the focus to the picker when that replaces the select', () => {
+  add(household())
+  const select = within(step()).getByLabelText('Take it from')
+  select.focus()
+  fireEvent.change(select, { target: { value: 'pot:car' } })
+  expect(within(step()).getByRole('group', { name: 'Move £7.99 to Subscriptions' })).toHaveFocus()
 })

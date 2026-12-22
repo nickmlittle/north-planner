@@ -10,7 +10,7 @@ import { useCoverStep } from './useCoverStep'
 import { BudgetItemEditor } from './BudgetItemEditor'
 import { PlanToolbar } from './PlanToolbar'
 import { PlanTable } from './PlanTable'
-import { groupPlanItems, ownerAccountsLabel, planDestinationLabel as destinationFilterLabel, planGroupKey, planItemLabels } from './planRows'
+import { groupPlanItems, matchesPlanDestination, ownerAccountsLabel, planDestinationLabel as destinationFilterLabel, planGroupKey, planItemLabels } from './planRows'
 import { shortAccountLabels } from './budgetLabels'
 import type { MonthBudget } from './budget/useMonthBudget'
 import type { PlanView } from './budget/usePlanView'
@@ -37,25 +37,26 @@ export function PlanPage({ref,document,setDocument,month,linked,past,budget,line
  const {query,updateSearch,endSearch,captureBrowseScroll,ownerFilter,setOwnerFilter,openGroups,setOpenGroups,grouping,chooseGrouping,destinationItems,reviewPerson}=planView
  // Home's renewal sheet can open the item's editor (northEditItem).
  const [arrivingItem]=useState(()=>{const id=window.history.state?.northEditItem;return typeof id==='string'&&!past?itemFrom(document.budget,id,month):undefined})
- const [editor,setEditor]=useState(()=>!!arrivingItem),[editingItem,setEditingItem]=useState<BudgetItem|undefined>(arrivingItem?.item),[editorMonth,setEditorMonth]=useState(arrivingItem?.month??month),[editorTemplate,setEditorTemplate]=useState<BudgetItem>(),[editorName,setEditorName]=useState<string>(),[editorFrom,setEditorFrom]=useState(linked),[editorSession,setEditorSession]=useState(0)
+ const [editor,setEditor]=useState(()=>!!arrivingItem),[editingItem,setEditingItem]=useState<BudgetItem|undefined>(arrivingItem?.item),[openedMonth,setEditorMonth]=useState(arrivingItem?.month??month),[editorTemplate,setEditorTemplate]=useState<BudgetItem>(),[editorName,setEditorName]=useState<string>(),[editorFrom,setEditorFrom]=useState(linked),[editorSession,setEditorSession]=useState(0)
+ // Left open into a new month, the form changes that one.
+ const editorMonth=openedMonth<month?month:openedMonth
  // Shared: what the budget said when the editor opened.
  const [editorBase,setEditorBase]=useState<EditBase|null>(()=>arrivingItem?edit.capture():null)
- const planFocusItem=useRef<string|null>(planItemId??null)
+ const planFocusItem=useRef<string|null>(planItemId??null),addedItem=useRef<string|null>(null)
+ /** A new item in view: its sheet closes on it. */
+ const showNew=()=>{setEditor(false);planFocusItem.current=addedItem.current;parts.show('items')}
+ const cover=useCoverStep({document,setDocument,today,say:(text,undo)=>notify(text,undo&&{label:'Undo',onClick:undo}),onDone:showNew})
  useEffect(()=>{const state=window.history.state;if(state?.northEditItem||state?.northEditIncome){const rest={...state};delete rest.northEditItem;delete rest.northEditIncome;window.history.replaceState(rest,'')}},[])
  useLayoutEffect(()=>{if(planItemId)planFocusItem.current=planItemId},[planItemId])
  const planDestinationHeading=useRef<HTMLDivElement>(null),previousPlanDestination=useRef<string|null>(null)
  const planDestinationLabel=destinationFilterLabel(document,planDestination,shortLabels)
- const start=(item?:BudgetItem,template?:BudgetItem,from=month,name?:string)=>{setEditorName(name);setEditorFrom(undefined);setEditingItem(item);setEditorMonth(from);setEditorTemplate(template);setEditorSession(session=>session+1);setEditorBase(edit.capture());setEditor(true)}
+ const start=(item?:BudgetItem,template?:BudgetItem,from=month,name?:string)=>{cover.end();setEditorName(name);setEditorFrom(undefined);setEditingItem(item);setEditorMonth(from);setEditorTemplate(template);setEditorSession(session=>session+1);setEditorBase(edit.capture());setEditor(true)}
  const duplicate=(item:BudgetItem)=>start(undefined,item)
  // An item that hasn't started is edited from the month it does.
  const openItem=(itemId:string)=>{const found=itemFrom(document.budget,itemId,month);if(found)start(found.item,undefined,found.month)}
  useImperativeHandle(ref,()=>({addItem:()=>start(),openItem}))
  /** "Groceries saved", with View affected Payday steps when the change moves money. */
  const saved=(text:string,impact:BudgetImpact|null)=>notify(text,impact&&onViewAffectedTransfers?{label:'View affected Payday steps',onClick:()=>onViewAffectedTransfers(impact)}:undefined)
- /** A new item in view: its sheet closes on it. */
- const showNew=()=>{setEditor(false);planFocusItem.current=addedItem.current;parts.show('items')}
- const addedItem=useRef<string|null>(null)
- const cover=useCoverStep({document,setDocument,today,say:(text,undo)=>notify(text,undo&&{label:'Undo',onClick:undo}),onDone:showNew})
  const saveBatch=(batch:BudgetItemBatch,firstPayment?:string)=>{
   // A new item starts in its first payment's month.
   const from=firstPayment?.slice(0,7)??editorMonth
@@ -77,6 +78,7 @@ export function PlanPage({ref,document,setDocument,month,linked,past,budget,line
   // What was typed to add it is in the plan now, so the list shows it among the rest, and nothing else hides it.
   endSearch()
   if(ownerFilter!=='All'&&result.items.some(row=>savedLabels.ownerGroup(row)!==ownerFilter))setOwnerFilter('All')
+  if(planDestination&&!result.items.some(row=>matchesPlanDestination(row,planDestination,savedLabels)))onClearPlanDestination?.()
   addedItem.current=item.id
   // Its pot was filled before it was in the plan, so the sheet asks for what it's short by before it closes.
   const need=coverNeed(document,result.document,item,firstPayment!,today)

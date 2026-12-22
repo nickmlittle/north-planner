@@ -49,6 +49,14 @@ describe('setItemPrice', () => {
     expect(validMonthlyBudget(budget)).toBe(true)
     expect(later(removePriceChange(budget, 'film', '2027-03'))).toEqual([{ from: '2027-01', pence: null }])
   })
+  it('a price in place of a stop runs on as one item, so later edits reach it', () => {
+    const budget = set(set(plan(), '2027-03', null), '2027-03', 499, '2027-03')
+    expect(later(budget)).toEqual([{ from: '2027-03', pence: 499 }])
+    expect(budget.items[0]!.spans).toHaveLength(1)
+    const edited = updateBudgetAtMonth(budget, '2026-12', rows => rows.map(row => ({ ...row, name: 'Cinema club', destination: pot('bills') })))
+    expect(at(edited, '2027-03')).toMatchObject({ name: 'Cinema club', destination: pot('bills'), entryAmountPence: 499 })
+    expect(removePriceChange(budget, 'film', '2027-03')).toEqual(plan())
+  })
   it('a price equal to the one before it saves no change', () => {
     const budget = plan()
     expect(set(budget, '2027-01', 1000)).toBe(budget)

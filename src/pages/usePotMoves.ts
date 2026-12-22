@@ -1,6 +1,6 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { destinationKey } from '../domain/cardTracker'
+import { cardTracker, destinationKey } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { recordPotMove, removePotMove, type TopUpStep } from '../domain/topUp'
 import { madeUndo } from './placing'
@@ -19,6 +19,8 @@ export function usePotMoves(setDocument: Dispatch<SetStateAction<BudgetDocument>
   }
   return {
     move,
+    /** What others have moved into the pot since `before`, the moves there when this began. */
+    others: (document: BudgetDocument, before: readonly string[]) => (cardTracker(document).potMoves ?? []).reduce((sum, row) => row.to.kind === 'pot' && row.to.potId === potId && !before.includes(row.id) && !row.id.startsWith(`${prefix}:${potId}:${opened}:`) ? sum + row.pence : sum, 0),
     /** The picker's Sent it, or its Undo (`at` null). */
     tick(step: TopUpStep, at: Date | null) {
       const key = destinationKey(step.source)

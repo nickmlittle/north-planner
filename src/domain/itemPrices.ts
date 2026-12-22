@@ -37,9 +37,11 @@ const samePrice = (a: ItemDetails, b: ItemDetails) => a.price.entryAmountPence =
  * of the change this one moves. Fixed amounts add up to their own price, so theirs changes only with the item's split.
  */
 export function setItemPrice(budget: MonthlyBudget, itemId: string, change: PriceChange, replaces?: string): MonthlyBudget {
-  const from = replaces !== undefined && replaces !== change.from ? removePriceChange(budget, itemId, replaces) : budget
+  let from = replaces !== undefined && replaces !== change.from ? removePriceChange(budget, itemId, replaces) : budget
   const { pence } = change
   if (pence === null) return updateBudgetAtMonth(from, change.from, items => items.filter(row => row.id !== itemId))
+  // A price in the month it stops takes the stop's place, so it stays one item and later edits reach all of it.
+  if (from.items.some(row => row.id === itemId && !detailsAt(row, change.from) && row.spans.some(span => span.to === shiftItemMonth(change.from, -1)))) from = removePriceChange(from, itemId, change.from)
   const item = from.items.find(row => row.id === itemId)
   if (!item) return budget
   const details = detailsAt(item, change.from)
@@ -49,6 +51,9 @@ export function setItemPrice(budget: MonthlyBudget, itemId: string, change: Pric
     ? items.map(row => row.id === itemId ? priced(row) : row)
     : [...items, priced(itemOf(itemId, nearest(item, change.from)))])
 }
+
+/** Whether changing the price takes more than a monthly number: a yearly item, or fixed amounts, which are its split. */
+export const moreThanAPrice = ({ price, split }: ItemDetails): boolean => price.frequency !== 'monthly' || split.funding === 'fixed'
 
 /** The item as it last was before a month it's missing from, or as it first will be. */
 function nearest(item: DatedItem, month: string): ItemDetails {
