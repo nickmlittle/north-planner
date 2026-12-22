@@ -144,15 +144,15 @@ const AMEX_TASKS = new Set<HouseholdTask['kind']>(['card-loop', 'upload', 'refun
 
 const billMonth = (bill: Pick<BillSum, 'closeDate'>) => bill.closeDate.slice(0, 7)
 
-/** Whether the Amex pot can pay a bill. */
-export function payCover(document: BudgetDocument, statementKey: string, today: string): PayCover | null {
+/** Whether the Amex pot can pay a bill: `billPence` when a page is asking for an amount it showed earlier. */
+export function payCover(document: BudgetDocument, statementKey: string, today: string, billPence?: number): PayCover | null {
   const bill = billSum(document, statementKey, today)
   if (!bill) return null
   const card = potCard(document)
   if (!card) return null
   // The pot's other money: what's in it for the other bills, less what paid bills still owe it (their float).
   const others = sum(potBills(document, card.id, today).filter(row => row.statementKey !== statementKey), row => row.inPotPence) - floatOutstanding(document, card.id)
-  return coverWith({ ...bill, inPotPence: bill.inPotPence + floatTopUp(cardTracker(document), statementKey) }, others)
+  return coverWith({ ...bill, billPence: billPence ?? bill.billPence, inPotPence: bill.inPotPence + floatTopUp(cardTracker(document), statementKey) }, others)
 }
 
 /**

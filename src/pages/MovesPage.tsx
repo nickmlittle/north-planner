@@ -67,8 +67,9 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
   // Read once: how many rows were sorted on the way (Sort passes it).
   const [sorted] = useState(() => Number(window.history.state?.northSorted) || 0)
   const [said, setSaid] = useState('')
-  // Whether the last copy worked stays beside its button until another, so it's still there after a trip to the bank.
-  const [copied, setCopied] = useState<{ key: string; worked: boolean } | null>(null)
+  // Whether the last copy worked stays beside its button until another, or until that's no longer the amount to send, so
+  // it's still there after a trip to the bank.
+  const [copied, setCopied] = useState<{ key: string; pence: number; worked: boolean } | null>(null)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   // A ticked step swaps Sent it for Undo, so focus follows to the button in its place.
   const steps = useRef(new Map<string, HTMLLIElement>())
@@ -98,7 +99,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
   }
   const copyAmount = async (move: MoveRow) => {
     const worked = await copy(move.pence, false)
-    setCopied({ key: move.key, worked })
+    setCopied({ key: move.key, pence: move.pence, worked })
     setSaid(worked ? `${pounds(move.pence)} copied` : `Couldn’t copy ${pounds(move.pence)}. Type ${copyText(move.pence)} in your banking app.`)
   }
   const finish = () => {
@@ -120,7 +121,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
       {move.tickId ? <button type="button" className="button button--quiet step__undo" aria-describedby={id} onClick={() => tick(move, text)}>Undo</button> : <>
         <span className="step__actions">
           <button type="button" className="button button--quiet" onClick={() => void copyAmount(move)}>Copy {pounds(move.pence)}</button>
-          {copied?.key === move.key && <span className="step__copy-state">{copied.worked ? <><Check {...contentIcon}/>Copied</> : 'Couldn’t copy'}</span>}
+          {copied?.key === move.key && copied.pence === move.pence && <span className="step__copy-state">{copied.worked ? <><Check {...contentIcon}/>Copied</> : 'Couldn’t copy'}</span>}
           {move.items.length === 1 ? <span className="step__row supporting">{move.items[0]!.transaction.description}</span>
             : <button type="button" className="button button--quiet step__covers" aria-expanded={shown} aria-describedby={id} onClick={() => setOpen(current => { const next = new Set(current); if (!next.delete(move.key)) next.add(move.key); return next })}>{plural(move.items.length, 'row')}<ChevronRight className="chevron" {...contentIcon}/></button>}
         </span>

@@ -375,6 +375,81 @@ describe('Payday', () => {
   })
 })
 
+describe('what Payday copies', () => {
+  const HOLIDAYS = 'household:move:holidays', GROCERIES = 'household:move:groceries'
+  const clip = () => vi.mocked(window.navigator.clipboard.writeText).mock.calls.flat().at(-1)
+  const said = () => [...document.querySelectorAll('.visually-hidden[role="status"]')].map(each => each.textContent).join('')
+  const isCopied = (key: string) => /Copied/.test(row(key).textContent!)
+  const pressCopy = async (key: string) => { await act(async () => { fireEvent.click(inRow(key, /^Copy/)) }) }
+
+  it('never says Copied beside an amount that wasn’t, after Sent it or its Undo', async () => {
+    await show(allBut(MINE)(january()), payday)
+    expect(clip()).toBe('2215.45')
+    expect(isCopied(MINE)).toBe(true)
+    await app.comesBack(plan(20000))
+    expect(isCopied(MINE)).toBe(true)
+    await pressRow(MINE, 'Sent it')
+    expect(textOf(MINE)).toBe('Send £123.08 more to Monzo Joint')
+    expect(clip()).toBe('2215.45')
+    expect(isCopied(MINE)).toBe(false)
+    expect(said()).toBe('£2,215.45 copied')
+    await undo()
+    expect(textOf(MINE)).toBe('Send £2,338.53 to Monzo Joint')
+    expect(clip()).toBe('2215.45')
+    expect(isCopied(MINE)).toBe(false)
+    await pressCopy(MINE)
+    expect(clip()).toBe('2338.53')
+    expect(isCopied(MINE)).toBe(true)
+  })
+
+  it('leaves the clipboard alone when Ben makes the move that was copied', async () => {
+    await show(allBut(BILLS, GROCERIES, HOLIDAYS)(january()), payday)
+    expect(clip()).toBe('965.58')
+    await app.comesBack(tick(BILLS, 96558))
+    await settle()
+    expect(clip()).toBe('965.58')
+    await pressCopy(HOLIDAYS)
+    await settle()
+    expect(clip()).toBe('1586.36')
+    expect(isCopied(HOLIDAYS)).toBe(true)
+    expect(isCopied(GROCERIES)).toBe(false)
+    // Ada's own Sent it does copy the next.
+    await pressRow(GROCERIES, 'Sent it')
+    expect(clip()).toBe('1586.36')
+    expect(isCopied(HOLIDAYS)).toBe(true)
+  })
+
+  it('copies nothing when Ben gives it something to copy, only as it opens', async () => {
+    await show(allBut()(january()), payday)
+    expect(clip()).toBeUndefined()
+    await app.comesBack(plan(20000))
+    await settle()
+    expect(row(MINE)).toHaveTextContent('Send £123.08 more')
+    expect(clip()).toBeUndefined()
+  })
+
+  it('says Copied for the last one pressed, whichever the browser answers first', async () => {
+    const answers: (() => void)[] = []
+    vi.mocked(window.navigator.clipboard.writeText).mockImplementation(() => new Promise(resolve => { answers.push(resolve) }))
+    await show(allBut(BILLS, HOLIDAYS)(january()), payday)
+    await pressCopy(HOLIDAYS)
+    expect(clip()).toBe('1586.36')
+    await act(async () => { answers[1]!() })
+    await act(async () => { answers[0]!() })
+    expect(isCopied(HOLIDAYS)).toBe(true)
+    expect(isCopied(BILLS)).toBe(false)
+  })
+
+  it('doesn’t say the next amount was copied when it couldn’t be', async () => {
+    await show(allBut(BILLS, HOLIDAYS)(january()), payday)
+    vi.mocked(window.navigator.clipboard.writeText).mockRejectedValue(new Error('denied'))
+    await pressRow(BILLS, 'Sent it')
+    expect(toast()).toHaveTextContent('Move to Bills ticked')
+    expect(toast()).not.toHaveTextContent('copied')
+    expect(isCopied(HOLIDAYS)).toBe(false)
+  })
+})
+
 describe('the card’s moves', () => {
   const DAY = '2026-12-09', AT = new Date(2026, 11, 9, 9, 41)
   const onDone = vi.fn<(done: MovesDone) => void>()
@@ -464,6 +539,46 @@ describe('the card’s moves', () => {
     await show(start, moves)
     await app.comesBack(document => ({ ...document, card: { ...document.card!, transactions: document.card!.transactions.filter(each => each.id !== shop.id) } }))
     expect(texts()).toEqual(['£19.99 from Bills', '£58.20 from Spending'])
+  })
+
+  it('says Copied only beside the amount that was', async () => {
+    const clip = () => vi.mocked(window.navigator.clipboard.writeText).mock.calls.flat().at(-1)
+    await show(start, moves)
+    await act(async () => { fireEvent.click(within(line('£62.40 from Groceries')).getByRole('button', { name: /^Copy/ })) })
+    await app.comesBack(benSorts)
+    expect(line('£62.40 from Groceries')).toHaveTextContent('Copied')
+    fireEvent.click(sent('£62.40 from Groceries'))
+    await settle()
+    expect(clip()).toBe('62.40')
+    expect(line(`${extra} from Groceries`)).not.toHaveTextContent('Copied')
+  })
+
+  it('has a transaction in the row that holds it, and nowhere else until that’s sent', async () => {
+    await show(start, moves)
+    await app.comesBack(sortTo(shop.id, 6240, 'holidays'))
+    expect(texts()).toEqual(['£62.40 from Groceries', '£19.99 from Bills', '£58.20 from Spending'])
+    expect(screen.getByText('Move £140.59 into the Amex pot')).toBeInTheDocument()
+    await press('Sent all 3')
+    expect(recorded().flatMap(each => each.rows).filter(each => each.id === shop.id)).toEqual([{ id: shop.id, pence: 6240 }])
+    expect(onDone.mock.calls[0]![0].text).toBe('Moved £140.59')
+    cleanup()
+    await show(app.server.document, moves)
+    expect(texts()).toEqual(['£62.40 from Holidays', '£62.40 back to Groceries'])
+  })
+
+  it('keeps both parts of a split, and leaves out only what Ben changes of it', async () => {
+    const split = (...parts: [number, string][]): Change => document => sortTransaction(document, shop.id, parts.map(([amountPence, potId]) => ({ amountPence, destination: { kind: 'pot' as const, potId } })), AT)
+    await show(split([4000, 'groceries'], [2240, 'holidays'])(start), moves)
+    const both = texts()
+    expect(both).toEqual(expect.arrayContaining(['£40.00 from Groceries', '£22.40 from Holidays']))
+    // Ben moves one part and takes it back: it's still the same split, so both are to move.
+    await app.comesBack(document => tickMove(document, 'pot:holidays', 'ben', AT, DAY))
+    await app.comesBack(document => ({ ...document, card: { ...document.card!, moves: start.card!.moves! } }))
+    expect(texts()).toEqual(both)
+    await app.comesBack(split([4000, 'groceries'], [2240, 'emergency']))
+    expect(texts()).toEqual(both)
+    await press(/^Sent all/)
+    expect(recorded().flatMap(each => each.rows).filter(each => each.id === shop.id).map(each => each.pence)).toEqual([4000, 2240])
   })
 
   it('shows it all when it’s opened again', async () => {

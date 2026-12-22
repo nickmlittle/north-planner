@@ -83,7 +83,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   // One live month: steps behind us stay unticked, never offered as the next send.
   const behind = paydayMonths(document, today).older.filter(row => row.month === month && (row.person === viewer || row.person === HOUSEHOLD))
   const behindIds = new Set(behind.flatMap(row => row.steps.map(step => step.id)))
-  const { copy, status: copied } = useStepCopy()
+  const { copy, status: copyFailed } = useStepCopy()
   const { show: showToast, toast } = useToast()
 
   // The other person may be ticking these at the same time.
@@ -101,8 +101,19 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   // Nobody's run until someone is sending: Start never copies someone else's step, nor one with nothing left to send.
   const run = viewer ? [...ownSteps, ...state.joint.ready ? state.joint.steps : []].filter(step => !behindIds.has(step.id) && !alreadyCovered(step)) : []
   const next = nextStepOf(run)
-  const [copiedId, setCopiedId] = useState<string | null>(null)
-  const copyStep = (step: PaydayStepLine) => { setCopiedId(null); void copy(copyPenceOf(step), false).then(done => { if (done) own(() => setCopiedId(step.id)) }) }
+  /** What the clipboard holds, and the step it was copied for. */
+  const [copied, setCopied] = useState<{ id: string; pence: number } | null>(null)
+  const lastCopy = useRef(0)
+  /** Says a step is copied once `write` has done it, unless another was asked for since. */
+  const saidCopied = async (step: PaydayStepLine, write: Promise<boolean>) => {
+    const asked = ++lastCopy.current
+    const done = await write && asked === lastCopy.current
+    if (done) own(() => setCopied({ id: step.id, pence: copyPenceOf(step) }))
+    return done
+  }
+  const copyStep = (step: PaydayStepLine) => { setCopied(null); return saidCopied(step, copy(copyPenceOf(step), false)) }
+  /** The press its toast is about, until that's undone. */
+  const toasted = useRef<Press>(undefined)
   /** Sent it: ticks the step (recording who), copies the next in your run, and toasts with Undo. */
   const tick = (step: PaydayStepLine, amountPence: number | null) => {
     if (amountPence !== null && again.tail(step.id)) return
@@ -115,21 +126,24 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     if (amountPence === null) again.undone()
     else again.sent(step.id)
     const takeBack = undoing(press, tickIn, (current, before) => restoreStepTick(current, month, step.id, tickIn(before)))
-    const undo = { label: 'Undo', onClick: () => own(() => { again.undone(); if (!madeUndo(setDocument, takeBack)) showToast(CHANGED_SINCE) }) }
+    const undo = { label: 'Undo', onClick: () => own(() => { toasted.current = undefined; again.undone(); if (!madeUndo(setDocument, takeBack)) showToast(CHANGED_SINCE) }) }
+    toasted.current = press
     if (amountPence === null) { showToast(`${stepName(step)} unticked`, undo); return }
+    showToast(`${stepName(step)} ticked`, undo)
     const following = nextStepOf(run, step.id)
-    if (!following) { showToast(`${stepName(step)} ticked`, undo); return }
-    copyStep(following)
-    showToast(`${stepName(step)} ticked. ${pounds(copyPenceOf(following))} copied for ${stepName(following)}`, undo)
+    // Undo is there at once; that the next is copied is only said once it is.
+    if (following) void copyStep(following).then(done => { if (done && toasted.current === press) showToast(`${stepName(step)} ticked. ${pounds(copyPenceOf(following))} copied for ${stepName(following)}`, undo) })
   }
 
-  // The next amount is copied as the page opens, when the browser allows it; otherwise its Copy button is there.
-  const firstCopy = useRef<string | null>(null)
+  // The next amount is copied as the page opens, when the browser allows it; otherwise its Copy button is there. Only then:
+  // someone else's change must never replace what's on the clipboard.
+  const opened = useRef<string>(undefined)
   useEffect(() => {
-    if (!next || firstCopy.current === `${month}:${next.id}` || copiedId) return
-    firstCopy.current = `${month}:${next.id}`
-    navigator.clipboard?.writeText(copyText(copyPenceOf(next))).then(() => setCopiedId(next.id), () => {})
-  }, [month, next, copiedId])
+    const opening = `${month}:${viewer ?? ''}`
+    if (opened.current === opening) return
+    opened.current = opening
+    if (next && navigator.clipboard) void saidCopied(next, navigator.clipboard.writeText(copyText(copyPenceOf(next))).then(() => true, () => false))
+  })
 
   const plan = planState(document, month, today)
   const hasSteps = transferAccounts.length > 0
@@ -162,7 +176,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     const was = changedFrom.get(step.id), open = stepOpen(step), covered = alreadyCovered(step), early = open && !covered && !!step.waitingOn?.length
     const notes = [nettingText(step, name, ownerOf(step) === deviceId), !joint && early ? waitingText(step) : undefined, affected.includes(step.to) && step.kind === 'send' ? 'Changed by recent edit' : undefined,
       covered ? `${pounds(copyPenceOf(step))} less is needed now` : step.changedFrom !== undefined ? `Changed, ${pounds(step.changedFrom)} already sent` : was !== undefined && sitting && open ? `Changed, was ${pounds(was)}` : undefined]
-    return <MoveStep key={step.id} stepId={step.id} text={stepText(step)} notes={notes} copyPence={copyPenceOf(step)} done={!open} state={tickedText(step, joint)} early={early} covered={covered} copied={copiedId === step.id} onCopy={() => copyStep(step)} onSent={() => tick(step, step.amount)} onUndo={() => tick(step, null)}/>
+    return <MoveStep key={step.id} stepId={step.id} text={stepText(step)} notes={notes} copyPence={copyPenceOf(step)} done={!open} state={tickedText(step, joint)} early={early} covered={covered} copied={copied?.id === step.id && copied.pence === copyPenceOf(step)} onCopy={() => void copyStep(step)} onSent={() => tick(step, step.amount)} onUndo={() => tick(step, null)}/>
   }
   const doneOf = (steps: readonly PaydayStepLine[]) => steps.filter(step => !stepOpen(step)).length
   const groupTitle = (group: StepGroup) => `${group.source === 'from' ? 'From ' : group.source === 'in' ? 'In ' : ''}${label(group.accountId)}`
@@ -256,11 +270,10 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   </section>
 
   const sending = hasSteps && !funded && !(desk && !viewer)
-  const copiedStep = run.find(step => step.id === copiedId)
   return <div className="page-frame page-frame--reading payday-page north-foundation" onClickCapture={guard}>
     <PageHeader title={`Payday, ${formatMonth(month)}`} titleText="Payday" monthLabel={formatMonth(month)} date={longDayDate(today)}/>
-    {copied}
-    <p className="visually-hidden" role="status">{copiedStep ? `${pounds(copyPenceOf(copiedStep))} copied` : ''}</p>
+    {copyFailed}
+    <p className="visually-hidden" role="status">{copied ? `${pounds(copied.pence)} copied` : ''}</p>
     <div className="home-grid payday-grid">
       <section className="section" aria-labelledby="payday-month">
         <div className="section-head"><MonthHeading id="payday-month" text={`Payday for ${nearMonth(month, today)}`} month={month} today={today} onChange={onMonthChange}/></div>

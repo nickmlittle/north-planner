@@ -5,7 +5,7 @@ import { refreshSettled } from './cardStatements'
 import { cardTracker, destinationKey, localDate, type CardAccount, type CardTransaction, type MovedLine, type SetAsideMove } from './cardTracker'
 import { frontedRows } from './fronts'
 import type { BudgetDestination } from './monthlyBudget'
-import { movesByPot, undoMove } from './setAside'
+import { movesByPot, undoMove, type ToMoveRow } from './setAside'
 
 /**
  * Moves: the money to move into the Amex pot, one row per pot or account it comes
@@ -67,6 +67,16 @@ function stillShown(document: BudgetDocument, cardId: string, today: string): (r
   return row => row.movedBy === movesFor(tracker.moves ?? [], cardId, row.key) && !!accountOf(document, row.destination) && row.items.every(item => on.has(item.transaction.id))
 }
 
+/**
+ * What's to move, less any transaction someone has sorted elsewhere since `held` showed it: it stays in the row that holds
+ * it, and its new pot asks for it once that's sent. One still sorted as shown keeps all its parts.
+ */
+function toMoveBeside(document: BudgetDocument, cardId: string, today: string, held: readonly MoveRow[]): ToMoveRow[] {
+  const shown = held.flatMap(row => row.items.map(item => ({ key: row.key, id: item.transaction.id, pence: item.pence })))
+  return loopMoveRows(document, cardId, today).filter(({ transaction, lines }) => shown.every(part => part.id !== transaction.id
+    || part.pence === lines.reduce((sum, line) => destinationKey(line.destination) === part.key ? sum + line.amountPence : sum, 0)))
+}
+
 const rowsOf = (model: MovesModel) => [...model.accounts.flatMap(account => account.rows), ...model.backTo]
 /** Holds the open rows of what's on screen. The same map comes back when nothing changes. */
 export function holdRows(held: HeldRows, model: MovesModel): HeldRows {
@@ -85,8 +95,8 @@ export function movesModel(document: BudgetDocument, today: string, held: HeldRo
   const nameOf = (destination: BudgetDestination) => destination.kind === 'pot'
     ? pots.find(pot => pot.id === destination.potId)?.name ?? 'A pot'
     : document.budget.accounts.find(account => account.id === destination.accountId)?.name ?? 'An account'
-  const pending = movesByPot(document, loopMoveRows(document, card.id, today), potId)
   const kept = held.size ? [...held.values()].filter(stillShown(document, card.id, today)) : []
+  const pending = movesByPot(document, toMoveBeside(document, card.id, today, kept), potId)
   const rows: MoveRow[] = [...kept, ...pending.filter(move => !kept.some(row => row.key === move.key))
     .map(move => ({ key: move.key, destination: move.destination, label: nameOf(move.destination), pence: Math.abs(move.pence), items: move.items, transfer: move.transfer, movedBy: movesFor(tracker.moves ?? [], card.id, move.key) }))]
   const comesBack = (row: MoveRow) => row.items.reduce((sum, item) => sum + item.pence, 0) < 0
@@ -156,9 +166,9 @@ function movedLines(rows: readonly MoveRow[]): Map<string, MovedLine[]> {
   return moved
 }
 /** Adds the lines that need no step of their own: what `also` picks, and what's sorted to the Amex pot itself. */
-function withUnmoved(document: BudgetDocument, card: CardAccount, today: string, moved: Map<string, MovedLine[]>, also: (line: MovedLine) => boolean = () => false): SetAsideMove['transactions'] {
+function withUnmoved(rows: readonly ToMoveRow[], card: CardAccount, moved: Map<string, MovedLine[]>, also: (line: MovedLine) => boolean = () => false): SetAsideMove['transactions'] {
   const intoPot = (line: MovedLine) => line.destination.kind === 'pot' && line.destination.potId === card.setAside?.potId
-  for (const { transaction: { id }, lines } of loopMoveRows(document, card.id, today)) {
+  for (const { transaction: { id }, lines } of rows) {
     const extra = lines.filter(line => also(line) || intoPot(line) && (moved.has(id) || lines.every(intoPot)))
     if (extra.length) moved.set(id, [...moved.get(id) ?? [], ...extra])
   }
@@ -172,12 +182,12 @@ function withUnmoved(document: BudgetDocument, card: CardAccount, today: string,
 export function tickAllMoves(document: BudgetDocument, by: string, now: Date, today = localDate(now), shown: readonly MoveRow[] = rowsOf(movesModel(document, today)), id: string = crypto.randomUUID()): { document: BudgetDocument; undo: (current: BudgetDocument) => BudgetDocument } {
   const card = potCard(document)
   if (!card) return { document, undo: current => current }
-  const moved = movedLines(shown.filter(row => !row.tickId).filter(stillShown(document, card.id, today)))
+  const open = shown.filter(row => !row.tickId).filter(stillShown(document, card.id, today)), beside = toMoveBeside(document, card.id, today, open)
   // A pot whose lines cancel out has no row, and no money to move.
   const nets = new Map<string, number>()
-  for (const line of loopMoveRows(document, card.id, today).flatMap(row => row.lines)) nets.set(destinationKey(line.destination), (nets.get(destinationKey(line.destination)) ?? 0) + line.amountPence)
+  for (const line of beside.flatMap(row => row.lines)) nets.set(destinationKey(line.destination), (nets.get(destinationKey(line.destination)) ?? 0) + line.amountPence)
   const cancels = (line: MovedLine) => nets.get(destinationKey(line.destination)) === 0 && !shown.some(row => row.key === destinationKey(line.destination))
-  const transactions = withUnmoved(document, card, today, moved, cancels)
+  const transactions = withUnmoved(beside, card, movedLines(open), cancels)
   return { document: record(document, { id, cardId: card.id, at: now.toISOString(), transactions }, by), undo: current => unrecord(current, id) }
 }
 
@@ -189,7 +199,7 @@ export function tickAllMoves(document: BudgetDocument, by: string, now: Date, to
 export function tickMove(document: BudgetDocument, key: string, by: string, now: Date, today = localDate(now), shown: MoveRow | undefined = rowsOf(movesModel(document, today)).find(row => row.key === key && !row.tickId)): BudgetDocument {
   const card = potCard(document)
   if (!card || !shown || !stillShown(document, card.id, today)(shown)) return document
-  return record(document, { id: crypto.randomUUID(), cardId: card.id, at: now.toISOString(), transactions: withUnmoved(document, card, today, movedLines([shown])) }, by, key)
+  return record(document, { id: crypto.randomUUID(), cardId: card.id, at: now.toISOString(), transactions: withUnmoved(toMoveBeside(document, card.id, today, [shown]), card, movedLines([shown])) }, by, key)
 }
 
 /** Untick a row ticked as you go: its move is taken back, so it's to move again. */
