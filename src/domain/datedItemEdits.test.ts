@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { BudgetItem } from './budgetItem'
+import { chooser, generatedCopies, generatedItem, variedItem } from '../test/generatedCopies'
 import { editMonth, editRange, laterDates, nextDate } from './datedItemEdits'
-import { itemsAt, validDatedItems, type DatedItem } from './datedItems'
-import { validBudgetItem } from './budgetItem'
+import { shiftItemMonth, validBudgetItem, type BudgetItem } from './budgetItem'
+import { itemDates, itemsAt, validDatedItems, type DatedItem } from './datedItems'
+import { itemsFromCopies } from './monthlyCopies'
 
 const pot = (potId: string) => ({ kind: 'pot' as const, potId })
 const item = (id: string, pence: number, extra: Partial<BudgetItem> = {}): BudgetItem => ({ id, name: id, categoryId: 'c', entryAmountPence: pence, amountPence: pence, frequency: 'monthly', destination: pot('subs'), funding: 'equal', ...extra })
@@ -182,4 +183,27 @@ it('finds when a detail next changes', () => {
   expect(nextDate(film, '2027-01', ['destination'])).toBeNull()
   expect(nextDate(film, '2027-06', ['price'])).toBeNull()
   expect(nextDate({ ...film, spans: [{ ...film.spans[0]!, to: '2027-08' }] }, '2027-06', ['price'])).toBe('2027-09')
+})
+
+it('leaves a valid budget, earlier months and other items alone, whatever is edited', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const choose = chooser(seed)
+    let items = itemsFromCopies(generatedCopies(seed))
+    for (let step = 0; step < 6; step++) {
+      const before = items, month = shiftItemMonth('2026-01', choose.below(60)), here = itemsAt(before, month)
+      const target = here.length && !choose.chance(0.2) ? choose.pick(here) : generatedItem(choose, `new-${seed}-${step}`)
+      const present = here.includes(target), through = !choose.chance(0.3) ? undefined : shiftItemMonth(month, choose.below(12))
+      const varied = present ? variedItem(choose, target) : target
+      const change = (rows: BudgetItem[]) => !present ? [...rows, varied] : !through && choose.chance(0.2) ? rows.filter(row => row.id !== target.id) : rows.map(row => row.id === target.id ? varied : row)
+      items = through ? editRange(before, month, through, change) : editMonth(before, month, change)
+      const label = `seed ${seed}, step ${step}, ${month}`
+      expect(valid(items), label).toBe(true)
+      const months = [...new Set(['1990-01', shiftItemMonth(month, -1), month, ...itemDates(before), ...itemDates(items), '2150-01'])]
+      for (const key of months) {
+        const others = (rows: DatedItem[]) => itemsAt(rows, key).filter(row => key >= month ? row.id !== target.id : true)
+        expect(others(items), `${label}, seen in ${key}`).toEqual(others(before))
+        if (through && key > through && present) expect(itemsAt(items, key), `${label}, after Until in ${key}`).toEqual(itemsAt(before, key))
+      }
+    }
+  }
 })
