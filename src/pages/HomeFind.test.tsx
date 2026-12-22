@@ -8,7 +8,10 @@ import { potBalance } from '../domain/potBalances'
 import { saveUsualCover, usualCover } from '../domain/usualCover'
 import { Home } from './Home'
 
-afterEach(() => { cleanup(); window.localStorage.clear() })
+beforeEach(() => { vi.useFakeTimers({ toFake: ['performance'] }) })
+afterEach(() => { cleanup(); vi.useRealTimers(); window.localStorage.clear() })
+/** Past the guard against a double tap. */
+const settle = () => vi.advanceTimersByTime(500)
 const TODAY = '2026-12-18'
 const at = '2026-12-18T08:00:00.000Z'
 
@@ -81,7 +84,9 @@ it('keeps what was sent before the sheet was left, when the same source covers t
   render(live(household()))
   cardFind()
   send(/^House/, '20.00')
+  settle()
   fireEvent.click(within(sheet()).getByRole('button', { name: 'Cancel' }))
+  settle()
   fireEvent.click(within(sheet()).getByRole('button', { name: /^Find £25/ }))
   send(/^House/)
   expect(saved.card!.potMoves).toHaveLength(2)
@@ -155,7 +160,9 @@ it('says and undoes all it took when some was sent before Cancel', () => {
   fireEvent.click(document.querySelector<HTMLElement>('li[data-pot="bills"] button')!)
   fireEvent.click(within(sheet()).getByRole('button', { name: 'Find £45.00 for Bills' }))
   send(/^House/, '20.00')
+  settle()
   fireEvent.click(within(sheet()).getByRole('button', { name: 'Cancel' }))
+  settle()
   fireEvent.click(within(sheet()).getByRole('button', { name: 'Find £25.00 for Bills' }))
   send(/^Car/)
   expect(screen.getByText('£45.00 moved to Bills')).toBeInTheDocument()
@@ -169,6 +176,7 @@ it('says and undoes only its own moves when the pot is found for again in the sa
   fireEvent.click(within(sheet()).getByRole('button', { name: 'Find £45.00 for Bills' }))
   send(/^House/)
   act(() => change(current => ({ ...current, card: { ...current.card!, pots: { ...current.card!.pots, bills: { kind: 'carries-over', checkedBalance: { pence: 36500, at } } } } })))
+  settle()
   fireEvent.click(within(sheet()).getByRole('button', { name: /^Find £\d+\.00 for Bills$/ }))
   const left = 42000 - spare()!
   send(/^Car/)
@@ -186,12 +194,9 @@ describe('with a usual cover', () => {
   const find = () => screen.getByRole('dialog', { name: 'Find £45 for Bills' })
   const form = () => screen.getByRole('dialog', { name: 'Usual cover for Bills' })
   const press = (name: string, inside = find()) => fireEvent.click(within(inside).getByRole('button', { name }))
-  const settle = () => vi.advanceTimersByTime(500)
   const chosen = () => within(screen.getByRole('dialog')).getAllByRole('radio').filter(radio => (radio as HTMLInputElement).checked)
   const picker = () => within(sheet()).getByRole('group', { name: 'Where do you want to take £45.00 from?' })
   const moves = () => saved.card!.potMoves?.map(move => [move.from, move.to, move.pence])
-  beforeEach(() => { vi.useFakeTimers({ toFake: ['performance'] }) })
-  afterEach(() => { vi.useRealTimers() })
 
   it('covers the pot in one tap, and only on that tap', () => {
     render(live(withCover()))
@@ -245,6 +250,7 @@ describe('with a usual cover', () => {
   it('goes back to the pot on Cancel', () => {
     render(live(withCover()))
     cardFind()
+    settle()
     press('Cancel')
     expect(sheet()).toHaveTextContent('£45.00 short')
     expect(moves()).toBeUndefined()
@@ -276,6 +282,7 @@ describe('with a usual cover', () => {
   it('changes the usual cover and comes back to Find with it chosen', () => {
     render(live(withCover()))
     cardFind()
+    settle()
     press('Change the usual cover')
     expect(within(form()).getByLabelText('Take it from')).toHaveValue('pot:house')
     expect(form()).toContainElement(document.activeElement as HTMLElement)
@@ -294,8 +301,10 @@ describe('with a usual cover', () => {
   it('comes back to the picker with no usual cover', () => {
     render(live(withCover()))
     cardFind()
+    settle()
     press('Change the usual cover')
     fireEvent.change(within(form()).getByLabelText('Take it from'), { target: { value: '' } })
+    settle()
     press('Save', form())
     expect(usualCover(saved, 'bills')).toBeUndefined()
     expect(within(picker()).getAllByRole('radio')).toHaveLength(3)
@@ -307,11 +316,56 @@ describe('with a usual cover', () => {
     render(live(initial))
     cardFind()
     fireEvent.click(within(find()).getByRole('radio', { name: /^Car/ }))
+    settle()
     press('Change the usual cover')
     fireEvent.change(within(form()).getByLabelText('Take it from'), { target: { value: 'pot:car' } })
+    settle()
     press('Cancel', form())
     expect(saved).toEqual(initial)
     expect(within(find()).getAllByRole('radio')[0]).toHaveAccessibleName(/^House/)
     expect(chosen()).toEqual([within(find()).getByRole('radio', { name: /^Car/ })])
+  })
+
+  it('does one thing on a double tap of the card’s Find, Change, or Save', () => {
+    render(live(withCover()))
+    cardFind()
+    press('Cancel')
+    fireEvent.click(within(find()).getByRole('radio', { name: /^Car/ }))
+    settle()
+    press('Change the usual cover')
+    press('Save', form())
+    expect(form()).toBeInTheDocument()
+    settle()
+    press('Cancel', form())
+    expect(chosen()).toEqual([within(find()).getByRole('radio', { name: /^Car/ })])
+    settle()
+    press('Change the usual cover')
+    settle()
+    press('Save', form())
+    press('Change the usual cover')
+    expect(find()).toBeInTheDocument()
+  })
+
+  it('does one thing on a double tap of the pot’s own Find, or of Cancel, in either layout', () => {
+    for (const initial of [withCover(), household()]) {
+      render(live(initial))
+      fireEvent.click(document.querySelector<HTMLElement>('li[data-pot="bills"] button')!)
+      press('Find £45.00 for Bills', sheet())
+      const open = screen.getByRole('dialog')
+      press('Cancel', open)
+      expect(within(open).getAllByRole('radio').length).toBeGreaterThan(1)
+      settle()
+      press('Cancel', open)
+      press('Find £45.00 for Bills', sheet())
+      expect(within(open).queryByRole('radio')).not.toBeInTheDocument()
+      cleanup()
+    }
+  })
+
+  it('still closes at once', () => {
+    render(live(withCover()))
+    cardFind()
+    press('Close')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

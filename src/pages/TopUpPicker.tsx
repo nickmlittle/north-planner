@@ -27,6 +27,9 @@ type Props = {
   nowOnly?: boolean
   /** The target's usual cover: listed first, tagged, and chosen when this opens. */
   usual?: BudgetDestination
+  /** The source chosen when this opens instead, by its key, and each one chosen from then on. */
+  picked?: string
+  onPick?: (key: string) => void
 }
 
 /**
@@ -36,7 +39,7 @@ type Props = {
  * ticked with Sent it, and keeps its amount whatever changes meanwhile: someone may be at their bank with it. Check pots uses it, and Pay's "£X to move first". A source says what it would hold after, and
  * whose it is when it's on another side from the short pot.
  */
-export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onStart, onSteps, onTick, nowOnly, usual }: Props) {
+export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onStart, onSteps, onTick, nowOnly, usual, picked, onPick }: Props) {
   const list = useRef<HTMLOListElement>(null)
   const id = useId()
   const [chosen, setChosen] = useState<TopUpStep[]>([])
@@ -50,7 +53,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
   const stillThere = (row: TopUpSource): TopUpSource => onTick || row.northHasPence === undefined ? row
     : { ...row, northHasPence: row.northHasPence - sent.reduce((sum, step) => sum + (sameDestination(step.source, row.source) ? step.pence : 0), 0) }
   const sources = usualFirst(topUpSources(document, target, today), usual).filter(row => !plan.steps.some(step => sameDestination(step.source, row.source))).map(stillThere)
-  const [pick, setPick] = useState<string | null>(() => usual ? destinationKey(usual) : null)
+  const [pick, setPick] = useState<string | null>(() => picked ?? (usual ? destinationKey(usual) : null))
   const [amount, setAmount] = useState<string | null>(null)
   const name = destinationNames(document.budget, document.household.adults)
   const targetPot = target.kind === 'pot' ? document.budget.pots.find(pot => pot.id === target.potId) : undefined
@@ -98,7 +101,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
         {sources.map(row => {
           const key = destinationKey(row.source)
           return <SourceOption key={key} document={document} target={target} row={row} takePence={taking} nowOnly={nowOnly} name={`${id}-source`}
-            checked={selected === row} tag={sameDestination(row.source, usual) ? `Usual cover for ${targetPot?.name ?? name(target)}` : undefined} onChoose={() => setPick(key)}/>
+            checked={selected === row} tag={sameDestination(row.source, usual) ? `Usual cover for ${targetPot?.name ?? name(target)}` : undefined} onChoose={() => { setPick(key); onPick?.(key) }}/>
         })}
       </div>
       <label className="spending-field top-up__amount">Amount<span className="budget-money-field"><input inputMode="decimal" value={amountText} aria-invalid={!valid || undefined} onChange={event => setAmount(event.target.value)}/></span></label>
