@@ -32,6 +32,8 @@ import { useSharedHouseholdBudget } from './state/useSharedHouseholdBudget'
 import { SharedBudgetNotice } from './components/SharedBudgetRecovery'
 import { SharedRecoveryContext, sharedStatusLabel } from './state/sharedRecovery'
 import { SharedEditingContext, sharedEditing, useSharedEditing } from './state/sharedEditing'
+import { SurprisesContext } from './state/surprises'
+import { useSurpriseView } from './state/useSurpriseView'
 import { clearSignedInNavigation, historyScope, restoreReturnRoute, scopedHistory } from './state/signedInNavigation'
 import { navigateTo, parseNavigation, rewriteLegacyLink, spendingPot, spendingView, type NavDestination, type PlannerView, type SettingsSection } from './state/navigation'
 
@@ -282,7 +284,9 @@ function toastNote({ save, localOnly, problem }: ReturnType<typeof useSharedHous
 }
 
 function SharedApp({ route, email, historyScope, onRoute }: { route: SharedRoute; email?: string; historyScope: string; onRoute: (route: HouseholdBudgetRoute) => void }) {
-  const state = useSharedHouseholdBudget(route.scope)
+  const editor = useSharedHouseholdBudget(route.scope)
+  // Every screen gets the budget with the other adult's surprises hidden. Only the editor holds them as they are.
+  const { state, surprises } = useSurpriseView(editor, route.scope)
   const [checkFailed, setCheckFailed] = useState(false)
   /** A fresh membership lookup. The same membership keeps this editor, and any work only it holds. */
   const checkAccess = async () => {
@@ -293,16 +297,18 @@ function SharedApp({ route, email, historyScope, onRoute }: { route: SharedRoute
     onRoute(next)
     // A different membership gets its own editor; this one has nothing to retry.
     if (next.kind === 'shared' && next.scope.householdId === route.scope.householdId && next.scope.membershipId === route.scope.membershipId
-      && next.scope.adultId === route.scope.adultId) void state.retry()
+      && next.scope.adultId === route.scope.adultId) void editor.retry()
   }
   if (state.access === 'unavailable') return <StuckScreen title="This household is unavailable" message={checkFailed ? connectionMessage : undefined} action="Check access again" onAction={() => void checkAccess()}/>
   if (state.access === 'error') return <StuckScreen title="Budget unavailable" message={state.problem === 'invalid-data' ? 'North couldn’t read the shared budget.' : 'North couldn’t load the shared budget. Check your connection, then try again.'} action="Try again" onAction={() => void state.retry()}/>
   if (!state.document) return <AccountScreen><p role="status">Loading budget…</p></AccountScreen>
   return <SharedEditingContext.Provider value={sharedEditing(state, { adultId: route.scope.adultId, activeAdultIds: route.activeAdultIds, protectedAdultIds: route.protectedAdultIds })}>
     <SharedRecoveryContext.Provider value={state}>
-      <ToastNoteContext.Provider value={toastNote(state)}>
-        <BudgetApp document={state.document} setDocument={state.setDocument} status={sharedStatusLabel(state)} error="" email={email} onSignOut={signOut} historyScope={historyScope}/>
-      </ToastNoteContext.Provider>
+      <SurprisesContext.Provider value={surprises}>
+        <ToastNoteContext.Provider value={toastNote(state)}>
+          <BudgetApp document={state.document} setDocument={state.setDocument} status={sharedStatusLabel(state)} error="" email={email} onSignOut={signOut} historyScope={historyScope}/>
+        </ToastNoteContext.Provider>
+      </SurprisesContext.Provider>
     </SharedRecoveryContext.Provider>
   </SharedEditingContext.Provider>
 }
