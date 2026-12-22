@@ -1,6 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
 import { isAccountTypeId } from './accountTypes'
 import { laterPrices, setLaterPrices, type PriceChange } from './itemPrices'
+import { setPriceReminder, type PriceReminder } from './priceReminders'
 import { DEFAULT_REMIND_WEEKS, REMIND_WEEKS, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, validDestination, type BillPaidBy, type BudgetAccount, type BudgetCategory, type BudgetDestination, type BudgetFrequency, type BudgetItem, type BudgetPot, type FundingRule, type RecurringBill } from './monthlyBudget'
 
 /**
@@ -33,8 +34,8 @@ export type BudgetItemDraft = {
   touched: boolean
 }
 export type DraftField = 'name' | 'amount' | 'frequency' | 'funding' | 'contributions' | 'customShares' | 'singleFunderId' | 'billDay' | 'billMonth'
-export type BatchError = { rowId?: string; field: DraftField | 'category' | 'destination' | 'rows' | 'prices' | 'firstPayment'; message: string }
-export type BudgetItemBatch = { rows: BudgetItemDraft[]; categoryId: string; newCategory?: BudgetCategory; destination: DestinationSelection; editingId?: string; /** Every price after this one, or a stop. Absent: they stay as they are. */ prices?: PriceChange[] }
+export type BatchError = { rowId?: string; field: DraftField | 'category' | 'destination' | 'rows' | 'prices' | 'firstPayment' | 'cancelBy'; message: string }
+export type BudgetItemBatch = { rows: BudgetItemDraft[]; categoryId: string; newCategory?: BudgetCategory; destination: DestinationSelection; editingId?: string; /** Every price after this one, or a stop. Absent: they stay as they are. */ prices?: PriceChange[]; /** The reminder before a price goes up: null unticks it. Absent: it stays as it is. */ remind?: Pick<PriceReminder, 'cancelBy'> | null }
 
 export function newBillDraft(): BillDraft {
   return { on: false, paidBy: 'direct-debit', cardId: '', day: '', month: '', remindWeeks: String(DEFAULT_REMIND_WEEKS) }
@@ -116,6 +117,13 @@ export function readItemDraft(row: BudgetItemDraft, categoryId: string, destinat
 }
 
 export function commitItemBatch(document: BudgetDocument, month: string, batch: BudgetItemBatch): { document: BudgetDocument; items: BudgetItem[] } | { error: BatchError } {
+  const result = commitItems(document, month, batch), { remind } = batch
+  if ('error' in result || remind === undefined) return result
+  const id = result.items[0]!.id, answered = document.priceReminders?.[id]?.answered
+  return { ...result, document: setPriceReminder(result.document, id, remind ? { ...remind, ...answered ? { answered } : {} } : undefined) }
+}
+
+function commitItems(document: BudgetDocument, month: string, batch: BudgetItemBatch): { document: BudgetDocument; items: BudgetItem[] } | { error: BatchError } {
   const fail = (field: 'category' | 'destination' | 'rows' | 'prices', message: string) => ({ error: { field, message } })
   let budget = document.budget
   const personIds = document.household.adults.map(person => person.id)

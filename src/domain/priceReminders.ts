@@ -1,6 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import type { BillDay, BudgetItem } from './budgetItem'
-import { addDays, monthOf, shiftMonth } from './cardTracker'
+import { addDays, daysInMonth, monthOf, shiftMonth } from './cardTracker'
 import { detailsAt, itemOf, type DatedItem } from './datedItems'
 import { laterPrices, setItemPrice } from './itemPrices'
 import { billDate } from './recurringBills'
@@ -55,8 +55,22 @@ export function setPriceReminder(document: BudgetDocument, itemId: string, remin
   return next
 }
 
-/** The last day to cancel before that month's payment. With no day known, the last of the month before. */
-export const dayBeforePayment = (rise: string, day?: BillDay): string => addDays(day === undefined ? `${rise}-01` : billDate(rise, day), -1)
+/**
+ * The last day to cancel before that month's payment. With no day known, the last of the month before. A payment on the
+ * 29th to 31st is taken as early as a shorter month makes it.
+ */
+export const dayBeforePayment = (rise: string, day?: BillDay): string =>
+  addDays(day === undefined ? `${rise}-01` : billDate(rise, day === 'last' ? day : Math.min(day, daysInMonth(rise))), -1)
+
+/** The month of the first of these prices that's higher than the one before it.. */
+export function firstRise(pence: number | undefined, later: readonly { from: string; pence: number | null | undefined }[]): string | undefined {
+  let before: number | null | undefined = pence
+  for (const price of later) {
+    if (typeof before === 'number' && typeof price.pence === 'number' && price.pence > before) return price.from
+    before = price.pence
+  }
+  return undefined
+}
 
 export type PriceRiseInView = {
   /** As it is from the rise. */

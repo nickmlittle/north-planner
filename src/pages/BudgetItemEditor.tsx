@@ -7,6 +7,9 @@ import { shiftItemMonth } from '../domain/budgetItem'
 import { potSettings } from '../domain/cardSpending'
 import { detailsAt } from '../domain/datedItems'
 import { laterPrices } from '../domain/itemPrices'
+import { lastDayOf } from '../domain/cardTracker'
+import { dayBeforePayment, firstRise } from '../domain/priceReminders'
+import { dayDate } from '../formatting/date'
 import { firstPaymentBill, suggestedDraft, suggestItem } from '../domain/itemSuggestion'
 import { monthlyContributionPence, resolveBudget, updateBudgetAtMonth, type BudgetDestination, type BudgetFrequency, type BudgetItem, type FundingRule } from '../domain/monthlyBudget'
 import { planFit } from '../domain/sectionsModel'
@@ -127,6 +130,10 @@ export function BudgetItemEditor({ document, month, today, item, onSave, onClose
   const [newCategoryId] = useState(() => crypto.randomUUID())
   const [destination, setDestination] = useState<DestinationSelection>(first.destination ? { destination: first.destination } : {})
   const [later, setLater] = useState(() => item ? plannedPrices(document, item, month, from) : [])
+  const reminder = item && document.priceReminders?.[item.id]
+  // A new item's rise is one to ask about. One already in the plan is only when it's asked for.
+  const [remind, setRemind] = useState(!item || !!reminder)
+  const [chosenCancelBy, setChosenCancelBy] = useState(reminder?.cancelBy)
   const [frequent] = useState(() => frequentDestinations(document, month))
   const [otherOpen, setOtherOpen] = useState(false)
   const [pickerSession, setPickerSession] = useState(0)
@@ -134,7 +141,7 @@ export function BudgetItemEditor({ document, month, today, item, onSave, onClose
   const [destinationBrowsing, setDestinationBrowsing] = useState(false)
   const [error, setError] = useState<BatchError>()
   const [kept, setKept] = useState<string>()
-  const entries = JSON.stringify({ row: { ...row, touched: false }, categoryId, destination, later, firstPayment })
+  const entries = JSON.stringify({ row: { ...row, touched: false }, categoryId, destination, later, firstPayment, remind, chosenCancelBy })
   const [initial] = useState(entries)
   const formRef = useRef<HTMLFormElement>(null)
   const fundingOverridden = useRef(!!template), billDated = useRef(false), saved = useRef<string>(undefined)
@@ -210,11 +217,21 @@ export function BudgetItemEditor({ document, month, today, item, onSave, onClose
   const chooseChip = (value: BudgetDestination) => { setOtherOpen(false); changeDestination({ destination: value }) }
   const openOther = () => { setOtherOpen(true); setPickerSession(session => session + 1); pendingFocus.current = '[data-error-key="destination-picker"]' }
 
+  const billDay = !row.bill.on || !row.bill.day ? undefined : row.bill.day === 'last' ? 'last' as const : Number(row.bill.day)
+  // The first payment says the day even when it isn't a bill, and exactly, where a bill's 29th becomes the last.
+  const paidOn = !item && dated && (!row.bill.on || row.bill.day === firstPaymentBill(firstPayment).day) ? Number(firstPayment.slice(8)) : billDay
+  const rise = row.frequency === 'monthly' ? firstRise(moneyPence(row.amount), later.map(price => ({ from: price.from, pence: price.amount === null || price.every === 'annually' ? null : moneyPence(price.amount) }))) : undefined
+  const cancelBy = rise === undefined ? '' : chosenCancelBy?.rise === rise ? chosenCancelBy.date : dayBeforePayment(rise, paidOn)
+  const lastCancelBy = rise === undefined ? '' : paidOn === undefined ? lastDayOf(rise) : dayBeforePayment(rise, paidOn)
+  /** Left out without a rise to tick. A date the plan would work out for itself isn't saved. */
+  const reminding: Pick<BudgetItemBatch, 'remind'> = rise === undefined ? {} : { remind: !remind ? null : cancelBy === dayBeforePayment(rise, billDay) ? {} : { cancelBy: { rise, date: cancelBy } } }
+
   const batchFor = (draft: BudgetItemDraft): BudgetItemBatch => ({
     rows: [draft], categoryId: categoryId === '__new__' ? '' : categoryId,
     ...(categoryId === '__new__' ? { newCategory: { id: newCategoryId, name: newCategoryName } } : {}),
     destination, ...(item ? { editingId: item.id } : {}), 
     prices: later.map(price => ({ from: price.from, pence: price.amount === null ? null : moneyPence(price.amount) ?? 0 })),
+    ...reminding,
   })
   /** What the form can see is wrong before anything is saved. */
   const unfinished = (): BatchError | undefined => {
@@ -222,6 +239,8 @@ export function BudgetItemEditor({ document, month, today, item, onSave, onClose
     if (!item && !dated) return { field: 'firstPayment', message: firstPayment ? `Choose a date from 1 ${monthName(now)} on.` : 'Choose a date.' }
     const blank = later.find(price => price.amount !== null && moneyPence(price.amount) === undefined)
     if (blank) return { rowId: blank.key, field: 'prices', message: 'Enter £0 or more, like 12.50.' }
+    if (rise && remind && !/^\d{4}-\d{2}-\d{2}$/.test(cancelBy)) return { field: 'cancelBy', message: 'Choose a date.' }
+    if (rise && remind && cancelBy > lastCancelBy) return { field: 'cancelBy', message: `Choose a date up to ${dayDate(lastCancelBy)}, before it goes up.` }
     return otherOpen && destinationBrowsing ? { field: 'destination', message: 'Finish choosing a destination, or keep the current one.' } : undefined
   }
   const onSubmit = (event: FormEvent) => {
@@ -235,7 +254,7 @@ export function BudgetItemEditor({ document, month, today, item, onSave, onClose
     if (!result) { saved.current = entries; return }
     // The details may be folded away, so it's focused once they show.
     pendingFocus.current = errorKey(result)
-    if (!['name', 'amount', 'frequency', 'firstPayment', 'prices'].includes(result.field)) setChosen(true)
+    if (!['name', 'amount', 'frequency', 'firstPayment', 'prices', 'cancelBy'].includes(result.field)) setChosen(true)
   }
   const previewBudget = {
     ...document.budget,
@@ -320,6 +339,12 @@ export function BudgetItemEditor({ document, month, today, item, onSave, onClose
           {row.funding !== 'fixed' && <button type="button" className="button button--quiet" onClick={() => addLater('')}>{later.length ? 'Another change' : 'Price changes later'}</button>}
           {!later.some(price => price.amount === null) && <button type="button" className="button button--quiet" onClick={() => addLater(null)}>It stops</button>}
         </div>
+        {rise && <div className="form-divided">
+          <div className="form-check"><input id={`${formId}-remind`} type="checkbox" checked={remind} onChange={event => { setRemind(event.target.checked); setError(undefined) }}/><label htmlFor={`${formId}-remind`}>Tell me before it goes up</label></div>
+          {remind && <div className="spending-field-wrap"><label className="spending-field">Cancel by<input type="date" data-error-key="cancelBy" max={lastCancelBy} value={cancelBy} aria-invalid={error?.field === 'cancelBy'} aria-describedby={`${formId}-cancel-by`} onChange={event => { setChosenCancelBy({ rise, date: event.target.value }); setError(undefined) }}/></label>
+            {error?.field === 'cancelBy' ? <FieldError id={`${formId}-cancel-by`} alert>{error.message}</FieldError> : <span id={`${formId}-cancel-by`} className="supporting">Home reminds you two weeks before.</span>}
+          </div>}
+        </div>}
         {suggestion && <div className="card guess"><div><p className="guess__where">{chipLabel(destination.destination!)}</p><p className="supporting">{why}</p></div><button type="button" className="button button--quiet" onClick={() => { setChosen(true); pendingFocus.current = '.item-editor-goes [aria-pressed="true"]' }}>Change</button></div>}
         {!suggestion && <div className="form-divided">
         <fieldset className="form-part item-editor-goes" data-error-key="destination" tabIndex={-1}>
