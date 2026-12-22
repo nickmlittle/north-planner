@@ -11,7 +11,7 @@ import { paydayMonth } from '../domain/sectionsModel'
 export function useHeld<Held extends ReadonlyMap<string, unknown>>(none: Held, view = ''): { held: Held; hold: (next: Held) => void } {
   const [kept, setKept] = useState({ view, held: none })
   const held = kept.view === view ? kept.held : none
-  return { held, hold: next => { if (next !== held) setKept({ view, held: next }) } }
+  return { held, hold: next => { if (next !== held || kept.view !== view) setKept({ view, held: next }) } }
 }
 
 const NONE: HeldMoves = new Map()

@@ -214,6 +214,19 @@ describe('Paid it, when no bill is named', () => {
   })
 })
 
+it('shows a bill as it is when Ben unticks it, after the page had turned to nothing to pay', async () => {
+  app = renderShared(api, household(), page(null))
+  await settle()
+  expect(asked()).toBe('£50.00')
+  await press('Paid it')
+  expect(screen.getByText('Nothing to pay')).toBeInTheDocument()
+  await app.comesBack(document => pay(null)(add(row('late', 1500))(document)))
+  expect(asked()).toBe('£65.00')
+  await settle()
+  await press('Paid it')
+  expect(paid()).toBe(6500)
+})
+
 describe('Paid it, when Ben has paid the bill', () => {
   const bens: Change = document => setSettleTick(document, NOV, SETTLE_PAY_KEY, 4900, new Date('2026-12-17T10:00:00Z'))
 

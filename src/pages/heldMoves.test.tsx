@@ -3,7 +3,7 @@
 // was sent, so that's what Sent it records, and the plan's change is asked for after. All through the real shared editor.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { StrictMode, type Dispatch, type SetStateAction } from 'react'
+import { StrictMode, useState, type Dispatch, type SetStateAction } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
@@ -208,6 +208,24 @@ describe('your own move', () => {
     await press('Sent it')
     expect(ticks()[key]!.amountPence).toBe(113542)
     expect(heading().textContent).toMatch(/^Move £\d+\.\d\d to your Spending$/)
+  })
+
+  it('shows the plan as it is after turning to a month with nothing open and back', async () => {
+    const DECEMBER = '2026-12'
+    const quiet = paydaySteps(monthPaydayPlans(january(), DECEMBER).plans).reduce((next, step) => setStepTick(next, DECEMBER, step.key, step.amountPence, EARLIER, 'ben'), allBut(MINE)(january()))
+    let turn: (month: string) => void = () => {}
+    const Months = ({ document, setDocument }: { document: BudgetDocument; setDocument: SetDocument }) => {
+      const [month, setMonth] = useState(MONTH)
+      turn = next => act(() => setMonth(next))
+      return <PaydayFlow document={document} setDocument={setDocument} month={month} person="ada" onMonthChange={() => {}} onOpenTarget={() => {}} onEditIncome={() => {}} today={today}/>
+    }
+    await show(quiet, (document, setDocument) => <StrictMode><Months document={document} setDocument={setDocument}/></StrictMode>)
+    expect(textOf(MINE)).toBe('Send £2,215.45 to Monzo Joint')
+    turn(DECEMBER)
+    expect(screen.queryByRole('button', { name: 'Sent it' })).not.toBeInTheDocument()
+    await app.comesBack(plan(20000))
+    turn(MONTH)
+    expect(textOf(MINE)).toBe('Send £2,338.53 to Monzo Joint')
   })
 
   it('holds it as the month turns', async () => {

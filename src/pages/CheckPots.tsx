@@ -9,8 +9,7 @@ import { householdState } from '../domain/householdState'
 import { checkMatching, checkRow, checksFor, gapOf, matchingRows, potChecks, somethingElse, spentOutsideGap, type CheckAccount, type CheckRow } from '../domain/potChecks'
 import { longDay, longDayDate } from '../formatting/date'
 import { reviewFlow } from '../domain/reviewFlow'
-import { undoGapMove } from '../domain/setAsideCheck'
-import { extraBack, recordsTopUp, recordTopUp, topUpId } from '../domain/topUp'
+import { extraBack, recordsTopUp, recordTopUp } from '../domain/topUp'
 import { useViewerPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
@@ -213,8 +212,8 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
     if (!failed) { const latest = edit.capture(); setTypedOn(current => ({ ...current, ...Object.fromEntries(standing.map(row => [row.key, latest])) })) }
     return !failed
   }
-  const save = (row: CheckRow, pence: number, text: string, why?: { reason: PotCheckReason; note?: string }) => {
-    if (!applyCheck([row], (current, at) => checkRow(current, row, pence, at, by, why))) return
+  const save = (row: CheckRow, pence: number, text: string, why?: { reason: PotCheckReason; note?: string }, first: (current: BudgetDocument) => BudgetDocument = current => current) => {
+    if (!applyCheck([row], (current, at) => checkRow(first(current), row, pence, at, by, why))) return
     clear(row.key); close(); onSaved(text)
   }
   const matchAll = () => {
@@ -265,10 +264,11 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
             onChange={event => { setTypedOn({ ...typedOn, [row.key]: edit.capture() }); setKept(undefined); setTyped({ ...typed, [row.key]: event.target.value }); if (open?.key === row.key) close() }}/></span>
           <span role="cell" className="check-result" aria-live="polite">{result}</span>
           {topUp && <div className="check-panel card" role="cell">
-            <TopUpPicker document={document} target={target} shortPence={topUp.pence} today={today} now={now}
-              // Each source holds less by its step as it's sent; then the pot shows what North has.
-              {...recordsTopUp(document, target) ? { onTick: (step, at, id) => setDocument(current => at ? recordTopUp(current, target, [step], at, id) : undoGapMove(current, topUpId(id))) } : { nowOnly: true }}
-              onSteps={() => save(row, row.north!, `${name}: topped up ${pounds(topUp.pence)}. It matches ${bank} now.`)}/>
+            <TopUpPicker document={document} target={target} shortPence={topUp.pence} today={today} now={now} nowOnly={!recordsTopUp(document, target)} onSteps={steps => {
+              // Each source holds less by its step; the pot now shows what North has. Saved together: a step without the check reads as extra in the pot.
+              const at = now()
+              save(row, row.north!, `${name}: topped up ${pounds(topUp.pence)}. It matches ${bank} now.`, undefined, current => recordTopUp(current, target, steps, at))
+            }}/>
             <span className="check-actions"><button type="button" className="button button--quiet" onClick={close}>Cancel</button></span>
           </div>}
           {opened === 'back' && back && <div className="check-panel card" role="cell">
