@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Check, FileText } from 'lucide-react'
-import { contentIcon, EmptyState, PageHeader, useMobilePresentation } from '../components/ui'
+import { contentIcon, EmptyState, PageLayout, useMobilePresentation } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { payments } from '../domain/cardRefunds'
 import { allTransactions, sortTransaction } from '../domain/cardSorting'
@@ -112,7 +112,7 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
     const next = focusNext.current
     if (!next) return
     focusNext.current = null
-    const target = (next.row ? rowButton(next.row) : page.current?.querySelector<HTMLElement>('[data-filter-on]')) ?? page.current?.querySelector<HTMLElement>('#spending-month button')
+    const target = (next.row ? rowButton(next.row) : page.current?.querySelector<HTMLElement>('[data-filter-on]')) ?? window.document.querySelector<HTMLElement>('#spending-month button')
     target?.focus()
   })
 
@@ -169,22 +169,25 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
   const monthLabel = (value: string) => formatMonth(value).replace(` ${today.slice(0, 4)}`, '')
   const noneIn = !all.some(inMonth)
   const uploaded = all.length + payments(tracker).length > 0
-  const header = <PageHeader title="Spending" titleText={(potId && document.budget.pots.find(pot => pot.id === potId)?.name) || 'Spending'} monthLabel={formatMonth(month)} date={longDayDate(today)} basis={spendingBasis(review?.bringIn.through)} 
-    actions={card && <button type="button" className="button button--outline" onClick={() => setSheet('upload')}><FileText {...contentIcon}/>Upload</button>}
-    menu={card && <BudgetOptionsMenu label="More Spending options" options={[
+  const header = {
+    title: 'Spending', titleText: (potId && document.budget.pots.find(pot => pot.id === potId)?.name) || 'Spending', monthLabel: formatMonth(month), date: longDayDate(today), basis: spendingBasis(review?.bringIn.through),
+    actions: card && <button type="button" className="button button--outline" onClick={() => setSheet('upload')}><FileText {...contentIcon}/>Upload</button>,
+    menu: card && <BudgetOptionsMenu label="More Spending options" options={[
       ...mobile ? [{ label: 'Upload', onSelect: () => setSheet('upload') }] : [],
       { label: 'Add a transaction', onSelect: () => setSheet('manual') }, { label: 'Sorting rules', onSelect: onOpenRules }, { label: 'Card settings', onSelect: onOpenCardSettings },
-    ]}/>}/>
+    ]}/>,
+  }
+  // The record's heading: the month and what it came to. On a phone that's the page's title row, which sits outside the page.
+  const listed = !!card && uploaded
+  const monthMenu = <BudgetOptionsMenu label="Month" heading={{ id: 'spending-month', text: monthLabel(month) }} options={recordMonths(tracker, month, today).map(value => ({ label: formatMonth(value), current: value === month, onSelect: () => { close(); if (value !== month) onMonthChange(value) } }))}/>
+  const figure = <p className="month-figure" aria-live="polite">{narrowed ? `${plural(shown.length, 'transaction')} · ${signedPounds(spent)}` : `${signedPounds(spent)} spent`}</p>
+  const find = <RecordFind document={document} names={names} query={query} onQuery={setQuery} filters={filters} onFilters={setFilters}/>
 
-  const record = !card
+  const record = (phone: boolean) => !card
     ? <EmptyState title="Add your card first" action={<button type="button" className="button button--primary" onClick={onOpenCardSettings}>Set up a card</button>}>Set up the Amex in Settings: when its bill closes and when it’s due. Then upload its transactions here.</EmptyState>
     : !uploaded ? <EmptyState title="Nothing uploaded yet" action={<button type="button" className="button button--primary" onClick={() => setSheet('upload')}>Upload a file</button>}>Upload the Excel export from {card.name} to see every transaction here.</EmptyState>
     : <>
-      <div className="section-head">
-        <BudgetOptionsMenu label="Month" heading={{ id: 'spending-month', text: monthLabel(month) }} options={recordMonths(tracker, month, today).map(value => ({ label: formatMonth(value), current: value === month, onSelect: () => { close(); if (value !== month) onMonthChange(value) } }))}/>
-        <p className="month-figure" aria-live="polite">{narrowed ? `${plural(shown.length, 'transaction')} · ${signedPounds(spent)}` : `${signedPounds(spent)} spent`}</p>
-      </div>
-      <RecordFind document={document} names={names} query={query} onQuery={setQuery} filters={filters} onFilters={setFilters}/>
+      {!phone && <><div className="section-head">{monthMenu}{figure}</div>{find}</>}
       {event && <div className="placed-notice">
         <p className="status status--item"><Check {...contentIcon}/>{event.text}</p>
         {canUndo && <button type="button" className="button button--quiet" onClick={undo}>Undo</button>}
@@ -194,19 +197,19 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
 
   return <>
     {onBack && !window.history.state?.northFromHome && <HomeBack label="Spending" onBack={onBack}/>}
-    <div ref={page} className="page-frame page-frame--reading spending-page north-foundation">
-      {header}
-      <p className="visually-hidden" role="status">{said && `${withoutStop(said)}.`}</p>
-      <div className="pictures">
-        <section className="section" aria-labelledby={card && uploaded ? 'spending-month' : undefined}>{record}</section>
+    <PageLayout frameRef={page} className="page-frame--reading spending-page north-foundation" bodyClassName="pictures" header={header}
+      phoneTitle={listed ? <div className="north-foundation">{monthMenu}</div> : <p className="page-header-title" aria-hidden="true">{monthLabel(month)}</p>}
+      figure={listed && <div className="north-foundation">{figure}</div>}
+      after={<p className="visually-hidden" role="status">{said && `${withoutStop(said)}.`}</p>}>{({ phone }) => <>
+        {phone && listed && find}
+        <section className="section" aria-labelledby={listed ? 'spending-month' : undefined}>{record(phone)}</section>
         {elsewhere.length > 0 && fold('spending-other-months', `Other months · ${elsewhere.length}`, rows(elsewhere, 'spending-other-months'), !shown.length)}
         {returns.length > 0 && fold('spending-returns', `Expecting back · ${returns.length}`, <ExpectingBackRows document={document} setDocument={write} rows={returns} person={person} names={names} today={today} onHappened={happened}/>)}
         {paid.length > 0 && fold('spending-payments', `Payments to ${card?.name ?? 'the card'} · ${paid.length}`, <ul className="txns card fold-rows" aria-labelledby="spending-payments">{paid.map(row => <li key={row.id} className="txn">
           <p className="txn__name">{row.description}</p><p className="txn__amount">{pounds(Math.abs(row.amountPence))}</p>
           <p className="txn__meta supporting">{[longDay(row.date), paidFromAmexPot(tracker, row) ? 'From the Amex pot' : ''].filter(Boolean).join(' · ')}</p>
         </li>)}</ul>)}
-      </div>
-    </div>
+    </>}</PageLayout>
     {panelRow && <SortSheet key={panelRow.id} document={document} setDocument={setDocument} transaction={panelRow} today={today} onOpenMonth={onOpenPot} onClose={() => setPanel(null)} returnFocusTo={() => rowButton(panelRow.id) ?? null}
       onSorted={(text, press) => { setPanel(null); close(); focusNext.current = { row: panelRow.id }; happened({ text: withoutStop(text), ...press && text.startsWith('Sorted to') ? restoring(panelRow, press) : {} }) }}
       onMarked={(text, id, press) => { setPanel(null); close(); focusNext.current = { row: id }; happened({ text: withoutStop(text), ...unmarking(panelRow, press) }) }}

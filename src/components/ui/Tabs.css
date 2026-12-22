@@ -9,18 +9,12 @@
 .tab-count{min-width:20px;padding:2px var(--space-2);border-radius:var(--radius-pill);background:var(--linen);color:var(--moss);font-size:var(--text-xs);line-height:1.2;text-align:center}
 .tab-panel{min-width:0;padding-top:var(--space-4)}
 
-/* Section tabs (useSectionTabs): below 768px a page shows one section at a time. The row pins under the date header and
+/* Section tabs (useSectionTabs): below 768px a page shows one section at a time. The row pins under the title row (PageLayout) and
    spans the gutters, so its line is the pinned area's lower edge; the names spread to fill it, each target spacing them. */
-.section-tabs{position:sticky;z-index:70;inset-block-start:0;justify-content:space-between;gap:0;overflow:visible;margin-inline:calc(-1 * var(--page-gutter-left,var(--space-4))) calc(-1 * var(--page-gutter-right,var(--space-4)));padding-inline:var(--page-gutter-left,var(--space-4)) var(--page-gutter-right,var(--space-4));background:var(--surface-page)}
+.section-tabs{position:sticky;z-index:70;inset-block-start:var(--pinned-title,0px);justify-content:space-between;gap:0;overflow:visible;margin-inline:calc(-1 * var(--page-gutter-left,var(--space-4))) calc(-1 * var(--page-gutter-right,var(--space-4)));padding-inline:var(--page-gutter-left,var(--space-4)) var(--page-gutter-right,var(--space-4));background:var(--surface-page)}
 .section-tab-mark{display:inline-flex;color:var(--status-attention)}
 .section-tab-mark.status--incomplete{color:var(--ink)}
 .section-tab-mark svg{width:14px;height:14px}
-@media (orientation: portrait){
-  .section-tabs{inset-block-start:calc(var(--page-date-header-height,0px) + 1.25 * var(--text-2xl))}
-  /* The row's line is the pinned area's edge, so the header doesn't draw its own. */
-  html:has(.section-tabs) .mobile-app-header::after{display:none}
-  html:has(.section-tabs){scroll-padding-top:calc(var(--page-date-header-height,0px) + 1.25 * var(--text-2xl) + var(--target))}
-}
 /* A section's own display (flex, grid) would otherwise keep a hidden one showing. */
 .north-foundation [data-section-panel][hidden]{display:none}
 /* Scoped as the foundation's own rules are, so these win on weight, not order. Inside a section tab, the heading gives way to the name in the row and the status leads, on the start edge, 16px

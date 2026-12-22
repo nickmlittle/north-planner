@@ -74,11 +74,9 @@ export function PlannerHeader({ currentView, ownHeading: pageHeading, warning = 
     const update = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        // A date header never collapses: CSS pins it whole, and only needs to know how far into its first 32px we are.
+        // A date header never collapses: CSS pins it whole, and only needs to know whether the page has scrolled under it.
         const dated = !!header.querySelector('.page-header-date')
-        const scrolled = dated ? Math.min(Math.max(window.scrollY / 32, 0), 1) : 0
-        header.style.setProperty('--header-scrolled', String(scrolled))
-        header.classList.toggle('is-scrolled', scrolled > 0)
+        header.classList.toggle('is-scrolled', dated && window.scrollY > 0)
         const phone = (!window.matchMedia || window.matchMedia(MOBILE_QUERY).matches) && !dated
         const height = frozenHeight.current ?? header.offsetHeight
         // The pinned bar is the safe area plus one row; it takes over once the rows above that line have scrolled under it.

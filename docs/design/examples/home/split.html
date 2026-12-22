@@ -12,9 +12,8 @@
 <link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="split.css">
 <style>
-/* The app's phone header stays pinned; the row of section names pins under it. */
+/* The phone's layout is shared (shell.css, sections.js); this is the page's own spacing inside it. */
 @media (max-width: 767px) {
-  .page-head { position: sticky; top: 0; z-index: 4; margin-block-start: calc(-1 * var(--space-4)); padding-block: var(--space-4) var(--space-3); background: var(--surface-page); }
   /* The row follows today's card and leads the shown section by 16px. */
   .m-grid.has-section-tabs > .section-tabs { order: 2; margin-block-end: calc(var(--space-4) - var(--space-6)); }
   .has-section-tabs .m-head1 { display: none; }
@@ -36,7 +35,7 @@
 </nav>
 
 <main>
-  <div class="page m-page">
+  <div class="page m-page phone-layout">
     <h1 class="visually-hidden">Home</h1>
     <div class="switch" role="group" aria-label="Example state" id="switch"></div>
     <div class="page-head">

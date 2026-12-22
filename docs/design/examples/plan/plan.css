@@ -24,6 +24,17 @@ button.task-link:not([hidden]) + .task-link { border-top: var(--hairline) solid 
 /* Add item: its words on a wide screen, its plus on the phone, where the header stays on one line. */
 @media (max-width: 767px) { .page-head__add { width: var(--target); padding: 0; } .page-head__add span { display: none; } }
 
+/* On the phone the title row has the month and its answer, so how many items and how much show only for part of the list. */
+@media (max-width: 767px) {
+  .home-grid.has-section-tabs { gap: var(--space-4); }
+  .has-section-tabs .tasks { border-top: 0; padding-block-start: 0; }
+  .has-section-tabs .plan-list > .find { order: -2; }
+  .has-section-tabs .plan-list.is-narrowed > .section-head { order: -1; display: flex; justify-content: flex-start; gap: 0; margin-block: var(--space-1) 0; }
+  .has-section-tabs .plan-list.is-narrowed :is(.section-title, .month-figure) { position: static; width: auto; height: auto; clip: auto; margin: 0; font: var(--type-small); color: var(--text-muted); }
+  .has-section-tabs .plan-list.is-narrowed .month-figure::before { content: " · "; white-space: pre; }
+  .has-section-tabs .plan-list:not(.is-narrowed) .month-figure { display: none; }
+}
+
 /* The month picker: Spending's menu, holding a year of months, because a plan reaches any month. */
 .month-picker { width: 304px; padding: var(--space-3) var(--space-4) var(--space-4); }
 .month-picker__year { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }

@@ -376,6 +376,8 @@ it('updates automatic defaults between personal and Joint destinations while pre
 })
 
 it('keeps an open group heading in view, operable, as boundaries cross and results change', async () => {
+  // A phone pins no group heading (PlanPhone.test.tsx).
+  desktop()
   const initial=seededDocument()
   const month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.categories.push({id:'other',name:'Other'})
@@ -384,7 +386,8 @@ it('keeps an open group heading in view, operable, as boundaries cross and resul
     {id:'other-item',name:'Gifts',categoryId:'other',destination:{kind:'pot',potId:'p1'},entryAmountPence:3000,amountPence:3000,frequency:'monthly',funding:'equal'},
   ])
   render(<SeededHarness initial={initial}/>)
-  fireEvent.click(screen.getByRole('button',{name:/^Bills,/}))
+  // Gifts' group starts closed, as a phone's would.
+  fireEvent.click(screen.getByRole('button',{name:/^Other,/}))
   const wrap=document.querySelector<HTMLDivElement>('.budget-v3-table-wrap')!
   wrap.style.overflowY='auto'
   const rect=(top:number,bottom:number,height=bottom-top)=>({top,bottom,height,left:0,right:800,width:800,x:0,y:top,toJSON:()=>({})})
@@ -398,7 +401,7 @@ it('keeps an open group heading in view, operable, as boundaries cross and resul
   fireEvent.scroll(wrap)
   await waitFor(()=>expect(wrap.querySelector('.plan-sticky-band')).toHaveTextContent('Bills'))
   expect(screen.getAllByRole('button',{name:/^Bills, 1 item\b/})).toHaveLength(1)
-  const sticky=within(wrap.querySelector<HTMLElement>('.plan-sticky-band')!).getByRole('button')
+  const sticky=within(wrap.querySelector<HTMLElement>('.plan-sticky-band')!).getByRole('button',{name:/^Bills,/})
   sticky.focus()
   billsTop=140
   fireEvent.scroll(wrap)

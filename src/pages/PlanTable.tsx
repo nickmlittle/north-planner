@@ -153,7 +153,7 @@ export function PlanTable({ document, setDocument, month, groups, labels, query,
   const groupButton = (group: PlanGroup, sticky = false) => {
     const open = isOpen(group.key), total = sumOf(group.items), parts = peopleText(group)
     const Icon = open ? ChevronDown : ChevronRight
-    return <GroupedTableDisclosure groupKey={group.key} sticky={sticky} stickable={open} expanded={open}
+    return <GroupedTableDisclosure groupKey={group.key} sticky={sticky} stickable={open && desktop} expanded={open}
       label={[group.name, itemCount(group.items.length), pounds(total), parts].filter(Boolean).join(', ')} onClick={() => toggleGroup(group)}>
       <span className="plan-group-line"><Icon className="chevron" {...contentIcon}/><span className="plan-group-name">{group.name} <span className="supporting">{group.items.length}</span></span>{!desktop && <span className="plan-group-total">{pounds(total)}</span>}</span>
       {parts && <span className="plan-group-people supporting">{parts}</span>}
@@ -168,7 +168,8 @@ export function PlanTable({ document, setDocument, month, groups, labels, query,
       <Cell className="plan-actions-cell">{categoryMenu(group)}</Cell>
     </>
   }
-  const tableGroups: GroupedTableGroup[] = banded ? groups.map(group => ({ key: group.key, level: 0 })) : []
+  // A phone keeps its pinned rows to the page's own (PageLayout), so no group heading stays in view there.
+  const tableGroups: GroupedTableGroup[] = banded && desktop ? groups.map(group => ({ key: group.key, level: 0 })) : []
   const renderStickyGroup = (row: GroupedTableGroup) => {
     const group = groups.find(candidate => candidate.key === row.key)
     // Only an open group's heading stays in view; a closed one is a single row.

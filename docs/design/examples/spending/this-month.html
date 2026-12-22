@@ -29,7 +29,7 @@
 
 
 <main>
-  <div class="page">
+  <div class="page phone-layout">
     <h1 class="visually-hidden">Spending</h1>
     <div class="page-head">
       <div>
@@ -98,7 +98,7 @@
       </aside>
 
       <section class="section" aria-labelledby="month">
-        <div class="section-head">
+        <div class="section-head" data-phone-in=".page-head > div">
           <div class="menu">
             <h2 class="section-title" id="month"><button type="button" aria-expanded="false" data-opens="months">December<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg></button></h2>
             <ul class="menu__list" id="months" hidden><li><a href="#2026-12" aria-current="true">December 2026</a></li><li><a href="#2026-11">November 2026</a></li><li><a href="#2026-10">October 2026</a></li><li><a href="#2026-09">September 2026</a></li></ul>
@@ -399,6 +399,7 @@
   <a href="#spending" aria-current="page" aria-label="Spending, 4 to sort"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span class="badge" aria-hidden="true">4</span></span>Spending</a>
   <a href="#plan"><span class="tab-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>Plan</a>
 </nav>
+<script src="../sections.js"></script>
 <script src="spending.js" defer></script>
 </body>
 </html>

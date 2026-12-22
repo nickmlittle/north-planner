@@ -149,7 +149,7 @@ Give each account its own browser profile, or use one normal and one private win
 | `reopen` | Closes the shared budget and writes it back to Ada’s legacy row. |
 | `restore-v3` | Puts the shared budget back to version 3 with every edit kept, for opening the older app again. |
 
-On iPhone, North opens in standalone mode when added to the Home Screen as a web app. On a phone held upright, the date and account header stays pinned on a solid page-coloured background, which also keeps iOS from blurring the top of the installed app; on Plan the date gives way to the month as the page scrolls.
+On iPhone, North opens in standalone mode when added to the Home Screen as a web app. On a phone held upright, the header stays pinned on a solid page-coloured background, which also keeps iOS from blurring the top of the installed app. Home, Spending and Plan share one phone layout, `PageLayout`: their title row, section names and any find box stay pinned while the date and the rest scroll. Held sideways, only the section names stay.
 
 For browser checks, use an isolated origin with synthetic data:
 

@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import { ArrowLeft, Search, SlidersHorizontal, X } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { contentIcon, Segmented, Sheet } from '../components/ui'
+import { contentIcon, PageFind, Segmented, Sheet, usePhoneLayout } from '../components/ui'
 import { ownerAccountsLabel, type PlanGrouping } from './planRows'
 
 type Props = {
@@ -38,6 +38,7 @@ type Props = {
  * each one that's on, and how the list is arranged.
  */
 export function PlanToolbar({ query, onQueryChange, onSearchStart, inputRef, showFilters, owner, onOwnerChange, ownerOrder, category, onCategoryChange, categories, grouping, count, total, expand, destination, destinationRef, compact = false }: Props) {
+  const phone = usePhoneLayout()
   const [sheetOpen, setSheetOpen] = useState(false)
   const filterButton = useRef<HTMLButtonElement>(null)
   const activeCount = (owner !== 'All' ? 1 : 0) + (category !== 'All' ? 1 : 0)
@@ -51,24 +52,27 @@ export function PlanToolbar({ query, onQueryChange, onSearchStart, inputRef, sho
   ]
   const clearSearch = () => { onQueryChange(''); window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true })) }
   const filterLabel = activeCount ? `Filter · ${activeCount}` : 'Filter'
+  const filter = <button ref={filterButton} type="button" className="button button--outline" aria-haspopup="dialog" aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}><SlidersHorizontal {...contentIcon}/>{filterLabel}</button>
+  const on = chips.length > 0 && <div className="find__on" role="group" aria-label="Filters on">{chips}</div>
 
   return <>
     {destination && <div ref={destinationRef} className="plan-destination" role="region" aria-label="Plan destination filter" tabIndex={-1}>
       {destination.onBack && <button type="button" className="button button--quiet" onClick={destination.onBack}><ArrowLeft {...contentIcon}/>{destination.backLabel}</button>}
       {destination.onClear ? chip(destination.label, 'Clear destination filter', destination.onClear) : <p className="note">{destination.label}</p>}
     </div>}
-    <div className="section-head">
+    {phone ? <h2 className="visually-hidden" id="plan-items">{count}</h2> : <div className="section-head">
       <h2 className="section-title" id="plan-items">{count}</h2>
       <p className="month-figure" role="status"><span className="visually-hidden">{count}, </span>{total} a month</p>
-    </div>
-    {(showFilters || compact) && <div className={`find${showFilters ? '' : ' find--alone'}`}>
-      {showFilters && <div className="find__field">
+    </div>}
+    {showFilters ? <PageFind query={[query.trim(), owner !== 'All' && owner, category !== 'All' && category].filter(Boolean).join('\n')} chips={on}>
+      <div className="find__field">
         <label className="find__label"><Search {...contentIcon}/><span className="visually-hidden">Search items</span><input ref={inputRef} type="search" value={query} placeholder="Search" onPointerDownCapture={onSearchStart} onFocus={onSearchStart} onChange={event => onQueryChange(event.target.value)} onKeyDown={event => { if (event.key === 'Escape' && query) { event.preventDefault(); event.stopPropagation(); onQueryChange('') } }}/></label>
         {query && <button type="button" className="button button--quiet button--icon" aria-label="Clear search" onClick={clearSearch}><X {...contentIcon}/></button>}
-      </div>}
-      <button ref={filterButton} type="button" className="button button--outline" aria-haspopup="dialog" aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}><SlidersHorizontal {...contentIcon}/>{filterLabel}</button>
-      {chips.length > 0 && <div className="find__on" role="group" aria-label="Filters on">{chips}</div>}
-    </div>}
+      </div>
+      {filter}
+    </PageFind> : compact && <div className="find find--alone">{filter}</div>}
+    {/* A phone's title row has the month's answer, so how many and how much show only for part of the list. */}
+    {phone && <p role="status" className={query.trim() || activeCount || destination ? 'plan-found supporting' : 'visually-hidden'}>{count} · {total} a month</p>}
     {!compact && (switcher || expand) && <div className="plan-arrange">
       {switcher}
       {expand && <button type="button" className="button button--quiet" onClick={expand.toggle}>{expand.anyOpen ? 'Collapse all' : 'Expand all'}</button>}

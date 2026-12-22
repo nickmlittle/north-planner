@@ -11,7 +11,7 @@ const findHeaderSlot = () => window.document.getElementById('mobile-header-page-
  * Every page's header and its only h1: title (or a control), context, a status chip, a breadcrumb back, and
  * actions (a ⋯ plus at most one primary). It sets the document title. On phones it moves into the pine app header.
  */
-export function PageHeader({ title, titleText, titlePrefix, headingRef, monthLabel, context, chip, breadcrumb, actions, date, basis, pinnedTitle, showTitle, titleInDate, menu, portal = true }: {
+export function PageHeader({ title, titleText, titlePrefix, headingRef, monthLabel, context, chip, breadcrumb, actions, date, basis, showTitle, titleInDate, menu, figure, dateInPage, portal = true }: {
   /** The visible title. A string is the h1; a control shows as is, with titleText as a hidden h1. */
   title: ReactNode
   /** The title in words, for the h1 and the document title. */
@@ -30,14 +30,16 @@ export function PageHeader({ title, titleText, titlePrefix, headingRef, monthLab
   date?: string
   /** Under the date, what the figures are based on: "Spending recorded to 7 December". */
   basis?: string
-  /** Phones: takes the date's place in the pinned header once the page scrolls. Plan's month. */
-  pinnedTitle?: string
   /** Keep the title visible below the dated header. */
   showTitle?: boolean
   /** With `date`: the title shows above the date, as part of the header. Home’s month. */
   titleInDate?: boolean
   /** With `date`: a ⋯ menu beside the actions, which the phone keeps too. */
   menu?: ReactNode
+  /** Phones: what the page comes to, on the title's line or, beside a menu, on its own line under it (PageLayout). */
+  figure?: ReactNode
+  /** Phones: the page shows the date and basis itself, so the pinned row keeps to the title (PageLayout). */
+  dateInPage?: boolean
   /** Phones: move into the app header's slot (default). The dev gallery turns it off to show variants. */
   portal?: boolean
 }) {
@@ -55,12 +57,12 @@ export function PageHeader({ title, titleText, titlePrefix, headingRef, monthLab
   const heading = typeof title === 'string' ? <h1 className="page-header-title" ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{titlePrefix && <span className="visually-hidden">{titlePrefix}</span>}{title}</h1> : <><h1 className="visually-hidden">{monthLabel ? `${titleText}, ${monthLabel}` : titleText}</h1>{title}</>
   if (date) {
     const options = menu && <div className="page-header-menu">{menu}</div>
+    const inRow = dateInPage && portal && mobile && !!headerSlot
     const dated = <>
       {!showTitle && !titleInDate && <h1 className="visually-hidden">{titlePrefix}{title}</h1>}
-      <div className="page-header-date">{titleInDate && heading}<p className="page-header-today">{date}</p>{basis && <p className="page-header-basis">{basis}</p>}</div>
-      {pinnedTitle && <p className="page-header-pinned" aria-hidden="true">{pinnedTitle}</p>}
+      <div className="page-header-date">{titleInDate && heading}{!inRow && <><p className="page-header-today">{date}</p>{basis && <p className="page-header-basis">{basis}</p>}</>}{inRow && !menu && figure}</div>
     </>
-    const datedHeader = portal && mobile && headerSlot ? createPortal(<div className="mobile-header-page">{dated}{options}</div>, headerSlot) : <div className="page-header page-header--date">{dated}{(options || actions && !mobile) && <div className="page-header-actions">{!mobile && actions}{options}</div>}</div>
+    const datedHeader = portal && mobile && headerSlot ? createPortal(<div className={`mobile-header-page${inRow ? ' page-title-row' : ''}`}>{dated}{inRow && menu && figure && <div className="page-title-figure">{figure}</div>}{options}</div>, headerSlot) : <div className="page-header page-header--date">{dated}{(options || actions && !mobile) && <div className="page-header-actions">{!mobile && actions}{options}</div>}</div>
     return <>{datedHeader}{showTitle && heading}</>
   }
   if (portal && mobile && headerSlot) return createPortal(<div className="mobile-header-page page-header-mobile">

@@ -1,6 +1,6 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { ChevronRight, FileText } from 'lucide-react'
-import { contentIcon, PageHeader, TrendChart, trendEndTexts, useMobilePresentation, useSectionTabs } from '../components/ui'
+import { contentIcon, PageLayout, TrendChart, trendEndTexts, useMobilePresentation } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import { destinationNames } from '../domain/accountNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
@@ -90,14 +90,16 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const paid = payments(tracker).filter(row => monthOf(row.date) === month).length
 
   const months = recordMonths(tracker, month, today)
-  const header = <PageHeader titleText="Spending" titlePrefix="Spending, " monthLabel={formatMonth(month)} titleInDate date={longDayDate(today)} basis={spendingBasis(recorded)}
+  const header = {
+    titleText: 'Spending', titlePrefix: 'Spending, ', monthLabel: formatMonth(month), titleInDate: true, date: longDayDate(today), basis: spendingBasis(recorded),
     // On a phone the header sits outside the page, so the title carries the foundation's styles itself.
-    title={<div className="north-foundation"><BudgetOptionsMenu label="Month" heading={{ id: 'spending-month', text: label }} options={months.map(value => ({ label: formatMonth(value), current: value === month, onSelect: () => { if (value !== month) onMonthChange(value) } }))}/></div>}
-    actions={card && <button type="button" className="button button--outline" onClick={() => setSheet('upload')}><FileText {...contentIcon}/>Upload</button>}
-    menu={card && <BudgetOptionsMenu label="More Spending options" options={[
+    title: <div className="north-foundation"><BudgetOptionsMenu label="Month" heading={{ id: 'spending-month', text: label }} options={months.map(value => ({ label: formatMonth(value), current: value === month, onSelect: () => { if (value !== month) onMonthChange(value) } }))}/></div>,
+    actions: card && <button type="button" className="button button--outline" onClick={() => setSheet('upload')}><FileText {...contentIcon}/>Upload</button>,
+    menu: card && <BudgetOptionsMenu label="More Spending options" options={[
       ...mobile ? [{ label: 'Upload', onSelect: () => setSheet('upload') }] : [],
       { label: 'Add a transaction', onSelect: () => setSheet('manual') }, { label: 'Sorting rules', onSelect: onOpenRules }, { label: 'Card settings', onSelect: onOpenCardSettings },
-    ]}/>}/>
+    ]}/>,
+  }
 
   const shownPot = !!openPotId && !!potDetail(document, openPotId, today, month)
   // A section's one pot says what its sentence and chart already say, so its row keeps only its name and figure.
@@ -117,20 +119,17 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
 
   // Phones show one section at a time: Household, Yours (or each adult) and Transactions.
   const record = !!task || inMonth > 0 || returns > 0 || paid > 0
-  const tabs = useSectionTabs({ label: 'Spending sections', tabs: [
+  const trendTabs = { label: 'Spending sections', tabs: [
     ...sections.map(({ section, trend }) => ({ id: section.side, label: section.title, ...statusTab(trend.status) })),
     ...record ? [{ id: 'transactions', label: 'Transactions' }] : [],
-  ] })
+  ] }
 
   // Every section's chart shares one label gutter, so plots side by side end together.
   const charts = sections.map(({ section, trend }) => trendChartProps(trend, section.title, month))
   const alignWith = charts.flatMap(trendEndTexts)
 
   return <>
-    <div className="page-frame spending-trend north-foundation">
-      {header}
-      <div className="trend-body">
-        {tabs.tablist}
+    <PageLayout className="spending-trend north-foundation" bodyClassName="trend-body" header={header} sections={trendTabs}>{({ panel }) => <>
         <div className="trend-sections">{sections.map(({ section, trend }, index) => {
           const id = `spending-${section.side}`
           const heavyId = trend.heavyPotIds[0]
@@ -139,7 +138,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
           const fixed = fixedCostsLine(trend.fixedCosts)
           // Two pots of one name in a section say which account each is in.
           const titled = (potId: string) => trend.pots.filter(row => potName(row.potId) === potName(potId)).length > 1 ? nameFull({ kind: 'pot', potId }) : potName(potId)
-          return <section key={section.side} className={`trend-section${section.side === 'household' ? ' trend-section--household' : ''}`} aria-labelledby={id} {...tabs.panel(section.side)}>
+          return <section key={section.side} className={`trend-section${section.side === 'household' ? ' trend-section--household' : ''}`} aria-labelledby={id} {...panel(section.side)}>
             <div className="section-head">
               <h2 className="section-title" id={id}>{section.title}</h2>
               {trend.status && <StatusMark status={trend.status}/>}
@@ -155,7 +154,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
             </div>
           </section>
         })}</div>
-        {record && <section className="trend-record" aria-labelledby="spending-transactions" {...tabs.panel('transactions')}>
+        {record && <section className="trend-record" aria-labelledby="spending-transactions" {...panel('transactions')}>
           <h2 className="quiet-heading" id="spending-transactions">Transactions</h2>
           {task && <button type="button" className="task-link" onClick={onSort}>
             <span className="task-text"><span className="task-title">{task.title}</span><span className="task-meta supporting">{toSort > 0 ? stillToSort(month, toSort) : task.meta}</span></span>
@@ -165,8 +164,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
           {returns > 0 && <button type="button" className="task-link trend-link" onClick={() => onOpenRecord('returns')}>Expecting back · {returns}<ChevronRight className="chevron" {...contentIcon}/></button>}
           {paid > 0 && <button type="button" className="task-link trend-link" onClick={() => onOpenRecord('payments')}>Payments to {card?.name ?? 'the card'} · {paid}<ChevronRight className="chevron" {...contentIcon}/></button>}
         </section>}
-      </div>
-    </div>
+    </>}</PageLayout>
     {toast}
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => setOpenPotId(null)}

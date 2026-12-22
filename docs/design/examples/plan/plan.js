@@ -1,4 +1,4 @@
-/* global document, Event, location, setTimeout, URLSearchParams */
+/* global document, Event, location, setTimeout, URLSearchParams, window */
 // Plan: groups fold, the list is regrouped, searched and filtered in place, an amount changes under its row, and the sheets
 // open. Saving only closes what was open, so no figure on the page changes. Links: ?group=destination, ?month=over|carried|empty
 // and ?open=edit|add|other|yearly|income|pay|filter|changes|remove|months|quick.
@@ -45,6 +45,7 @@
     $$('[data-group]', list).forEach((group) => { group.hidden = !$$('.item', group).some((row) => !row.hidden); if (words && !group.hidden) fold($('.group-toggle', group), true); });
     $('[data-count]').textContent = `${count} ${count === 1 ? 'item' : 'items'}`;
     $('[data-total]').textContent = `${money(total)} a month`;
+    $('.plan-list')?.classList.toggle('is-narrowed', !!words || owner.value !== 'All' || category.value !== 'All');
     list.classList.toggle('is-empty', !count);
     list.style.display = count ? '' : 'none';
     $('[data-none]').hidden = !!count;
@@ -57,7 +58,7 @@
   search.addEventListener('input', narrow);
   [owner, category].forEach((field) => field.addEventListener('change', narrow));
   $$('[data-clear]').forEach((button) => button.addEventListener('click', () => { search.value = ''; owner.value = 'All'; category.value = 'All'; narrow(); }));
-  $$('[data-show-owner]').forEach((button) => button.addEventListener('click', () => { owner.value = button.dataset.showOwner; narrow(); $('[data-count]').scrollIntoView({ block: 'center' }); }));
+  $$('[data-show-owner]').forEach((button) => button.addEventListener('click', () => { owner.value = button.dataset.showOwner; narrow(); window.planTabs?.select('items'); $('[data-count]').scrollIntoView({ block: 'center' }); }));
 
   // Menus and the month picker: one open at a time, closed by Escape or a click elsewhere.
   const opens = $$('[data-opens]');

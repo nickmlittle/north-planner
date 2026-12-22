@@ -4,7 +4,7 @@ import { updateBudgetAtMonth, type BudgetItem } from '../domain/monthlyBudget'
 import { budgetImpact, type BudgetImpact } from '../domain/budgetImpact'
 import { commitItemBatch, type BudgetItemBatch } from '../domain/budgetItemDrafts'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { EmptyState } from '../components/ui'
+import { EmptyState, type PageLayoutParts } from '../components/ui'
 import { PLAN_FILTER_MIN_ITEMS } from './planListConfig'
 import { BudgetItemEditor } from './BudgetItemEditor'
 import { PlanToolbar } from './PlanToolbar'
@@ -27,10 +27,10 @@ import type { EditBase } from '../state/useSharedHouseholdBudget'
 /** What the page's header and links can ask of the list. */
 export type PlanPageHandle = { addItem: () => void }
 
-type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; heading: ReactNode; onEditIncome: () => void; notify: (text: string, action?: { label: string; onClick: () => void }) => void; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onViewPayday?: () => void; onViewAffectedTransfers?: (impact: BudgetImpact) => void; today: string }
+type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; budget: MonthBudget; planView: PlanView; mobilePresentation: boolean; heading: ReactNode; /** The phone's layout: Items and Pay as its sections. */ parts: PageLayoutParts; /** What else there is to do with the month, which follows Pay on a phone. */ rest: ReactNode; onEditIncome: () => void; notify: (text: string, action?: { label: string; onClick: () => void }) => void; scoped: boolean; planDestination?: PlanDestination | null; planItemId?: string; onClearPlanDestination?: () => void; onViewPayday?: () => void; onViewAffectedTransfers?: (impact: BudgetImpact) => void; today: string }
 
 /** Plan's two sections, the month's answer and its items, and adding and editing them. Rendered in PlanScreen's grid. */
-export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,heading,onEditIncome,notify,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onViewPayday,onViewAffectedTransfers,today}:Props) {
+export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,heading,parts,rest,onEditIncome,notify,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onViewPayday,onViewAffectedTransfers,today}:Props) {
  const {resolved,items,adults,incomes,labels,shortLabels,transferAccounts,ownerOrder,transfers}=budget
  const person=useViewerPerson(adults.map(adult=>adult.id))
  const [categorySheet,setCategorySheet]=useState<{category?:BudgetCategory}|null>(null)
@@ -94,6 +94,7 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
  const destination=planDestination?{label:planDestinationLabel,onClear:onClearPlanDestination,onBack:onViewPayday,backLabel:'View Payday'}:undefined
  const renderToolbar=items.length||planDestination?({count,total,expand}:{count:string;total:string;expand?:{anyOpen:boolean;toggle:()=>void}})=><PlanToolbar query={query} onQueryChange={updateSearch} onSearchStart={captureBrowseScroll} inputRef={searchRef} showFilters={showPlanFilters} owner={ownerFilter} onOwnerChange={setOwnerFilter} ownerOrder={ownerOrder} category={categoryFilter} onCategoryChange={setCategoryFilter} categories={document.budget.categories} grouping={searchMode?undefined:{value:grouping,onChange:chooseGrouping}} count={count} total={total} expand={expand} destination={destination} destinationRef={planDestinationHeading} compact={mobilePresentation}/>:undefined
  const firstRun=!document.budget.items.length
+ const payShown=!scopedPlan&&(!firstRun||incomes.length>0)
  const clearAll=()=>{updateSearch('');setOwnerFilter('All');setCategoryFilter('All')}
  const firstRunEmpty=<div className="budget-first-run"><EmptyState heading="h2" title="Start your plan" action={<><button type="button" className="button button--primary" onClick={()=>start()}>Add your first item</button>{!incomes.length&&<button type="button" className="button button--quiet" onClick={onEditIncome}>Add income</button>}</>}>Add what you pay each month: rent, bills, savings.{!incomes.length&&' Add each person’s pay too, so North can split it.'}</EmptyState></div>
  const planEmpty=!items.length&&!planDestination&&firstRun?firstRunEmpty
@@ -101,8 +102,8 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
   :!matchingItems.length?planDestination&&!destinationItems.length?<EmptyState title={`No items go to ${planDestinationLabel} for ${monthLabel(month)}`}/>
    :<EmptyState title={searchMode?`No items match “${query.trim()}”`:'No items match these filters'} action={filtered?<button type="button" className="button button--quiet" onClick={clearAll}>Clear filters</button>:undefined}>{filtered?searchMode?'Within the current filters.':'Within this destination and the Owner and Category filters.':undefined}</EmptyState>:null
  return <>
- <PlanAnswer document={document} month={month} today={today} person={person} mobile={mobilePresentation} heading={heading} figures={!scopedPlan&&(!firstRun||incomes.length>0)} onItems={reviewPerson} onIncome={onEditIncome}/>
- <section className="section plan-items" id="budget-plan-panel" aria-label="Plan items">
+ {(!parts.phone||payShown)&&<PlanAnswer document={document} month={month} today={today} person={person} mobile={mobilePresentation} heading={parts.phone?undefined:heading} figures={payShown} onItems={personId=>{reviewPerson(personId);parts.show('items',{focus:true})}} onIncome={onEditIncome} panel={parts.panel('pay')}>{parts.phone&&rest}</PlanAnswer>}
+ <section className="section plan-items" id="budget-plan-panel" aria-label="Plan items" {...parts.panel('items')}>
  {planItemId&&!items.some(item=>item.id===planItemId)&&<p className="note" role="status">That item is no longer in the plan for {monthLabel(month)}.</p>}
  <PlanTable document={document} setDocument={setDocument} month={month} groups={planGroups} labels={labels} query={query} planDestination={planDestination} view="plan" mobilePresentation={mobilePresentation} scoped={scopedPlan} openGroups={openGroups} onOpenGroupsChange={setOpenGroups} groupsOpenByDefault={groupsOpenByDefault} grouping={grouping} renderToolbar={renderToolbar} filterKey={`${ownerFilter}\u0000${categoryFilter}\u0000${grouping}`} editorOpen={editor} empty={planEmpty}
   onEdit={(item,amountPence)=>start(amountPence===undefined?item:{...item,entryAmountPence:amountPence,amountPence})} onRemove={removeItem} onDuplicate={duplicate} onQuickEditOpen={()=>{}} onAmountSaved={(name,impact)=>saved(`${name} saved`,impact)} focusFallback={()=>searchRef.current?.focus({preventScroll:true})}

@@ -6,13 +6,16 @@ import { localDate } from '../domain/cardTracker'
 import { budgetDateMarkers, incomeDateMarkers } from '../domain/monthlyBudget'
 import { longDayDate } from '../formatting/date'
 import { formatMonth as monthLabel, monthName, nearMonth } from '../formatting/month'
-import { contentIcon, PageHeader, useToast } from '../components/ui'
+import { contentIcon, PageLayout, usePhoneLayout, useToast } from '../components/ui'
 import { PANEL_SLOT_ID } from '../components/ui/Sheet'
 import { useSidePanel } from '../components/ui/useSidePanel'
 import { MonthHeading } from './MonthHeading'
 import { IncomeSheet } from './PlanIncome'
+import { PlanFigure } from './PlanAnswer'
 import { PlanRest } from './PlanRest'
+import { statusTab } from './sectionStatus'
 import { PlanPage, type PlanPageHandle } from './PlanPage'
+import { planState } from '../domain/sectionsModel'
 import { useMonthBudget } from './budget/useMonthBudget'
 import { usePlanView, type PlanBrowse } from './budget/usePlanView'
 import type { PlanDestination, SettingsSection } from '../state/navigation'
@@ -38,6 +41,7 @@ export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange
  const plan=useRef<PlanPageHandle>(null)
  // Income opens from a person's Change, the empty plan, or a link that arrives with northEditIncome.
  const [incomeOpen,setIncomeOpen]=useState(()=>!!window.history.state?.northEditIncome)
+ const [startsOnPay]=useState(incomeOpen)
  const {show:notify,toast}=useToast()
  const scopedPlan=mobilePresentation&&!!planDestination
  const addItem=()=>plan.current?.addItem()
@@ -45,18 +49,23 @@ export function PlanScreen({document,setDocument,month:sharedMonth,onMonthChange
  const beside=useSidePanel()
  const started=document.budget.items.length>0
  const heading=<MonthHeading id="plan-month" text={nearMonth(month,today)} month={month} today={today} onChange={setMonth} budgetMarkers={budgetDateMarkers(document.budget)} incomeMarkers={incomeDateMarkers(document.budget)}/>
+ const rest=started&&<PlanRest document={document} month={month} today={today} onAdd={addItem} onOpenPayday={onOpenPayday}/>
+ // Phones show Items or Pay, once there's a plan or pay to say something about. One destination is its items alone.
+ const phone=usePhoneLayout()
+ const answered=!scopedPlan&&(started||budget.incomes.length>0)
+ const over=phone&&answered&&planState(document,month,today).perPerson.some(row=>row.spare<0)
  return <>
- <div className="page-frame page-frame--reading plan-page north-foundation">
-  <PageHeader title={`Plan, ${monthLabel(month)}`} titleText="Plan" monthLabel={monthLabel(month)} date={longDayDate(today)} pinnedTitle={nearMonth(month,today)} basis={budget.carriedOverNote?`Plan ${budget.carriedOverNote[0]!.toLowerCase()}${budget.carriedOverNote.slice(1)}`:undefined}
-   actions={<button type="button" className="button button--outline" onClick={addItem}><Plus {...contentIcon}/>Add item</button>}
-   menu={mobilePresentation?<button type="button" className="page-header-icon" aria-label="Add item" onClick={addItem}><Plus {...contentIcon}/></button>:undefined}/>
-  <div className="home-grid plan-grid">
-   <PlanPage ref={plan} today={today} document={document} setDocument={setDocument} month={month} budget={budget} planView={planView} mobilePresentation={mobilePresentation} heading={heading} onEditIncome={()=>setIncomeOpen(true)} notify={notify} scoped={scopedPlan} planDestination={planDestination} planItemId={planItemId} onClearPlanDestination={onClearPlanDestination} onViewPayday={onViewPayday} onViewAffectedTransfers={onViewAffectedTransfers}/>
-   {!scopedPlan&&(started||beside)&&<aside id={beside?PANEL_SLOT_ID:undefined} className="tasks plan-panel" aria-label={`More for ${monthName(month)}`}>
-    {started&&<div className="plan-panel__rest"><PlanRest document={document} month={month} today={today} onAdd={addItem} onOpenPayday={onOpenPayday}/></div>}
+ <PageLayout className="page-frame--reading plan-page north-foundation" bodyClassName="home-grid plan-grid"
+  header={{title:`Plan, ${monthLabel(month)}`,titleText:'Plan',monthLabel:monthLabel(month),date:longDayDate(today),basis:budget.carriedOverNote?`Plan ${budget.carriedOverNote[0]!.toLowerCase()}${budget.carriedOverNote.slice(1)}`:undefined,
+   actions:<button type="button" className="button button--outline" onClick={addItem}><Plus {...contentIcon}/>Add item</button>,
+   menu:mobilePresentation?<button type="button" className="page-header-icon" aria-label="Add item" onClick={addItem}><Plus {...contentIcon}/></button>:undefined}}
+  phoneTitle={<div className="north-foundation">{heading}</div>} figure={answered&&<div className="north-foundation"><PlanFigure document={document} month={month} today={today}/></div>}
+  sections={{label:'Plan sections',initial:startsOnPay?'pay':undefined,tabs:answered?[{id:'items',label:'Items'},{id:'pay',label:'Pay',...over?statusTab('attention'):{}}]:[]}}>{parts=><>
+   <PlanPage ref={plan} parts={parts} rest={rest} today={today} document={document} setDocument={setDocument} month={month} budget={budget} planView={planView} mobilePresentation={mobilePresentation} heading={heading} onEditIncome={()=>setIncomeOpen(true)} notify={notify} scoped={scopedPlan} planDestination={planDestination} planItemId={planItemId} onClearPlanDestination={onClearPlanDestination} onViewPayday={onViewPayday} onViewAffectedTransfers={onViewAffectedTransfers}/>
+   {!parts.phone&&!scopedPlan&&(started||beside)&&<aside id={beside?PANEL_SLOT_ID:undefined} className="tasks plan-panel" aria-label={`More for ${monthName(month)}`}>
+    {rest&&<div className="plan-panel__rest">{rest}</div>}
    </aside>}
-  </div>
- </div>
+ </>}</PageLayout>
  {incomeOpen&&<IncomeSheet document={document} setDocument={setDocument} month={month} notify={notify} onClose={()=>setIncomeOpen(false)}/>}
  {toast}
  </>
