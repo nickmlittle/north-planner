@@ -10,6 +10,7 @@ import { longDay } from '../formatting/date'
 import { lastTimeSuggestion, type SortNames } from './sortDestinations'
 import { cardOf, potEffect } from './sortText'
 import { signedPounds } from './spendingFormat'
+import { SurpriseControl } from './SurpriseControl'
 import { useSurprises } from '../state/surprises'
 import './SortRows.css'
 
@@ -55,12 +56,14 @@ export function TransactionRow({ document, transaction, person, why, date = long
 
 /**
  * Choosing a pot, under the row: the likely pots, then the rest by owner behind More pots. Choosing is a preview the pots
- * beside it show; only the filled button places the row. Escape and Cancel close it.
+ * beside it show; only the filled button places the row. Escape and Cancel close it. On a shared budget the purchaser's
+ * own purchase has Keep this a surprise under the pots, which acts at once and leaves the row as it is.
  */
-function PotForm({ document, transaction, names, chosen, current, effect, kept, more, onChoose, onPlace, onSplit, onMore, onCancel }: {
+function PotForm({ document, transaction, names, today, chosen, current, effect, kept, more, onChoose, onPlace, onSplit, onMore, onCancel }: {
   document: BudgetDocument
   transaction: CardTransaction
   names: SortNames
+  today: string
   chosen?: BudgetDestination
   /** Where the row is now, when it's being changed. */
   current?: BudgetDestination
@@ -105,6 +108,7 @@ function PotForm({ document, transaction, names, chosen, current, effect, kept, 
         <button type="button" className="button button--quiet" onClick={onMore}>{more}<ChevronRight className="chevron" {...contentIcon}/></button>
       </div>
     </details>
+    <SurpriseControl document={document} transaction={transaction} today={today}/>
     <div className="sort-panel__commit">
       {kept && <FieldError alert>{kept}</FieldError>}
       {effect && <p className="sort-panel__effect">{effect}</p>}
@@ -136,6 +140,6 @@ export function RowForm({ document, transaction, names, person, today, stale, ch
   const current = transaction.sort?.lines[0]?.destination
   const effect = chosen?.kind === 'pot' && !sameDestination(chosen, current)
     ? sortPots(document, { placements: [{ id: transaction.id, destination: chosen }], person, today }).find(pot => pot.potId === chosen.potId && pot.month === monthOf(transaction.date)) : undefined
-  return <PotForm document={document} transaction={transaction} names={names} chosen={chosen} current={current} effect={effect && potEffect(effect, names.name(chosen!), stale)}
+  return <PotForm document={document} transaction={transaction} names={names} today={today} chosen={chosen} current={current} effect={effect && potEffect(effect, names.name(chosen!), stale)}
     more={!transaction.sort ? 'Ask or make a rule' : transaction.sort.ruleId ? 'Change the rule' : 'Make a rule'} onChoose={onChoose} {...actions}/>
 }

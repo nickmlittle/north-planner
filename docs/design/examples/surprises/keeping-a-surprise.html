@@ -21,6 +21,8 @@
      Ada can choose a day for North to show it, 25 December here, or show it herself. The earliest day is tomorrow. Once it is a surprise the tick box
      stays ticked and can’t be unticked: Show it now is the way back, and once shown it can’t be hidden again.
      ?state= picks the view. Ada, on the purchase’s panel: off (the default), first (just ticked for the first time, with the one-off note), on, day, revealed.
+     Ada, on the purchase’s row open in place in the record: row (the same tick box under More pots, above Place in Gifts) and row-day (ticked, with
+     its day and Show it now). It acts at once there too, and leaves the row open and in its pot.
      Ben: ben-record (Spending), ben-waiting (Sort, while Ada hasn’t placed it: it waits on Ada and is out of his To sort), ben-panel (its panel, read-only).
      Ada, bringing it in: upload (the sheet with its tick box), upload-tick (her 5 new purchases of the file’s 12, newest first, to tick before anything
      is saved; with one it reads “1 is on your card. Tick it if it’s a surprise.”, and with none “None are purchases on your card, so there’s nothing to
@@ -125,6 +127,32 @@
             <p class="txn__meta supporting">14 December · Your card</p>
             <p class="txn__pot">Gifts</p>
             <p class="txn__amount">£40.00</p>
+          </li>
+          <li class="txn txn--open" data-when="row row-day">
+            <p class="txn__name">Fernley &amp; Daughters</p>
+            <p class="txn__meta supporting">14 December · Your card</p>
+            <p class="txn__pot">Gifts</p>
+            <p class="txn__amount">£40.00</p>
+            <form class="sort-panel" aria-label="Place Fernley &amp; Daughters">
+              <fieldset class="pot-options pot-options--likely">
+                <legend class="visually-hidden">Place Fernley &amp; Daughters in</legend>
+                <label class="pot-option"><input type="radio" name="pot" checked><span>Gifts</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label><label class="pot-option"><input type="radio" name="pot"><span>Treats · Yours</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label><label class="pot-option"><input type="radio" name="pot"><span>Household</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label><label class="pot-option"><input type="radio" name="pot"><span>Groceries</span><svg class="pot-option__tick" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></label>
+              </fieldset>
+              <details class="more-pots">
+                <summary class="button button--quiet">More pots<svg class="chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg></summary>
+              </details>
+              <div class="surprise" data-when="row">
+                <label class="check"><input type="checkbox"><span>Keep this a surprise<span class="supporting">Ben sees “Surprise purchase”, the amount, the date and the pot.</span></span></label>
+              </div>
+              <div class="surprise" data-when="row-day">
+                <label class="check"><input type="checkbox" checked disabled><span>Keep this a surprise</span></label>
+                <div class="surprise__more"><div class="surprise__day"><label class="field">Show it to Ben on<input type="date" min="2026-12-23" value="2026-12-25"></label><button class="button button--quiet" type="button">Show it now</button></div></div>
+              </div>
+              <div class="sort-panel__commit"><div class="sort-panel__actions">
+                <button class="button button--primary" type="submit" disabled>Place in Gifts</button>
+                <a class="button button--quiet" href="?state=off">Cancel</a>
+              </div></div>
+            </form>
           </li>
           <li class="txn" data-when="ben-record ben-panel">
             <p class="txn__name"><button type="button">Surprise purchase</button></p>

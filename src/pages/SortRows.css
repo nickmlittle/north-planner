@@ -35,7 +35,8 @@
   .north-foundation .button--quiet.txn__action { margin-inline-end: calc(-1 * var(--space-2)); }
 }
 
-/* A row open in place: its name is plain text and the pots sit under its supporting line. */
+/* A row open in place: its name is plain text and the pots sit under its supporting line. On a shared budget the
+   purchaser's Keep this a surprise follows More pots, on the panel's own ground with its gaps. */
 .txn--open, .txn--open:hover { background: var(--surface-page); }
 .txn--open { grid-template-areas: "name amount" "meta meta" "panel panel"; }
 .sort-panel { grid-area: panel; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); margin-block-start: var(--space-2); }
@@ -59,6 +60,6 @@
 @media (max-width: 767px) {
   /* Tabbing scrolls a control clear of the tab bar, and a pot clear of the row's own buttons above it. */
   .north-foundation.page-frame :is(button, summary, input) { scroll-margin-bottom: calc(var(--tabbar-height) + var(--space-3) + env(safe-area-inset-bottom, 0px)); }
-  .north-foundation .sort-panel :is(input, summary, .more-pots button) { scroll-margin-bottom: calc(var(--tabbar-height) + 100px + env(safe-area-inset-bottom, 0px)); }
+  .north-foundation .sort-panel :is(input, summary, .more-pots button, .surprise button) { scroll-margin-bottom: calc(var(--tabbar-height) + 100px + env(safe-area-inset-bottom, 0px)); }
   .sort-panel__commit { position: sticky; z-index: 1; bottom: calc(60px + env(safe-area-inset-bottom, 0px)); padding-block: var(--space-2); border-top: var(--hairline) solid var(--divider); background: var(--surface-page); }
 }
