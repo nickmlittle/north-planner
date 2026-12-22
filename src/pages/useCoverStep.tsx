@@ -51,7 +51,7 @@ export function useCoverStep({ document, setDocument, today, say, onDone }: { do
       <p>{item} is in your plan. {pot} {known ? `needs ${shortPounds(pence)} more` : 'may be short'} this month.</p>
       {view.split
         ? <TopUpPicker document={document} target={target} shortPence={pence} today={today} usual={usual} picked={choice.pick} onPick={pick => setChoice({ pick, split: true })} onStart={() => setChoice({ split: true })} onTick={moves.tick} onSteps={leave}/>
-        : <CoverForm document={document} potId={potId} pence={pence} sources={sources} {...view} onChoose={setChoice}/>}
+        : <CoverForm document={document} potId={potId} sources={sources} {...view} onChoose={setChoice}/>}
     </CoverStep>,
     footer: <>
       <button type="button" className="button button--quiet" onClick={leave}>Not now</button>

@@ -3,7 +3,7 @@ import { destinationKey, sameDestination } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { holdsEnough, type TopUpSource } from '../domain/topUp'
 
-/** Where money for a short pot is to come from, so far. `pick` is a source's key, `choosing` the select in place of the usual cover, and `split` the picker, where the amount can be lowered. */
+/** Where money for a short pot is to come from, so far. `pick` is a source's key, `choosing` the select in place of the usual cover, and `split` the picker, where the amount can be lowered, once it's in use: until then the source's balance decides. */
 export type CoverChoice = { pick?: string; choosing?: boolean; split?: boolean }
 
 /**

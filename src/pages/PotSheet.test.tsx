@@ -10,10 +10,10 @@ import { Home } from './Home'
 import { PotSheet } from './PotSheet'
 import { itemsIn, setMonth, setMonths } from '../test/months'
 
-afterEach(() => { cleanup(); window.localStorage.clear() })
+afterEach(() => { cleanup(); vi.useRealTimers(); window.localStorage.clear() })
 const TODAY = '2026-12-18'
 
-function household(checked: number | null = 15000): BudgetDocument {
+function household(checked: number | null = 15000, spare = 100000): BudgetDocument {
   const document = newBudgetDocument()
   document.household = { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }] }
   document.workflow.setupComplete = true
@@ -23,7 +23,7 @@ function household(checked: number | null = 15000): BudgetDocument {
   document.budget.incomeSources = [{ id: 'a', personId: 'ada', name: 'Job', type: 'employment', baseAmountPence: 300000, changes: {}, payday: { day: 31, ifNotWorkingDay: 'previous' } }]
   setMonths(document.budget, { '2026-11': [{ id: 'insurance', name: 'Car insurance', categoryId: 'c', funding: 'equal', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }] })
   const at = '2026-12-18T08:00:00.000Z'
-  document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: { bills: { kind: 'carries-over', ...checked === null ? {} : { checkedBalance: { pence: checked, at } } }, spare: { kind: 'carries-over', checkedBalance: { pence: 100000, at } } } }
+  document.card = { cards: [], transactions: [], rules: [], statements: {}, months: {}, imports: [], pots: { bills: { kind: 'carries-over', ...checked === null ? {} : { checkedBalance: { pence: checked, at } } }, spare: { kind: 'carries-over', checkedBalance: { pence: spare, at } } } }
   return document
 }
 
@@ -54,14 +54,14 @@ it('opens a short pot on why: the sum, what is still to come and when it runs ou
 })
 
 it('finds the money from another pot and covers the bill', () => {
+  vi.useFakeTimers({ toFake: ['performance'] })
   let saved: BudgetDocument | undefined
   render(<Live initial={household()} onChange={next => { saved = next }}/>)
   const sheet = openBills()
   fireEvent.click(within(sheet).getByRole('button', { name: 'Find £270.00 for Bills' }))
-  fireEvent.click(within(sheet).getByRole('radio', { name: /^Spare/ }))
-  chooseFirst(within(sheet))
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Take it from here' }))
-  fireEvent.click(within(sheet).getByRole('button', { name: /Sent it/ }))
+  fireEvent.change(within(sheet).getByLabelText('Take it from'), { target: { value: 'pot:spare' } })
+  vi.advanceTimersByTime(500)
+  fireEvent.click(within(sheet).getByRole('button', { name: 'I’ve moved £270' }))
   expect(potBalance(saved!, 'bills', TODAY).freePence).toBe(0)
   expect(potBalance(saved!, 'spare', TODAY).balancePence).toBe(73000)
   expect(sheet).toHaveTextContent('Covered')
@@ -73,10 +73,11 @@ it('finds the money from another pot and covers the bill', () => {
 })
 
 it('goes to the step once a source is taken, so it can be sent from the keyboard', () => {
-  render(<Live initial={household()}/>)
+  render(<Live initial={household(15000, 10000)}/>)
   const sheet = openBills()
   fireEvent.click(within(sheet).getByRole('button', { name: 'Find £270.00 for Bills' }))
-  expect(within(sheet).getByRole('group', { name: 'Find £270.00 for Bills' })).toHaveFocus()
+  expect(within(sheet).getByRole('group', { name: 'Find £270 for Bills' })).toHaveFocus()
+  fireEvent.change(within(sheet).getByLabelText('Take it from'), { target: { value: 'pot:spare' } })
   chooseFirst(within(sheet))
   fireEvent.click(within(sheet).getByRole('button', { name: 'Take it from here' }))
   expect(within(sheet).getByRole('list', { name: 'Moves for the top-up' })).toContainElement(window.document.activeElement as HTMLElement)
@@ -84,10 +85,10 @@ it('goes to the step once a source is taken, so it can be sent from the keyboard
 
 it('keeps a step already sent when the panel is closed part way', () => {
   let saved: BudgetDocument | undefined
-  render(<Live initial={household()} onChange={next => { saved = next }}/>)
+  render(<Live initial={household(15000, 10000)} onChange={next => { saved = next }}/>)
   const sheet = openBills()
   fireEvent.click(within(sheet).getByRole('button', { name: 'Find £270.00 for Bills' }))
-  fireEvent.click(within(sheet).getByRole('radio', { name: /^Spare/ }))
+  fireEvent.change(within(sheet).getByLabelText('Take it from'), { target: { value: 'pot:spare' } })
   fireEvent.change(within(sheet).getByLabelText('Amount'), { target: { value: '100.00' } })
   chooseFirst(within(sheet))
   fireEvent.click(within(sheet).getByRole('button', { name: 'Take it from here' }))

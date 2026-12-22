@@ -4,7 +4,7 @@ import { shortDestinationNames } from '../domain/accountNames'
 import { destinationKey } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { destinationSide } from '../domain/ownership'
-import { holdsEnough, type TopUpSource } from '../domain/topUp'
+import type { TopUpSource } from '../domain/topUp'
 import { useViewerPerson } from '../state/transferPerson'
 import { moneyOf, type CoverChoice } from './coverChoice'
 import { useSettled } from './onePress'
@@ -14,10 +14,9 @@ import { shortPounds, signedPounds } from './spendingFormat'
  * Where to take money for a short pot from: its usual cover as one line with Change, or one select with nothing chosen
  * for you. Plan's cover step and Home's Find share it. A source that holds too little goes on to the picker (`coverView`).
  */
-export function CoverForm({ document, potId, pence, sources, usually, suggested, selected, onChoose }: {
+export function CoverForm({ document, potId, sources, usually, suggested, selected, onChoose }: {
   document: BudgetDocument
   potId: string
-  pence: number
   sources: readonly TopUpSource[]
   /** The usual cover, when it's one of the sources. */
   usually: TopUpSource | undefined
@@ -35,10 +34,7 @@ export function CoverForm({ document, potId, pence, sources, usually, suggested,
     <div><p className="guess__where">From {name(usually.source)}</p><p className="supporting">{[...facts(usually), 'your usual cover'].join(' · ').replace(/^y/, 'Y')}</p></div>
     <button type="button" className="button button--quiet" onClick={() => { changed.current = true; onChoose({ choosing: true, pick: destinationKey(usually.source) }) }}>Change</button>
   </div>
-  return <label className="spending-field">Take it from<select ref={select} value={selected ? destinationKey(selected.source) : ''} onChange={event => {
-    const row = sources.find(source => destinationKey(source.source) === event.target.value)
-    if (row) onChoose({ choosing: true, pick: event.target.value, split: !holdsEnough(row, pence) })
-  }}>
+  return <label className="spending-field">Take it from<select ref={select} value={selected ? destinationKey(selected.source) : ''} onChange={event => onChoose({ choosing: true, pick: event.target.value })}>
     {!selected && <option value="" disabled>Choose a pot or account</option>}
     {sources.map(row => <option key={destinationKey(row.source)} value={destinationKey(row.source)}>{[name(row.source), ...facts(row)].join(' · ')}</option>)}
   </select></label>

@@ -107,7 +107,12 @@ function findHousehold(houseOwes = false): BudgetDocument {
   return document
 }
 const benMoves = (pence: number, id = 'ben'): Change => document => recordPotMove(document, { id, from: pot('car'), to: pot('bills'), pence }, new Date('2026-12-18T09:30:00Z'))
-/** Take an amount, or all that's still to find, from a source. */
+/** What North has in House. */
+const houseHas = (pence: number): Change => document => ({ ...document, card: { ...document.card!, pots: { ...document.card!.pots, house: { ...document.card!.pots.house, checkedBalance: { pence, at: '2026-12-18T09:30:00.000Z' } } } } })
+const choose = (value: string) => fireEvent.change(within(dialog()).getByLabelText('Take it from'), { target: { value } })
+/** Find all of it in one source, past the wait for a double tap. */
+const cover = (value: string) => { choose(value); act(() => vi.advanceTimersByTime(500)); click(/^I’ve moved/, dialog()) }
+/** In the picker, take an amount, or all that's still to find, from a source. */
 const takeFrom = (source: RegExp, amount?: string) => {
   if (amount) fireEvent.change(within(dialog()).getByLabelText('Amount'), { target: { value: amount } })
   fireEvent.click(within(dialog()).getByRole('radio', { name: source }))
@@ -152,8 +157,8 @@ const cases: Case[] = [
     theirs: document => confirmPay(document, JANUARY, 'ada', LATER, 'ben'), read: document => document.payConfirmations?.[JANUARY]?.ada },
   { name: 'a bill marked paid', now: '2026-12-18', start: billHousehold, screen: home('2026-12-18'), press: () => { click(/^Open Bills, /); click('Mark Car insurance as paid'); click('Mark as paid', dialog()) },
     theirs: document => recordBillPayment(document, { ...document.card!.billPayments![0]!, pence: 41000 }, LATER), read: document => document.card!.billPayments },
-  { name: 'Find, in its toast', now: '2026-12-18', start: findHousehold, screen: home('2026-12-18'), press: () => { openFind(); takeFrom(/^House/); click('Sent it', dialog()) }, theirs: movesGone, read: potMoves },
-  { name: 'the card’s Find, once it has given way to another pot', now: '2026-12-18', start: () => findHousehold(true), screen: home('2026-12-18'), press: () => { click('Find £45'); takeFrom(/^House/); click('Sent it', dialog()) }, undo: pageUndo, theirs: movesGone, read: potMoves },
+  { name: 'Find, in its toast', now: '2026-12-18', start: findHousehold, screen: home('2026-12-18'), press: () => { openFind(); cover('pot:house') }, theirs: movesGone, read: potMoves },
+  { name: 'the card’s Find, once it has given way to another pot', now: '2026-12-18', start: () => findHousehold(true), screen: home('2026-12-18'), press: () => { click('Find £45'); cover('pot:house') }, undo: pageUndo, theirs: movesGone, read: potMoves },
   { name: 'Paid it', now: '2026-12-18', start: closedBill, screen: (document, setDocument) => <PayPage document={document} setDocument={setDocument} statementKey={NOVEMBER} today="2026-12-18" onMove={() => {}} onAnswer={() => {}} onSort={() => {}}/>, press: () => click(/^Paid it/), undo: pageUndo,
     theirs: document => setSettleTick(document, NOVEMBER, SETTLE_PAY_KEY, 5000, LATER), read: document => document.card!.statements[NOVEMBER]?.ticks?.[SETTLE_PAY_KEY] },
   { name: 'Payday’s Sent it', now: '2026-12-24', start: bothIn, screen: payday, press: () => fireEvent.click(stepRow('ada:fund:joint', 'Sent it')), undo: pageUndo, theirs: benTicks('ada:fund:joint'), read: tick('ada:fund:joint') },
@@ -403,11 +408,13 @@ it.each(['the rule, then the purchase', 'the purchase, then the rule'])('keeps t
 // ——— Find, open as they top up the pot ———
 
 describe('Find, while they top up the pot', () => {
-  beforeEach(async () => { vi.setSystemTime(new Date('2026-12-18T10:00:00Z')); await show(findHousehold(), home('2026-12-18')) })
+  beforeEach(async () => { vi.setSystemTime(new Date('2026-12-18T10:00:00Z')); await show(houseHas(2000)(findHousehold()), home('2026-12-18')) })
+  /** House holds less than the £45, so choosing it opens the picker. */
+  const openPicker = () => { openFind(); choose('pot:house') }
   const billsHas = () => potBalance(server(), 'bills', '2026-12-18').balancePence
 
   it('asks for what the pot still needs, and takes that', async () => {
-    openFind()
+    openPicker()
     await app.otherSaves(benMoves(2000))
     asks('£25.00')
     expect(within(dialog()).getByLabelText('Amount')).toHaveValue('25.00')
@@ -419,7 +426,7 @@ describe('Find, while they top up the pot', () => {
   })
 
   it('takes no more than the pot still needs, whatever was typed before', async () => {
-    openFind()
+    openPicker()
     fireEvent.change(within(dialog()).getByLabelText('Amount'), { target: { value: '40.00' } })
     await app.otherSaves(benMoves(2000))
     takeFrom(/^House/)
@@ -437,11 +444,11 @@ describe('Find, while they top up the pot', () => {
     expect(within(dialog()).queryByRole('group', { name: /^Find/ })).not.toBeInTheDocument()
     await settle()
     click('Find £45.00 for Bills', dialog())
-    asks('£45.00')
+    expect(dialog()).toHaveAccessibleName('Find £45 for Bills')
   })
 
   it.each([2000, 4500])('keeps the amount taken when they then move in %i', async pence => {
-    openFind()
+    openPicker()
     takeFrom(/^House/)
     await app.otherSaves(benMoves(pence))
     expect(dialog()).toHaveTextContent('Move £45.00 from')
@@ -453,7 +460,7 @@ describe('Find, while they top up the pot', () => {
   })
 
   it('counts a part already sent once, and keeps the rest as shown', async () => {
-    openFind()
+    openPicker()
     takeFrom(/^House/, '20.00')
     click('Sent it', dialog())
     asks('£25.00')
@@ -468,16 +475,16 @@ describe('Find, while they top up the pot', () => {
   })
 
   it('lets go of the amount on Cancel', async () => {
-    openFind()
+    openPicker()
     takeFrom(/^House/)
     await app.otherSaves(benMoves(2000))
     await settle()
     click('Cancel', dialog())
     await settle()
     click('Find £25.00 for Bills', dialog())
-    asks('£25.00')
+    expect(dialog()).toHaveAccessibleName('Find £25 for Bills')
     await app.otherSaves(benMoves(1000, 'ben-2'))
-    asks('£15.00')
+    expect(dialog()).toHaveAccessibleName('Find £15 for Bills')
   })
 })
 
@@ -492,14 +499,14 @@ describe('the usual cover’s Find, while they change the budget', () => {
   }
   const mine = () => potMoves(server())?.filter(move => !move.id.startsWith('ben')).map(move => [move.from, move.pence])
   const setCover = (cover: Parameters<typeof saveUsualCover>[2]): Change => document => saveUsualCover(document, 'bills', cover)
-  const houseHas = (pence: number): Change => document => ({ ...document, card: { ...document.card!, pots: { ...document.card!.pots, house: { ...document.card!.pots.house, checkedBalance: { pence, at: '2026-12-18T09:30:00.000Z' } } } } })
 
   it('says and records what the pot still needs when nothing was copied', async () => {
     await open()
-    fireEvent.click(within(dialog()).getByRole('radio', { name: /^Car/ }))
+    click('Change', dialog())
+    choose('pot:car')
     await app.otherSaves(benMoves(2000))
     expect(dialog()).toHaveAccessibleName('Find £25 for Bills')
-    expect(within(dialog()).getByRole('radio', { name: /^Car/ })).toBeChecked()
+    expect(within(dialog()).getByLabelText('Take it from')).toHaveValue('pot:car')
     // Changed just as it's pressed: not recorded.
     click('I’ve moved £25', dialog())
     expect(dialog()).toHaveAccessibleName('Find £25 for Bills')
@@ -550,9 +557,9 @@ describe('the usual cover’s Find, while they change the budget', () => {
     await app.otherSaves(houseHas(10000))
     click('Copy £45', dialog())
     await app.otherSaves(houseHas(1000))
-    expect(dialog()).toHaveTextContent('North has only £10.00 there.')
+    expect(dialog()).toHaveTextContent('From House£10.00 there')
     await app.otherSaves(setCover(undefined))
-    expect(within(dialog()).getByRole('radio', { name: /^House/ })).toBeChecked()
+    expect(within(dialog()).getByLabelText('Take it from')).toHaveValue('pot:house')
     await settle()
     click('I’ve moved £45', dialog())
     await settle()
@@ -622,16 +629,15 @@ describe('the usual cover’s Find, while they change the budget', () => {
     expect(dialog()).toHaveTextContent('Copied')
   })
 
-  it('keeps the source chosen when the layout changes under it, either way', async () => {
+  it('keeps the source chosen, and turns to the picker when that one no longer holds enough', async () => {
     await open()
-    fireEvent.click(within(dialog()).getByRole('radio', { name: /^Car/ }))
+    click('Change', dialog())
+    choose('pot:car')
     await app.otherSaves(houseHas(1000))
+    expect(within(dialog()).getByLabelText('Take it from')).toHaveValue('pot:car')
+    await app.otherSaves(document => ({ ...document, card: { ...document.card!, pots: { ...document.card!.pots, car: { ...document.card!.pots.car, checkedBalance: { pence: 1000, at: '2026-12-18T09:30:00.000Z' } } } } }))
     asks('£45.00')
     expect(within(dialog()).getByRole('radio', { name: /^Car/ })).toBeChecked()
-    fireEvent.click(within(dialog()).getByRole('radio', { name: /^Joint/ }))
-    await app.otherSaves(houseHas(10000))
-    expect(dialog()).toHaveAccessibleName('Find £45 for Bills')
-    expect(within(dialog()).getByRole('radio', { name: /^Joint/ })).toBeChecked()
   })
 
   it('keeps a copied amount through a change of usual cover', async () => {
