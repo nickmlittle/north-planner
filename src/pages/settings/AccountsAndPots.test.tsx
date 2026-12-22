@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { decodeBudgetDocument, newBudgetDocument } from '../../domain/budgetDocument'
+import { emptyCardTracker } from '../../domain/cardTracker'
 import { budgetTransfers } from '../../domain/budgetTransfers'
 import { potKind } from '../../domain/potKinds'
 import { accountOptionLabels, accountOwnerGroups } from '../budgetLabels'
@@ -268,4 +269,22 @@ it('refuses to delete a pot that is still used, and says what uses it', () => {
   fireEvent.click(within(notice).getByRole('button', { name: 'Keep pot' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(result.current().budget.pots).toHaveLength(1)
+})
+
+it.each([
+  [['Subscriptions'], 'It’s the usual cover for Subscriptions, which will have none.'],
+  [['Fun', 'Subscriptions'], 'It’s the usual cover for Fun and Subscriptions, which will have none.'],
+])('says which pots lose their usual cover when one is deleted: %s', (covered, sentence) => {
+  const initial = seed()
+  initial.budget.pots.push(...covered.map(name => ({ id: name, name, accountId: 'current' })))
+  initial.card = { ...emptyCardTracker(), pots: Object.fromEntries(covered.map(name => [name, { usualCover: { kind: 'pot' as const, potId: 'bills' } }])) }
+  const result = setup(initial)
+  edit('Bills')
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+  const confirm = screen.getByRole('dialog')
+  expect(confirm).toHaveTextContent(`along with its balance check. ${sentence} It can’t be undone.`)
+  expect(confirm).not.toHaveTextContent('Nothing else uses it.')
+  submit('Delete pot')
+  expect(result.current().budget.pots.map(pot => pot.id)).toEqual(covered)
+  expect(covered.map(name => result.current().card!.pots[name])).toEqual(covered.map(() => ({})))
 })

@@ -106,7 +106,7 @@ export function richDocument() {
       pots: {
         groceries: {
           kind: 'saving', pace: 'steady', carriesOver: true, buildUpLimit: 3.5, keptBuildUpPence: -1,
-          checkedBalance: { pence: -10, at, reason: 'other', note: 'why', by: 'ada' }, movedOut: [{ pence: 1, at }],
+          checkedBalance: { pence: -10, at, reason: 'other', note: 'why', by: 'ada' }, movedOut: [{ pence: 1, at }], usualCover: pot('main'),
         },
       },
       imports: [{
@@ -261,6 +261,8 @@ export const namedCases = [
   ['unknown scenario kind', set(['scenarios', 0, 'kind'], 'dream'), false],
   ['zero month cut', set(['scenarios', 1, 'months'], 0), false],
   ['cut without months', set(['scenarios', 1, 'months'], undefined), false],
+  ['usual cover for a deleted pot', set(['card', 'pots', 'groceries', 'usualCover'], { kind: 'pot', potId: 'deleted-pot' }), true],
+  ['unreadable usual cover', set(['card', 'pots', 'groceries', 'usualCover'], 'x'), true],
 ]
 
 /** A few years of card history, to keep validation well inside the API's statement timeout. */

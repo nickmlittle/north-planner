@@ -42,6 +42,16 @@ describe('removing a pot', () => {
     expect(decodeBudgetDocument(JSON.parse(JSON.stringify(result.removed && result.document)))).not.toBeNull()
   })
 
+  it('doesn’t count another pot’s usual cover, and clears that field only', () => {
+    const document = household()
+    const check = document.card!.pots.bills!.checkedBalance
+    document.card!.pots.bills = { checkedBalance: check, usualCover: pot('extra') }
+    document.card!.pots.treats = { usualCover: pot('bills') }
+    expect(potReferences(document, 'extra')).toEqual(zero)
+    const result = removePot(document, 'extra')
+    expect(result.removed && result.document.card!.pots).toStrictEqual({ bills: { checkedBalance: check }, treats: { usualCover: pot('bills') } })
+  })
+
   it('refuses a pot a plan item goes to, and counts items in every month and the baseline', () => {
     const document = household()
     document.budget.snapshots['2027-01'] = { items: [{ ...document.budget.snapshots[month]!.items[0]! }] }

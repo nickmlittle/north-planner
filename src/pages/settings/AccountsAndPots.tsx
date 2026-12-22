@@ -10,6 +10,8 @@ import { POT_GROUP_LABELS, potGroup, savePotGroup, type PotGroup } from '../../d
 import { potBalance } from '../../domain/potBalances'
 import { potReferences, potReferenceTotal, removePot, type PotReferences } from '../../domain/potRemoval'
 import { cardTracker } from '../../domain/cardTracker'
+import { coveredBy } from '../../domain/usualCover'
+import { list } from '../../formatting/list'
 import { formatGBP } from '../../formatting/money'
 import { AccountFields, type AccountFieldsValue } from '../AccountFields'
 import { accountOptionLabels, accountOwnerGroups, accountOwnerLabel, budgetCollator, shortAccountLabels } from '../budgetLabels'
@@ -191,12 +193,13 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
       if (potReferenceTotal(references)) return <Sheet className="north-foundation confirm-dialog" size="sm" title={`${removing.name} is still in use`} onClose={() => setDeleting(null)} footer={<button type="button" className="button button--primary" data-autofocus onClick={() => setDeleting(null)}>Keep pot</button>}>
         <div className="confirm-dialog-body"><p>{removing.name} can’t be deleted yet. It’s still used by {referenceLabels(references)}.</p><p>Move or remove those first, then delete the pot.</p></div>
       </Sheet>
+      const covered = coveredBy(document, removing.id).map(id => pots.find(pot => pot.id === id)!.name)
       return <ConfirmDialog title={`Delete ${removing.name}?`} confirmLabel="Delete pot" cancelLabel="Keep pot" onCancel={() => setDeleting(null)} onConfirm={() => {
         const name = removing.name
         const failed = edit.apply(deleting.base, current => { const result = removePot(current, removing.id); return result.removed ? result.document : current })
         setDeleting(null); notify(failed ?? `${name} deleted.`)
       }}>
-        <p>This deletes {removing.name} from {where}, along with its balance check. Nothing else uses it. It can’t be undone.</p>
+        <p>This deletes {removing.name} from {where}, along with its balance check. {covered.length ? `It’s the usual cover for ${list(covered)}, which will have none.` : 'Nothing else uses it.'} It can’t be undone.</p>
         {removing.main && <p>It’s {where}’s main balance, so the account will have none.</p>}
       </ConfirmDialog>
     })()}

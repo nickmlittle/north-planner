@@ -72,3 +72,13 @@ it('keeps every stored field of removed features through decode and save', () =>
   expect(saved?.card?.pots.holidays).toStrictEqual(savingPot)
   expect(saved?.card?.gapMoves).toStrictEqual(gapMoves)
 })
+
+it.each([
+  ['good', { kind: 'pot', potId: 'holidays' }],
+  ['dangling', { kind: 'pot', potId: 'gone' }],
+  ['unreadable', 'x'],
+])('accepts a %s usual cover and keeps it as it was', (_, usualCover) => {
+  const raw = JSON.parse(readFileSync(new URL('../../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8'))
+  raw.card.pots.groceries = { ...raw.card.pots.groceries, usualCover }
+  expect(decodeBudgetDocument(structuredClone(raw))?.card).toStrictEqual(raw.card)
+})

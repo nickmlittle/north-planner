@@ -288,6 +288,8 @@ export interface PotTracking {
   movedOut?: Array<{ pence: number; at: string }>
   /** Stored by earlier versions; decoded and kept, never read. */
   keptBuildUpPence?: number
+  /** Where Find takes money from first when the pot is short. Read through `usualCover`. */
+  usualCover?: BudgetDestination
 }
 
 export interface ImportRecord {
