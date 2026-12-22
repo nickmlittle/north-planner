@@ -330,15 +330,17 @@ it('names the pot in the note as typed, or as saved while the name is empty', ()
 })
 
 it.each([
-  ['no tracking', {}],
-  ['a cover that was removed', { bills: { kind: 'carries-over', usualCover: { kind: 'pot', potId: 'gone' } } }],
-])('leaves a pot’s tracking alone when only its name is saved: %s', (_, tracking) => {
+  ['no tracking', {}, 'No usual cover'],
+  ['a cover that was removed', { bills: { kind: 'carries-over', usualCover: { kind: 'pot', potId: 'gone' } } }, 'No usual cover'],
+  ['an account with a main pot', { bills: { kind: 'carries-over', usualCover: { kind: 'account', accountId: 'current' } } }, 'Rainy day · Monzo Joint'],
+])('leaves a pot’s tracking alone when only its name is saved: %s', (_, tracking, shown) => {
   const initial = covering(tracking)
+  initial.budget.pots.find(pot => pot.id === 'rainy')!.main = true
   initial.budget.accounts[1]!.ownerPersonIds = ['nick', 'immy']
   initial.budget.pots[0]!.kind = 'savings'
   const result = setup(initial)
   edit('Bills')
-  expect(chosen()).toBe('No usual cover')
+  expect(chosen()).toBe(shown)
   change(potForm(), 'Pot name', 'Bills 2')
   submit('Save pot')
   expect(result.current().card!.pots).toEqual(tracking)

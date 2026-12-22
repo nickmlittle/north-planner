@@ -58,7 +58,8 @@ function PotForm({ document, pot, formId, onSave }: { document: BudgetDocument; 
   const [picked, setPicked] = useState(false)
   const [savedCover] = useState(() => { const cover = usualCover(document, pot.id); return cover ? destinationKey(cover) : '' })
   const [cover, setCover] = useState(savedCover)
-  const coverGroups = usualCoverOptions(document, pot.id)
+  // As offered on opening, so a choice the other person removes meanwhile stays chosen and the save is held.
+  const [coverGroups] = useState(() => usualCoverOptions(document, pot.id))
   const [error, setError] = useState('')
   const { accounts } = document.budget
   const optionLabels = accountOptionLabels(accounts, document.household.adults)
