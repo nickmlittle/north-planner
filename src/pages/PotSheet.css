@@ -21,6 +21,14 @@
 .pot-sheet .sheet-body [tabindex="-1"]:focus { outline: none; }
 /* Finding money: the list scrolls by itself, so the amount and its button stay in reach. */
 .pot-sheet .top-up__sources { max-block-size: 30dvh; overflow-y: auto; grid-auto-rows: max-content; align-content: start; }
+/* The usual cover's Find: one source to a line, then its actions at full width, the main one first. */
+.usual-cover { display: grid; gap: var(--space-3); }
+.usual-cover .top-up__sources { grid-template-columns: minmax(0, 1fr); }
+/* Said aloud when they change, so both stay in the page while empty; out of the grid, the note leaves no gap. */
+.usual-cover__note:empty { position: absolute; }
+.usual-cover .step__copy-state:empty { display: inline-flex; }
+.usual-cover__actions { display: grid; gap: var(--space-1); }
+.usual-cover__actions .button--quiet { justify-self: center; margin-block: 0; }
 
 /* From 1,180px it sits in Home's panel column, under the page's header. */
 .pot-sheet.sheet--panel { position: sticky; inset-block-start: var(--space-5); max-height: calc(100dvh - 8.5rem); border-radius: var(--radius-card); }

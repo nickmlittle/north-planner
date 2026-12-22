@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { decodeBudgetDocument, newBudgetDocument } from './budgetDocument'
+import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { homeFocus, type HomeFocus } from './homeFocus'
 import { homeSections, paceWords } from './homeSections'
 import { householdState, type HouseholdState, type HouseholdTask, type Owner, type SpendingPot, type TaskKind } from './householdState'
@@ -173,6 +173,74 @@ describe('homeSections', () => {
     state.spending!.groups = state.spending!.groups.filter(group => group.key !== 'ada')
     state.pots.splice(0, state.pots.length, ...state.pots.filter(line => line.potId !== 'ada-spend'))
     expect(sectionsOf(state).map(section => section.title)).toEqual(['Household'])
+  })
+})
+
+describe('what each adult owes for the Amex', () => {
+  const DAY = '2026-12-09'
+  /** Ben has £58.20 to send and Ada nothing. */
+  const at = (person: string, change: (state: HouseholdState) => void = () => {}, document = seed()) => {
+    const state = calm(document, person)
+    change(state)
+    return homeSections(state, document, focus(), DAY, person)
+  }
+  const without = (side: string) => (state: HouseholdState) => {
+    state.spending!.groups = state.spending!.groups.filter(group => group.key !== side)
+    state.pots.splice(0, state.pots.length, ...state.pots.filter(line => line.potId !== `${side}-spend`))
+  }
+
+  it('is on your section, and never on the household’s', () => {
+    const [household, yours] = at('ben')
+    expect(household!.owes).toBeUndefined()
+    expect(yours!.owes).toMatchObject({ sendPence: 5820, backPence: 0, accountId: 'joint', unsorted: 4, soFar: true })
+    expect(at('ada')[1]!.owes).toMatchObject({ sendPence: 0, unsorted: 4, soFar: true })
+  })
+
+  it('gives each adult their own on a shared device', () => {
+    expect(at('both').map(section => [section.side, section.owes?.sendPence])).toEqual([['household', undefined], ['ada', 0], ['ben', 5820]])
+  })
+
+  it('is only so far when card spending is missing', () => {
+    const document = seed()
+    document.card!.transactions = document.card!.transactions.filter(row => row.sort || row.kind === 'payment')
+    expect(at('ada', () => {}, document)[1]!.owes).toMatchObject({ unsorted: 0, soFar: false })
+    expect(at('ada', state => { state.spending!.fresh.stale = true }, document)[1]!.owes).toMatchObject({ unsorted: 0, soFar: true })
+  })
+
+  it('is only so far with an upload due and nothing planned yet', () => {
+    const document = seed()
+    document.budget.snapshots = {}
+    document.card!.transactions = document.card!.transactions.filter(row => row.sort || row.kind === 'payment')
+    document.card!.pots['ada-spend'] = { kind: 'carries-over', checkedBalance: { pence: 100000, at: `${DAY}T08:00:00.000Z` } }
+    const read = () => {
+      const state = householdState(document, DAY, 'ada')
+      expect(state.spending).toBeUndefined()
+      return homeSections(state, document, focus(), DAY, 'ada').find(section => section.side === 'ada')!
+    }
+    // The section's own status still says nothing of it.
+    expect(read()).toMatchObject({ status: 'on-track', owes: { sendPence: 0, unsorted: 0, soFar: true } })
+    document.card!.upToDate = { amex: `${DAY}T09:00:00.000Z` }
+    expect(read().owes).toMatchObject({ unsorted: 0, soFar: false })
+  })
+
+  it('makes a section of its own only when something is to send or come back', () => {
+    const sections = at('ben', without('ben'))
+    expect(sections.map(section => section.side)).toEqual(['household', 'ben'])
+    expect(sections[1]).toMatchObject({ title: 'Yours', pots: [], reasons: [], owes: { sendPence: 5820 } })
+    expect(sections[1]!.status).toBeUndefined()
+    expect(at('ada', without('ada')).map(section => section.side)).toEqual(['household'])
+    const refunded = seed()
+    refunded.card!.transactions.push({ ...refunded.card!.transactions.at(-1)!, id: 'back', amountPence: -1250, kind: 'refund', sort: { lines: [{ amountPence: -1250, destination: { kind: 'pot', potId: 'ada-spend' } }], by: 'person', at: '2026-11-09T19:30:00.000Z' } })
+    expect(at('ada', without('ada'), refunded)[1]).toMatchObject({ side: 'ada', owes: { sendPence: 0, backPence: 1250 } })
+  })
+
+  it('leaves the status and its reasons alone', () => {
+    const plain = seed()
+    delete plain.card!.cards[0]!.setAside
+    const state = calm(seed(), 'ben')
+    const said = (document: BudgetDocument) => homeSections(state, document, focus(), DAY, 'ben').map(({ side, status, reasons }) => ({ side, status, reasons }))
+    expect(homeSections(state, plain, focus(), DAY, 'ben')[1]!.owes).toBeUndefined()
+    expect(said(seed())).toEqual(said(plain))
   })
 })
 

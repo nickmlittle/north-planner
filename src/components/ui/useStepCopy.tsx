@@ -38,3 +38,17 @@ export function useStepCopy() {
   }
   return { copy, hintSeen, status: <p className="step-copied" role="status">{copied}</p> }
 }
+
+/** Copying one amount that says so beside its own Copy: `result` is said of this amount, until anything else is copied. */
+export function useAmountCopy(pence: number) {
+  const { copy } = useStepCopy()
+  const [own, setOwn] = useState<{ copy: number; pence: number; worked: boolean }>()
+  const latest = useLastCopy()
+  const result = own?.copy !== latest || own.pence !== pence ? '' : own.worked ? 'Copied' : 'Couldn’t copy'
+  const copyAmount = async () => {
+    const copying = copy(pence, false), asked = lastCopy()
+    const worked = await copying
+    setOwn({ copy: asked, pence, worked })
+  }
+  return { result, copyAmount }
+}

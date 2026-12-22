@@ -67,3 +67,16 @@ it('still reports areas without their own wording', () => {
   const draft = { ...base, bills: { renewals: { rent: '2026-05-01' } } }
   expect(lines(base, draft)).toEqual(['Bills | Added | Renewals | Rent 1 May 2026'])
 })
+
+it('names a pot’s usual cover by the pot, for a pot with tracking and one without', () => {
+  const base = startingBudget()
+  base.budget.pots.push({ id: 'spare', name: 'Spare', accountId: 'account-1' })
+  base.card = { ...emptyCardTracker(), pots: { 'bills-pot': { kind: 'tracked' } } }
+  const draft = structuredClone(base)
+  draft.card!.pots['bills-pot']!.usualCover = { kind: 'pot', potId: 'spare' }
+  draft.card!.pots.spare = { usualCover: { kind: 'account', accountId: 'account-1' } }
+  expect(lines(base, draft)).toEqual([
+    'Spending · Pots | Changed | Bills pot | Usual cover none → Spare',
+    'Spending · Pots | Added | Spare | Usual cover Current account',
+  ])
+})

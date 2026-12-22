@@ -33,6 +33,13 @@ const mainBalance = (card: CardAccount): BudgetDestination => bufferSource({ pay
 /** What North says the source would hold after `takePence` leaves it. */
 export const balanceAfter = (source: { northHasPence: number }, takePence: number) => source.northHasPence - takePence
 
+/** Whether the source can give the whole amount, as far as North knows. */
+export const holdsEnough = (source: Pick<TopUpSource, 'northHasPence'>, pence: number) => source.northHasPence === undefined || source.northHasPence >= pence
+
+/** The sources with the short pot's usual cover, if it has one, leading. */
+export const usualFirst = (sources: readonly TopUpSource[], usual: BudgetDestination | undefined): TopUpSource[] =>
+  [...sources.filter(row => sameDestination(row.source, usual)), ...sources.filter(row => !sameDestination(row.source, usual))]
+
 /**
  * Every place a top-up can come from, the target's side first, each with what North has in it where North knows: a pot's
  * balance, the buffer's worked-out balance, or another main balance's own last check. The card is the loop's (`loopCard`).

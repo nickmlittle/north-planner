@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from '../domain/cardTracker'
 import type { BudgetDestination, BudgetItem } from '../domain/monthlyBudget'
+import { movesModel, tickMove } from '../domain/moves'
 import { Home } from './Home'
 import { SpendingScreen } from './SpendingScreen'
 
@@ -317,4 +318,22 @@ describe('Spending’s trend', () => {
     expect(screen.getByLabelText('Search transactions')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Household' })).toBeNull()
   })
+})
+
+it('has the same sections whatever is still to send for the Amex', () => {
+  const document = household([...history(), ...december()])
+  // Ada's Treats has spending and no plan, so what it owes is all Home has for Ada.
+  document.budget.snapshots['2026-08']!.items = document.budget.snapshots['2026-08']!.items.filter(row => row.id !== 't')
+  document.budget.pots.push({ id: 'amex-pot', name: 'Amex', accountId: 'joint' })
+  document.card!.cards = [{ ...card, setAside: { potId: 'amex-pot', fromCloseDate: '2026-12-24' } }]
+  const ticked = tickMove(document, 'pot:treats', 'ada', new Date(`${TODAY}T10:00:00`), TODAY)
+  expect(movesModel(document, TODAY).accounts.flatMap(account => account.rows).find(row => row.key === 'pot:treats')).toMatchObject({ pence: 1000 })
+  expect(ticked).not.toBe(document)
+  const headings = () => [...window.document.querySelectorAll('.trend-section h2')].map(node => node.textContent)
+  const { unmount } = render(page(document))
+  const before = headings()
+  unmount()
+  render(page(ticked))
+  expect(before).toEqual(headings())
+  expect(before).toEqual(['Household'])
 })

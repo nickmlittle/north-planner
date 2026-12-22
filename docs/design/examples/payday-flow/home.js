@@ -1,8 +1,10 @@
-/* global document, location, URLSearchParams, addEventListener, matchMedia, setTimeout */
-// Draws each state of payday on Home. Only the owes line, the usual cover and the clear-down are proposals. The dark card is today's stop on the Coming up line.
+/* global document, location, URLSearchParams, navigator, addEventListener, matchMedia, setTimeout, clearTimeout */
+// Draws each state of payday on Home. The app builds each part, apart from the differences index.html names. The dark card is today's stop on the Coming up line.
 // Nothing about moves shows before a person confirms their pay. Ticks last until the page is reloaded.
 const STATES = {
   before: 'Before pay',
+  sofar: 'Amex rows to sort',
+  back: 'Money coming back',
   date: 'Change a date',
   expected: 'Pay expected',
   confirmed: 'Pay in',
@@ -34,6 +36,8 @@ const money = (n) => '£' + n.toLocaleString('en-GB', { minimumFractionDigits: n
 // adaPay: 'due' (not yet), 'asked' (today, to confirm), 'in'. benPay: 'due', 'in'.
 const DAY = {
   before: { date: 'Monday 21 December', recorded: 20, ada: 'due', ben: 'due' },
+  sofar: { date: 'Monday 21 December', recorded: 20, ada: 'due', ben: 'due' },
+  back: { date: 'Monday 21 December', recorded: 20, ada: 'due', ben: 'due' },
   date: { date: 'Monday 21 December', recorded: 20, ada: 'due', ben: 'due' },
   expected: { date: 'Wednesday 23 December', recorded: 22, ada: 'asked', ben: 'due' },
   confirmed: { date: 'Wednesday 23 December', recorded: 22, ada: 'in', ben: 'due' },
@@ -48,11 +52,13 @@ const DAY = {
 
 // ——— Pots ———
 const pot = (id, name, figure, meta, fill, extra = {}) => ({ id, name, figure, meta, fill, ...extra })
-const covered = {}
+const covered = {} // the source each covered pot was topped up from
 let cleared = false // the done card has cleared away, leaving the calm line
+// No pot is short on a day that says nothing needs you.
+const calm = ['before', 'sofar', 'back', 'date', 'ben'].includes(state)
 function pots() {
-  const subs = covered.subs
-    ? pot('subs', 'Subscriptions', 'Covered', 'Bills covered it with £37.55', null)
+  const subs = calm || covered.subs
+    ? pot('subs', 'Subscriptions', 'Covered', '£0 spare · £12 still due', null)
     : pot('subs', 'Subscriptions', '£37.55 short', 'More has been spent than it holds', null, { short: true, amount: 37.55, name2: 'Subscriptions' })
   return {
     household: [
@@ -62,7 +68,9 @@ function pots() {
     ],
     ada: [
       pot('ada-spending', 'Spending', '£163 left', 'of £200 · about £14 a day', 82, { pace: 33 }),
-      covered.giving ? pot('giving', 'Giving', 'Covered', 'Your Spending covered it with £20', null) : pot('giving', 'Giving', '£20 short', 'More has been spent than it holds', null, { short: true, amount: 20, name2: 'Giving' }),
+      // Nor in the cover state, so Subscriptions is the only thing to do there.
+      calm || state === 'cover' ? pot('giving', 'Giving', '£30 left', 'of £50 · about £3 a day', 60, { pace: 33 })
+        : covered.giving ? pot('giving', 'Giving', 'Covered', '£0 spare', null) : pot('giving', 'Giving', '£20 short', 'More has been spent than it holds', null, { short: true, amount: 20, name2: 'Giving' }),
       pot('tax', 'Tax savings', '£1,650 saved', 'of £2,400 · on pace for 1 February', 69, { pace: 68 }),
     ],
     ben: [
@@ -76,8 +84,12 @@ function pots() {
 const OWED = { ada: 212.4, ben: 0 }
 function owes(who, you) {
   const name = you ? 'you' : who === 'ada' ? 'Ada' : 'Ben'
-  if (!OWED[who]) return `<p class="owes"><span class="owes__text">${CHECK}<span><strong>Nothing needed from ${name}</strong> for December’s spending</span></span></p>`
-  return `<a class="owes" href="#moves"><span class="owes__text">${CLOCK}<span><strong>${money(OWED[who])} to send</strong> to Joint for ${you ? 'your' : 'Ada’s'} Amex spending</span></span>${CHEVRON}</a>`
+  const text = (mark, words) => `<span class="owes__text">${mark}<span>${words}</span></span>`
+  const link = (words) => `<a class="owes" href="#moves">${text(CLOCK, words)}${CHEVRON}</a>`
+  if (state === 'sofar') return `<p class="owes">${text(CLOCK, '<strong>Nothing needed so far</strong><span class="supporting">4 Amex rows are still to be sorted</span>')}</p>`
+  if (state === 'back') return link('<strong>£12.50 to come back</strong> to you from Joint')
+  if (!OWED[who]) return `<p class="owes">${text(CHECK, `<strong>Nothing needed from ${name}</strong> for Amex spending`)}</p>`
+  return link(`<strong>${money(OWED[who])} to send</strong> to Joint for ${you ? 'your' : 'Ada’s'} Amex spending`)
 }
 
 // ——— Today's stop on the line: the dark card ———
@@ -107,13 +119,13 @@ function today() {
     return next('Subscriptions is £37.55 short', 'Household · More has been spent than it holds',
       `<div class="next__actions"><button type="button" class="button" data-find="subs">Find £37.55</button></div>`)
   }
-  if (state === 'cover' && !cleared) return doneCard('Subscriptions is covered', '£37.55 moved from Bills')
-  return `<div class="m-calm"><strong>Nothing needs you today</strong><span class="supporting">${state === 'cover' ? 'Subscriptions is covered' : ben ? 'Your pay is due on Thursday 24 December' : 'Your pay is due on Wednesday 23 December'}</span></div>`
+  if (state === 'cover' && !cleared) return doneCard('Subscriptions is covered', `£37.55 moved from ${covered.subs}`)
+  return `<div class="m-calm" tabindex="-1"><strong>Nothing needs you today</strong><span class="supporting">${state === 'cover' ? 'Subscriptions is covered' : ben ? 'Your pay is due on Thursday 24 December' : 'Your pay is due on Wednesday 23 December'}</span></div>`
 }
 
 // ——— Dated stops to payday. Your own pay date changes for this month only; Ben’s changes on his Home. ———
 function events() {
-  const adaDate = state === 'before' || state === 'cover' || state === 'date'
+  const adaDate = ['before', 'sofar', 'back', 'cover', 'date'].includes(state)
   const rows = []
   if (ben) {
     rows.push(`<li class="is-other"><span class="m-what"><strong>Ada’s pay</strong><span class="supporting">Wednesday 23 December</span></span></li>`)
@@ -145,9 +157,10 @@ function jointTask() {
 
 function sections() {
   const p = pots()
+  const subsShort = !calm && !covered.subs
   const jt = jointTask()
-  const ours = { key: 'household', title: 'Household', pots: p.household, status: { kind: covered.subs ? '' : 'attention', text: covered.subs ? 'On track' : 'Needs attention' }, why: covered.subs ? 'Bills before payday are covered and spending is on pace.' : 'Subscriptions holds £37.55 less than has been spent.', tasks: jt ? [jt] : [] }
-  const givingShort = !ben && !covered.giving
+  const ours = { key: 'household', title: 'Household', pots: p.household, status: { kind: subsShort ? 'attention' : '', text: subsShort ? 'Needs attention' : 'On track' }, why: subsShort ? 'Subscriptions holds £37.55 less than has been spent.' : 'Bills before payday are covered and spending is on pace.', tasks: jt ? [jt] : [] }
+  const givingShort = !calm && !covered.giving && state !== 'cover'
   const mine = { key: 'ada', title: 'Yours', pots: ben ? p.ben : p.ada, status: { kind: givingShort ? 'attention' : '', text: givingShort ? 'Needs attention' : 'On track' }, why: givingShort ? 'Giving holds £20 less than has been spent.' : 'Spending is on pace.', tasks: [], owes: owes(ben ? 'ben' : 'ada', true) }
   return [ours, mine]
 }
@@ -197,37 +210,118 @@ function dateSheet() {
 }
 
 // ——— Find: the usual cover comes first, and is one tap ———
+// Each source: its name, what it holds, and what to say when that is less than the amount.
+const SHORT = {
+  subs: { name: 'Subscriptions', amount: 37.55, sources: [['Bills', '£214 now, £176 after'], ['Spending', '£253 now, £215 after'], ['Groceries', '£124 now, £86 after'], ['Holidays', '£12 now', 'North has only £12.00 there.']] },
+  giving: { name: 'Giving', amount: 20, sources: [['Spending', '£163 now, £143 after'], ['Tax savings', '£1,650 now, £1,630 after']] },
+}
+const usual = { subs: 'Bills', giving: 'Spending' } // saved until the page is reloaded
 let findFor = 'subs'
+let chosen // the source picked in Find
+let copied = false
+const tooLittle = () => SHORT[findFor].sources.find(([name]) => name === chosen)?.[2] ?? ''
+
+function drawFind() {
+  const { name, amount, sources } = SHORT[findFor]
+  const first = usual[findFor]
+  const rows = [...sources].sort((a, b) => (b[0] === first) - (a[0] === first)).map(([source, holds]) => `<label class="choice"><input type="radio" name="from" value="${source}"${source === chosen ? ' checked' : ''}><span><strong>${source}</strong><span class="supporting">${holds}</span>${source === first ? `<span class="tag">Usual cover for ${name}</span>` : ''}</span></label>`)
+  $('sheet').innerHTML = `<h2 id="sheet-title">Find ${money(amount)} for ${name}</h2><p class="supporting">Move it in your banking app, then record it here.</p>
+    <div class="step__actions"><button type="button" class="button button--quiet" data-copy>Copy ${money(amount)}</button><span aria-live="polite"><span class="step__copy-state">${copied ? `${CHECK}Copied` : ''}</span></span></div>
+    <fieldset><legend class="visually-hidden">Take it from</legend>${rows.join('')}</fieldset>
+    <p class="supporting sheet-note" id="too-little" aria-live="polite">${tooLittle()}</p>
+    <button type="button" class="button button--primary" data-moved${chosen ? '' : ' disabled'}>I’ve moved ${money(amount)}</button>
+    <button type="button" class="button button--quiet" data-change style="width:auto;margin-inline:auto;display:flex">Change the usual cover</button>
+    <button type="button" class="button" data-close>Cancel</button>`
+}
+
 function findSheet(id = 'subs') {
   findFor = id
-  const g = id === 'giving'
+  chosen = usual[id]
+  copied = false
   $('sheet').dataset.back = `[data-find="${id}"]`
-  $('sheet').innerHTML = `<h2 id="sheet-title">Find ${g ? '£20 for Giving' : '£37.55 for Subscriptions'}</h2><p class="supporting">Move it in your banking app, then record it here.</p>
-    <fieldset><legend class="visually-hidden">Take it from</legend>
-      ${g ? `<label class="choice choice--usual"><input type="radio" name="from" value="Spending" checked><span><strong>Spending</strong><span class="supporting">Yours · £163 now, £143 after</span><span class="tag">Usual cover for Giving</span></span></label>
-      <label class="choice"><input type="radio" name="from" value="Tax savings"><span><strong>Tax savings</strong><span class="supporting">Yours · £1,650 now, £1,630 after</span></span></label>` : `<label class="choice choice--usual"><input type="radio" name="from" value="Bills" checked><span><strong>Bills</strong><span class="supporting">Household · £214 now, £176 after</span><span class="tag">Usual cover for Subscriptions</span></span></label>
-      <label class="choice"><input type="radio" name="from" value="Spending"><span><strong>Spending</strong><span class="supporting">Household · £253 now, £215 after</span></span></label>
-      <label class="choice"><input type="radio" name="from" value="Groceries"><span><strong>Groceries</strong><span class="supporting">Household · £124 now, £86 after</span></span></label>`}
-    </fieldset>
-    <button type="button" class="button button--primary" data-moved>I’ve moved ${g ? '£20' : '£37.55'}</button>
-    <button type="button" class="button button--quiet" style="width:auto;margin-inline:auto;display:flex">Change the usual cover</button>
-    <button type="button" class="button" data-close>Cancel</button>`
+  drawFind()
   $('sheet').showModal()
 }
 
-$('sheet').onclick = (event) => {
-  if (event.target.closest('[data-close]')) $('sheet').close()
-  if (event.target.closest('[data-save-date]')) { $('sheet').close() }
-  if (event.target.closest('[data-moved]')) { covered[findFor] = true; draw(); $('sheet').close(); if (findFor === 'subs') clearDown() }
+function coverSheet() {
+  const { name, sources } = SHORT[findFor]
+  const option = (value, label) => `<option value="${value}"${value === (usual[findFor] ?? '') ? ' selected' : ''}>${label}</option>`
+  $('sheet').innerHTML = `<h2 id="sheet-title">Usual cover for ${name}</h2>
+    <label class="sheet-field">Take it from<select>${sources.map(([source]) => option(source, source)).join('')}${option('', 'No usual cover')}</select></label>
+    <button type="button" class="button button--primary" data-save-cover>Save</button><button type="button" class="button" data-cancel-cover>Cancel</button>`
+  $('sheet').querySelector('select').focus()
 }
+
+const backToFind = () => { drawFind(); $('sheet').querySelector('[data-change]').focus() }
+
+$('sheet').onchange = (event) => {
+  if (event.target.name !== 'from') return
+  chosen = event.target.value
+  $('too-little').textContent = tooLittle()
+  $('sheet').querySelector('[data-moved]').disabled = false
+}
+
+$('sheet').onclick = (event) => {
+  const target = event.target.closest('button')
+  if (!target) return
+  const { close, saveDate, copy, change, saveCover, cancelCover, moved } = target.dataset
+  if (close !== undefined || saveDate !== undefined) $('sheet').close()
+  if (copy !== undefined) {
+    navigator.clipboard?.writeText(String(SHORT[findFor].amount)).catch(() => {})
+    copied = true
+    $('sheet').querySelector('.step__copy-state').innerHTML = `${CHECK}Copied`
+  }
+  if (change !== undefined) coverSheet()
+  if (saveCover !== undefined) { usual[findFor] = chosen = $('sheet').querySelector('select').value || undefined; backToFind() }
+  if (cancelCover !== undefined) backToFind()
+  if (moved !== undefined) {
+    covered[findFor] = chosen
+    draw()
+    const clears = state === 'cover' && findFor === 'subs'
+    $('sheet').dataset.back = clears ? '.m-today h2' : `[data-pot="${findFor}"]`
+    $('sheet').close()
+    if (clears) { showToast(); clearDown() }
+  }
+}
+
+// ——— The card that clears takes no Undo with it, so a toast holds it for 8 seconds ———
+let toastTimer
+function hideToast() {
+  clearTimeout(toastTimer)
+  if ($('toast').contains(document.activeElement)) document.querySelector('.m-today :is(h2, .m-calm)')?.focus()
+  $('toast').hidden = true
+}
+function showToast() {
+  clearTimeout(toastTimer)
+  $('toast').hidden = false
+  $('toast-text').textContent = '£37.55 moved to Subscriptions'
+  toastTimer = setTimeout(hideToast, 8000)
+}
+$('toast-undo').onclick = () => {
+  clearTimeout(clearTimer)
+  delete covered.subs
+  cleared = false
+  draw()
+  document.querySelector('.m-today [data-find]').focus()
+  hideToast()
+}
+
 // ——— Done: the card ticks, holds for a breath, then clears away and leaves a calm line ———
 // The seal draws itself (flow.css), the card waits so the tick is seen, then it folds up and fades. Reduced motion skips the fold.
+let clearTimer
 function clearDown() {
   const card = document.querySelector('.m-today .next--done')
   if (!card) return
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-  setTimeout(() => {
-    const finish = () => { cleared = true; draw() }
+  clearTimer = setTimeout(() => {
+    // Only the card changes, so focus elsewhere on the page stays put; focus on the card moves to the calm line.
+    const finish = () => {
+      if (!card.isConnected) return // already cleared, or undone
+      const held = card.contains(document.activeElement)
+      cleared = true
+      card.parentElement.innerHTML = today()
+      if (held) document.querySelector('.m-today .m-calm').focus()
+    }
     if (reduce) return finish()
     card.style.maxHeight = card.offsetHeight + 'px'
     card.getBoundingClientRect()

@@ -121,6 +121,23 @@ it('has a section for the household and one for you, and no headline', () => {
   expect(document.querySelector('.home-headline')).toBeNull()
 })
 
+it('says what you still have to send for the Amex, and opens Moves', () => {
+  window.localStorage.setItem('north.transferPerson', 'ben')
+  const onOpen = renderHome(seed(), '2026-12-09')
+  expect(within(region('Household')).queryByText(/to send|Nothing needed/)).toBeNull()
+  fireEvent.click(within(region('Yours')).getByRole('button', { name: '£58.20 to send to Monzo Joint for your Amex spending' }))
+  expect(onOpen).toHaveBeenLastCalledWith({ view: 'move' })
+})
+
+it('names each adult’s on a device set to both, between the heading and the pots', () => {
+  renderHome(seed(), '2026-12-09')
+  const line = within(region('Ben')).getByRole('button', { name: '£58.20 to send to Monzo Joint for Ben’s Amex spending' })
+  expect(line.previousElementSibling).toHaveClass('section-head')
+  expect(line.nextElementSibling).toHaveClass('trackers')
+  expect(within(region('Ada')).getByText('Nothing needed so far')).toBeInTheDocument()
+  expect(within(region('Ada')).getByText('4 Amex rows are still to be sorted')).toBeInTheDocument()
+})
+
 it('follows the signed-in account: Ben signed in sees Household and Yours with no device choice made', () => {
   render(<SharedEditingContext.Provider value={{ ...sharedAs('ben'), activeAdultIds: ['ada', 'ben'] }}><Home document={seed()} setDocument={vi.fn()} month={month} today="2026-11-10" onOpen={vi.fn()}/></SharedEditingContext.Provider>)
   expect(region('Household')).toBeInTheDocument()

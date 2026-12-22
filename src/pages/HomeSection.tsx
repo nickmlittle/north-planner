@@ -6,6 +6,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import type { HomeSection as Section, SectionPot } from '../domain/homeSections'
 import { shownPots } from '../domain/pins'
 import type { PotLine } from '../domain/sectionsModel'
+import { OwesLine } from './OwesLine'
 import { PotEntry } from './PotEntry'
 import { PotTracker } from './PotTracker'
 import { StatusWhy } from './StatusWhy'
@@ -21,14 +22,16 @@ type Props = {
   onOpenPot: (potId: string) => void
   onSetOwner: () => void
   onPlan: () => void
+  onMoves: () => void
+  nameAccount: (accountId: string) => string
   /** Its to-dos, where they sit under their section. */
   children?: ReactNode
   /** As one of the phone's section tabs. */
   panel?: HTMLAttributes<HTMLElement>
 }
 
-/** Whose money a part of Home is: its status, its pots on one card, and what there is to do. */
-export function HomeSection({ section, document, person, month, today, stale, onOpenPot, onSetOwner, onPlan, children, panel }: Props) {
+/** Whose money a part of Home is: its status, what an adult owes for the card, its pots on one card, and what there is to do. */
+export function HomeSection({ section, document, person, month, today, stale, onOpenPot, onSetOwner, onPlan, onMoves, nameAccount, children, panel }: Props) {
   const ownerName = (owner: string) => owner === 'joint' ? 'Joint' : owner === person ? 'Yours' : owner === 'needs-owner' ? 'No owner' : document.household.adults.find(adult => adult.id === owner)?.name ?? 'Someone'
   /** Two pots of one name in a section say whose each is, or which account where one owner has both. */
   const titled = ({ potId, name, owner }: SectionPot) => {
@@ -50,6 +53,7 @@ export function HomeSection({ section, document, person, month, today, stale, on
       <h2 className="section-title" id={headingId}>{section.title}</h2>
       {section.status && <StatusWhy status={section.status} reasons={section.reasons}/>}
     </div>
+    {section.owes && <OwesLine owes={section.owes} name={section.side === person ? undefined : section.title} account={nameAccount(section.owes.accountId)} onMoves={onMoves}/>}
     {section.pots.length > 0 && <ul className="trackers card" aria-label={`${section.title} pots`}>{listed.map(row => {
       if (row.kind === 'bills') return <BillEntry key={row.potId} name={titled(row)} line={row.line} onOpen={() => onOpenPot(row.potId)}/>
       const { pot } = row

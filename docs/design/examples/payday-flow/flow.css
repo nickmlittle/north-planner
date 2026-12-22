@@ -1,4 +1,4 @@
-/* Payday flow proposal: Confirm your pay on Home, the Do my transfers funnel, and what each adult owes the household.
+/* Payday flow, built in the app: Confirm your pay on Home, the Do my transfers funnel, what each adult owes the household, and the usual cover in Find.
    Built on Home's split layout (../home/split.css) and the shared components. Synthetic figures. */
 
 /* ——— The dark card's stack of actions ——— */
@@ -16,15 +16,25 @@
 .owes { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--target); margin: 0; padding: 0; border: 0; background: none; font: var(--type-small); text-align: start; color: var(--text); width: 100%; }
 .owes__text { display: inline-flex; align-items: baseline; gap: var(--space-2); }
 .owes__text svg { align-self: center; color: var(--text-muted); }
+/* A second line sits under the words, and the icon stays with the first. */
+.owes__text .supporting { display: block; }
+.owes__text:has(.supporting) svg { align-self: start; margin-block-start: calc((var(--small-line) - 16px) / 2); }
 .owes strong { font-weight: 600; }
 a.owes { text-decoration: none; cursor: pointer; }
 a.owes:hover .owes__text strong { text-decoration: underline; }
 .owner > .owes { margin-block-start: calc(-1 * var(--space-1)); }
 
-/* ——— The cover choice in Find ——— */
-.choice--usual { background: var(--linen); }
+/* ——— The cover choice in Find: a tag marks the usual one, so only the chosen row looks chosen ——— */
 .choice .tag { font: var(--type-caption); font-weight: 600; color: var(--text-muted); }
 .sheet-mock .sheet-note { margin-block-start: var(--space-3); }
+.sheet-mock .sheet-note:empty { margin: 0; }
+/* Find's Copy is the quiet one a move carries, not one of the sheet's full-width buttons. */
+.sheet-mock .step__actions { margin-block-start: var(--space-3); }
+.sheet-mock .step__actions .button { width: auto; margin-block-start: calc((var(--line) - var(--target)) / 2); }
+.sheet-mock .step__actions [aria-live] { display: flex; }
+/* The select the plan's forms use (../plan/plan.css). */
+.sheet-field { display: grid; gap: var(--space-2); margin-block-start: var(--space-3); font-weight: 600; }
+.sheet-field select { box-sizing: border-box; width: 100%; min-height: var(--target); appearance: none; padding-inline: var(--space-3) 36px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231f241f' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6L8 10.5 12.5 6'/%3E%3C/svg%3E") no-repeat right 12px center; color: var(--text); font: var(--type-body); }
 
 /* ——— Reviewer's switch ——— */
 .switch { margin-block-end: var(--space-2); }

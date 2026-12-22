@@ -57,7 +57,8 @@ export type PotRemoval<T> = { removed: true; document: T } | { removed: false; r
 
 /**
  * Removes a pot, but only when nothing refers to it. The pot's own tracking (kind, pace, check record) and its month
- * leftovers go with it; every other pot, account and record is left as it was. A main-balance pot's flag goes with it,
+ * leftovers go with it, and a pot whose usual cover was this one is left with none (that doesn't count as a reference);
+ * every other pot, account and record is left as it was. A main-balance pot's flag goes with it,
  * so its account is left with no main-balance pot.
  */
 export function removePot<T extends Pick<BudgetDocument, 'budget' | 'card' | 'ticks' | 'scenarios'>>(document: T, potId: string): PotRemoval<T> {
@@ -68,7 +69,12 @@ export function removePot<T extends Pick<BudgetDocument, 'budget' | 'card' | 'ti
   const { card } = document
   if (!card) return { removed: true, document: { ...document, budget } }
   const without = <V,>(record: Record<string, V>) => Object.fromEntries(Object.entries(record).filter(([key]) => key !== potId))
-  const pots = without(card.pots)
+  const pots = Object.fromEntries(Object.entries(without(card.pots)).map(([key, tracking]) => {
+    if (tracking.usualCover?.kind !== 'pot' || tracking.usualCover.potId !== potId) return [key, tracking]
+    const rest = { ...tracking }
+    delete rest.usualCover
+    return [key, rest]
+  }))
   const months = Object.fromEntries(Object.entries(card.months).map(([key, month]) => {
     if (!month.leftovers || !(potId in month.leftovers)) return [key, month]
     return [key, { ...month, leftovers: without(month.leftovers) }]

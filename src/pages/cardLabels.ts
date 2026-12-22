@@ -46,6 +46,11 @@ export function sortDestinationGroups(document: Labelled & Pick<BudgetDocument, 
   return destinationGroups(document).map(group => ({ ...group, options: group.options.filter(option => sortable(option.destination, amex) && potFirst(document.budget, option.destination) === option.destination) })).filter(group => group.options.length)
 }
 
+/** Where a pot's usual cover can be: wherever a transaction can be sorted to, but the pot itself. */
+export function usualCoverOptions(document: Labelled & Pick<BudgetDocument, 'card'>, potId: string): DestinationGroup[] {
+  return sortDestinationGroups(document).map(group => ({ ...group, options: group.options.filter(({ destination }) => destination.kind !== 'pot' || destination.potId !== potId) })).filter(group => group.options.length)
+}
+
 const ordinals = ['th', 'st', 'nd', 'rd']
 /** 1st, 2nd, 3rd, 4th … 21st, 24th. */
 export function ordinal(day: number): string {

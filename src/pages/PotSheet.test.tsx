@@ -71,6 +71,16 @@ it('finds the money from another pot and covers the bill', () => {
   expect(window.document.activeElement).toHaveTextContent('Covered')
 })
 
+it('goes to the step once a source is taken, so it can be sent from the keyboard', () => {
+  render(<Live initial={household()}/>)
+  const sheet = openBills()
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Find £270.00 for Bills' }))
+  expect(within(sheet).getByRole('group', { name: 'Find £270.00 for Bills' })).toHaveFocus()
+  chooseFirst(within(sheet))
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Take it from here' }))
+  expect(within(sheet).getByRole('list', { name: 'Moves for the top-up' })).toContainElement(window.document.activeElement as HTMLElement)
+})
+
 it('keeps a step already sent when the panel is closed part way', () => {
   let saved: BudgetDocument | undefined
   render(<Live initial={household()} onChange={next => { saved = next }}/>)

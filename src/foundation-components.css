@@ -530,6 +530,7 @@ button.budget-v3-amount:is(:hover, :focus-visible) .budget-v3-amount-icon { opac
 .top-up__sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: var(--space-2); }
 .top-up__amount { max-width: 12rem; }
 .top-up__fact { display: block; }
+.top-up__tag { display: block; font: var(--type-caption); color: var(--moss); }
 .pay-body .top-up { margin-block-end: var(--space-3); }
 
 /* The amount a page is about, leading its card: what to move, or what was moved. */

@@ -1,6 +1,7 @@
-import { useId, useState, type Ref } from 'react'
+import { useEffect, useId, useRef, useState, type Ref } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Seal, contentIcon } from '../components/ui'
+import { motionAllowed } from '../components/ui/motion'
 import type { HomeLead } from '../domain/homeFocus'
 import type { HomeTarget, HouseholdTask } from '../domain/householdState'
 import { movesLeftText } from '../domain/paydayFlow'
@@ -12,8 +13,13 @@ import { pounds } from './spendingFormat'
 
 type Props = TaskWords & {
   lead: HomeLead
-  /** The card's Find has been finished: it says so instead of the lead. */
-  done?: { name: string; fact: string; onUndo: () => void }
+  /**
+   * The card's Find has been finished: it says so instead of the lead. With `onCleared` nothing else is left to do, so
+   * the card clears itself away and then calls it.
+   */
+  done?: { name: string; fact: string; onUndo?: () => void; onCleared?: () => void }
+  /** Under "Nothing needs you today", in place of `next`: what was just done ("Bills is covered"). */
+  doneNote?: string
   /** Whose the card is: "Household", "Yours" or a name. */
   side: string
   /** It's the household's, so a task on it says whose it is. */
@@ -41,29 +47,65 @@ type Props = TaskWords & {
 /** Your moves are all made: nothing is left to send, or to check. */
 const made = ({ left }: Extract<HomeLead, { kind: 'moves' }>) => !left.count && !left.check
 
+/** How long the done card shows its tick before it folds, and how long the fold may take if the browser never says it ended. */
+const HOLD_MS = 2000, FOLD_MS = 600
+
+/** Folds the done card away once its tick has been seen, while `onCleared` is given. `clearing`: it's folding now. */
+function useClearing(onCleared: (() => void) | undefined) {
+  const card = useRef<HTMLDivElement>(null)
+  const cleared = useRef(onCleared)
+  useEffect(() => { cleared.current = onCleared })
+  const [clearing, setClearing] = useState(false)
+  const clears = !!onCleared
+  useEffect(() => {
+    const node = card.current
+    if (!clears || !node) return
+    const finish = () => cleared.current?.()
+    const ended = (event: TransitionEvent) => { if (event.target === node && event.propertyName === 'max-height') finish() }
+    let timer = setTimeout(() => {
+      if (!motionAllowed()) return finish()
+      // The fold needs a height to start from.
+      node.style.maxHeight = `${node.offsetHeight}px`
+      node.getBoundingClientRect()
+      node.addEventListener('transitionend', ended)
+      setClearing(true)
+      timer = setTimeout(finish, FOLD_MS)
+    }, HOLD_MS)
+    return () => {
+      clearTimeout(timer)
+      node.removeEventListener('transitionend', ended)
+      node.style.maxHeight = ''
+      setClearing(false)
+    }
+  }, [clears])
+  return { card, clearing }
+}
+
 /** Home's one thing to do, on the dark card; on a quiet day, a line of words. */
-export function HomeNext({ lead, done, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onTransfers, payPence, onPayIn, onPayNotYet, focusRef, ...words }: Props) {
+export function HomeNext({ lead, done, doneNote, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onTransfers, payPence, onPayIn, onPayNotYet, focusRef, ...words }: Props) {
   const action = (label: string, run: () => void) => <button type="button" className="button home-next__action" onClick={run}>{label}</button>
   const lineId = useId()
   const meta = (...parts: (string | undefined)[]) => <p className="home-next__meta" id={lineId}>{[side, ...parts].filter(Boolean).join(' · ')}</p>
-  const key = done ? 'done' : lead.kind === 'task' || lead.kind === 'joint' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
+  const key = lead.kind === 'task' || lead.kind === 'joint' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
   // Only a card that arrives while you're here slides in.
   const [firstKey] = useState(key)
+  const { card, clearing } = useClearing(done?.onCleared)
 
   return <section className="home-todo" aria-label="Next" ref={focusRef} tabIndex={-1}>
-    {done ? <div key={key} className="home-next home-next--done is-new">
+    {done && <div ref={card} className={'home-next home-next--done is-new' + (clearing ? ' is-clearing' : '')}>
       <Seal className="home-seal"/>
       <div>
         <h2 className="home-next__title">{done.name} is covered</h2>
         <p className="home-next__meta">{done.fact}</p>
       </div>
-      {action('Undo', done.onUndo)}
-    </div> : <>
-    {lead.kind === 'quiet' && <>
+      {done.onUndo && action('Undo', done.onUndo)}
+    </div>}
+    {/* The calm line is already there under a card that's folding, so the page settles on its height. */}
+    {lead.kind === 'quiet' && (!done || clearing) && <>
       <p className="home-calm">Nothing needs you today</p>
-      {next && (onNext ? <button type="button" className="button button--quiet home-upcoming" onClick={onNext}>{next}<ChevronRight className="chevron" {...contentIcon}/></button> : <p className="supporting">{next}</p>)}
+      {doneNote ? <p className="supporting">{doneNote}</p> : next && (onNext ? <button type="button" className="button button--quiet home-upcoming" onClick={onNext}>{next}<ChevronRight className="chevron" {...contentIcon}/></button> : <p className="supporting">{next}</p>)}
     </>}
-    {lead.kind !== 'quiet' && <div key={key} className={'home-next' + (lead.kind === 'funded' || lead.kind === 'moves' && made(lead) ? ' home-next--done' : '') + (key === firstKey ? '' : ' is-new')}>
+    {!done && lead.kind !== 'quiet' && <div key={key} className={'home-next' + (lead.kind === 'funded' || lead.kind === 'moves' && made(lead) ? ' home-next--done' : '') + (key === firstKey ? '' : ' is-new')}>
       {lead.kind === 'task' && <>
         <h2 className="home-next__title">{taskTitle(lead.task, words)}</h2>
         {meta(taskDetail(lead.task, household, words))}
@@ -128,6 +170,5 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
         </div>
       </>}
     </div>}
-    </>}
   </section>
 }
