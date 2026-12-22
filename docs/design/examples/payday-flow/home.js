@@ -1,5 +1,5 @@
 /* global document, location, URLSearchParams, addEventListener, matchMedia, setTimeout */
-// Draws each state of the payday-you-confirm proposal on Home. The dark card is today's stop on the Coming up line.
+// Draws each state of payday on Home. Only the owes line, the usual cover and the clear-down are proposals. The dark card is today's stop on the Coming up line.
 // Nothing about moves shows before a person confirms their pay. Ticks last until the page is reloaded.
 const STATES = {
   before: 'Before pay',

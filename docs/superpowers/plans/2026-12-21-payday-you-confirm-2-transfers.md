@@ -10,7 +10,7 @@
 
 **Spec:** [2026-12-21-payday-you-confirm-design.md](../specs/2026-12-21-payday-you-confirm-design.md), section 2 and "Calls made after review". **Mockups:** [transfers.html](../../design/examples/payday-flow/transfers.html) `?step=1|2|3|done|joint|funded` is the source of truth for the funnel; [home.html](../../design/examples/payday-flow/home.html) `?state=confirmed|waiting|ready|funded` for the way in and out.
 
-## Questions for Nick
+## Questions for the owner
 
 **Answered 21 December 2026: the default for all eight.** The tasks below are written to those defaults.
 
@@ -108,7 +108,7 @@ Tests use `docs/fixtures/plan-transfers-baseline.json` with `payDates: { '2027-0
 
 - [ ] **Step 1: Add, with the wording from the questions as answered:** `?step=sent` (Back onto a sent move: "Sent 09:41", **Next**, **Undo**); `?step=needs` (a move with the "Waiting for" fact); `?step=doneready` (your moves done, joint ready); `?step=made` (joint made, January not funded). On `?step=joint`: Copy on each row to make, "Made by Ben" with **Undo** on one, and the **Sent all 6** wording. Use existing classes and tokens.
 - [ ] **Step 2: Check** all ten steps at the three widths, and that `1|2|3|done|funded` look as they did.
-- [ ] **Step 3: Commit** `docs: draw the transfers states the build needs`, then **show Nick the new states and wait for a yes** before Task 4. Task 3 can go ahead meanwhile.
+- [ ] **Step 3: Commit** `docs: draw the transfers states the build needs`, then **show the owner the new states and wait for a yes** before Task 4. Task 3 can go ahead meanwhile.
 
 ### Task 3: The funnel's model
 
@@ -217,7 +217,7 @@ Tests use `docs/fixtures/plan-transfers-baseline.json` with `payDates: { '2027-0
 
 ### Task 7b: Coming back to the app loads the latest shared budget
 
-Nick asked for this on 21 December 2026. It is part of the same PR as Do my transfers.
+The owner asked for this on 21 December 2026. It is part of the same PR as Do my transfers.
 
 **Why:** in a shared household, one person's ticks reach the other's open app only on a reload or **Refresh budget** in Settings. With the joint pot moves list open, Ada can be asked to send £965.58 that Ben has already sent.
 
@@ -290,6 +290,6 @@ Each UI task ends with the same loop, one state at a time.
 
 1. Serve the app with the isolated browser setup. Load `/scripts/baseline-seed.html`, set the day with `?today=2026-12-23` (or `-24`), and put the state in `north.budget.v3` in that origin's local storage: `payDates`, `payConfirmations` and `ticks` for `2027-01`. Set `north.transferPerson` to `ada` or `ben`. Take screenshots at 1440×900, 2000 wide and 375×812 with Impeccable's `shot`.
 2. Put each beside its mockup state (served on `localhost:5180`, see `docs/design/examples/README.md`) at the same widths. Differences are bugs in the app unless this plan or the design system says otherwise. Names, amounts and the number of moves differ because the households do; the project 3 parts are ignored.
-3. Run `/impeccable critique` on the state, with two Sonnet sub-agents. Take only findings that make the app match the mockup or break the design system's rules; one that would add an element goes to Nick, and the mockup changes first.
+3. Run `/impeccable critique` on the state, with two Sonnet sub-agents. Take only findings that make the app match the mockup or break the design system's rules; one that would add an element goes to the owner, and the mockup changes first.
 4. Fix, re-shoot, and repeat until nothing material is left. Then a fresh reviewer (Opus, high) reads the task's diff before the next task starts.
 5. Do not move to the next state with an open finding.

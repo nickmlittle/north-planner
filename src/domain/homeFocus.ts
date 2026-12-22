@@ -97,7 +97,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   // The joint pot moves wait on someone's pay (for this month's moves), or are open now that everyone's is in.
   const jointFor = (task: HouseholdTask) => task.kind === 'joint-moves' && task.target.view === 'payday' && (!moves.length || task.target.month === movesMonth)
   const jointWait = state.tasks.find(task => jointFor(task) && task.waitingOn?.length)
-  /** Some of yours for that month are still open, so the joint moves could need money that isn't there: a row, not the card. */
+  /** Some of yours for that month are still open, to send or only to check (already sent for more than is needed), so yours come first: the joint moves are a row, not the card. */
   const beforeYours = (task: HouseholdTask) => !!you && task.kind === 'joint-moves' && task.target.view === 'payday' && monthMoves(document, task.target.month, person, today).yours.some(stepOpen)
   const jointReady = real.find(task => jointFor(task) && !task.waitingFor && !!task.due && !beforeYours(task))
   /** Your moves are done and the joint ones are the next thing: that card takes over. */
