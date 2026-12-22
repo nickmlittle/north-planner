@@ -45,7 +45,7 @@ function progress() {
   $('progress').innerHTML = units.map((isDone, i) => `<span class="${isDone ? 'is-done' : i === now ? 'is-now' : ''}"></span>`).join('')
   $('count').textContent = step === 'funded' ? 'January is funded' : onJoint ? `Joint pot moves · ${units.filter(Boolean).length} of ${units.length}` : ownDone() ? 'Your moves' : `Your moves · ${Number(step)} of ${units.length}`
   $('close').textContent = 'Close'
-  $('close').href = step === 'joint' || step === 'doneready' ? 'home.html?state=ready' : step === 'funded' ? 'home.html?state=funded' : step === 'done' || step === 'made' ? 'home.html?state=waiting' : 'home.html?state=confirmed'
+  $('close').href = step === 'joint' || step === 'doneready' ? 'home.html?state=ready' : step === 'funded' ? 'home.html?state=funded' : step === 'made' ? 'home.html?state=made' : step === 'done' ? 'home.html?state=waiting' : 'home.html?state=confirmed'
 }
 
 function moveScreen(i) {
@@ -138,7 +138,7 @@ function jointScreen() {
 // The joint pot moves are made, but Ben's own aren't all sent. No seal: here a fern tick would read as January funded.
 function madeScreen() {
   $('body').innerHTML = `<div><h1>Joint pot moves are made</h1><p class="lede">January is funded once Ben’s moves are sent.</p></div>
-    <div class="funnel-actions"><a class="button button--primary" href="home.html?state=waiting">Back to Home</a></div>`
+    <div class="funnel-actions"><a class="button button--primary" href="home.html?state=made">Back to Home</a></div>`
 }
 
 function fundedScreen() {

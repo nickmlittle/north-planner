@@ -7,7 +7,6 @@ import { homeSections, paceWords } from './homeSections'
 import { householdState, type HouseholdState, type HouseholdTask, type Owner, type SpendingPot, type TaskKind } from './householdState'
 
 const TODAY = '2026-11-10'
-const naming = { nameDestination: () => 'Pot', nameAccount: () => 'Joint' }
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
 const focus = (rest: HouseholdTask[] = [], plan?: string): HomeFocus => ({ lead: { kind: 'quiet' }, rest, ...plan ? { plan } : {} })
 const task = (kind: TaskKind, owner: Owner = { kind: 'either' }, due?: string): HouseholdTask =>
@@ -141,7 +140,7 @@ describe('homeSections', () => {
   it('splits the other tasks by side, in order, without the lead', () => {
     const state = calm()
     state.tasks.push(task('upload'), task('questions', { kind: 'person', personId: 'ada' }), task('discuss'), task('check-pots', { kind: 'person', personId: 'ada' }), task('set-pay-dates'))
-    const given = homeFocus(state, seed(), TODAY, 'ada', naming)
+    const given = homeFocus(state, seed(), TODAY, 'ada')
     expect(given.lead).toMatchObject({ kind: 'task', task: { kind: 'upload' } })
     const [household, yours] = sectionsOf(state, seed(), 'ada', given)
     expect(household!.tasks.map(row => row.kind)).toEqual(['discuss', 'set-pay-dates'])
@@ -180,7 +179,7 @@ describe('homeSections', () => {
 describe('what a section says about the whole Home', () => {
   const real = (document: ReturnType<typeof seed>, today: string) => {
     const state = householdState(document, today, 'ada')
-    return homeSections(state, document, homeFocus(state, document, today, 'ada', naming), today, 'ada')
+    return homeSections(state, document, homeFocus(state, document, today, 'ada'), today, 'ada')
   }
 
   it('holds both the plan over pay and the missing spending against the household', () => {

@@ -11,12 +11,13 @@ import { checksFor, potChecks } from './potChecks'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { paydayArrivals, type Arrival } from './paydayCard'
 import { arrivalDate } from './payConfirmation'
+import { movesLeft, type MovesLeft } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
 import { potGroup } from './potKinds'
 import { weeklyPace } from './potSum'
 import { renewalsInView } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
-import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonths as paydayModel, planAnswer, planState, potLines, spentOutside, type AmexState, type PaydayState, type PlanState, type PotLine } from './sectionsModel'
+import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonth, paydayMonths as paydayModel, planAnswer, planState, potLines, spentOutside, type AmexState, type PaydayState, type PlanState, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 import { householdProgress, nextStep, paydaySteps, personProgress, stepStatus } from './transferTicks'
 import { dayDate } from '../formatting/date'
@@ -73,7 +74,7 @@ export type HouseholdTask = {
   /** Who `waitingFor` is waiting on, so a Home can word it for whoever is reading. */
   waitingOn?: string[]
   /** A `joint-moves` task's open moves, for a card that words them itself. */
-  moves?: { count: number; pence: number }
+  moves?: MovesLeft
   /** A `send` task's person's next step, for Copy and Sent it on their own device. */
   step?: TaskStep
   target: HomeTarget
@@ -573,9 +574,12 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
     if (unconfirmed.length && unconfirmed.length === states.size) return
     const landing = arrivals.map(row => row.date).sort().at(-1)
     const waitingFor = unconfirmed.length ? whosePay(document, unconfirmed) : undefined
-    add({ key: `joint:${month}`, kind: 'joint-moves', owner: EITHER, title: `Move ${monthName(month)}’s money into the joint pots`, action: 'Open payday',
-      moves: { count: joint.length, pence: sum(joint, step => step.amountPence) },
-      meta: `${plural(joint.length, 'move')} · ${pounds(sum(joint, step => step.amountPence))}`, ...landing ? { due: landing } : {}, ...waitingFor ? { waitingFor, waitingOn: unconfirmed } : {}, target })
+    // Counted as Do my transfers counts them, so the two never ask for different amounts.
+    const moves = movesLeft(paydayMonth(document, month, today).joint.steps)
+    add({ key: `joint:${month}`, kind: 'joint-moves', owner: EITHER, title: `Move ${monthName(month)}’s money into the joint pots`,
+      // A device for both of you makes them on Payday.
+      action: person === 'both' ? 'Open payday' : 'Do the joint pot moves', moves,
+      meta: moves.check ? `${plural(moves.check, 'move')} to check` : `${plural(moves.count, 'move')} · ${pounds(moves.pence)}`, ...landing ? { due: landing } : {}, ...waitingFor ? { waitingFor, waitingOn: unconfirmed } : {}, target })
   }
 }
 

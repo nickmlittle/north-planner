@@ -124,8 +124,6 @@ const cases: Case[] = [
   }, theirs: document => editItem(JANUARY, itemOf(document, 'Home insurance', JANUARY).id, 7700)(document), read: document => [itemOf(document, 'Home insurance', JANUARY), document.bills?.renewals[itemOf(document, 'Home insurance', JANUARY).id]] },
   { name: 'Yes, it’s in', now: '2026-12-23', start: january, screen: home('2026-12-23'), press: () => click('Yes, it’s in'),
     theirs: document => confirmPay(document, JANUARY, 'ada', LATER, 'ben'), read: document => document.payConfirmations?.[JANUARY]?.ada },
-  { name: 'Home’s last Sent it', now: '2026-12-24', start: () => tickBut(bothIn(), key => !key.startsWith('ada:') || key === 'ada:move:ada-spend'), screen: home('2026-12-24'), press: () => click('Sent it'),
-    theirs: benTicks('ada:move:ada-spend'), read: tick('ada:move:ada-spend') },
   { name: 'a bill marked paid', now: '2026-12-18', start: billHousehold, screen: home('2026-12-18'), press: () => { click(/^Open Bills, /); click('Mark Car insurance as paid'); click('Mark as paid', dialog()) },
     theirs: document => recordBillPayment(document, { ...document.card!.billPayments![0]!, pence: 41000 }, LATER), read: document => document.card!.billPayments },
   { name: 'Paid it', now: '2026-12-18', start: closedBill, screen: (document, setDocument) => <PayPage document={document} setDocument={setDocument} statementKey={NOVEMBER} today="2026-12-18" onMove={() => {}} onAnswer={() => {}} onSort={() => {}}/>, press: () => click(/^Paid it/), undo: pageUndo,

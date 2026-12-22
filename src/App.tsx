@@ -171,6 +171,10 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
     {saveLabel === 'Save failed' && <button type="button" className="button button--outline" onClick={retry}>Try again</button>}
     <button type="button" className="button button--quiet" onClick={() => navigateTo({ view: 'settings', section: 'account' })}>Details</button>
   </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Sign-in and this device.' : 'Your changes aren’t saved. Check your connection, then try again.'}</Notice></div>
+  // Home takes the focus only when it follows Do my transfers, however that was left: Close, its last button or Back.
+  const page = view === 'flow' ? navigation.flow : view
+  const [visit, setVisit] = useState({ page, fromTransfers: false })
+  if (visit.page !== page) setVisit({ page, fromTransfers: page === 'home' && visit.page === 'transfers' })
   // Do my transfers fills the screen, and its Close takes the place of the navigation and the back link.
   const bare = view === 'flow' && navigation.flow === 'transfers'
   // Opened from a Home task or row: "← Home" above the page.
@@ -210,7 +214,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
       : view === 'settings'
       ? <Suspense fallback={loading()}><SettingsPage document={document} setDocument={setDocument} section={setupComplete ? navigation.section as SettingsSection | null : 'household'} onSelectSection={section => navigateTo({ view: 'settings', section })} setupComplete={setupComplete} today={today} status={status} warning={error} email={email} onSignOut={onSignOut}/></Suspense>
       : view === 'home'
-      ? <Suspense fallback={loading()}><Home document={document} setDocument={setDocument} month={navigation.month} onOpen={openFromHome} potId={navigation.pot} onPotChange={changeHomePot}/></Suspense>
+      ? <Suspense fallback={loading()}><Home document={document} setDocument={setDocument} month={navigation.month} onOpen={openFromHome} potId={navigation.pot} onPotChange={changeHomePot} fromTransfers={visit.fromTransfers}/></Suspense>
       : view === 'plan' ? planPage
       : flow === 'payday' ? <Suspense fallback={loading()}><PaydayFlow document={document} setDocument={setDocument} month={navigation.month} person={navigation.person} today={today} onMonthChange={month => navigateTo({ month })}
         onOpenTarget={target => openTarget(target, 'Payday')} onEditIncome={() => navigateTo({ view: 'plan', month: navigation.month, planDestination: null }, { historyState: { northEditIncome: true } })} affectedTransfers={affectedTransfers}/></Suspense>

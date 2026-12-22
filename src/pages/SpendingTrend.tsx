@@ -73,7 +73,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
     const accounts = shortAccountLabels(document.budget.accounts, document.household.adults)
     const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => accounts.get(id) ?? 'Account' }
     const state = householdState(document, today, person, naming)
-    const focus = homeFocus(state, document, today, person, naming)
+    const focus = homeFocus(state, document, today, person)
     const sections = homeSections(state, document, focus, today, person).flatMap(section => {
       const trend = sideTrend(document, section.side, month, today)
       return trend.pots.length ? [{ section, trend }] : []

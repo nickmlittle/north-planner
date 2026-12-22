@@ -4,8 +4,8 @@ import { expect, it } from 'vitest'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { monthPaydayPlans } from './monthStages'
 import { confirmPay } from './payConfirmation'
-import { alreadyCovered, fundedWords, jointWaitWords, leftOf, madeWords, purposeOf, resumeAt, tickShown, tickSteps, transfersEnd, transfersRun, undoSteps, type TransfersEnd } from './transfersRun'
-import { stepOpen } from './paydayFlow'
+import { canSend, fundedWords, jointWaitWords, madeWords, monthMoves, purposeOf, resumeAt, tickShown, tickSteps, transfersEnd, undoSteps, type TransfersEnd } from './transfersRun'
+import { alreadyCovered, leftOf, movesLeft } from './paydayFlow'
 import { paydaySteps, setStepTick } from './transferTicks'
 
 const MONTH = '2027-01'
@@ -16,18 +16,11 @@ const all = paydaySteps(monthPaydayPlans(seed(), MONTH).plans)
 const amountOf = (id: string) => all.find(step => step.key === id)!.amountPence
 const ticked = (document: BudgetDocument, ids: string[], by = 'ada') => ids.reduce((next, id) => setStepTick(next, MONTH, id, amountOf(id), new Date('2026-12-23T10:00:00Z'), by), document)
 const of = (personId: string) => all.filter(step => step.personId === personId).map(step => step.key)
-const run = (document: BudgetDocument, personId = 'ada', today = TODAY) => transfersRun(document, MONTH, personId, today)
+const run = (document: BudgetDocument, personId = 'ada', today = TODAY) => monthMoves(document, MONTH, personId, today)
 
 it('lists your moves, the waiting one last, and the joint ones', () => {
   expect(run(seed()).yours.map(step => step.id)).toEqual(['ada:fund:joint', 'ada:fund:saving', 'ada:fund:ada', 'ada:fund:ben', 'ada:move:ada-spend'])
   expect(run(seed()).joint.map(step => step.id)).toEqual(of('household'))
-})
-
-it('leaves out open steps that are behind us', () => {
-  // Ben's January pay is over a week old and February is the live month: his open January moves are behind.
-  const document = ticked(confirmed(), of('ada'))
-  expect(run(document, 'ben', '2027-01-25').yours).toEqual([])
-  expect(run(document, 'ada', '2027-01-25').yours).toHaveLength(5)
 })
 
 it('resumes at the next step to make, then a waiting one, then nowhere', () => {
@@ -122,13 +115,11 @@ it('never calls unsent moves done once the month is behind us', () => {
   const end = transfersEnd(partSent(), MONTH, 'ada', '2027-01-02')
   expect(end).toMatchObject({ funded: false, yoursLeft: 3, othersLeft: ['ben'], behind: true })
   expect(end.joint).not.toBe('made')
-  expect(run(partSent(), 'ada', '2027-01-02').joint.map(step => step.id)).toEqual(['household:move:bills'])
 })
 
 it('never offers a move from further back again', () => {
-  const moves = run(partSent(), 'ada', '2027-02-10')
-  expect([...moves.yours, ...moves.joint].filter(stepOpen)).toEqual([])
-  expect(resumeAt(moves.yours)).toBeUndefined()
+  expect(canSend(partSent(), MONTH, 'ada', TODAY)).toBe(true)
+  expect(canSend(partSent(), MONTH, 'ada', '2027-02-10')).toBe(false)
   expect(transfersEnd(partSent(), MONTH, 'ada', '2027-02-10')).toMatchObject({ funded: false, yoursLeft: 3, behind: true })
 })
 
@@ -140,6 +131,14 @@ it('is not behind in the live month, or once a past month is funded', () => {
 it('has nothing to send for a step that went down since it was ticked', () => {
   const down = setStepTick(seed(), MONTH, 'ada:fund:joint', 300000, new Date('2026-12-23T10:00:00Z'), 'ada')
   expect(leftOf(run(down).yours)).toEqual({ count: 5, pence: 556508 - 221545 })
+})
+
+it('leaves moves already covered out of what is left to send, and counts them only when nothing else is', () => {
+  const id = 'ada:fund:joint', at = new Date('2026-12-23T10:00:00Z')
+  expect(movesLeft(run(seed()).yours)).toEqual({ count: 5, pence: 556508 })
+  expect(movesLeft(run(setStepTick(seed(), MONTH, id, 300000, at, 'ada')).yours)).toEqual({ count: 4, pence: 556508 - 221545 })
+  expect(movesLeft(run(setStepTick(ticked(seed(), of('ada')), MONTH, id, 300000, at, 'ada')).yours)).toEqual({ count: 0, pence: 0, check: 1 })
+  expect(movesLeft(run(ticked(seed(), of('ada'))).yours)).toEqual({ count: 0, pence: 0 })
 })
 
 it('ticks without a name when nobody is named', () => {

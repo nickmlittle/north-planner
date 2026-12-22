@@ -476,7 +476,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'set-pay-dates': return { view: 'plan', month, income: true }
     case 'confirm-pay':
     case 'send': { const [, sendMonth, person] = task.key.split(':'); return { flow: 'payday', month: sendMonth!, person: person! } }
-    case 'joint-moves': return { flow: 'payday', month: task.key.split(':')[1]! }
+    case 'joint-moves': return { flow: 'transfers', month: task.key.split(':')[1]!, joint: true }
     case 'check-pots': return { flow: 'check', ...task.owner.kind === 'person' ? { person: task.owner.personId } : {} }
     case 'renewal': return target.view === 'renewal' ? target : { view: 'plan', month }
     case 'review-accounts': return { view: 'settings', section: 'accounts' }

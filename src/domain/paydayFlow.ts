@@ -12,6 +12,27 @@ export type PaydayMonthState = ReturnType<typeof paydayMonth>
 
 /** A step still to do: not ticked, or ticked at another amount (the difference is still to send). */
 export const stepOpen = (step: PaydayStepLine) => !step.ticked || step.changedFrom !== undefined
+/**
+ * Sent, and the plan has come down since: nothing is left to send. Still open, so it holds up the month until its tick
+ * says the plan's amount.
+ */
+export const alreadyCovered = (step: PaydayStepLine) => step.changedFrom !== undefined && step.changedFrom > step.amount
+
+/** How many moves are still to make, and what they come to: a changed one counts only what's left to send. */
+export function leftOf(steps: readonly PaydayStepLine[]): { count: number; pence: number } {
+  const left = steps.filter(stepOpen)
+  return { count: left.length, pence: left.reduce((total, step) => total + Math.max(step.amount - (step.changedFrom ?? 0), 0), 0) }
+}
+
+/** `check`: nothing is left to send, only this many moves already covered, each wanting its Got it. */
+export type MovesLeft = { count: number; pence: number; check?: number }
+/** What Home says is left, as the pages ask for it: a move already covered is never counted as money to send. */
+export function movesLeft(steps: readonly PaydayStepLine[]): MovesLeft {
+  const covered = steps.filter(alreadyCovered).length
+  const left = leftOf(steps.filter(step => !alreadyCovered(step)))
+  return !left.count && covered ? { ...left, check: covered } : left
+}
+
 /** What its row asks for: another state is another button, or another amount. */
 export const stepState = (step: PaydayStepLine) => [stepOpen(step), step.amount, step.changedFrom].join(':')
 

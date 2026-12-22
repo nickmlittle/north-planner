@@ -1,11 +1,10 @@
 import { useState, type Ref } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Seal, contentIcon } from '../components/ui'
-import type { HomeLead, HomeMove } from '../domain/homeFocus'
+import { movesLeftText, type HomeLead } from '../domain/homeFocus'
 import type { HomeTarget, HouseholdTask } from '../domain/householdState'
 import { longDayDate } from '../formatting/date'
 import { formatMonth } from '../formatting/month'
-import { HomeMoves } from './HomeMoves'
 import { SamePrice } from './HomeTasks'
 import { taskDetail, taskTitle, type TaskWords } from './homeTaskText'
 import { pounds } from './spendingFormat'
@@ -28,8 +27,8 @@ type Props = TaskWords & {
   onPlan: () => void
   onFind: (potId: string) => void
   onSamePrice: (task: HouseholdTask) => void
-  onSent: (move: HomeMove) => void
-  onUndo: (move: HomeMove) => void
+  /** Opens Do my transfers for a month. */
+  onTransfers: (month: string) => void
   /** What "Is your pay in?" is for: the pay in pence the plan expects. */
   payPence?: number
   onPayIn: (lead: Extract<HomeLead, { kind: 'pay' }>) => void
@@ -38,8 +37,11 @@ type Props = TaskWords & {
   focusRef?: Ref<HTMLElement>
 }
 
+/** Your moves are all made: nothing is left to send, or to check. */
+const made = ({ left }: Extract<HomeLead, { kind: 'moves' }>) => !left.count && !left.check
+
 /** Home's one thing to do, on the dark card; on a quiet day, a line of words. */
-export function HomeNext({ lead, done, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onSent, onUndo, payPence, onPayIn, onPayNotYet, focusRef, ...words }: Props) {
+export function HomeNext({ lead, done, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onSamePrice, onTransfers, payPence, onPayIn, onPayNotYet, focusRef, ...words }: Props) {
   const action = (label: string, run: () => void) => <button type="button" className="button home-next__action" onClick={run}>{label}</button>
   const meta = (...parts: (string | undefined)[]) => <p className="home-next__meta">{[side, ...parts].filter(Boolean).join(' · ')}</p>
   const key = done ? 'done' : lead.kind === 'task' || lead.kind === 'joint' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
@@ -59,7 +61,7 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
       <p className="home-calm">Nothing needs you today</p>
       {next && (onNext ? <button type="button" className="button button--quiet home-upcoming" onClick={onNext}>{next}<ChevronRight className="chevron" {...contentIcon}/></button> : <p className="supporting">{next}</p>)}
     </>}
-    {lead.kind !== 'quiet' && <div key={key} className={'home-next' + (lead.kind === 'funded' || lead.kind === 'moves' && lead.settled ? ' home-next--done' : '') + (key === firstKey ? '' : ' is-new')}>
+    {lead.kind !== 'quiet' && <div key={key} className={'home-next' + (lead.kind === 'funded' || lead.kind === 'moves' && made(lead) ? ' home-next--done' : '') + (key === firstKey ? '' : ' is-new')}>
       {lead.kind === 'task' && <>
         <h2 className="home-next__title">{taskTitle(lead.task, words)}</h2>
         {meta(taskDetail(lead.task, household, words))}
@@ -69,7 +71,7 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
         </div> : action(lead.task.kind === 'pay-bill' ? 'Pay it' : lead.task.action, () => onOpen(lead.task.target, lead.task))}
       </>}
       {lead.kind === 'joint' && <>
-        <h2 className="home-next__title">Joint pot moves are ready</h2>
+        <h2 className="home-next__title" tabIndex={-1}>Joint pot moves are ready</h2>
         {meta(lead.fact)}
         {action('Do the joint pot moves', () => onOpen(lead.task.target, lead.task))}
       </>}
@@ -77,23 +79,24 @@ export function HomeNext({ lead, done, side, household, next, onNext, onOpen, on
         <h2 className="home-next__title">Is your pay in?</h2>
         <p className="home-next__meta">{[lead.name, lead.date === words.today ? 'expected today' : `expected ${longDayDate(lead.date)}`, payPence ? pounds(payPence).replace(/\.00$/, '') : undefined].filter(Boolean).join(' · ')}</p>
         {action('Yes, it’s in', () => onPayIn(lead))}
-        <button type="button" className="button button--quiet home-next__link home-next__link--under" onClick={() => onPayNotYet(lead)}>Not yet</button>
+        <button type="button" className="button button--quiet home-next__link" onClick={() => onPayNotYet(lead)}>Not yet</button>
       </>}
       {lead.kind === 'short' && <>
         <h2 className="home-next__title">{lead.name} is {pounds(lead.pence).replace(/\.00$/, '')} short</h2>
         {meta(lead.fact)}
         {action(`Find ${pounds(lead.pence).replace(/\.00$/, '')}`, () => onFind(lead.potId))}
       </>}
-      {lead.kind === 'moves' && lead.settled && <>
+      {lead.kind === 'moves' && made(lead) && <>
         <Seal className="home-seal"/>
         <div>
           <h2 className="home-next__title" tabIndex={-1}>Your moves are done</h2>
-          <p className="home-next__meta">{lead.settled}</p>
+          {lead.settled && <p className="home-next__meta">{lead.settled}</p>}
         </div>
       </>}
-      {lead.kind === 'moves' && !lead.settled && <>
-        <HomeMoves month={lead.month} moves={lead.moves} side={side} waiting={lead.waiting} onSent={onSent} onUndo={onUndo}/>
-        <button type="button" className="button button--quiet home-next__link" onClick={() => onOpen({ view: 'payday', month: lead.month })}>Payday details<ChevronRight className="chevron" {...contentIcon}/></button>
+      {lead.kind === 'moves' && !made(lead) && <>
+        <h2 className="home-next__title" tabIndex={-1}>Your pay is in</h2>
+        <p className="home-next__meta">{[movesLeftText(lead.left, lead.started), lead.joint].filter(Boolean).join(' · ')}</p>
+        {action('Do my transfers', () => onTransfers(lead.month))}
       </>}
       {lead.kind === 'check' && <>
         <h2 className="home-next__title">Check the {lead.name} balance</h2>

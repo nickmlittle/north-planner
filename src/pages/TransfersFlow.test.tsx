@@ -1252,7 +1252,7 @@ it('says January is funded once the last joint move is ticked, in the words Home
   isFunded()
   expect(lede()).toBe(FUNDED)
   expect(heading()).toHaveFocus()
-  const { lead } = homeFocus(householdState(saved, LATER.today, 'ada'), saved, LATER.today, 'ada', { nameDestination: () => 'Pot', nameAccount: () => 'Joint' })
+  const { lead } = homeFocus(householdState(saved, LATER.today, 'ada'), saved, LATER.today, 'ada')
   expect(lead).toEqual({ kind: 'funded', month: MONTH, fact: 'Your £2,920.20 and Ben’s share are both in Joint · next payday Thursday 28 January' })
   // The tap that made the last move can't leave.
   tap('Back to Home')

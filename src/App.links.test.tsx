@@ -6,8 +6,10 @@ import { budgetStorageKey } from './state/useBudgetDocument'
 import { decodeBudgetDocument, newBudgetDocument } from './domain/budgetDocument'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { preloadScreens, savedMixedTransferDocument, savedTransferDocument } from './App.testkit'
+import { paydayHeading, preloadScreens, savedMixedTransferDocument, savedTransferDocument } from './App.testkit'
 import { sortTransaction } from './domain/cardSorting'
+import { monthPaydayPlans } from './domain/monthStages'
+import { paydaySteps } from './domain/transferTicks'
 import { sortFlow } from './domain/reviewFlow'
 import { navigateTo } from './state/navigation'
 
@@ -15,6 +17,78 @@ import { navigateTo } from './state/navigation'
 vi.mock('./pages/planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
 afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 beforeAll(preloadScreens)
+
+it('payday from both sides: each confirms and sends theirs in Do my transfers, Ben makes the joint moves, and January is funded', async () => {
+  // Two presses within half a second are taken for a double tap, so each comes a second after the last.
+  let clock = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => clock)
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const press = async (name: string) => { const button = await screen.findByRole('button', { name }, { timeout: 5000 }); clock += 1000; fireEvent.click(button) }
+  const saved = () => decodeBudgetDocument(JSON.parse(localStorage.getItem(budgetStorageKey)!))!
+  const ticks = () => Object.keys(saved().ticks?.['2027-01'] ?? {})
+  const visit = (person: string, at: Date, url = '/?view=home') => {
+    cleanup()
+    localStorage.setItem('north.transferPerson', person)
+    vi.setSystemTime(at)
+    window.history.replaceState(null, '', url)
+    render(<App/>)
+  }
+  /** Home's card: its heading and its line. */
+  const card = async (title: string, line: string | RegExp) => {
+    const heading = await screen.findByRole('heading', { level: 2, name: title }, { timeout: 5000 })
+    if (typeof line === 'string') expect(heading.nextElementSibling).toHaveTextContent(line, { normalizeWhitespace: true })
+    else expect(heading.nextElementSibling?.textContent).toMatch(line)
+    return heading
+  }
+  const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  localStorage.setItem(budgetStorageKey, JSON.stringify({ ...seeded, payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } }))
+  const wednesday = new Date(2026, 11, 23, 10), thursday = new Date(2026, 11, 24, 10)
+
+  // Ada confirms and sends two of her five, then closes: Home says what's left, with focus on its heading.
+  visit('ada', wednesday)
+  await press('Yes, it’s in')
+  await card('Your pay is in', '5 moves, £5,565.08 · joint pot moves wait for Ben’s pay')
+  await press('Do my transfers')
+  await screen.findByRole('heading', { level: 1, name: 'Send £2,215.45 to Monzo Joint' }, { timeout: 5000 })
+  expect(window.location.search).toBe('?view=flow&month=2027-01&flow=transfers')
+  for (const count of ['1 of 5', '2 of 5']) { await screen.findByText(`Your moves · ${count}`, { selector: '.count' }); await press('Sent it') }
+  await press('Close')
+  const back = await card('Your pay is in', '3 moves left, £2,644.88 · joint pot moves wait for Ben’s pay')
+  expect(back).toHaveFocus()
+  // Back in, the rest.
+  await press('Do my transfers')
+  for (const count of ['3 of 5', '4 of 5', '5 of 5']) { await screen.findByText(`Your moves · ${count}`, { selector: '.count' }); await press('Sent it') }
+  await screen.findByRole('heading', { level: 1, name: 'Your moves are done' })
+  await press('Back to Home')
+  expect(await card('Your moves are done', 'Joint pot moves wait for Ben’s pay on Thursday 24 December')).toHaveFocus()
+  await waitFor(() => expect(ticks()).toHaveLength(5))
+
+  // Ben confirms and sends his, then makes the joint moves Home hands him.
+  visit('ben', thursday)
+  await press('Yes, it’s in')
+  await card('Your pay is in', /^\d+ moves, £[\d,.]+$/)
+  const his = paydaySteps(monthPaydayPlans(saved(), '2027-01').plans).filter(step => step.personId === 'ben').length
+  await press('Do my transfers')
+  for (let at = 1; at <= his; at++) { await screen.findByText(`Your moves · ${at} of ${his}`, { selector: '.count' }); await press('Sent it') }
+  await press('Back to Home')
+  await card('Joint pot moves are ready', 'Household · 4 moves, £4,366.64')
+  await press('Do the joint pot moves')
+  await screen.findByRole('heading', { level: 1, name: 'Joint pot moves' }, { timeout: 5000 })
+  expect(window.location.search).toBe('?view=flow&month=2027-01&flow=transfers&person=household')
+  await press('Sent all 4')
+  await screen.findByRole('heading', { level: 1, name: 'January is funded' })
+  await press('Back to Home')
+  expect(await card('January is funded', /^Your £[\d,.]+ and Ada’s share are both in Joint · next payday Thursday 28 January$/)).toHaveFocus()
+  const all = paydaySteps(monthPaydayPlans(saved(), '2027-01').plans).map(step => step.key)
+  await waitFor(() => expect(ticks().sort()).toEqual([...all].sort()))
+
+  // Ada's Home says the same, and Payday shows every one of those ticks.
+  visit('ada', thursday)
+  await card('January is funded', /^Your £2,920\.20 and Ben’s share are both in Joint · next payday Thursday 28 January$/)
+  visit('ada', thursday, '/?view=flow&month=2027-01&flow=payday')
+  await paydayHeading()
+  expect(await screen.findByText(new RegExp(`All ${all.length} moves are made`))).toBeInTheDocument()
+}, 20000)
 
 it('scopes Plan to a pot destination link for the selected month', async () => {
   localStorage.setItem(budgetStorageKey, JSON.stringify(savedMixedTransferDocument()))

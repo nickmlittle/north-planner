@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { StrictMode } from 'react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { budgetStorageKey } from './state/useBudgetDocument'
+import { navigateTo } from './state/navigation'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './domain/budgetDocument'
@@ -376,6 +377,20 @@ it('Do my transfers opened from Home closes back to that Home', async () => {
   await waitFor(() => expect(window.location.search).toBe('?view=home'))
   expect(window.history.state).toEqual({ here: 'home' })
   expect(savedTicks()).toEqual(['ada:fund:joint'])
+})
+
+it('gives Home’s card the focus on the browser’s Back from Do my transfers, but not on another visit to Home', async () => {
+  window.history.replaceState({ here: 'home' }, '', '/?view=home')
+  openTransfers('/?view=flow&month=2027-01&flow=transfers', { state: { northFromHome: true } })
+  await firstMove()
+  window.history.back()
+  const title = await screen.findByRole('heading', { level: 2, name: 'Your pay is in' }, { timeout: 5000 })
+  await waitFor(() => expect(title).toHaveFocus())
+  act(() => navigateTo({ view: 'settings' }))
+  await waitFor(() => expect(title).not.toBeInTheDocument())
+  act(() => navigateTo({ view: 'home' }))
+  await screen.findByRole('heading', { level: 2, name: 'Your pay is in' }, { timeout: 5000 })
+  expect(document.body).toHaveFocus()
 })
 
 it('goes on from your last move to the joint pot moves, with focus on their heading', async () => {

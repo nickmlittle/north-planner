@@ -2,8 +2,8 @@ import type { BudgetDocument } from './budgetDocument'
 import { monthFunded } from './householdState'
 import { behindKeys, jointWaitingOn, whosePay } from './jointGate'
 import { monthPaydayPlans } from './monthStages'
-import { arrivalDate } from './payConfirmation'
-import { nextStepOf, stepOpen } from './paydayFlow'
+import { arrivalDate, payState } from './payConfirmation'
+import { alreadyCovered, leftOf, nextStepOf, stepOpen } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
 import { nextPayLands } from './recurringBills'
 import { paydayBehind, paydayMonth, type PaydayStepLine } from './sectionsModel'
@@ -29,28 +29,8 @@ export function monthMoves(document: BudgetDocument, month: string, personId: st
   return { yours: [...yours].sort((a, b) => Number(!!a.waitingOn?.length) - Number(!!b.waitingOn?.length)), joint }
 }
 
-/** `monthMoves` without those behind us. */
-export function transfersRun(document: BudgetDocument, month: string, personId: string, today: string): { yours: PaydayStepLine[]; joint: PaydayStepLine[] } {
-  const behind = new Set(paydayBehind(document, today).of(month).flatMap(row => row.steps.map(step => step.id)))
-  const current = (steps: readonly PaydayStepLine[]) => steps.filter(step => !behind.has(step.id))
-  const { yours, joint } = monthMoves(document, month, personId, today)
-  return { yours: current(yours), joint: current(joint) }
-}
-
 /** Where to open: the next move to make, else one still open but waiting. */
 export const resumeAt = (steps: readonly PaydayStepLine[]): string | undefined => (nextStepOf(steps) ?? steps.find(stepOpen))?.id
-
-/**
- * Sent, and the plan has come down since: nothing is left to send. Still open, so it holds up the month until its tick
- * says the plan's amount.
- */
-export const alreadyCovered = (step: PaydayStepLine) => step.changedFrom !== undefined && step.changedFrom > step.amount
-
-/** How many moves are still to make, and what they come to: a changed one counts only what's left to send. */
-export function leftOf(steps: readonly PaydayStepLine[]): { count: number; pence: number } {
-  const open = steps.filter(stepOpen)
-  return { count: open.length, pence: open.reduce((total, step) => total + Math.max(step.amount - (step.changedFrom ?? 0), 0), 0) }
-}
 
 /** What a move is for: your share of a joint account, or the items it pays for, largest first. */
 export function purposeOf(document: BudgetDocument, month: string, step: PaydayStepLine): { kind: 'share' } | { kind: 'items'; names: string[] } | undefined {
@@ -96,6 +76,13 @@ export function transfersEnd(document: BudgetDocument, month: string, personId: 
     behind: month < behind.live && !funded,
   }
 }
+
+/**
+ * Whether your moves can be made in Do my transfers: you've said your pay is in, and the month isn't behind us. Home
+ * offers the pages, and they open, by this one rule. Someone with no pay date can't say so, and uses Payday.
+ */
+export const canSend = (document: BudgetDocument, month: string, personId: string, today: string): boolean =>
+  payState(document, month, personId, today) === 'confirmed' && !transfersEnd(document, month, personId, today).behind
 
 /** The month's last screen: it's funded, or the joint pot moves are made and someone's own aren't all sent. */
 export type Ending = 'funded' | 'made'

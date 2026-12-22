@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { jointWaitingOn } from '../domain/jointGate'
-import { payState } from '../domain/payConfirmation'
-import { stepOpen } from '../domain/paydayFlow'
+import { alreadyCovered, stepOpen } from '../domain/paydayFlow'
 import { paydayMonth, type PaydayStepLine } from '../domain/sectionsModel'
-import { alreadyCovered, endingOf, monthMoves, resumeAt, tickSteps, transfersEnd, undoSteps } from '../domain/transfersRun'
+import { canSend, endingOf, monthMoves, resumeAt, tickSteps, transfersEnd, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
 import { useToast } from '../components/ui/useToast'
 import { useSharedEditing } from '../state/sharedEditing'
@@ -49,7 +48,7 @@ export function TransfersFlow({ joint, onClose, onPayday, ...props }: Props) {
     return behind ? 'home' : viewer === 'both' ? 'payday'
       : funded ? joint && jointSteps ? 'joint' : 'moves'
       : joint ? !jointSteps || jointWaitingOn(document, month, today).length ? 'home' : 'joint'
-        : payState(document, month, viewer, today) !== 'confirmed' ? 'home' : 'moves'
+        : canSend(document, month, viewer, today) ? 'moves' : 'home'
   })
   // Leaving goes back a page, so it happens once: not again for a second press or StrictMode's second effect.
   const left = useRef(false)

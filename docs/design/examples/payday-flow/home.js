@@ -8,6 +8,7 @@ const STATES = {
   confirmed: 'Pay in',
   waiting: 'My moves done',
   ready: 'Joint moves ready',
+  made: 'Only Ben’s moves left',
   funded: 'Funded',
   ben: 'Ben’s view',
   cover: 'Cover a short pot',
@@ -37,6 +38,7 @@ const DAY = {
   confirmed: { date: 'Wednesday 23 December', recorded: 22, ada: 'in', ben: 'due' },
   waiting: { date: 'Wednesday 23 December', recorded: 22, ada: 'in', ben: 'due' },
   ready: { date: 'Thursday 24 December', recorded: 23, ada: 'in', ben: 'in' },
+  made: { date: 'Thursday 24 December', recorded: 23, ada: 'in', ben: 'in' },
   funded: { date: 'Thursday 24 December', recorded: 23, ada: 'in', ben: 'in' },
   ben: { date: 'Monday 21 December', recorded: 20, ada: 'due', ben: 'due' },
   cover: { date: 'Monday 21 December', recorded: 20, ada: 'due', ben: 'due' },
@@ -89,6 +91,7 @@ function today() {
       `<div class="next__actions"><a class="button" href="transfers.html">Do my transfers</a></div>`)
   }
   if (state === 'waiting') return doneCard('Your moves are done', 'Joint pot moves wait for Ben’s pay on Thursday 24 December')
+  if (state === 'made') return doneCard('Your moves are done', 'Waiting for Ben’s moves.')
   if (state === 'ready') {
     return next('Joint pot moves are ready', 'Household · six moves, £2,940 · Ben’s pay is in',
       `<div class="next__actions"><a class="button" href="transfers.html?step=joint">Do the joint pot moves</a></div>`)
