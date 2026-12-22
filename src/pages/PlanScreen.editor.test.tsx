@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { newBudgetDocument } from '../domain/budgetDocument'
 import { budgetDateMarkers } from '../domain/monthlyBudget'
 import { Harness, MonthRulesHarness, SeededHarness, addAnother, addItem, createAccountInPicker, desktop, expandAll, goToMonth, fillItem, filterBy, filterValue, monthRulesDocument, openOtherDestination, openSeededEditor, openSettings, savedBudget, seededDocument } from './PlanScreen.testkit'
-import { everyItem, itemsIn, setMonth } from '../test/months'
+import { everyItem, itemsIn, setMonth, setMonths } from '../test/months'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
 vi.mock('./planListConfig', () => ({ PLAN_FILTER_MIN_ITEMS: 0 }))
@@ -507,8 +507,11 @@ it('shows scope before full and inline edits and keeps the item’s own later pr
   fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   fireEvent.click(screen.getByRole('button', { name: 'Rent' }))
   const form = screen.getByRole('dialog', { name: 'Edit item' })
+  expect(form).toHaveTextContent('From December 2026 · no change to December')
+  fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: '120' } })
   expect(form).toHaveTextContent('Changes apply: December 2026–February 2027.')
   fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
   fireEvent.click(screen.getByRole('button', { name: 'Edit amount for Rent' }))
   const amount = screen.getByRole('textbox', { name: 'Monthly amount for Rent' })
   expect(amount).toHaveAccessibleDescription('Changes December 2026–February 2027')
@@ -519,14 +522,72 @@ it('shows scope before full and inline edits and keeps the item’s own later pr
   expect(itemsIn(savedBudget(), '2027-03')[0]?.amountPence).toBe(11000)
 })
 
-it('confirms the exact item-removal range', () => {
+describe('how long an edit lasts', () => {
+  /** Energy never changes. Film club goes up in June. */
+  function energyAndFilm() {
+    const initial = monthRulesDocument()
+    const energy = { ...itemsIn(initial.budget, '2026-12')[0]!, id: 'energy', name: 'Energy' }
+    const film = { ...energy, id: 'film', name: 'Film club', entryAmountPence: 299, amountPence: 299 }
+    initial.budget.pots.push({ id: 'p2', name: 'Fun', accountId: 'a1' })
+    setMonths(initial.budget, { '2026-11': [energy, film], '2027-06': [energy, { ...film, entryAmountPence: 899, amountPence: 899 }] })
+    return initial
+  }
+  const open = (name: string) => {
+    render(<MonthRulesHarness initial={energyAndFilm()} month="2027-01"/>)
+    expandAll()
+    fireEvent.click(screen.getByRole('button', { name }))
+    return screen.getByRole('dialog', { name: 'Edit item' })
+  }
+  const footer = (form: HTMLElement) => form.querySelector('.sheet-footer')!
+  const quickEdit = (name: string, amount: string) => {
+    fireEvent.click(screen.getByRole('button', { name: `Edit amount for ${name}` }))
+    const input = screen.getByRole('textbox', { name: `Monthly amount for ${name}` })
+    fireEvent.change(input, { target: { value: amount } })
+    return input
+  }
+
+  it('runs energy’s price on past a month where only Film club changes', () => {
+    const form = open('Energy')
+    fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: '165' } })
+    expect(footer(form)).toHaveTextContent('From January 2027')
+    expect(footer(form)).not.toHaveTextContent('Changes apply')
+  })
+  it('stops Film club’s price at its own next price', () => {
+    const form = open('Film club')
+    fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: '3.99' } })
+    expect(footer(form)).toHaveTextContent('Changes apply: January 2027–May 2027.')
+  })
+  it('runs Film club’s new name on past its next price', () => {
+    const form = open('Film club')
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Film night' } })
+    expect(footer(form)).toHaveTextContent('From January 2027')
+    expect(footer(form)).not.toHaveTextContent('Changes apply')
+  })
+  it('says the same beside the amount in the list', () => {
+    render(<MonthRulesHarness initial={energyAndFilm()} month="2027-01"/>)
+    expandAll()
+    expect(quickEdit('Energy', '165')).toHaveAccessibleDescription('Changes January 2027 onward')
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Monthly amount for Energy' }), { key: 'Escape' })
+    expect(quickEdit('Film club', '3.99')).toHaveAccessibleDescription('Changes January 2027–May 2027')
+  })
+  it('names the later price a removal takes with it, from the editor too', () => {
+    const form = open('Film club')
+    fireEvent.click(within(form).getByRole('button', { name: 'Remove item' }))
+    const dialog = screen.getByRole('dialog', { name: 'Remove Film club?' })
+    expect(dialog).toHaveTextContent('From January 2027: ')
+    expect(dialog).toHaveTextContent('This also removes the change to £8.99 in June 2027.')
+  })
+})
+
+it('says a removal runs on, and what it takes with it', () => {
   desktop()
   render(<MonthRulesHarness/>)
   fireEvent.change(screen.getByLabelText('Search items'), { target: { value: 'Rent' } })
   fireEvent.click(screen.getByLabelText('More actions for Rent'))
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
   const dialog = screen.getByRole('dialog', { name: 'Remove Rent?' })
-  expect(dialog).toHaveTextContent('December 2026–February 2027: ')
+  expect(dialog).toHaveTextContent('From December 2026: ')
+  expect(dialog).toHaveTextContent('This also removes the change to £110.00 in March 2027.')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Remove item' }))
   expect(itemsIn(savedBudget(), '2026-12')).toEqual([])
   expect(itemsIn(savedBudget(), '2027-03')).toEqual([])
@@ -540,7 +601,7 @@ it('shows the balance change of a removal directly above its confirm button', ()
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
   const dialog = screen.getByRole('dialog', { name: 'Remove Rent?' })
   const impact = within(dialog).getByRole('region', { name: 'Impact preview' })
-  expect(impact).toHaveTextContent('December 2026–February 2027: ')
+  expect(impact).toHaveTextContent('From December 2026: ')
   expect(impact).toHaveTextContent('£2,000.00 to spare → £2,100.00 to spare')
   expect(impact.compareDocumentPosition(within(dialog).getByRole('button', { name: 'Remove item' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
@@ -552,9 +613,10 @@ it('puts the full editor’s scope and impact in the footer, directly above Save
   const form = screen.getByRole('dialog', { name: 'Edit item' })
   const body = form.querySelector<HTMLElement>('.sheet-body')!, footer = form.querySelector<HTMLElement>('.sheet-footer')!
   expect(body).not.toHaveTextContent('Changes apply')
-  expect(footer).toHaveTextContent('Changes apply: December 2026–February 2027.')
+  expect(footer).toHaveTextContent('From December 2026 · no change to December')
   expect(footer).not.toHaveTextContent('1 item')
   fireEvent.change(within(form).getByLabelText('Amount'), { target: { value: '150' } })
+  expect(footer).toHaveTextContent('Changes apply: December 2026–February 2027.')
   const impact = within(footer).getByRole('region', { name: 'Impact preview' })
   expect(impact).toHaveTextContent('£2,000.00 to spare → £1,950.00 to spare')
   expect(within(body).queryByRole('region', { name: 'Impact preview' })).not.toBeInTheDocument()

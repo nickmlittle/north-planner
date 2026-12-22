@@ -4,10 +4,11 @@ import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { budgetImpact, type BudgetImpact } from '../domain/budgetImpact'
 import { moneyPence } from '../domain/budgetItemDrafts'
-import { updateBudgetAtMonth, type BudgetItem } from '../domain/monthlyBudget'
+import { itemEditScope, updateBudgetAtMonth, type BudgetItem } from '../domain/monthlyBudget'
 import { GroupedTable, GroupedTableBandRow, GroupedTableDisclosure, type GroupedTableGroup } from '../components/GroupedTable'
 import { contentIcon, FieldError } from '../components/ui'
 import { balanceLabel, formatGBP } from '../formatting/money'
+import { editScopeLead, formatEditScope } from '../formatting/month'
 import type { PlanDestination } from '../state/navigation'
 import type { PlanGroup, PlanGrouping, PlanItemLabels, PlanSubgroup } from './planRows'
 import { useFormEdit } from '../state/sharedEditing'
@@ -26,8 +27,6 @@ type Props = {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
   month: string
-  editScopeLabel: string
-  editScopeLead: string
   /** Search- and filter-matched rows from `groupPlanItems`. */
   groups: PlanGroup[]
   labels: PlanItemLabels
@@ -69,7 +68,7 @@ type Props = {
 }
 
 /** The plan's items in one card: collapsible groups with their totals (and, by Destination, each person's part), the row menu and the quick amount edit. No Total row: the heading above says it. */
-export function PlanTable({ document, setDocument, month, editScopeLabel, editScopeLead, groups, labels, query, planDestination, view, mobilePresentation, scoped, openGroups, onOpenGroupsChange, groupsOpenByDefault, grouping, renderToolbar, filterKey, editorOpen, empty, onEdit, onRemove, onDuplicate, onQuickEditOpen, onAmountSaved, focusFallback, people = [], itemPeople, onRenameCategory, onAddCategory }: Props) {
+export function PlanTable({ document, setDocument, month, groups, labels, query, planDestination, view, mobilePresentation, scoped, openGroups, onOpenGroupsChange, groupsOpenByDefault, grouping, renderToolbar, filterKey, editorOpen, empty, onEdit, onRemove, onDuplicate, onQuickEditOpen, onAmountSaved, focusFallback, people = [], itemPeople, onRenameCategory, onAddCategory }: Props) {
   const [destinationClosed, setDestinationClosed] = useState<Record<string, boolean>>({})
   const [inlineId, setInlineId] = useState<string | null>(null), [inlineValue, setInlineValue] = useState(''), [formError, setFormError] = useState('')
   const [, setImpactRetry] = useState(0)
@@ -194,9 +193,10 @@ export function PlanTable({ document, setDocument, month, editScopeLabel, editSc
   /** One line under the row being edited: scope, the plan balance before → after, and each person's change. */
   const impactLine = (item: BudgetItem, impact: ReturnType<typeof quickImpact>) => {
     const people = impact && 'impact' in impact ? impact.impact.people.filter(person => person.beforePence !== person.afterPence) : []
+    const scope = itemEditScope(document.budget, item.id, month, ['price'])
     return <p className="plan-inline-impact note">
-      <span id={`inline-scope-${item.id}`} className="visually-hidden">Changes {editScopeLabel}</span>
-      <span>{editScopeLead}</span>
+      <span id={`inline-scope-${item.id}`} className="visually-hidden">Changes {formatEditScope(scope)}</span>
+      <span>{editScopeLead(scope)}</span>
       {impact && 'impact' in impact && <>
         <span> · {balanceLabel(impact.impact.beforeBalancePence)} → <strong>{balanceLabel(impact.impact.afterBalancePence)}</strong></span>
         {people.map(person => <span key={person.personId}> · {document.household.adults.find(adult => adult.id === person.personId)?.name ?? 'Person'} {delta(person.afterPence - person.beforePence)}</span>)}

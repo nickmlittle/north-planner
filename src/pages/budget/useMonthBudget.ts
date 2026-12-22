@@ -2,17 +2,16 @@ import { useMemo } from 'react'
 import type { BudgetDocument } from '../../domain/budgetDocument'
 import { budgetTransfers } from '../../domain/budgetTransfers'
 import { buildTransferInstructions, type TransferInstructions } from '../../domain/transferInstructions'
-import { budgetEditScope, resolveBudget, resolveIncomeSources } from '../../domain/monthlyBudget'
+import { resolveBudget, resolveIncomeSources } from '../../domain/monthlyBudget'
 import { orderTransferAccounts, paydayPlans } from '../../domain/personTransfers'
 import { accountOptionLabels, shortAccountLabels } from '../budgetLabels'
 import { planItemLabels, planOwnerOrder } from '../planRows'
-import { editScopeLead as editScopeLeadText, formatEditScope, formatMonth as monthLabel } from '../../formatting/month'
+import { formatMonth as monthLabel } from '../../formatting/month'
 
 
 /** Everything Plan and Transfers both read from the document for one month. Pure: no state. */
 function monthBudget(document: BudgetDocument, month: string) {
  const resolved=resolveBudget(document.budget,month), items=resolved.items, adults=document.household.adults
- const editScope=budgetEditScope(document.budget,month),editScopeLabel=formatEditScope(editScope),editScopeLead=editScopeLeadText(editScope)
  const incomes=resolveIncomeSources(document.budget,month), transfers=budgetTransfers(document.budget,adults.map(p=>p.id),month,items)
  let instructions:TransferInstructions|undefined
  try{instructions=buildTransferInstructions(document,month)}catch{/* Keep the comparison view available; unavailable instructions are labelled below. */}
@@ -28,7 +27,7 @@ function monthBudget(document: BudgetDocument, month: string) {
  const ownerOrder=planOwnerOrder(adults)
  // Only a carried-over budget needs a note: the month button already names the month, and the picker marks budget and income changes.
  const carriedOverNote=resolved.hasExplicitBudget?null:resolved.sourceMonth?`Carried over from ${resolved.sourceMonth.slice(0,4)===month.slice(0,4)?monthLabel(resolved.sourceMonth).split(' ')[0]:monthLabel(resolved.sourceMonth)}`:resolved.importedBaseline?'Carried over from the imported budget':null
- return {resolved,items,adults,editScopeLabel,editScopeLead,incomes,transfers,instructions,unfundedItems,shortLabels,labels,total,transferAccounts,personPlans,available,ownerOrder,carriedOverNote}
+ return {resolved,items,adults,incomes,transfers,instructions,unfundedItems,shortLabels,labels,total,transferAccounts,personPlans,available,ownerOrder,carriedOverNote}
 }
 
 export type MonthBudget = ReturnType<typeof monthBudget>

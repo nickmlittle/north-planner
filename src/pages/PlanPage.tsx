@@ -4,7 +4,6 @@ import { updateBudgetAtMonth, type BudgetItem } from '../domain/monthlyBudget'
 import { budgetImpact, type BudgetImpact } from '../domain/budgetImpact'
 import { commitItemBatch, type BudgetItemBatch } from '../domain/budgetItemDrafts'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { ImpactPreview } from '../components/ImpactPreview'
 import { EmptyState } from '../components/ui'
 import { PLAN_FILTER_MIN_ITEMS } from './planListConfig'
 import { BudgetItemEditor } from './BudgetItemEditor'
@@ -12,6 +11,7 @@ import { PlanToolbar } from './PlanToolbar'
 import { PlanTable } from './PlanTable'
 import { groupPlanItems, planDestinationLabel as destinationFilterLabel, planGroupKey, planItemLabels } from './planRows'
 import { shortAccountLabels } from './budgetLabels'
+import { RemovalImpact } from './budget/RemovalImpact'
 import type { MonthBudget } from './budget/useMonthBudget'
 import type { PlanView } from './budget/usePlanView'
 import { formatMonth as monthLabel } from '../formatting/month'
@@ -31,7 +31,7 @@ type Props = { ref?: Ref<PlanPageHandle>; document: BudgetDocument; setDocument:
 
 /** Plan's two sections, the month's answer and its items, and adding and editing them. Rendered in PlanScreen's grid. */
 export function PlanPage({ref,document,setDocument,month,budget,planView,mobilePresentation,heading,onEditIncome,notify,scoped:scopedPlan,planDestination,planItemId,onClearPlanDestination,onViewPayday,onViewAffectedTransfers,today}:Props) {
- const {resolved,items,adults,incomes,editScopeLabel,editScopeLead,labels,shortLabels,transferAccounts,ownerOrder,transfers}=budget
+ const {resolved,items,adults,incomes,labels,shortLabels,transferAccounts,ownerOrder,transfers}=budget
  const person=useViewerPerson(adults.map(adult=>adult.id))
  const [categorySheet,setCategorySheet]=useState<{category?:BudgetCategory}|null>(null)
  const edit=useFormEdit(setDocument)
@@ -72,7 +72,7 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
   // Adding another item keeps the editor open.
   if(!another)setEditor(false)
  }
- const removeItem=(item:BudgetItem,menu?:HTMLElement|null)=>{const base=edit.capture();const next={...document,budget:updateBudgetAtMonth(document.budget,month,old=>old.filter(i=>i.id!==item.id))};setConfirm({title:`Remove ${item.name}?`,body:<ImpactPreview scopeText={editScopeLabel} result={budgetImpact(document,next,month,[])} document={next}/>,confirmLabel:'Remove item',returnFocusTo:()=>menu?.isConnected?menu:window.document.querySelector<HTMLElement>('.budget-v3-table-wrap'),onConfirm:()=>{const kept=edit.apply(base,current=>({...current,budget:updateBudgetAtMonth(current.budget,month,old=>old.filter(i=>i.id!==item.id))}));if(kept)notify(kept)}})}
+ const removeItem=(item:BudgetItem,menu?:HTMLElement|null)=>{const base=edit.capture();const next={...document,budget:updateBudgetAtMonth(document.budget,month,old=>old.filter(i=>i.id!==item.id))};setConfirm({title:`Remove ${item.name}?`,body:<RemovalImpact document={document} next={next} month={month} item={item}/>,confirmLabel:'Remove item',returnFocusTo:()=>menu?.isConnected?menu:window.document.querySelector<HTMLElement>('.budget-v3-table-wrap'),onConfirm:()=>{const kept=edit.apply(base,current=>({...current,budget:updateBudgetAtMonth(current.budget,month,old=>old.filter(i=>i.id!==item.id))}));if(kept)notify(kept)}})}
  const searchMode=!!query.trim()
  const filtered=ownerFilter!=='All'||categoryFilter!=='All'
  const {groups:planGroups,matching:matchingItems}=groupPlanItems(destinationItems,{query,owner:ownerFilter,category:categoryFilter},labels,grouping,transferAccounts.map(account=>account.accountId),ownerOrder)
@@ -104,7 +104,7 @@ export function PlanPage({ref,document,setDocument,month,budget,planView,mobileP
  <PlanAnswer document={document} month={month} today={today} person={person} mobile={mobilePresentation} heading={heading} figures={!scopedPlan&&(!firstRun||incomes.length>0)} onItems={reviewPerson} onIncome={onEditIncome}/>
  <section className="section plan-items" id="budget-plan-panel" aria-label="Plan items">
  {planItemId&&!items.some(item=>item.id===planItemId)&&<p className="note" role="status">That item is no longer in the plan for {monthLabel(month)}.</p>}
- <PlanTable document={document} setDocument={setDocument} month={month} editScopeLabel={editScopeLabel} editScopeLead={editScopeLead} groups={planGroups} labels={labels} query={query} planDestination={planDestination} view="plan" mobilePresentation={mobilePresentation} scoped={scopedPlan} openGroups={openGroups} onOpenGroupsChange={setOpenGroups} groupsOpenByDefault={groupsOpenByDefault} grouping={grouping} renderToolbar={renderToolbar} filterKey={`${ownerFilter}\u0000${categoryFilter}\u0000${grouping}`} editorOpen={editor} empty={planEmpty}
+ <PlanTable document={document} setDocument={setDocument} month={month} groups={planGroups} labels={labels} query={query} planDestination={planDestination} view="plan" mobilePresentation={mobilePresentation} scoped={scopedPlan} openGroups={openGroups} onOpenGroupsChange={setOpenGroups} groupsOpenByDefault={groupsOpenByDefault} grouping={grouping} renderToolbar={renderToolbar} filterKey={`${ownerFilter}\u0000${categoryFilter}\u0000${grouping}`} editorOpen={editor} empty={planEmpty}
   onEdit={(item,amountPence)=>start(amountPence===undefined?item:{...item,entryAmountPence:amountPence,amountPence})} onRemove={removeItem} onDuplicate={duplicate} onQuickEditOpen={()=>{}} onAmountSaved={(name,impact)=>saved(`${name} saved`,impact)} focusFallback={()=>searchRef.current?.focus({preventScroll:true})}
   people={people} itemPeople={itemPeople} onRenameCategory={id=>{const category=document.budget.categories.find(row=>row.id===id);if(category)setCategorySheet({category})}} onAddCategory={()=>setCategorySheet({})}/>
 </section>

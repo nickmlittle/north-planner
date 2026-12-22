@@ -162,7 +162,7 @@ it('keeps a scoped empty Plan state after removal and opens an empty Payday', as
   fireEvent.click(await screen.findByRole('button', { name: 'Rent' }))
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Edit item' })).getByRole('button', { name: 'Remove item' }))
   const confirmDialog = screen.getByRole('dialog', { name: 'Remove Rent?' })
-  expect(confirmDialog).toHaveTextContent('February 2026 onward: £100.00 over → ')
+  expect(confirmDialog).toHaveTextContent('From February 2026: £100.00 over → ')
   fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Remove item' }))
   expect(document.querySelector('.month-figure')).toHaveTextContent('0 items')
   expect(screen.getByText(/No items go to/)).toBeVisible()

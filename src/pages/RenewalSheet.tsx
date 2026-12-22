@@ -5,7 +5,7 @@ import { ImpactPreview } from '../components/ImpactPreview'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { budgetImpact } from '../domain/budgetImpact'
 import { moneyPence } from '../domain/budgetItemDrafts'
-import { budgetEditScope, monthlyContributionPence, resolveBudget, type BillDay } from '../domain/monthlyBudget'
+import { editScopeOf, monthlyContributionPence, resolveBudget, type BillDay } from '../domain/monthlyBudget'
 import { answerRenewal, billTracked, renewalAfter, renewalPriceEditable, undoRenewalAnswer } from '../domain/recurringBills'
 import { noting, type Press } from '../domain/undo'
 import { formatEditScope } from '../formatting/month'
@@ -120,7 +120,7 @@ export function RenewalSheet({ document, setDocument, itemId, date, today, onClo
       {changed && <section className="impact" aria-label={`From ${monthName}`}>
         <p><strong>From {monthName}</strong></p>
         <p>{destination} {item.destination.kind === 'pot' ? 'sets aside' : 'gets'} <s>{pounds(item.amountPence)}</s> → <strong>{pounds(newMonthly)} a month</strong></p>
-        <ImpactPreview compact scopeText={`Changes apply: ${formatEditScope(budgetEditScope(after.budget, month))}.`} result={impact} document={after}/>
+        <ImpactPreview compact scopeText={`Changes apply: ${formatEditScope(editScopeOf(document.budget, after.budget, month))}.`} result={impact} document={after}/>
       </section>}
       {kept && <FieldError alert>{kept}</FieldError>}
       <p className="supporting">{what}</p>

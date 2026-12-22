@@ -1,7 +1,7 @@
 import { isAccountTypeId, type AccountTypeId } from './accountTypes'
 import { shiftItemMonth, validBudgetItem, type BudgetDestination, type BudgetItem } from './budgetItem'
-import { editMonth, editRange } from './datedItemEdits'
-import { itemDates, itemsAt, validDatedItems, type DatedItem } from './datedItems'
+import { changedDetails, editMonth, editRange, nextDate } from './datedItemEdits'
+import { detailsOf, itemDates, itemsAt, validDatedItems, type DatedItem, type ItemDetail } from './datedItems'
 import type { MonthlyCopies } from './monthlyCopies'
 
 export { DEFAULT_REMIND_WEEKS, monthlyContributionPence, REMIND_WEEKS, validRecurringBill } from './budgetItem'
@@ -96,8 +96,22 @@ function editScope(month: string, boundaries: string[]): MonthEditScope {
   return { fromMonth: month, throughMonth: next ? shiftItemMonth(next, -1) : null }
 }
 
-export function budgetEditScope(budget: MonthlyBudget, month: string): MonthEditScope {
-  return editScope(month, budgetDateMarkers(budget))
+/** How long these details last once an item is edited in a month: until one of them next changes, or the item ends. */
+export function itemEditScope(budget: Pick<MonthlyBudget, 'items'>, itemId: string, month: string, details: readonly ItemDetail[]): MonthEditScope {
+  const item = budget.items.find(row => row.id === itemId)
+  const next = item && nextDate(item, month, details)
+  return editScope(month, next ? [next] : [])
+}
+
+/** How long an edit lasts: the earliest end of what it changed. An added or removed item, or no change, has no end. */
+export function editScopeOf(before: Pick<MonthlyBudget, 'items'>, after: Pick<MonthlyBudget, 'items'>, month: string): MonthEditScope {
+  const was = new Map(resolveBudget(before, month).items.map(item => [item.id, item]))
+  const ends = resolveBudget(after, month).items.flatMap(item => {
+    const old = was.get(item.id), details = old && old !== item ? changedDetails(detailsOf(old), detailsOf(item)) : []
+    const { throughMonth } = details.length ? itemEditScope(after, item.id, month, details) : { throughMonth: null }
+    return throughMonth ?? []
+  })
+  return { fromMonth: month, throughMonth: ends.sort()[0] ?? null }
 }
 
 export function incomeEditScope(source: IncomeSource, month: string): MonthEditScope {
