@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { setItemPrice } from '../domain/itemPrices'
 import { PlanScreen } from './PlanScreen'
+import { notNow } from './PlanScreen.testkit'
 
 afterEach(() => { cleanup(); document.querySelector('.mobile-app-header')?.remove(); vi.unstubAllGlobals(); vi.useRealTimers(); window.localStorage.clear(); window.sessionStorage.clear(); window.history.replaceState(null, '') })
 
@@ -115,6 +116,7 @@ describe.each([['a phone', true], ['a wide screen', false]] as const)('on %s', (
     fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }))
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Second one' } })
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add item' }))
+    notNow()
     expect(screen.queryByRole('dialog')).toBeNull()
     onSection('Items')
     expect(screen.getByRole('button', { name: 'Second one' })).toHaveFocus()
@@ -131,6 +133,7 @@ describe.each([['a phone', true], ['a wide screen', false]] as const)('on %s', (
       fireEvent.click(screen.getByRole('button', { name: 'Add “Second one”' }))
       fireEvent.change(screen.getByLabelText('Price'), { target: { value: '5' } })
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add item' }))
+      notNow()
       await act(() => new Promise(done => setTimeout(done, 60)))
       expect(moves.at(-1)).toBe('Second one')
     } finally { Element.prototype.scrollIntoView = into }
@@ -143,6 +146,7 @@ describe.each([['a phone', true], ['a wide screen', false]] as const)('on %s', (
     fireEvent.click(screen.getByRole('button', { name: 'Add “Second one”' }))
     fireEvent.change(screen.getByLabelText('Price'), { target: { value: '5' } })
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add item' }))
+    notNow()
     expect(screen.queryByRole('button', { name: /^Remove filter: / })).toBeNull()
     expect(screen.getByRole('button', { name: 'Second one' })).toHaveFocus()
   })

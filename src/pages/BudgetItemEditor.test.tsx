@@ -51,7 +51,7 @@ function open(options: { document?: BudgetDocument; edit?: string; month?: strin
 const field = (label: string) => screen.getByLabelText(label)
 const type = (label: string, value: string) => fireEvent.change(field(label), { target: { value } })
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
-const guess = () => document.querySelector('.item-guess')?.textContent
+const guess = () => document.querySelector('.guess')?.textContent
 const foot = () => document.querySelector('.sheet-footer [role="status"]')?.textContent
 
 it('Now TV at £7.99 is added with a name, a price and one press', () => {

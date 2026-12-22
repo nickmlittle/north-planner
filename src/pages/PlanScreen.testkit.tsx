@@ -23,6 +23,9 @@ export function openAdd(name = 'New item') {
   fireEvent.click(screen.getByRole('button', { name: `Add “${name}”` }))
 }
 
+/** Leaves the cover step, which follows when North doesn't know what the new item's pot holds. */
+export const notNow = () => { const button = screen.queryByRole('button', { name: 'Not now' }); if (button) fireEvent.click(button) }
+
 /** Income, accounts, pots and categories are edited in Settings; the budget only asks to go there. */
 export const openSettings=vi.fn()
 

@@ -5,6 +5,8 @@ import { itemFrom, type PlanLine } from '../domain/planAhead'
 import { budgetImpact, type BudgetImpact } from '../domain/budgetImpact'
 import { commitItemBatch, type BudgetItemBatch } from '../domain/budgetItemDrafts'
 import { EmptyState, type PageLayoutParts } from '../components/ui'
+import { coverNeed } from '../domain/coverNeed'
+import { useCoverStep } from './useCoverStep'
 import { BudgetItemEditor } from './BudgetItemEditor'
 import { PlanToolbar } from './PlanToolbar'
 import { PlanTable } from './PlanTable'
@@ -50,6 +52,10 @@ export function PlanPage({ref,document,setDocument,month,linked,past,budget,line
  useImperativeHandle(ref,()=>({addItem:()=>start(),openItem}))
  /** "Groceries saved", with View affected Payday steps when the change moves money. */
  const saved=(text:string,impact:BudgetImpact|null)=>notify(text,impact&&onViewAffectedTransfers?{label:'View affected Payday steps',onClick:()=>onViewAffectedTransfers(impact)}:undefined)
+ /** A new item in view: its sheet closes on it. */
+ const showNew=()=>{setEditor(false);planFocusItem.current=addedItem.current;parts.show('items')}
+ const addedItem=useRef<string|null>(null)
+ const cover=useCoverStep({document,setDocument,today,say:(text,undo)=>notify(text,undo&&{label:'Undo',onClick:undo}),onDone:showNew})
  const saveBatch=(batch:BudgetItemBatch,firstPayment?:string)=>{
   // A new item starts in its first payment's month.
   const from=firstPayment?.slice(0,7)??editorMonth
@@ -66,14 +72,17 @@ export function PlanPage({ref,document,setDocument,month,linked,past,budget,line
   const savedLabels=planItemLabels(result.document,shortAccountLabels(result.document.budget.accounts,adults))
   setOpenGroups(open=>({...open,...Object.fromEntries(result.items.map(row=>[planGroupKey(row,grouping,savedLabels),true]))}))
   const impact=preview&&'impact' in preview&&(preview.impact.accounts.length||preview.impact.beforeBalancePence!==preview.impact.afterBalancePence)?preview.impact:null
-  saved(`${result.items[0]?.name??'Item'} ${batch.editingId?'saved':'added'}`,impact)
-  setEditor(false)
-  if(batch.editingId)return
+  const item=result.items[0]!,done=()=>saved(`${item.name} ${batch.editingId?'saved':'added'}`,impact)
+  if(batch.editingId){done();setEditor(false);return}
   // What was typed to add it is in the plan now, so the list shows it among the rest, and nothing else hides it.
   endSearch()
   if(ownerFilter!=='All'&&result.items.some(row=>savedLabels.ownerGroup(row)!==ownerFilter))setOwnerFilter('All')
-  planFocusItem.current=result.items[0]!.id
-  parts.show('items')
+  addedItem.current=item.id
+  // Its pot was filled before it was in the plan, so the sheet asks for what it's short by before it closes.
+  const need=coverNeed(document,result.document,item,firstPayment!,today)
+  if(need&&cover.start(need,item.name,done))return
+  done()
+  showNew()
  }
  const searchMode=!!query.trim()
  const {groups:planGroups,matching:matchingItems}=groupPlanItems(destinationItems,{query,owner:ownerFilter},labels,grouping,transferAccounts.map(account=>account.accountId))
@@ -118,6 +127,6 @@ export function PlanPage({ref,document,setDocument,month,linked,past,budget,line
   onRenameCategory={id=>{const category=document.budget.categories.find(row=>row.id===id);if(category)setCategorySheet({category})}} onAddCategory={()=>setCategorySheet({})}/>
 </section>
  {categorySheet&&<CategorySheet document={document} setDocument={setDocument} category={categorySheet.category} notify={text=>notify(text)} onClose={()=>setCategorySheet(null)}/>}
- {editor&&<BudgetItemEditor key={editorSession} document={document} month={editorMonth} today={today} item={editingItem} template={editorTemplate} name={editorName} from={editorFrom} onDuplicate={editingItem&&(()=>duplicate(editingItem))} onSave={saveBatch} onClose={()=>setEditor(false)} onRemove={editingItem&&(()=>{const id=editingItem.id;const kept=edit.apply(editorBase,current=>({...current,budget:updateBudgetAtMonth(current.budget,editorMonth,old=>old.filter(i=>i.id!==id))}));if(!kept)setEditor(false);return kept})}/>}
+ {editor&&<BudgetItemEditor key={editorSession} document={document} month={editorMonth} today={today} item={editingItem} template={editorTemplate} name={editorName} from={editorFrom} step={cover.step} onDuplicate={editingItem&&(()=>duplicate(editingItem))} onSave={saveBatch} onClose={()=>setEditor(false)} onRemove={editingItem&&(()=>{const id=editingItem.id;const kept=edit.apply(editorBase,current=>({...current,budget:updateBudgetAtMonth(current.budget,editorMonth,old=>old.filter(i=>i.id!==id))}));if(!kept)setEditor(false);return kept})}/>}
  </>
 }

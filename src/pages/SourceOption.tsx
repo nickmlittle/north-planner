@@ -6,6 +6,7 @@ import type { BudgetDestination } from '../domain/monthlyBudget'
 import { destinationSide } from '../domain/ownership'
 import { balanceAfter, type TopUpSource } from '../domain/topUp'
 import { useViewerPerson } from '../state/transferPerson'
+import { moneyOf } from './coverChoice'
 import { signedPounds } from './spendingFormat'
 
 /**
@@ -34,8 +35,7 @@ export function SourceOption({ document, target, row, takePence, nowOnly, name, 
   }
   const facts = [
     row.northHasPence === undefined ? '' : holds(row.northHasPence),
-    row.side === destinationSide(document, target) ? '' : row.side === 'household' ? 'household money' : row.side === person ? 'your money'
-      : `${adults.find(adult => adult.id === row.side)?.name ?? 'Someone'}’s money`,
+    moneyOf(document, row, destinationSide(document, target), person),
   ].filter(Boolean)
   return <label className="pot-option">
     <input type="radio" name={name} checked={checked} onChange={onChoose}/>

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { newBudgetDocument } from '../domain/budgetDocument'
 import { budgetDateMarkers } from '../domain/monthlyBudget'
-import { Harness, MonthRulesHarness, SeededHarness, addItem, createAccountInPicker, desktop, expandAll, fillItem, monthRulesDocument, openAdd, openOtherDestination, openSeededEditor, openSettings, phone, savedBudget, seededDocument } from './PlanScreen.testkit'
+import { Harness, MonthRulesHarness, SeededHarness, addItem, createAccountInPicker, desktop, expandAll, fillItem, monthRulesDocument, notNow, openAdd, openOtherDestination, openSeededEditor, openSettings, phone, savedBudget, seededDocument } from './PlanScreen.testkit'
 import { everyItem, itemsIn, setMonth, setMonths } from '../test/months'
 
 afterEach(()=>{cleanup();vi.useRealTimers();vi.restoreAllMocks();vi.unstubAllGlobals();window.sessionStorage.clear();window.localStorage.clear()})
@@ -158,13 +158,15 @@ it('a first item makes its account, pot and category, and the next one copies th
   expect(within(form).getByRole('button', { name: 'Bills · Monzo Nick' })).toHaveAttribute('aria-pressed', 'true')
   fillItem(form, 'Subscription', '10.01')
   fireEvent.click(within(form).getByRole('button', { name: 'Add item' }))
+  notNow()
   expect(screen.getByText('Subscription added')).toBeVisible()
   openAdd('Annual subscription')
   form = screen.getByRole('dialog', { name: 'Add item' })
-  expect(form.querySelector('.item-guess')).toHaveTextContent('Bills · Monzo NickLike Subscription · Subscriptions · Nick pays')
+  expect(form.querySelector('.guess')).toHaveTextContent('Bills · Monzo NickLike Subscription · Subscriptions · Nick pays')
   fillItem(form, 'Annual subscription', '120')
   fireEvent.change(within(form).getByLabelText('Every'), { target: { value: 'annually' } })
   fireEvent.click(within(form).getByRole('button', { name: 'Add item' }))
+  notNow()
   expect(screen.queryByRole('dialog', { name: 'Add item' })).not.toBeInTheDocument()
   const budget = savedBudget(), items = everyItem(budget)
   expect(items.map(item => [item.name, item.amountPence])).toEqual([['Subscription', 1001], ['Annual subscription', 1000]])
@@ -185,6 +187,7 @@ it.each([['a phone', phone], ['a wide screen', desktop]] as const)('after adding
   fireEvent.click(screen.getByRole('button', { name: 'Add “Groceries box”' }))
   fireEvent.change(screen.getByLabelText('Price'), { target: { value: '30' } })
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add item' }))
+  notNow()
   expect(screen.getByLabelText('Find or add an item')).toHaveValue('')
   expect(screen.getByRole('button', { name: 'Groceries box' })).toHaveFocus()
 })

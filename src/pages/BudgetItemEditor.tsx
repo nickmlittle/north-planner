@@ -20,6 +20,7 @@ import { contentIcon, FieldError, Sheet } from '../components/ui'
 import { destinationLabel, shortAccountLabels } from './budgetLabels'
 import { FromMonth } from './FromMonth'
 import { RemovalImpact } from './budget/RemovalImpact'
+import type { SheetStep } from './useCoverStep'
 import { RecurringBillFields } from './RecurringBillFields'
 
 type Props = {
@@ -41,6 +42,8 @@ type Props = {
   name?: string
   /** Edit mode: a later month to start a price change from. */
   from?: string
+  /** What the sheet turns to once a new item is saved. */
+  step?: SheetStep
 }
 const pounds = (pence: number) => formatGBP(pence / 100)
 const fundingOptions: Array<{ value: FundingRule; label: string }> = [
@@ -90,7 +93,7 @@ function plannedPrices(document: BudgetDocument, item: BudgetItem, month: string
  * one line, until Change. Beside the list where the page has a side panel, at the right edge on a tablet, from the bottom
  * on a phone.
  */
-export function BudgetItemEditor({ document, month, today, item, onSave, onClose, onRemove, onDuplicate, template, name = '', from }: Props) {
+export function BudgetItemEditor({ document, month, today, item, onSave, onClose, onRemove, onDuplicate, template, name = '', from, step }: Props) {
   const adults = document.household.adults
   const now = today.slice(0, 7)
   const formId = useId()
@@ -281,8 +284,8 @@ export function BudgetItemEditor({ document, month, today, item, onSave, onClose
     <button type="submit" form={formId} className="button button--primary" disabled={!entered || blocked}>{item ? 'Save item' : 'Add item'}</button>
   </>
   return <>
-    <Sheet title={item ? 'Edit item' : 'Add item'} placement="panel" onClose={close} dismissOnScrim className="north-foundation plan-sheet item-editor-sheet" footer={footer} returnFocusTo={() => globalThis.document.querySelector<HTMLElement>('.budget-v3-table-wrap')}>
-      <form ref={formRef} id={formId} className="item-editor spending-form" aria-label={item ? 'Edit item' : 'Add item'} noValidate onSubmit={onSubmit}>
+    <Sheet title={step ? step.title : item ? 'Edit item' : 'Add item'} placement="panel" onClose={step ? step.onClose : close} dismissOnScrim className="north-foundation plan-sheet item-editor-sheet" footer={step ? step.footer : footer} returnFocusTo={() => globalThis.document.querySelector<HTMLElement>('.budget-v3-table-wrap')}>
+      {step ? step.body : <form ref={formRef} id={formId} className="item-editor spending-form" aria-label={item ? 'Edit item' : 'Add item'} noValidate onSubmit={onSubmit}>
         <div className="spending-field-wrap"><label className="spending-field">Name<input data-autofocus={name ? undefined : true} autoComplete="off" data-error-key={`${row.id}:name`} value={row.name} aria-invalid={fieldError('name')} aria-describedby={describedBy('name')} onChange={event => rename(event.target.value)}/></label>{errorText('name')}</div>
         <div className="spending-field-wrap">
           <div className="form-pair">
@@ -314,7 +317,7 @@ export function BudgetItemEditor({ document, month, today, item, onSave, onClose
           {row.funding !== 'fixed' && <button type="button" className="button button--quiet" onClick={() => addLater('')}>{later.length ? 'Another change' : 'Price changes later'}</button>}
           {!later.some(price => price.amount === null) && <button type="button" className="button button--quiet" onClick={() => addLater(null)}>It stops</button>}
         </div>
-        {suggestion && <div className="card item-guess"><div><p className="item-guess__where">{chipLabel(destination.destination!)}</p><p className="supporting">{why}</p></div><button type="button" className="button button--quiet" onClick={() => { setChosen(true); pendingFocus.current = '.item-editor-goes [aria-pressed="true"]' }}>Change</button></div>}
+        {suggestion && <div className="card guess"><div><p className="guess__where">{chipLabel(destination.destination!)}</p><p className="supporting">{why}</p></div><button type="button" className="button button--quiet" onClick={() => { setChosen(true); pendingFocus.current = '.item-editor-goes [aria-pressed="true"]' }}>Change</button></div>}
         {!suggestion && <div className="form-divided">
         <fieldset className="form-part item-editor-goes" data-error-key="destination" tabIndex={-1}>
           <legend>Goes to</legend>
@@ -347,7 +350,7 @@ export function BudgetItemEditor({ document, month, today, item, onSave, onClose
           {onDuplicate && <button type="button" className="button button--quiet" onClick={duplicate}>Duplicate</button>}
           {onRemove && <button type="button" className="button button--quiet" onClick={() => setRemoving(true)}>Remove item</button>}
         </div>}
-      </form>
+      </form>}
     </Sheet>
     {discarding && <ConfirmDialog title={item ? 'Discard changes to this item?' : 'Discard this item?'} confirmLabel="Discard" cancelLabel="Keep editing" onCancel={() => setDiscarding(false)} onConfirm={() => { const next = discarding; setDiscarding(false); if (next === 'duplicate') onDuplicate?.(); else onClose() }}><p>{discarding === 'duplicate' ? 'Your changes haven’t been saved. The copy starts from the saved item.' : 'Your changes haven’t been saved.'}</p></ConfirmDialog>}
     {removing && item && onRemove && <RemoveConfirm document={document} month={month} item={item} onCancel={() => setRemoving(false)} onConfirm={() => { const failed = onRemove(); if (failed) { setRemoving(false); setKept(failed) } }}/>}

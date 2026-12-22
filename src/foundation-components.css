@@ -428,10 +428,12 @@ button.card-action { width: 100%; border: 0; background: none; font: inherit; fo
 .item-later__text { display: flex; align-items: center; min-height: var(--target); font-weight: var(--weight-regular); }
 .item-later > .button--icon { position: absolute; inset-inline-end: calc(-1 * var(--space-3)); inset-block-start: calc(-1 * var(--space-3)); margin: 0; }
 .item-later-actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin-block-start: calc(-1 * var(--space-2)); }
-.item-guess { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--card-padding-inline); }
-.item-guess p { margin: 0; }
-.item-guess__where { font-weight: var(--weight-medium); }
-.item-guess > .button { flex: none; }
+.cover-step { display: grid; gap: var(--space-4); }
+.cover-step p { margin: 0; }
+.guess { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--card-padding-inline); }
+.guess p { margin: 0; }
+.guess__where { font-weight: var(--weight-medium); }
+.guess > .button { flex: none; }
 .price-line { display: grid; gap: var(--space-3); }
 .price-line__fields { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
 .price-line .spending-field { gap: var(--space-1); font: var(--type-small); font-weight: var(--weight-medium); }
