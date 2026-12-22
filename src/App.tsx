@@ -18,6 +18,7 @@ import { AppLayout } from './components/AppLayout'
 import { ModalDialog } from './components/ModalDialog'
 import { UpdateToast } from './components/UpdateToast'
 import { Notice, PageSkeleton, ToastNoteContext, useToast } from './components/ui'
+import { CHANGED_SINCE, madeUndo } from './pages/placing'
 import { saveStatusLabel } from './components/saveStatus'
 import { cardTracker, localDate, monthOf } from './domain/cardTracker'
 import { formatMonth } from './formatting/month'
@@ -159,7 +160,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
     const state = window.history.state
     if (state?.northBackTo === 'Sort') { if (state.northPastSort) window.history.go(-2); else navigateTo({ view: 'spending' }) }
     else leaveFlow()
-    showToast(done.text, done.undo ? { label: 'Undo', onClick: () => setDocument(done.undo!) } : undefined)
+    showToast(done.text, done.undo ? { label: 'Undo', onClick: () => { if (!madeUndo(setDocument, done.undo!)) showToast(CHANGED_SINCE) } } : undefined)
   }
   const loading = () => <PageSkeleton/>
   // A save that failed (or a conflict to resolve) is news on every screen, not only in the sidebar. Local-only never shows it.

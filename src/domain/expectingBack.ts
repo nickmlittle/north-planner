@@ -252,9 +252,10 @@ export function notComingBack<T extends Pick<BudgetDocument, 'card'>>(document: 
   return { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => row.id === purchaseId && row.sort ? { ...row, sort: { ...row.sort, lines: row.sort.lines.map((line, index) => isHeld(line) && (lineIndex === undefined || index === lineIndex) ? { ...line, notComingBackAt: at } : line) } } : row) } }
 }
 
-/** Undo "Not coming back": the lines marked at `at` are expected back again. */
+/** Undo "Not coming back": the lines marked at `at` are expected back again. The same document when none still are. */
 export function comingBackAgain<T extends Pick<BudgetDocument, 'card'>>(document: T, purchaseId: string, at: string): T {
   const tracker = cardTracker(document)
+  if (!tracker.transactions.some(row => row.id === purchaseId && row.sort?.lines.some(line => line.notComingBackAt === at))) return document
   const restore = (line: SplitLine) => { if (line.notComingBackAt !== at) return line; const next = { ...line }; delete next.notComingBackAt; return next }
   return { ...document, card: { ...tracker, transactions: tracker.transactions.map(row => row.id === purchaseId && row.sort ? { ...row, sort: { ...row.sort, lines: row.sort.lines.map(restore) } } : row) } }
 }

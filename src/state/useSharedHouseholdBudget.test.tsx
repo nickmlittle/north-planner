@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { StrictMode } from 'react'
+import { Activity, StrictMode, useState, type ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
@@ -850,8 +850,15 @@ it('says why opening the latest budget did not happen', async () => {
   expect(outcome).toBe('opened')
 })
 
-const returns = (...events: ('focus' | 'visible' | 'online')[]) => call(() => events.forEach(event =>
+type Return = 'focus' | 'visible' | 'online'
+const fires = (...events: Return[]) => call(() => events.forEach(event =>
   event === 'visible' ? document.dispatchEvent(new Event('visibilitychange')) : window.dispatchEvent(new Event(event))))
+/** One return, well after the last. Only the clock moves, so no save falls due. */
+const returns = (...events: Return[]) => {
+  vi.setSystemTime(Date.now() + 5000)
+  return fires(...events)
+}
+const shared = { kind: 'shared', scope }
 const reads = () => api.readHouseholdBudget.mock.calls.length
 
 it.each(['focus', 'visible', 'online'] as const)('shows the latest budget on coming back (%s), without writing anything', async event => {
@@ -894,35 +901,90 @@ it('reads once for one return, however its access checks are timed, and again fo
   expect(nameOf(hook)).toBe('Theirs')
 })
 
-it('waits for a slow read, then reads once more for the returns made during it', async () => {
+it('reads once for the events of one return, in whatever order their access checks answer', async () => {
   const hook = await open()
   api.readHouseholdBudget.mockClear()
-  const slow = deferred<ReturnType<typeof snapshot>>()
-  const old = snapshot()
-  api.readHouseholdBudget.mockImplementationOnce(() => slow.promise)
-  await returns('focus')
+  const checks = [deferred<unknown>(), deferred<unknown>(), deferred<unknown>()]
+  for (const check of checks) api.getHouseholdBudgetRoute.mockImplementationOnce(() => check.promise)
   otherSave('Theirs')
-  await returns('focus', 'visible', 'online')
+  await returns('focus')
+  vi.setSystemTime(Date.now() + 300)
+  await fires('visible')
+  vi.setSystemTime(Date.now() + 300)
+  await fires('online')
+  await act(async () => checks[2]!.resolve(shared))
+  expect(nameOf(hook)).toBe('Theirs')
+  await act(async () => checks[0]!.resolve(shared))
+  await act(async () => checks[1]!.resolve(shared))
   expect(reads()).toBe(1)
-  await act(async () => slow.resolve(old))
-  expect(reads()).toBe(2)
+})
+
+it('does not read for an earlier return once a later one has', async () => {
+  await open()
+  api.readHouseholdBudget.mockClear()
+  const slow = deferred<unknown>()
+  api.getHouseholdBudgetRoute.mockImplementationOnce(() => slow.promise)
+  await returns('focus')
+  await returns('focus')
+  await act(async () => slow.resolve(shared))
+  expect(reads()).toBe(1)
+})
+
+it('reads again when the app is left and opened straight away', async () => {
+  const hook = await open()
+  await returns('focus', 'visible')
+  otherSave('Theirs')
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  await fires('visible')
+  visibility.mockRestore()
+  await fires('visible')
   expect(nameOf(hook)).toBe('Theirs')
 })
 
-it('does not read again over an edit made while waiting for a slow read', async () => {
+it('reads on a later return though an earlier read never answered, and ignores that one when it does', async () => {
   const hook = await open()
-  api.readHouseholdBudget.mockClear()
-  const slow = deferred<ReturnType<typeof snapshot>>()
+  const hung = deferred<ReturnType<typeof snapshot>>()
   const old = snapshot()
-  api.readHouseholdBudget.mockImplementationOnce(() => slow.promise)
+  api.readHouseholdBudget.mockImplementationOnce(() => hung.promise)
   await returns('focus')
+  otherSave('Theirs')
+  await returns('focus', 'visible', 'online')
+  expect(nameOf(hook)).toBe('Theirs')
+  const before = hook.result.current
+  const base = before.captureEditBase()
+  await act(async () => hung.resolve(old))
+  await tick(2000)
+  expect(hook.result.current.document).toBe(before.document)
+  expect(hook.result.current).toMatchObject({ save: 'saved', problem: null, drafts: [] })
+  expect(hook.result.current.captureEditBase()).toEqual(base)
+  expect(sent()).toHaveLength(0)
+  let outcome: unknown
+  act(() => { outcome = hook.result.current.applyFromBase(base!, rename('Form')) })
+  expect(outcome).toEqual({ kind: 'applied' })
+})
+
+it.each(['read', 'access check'] as const)('puts up no problem when an old %s fails after a newer one worked', async kind => {
+  const hook = await open()
+  const hung = deferred<unknown>()
+  const request = kind === 'read' ? api.readHouseholdBudget : api.getHouseholdBudgetRoute
+  request.mockImplementationOnce(() => hung.promise)
+  await returns('focus')
+  otherSave('Theirs')
+  await returns('focus')
+  await act(async () => hung.resolve(offline))
+  expect(hook.result.current).toMatchObject({ access: 'ready', problem: null })
+  expect(nameOf(hook)).toBe('Theirs')
+})
+
+it('puts up no problem when an old read fails after a save worked', async () => {
+  const hook = await open()
+  const hung = deferred<unknown>()
+  api.readHouseholdBudget.mockImplementationOnce(() => hung.promise)
   await returns('focus')
   edit(hook, 'Mine')
-  await act(async () => slow.resolve(old))
-  expect(reads()).toBe(1)
   await tick(500)
-  expect(server.document.household.name).toBe('Mine')
-  expect(hook.result.current.save).toBe('saved')
+  await act(async () => hung.resolve(offline))
+  expect(hook.result.current).toMatchObject({ save: 'saved', problem: null })
 })
 
 it('still saves an edit made while a return’s read never answers', async () => {
@@ -1103,15 +1165,43 @@ it('closes the budget when access ends during the read, and a late read does not
 })
 
 it('ignores a read that answers after the screen has gone', async () => {
-  const hook = await open()
+  // The same editor comes back, so anything the late read had done would show.
+  function Screen({ children }: { children: ReactNode }) {
+    const [on, setOn] = useState(true)
+    return <><button onClick={() => setOn(!on)}/><Activity mode={on ? 'visible' : 'hidden'}>{children}</Activity></>
+  }
+  const hook = renderHook(() => useSharedHouseholdBudget(scope), { wrapper: Screen })
+  await tick()
   const reading = deferred<ReturnType<typeof snapshot>>()
   api.readHouseholdBudget.mockImplementationOnce(() => reading.promise)
   await returns('focus', 'visible')
-  await returns('focus')
-  const shown = reads()
-  hook.unmount()
+  act(() => window.document.querySelector('button')!.click())
   otherSave('Theirs')
   await act(async () => reading.resolve(snapshot()))
-  expect(reads()).toBe(shown)
+  act(() => window.document.querySelector('button')!.click())
+  await tick()
   expect(nameOf(hook)).toBe('Start')
+  // It still reads for the next return.
+  await returns('focus')
+  expect(nameOf(hook)).toBe('Theirs')
+})
+
+it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])('never forgets a save that starts just as the latest budget is opened (%i)', async gap => {
+  const hook = await open()
+  edit(hook, 'Mine')
+  const reading = deferred<ReturnType<typeof snapshot>>()
+  const checking = deferred<unknown>()
+  api.readHouseholdBudget.mockImplementationOnce(() => reading.promise)
+  const old = snapshot()
+  await act(async () => { void hook.result.current.openLatest() })
+  api.getHouseholdBudgetRoute.mockImplementationOnce(() => checking.promise)
+  await returns('focus')
+  await act(async () => {
+    checking.resolve(shared)
+    for (let turn = 0; turn < gap; turn++) await Promise.resolve()
+    reading.resolve(old)
+  })
+  await tick(2000)
+  // Whichever came first, the screen shows what was saved.
+  expect(nameOf(hook)).toBe(server.document.household.name)
 })

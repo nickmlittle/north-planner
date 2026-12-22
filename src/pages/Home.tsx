@@ -20,12 +20,14 @@ import { householdState, type HomeTarget, type HouseholdTask } from '../domain/h
 import { fromHomeTarget, sectionTarget } from '../domain/sectionsModel'
 import type { AppTarget } from '../state/targets'
 import { resolveBudget } from '../domain/monthlyBudget'
+import { noting, undoing, type Press } from '../domain/undo'
 import { answerRenewal, undoRenewalAnswer } from '../domain/recurringBills'
 import { formatMonth } from '../formatting/month'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { GoThroughSheet } from './GoThroughSheet'
 import { RenewalSheet } from './RenewalSheet'
+import { CHANGED_SINCE, madeUndo } from './placing'
 import { paceLine, pounds, spendingBasis } from './spendingFormat'
 import { useViewerPerson } from '../state/transferPerson'
 import { setStepTick } from '../domain/transferTicks'
@@ -41,7 +43,8 @@ import { potFocusTarget } from './potFocus'
 import { UploadSheet } from './UploadSheet'
 import './Home.css'
 import type { CheckDrafts } from './CheckPots'
-import { useSharedEditing } from '../state/sharedEditing'
+import { useFormEdit, useSharedEditing } from '../state/sharedEditing'
+import type { EditBase } from '../state/useSharedHouseholdBudget'
 
 const CheckPots = lazy(() => import('./CheckPots').then(module => ({ default: module.CheckPots })))
 
@@ -85,7 +88,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const [checking, setChecking] = useState<{ person?: string; pot?: string }>()
   const [finding, setFinding] = useState(false)
   // Your pay date, changed for one month from Coming up.
-  const [editingPay, setEditingPay] = useState<{ month: string; personId: string; date: string; usual: UsualPayDay; range?: { min: string; max: string } }>()
+  const [editingPay, setEditingPay] = useState<{ month: string; personId: string; date: string; usual: UsualPayDay; range?: { min: string; max: string }; base: EditBase | null }>()
+  const payEdit = useFormEdit(setDocument)
   // The card's Find, finished: the card says so until you leave Home.
   const [found, setFound] = useState<{ potId: string; ids: string[]; from: string[] }>()
   // Balances typed and not saved yet, so closing the check doesn't lose them.
@@ -107,28 +111,31 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     }
   }
   const signedIn = useSharedEditing()?.adultId
-  const answered = (text: string, undo: (current: BudgetDocument) => BudgetDocument) => showToast(text, { label: 'Undo', onClick: () => setDocument(undo) })
+  const answered = (text: string, undo: (current: BudgetDocument) => BudgetDocument) => showToast(text, { label: 'Undo', onClick: () => { if (!madeUndo(setDocument, undo)) showToast(CHANGED_SINCE) } })
   /** A renewal's Same price, in place: answers it without opening the sheet, with Undo. */
   const samePrice = (task: HouseholdTask) => {
     if (task.target.view !== 'renewal') return
     const { itemId, date } = task.target
-    setDocument(current => answerRenewal(current, itemId, date))
-    answered(`${resolveBudget(document.budget, date.slice(0, 7)).items.find(item => item.id === itemId)?.name ?? 'Renewal'}: same price`, undoRenewalAnswer(document, itemId, date))
+    const press: Press = {}, now = new Date()
+    setDocument(noting(press, current => answerRenewal(current, itemId, date, undefined, now)))
+    answered(`${resolveBudget(document.budget, date.slice(0, 7)).items.find(item => item.id === itemId)?.name ?? 'Renewal'}: same price`, undoRenewalAnswer(press, itemId, date))
   }
   /** Sent it: ticks the move, with Undo (the same functions as Payday). */
   const sent = (move: HomeMove) => {
     // The last one turns the list into a done card, which has no Undo of its own: it goes in a toast.
     const last = focus.lead.kind === 'moves' && !!focus.lead.closes && focus.lead.moves.every(row => row.done || row.key === move.key)
-    setDocument(current => setStepTick(current, move.month, move.key, move.amountPence, new Date(), signedIn ?? move.personId))
-    if (last) showToast(`${pounds(move.pence)} sent`, { label: 'Undo', onClick: () => unsent(move) })
+    const press: Press = {}, now = new Date()
+    setDocument(noting(press, current => setStepTick(current, move.month, move.key, move.amountPence, now, signedIn ?? move.personId)))
+    if (last) answered(`${pounds(move.pence)} sent`, undoing(press, current => current.ticks?.[move.month]?.[move.key], current => setStepTick(current, move.month, move.key, null)))
   }
   /** "Yes, it's in" and "Not yet" on the pay card, each undone by putting the person's record back. */
   const answerPay = (lead: Extract<HomeLead, { kind: 'pay' }>, change: (current: BudgetDocument) => BudgetDocument, text: string) => {
-    const before = document.payConfirmations?.[lead.month]?.[lead.personId]
-    setDocument(change)
-    answered(text, current => restorePayRecord(current, lead.month, lead.personId, before))
+    const press: Press = {}
+    const recordIn = (current: BudgetDocument) => current.payConfirmations?.[lead.month]?.[lead.personId]
+    setDocument(noting(press, change))
+    answered(text, undoing(press, recordIn, (current, before) => restorePayRecord(current, lead.month, lead.personId, recordIn(before))))
   }
-  const payIn = (lead: Extract<HomeLead, { kind: 'pay' }>) => answerPay(lead, current => confirmPay(current, lead.month, lead.personId, new Date(), signedIn), 'Pay confirmed')
+  const payIn = (lead: Extract<HomeLead, { kind: 'pay' }>) => { const now = new Date(); answerPay(lead, current => confirmPay(current, lead.month, lead.personId, now, signedIn), 'Pay confirmed') }
   const payNotYet = (lead: Extract<HomeLead, { kind: 'pay' }>) => answerPay(lead, current => snoozePay(current, lead.month, lead.personId, today), 'We’ll ask again tomorrow')
   const unsent = (move: HomeMove) => setDocument(current => setStepTick(current, move.month, move.key, null))
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
@@ -254,17 +261,17 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
       </HomeSection>)}</div>
       <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={tabs.panel('coming')} onEditPay={row => {
         const usual = row.month && row.personId ? usualPayDay(document, row.month, row.personId) : undefined
-        if (usual) setEditingPay({ month: row.month!, personId: row.personId!, date: row.date, usual, range: payDateRange(document, row.month!, row.personId!) })
+        if (usual) setEditingPay({ month: row.month!, personId: row.personId!, date: row.date, usual, range: payDateRange(document, row.month!, row.personId!), base: payEdit.capture() })
       }}/>
     </div>
     {toast}
     {editingPay && <PayDateSheet current={editingPay.date} usual={editingPay.usual} range={editingPay.range} onClose={() => setEditingPay(undefined)}
-      onSave={date => setDocument(latest => setPayDate(latest, editingPay.month, editingPay.personId, date))}/>}
+      onSave={date => payEdit.apply(editingPay.base, latest => setPayDate(latest, editingPay.month, editingPay.personId, date))}/>}
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={state.month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => { setFinding(false); setPot(null) }} find={finding}
       onTransactions={() => onOpen({ view: 'month', month: state.month, potId: openPotId })} onCheck={() => { setPot(null); setChecking({ pot: openPotId }) }}
       onPlan={() => onOpen({ view: 'plan', month: state.month, ...planItem(openPotId) })} note={paceNote(openPotId)} ahead={spendingPot(openPotId)?.tone === 'ahead'} pin={pinFor(openPotId)}
-      onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })} onFound={(ids, from) => setFound({ potId: openPotId, ids, from })}/>}
+      onToast={(text, undo) => showToast(text, undo && { label: 'Undo', onClick: undo })} onFound={(ids, from) => setFound({ potId: openPotId, ids, from })}/>}
     {uploading && <UploadSheet document={document} setDocument={setDocument} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onOpenElsewhere({ view: 'review', step: 'placed' }) }}/>}
     {checking && <Sheet title="Check pots" placement="sheet" size="lg" className="north-foundation home-check" onClose={() => setChecking(undefined)}>
       <Suspense fallback={null}><CheckPots embedded drafts={drafts} document={document} setDocument={setDocument} person={checking.person} potId={checking.pot ?? null} today={today}

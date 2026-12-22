@@ -3,7 +3,8 @@ import { Check, FileText } from 'lucide-react'
 import { contentIcon, EmptyState, PageHeader, useMobilePresentation } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { payments } from '../domain/cardRefunds'
-import { allTransactions, clearWaiting, sortTransaction } from '../domain/cardSorting'
+import { allTransactions, sortTransaction } from '../domain/cardSorting'
+import { noting, type Press } from '../domain/undo'
 import { cardTracker, localDate, monthOf, type CardTransaction } from '../domain/cardTracker'
 import { expectingBack } from '../domain/expectingBack'
 import { freshness } from '../domain/householdState'
@@ -19,7 +20,7 @@ import { HomeBack } from './HomeBack'
 import { destinationNamer } from './cardLabels'
 import { ExpectingBackRows } from './ExpectingBack'
 import { ManualEntrySheet } from './ManualEntrySheet'
-import { restoring, undoable, withoutStop, type RowEvent } from './placing'
+import { CHANGED_SINCE, madeUndo, restoring, undoable, unmarking, useOpenRow, withoutStop, type RowEvent } from './placing'
 import { lastTimeSuggestion, sortNames } from './sortDestinations'
 import { RowForm } from './SortRows'
 import { Disclosure } from './SortSections'
@@ -72,7 +73,7 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
   const [query, setQuery] = useState('')
   const [others, setOthers] = useState<TransactionFilters>(NO_FILTERS)
   // The row open in place and the pot chosen for it so far; a row's full panel; and the split editor.
-  const [open, setOpen] = useState<{ id: string; choice?: BudgetDestination } | null>(null)
+  const { open, openRow: openForm, choose, close, place: placeOpen, write } = useOpenRow(setDocument)
   const [panel, setPanel] = useState<string | null>(null)
   const [splitting, setSplitting] = useState<{ id: string; from: 'row' | 'panel' } | null>(null)
   // The trend's Expecting back and Payments links open the record on that group, unfolded and in view.
@@ -137,32 +138,31 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
 
   const review = reviewFlow(document, today)
   const stale = !!review && freshness(review).stale
-  const rulesNow = JSON.stringify(tracker.rules)
-  const canUndo = undoable(event, rulesNow)
+  const canUndo = undoable(event)
   const undo = () => {
     if (!event?.undo) return
-    setDocument(event.undo)
+    const undone = madeUndo(write, event.undo)
     focusNext.current = { row: event.row?.id }
-    if (event.row) happened({ text: event.row.undone })
+    if (!undone) happened({ text: CHANGED_SINCE })
+    else if (event.row) happened({ text: event.row.undone })
     else { setEvent(null); setSaid('Undone') }
   }
   const rowOf = (id: string | undefined | null) => tracker.transactions.find(row => row.id === id)
   const openRow = (row: CardTransaction) => {
-    if (row.waiting || !placesInOne(row)) { setOpen(null); setPanel(row.id); return }
+    if (row.waiting || !placesInOne(row)) { close(); setPanel(row.id); return }
     const destination = row.sort?.lines[0]?.destination ?? lastTimeSuggestion(document, row)
-    setOpen({ id: row.id, ...destination ? { choice: destination } : {} })
+    openForm(row.id, destination)
   }
-  const closeRow = () => { focusNext.current = { row: open?.id }; setOpen(null) }
+  const closeRow = () => { focusNext.current = { row: open?.id }; close() }
   const place = (row: CardTransaction, destination: BudgetDestination) => {
-    const at = new Date()
-    setDocument(current => sortTransaction(current, row.id, [{ amountPence: row.amountPence, destination }], at))
-    setOpen(null)
+    const at = new Date(), press: Press = {}
+    if (!placeOpen(noting(press, current => sortTransaction(current, row.id, [{ amountPence: row.amountPence, destination }], at)))) return
     focusNext.current = { row: row.id }
-    happened({ text: `${row.description} placed in ${names.name(destination)}`, ...restoring(row, rulesNow) })
+    happened({ text: `${row.description} placed in ${names.name(destination)}`, ...restoring(row, press) })
   }
   const opened = rowOf(open?.id), panelRow = rowOf(panel), splitRow = rowOf(splitting?.id)
-  const form = opened && { id: opened.id, form: <RowForm key={opened.id} document={document} transaction={opened} names={names} person={person} today={today} stale={stale} chosen={open?.choice}
-    onChoose={choice => setOpen({ id: opened.id, choice })} onPlace={destination => place(opened, destination)} onCancel={closeRow} onSplit={() => setSplitting({ id: opened.id, from: 'row' })} onMore={() => setPanel(opened.id)}/> }
+  const form = opened && { id: opened.id, form: <RowForm key={opened.id} document={document} transaction={opened} names={names} person={person} today={today} stale={stale} chosen={open?.choice} kept={open?.kept}
+    onChoose={choose} onPlace={destination => place(opened, destination)} onCancel={closeRow} onSplit={() => setSplitting({ id: opened.id, from: 'row' })} onMore={() => setPanel(opened.id)}/> }
   const rows = (list: readonly CardTransaction[], labelledBy: string) => <RecordRows document={document} rows={list} person={person} names={names} today={today} movedOf={movedOf} open={form} marked={transactionId} labelledBy={labelledBy} onOpen={openRow}/>
   const fold = (id: string, title: string, children: ReactNode, opens = false) => <Disclosure id={id} title={title} open={unfolded.has(id) !== opens} onToggle={() => setUnfolded(current => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next })}>{children}</Disclosure>
 
@@ -181,7 +181,7 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
     : !uploaded ? <EmptyState title="Nothing uploaded yet" action={<button type="button" className="button button--primary" onClick={() => setSheet('upload')}>Upload a file</button>}>Upload the Excel export from {card.name} to see every transaction here.</EmptyState>
     : <>
       <div className="section-head">
-        <BudgetOptionsMenu label="Month" heading={{ id: 'spending-month', text: monthLabel(month) }} options={recordMonths(tracker, month, today).map(value => ({ label: formatMonth(value), current: value === month, onSelect: () => { setOpen(null); if (value !== month) onMonthChange(value) } }))}/>
+        <BudgetOptionsMenu label="Month" heading={{ id: 'spending-month', text: monthLabel(month) }} options={recordMonths(tracker, month, today).map(value => ({ label: formatMonth(value), current: value === month, onSelect: () => { close(); if (value !== month) onMonthChange(value) } }))}/>
         <p className="month-figure" aria-live="polite">{narrowed ? `${plural(shown.length, 'transaction')} · ${signedPounds(spent)}` : `${signedPounds(spent)} spent`}</p>
       </div>
       <RecordFind document={document} names={names} query={query} onQuery={setQuery} filters={filters} onFilters={setFilters}/>
@@ -200,7 +200,7 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
       <div className="pictures">
         <section className="section" aria-labelledby={card && uploaded ? 'spending-month' : undefined}>{record}</section>
         {elsewhere.length > 0 && fold('spending-other-months', `Other months · ${elsewhere.length}`, rows(elsewhere, 'spending-other-months'), !shown.length)}
-        {returns.length > 0 && fold('spending-returns', `Expecting back · ${returns.length}`, <ExpectingBackRows document={document} setDocument={setDocument} rows={returns} person={person} names={names} today={today} onHappened={happened}/>)}
+        {returns.length > 0 && fold('spending-returns', `Expecting back · ${returns.length}`, <ExpectingBackRows document={document} setDocument={write} rows={returns} person={person} names={names} today={today} onHappened={happened}/>)}
         {paid.length > 0 && fold('spending-payments', `Payments to ${card?.name ?? 'the card'} · ${paid.length}`, <ul className="txns card fold-rows" aria-labelledby="spending-payments">{paid.map(row => <li key={row.id} className="txn">
           <p className="txn__name">{row.description}</p><p className="txn__amount">{pounds(Math.abs(row.amountPence))}</p>
           <p className="txn__meta supporting">{[longDay(row.date), paidFromAmexPot(tracker, row) ? 'From the Amex pot' : ''].filter(Boolean).join(' · ')}</p>
@@ -208,14 +208,14 @@ export function SpendingRecordView({ document, setDocument, month, onMonthChange
       </div>
     </div>
     {panelRow && <SortSheet key={panelRow.id} document={document} setDocument={setDocument} transaction={panelRow} today={today} onOpenMonth={onOpenPot} onClose={() => setPanel(null)} returnFocusTo={() => rowButton(panelRow.id) ?? null}
-      onSorted={text => { setPanel(null); setOpen(null); focusNext.current = { row: panelRow.id }; happened({ text: withoutStop(text), ...text.startsWith('Sorted to') ? restoring(panelRow, rulesNow) : {} }) }}
-      onMarked={(text, id) => { setPanel(null); setOpen(null); focusNext.current = { row: id }; happened({ text: withoutStop(text), undo: current => clearWaiting(current, id), row: { id, undone: `${rowOf(id)?.description ?? 'It'} is back in To sort` } }) }}
+      onSorted={(text, press) => { setPanel(null); close(); focusNext.current = { row: panelRow.id }; happened({ text: withoutStop(text), ...press && text.startsWith('Sorted to') ? restoring(panelRow, press) : {} }) }}
+      onMarked={(text, id, press) => { setPanel(null); close(); focusNext.current = { row: id }; happened({ text: withoutStop(text), ...unmarking(panelRow, press) }) }}
       onSplit={() => { setPanel(null); setSplitting({ id: panelRow.id, from: 'panel' }) }}/>}
     {splitRow && <SplitEditor document={document} setDocument={setDocument} transaction={splitRow}
       // Cancel goes back to where it was opened: the row in place, or its full panel.
       onClose={() => { if (splitting?.from === 'panel') setPanel(splitRow.id); setSplitting(null) }}
-      onSaved={text => { setSplitting(null); setOpen(null); focusNext.current = { row: splitRow.id }; happened({ text: withoutStop(text), ...restoring(splitRow, rulesNow) }) }}/>}
-    {sheet === 'upload' && <UploadSheet document={document} setDocument={setDocument} file={uploadFile} onClose={() => { setSheet(null); setUploadFile(null) }} onSort={() => { setSheet(null); setUploadFile(null); onSort() }}/>}
-    {sheet === 'manual' && <ManualEntrySheet document={document} setDocument={setDocument} today={today} onClose={() => setSheet(null)} onAdded={description => { setSheet(null); happened({ text: `Added ${description}` }) }}/>}
+      onSaved={(text, press) => { setSplitting(null); close(); focusNext.current = { row: splitRow.id }; happened({ text: withoutStop(text), ...restoring(splitRow, press) }) }}/>}
+    {sheet === 'upload' && <UploadSheet document={document} setDocument={write} file={uploadFile} onClose={() => { setSheet(null); setUploadFile(null) }} onSort={() => { setSheet(null); setUploadFile(null); onSort() }}/>}
+    {sheet === 'manual' && <ManualEntrySheet document={document} setDocument={write} today={today} onClose={() => setSheet(null)} onAdded={description => { setSheet(null); happened({ text: `Added ${description}` }) }}/>}
   </>
 }

@@ -6,6 +6,7 @@ import { resolveBudget, validMonthlyBudget, validRecurringBill, type BudgetItem,
 import { nextPayLands, answerRenewal, billDate, billTracked, billsOnCard, monthBills, renewalAfter, renewalAnswered, renewalInView, renewalPriceEditable, renewalsInView, undoRenewalAnswer, validBillsState } from './recurringBills'
 import { monthSpending } from './cardSpending'
 import { potBalance, potFlows } from './potBalances'
+import { noting, type Press } from './undo'
 
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(new URL('../../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8')))!
 const named = (document: BudgetDocument, name: string) => resolveBudget(document.budget, '2026-11').items.find(item => item.name === name)!
@@ -355,12 +356,13 @@ describe('renewals', () => {
   it('undoes an answer, and a new price with it', () => {
     const document = seed()
     const id = named(document, 'Home insurance').id
-    const after = answerRenewal(document, id, '2027-01-12', { entryAmountPence: 130000, day: 12, month: 1 })
-    const undone = undoRenewalAnswer(document, id, '2027-01-12')(after)
+    const press: Press = {}
+    const after = noting(press, current => answerRenewal(current, id, '2027-01-12', { entryAmountPence: 130000, day: 12, month: 1 }))(document)
+    const undone = undoRenewalAnswer(press, id, '2027-01-12')(after)
     expect(undone.budget.snapshots).toEqual(document.budget.snapshots)
     expect(undone.bills).toEqual({ renewals: {} })
     const lastYear: BudgetDocument = { ...document, bills: { renewals: { [id]: '2026-01-12' } } }
-    expect(undoRenewalAnswer(lastYear, id, '2027-01-12')(answerRenewal(lastYear, id, '2027-01-12')).bills!.renewals[id]).toBe('2026-01-12')
+    expect(undoRenewalAnswer(press, id, '2027-01-12')(noting(press, current => answerRenewal(current, id, '2027-01-12'))(lastYear)).bills!.renewals[id]).toBe('2026-01-12')
   })
 
   it('gives the next renewal after the one being answered', () => {

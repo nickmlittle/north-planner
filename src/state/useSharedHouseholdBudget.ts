@@ -37,6 +37,8 @@ export type SharedBudgetState = {
 }
 
 const delay = 500
+/** Coming back fires focus, visibilitychange and online, close together and in any order. */
+const oneReturn = 1000
 const opening: SharedBudgetState = { access: 'loading', document: null, save: 'saved', localOnly: false, problem: null, drafts: [], heldDraftId: null, draftsUnreadable: false }
 const same = (a: BudgetDocument, b: BudgetDocument) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -118,8 +120,11 @@ function createEditor(scope: HouseholdBudgetScope) {
   let unstored: HouseholdBudgetDraft[] = [] // Drafts to review that storage refused.
   let generation = 0
   let stopped = false // The screen has gone. Late work from it is ignored.
-  let reads = 0 // Started on coming back to the app.
-  let reading: Promise<unknown> | null = null // The last of those.
+  let asked = 0 // Requests made so far, and the newest of them to have worked.
+  let worked = 0
+  let returns = 0 // Times the person has come back, and the last of them to have started a read.
+  let returnRead = 0
+  let returnedAt = -Infinity
   let timer: number | undefined
   let snapshot = opening
   const listeners = new Set<() => void>()
@@ -231,7 +236,6 @@ function createEditor(scope: HouseholdBudgetScope) {
     // Keep memory-only work hidden in case the same membership is readable again.
     if (dirty && !durable && document) unstored = [...unstored, currentDraft()]
     generation++
-    reading = null
     cancelTimer()
     access = 'unavailable'
     problem = null
@@ -246,13 +250,20 @@ function createEditor(scope: HouseholdBudgetScope) {
     emit()
   }
 
+  /** An answer that a newer request has overtaken says nothing about how things are now. */
+  function failed(asking: number, kind: SharedBudgetProblem) {
+    if (asking < worked) return
+    problem = kind
+    emit()
+  }
+
   async function verify() {
     const started = generation
+    const asking = ++asked
     const route = await getHouseholdBudgetRoute(scope.userId)
     if (started !== generation) return false
     if (route.kind === 'transport-error' || route.kind === 'invalid-data') {
-      problem = route.kind
-      emit()
+      failed(asking, route.kind)
       return false
     }
     if (route.kind !== 'shared' || route.scope.householdId !== scope.householdId
@@ -260,12 +271,14 @@ function createEditor(scope: HouseholdBudgetScope) {
       loseAccess()
       return false
     }
+    worked = Math.max(worked, asking)
     problem = null
     return true
   }
 
   async function establishLatest(returning = false) {
     const started = generation
+    const asking = ++asked
     const read = await readHouseholdBudget(scope)
     if (started !== generation) return false
     if (read.kind === 'unavailable') {
@@ -275,10 +288,10 @@ function createEditor(scope: HouseholdBudgetScope) {
     // A save sent since then gives its own answer. This may be that very save, which mustn't make an open form stale.
     if (returning && attempt) return false
     if (read.kind !== 'loaded') {
-      problem = read.kind
-      emit()
+      failed(asking, read.kind)
       return false
     }
+    worked = Math.max(worked, asking)
     problem = null
     needsLatest = false
     see(read.current)
@@ -340,6 +353,7 @@ function createEditor(scope: HouseholdBudgetScope) {
 
   async function send(sending: HouseholdBudgetAttempt, replay: boolean) {
     const started = generation
+    const asking = ++asked
     inFlight = true
     emit()
     const result = await submitHouseholdBudget(scope, sending)
@@ -347,6 +361,7 @@ function createEditor(scope: HouseholdBudgetScope) {
     inFlight = false
 
     if (result.kind === 'unavailable') return loseAccess()
+    if (result.kind !== 'uncertain') worked = Math.max(worked, asking)
     if (result.kind === 'uncertain') {
       problem = result.reason
     } else if (result.kind === 'invalid-data') {
@@ -402,23 +417,19 @@ function createEditor(scope: HouseholdBudgetScope) {
     await send(attempt!, true)
   }
 
-  /** Nothing is unsaved, so show the latest budget. `seen` is how many reads had started when the person came back. */
-  async function catchUp(seen: number) {
-    const started = generation
-    await reading // One at a time. It began before they came back, so it may miss what has changed since.
-    if (started !== generation) return
-    // One return fires several events, and the first to get here reads for them all.
-    if (reads !== seen || dirty) return emit()
-    reads++
-    reading = establishLatest(true)
-    await reading
-  }
-
-  async function resume() {
-    const seen = reads
+  /**
+   * One return reads once: its first check to answer reads for them all. No read waits for another,
+   * as one may never answer, and a late one can't take the budget back because `see` keeps the newest.
+   */
+  async function resume(returned: number) {
     if (access !== 'ready' || !(await verify()) || inFlight) return
     // A hold, a rejection and an unresolved attempt are all dirty too.
-    if (!dirty) return catchUp(seen)
+    if (!dirty) {
+      if (returned <= returnRead) return emit()
+      returnRead = returned
+      await establishLatest(true)
+      return
+    }
     if (!attempt) await pump()
     else if (!reloaded) await resend()
     emit()
@@ -485,7 +496,8 @@ function createEditor(scope: HouseholdBudgetScope) {
 
   async function openLatest(): Promise<OpenLatestResult> {
     const current = await readToSwitch()
-    if (!current) return 'failed'
+    // A save can start as the read answers. Dropping it here would show the budget from before it.
+    if (!current || inFlight) return 'failed'
     // The set-aside draft is for review only, so it must be stored without its attempt.
     if (dirty && (attempt || storedAttempt || source || !durable)) {
       const kept = { ...currentDraft(), attempt: null }
@@ -586,7 +598,17 @@ function createEditor(scope: HouseholdBudgetScope) {
     return snapshot.drafts.find(draft => draft.id === id) ?? null
   }
 
-  const onResume = () => { if (window.document.visibilityState !== 'hidden') void resume() }
+  const onResume = () => {
+    if (window.document.visibilityState === 'hidden') {
+      returnedAt = -Infinity // They have left, so whatever comes next is another return.
+      return
+    }
+    if (Math.abs(Date.now() - returnedAt) >= oneReturn) {
+      returns++
+      returnedAt = Date.now()
+    }
+    void resume(returns)
+  }
 
   function start() {
     stopped = false
@@ -610,7 +632,6 @@ function createEditor(scope: HouseholdBudgetScope) {
     return () => {
       stopped = true
       generation++
-      reading = null
       inFlight = false
       cancelTimer()
       claims.releaseAll()

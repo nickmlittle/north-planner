@@ -15,6 +15,7 @@ import { parkFocus, useScreenChange } from './onePress'
 import { endFrame, movePence } from './paydayText'
 import { pounds } from './spendingFormat'
 import { TransferMove } from './TransferMove'
+import { CHANGED_SINCE, madeUndo } from './placing'
 import { TransfersFrame } from './TransfersFrame'
 import { YourMovesDone } from './YourMovesDone'
 
@@ -122,7 +123,11 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
     const covered = alreadyCovered(row), made = row.kind === 'send' ? 'sent' : 'moved'
     toasted.current = row.id
     // Undo is Sent it in reverse: the tick goes, and the move is back on screen.
-    showToast(`${pounds(movePence(row))} ${covered ? `already ${made}` : made}`, { label: 'Undo', onClick: () => { setDocument(current => takeBack(current, row.id, press)); ended.current = wasEnded; setAt(row.id) } })
+    showToast(`${pounds(movePence(row))} ${covered ? `already ${made}` : made}`, { label: 'Undo', onClick: () => {
+      if (!madeUndo(setDocument, current => takeBack(current, row.id, press))) showToast(CHANGED_SINCE)
+      ended.current = wasEnded
+      setAt(row.id)
+    } })
     // With none of yours open, the rest are only moves already sent.
     if (wasEnded || !steps.some(other => other.id !== row.id && stepOpen(other))) finish(row.id)
     else go(index + 1, row.id)

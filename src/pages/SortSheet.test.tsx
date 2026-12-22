@@ -38,7 +38,7 @@ it('offers Pots, All pots and accounts, Split across pots and Always put', () =>
   fireEvent.click(within(within(dialog).getByRole('list', { name: 'Suggested pots and accounts' })).getByRole('button', { name: /^Going out · Joint/ }))
   expect(saved!.card!.transactions[0]!.sort?.lines[0]?.destination).toEqual({ kind: 'pot', potId: 'going-out' })
   expect(saved!.card!.rules.at(-1)).toMatchObject({ destination: { kind: 'pot', potId: 'going-out' } })
-  expect(onSorted).toHaveBeenCalledWith(expect.stringContaining('Sorted to Going out · Joint.'))
+  expect(onSorted).toHaveBeenCalledWith(expect.stringContaining('Sorted to Going out · Joint.'), expect.anything())
 })
 
 it('on Ada’s device it offers Ask Ben and Talk it through, and either moves the row to Waiting', () => {
@@ -51,12 +51,12 @@ it('on Ada’s device it offers Ask Ben and Talk it through, and either moves th
   fireEvent.change(within(notSure).getByLabelText('Note (optional)'), { target: { value: 'Was this the Leeds trip?' } })
   fireEvent.click(within(notSure).getByRole('button', { name: 'Ask Ben' }))
   expect(saved!.card!.transactions[0]!.waiting).toMatchObject({ on: { kind: 'person', personId: 'ben' }, note: 'Was this the Leeds trip?' })
-  expect(onMarked).toHaveBeenCalledWith('TRAIN TICKETS ONLINE is waiting: Ask Ben.', 'train')
+  expect(onMarked).toHaveBeenCalledWith('TRAIN TICKETS ONLINE is waiting: Ask Ben.', 'train', expect.anything())
   unmount()
   render(<Sheet initial={withTrain()} onChange={next => { saved = next }} onMarked={onMarked}/>)
   fireEvent.click(within(screen.getByRole('region', { name: 'Not sure?' })).getByRole('button', { name: 'Talk it through' }))
   expect(saved!.card!.transactions[0]!.waiting).toMatchObject({ on: { kind: 'discuss' } })
-  expect(onMarked).toHaveBeenLastCalledWith('TRAIN TICKETS ONLINE is waiting: Talk it through.', 'train')
+  expect(onMarked).toHaveBeenLastCalledWith('TRAIN TICKETS ONLINE is waiting: Talk it through.', 'train', expect.anything())
 })
 
 it('on a shared device it offers Ask Ada and Ask Ben', () => {

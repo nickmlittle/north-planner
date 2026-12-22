@@ -21,7 +21,9 @@ import { plural, pounds } from './spendingFormat'
 import { TopUpPicker } from './TopUpPicker'
 import './PotSheet.css'
 import { potFocusTarget } from './potFocus'
+import { noting, undoing, type Press } from '../domain/undo'
 import { useFormEdit } from '../state/sharedEditing'
+import { CHANGED_SINCE, madeUndo } from './placing'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
 
 type Props = {
@@ -50,7 +52,7 @@ type Props = {
   note?: string
   /** Home's pot is running ahead, so changing the plan is the step it offers. */
   ahead?: boolean
-  onToast: (text: string, undo: () => void) => void
+  onToast: (text: string, undo?: () => void) => void
   /** Home's pin control: whether this pot is pinned, and who sees that. Absent elsewhere. */
   pin?: { pinned: boolean; note: string; onToggle: () => void }
 }
@@ -170,7 +172,8 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   /** Save the record, or (`null`) take it away, with Undo back to what was there. */
   const record = (row: DetailRow, draft: BillPaymentDraft | null) => {
     const { itemId, month: billMonth, plannedPence, payment: before } = row.bill!
-    const failed = budgetEdit.apply(markingBase, current => draft ? recordBillPayment(current, { itemId, month: billMonth, ...draft }, new Date()) : removeBillPayment(current, itemId, billMonth))
+    const press: Press = {}, now = new Date()
+    const failed = budgetEdit.apply(markingBase, noting(press, current => draft ? recordBillPayment(current, { itemId, month: billMonth, ...draft }, now) : removeBillPayment(current, itemId, billMonth)))
     setKept(failed)
     if (failed) return
     setMarking(null)
@@ -178,7 +181,11 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
     setPrice(draft && draft.pence !== plannedPence && item && renewalPriceEditable(item)
       ? { itemId, name: row.name, pence: draft.pence, plannedPence, from: shiftMonth(billMonth > monthOf(today) ? billMonth : monthOf(today), 1), base: budgetEdit.capture() } : null)
     onToast(draft ? `${row.name} marked paid` : `${row.name} no longer marked paid`,
-      () => { setPrice(null); setDocument(current => before ? recordBillPayment(current, before, new Date(before.at)) : removeBillPayment(current, itemId, billMonth)) })
+      () => {
+        setPrice(null)
+        const paymentIn = (current: BudgetDocument) => current.card?.billPayments?.find(payment => payment.itemId === itemId && payment.month === billMonth)
+        if (!madeUndo(setDocument, undoing(press, paymentIn, current => before ? recordBillPayment(current, before, new Date(before.at)) : removeBillPayment(current, itemId, billMonth)))) onToast(CHANGED_SINCE)
+      })
   }
   const spentHere = spent.filter(row => !row.elsewhere)
   const sentence = trend ? potSentence(trend) : ''

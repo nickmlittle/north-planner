@@ -22,7 +22,7 @@ export function RulesPanel({ document, setDocument, notify = () => {} }: Props) 
   const tracker = cardTracker(document)
   const name = destinationNamer(document)
   const [editing, setEditing] = useState<Editing | null>(null)
-  const [deleting, setDeleting] = useState<SortRule | null>(null)
+  const [deleting, setDeleting] = useState<{ rule: SortRule; base: EditBase | null } | null>(null)
   const formEdit = useFormEdit(setDocument)
   const [base, setBase] = useState<EditBase | null>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -58,7 +58,7 @@ export function RulesPanel({ document, setDocument, notify = () => {} }: Props) 
           ...rule.destination ? [{ label: 'Edit', onSelect: () => edit(rule) }] : [],
           { label: 'Move up', disabled: index === 0, onSelect: () => move(rule, -1) },
           { label: 'Move down', disabled: index === tracker.rules.length - 1, onSelect: () => move(rule, 1) },
-          { label: 'Delete', onSelect: () => setDeleting(rule) },
+          { label: 'Delete', onSelect: () => setDeleting({ rule, base: formEdit.capture() }) },
         ]}/>}/>
     </li>)}</ul>
     {editing && <Sheet className="north-foundation settings-editor" title={`Edit the rule for ${tracker.rules.find(rule => rule.id === editing.id)?.contains ?? editing.contains}`} onClose={() => setEditing(null)} footer={<>
@@ -76,7 +76,7 @@ export function RulesPanel({ document, setDocument, notify = () => {} }: Props) 
         {editing.error && <FieldError alert>{editing.error}</FieldError>}
       </form>
     </Sheet>}
-    {deleting && <ConfirmDialog title={`Delete the rule for “${deleting.contains}”?`} confirmLabel="Delete rule" onCancel={() => setDeleting(null)} onConfirm={() => { setDocument(current => deleteRule(current, deleting.id)); setDeleting(null); notify('Rule deleted.') }}>
+    {deleting && <ConfirmDialog title={`Delete the rule for “${deleting.rule.contains}”?`} confirmLabel="Delete rule" onCancel={() => setDeleting(null)} onConfirm={() => { const kept = formEdit.apply(deleting.base, current => deleteRule(current, deleting.rule.id)); setDeleting(null); notify(kept ?? 'Rule deleted.') }}>
       <p>Transactions it already sorted stay where they are.</p>
     </ConfirmDialog>}
   </div>

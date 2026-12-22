@@ -15,9 +15,11 @@ import { recordGapMove } from '../domain/setAsideCheck'
 import { topUpPlan, type TopUpStep } from '../domain/topUp'
 import { reviewFlow } from '../domain/reviewFlow'
 import { dueDay, longDay, longDayDate } from '../formatting/date'
+import { noting, undoing, type Press } from '../domain/undo'
 import { formatMonth } from '../formatting/month'
 import { useViewerPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
+import { CHANGED_SINCE, madeUndo } from './placing'
 import { dayOf, pounds, spendingBasis } from './spendingFormat'
 import { TopUpPicker } from './TopUpPicker'
 import { UploadSheet } from './UploadSheet'
@@ -101,10 +103,12 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   const payFrom = labels.get(pot.accountId) ?? 'the account'
   const record = paidRecord(document, key)
 
-  const tickPaid = (pence: number | null) => setDocument(current => setSettleTick(current, key, SETTLE_PAY_KEY, pence, now()))
+  const untick = (current: BudgetDocument) => setSettleTick(current, key, SETTLE_PAY_KEY, null, now())
   const paidIt = () => {
-    tickPaid(bill.billPence)
-    show(`Paid the ${month} bill.`, { label: 'Undo', onClick: () => tickPaid(null) })
+    const press: Press = {}, at = now()
+    setDocument(noting(press, current => setSettleTick(current, key, SETTLE_PAY_KEY, bill.billPence, at)))
+    const undo = undoing(press, current => cardTracker(current).statements[key]?.ticks?.[SETTLE_PAY_KEY], untick)
+    show(`Paid the ${month} bill.`, { label: 'Undo', onClick: () => { if (!madeUndo(setDocument, undo)) show(CHANGED_SINCE) } })
   }
   const toppedUp = (steps: TopUpStep[]) => {
     const at = now()
@@ -136,7 +140,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
       <div className="pay-body section">
         <p className="pay-record">{parts.join(' · ')}</p>
         {outstanding > 0 && still.length > 0 && <p className="note">{pounds(outstanding)} still floated: {still.map(part => part.kind === 'waiting' && part.on?.kind === 'person' ? partName(document, part) : partName(document, part).toLowerCase()).join(', ')}. It moves into {phrase} once {until(document, still)}.</p>}
-        <p><button type="button" className="button button--quiet" onClick={() => tickPaid(null)}>Untick Paid</button></p>
+        <p><button type="button" className="button button--quiet" onClick={() => setDocument(untick)}>Untick Paid</button></p>
       </div>
       {toast}
     </div>

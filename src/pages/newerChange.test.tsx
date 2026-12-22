@@ -1,0 +1,352 @@
+// @vitest-environment jsdom
+// Two people, one budget: Ada has something open or has just pressed something, Ben saves, and Ada comes back to it.
+// Whatever Ada does next, Ben's change stays unless Ada has seen it. All through the real shared editor.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import type { Dispatch, ReactNode, SetStateAction } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { recordBillPayment } from '../domain/billPayments'
+import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { addRule, clearWaiting, markWaiting, sortTransaction } from '../domain/cardSorting'
+import { SETTLE_PAY_KEY, setSettleTick } from '../domain/cardStatements'
+import { emptyCardTracker } from '../domain/cardTracker'
+import { monthPaydayPlans } from '../domain/monthStages'
+import { monthlyContributionPence, resolveBudget, updateBudgetAtMonth } from '../domain/monthlyBudget'
+import { confirmPay, setPayDate } from '../domain/payConfirmation'
+import { pot, sortHousehold, tx } from '../domain/sort.testkit'
+import { paydaySteps, setStepTick } from '../domain/transferTicks'
+import { Home } from './Home'
+import { PayPage } from './PayPage'
+import { PaydayFlow } from './PaydayFlow'
+import { SettingsPage } from './SettingsPage'
+import { renderShared } from './shared.testkit'
+import { SortPage } from './SortPage'
+import { SpendingRecordView } from './SpendingRecordView'
+import { TransfersFlow } from './TransfersFlow'
+
+const api = vi.hoisted(() => ({ getHouseholdBudgetRoute: vi.fn(), readHouseholdBudget: vi.fn(), submitHouseholdBudget: vi.fn() }))
+vi.mock('../state/householdBudgetApi', async original => ({ ...await original<typeof import('../state/householdBudgetApi')>(), ...api }))
+
+type SetDocument = Dispatch<SetStateAction<BudgetDocument>>
+type Change = (document: BudgetDocument) => BudgetDocument
+const CHANGED = 'Changed since, so it wasn’t undone'
+const HELD = 'didn’t save it to the shared budget'
+const LATER = new Date('2026-12-24T18:00:00Z')
+const baseline = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+
+let app: ReturnType<typeof renderShared>
+/** Past the save's wait, and any guard against a double tap. */
+const settle = () => act(() => vi.advanceTimersByTimeAsync(1100))
+async function show(initial: BudgetDocument, screen: (document: BudgetDocument, setDocument: SetDocument) => ReactNode) {
+  app = renderShared(api, initial, screen)
+  await settle()
+}
+const server = () => app.server.document
+const rename: Change = document => ({ ...document, household: { ...document.household, name: 'Theirs' } })
+const click = (name: string | RegExp, inside: HTMLElement = document.body) => fireEvent.click(within(inside).getByRole('button', { name }))
+const dialog = () => screen.getByRole('dialog')
+const undo = () => fireEvent.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!)
+/** Undo in the toast, or in the line above the rows: not one on a row of its own. */
+const pageUndo = () => fireEvent.click([...document.querySelectorAll<HTMLElement>('.toast button, .placed-notice button')].find(button => button.textContent === 'Undo')!)
+
+beforeEach(() => { vi.resetAllMocks(); vi.useFakeTimers(); localStorage.setItem('north.transferPerson', 'ada') })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear(); sessionStorage.clear() })
+
+// ——— Undo ———
+
+const home = (today: string) => (document: BudgetDocument, setDocument: SetDocument) => <Home document={document} setDocument={setDocument} month={today.slice(0, 7)} today={today} onOpen={() => {}}/>
+const bothPaid = (month: string) => (document: BudgetDocument) => ['ada', 'ben'].reduce((next, id) => confirmPay(next, month, id, new Date('2026-11-01T09:00:00Z')), document)
+const itemOf = (document: BudgetDocument, name: string, month: string) => resolveBudget(document.budget, month).items.find(item => item.name === name)!
+const editItem = (month: string, id: string, pence: number): Change => document => ({ ...document, budget: updateBudgetAtMonth(document.budget, month, items => items.map(item => item.id === id ? { ...item, entryAmountPence: pence, amountPence: monthlyContributionPence(pence, item.frequency) } : item)) })
+const allTasks = () => { const list = screen.getByRole('region', { name: 'To do' }), more = within(list).queryByRole('button', { name: /^Show \d+ more/ }); if (more) fireEvent.click(more); return list }
+
+const JANUARY = '2027-01'
+const january = (): BudgetDocument => ({ ...baseline(), payDates: { [JANUARY]: { ada: '2026-12-23', ben: '2026-12-24' } } })
+const januarySteps = (document: BudgetDocument) => paydaySteps(monthPaydayPlans(document, JANUARY).plans)
+const tickBut = (document: BudgetDocument, left: (key: string) => boolean) =>
+  januarySteps(document).filter(step => !left(step.key)).reduce((next, step) => setStepTick(next, JANUARY, step.key, step.amountPence, new Date('2026-12-23T09:00:00Z'), 'ada'), document)
+const flow = (joint: boolean) => (document: BudgetDocument, setDocument: SetDocument) => <TransfersFlow document={document} setDocument={setDocument} month={JANUARY} today="2026-12-24" joint={joint} onClose={() => {}} onPayday={() => {}} onJoint={() => {}}/>
+const payday = (document: BudgetDocument, setDocument: SetDocument) => <PaydayFlow document={document} setDocument={setDocument} month={JANUARY} person="ada" onMonthChange={() => {}} onOpenTarget={() => {}} onEditIncome={() => {}} today="2026-12-24"/>
+const bothIn = () => bothPaid(JANUARY)(january())
+const tick = (key: string) => (document: BudgetDocument) => document.ticks?.[JANUARY]?.[key]
+const benTicks = (key: string): Change => document => setStepTick(document, JANUARY, key, 100, LATER, 'ben')
+const stepRow = (key: string, state: 'Sent it' | 'Undo') => {
+  // The rows are in the order of the steps they show, so find one by its amount.
+  const step = januarySteps(app.editor.current.document!).find(row => row.key === key)!
+  const amount = (step.amountPence / 100).toLocaleString('en-GB', { minimumFractionDigits: 2 })
+  return within([...document.querySelectorAll<HTMLElement>('.step')].find(row => row.querySelector('.step__text')!.textContent!.includes(amount))!).getByRole('button', { name: state })
+}
+
+function billHousehold(): BudgetDocument {
+  const document = newBudgetDocument()
+  document.household = { name: 'Home', adults: [{ id: 'ada', name: 'Ada' }, { id: 'ben', name: 'Ben' }] }
+  document.workflow.setupComplete = true
+  document.budget.accounts = [{ id: 'joint', name: 'Joint', provider: 'Monzo', ownerPersonIds: ['ada', 'ben'] }]
+  document.budget.categories = [{ id: 'c', name: 'Home' }]
+  document.budget.pots = [{ id: 'bills', name: 'Bills', accountId: 'joint' }, { id: 'amex-pot', name: 'Amex', accountId: 'joint', kind: 'credit-card' }]
+  document.budget.incomeSources = [{ id: 'a', personId: 'ada', name: 'Job', type: 'employment', baseAmountPence: 300000, changes: {}, payday: { day: 31, ifNotWorkingDay: 'previous' } }]
+  document.budget.snapshots = { '2026-11': { items: [{ id: 'insurance', name: 'Car insurance', categoryId: 'c', funding: 'equal', frequency: 'annually', entryAmountPence: 42000, amountPence: 3500, destination: { kind: 'pot', potId: 'bills' }, bill: { paidBy: 'direct-debit', day: 20, month: 12 } }] } }
+  document.card = { ...emptyCardTracker(), pots: { bills: { kind: 'carries-over', checkedBalance: { pence: 15000, at: '2026-12-17T08:00:00.000Z' } } } }
+  return document
+}
+const NOVEMBER = 'amex:2026-11-24'
+function closedBill(): BudgetDocument {
+  const document = billHousehold()
+  document.card = {
+    ...document.card!,
+    cards: [{ id: 'amex', name: 'Amex', closeDay: 24, dueDaysAfterClose: 25, payFromAccountId: 'joint', cardholders: [{ suffix: '41001', personId: 'ada' }, { suffix: '41009', personId: 'ben' }], setAside: { potId: 'amex-pot', fromCloseDate: '2026-11-24' } }],
+    transactions: [tx('tesco', '2026-11-03', 'TESCO', 5000, { statementKey: NOVEMBER, sort: { lines: [{ amountPence: 5000, destination: pot('bills') }], by: 'person', at: '2026-11-04T09:00:00.000Z' } })],
+    upToDate: { amex: '2026-12-17T09:00:00Z' },
+  }
+  return document
+}
+
+const sort = (document: BudgetDocument, setDocument: SetDocument) => <SortPage document={document} setDocument={setDocument} today="2026-12-20" onOpenCardSettings={() => {}} onMoves={() => {}}/>
+const record = (document: BudgetDocument, setDocument: SetDocument) => <SpendingRecordView document={document} setDocument={setDocument} month="2026-12" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-12-20"/>
+const rowNamed = (name: string) => [...document.querySelectorAll<HTMLElement>('.txn')].find(row => row.querySelector('.txn__name')?.textContent === name)!
+const transaction = (document: BudgetDocument, id: string) => { const { sort, waiting } = document.card!.transactions.find(row => row.id === id)!; return { sort, waiting } }
+const sortTo = (id: string, amountPence: number, potId: string): Change => document => sortTransaction(document, id, [{ amountPence, destination: pot(potId) }], LATER)
+const openForm = (name: string) => { fireEvent.click(within(rowNamed(name)).getAllByRole('button')[0]!); fireEvent.click(screen.getByText('More pots')) }
+const openPanel = (name: string) => { openForm(name); click('Ask or make a rule') }
+const choosePot = (name: RegExp) => { click('All pots and accounts', dialog()); click(name, within(dialog()).getByRole('region', { name: /Joint/ })) }
+const returning = () => sortTransaction(sortHousehold(), 'amazon', [{ amountPence: 5299, destination: pot('groceries'), item: 'Coat', expectingBack: true }], new Date('2026-12-18T12:00:00Z'))
+
+type Case = { name: string; now: string; start: () => BudgetDocument; screen: (document: BudgetDocument, setDocument: SetDocument) => ReactNode; press: () => void; undo?: () => void; theirs: Change; read: (document: BudgetDocument) => unknown }
+const cases: Case[] = [
+  { name: 'a renewal’s Same price', now: '2026-11-30', start: baseline, screen: home('2026-11-30'), press: () => { allTasks(); click('Same price: Breakdown cover’s price') },
+    theirs: document => ({ ...document, bills: { ...document.bills!, renewals: { [itemOf(document, 'Breakdown cover', '2026-12').id]: '2027-12-06' } } }), read: document => document.bills?.renewals[itemOf(document, 'Breakdown cover', '2026-12').id] },
+  { name: 'a renewal’s new price', now: '2027-01-06', start: baseline, screen: home('2027-01-06'), press: () => {
+    fireEvent.click(within(allTasks()).getByText('Home insurance’s price').closest('button')!)
+    fireEvent.change(within(dialog()).getByLabelText(/New price/), { target: { value: '1300.00' } })
+    click('Save new price', dialog())
+  }, theirs: document => editItem(JANUARY, itemOf(document, 'Home insurance', JANUARY).id, 7700)(document), read: document => [itemOf(document, 'Home insurance', JANUARY), document.bills?.renewals[itemOf(document, 'Home insurance', JANUARY).id]] },
+  { name: 'Yes, it’s in', now: '2026-12-23', start: january, screen: home('2026-12-23'), press: () => click('Yes, it’s in'),
+    theirs: document => confirmPay(document, JANUARY, 'ada', LATER, 'ben'), read: document => document.payConfirmations?.[JANUARY]?.ada },
+  { name: 'Home’s last Sent it', now: '2026-12-24', start: () => tickBut(bothIn(), key => !key.startsWith('ada:') || key === 'ada:move:ada-spend'), screen: home('2026-12-24'), press: () => click('Sent it'),
+    theirs: benTicks('ada:move:ada-spend'), read: tick('ada:move:ada-spend') },
+  { name: 'a bill marked paid', now: '2026-12-18', start: billHousehold, screen: home('2026-12-18'), press: () => { click(/^Open Bills, /); click('Mark Car insurance as paid'); click('Mark as paid', dialog()) },
+    theirs: document => recordBillPayment(document, { ...document.card!.billPayments![0]!, pence: 41000 }, LATER), read: document => document.card!.billPayments },
+  { name: 'Paid it', now: '2026-12-18', start: closedBill, screen: (document, setDocument) => <PayPage document={document} setDocument={setDocument} statementKey={NOVEMBER} today="2026-12-18" onMove={() => {}} onAnswer={() => {}} onSort={() => {}}/>, press: () => click(/^Paid it/), undo: pageUndo,
+    theirs: document => setSettleTick(document, NOVEMBER, SETTLE_PAY_KEY, 5000, LATER), read: document => document.card!.statements[NOVEMBER]?.ticks?.[SETTLE_PAY_KEY] },
+  { name: 'Payday’s Sent it', now: '2026-12-24', start: bothIn, screen: payday, press: () => fireEvent.click(stepRow('ada:fund:joint', 'Sent it')), undo: pageUndo, theirs: benTicks('ada:fund:joint'), read: tick('ada:fund:joint') },
+  { name: 'Payday’s own Undo', now: '2026-12-24', start: () => tickBut(bothIn(), key => key !== 'ada:fund:joint'), screen: payday, press: () => fireEvent.click(stepRow('ada:fund:joint', 'Undo')), undo: pageUndo, theirs: benTicks('ada:fund:joint'), read: tick('ada:fund:joint') },
+  { name: 'Do my transfers’ Sent it', now: '2026-12-24', start: bothIn, screen: flow(false), press: () => click('Sent it'), undo: pageUndo, theirs: benTicks('ada:fund:joint'), read: tick('ada:fund:joint') },
+  { name: 'the last joint pot move', now: '2026-12-24', start: () => tickBut(bothIn(), key => key === 'household:move:emergency'), screen: flow(true), press: () => click('Sent it'), undo: pageUndo, theirs: benTicks('household:move:emergency'), read: tick('household:move:emergency') },
+  { name: 'Sort’s placing', now: '2026-12-20', start: sortHousehold, screen: sort, press: () => fireEvent.click(within(rowNamed('Boots')).getByRole('button', { name: 'Place in Household' })), theirs: sortTo('boots', 1800, 'climbing'), read: document => transaction(document, 'boots') },
+  { name: 'Sort’s panel', now: '2026-12-20', start: sortHousehold, screen: sort, press: () => { openPanel('Pret A Manger'); choosePot(/^Bills/) }, theirs: sortTo('pret', 480, 'climbing'), read: document => transaction(document, 'pret') },
+  { name: 'Sort’s Ask Ben', now: '2026-12-20', start: sortHousehold, screen: sort, press: () => { openPanel('Pret A Manger'); click('Ask Ben', dialog()) }, theirs: document => markWaiting(document, 'pret', { kind: 'discuss' }, 'Ben’s note', LATER), read: document => transaction(document, 'pret') },
+  { name: 'Spending’s placing', now: '2026-12-20', start: sortHousehold, screen: record, press: () => { openForm('Book Nook'); fireEvent.click(screen.getByRole('radio', { name: /Climbing/ })); click('Place in Climbing') }, theirs: sortTo('book', 4200, 'groceries'), read: document => transaction(document, 'book') },
+  { name: 'Not coming back', now: '2026-12-20', start: returning, screen: record, press: () => { click(/^Expecting back/); click('Coat: not coming back') }, theirs: sortTo('amazon', 5299, 'climbing'), read: document => transaction(document, 'amazon') },
+]
+describe.each(cases)('Undo of $name', ({ now, start, screen: page, press, undo: pressUndo = undo, theirs, read }) => {
+  beforeEach(() => { vi.setSystemTime(new Date(`${now}T10:00:00Z`)) })
+
+  it('works straight after the press', async () => {
+    await show(start(), page)
+    const before = read(server())
+    press()
+    pressUndo()
+    await settle()
+    expect(read(server())).toEqual(before)
+    expect(document.body).not.toHaveTextContent(CHANGED)
+  })
+
+  it('works once saved, and after something else of theirs arrives', async () => {
+    await show(start(), page)
+    const before = read(server())
+    press()
+    await settle()
+    expect(read(server())).not.toEqual(before)
+    await app.comesBack(rename)
+    pressUndo()
+    await settle()
+    expect(read(server())).toEqual(before)
+    expect(server().household.name).toBe('Theirs')
+    expect(document.body).not.toHaveTextContent(CHANGED)
+  })
+
+  it('leaves their newer change, and says so', async () => {
+    await show(start(), page)
+    press()
+    await settle()
+    await app.comesBack(theirs)
+    const saved = structuredClone(server())
+    pressUndo()
+    expect(document.body).toHaveTextContent(CHANGED)
+    await settle()
+    expect(server()).toEqual(saved)
+    expect(app.editor.current).toMatchObject({ save: 'saved', drafts: [] })
+  })
+})
+
+it('undoing a renewal’s new price leaves what they changed on another item that month', async () => {
+  vi.setSystemTime(new Date('2027-01-06T10:00:00Z'))
+  await show(baseline(), home('2027-01-06'))
+  const { press, read } = cases[1]!, before = read(server())
+  press()
+  await settle()
+  const water = itemOf(server(), 'Water', JANUARY).id
+  await app.comesBack(editItem(JANUARY, water, 4321))
+  undo()
+  await settle()
+  expect(read(server())).toEqual(before)
+  expect(itemOf(server(), 'Water', JANUARY).entryAmountPence).toBe(4321)
+})
+
+it('undoing Same price leaves a new price they set since', async () => {
+  vi.setSystemTime(new Date('2026-11-30T10:00:00Z'))
+  await show(baseline(), home('2026-11-30'))
+  const { press, read } = cases[0]!
+  press()
+  await settle()
+  await app.comesBack(document => editItem('2026-12', itemOf(document, 'Breakdown cover', '2026-12').id, 9900)(document))
+  undo()
+  await settle()
+  expect(read(server())).toBeUndefined()
+  expect(itemOf(server(), 'Breakdown cover', '2026-12').entryAmountPence).toBe(9900)
+})
+
+it.each([['Sort', sort], ['Spending', record]] as const)('%s keeps Undo when they add a rule, but offers none for a rule made with the placement', async (_, page) => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  await show(sortHousehold(), page)
+  const choose = () => choosePot(/^Bills/)
+  openPanel('Pret A Manger')
+  choose()
+  await settle()
+  await app.comesBack(document => addRule(document, { contains: 'SOMEWHERE', destination: pot('bills') }, LATER).document)
+  undo()
+  await settle()
+  expect(transaction(server(), 'pret').sort).toBeUndefined()
+  openPanel('Pret A Manger')
+  fireEvent.click(within(dialog()).getByRole('checkbox', { name: /^Always put/ }))
+  choose()
+  expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+})
+
+// ——— Forms and confirmations ———
+
+it('keeps their pay date when an open pay date sheet is saved, and saves one opened afresh', async () => {
+  vi.setSystemTime(new Date('2026-11-20T10:00:00Z'))
+  await show(bothPaid('2026-11')(baseline()), home('2026-11-20'))
+  click(/^Change your pay date/)
+  await app.comesBack(document => setPayDate(document, '2026-12', 'ada', '2026-11-25'))
+  // Saved untouched it asks for nothing, so there's nothing to keep.
+  click('Save', dialog())
+  await settle()
+  expect(server().payDates).toEqual({ '2026-12': { ada: '2026-11-25' } })
+  click(/^Change your pay date/)
+  fireEvent.change(screen.getByLabelText('Pay date for November'), { target: { value: '2026-11-24' } })
+  await app.comesBack(document => setPayDate(document, '2026-12', 'ada', '2026-11-26'))
+  click('Save', dialog())
+  expect(within(dialog()).getByRole('alert')).toHaveTextContent(HELD)
+  await settle()
+  expect(server().payDates).toEqual({ '2026-12': { ada: '2026-11-26' } })
+  click('Cancel', dialog())
+  click(/^Change your pay date/)
+  fireEvent.change(screen.getByLabelText('Pay date for November'), { target: { value: '2026-11-24' } })
+  click('Save', dialog())
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await settle()
+  expect(server().payDates).toEqual({ '2026-12': { ada: '2026-11-24' } })
+})
+
+it.each([['Sort', sort, 'Corner Bakery', 'bakery', 1200], ['Spending', record, 'Book Nook', 'book', 4200]] as const)('%s keeps their placing when a row open in place is placed', async (_, page, name, id, pence) => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  await show(sortHousehold(), page)
+  const placed = screen.queryByRole('button', { name: /^Placed/ })
+  if (placed) fireEvent.click(placed)
+  const open = () => { openForm(name); fireEvent.click(screen.getByRole('radio', { name: /Climbing/ })) }
+  open()
+  await app.comesBack(sortTo(id, pence, 'transport'))
+  click('Place in Climbing')
+  expect(screen.getByRole('alert')).toHaveTextContent(HELD)
+  await settle()
+  expect(transaction(server(), id).sort!.lines[0]!.destination).toEqual(pot('transport'))
+  click('Cancel')
+  open()
+  click('Place in Climbing')
+  await settle()
+  expect(transaction(server(), id).sort!.lines[0]!.destination).toEqual(pot('climbing'))
+})
+
+it('places a row left open while another is placed and undone on the page', async () => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  await show(sortHousehold(), sort)
+  fireEvent.click(within(rowNamed('Boots')).getByRole('button', { name: 'Place in Household' }))
+  openForm('Pret A Manger')
+  fireEvent.click(screen.getByRole('radio', { name: /Climbing/ }))
+  undo()
+  click('Place in Climbing')
+  await settle()
+  expect(transaction(server(), 'pret').sort!.lines[0]!.destination).toEqual(pot('climbing'))
+  expect(app.editor.current.drafts).toEqual([])
+})
+
+it('still keeps their placing when something else on the page is undone first', async () => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  await show(sortHousehold(), sort)
+  fireEvent.click(within(rowNamed('Boots')).getByRole('button', { name: 'Place in Household' }))
+  await settle()
+  openForm('Pret A Manger')
+  fireEvent.click(screen.getByRole('radio', { name: /Climbing/ }))
+  await app.comesBack(document => markWaiting(document, 'amazon', { kind: 'discuss' }, 'Ben’s note', LATER))
+  undo()
+  click('Place in Climbing')
+  expect(screen.getByRole('alert')).toHaveTextContent(HELD)
+})
+
+it('changes a waiting row’s reason from the note they left, not the one it opened on', async () => {
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+  await show(sortHousehold({ waiting: true }), sort)
+  fireEvent.click(screen.getByRole('button', { name: /^Waiting/ }))
+  fireEvent.click(within(rowNamed('John Lewis')).getAllByRole('button')[0]!)
+  await app.comesBack(document => markWaiting(clearWaiting(document, 'lewis'), 'lewis', { kind: 'discuss' }, 'Ben’s note', LATER))
+  click('Change', dialog())
+  click('Ask Ben', within(dialog()).getByRole('group', { name: 'Waiting on' }))
+  click(/^Mark waiting/, dialog())
+  await settle()
+  expect(transaction(server(), 'lewis').waiting).toMatchObject({ on: { kind: 'person', personId: 'ben' }, note: 'Ben’s note' })
+})
+
+function settingsHousehold(): BudgetDocument {
+  const document = closedBill()
+  document.card!.transactions = []
+  delete document.card!.upToDate
+  document.budget.pots.push({ id: 'spare', name: 'Spare', accountId: 'joint' })
+  document.card!.rules = [{ id: 'cafe', contains: 'CORNER CAFE', destination: pot('bills'), createdAt: '2026-11-01T09:00:00.000Z' }]
+  document.household.adults.push({ id: 'cy', name: 'Cy' })
+  return document
+}
+const settings = (section: 'rules' | 'cards' | 'accounts' | 'household') => (document: BudgetDocument, setDocument: SetDocument) => <SettingsPage document={document} setDocument={setDocument} section={section} setupComplete status="Saved" warning=""/>
+const confirmations: { name: string; section: Parameters<typeof settings>[0]; ask: () => void; confirm: string; theirs: Change; there: (document: BudgetDocument) => unknown }[] = [
+  { name: 'a sorting rule', section: 'rules', ask: () => { click('More actions for the rule for CORNER CAFE'); fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' })) }, confirm: 'Delete rule',
+    theirs: document => ({ ...document, card: { ...document.card!, rules: document.card!.rules.map(rule => ({ ...rule, contains: 'CAFE' })) } }), there: document => document.card!.rules[0]?.contains },
+  { name: 'a card', section: 'cards', ask: () => { click(/^Amex/); click('Remove card', dialog()) }, confirm: 'Remove card',
+    theirs: document => ({ ...document, card: { ...document.card!, cards: document.card!.cards.map(card => ({ ...card, name: 'Gold' })) } }), there: document => document.card!.cards[0]?.name },
+  { name: 'a pot', section: 'accounts', ask: () => { click(/^Spare/); click('Delete', dialog()) }, confirm: 'Delete pot',
+    theirs: document => ({ ...document, budget: { ...document.budget, pots: document.budget.pots.map(row => row.id === 'spare' ? { ...row, name: 'Holiday' } : row) } }), there: document => document.budget.pots.find(row => row.id === 'spare')?.name },
+  { name: 'an adult', section: 'household', ask: () => click('Remove Cy'), confirm: 'Remove adult',
+    theirs: document => ({ ...document, household: { ...document.household, adults: document.household.adults.map(adult => adult.id === 'cy' ? { ...adult, name: 'Dee' } : adult) } }), there: document => document.household.adults.find(adult => adult.id === 'cy')?.name },
+]
+it.each(confirmations)('does not remove $name they changed while it was being confirmed', async ({ section, ask, confirm, theirs, there }) => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }))
+  vi.setSystemTime(new Date('2026-12-18T10:00:00Z'))
+  await show(settingsHousehold(), settings(section))
+  ask()
+  await app.comesBack(theirs)
+  const theirName = there(server())
+  click(confirm, dialog())
+  expect(document.body).toHaveTextContent(HELD)
+  await settle()
+  expect(there(server())).toBe(theirName)
+})
+it.each(confirmations)('removes $name when nothing changed', async ({ section, ask, confirm, there }) => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }))
+  vi.setSystemTime(new Date('2026-12-18T10:00:00Z'))
+  await show(settingsHousehold(), settings(section))
+  ask()
+  click(confirm, dialog())
+  await settle()
+  expect(there(server())).toBeUndefined()
+})

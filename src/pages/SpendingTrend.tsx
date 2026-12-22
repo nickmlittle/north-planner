@@ -171,7 +171,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => setOpenPotId(null)}
       linkLabel={`All ${potName(openPotId)} transactions`} onTransactions={() => { const potId = openPotId; setOpenPotId(null); onOpenPot(potId, month) }}
-      onToast={(text, undo) => showToast(text, { label: 'Undo', onClick: undo })}/>}
+      onToast={(text, undo) => showToast(text, undo && { label: 'Undo', onClick: undo })}/>}
     {sheet === 'upload' && <UploadSheet document={document} setDocument={setDocument} onClose={() => setSheet(null)} onSort={() => { setSheet(null); onSort() }}/>}
     {sheet === 'manual' && <ManualEntrySheet document={document} setDocument={setDocument} today={today} onClose={() => setSheet(null)} onAdded={description => { setSheet(null); showToast(`Added ${description}`) }}/>}
   </>

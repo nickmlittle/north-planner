@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { payState } from '../domain/payConfirmation'
-import { copyPenceOf, stepGroups, stepOpen, type StepGroup } from '../domain/paydayFlow'
+import { copyPenceOf, stepGroups, stepOpen, stepState, type StepGroup } from '../domain/paydayFlow'
 import { paydayMonth, type PaydayPerson, type PaydayStepLine } from '../domain/sectionsModel'
 import { alreadyCovered, endingOf, tickShown, transfersEnd, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
@@ -14,6 +14,7 @@ import { copyText } from './copyHint'
 import { MonthEnd } from './MonthEnd'
 import { focusStep, startAtTop, useHeldHeading, useOnePress, useParkedFocus, useScreenChange } from './onePress'
 import { endFrame, movePence, whenOf } from './paydayText'
+import { CHANGED_SINCE } from './placing'
 import { plural, pounds, sentAllLabel } from './spendingFormat'
 import { TransfersFrame } from './TransfersFrame'
 
@@ -78,7 +79,7 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   /** The moves the toast is about. */
   const toasted = useRef<string[]>([])
   const groups = stepGroups(steps)
-  const { guard, record } = useOnePress(groups.flatMap(group => group.steps).map(step => ({ id: step.id, state: [stepOpen(step), step.amount, step.changedFrom].join(':') })))
+  const { guard, record } = useOnePress(groups.flatMap(group => group.steps).map(step => ({ id: step.id, state: stepState(step) })))
   useParkedFocus()
   const end = transfersEnd(document, month, viewer, opened)
   const ending = endingOf(end)
@@ -140,6 +141,7 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
       return undoSteps(current, month, press.ticked, press.at, press.before)
     }))
     if (undone) say(`${plural(undone, 'move')}: back to do. No money was moved.`)
+    else showToast(CHANGED_SINCE)
     startAtTop()
   }
   const offerUndo = (press: Recorded, text: string) => {
@@ -169,7 +171,7 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   }
   const row = (step: PaydayStepLine) => {
     const covered = alreadyCovered(step), pence = copyPenceOf(step)
-    return <MoveStep key={step.id} text={textOf(step)}
+    return <MoveStep key={step.id} stepId={step.id} text={textOf(step)}
       notes={[covered ? `${pounds(pence)} less is needed now` : step.changedFrom !== undefined ? `Changed, ${pounds(step.changedFrom)} already moved` : undefined]}
       copyPence={pence} done={!stepOpen(step)} state={stateText(step)} early={!covered && !!step.waitingOn?.length} covered={covered}
       copied={copied?.id === step.id && copied.pence === pence && (copied.worked || 'failed')} onCopy={() => void copyAmount(step)}

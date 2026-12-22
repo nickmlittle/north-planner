@@ -111,7 +111,7 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
   const [base, setBase] = useState<EditBase | null>(null)
   const [kept, setKept] = useState<string>()
   const open = (next: Editing) => { setKept(undefined); setBase(edit.capture()); setEditing(next) }
-  const [removing, setRemoving] = useState<BudgetPot | null>(null)
+  const [deleting, setDeleting] = useState<{ pot: BudgetPot; base: EditBase | null } | null>(null)
   const adults = document.household.adults
   const { accounts, pots } = document.budget
   const names = shortAccountLabels(accounts, adults)
@@ -155,7 +155,7 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
         </li>),
       ])}</ul>}
     {editing && <Sheet className="north-foundation settings-editor" title={sheetTitle} onClose={close} footer={<>
-      {editing.kind === 'pot' && <button type="button" className="button button--quiet card-settings-remove-card" onClick={() => { setRemoving(editing.pot); close() }}>Delete</button>}
+      {editing.kind === 'pot' && <button type="button" className="button button--quiet card-settings-remove-card" onClick={() => { setDeleting({ pot: editing.pot, base }); close() }}>Delete</button>}
       <button type="button" className="button button--quiet" onClick={close}>Cancel</button>
       <button type="submit" form={formId} className="button button--primary" disabled={editing.kind === 'add-pot' && !creates}>{submitLabel}</button>
     </>}>
@@ -184,16 +184,17 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
           close(); notify(`Created ${countLabel(preview.create.length, 'pot')}.${preview.skip.length ? ` Skipped ${preview.skip.length} existing ${preview.skip.length === 1 ? 'pot' : 'pots'}.` : ''}`)
         }}/>}
     </Sheet>}
-    {removing && (() => {
+    {deleting && (() => {
+      const removing = deleting.pot
       const references = potReferences(document, removing.id)
       const where = names.get(removing.accountId) ?? 'its account'
-      if (potReferenceTotal(references)) return <Sheet className="north-foundation confirm-dialog" size="sm" title={`${removing.name} is still in use`} onClose={() => setRemoving(null)} footer={<button type="button" className="button button--primary" data-autofocus onClick={() => setRemoving(null)}>Keep pot</button>}>
+      if (potReferenceTotal(references)) return <Sheet className="north-foundation confirm-dialog" size="sm" title={`${removing.name} is still in use`} onClose={() => setDeleting(null)} footer={<button type="button" className="button button--primary" data-autofocus onClick={() => setDeleting(null)}>Keep pot</button>}>
         <div className="confirm-dialog-body"><p>{removing.name} can’t be deleted yet. It’s still used by {referenceLabels(references)}.</p><p>Move or remove those first, then delete the pot.</p></div>
       </Sheet>
-      return <ConfirmDialog title={`Delete ${removing.name}?`} confirmLabel="Delete pot" cancelLabel="Keep pot" onCancel={() => setRemoving(null)} onConfirm={() => {
+      return <ConfirmDialog title={`Delete ${removing.name}?`} confirmLabel="Delete pot" cancelLabel="Keep pot" onCancel={() => setDeleting(null)} onConfirm={() => {
         const name = removing.name
-        setDocument(current => { const result = removePot(current, removing.id); return result.removed ? result.document : current })
-        setRemoving(null); notify(`${name} deleted.`)
+        const failed = edit.apply(deleting.base, current => { const result = removePot(current, removing.id); return result.removed ? result.document : current })
+        setDeleting(null); notify(failed ?? `${name} deleted.`)
       }}>
         <p>This deletes {removing.name} from {where}, along with its balance check. Nothing else uses it. It can’t be undone.</p>
         {removing.main && <p>It’s {where}’s main balance, so the account will have none.</p>}

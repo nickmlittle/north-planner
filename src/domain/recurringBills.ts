@@ -2,6 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import type { BillPayment } from './cardTracker'
 import { addDays, daysBetween, daysInMonth, monthOf, shiftMonth } from './cardTracker'
 import { payDateOverride } from './payConfirmation'
+import { sameValue, undoing, type Press } from './undo'
 import { moneyArrives } from './workingDays'
 import { DEFAULT_REMIND_WEEKS, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, type BillDay, type BillPaidBy, type BudgetDestination, type BudgetItem, type RecurringBill } from './monthlyBudget'
 
@@ -239,23 +240,33 @@ export function renewalAfter(date: string, day: BillDay, month: number): string 
   return same > date ? same : billDate(`${year + 1}-${mm}`, day)
 }
 
-/** Undo for an answer: puts back the answer before it and, when the price changed, the renewal month's plan. */
-export function undoRenewalAnswer(before: BudgetDocument, itemId: string, date: string): (current: BudgetDocument) => BudgetDocument {
+/**
+ * Undo for an answer: puts back the answer before it and, when the price changed, this item in the renewal month's plan.
+ * It does nothing once the answer, or an item whose price it changed, has been changed again.
+ */
+export function undoRenewalAnswer(press: Press, itemId: string, date: string): (current: BudgetDocument) => BudgetDocument {
   const month = date.slice(0, 7)
-  const answered = before.bills?.renewals[itemId]
-  const answer = before.bills?.answers?.[itemId]
-  const snapshot = before.budget.snapshots[month]
-  return current => {
+  const itemIn = (document: BudgetDocument) => resolveBudget(document.budget, month).items.find(row => row.id === itemId)
+  const repriced = () => !sameValue(itemIn(press.before!), itemIn(press.after!))
+  return undoing(press, document => [document.bills?.renewals[itemId], document.bills?.answers?.[itemId], repriced() && itemIn(document)], (current, before) => {
     const renewals = { ...current.bills?.renewals }
+    const answered = before.bills?.renewals[itemId]
     if (answered) renewals[itemId] = answered
     else delete renewals[itemId]
     const answers = { ...current.bills?.answers }
+    const answer = before.bills?.answers?.[itemId]
     if (answer) answers[itemId] = answer
     else delete answers[itemId]
+    const undone: BudgetDocument = { ...current, bills: { renewals, ...Object.keys(answers).length ? { answers } : {} } }
+    if (!repriced()) return undone
     const snapshots = { ...current.budget.snapshots }
-    if (snapshot) snapshots[month] = snapshot
+    const was = before.budget.snapshots[month]
+    // Something else in the month has changed since, so only this item goes back.
+    if (!sameValue(snapshots[month], press.after!.budget.snapshots[month])) return { ...undone, budget: updateBudgetAtMonth(current.budget, month, items => items.map(row => row.id === itemId ? itemIn(before)! : row)) }
+    // A month the new price gave a plan of its own goes back to following the one before it.
+    if (was) snapshots[month] = was
     else delete snapshots[month]
-    return { ...current, bills: { renewals, ...Object.keys(answers).length ? { answers } : {} }, budget: { ...current.budget, snapshots } }
-  }
+    return { ...undone, budget: { ...current.budget, snapshots } }
+  })
 }
 

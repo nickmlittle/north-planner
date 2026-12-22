@@ -12,6 +12,8 @@ export type PaydayMonthState = ReturnType<typeof paydayMonth>
 
 /** A step still to do: not ticked, or ticked at another amount (the difference is still to send). */
 export const stepOpen = (step: PaydayStepLine) => !step.ticked || step.changedFrom !== undefined
+/** What its row asks for: another state is another button, or another amount. */
+export const stepState = (step: PaydayStepLine) => [stepOpen(step), step.amount, step.changedFrom].join(':')
 
 /**
  * One account's run of steps: "From Nationwide Ben · 4 sends", then "In Monzo Ben · 5 moves". A send with no known

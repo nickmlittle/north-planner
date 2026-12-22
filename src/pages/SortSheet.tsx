@@ -16,6 +16,7 @@ import { RefundPicker } from './RefundPicker'
 import { formatMonth } from '../formatting/month'
 import { shortDate } from './cardLabels'
 import type { BudgetDestination } from '../domain/monthlyBudget'
+import { noting, type Press } from '../domain/undo'
 import { sortDestinationGroups, destinationNamer } from './cardLabels'
 import { goThroughTitle, pounds, sameReason, signedPounds, transactionMeta, waitedFor, waitingReason } from './spendingFormat'
 import { WaitingFields } from './WaitingList'
@@ -31,9 +32,10 @@ type Props = {
   transaction: CardTransaction
   onClose: () => void
   /** After placing it: what to announce. */
-  onSorted: (message: string) => void
+  /** What was done, and for a placement what it did to the budget. */
+  onSorted: (message: string, press?: Press) => void
   /** After marking it waiting from To sort: what to announce, and the row, for Undo. Changing a mark uses onSorted. */
-  onMarked?: (message: string, id: string) => void
+  onMarked?: (message: string, id: string, press: Press) => void
   /** "Split across pots": open the split editor instead. */
   onSplit?: () => void
   now?: () => Date
@@ -115,12 +117,12 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const waitUnchanged = !!waiting && sameReason(waitOn ?? undefined, waiting.on) && collapseWhitespace(waitNote) === (waiting.note ?? '')
   const saveWaiting = () => {
     if (!waitOn || waitUnchanged) return
-    const at = now()
-    const update = (latest: BudgetDocument) => markWaiting(latest, transaction.id, waitOn, waitNote, at)
+    const at = now(), press: Press = {}
+    const update = noting(press, latest => markWaiting(latest, transaction.id, waitOn, waitNote, at))
     if (waiting) { const failed = edit.apply(waitBase, update); setKept(failed); if (failed) return }
     else setDocument(update)
     const message = `${transaction.description} is waiting: ${waitingReason(document, waitOn)}.`
-    if (!waiting && onMarked) onMarked(message, transaction.id)
+    if (!waiting && onMarked) onMarked(message, transaction.id, press)
     else onSorted(message)
   }
   const backToSort = () => { setDocument(latest => clearWaiting(latest, transaction.id)); onSorted(`${transaction.description} is back in To sort.`) }
@@ -155,10 +157,10 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
   const plain = <D extends BudgetDocument>(latest: D) => unlinked ? unlinkRefund(latest, transaction.id) : latest
   const askable = document.household.adults.filter(adult => adult.id !== me)
   const ask = (on: WaitingOn) => {
-    const at = now(), note = waitNote
-    setDocument(latest => markWaiting(latest, transaction.id, on, note, at))
+    const at = now(), note = waitNote, press: Press = {}
+    setDocument(noting(press, latest => markWaiting(latest, transaction.id, on, note, at)))
     const message = `${transaction.description} is waiting: ${waitingReason(document, on)}.`
-    if (onMarked) onMarked(message, transaction.id)
+    if (onMarked) onMarked(message, transaction.id, press)
     else onSorted(message)
   }
   const options = suggestions(document, transaction).filter(row => !sameDestination(row.destination, refundBack)).slice(0, refundBack ? SHOWN - 1 : SHOWN)
@@ -169,19 +171,19 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
 
   const place = (destination: BudgetDestination) => {
     if (purchase && !always) { placeRefund(plan?.kind === 'single' && plan.lineIndex !== undefined && sameDestination(destination, plan.destination) ? { lineIndex: plan.lineIndex } : { destination }, name(destination)); return }
-    const at = now()
+    const at = now(), press: Press = {}
     const lines = [{ amountPence: transaction.amountPence, destination }]
     let message = `Sorted to ${name(destination)}.`
     if (always && ruleText.trim()) {
       const draft = { contains: ruleText, destination, ...(onlyThisCard ? { cardSuffix: transaction.cardSuffix } : {}) }
       const { alsoSorted } = addRule(sortTransaction(plain(document), transaction.id, lines, at), draft, at)
-      setDocument(latest => addRule(sortTransaction(plain(latest), transaction.id, lines, at), draft, at).document)
+      setDocument(noting(press, latest => addRule(sortTransaction(plain(latest), transaction.id, lines, at), draft, at).document))
       message += ` New rule for “${normaliseDescription(ruleText)}”${alsoSorted ? `, which sorted ${alsoSorted} more` : ''}.`
     } else if (rule && changeRule && rule.destination) {
-      setDocument(latest => updateRule(sortTransaction(plain(latest), transaction.id, lines, at), rule.id, { contains: rule.contains, ...(rule.cardSuffix ? { cardSuffix: rule.cardSuffix } : {}), destination }))
+      setDocument(noting(press, latest => updateRule(sortTransaction(plain(latest), transaction.id, lines, at), rule.id, { contains: rule.contains, ...(rule.cardSuffix ? { cardSuffix: rule.cardSuffix } : {}), destination })))
       message += ` The rule for “${rule.contains}” now sorts to it too.`
-    } else setDocument(latest => sortTransaction(plain(latest), transaction.id, lines, at))
-    onSorted(message)
+    } else setDocument(noting(press, latest => sortTransaction(plain(latest), transaction.id, lines, at)))
+    onSorted(message, press)
   }
   const option = (destination: BudgetDestination, sub?: string) => {
     const selected = sameDestination(destination, chosen)
@@ -223,7 +225,7 @@ export function SortSheet({ document, setDocument, transaction, onClose, onSorte
         <WaitingFields document={document} transaction={transaction} on={waitOn} note={waitNote} onChangeOn={setWaitOn} onChangeNote={setWaitNote} onSubmit={saveWaiting}/>
         <button type="button" className="button button--quiet sort-waiting-cancel" onClick={() => { setWaitOn(null); setWaitNote(waiting.note ?? '') }}>Cancel</button>
       </> : <div className="sort-waiting-actions">
-        <button type="button" className="button button--outline" onClick={() => { setKept(undefined); setWaitBase(edit.capture()); setWaitOn(waiting.on) }} data-autofocus={goThrough ? undefined : true}>Change</button>
+        <button type="button" className="button button--outline" onClick={() => { setKept(undefined); setWaitBase(edit.capture()); setWaitOn(waiting.on); setWaitNote(waiting.note ?? '') }} data-autofocus={goThrough ? undefined : true}>Change</button>
         <button type="button" className="button button--quiet" onClick={backToSort}>Back to To sort</button>
       </div>}
     </section>}
