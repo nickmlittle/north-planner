@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react'
 import { Tabs } from './Tabs'
 import { tabElementId } from './tabIds'
-import { useMobilePresentation } from './useMobilePresentation'
+import { usePhoneLayout } from './usePhoneLayout'
 
 /** A section a page can show on its own: its name, and its status when it has one. */
 export type SectionTab = {
@@ -32,12 +32,11 @@ const keepSection = (page: string, id: string) => {
  * Spread `panel(id)` on each section's own element: empty without a row, so wide layouts are untouched.
  */
 export function useSectionTabs({ label, tabs, initial }: { label: string; tabs: SectionTab[]; initial?: string }) {
-  const mobile = useMobilePresentation()
+  const phone = usePhoneLayout()
   const prefix = useId()
   const ids = tabs.map(tab => tab.id)
   const [chosen, setChosen] = useState(() => stored(label) ?? initial)
-  // Only on a screen known to be a phone: where the width can't be read (jsdom included), every section shows.
-  const on = mobile && typeof window.matchMedia === 'function' && tabs.length > 1
+  const on = phone && tabs.length > 1
   const current = chosen !== undefined && ids.includes(chosen) ? chosen : ids[0]
   // A row pinned under the header stays put, and the new section starts under it.
   const keep = useRef<number | null>(null)

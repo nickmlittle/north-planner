@@ -64,8 +64,7 @@
   /* Upright, the header stays pinned. It's the page's solid top edge, which also stops iOS blurring the installed app
      there. Its bottom padding clears the buttons' overhang and takes no room at rest. */
   @media (orientation: portrait){
-    html:has(.mobile-app-header .page-header-date):not(:has(.plan-page)){scroll-padding-top:var(--page-date-header-height)}
-    html:has(.mobile-app-header .page-header-date h1.page-header-title){scroll-padding-top:calc(var(--page-date-header-height) + 1.25 * var(--text-2xl))}
+    html:has(.mobile-app-header .page-header-date):not(:has(.plan-page,.page-layout--phone)){scroll-padding-top:var(--page-date-header-height)}
     .mobile-app-header:has(.page-header-date){position:sticky;inset-block-start:0;z-index:80;padding-block-end:var(--space-2);margin-block-end:calc(-1 * var(--space-2))}
     .mobile-app-header:has(.page-header-date)::after{content:"";position:absolute;inset:auto 0 0;border-block-end:var(--hairline) solid var(--lichen);opacity:0;pointer-events:none}
     .mobile-app-header.is-scrolled:has(.page-header-date)::after{opacity:1}
