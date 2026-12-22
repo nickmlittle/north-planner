@@ -85,7 +85,7 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
   if (version !== 3 && version !== 4 || !value.workflow || typeof value.workflow.setupComplete !== 'boolean' || !household || typeof household.name !== 'string' || !Array.isArray(household.adults)) return null
   if (household.adults.some(person => !person || typeof person.id !== 'string' || !person.id || typeof person.name !== 'string')) return null
   if (new Set(household.adults.map(person => person.id)).size !== household.adults.length || !(version === 4 ? validMonthlyBudget(value.budget) : validCopiedBudget(value.budget))) return null
-  const budget = value.budget as MonthlyBudget | CopiedBudget
+  const budget = value.budget as MonthlyBudget & CopiedBudget
   const people = new Set(household.adults.map(person => person.id))
   const validateItems = (items: BudgetItem[]) => items.every(item =>
     (item.singleFunderId === undefined || people.has(item.singleFunderId)) &&
@@ -93,7 +93,7 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
     (item.contributions ?? []).every(contribution => people.has(contribution.personId)))
   if (budget.accounts.some(account => account.ownerPersonIds.some(id => !people.has(id)))) return null
   if (budget.incomeSources.some(source => !people.has(source.personId)) || budget.incomePolicies.some(policy => !people.has(policy.personId))) return null
-  if (!validateItems('items' in budget ? allItems(budget) : [...budget.importedBaseline ?? [], ...Object.values(budget.snapshots).flatMap(snapshot => snapshot.items)])) return null
+  if (!validateItems(version === 4 ? allItems(value.budget!) : [...budget.importedBaseline ?? [], ...Object.values(budget.snapshots).flatMap(snapshot => snapshot.items)])) return null
   if (budget.incomePolicies.some(policy => [policy.base, ...Object.values(policy.changes)].some(rule => rule.surplusDestination && !validDestination(rule.surplusDestination, budget)))) return null
   if (value.ticks !== undefined && !validTransferTicks(value.ticks)) return null
   // A bad pay section is dropped, not refused: like a bad pin it must not lock a budget.

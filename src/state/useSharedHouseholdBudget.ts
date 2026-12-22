@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type SetStateAction } from 'react'
-import type { BudgetDocument } from '../domain/budgetDocument'
+import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { foldMainBalance } from '../domain/mainBalance'
 import {
   getHouseholdBudgetRoute, readHouseholdBudget, submitHouseholdBudget,
@@ -370,6 +370,8 @@ function createEditor(scope: HouseholdBudgetScope) {
   async function send(sending: HouseholdBudgetAttempt, replay: boolean) {
     const started = generation
     const asking = ++asked
+    // An older North's save is resent as it wrote it, and compared as it opens here. Storage and `pump` only hold ones that decode.
+    const sent = decodeBudgetDocument(sending.document)!
     inFlight = true
     emit()
     const result = await submitHouseholdBudget(scope, sending)
@@ -383,7 +385,7 @@ function createEditor(scope: HouseholdBudgetScope) {
     } else if (result.kind === 'invalid-data') {
       attempt = null
       reloaded = false
-      rejected = same(document!, sending.document)
+      rejected = same(document!, sent)
       persist()
       if (!rejected) schedule()
     } else if (result.kind === 'conflict') {
@@ -395,10 +397,10 @@ function createEditor(scope: HouseholdBudgetScope) {
       reloaded = false
       // A replayed receipt can be older than the budget now, so read before going further.
       needsLatest = replay
-      const acknowledged = { revision: result.revision, document: sending.document }
+      const acknowledged = { revision: result.revision, document: sent }
       see(acknowledged)
       base = acknowledged
-      if (same(document!, sending.document)) clearDraft()
+      if (same(document!, sent)) clearDraft()
       else persist()
       if (!replay) reconcile()
     }

@@ -75,6 +75,8 @@ it('refuses a version 4 budget that still has monthly copies, and a version 3 on
   expect(decodeBudgetDocument({ ...dated, budget: { ...dated.budget, importedBaseline: [] } })).toBeNull()
   expect(decodeBudgetDocument({ ...dated, version: 3 })).toBeNull()
   expect(decodeBudgetDocument({ ...copied, version: 4 })).toBeNull()
+  // Anything a version 3 budget holds that it has no use for is let through, as it always was.
+  expect(decodeBudgetDocument({ ...copied, budget: { ...copied.budget, items: 'stray' } })?.budget.items).toHaveLength(40)
   expect(decodeBudgetDocument({ ...copied, version: 5 })).toBeNull()
 })
 

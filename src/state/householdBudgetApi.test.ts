@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { decodeBudgetDocument, newBudgetDocument } from '../domain/budgetDocument'
+import { decodeBudgetDocument, exportV3Document, newBudgetDocument } from '../domain/budgetDocument'
 import { getHouseholdBudgetRoute, readHouseholdBudget, submitHouseholdBudget } from './householdBudgetApi'
 
 const backend = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }))
@@ -151,4 +151,20 @@ it('classifies a successful HTTP response with unreadable JSON as invalid data',
   await expect(readHouseholdBudget(scope)).resolves.toEqual({ kind: 'invalid-data' })
   await expect(submitHouseholdBudget(scope, attempt)).resolves.toEqual({ kind: 'uncertain', reason: 'invalid-data' })
   expect(backend.from).not.toHaveBeenCalled()
+})
+
+it('opens a shared budget saved before version 4, and one whose version before it was', async () => {
+  const old = exportV3Document(document)
+  backend.rpc
+    .mockResolvedValueOnce(ok({ revision: 8, document: old, previous: { revision: 7, document: old } }))
+    .mockResolvedValueOnce(ok({ revision: 9, document, previous: { revision: 8, document: old } }))
+  await expect(readHouseholdBudget(scope)).resolves.toEqual({ kind: 'loaded', current: { revision: 8, document }, previous: { revision: 7, document } })
+  await expect(readHouseholdBudget(scope)).resolves.toEqual({ kind: 'loaded', current: { revision: 9, document }, previous: { revision: 8, document } })
+})
+
+it('resends an unresolved save exactly as it was written, whatever version it is', async () => {
+  const old = exportV3Document(document)
+  backend.rpc.mockResolvedValue(ok({ status: 'saved', revision: 8 }))
+  await expect(submitHouseholdBudget(scope, { ...attempt, document: old })).resolves.toEqual({ kind: 'saved', revision: 8 })
+  expect(backend.rpc.mock.calls[0]![1].document).toBe(old)
 })

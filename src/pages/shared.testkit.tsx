@@ -25,7 +25,7 @@ export function renderShared(api: Api, initial: BudgetDocument, screen: (documen
   api.readHouseholdBudget.mockImplementation(async () => ({ kind: 'loaded', current: { revision: server.revision, document: asRead(server.document) }, previous: null }))
   api.submitHouseholdBudget.mockImplementation(async (_: unknown, attempt: HouseholdBudgetAttempt) => {
     if (attempt.baseRevision !== server.revision) return { kind: 'conflict', revision: server.revision }
-    server.document = attempt.document
+    server.document = decodeBudgetDocument(attempt.document)!
     return { kind: 'saved', revision: server.revision += 1 }
   })
   const editor = {} as { current: ReturnType<typeof useSharedHouseholdBudget> }

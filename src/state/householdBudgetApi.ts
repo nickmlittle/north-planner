@@ -9,7 +9,8 @@ export type HouseholdBudgetScope = {
 }
 
 export type BudgetVersion = { revision: number; document: BudgetDocument }
-export type HouseholdBudgetAttempt = { baseRevision: number; requestId: string; document: BudgetDocument }
+/** `document` is the JSON as it was sent, by this North or an older one. A retry must send it unchanged, so decode it only to compare or show it. */
+export type HouseholdBudgetAttempt = { baseRevision: number; requestId: string; document: unknown }
 
 type Unavailable = { kind: 'unavailable' }
 type TransportError = { kind: 'transport-error' }
