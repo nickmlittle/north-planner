@@ -242,7 +242,7 @@ it('keeps an open form’s input, out of reach, when the budget moves', async ()
     return { document, setDocument, status: moved ? 'Not saved' : 'Saved', error: '', conflict: null, moved }
   })
   await open()
-  await goTo('/?view=plan&month=2026-02')
+  await goTo('/?view=plan')
   await planHeading()
   fireEvent.click(screen.getAllByRole('button', { name: 'Add item' })[0]!)
   const form = screen.getByRole('dialog', { name: 'Add item' })
@@ -300,7 +300,7 @@ it('does not say a change is saved while the shared budget does not have it', as
 
 it('does not say an item added during a conflict is in the shared budget', async () => {
   await conflict()
-  await goTo('/?view=plan&month=2026-02')
+  await goTo('/?view=plan')
   await planHeading()
   fireEvent.click(screen.getAllByRole('button', { name: 'Add item' })[0]!)
   const form = within(screen.getByRole('dialog', { name: 'Add item' }))

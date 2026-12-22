@@ -3,7 +3,7 @@ import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import type { BudgetItem } from './budgetItem'
 import { setItemPrice } from './itemPrices'
 import { updateBudgetAtMonth, updateIncomeAtMonth } from './monthlyBudget'
-import { itemNow, planAhead } from './planAhead'
+import { itemFrom, itemNow, planAhead } from './planAhead'
 
 const row = (id: string, pence: number, extra: Partial<BudgetItem> = {}): BudgetItem => ({ id, name: id, categoryId: 'c', entryAmountPence: pence, amountPence: pence, frequency: 'monthly', destination: { kind: 'pot', potId: 'subs' }, funding: 'equal', ...extra })
 const plan = (...items: BudgetItem[]): BudgetDocument => {
@@ -71,5 +71,14 @@ describe('planAhead', () => {
     const document = plan(row('film', 299, { bill: { paidBy: 'direct-debit', day: 3 } }))
     const budget = updateBudgetAtMonth(document.budget, '2027-01', items => items.map(item => ({ ...item, bill: { paidBy: 'direct-debit' as const, day: 9 } })))
     expect(planAhead({ ...document, budget }, NOW)).toEqual([])
+  })
+})
+
+describe('itemFrom', () => {
+  it('is the item now, or as it starts when it hasn’t', () => {
+    const document = plan(row('film', 299)), later = { ...document, budget: updateBudgetAtMonth(document.budget, '2027-02', items => [...items, row('gym', 1000)]) }
+    expect(itemFrom(later.budget, 'film', NOW)).toMatchObject({ month: NOW, item: { id: 'film' } })
+    expect(itemFrom(later.budget, 'gym', NOW)).toMatchObject({ month: '2027-02', item: { id: 'gym' } })
+    expect(itemFrom(later.budget, 'gone', NOW)).toBeUndefined()
   })
 })

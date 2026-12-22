@@ -17,14 +17,6 @@ export function filterBy(label: 'Owner' | 'Category', value: string) {
   fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }))
 }
 
-/** The month heading's picker: choose a month of the year it shows, or `years` after it. */
-export function goToMonth(name: string, years = 0) {
-  fireEvent.click(within(document.querySelector<HTMLElement>('.month-heading')!).getByRole('button'))
-  const picker = screen.getByRole('dialog', { name: 'Choose a month' })
-  for (let step = 0; step < Math.abs(years); step++) fireEvent.click(within(picker).getByRole('button', { name: years > 0 ? 'Next year' : 'Previous year' }))
-  fireEvent.click(within(picker).getByRole('button', { name: new RegExp(`^${name} `) }))
-}
-
 export function filterValue(label: 'Owner' | 'Category') {
   fireEvent.click(screen.getByRole('button', { name: /^Filter/ }))
   const sheet = screen.getByRole('dialog', { name: 'Filter' })
@@ -44,11 +36,12 @@ export const openSettings=vi.fn()
 /** `view="month"` is Spending's page; anything else is Plan. */
 export function Screen({document,setDocument,month,view='plan'}:{document:BudgetDocument;setDocument:React.Dispatch<React.SetStateAction<BudgetDocument>>;month?:string;view?:'plan'|'month'}){
   // The app keeps the month, and Plan's search and filters, while you visit Spending.
-  const [picked,setPicked]=useState(()=>month??`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`)
+  const thisMonth=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
+  const [picked,setPicked]=useState(()=>month??thisMonth)
   const [browse,setBrowse]=useState<PlanBrowse>()
   return view==='month'
     ?<SpendingScreen document={document} setDocument={setDocument} month={picked} onMonthChange={setPicked} onOpenPot={()=>{}} onSort={()=>{}}/>
-    :<PlanScreen document={document} setDocument={setDocument} month={picked} onMonthChange={setPicked} onOpenSettings={openSettings} browse={browse} onBrowse={setBrowse}/>
+    :<PlanScreen document={document} setDocument={setDocument} today={month&&`${month}-08`} month={picked} onMonthChange={next=>setPicked(next??thisMonth)} onOpenSettings={openSettings} browse={browse} onBrowse={setBrowse}/>
 }
 
 export function Harness({ view }: { view?: 'plan' | 'month' } = {}){const [document,setDocument]=useState<BudgetDocument>(()=>{const d=newBudgetDocument();d.household={name:'Home',adults:[{id:'nick',name:'Nick'},{id:'immy',name:'Immy'}]};return d});return <Screen document={document} setDocument={setDocument} view={view}/>}

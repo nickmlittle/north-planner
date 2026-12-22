@@ -6,7 +6,6 @@ import { resolveBudget, resolveIncomeSources } from '../../domain/monthlyBudget'
 import { orderTransferAccounts, paydayPlans } from '../../domain/personTransfers'
 import { accountOptionLabels, shortAccountLabels } from '../budgetLabels'
 import { planItemLabels, planOwnerOrder } from '../planRows'
-import { formatMonth as monthLabel } from '../../formatting/month'
 
 
 /** Everything Plan and Transfers both read from the document for one month. Pure: no state. */
@@ -25,9 +24,7 @@ function monthBudget(document: BudgetDocument, month: string) {
  const personPlans=paydayPlans(document,month,transferAccounts,instructions)
  const available=transfers.availablePence
  const ownerOrder=planOwnerOrder(adults)
- // Only a carried-over budget needs a note: the month button already names the month, and the picker marks budget and income changes.
- const carriedOverNote=resolved.hasExplicitBudget?null:resolved.sourceMonth?`Carried over from ${resolved.sourceMonth.slice(0,4)===month.slice(0,4)?monthLabel(resolved.sourceMonth).split(' ')[0]:monthLabel(resolved.sourceMonth)}`:resolved.importedBaseline?'Carried over from the imported budget':null
- return {resolved,items,adults,incomes,transfers,instructions,unfundedItems,shortLabels,labels,total,transferAccounts,personPlans,available,ownerOrder,carriedOverNote}
+ return {resolved,items,adults,incomes,transfers,instructions,unfundedItems,shortLabels,labels,total,transferAccounts,personPlans,available,ownerOrder}
 }
 
 export type MonthBudget = ReturnType<typeof monthBudget>

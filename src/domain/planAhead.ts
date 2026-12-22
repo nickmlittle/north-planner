@@ -2,7 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { itemOf, itemDates, detailsAt, type DatedItem } from './datedItems'
 import { laterPrices } from './itemPrices'
 import { shiftItemMonth, type BudgetItem } from './budgetItem'
-import { incomeDateMarkers } from './monthlyBudget'
+import { incomeDateMarkers, type MonthlyBudget } from './monthlyBudget'
 import { planChanges, type ItemChangeField } from './planChanges'
 import { planFit, type PlanFit } from './sectionsModel'
 
@@ -16,6 +16,16 @@ export function itemNow(item: DatedItem, month: string): { now: BudgetItem | nul
   const now = at(month), [change, ...more] = laterPrices(item, month)
   if (!change) return { now }
   return { now, next: { from: change.from, ...change.pence === null ? { kind: 'stops' } : { kind: now ? 'price' : 'starts', amountPence: at(change.from)!.amountPence }, more: more.length } }
+}
+
+/** An item to open: as it is that month, or as it starts when it hasn't yet, with the month its changes would start from. */
+export function itemFrom(budget: Pick<MonthlyBudget, 'items'>, itemId: string, month: string): { item: BudgetItem; month: string } | undefined {
+  const row = budget.items.find(item => item.id === itemId)
+  for (const when of row ? [month, ...laterPrices(row, month).map(change => change.from)] : []) {
+    const item = itemNow(row!, when).now
+    if (item) return { item, month: when }
+  }
+  return undefined
 }
 
 export type AheadChange =

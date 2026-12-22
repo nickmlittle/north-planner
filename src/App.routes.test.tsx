@@ -53,12 +53,14 @@ it('keeps the selected mobile destination and month in the URL and browser histo
   const firstLength = window.history.length
   fireEvent.click(plan)
   expect(window.history.length).toBe(firstLength)
-  const heading = document.querySelector<HTMLElement>('.month-heading button')!
-  fireEvent.click(heading)
-  fireEvent.click(screen.getByRole('button', { name: 'Next year' }))
-  fireEvent.click(screen.getByRole('button', { name: /^March \d{4}/ }))
+  act(() => navigateTo({ month: `${new Date().getFullYear() + 1}-03` }))
   const selectedMonth = new URLSearchParams(window.location.search).get('month')
-  expect(selectedMonth).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/)
+  expect(selectedMonth).toMatch(/-03$/)
+  // Plan's own tab goes back to now.
+  fireEvent.click(plan)
+  expect(window.location.search).toBe('?view=plan')
+  window.history.back()
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get('month')).toBe(selectedMonth))
   // Another tab opens at Home's month, not the month last viewed on Plan.
   fireEvent.click(spending)
   expect(window.location.search).toBe('?view=spending')

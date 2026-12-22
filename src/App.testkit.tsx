@@ -1,5 +1,5 @@
 /** Helpers shared by App's test files. */
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { newBudgetDocument } from './domain/budgetDocument'
 import { emptyCardTracker } from './domain/cardTracker'
@@ -14,6 +14,9 @@ export const preloadScreens = () => Promise.all([
   import('./pages/SortPage'), import('./pages/MovesPage'), import('./pages/SettingsPage'),
 ])
 
+/** February 2026, when `savedTransferDocument`'s plan is this month's. Each file's afterEach puts the clock back. */
+export const inFebruary = () => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 1, 10, 9)) }
+
 export async function completeSetup() {
   fireEvent.change(screen.getByLabelText('Household name'), { target: { value: 'Alex household' } })
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
@@ -24,7 +27,7 @@ export async function completeSetup() {
 }
 
 // A lazy page's first load can take a moment in jsdom.
-export const planHeading = () => screen.findByRole('heading', { level: 1, name: /^Plan, / }, { timeout: 5000 })
+export const planHeading = () => screen.findByRole('heading', { level: 1, name: /^Plan(, |$)/ }, { timeout: 5000 })
 
 export const spendingHeading = async () => (await screen.findAllByRole('heading', { level: 1, name: 'Spending' }, { timeout: 5000 }))[0]!
 

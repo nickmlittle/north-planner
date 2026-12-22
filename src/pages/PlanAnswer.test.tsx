@@ -5,38 +5,32 @@ import { resolve } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { decodeBudgetDocument } from '../domain/budgetDocument'
 import { PlanAnswer } from './PlanAnswer'
-import { PlanRest } from './PlanRest'
 
 afterEach(cleanup)
 
-/** The baseline is £1,141.87 more than its pay; January's first pay lands Thursday 24 December. */
-const seed = (payScale = 1) => {
+/** The baseline is £1,141.87 more than its pay. */
+const show = (props: Partial<Parameters<typeof PlanAnswer>[0]> = {}, payScale = 1) => {
   const document = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
   for (const source of document.budget.incomeSources) source.baseAmountPence *= payScale
-  return document
-}
-const show = (today: string, payScale?: number) => {
-  const onAdd = vi.fn(), document = seed(payScale)
-  render(<><PlanAnswer document={document} month="2027-01" today={today} person="both" mobile heading={<h2 id="plan-month">January</h2>} figures onItems={vi.fn()} onIncome={vi.fn()}/><PlanRest document={document} month="2027-01" today={today} onAdd={onAdd}/></>)
-  return { onAdd }
+  const calls = { onItems: vi.fn(), onIncome: vi.fn(), onNow: vi.fn() }
+  render(<PlanAnswer document={document} month="2027-01" today="2027-01-08" past={false} person="both" mobile={false} headed figures {...calls} {...props}/>)
+  return calls
 }
 
-it('asks to make an over month fit only in the 7 days before its first pay lands', () => {
-  show('2026-12-16')
-  expect(screen.queryByText(/^Make January fit/)).not.toBeInTheDocument()
+it('says what the plan leaves this month', () => {
+  show()
+  expect(screen.getByRole('heading', { name: 'Household plan' })).toBeVisible()
+  expect(screen.getByText('£1,141.87 over this month')).toHaveClass('status--attention')
   cleanup()
-  show('2026-12-17')
-  expect(screen.getByText('Make January fit before Thursday 24 December.')).toBeVisible()
+  show({}, 2)
+  expect(screen.getByText(/^£[\d,.]+ to spare this month$/)).toBeVisible()
 })
 
-it('asks about anything new in payday week when the month fits', () => {
-  const { onAdd } = show('2026-12-17', 2)
-  fireEvent.click(screen.getByRole('button', { name: /^Anything new or one-off\?/ }))
-  expect(onAdd).toHaveBeenCalled()
-})
-
-it('says neither outside payday week when the month fits', () => {
-  show('2026-12-08', 2)
-  expect(screen.queryByText(/^Make January fit/)).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /^Anything new/ })).not.toBeInTheDocument()
+it('an earlier month is named, with the way back and nothing to change', () => {
+  const { onNow } = show({ today: '2027-03-08', past: true })
+  expect(screen.getByRole('heading', { name: 'Household plan in January' })).toBeVisible()
+  expect(screen.getByText('£1,141.87 over')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Back to now' }))
+  expect(onNow).toHaveBeenCalled()
 })

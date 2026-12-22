@@ -49,6 +49,8 @@ type Props = {
   filterKey: string
   /** Opening the full editor closes the quick edit. */
   editorOpen: boolean
+  /** An earlier month: names and amounts only, with nothing to press but the groups. */
+  readOnly?: boolean
   /** Shown instead of the table, which keeps its open groups meanwhile. */
   empty?: ReactNode
   /** Opens the full editor; `amountPence` carries an amount typed inline (its Open editor). */
@@ -68,7 +70,7 @@ type Props = {
 }
 
 /** The plan's items in one card: collapsible groups with their totals (and, by Destination, each person's part), the row menu and the quick amount edit. No Total row: the heading above says it. */
-export function PlanTable({ document, setDocument, month, groups, labels, query, planDestination, view, mobilePresentation, scoped, openGroups, onOpenGroupsChange, groupsOpenByDefault, grouping, renderToolbar, filterKey, editorOpen, empty, onEdit, onRemove, onDuplicate, onQuickEditOpen, onAmountSaved, focusFallback, people = [], itemPeople, onRenameCategory, onAddCategory }: Props) {
+export function PlanTable({ document, setDocument, month, groups, labels, query, planDestination, view, mobilePresentation, scoped, openGroups, onOpenGroupsChange, groupsOpenByDefault, grouping, renderToolbar, filterKey, editorOpen, readOnly = false, empty, onEdit, onRemove, onDuplicate, onQuickEditOpen, onAmountSaved, focusFallback, people = [], itemPeople, onRenameCategory, onAddCategory }: Props) {
   const [destinationClosed, setDestinationClosed] = useState<Record<string, boolean>>({})
   const [inlineId, setInlineId] = useState<string | null>(null), [inlineValue, setInlineValue] = useState(''), [formError, setFormError] = useState('')
   const [, setImpactRetry] = useState(0)
@@ -103,7 +105,7 @@ export function PlanTable({ document, setDocument, month, groups, labels, query,
   // Phones: Item and Amount only. The whole row opens the editor, which holds Duplicate and Remove.
   const colSpan = desktop ? personCols ? people.length + 3 : 3 : 2
   const categoryMenu = (group: PlanGroup) => {
-    if (grouping !== 'category' || !banded || (!onRenameCategory && !onAddCategory)) return null
+    if (readOnly || grouping !== 'category' || !banded || (!onRenameCategory && !onAddCategory)) return null
     const id = group.key.replace(/^category:/, '')
     const options = [...id && onRenameCategory ? [{ label: `Rename ${group.name}`, onSelect: () => onRenameCategory(id) }] : [], ...onAddCategory ? [{ label: 'Add a category', onSelect: onAddCategory }] : []]
     return <BudgetOptionsMenu row label={`More actions for ${group.name}`} options={options}/>
@@ -215,10 +217,11 @@ export function PlanTable({ document, setDocument, month, groups, labels, query,
     const category = labels.categoryName(item) ?? 'Uncategorised'
     // Destination bands, or a pot or direct-to-account view, already name the destination, so the line says the category instead.
     const sameDestination = !searchMode && (grouping === 'destination' || (!!planDestination && planDestination.kind !== 'account'))
-    const inlineEditable = item.frequency === 'monthly' && item.funding !== 'fixed'
-    return <Fragment key={item.id}><tr className={`budget-v3-item${nested ? ' is-nested' : ''}${editing ? ' is-editing' : ''}`} data-inline-edit={editing ? item.id : undefined} onClick={event => { if ((event.target as HTMLElement).closest('button,a,input,select,summary,details,label,form')) return; edit(item) }}>
+    const inlineEditable = !readOnly && item.frequency === 'monthly' && item.funding !== 'fixed'
+    return <Fragment key={item.id}><tr className={`budget-v3-item${nested ? ' is-nested' : ''}${editing ? ' is-editing' : ''}`} data-inline-edit={editing ? item.id : undefined} onClick={event => { if (readOnly || (event.target as HTMLElement).closest('button,a,input,select,summary,details,label,form')) return; edit(item) }}>
       <th scope="row">
-        <button type="button" className="budget-v3-item-name" title={`Edit details for ${item.name}`} data-budget-item-id={item.id} onClick={() => edit(item)}><span>{item.name}</span></button>
+        {readOnly ? <span className="budget-v3-item-name is-static">{item.name}</span>
+          : <button type="button" className="budget-v3-item-name" title={`Edit details for ${item.name}`} data-budget-item-id={item.id} onClick={() => edit(item)}><span>{item.name}</span></button>}
         <span className="budget-v3-item-meta supporting"><span className="visually-hidden">Funding: </span>{labels.fundingLabel(item)}<span aria-hidden="true"> · </span>{sameDestination
           ? <><span className="visually-hidden">Category: </span>{category}</>
           : <><span className="visually-hidden">Destination: </span>{labels.destinationLabel(item)}</>}</span>
@@ -234,8 +237,8 @@ export function PlanTable({ document, setDocument, month, groups, labels, query,
             }}/></span>
         : inlineEditable
           ? <button type="button" data-amount-trigger={item.id} className="budget-v3-amount" aria-label={`Edit amount for ${item.name}`} aria-expanded={editing} onClick={event => { inlineTrigger.current = event.currentTarget; inlineOpened.current = { pence: item.amountPence, base: budgetEdit.capture() }; setInlineId(item.id); setInlineValue((item.amountPence / 100).toFixed(2)); setSettledValue((item.amountPence / 100).toFixed(2)); setFormError(''); onQuickEditOpen() }}><span>{pounds(item.amountPence)}</span><Pencil className="budget-v3-amount-icon" {...contentIcon}/></button>
-          : <span className="budget-v3-amount is-static" title={item.funding === 'fixed' ? 'Fixed amounts: edit in the item' : 'Edit this amount in the item'}><span>{pounds(item.amountPence)}</span>{item.funding === 'fixed' && <Lock className="budget-v3-amount-icon" {...contentIcon}/>}</span>}</td>
-      {desktop && !editing && <td className="plan-actions-cell"><details className="budget-v3-row-menu" onToggle={event => {
+          : <span className="budget-v3-amount is-static" title={readOnly ? undefined : item.funding === 'fixed' ? 'Fixed amounts: edit in the item' : 'Edit this amount in the item'}><span>{pounds(item.amountPence)}</span>{!readOnly && item.funding === 'fixed' && <Lock className="budget-v3-amount-icon" {...contentIcon}/>}</span>}</td>
+      {desktop && !editing && <td className="plan-actions-cell">{!readOnly && <details className="budget-v3-row-menu" onToggle={event => {
         const menu = event.currentTarget
         if (!menu.open) return
         const wrap = menu.closest<HTMLElement>('.budget-v3-table-wrap')
@@ -244,7 +247,7 @@ export function PlanTable({ document, setDocument, month, groups, labels, query,
       }} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); event.currentTarget.open = false; event.currentTarget.querySelector<HTMLElement>('summary')?.focus() } }}>
         <summary aria-label={`More actions for ${item.name}`}><Ellipsis {...contentIcon}/></summary>
         <div className="budget-v3-menu-actions"><button type="button" onClick={event => { event.currentTarget.closest('details')!.open = false; closeInline(); onDuplicate(item) }}>Duplicate</button><button type="button" onClick={event => { const menu = event.currentTarget.closest('details')!; menu.open = false; onRemove(item, menu.querySelector('summary')) }}>Remove</button></div>
-      </details></td>}
+      </details>}</td>}
     </tr>{editing && <tr className="budget-v3-inline-row" data-inline-edit={item.id}><td colSpan={colSpan}><form id={`inline-form-${item.id}`} className="plan-inline-form" aria-label={`Quick edit amount for ${item.name}`} onSubmit={event => { event.preventDefault(); commitInline(item) }} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); cancelInline() } }}>
       {impactLine(item, impact)}
       {impact && 'error' in impact && <p className="plan-inline-error" role="alert">{impact.error} <button type="button" className="button button--quiet" onMouseDown={keepFocus} onClick={() => setImpactRetry(value => value + 1)}>Retry</button></p>}

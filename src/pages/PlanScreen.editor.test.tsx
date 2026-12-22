@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { newBudgetDocument } from '../domain/budgetDocument'
 import { budgetDateMarkers } from '../domain/monthlyBudget'
-import { Harness, MonthRulesHarness, SeededHarness, addAnother, addItem, createAccountInPicker, desktop, expandAll, goToMonth, fillItem, filterBy, filterValue, monthRulesDocument, openOtherDestination, openSeededEditor, openSettings, savedBudget, seededDocument } from './PlanScreen.testkit'
+import { Harness, MonthRulesHarness, SeededHarness, addAnother, addItem, createAccountInPicker, desktop, expandAll, fillItem, filterBy, filterValue, monthRulesDocument, openOtherDestination, openSeededEditor, openSettings, savedBudget, seededDocument } from './PlanScreen.testkit'
 import { everyItem, itemsIn, setMonth, setMonths } from '../test/months'
 
 // Small fixtures still drive search and filters; the threshold has its own test.
@@ -32,16 +32,15 @@ it('creates an account and its pot with an item in one save',()=>{render(<Harnes
 
 it('searches the account type when its stored name is a custom nickname',()=>{render(<Harness/>);addItem('Groceries','100','Everyday');fireEvent.change(screen.getByLabelText('Search items'),{target:{value:'Current account'}});expect(screen.getByRole('button',{name:'Groceries'})).toBeVisible();expect(document.querySelector('.budget-v3-table')).toHaveTextContent('Everyday')})
 
-it('gives Spending (Month’s content) and Plan one h1 each, naming the screen and the month they share',()=>{
+it('gives Spending (Month’s content) and Plan one h1 each, naming the screen',()=>{
   const initial=seededDocument()
   const {rerender}=render(<SeededHarness initial={initial}/>)
-  const month=new Date().toLocaleString('en-GB',{month:'long',year:'numeric'})
   // Spending names the screen, under the shared h1.
   rerender(<SeededHarness initial={initial} view="month"/>)
   expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual(['Spending'])
   expect(screen.queryByRole('region',{name:'Pots'})).toBeNull()
   rerender(<SeededHarness initial={initial}/>)
-  expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual([`Plan, ${month}`])
+  expect(screen.getAllByRole('heading',{level:1}).map(heading=>heading.textContent)).toEqual(['Plan'])
   expect(document.querySelector('.page-header')).toBeVisible()
 })
 
@@ -426,7 +425,7 @@ it('keeps an open group heading in view, operable, as boundaries cross and resul
 it.each([
   {income:2000,text:'£10.00 to spare'},
   {income:1000,text:'£0.00 to spare'},
-  {income:0,text:'£10.00 over your pay'},
+  {income:0,text:'£10.00 over this month'},
 ])('leads Plan with its answer: $text',({income,text})=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   initial.budget.incomeSources=[{id:'job',personId:'nick',name:'Job',type:'employment',baseAmountPence:income,changes:{}}]
@@ -474,12 +473,10 @@ it('keeps income editing on Plan without a page overflow menu',()=>{
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
-it('preserves month, search and owner when switching views',()=>{
+it('preserves search and owner when switching views',()=>{
   const initial=seededDocument(),month=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`
   setMonth(initial.budget, month, [{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'pot',potId:'p1'},entryAmountPence:1000,amountPence:1000,frequency:'monthly',funding:'equal'}])
   const {rerender}=render(<SeededHarness initial={initial}/>)
-  goToMonth('March',1)
-  const selectedMonth=document.querySelector('.month-heading')!.textContent
   fireEvent.change(screen.getByLabelText('Search items'),{target:{value:'Bill'}})
   filterBy('Owner','Nick')
   rerender(<SeededHarness initial={initial} view="month"/>)
@@ -487,22 +484,6 @@ it('preserves month, search and owner when switching views',()=>{
   rerender(<SeededHarness initial={initial}/>)
   expect(screen.getByLabelText('Search items')).toHaveValue('Bill')
   expect(filterValue('Owner')).toBe('Nick')
-  expect(document.querySelector('.month-heading')).toHaveTextContent(selectedMonth!)
-})
-
-it('says which month a plan is carried over from', () => {
-  render(<MonthRulesHarness/>)
-  expect(screen.getByText('Plan carried over from November')).toBeInTheDocument()
-})
-
-it('offers no way back to an earlier budget, in a month with changes or without', () => {
-  render(<MonthRulesHarness month="2027-03"/>)
-  expect(screen.queryByText(/carried over from/i)).not.toBeInTheDocument()
-  expect(screen.queryByText(/Budget set|Income updated/)).not.toBeInTheDocument()
-  fireEvent.click(document.querySelector<HTMLElement>('.month-heading button')!)
-  const picker = screen.getByRole('dialog', { name: 'Choose a month' })
-  expect(within(picker).getByRole('button', { name: /^March 2027.*plan changed/ })).toBeInTheDocument()
-  expect(within(picker).queryByRole('button', { name: /^(Go back to|Clear) the/ })).not.toBeInTheDocument()
 })
 
 it('shows scope before full and inline edits and keeps the item’s own later price', () => {
@@ -647,8 +628,7 @@ it('keeps Plan actions in their sections and has no page header overflow menu', 
   const header = document.querySelector<HTMLElement>('.page-header')!
   expect(within(header).getByRole('button', { name: 'Add item' })).toBeInTheDocument()
   expect(within(header).queryByRole('button', { name: /more|⋯/i })).not.toBeInTheDocument()
-  const monthName = new Date().toLocaleString('en-GB', { month: 'long' })
-  expect(within(screen.getByRole('heading', { level: 2, name: monthName })).getByRole('button')).toHaveAttribute('aria-haspopup', 'dialog')
+  expect(screen.getByRole('heading', { level: 2, name: 'Household plan' })).toBeInTheDocument()
 })
 
 it('says each person’s spare or over, and opens your own items on a phone, never another person’s',()=>{
@@ -658,7 +638,7 @@ it('says each person’s spare or over, and opens your own items on a phone, nev
   setMonth(initial.budget, month, [{id:'bill',name:'Bill',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:150000,amountPence:150000,frequency:'monthly',funding:'single',singleFunderId:'nick'},{id:'treat',name:'Treats',categoryId:'bills',destination:{kind:'account',accountId:'a1'},entryAmountPence:400000,amountPence:400000,frequency:'monthly',funding:'single',singleFunderId:'nick'}])
   localStorage.setItem('north.transferPerson',other.id)
   const view=render(<SeededHarness initial={initial}/>)
-  expect(screen.getByText('£1,500.00 over your pay')).toBeVisible()
+  expect(screen.getByText('£1,500.00 over this month')).toBeVisible()
   // Your own row comes first.
   expect([...document.querySelectorAll('.payday-card .pay-row')].map(row=>`${row.querySelector('.pay-row__name')!.textContent} ${row.querySelector('.pay-row__figure')!.textContent}`)).toEqual([`${other.name} £1,000.00 to spare`,'Nick £2,500.00 over'])
   // On the other person's phone: no "Show Nick's items".

@@ -115,6 +115,11 @@
 /* Payday card: one pay row per person, you first. Linen hairlines divide people, never parts of one person's pay. */
 .payday-card { overflow: hidden; }
 .payday-card li + li:not(.step) { border-top: var(--hairline) solid var(--divider); }
+/* Side by side where there's room, so what follows starts higher. */
+@media (min-width: 768px) {
+  .payday-card--pair { display: grid; grid-template-columns: 1fr 1fr; }
+  .payday-card--pair li + li:not(.step) { border-top: 0; border-inline-start: var(--hairline) solid var(--divider); }
+}
 .pay-row { grid-template-areas: "name figure" "meta meta"; align-items: baseline; }
 button.pay-row:hover { background: var(--surface-page); }
 /* The body holds the one thing to do now. */
@@ -309,7 +314,7 @@ button.pot-option {
 .find__label { flex: 1; align-self: stretch; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .find__field .button--icon { margin-inline: calc(-1 * var(--space-3)); }
 
-/* The month as a heading that opens a year of months, because a plan reaches any month. */
+/* The month as a heading that opens a year of months, because payday can be any month's. */
 .month-heading { position: relative; }
 .month-picker { position: absolute; z-index: 30; inset-block-start: calc(100% + var(--space-1)); inset-inline-start: 0; box-sizing: border-box; width: 304px; max-width: calc(100vw - 2 * var(--space-4)); padding: var(--space-3) var(--space-4) var(--space-4); border: var(--hairline) solid var(--lichen); border-radius: var(--radius-card); background: var(--paper); box-shadow: var(--shadow-pop); }
 .month-picker__year { display: flex; align-items: center; justify-content: space-between; font-weight: var(--weight-medium); }
@@ -319,11 +324,6 @@ button.pot-option {
 .month-picker__grid button:hover { background: var(--surface-page); }
 .month-picker__grid [data-now] { border-width: 1px; border-color: var(--lichen); }
 .month-picker__grid [aria-current="true"] { border: 2px solid var(--ink); font-weight: var(--weight-medium); }
-.month-picker__marks { position: absolute; inset-inline: 0; inset-block-end: 2px; display: flex; justify-content: center; gap: 2px; }
-.mark { box-sizing: border-box; display: inline-block; width: 6px; height: 6px; border: 1.5px solid var(--progress); border-radius: 50%; }
-.mark--plan { background: var(--progress); }
-.month-picker__key { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin-block-start: var(--space-3); }
-.month-picker__key span { display: inline-flex; align-items: center; gap: var(--space-1); }
 
 /* A pay row's figures with the action that changes them, and a pay row with its own next step under it. */
 .pay-row__meta--action { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
@@ -331,7 +331,7 @@ button.pot-option {
 .pay-row:has(+ .card-action) { padding-block-end: var(--space-1); }
 button.card-action { width: 100%; border: 0; background: none; font: inherit; font-weight: var(--weight-medium); text-align: start; cursor: pointer; }
 
-/* Plan: the answer, its items, and the links, which follow the items where they don't sit beside them. */
+/* Plan: the answer, its items, and what's coming up, which follows the items where it doesn't sit beside them. */
 &.plan-page { --amount-column: 7rem; --actions-column: 48px; }
 .plan-grid > .section { min-width: 0; }
 .plan-items { scroll-margin-block-start: var(--space-4); }
@@ -343,6 +343,19 @@ button.card-action { width: 100%; border: 0; background: none; font: inherit; fo
 .plan-destination { display: grid; justify-items: start; gap: var(--space-4); margin-block-end: var(--space-4); }
 .plan-destination:focus { outline: none; }
 .plan-panel .quiet-heading { margin-block-start: 0; }
+.section-head:has(> #plan-month) > .button { --button-line: var(--small-line); margin-inline-start: var(--space-4); font: var(--type-small); font-weight: var(--weight-medium); }
+.plan-past { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); font-weight: var(--weight-medium); }
+
+/* Coming up: each later month and what it leaves, then its changes. */
+.coming-list { margin-block-end: var(--space-4); }
+.coming + .coming { margin-block-start: var(--space-4); }
+.coming__month { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); font: var(--type-body); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums lining-nums; }
+.coming__month > :last-child { flex: none; }
+.coming__month > .supporting { font-weight: var(--weight-regular); }
+.coming__month[tabindex="-1"]:focus { outline: none; }
+.coming li + li, .coming-list + .task-link, .plan-ahead > .task-link + .look-back, .plan-ahead > .coming-list ~ .look-back { border-top: var(--hairline) solid var(--divider); }
+.look-back { position: relative; }
+.look-back .month-picker { inset-inline: auto 0; }
 .plan-panel:has(> .sheet--panel) > .plan-panel__rest, .plan-panel > .sheet--panel:has(~ .sheet--panel) { display: none; }
 
 /* The items: one card. A group's row is the only bold line, with its total over its items' amounts, and a Lichen line starts
