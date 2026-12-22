@@ -455,8 +455,9 @@ export type SectionTarget =
   /** `editItemId`, `reviewPersonId`, `income`: what Plan opens with. */
   | { view: 'plan'; month: string; editItemId?: string; reviewPersonId?: string; income?: boolean }
   | { view: 'settings'; section: string }
-  /** Home's own sheets: a renewal's, and talking Amex rows through. */
+  /** Home's own sheets: a renewal's, a price going up, and talking Amex rows through. */
   | { view: 'renewal'; itemId: string; date: string }
+  | { view: 'price-rise'; itemId: string; rise: string }
   | { view: 'talk-through'; key: string }
 
 /** Where a Home task lands: always on the step it names, never just a section. */
@@ -479,6 +480,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'joint-moves': return { flow: 'transfers', month: task.key.split(':')[1]!, joint: true }
     case 'check-pots': return { flow: 'check', ...task.owner.kind === 'person' ? { person: task.owner.personId } : {} }
     case 'renewal': return target.view === 'renewal' ? target : { view: 'plan', month }
+    case 'price-rise': return target.view === 'price-rise' ? target : { view: 'plan', month }
     case 'review-accounts': return { view: 'settings', section: 'accounts' }
   }
 }
@@ -492,7 +494,7 @@ export function paydayCounts(state: Pick<PaydayState, 'people' | 'joint'>) {
 
 /**
  * Resolve Home rows and spending pots to their task destinations. Home opens the
- * renewal and go-through sheets itself, so those come back as they are.
+ * renewal, price rise and go-through sheets itself, so those come back as they are.
  */
 export function fromHomeTarget(target: HomeTarget, month: string): SectionTarget | HomeTarget {
   switch (target.view) {

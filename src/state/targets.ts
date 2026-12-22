@@ -2,8 +2,8 @@ import { HOUSEHOLD } from '../domain/personTransfers'
 import type { SectionTarget } from '../domain/sectionsModel'
 import type { NavigationState, SettingsSection } from './navigation'
 
-/** A target the app opens: Home handles a renewal and talking rows through itself. */
-export type AppTarget = Exclude<SectionTarget, { view: 'renewal' } | { view: 'talk-through' }>
+/** A target the app opens: Home handles a renewal, a price going up and talking rows through itself. */
+export type AppTarget = Exclude<SectionTarget, { view: 'renewal' } | { view: 'price-rise' } | { view: 'talk-through' }>
 
 /** Where a target opens, and what rides in history state for the page to act on (the step, Upload…). */
 export type TargetLocation = { to: Partial<NavigationState>; state: Record<string, unknown> }

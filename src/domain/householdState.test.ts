@@ -10,7 +10,9 @@ import { bufferOf, type CardTransaction, type MonthRecord } from './cardTracker'
 import { confirmPay } from './payConfirmation'
 import { billSentence, homeBadge, householdState, monthFunded, nowMonth, rankTasks, type HouseholdState, type HouseholdTask, type Owner } from './householdState'
 import { monthPaydayPlans } from './monthStages'
-import { resolveBudget, type BudgetItem } from './monthlyBudget'
+import { setItemPrice } from './itemPrices'
+import { resolveBudget, updateBudgetAtMonth, type BudgetItem } from './monthlyBudget'
+import { setPriceReminder } from './priceReminders'
 import { checkPotBalance, potBalance } from './potBalances'
 import { weeklyPace } from './potSum'
 import { answerRenewal, nextRenewal } from './recurringBills'
@@ -608,6 +610,22 @@ describe('each task: available, due and owner', () => {
     expect([...result.tasks, ...result.upcoming].some(row => /^Close /.test(row.title) || row.key.startsWith('close:'))).toBe(false)
   })
 
+  it('price rise: says what it goes to, when and the date to cancel by, as far as North knows', () => {
+    const rising = (day: number | undefined, cancelBy?: string) => {
+      const doc = base(), item = resolveBudget(doc.budget, '2026-12').items.find(row => row.frequency === 'monthly' && row.funding !== 'fixed')!
+      doc.budget = updateBudgetAtMonth(doc.budget, '2026-11', items => items.map(row => row.id === item.id ? { ...row, name: 'Film club', bill: day ? { paidBy: 'direct-debit', day } : undefined } : row))
+      doc.budget = setItemPrice(doc.budget, item.id, { from: '2027-06', pence: item.entryAmountPence + 600 })
+      const said = (today: string) => task(state(setPriceReminder(doc, item.id, cancelBy ? { cancelBy: { rise: '2027-06', date: cancelBy } } : {}), today), 'price-rise')
+      return { said, to: `£${((item.entryAmountPence + 600) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2 })}` }
+    }
+    const known = rising(14)
+    expect(known.said('2027-05-29')).toBeUndefined()
+    expect(known.said('2027-06-08')).toMatchObject({ title: `Film club goes up to ${known.to}`, meta: 'on 14 June · cancel by 13 June', due: '2027-06-13', action: 'Keep it', owner: { kind: 'either' } })
+    expect(known.said('2027-06-20')).toMatchObject({ title: `Film club went up to ${known.to}`, meta: 'on 14 June', due: '2027-06-14' })
+    expect(rising(undefined).said('2027-05-20')).toMatchObject({ meta: 'in June · cancel by 31 May', due: '2027-05-31' })
+    expect(rising(14, '2027-05-15').said('2027-05-20')).toMatchObject({ meta: 'on 14 June · cancel-by was 15 May', due: '2027-06-14' })
+  })
+
   it('renewal: in its reminder window until answered, by its own task only; due on the renewal day', () => {
     const doc = base()
     expect(task(state(doc, '2026-11-20'), 'renewal')).toMatchObject({ owner: { kind: 'either' }, title: 'Breakdown cover’s price', due: '2026-12-06', action: 'Same price', next: 'check Breakdown cover’s price by 6 December', target: { view: 'renewal', date: '2026-12-06' } })
@@ -656,7 +674,7 @@ describe('rank, status and Next', () => {
 })
 
 /** Home's task kinds (Step 5): the card loop, Upload and refunds replace review, bring-in and plan. */
-const TASK_KINDS = new Set<string>(['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'send', 'joint-moves', 'set-pay-dates', 'make-fit', 'review-accounts', 'check-pots', 'amex-gap', 'renewal'])
+const TASK_KINDS = new Set<string>(['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'send', 'joint-moves', 'set-pay-dates', 'make-fit', 'review-accounts', 'check-pots', 'amex-gap', 'renewal', 'price-rise'])
 
 describe('the tasks (Home)', () => {
   const ada: Owner = { kind: 'person', personId: 'ada' }

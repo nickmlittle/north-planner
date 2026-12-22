@@ -57,7 +57,10 @@ function format(value: unknown, key: string, names: Names): string {
   return entries.map(([field, inner]) => {
     // A destination, person or amount speaks for itself; a record keyed by ID is named by what it points at.
     if (field === 'kind' && ('potId' in (value as Row) || 'accountId' in (value as Row))) return ''
-    if (['potId', 'accountId', 'personId', 'destination', 'amountPence', 'pence', 'lines', 'on'].includes(field)) return format(inner, field, names)
+    // The month a price goes up only says which rise the date beside it is for.
+    if (field === 'rise' && 'date' in (value as Row)) return ''
+    if (field === 'date' && 'rise' in (value as Row)) return format(inner, field, names)
+    if (['potId', 'accountId', 'personId', 'destination', 'amountPence', 'pence', 'lines', 'on', 'rise'].includes(field)) return format(inner, field, names)
     return `${names.get(field) ?? (/^\d{4}-/.test(field) ? scalar(field, '', names) : fieldLabel(field))} ${format(inner, field, names)}`
   }).filter(Boolean).join(', ') || 'none'
 }

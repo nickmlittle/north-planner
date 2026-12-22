@@ -7,7 +7,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { arrivalDate, confirmPay, snoozePay } from '../domain/payConfirmation'
 import { longDayDate } from '../formatting/date'
-import { resolveBudget, type BudgetItem } from '../domain/monthlyBudget'
+import { setItemPrice } from '../domain/itemPrices'
+import { resolveBudget, updateBudgetAtMonth, type BudgetItem } from '../domain/monthlyBudget'
 import { checkRuleSorts, markWaiting, sortTransaction, unsortTransaction } from '../domain/cardSorting'
 import { cardTracker } from '../domain/cardTracker'
 import { checkPotBalance } from '../domain/potBalances'
@@ -244,7 +245,7 @@ it('offers the renewal shortcut on its row', () => {
 it('shows three to-dos, then Show N more, but never hides a single one', () => {
   const task = (n: number): HouseholdTask => ({ key: `t${n}`, kind: 'refunds', owner: { kind: 'either' }, title: `Task ${n}`, meta: '', action: 'Open', next: '', target: { view: 'plan' } })
   const nothing = vi.fn()
-  const list = (count: number) => <TodoList limit={3} rows={Array.from({ length: count }, (_, n) => ({ task: task(n), label: 'Household', household: true }))} person="ada" today="2026-11-11" nameOf={() => ''} onOpen={nothing} onSamePrice={nothing}/>
+  const list = (count: number) => <TodoList limit={3} rows={Array.from({ length: count }, (_, n) => ({ task: task(n), label: 'Household', household: true }))} person="ada" today="2026-11-11" nameOf={() => ''} onOpen={nothing} onQuickAnswer={nothing}/>
   const { rerender } = render(list(4))
   expect(within(tasks()).getAllByRole('listitem')).toHaveLength(4)
   rerender(list(5))
@@ -378,6 +379,73 @@ it('only offers Same price for an item split by fixed amounts', () => {
   expect(sheet).toHaveTextContent('Breakdown cover is split by fixed amounts, so change its price in the item editor.')
   expect(within(sheet).queryByRole('button', { name: 'Save new price' })).not.toBeInTheDocument()
   expect(within(sheet).getByRole('button', { name: 'Same price' })).toBeInTheDocument()
+})
+
+/** Film club at £2.99, £8.99 from January, taken on the 14th from Bills, and ticked. */
+const filmClub = (extra: Partial<BudgetItem> = {}): BudgetDocument => {
+  const document = seed()
+  const film: BudgetItem = { id: 'film', name: 'Film club', categoryId: document.budget.categories[0]!.id, entryAmountPence: 299, amountPence: 299, frequency: 'monthly', destination: { kind: 'pot', potId: 'bills' }, funding: 'equal', bill: { paidBy: 'direct-debit', day: 14 }, ...extra }
+  const budget = updateBudgetAtMonth(document.budget, '2026-11', items => [...items, film])
+  return { ...document, budget: setItemPrice(budget, 'film', { from: '2027-01', pence: 899 }), priceReminders: { film: {} } }
+}
+const filmIn = (document: BudgetDocument, month: string) => resolveBudget(document.budget, month).items.find(item => item.id === 'film')?.entryAmountPence
+
+it('a price about to go up is kept in place with Undo, and isn’t asked again', () => {
+  let latest: BudgetDocument | undefined
+  const initial = filmClub()
+  render(<Live initial={initial} today="2027-01-06" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+  const row = (allTasks(), todo('Film club goes up to £8.99'))
+  expect(row).toHaveTextContent('Household · on 14 January · cancel by 13 January')
+  fireEvent.click(within(row).getByRole('button', { name: 'Keep it: Film club goes up to £8.99' }))
+  expect(screen.queryByText('Film club goes up to £8.99')).not.toBeInTheDocument()
+  expect(screen.getByText('Film club: keeping it at £8.99')).toBeInTheDocument()
+  expect(latest!.budget).toEqual(initial.budget)
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(latest).toEqual(initial)
+  expect(screen.getByText('Film club goes up to £8.99')).toBeInTheDocument()
+})
+
+it('says on its sheet what the price goes to and when to cancel by, and cancelling stops it', () => {
+  let latest: BudgetDocument | undefined
+  const initial = filmClub()
+  render(<Live initial={initial} today="2027-01-06" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
+  openRenewal('Film club goes up to £8.99')
+  const sheet = screen.getByRole('dialog', { name: 'Film club goes up to £8.99' })
+  expect(sheet).toHaveTextContent('14 January 2027 · Direct debit · Bills')
+  expect(sheet).toHaveTextContent('Now£2.99 a monthFrom January£8.99 a month')
+  expect(sheet).toHaveTextContent('Cancel by 13 January if you don’t want it. Cancel with Film club first, then record it here.')
+  fireEvent.click(within(sheet).getByRole('button', { name: 'I’ve cancelled it' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByText('Film club stops from January')).toBeInTheDocument()
+  expect([filmIn(latest!, '2026-12'), filmIn(latest!, '2027-01')]).toEqual([299, undefined])
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(latest).toEqual(initial)
+})
+
+it('once the price has gone up, says so, and cancelling stops it from the next payment', () => {
+  const onOpen = vi.fn()
+  let latest: BudgetDocument | undefined
+  render(<Live initial={filmClub()} today="2027-01-20" onOpen={onOpen} onChange={document => { latest = document }}/>)
+  const title = screen.queryAllByRole('button', { name: /^Show \d+ more/ }).length ? (allTasks(), screen.getByText('Film club went up to £8.99')) : screen.getByText('Film club went up to £8.99')
+  const show = () => fireEvent.click(title.closest('button') ?? within(title.closest<HTMLElement>('.home-next')!).getByRole('button', { name: 'Decide' }))
+  show()
+  const sheet = screen.getByRole('dialog', { name: 'Film club went up to £8.99' })
+  expect(sheet).toHaveTextContent('Before£2.99 a monthSince January£8.99 a month')
+  expect(sheet).toHaveTextContent('If you’ve cancelled with Film club, record it here and it stops from February.')
+  fireEvent.click(within(sheet).getByRole('button', { name: 'I’ve cancelled it' }))
+  expect([filmIn(latest!, '2027-01'), filmIn(latest!, '2027-02')]).toEqual([899, undefined])
+  expect(screen.queryByText('Film club went up to £8.99')).not.toBeInTheDocument()
+})
+
+it('Different price? opens the item on that price', () => {
+  const onOpen = vi.fn()
+  render(<Live initial={filmClub({ bill: undefined })} today="2026-12-20" onOpen={onOpen}/>)
+  allTasks()
+  expect(todo('Film club goes up to £8.99')).toHaveTextContent('in January · cancel by 31 December')
+  openRenewal('Film club goes up to £8.99')
+  expect(screen.getByRole('dialog')).toHaveTextContent('January 2027 · Bills')
+  fireEvent.click(screen.getByRole('button', { name: 'Different price? Edit the item' }))
+  expect(onOpen).toHaveBeenCalledWith({ view: 'plan', editItemId: 'film', month: '2027-01' })
 })
 
 it('goes through a waiting group over Home, and says how it went', () => {

@@ -69,6 +69,13 @@ it('still reports areas without their own wording', () => {
   expect(lines(base, draft)).toEqual(['Bills | Added | Renewals | Rent 1 May 2026'])
 })
 
+it('names the item a price reminder is for', () => {
+  const base = startingBudget(), id = base.budget.items[0]!.id
+  const [line] = lines(base, { ...base, priceReminders: { [id]: { cancelBy: { rise: '2027-06', date: '2027-06-13' } } } })
+  expect(line).toMatch(/^Price reminders \| Added \| [^|]+ \| Cancel by 13 Jun 2027$/)
+  expect(line).not.toContain(id)
+})
+
 it('names a pot’s usual cover by the pot, for a pot with tracking and one without', () => {
   const base = startingBudget()
   base.budget.pots.push({ id: 'spare', name: 'Spare', accountId: 'account-1' })

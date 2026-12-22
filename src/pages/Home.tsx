@@ -21,11 +21,13 @@ import { fromHomeTarget, sectionTarget } from '../domain/sectionsModel'
 import type { AppTarget } from '../state/targets'
 import { resolveBudget } from '../domain/monthlyBudget'
 import { noting, undoing, type Press } from '../domain/undo'
+import { answerPriceRise, undoPriceRiseAnswer } from '../domain/priceReminders'
 import { answerRenewal, undoRenewalAnswer } from '../domain/recurringBills'
 import { formatMonth } from '../formatting/month'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { GoThroughSheet } from './GoThroughSheet'
+import { PriceRiseSheet, riseAnswered } from './PriceRiseSheet'
 import { RenewalSheet } from './RenewalSheet'
 import { CHANGED_SINCE, madeUndo } from './placing'
 import { paceLine, pounds, spendingBasis } from './spendingFormat'
@@ -81,6 +83,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const openPotId = onPotChange ? linkedPot ?? null : ownPot
   const setPot = onPotChange ?? setOwnPot
   const [renewal, setRenewal] = useState<{ itemId: string; date: string }>()
+  const [priceRise, setPriceRise] = useState<{ itemId: string; rise: string }>()
   // Go through them: a waiting group's rows over Home, so it ends back here.
   const [going, setGoing] = useState<GoThrough | null>(null)
   const { show, hide: hideToast, toast } = useToast()
@@ -110,6 +113,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   useEffect(() => { if (fromTransfers) refocus() }, [])
   const onOpen = (target: HomeTarget, task?: HouseholdTask) => {
     if (target.view === 'renewal') setRenewal({ itemId: target.itemId, date: target.date })
+    else if (target.view === 'price-rise') setPriceRise({ itemId: target.itemId, rise: target.rise })
     // Your own questions open the Your questions page; anyone else's go through over Home.
     else if (target.view === 'go-through' && task?.kind === 'questions' && target.on.kind === 'person' && target.on.personId === person) onOpenElsewhere(sectionTarget(task, state.month) as AppTarget)
     else if (target.view === 'go-through') { const group = transactionsWaiting(document).find(row => row.key === waitingKey(target.on)); if (group) setGoing(startGoThrough(group)) }
@@ -123,8 +127,14 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   }
   const signedIn = useSharedEditing()?.adultId
   const answered = (text: string, undo: (current: BudgetDocument) => BudgetDocument) => showToast(text, { label: 'Undo', onClick: () => { if (!madeUndo(setDocument, undo)) showToast(CHANGED_SINCE) } })
-  /** A renewal's Same price, in place: answers it without opening the sheet, with Undo. */
+  /** A renewal's Same price or a price rise's Keep it, in place: answers it without opening the sheet, with Undo. */
   const samePrice = (task: HouseholdTask) => {
+    if (task.target.view === 'price-rise') {
+      const { itemId, rise } = task.target, press: Press = {}, now = new Date()
+      setDocument(noting(press, current => answerPriceRise(current, itemId, rise, 'keep', today, now)))
+      answered(riseAnswered(document, itemId, rise, 'keep', today), undoPriceRiseAnswer(press, itemId))
+      return
+    }
     if (task.target.view !== 'renewal') return
     const { itemId, date } = task.target
     const press: Press = {}, now = new Date()
@@ -208,7 +218,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     if (!acted.current) return
     const timer = window.setTimeout(refocus)
     return () => window.clearTimeout(timer)
-  }, [document, uploading, checking, openPotId, renewal])
+  }, [document, uploading, checking, openPotId, renewal, priceRise])
   const cardName = cardTracker(document).cards[0]?.name
   const comingRows = comingUp(document, today, person)
   // A quiet day still says when your pay is due, until you confirm it.
@@ -267,7 +277,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     sections={homeTabs}
     card={<HomeNext {...words} done={covered} doneNote={clears || isCleared ? `${paidName} is covered` : undefined} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={state.status.next && state.upcoming[0] ? () => onOpen(state.upcoming[0]!.target, state.upcoming[0]) : undefined}
-        onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onSamePrice={samePrice} onTransfers={forMonth => onOpenElsewhere({ flow: 'transfers', month: forMonth })} onPayIn={payIn} onPayNotYet={payNotYet}
+        onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onQuickAnswer={samePrice} onTransfers={forMonth => onOpenElsewhere({ flow: 'transfers', month: forMonth })} onPayIn={payIn} onPayNotYet={payNotYet}
         payPence={focus.lead.kind === 'pay' ? plannedPay(document, focus.lead.month, focus.lead.personId) : undefined}/>}
     after={<>
     {toast}
@@ -284,14 +294,17 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
         onMoves={() => { setChecking(undefined); onOpenElsewhere({ view: 'move' }) }} onDone={() => setChecking(undefined)} onSaved={text => showToast(text)}/></Suspense>
     </Sheet>}
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}
+    {priceRise && <PriceRiseSheet document={document} setDocument={setDocument} {...priceRise} today={today} onClose={() => setPriceRise(undefined)}
+      onAnswered={(text, undo) => { setPriceRise(undefined); answered(text, undo) }}
+      onEditItem={(itemId, itemMonth) => { setPriceRise(undefined); onOpenElsewhere({ view: 'plan', editItemId: itemId, month: itemMonth }) }}/>}
     {renewal && <RenewalSheet document={document} setDocument={setDocument} itemId={renewal.itemId} date={renewal.date} today={today} onClose={() => setRenewal(undefined)}
       onAnswered={(text, undo) => { setRenewal(undefined); answered(text, undo) }}
       onEditItem={(itemId, itemMonth) => { setRenewal(undefined); onOpenElsewhere({ view: 'plan', editItemId: itemId, month: itemMonth ?? state.month }) }}/>}
     </>}>{({ panel }) => <>
-      {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} waiting={waitingRows} onOpen={onOpen} onSamePrice={samePrice} panel={panel('todo')}/>}
+      {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} waiting={waitingRows} onOpen={onOpen} onQuickAnswer={samePrice} panel={panel('todo')}/>}
       <div className="home-owners">{sections.map(section => <HomeSection key={section.side} section={section} document={document} person={person} month={state.month} today={today} stale={!!fresh?.stale}
         onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })} onPlan={openPlan} onMoves={() => onOpenElsewhere({ view: 'move' })} nameAccount={naming.nameAccount} panel={panel(section.side)}>
-        {!mobile && <SectionTasks {...words} tasks={section.tasks} waiting={section.waiting} title={section.title} household={section.side === 'household'} onOpen={onOpen} onSamePrice={samePrice}/>}
+        {!mobile && <SectionTasks {...words} tasks={section.tasks} waiting={section.waiting} title={section.title} household={section.side === 'household'} onOpen={onOpen} onQuickAnswer={samePrice}/>}
       </HomeSection>)}</div>
       <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={panel('coming')} onEditPay={row => {
         const usual = row.month && row.personId ? usualPayDay(document, row.month, row.personId) : undefined
