@@ -173,11 +173,11 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     fact: `${pounds(movedPence(document, done.ids)).replace(/\.00$/, '')} moved from ${list(done.from)}`,
     ...clears ? { onCleared: () => setFate({ find: done, is: 'cleared' }) } : { onUndo: () => { if (toastFor === done) hideToast(); undoFound(done) } },
   }
-  // The find whose Undo a toast holds, because its card gives way or will clear. Never two at once for one find.
+  // The find whose Undo a toast holds, because its card gives way or will clear. A card that gives way
+  // leaves alone any toast with a button: it's this find's own, or a later press's.
   const [toasted, setToasted] = useState<{ find: NonNullable<typeof found> }>()
   const givesWay = landed && is !== 'cleared' && (outranked || foundState === 'short')
-  const toastUp = toastFor === found && !!toast.props.message
-  if (found && (givesWay ? !toastUp : clears && !is)) { setToasted({ find: found }); setToastFor(found) }
+  if (found && (givesWay ? !toast.props.action : clears && !is)) { setToasted({ find: found }); setToastFor(found) }
   // Dropped once the card gives way, its pot is short again, its moves go, or something leads after it cleared, so it can't
   // come back. Before its moves are in the budget there's nothing to judge.
   if (found && (outranked || (landed || is) && !paid || isCleared && !quiet)) setFound(undefined)

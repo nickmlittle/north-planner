@@ -287,6 +287,25 @@ it.each<[string, typeof toDo, string]>([
   expect(toast()).toBeNull()
 })
 
+it.each<[string, (document: BudgetDocument) => BudgetDocument, string, string, string]>([
+  ['its own pot', document => document, 'Bills', 'Rent', 'Bills is £80 short'],
+  ['another pot', document => checked('house', 20000)(houseShort(document)), 'House', 'Water', 'House is £345 short'],
+])('leaves the press that makes %s short its own toast and Undo', (_, start, pot, bill, title) => {
+  live(toDo(start(household())))
+  cover()
+  const press = (name: string) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
+  fireEvent.click(document.querySelector<HTMLElement>(`li[data-pot="${pot.toLowerCase()}"] button`)!)
+  press(`Mark ${bill} as paid`)
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '500' } })
+  fireEvent.click(screen.getByRole('radio', { name: 'No, take it off now' }))
+  press('Mark as paid')
+  expect(heading()).toHaveTextContent(title)
+  expect(toast()).toBeNull()
+  fireEvent.click(within(screen.getByText(`${bill} marked paid`)).getByRole('button', { name: 'Undo' }))
+  expect(heading()).not.toHaveTextContent(title)
+  expect(toast()).toBeNull()
+})
+
 it('drops the note for good once something leads, or its moves go', () => {
   for (const [away, back] of [[toDo, noToDo], [checked('bills', 1000), checked('bills', 37500)]] as const) {
     live(household())
