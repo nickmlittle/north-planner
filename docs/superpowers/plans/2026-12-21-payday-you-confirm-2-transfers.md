@@ -215,6 +215,38 @@ Tests use `docs/fixtures/plan-transfers-baseline.json` with `payDates: { '2027-0
 - [ ] **Step 5: Critique loop** on `funded` and `made`.
 - [ ] **Step 6: Commit** `feat: January is funded ends Do my transfers`.
 
+### Task 7b: Coming back to the app loads the latest shared budget
+
+Nick asked for this on 21 December 2026. It is part of the same PR as Do my transfers.
+
+**Why:** in a shared household, one person's ticks reach the other's open app only on a reload or **Refresh budget** in Settings. With the joint pot moves list open, Ada can be asked to send £965.58 that Ben has already sent.
+
+**Files:** modify `src/state/useSharedHouseholdBudget.ts` (`resume`); test `src/state/useSharedHouseholdBudget.test.ts(x)` and one test through the app in `src/App.shared.test.tsx`; README where it describes shared budgets, if it says when changes arrive.
+
+**Behaviour**
+- On `focus`, `visibilitychange` to visible, and `online`, after `verify()` passes: when nothing is unsaved or unresolved (not dirty, held, rejected, in flight, and no attempt), read the latest budget and adopt it, through the existing `establishLatest` / `see` / `reconcile` / `adopt` path. No second way to replace the document.
+- With unsaved work, an attempt, a hold or a rejection, behaviour is exactly as today. An unsaved edit is never replaced.
+- An edit made while the read is in flight is kept. It goes through `reconcile` as it does today.
+- An older or equal revision changes nothing: no `editVersion` bump, no re-render of open forms, no lost focus.
+- `focus` and `visibilitychange` usually fire together: one read, not two. A later return reads again.
+- A failed read keeps the budget on screen, and reports only what `verify` failing already reports today.
+- Nothing is written to the server or to local storage by a clean return.
+- The local and per-account cloud stores don't change. No polling, no live channel, no new UI, no new stored field.
+
+**Tests, failing first**
+- A clean editor adopts a newer revision on focus, on becoming visible and on reconnect; hidden does nothing.
+- Focus and visibilitychange together make one read; a second return makes another.
+- Unsaved, uncertain, held and rejected work each stay on screen and in storage, and no read replaces them.
+- An edit made during the read survives, and the outcome is the one a conflict gives today.
+- Equal revision: same document object, same `editVersion` (an open form's `applyFromBase` still applies).
+- A failed read keeps the document; access lost on return behaves as today.
+- Through the app: Ada has the joint pot moves open, Ben's tick on Bills is saved on the server, the window regains focus, and the row says "Made by Ben" with no **Copy** or **Sent it**.
+- Every existing store test passes unchanged. "checks access on reconnect before retrying, without replacing the open budget" covers an unresolved save, so it still holds.
+
+**Commit:** `feat: coming back to the app shows the latest shared budget`.
+
+**Added during the build:** once a return adopts a newer budget, a form or Undo made against the older one no longer conflicts, so it could silently replace the other person's change. Every form therefore submits from the base it opened on, every Undo restores only its own record while that record is still what its press wrote, and a tap on a row that has just moved waits half a second.
+
 ### Task 8: Home hands over to the funnel
 
 **Mockup states:** `home.html?state=confirmed`, `waiting`, `ready`, `funded` (without the project 3 parts listed above).
