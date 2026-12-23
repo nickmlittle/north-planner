@@ -1,4 +1,5 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { bankMakesMove } from '../domain/bankMakes'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { shortDestinationNames } from '../domain/accountNames'
 import type { CoverNeed } from '../domain/coverNeed'
@@ -6,7 +7,7 @@ import { cardTracker } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { topUpSources } from '../domain/topUp'
 import { usualCover } from '../domain/usualCover'
-import { Covered, CoverForm, CoverStep, MovedButton } from './CoverForm'
+import { CopyMove, Covered, CoverForm, CoverStep, MovedButton } from './CoverForm'
 import { coverView, type CoverChoice } from './coverChoice'
 import { CHANGED_SINCE } from './placing'
 import { shortPounds } from './spendingFormat'
@@ -67,7 +68,7 @@ export function useCoverStep({ document, setDocument, today, say, onDone }: { do
     </CoverStep>,
     footer: <>
       <button type="button" className="button button--quiet" onClick={() => leave()}>Not now</button>
-      {!view.split && <MovedButton pence={pence} selected={view.selected} usual={usual} onMoved={moved}/>}
+      {!view.split && (view.selected && bankMakesMove(document, view.selected.source, target) ? <CopyMove pence={pence}/> : <MovedButton pence={pence} selected={view.selected} usual={usual} onMoved={moved}/>)}
     </>,
   }
   return { start, end, step }

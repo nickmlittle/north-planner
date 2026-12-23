@@ -1,11 +1,12 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { bankMakesMove } from '../domain/bankMakes'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, destinationKey } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { recordPotMove, removePotMove, type TopUpStep } from '../domain/topUp'
 import { madeUndo } from './placing'
 
-/** Moves into a short pot, saved as each is made so none is forgotten if the sheet closes. `prefix` tells one page's from another's. */
+/** Moves into a short pot, saved as each is made so none is forgotten if the sheet closes. One between linked pots is the bank's to record (`bankMakesMove`), so nothing is saved for it. `prefix` tells one page's from another's. */
 export function usePotMoves(setDocument: Dispatch<SetStateAction<BudgetDocument>>, potId: string, prefix: string) {
   // Tells one visit's moves from another's.
   const [opened] = useState(() => Date.now().toString(36))
@@ -14,7 +15,8 @@ export function usePotMoves(setDocument: Dispatch<SetStateAction<BudgetDocument>
   const move = (from: BudgetDestination, pence: number, at: Date) => {
     const id = `${prefix}:${potId}:${opened}:${++sends.current}`
     made.current = [...made.current, { id, from, pence }]
-    setDocument(current => recordPotMove(current, { id, from, to: { kind: 'pot', potId }, pence }, at))
+    const to = { kind: 'pot' as const, potId }
+    setDocument(current => bankMakesMove(current, from, to) ? current : recordPotMove(current, { id, from, to, pence }, at))
     return id
   }
   return {

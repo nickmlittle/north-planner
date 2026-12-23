@@ -6,11 +6,15 @@ import { localDate } from '../../domain/cardTracker'
 import { connectable, providerFor, type ProviderInfo } from '../../domain/providers'
 import { longDay } from '../../formatting/date'
 import { list } from '../../formatting/list'
+import { timeWhen } from '../../formatting/time'
 import {
-  approveAgain, checkConnection, connect, disconnect, endLinks, finishSetup, readAccountRows, readSetup, refresh, resumeEverything, stopEverything,
-  type AccountConnection, type AccountRows, type AccountRowsRead, type ConnectAnswer, type ReadingRow, type RefreshOutcome, type SetupRead, type SourceKind,
+  approveAgain, checkConnection, connect, disconnect, endLinks, finishSetup, isHouseholdAdmin, readAccountRows, readSetup, refresh, resumeEverything, stopEverything,
+  type AccountConnection, type AccountRows, type AccountRowsRead, type ConnectAnswer, type ReadingRow, type RefreshOutcome, type SetupRead, type SourceKind, type SourceRef,
 } from '../../state/accountsApi'
+import { useBank } from '../../state/bank'
 import type { HouseholdBudgetScope } from '../../state/householdBudgetApi'
+import { useSharedEditing } from '../../state/sharedEditing'
+import { useSaveLanded } from '../../state/sharedRecovery'
 import { budgetCollator, shortAccountLabels } from '../budgetLabels'
 import './settings.css'
 
@@ -31,8 +35,6 @@ type Props = {
 type SetupLoaded = Extract<SetupRead, { kind: 'loaded' }>
 
 const day = (time: string) => longDay(localDate(new Date(time)))
-/** "09:12" today, else "8 March". */
-const checkedAt = (time: string) => localDate(new Date(time)) === localDate() ? new Date(time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : day(time)
 const amount = ({ pence, currency }: ReadingRow) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(pence / 100)
 
 /** Whether the provider's return said someone else had signed in. It is read once and taken out of the address. */
@@ -52,16 +54,21 @@ export function Connections({ document, scope, offered, notify, go = address => 
   const [rows, setRows] = useState<AccountRowsRead>()
   const [asking, setAsking] = useState<ProviderInfo>()
   const [ending, setEnding] = useState<AccountConnection>()
+  const [unlinking, setUnlinking] = useState<Leftover>()
   const [stopping, setStopping] = useState(false)
   const [problem, setProblem] = useState<string>()
   const [unconfirmed, setUnconfirmed] = useState<string>()
   const [outcomes, setOutcomes] = useState<Record<string, RefreshOutcome>>({})
   const [busy, setBusy] = useState(false)
   const otherSignIn = useOtherSignIn()
+  const bank = useBank(), saveLanded = useSaveLanded(), here = useSharedEditing()?.activeAdultIds
 
   const load = useCallback(async () => { setRows(await readAccountRows(scope)) }, [scope])
   // eslint-disable-next-line react-hooks/set-state-in-effect -- the rows arrive after the request
   useEffect(() => { void load() }, [load])
+
+  /** After a change: the list here, and what the rest of North draws from. */
+  const loadAll = async () => { await Promise.all([load(), bank?.reload()]) }
 
   /** One thing at a time. What it returns is the problem to show, if there is one. */
   const act = async (work: () => Promise<string | undefined>) => {
@@ -91,21 +98,30 @@ export function Connections({ document, scope, offered, notify, go = address => 
     const result = await refresh(scope)
     if (result.kind !== 'done') return TRY_AGAIN
     setOutcomes(Object.fromEntries(result.outcomes.map(row => [row.connectionId, row.outcome])))
-    await load()
+    await loadAll()
     return undefined
   })
+  /**
+   * Ends links, once what the bank shows is saved as this person's own records, so nothing already done is asked for again.
+   * The links stay until that save has landed. It says what went wrong, if anything did.
+   */
+  const unlink = async (links: SourceRef[], stays: string): Promise<string | undefined> => {
+    if (!links.length) return undefined
+    if (bank) {
+      if (!await bank.reload()) return TRY_AGAIN
+      if (!bank.keep(scope.adultId, links) || !await saveLanded()) return `North couldn’t save your balances first, so ${stays}. Try again.`
+    }
+    return (await endLinks(scope, links)).kind === 'done' ? undefined : TRY_AGAIN
+  }
   const end = async (connection: AccountConnection, deleteData: boolean) => {
     setEnding(undefined)
     await act(async () => {
       const accounts = rows.accounts.filter(row => row.connectionId === connection.id)
-      const links = [
-        ...accounts.filter(row => row.northAccountId).map(row => ({ kind: 'account' as const, sourceId: row.id })),
-        ...rows.pots.filter(row => row.northPotId && accounts.some(account => account.id === row.accountId)).map(row => ({ kind: 'pot' as const, sourceId: row.id })),
-      ]
       // Links first: a pot is never left following a bank that nothing reads.
-      if (links.length && (await endLinks(scope, links)).kind !== 'done') return TRY_AGAIN
+      const failed = await unlink(linksOf(accounts, rows.pots.filter(row => accounts.some(account => account.id === row.accountId))), `${providerFor(connection.provider).name} is still connected`)
+      if (failed) return failed
       const result = await disconnect(scope, connection.id, deleteData)
-      await load()
+      await loadAll()
       if (result.kind !== 'done') return TRY_AGAIN
       if (!result.accessEnded) setUnconfirmed(providerFor(connection.provider).name)
       else notify(`${providerFor(connection.provider).name} disconnected.`)
@@ -114,7 +130,7 @@ export function Connections({ document, scope, offered, notify, go = address => 
   }
   const change = (work: () => Promise<{ kind: string }>) => act(async () => {
     const result = await work()
-    await load()
+    await loadAll()
     return result.kind === 'done' ? undefined : TRY_AGAIN
   })
 
@@ -128,8 +144,9 @@ export function Connections({ document, scope, offered, notify, go = address => 
       </Notice>}
       {!live.length && !rows.stopped && <p className="settings-lead">North can read balances and pot moves from your bank, so you don’t have to type them.</p>}
       {live.map(connection => <Connected key={connection.id} connection={connection} rows={rows} document={document} scope={scope} name={name(connection.adultId)} outcome={outcomes[connection.id]} busy={busy}
-        onReload={load} onCheck={() => { void checkNow() }} onDisconnect={() => setEnding(connection)}
+        onReload={load} onLinked={loadAll} onCheck={() => { void checkNow() }} onDisconnect={() => setEnding(connection)}
         onSignIn={() => { void leave(connection.lastGoodUpdateAt ? approveAgain(scope, connection.id) : connect(scope, connection.provider)) }}/>)}
+      {leftBehind(rows, here).map(left => <LeftBehind key={`${left.adultId}:${left.provider}`} left={left} document={document} scope={scope} name={name(left.adultId)} busy={busy} onUnlink={() => setUnlinking(left)}/>)}
       {(offers.length > 0 || (live.length > 0 && !rows.stopped)) && <div className="settings-toolbar-actions">
         {offers.map(provider => <button key={provider.id} type="button" className="button button--outline" onClick={() => { setProblem(undefined); setAsking(provider) }}>Connect {provider.name}</button>)}
         {live.length > 0 && !rows.stopped && <button type="button" className="button button--quiet" disabled={busy} onClick={() => setStopping(true)}>Stop everything</button>}
@@ -147,6 +164,12 @@ export function Connections({ document, scope, offered, notify, go = address => 
       {problem && <FieldError alert>{problem}</FieldError>}
     </Sheet>}
     {ending && <Disconnect name={providerFor(ending.provider).name} onCancel={() => setEnding(undefined)} onConfirm={deleteData => { void end(ending, deleteData) }}/>}
+    {unlinking && <ConfirmDialog title={`Unlink ${name(unlinking.adultId)}’s pots?`} confirmLabel="Unlink" onCancel={() => setUnlinking(undefined)} onConfirm={() => {
+      setUnlinking(undefined)
+      void act(async () => { const failed = await unlink(linksOf(unlinking.accounts, unlinking.pots), 'they’re still linked'); await loadAll(); return failed })
+    }}>
+      <p>They go back to balances you type and moves you tick, and nothing already done is lost.</p>
+    </ConfirmDialog>}
     {stopping && <ConfirmDialog title="Stop all bank updates?" confirmLabel="Stop everything" onCancel={() => setStopping(false)} onConfirm={() => { setStopping(false); void change(() => stopEverything(scope)) }}>
       <p>Stops all bank updates for both of you. Links and balances already read are kept.</p>
     </ConfirmDialog>}
@@ -156,7 +179,7 @@ export function Connections({ document, scope, offered, notify, go = address => 
 function Disconnect({ name, onCancel, onConfirm }: { name: string; onCancel: () => void; onConfirm: (deleteData: boolean) => void }) {
   const [deleting, setDeleting] = useState(false)
   return <ConfirmDialog title={`Disconnect ${name}?`} confirmLabel="Disconnect" onCancel={onCancel} onConfirm={() => onConfirm(deleting)}>
-    <p>North’s access ends now and your pots go back to balances you type.</p>
+    <p>North’s access ends now, your pots go back to balances you type and moves you tick, and nothing already done is lost.</p>
     <fieldset className="settings-connection-choice">
       <legend className="visually-hidden">What North has read</legend>
       <label><input type="radio" name="fetched" checked={!deleting} onChange={() => setDeleting(false)}/>Keep what North has read</label>
@@ -165,9 +188,43 @@ function Disconnect({ name, onCancel, onConfirm }: { name: string; onCancel: () 
   </ConfirmDialog>
 }
 
-function Connected({ connection, rows, document, scope, name, outcome, busy, onReload, onCheck, onDisconnect, onSignIn }: {
+type Leftover = { adultId: string; provider: string; accounts: AccountRows['accounts']; pots: AccountRows['pots'] }
+const linksOf = (accounts: AccountRows['accounts'], pots: AccountRows['pots']): SourceRef[] => [
+  ...accounts.filter(row => row.northAccountId).map(row => ({ kind: 'account' as const, sourceId: row.id })),
+  ...pots.filter(row => row.northPotId).map(row => ({ kind: 'pot' as const, sourceId: row.id })),
+]
+/** What's still linked and belongs to someone no longer in the household, who can't unlink it themselves. `here`: who still is. */
+function leftBehind(rows: AccountRows, here: readonly string[] | undefined): Leftover[] {
+  if (!here) return []
+  const gone = (row: { ownerAdultId?: string }) => !!row.ownerAdultId && !here.includes(row.ownerAdultId)
+  const accounts = rows.accounts.filter(row => gone(row) && row.northAccountId), pots = rows.pots.filter(row => gone(row) && row.northPotId), all = [...accounts, ...pots]
+  return [...new Map(all.map(row => [`${row.ownerAdultId}:${row.provider}`, { adultId: row.ownerAdultId!, provider: row.provider }])).values()].map(of => {
+    const isTheirs = (row: { ownerAdultId?: string; provider: string }) => row.ownerAdultId === of.adultId && row.provider === of.provider
+    return { ...of, accounts: accounts.filter(isTheirs), pots: pots.filter(isTheirs) }
+  })
+}
+
+/** For a household admin alone: a removed adult's linked pots, which nothing reads any more, and how to unlink them. */
+function LeftBehind({ left, document, scope, name, busy, onUnlink }: { left: Leftover; document: BudgetDocument; scope: HouseholdBudgetScope; name: string; busy: boolean; onUnlink: () => void }) {
+  const [isAdmin, setIsAdmin] = useState(false)
+  useEffect(() => {
+    let isOpen = true
+    void isHouseholdAdmin(scope).then(answer => { if (isOpen) setIsAdmin(answer) })
+    return () => { isOpen = false }
+  }, [scope])
+  if (!isAdmin) return null
+  const provider = providerFor(left.provider).name, labels = shortAccountLabels(document.budget.accounts, document.household.adults)
+  const titles = [...left.accounts.map(row => [row.id, labels.get(row.northAccountId!) ?? 'Account'] as const), ...left.pots.map(row => [row.id, document.budget.pots.find(pot => pot.id === row.northPotId)?.name ?? 'Pot'] as const)]
+  return <div className="settings-connection">
+    <p className="settings-lead">{name} has left the household, so North no longer reads these from {provider}.</p>
+    <ul className="settings-list card" aria-label={`${name}’s ${provider}`}>{titles.map(([id, title]) => <li key={id}><ListRow title={title} meta="Still linked"/></li>)}</ul>
+    <div className="settings-toolbar-actions"><button type="button" className="button button--outline" disabled={busy} onClick={onUnlink}>Unlink</button></div>
+  </div>
+}
+
+function Connected({ connection, rows, document, scope, name, outcome, busy, onReload, onLinked, onCheck, onDisconnect, onSignIn }: {
   connection: AccountConnection; rows: AccountRows; document: BudgetDocument; scope: HouseholdBudgetScope; name: string; outcome?: RefreshOutcome; busy: boolean
-  onReload: () => Promise<void>; onCheck: () => void; onDisconnect: () => void; onSignIn: () => void
+  onReload: () => Promise<void>; /** Something has just been linked. */ onLinked: () => Promise<void>; onCheck: () => void; onDisconnect: () => void; onSignIn: () => void
 }) {
   const provider = providerFor(connection.provider).name
   const mine = connection.membershipId === scope.membershipId
@@ -201,7 +258,7 @@ function Connected({ connection, rows, document, scope, name, outcome, busy, onR
     ]),
     ...pots.filter(pot => !accounts.some(row => row.id === pot.accountId)).map(pot => line(pot.id, potName(pot.northPotId) ?? 'Pot', meta(pot.closed), reading('pot', pot.id))),
   ]
-  const checked = connection.lastGoodUpdateAt && `Last checked ${checkedAt(connection.lastGoodUpdateAt)}`
+  const checked = connection.lastGoodUpdateAt && `Last checked ${timeWhen(connection.lastGoodUpdateAt, localDate())}`
   const missing = accounts.filter(row => row.missingFrom && row.missingTo)
   const button = (label: string, press: () => void) => <button type="button" className="button button--outline" disabled={busy} onClick={press}>{label}</button>
 
@@ -218,7 +275,7 @@ function Connected({ connection, rows, document, scope, name, outcome, busy, onR
     </>}
     {missing.length > 0 && <Notice>Transactions from {list([...new Set(missing.map(row => `${day(row.missingFrom!)} to ${day(row.missingTo!)}`))])} are missing. North asks for them when you next approve.</Notice>}
     {lines.length > 0 && <ul className="settings-list card" aria-label={`${name}’s ${provider}`}>{lines}</ul>}
-    {mine && connection.state === 'active' && !stopped && <Linking document={document} scope={scope} connection={connection} rows={rows} onLinked={onReload}/>}
+    {mine && connection.state === 'active' && !stopped && <Linking document={document} scope={scope} connection={connection} rows={rows} onLinked={onLinked}/>}
     <div className="settings-toolbar-actions">
       {(connection.state === 'active' || connection.state === 'failed') && !stopped && button('Check now', onCheck)}
       {mine && button('Disconnect', onDisconnect)}
@@ -272,7 +329,7 @@ function Linking({ document, scope, connection, rows, onLinked }: { document: Bu
     setSaving(false)
   }
   return <form className="settings-form" onSubmit={event => { void finish(event) }}>
-    <p className="settings-form-note">Choose the North pot for each one. No figure in North changes yet.</p>
+    <p className="settings-form-note">Choose the North pot for each one. Its balance and moves then come from {providerFor(connection.provider).name}.</p>
     {sources.map(row => <label key={row.id}>{row.label}
       <select value={chosen[row.id] ?? ''} onChange={event => setChosen({ ...chosen, [row.id]: event.target.value })}>
         <option value="">Not linked</option>

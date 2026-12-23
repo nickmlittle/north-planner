@@ -96,6 +96,11 @@ export function sectionSentence(side: SideTrend, { month, recorded, name, heavyP
   return parts.join(' ')
 }
 
+/** A linked pot with nothing to spend, in place of where it's heading: "£30.00 short". */
+export const emptyLine = (shortPence?: number) => shortPence ? `${formatGBP(shortPence / 100)} short` : 'Nothing left to spend'
+/** The same in a section's sentence: "Spending is £30.00 short." */
+export const shortWords = (name: string, shortPence: number) => `${name} is ${emptyLine(shortPence)}.`
+
 /** Money in pots with no plan, which a section's figures count: "£90.00 went on Gifts, which has no plan." */
 export const unplannedWords = (names: string, count: number, pence: number) => `${formatGBP(pence / 100)} went on ${names}, which ${count === 1 ? 'has' : 'have'} no plan.`
 

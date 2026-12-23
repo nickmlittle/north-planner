@@ -143,6 +143,14 @@ describe('Pay', () => {
     expect(screen.getByRole('heading', { name: 'Pay the November bill' })).toBeInTheDocument()
   })
 
+  it('keeps the Undo when the last bill is paid and none is named', () => {
+    open(uploaded(household()), null)
+    fireEvent.click(screen.getByRole('button', { name: 'Paid it' }))
+    expect(screen.getByText('Nothing to pay')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('heading', { name: 'Pay the November bill' })).toBeInTheDocument()
+  })
+
   it('a named bill that was paid outside North opens the empty state, not Pay', () => {
     const document = uploaded(household())
     document.card!.cards[0]!.setAside = { potId: 'amex-pot', fromCloseDate: '2026-12-24' }

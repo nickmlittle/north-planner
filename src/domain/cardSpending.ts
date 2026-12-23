@@ -194,6 +194,8 @@ export type PlacedPace = {
   /** The destination's row now and with the transaction in it. `before` is absent for a pot the month doesn't list yet. */
   before?: DestinationSpending
   after?: DestinationSpending
+  /** What a pot the month doesn't list yet has left now, when it holds less than its plan. */
+  leftBefore?: number
   /** Carry-over pots once their balance is checked: what's free now and after. */
   freeBefore?: number
   freeAfter?: number

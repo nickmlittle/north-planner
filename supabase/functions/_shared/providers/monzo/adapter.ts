@@ -103,15 +103,17 @@ export function monzoAdapter(call: Call, now: () => Date): ProviderAdapter {
 
     async transactions(listProviderId, since, before) {
       const found: TransactionBatch = { transactions: [], moves: [], potLists: [] }
-      const seen = new Set<string>()
+      const seen = new Set<string>(), paidIn = new Set<string>()
       let pages = 0
+      // From a pot in one account to a pot in another, the money is also paid into this account, under the transfer's ID.
+      const withSenders = (): TransactionBatch => ({ ...found, moves: found.moves.map(move => move.pence > 0 && move.pairId && paidIn.has(move.pairId) ? { ...move, fromOtherAccount: true } : move) })
       try {
         for (const piece of planPieces(since, before)) {
           let cursor = piece.since
           for (;;) {
-            if (pages === MOST_PAGES) return { ...found, next: cursor }
+            if (pages === MOST_PAGES) return { ...withSenders(), next: cursor }
             const { status, body } = await call('GET', '/transactions', { account_id: listProviderId, since: cursor, before: piece.before, limit: String(PAGE), 'expand[]': 'merchant' })
-            if (status !== 200) return seen.size ? { ...found, next: cursor } : { refused: refusal(status, body) }
+            if (status !== 200) return seen.size ? { ...withSenders(), next: cursor } : { refused: refusal(status, body) }
             pages += 1
             const page = rows(body, 'transactions')
             // IDs aren't in time order, so following the last one loses rows. The time is inclusive: the repeat is dropped here.
@@ -119,8 +121,9 @@ export function monzoAdapter(call: Call, now: () => Date): ProviderAdapter {
             for (const { row, transaction } of fresh) {
               seen.add(transaction.providerId)
               found.transactions.push(transaction)
-              const move = readMove(row, transaction)
+              const move = readMove(row, transaction), transferId = record(row.metadata) ? row.metadata.move_money_transfer_id : undefined
               if (move) found.moves.push(move)
+              else if (transaction.pence > 0 && !transaction.declined && transaction.providerKind !== 'uk_retail_pot' && filled(transferId)) paidIn.add(transferId)
               const listId = record(row.metadata) ? row.metadata.pot_account_id : undefined
               if (move && filled(listId) && !found.potLists.some(list => list.listId === listId)) found.potLists.push({ potProviderId: move.potProviderId, listId })
               if (Date.parse(transaction.at) > Date.parse(cursor)) cursor = transaction.at
@@ -128,7 +131,7 @@ export function monzoAdapter(call: Call, now: () => Date): ProviderAdapter {
             if (page.length < PAGE || !fresh.length) break
           }
         }
-        return found
+        return withSenders()
       } catch (error) {
         if (error instanceof ProviderRefused) return { refused: error.reason }
         throw error

@@ -1,7 +1,9 @@
+import { bankName, isLinked } from './bankMakes'
 import { billsAlreadyOut } from './billPayments'
+import { neededInPot } from './billSum'
 import type { BudgetDocument } from './budgetDocument'
 import { fundingShares } from './cardSplits'
-import { cardTracker, monthOf, type PotCheck, type PotCheckReason } from './cardTracker'
+import { cardTracker, checkTime, monthOf, type PotCheck, type PotCheckReason } from './cardTracker'
 import type { BudgetAccount } from './monthlyBudget'
 import { checkPotBalance, checkedOf } from './potBalances'
 import { checkedSince, lastPayLanded, spentOutside, type PotLine } from './sectionsModel'
@@ -11,7 +13,8 @@ import { setAsideCheck } from './setAsideCheck'
  * Check pots: one flow, per account, since payday, each person their own. Every pot is
  * in it, the Amex pot a row in its account like any other, and no main balance (there is no buffer). **North has** is what
  * the bank should show, moves into the Amex pot not made yet included, so after-move balances still match; for the
- * Amex pot, what it should hold (`setAsideCheck`).
+ * Amex pot, what it should hold (`setAsideCheck`). A linked pot's row has the bank's own balance instead, so it is never
+ * anyone's to check: it counts as checked by when the bank was last read.
  */
 
 /** A spending (Tracked) pot, where less in the bank counts as spent outside the Amex; the Amex pot; or any other pot. */
@@ -33,6 +36,11 @@ export type CheckRow = {
   left?: number
   /** The last check, whenever it was. */
   check?: PotCheck
+  /**
+   * Linked: which bank, and the balance it gives, shown in place of `north`. For the Amex pot, how much of that is waiting
+   * for purchases to be sorted, and how short it is (negative) or what it has beyond its bills (`amexGap`).
+   */
+  bank?: { name: string; pence: number; aheadPence?: number; gapPence?: number }
   /** Checked since the last payday. */
   since: boolean
   /** A spending pot checked since payday with less in the bank, counted as spent outside the Amex: how much (0 when North can't say). */
@@ -69,6 +77,22 @@ export function checkerOf(document: Pick<BudgetDocument, 'budget' | 'household'>
   return adults.reduce<string | undefined>((best, adult) => best === undefined || weight(adult.id) > weight(best) ? adult.id : best, undefined)
 }
 
+type GapDocument = Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>
+const beyondBills = (document: GapDocument, cardId: string, gapPence: number, today: string) => Math.max(0, gapPence - neededInPot(document, cardId, today))
+/** Money in or out of the Amex pot is still to explain, and could be why it holds more than its records say. */
+const hasQuestions = (document: GapDocument, cardId: string) => { const ahead = cardTracker(document).movedAhead; return !!ahead?.hasQuestions && ahead.cardId === cardId }
+
+/**
+ * What there is to put right in the Amex pot: how short it is (negative), or the extra no bill needs, which stays put until
+ * one doesn't. Extra waits too while there are moves of the pot's to explain, since one of them could be why.
+ */
+export const amexGap = (document: GapDocument, cardId: string, gapPence: number | undefined, today: string): number =>
+  gapPence && gapPence > 0 ? hasQuestions(document, cardId) ? 0 : beyondBills(document, cardId, gapPence, today) : gapPence ?? 0
+
+/** Whether there is extra that waits for its moves to be explained. */
+export const extraWaits = (document: GapDocument, cardId: string, today: string): boolean =>
+  hasQuestions(document, cardId) && beyondBills(document, cardId, setAsideCheck(document, cardId, today)?.gapPence ?? 0, today) > 0
+
 /**
  * Every account's checks, in the accounts' order: each pot in the plan's order, from Home's pot lines (`lines`) with
  * North's figure, and the card's Amex pot with what it should hold (never below nothing, as when extra money paid a bill).
@@ -79,35 +103,45 @@ export function potChecks(document: BudgetDocument, lines: readonly PotLine[], t
   const month = monthOf(today)
   const amex = new Map(tracker.cards.flatMap(card => {
     const check = setAsideCheck(document, card.id, today)
-    return check ? [[check.potId, Math.max(0, check.shouldHoldPence)] as const] : []
+    return check ? [[check.potId, { shouldHold: Math.max(0, check.shouldHoldPence), aheadPence: check.movedAheadPence ?? 0, gapPence: check.gapPence, cardId: card.id }] as const] : []
   }))
   const accounts = document.budget.accounts.flatMap((account): CheckAccount[] => {
     const rows: CheckRow[] = document.budget.pots.flatMap((pot): CheckRow[] => {
       if (pot.accountId !== account.id) return []
       const check = checkedOf(document, pot.id)
-      const base = { key: pot.id, potId: pot.id, accountId: account.id, name: pot.name, ...check ? { check } : {}, since: !!check && checkedSince(check.at, since, today) }
-      const shouldHold = amex.get(pot.id)
-      if (shouldHold !== undefined) return [{ ...base, kind: 'amex', north: shouldHold }]
+      const linked = check && isLinked(document, pot.id) ? { bank: { name: bankName(document, pot.id), pence: check.pence } } : undefined
+      const base = { key: pot.id, potId: pot.id, accountId: account.id, name: pot.name, ...check ? { check } : {}, since: !!check && checkedSince(checkTime(check), since, today) }
+      const card = amex.get(pot.id)
+      if (card) {
+        const gapPence = linked ? amexGap(document, card.cardId, card.gapPence, today) : 0
+        return [{ ...base, kind: 'amex', north: card.shouldHold, ...linked ? { bank: { ...linked.bank, ...card.aheadPence > 0 ? { aheadPence: card.aheadPence } : {}, ...gapPence ? { gapPence } : {} } } : {} }]
+      }
       const line = lines.find(row => row.potId === pot.id)
       if (!line) return []
       const toMove = line.monzo?.parts.toMove ?? 0
       const parts = line.monzo?.parts
-      const onlyLeft = line.kind === 'tracked' && parts?.thisMonth !== undefined && !parts.lastMonthLeft && !parts.carriedOver && !parts.notExplained
+      const onlyLeft = line.kind === 'tracked' && parts?.thisMonth !== undefined && !parts.lastMonthLeft && !parts.carriedOver && !parts.movedAhead && !parts.notExplained
       return [{
         ...base, kind: line.kind === 'tracked' ? 'spending' : 'pot',
         ...line.monzo ? { north: line.monzo.expected } : {},
         ...toMove ? { toMove } : {},
         ...onlyLeft && toMove ? { left: parts.thisMonth } : {},
+        ...linked,
         ...line.kind === 'tracked' && base.since && check?.reason === 'spent-outside' ? { outsidePence: spentOutside(document, pot.id) ?? 0 } : {},
       }]
     })
     const checker = checkerOf(document, account, month)
     if (!rows.length || !checker) return []
-    const latest = rows.filter(row => row.since).map(row => row.check!).sort((a, b) => a.at.localeCompare(b.at)).at(-1)
-    return [{ accountId: account.id, checker, rows, done: rows.filter(row => row.since).length, ...latest ? { lastAt: latest.at, ...latest.by ? { by: latest.by } : {} } : {} }]
+    const latest = rows.filter(row => row.since).map(row => row.check!).sort((a, b) => checkTime(a).localeCompare(checkTime(b))).at(-1)
+    return [{ accountId: account.id, checker, rows, done: rows.filter(row => row.since).length, ...latest ? { lastAt: checkTime(latest), ...latest.by ? { by: latest.by } : {} } : {} }]
   })
   return { ...since ? { since } : {}, accounts }
 }
+
+/** Someone has to type it: nothing else can check it. */
+export const byHand = (row: Pick<CheckRow, 'bank'>) => !row.bank
+/** What's left for someone to type since payday. */
+export const leftToCheck = (accounts: readonly CheckAccount[]) => accounts.flatMap(account => account.rows).filter(row => byHand(row) && !row.since).length
 
 /** One person's accounts. */
 export const checksFor = (checks: PotChecks, personId: string) => checks.accounts.filter(account => account.checker === personId)

@@ -1,6 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { cardTracker, dueDate, isWaiting, localDate, monthOf, needsSort, parseStatementKey, statementWindow, type CardTracker, type CardTransaction, type StatementRecord } from './cardTracker'
-import { stepStatus, type StepTick } from './transferTicks'
+import type { StepTick } from './transferTicks'
 import { toMove, usesSetAside } from './setAside'
 import type { BudgetDestination } from './monthlyBudget'
 import { countedTotals, type Held } from './expectingBack'
@@ -159,7 +159,7 @@ export const allSettleSteps = (plan: SettlePlan): SettleStep[] => [
 
 /** A step is done when ticked at its amount. */
 export const settleStepDone = (_plan: SettlePlan, ticks: Readonly<Record<string, StepTick>> | undefined, step: SettleStep) =>
-  stepStatus(ticks, step.key, step.amountPence).state === 'done'
+  ticks?.[step.key]?.amountPence === step.amountPence
 
 /** A statement's state: open, complete, ready to settle, settled, and its figures. */
 export function statementSummary(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, key: string, today: string): StatementSummary | null {
@@ -211,12 +211,12 @@ const withStatement = <T extends Pick<BudgetDocument, 'card'>>(document: T, key:
  * (`settledAt`); unticking or a later change clears it. Ticking Pay on a bill paid from the Amex pot records no Front:
  * the pot floats what's still waiting. Unticking Pay removes a Front recorded before the float.
  */
-export function setSettleTick<T extends Pick<BudgetDocument, 'budget' | 'card' | 'household'>>(document: T, key: string, stepKey: string, amountPence: number | null, now: Date): T {
+export function setSettleTick<T extends Pick<BudgetDocument, 'budget' | 'card' | 'household'>>(document: T, key: string, stepKey: string, amountPence: number | null, now: Date, by?: string): T {
   const fronted = stepKey === SETTLE_PAY_KEY && amountPence === null ? removeFront(document, key) : document
   const ticked = withStatement(fronted, key, record => {
     const ticks: Record<string, StepTick> = { ...record.ticks }
     if (amountPence === null) delete ticks[stepKey]
-    else ticks[stepKey] = { amountPence, at: now.toISOString() }
+    else ticks[stepKey] = { amountPence, at: now.toISOString(), ...by ? { by } : {} }
     const next: StatementRecord = { ...record, ticks }
     if (!Object.keys(ticks).length) delete next.ticks
     return next

@@ -1,21 +1,26 @@
+import { bankMakesPlanStep, bankName, bankPays, isStaleExtra, isStaleStep, NO_POTS } from './bankMakes'
 import type { BudgetDocument } from './budgetDocument'
-import { billSum, homeBill, neededInPot, type BillSum } from './billSum'
+import { billSum, homeBill, type BillSum } from './billSum'
 import { cardLoop, lentToPaidBills, type CardLoop, type LentBill } from './cardLoop'
 import { floatParts } from './payFloat'
 import { monthSpending, type DestinationSpending, type PaceBasis } from './cardSpending'
 import { paidOutside, statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
 import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, parseStatementKey, shiftMonth, type WaitingOn } from './cardTracker'
+import type { NamedMove } from './bankMoveNames'
+import { explainTask } from './moveWords'
 import { jointWaitingOn, payerStates, whosePay } from './jointGate'
 import { moneyArrivesDates, monthPaydayPlans } from './monthStages'
-import { checksFor, potChecks } from './potChecks'
+import { amexGap, checksFor, leftToCheck, potChecks } from './potChecks'
 import { extraSteps, liveOn, payInNeeds } from './liveOn'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { paydayArrivals, type Arrival } from './paydayCard'
 import { arrivalDate, payState } from './payConfirmation'
+import { movesAreStale } from './moves'
 import { copyPenceOf, movesLeft, movesLeftText, nextStepOf, stepOpen, toMake, type MovesLeft } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
 import { potGroup } from './potKinds'
+import { withPotLeft, type PotLeft } from './potLeft'
 import { weeklyPace } from './potSum'
 import { priceRisesInView, type PriceRiseInView } from './priceReminders'
 import { renewalsInView } from './recurringBills'
@@ -23,7 +28,7 @@ import { reviewFlow, type ReviewFlow } from './reviewFlow'
 import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonth, paydayMonths as paydayModel, payCover, planAnswer, planState, potLines, spentOutside, stepsBehind, type AmexState, type PaydayState, type PaydayStepLine, type PlanState, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 import { householdProgress, paydaySteps, personProgress, stepStatus } from './transferTicks'
-import { dayDate } from '../formatting/date'
+import { dayDate, longDay } from '../formatting/date'
 import { formatGBP } from '../formatting/money'
 import { formatMonth } from '../formatting/month'
 
@@ -49,13 +54,15 @@ export type HomeTarget =
   | { view: 'price-rise'; itemId: string; rise: string }
   /** Go through them, over Home: one waiting group's rows. */
   | { view: 'go-through'; on: WaitingOn }
+  /** What a bank move was: `key` is the one asked about in Home's own sheet; without it, the list of them. */
+  | { view: 'explain'; key?: string }
 
 /** Where Home sends a task it doesn't open itself (it opens the renewal and price rise sheets and the go-through). */
 export type AppHomeTarget = Exclude<HomeTarget, { view: 'renewal' } | { view: 'price-rise' } | { view: 'go-through' }>
 
 export type Owner = { kind: 'person'; personId: string } | { kind: 'either' }
 export type TaskKind = 'card-loop' | 'upload' | 'refunds' | 'questions' | 'discuss' | 'pay-bill' | 'send' | 'extra-moves' | 'joint-moves'
-  | 'set-pay-dates' | 'confirm-pay' | 'make-fit' | 'review-accounts' | 'check-pots' | 'amex-gap' | 'renewal' | 'price-rise'
+  | 'set-pay-dates' | 'confirm-pay' | 'make-fit' | 'review-accounts' | 'check-pots' | 'amex-gap' | 'renewal' | 'price-rise' | 'explain'
 
 export type HouseholdTask = {
   key: string
@@ -77,6 +84,12 @@ export type HouseholdTask = {
   waitingOn?: string[]
   /** A `joint-moves` task's open moves, for a card that words them itself. */
   moves?: MovesLeft
+  /** A second line: what the bank says of a bill, or that it can't be asked. */
+  note?: string
+  /** How the card says it, where there's room for more than a row has. */
+  lead?: { title: string; meta: string }
+  /** It's about the household's and someone's own together, so no one's name goes with it. */
+  mixed?: true
   target: HomeTarget
 }
 
@@ -88,7 +101,10 @@ export type SpendingPot = {
   potId: string
   name: string
   figure: { pence: number; kind: 'left' | 'over' | 'overlap' }
-  /** Spent (and taken) against planned: the bar. Planned − Spent = Left, so it adds up on screen. */
+  /** The budget's Left when the pot holds less than that, and how far short it is of what it owes the Amex pot (`PotLeft`). */
+  budgetLeft?: number
+  shortPence?: number
+  /** Spent (and taken) against planned. Planned − Spent = the budget's Left. */
   spentPence: number
   plannedPence: number
   /** Where the today marker sits, 0–1: today's share of the month (or the newest transaction's, when stale). */
@@ -152,6 +168,8 @@ export type HouseholdState = {
   amex?: AmexState
   payday: PaydayState
   plan: PlanState
+  /** The linked pots whose amounts can't be asked for now (`Options`). */
+  stalePots?: ReadonlySet<string>
   /** The card's loop for the sidebar line ("4 to sort · £140.59 to move"). Undefined with no card. */
   loop?: CardLoop
 }
@@ -165,6 +183,11 @@ type Options = {
   /** "Groceries · Monzo Joint": pages name destinations; the domain falls back to the pot's or account's name. */
   nameDestination?: (destination: BudgetDestination) => string
   nameAccount?: (accountId: string) => string
+  /** Linked pots the bank can't be asked about now: no task gives an amount that rests on them. `checkingBank`: it's being asked. */
+  stalePots?: ReadonlySet<string>
+  checkingBank?: boolean
+  /** The bank's moves this person is asked about. */
+  explain?: readonly NamedMove[]
 }
 
 const pounds = (pence: number) => formatGBP(pence / 100)
@@ -181,16 +204,16 @@ const dueWhen = (date: string, today: string) => date === today ? 'today' : date
 // ——— Now ———
 
 /** Every one of the month's payday steps is ticked (and there are some). */
-export function monthFunded(document: Pick<BudgetDocument, 'budget' | 'household' | 'ticks'>, month: string): boolean {
+export function monthFunded(document: Pick<BudgetDocument, 'budget' | 'household' | 'ticks' | 'card'>, month: string): boolean {
   const { plans } = monthPaydayPlans(document, month)
-  const ticks = document.ticks?.[month]
-  const rows = [...plans.people.map(plan => personProgress(plan, ticks)), householdProgress(plans, ticks)]
+  const ticks = document.ticks?.[month], byBank = bankMakesPlanStep(document)
+  const rows = [...plans.people.map(plan => personProgress(plan, ticks, byBank)), householdProgress(plans, ticks, byBank)]
   const total = sum(rows, row => row.total)
   return total > 0 && sum(rows, row => row.done) === total
 }
 
 /** The month whose money is in: the next month once all of its payday steps are ticked, else the calendar month. */
-export function nowMonth(document: Pick<BudgetDocument, 'budget' | 'household' | 'ticks'>, today: string): string {
+export function nowMonth(document: Pick<BudgetDocument, 'budget' | 'household' | 'ticks' | 'card'>, today: string): string {
   const next = shiftMonth(monthOf(today), 1)
   return monthFunded(document, next) ? next : monthOf(today)
 }
@@ -279,7 +302,10 @@ export function householdState(document: BudgetDocument, today: string = localDa
 
   // ——— The Amex review: its landing step, Upload, Waiting ———
   const bringInTask = !!flow && !flow.bringIn.fresh
-  const gap = card?.setAside ? setAsideCheck(document, card.id, today) : null
+  const stale = options.stalePots ?? NO_POTS, hub = card?.setAside?.potId
+  // With the Amex pot's bank out of date, nothing here says what it holds or needs.
+  const hubStale = !!hub && stale.has(hub), hubLinked = bankPays(document), staleMoves = movesAreStale(document, today, stale)
+  const gap = card?.setAside && !hubStale ? setAsideCheck(document, card.id, today) : null
   // Closed bills not paid yet, oldest first: what's still to move or sort before each is due.
   const closedBills = card ? unpaidClosedBills(document, card.id, today) : []
   const urgentBill = closedBills.find(bill => bill.fromPot && !bill.covered && daysBetween(today, bill.dueDate) <= TASK_DUE_DAYS)
@@ -294,8 +320,8 @@ export function householdState(document: BudgetDocument, today: string = localDa
     const sortTarget: HomeTarget = { view: 'spending', section: 'sort' }
     if (loop && loop.toSort > 0) {
       add({ key: 'card-loop', kind: 'card-loop', owner: EITHER, title: `Sort ${plural(loop.toSort, 'new transaction')}`, action: `Sort ${loop.toSort}`,
-        meta: sortsFor ? forBill(sortsFor) : `Then move them into ${amexPot}${loop.toMovePence > 0 ? `: ${pounds(loop.toMovePence)} so far` : ''}`, ...due, target: sortTarget })
-    } else if (loop && loop.toMovePence > 0) {
+        meta: sortsFor ? forBill(sortsFor) : `Then move them into ${amexPot}${loop.toMovePence > 0 && !staleMoves ? `: ${pounds(loop.toMovePence)} so far` : ''}`, ...due, target: sortTarget })
+    } else if (loop && loop.toMovePence > 0 && !staleMoves) {
       add({ key: 'card-loop', kind: 'card-loop', owner: EITHER, title: `Move ${pounds(loop.toMovePence)} into ${amexPot}`, action: 'Make the moves',
         meta: urgentBill ? forBill(urgentBill) : 'Until then, your Monzo pots show more than you have', ...due, target: sortTarget })
     }
@@ -317,15 +343,18 @@ export function householdState(document: BudgetDocument, today: string = localDa
     const target: HomeTarget = { view: 'spending', section: 'statements', statementKey: key }
     const billName = `${monthName(bill.closeDate.slice(0, 7))} bill`
     const soon = daysBetween(today, bill.dueDate) <= TASK_DUE_DAYS
-    const first = bill.toMovePence > 0 ? `${pounds(bill.toMovePence)} to move first` : bill.shortPence > 0 ? shortBecause(document, bill, lent, person === 'both' ? name : id => id === person ? 'you' : name(id)) : bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : bill.fromPot ? `${pounds(bill.billPence)} from ${amexPot}` : pounds(bill.billPence)
+    const fromPot = `${pounds(bill.billPence)} from ${amexPot}`
+    const first = hubStale ? bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : fromPot : bill.toMovePence > 0 ? `${pounds(bill.toMovePence)} to move first` : bill.shortPence > 0 ? shortBecause(document, bill, lent, person === 'both' ? name : id => id === person ? 'you' : name(id)) : bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : bill.fromPot ? fromPot : pounds(bill.billPence)
+    const late = hubLinked && bill.dueDate < today, bank = hubLinked ? bankName(document, hub!) : ''
+    const note = hubStale ? options.checkingBank ? `Checking ${bank}…` : `Can’t check ${bank}. Check the bill isn’t already paid.` : late ? `${bank} doesn’t show this payment.` : undefined
     // Pay, for a bill ready to pay, is available 7 days before it's due and can be Next before that; a bill not ready
     // (still to sort or move) has a task only from 7 days before it's due.
     if (bill.ready || soon) add({ key: `pay:${key}`, kind: 'pay-bill', owner: EITHER, title: `Pay the ${billName}`, action: 'Open',
-      meta: [first, `due ${dueWhen(bill.dueDate, today)}${bill.dueDate === addDays(today, 1) ? `, ${dayDate(bill.dueDate)}` : ''}`].join(' · '),
-      availableFrom: addDays(bill.dueDate, -TASK_DUE_DAYS), due: bill.dueDate, next: `pay the ${billName} by ${dayDate(bill.dueDate)}`, target })
+      meta: [first, late ? `was due ${longDay(bill.dueDate)}` : `due ${dueWhen(bill.dueDate, today)}${bill.dueDate === addDays(today, 1) ? `, ${dayDate(bill.dueDate)}` : ''}`].join(' · '),
+      ...note ? { note } : {}, availableFrom: addDays(bill.dueDate, -TASK_DUE_DAYS), due: bill.dueDate, next: `pay the ${billName} by ${dayDate(bill.dueDate)}`, target })
   }
   // Extra that a bill needs stays in the pot.
-  const extra = card?.setAside && gap?.gapPence ? gap.gapPence > 0 ? Math.max(0, gap.gapPence - neededInPot(document, card.id, today)) : gap.gapPence : 0
+  const extra = card?.setAside && gap ? amexGap(document, card.id, gap.gapPence, today) : 0
   if (card?.setAside && gap && extra) {
     add({ key: `gap:${card.id}`, kind: 'amex-gap', owner: EITHER, action: 'Open',
       title: extra > 0 ? `Move ${pounds(extra)} extra out of ${amexPot}` : `${capitalFirst(amexPot)} is ${pounds(-extra)} short`,
@@ -358,19 +387,18 @@ export function householdState(document: BudgetDocument, today: string = localDa
   // One live month: steps behind us stay unticked and are never sent again.
   const payday = paydayModel(document, today)
   const behind = new Set(payday.older.map(row => `${row.month}:${row.person}`))
-  for (const target of paydayMonths) paydayTasks(document, target, today, person, { name, nameAccount, potNamed, add, behind })
-  extraMovesTasks(document, paydayMonths, today, person, add)
+  for (const target of paydayMonths) paydayTasks(document, target, today, person, { name, nameAccount, potNamed, add, behind, stale })
+  extraMovesTasks(document, paydayMonths, today, person, { add, stale })
   const fundedMonth = [...paydayMonths].reverse().find(row => monthFunded(document, row))
   if (fundedMonth) {
     const startWindow = monthStartWindows(document, today).some(row => row.month === fundedMonth) || fundedMonth === shiftMonth(calendar, 1)
     // Each person checks their own pots: one task each, with the joint account in its checker's.
     const checks = startWindow ? potChecks(document, potLines(document, fundedMonth, today), today) : null
     for (const adult of checks ? document.household.adults : []) {
-      const rows = checksFor(checks!, adult.id).flatMap(account => account.rows)
-      const done = rows.filter(row => row.since).length
-      if (!rows.length || done === rows.length) continue
+      const left = leftToCheck(checksFor(checks!, adult.id))
+      if (!left) continue
       add({ key: `check-pots:${fundedMonth}:${adult.id}`, kind: 'check-pots', owner: personOwner(adult.id), title: `Check ${possessive(adult.id)} pots`, action: 'Check pots',
-        meta: `${rows.length - done} left to check since payday`, target: { view: 'month', month: fundedMonth, checkBalances: true } })
+        meta: `${left} left to check since payday`, target: { view: 'month', month: fundedMonth, checkBalances: true } })
     }
   }
 
@@ -397,6 +425,9 @@ export function householdState(document: BudgetDocument, today: string = localDa
       meta: nowPlans.needsReview.map(row => nameAccount(row.accountId)).join(' · '), target: { view: 'month', month } })
   }
 
+  // ——— Moves the bank shows that North can't name ———
+  if (options.explain?.length) add(explainTask(document, options.explain, person))
+
   // ——— Spending ———
   const spending = !firstRun && card ? spendingFor(document, month, today, turnedEarly, bringInTask, flow!, shortName, person, cardLoop(document, today)) : undefined
 
@@ -421,7 +452,7 @@ export function householdState(document: BudgetDocument, today: string = localDa
     ...card?.setAside && amex() ? { amex: amexRow(document, today, amex()!) } : {},
   }
   // The sections' model is worked out when a section first reads it, so Home and the nav badge don't pay for it.
-  const state = { month, turnedEarly, tasks, upcoming, status, ...spending ? { spending } : {}, rows } as HouseholdState
+  const state = { month, turnedEarly, tasks, upcoming, status, ...spending ? { spending } : {}, rows, ...stale.size ? { stalePots: stale } : {} } as HouseholdState
   return Object.defineProperties(state, {
     pots: lazy(() => potLines(document, month, today)),
     amex: lazy(amex),
@@ -440,7 +471,7 @@ function lazy<T>(make: () => T): PropertyDescriptor {
 // ——— Tasks ———
 
 /** The table's order: the last tie-break. */
-const TABLE: readonly TaskKind[] = ['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'confirm-pay', 'extra-moves', 'send', 'joint-moves', 'check-pots', 'renewal', 'price-rise', 'review-accounts']
+const TABLE: readonly TaskKind[] = ['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'confirm-pay', 'extra-moves', 'send', 'joint-moves', 'check-pots', 'renewal', 'price-rise', 'review-accounts', 'explain']
 
 const upcomingDate = (task: HouseholdTask) => task.availableFrom && (!task.due || task.availableFrom > task.due) ? task.availableFrom : task.due ?? task.availableFrom ?? '9999-12-31'
 
@@ -547,6 +578,8 @@ type PaydayHelpers = {
   add: (task: Omit<HouseholdTask, 'next'> & { next?: string }) => void
   /** `<month>:<person>` (or `:household`) whose open steps are behind us: asked about, never sent. */
   behind: ReadonlySet<string>
+  /** Linked pots whose moves can't be asked for now. */
+  stale: ReadonlySet<string>
 }
 
 /**
@@ -556,18 +589,21 @@ type PaydayHelpers = {
  * show once every adult has confirmed; while some have and some haven't, a greyed row says whose pay it waits for.
  * A tick on any of a person's steps counts as confirmed. Nothing once all is ticked.
  */
-function paydayTasks(document: BudgetDocument, month: string, today: string, person: string, { name, nameAccount, potNamed, add, behind }: PaydayHelpers) {
+function paydayTasks(document: BudgetDocument, month: string, today: string, person: string, { name, nameAccount, potNamed, add, behind, stale }: PaydayHelpers) {
   const { plans, transfers } = monthPaydayPlans(document, month)
   const ticks = document.ticks?.[month]
   const steps = paydaySteps(plans)
   if (!steps.length || monthFunded(document, month)) return
   const arrivals = paydayArrivals(document, transfers, month, today)
   const lands = (personId: string): Arrival | undefined => arrivals.find(row => row.personId === personId)
-  const open = (step: (typeof steps)[number]) => stepStatus(ticks, step.key, step.amountPence).state !== 'done'
+  const byBank = bankMakesPlanStep(document)
+  const open = (step: (typeof steps)[number]) => stepStatus(ticks, step.key, step.amountPence, byBank(step)).state !== 'done'
   const target: HomeTarget = { view: 'payday', month }
   const states = payerStates(document, month, today, behind)
   let read: ReturnType<typeof paydayMonth> | undefined
   const stepLines = () => read ??= paydayMonth(document, month, today)
+  /** A step the bank makes isn't asked for while it can't be checked. */
+  const asked = (step: PaydayStepLine) => !stepOpen(step) || !isStaleStep(document, step, stale)
   for (const plan of plans.people) {
     const mine = steps.filter(step => step.personId === plan.personId)
     const left = mine.filter(open)
@@ -585,7 +621,8 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
     }
     if (states.get(plan.personId) !== 'confirmed' || !left.length) continue
     // Read as Payday and Do my transfers read them: only what's left of a topped-up move, and nothing of one covered.
-    const lines = stepLines().people.find(row => row.person === plan.personId)!.steps
+    const all = stepLines().people.find(row => row.person === plan.personId)!.steps, lines = all.filter(asked)
+    if (!lines.some(stepOpen)) continue
     const toSend = lines.filter(toMake), next = nextStepOf(toSend)
     const to = (step: PaydayStepLine) => step.kind === 'send' ? nameAccount(step.to) : `your ${potNamed(step.to)}`
     // "Send" only for sends: a move inside your own account is "Move to your Spending".
@@ -603,14 +640,15 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
       ...arrival ? { due: arrival.date } : {},
     })
   }
-  const joint = steps.filter(step => step.personId === HOUSEHOLD && open(step))
-  if (joint.length && !behind.has(`${month}:${HOUSEHOLD}`)) {
+  if (steps.some(step => step.personId === HOUSEHOLD && open(step)) && !behind.has(`${month}:${HOUSEHOLD}`)) {
     const unconfirmed = jointWaitingOn(document, month, today, behind)
     // Before anyone has confirmed there is no joint row; once some have, it waits for the rest.
     if (unconfirmed.length && unconfirmed.length === states.size) return
     const landing = arrivals.map(row => row.date).sort().at(-1)
     const waitingFor = unconfirmed.length ? whosePay(document, unconfirmed) : undefined
-    const moves = movesLeft(stepLines().joint.steps)
+    const joint = stepLines().joint.steps.filter(asked)
+    if (!joint.some(stepOpen)) return
+    const moves = movesLeft(joint)
     add({ key: `joint:${month}`, kind: 'joint-moves', owner: EITHER, title: `Move ${monthName(month)}’s money into the joint pots`,
       // A device for both of you makes them on Payday.
       action: person === 'both' ? 'Open payday' : 'Do the joint pot moves', moves,
@@ -622,7 +660,7 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
  * Someone who lives on a set amount: how much of a recent pay came in, when it was confirmed without saying, and the moves
  * for pay above or below it. Those stay to do until they're made, in whichever month. Only on their own Home, where they can be made.
  */
-function extraMovesTasks(document: BudgetDocument, recent: readonly string[], today: string, person: string, add: PaydayHelpers['add']) {
+function extraMovesTasks(document: BudgetDocument, recent: readonly string[], today: string, person: string, { add, stale }: Pick<PaydayHelpers, 'add' | 'stale'>) {
   const months = new Set([...recent, ...Object.keys(document.payConfirmations ?? {})])
   for (const month of [...months].sort()) {
     const rule = liveOn(document.budget, person, month), needs = rule && payInNeeds(document, month, person, today)
@@ -637,7 +675,8 @@ function extraMovesTasks(document: BudgetDocument, recent: readonly string[], to
       add({ ...base, title: 'How much came in?', meta: `You live on ${pounds(rule.liveOnPence)}`, action: 'Say how much' })
       continue
     }
-    const steps = extraSteps(document, month, person, today), left = steps.filter(step => step.amountPence > 0)
+    const steps = extraSteps(document, month, person, today), left = steps.filter(step => step.amountPence > 0 && !isStaleExtra(document, steps, step, stale))
+    if (!left.length) continue
     const came = document.payConfirmations![month]![person]!.amountPence!
     // How many, never how much: nothing adds the extra up.
     add({ ...base, title: came < rule.liveOnPence ? 'Make up your pay' : 'Move the rest of your pay', action: 'Do them',
@@ -681,14 +720,15 @@ function spendingFor(document: BudgetDocument, month: string, today: string, tur
     const then = stale && through && monthOf(through) === month ? pastFigures(through)?.rows.find(item => item.key === row.key) : undefined
     // The weekly figure only for a pot with spending this month or last.
     const spent = row.spentPence !== 0 || (previous.rows.find(item => item.key === row.key)?.spentPence ?? 0) !== 0
-    return { ...spendingPot(row, potId, name, month, today, days, stale, through, then?.status, then?.paceBasis, spent), ...outsidePence ? { outsidePence } : {} }
+    return { ...spendingPot(withPotLeft(document, row, month, today), potId, name, month, today, days, stale, through, then?.status, then?.paceBasis, spent), ...outsidePence ? { outsidePence } : {} }
   })
   return { month, fresh, pots, groups: ownerGroups(document, pots, person), ...loop ? { loop } : {} }
 }
 
-function spendingPot(row: DestinationSpending, potId: string, name: string, month: string, today: string, days: number, stale: boolean, through: string | undefined, statusThen?: DestinationSpending['status'], basisThen?: PaceBasis, spent = true): SpendingPot {
-  const spentPence = row.plannedPence - row.leftPence
-  const base = { potId, name, spentPence, plannedPence: row.plannedPence }
+function spendingPot(row: DestinationSpending & PotLeft, potId: string, name: string, month: string, today: string, days: number, stale: boolean, through: string | undefined, statusThen?: DestinationSpending['status'], basisThen?: PaceBasis, spent = true): SpendingPot {
+  const { budgetLeft, shortPence } = row
+  const spentPence = row.plannedPence - (budgetLeft ?? row.leftPence)
+  const base = { potId, name, spentPence, plannedPence: row.plannedPence, ...budgetLeft !== undefined ? { budgetLeft } : {}, ...shortPence !== undefined ? { shortPence } : {} }
   // Over: the figure says it ("£15.60 over"), with no line under it; stale, the slot still says how far the figure is good to.
   if (row.leftPence < 0) return { ...base, figure: { pence: -row.leftPence, kind: 'over' }, markerShare: share(month, today, days, stale, through), showMarker: showMarker(month, today, days, stale, through), tone: 'over', guidance: '', stateText: stale && through ? `to ${dayDate(through)}` : '', ...stale && through ? { through } : {} }
   const weeklyPence = spent ? weeklyPace(row.leftPence, month, today) : undefined
@@ -763,8 +803,8 @@ export function paydayRowFor(document: BudgetDocument, month: string, today: str
   const missing = missingPayday(document)
   if (missing.length) return { state: 'warn', title: 'Payday', lines: [`Set when your pay lands: ${missing.map(personId => `${name(personId)}’s salary has no payday`).join(' · ')}`], short: 'Set when your pay lands', target: { view: 'plan', income: true } }
   const { plans, transfers } = monthPaydayPlans(document, month)
-  const ticks = document.ticks?.[month]
-  const progress = [...plans.people.map(plan => ({ personId: plan.personId, ...personProgress(plan, ticks) })), { personId: HOUSEHOLD, ...householdProgress(plans, ticks) }].filter(row => row.total > 0)
+  const ticks = document.ticks?.[month], byBank = bankMakesPlanStep(document)
+  const progress = [...plans.people.map(plan => ({ personId: plan.personId, ...personProgress(plan, ticks, byBank) })), { personId: HOUSEHOLD, ...householdProgress(plans, ticks, byBank) }].filter(row => row.total > 0)
   const total = sum(progress, row => row.total), done = sum(progress, row => row.done)
   if (!total) return { state: 'wait', title: 'Payday', lines: [`${monthName(month)} · no payday moves`], short: `${monthName(month)} · no payday moves`, target }
   if (done === total) {

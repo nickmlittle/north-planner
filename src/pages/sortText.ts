@@ -17,6 +17,7 @@ export const direction = (pence: number) => pence < 0 ? 'back out of the Amex po
 export function potFigure(pot: SortPot, stale: boolean): string {
   if (pot.kind === 'unplanned') return 'Nothing planned'
   if (pot.kind === 'held') return pot.sparePence === undefined ? 'Not checked' : pot.sparePence < 0 ? `${pounds(-pot.sparePence)} short` : `${pounds(pot.sparePence)} spare`
+  if (pot.shortPence) return `${stale ? 'At least ' : ''}${pounds(pot.shortPence)} short`
   return pot.leftPence < 0 ? `${stale ? 'At least ' : ''}${pounds(-pot.leftPence)} over` : `${stale ? 'Up to ' : ''}${pounds(pot.leftPence)} left`
 }
 
@@ -25,6 +26,7 @@ export function potEffect(pot: SortPot, name: string, stale: boolean): string {
   const figure = potFigure(pot, stale)
   const month = pot.gone === undefined ? ` in ${monthName(pot.month)}` : ''
   if (pot.kind === 'held') return pot.sparePence === undefined ? '' : `${name}: ${figure} after this`
+  if (pot.shortPence) return `${name}: ${figure[0]!.toLocaleLowerCase('en-GB')}${figure.slice(1)}${month} after this`
   if (pot.kind === 'unplanned') return `${name}: nothing planned${month}`
   return `${name}: ${figure[0]!.toLocaleLowerCase('en-GB')}${figure.slice(1)} ${pot.leftPence < 0 ? `its ${pounds(pot.plannedPence)} plan` : `of ${pounds(pot.plannedPence)}`}${month} after this`
 }

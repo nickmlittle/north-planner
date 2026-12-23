@@ -27,6 +27,8 @@ const api = vi.hoisted(() => ({ getHouseholdBudgetRoute: vi.fn(), readHouseholdB
 vi.mock('./state/householdBudgetApi', async original => ({ ...await original<typeof import('./state/householdBudgetApi')>(), ...api }))
 const surprises = vi.hoisted(() => ({ readSurprises: vi.fn() }))
 vi.mock('./state/surprisesApi', async original => ({ ...await original<typeof import('./state/surprisesApi')>(), ...surprises }))
+const accounts = vi.hoisted(() => ({ readAccountRows: vi.fn(), refresh: vi.fn() }))
+vi.mock('./state/accountsApi', async original => ({ ...await original<typeof import('./state/accountsApi')>(), ...accounts }))
 const cloud = vi.hoisted(() => ({ use: vi.fn() }))
 vi.mock('./state/useCloudBudget', () => ({ useCloudBudget: cloud.use }))
 
@@ -55,9 +57,11 @@ beforeEach(() => {
   api.readHouseholdBudget.mockReset().mockResolvedValue(budget('Shared home'))
   api.submitHouseholdBudget.mockReset()
   surprises.readSurprises.mockReset().mockResolvedValue({ kind: 'loaded', marks: [] })
+  accounts.readAccountRows.mockReset().mockResolvedValue({ kind: 'failed' })
+  accounts.refresh.mockReset().mockResolvedValue({ kind: 'failed' })
   cloud.use.mockReset().mockReturnValue({ document: named('My own'), setDocument: vi.fn(), status: 'Saved', error: '', conflict: null })
 })
-afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); window.history.replaceState(null, '', '/') })
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); localStorage.clear(); sessionStorage.clear(); window.history.replaceState(null, '', '/') })
 
 async function open(id = 'user-1') {
   const view = render(<StrictMode><App/></StrictMode>)
@@ -379,4 +383,45 @@ it('hides every purchase of Ada\'s from Ben while the surprise marks can\'t be r
   await open()
   expect(await screen.findByText(/CORNER CAFE/, undefined, { timeout: 5000 })).toBeInTheDocument()
   expect(document.body.textContent).not.toContain('TRAIN TICKETS')
+})
+
+const noBank = { kind: 'loaded', connections: [], accounts: [], pots: [], readings: [], moves: [] }
+const keptKeys = () => Object.keys(localStorage).filter(key => key.startsWith('north.account-rows.'))
+
+it('never asks for bank rows in a build that offers no bank', async () => {
+  await open()
+  expect(await householdName()).toHaveValue('Shared home')
+  expect(accounts.readAccountRows).not.toHaveBeenCalled()
+})
+
+it('shows no budget while the bank’s rows have never been read here, and opens it once they are', async () => {
+  vi.stubEnv('VITE_ACCOUNT_PROVIDERS', 'monzo')
+  await open()
+  expect(await screen.findByRole('heading', { name: 'Can’t load Monzo' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('Household name')).not.toBeInTheDocument()
+  accounts.readAccountRows.mockResolvedValue(noBank)
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await householdName()).toHaveValue('Shared home')
+})
+
+it('clears the bank’s rows from the device at sign-out, and when the household is no longer theirs', async () => {
+  vi.stubEnv('VITE_ACCOUNT_PROVIDERS', 'monzo')
+  accounts.readAccountRows.mockResolvedValue(noBank)
+  await open()
+  await householdName()
+  expect(keptKeys()).toHaveLength(1)
+  await signOut()
+  expect(keptKeys()).toHaveLength(0)
+
+  // Another adult's copy, and one from a session that ended while North was closed.
+  localStorage.setItem(`north.account-rows.v1.${JSON.stringify(['user-2', 'household-1', 'membership-2', 'ada'])}`, '{}')
+  localStorage.setItem(`north.account-rows.v1.${JSON.stringify(['user-1', 'household-0', 'membership-0', 'alex'])}`, '{}')
+  api.getHouseholdBudgetRoute.mockResolvedValue({ kind: 'transport-error' })
+  await signIn('user-1')
+  await screen.findByRole('button', { name: 'Try again' })
+  expect(keptKeys()).toHaveLength(1)
+  api.getHouseholdBudgetRoute.mockResolvedValue({ kind: 'unavailable' })
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await screen.findByRole('heading', { name: 'This household is unavailable' })
+  expect(keptKeys()).toHaveLength(0)
 })

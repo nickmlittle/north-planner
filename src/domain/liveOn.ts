@@ -47,15 +47,16 @@ export function goalLeft(document: Saved, personId: string, month: string): numb
 /** What has moved for a month's pay, by where it went, including pots and accounts the rule no longer names. */
 function movedIn(document: Saved, month: string, personId: string) {
   const goals = new Map<string, number>(), rests = new Map<string, number>(), sends = new Map<string, number>()
-  let toppedUpAt = ''
+  let toppedUpAt = '', partMade = false
   for (const [key, tick] of Object.entries(document.ticks?.[month] ?? {})) {
     const move = extraMove(key, personId)
     if (!move) continue
     const { kind, id } = move, into = kind === 'goal' ? goals : kind === 'rest' || kind === 'topUp' ? rests : sends
     into.set(id, (into.get(id) ?? 0) + (kind === 'topUp' || kind === 'back' ? -1 : 1) * tick.amountPence)
     if (kind === 'topUp' && tick.at > toppedUpAt) toppedUpAt = tick.at
+    if (kind === 'topUp' && tick.partMade) partMade = true
   }
-  return { goals, rests, sends, toppedUpAt, any: goals.size + rests.size + sends.size > 0 }
+  return { goals, rests, sends, toppedUpAt, partMade, any: goals.size + rests.size + sends.size > 0 }
 }
 const total = (map: ReadonlyMap<string, number>) => [...map.values()].reduce((sum, pence) => sum + pence, 0)
 
@@ -72,7 +73,7 @@ function heldBefore(document: Saved, month: string, potId: string, today: string
  * moved already adds up to the right amount, whichever pots it went to, leaves everything as it is: changing the goal, or
  * the pot for the rest, starts with the next payday.
  */
-function allot(document: Saved, month: string, personId: string, camePence: number, today: string) {
+function allot(document: Saved, month: string, personId: string, camePence: number, today: string, held: typeof heldBefore | null = heldBefore) {
   const rule = liveOn(document.budget, personId, month)
   if (!rule) return undefined
   const above = camePence - rule.liveOnPence, moved = movedIn(document, month, personId)
@@ -94,13 +95,24 @@ function allot(document: Saved, month: string, personId: string, camePence: numb
   const had = rests.get(rule.restPotId) ?? 0, want = wanted - (total(rests) - had)
   let rest = want
   if (want < 0) {
-    rest = Math.max(want, -(heldBefore(document, month, rule.restPotId, today) ?? -want))
+    rest = Math.max(want, -(held?.(document, month, rule.restPotId, today) ?? -want))
     // A top-up made since the amount was confirmed took all the pot could give, whatever it holds by now.
     const confirmed = document.payConfirmations?.[month]?.[personId]
-    if (rest < had && confirmed?.amountPence === camePence && confirmed.at && moved.toppedUpAt > confirmed.at) rest = had
+    if (held && rest < had && !moved.partMade && confirmed?.amountPence === camePence && confirmed.at && moved.toppedUpAt > confirmed.at) rest = had
   }
   rests.set(rule.restPotId, rest)
   return { rule, goal, left, goals, rests, moved, shortPence: rest - want }
+}
+
+/**
+ * What each pot still needs for a month's pay, whatever the pot for the rest holds: less than £0 is to come out of it.
+ * Nothing until the amount is confirmed.
+ */
+export function extraNeeds(document: Saved, month: string, personId: string): Record<'goal' | 'rest', ReadonlyMap<string, number>> | undefined {
+  const came = document.payConfirmations?.[month]?.[personId]?.amountPence, to = came === undefined ? undefined : allot(document, month, personId, came, '', null)
+  if (!to) return undefined
+  const left = (wanted: ReadonlyMap<string, number>, had: ReadonlyMap<string, number>) => new Map([...wanted].map(([potId, pence]) => [potId, pence - (had.get(potId) ?? 0)]))
+  return { goal: left(to.goals, to.moved.goals), rest: left(to.rests, to.moved.rests) }
 }
 
 /** Where `camePence` goes. */

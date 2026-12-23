@@ -87,8 +87,9 @@ function amounts(items: readonly MatrixItemRow[], allocatedPence: number, byPers
  */
 export function buildTransferMatrixModel(document: BudgetDocument, month: string): TransferMatrixModel {
   // Fail explicitly for unsupported references instead of inventing destinations
-  // or dropping contributions belonging to people outside the household.
-  if (!decodeBudgetDocument(document)) throw new Error('Transfer matrix requires a valid budget document')
+  // or dropping contributions belonging to people outside the household. Only what's read here is checked: the ticks
+  // and the card can hold the bank's records, which a saved document can't.
+  if (!decodeBudgetDocument({ ...document, ticks: undefined, card: undefined })) throw new Error('Transfer matrix requires a valid budget document')
 
   const { budget, household } = document
   const resolved = resolveBudget(budget, month)

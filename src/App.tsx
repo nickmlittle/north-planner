@@ -34,6 +34,11 @@ import { SharedRecoveryContext, sharedStatusLabel } from './state/sharedRecovery
 import { SharedEditingContext, sharedEditing, useSharedEditing } from './state/sharedEditing'
 import { SurprisesContext } from './state/surprises'
 import { useSurpriseView } from './state/useSurpriseView'
+import { BankContext } from './state/bank'
+import { useBankView } from './state/useBankView'
+import { forgetKeptRows } from './state/keptAccountRows'
+import { connectable } from './domain/providers'
+import { list } from './formatting/list'
 import { clearSignedInNavigation, historyScope, restoreReturnRoute, scopedHistory } from './state/signedInNavigation'
 import { lazyPage } from './components/ui/lazyPage'
 import { navigateTo, parseNavigation, rewriteLegacyLink, spendingPot, spendingView, type NavDestination, type PlannerView, type SettingsSection } from './state/navigation'
@@ -46,6 +51,7 @@ const PaydayFlow = lazy(() => import('./pages/PaydayFlow').then(module => ({ def
 const DoTransfers = lazy(() => import('./pages/DoTransfers').then(module => ({ default: module.DoTransfers })))
 const SortPage = lazy(() => import('./pages/SortPage').then(module => ({ default: module.SortPage })))
 const PayPage = lazy(() => import('./pages/PayPage').then(module => ({ default: module.PayPage })))
+const ExplainPage = lazy(() => import('./pages/ExplainPage').then(module => ({ default: module.ExplainPage })))
 const QuestionsPage = lazy(() => import('./pages/QuestionsPage').then(module => ({ default: module.QuestionsPage })))
 const MovesPage = lazy(() => import('./pages/MovesPage').then(module => ({ default: module.MovesPage })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(module => ({ default: module.SettingsPage })))
@@ -196,8 +202,8 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
   // Moves, Check pots and Your questions name the page that opened them when it wasn't Home.
   const openedFrom = (view === 'flow' && (navigation.flow === 'moves' || navigation.flow === 'check' || navigation.flow === 'questions' || navigation.flow === 'pay' || navigation.flow === 'payday') && typeof window.history.state?.northBackTo === 'string') ? window.history.state.northBackTo as string : undefined
   const flow = view === 'flow' ? navigation.flow : null
-  const ownHeading = view === 'home' || view === 'plan' || view === 'settings' || flow === 'sort' || flow === 'moves' || flow === 'check' || flow === 'payday' || flow === 'pay' || flow === 'questions' || view === 'spending'
-  const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' ? 'home' : 'spending') : view
+  const ownHeading = view === 'home' || view === 'plan' || view === 'settings' || flow === 'sort' || flow === 'moves' || flow === 'check' || flow === 'payday' || flow === 'pay' || flow === 'questions' || flow === 'explain' || view === 'spending'
+  const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' || flow === 'explain' ? 'home' : 'spending') : view
   // What Moves' back link calls this page, when the loop line opens it from here.
   const openerName = flow === 'pay' ? 'Pay' : flow === 'check' ? 'Check pots' : flow === 'questions' ? 'Your questions' : flow === 'payday' ? 'Payday' : view === 'settings' ? 'Settings' : 'Plan'
   // The sidebar's loop line, on pages that don't already say it. It opens Sort while anything is left to sort, then Moves.
@@ -235,6 +241,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
       : flow === 'transfers' ? <Suspense fallback={loading()}><DoTransfers key={`${navigation.month}:${navigation.person === HOUSEHOLD}`} payOf={navigation.person} document={document} setDocument={setDocument} month={navigation.month} joint={navigation.person === HOUSEHOLD} today={today} onClose={leaveTransfers}
         onPayday={() => navigateTo({ view: 'flow', flow: 'payday', month: navigation.month }, { replace: true, historyState: window.history.state })} onJoint={() => navigateTo({ month: navigation.month, person: HOUSEHOLD }, { replace: true, historyState: window.history.state })}/></Suspense>
       : flow === 'questions' ? <Suspense fallback={loading()}><QuestionsPage document={document} setDocument={setDocument} person={navigation.person} today={today} onMoves={() => openMoves('Your questions')}/></Suspense>
+      : flow === 'explain' ? <Suspense fallback={loading()}><ExplainPage document={document} setDocument={setDocument} today={today}/></Suspense>
       : flow === 'pay' ? <Suspense fallback={loading()}><PayPage document={document} setDocument={setDocument} statementKey={navigation.statement} today={today} onMove={() => openMoves('Pay')} onAnswer={personId => navigateTo({ view: 'flow', flow: 'questions', person: personId }, { historyState: { northBackTo: 'Pay' } })} onSort={openSort}/></Suspense>
       : flow === 'sort' ? <Suspense fallback={loading()}><SortPage document={document} setDocument={setDocument} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenMonth={(pot, month) => openPot(pot, month)} onMoves={sorted => openMoves('Sort', sorted)}/></Suspense>
       : flow === 'moves' ? <Suspense fallback={loading()}><MovesPage document={document} setDocument={setDocument} onDone={leaveMoves} onOpenMonth={(pot, month) => openPot(pot, month)} today={today}/></Suspense>
@@ -290,7 +297,9 @@ function toastNote({ save, localOnly, problem }: ReturnType<typeof useSharedHous
 function SharedApp({ route, email, historyScope, onRoute }: { route: SharedRoute; email?: string; historyScope: string; onRoute: (route: HouseholdBudgetRoute) => void }) {
   const editor = useSharedHouseholdBudget(route.scope)
   // Every screen gets the budget with the other adult's surprises hidden. Only the editor holds them as they are.
-  const { state, surprises } = useSurpriseView(editor, route.scope)
+  const { state: visible, surprises } = useSurpriseView(editor, route.scope)
+  // Then with what the bank shows, over what this adult may see.
+  const { state, bank } = useBankView(visible, route.scope)
   const [checkFailed, setCheckFailed] = useState(false)
   /** A fresh membership lookup. The same membership keeps this editor, and any work only it holds. */
   const checkAccess = async () => {
@@ -305,13 +314,19 @@ function SharedApp({ route, email, historyScope, onRoute }: { route: SharedRoute
   }
   if (state.access === 'unavailable') return <StuckScreen title="This household is unavailable" message={checkFailed ? connectionMessage : undefined} action="Check access again" onAction={() => void checkAccess()}/>
   if (state.access === 'error') return <StuckScreen title="Budget unavailable" message={state.problem === 'invalid-data' ? 'North couldn’t read the shared budget.' : 'North couldn’t load the shared budget. Check your connection, then try again.'} action="Try again" onAction={() => void state.retry()}/>
+  if (bank?.first === 'failed') {
+    const name = list(connectable(import.meta.env.VITE_ACCOUNT_PROVIDERS as string | undefined).map(provider => provider.name))
+    return <StuckScreen title={`Can’t load ${name}`} message={`North needs your balances from ${name} before it can show your budget. Check your connection, then try again.`} action="Try again" onAction={() => void bank.update()}/>
+  }
   if (!state.document) return <AccountScreen><p role="status">Loading budget…</p></AccountScreen>
   return <SharedEditingContext.Provider value={sharedEditing(state, { adultId: route.scope.adultId, scope: route.scope, activeAdultIds: route.activeAdultIds, protectedAdultIds: route.protectedAdultIds })}>
     <SharedRecoveryContext.Provider value={state}>
       <SurprisesContext.Provider value={surprises}>
-        <ToastNoteContext.Provider value={toastNote(state)}>
-          <BudgetApp document={state.document} setDocument={state.setDocument} status={sharedStatusLabel(state)} error="" email={email} onSignOut={signOut} historyScope={historyScope}/>
-        </ToastNoteContext.Provider>
+        <BankContext.Provider value={bank}>
+          <ToastNoteContext.Provider value={toastNote(state)}>
+            <BudgetApp document={state.document} setDocument={state.setDocument} status={sharedStatusLabel(state)} error="" email={email} onSignOut={signOut} historyScope={historyScope}/>
+          </ToastNoteContext.Provider>
+        </BankContext.Provider>
       </SurprisesContext.Provider>
     </SharedRecoveryContext.Provider>
   </SharedEditingContext.Provider>
@@ -326,7 +341,13 @@ function SignedInApp({ session, generation }: { session: Session; generation: nu
   useEffect(() => restoreReturnRoute(), [])
   useEffect(() => {
     let active = true
-    void getHouseholdBudgetRoute(userId).then(next => { if (active) setRoute(next) })
+    void getHouseholdBudgetRoute(userId).then(next => {
+      if (!active) return
+      // The bank's rows kept here are for this membership alone.
+      if (next.kind === 'shared') forgetKeptRows(next.scope)
+      else if (next.kind === 'personal' || next.kind === 'unavailable') forgetKeptRows()
+      setRoute(next)
+    })
     return () => { active = false }
   }, [userId, lookup])
   const again = () => { setRoute(null); setLookup(value => value + 1) }
@@ -346,6 +367,9 @@ export default function App() {
     let active = true, heard = false, userId: string | undefined
     const apply = (session: Session | null) => {
       if (userId && userId !== session?.user.id) clearSignedInNavigation()
+      // Also when the sign-in ended while North was closed.
+      if (!session) forgetKeptRows()
+      else if (userId !== session.user.id) forgetKeptRows({ userId: session.user.id })
       userId = session?.user.id
       setAuth(previous => ({ session, loading: false, generation: previous.session?.user.id === session?.user.id ? previous.generation : previous.generation + 1 }))
     }

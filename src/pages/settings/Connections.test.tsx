@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
+import { useEffect, useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../../domain/budgetDocument'
 import type { AccountRows } from '../../state/accountsApi'
+import { BankContext } from '../../state/bank'
 import { SharedEditingContext } from '../../state/sharedEditing'
+import { SharedRecoveryContext, type SharedRecovery } from '../../state/sharedRecovery'
+import { bankWith } from '../../test/bankContext'
 import { sharedAs } from '../shared.testkit'
 import { AccountsAndPots } from './AccountsAndPots'
 import { Connections } from './Connections'
 
 const api = vi.hoisted(() => ({
   readAccountRows: vi.fn(), connect: vi.fn(), approveAgain: vi.fn(), checkConnection: vi.fn(), refresh: vi.fn(), disconnect: vi.fn(), stopEverything: vi.fn(), resumeEverything: vi.fn(),
-  readSetup: vi.fn(), finishSetup: vi.fn(), endLinks: vi.fn(),
+  readSetup: vi.fn(), finishSetup: vi.fn(), endLinks: vi.fn(), isHouseholdAdmin: vi.fn(),
 }))
 vi.mock('../../state/accountsApi', () => api)
 
@@ -125,7 +129,7 @@ it('shows each account and pot with its balance, and a closed pot as closed with
 
 it('gives the day when the last check wasn’t today', async () => {
   await open(withConnection({ lastGoodUpdateAt: at(18, 5, 8) }))
-  expect(screen.getByText(/Last checked 8 March/)).toBeVisible()
+  expect(screen.getByText(/Last checked 08\/03 18:05/)).toBeVisible()
 })
 
 it.each([
@@ -283,4 +287,119 @@ it('is in Accounts & pots only for a shared budget, in a build that offers a pro
   }
   expect([await show(false, 'monzo'), await show(true, ''), await show(true, 'monzo')]).toEqual([false, false, true])
   expect(api.readAccountRows).toHaveBeenCalledTimes(1)
+})
+
+// ——— With the bank over the budget: what ending a link leaves behind ———
+
+const LINKED: AccountRows = { ...active, pots: [{ ...active.pots[0]!, northPotId: 'meals', countsFrom: at(9, 0, 1), movedBeforePence: 0, heldAtStartPence: 0 }] }
+/** The shared editor's save state, as Settings sees it, and the order things were asked for in. */
+async function openLinked(rows: AccountRows, { who = 'ada', active: here = ['ada', 'ben'], reload = true }: { who?: string; active?: string[]; reload?: boolean } = {}) {
+  api.readAccountRows.mockResolvedValue({ kind: 'loaded', ...rows })
+  const order: string[] = []
+  api.endLinks.mockImplementation(async () => { order.push('links'); return { kind: 'done' } })
+  api.disconnect.mockImplementation(async () => { order.push('access'); return { kind: 'done', accessEnded: true, dataDeleted: false } })
+  const page = { save: (_: Partial<SharedRecovery>) => { void _ }, order, keep: vi.fn<(by: string, links: readonly unknown[]) => boolean>(() => true) }
+  const bank = bankWith({ links: [], readings: [], moves: [] }, { reload: async () => { order.push('reload'); return reload }, keep: (by, links) => { order.push('keep'); const kept = page.keep(by, links); if (kept) page.save({ save: 'unsaved' }); return kept } })
+  function Settings() {
+    const [recovery, setRecovery] = useState({ save: 'saved', localOnly: false, problem: null, drafts: [], heldDraftId: null, draftsUnreadable: false } as unknown as SharedRecovery)
+    useEffect(() => { page.save = next => setRecovery(current => ({ ...current, ...next })) }, [])
+    return <SharedRecoveryContext.Provider value={recovery}><SharedEditingContext.Provider value={{ ...sharedAs(who), activeAdultIds: here, protectedAdultIds: ['ada', 'ben'] }}><BankContext.Provider value={bank}>
+      <Connections document={household()} scope={scopeOf(who)} offered="monzo" notify={notify} go={go}/>
+    </BankContext.Provider></SharedEditingContext.Provider></SharedRecoveryContext.Provider>
+  }
+  render(<Settings/>)
+  await act(async () => {})
+  return page
+}
+const disconnectNow = async () => { await press('Disconnect'); await press('Disconnect', within(screen.getByRole('dialog', { name: 'Disconnect Monzo?' }))) }
+
+it('saves what the bank shows as the person’s own before ending the link, and reads the rows again after', async () => {
+  const page = await openLinked(LINKED)
+  await press('Disconnect')
+  expect(screen.getByRole('dialog')).toHaveTextContent('North’s access ends now, your pots go back to balances you type and moves you tick, and nothing already done is lost.')
+  await press('Disconnect', within(screen.getByRole('dialog')))
+  // The newest rows first, then the save, and nothing ends until it has landed.
+  expect(page.order).toEqual(['reload', 'keep'])
+  expect(page.keep).toHaveBeenCalledWith('ada', [{ kind: 'pot', sourceId: 'pot-1' }])
+  await act(async () => page.save({ save: 'saving' }))
+  expect(page.order).toEqual(['reload', 'keep'])
+  await act(async () => page.save({ save: 'saved' }))
+  expect(page.order).toEqual(['reload', 'keep', 'links', 'access', 'reload'])
+  expect(notify).toHaveBeenCalledWith('Monzo disconnected.')
+})
+
+it.each<[string, Partial<SharedRecovery>]>([
+  ['this device’s storage is full', { save: 'unsaved', localOnly: true }], ['someone else’s change got there first', { save: 'conflict', heldDraftId: 'draft' }], ['it was refused', { save: 'rejected' }], ['it didn’t arrive', { save: 'uncertain', problem: 'transport-error' }],
+])('leaves the link in place when the save doesn’t land: %s', async (_, state) => {
+  const page = await openLinked(LINKED)
+  await disconnectNow()
+  await act(async () => page.save(state))
+  expect(page.order).toEqual(['reload', 'keep'])
+  expect(api.endLinks).not.toHaveBeenCalled()
+  expect(api.disconnect).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent('North couldn’t save your balances first, so Monzo is still connected. Try again.')
+  // A save that lands later ends nothing by itself.
+  await act(async () => page.save({ save: 'saved', localOnly: false, heldDraftId: null, problem: null }))
+  expect(api.disconnect).not.toHaveBeenCalled()
+})
+
+it('says so when no answer comes at all, and when what the bank shows can’t be saved', async () => {
+  vi.useFakeTimers()
+  try {
+    const page = await openLinked(LINKED)
+    await disconnectNow()
+    await act(async () => { await vi.advanceTimersByTimeAsync(29_000) })
+    expect(screen.queryByRole('alert')).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000) })
+    expect(screen.getByRole('alert')).toHaveTextContent('North couldn’t save your balances first, so Monzo is still connected. Try again.')
+    page.keep.mockReturnValue(false)
+    await disconnectNow()
+    expect(screen.getByRole('alert')).toHaveTextContent('North couldn’t save your balances first')
+    expect(api.endLinks).not.toHaveBeenCalled()
+  } finally { vi.useRealTimers() }
+})
+
+it('ends nothing when the newest rows can’t be read', async () => {
+  const page = await openLinked(LINKED, { reload: false })
+  await disconnectNow()
+  expect(page.order).toEqual(['reload'])
+  expect(screen.getByRole('alert')).toBeVisible()
+})
+
+it('has nothing to save first with nothing linked', async () => {
+  const page = await openLinked({ ...active, pots: [active.pots[0]!] })
+  await disconnectNow()
+  expect(page.order).toEqual(['access', 'reload'])
+})
+
+it('reads the bank again once a pot is linked', async () => {
+  const page = await openLinked(active)
+  expect(screen.queryByText(/No figure in North changes/)).toBeNull()
+  expect(screen.getByText('Choose the North pot for each one. Its balance and moves then come from Monzo.')).toBeVisible()
+  fireEvent.change(screen.getByRole('combobox', { name: 'Food' }), { target: { value: 'meals' } })
+  await press('Finish')
+  expect(page.order).toEqual(['reload'])
+})
+
+const LEFT_BEHIND: AccountRows = { ...LINKED, connections: [{ ...LINKED.connections[0]!, membershipId: 'membership-ben', adultId: 'ben', state: 'ended' }],
+  accounts: [{ ...LINKED.accounts[0]!, joint: false, ownerAdultId: 'ben' }], pots: [{ ...LINKED.pots[0]!, name: undefined, ownerAdultId: 'ben' }] }
+it('lets a household admin unlink the pots of someone who has left, saving what they show first', async () => {
+  api.isHouseholdAdmin.mockResolvedValue(true)
+  const page = await openLinked(LEFT_BEHIND, { active: ['ada'] })
+  expect(within(screen.getByRole('list', { name: 'Ben’s Monzo' })).getByText('Meals')).toBeVisible()
+  await press('Unlink')
+  await press('Unlink', within(screen.getByRole('dialog', { name: 'Unlink Ben’s pots?' })))
+  await act(async () => page.save({ save: 'saved' }))
+  expect(page.order).toEqual(['reload', 'keep', 'links', 'reload'])
+  expect(api.endLinks).toHaveBeenCalledWith(scopeOf('ada'), [{ kind: 'pot', sourceId: 'pot-1' }])
+  expect(api.disconnect).not.toHaveBeenCalled()
+})
+it('offers that to nobody else, and not while they’re still here', async () => {
+  api.isHouseholdAdmin.mockResolvedValue(false)
+  await openLinked(LEFT_BEHIND, { active: ['ada'] })
+  expect(screen.queryByRole('button', { name: 'Unlink' })).toBeNull()
+  cleanup()
+  api.isHouseholdAdmin.mockResolvedValue(true)
+  await openLinked(LEFT_BEHIND)
+  expect(screen.queryByRole('button', { name: 'Unlink' })).toBeNull()
 })

@@ -7,6 +7,7 @@ import { untickMove } from './moves'
 import type { BudgetDestination } from './monthlyBudget'
 import { potBalance } from './potBalances'
 import { potGroup } from './potKinds'
+import { limitLeft, lowPot } from './potLeft'
 
 /**
  * What Sort's rows would do to the pots and to the move into the Amex pot, worked out on a copy of the budget with them
@@ -27,9 +28,11 @@ export type SortPot = {
   /** `plan`: spent against what's planned. `unplanned`: nothing planned this month. `held`: holds money for bills or saving. */
   kind: 'plan' | 'unplanned' | 'held'
   plannedPence: number
-  /** Left before the placements, and with them. Negative is over. */
+  /** Left before the placements, and with them, never more than the pot holds (`potLeft`). Negative is over. */
   beforePence: number
   leftPence: number
+  /** How much more a linked pot owes the Amex pot than it holds, with the placements, as Home shows it. */
+  shortPence?: number
   /** A held pot's spare with the placements, once its balance is checked. */
   sparePence?: number
   /** The current month only: how much of it has gone, and the days left with today. */
@@ -110,10 +113,11 @@ export function sortPots(document: Money, { placements = [], placed = [], moving
     if (!pot || !row) return []
     const before = shown.before.rows.find(item => item.key === `pot:${potId}`)
     const kind = potGroup(document, potId) !== 'tracked' ? 'held' : row.plannedPence > 0 ? 'plan' : 'unplanned'
+    const left = limitLeft(after, potId, row.leftPence, month, today)
     const spare = kind === 'held' ? potBalance(after, potId, today).freePence : undefined
     return [{
       key, potId, name: pot.name, month, owner: accountOwner(document, pot.accountId), kind, plannedPence: row.plannedPence,
-      beforePence: before?.leftPence ?? row.plannedPence, leftPence: row.leftPence, ...spare !== undefined ? { sparePence: spare } : {},
+      beforePence: limitLeft(document, potId, before?.leftPence ?? row.plannedPence, month, today).leftPence, leftPence: left.leftPence, ...kind === 'plan' && lowPot(left) === 'short' ? { shortPence: left.shortPence! } : {}, ...spare !== undefined ? { sparePence: spare } : {},
       ...month === thisMonth ? { gone: shown.after.day / shown.after.daysInMonth, daysLeft: shown.after.daysLeft + 1 } : {},
       takes, watched: potId === watched && month === thisMonth,
     }]
