@@ -34,6 +34,7 @@ function usePinnedTitle(phone: boolean) {
  * (name, figure or control, account), then the section tabs, then a list's own PageFind. The date scrolls away, one
  * section shows, and the card shows with its own section (`cardSection`), under the tabs. The page itself scrolls. A page supplies only its content, and can't place anything
  * pinned. From 768px it's the page's header over its body, with every section showing.
+ * A page's content rises in when it arrives, and a section when its tab is pressed; what is pinned stays still (PageLayout.css).
  */
 export function PageLayout({ header, phoneTitle, figure, card, cardSection, sections, className, bodyClassName, frameRef, onClickCapture, after, children }: {
   header: Omit<ComponentProps<typeof PageHeader>, 'figure' | 'dateInPage' | 'portal'>
@@ -60,10 +61,10 @@ export function PageLayout({ header, phoneTitle, figure, card, cardSection, sect
   const cardUnder = !!card && tabs.current !== undefined && !!sections?.tabs.some(tab => tab.id === cardSection)
   usePinnedTitle(phone)
   usePinnedRows(phone)
-  return <div ref={frameRef} className={`page-frame ${className}${phone ? ' page-layout--phone' : ''}`} onClickCapture={onClickCapture}>
+  return <div ref={frameRef} className={`page-frame page-layout ${className}${phone ? ' page-layout--phone' : ''}`} onClickCapture={onClickCapture}>
     {phone ? <PageHeader {...header} {...phoneTitle ? { title: phoneTitle, titleInDate: true } : {}} figure={figure} dateInPage/> : <PageHeader {...header}/>}
     {phone && header.date && <div className="page-header-date page-date"><p className="page-header-today">{header.date}</p>{header.basis && <p className="page-header-basis">{header.basis}</p>}</div>}
-    <div className={bodyClassName}>
+    <div className={`page-body ${bodyClassName}`}>
       {!cardUnder && card}
       {tabs.tablist}
       {cardUnder && <div className="page-card" hidden={tabs.current !== cardSection}>{card}</div>}

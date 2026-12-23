@@ -109,11 +109,8 @@ button.home-owes:hover strong { text-decoration: underline; }
   .home-owners:has(.home-owner--household) .home-owner--person { grid-column: 2; }
 }
 
-/* Motion: the first open rises in, and a new card arrives. */
+/* Motion: the page rises in as every page does (PageLayout.css); a new card arrives, and the first open fills the bars. */
 .home-next.is-new { animation: home-in .42s var(--ease) backwards; }
-.home-page--rise .home-todo { animation: home-in .55s var(--ease) backwards; }
-.home-page--rise .home-list { animation: home-in .55s .09s var(--ease) backwards; }
-.home-page--rise :is(.home-owner, .home-coming) { animation: home-in .55s .18s var(--ease) backwards; }
 .home-page--rise .home-owner .tracker__fill { animation: home-grow .9s .25s var(--ease) backwards; }
 /* The covered card folds up and fades once its tick has been seen, over the calm line it leaves: they share one cell, so
    the page below settles on the line's height, and today's marker moves to the line with it. */

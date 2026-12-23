@@ -207,6 +207,12 @@ Content that isn’t needed every time folds under its heading: closed, the chev
 - **Choosing.** A tap shows a section in place of the others; there is no swipe. The arrow keys, Home and End move along the row, and the shown section can take focus. A pinned row stays where it is; otherwise the page keeps its place. The history entry keeps the chosen section, so Back returns to it, without changing the link. Each visit opens on the first name, except that a link opens the section it is about: a pot’s on Home, and on Plan **Coming up** for a later month and **Pay** for income.
 - **From 768px** there is no row and every section shows, as before.
 
+### Arriving and loading
+
+**Current behaviour:** content rises in once when it shows: 16px up and from clear, over half a second. A page does it on opening, at every width, and on the phone a section (and Home’s card) does it each time its tab shows it. What is pinned stays still: the title row, the date and the tabs. Sheets and toasts lie over the page and keep their own motion. With reduced motion nothing moves.
+
+A press is answered at once, never held back to make time for loading. Instead, the code for Home, Spending and Plan is fetched just after the app opens, so moving between them doesn’t wait. Where a page’s code is still on its way, its [placeholder](../../src/components/ui/PageSkeleton.tsx) is held back a quarter of a second so a quick load never flashes it, and on the phone the header waits blank on the page’s own ground, without the pine or the wordmark.
+
 ### Phone page layout
 
 **Current behaviour:** below 768px, Home, Spending and Plan share one layout, [PageLayout](../../src/components/ui/PageLayout.tsx), and each page supplies only its content. [Home](examples/home/split.html), [Spending](examples/spending/trends.html), [its transactions](examples/spending/this-month.html) and [Plan](examples/plan/keeping-up.html) draw it. What stays pinned, in this order:

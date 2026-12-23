@@ -5,3 +5,6 @@
 .page-skeleton-row{height:var(--row-h)}
 @keyframes page-skeleton{50%{opacity:.55}}
 @media(prefers-reduced-motion:reduce){.page-skeleton-title,.page-skeleton-row{animation:none}}
+/* Held back a quarter of a second, so a page whose code is already there never flashes its placeholder. */
+.page-skeleton{animation:page-skeleton-show .2s .25s backwards}
+@keyframes page-skeleton-show{from{opacity:0}}
