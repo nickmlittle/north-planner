@@ -149,6 +149,8 @@ export function applyBank(document: BudgetDocument, data: AccountData, today: st
   // From the saved moves alone, so what this makes never feeds itself.
   const setAside = allocateSetAside(ticked, data, moves, today, usable, recordId)
   let next = withPotMoves(ticked, data, moves)
+  const isUnexplained = !!hub && named.some(move => move.potId === hub && move.pence < 0 && !move.name && (move.answer || !move.moves.some(row => row.accepted)))
+  if (isUnexplained) setAside.movedAhead = { cardId: cardTracker(document).cards.find(card => card.setAside)!.id, from: [], people: [], ...setAside.movedAhead, isUnexplained }
   if (setAside.moves.length || setAside.movedAhead) {
     const tracker = cardTracker(next)
     next = { ...next, card: { ...tracker, ...setAside.moves.length ? { moves: inOrder(tracker.moves, setAside.moves) } : {}, ...setAside.movedAhead ? { movedAhead: setAside.movedAhead } : {} } }

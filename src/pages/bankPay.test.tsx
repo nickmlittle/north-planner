@@ -72,6 +72,12 @@ it('says to check the bill while the bank can’t be reached, and nothing of wha
   expect(names()).not.toContain('Paid another way')
 })
 
+it('says nothing of a shortfall while money that left the pot is still to explain', () => {
+  open('2026-12-15', { pence: 100, moves: [bankMove('out', 'amex-pot', -PENCE - 100, '2026-12-14T09:00:00.000Z')] })
+  expect(document.body).not.toHaveTextContent(/short|covers it/)
+  expect(names()).not.toContain('Top up')
+})
+
 it('tops up from a linked pot with nothing to tick, and closes once the bank shows the money', () => {
   const page = open('2026-12-15', { pence: 10000 }), before = page.saved
   fireEvent.click(screen.getByRole('button', { name: /^Top up/ }))

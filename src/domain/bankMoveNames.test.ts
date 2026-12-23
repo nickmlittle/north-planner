@@ -5,16 +5,18 @@ import type { AccountData, BankMove } from './accountData'
 import { answerMove, type MoveAnswer } from './bankMoveAnswers'
 import { answersFor, askedOf, nameMoves, unnamedMoves, type NamedMove } from './bankMoveNames'
 import { applyBank, withoutBank } from './bankRecords'
+import { amexPotKnown } from './billSum'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { SETTLE_PAY_KEY, setSettleTick } from './cardStatements'
 import type { CardTransaction } from './cardTracker'
+import { householdState } from './householdState'
 import { monthPaydayPlans } from './monthStages'
 import type { BudgetDestination } from './monthlyBudget'
 import { movesModel } from './moves'
 import { confirmPay, setPayDate } from './payConfirmation'
 import { checkPotBalance, checkedOf, potBalance } from './potBalances'
 import { potSum } from './potSum'
-import { spentOutside } from './sectionsModel'
+import { payCover, spentOutside } from './sectionsModel'
 import { toMove } from './setAside'
 import { setAsideCheck } from './setAsideCheck'
 import { paydaySteps, setStepTick, stepStatus } from './transferTicks'
@@ -53,6 +55,8 @@ function withCard(rows: CardTransaction[]): BudgetDocument {
   return document
 }
 
+const withRow = (document: BudgetDocument, row: CardTransaction): BudgetDocument => ({ ...document, card: { ...document.card!, transactions: [...document.card!.transactions, row] } })
+
 describe('paying the card', () => {
   it('is a move out of its pot for exactly what a closed bill came to, whatever the bank calls it', () => {
     const document = baselineDocument()
@@ -74,6 +78,32 @@ describe('paying the card', () => {
     const said = say(document, 'paid', { kind: 'planned', statementKey: BILL })
     expect(asked(said, moves)).toEqual([])
     expect(applyBank(said, bank(moves), TODAY).card!.statements[BILL]!.ticks![SETTLE_PAY_KEY]).toMatchObject({ amountPence: 122500 })
+  })
+
+  it('calls the pot short of nothing while money out of it has no name, and asks with that bill first', () => {
+    // A row that came late, so the payment isn't what the bill comes to now.
+    const paid = bankMove('paid', 'amex-pot', -BILL_PENCE, on('2026-12-08')), late = withRow(baselineDocument(), bought('late', '2026-11-20', 300, pot('groceries'), BILL)), data = bank([paid], { 'amex-pot': 1000 })
+    const shown = applyBank(late, data, TODAY), check = setAsideCheck(shown, 'amex', TODAY)!
+    expect(names(late, [paid])).toEqual({ paid: undefined })
+    expect(check).toMatchObject({ state: 'matches', gapPence: 0, holdsPence: 1000 })
+    expect(check.movedAheadPence).toBeUndefined()
+    // It isn't checked either: the move could still leave a gap.
+    expect(amexPotKnown(shown, 'amex', TODAY)).toBe('worked-out')
+    expect(householdState(shown, TODAY, 'ada').tasks.map(task => task.kind)).not.toContain('amex-gap')
+    expect(payCover(shown, BILL, TODAY)).toMatchObject({ covered: false, shortPence: 0 })
+    expect(withoutBank(late, shown)).toEqual(late)
+    expect(offered(late, [paid], 'paid')[0]).toEqual({ kind: 'planned', statementKey: BILL })
+    // Answered, whatever is wrong shows.
+    const should = (answer: MoveAnswer) => setAsideCheck(applyBank(say(late, 'paid', answer), data, TODAY), 'amex', TODAY)!
+    expect(should({ kind: 'extra-out' })).toMatchObject({ state: 'short' })
+    expect(should({ kind: 'planned', statementKey: BILL }).shouldHoldPence).toBeLessThan(should({ kind: 'extra-out' }).shouldHoldPence)
+    // Money from before the link, already agreed, is never asked about, so it explains nothing.
+    expect(setAsideCheck(applyBank(late, bank([{ ...paid, accepted: true }], { 'amex-pot': 1000 }), TODAY), 'amex', TODAY)).toMatchObject({ state: 'short' })
+  })
+
+  it('offers an unpaid bill before what the last one like it was', () => {
+    const document = say(baselineDocument(), 'before', { kind: 'extra-out' }), moves = [bankMove('before', 'amex-pot', -5000, on('2026-12-02')), bankMove('now', 'amex-pot', -5000, on('2026-12-06'))]
+    expect(kinds(offered(document, moves, 'now'))).toEqual(['planned', 'extra-out', 'refund-back', 'outside', 'other'])
   })
 
   it('knows the payment of a bill already ticked, near its due date or the tick, and adds no tick', () => {

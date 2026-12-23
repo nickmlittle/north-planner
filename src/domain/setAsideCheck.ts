@@ -18,6 +18,7 @@ import { floatOutstanding, unpaidTopUps } from './payFloat'
  * in the pot until the next one, so it doesn't read as short. Extra goes to the card's buffer; a top-up comes from it.
  * The bank's own reading is what the pot holds, with nothing added. Money the bank shows moved ahead of its purchases, or
  * sent by an adult who hasn't ticked it, is counted in Should hold only as far as it explains a gap: it never makes one.
+ * While money that left the pot is still to explain, the pot is never short: it may have paid a bill.
  */
 
 export type SetAsideState = 'unchecked' | 'matches' | 'extra' | 'short'
@@ -30,6 +31,8 @@ export type SetAsideCheck = {
   movedAheadPence?: number
   /** The part of Should hold an adult sent, or was sent back (negative), and hasn't ticked. Absent when none. */
   waitingForTick?: Array<{ personId: string; pence: number }>
+  /** Less than its records say, with money out of it still to explain. Should hold is what it holds until then. */
+  isUnexplained?: true
   /** The pot's balance, with money covered another way since its check; absent until it has been checked against the bank. */
   holdsPence?: number
   /** Holds − Should hold: extra when positive, short when negative. Absent until checked. */
@@ -112,7 +115,8 @@ export function setAsideCheck(document: Pick<BudgetDocument, 'budget' | 'card' |
   const holdsPence = balance.balancePence === undefined ? undefined
     : balance.balancePence + (coveredSince > 0 ? Math.min(coveredSince, Math.max(0, apart)) : Math.max(coveredSince, Math.min(0, apart)))
   const { pence: aheadPence, ...ahead } = countedAhead(tracker, cardId, holdsPence === undefined ? 0 : holdsPence - recordedPence)
-  const shouldHoldPence = recordedPence + aheadPence
+  const isUnexplained = !!tracker.movedAhead?.isUnexplained && tracker.movedAhead.cardId === cardId && holdsPence !== undefined && holdsPence < recordedPence + aheadPence
+  const shouldHoldPence = isUnexplained ? holdsPence : recordedPence + aheadPence
   const gapPence = holdsPence === undefined ? undefined : holdsPence - shouldHoldPence
   const state: SetAsideState = gapPence === undefined ? 'unchecked' : gapPence === 0 ? 'matches' : gapPence > 0 ? 'extra' : 'short'
   const rows = toMove(document, cardId, undefined, today)
@@ -120,7 +124,7 @@ export function setAsideCheck(document: Pick<BudgetDocument, 'budget' | 'card' |
     .filter(row => row.closeDate && row.closeDate < today).sort((a, b) => a.closeDate.localeCompare(b.closeDate))
   const recentMoves = (tracker.moves ?? []).filter(move => move.cardId === cardId).slice(-RECENT_MOVES).reverse()
   return {
-    cardId, potId, shouldHoldPence, ...ahead, ...holdsPence === undefined ? {} : { holdsPence, gapPence, checkedAt: checkTime(balance.checked!) }, state,
+    cardId, potId, shouldHoldPence, ...ahead, ...isUnexplained ? { isUnexplained } : {}, ...holdsPence === undefined ? {} : { holdsPence, gapPence, checkedAt: checkTime(balance.checked!) }, state,
     toMovePence: rows.reduce((sum, row) => sum + row.pence, 0), toMove: rows.length, unpaidClosed, recentMoves,
   }
 }

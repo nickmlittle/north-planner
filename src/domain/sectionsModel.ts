@@ -191,7 +191,9 @@ export function payCover(document: BudgetDocument, statementKey: string, today: 
   const inPotPence = bill.inPotPence + floatTopUp(cardTracker(document), statementKey)
   // What the pot holds: its last check and every move since, or what the moves say it should hold until it's checked.
   const holds = setAsideCheck(document, card.id, today)?.holdsPence ?? shouldHold(document, card.id)
-  return coverWith({ ...bill, billPence: billPence ?? bill.billPence, inPotPence }, holds - inPotPence)
+  const cover = coverWith({ ...bill, billPence: billPence ?? bill.billPence, inPotPence }, holds - inPotPence)
+  // Money that left the pot and is still to explain may have paid this very bill, so nothing is asked for yet.
+  return cover.shortPence && cardTracker(document).movedAhead?.isUnexplained ? { ...cover, shortPence: 0 } : cover
 }
 
 /**

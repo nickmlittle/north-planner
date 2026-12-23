@@ -272,8 +272,8 @@ function openSteps(document: BudgetDocument, move: NamedMove, hub: string | unde
 }
 
 /**
- * What a move could be said to have been, the likeliest first: what the last one like it was, then the open steps or unpaid
- * bills it fits. `document` is the budget as the screens have it, with the bank applied. "Something else" always fits.
+ * What a move could be said to have been, the likeliest first: an unpaid bill, what the last one like it was, then the open
+ * steps it fits. `document` is the budget as the screens have it, with the bank applied. "Something else" always fits.
  */
 export function answersFor(move: NamedMove, document: BudgetDocument, data: AccountData, today: string): MoveAnswer[] {
   const card = setAsideCard(document), hub = card?.setAside?.potId, { potId } = move
@@ -293,5 +293,6 @@ export function answersFor(move: NamedMove, document: BudgetDocument, data: Acco
   if (!whole && !pair) fits.push({ kind: 'outside' })
   fits.push({ kind: 'other' })
   const [last] = answersBefore(move, moves), first = last && fits.find(answer => sameAnswer(answer, last))
-  return first ? [first, ...fits.filter(answer => answer !== first)] : fits
+  const isBill = (answer: MoveAnswer) => answer.kind === 'planned' && 'statementKey' in answer
+  return first ? [...new Set([...fits.filter(isBill), first, ...fits])] : fits
 }
