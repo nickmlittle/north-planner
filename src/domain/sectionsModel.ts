@@ -1,6 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
+import { owedFromPaidBills } from './cardLoop'
 import { monthSpending } from './cardSpending'
 import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
 import { addDays, cardTracker, daysBetween, localDate, monthOf, shiftMonth } from './cardTracker'
@@ -150,8 +151,9 @@ export function payCover(document: BudgetDocument, statementKey: string, today: 
   if (!bill) return null
   const card = potCard(document)
   if (!card) return null
-  // The pot's other money: what's in it for the other bills, less what paid bills still owe it (their float).
-  const others = sum(potBills(document, card.id, today).filter(row => row.statementKey !== statementKey), row => row.inPotPence) - floatOutstanding(document, card.id)
+  // The pot's other money: what's in it for the other bills, less what paid bills still owe it (their float). The part of
+  // that still to move already comes off the oldest bill (`billSum`), so it isn't taken off twice.
+  const others = sum(potBills(document, card.id, today).filter(row => row.statementKey !== statementKey), row => row.inPotPence) - floatOutstanding(document, card.id) + owedFromPaidBills(document, card, today).pence
   return coverWith({ ...bill, billPence: billPence ?? bill.billPence, inPotPence: bill.inPotPence + floatTopUp(cardTracker(document), statementKey) }, others)
 }
 

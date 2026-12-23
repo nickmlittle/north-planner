@@ -72,7 +72,7 @@ export type FrontOwed = {
 }
 
 /** "Pay the buffer back": what each Front is still owed, what's ready to move now, and what waits on rows still to sort. */
-export function frontsOwed(document: Pick<BudgetDocument, 'card'>, today?: string): FrontOwed[] {
+export function frontsOwed(document: Pick<BudgetDocument, 'budget' | 'card'>, today?: string): FrontOwed[] {
   const tracker = cardTracker(document)
   if (!tracker.fronts?.length) return []
   const paid = new Map<string, number>()

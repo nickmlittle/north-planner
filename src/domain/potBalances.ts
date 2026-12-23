@@ -2,7 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { cardTracker, localDate, monthOf, parseStatementKey, shiftMonth, type CardTracker, type PotCheck } from './cardTracker'
 import { billsBeforePayday, monthBills } from './recurringBills'
 import { SETTLE_PAY_KEY, settleIntoKey, settleOutKey, statementShares, statementTransactions } from './cardStatements'
-import { moveTotal, usesSetAside } from './setAside'
+import { dismissedByTransaction, moveTotal, usesSetAside } from './setAside'
 import { isMainPot, type BudgetDestination, type MonthlyBudget } from './monthlyBudget'
 import { heldOut } from './expectingBack'
 import { frontOf, frontPence, frontedRows, paidBackBy, paidBackInto } from './fronts'
@@ -114,13 +114,16 @@ export function potFlows(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
 }
 
 /**
- * Card spend on a pot still to move out of it, per statement: its share, less settle-up ticks and moves to the Amex pot.
+ * Card spend on a pot still to move out of it, per statement: its share, less settle-up ticks, moves to the Amex pot and
+ * what was covered another way.
  * Held money (expecting back) isn't waiting: it stays in the pot until its bill closes.
  */
-function waitingShares(tracker: CardTracker, potId: string, today: string = localDate(), here: (destination: BudgetDestination) => boolean = destination => destination.kind === 'pot' && destination.potId === potId): WaitingShare[] {
+function waitingShares(document: Pick<BudgetDocument, 'budget' | 'card'>, potId: string, today: string = localDate(), here: (destination: BudgetDestination) => boolean = destination => destination.kind === 'pot' && destination.potId === potId): WaitingShare[] {
+  const tracker = cardTracker(document)
   const held = heldOut(tracker, today)
   const movedByTransaction = new Map<string, number>()
   for (const move of tracker.moves ?? []) for (const row of move.transactions) for (const line of row.lines) if (here(line.destination)) movedByTransaction.set(row.transactionId, (movedByTransaction.get(row.transactionId) ?? 0) + line.amountPence)
+  for (const [id, totals] of dismissedByTransaction(document, today)) for (const row of totals.values()) if (here(row.destination)) movedByTransaction.set(id, (movedByTransaction.get(id) ?? 0) + row.pence)
   const keys = new Set(tracker.transactions.filter(row => row.sort?.lines.some(line => here(line.destination)) || movedByTransaction.has(row.id)).map(row => row.statementKey))
   const waiting: WaitingShare[] = []
   for (const statementKey of [...keys].sort()) {
@@ -146,7 +149,7 @@ export function potBalance(document: Pick<BudgetDocument, 'budget' | 'card' | 't
   // Bills from the month of the check: a bill on the check's own day went out before it (direct debits leave early).
   if (checked) for (const entry of potFlows(document, potId, today, monthOf(localDate(new Date(checked.at))))) if (entry.at > checked.at) totals.set(entry.flow, (totals.get(entry.flow) ?? 0) + entry.pence)
   const since = FLOW_ORDER.filter(flow => totals.get(flow)).map(flow => ({ flow, pence: totals.get(flow)! }))
-  const waiting = setAside ? [] : waitingShares(tracker, potId, today, isPotHere(document.budget, potId))
+  const waiting = setAside ? [] : waitingShares(document, potId, today, isPotHere(document.budget, potId))
   const waitingPence = waiting.reduce((sum, row) => sum + row.pence, 0)
   // Spare runs to the next payday, not the month's end.
   const billsDuePence = billsBeforePayday(document, potId, today).pence

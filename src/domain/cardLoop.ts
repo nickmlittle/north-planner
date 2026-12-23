@@ -1,14 +1,14 @@
 import type { BudgetDocument } from './budgetDocument'
-import { potBills } from './billSum'
 import { cancelMatch } from './cardRefunds'
 import { transactionsToSort } from './cardSorting'
-import { cardTracker, type CardTracker } from './cardTracker'
-import { toMove, type ToMoveRow } from './setAside'
+import { cardTracker, destinationKey, type CardAccount, type CardTracker, type MovedLine } from './cardTracker'
+import { billPaid, toMove, type ToMoveRow } from './setAside'
+import { billOutstanding, floatTopUp } from './payFloat'
 import { formatGBP } from '../formatting/money'
 
 /**
  * The card's loop, as the sidebar line says it: "4 to sort · £140.59 to move". To sort: the card's transactions still to
- * sort (Spending's count). To move: what's sorted and not in the card's pot yet, across its bills not paid yet (`toMove`).
+ * sort (Spending's count). To move: what's sorted and not in the card's pot yet, across its bills (`loopMoveRows`).
  * Lines sorted to the card's pot itself are already there, so they're not to move.
  */
 export type CardLoop = { toSort: number; toMovePence: number }
@@ -23,19 +23,53 @@ export function cardLoop(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
   if (!card) return undefined
   // A refund that cancels its purchase out is placed for you (Sort's Placed for you), so it isn't to sort.
   const toSort = transactionsToSort(tracker).filter(row => row.cardId === card.id && !cancelMatch(tracker, row)).length
-  const potId = card.setAside?.potId
-  const toMovePence = loopMoveRows(document, card.id, today).flatMap(row => row.lines)
-    .filter(line => !(line.destination.kind === 'pot' && line.destination.potId === potId)).reduce((sum, line) => sum + line.amountPence, 0)
-  return { toSort, toMovePence }
+  return { toSort, toMovePence: movingPence(loopMoveRows(document, card.id, today), card) }
+}
+
+/** What these rows move into the card's pot: Σ their lines, less any sorted to that pot itself. */
+const movingPence = (rows: readonly ToMoveRow[], card: Pick<CardAccount, 'setAside'>) => rows.flatMap(row => row.lines)
+  .filter(line => !(line.destination.kind === 'pot' && line.destination.potId === card.setAside?.potId)).reduce((sum, line) => sum + line.amountPence, 0)
+
+/**
+ * The rows the loop's to-move counts, and exactly the rows Moves lists: sorted, not in the card's pot yet and not covered
+ * another way, whether or not their bill is paid. Rows the buffer covered at Pay (a stored Front) pay their source back,
+ * not the pot: they're left out. So is one on a paid bill that moved and was then re-sorted within the same account.
+ */
+export function loopMoveRows(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, cardId: string, today: string): ToMoveRow[] {
+  const tracker = cardTracker(document)
+  return toMove(document, cardId, undefined, today).flatMap((row): ToMoveRow[] => {
+    if (row.front) return []
+    if (!billPaid(tracker, row.transaction.statementKey)) return [row]
+    const lines = betweenAccounts(document, row.lines)
+    return lines.length ? [{ ...row, lines, pence: lines.reduce((sum, line) => sum + line.amountPence, 0) }] : []
+  })
+}
+
+/** The lines from accounts that owe something, or are owed it, once their own lines are netted. */
+function betweenAccounts(document: Pick<BudgetDocument, 'budget'>, lines: readonly MovedLine[]): MovedLine[] {
+  const accountOf = ({ destination }: MovedLine) => destination.kind === 'account' ? destination.accountId : document.budget.pots.find(pot => pot.id === destination.potId)?.accountId ?? destinationKey(destination)
+  const nets = new Map<string, number>()
+  for (const line of lines) nets.set(accountOf(line), (nets.get(accountOf(line)) ?? 0) + line.amountPence)
+  return lines.filter(line => nets.get(accountOf(line)) !== 0)
 }
 
 /**
- * The rows the loop's to-move counts: sorted and not in the card's pot yet, on bills not paid yet. Moves lists the same.
- * Rows the buffer covered at Pay (a stored Front) pay their source back, not the pot: they're left out.
+ * What paid bills' rows still have to move, and owe the bill they're counted on: the card's pot paid for them with its
+ * money. What a top-up at Pay already put in for them isn't owed to that bill. It still moves, then goes back as extra.
  */
-export function loopMoveRows(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, cardId: string, today: string): ToMoveRow[] {
-  const unpaid = new Set(potBills(document, cardId, today).map(bill => bill.statementKey))
-  return toMove(document, cardId, undefined, today).filter(row => !row.front && unpaid.has(row.transaction.statementKey))
+export function owedFromPaidBills(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, card: CardAccount, today: string): { rows: ToMoveRow[]; pence: number } {
+  const tracker = cardTracker(document)
+  const bills = new Map<string, ToMoveRow[]>()
+  for (const row of loopMoveRows(document, card.id, today)) if (billPaid(tracker, row.transaction.statementKey)) bills.set(row.transaction.statementKey, [...bills.get(row.transaction.statementKey) ?? [], row])
+  const owed: { rows: ToMoveRow[]; pence: number } = { rows: [], pence: 0 }
+  for (const [key, rows] of bills) {
+    const moving = movingPence(rows, card)
+    const pence = floatTopUp(tracker, key) > 0 ? Math.min(moving, billOutstanding(document, key)) : moving
+    if (!pence && moving) continue
+    owed.rows.push(...rows)
+    owed.pence += pence
+  }
+  return owed
 }
 
 /** "4 to sort · £140.59 to move", naming only the parts that aren't zero. */

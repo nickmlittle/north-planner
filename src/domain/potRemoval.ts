@@ -44,6 +44,7 @@ export function potReferences(document: Pick<BudgetDocument, 'budget' | 'card' |
     + Object.values(card?.statements ?? {}).reduce((sum, statement) => sum + tickCount(statement.ticks, key => settleKeys.includes(key)), 0)
   const other = count((card?.cards ?? []).map(row => row.setAside?.potId === potId || row.bufferDestination && here(row.bufferDestination)))
     + count((card?.moves ?? []).map(move => move.transactions.some(row => row.lines.some(line => here(line.destination)))))
+    + count((card?.dismissedMoves ?? []).map(row => here(row.destination)))
     + count((card?.gapMoves ?? []).map(move => here(move.destination)))
     + count((card?.billPayments ?? []).map(row => here(row.source)))
     + count((card?.potMoves ?? []).map(move => here(move.from) || here(move.to)))

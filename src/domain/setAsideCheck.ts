@@ -3,7 +3,7 @@ import { bufferSource, cardTracker, localDate, parseStatementKey, type CardAccou
 import { SETTLE_PAY_KEY, settleIntoKey, shareSteps, type SettleStep } from './cardStatements'
 import type { BudgetDestination } from './monthlyBudget'
 import { potBalance } from './potBalances'
-import { toMove, usesSetAside } from './setAside'
+import { dismissedParts, toMove, usesSetAside } from './setAside'
 import { floatOutstanding, unpaidTopUps } from './payFloat'
 
 /**
@@ -13,7 +13,8 @@ import { floatOutstanding, unpaidTopUps } from './payFloat'
  *   worked out from the moves alone, never from a balance check, so extra money can't hide in a checked balance.
  * - Holds = the pot's balance (`potBalance`): the last check plus every move and payment since.
  * Moves and payments shift both together, so the gap only opens with something North doesn't know about: a transfer
- * that wasn't made, a rounded-up one, money moved early, a fee. Extra goes to the card's buffer; a top-up comes from it.
+ * that wasn't made, a rounded-up one, money moved early, a fee. Money covered another way since the last check is taken as
+ * in the pot until the next one, so it doesn't read as short. Extra goes to the card's buffer; a top-up comes from it.
  */
 
 export type SetAsideState = 'unchecked' | 'matches' | 'extra' | 'short'
@@ -22,7 +23,7 @@ export type SetAsideCheck = {
   cardId: string
   potId: string
   shouldHoldPence: number
-  /** The pot's balance; absent until it has been checked against the bank. */
+  /** The pot's balance, with money covered another way since its check; absent until it has been checked against the bank. */
   holdsPence?: number
   /** Holds − Should hold: extra when positive, short when negative. Absent until checked. */
   gapPence?: number
@@ -58,7 +59,7 @@ function unpaidMoved(tracker: CardTracker, card: CardAccount): Array<[string, nu
 }
 
 /** Should hold: what has moved into the card's set-aside pot for statements not paid yet. 0 without a set-aside pot. */
-export function shouldHold(document: Pick<BudgetDocument, 'card'>, cardId: string): number {
+export function shouldHold(document: Pick<BudgetDocument, 'budget' | 'card'>, cardId: string): number {
   const tracker = cardTracker(document)
   const card = tracker.cards.find(row => row.id === cardId)
   return card?.setAside ? heldFor(document, tracker, card) : 0
@@ -68,7 +69,7 @@ export function shouldHold(document: Pick<BudgetDocument, 'card'>, cardId: strin
  * Should hold, with the float: moved in for unpaid bills, plus top-ups made for them at Pay, less what
  * paid bills still owe the pot (what it floated for them).
  */
-function heldFor(document: Pick<BudgetDocument, 'card'>, tracker: CardTracker, card: CardAccount): number {
+function heldFor(document: Pick<BudgetDocument, 'budget' | 'card'>, tracker: CardTracker, card: CardAccount): number {
   return unpaidMoved(tracker, card).reduce((sum, [, pence]) => sum + pence, 0) + unpaidTopUps(document, card.id) - floatOutstanding(document, card.id)
 }
 
@@ -81,7 +82,12 @@ export function setAsideCheck(document: Pick<BudgetDocument, 'budget' | 'card' |
   const balance = potBalance(document, potId, today)
   const unpaidRows = unpaidMoved(tracker, card)
   const shouldHoldPence = heldFor(document, tracker, card)
-  const holdsPence = balance.balancePence
+  const checkedAt = balance.checked?.at
+  const coveredSince = checkedAt ? dismissedParts(document, today, row => row.cardId === cardId && row.at > checkedAt).reduce((sum, row) => sum + row.pence, 0) : 0
+  // Only as far as it explains a short (or, for a refund, an extra): the check may have been made with it already done.
+  const apart = shouldHoldPence - (balance.balancePence ?? 0)
+  const holdsPence = balance.balancePence === undefined ? undefined
+    : balance.balancePence + (coveredSince > 0 ? Math.min(coveredSince, Math.max(0, apart)) : Math.max(coveredSince, Math.min(0, apart)))
   const gapPence = holdsPence === undefined ? undefined : holdsPence - shouldHoldPence
   const state: SetAsideState = gapPence === undefined ? 'unchecked' : gapPence === 0 ? 'matches' : gapPence > 0 ? 'extra' : 'short'
   const rows = toMove(document, cardId, undefined, today)

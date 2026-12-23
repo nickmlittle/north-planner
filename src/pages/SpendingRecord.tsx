@@ -8,16 +8,15 @@ import { statementKeys } from '../domain/cardStatements'
 import { cardTracker, parseStatementKey, type CardTransaction } from '../domain/cardTracker'
 import { isHeld } from '../domain/expectingBack'
 import { placedWhy } from '../domain/reviewFlow'
-import type { MoveState } from '../domain/setAside'
 import { longDay } from '../formatting/date'
 import { destinationGroups } from './cardLabels'
 import { lastTimeSuggestion, type SortNames } from './sortDestinations'
 import { cardOf } from './sortText'
 import { TransactionRow } from './SortRows'
 import { billName, signedPounds, transactionLink, waitingReason } from './spendingFormat'
-import { activeCount, NO_FILTERS, STATUS_LABELS, type TransactionFilters, type TransactionStatus } from './transactionFilters'
+import { activeCount, NO_FILTERS, STATUS_LABELS, type LedgerState, type TransactionFilters, type TransactionStatus } from './transactionFilters'
 
-const MOVED: Record<MoveState, string> = { 'not-moved': 'Not moved yet', moved: 'Moved', 'part-moved': 'Part moved', changed: 'Changed since it was moved' }
+const MOVED: Record<LedgerState, string> = { covered: 'Covered another way', 'not-moved': 'Not moved yet', moved: 'Moved', 'part-moved': 'Part moved', changed: 'Changed since it was moved' }
 
 /** Transactions with the pot each is in. A row opens in place: `form` is what's under the open one. */
 export function RecordRows({ document, rows, person, names, today, movedOf, open, marked, labelledBy, onOpen }: {
@@ -26,7 +25,7 @@ export function RecordRows({ document, rows, person, names, today, movedOf, open
   person: string
   names: SortNames
   today: string
-  movedOf: (row: CardTransaction) => MoveState | undefined
+  movedOf: (row: CardTransaction) => LedgerState | undefined
   open?: { id: string; form: ReactNode }
   /** The row a link brought you to. */
   marked?: string | null

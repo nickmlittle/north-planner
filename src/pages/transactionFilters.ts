@@ -1,7 +1,7 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { destinationsOf } from '../domain/cardSorting'
 import { cardTracker, destinationKey, type CardTransaction } from '../domain/cardTracker'
-import { movedByTransaction, moveState, usesSetAside, type MoveState } from '../domain/setAside'
+import { movedByTransaction, moveState, usesSetAside, type MoveState, dismissedByTransaction, toMove } from '../domain/setAside'
 import { heldOut, isHeld } from '../domain/expectingBack'
 
 /** Spending's record: what the filters can pick, and the search. Pure, so it's tested on its own. */
@@ -13,7 +13,7 @@ export const STATUS_LABELS: Record<TransactionStatus, string> = { 'to-sort': 'To
 export const activeCount = (filters: TransactionFilters) => filters.destinations.length + filters.people.length + filters.statements.length + filters.statuses.length
 
 /** Which statuses a transaction has. */
-export function statusesOf(transaction: CardTransaction, moved?: MoveState): TransactionStatus[] {
+export function statusesOf(transaction: CardTransaction, moved?: LedgerState): TransactionStatus[] {
   return [
     ...!transaction.sort && !transaction.waiting && transaction.kind !== 'payment' ? ['to-sort' as const] : [],
     ...transaction.sort?.by === 'rule' ? ['rule' as const] : [],
@@ -29,7 +29,7 @@ export function statusesOf(transaction: CardTransaction, moved?: MoveState): Tra
  * The transactions that pass every active filter group (any value within a group) and the search. Search matches
  * the description, where it went, the card ending, the person's name and the amount ("62.40").
  */
-export function filterTransactions(document: Pick<BudgetDocument, 'household'>, rows: readonly CardTransaction[], filters: TransactionFilters, query: string, nameOf: (transaction: CardTransaction) => string, movedOf: (transaction: CardTransaction) => MoveState | undefined = () => undefined): CardTransaction[] {
+export function filterTransactions(document: Pick<BudgetDocument, 'household'>, rows: readonly CardTransaction[], filters: TransactionFilters, query: string, nameOf: (transaction: CardTransaction) => string, movedOf: (transaction: CardTransaction) => LedgerState | undefined = () => undefined): CardTransaction[] {
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
   const person = (transaction: CardTransaction) => document.household.adults.find(adult => adult.id === transaction.personId)?.name ?? ''
   return rows.filter(transaction => {
@@ -44,12 +44,18 @@ export function filterTransactions(document: Pick<BudgetDocument, 'household'>, 
   })
 }
 
+/** A row's move state, or `covered`: its bill is paid and all it had left to move was covered another way. */
+export type LedgerState = MoveState | 'covered'
+
 /** Each card row's move state into the Amex pot (moved, part moved, to move…), for the open row. */
-export function ledgerMovedOf(document: BudgetDocument, today: string): (transaction: CardTransaction) => MoveState | undefined {
+export function ledgerMovedOf(document: BudgetDocument, today: string): (transaction: CardTransaction) => LedgerState | undefined {
   const tracker = cardTracker(document)
   const moves = movedByTransaction(tracker)
   const held = heldOut(tracker, today)
+  const covered = dismissedByTransaction(document, today)
+  const moving = new Set(covered.size ? tracker.cards.flatMap(card => toMove(document, card.id, undefined, today)).map(row => row.transaction.id) : [])
   return transaction => {
+    if (covered.has(transaction.id) && !moving.has(transaction.id)) return 'covered'
     const card = tracker.cards.find(row => row.id === transaction.cardId)
     return transaction.kind !== 'payment' && usesSetAside(card, transaction.statementKey) ? moveState(transaction, moves.get(transaction.id), held.get(transaction.id)) : undefined
   }
