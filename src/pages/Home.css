@@ -110,7 +110,7 @@ button.home-owes:hover strong { text-decoration: underline; }
 }
 
 /* Motion: the page rises in as every page does (PageLayout.css); a new card arrives, and the first open fills the bars. */
-.home-next.is-new { animation: home-in .42s var(--ease) backwards; }
+.home-next.is-new { animation: page-in var(--rise-time) var(--rise-ease) backwards; }
 .home-page--rise .home-owner .tracker__fill { animation: home-grow .9s .25s var(--ease) backwards; }
 /* The covered card folds up and fades once its tick has been seen, over the calm line it leaves: they share one cell, so
    the page below settles on the line's height, and today's marker moves to the line with it. */
@@ -121,7 +121,6 @@ button.home-owes:hover strong { text-decoration: underline; }
 .is-clearing ~ .supporting { grid-row: 2; }
 .home-todo:has(> .is-clearing)::before, .home-todo:has(> .is-clearing)::after { transition: top .5s var(--ease); }
 @keyframes home-fade { from { opacity: 0; } }
-@keyframes home-in { from { opacity: 0; transform: translateY(16px); } }
 @keyframes home-grow { from { width: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .home-page, .home-page *, .home-page *::before, .home-page *::after { animation: none !important; transition: none !important; }
