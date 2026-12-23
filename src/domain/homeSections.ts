@@ -57,7 +57,8 @@ export function paceWords(pot: SpendingPot, month: string, today: string): strin
   if (pot.tone === 'over' || pot.tone === 'stale' || pot.figure.kind !== 'left') return undefined
   if (pot.tone === 'ahead') {
     if (pot.paceBasis === 'estimate') return `heading about ${pounds(Math.round((pot.aheadPence ?? 0) / 100) * 100)} over`
-    const faster = Math.floor((Math.round(pot.plannedPence * (1 - pot.markerShare)) - pot.figure.pence) / 100)
+    // How fast it's being spent is the budget's to say, whatever the pot holds.
+    const faster = Math.floor((Math.round(pot.plannedPence * (1 - pot.markerShare)) - (pot.budgetLeft ?? pot.figure.pence)) / 100)
     return faster > 0 ? `${pounds(faster * 100)} faster than an even pace` : undefined
   }
   if (monthOf(today) > month) return undefined

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { linked, reading } from '../test/bank'
 import { baselineDocument, baselineWithMainPot } from '../test/baseline'
 import { itemsIn } from '../test/months'
-import { NO_ACCOUNT_DATA, type AccountData, type BankReading } from './accountData'
+import { NO_ACCOUNT_DATA, type AccountData } from './accountData'
 import { applyBank, BANK_MARK, isFromBank, withoutBank } from './bankRecords'
 import { recordBillPayment } from './billPayments'
 import { accountBalance, bufferBalance } from './buffer'
@@ -17,13 +18,6 @@ import { setAsideCheck } from './setAsideCheck'
 
 const TODAY = '2026-12-09'
 const HOUSEHOLDS = [['an ordinary pot', baselineDocument], ['a main pot', baselineWithMainPot]] as const
-
-const reading = (pence: number, confirmedAt: string, trueAt = confirmedAt): Omit<BankReading, 'sourceId'> => ({ pence, trueAt, confirmedAt })
-const linked = (readings: Record<string, Omit<BankReading, 'sourceId'> | undefined>): AccountData => ({
-  links: Object.keys(readings).map(potId => ({ potId, provider: 'made-up', sourceId: `source-${potId}`, countsFrom: '2026-11-01T09:00:00.000Z', movedBeforePence: 0, heldAtStartPence: 0, unexplainedPence: 0 })),
-  readings: Object.entries(readings).flatMap(([potId, row]) => row ? [{ sourceId: `source-${potId}`, ...row }] : []),
-  moves: [],
-})
 
 /** Applying never changes the saved budget, and taking the bank's records off again gives it back exactly. */
 function applied(document: BudgetDocument, data: AccountData, today = TODAY): BudgetDocument {

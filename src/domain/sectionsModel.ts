@@ -13,6 +13,7 @@ import { paydayArrivals } from './paydayCard'
 import { HOUSEHOLD } from './personTransfers'
 import { planChanges } from './planChanges'
 import { checkedOf, potBalance } from './potBalances'
+import { limitLeft } from './potLeft'
 import { potSum, weeklyPace } from './potSum'
 import { potGroup } from './potKinds'
 import { nextPayLands } from './recurringBills'
@@ -44,8 +45,8 @@ export type MonzoFigure = { expected: number; parts: { thisMonth?: number; lastM
 export type PotLine = {
   potId: string
   kind: PotLineKind
-  /** Tracked: `left` (negative is over). Carry: `spare` (and the bills due before payday). Save-up: `balance`. Funded: `inThisMonth`. */
-  answer: { left?: number; spare?: number; billsDue?: number; balance?: number; inThisMonth?: number; onCard?: number }
+  /** Tracked: `left` (negative is over), with `budgetLeft` and `shortPence` as `PotLeft` has them. Carry: `spare` (and the bills due before payday). Save-up: `balance`. Funded: `inThisMonth`. */
+  answer: { left?: number; budgetLeft?: number; shortPence?: number; spare?: number; billsDue?: number; balance?: number; inThisMonth?: number; onCard?: number }
   tone: PotTone
   /** K6, C9: "about £X a week", only for a Tracked pot with spending this month or last. */
   weekly?: number
@@ -136,16 +137,18 @@ export function potLines(document: BudgetDocument, month: string, today: string)
     const row = figures.rows.find(item => item.key === `pot:${pot.id}`)
     if (lineKind === 'tracked') {
       const total = potSum(document, pot.id, month, today)
-      const left = row?.leftPence ?? 0
+      // The parts of what the pot holds add up with the budget's figure; the line shows no more than it holds.
+      const budgeted = row?.leftPence ?? 0
+      const { leftPence: left, ...why } = limitLeft(document, pot.id, budgeted, month, today)
       const spentNow = (row?.spentPence ?? 0) !== 0
       const spentLast = (previous.rows.find(item => item.key === `pot:${pot.id}`)?.spentPence ?? 0) !== 0
       const weekly = spentNow || spentLast ? weeklyPace(left, month, today) : undefined
-      const tone: PotTone = row?.status === 'over' || left < 0 ? 'over' : row?.status === 'ahead' ? 'ahead' : spentNow ? 'on-track' : 'not-started'
-      const parts = { thisMonth: left, ...total.carriedOverPence ? { carriedOver: total.carriedOverPence } : {}, ...total.waitingPence ? { toMove: total.waitingPence } : {}, ...total.notExplainedPence ? { notExplained: total.notExplainedPence } : {} }
+      const tone: PotTone = row?.status === 'over' || budgeted < 0 ? 'over' : row?.status === 'ahead' ? 'ahead' : spentNow ? 'on-track' : 'not-started'
+      const parts = { thisMonth: budgeted, ...total.carriedOverPence ? { carriedOver: total.carriedOverPence } : {}, ...total.waitingPence ? { toMove: total.waitingPence } : {}, ...total.notExplainedPence ? { notExplained: total.notExplainedPence } : {} }
       const expected = total.inPotPence ?? total.expectedPence
       const knownParts = total.expectedPence !== undefined ? parts : { ...total.waitingPence ? { toMove: total.waitingPence } : {} }
       const outsidePence = spentOutside(document, pot.id)
-      return [{ ...base, answer: { left }, tone, ...weekly !== undefined ? { weekly } : {}, ...outsidePence ? { outsidePence } : {}, ...expected !== undefined ? { monzo: { expected, parts: knownParts } } : {} }]
+      return [{ ...base, answer: { left, ...why }, tone, ...weekly !== undefined ? { weekly } : {}, ...outsidePence ? { outsidePence } : {}, ...expected !== undefined ? { monzo: { expected, parts: knownParts } } : {} }]
     }
     const balance = potBalance(document, pot.id, today)
     const monzo = balance.balancePence === undefined ? {} : { monzo: { expected: balance.balancePence, parts: { thisMonth: balance.balancePence - balance.waitingPence, ...balance.waitingPence ? { toMove: balance.waitingPence } : {} } } }

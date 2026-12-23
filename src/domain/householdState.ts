@@ -15,6 +15,7 @@ import { arrivalDate } from './payConfirmation'
 import { copyPenceOf, movesLeft, movesLeftText, nextStepOf, stepOpen, toMake, type MovesLeft } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
 import { potGroup } from './potKinds'
+import { withPotLeft, type PotLeft } from './potLeft'
 import { weeklyPace } from './potSum'
 import { priceRisesInView, type PriceRiseInView } from './priceReminders'
 import { renewalsInView } from './recurringBills'
@@ -87,7 +88,10 @@ export type SpendingPot = {
   potId: string
   name: string
   figure: { pence: number; kind: 'left' | 'over' | 'overlap' }
-  /** Spent (and taken) against planned: the bar. Planned − Spent = Left, so it adds up on screen. */
+  /** The budget's Left when the pot holds less than that, and how far short it is of what it owes the Amex pot (`PotLeft`). */
+  budgetLeft?: number
+  shortPence?: number
+  /** Spent (and taken) against planned. Planned − Spent = the budget's Left. */
   spentPence: number
   plannedPence: number
   /** Where the today marker sits, 0–1: today's share of the month (or the newest transaction's, when stale). */
@@ -652,14 +656,15 @@ function spendingFor(document: BudgetDocument, month: string, today: string, tur
     const then = stale && through && monthOf(through) === month ? pastFigures(through)?.rows.find(item => item.key === row.key) : undefined
     // The weekly figure only for a pot with spending this month or last.
     const spent = row.spentPence !== 0 || (previous.rows.find(item => item.key === row.key)?.spentPence ?? 0) !== 0
-    return { ...spendingPot(row, potId, name, month, today, days, stale, through, then?.status, then?.paceBasis, spent), ...outsidePence ? { outsidePence } : {} }
+    return { ...spendingPot(withPotLeft(document, row, month, today), potId, name, month, today, days, stale, through, then?.status, then?.paceBasis, spent), ...outsidePence ? { outsidePence } : {} }
   })
   return { month, fresh, pots, groups: ownerGroups(document, pots, person), ...loop ? { loop } : {} }
 }
 
-function spendingPot(row: DestinationSpending, potId: string, name: string, month: string, today: string, days: number, stale: boolean, through: string | undefined, statusThen?: DestinationSpending['status'], basisThen?: PaceBasis, spent = true): SpendingPot {
-  const spentPence = row.plannedPence - row.leftPence
-  const base = { potId, name, spentPence, plannedPence: row.plannedPence }
+function spendingPot(row: DestinationSpending & PotLeft, potId: string, name: string, month: string, today: string, days: number, stale: boolean, through: string | undefined, statusThen?: DestinationSpending['status'], basisThen?: PaceBasis, spent = true): SpendingPot {
+  const { budgetLeft, shortPence } = row
+  const spentPence = row.plannedPence - (budgetLeft ?? row.leftPence)
+  const base = { potId, name, spentPence, plannedPence: row.plannedPence, ...budgetLeft !== undefined ? { budgetLeft } : {}, ...shortPence !== undefined ? { shortPence } : {} }
   // Over: the figure says it ("£15.60 over"), with no line under it; stale, the slot still says how far the figure is good to.
   if (row.leftPence < 0) return { ...base, figure: { pence: -row.leftPence, kind: 'over' }, markerShare: share(month, today, days, stale, through), showMarker: showMarker(month, today, days, stale, through), tone: 'over', guidance: '', stateText: stale && through ? `to ${dayDate(through)}` : '', ...stale && through ? { through } : {} }
   const weeklyPence = spent ? weeklyPace(row.leftPence, month, today) : undefined
