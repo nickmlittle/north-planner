@@ -1,11 +1,12 @@
 import type { BudgetDocument } from './budgetDocument'
 import { parseStatementKey } from './cardTracker'
 
-/** What someone said a bank move was. `planned` names the payday step or card statement it paid. `ask` undoes a name: ask after all. */
+/** What someone said a bank move was. `planned` names the payday step, card statement or bill it paid. `ask` undoes a name: ask after all. */
 export type MoveAnswer =
   | { kind: 'outside' } | { kind: 'ask' } | { kind: 'refund-back' } | { kind: 'extra-out' } | { kind: 'untracked-pot' } | { kind: 'spent' }
   | { kind: 'between-pots'; otherPotId: string } | { kind: 'from-carry-over' } | { kind: 'other' }
   | { kind: 'planned'; month: string; stepKey: string } | { kind: 'planned'; statementKey: string }
+  | { kind: 'planned'; month: string; itemId: string }
 
 /** By `answerKey`. */
 export type BankMoveAnswers = Record<string, MoveAnswer>
@@ -16,12 +17,15 @@ const record = (value: unknown): value is Record<string, unknown> => !!value && 
 /** One answer, or nothing when it can't be read. */
 export function readMoveAnswer(value: unknown): MoveAnswer | undefined {
   if (!record(value)) return undefined
-  const { kind, otherPotId, month, stepKey, statementKey } = value
+  const { kind, otherPotId, month, stepKey, statementKey, itemId } = value
   const plain = PLAIN.find(name => name === kind)
   if (plain) return { kind: plain }
   if (kind === 'between-pots') return typeof otherPotId === 'string' && otherPotId ? { kind, otherPotId } : undefined
   if (kind !== 'planned') return undefined
-  if (typeof month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && typeof stepKey === 'string' && /^[^:]+:move:.+$/.test(stepKey)) return { kind, month, stepKey }
+  if (typeof month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    if (typeof stepKey === 'string' && /^[^:]+:move:.+$/.test(stepKey)) return { kind, month, stepKey }
+    if (typeof itemId === 'string' && itemId) return { kind, month, itemId }
+  }
   return typeof statementKey === 'string' && parseStatementKey(statementKey) ? { kind, statementKey } : undefined
 }
 
@@ -50,6 +54,10 @@ export function restoreAnswer(document: BudgetDocument, move: { provider: string
   return Object.keys(answers).length ? { ...rest, bankMoveAnswers: answers } : rest
 }
 
+/** What a planned move was for, as one key: the step in its month, the statement, or the bill in its month. */
+export const plannedKey = (planned: Extract<MoveAnswer, { kind: 'planned' }>): string =>
+  'stepKey' in planned ? `${planned.month} ${planned.stepKey}` : 'itemId' in planned ? `${planned.month} bill ${planned.itemId}` : planned.statementKey
+
 export const sameAnswer = (a: MoveAnswer, b: MoveAnswer): boolean => a.kind === b.kind
   && (a.kind !== 'between-pots' || b.kind !== 'between-pots' || a.otherPotId === b.otherPotId)
-  && (a.kind !== 'planned' || b.kind !== 'planned' || ('stepKey' in a ? 'stepKey' in b && a.month === b.month && a.stepKey === b.stepKey : 'statementKey' in b && a.statementKey === b.statementKey))
+  && (a.kind !== 'planned' || b.kind !== 'planned' || plannedKey(a) === plannedKey(b))

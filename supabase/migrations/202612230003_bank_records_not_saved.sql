@@ -16,7 +16,7 @@ return coalesce(jsonb_typeof(record) = 'object' and (
 create function private.card_has_bank_records(card jsonb)
 returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
   select card ? 'movedAhead'
-    or exists (select from unnest(array['moves', 'potMoves', 'gapMoves']) as list(name), jsonb_array_elements(card -> list.name) as row(value)
+    or exists (select from unnest(array['moves', 'potMoves', 'gapMoves', 'billPayments']) as list(name), jsonb_array_elements(card -> list.name) as row(value)
       where private.is_from_bank(row.value))
     or exists (select from jsonb_each(card -> 'statements') as statement(key, value), jsonb_each(statement.value -> 'ticks') as tick(key, value)
       where private.is_from_bank(tick.value))

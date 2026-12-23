@@ -5,6 +5,7 @@ import { contentIcon, Sheet, TrendChart, useAmountCopy } from '../components/ui'
 import { bankMakesMove, isLinked } from '../domain/bankMakes'
 import { answerMove } from '../domain/bankMoveAnswers'
 import type { NamedMove } from '../domain/bankMoveNames'
+import { isFromBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { learnedMoves } from '../domain/moveQuestions'
 import { recordBillPayment, removeBillPayment, updateBillPrice } from '../domain/billPayments'
@@ -122,6 +123,9 @@ function Row({ row, pence, note = '', action, onBill }: { row: DetailRow; pence:
     <span className="pot-row__amount">{pence}</span>
   </li>
 }
+
+/** The bank shows this bill paid, so there's nothing here to change. */
+const byBankBill = ({ bill }: DetailRow) => !!bill?.payment && isFromBank(bill.payment)
 
 /** A line that opens to the rows behind it. */
 function Fold({ label, amount, open, onToggle, children }: { label: string; amount: string; open: boolean; onToggle: () => void; children: ReactNode }) {
@@ -338,7 +342,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
             </li>}
           </> : sum.map(part => part.label === 'Spent' && spent.length > 0
             ? <li key={part.label} className="pot-more"><Fold label="Spent" amount={signed(part.pence)} {...fold('spent')}>
-              {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
+              {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.byCard ? ` · ${card}` : ''} action={byBankBill(row) ? undefined : 'Change'} onBill={mark}/>)}
             </Fold></li>
             : <li key={part.label} className="pot-row"><span className="pot-row__name">{part.label}</span><span className="pot-row__amount">{signed(part.pence)}</span></li>)}
         </ul>}
@@ -354,7 +358,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         </div>}
         {kind === 'bills' && spent.length > 0 && <div className="pot-more">
           <Fold label="Gone out" amount={pounds(spentHere.reduce((all, row) => all + row.pence, 0))} {...fold('spent')}>
-            {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.bill?.payment ? ' · Marked paid' : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
+            {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.bill?.payment && !byBankBill(row) ? ' · Marked paid' : row.byCard ? ` · ${card}` : ''} action={byBankBill(row) ? undefined : 'Change'} onBill={mark}/>)}
           </Fold>
         </div>}
         {learned.length > 0 && <div className="pot-more">

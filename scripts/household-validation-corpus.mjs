@@ -342,6 +342,7 @@ export const namedCases = [
   ['a set-aside move by the bank', set(['card', 'moves', 0, 'by'], 'bank:made-up'), false],
   ['a top-up from the bank', set(['card', 'gapMoves', 0, 'id'], 'bank:made-up:1'), false],
   ['a move between pots from the bank', set(['card', 'potMoves', 0, 'id'], 'bank:made-up:1'), false],
+  ['a bill payment from the bank', set(['card', 'billPayments', 0, 'by'], 'bank:made-up'), false],
   ['a pot check from the bank', set(['card', 'pots', 'groceries', 'checkedBalance', 'by'], 'bank:made-up'), false],
   ['a main balance check from the bank', set(['card', 'accounts', 'joint', 'checkedBalance', 'by'], 'bank:made-up'), false],
   ['money out of a carry-over from the bank', set(['card', 'pots', 'groceries', 'movedOut', 0, 'id'], 'bank:made-up:1'), false],

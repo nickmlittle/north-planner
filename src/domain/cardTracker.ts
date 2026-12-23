@@ -91,6 +91,8 @@ export interface BillPayment {
   inBalance: boolean
   /** ISO: when it was recorded. */
   at: string
+  /** Only on one made from the bank's, in memory: its mark. */
+  by?: string
 }
 
 export interface Cardholder { suffix: string; personId: string }
@@ -602,7 +604,7 @@ export function validCardTracker(value: unknown, budget: Pick<MonthlyBudget, 'ac
   if (!isRecord(value)) return false
   const { cards, transactions, rules, statements, months, pots, imports, moves, gapMoves, potMoves, billPayments, accounts, fronts, upToDate, dismissedMoves } = value
   if (!Array.isArray(cards) || !Array.isArray(transactions) || !Array.isArray(rules) || !isRecord(statements) || !isRecord(months) || !isRecord(pots) || !Array.isArray(imports) || moves !== undefined && !Array.isArray(moves) || gapMoves !== undefined && !Array.isArray(gapMoves) || accounts !== undefined && !isRecord(accounts) || fronts !== undefined && !Array.isArray(fronts) || upToDate !== undefined && !isRecord(upToDate) || potMoves !== undefined && !Array.isArray(potMoves) || billPayments !== undefined && !Array.isArray(billPayments)) return false
-  if (value.movedAhead !== undefined || [moves, potMoves, gapMoves].some(rows => Array.isArray(rows) && !rows.every(unmarked))) return false
+  if (value.movedAhead !== undefined || [moves, potMoves, gapMoves, billPayments].some(rows => Array.isArray(rows) && !rows.every(unmarked))) return false
   const destination = (row: unknown) => validDestination(row, budget)
   if (!cards.every(isRecord) || !uniqueIds(cards as Array<{ id: unknown }>)) return false
   for (const card of cards as Array<Record<string, unknown>>) {

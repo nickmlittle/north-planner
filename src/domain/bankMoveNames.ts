@@ -1,4 +1,5 @@
 import { linkedAdults, readingOf, type AccountData, type BankMove, type PotLink } from './accountData'
+import { settleBills, type CouldBe } from './bankBills'
 import { extraLedger, towardsExtra, type ExtraLedger } from './bankExtra'
 import { answerKey, sameAnswer, type MoveAnswer } from './bankMoveAnswers'
 import { isPaydayOf, keyOf, matchPayday, paydayWindows, stillNeeds, type PaydayMove, type PaydayStepWindow } from './bankPayday'
@@ -43,8 +44,10 @@ export type NamedMove = {
   /** ISO, in the form North's own records use. */
   at: string
   name?: MoveName
-  /** The step or statement a 'payday' or 'pay-card' move is for. */
+  /** The step, statement or bill a 'payday', 'pay-card' or 'bill' move is for. */
   planned?: Extract<MoveAnswer, { kind: 'planned' }>
+  /** The plan's bills a 'bill' could be, when it can't be told. It's asked about while one of them is due. */
+  couldBe?: CouldBe[]
   /** What someone said it was. It decides over `name`. */
   answer?: MoveAnswer
   /** `answer` is what the last two like it were, and nobody has said so for this one. */
@@ -354,11 +357,13 @@ function work(document: BudgetDocument, data: AccountData) {
     const name = move.name || move.answer ? undefined : nameByPlace(document, linked, move, hub)
     return name ? { ...move, name } : move
   })
-  return { ...rest, hub, halves, moves: placed.map((move): NamedMove => {
+  const learned = placed.map((move): NamedMove => {
     if (move.name || move.answer) return move
     const last = learnedAnswer(move, placed)
     return last ? { ...move, name: 'answered', answer: last, learned: true } : move
-  }) }
+  })
+  const { moves: known, offers } = settleBills(document, learned, hub)
+  return { ...rest, hub, halves, offers, moves: known }
 }
 
 /** The bank's moves that count, oldest first, each with what it was. One the rules can't be sure of has no `name`, and makes no record. */
@@ -368,7 +373,7 @@ export const nameMoves = (document: BudgetDocument, data: AccountData): NamedMov
  * The moves to ask about, oldest first. Money that came before payday waits until the step's is wanted. Money that could be
  * for either of two steps waits until three days after payday, in case what follows says which. A move just made waits for
  * the bank's next reading, in case its other side is on the way, and money that could go on by way of a main balance waits
- * a day. Money that went in and straight back out is asked about once, by the way out. Nothing from before a pot was linked
+ * a day. A bill that can't be told from another is asked about while one of them is due. Money that went in and straight back out is asked about once, by the way out. Nothing from before a pot was linked
  * is asked about.
  */
 export function unnamedMoves(document: BudgetDocument, data: AccountData, today: string): NamedMove[] {
@@ -395,7 +400,7 @@ export function unnamedMoves(document: BudgetDocument, data: AccountData, today:
       return today < step.opens && (date >= step.from || needs === Math.abs(move.pence) && !steps.some(other => other.potId === potId && date < other.from && other.from < step.from))
     })
   }
-  return moves.filter(move => !move.name && !doubted.has(answerKey(move)) && (move.answer || !move.moves.some(row => row.accepted) && !waits(move)))
+  return moves.filter(move => (!move.name || move.couldBe?.some(({ date }) => date > today)) && !doubted.has(answerKey(move)) && (move.answer || !move.moves.some(row => row.accepted) && !waits(move)))
 }
 
 /** The adults a move is asked of: a personal account's owner alone, or for a joint one, either. Money sent across is asked about where it arrived. */
@@ -445,19 +450,19 @@ function openSteps(document: BudgetDocument, move: NamedMove, hub: string | unde
 }
 
 /**
- * What a move could be said to have been, the likeliest first: an unpaid bill, what the last one like it was, then the open
+ * What a move could be said to have been, the likeliest first: an unpaid bill, the card's or the plan's, what the last one like it was, then the open
  * steps it fits. `document` is the budget as the screens have it, with the bank applied. "Something else" always fits.
  */
 export function answersFor(move: NamedMove, document: BudgetDocument, data: AccountData, today: string): MoveAnswer[] {
   const card = setAsideCard(document), hub = card?.setAside?.potId, { potId } = move
-  const { moves, returns, halves } = work(document, data), step = returns.get(answerKey(move)), whole = isWhole(move), pair = isPair(move), out = move.pence < 0, fromHub = potId === hub
+  const { moves, returns, halves, offers } = work(document, data), step = returns.get(answerKey(move)), whole = isWhole(move), pair = isPair(move), out = move.pence < 0, fromHub = potId === hub
   const fits: MoveAnswer[] = []
   if (card && fromHub && out && !whole && !pair) {
     const paid = cardTracker(document).statements, date = dateOf(move)
     fits.push(...cardBills(document, card).filter(bill => bill.closeDate < date && !paid[bill.key]?.ticks?.[SETTLE_PAY_KEY])
       .sort((a, b) => Math.abs(a.pence + move.pence) - Math.abs(b.pence + move.pence)).map(bill => ({ kind: 'planned' as const, statementKey: bill.key })))
     fits.push({ kind: 'refund-back' }, { kind: 'extra-out' })
-  } else fits.push(...step ? [step] : openSteps(document, move, hub, today))
+  } else fits.push(...step ? [step] : [], ...offers(move), ...step ? [] : openSteps(document, move, hub, today))
   if (out && !fromHub && !whole && !pair) fits.push({ kind: 'spent' })
   if (pair && !whole) fits.push({ kind: 'untracked-pot' })
   if (whole) fits.push({ kind: 'between-pots', otherPotId: move.otherPotId! })

@@ -15,6 +15,7 @@ import { cardTracker, localDate, parseStatementKey } from './cardTracker'
 import type { Owner } from './householdState'
 import { monthPaydayPlans } from './monthStages'
 import { potSide } from './ownership'
+import { monthBills } from './recurringBills'
 import { paydaySteps, stepStatus } from './transferTicks'
 
 /** A bank move, and what can be said of it, in words. */
@@ -90,7 +91,7 @@ export function answerWords(document: BudgetDocument, move: NamedMove, answer: M
     case 'untracked-pot': return { label: `${came} a pot that isn’t linked`, note: noRecord, done: explained }
     case 'refund-back': return { label: 'It was a refund going back', note: `Money a refund left in ${pot}`, done: explained }
     case 'extra-out': return { label: `It was extra money in ${pot}`, note: 'More than its purchases need', done: explained }
-    case 'planned': return 'stepKey' in answer ? stepWords(document, move, answer) : billWords(document, move, answer.statementKey, pot)
+    case 'planned': return 'stepKey' in answer ? stepWords(document, move, answer) : 'itemId' in answer ? planBillWords(document, move, answer) : billWords(document, move, answer.statementKey, pot)
     default: return { label: 'Something else', note: `North follows ${bankName(document, move.potId!)}’s balance`, done: explained }
   }
 }
@@ -113,6 +114,14 @@ function extraWords(document: BudgetDocument, move: NamedMove, month: string, st
   const place = `${way === 'back' ? 'from' : 'to'} ${document.budget.pots.find(pot => pot.id === potId)?.name ?? 'the pot'}`
   return { label: `${monthName(month)}’s ${pounds(amount)} ${place.replace(/^to /, 'for ')}${back ? ', moved back' : ''}`, note: `The payday move${back ? '' : left > 0 ? `, with ${pounds(left)} still to move` : left < 0 ? `, ${pounds(left)} more than planned` : ''}`,
     done: `${pounds(pence)} ${back ? 'taken off' : 'counted towards'} ${monthName(month)}’s payday move ${place}.` }
+}
+
+/** "It paid Broadband", what the plan has for it, and how far off that was. Money in is the bill coming back. */
+function planBillWords(document: BudgetDocument, move: NamedMove, { month, itemId }: { month: string; itemId: string }): AnswerWords {
+  const { card, ...plan } = document, bill = monthBills({ ...plan, ...card ? { card: { ...card, billPayments: [] } } : {} }, month, '').find(row => row.itemId === itemId)
+  const name = bill?.name ?? 'the bill', off = bill ? Math.abs(move.pence) - bill.amountPence : 0, planned = bill ? `${pounds(bill.amountPence)} planned for ${longDay(bill.date)}` : undefined
+  if (move.pence > 0) return { label: `${name} came back`, ...planned ? { note: planned } : {}, done: `${pounds(move.pence)} counted as ${name} coming back.` }
+  return { label: `It paid ${name}`, ...planned ? { note: `${planned}${off ? `, and this was ${pounds(off)} ${off < 0 ? 'less' : 'more'}` : ''}` } : {}, done: `${pounds(move.pence)} counted as paying ${name}.` }
 }
 
 /** "It paid the November bill", and how far off the bill it was. */

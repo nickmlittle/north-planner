@@ -10,11 +10,11 @@ import { checkedSince, lastPayLanded } from './sectionsModel'
  * for them. An answer says what a move was, so it never changes what a pot holds.
  */
 
-/** The bank's own word for these says enough, so nobody is asked about one. */
+/** The bank's own word for these says enough, so nobody is asked about one, but for a bill that could be more than one of the plan's, or isn't what the plan has. */
 const SAYS_ENOUGH: ReadonlySet<string> = new Set(['bill', 'round-up', 'salary-sorter'])
 
 /** A bill out of the card's own pot is the card's payment, asked about when it isn't for exactly what a bill came to. */
-const saysEnough = (move: NamedMove, cardPots: ReadonlySet<string | undefined>) => move.moves.some(({ label }) => SAYS_ENOUGH.has(label) && !(label === 'bill' && move.pence < 0 && cardPots.has(move.potId)))
+const saysEnough = (move: NamedMove, cardPots: ReadonlySet<string | undefined>) => !move.couldBe && move.moves.some(({ label }) => SAYS_ENOUGH.has(label) && !(label === 'bill' && move.pence < 0 && cardPots.has(move.potId)))
 
 /** The moves to ask `viewer` about, oldest first. A shared device (`both`) is asked them all. */
 export function movesToExplain(document: BudgetDocument, data: AccountData, today: string, viewer: string): NamedMove[] {

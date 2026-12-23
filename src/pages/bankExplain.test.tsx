@@ -142,3 +142,29 @@ it('lists the ones it answered by itself in the pot’s panel, and asks after al
   expect(screen.queryByRole('button', { name: /^Moves explained/ })).not.toBeInTheDocument()
   expect(toast).toHaveBeenCalledWith('£30.00 is back in moves to explain')
 })
+
+const billsPot = (moves: BankMove[], document?: BudgetDocument) => renderPage(moves, (shown, setDocument) =>
+  <PotSheet document={shown} setDocument={setDocument} potId="bills" month="2026-12" today={TODAY} onClose={() => {}} onTransactions={() => {}} onToast={vi.fn()}/>, document)
+
+it('has a bill the bank took early as gone, with nothing to mark or change', () => {
+  billsPot([bankMove('e', 'bills', -6639, at(14), { label: 'bill' })])
+  expect(screen.queryByRole('button', { name: 'Mark Electricity as paid' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Mark Broadband as paid' })).toBeInTheDocument()
+  press(/^Gone out/)
+  const row = within(screen.getByRole('list', { name: 'Gone out' })).getAllByRole('listitem').find(item => item.textContent!.includes('Electricity'))!
+  expect(row).toHaveTextContent('Electricity14 December£66.39')
+  expect(within(row).queryByRole('button')).not.toBeInTheDocument()
+  // One North counts as gone on its day can still be put right.
+  expect(screen.getByRole('button', { name: 'Change Water' })).toBeInTheDocument()
+})
+
+it('offers the bill a payment by hand could be first, and has it paid once that’s said', () => {
+  const { page, data } = home([bankMove('hand', 'bills', -10678, at(14))])
+  more()
+  press(/^£106.78 left Bills on 14 December/)
+  expect(answers()[0]).toBe('It paid Broadband £87.78 planned for 22 December, and this was £19.00 more')
+  press(/^It paid Broadband/)
+  expect(page.saved.bankMoveAnswers).toEqual({ 'made-up:hand': { kind: 'planned', month: '2026-12', itemId: 'item-07' } })
+  expect(page.saved.card!.billPayments).toBeUndefined()
+  expect(applyBank(page.saved, data, TODAY).card!.billPayments).toMatchObject([{ itemId: 'item-07', pence: 10678 }])
+})

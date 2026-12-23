@@ -1,7 +1,8 @@
 import { linkOf, readingOf, type AccountData, type BankMove } from './accountData'
 import { allocateSetAside } from './bankAllocation'
+import { settleBills } from './bankBills'
 import { goneBefore, towardsExtra } from './bankExtra'
-import { answerKey, answerMove, sameAnswer, type MoveAnswer } from './bankMoveAnswers'
+import { answerKey, answerMove, plannedKey, sameAnswer, type MoveAnswer } from './bankMoveAnswers'
 import { nameMoves, type NamedMove } from './bankMoveNames'
 import { billsAlreadyOut } from './billPayments'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
@@ -19,7 +20,7 @@ import { paydaySteps, setStepTick, type StepTick } from './transferTicks'
  * rule reads them like a person's own, and `withoutBank` takes them off again before anything is saved.
  *
  * Two jobs, kept apart. A linked pot's balance is its latest reading and nothing else. The other records only change what's
- * done: a payday step, a purchase moved, a bill paid, a carry-over lowered.
+ * done: a payday step, a purchase moved, the card's bill or the plan's paid, a carry-over lowered.
  */
 
 /** Starts the `id` or `by` of every record made here; the provider follows. */
@@ -52,19 +53,21 @@ function withCheck(card: CardTracker, pot: BudgetDocument['budget']['pots'][numb
 }
 
 type Planned = Extract<MoveAnswer, { kind: 'planned' }>
-/** The step or statement a move is for. */
+type StepOrStatement = Exclude<Planned, { itemId: string }>
+/** The step or statement a move is for, or the bill someone said it was. */
 const plannedOf = (move: NamedMove): Planned | undefined => move.answer ? move.answer.kind === 'planned' ? move.answer : undefined
   : move.name === 'payday' || move.name === 'pay-card' ? move.planned : undefined
 
 /** `upTo`: what they came to after each move. */
-type PlannedTotal = { planned: Planned; pence: number; at: string; provider: string; upTo: Array<{ pence: number; at: string }> }
+type PlannedTotal = { planned: StepOrStatement; pence: number; at: string; provider: string; upTo: Array<{ pence: number; at: string }> }
 /** What the moves for each step or statement came to, and when the latest was made. */
 export function plannedTotals(named: readonly NamedMove[]): Map<string, PlannedTotal> {
   const totals = new Map<string, PlannedTotal>()
   for (const move of named) {
     const planned = plannedOf(move)
-    if (!planned) continue
-    const key = 'stepKey' in planned ? `${planned.month} ${planned.stepKey}` : planned.statementKey, row = totals.get(key)
+    // The plan's bills are settled apart (`settleBills`).
+    if (!planned || 'itemId' in planned) continue
+    const key = plannedKey(planned), row = totals.get(key)
     // Money sent from another pot is counted into the step's.
     const pence = 'stepKey' in planned ? towardsExtra(planned.stepKey, move) ?? (planned.stepKey.endsWith(`:move:${move.otherPotId}`) ? -move.pence : move.pence) : move.pence
     const total = { pence: (row?.pence ?? 0) + pence, at: row && row.at > move.at ? row.at : move.at }
@@ -190,6 +193,8 @@ export function applyBank(document: BudgetDocument, data: AccountData, today: st
     const tracker = cardTracker(next)
     next = { ...next, card: { ...tracker, ...setAside.moves.length ? { moves: inOrder(tracker.moves, setAside.moves) } : {}, ...setAside.movedAhead ? { movedAhead: setAside.movedAhead } : {} } }
   }
+  const { payments } = settleBills(document, moves, hub)
+  if (payments.length) { const tracker = cardTracker(next); next = { ...next, card: { ...tracker, billPayments: [...tracker.billPayments ?? [], ...payments] } } }
   let card = cardTracker(next)
   const payday = lastPayLanded(document, today)
   for (const pot of document.budget.pots) {
@@ -279,7 +284,7 @@ function savedEntries<T extends Entries>(edited: T, saved: Entries | undefined):
 export function withoutBank(saved: BudgetDocument, edited: BudgetDocument): BudgetDocument {
   const ticked = savedTicks(saved, edited), { card } = ticked
   if (!card) return ticked
-  let next = savedStatements(ownRows(ownRows(ownRows(card, 'moves', saved.card), 'potMoves', saved.card), 'gapMoves', saved.card), saved.card)
+  let next = savedStatements(ownRows(ownRows(ownRows(ownRows(card, 'moves', saved.card), 'potMoves', saved.card), 'gapMoves', saved.card), 'billPayments', saved.card), saved.card)
   if ('movedAhead' in next) { next = { ...next }; delete next.movedAhead }
   const pots = savedEntries(next.pots, saved.card?.pots), accounts = next.accounts && savedEntries(next.accounts, saved.card?.accounts)
   if (pots !== next.pots || accounts !== next.accounts) {
@@ -372,6 +377,7 @@ export function keepBankRecords(document: BudgetDocument, data: AccountData, lef
         return more === move ? [] : more ? merged(move, more) : [move]
       }) } : {},
       ...card.potMoves ? { potMoves: card.potMoves.map(move => row(move, potMoves)) } : {},
+      ...card.billPayments ? { billPayments: card.billPayments.map(payment => { const own = { ...payment }; if (goes(payment, later.billPayments?.find(other => other.itemId === payment.itemId && other.month === payment.month))) delete own.by; return own }) } : {},
       statements: Object.fromEntries(Object.entries(card.statements).map(([key, record]) => [key, record.ticks ? { ...record, ticks: ticks(record.ticks, later.statements[key]?.ticks) } : record])),
       pots: entries(card.pots, later.pots), ...card.accounts ? { accounts: entries(card.accounts, later.accounts) } : {},
     },
