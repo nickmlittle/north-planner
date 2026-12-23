@@ -1,6 +1,6 @@
 import { linkedAdults, readingOf, type AccountData, type BankMove, type PotLink } from './accountData'
 import { answerKey, sameAnswer, type MoveAnswer } from './bankMoveAnswers'
-import { matchPayday, paydayWindows, type PaydayStepWindow } from './bankPayday'
+import { isPaydayOf, matchPayday, paydayWindows, type PaydayStepWindow } from './bankPayday'
 import { isFromBank } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { statementKeys, statementTransactions, SETTLE_PAY_KEY } from './cardStatements'
@@ -64,6 +64,9 @@ const isPair = (move: NamedMove) => move.moves.some(row => row.pairId)
 /** The pot the money went into, when it's one of ours. */
 const intoPot = (move: NamedMove) => move.pence > 0 ? move.potId : move.otherPotId
 const setAsideCard = (document: Pick<BudgetDocument, 'card'>): CardAccount | undefined => cardTracker(document).cards.find(card => card.setAside)
+
+/** Whose account a pot is in. */
+const ownersOf = ({ budget }: Pick<BudgetDocument, 'budget'>, potId: string): readonly string[] => budget.accounts.find(account => account.id === budget.pots.find(pot => pot.id === potId)?.accountId)?.ownerPersonIds ?? []
 
 /** Whose money it was, when it came from another account: sent straight to the pot, or paid in just before and passed on. */
 export const senderOf = (move: NamedMove): string | undefined => move.moves.map(row => row.afterPaymentIn ? row.paymentInBy : row.fromOtherAccount ? row.sentBy : undefined).find(id => id)
@@ -150,13 +153,12 @@ const otherHalves = (move: NamedMove, moves: readonly NamedMove[]) => {
 
 /** Money that left a pot in one account and arrived from there in another is one move. The bank doesn't join them itself. */
 function joinAccounts(document: BudgetDocument, data: AccountData, moves: readonly NamedMove[]): NamedMove[] {
-  const owners = new Map(document.budget.pots.map(pot => [pot.id, document.budget.accounts.find(account => account.id === pot.accountId)?.ownerPersonIds ?? []]))
   const linked = linkedAdults(document, data)
   const used = new Set<NamedMove>(), joined = new Map<NamedMove, NamedMove>()
   const sender = (move: NamedMove) => { const id = senderOf(move); return id && linked.has(id) ? id : undefined }
   const arrivals = moves.filter(move => move.pence > 0 && !isPair(move) && sender(move))
   const before = (arrival: NamedMove) => moves.filter(row => !used.has(row) && !row.name && !row.answer && !isPair(row) && row.pence < 0 && row.moves[0]!.label === 'person'
-    && row.moves[0]!.sourceAccountId !== arrival.moves[0]!.sourceAccountId && owners.get(row.potId!)!.includes(sender(arrival)!)
+    && row.moves[0]!.sourceAccountId !== arrival.moves[0]!.sourceAccountId && ownersOf(document, row.potId!).includes(sender(arrival)!)
     && row.at <= arrival.at && Date.parse(arrival.at) - Date.parse(row.at) <= ACROSS_MS)
   const same = (arrival: NamedMove) => before(arrival).filter(row => row.pence === -arrival.pence)
   for (const arrival of arrivals) {
@@ -168,7 +170,7 @@ function joinAccounts(document: BudgetDocument, data: AccountData, moves: readon
   }
   for (const arrival of arrivals) {
     // Sent as one from several of a person's own pots, and what their main balance held.
-    const from = joined.has(arrival) ? [] : before(arrival).filter(row => owners.get(row.potId!)!.length === 1)
+    const from = joined.has(arrival) ? [] : before(arrival).filter(row => ownersOf(document, row.potId!).length === 1)
     if (!from.length || from.reduce((sum, row) => sum - row.pence, 0) > arrival.pence) continue
     for (const row of from) used.add(row)
     joined.set(arrival, { ...arrival, moves: [...arrival.moves, ...from.flatMap(row => row.moves)] })
@@ -178,13 +180,13 @@ function joinAccounts(document: BudgetDocument, data: AccountData, moves: readon
 
 /**
  * The payday steps the moves could have made, and what each has had. Moves out of the card's pot, and between two pots, never
- * are, and `returned` ones went back.
+ * are, but for money from someone's own pot into another account. `returned` ones went back.
  */
 function nameSteps(document: BudgetDocument, moves: readonly NamedMove[], hub: string | undefined, returned: ReadonlySet<NamedMove>): { moves: NamedMove[]; steps: PaydayStepWindow[]; done: Map<PaydayStepWindow, number> } {
   const candidates = moves.flatMap(move => {
-    const potId = intoPot(move)
-    return potId && potId !== hub && move.potId !== hub && !isPair(move) && !move.name && !move.answer && !returned.has(move)
-      ? [{ move, potId, date: dateOf(move), pence: Math.abs(move.pence), label: move.moves.find(row => row.pence > 0)!.label }] : []
+    const potId = intoPot(move), owners = isWhole(move) ? ownersOf(document, move.potId!) : undefined
+    return potId && potId !== hub && move.potId !== hub && !isPair(move) && !move.name && !move.answer && !returned.has(move) && (!owners || owners.length === 1)
+      ? [{ move, potId, date: dateOf(move), pence: Math.abs(move.pence), label: move.moves.find(row => row.pence > 0)!.label, ...owners ? { ownerId: owners[0]! } : {} }] : []
   })
   const done = new Map<PaydayStepWindow, number>()
   if (!candidates.length) return { moves: [...moves], steps: [], done }
@@ -282,10 +284,10 @@ function work(document: BudgetDocument, data: AccountData) {
 export const nameMoves = (document: BudgetDocument, data: AccountData): NamedMove[] => work(document, data).moves
 
 /**
- * The moves to ask about, oldest first. Payday money waits until three days after the payday, in case more follows. A move
- * just made waits for the bank's next reading, in case its other side is on the way. Money that went in and straight back
- * out is asked about once, by the way out. Nothing from before a pot was linked
- * is asked about.
+ * The moves to ask about, oldest first. Money that came before payday waits until the step's is wanted. Money that could be
+ * for either of two steps waits until three days after payday, in case what follows says which. A move just made waits for
+ * the bank's next reading, in case its other side is on the way. Money that went in and straight back out is asked about
+ * once, by the way out. Nothing from before a pot was linked is asked about.
  */
 export function unnamedMoves(document: BudgetDocument, data: AccountData, today: string): NamedMove[] {
   const { moves, steps, done, doubted } = work(document, data)
@@ -296,7 +298,9 @@ export function unnamedMoves(document: BudgetDocument, data: AccountData, today:
     // The next month's exact amount waits too, however early it is.
     return !isPair(move) && (label === 'person' || label === 'salary-sorter') && steps.some(step => {
       const needs = step.amountPence - (done.get(step) ?? 0)
-      return step.potId === potId && needs > 0 && today <= step.settledAfter && date <= step.settledAfter && (date >= step.from || needs === Math.abs(move.pence) && !steps.some(other => other.potId === potId && date < other.from && other.from < step.from))
+      if (step.potId !== potId || needs <= 0 || date > step.settledAfter) return false
+      if (isPaydayOf(step, date)) return today <= step.settledAfter
+      return today < step.opens && (date >= step.from || needs === Math.abs(move.pence) && !steps.some(other => other.potId === potId && date < other.from && other.from < step.from))
     })
   }
   return moves.filter(move => !move.name && !doubted.has(answerKey(move)) && (move.answer || !move.moves.some(row => row.accepted) && !waits(move)))
@@ -304,9 +308,7 @@ export function unnamedMoves(document: BudgetDocument, data: AccountData, today:
 
 /** The adults a move is asked of: a personal account's owner alone, or for a joint one, either. Money sent across is asked about where it arrived. */
 export function askedOf(document: Pick<BudgetDocument, 'budget' | 'household'>, move: NamedMove): string[] {
-  const potId = isPair(move) ? move.potId : intoPot(move) ?? move.potId
-  const accountId = document.budget.pots.find(pot => pot.id === potId)?.accountId
-  const owners = document.budget.accounts.find(account => account.id === accountId)?.ownerPersonIds ?? []
+  const owners = ownersOf(document, (isPair(move) ? undefined : intoPot(move)) ?? move.potId!)
   return owners.length ? [...owners] : document.household.adults.map(adult => adult.id)
 }
 

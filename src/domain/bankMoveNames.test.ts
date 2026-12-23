@@ -123,6 +123,7 @@ it('goes by the bank’s own label for round-ups and bills', () => {
 describe('payday', () => {
   const document = baselineDocument(), bills = amountOf(document, 'bills')
   const into = (id: string, pence: number, date: string, more: Partial<BankMove> = {}, potId = 'bills') => bankMove(id, potId, pence, on(date), more)
+  const status = (from: BudgetDocument, moves: BankMove[]) => stepStatus(applyBank(from, bank(moves), TODAY).ticks?.['2026-12'], 'household:move:bills', amountOf(from, 'bills'))
 
   it('names every step made by hand on payday, and asks nothing', () => {
     const moves = [...['bills', 'groceries', 'holidays'].map(potId => into(potId, amountOf(document, potId), '2026-11-27', {}, potId)), adas('own', amountOf(document, 'ada-spend'), on('2026-11-27'))]
@@ -147,28 +148,98 @@ describe('payday', () => {
     expect(names(document, [bankMove('sorted', 'amex-pot', 5000, on('2026-11-27'), { label: 'salary-sorter' })])).toEqual({ sorted: 'set-aside' })
   })
 
-  it('asks about the wrong amount once the three days are up, and offers that step', () => {
+  it('counts any amount from payday to three days after the last, and asks for the rest', () => {
+    for (const label of ['person', 'salary-sorter'] as const) for (const date of ['2026-11-27', '2026-11-29', '2026-12-03']) {
+      const moves = [into('a', bills - 1000, date, { label })]
+      expect([date, one(document, bank(moves), 'a').planned]).toEqual([date, step('bills')])
+      expect(asked(document, moves, '2026-12-04')).toEqual([])
+      expect(status(document, moves)).toMatchObject({ state: 'changed', tickedPence: bills - 1000, differencePence: 1000 })
+    }
+    expect(names(document, [into('a', bills - 1000, '2026-12-04')])).toEqual({ a: undefined })
+    expect(one(document, bank([into('sorted', 5000, '2026-11-30', { label: 'salary-sorter' })]), 'sorted').name).toBe('payday')
+  })
+
+  it('counts any amount from when pay was said to be in, if that was earlier', () => {
+    const moves = [into('a', bills - 1000, '2026-11-26')]
+    expect(names(document, moves)).toEqual({ a: undefined })
+    expect(names(confirmPay(document, '2026-12', 'ada', new Date(on('2026-11-26')), 'ada'), moves)).toEqual({ a: 'payday' })
+    // Said late, it still counts from the day it was due.
+    expect(names(confirmPay(document, '2026-12', 'ada', new Date(on('2026-12-02')), 'ada'), [into('a', bills - 1000, '2026-11-27')])).toEqual({ a: 'payday' })
+    expect(names(setPayDate(document, '2026-12', 'ada', '2026-11-26'), moves)).toEqual({ a: 'payday' })
+  })
+
+  it('asks about what came before payday once the step’s money is wanted, and offers that step', () => {
     const november = into('november', bills, '2026-11-02')
-    for (const [pence, date] of [[bills - 1000, '2026-11-27'], [bills - 1000, '2026-11-26'], [bills, '2026-11-20']] as const) {
+    for (const [pence, date] of [[bills - 1000, '2026-11-26'], [bills, '2026-11-20']] as const) {
       const moves = [november, into('a', pence, date)]
       expect(names(document, moves)).toEqual({ november: 'payday', a: undefined })
-      expect([date, asked(document, moves, '2026-12-03')]).toEqual([date, []])
-      expect([date, asked(document, moves, '2026-12-04')]).toEqual([date, ['a']])
+      expect([date, asked(document, moves, '2026-11-26')]).toEqual([date, []])
+      expect([date, asked(document, moves, '2026-11-27')]).toEqual([date, ['a']])
       expect(offered(document, moves, 'a')).toContainEqual(step('bills'))
     }
-    expect(offered(document, [into('a', bills - 1000, '2026-11-27')], 'a')[0]).toEqual(step('bills'))
     // An amount that couldn't be next month's isn't kept waiting for it.
     expect(asked(document, [into('a', 2000, '2026-11-15')], '2026-11-16')).toEqual(['a'])
   })
 
-  it('adds up several that come to the step’s amount, and names none that don’t', () => {
+  it('counts several until the step has its money, and asks about any after that', () => {
     const both = [into('a', bills - 4000, '2026-11-27'), into('b', 4000, '2026-11-28')]
     expect(names(document, both)).toEqual({ a: 'payday', b: 'payday' })
     expect(applyBank(document, bank(both), TODAY).ticks!['2026-12']!['household:move:bills']).toMatchObject({ amountPence: bills, at: on('2026-11-28') })
     const short = [into('a', bills - 4000, '2026-11-27'), into('b', 3000, '2026-11-28')]
-    expect(names(document, short)).toEqual({ a: undefined, b: undefined })
-    // Once one is answered, the rest of the step can be seen.
+    expect(names(document, short)).toEqual({ a: 'payday', b: 'payday' })
+    expect(status(document, short)).toMatchObject({ state: 'changed', differencePence: 1000 })
+    // The rest is known however late it comes.
+    expect(names(document, [...short, into('c', 1000, '2026-12-08')])).toMatchObject({ c: 'payday' })
     expect(names(say(document, 'a', step('bills')), [short[0]!, into('b', 4000, '2026-12-08')])).toEqual({ a: 'answered', b: 'payday' })
+    const more = [into('a', 2000, '2026-11-27'), into('b', bills, '2026-11-28'), into('c', 500, '2026-11-29')]
+    expect(names(document, more)).toEqual({ a: 'payday', b: 'payday', c: undefined })
+    expect(status(document, more)).toEqual({ state: 'done', tickedPence: bills + 2000, differencePence: 0 })
+    expect(asked(document, more, '2026-11-30')).toEqual(['c'])
+  })
+
+  it('asks for only the difference when the plan goes up after payday, and nothing when it comes down', () => {
+    const plan = (pence: number) => {
+      const next = baselineDocument(), { starts } = next.budget.items.flatMap(item => item.spans).find(span => span.starts.price.frequency === 'monthly' && span.starts.destination.kind === 'pot' && span.starts.destination.potId === 'bills')!
+      starts.price = { ...starts.price, entryAmountPence: starts.price.entryAmountPence + pence }
+      return next
+    }
+    const moves = [into('a', bills, '2026-11-30')]
+    const up = plan(200), extra = amountOf(up, 'bills') - bills
+    expect(extra).toBeGreaterThan(0)
+    expect([names(up, moves), asked(up, moves, '2026-12-01')]).toEqual([{ a: 'payday' }, []])
+    expect(status(up, moves)).toMatchObject({ state: 'changed', differencePence: extra })
+    const rest = [...moves, into('b', extra, '2026-12-08')]
+    expect([names(up, rest), status(up, rest).state]).toEqual([{ a: 'payday', b: 'payday' }, 'done'])
+    const down = plan(-200)
+    expect(amountOf(down, 'bills')).toBeLessThan(bills)
+    expect([names(down, moves), status(down, moves).state, asked(down, moves)]).toEqual([{ a: 'payday' }, 'done', []])
+  })
+
+  it('counts part of the money towards the month whose payday it is, whatever last month still needs', () => {
+    const december = into('december', bills - 1000, '2026-11-27')
+    expect(one(document, bank([december, into('a', 1000, '2026-12-28')], {}, on('2026-12-29')), 'a').planned).toEqual(step('bills', '2027-01'))
+    expect(one(document, bank([december, into('a', 1000, '2026-12-20')], {}, on('2026-12-29')), 'a').planned).toEqual(step('bills'))
+    // From three days before January's payday, December's is over, and only January's exact amount counts.
+    expect(one(document, bank([december, into('a', 1000, '2026-12-22')], {}, on('2026-12-29')), 'a').name).toBeUndefined()
+  })
+
+  it('counts part of a person’s own step only from their own payday', () => {
+    const own = amountOf(document, 'ada-spend')
+    for (const [date, name] of [['2026-11-27', 'payday'], ['2026-11-30', 'payday'], ['2026-12-01', undefined]] as const) expect([date, names(document, [adas('a', own - 500, on(date))]).a]).toEqual([date, name])
+  })
+
+  it('never counts a round-up, a bill, a pair or what someone has said was something else', () => {
+    const moves = [into('up', 40, '2026-11-30', { label: 'round-up' }), into('refund', 900, '2026-11-30', { label: 'bill' }), into('other', 900, '2026-11-30', { label: 'other' }), ...bankPair('pair', 'holidays', 'bills', 800, on('2026-11-30')), into('said', 700, '2026-11-30')]
+    const said = say(document, 'said', { kind: 'other' })
+    expect(names(said, moves)).toEqual({ up: 'round-up', refund: undefined, other: undefined, pair: 'between-pots', said: 'answered' })
+    expect(status(said, moves).state).toBe('todo')
+  })
+
+  it('counts money from someone’s own pot towards a joint step, and never a joint pot’s towards their own', () => {
+    const across = [adas('out', -2000, on('2026-11-30')), into('in', 2000, '2026-11-30', from('ada'))]
+    expect(one(document, bank(across), 'in')).toMatchObject({ name: 'payday', planned: step('bills'), otherPotId: 'bills' })
+    const back = [into('out', -2000, '2026-11-30'), adas('in', 2000, on('2026-11-30'), from('ada'))]
+    expect(one(document, bank(back), 'in')).toMatchObject({ name: 'between-pots', potId: 'bills', otherPotId: 'ada-spend' })
   })
 
   it('names the exact amount late, unless the next month’s has begun or two steps fit', () => {
@@ -188,6 +259,11 @@ describe('payday', () => {
     expect(paydaySteps(monthPaydayPlans(old, '2026-12').plans).filter(row => row.kind === 'move' && row.potId === 'bills').map(row => [row.personId, row.amountPence])).toEqual([['ada', 5000], ['ben', 5000]])
     const moves = [into('a', 5000, '2026-11-30'), into('b', 5000, '2026-12-08')]
     expect(asked(old, moves)).toEqual(['a', 'b'])
+    // Nor does part of one say which, until there's only one it could be. It waits while more could follow.
+    const parts = [into('a', 2000, '2026-11-30'), into('b', 5000, '2026-11-30')]
+    expect([asked(old, parts, '2026-12-03'), asked(old, parts, '2026-12-04')]).toEqual([[], ['a', 'b']])
+    expect(nameMoves(say(old, 'b', step('bills', '2026-12', 'ben')), bank(parts)).map(move => move.planned)).toEqual([step('bills', '2026-12', 'ada'), undefined])
+    expect(nameMoves(old, bank([parts[0]!, into('b', 5000, '2026-12-01')])).map(move => move.planned)).toEqual([step('bills', '2026-12', 'ada'), step('bills', '2026-12', 'ben')])
     expect(offered(old, moves, 'a')).toEqual(expect.arrayContaining([step('bills', '2026-12', 'ada'), step('bills', '2026-12', 'ben')]))
     expect(one(say(old, 'a', step('bills', '2026-12', 'ada')), bank(moves), 'b')).toMatchObject({ name: 'payday', planned: step('bills', '2026-12', 'ben') })
   })
@@ -245,6 +321,14 @@ describe('payday money that goes straight back out', () => {
     expect(made(said, late.slice(0, 1))).not.toBe('todo')
     expect([made(said, late), asked(said, late)]).toEqual(['todo', ['out']])
     expect(made(say(said, 'out', step('groceries')), late)).toBe('todo')
+  })
+
+  it('goes for part of the step’s money too, and leaves what else it has had', () => {
+    const part = [into('a', on('2026-11-30'), 5000), into('b', on('2026-11-30', '10:00:00'), 2000), out('out', on('2026-11-30', '11:00:00'), 2000)]
+    expect(names(document, part)).toEqual({ a: 'payday', b: undefined, out: undefined })
+    expect(applyBank(document, bank(part), TODAY).ticks!['2026-12']!['household:move:groceries']).toMatchObject({ amountPence: 5000 })
+    expect([asked(document, part), offered(document, part, 'out')[0]]).toEqual([['out'], step('groceries')])
+    expect(applyBank(say(document, 'out', { kind: 'spent' }), bank(part), TODAY).ticks!['2026-12']!['household:move:groceries']).toMatchObject({ amountPence: 7000 })
   })
 
   it('needs no question when it went back to the pot it came from', () => {

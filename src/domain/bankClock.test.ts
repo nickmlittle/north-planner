@@ -35,10 +35,13 @@ describe.each(['Europe/London', 'America/Los_Angeles', 'Pacific/Auckland'])('in 
     for (const day of days) for (const time of ['00:01', '01:30', '12:00', '23:59']) expect([day, time, isMade(local(day, time))]).toEqual([day, time, true])
     expect(isMade(local(addDays(payday, -4), '23:59'))).toBe(false)
 
-    // Another amount is asked about from the fourth day, not a minute before.
-    const short = bank([bankMove('a', 'bills', step.amountPence - 100, local(payday, '00:01'))], local(addDays(payday, 5), '12:00'))
-    const asked = (at: string) => unnamedMoves(document, short, localDate(new Date(at))).length
-    expect([asked(local(addDays(payday, 3), '23:59')), asked(local(addDays(payday, 4), '00:01'))]).toEqual([0, 1])
+    // Part of it counts from the first minute of payday to the last of the third day after.
+    const part = (at: string) => nameMoves(document, bank([bankMove('a', 'bills', step.amountPence - 100, at)], local(addDays(payday, 20), '12:00')))[0]!.name
+    expect([part(local(addDays(payday, -1), '23:59')), part(local(payday, '00:01')), part(local(addDays(payday, 3), '23:59')), part(local(addDays(payday, 4), '00:01'))]).toEqual([undefined, 'payday', 'payday', undefined])
+    // What came before is asked about from payday, not a minute before.
+    const early = bank([bankMove('a', 'bills', step.amountPence - 100, local(addDays(payday, -2), '00:01'))], local(addDays(payday, 5), '12:00'))
+    const asked = (at: string) => unnamedMoves(document, early, localDate(new Date(at))).length
+    expect([asked(local(addDays(payday, -1), '23:59')), asked(local(payday, '00:01'))]).toEqual([0, 1])
   })
 
   it('knows the card’s payment around either end of summer time, and takes it off again', () => {

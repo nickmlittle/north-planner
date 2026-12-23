@@ -139,6 +139,16 @@ describe.each(HOUSEHOLDS)('the same as ticking it by hand, with %s', (_, make) =
     expect(apply(ticked, data, names).ticks).toEqual(ticked.ticks)
   })
 
+  it('part of a payday move, known by its day alone', () => {
+    const document = make(), step = steps(document).find(row => row.potId === 'bills')!, at = '2026-12-01T09:00:00.000Z'
+    for (const pence of [step.amountPence - 1000, step.amountPence, step.amountPence + 1000]) {
+      const data = bank({ bills: 70000 }, [bankMove('pay', 'bills', pence, at)]), next = applyBank(document, data, TODAY)
+      expect(next).toEqual(apply(document, data, { pay: { name: 'payday', planned: { kind: 'planned', month: '2026-12', stepKey: step.key } } }))
+      // More than the plan is done when the bank shows it, where a tick by hand would still be the person's to accept.
+      if (pence <= step.amountPence) expect(states(next)).toEqual(states(typed(setStepTick(document, '2026-12', step.key, pence, new Date(at)), { bills: 70000 })))
+    }
+  })
+
   it('card money moved from a pot', () => {
     const document = make(), at = '2026-11-28T09:00:00.000Z'
     const data = bank({ groceries: 300000, 'amex-pot': 36025 }, bankPair('move', 'groceries', 'amex-pot', 6240, at))
