@@ -1,7 +1,7 @@
 import { billsAlreadyOut } from './billPayments'
 import type { BudgetDocument } from './budgetDocument'
 import { fundingShares } from './cardSplits'
-import { cardTracker, monthOf, type PotCheck, type PotCheckReason } from './cardTracker'
+import { cardTracker, checkTime, monthOf, type PotCheck, type PotCheckReason } from './cardTracker'
 import type { BudgetAccount } from './monthlyBudget'
 import { checkPotBalance, checkedOf } from './potBalances'
 import { checkedSince, lastPayLanded, spentOutside, type PotLine } from './sectionsModel'
@@ -85,7 +85,7 @@ export function potChecks(document: BudgetDocument, lines: readonly PotLine[], t
     const rows: CheckRow[] = document.budget.pots.flatMap((pot): CheckRow[] => {
       if (pot.accountId !== account.id) return []
       const check = checkedOf(document, pot.id)
-      const base = { key: pot.id, potId: pot.id, accountId: account.id, name: pot.name, ...check ? { check } : {}, since: !!check && checkedSince(check.at, since, today) }
+      const base = { key: pot.id, potId: pot.id, accountId: account.id, name: pot.name, ...check ? { check } : {}, since: !!check && checkedSince(checkTime(check), since, today) }
       const shouldHold = amex.get(pot.id)
       if (shouldHold !== undefined) return [{ ...base, kind: 'amex', north: shouldHold }]
       const line = lines.find(row => row.potId === pot.id)
@@ -103,8 +103,8 @@ export function potChecks(document: BudgetDocument, lines: readonly PotLine[], t
     })
     const checker = checkerOf(document, account, month)
     if (!rows.length || !checker) return []
-    const latest = rows.filter(row => row.since).map(row => row.check!).sort((a, b) => a.at.localeCompare(b.at)).at(-1)
-    return [{ accountId: account.id, checker, rows, done: rows.filter(row => row.since).length, ...latest ? { lastAt: latest.at, ...latest.by ? { by: latest.by } : {} } : {} }]
+    const latest = rows.filter(row => row.since).map(row => row.check!).sort((a, b) => checkTime(a).localeCompare(checkTime(b))).at(-1)
+    return [{ accountId: account.id, checker, rows, done: rows.filter(row => row.since).length, ...latest ? { lastAt: checkTime(latest), ...latest.by ? { by: latest.by } : {} } : {} }]
   })
   return { ...since ? { since } : {}, accounts }
 }

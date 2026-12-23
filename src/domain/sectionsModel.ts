@@ -4,7 +4,7 @@ import { laterBills } from './billPayments'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
 import { monthSpending } from './cardSpending'
 import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
-import { addDays, cardTracker, daysBetween, localDate, monthOf, sameDestination, shiftMonth, type CheckShort } from './cardTracker'
+import { addDays, cardTracker, checkTime, daysBetween, localDate, monthOf, sameDestination, shiftMonth, type CheckShort } from './cardTracker'
 import { monthPaydayPlans } from './monthStages'
 import { floatTopUp } from './payFloat'
 import { setAsideCheck, shouldHold } from './setAsideCheck'
@@ -130,8 +130,8 @@ export function potLines(document: BudgetDocument, month: string, today: string)
     const checked = checkedOf(document, pot.id)
     const base = {
       potId: pot.id, kind: lineKind, owner: owners.length === 1 ? owners[0]! : 'joint',
-      ...checked ? { lastCheck: { at: checked.at, matched: !checked.reason } } : {},
-      checkedSincePayday: !!checked && checkedSince(checked.at, payday, today),
+      ...checked ? { lastCheck: { at: checkTime(checked), matched: !checked.reason } } : {},
+      checkedSincePayday: !!checked && checkedSince(checkTime(checked), payday, today),
     }
     const row = figures.rows.find(item => item.key === `pot:${pot.id}`)
     if (lineKind === 'tracked') {

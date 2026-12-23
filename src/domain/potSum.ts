@@ -1,6 +1,6 @@
 import { resolveBudget } from './monthlyBudget'
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, needsSort, daysInMonth, localDate, monthOf, shiftMonth, type MonthCover, type PotKind } from './cardTracker'
+import { cardTracker, checkTime, needsSort, daysInMonth, localDate, monthOf, shiftMonth, type MonthCover, type PotKind } from './cardTracker'
 import { monthSpending, monthTransactions, plannedByDestination } from './cardSpending'
 import { potBalance, type WaitingShare } from './potBalances'
 import { potGroup, potKind } from './potKinds'
@@ -52,7 +52,7 @@ export function potSum(document: Pick<BudgetDocument, 'budget' | 'card' | 'house
   const base: PotSum = {
     potId, ...kind ? { kind } : {}, toSortPence: unsorted.reduce((sum, row) => sum + row.amountPence, 0), toSort: unsorted.length,
     waiting: balance.waiting, waitingPence: balance.waitingPence, billsDuePence: balance.billsDuePence, fresh: !!balance.checked && balance.since.length === 0,
-    ...balance.balancePence !== undefined ? { inPotPence: balance.balancePence, checkedAt: balance.checked!.at } : {},
+    ...balance.balancePence !== undefined ? { inPotPence: balance.balancePence, checkedAt: checkTime(balance.checked!) } : {},
   }
   if (kind === 'carries-over') return { ...base, ...balance.freePence !== undefined ? { sparePence: balance.freePence } : {} }
   if (potGroup(document, potId) !== 'tracked') return base

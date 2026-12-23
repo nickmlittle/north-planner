@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import { bufferSource, cardTracker, localDate, parseStatementKey, type CardAccount, type CardTracker, type GapMove, type SetAsideMove } from './cardTracker'
+import { bufferSource, cardTracker, checkTime, localDate, parseStatementKey, type CardAccount, type CardTracker, type GapMove, type SetAsideMove } from './cardTracker'
 import { SETTLE_PAY_KEY, settleIntoKey, shareSteps, type SettleStep } from './cardStatements'
 import type { BudgetDestination } from './monthlyBudget'
 import { potBalance } from './potBalances'
@@ -95,7 +95,7 @@ export function setAsideCheck(document: Pick<BudgetDocument, 'budget' | 'card' |
     .filter(row => row.closeDate && row.closeDate < today).sort((a, b) => a.closeDate.localeCompare(b.closeDate))
   const recentMoves = (tracker.moves ?? []).filter(move => move.cardId === cardId).slice(-RECENT_MOVES).reverse()
   return {
-    cardId, potId, shouldHoldPence, ...holdsPence === undefined ? {} : { holdsPence, gapPence, checkedAt: balance.checked!.at }, state,
+    cardId, potId, shouldHoldPence, ...holdsPence === undefined ? {} : { holdsPence, gapPence, checkedAt: checkTime(balance.checked!) }, state,
     toMovePence: rows.reduce((sum, row) => sum + row.pence, 0), toMove: rows.length, unpaidClosed, recentMoves,
   }
 }

@@ -6,7 +6,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { neededInPot } from '../domain/billSum'
 import { shouldHold } from '../domain/setAsideCheck'
 import { cardLoop, loopCard } from '../domain/cardLoop'
-import { cardTracker, localDate, parsePence, POT_CHECK_REASONS, type PotCheckReason } from '../domain/cardTracker'
+import { cardTracker, checkTime, localDate, parsePence, POT_CHECK_REASONS, type PotCheckReason } from '../domain/cardTracker'
 import { householdState } from '../domain/householdState'
 import { checkMatching, checkRow, checksFor, gapOf, matchingRows, potChecks, somethingElse, spentOutsideGap, type CheckAccount, type CheckRow } from '../domain/potChecks'
 import { longDay, longDayDate } from '../formatting/date'
@@ -258,8 +258,8 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
           : row.outsidePence !== undefined ? <span className="check-gap is-counted"><span className="check-ok"><Check aria-hidden="true"/>{row.outsidePence ? `${bank} has ${pounds(row.outsidePence)} less · counted` : 'Counted'} as spent outside the Amex</span>
             <span className="check-actions">{elseButton(() => { setDocument(current => somethingElse(current, row)); onSaved(`${name}: something else.`) })}</span></span>
           : row.since && row.check?.reason ? <span className="check-ok"><Check aria-hidden="true"/>Explained · {REASON_TEXT[row.check.reason]}{row.check.note ? ` · ${row.check.note}` : ''}</span>
-          : row.since ? <span className="check-ok"><Check aria-hidden="true"/>Matched {bank} · {dayOf(row.check!.at)}</span>
-          : <span className="check-todo">{row.check ? `Last checked ${dayOf(row.check.at)}` : row.north === undefined ? 'Not checked yet · type it' : 'Not checked yet'}</span>
+          : row.since ? <span className="check-ok"><Check aria-hidden="true"/>Matched {bank} · {dayOf(checkTime(row.check!))}</span>
+          : <span className="check-todo">{row.check ? `Last checked ${dayOf(checkTime(row.check))}` : row.north === undefined ? 'Not checked yet · type it' : 'Not checked yet'}</span>
         return <div key={row.key} className={`check-row${gap ? ' is-gap' : ''}`} role="row">
           <span role="cell" className="check-name">{name}</span>
           <span role="cell" className="check-north">{row.north === undefined ? '—' : pounds(row.north)}

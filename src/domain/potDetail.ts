@@ -1,6 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { destinationNames } from './accountNames'
-import { cardTracker, localDate, monthOf, shiftMonth, type BillPayment, type CardTransaction } from './cardTracker'
+import { cardTracker, checkTime, localDate, monthOf, shiftMonth, type BillPayment, type CardTransaction } from './cardTracker'
 import { monthSpending, monthTransactions } from './cardSpending'
 import { countedTotals, heldOut } from './expectingBack'
 import { dismissedByTransaction } from './setAside'
@@ -92,7 +92,7 @@ export function potDetail(document: Doc, potId: string, today: string = localDat
   const paid = gonePaid(gone)
   const base = {
     potId, name: pot.name, usesCard, inSpending, waitingPence: balance.waitingPence, movedSinceCheck: balance.since.length > 0,
-    ...balance.checked ? { checkedAt: balance.checked.at } : {},
+    ...balance.checked ? { checkedAt: checkTime(balance.checked) } : {},
   }
 
   if (group === 'tracked') {

@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { destinationNames } from '../domain/accountNames'
 import { alreadyInBalance, sourceCheck } from '../domain/billPayments'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { destinationKey, localDate, parsePence, type BillPayment } from '../domain/cardTracker'
+import { checkTime, destinationKey, localDate, parsePence, type BillPayment } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { topUpSources } from '../domain/topUp'
 import { longDay } from '../formatting/date'
@@ -38,8 +38,8 @@ export function BillPaymentForm({ id, document, potId, today, plannedPence, paym
   const pence = parsePence(amount)
   // A record already made keeps its answer, unless the balance has been entered again since: that one allows for it.
   const kept = payment && payment.date === date && destinationKey(payment.source) === from
-    ? payment.inBalance || !!check && check.at > payment.at : undefined
-  const inBalance = choice ?? kept ?? (check ? alreadyInBalance(date, check.at) : false)
+    ? payment.inBalance || !!check && checkTime(check) > payment.at : undefined
+  const inBalance = choice ?? kept ?? (check ? alreadyInBalance(date, checkTime(check)) : false)
   const amountError = pence === null || pence <= 0 ? 'Enter an amount.' : ''
   const dateError = !date || date > today ? 'Choose a date up to today.' : ''
   const choiceError = inBalance === undefined ? 'Choose yes or no.' : ''
@@ -58,7 +58,7 @@ export function BillPaymentForm({ id, document, potId, today, plannedPence, paym
       {sources.map(row => <option key={destinationKey(row)} value={destinationKey(row)}>{names(row)}</option>)}
     </select></label>
     {check && <fieldset className="pot-payment__question" aria-describedby={tried && choiceError ? errorId : undefined}>
-      <legend>Is this already out of the {pounds(check.pence)} you entered on {longDay(localDate(new Date(check.at)))}?</legend>
+      <legend>Is this already out of the {pounds(check.pence)} you entered on {longDay(localDate(new Date(checkTime(check))))}?</legend>
       {([[true, 'Yes, don’t take it off again'], [false, 'No, take it off now']] as const).map(([value, label]) =>
         <label key={label}><input type="radio" name={`${id}-balance`} checked={inBalance === value} onChange={() => setChoice(value)}/>{label}</label>)}
       {tried && choiceError && <p id={errorId} className="supporting" role="alert">{choiceError}</p>}

@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, localDate, monthOf, sameDestination, shiftMonth, type BillPayment, type CardTracker, type PotCheck } from './cardTracker'
+import { cardTracker, checkTime, localDate, monthOf, sameDestination, shiftMonth, type BillPayment, type CardTracker, type PotCheck } from './cardTracker'
 import { monthlyContributionPence, updateBudgetAtMonth, type BudgetDestination } from './monthlyBudget'
 import { checkedOf, isPotHere } from './potBalances'
 import { monthBills } from './recurringBills'
@@ -23,7 +23,7 @@ export function sourceCheck(document: Pick<BudgetDocument, 'budget' | 'card'>, s
 export function recordBillPayment<T extends Pick<BudgetDocument, 'budget' | 'card'>>(document: T, payment: Omit<BillPayment, 'at'>, now: Date): T {
   const before = cardTracker(document).billPayments?.find(same(payment.itemId, payment.month))
   const check = sourceCheck(document, payment.source), stamp = now.toISOString()
-  const keeps = before && before.at < stamp && sameDestination(before.source, payment.source) && (payment.inBalance || !check || check.at <= before.at)
+  const keeps = before && before.at < stamp && sameDestination(before.source, payment.source) && (payment.inBalance || !check || checkTime(check) <= before.at)
   const tracker = cardTracker(removeBillPayment(document, payment.itemId, payment.month))
   return { ...document, card: { ...tracker, billPayments: [...tracker.billPayments ?? [], { ...payment, at: keeps ? before.at : stamp }] } }
 }
