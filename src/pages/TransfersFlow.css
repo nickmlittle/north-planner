@@ -15,7 +15,7 @@
 .funnel-body { display: flex; flex: 1 0 auto; flex-direction: column; justify-content: center; gap: var(--space-5); width: 100%; max-width: 640px; margin-inline: auto; padding: var(--space-6) var(--space-4); }
 .funnel-body h1 { margin: 0; font-size: var(--text-2xl); font-weight: var(--weight-bold); line-height: 35px; text-wrap: balance; }
 .funnel-lede { color: var(--moss); text-wrap: pretty; }
-.funnel-seal { width: 56px; height: 56px; stroke: var(--fern); }
+.funnel-seal { stroke: var(--fern); }
 .funnel-card { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); }
 /* The three lines are one heading, so they're read together. */
 .funnel-card h1 { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -60,8 +60,8 @@
   /* A short phone keeps room for it under them. */
   @media (max-height: 720px) { .north-foundation .funnel-body { padding-block-end: calc(var(--space-7) + var(--space-5)); } }
   @media (max-height: 620px) { .north-foundation .funnel-body { padding-block-start: var(--space-3); } }
-  /* The end's list fills the phone, so its toast goes at the top, under the progress and right of the seal. It scrolls
-     with them, so it never passes over anything. */
+  /* The end's list fills the phone, so its toast goes at the top, under the progress. It scrolls with them, so it never
+     passes over anything. */
   .north-foundation.funnel-page--end { position: relative; }
   .north-foundation.funnel-page--end .toast {
     --column-edge: calc(max((100% - 640px) / 2, 0px) + var(--space-4));
@@ -69,11 +69,10 @@
     /* Undo stays beside the words, so a longer toast (one not saved) is as short as it can be. */
     flex-wrap: nowrap; max-width: calc(100% - 2 * var(--space-4)); transform: none;
   }
-  .north-foundation.funnel-page--end:has(.funnel-seal) .toast { max-width: calc(100% - 2 * var(--space-4) - 56px - var(--space-3)); }
   .north-foundation.funnel-page--end .funnel-body { padding-block: var(--space-6); }
-  /* With no seal beside it, the toast needs its own room above the heading. Two springs centre the screen as usual, and
-     the top one never closes past that room, so only a list that fills the phone starts lower. */
-  .north-foundation.funnel-page--end:not(:has(.funnel-seal)) .funnel-body {
+  /* The toast needs its own room above the heading. Two springs centre the screen as usual, and the top one never
+     closes past that room, so only a list that fills the phone starts lower. */
+  .north-foundation.funnel-page--end .funnel-body {
     justify-content: flex-start;
     &::before, &::after { content: ""; flex: 1 0 0; }
     &::before { min-height: calc(var(--space-5) + var(--space-4)); margin-block-end: calc(-1 * var(--space-5)); }
@@ -85,3 +84,23 @@
   justify-content: flex-start; padding-block-start: var(--held-top);
   &::before { display: none; }
 }
+
+/* Each move arrives with the app's rise-in, and the progress fades to its new state. Sent it turns Fern and says so for
+   a moment first (TransferMove), so the press is answered before the screen changes. */
+.north-foundation :is(.funnel-card, .funnel-actions) { animation: page-in var(--rise-time) var(--rise-ease) backwards; }
+.north-foundation .funnel-progress span { transition: background-color var(--rise-time) var(--ease); }
+.north-foundation .funnel-actions .button.is-sent { background: var(--fern); color: var(--paper); }
+@media (prefers-reduced-motion: reduce) {
+  .north-foundation :is(.funnel-card, .funnel-actions) { animation: none; }
+  .north-foundation .funnel-progress span { transition: none; }
+}
+
+/* The end screens: the seal sits beside the heading. On Your moves are done each move is one line in small type with
+   how it went at the end, so eight moves and the joint row fit a phone without scrolling. */
+.north-foundation .funnel-done-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3); }
+.north-foundation .funnel-done-head > * { grid-column: 1 / -1; }
+.north-foundation .funnel-done-head .funnel-seal { grid-column: 1; width: var(--target); height: var(--target); }
+.north-foundation .funnel-done-head .funnel-seal + h1 { grid-column: 2; }
+.north-foundation .funnel-list--done { padding-block: var(--space-1); font: var(--type-small); }
+.north-foundation .funnel-list--done li { padding-block: var(--space-2); }
+.north-foundation .funnel-list--done li .supporting { grid-column: 3; }

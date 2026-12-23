@@ -43,6 +43,10 @@
   --small-line: 18px;
   --type-heading: 700 20px/var(--heading-line) var(--font-ui);
   --ease: cubic-bezier(.2,.8,.2,1);
+  /* The rise-in every page, section and payday move arrives with (page-in). */
+  --rise: var(--space-2);
+  --rise-time: .8s;
+  --rise-ease: cubic-bezier(.25,.6,.3,1);
   --type-body: 400 16px/var(--body-line) var(--font-ui);
   --type-small: 400 13px/var(--small-line) var(--font-ui);
   --type-caption: 600 12px/16px var(--font-ui);
@@ -539,3 +543,5 @@ main[tabindex="-1"]:focus{outline:none}
 .rule-form{padding:var(--space-4)}
 /* The moved-budget dialog can't be dismissed. */
 .sheet.moved-budget .sheet-close{display:none}
+
+@keyframes page-in { from { opacity: 0; transform: translateY(var(--rise)); } }

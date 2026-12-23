@@ -37,12 +37,12 @@ export function YourMovesDone({ document, month, today, viewer, steps, end, onJo
   // Joint moves already made, or not in the plan, have no row and no line.
   const line = left ? 'Skipped ones stay on Home.' : ready ? 'The joint pot moves are ready.' : waits ? `${waits.line}. They’ll be on Home as soon as it’s confirmed.` : undefined
   return <>
-    {!left && <div><Seal className="funnel-seal"/></div>}
-    <div>
+    <div className="funnel-done-head">
+      {!left && <Seal className="funnel-seal"/>}
       <h1 tabIndex={-1} aria-describedby={line ? lineId : undefined}>{left ? `${left} of your moves ${left === 1 ? 'is' : 'are'} still to send` : 'Your moves are done'}</h1>
       {line && <p className="funnel-lede" id={lineId}>{line}</p>}
     </div>
-    {(steps.length > 0 || ready || waitsFor) && <ul className="funnel-list card">
+    {(steps.length > 0 || ready || waitsFor) && <ul className="funnel-list funnel-list--done card">
       {steps.map(step => {
         const made = !stepOpen(step) || alreadyCovered(step)
         return <li key={step.id} className={made ? 'is-done' : undefined}>

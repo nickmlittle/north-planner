@@ -23,8 +23,8 @@ export function MonthEnd({ document, month, today, viewer, ending, end, onHome }
   const line = funded ? facts : `${monthName(month)} is funded ${madeWords(document, end)}.`
   return <>
     {/* Only on a funded month: a big tick on any other would read as funded. */}
-    {funded && <div><Seal className="funnel-seal"/></div>}
-    <div>
+    <div className="funnel-done-head">
+      {funded && <Seal className="funnel-seal"/>}
       <h1 tabIndex={-1} aria-describedby={line ? lineId : undefined}>{funded ? `${monthName(month)} is funded` : 'Joint pot moves are made'}</h1>
       {line && <p className="funnel-lede" id={lineId}>{line}</p>}
     </div>

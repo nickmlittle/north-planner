@@ -1,14 +1,20 @@
 import { Fragment, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { Check } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { alreadyCovered, copyPenceOf, stepOpen } from '../domain/paydayFlow'
 import type { PaydayPerson, PaydayStepLine } from '../domain/sectionsModel'
 import { purposeOf } from '../domain/transfersRun'
-import { useStepCopy } from '../components/ui'
+import { contentIcon, useStepCopy } from '../components/ui'
+import { motionAllowed } from '../components/ui/motion'
 import { list } from '../formatting/list'
 import { monthName } from '../formatting/month'
 import { shortAccountLabels } from './budgetLabels'
 import { movePence, moveTo, nettingText, waitsText, whenOf } from './paydayText'
 import { pounds } from './spendingFormat'
+
+/** How long Sent it shows that it's sent before the next move arrives. */
+export const SENT_MS = 450
 
 /** What the move is for: the netting, your share, or the items it pays for ("Charity, Road tax and 2 more"). */
 function purposeText(document: BudgetDocument, month: string, step: PaydayStepLine, name: (personId: string) => string): string | undefined {
@@ -47,6 +53,15 @@ export function TransferMove({ document, month, today, step, people, last, onSen
   onBack?: () => void
 }) {
   const { copy } = useStepCopy()
+  // The button says it's sent for a moment, then the next move arrives. With reduced motion the press acts at once.
+  const [sending, setSending] = useState(false)
+  const pressSent = () => {
+    if (!motionAllowed()) return onSent()
+    if (sending) return
+    setSending(true)
+    // In one commit: outside a press React would paint the sent move for a frame before the next one.
+    window.setTimeout(() => flushSync(() => { setSending(false); onSent() }), SENT_MS)
+  }
   const [copied, setCopied] = useState('')
   const name = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Person'
   const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
@@ -72,7 +87,7 @@ export function TransferMove({ document, month, today, step, people, last, onSen
       </>}
     </div>
     <div className="funnel-actions">
-      {open ? <button type="button" className="button button--primary" onClick={onSent}>{covered ? 'Got it' : 'Sent it'}</button> : <button type="button" className="button button--primary" onClick={onNext}>Next</button>}
+      {open ? <button type="button" className={sending ? 'button button--primary is-sent' : 'button button--primary'} onClick={pressSent}>{sending ? <><Check {...contentIcon}/>{step.kind === 'send' ? 'Sent' : 'Moved'}</> : covered ? 'Got it' : 'Sent it'}</button> : <button type="button" className="button button--primary" onClick={onNext}>Next</button>}
       {(onBack || !covered) && <span className="row">
         {onBack ? <button type="button" className="button button--quiet" onClick={onBack}>Back</button> : <span/>}
         {covered ? null : open ? <button type="button" className="button button--quiet" onClick={onSkip}>{last ? 'Skip to the end' : 'Skip for now'}</button> : <button type="button" className="button button--quiet" onClick={onUndo}>Undo</button>}
