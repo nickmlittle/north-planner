@@ -2,7 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { lentToPaidBills } from './cardLoop'
 import { cardTracker, parseStatementKey } from './cardTracker'
 import type { BudgetDestination } from './monthlyBudget'
-import { floatTopUpId } from './payFloat'
+import { billOutstanding, floatTopUpId, laterTopUpId } from './payFloat'
 import { recordGapMove, setAsideCheck, undoGapMove } from './setAsideCheck'
 
 /**
@@ -21,13 +21,16 @@ export function recordPayTopUp<T extends Pick<BudgetDocument, 'budget' | 'card' 
     next = recordGapMove(next, card.id, -part, now, recordId, source)
     left -= part
   }
-  for (const bill of lentToPaidBills(document, card, today)) record(bill.pence, floatTopUpId(bill.statementKey, id))
+  for (const bill of lentToPaidBills(document, card, today)) record(Math.min(bill.pence, billOutstanding(document, bill.statementKey)), laterTopUpId(bill.statementKey, id))
   record(missing, `top-up:${id}`)
   record(left, floatTopUpId(statementKey, id))
   return next
 }
 
+/** A record's last part is its send's id, marked when it was for an earlier bill. */
+const isTopUp = (recordId: string, id: string) => [floatTopUpId('', id), laterTopUpId('', id)].some(end => recordId.endsWith(end.slice(end.indexOf(':') + 1)))
+
 /** Undo one send of a top-up made at Pay: all its records. */
 export function undoPayTopUp<T extends Pick<BudgetDocument, 'card'>>(document: T, id: string): T {
-  return (cardTracker(document).gapMoves ?? []).filter(row => row.id.endsWith(`:${id}`)).reduce((next, row) => undoGapMove(next, row.id), document)
+  return (cardTracker(document).gapMoves ?? []).filter(row => isTopUp(row.id, id)).reduce((next, row) => undoGapMove(next, row.id), document)
 }

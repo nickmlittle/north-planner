@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { billSum } from './billSum'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { cardLoop, lentToPaidBills, loopMoveRows } from './cardLoop'
-import { comingUp } from './comingUp'
+import { comingUp, monthCalendar } from './comingUp'
 import { markWaiting, sortTransaction } from './cardSorting'
 import { SETTLE_PAY_KEY, setSettleTick, settleWithoutFinal } from './cardStatements'
 import { emptyCardTracker, type CardTransaction, type Front } from './cardTracker'
@@ -17,7 +17,7 @@ import { floatTopUpId, paidRecord } from './payFloat'
 import { recordPayTopUp, undoPayTopUp } from './payTopUp'
 import { potChecks } from './potChecks'
 import { payCover } from './sectionsModel'
-import { recordGapMove, setAsideCheck } from './setAsideCheck'
+import { recordGapMove, setAsideCheck, shouldHold } from './setAsideCheck'
 import { sortMove } from './sortPreview'
 
 const OCT = 'amex:2026-10-24', NOV = 'amex:2026-11-24', DEC = 'amex:2026-12-24'
@@ -332,6 +332,61 @@ describe('what an earlier bill still owes, at Pay and on Home', () => {
     expect(undoPayTopUp(top(topped, 500, 'u'), 'u')).toEqual(topped)
   })
 
+  it('gives a top-up back as extra when what it was for is refunded on a later bill', () => {
+    const LATER = '2027-01-26', FEB = 'amex:2027-02-24'
+    let document = checkPotBalance(pay(sortTransaction(household(hat()), 'hat', someGoingBackLines({ amountPence: 4000 }, pot('ada-treats')), at('2026-11-21'))), 'amex-pot', 16000, at('2026-12-27'))
+    document = payDec(top(document, 4000))
+    document = tickMove(add(document, tx('january', '2026-12-29', 10000, pot('groceries'), JAN)), 'pot:groceries', 'ada', at('2026-12-30'), '2026-12-30')
+    document = linkRefund(add(document, tx('hat-back', '2027-01-05', -4000, null, JAN)), 'hat-back', 'hat', true, at('2027-01-06'))
+    // January's £60.00 is all in, and the £40.00 put in at December's Pay can go back. Nothing is left to move.
+    expect(movesModel(document, LATER).totalPence).toBe(0)
+    expect(billSum(document, JAN, LATER)).toMatchObject({ billPence: 6000, inPotPence: 6000, toMovePence: 0, lentPence: 0, covered: true })
+    expect(payCover(document, JAN, LATER)).toMatchObject({ covered: true, shortPence: 0 })
+    expect(setAsideCheck(document, 'amex', LATER)).toMatchObject({ shouldHoldPence: 6000, holdsPence: 10000, gapPence: 4000 })
+    expect(taskOf(document, 'amex-gap', LATER)?.title).toBe('Move £40.00 extra out of the Amex pot')
+    // The same once January is paid.
+    document = setSettleTick(settleWithoutFinal(document, JAN, at(LATER)), JAN, SETTLE_PAY_KEY, 6000, at(LATER, 11))
+    document = tickMove(add(document, tx('february', '2027-01-27', 5000, pot('groceries'), FEB)), 'pot:groceries', 'ada', at('2027-01-28'), '2027-01-28')
+    expect(billSum(document, FEB, '2027-02-26')).toMatchObject({ inPotPence: 5000, toMovePence: 0, covered: true })
+    expect(setAsideCheck(document, 'amex', '2027-02-26')).toMatchObject({ gapPence: 4000 })
+  })
+
+  it('is covered after one top-up when the earlier bill also has a refund to move', () => {
+    for (const check of [false, true]) {
+      const paid = pay(household(hat(), tx('returned', '2026-11-22', -1500, pot('groceries'))))
+      const document = check ? checkPotBalance(paid, 'amex-pot', 17500, at('2026-12-27')) : paid
+      expect(payCover(document, DEC, CLOSED)).toMatchObject({ shortPence: 4000 })
+      const topped = top(document, 4000)
+      expect(payCover(topped, DEC, CLOSED)).toMatchObject({ shortPence: 0 })
+      expect(shouldHold(topped, 'amex')).toBe(21500)
+      if (check) expect(setAsideCheck(topped, 'amex', CLOSED)).toMatchObject({ state: 'matches' })
+    }
+  })
+
+  it('names only what isn’t to move yet, and tops up only that', () => {
+    const document = place(pay(household(hat(), tx('shoes', '2026-11-20', 2500, null))), 'shoes', pot('ada-treats'), 2500)
+    expect(lentToPaidBills(document, card(document), CLOSED)).toMatchObject([{ statementKey: NOV, pence: 4000 }])
+    const topped = top(document, 4000)
+    expect(topped.card!.gapMoves!.map(row => row.pence)).toEqual([-4000])
+    expect(billSum(topped, DEC, CLOSED)).toMatchObject({ toMovePence: 2500, lentPence: 0 })
+    expect(payCover(topped, DEC, CLOSED)).toMatchObject({ toMovePence: 2500, shortPence: 0 })
+  })
+
+  it('leaves out what a stored Front covered', () => {
+    const asked = markWaiting(household(hat(), tx('scarf', '2026-11-20', 2500, null)), 'hat', { kind: 'person', personId: 'ben' }, undefined, at('2026-11-21'))
+    const front: Front = { id: `front:${NOV}`, cardId: 'amex', statementKey: NOV, at: at('2026-12-03').toISOString(), source: { kind: 'account', accountId: 'joint' }, transactions: [{ transactionId: 'hat', pence: 4000 }] }
+    const document = pay({ ...asked, card: { ...asked.card!, fronts: [front] } })
+    expect(taskOf(document, 'pay-bill')?.meta).toBe('£25.00 short: 1 from November to sort · due 18 January')
+  })
+
+  it('keeps an earlier bill’s record, whatever days it was paid and topped up', () => {
+    const later = recordPayTopUp(unsorted(), DEC, 4000, at('2026-12-03', 15), 't', { kind: 'account', accountId: 'joint' }, CLOSED)
+    expect(paidRecord(later, NOV)).toMatchObject({ floatedPence: 4000, topUpPence: 0 })
+    // Its own top-up counts, even when the payment's row is dated earlier.
+    const own = pay(recordPayTopUp(household(hat()), NOV, 4000, at('2026-12-04'), 't', { kind: 'account', accountId: 'joint' }, '2026-12-04'))
+    expect(paidRecord(own, NOV)).toMatchObject({ floatedPence: 0, topUpPence: 4000 })
+  })
+
   it('counts extra money the pot was checked to hold, and doesn’t ask for it to be moved out meanwhile', () => {
     const extra = unsorted(20000)
     expect(payCover(extra, DEC, CLOSED)).toMatchObject({ covered: true, shortPence: 0 })
@@ -363,6 +418,7 @@ describe('what an earlier bill still owes, at Pay and on Home', () => {
     expect(taskOf(document, 'card-loop')?.meta).toBe('For the December bill · due 18 January')
     expect(taskOf(document, 'card-loop', CLOSED)?.meta).toBe('For the December bill · due 18 January')
     expect(shortIn(document)).toBe(true)
+    expect(monthCalendar(document, WEEK, 'ada').rows.find(row => row.kind === 'card')).toMatchObject({ short: true })
     const waiting = pay(markWaiting(household(hat()), 'hat', { kind: 'person', personId: 'ben' }, undefined, at('2026-11-21')))
     expect(taskOf(waiting, 'pay-bill')?.meta).toBe('£40.00 short: waiting on Ben · due 18 January')
     const back = pay(sortTransaction(household(hat()), 'hat', someGoingBackLines({ amountPence: 4000 }, pot('ada-treats')), at('2026-11-21')))
