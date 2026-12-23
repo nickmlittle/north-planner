@@ -2,7 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { fundingShares } from './cardSplits'
 import { cardTracker, monthOf, type PotCheck, type PotCheckReason } from './cardTracker'
 import type { BudgetAccount } from './monthlyBudget'
-import { checkPotBalance } from './potBalances'
+import { checkPotBalance, checkedOf } from './potBalances'
 import { checkedSince, lastPayLanded, spentOutside, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 
@@ -83,7 +83,7 @@ export function potChecks(document: BudgetDocument, lines: readonly PotLine[], t
   const accounts = document.budget.accounts.flatMap((account): CheckAccount[] => {
     const rows: CheckRow[] = document.budget.pots.flatMap((pot): CheckRow[] => {
       if (pot.accountId !== account.id) return []
-      const check = tracker.pots[pot.id]?.checkedBalance
+      const check = checkedOf(document, pot.id)
       const base = { key: pot.id, potId: pot.id, accountId: account.id, name: pot.name, ...check ? { check } : {}, since: !!check && checkedSince(check.at, since, today) }
       const shouldHold = amex.get(pot.id)
       if (shouldHold !== undefined) return [{ ...base, kind: 'amex', north: shouldHold }]

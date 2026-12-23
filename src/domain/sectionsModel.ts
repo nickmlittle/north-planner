@@ -11,7 +11,7 @@ import { resolveBudget, updateIncomeAtMonth } from './monthlyBudget'
 import { paydayArrivals } from './paydayCard'
 import { HOUSEHOLD } from './personTransfers'
 import { planChanges } from './planChanges'
-import { potBalance } from './potBalances'
+import { checkedOf, potBalance } from './potBalances'
 import { potSum, weeklyPace } from './potSum'
 import { potGroup } from './potKinds'
 import { nextPayLands } from './recurringBills'
@@ -76,7 +76,7 @@ export function checkedSince(at: string, payday: string | undefined, today: stri
  * made (the pot's unexplained gap then, as a positive figure).
  */
 export function spentOutside(document: BudgetDocument, potId: string): number | undefined {
-  const checked = cardTracker(document).pots[potId]?.checkedBalance
+  const checked = checkedOf(document, potId)
   if (checked?.reason !== 'spent-outside') return undefined
   const day = localDate(new Date(checked.at))
   const then = potSum(document, potId, monthOf(day), day)
@@ -85,7 +85,6 @@ export function spentOutside(document: BudgetDocument, potId: string): number | 
 
 /** Every pot but the Amex pot, in the plan's order, as one line each. */
 export function potLines(document: BudgetDocument, month: string, today: string): PotLine[] {
-  const tracker = cardTracker(document)
   const figures = monthSpending(document, month, today)
   const previous = monthSpending(document, shiftMonth(month, -1), today)
   const payday = lastPayLanded(document, today)
@@ -94,7 +93,7 @@ export function potLines(document: BudgetDocument, month: string, today: string)
     if (!group) return []
     const lineKind: PotLineKind = group === 'tracked' ? 'tracked' : 'carry'
     const owners = document.budget.accounts.find(account => account.id === pot.accountId)?.ownerPersonIds ?? []
-    const checked = tracker.pots[pot.id]?.checkedBalance
+    const checked = checkedOf(document, pot.id)
     const base = {
       potId: pot.id, kind: lineKind, owner: owners.length === 1 ? owners[0]! : 'joint',
       ...checked ? { lastCheck: { at: checked.at, matched: !checked.reason } } : {},
