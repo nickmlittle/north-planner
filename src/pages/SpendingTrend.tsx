@@ -18,6 +18,7 @@ import { formatGBP } from '../formatting/money'
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth, monthName } from '../formatting/month'
 import { fixedCostsLine, potLine, savingsLine, sectionSentence } from '../formatting/trendWords'
+import { useBankCheck } from '../state/useBankCheck'
 import { useViewerPerson } from '../state/transferPerson'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { shortAccountLabels } from './budgetLabels'
@@ -68,18 +69,19 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const [sheet, setSheet] = useState<'upload' | 'manual' | null>(null)
   const [openPotId, setOpenPotId] = useState<string | null>(null)
 
+  const { stale: stalePots } = useBankCheck(document, today)
   // What the page works out from the document: kept while only a sheet or a toast changes.
   const { state, recorded, sections } = useMemo(() => {
     const accounts = shortAccountLabels(document.budget.accounts, document.household.adults)
     const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => accounts.get(id) ?? 'Account' }
-    const state = householdState(document, today, person, naming)
+    const state = householdState(document, today, person, { ...naming, stalePots })
     const focus = homeFocus(state, document, today, person)
     const sections = homeSections(state, document, focus, today, person).filter(holdsMore).flatMap(section => {
       const trend = sideTrend(document, section.side, month, today)
       return trend.pots.length ? [{ section, trend }] : []
     })
     return { state, recorded: recordedDay(document, today), sections }
-  }, [document, month, today, person])
+  }, [document, month, today, person, stalePots])
   const label = monthName(month)
   const potName = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'
   const nameFull = destinationNames(document.budget, document.household.adults)

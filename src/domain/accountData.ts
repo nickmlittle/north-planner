@@ -17,6 +17,8 @@ export type PotLink = {
   movedBeforePence: number
   heldAtStartPence: number
   unexplainedPence: number
+  /** Some of its moves couldn't be read back, so it can't be known what's missing. */
+  hasGap?: true
 }
 
 /** `trueAt` is when the balance last changed; `confirmedAt` is when the bank last gave it. */

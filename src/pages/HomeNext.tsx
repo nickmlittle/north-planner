@@ -85,7 +85,7 @@ function useClearing(onCleared: (() => void) | undefined) {
 export function HomeNext({ lead, done, doneNote, side, household, next, onNext, onOpen, onOpenPot, onCheck, onPlan, onFind, onQuickAnswer, onTransfers, payPence, onPayIn, onPayNotYet, focusRef, ...words }: Props) {
   const action = (label: string, run: () => void) => <button type="button" className="button home-next__action" onClick={run}>{label}</button>
   const lineId = useId()
-  const meta = (...parts: (string | undefined)[]) => <p className="home-next__meta" id={lineId}>{[side, ...parts].filter(Boolean).join(' · ')}</p>
+  const meta = (part: string | undefined, note?: string) => <p className="home-next__meta" id={lineId}>{[side, part].filter(Boolean).join(' · ')}{note && <><br/>{note}</>}</p>
   const key = lead.kind === 'task' || lead.kind === 'joint' ? lead.task.key : lead.kind === 'short' || lead.kind === 'check' || lead.kind === 'pot' ? lead.potId : lead.kind
   // Only a card that arrives while you're here slides in.
   const [firstKey] = useState(key)
@@ -108,7 +108,7 @@ export function HomeNext({ lead, done, doneNote, side, household, next, onNext, 
     {!done && lead.kind !== 'quiet' && <div key={key} className={'home-next' + (lead.kind === 'funded' || lead.kind === 'moves' && made(lead) ? ' home-next--done' : '') + (key === firstKey ? '' : ' is-new')}>
       {lead.kind === 'task' && <>
         <h2 className="home-next__title">{taskTitle(lead.task, words)}</h2>
-        {meta(taskDetail(lead.task, household, words))}
+        {meta(taskDetail(lead.task, household, words), lead.task.note)}
         {lead.task.kind === 'renewal' || lead.task.kind === 'price-rise' ? <div className="home-next__pair">
           {action(lead.task.kind === 'renewal' ? 'Check price' : 'Decide', () => onOpen(lead.task.target, lead.task))}
           <SamePrice task={lead.task} onQuickAnswer={onQuickAnswer}/>

@@ -22,7 +22,7 @@ function TaskRow({ task, household, label, onOpen, onQuickAnswer, ...words }: Ac
   const said = [label, taskDetail(task, household, words)].filter(Boolean).join(' · '), meta = said.charAt(0).toUpperCase() + said.slice(1)
   return <li className="task">
     <button type="button" className="task-link" onClick={() => onOpen(task.target, task)}>
-      <span className="task-text"><span className="task-title">{taskTitle(task, words)}</span>{meta && <span className="task-meta supporting">{meta}</span>}</span>
+      <span className="task-text"><span className="task-title">{taskTitle(task, words)}</span>{meta && <span className="task-meta supporting">{meta}{task.note && <><br/>{task.note}</>}</span>}</span>
       <ChevronRight className="chevron" {...contentIcon}/>
     </button>
     <SamePrice task={task} onQuickAnswer={onQuickAnswer}/>

@@ -1,6 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { cardTracker, dueDate, isWaiting, localDate, monthOf, needsSort, parseStatementKey, statementWindow, type CardTracker, type CardTransaction, type StatementRecord } from './cardTracker'
-import { stepStatus, type StepTick } from './transferTicks'
+import type { StepTick } from './transferTicks'
 import { toMove, usesSetAside } from './setAside'
 import type { BudgetDestination } from './monthlyBudget'
 import { countedTotals, type Held } from './expectingBack'
@@ -159,7 +159,7 @@ export const allSettleSteps = (plan: SettlePlan): SettleStep[] => [
 
 /** A step is done when ticked at its amount. */
 export const settleStepDone = (_plan: SettlePlan, ticks: Readonly<Record<string, StepTick>> | undefined, step: SettleStep) =>
-  stepStatus(ticks, step.key, step.amountPence).state === 'done'
+  ticks?.[step.key]?.amountPence === step.amountPence
 
 /** A statement's state: open, complete, ready to settle, settled, and its figures. */
 export function statementSummary(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, key: string, today: string): StatementSummary | null {

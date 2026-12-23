@@ -216,7 +216,7 @@ describe('sharing the bank’s money out over purchases', () => {
     const document = two(), early = moved(document, [['a', 5000, day(5)], ['b', 10000, day(6)]])
     expect(amex(early)).toMatchObject({ state: 'matches', gapPence: 0, movedAheadPence: 3000, shouldHoldPence: 15000 })
     expect(gapTask(early)).toBe(false)
-    expect(early.card!.movedAhead).toEqual({ cardId: 'amex', from: [{ source: pot('groceries'), pence: 3000 }], people: [] })
+    expect(early.card!.movedAhead).toEqual({ cardId: 'amex', from: [{ source: pot('groceries'), pence: 3000, at: day(6) }], people: [] })
     // The pot's own sum has it as already moved.
     const parts = potLines(early, '2026-12', TODAY).find(line => line.potId === 'groceries')!.monzo!, sum = potSum(early, 'groceries', '2026-12', TODAY)
     expect(sum.movedAheadPence).toBe(3000)
@@ -288,7 +288,7 @@ describe('sharing the bank’s money out over purchases', () => {
   it('asks for a purchase again from the pot it’s re-sorted to, and holds the money on the one it left', () => {
     const next = moved(withCard([bought('first', '2026-12-03', 4000, pot('holidays'))]), [['a', 4000, day(5)]])
     expect(toMove(next, 'amex', undefined, TODAY)).toMatchObject([{ pence: 4000, changed: false }])
-    expect(next.card!.movedAhead!.from).toEqual([{ source: pot('groceries'), pence: 4000 }])
+    expect(next.card!.movedAhead!.from).toEqual([{ source: pot('groceries'), pence: 4000, at: day(5) }])
   })
 
   it('doesn’t count a move twice when it was also ticked by hand, whichever came first', () => {
@@ -312,7 +312,7 @@ describe('sharing the bank’s money out over purchases', () => {
     expect(amex(apply(two(), data))).toMatchObject({ shouldHoldPence: 5000, toMovePence: 7000, state: 'matches' })
     const held = bank({ groceries: 30000, 'amex-pot': 5000 })
     held.links.find(link => link.potId === 'amex-pot')!.heldAtStartPence = 5000
-    expect(apply(two(), held).card!.movedAhead!.from).toEqual([{ source: main, pence: 5000 }])
+    expect(apply(two(), held).card!.movedAhead!.from).toEqual([{ source: main, pence: 5000, at: '2026-11-01T09:00:00.000Z' }])
     expect(amex(apply(two(), held))).toMatchObject({ toMovePence: 12000, movedAheadPence: 5000, state: 'matches' })
   })
 
@@ -321,7 +321,7 @@ describe('sharing the bank’s money out over purchases', () => {
     const data = bank({ 'amex-pot': 8000 }, [bankMove('a', 'amex-pot', 8000, day(5))])
     const next = apply(document, data, { a: SET_ASIDE })
     expect(amex(next)).toMatchObject({ toMovePence: 4000, movedAheadPence: 5500, state: 'matches' })
-    expect(next.card!.movedAhead!.from).toEqual([{ source, pence: 5500 }])
+    expect(next.card!.movedAhead!.from).toEqual([{ source, pence: 5500, at: day(5) }])
   })
 
   it('takes money back to the main balance only when it was refunds', () => {
@@ -338,7 +338,7 @@ describe('sharing the bank’s money out over purchases', () => {
     expect(amex(apply(document, sent(6500), { across: SET_ASIDE }))).toMatchObject({ toMovePence: 1000, state: 'matches' })
     const more = apply(document, sent(7000), { across: SET_ASIDE })
     expect(amex(more)).toMatchObject({ toMovePence: 1000, movedAheadPence: 500 })
-    expect(more.card!.movedAhead!.from).toEqual([{ source: { kind: 'account', accountId: 'ada' }, pence: 500 }])
+    expect(more.card!.movedAhead!.from).toEqual([{ source: { kind: 'account', accountId: 'ada' }, pence: 500, at: day(5) }])
   })
 
   it('keeps to one pot’s balance: left goes down by what leaves it, and not for Amex money moved', () => {

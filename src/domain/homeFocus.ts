@@ -1,3 +1,4 @@
+import { isStaleStep } from './bankMakes'
 import type { BudgetDocument } from './budgetDocument'
 import { potSide } from './ownership'
 import { potDetail } from './potDetail'
@@ -87,7 +88,10 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
       if (candidate !== sendMonth && !yours.some(step => madeToday(step.ticked?.at))) continue
       // Any still to make are only offered when Do my transfers would open on them.
       if (yours.some(stepOpen) && !canSend(document, candidate, person, today)) continue
-      moves = yours
+      // One that can't be asked for now is left out, and with only those open there's nothing to lead with.
+      const asked = yours.filter(step => !stepOpen(step) || !isStaleStep(document, step, state.stalePots))
+      if (asked.length < yours.length && !asked.some(stepOpen)) break
+      moves = asked
       movesMonth = candidate
       break
     }
@@ -108,7 +112,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   // ——— What leads ———
   const { tracked, bills } = homePots(state, document, person)
   const potName = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'A pot'
-  const short = bills.filter(row => (row.line.answer.spare ?? 0) < 0)
+  const short = bills.filter(row => (row.line.answer.spare ?? 0) < 0 && !state.stalePots?.has(row.line.potId))
   // A pot to look at, when nothing else gives you something to press.
   const hot = tracked.find(row => row.pot.tone === 'over') ?? tracked.find(row => row.pot.tone === 'ahead')
   const toCheck = bills.filter(row => row.line.answer.spare === undefined)

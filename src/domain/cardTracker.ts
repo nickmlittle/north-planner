@@ -48,7 +48,8 @@ export interface CardTracker {
  */
 export interface MovedAhead {
   cardId: string
-  from: Array<{ source: BudgetDestination; pence: number }>
+  /** `at`: when the latest of it moved. */
+  from: Array<{ source: BudgetDestination; pence: number; at: string }>
   people: Array<{ personId: string; pence: number }>
 }
 

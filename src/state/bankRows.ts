@@ -27,9 +27,9 @@ function linkedSources(rows: AccountRows, document: Budget): Source[] {
  * by their times as text, so each is put in the form North's own records use.
  */
 export function accountDataFor(rows: AccountRows, document: Budget): AccountData {
-  const links = linkedSources(rows, document).flatMap(({ potId, row }): PotLink[] => row.countsFrom ? [{
+  const links = linkedSources(rows, document).flatMap(({ potId, row, account }): PotLink[] => row.countsFrom ? [{
     potId, provider: row.provider, sourceId: row.id, countsFrom: isoTime(row.countsFrom), movedBeforePence: row.movedBeforePence ?? 0,
-    heldAtStartPence: 'heldAtStartPence' in row ? row.heldAtStartPence ?? 0 : 0, unexplainedPence: 'unexplainedPence' in row ? row.unexplainedPence : 0,
+    heldAtStartPence: 'heldAtStartPence' in row ? row.heldAtStartPence ?? 0 : 0, unexplainedPence: 'unexplainedPence' in row ? row.unexplainedPence : 0, ...account?.missingFrom ? { hasGap: true as const } : {},
   }] : [])
   const linked = new Set(links.map(link => link.sourceId))
   return {

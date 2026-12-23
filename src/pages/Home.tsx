@@ -31,6 +31,7 @@ import { PriceRiseSheet, riseAnswered } from './PriceRiseSheet'
 import { RenewalSheet } from './RenewalSheet'
 import { CHANGED_SINCE, madeUndo } from './placing'
 import { paceLine, pounds, spendingBasis } from './spendingFormat'
+import { useBankCheck } from '../state/useBankCheck'
 import { useViewerPerson } from '../state/transferPerson'
 import { HomeNext } from './HomeNext'
 import { PayDateSheet } from './PayDateSheet'
@@ -163,7 +164,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     const timer = window.setTimeout(askAgain, Math.max(0, askAt - Date.now()) + 50)
     return () => window.clearTimeout(timer)
   }, [askAt])
-  const state = householdState(document, today, person, naming)
+  const { stale: stalePots, checking: checkingBank } = useBankCheck(document, today)
+  const state = householdState(document, today, person, { ...naming, stalePots, checkingBank })
   // A link can name a pot that's gone or has no card (the Amex pot): it opens nothing.
   const shownPot = !!openPotId && !!potDetail(document, openPotId, today, state.month)
   // The now month: the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.

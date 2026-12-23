@@ -40,9 +40,10 @@ type Planned = Extract<MoveAnswer, { kind: 'planned' }>
 const plannedOf = (move: NamedMove): Planned | undefined => move.answer ? move.answer.kind === 'planned' ? move.answer : undefined
   : move.name === 'payday' || move.name === 'pay-card' ? move.planned : undefined
 
-/** The payday steps and card payments these moves made, ticked: each at its moves' total and the latest one's time. A real tick stands. */
-function withTicks(document: BudgetDocument, named: readonly NamedMove[]): BudgetDocument {
-  const totals = new Map<string, { planned: Planned; pence: number; at: string; provider: string }>()
+type PlannedTotal = { planned: Planned; pence: number; at: string; provider: string }
+/** What the moves for each step or statement came to, and when the latest was made. */
+export function plannedTotals(named: readonly NamedMove[]): Map<string, PlannedTotal> {
+  const totals = new Map<string, PlannedTotal>()
   for (const move of named) {
     const planned = plannedOf(move)
     if (!planned) continue
@@ -51,7 +52,12 @@ function withTicks(document: BudgetDocument, named: readonly NamedMove[]): Budge
     const pence = 'stepKey' in planned && planned.stepKey.endsWith(`:move:${move.otherPotId}`) ? -move.pence : move.pence
     totals.set(key, { planned, pence: (row?.pence ?? 0) + pence, at: row && row.at > move.at ? row.at : move.at, provider: move.provider })
   }
-  return [...totals.values()].reduce((next, { planned, pence, at, provider }) => {
+  return totals
+}
+
+/** The payday steps and card payments these moves made, ticked: each at its moves' total and the latest one's time. A real tick stands. */
+function withTicks(document: BudgetDocument, named: readonly NamedMove[]): BudgetDocument {
+  return [...plannedTotals(named).values()].reduce((next, { planned, pence, at, provider }) => {
     const amount = Math.abs(pence), by = `${BANK_MARK}${provider}`
     if (!amount) return next
     if ('stepKey' in planned) return document.ticks?.[planned.month]?.[planned.stepKey] ? next : setStepTick(next, planned.month, planned.stepKey, amount, new Date(at), by)

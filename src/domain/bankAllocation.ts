@@ -180,15 +180,17 @@ export function allocateSetAside(document: BudgetDocument, data: AccountData, na
     if (own.length) moves.push({ id: idOf(hub.provider, `own:${transaction.id}`), cardId: card.id, at: isoTime(transaction.sort!.at), transactions: [{ transactionId: transaction.id, lines: own }] })
   }
 
-  const from = new Map<string, { source: BudgetDestination; pence: number }>()
-  const hold = (source: BudgetDestination, pence: number) => {
-    const key = destinationKey(source)
-    if (pence) from.set(key, { source, pence: (from.get(key)?.pence ?? 0) + pence })
+  const from = new Map<string, MovedAhead['from'][number]>()
+  const hold = (source: BudgetDestination, lots: readonly Lot[]) => {
+    const key = destinationKey(source), pence = total(lots), row = from.get(key)
+    if (!pence) return
+    const at = lots.reduce((latest, lot) => lot.left && lot.at > latest ? lot.at : latest, row?.at ?? '')
+    from.set(key, { source, pence: (row?.pence ?? 0) + pence, at })
   }
-  for (const pool of sources.values()) hold(pool.source, total(pool.in))
+  for (const pool of sources.values()) hold(pool.source, pool.in)
   for (const [personId, pool] of adults) {
     const accounts = linked.get(personId)!, accountId = accounts.find(id => mainPotOf(budget, id)) ?? accounts[0]!
-    hold(canonical({ kind: 'account', accountId }), total(pool.in))
+    hold(canonical({ kind: 'account', accountId }), pool.in)
   }
   const people = [...sent].flatMap(([personId, bank]) => {
     const hand = ticked.get(personId) ?? { in: 0, out: 0 }

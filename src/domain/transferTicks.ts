@@ -30,11 +30,14 @@ const householdMoveKey = (potId: string) => moveStepKey(HOUSEHOLD, potId)
 export type StepState = 'todo' | 'done' | 'changed'
 export type StepStatus = { state: StepState; tickedPence?: number; differencePence: number }
 
-/** Done: ticked at today's amount. Changed: ticked at a different amount; the difference is what's left to send (negative when less is needed). */
+/**
+ * Done: ticked at today's amount. Changed: ticked at a different amount; the difference is what's left to send (negative when
+ * less is needed). More than planned moved at the bank is done: nobody ticked it, so there's nothing for anyone to put right.
+ */
 export function stepStatus(ticks: Readonly<Record<string, StepTick>> | undefined, key: string, amountPence: number): StepStatus {
   const tick = ticks?.[key]
   if (!tick) return { state: 'todo', differencePence: 0 }
-  if (tick.amountPence === amountPence) return { state: 'done', tickedPence: tick.amountPence, differencePence: 0 }
+  if (tick.amountPence === amountPence || isFromBank(tick) && tick.amountPence > amountPence) return { state: 'done', tickedPence: tick.amountPence, differencePence: 0 }
   return { state: 'changed', tickedPence: tick.amountPence, differencePence: amountPence - tick.amountPence }
 }
 

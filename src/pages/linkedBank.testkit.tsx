@@ -1,0 +1,29 @@
+/** One screen of a shared household with a linked bank: it draws with the bank applied, and saves without it, as the app does. */
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { act, render } from '@testing-library/react'
+import type { AccountData } from '../domain/accountData'
+import { applyBank, withoutBank } from '../domain/bankRecords'
+import type { BudgetDocument } from '../domain/budgetDocument'
+import { BankContext, type Bank } from '../state/bank'
+import { SharedEditingContext } from '../state/sharedEditing'
+import { bankWith } from '../test/bankContext'
+import { sharedAs } from './shared.testkit'
+
+type Screen = (document: BudgetDocument, setDocument: Dispatch<SetStateAction<BudgetDocument>>) => ReactNode
+
+export function renderLinked(saved: BudgetDocument, data: AccountData, today: string, screen: Screen, { as = 'ada', bank = {} }: { as?: string; bank?: Partial<Bank> } = {}) {
+  /** `saved` is the budget as it would be on the server, with none of the bank's records. */
+  const now = { saved, set: (_: { data?: AccountData; bank?: Partial<Bank> }): void => { void _ } }
+  function Shared() {
+    const [document, setSaved] = useState(saved), [given, setGiven] = useState({ data, bank })
+    now.saved = document
+    now.set = next => act(() => setGiven(current => ({ data: next.data ?? current.data, bank: { ...current.bank, ...next.bank } })))
+    const setDocument: Dispatch<SetStateAction<BudgetDocument>> = change => setSaved(current => {
+      const applied = applyBank(current, given.data, today), edited = typeof change === 'function' ? change(applied) : change
+      return edited === applied ? current : withoutBank(current, edited)
+    })
+    return <SharedEditingContext.Provider value={sharedAs(as)}><BankContext.Provider value={bankWith(given.data, given.bank)}>{screen(applyBank(document, given.data, today), setDocument)}</BankContext.Provider></SharedEditingContext.Provider>
+  }
+  render(<Shared/>)
+  return now
+}

@@ -117,7 +117,7 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
     const tasks = focus.rest.filter(task => place(taskSide(document, task, person)) === side)
     const waiting = (focus.waiting ?? []).filter(task => place(taskSide(document, task, person)) === side)
     const planLink = household ? focus.plan : undefined
-    const owed = side === 'household' ? undefined : owes(document, side, today, uploadDue)
+    const owed = side === 'household' ? undefined : owes(document, side, today, uploadDue, state.stalePots)
     if (!holdsMore({ pots: rows, tasks, waiting, planLink }) && !owed?.sendPence && !owed?.backPence) return []
 
     const short = rows.flatMap(row => row.kind === 'bills' && row.attention ? [`${row.name} is ${pounds(-row.line.answer.spare!)} short.`] : [])

@@ -251,6 +251,8 @@ export type PaydayStepLine = {
   amount: number
   /** The amount it was ticked at, when the plan has changed since. */
   changedFrom?: number
+  /** What the bank shows was moved, when it's more than this. The step is done. */
+  movedPence?: number
   /** A netted send, explained once: the person's own amount and the other's. */
   netting?: { ownPence: number; otherPence: number; personId: string }
   /** Who ticked it and when: the tick's own `by`, or the person whose step it is. A joint move's tick names whoever made it. */
@@ -282,6 +284,7 @@ function paydayLines(document: BudgetDocument, month: string) {
       id: step.key, personId: step.personId, waitsFor: step.waitsFor, kind: step.kind === 'fund' ? 'send' : 'move', amount: step.amountPence,
       from: step.kind === 'fund' ? step.from ?? '' : step.accountId, to: step.kind === 'fund' ? step.accountId : step.potId!,
       ...status.state === 'changed' && status.tickedPence !== undefined ? { changedFrom: status.tickedPence } : {},
+      ...status.state === 'done' && status.tickedPence !== step.amountPence ? { movedPence: status.tickedPence! } : {},
       ...net?.row.net ? { netting: { ownPence: net.row.fundingPence, otherPence: net.row.net.otherPence, personId: net.row.net.personId } } : {},
       ...tick ? { ticked: { ...tick.by ? { by: tick.by } : step.personId !== HOUSEHOLD ? { by: step.personId } : {}, at: tick.at, ...tick.confirmedLater ? { confirmedLater: true } : {} } } : {},
       ...waitingOn(step, ticks).length ? { waitingOn: waitingOn(step, ticks) } : {},
