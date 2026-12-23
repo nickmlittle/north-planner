@@ -18,6 +18,11 @@
 .trend-pot__figure .muted { color: var(--moss); font-weight: var(--weight-regular); }
 .trend-pot__line { grid-area: line; font: var(--type-small); color: var(--moss); }
 .trend-pot__mini { grid-area: mini; display: block; justify-self: end; margin-block-start: 2px; }
+/* Phones: no room for the small chart beside the words, so the line takes the row and the chart is in the pot's panel. */
+@media (max-width: 767px) {
+  .trend-pot { grid-template-areas: "name figure" "line line"; }
+  .trend-pot__mini { display: none; }
+}
 .trend-other { margin-block-start: var(--space-3); }
 .trend-other + .trend-other { margin-block-start: var(--space-1); }
 
