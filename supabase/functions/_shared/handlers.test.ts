@@ -161,7 +161,7 @@ describe('refreshing and leaving', () => {
     expect(bank.calls.length).toBeGreaterThan(0)
   })
 
-  it.each(['a removed member', 'a stopped household'])('makes no provider call for %s, whoever asks', async who => {
+  it.each(['a removed member', 'a stopped household'])('reads nothing for %s, whoever asks', async who => {
     const { bank, connection, mine, open, post, secret, settle, store } = await connectedUp()
     if (who === 'a removed member') store.members.delete(ada.membershipId)
     else expect(await (await post({ action: 'stop', ...mine })).json()).toEqual({ stopped: true })
@@ -174,7 +174,8 @@ describe('refreshing and leaving', () => {
     await settle()
     await post({ action: 'disconnect', connection_id: connection.id, ...mine })
     await settle()
-    expect(bank.calls).toEqual([])
+    // Disconnecting is the one thing still said while stopped: it ends the access, and reads nothing.
+    expect(bank.calls.map(call => call.path)).toEqual(who === 'a removed member' ? [] : ['/oauth2/logout'])
   })
 
   it('starts again when either adult resumes', async () => {

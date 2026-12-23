@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 \ir household_helpers.sql
-select plan(204);
+select plan(209);
 
 create function tests.fixture(id integer) returns uuid language sql immutable as $$
   select ('76000000-0000-0000-0000-' || lpad(id::text, 12, '0'))::uuid
@@ -336,6 +336,28 @@ reset role;
 select is((select north_pot_id from private.source_pots where id = tests.noted('p-food')::uuid), null, 'which is then unlinked');
 select is(tests.rows('select 1 from private.accepted_moves'), 0::bigint, 'and its accepted moves go with it');
 
+-- Ada is removed, leaving her own pot linked.
+savepoint removed;
+create function pg_temp.end_adas(membership integer) returns text language sql as $$
+  select format('select public.end_links(tests.fixture(11), tests.fixture(%s), %L)', membership, jsonb_build_array(tests.link('pot', 'p-holiday', null))) $$;
+create temporary table asks as select pg_temp.end_adas(22) as by_ben;
+grant select on asks to authenticated;
+update public.household_memberships set role = 'owner' where id = tests.fixture(22);
+select tests.authenticate(tests.fixture(2));
+select throws_ok((select by_ben from asks), '42501', null, 'an admin cannot end the link on the pot of someone still here');
+reset role;
+update public.household_memberships set role = 'member' where id = tests.fixture(22);
+update public.household_memberships set revoked_at = now() where id = tests.fixture(21);
+select tests.authenticate(tests.fixture(2));
+select throws_ok((select by_ben from asks), '42501', null, 'nor can a member who is not an admin, once she is removed');
+reset role;
+update public.household_memberships set role = 'owner' where id = tests.fixture(22);
+select tests.authenticate(tests.fixture(2));
+select lives_ok((select by_ben from asks), 'an admin can, once she is removed');
+reset role;
+select is((select north_pot_id from private.source_pots where id = tests.noted('p-holiday')::uuid), null, 'which frees the North pot');
+rollback to savepoint removed;
+
 -- Undo.
 select tests.authenticate(tests.fixture(1));
 select lives_ok(format('select public.undo_setup(%L, tests.fixture(21))', tests.noted('setup')), 'Ada can undo while the bank has shown nothing since');
@@ -429,6 +451,14 @@ select tests.note('key', webhook_key) from private.account_connection_secrets wh
 set local role service_role;
 select is(private.connection_for_webhook(tests.noted('key'))::text, tests.noted('ada'), 'a known one finds its connection');
 select is(private.end_connection(tests.fixture(2), tests.fixture(22), tests.noted('ada')::uuid), null, 'the other adult cannot disconnect Ada''s');
+reset role;
+savepoint stopped;
+insert into private.household_sync_stops (household_id, by_membership_id) values (tests.fixture(11), tests.fixture(21));
+set local role service_role;
+select is(private.end_connection(tests.fixture(1), tests.fixture(21), tests.noted('ada')::uuid) ->> 'access', 'token-a2', 'Ada can while everything is stopped, and the provider is still told');
+reset role;
+rollback to savepoint stopped;
+set local role service_role;
 select is(private.end_connection(tests.fixture(1), tests.fixture(21), tests.noted('ada')::uuid) ->> 'access', 'token-a2', 'Ada can, and the server gets the access to end it at the provider');
 select is(private.renew_connection_tokens(tests.noted('ada')::uuid, 2, 'token-late', 'token-late', now()), false, 'a renewal that lands after that is not stored');
 reset role;

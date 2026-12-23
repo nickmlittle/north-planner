@@ -202,7 +202,7 @@ export class MemoryStore implements Store {
   async endConnection(member: Member, connectionId: string) {
     if (!this.owns(member, connectionId)) return undefined
     const made = this.connections.get(connectionId)!
-    const ended = { provider: made.provider, access: this.mayRun(connectionId) ? made.tokens?.access : undefined }
+    const ended = { provider: made.provider, access: made.tokens?.access }
     delete made.tokens
     made.version += 1
     made.state = 'ended'

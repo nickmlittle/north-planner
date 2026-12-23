@@ -66,7 +66,7 @@ export async function disconnect(deps: Deps, member: Member, connectionId: strin
   const ended = await deps.store.endConnection(member, connectionId)
   if (!ended) return { refused: 'unavailable' as const }
   const provider = deps.provider(ended.provider)
-  // With syncing stopped there is no access here, because nothing may be said to the provider.
+  // Said even while everything is stopped, because it is what ends the access.
   const accessEnded = !!provider && !!ended.access && (await provider.endAccess(ended.access) || await provider.endAccess(ended.access))
   const deleted = deleteData && await deps.store.deleteData(member, connectionId)
   deps.log('disconnect', accessEnded ? 'ended' : 'ended-here-only')

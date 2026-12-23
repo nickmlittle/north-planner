@@ -226,6 +226,17 @@ returns boolean language sql stable set search_path = '' as $$
 $$;
 
 -- Whether this person, in this membership, made the connection.
+-- Removed, and not back under another membership.
+create function private.has_left_household(target_membership uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (
+    select from public.household_memberships as former
+      where former.id = target_membership and former.revoked_at is not null and not exists (
+        select from public.household_memberships as current_one
+          where current_one.household_id = former.household_id and current_one.user_id = former.user_id and current_one.revoked_at is null)
+  );
+$$;
+
 create function private.owns_connection(target_user uuid, target_membership uuid, target_connection uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (
@@ -872,7 +883,8 @@ begin
 end;
 $$;
 
--- Ends the connection and deletes its tokens at once. Returns the access, for the server to end at the provider.
+-- Ends the connection and deletes its tokens at once. Returns the access, for the server to end at the provider, even
+-- while everything is stopped: left alone, it would go on working there until it lapsed.
 create function private.end_connection(target_user uuid, target_membership uuid, target_connection uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -882,8 +894,11 @@ begin
     return null;
   end if;
   perform 1 from public.account_connections as connection where connection.id = target_connection for update;
-  select jsonb_build_object('provider', read.value ->> 'provider', 'may_run', read.value -> 'may_run', 'access', read.value #>> '{tokens,access}')
-    into ended from (select private.read_connection(target_connection)) as read(value);
+  select jsonb_build_object('provider', connection.provider,
+      'access', (select stored.decrypted_secret from vault.decrypted_secrets as stored where stored.id = held.access_secret_id))
+    into ended from public.account_connections as connection
+    join private.account_connection_secrets as held on held.connection_id = connection.id
+    where connection.id = target_connection;
   perform private.forget_connection_tokens(target_connection);
   update public.account_connections as connection set state = 'ended' where connection.id = target_connection;
   return ended;
@@ -1214,7 +1229,8 @@ begin
 end;
 $$;
 
--- A personal source is its owner's to unlink. A joint one is either adult's.
+-- A personal source is its owner's to unlink. A joint one is either adult's. Once someone has left the household, a
+-- household owner can unlink what was theirs. There is always one: the last can't leave before naming another.
 create function public.end_links(household_id uuid, expected_membership_id uuid, links jsonb)
 returns void language plpgsql security definer set search_path = '' as $$
 #variable_conflict use_column
@@ -1231,7 +1247,7 @@ begin
   for link in select row.value ->> 'source_kind' as kind, (row.value ->> 'source_id')::uuid as source_id from jsonb_array_elements($3) as row(value) loop
     if not private.is_active_membership(auth.uid(), $1, $2) or not exists (
       select from private.source_accounts as account left join private.source_pots as pot on pot.source_account_id = account.id and pot.id = link.source_id
-        where account.household_id = $1 and (account.joint or account.owner_membership_id = $2)
+        where account.household_id = $1 and (account.joint or account.owner_membership_id = $2 or (private.is_household_owner($1) and private.has_left_household(account.owner_membership_id)))
           and ((link.kind = 'account' and account.id = link.source_id) or (link.kind = 'pot' and pot.id is not null))
     ) then
       raise exception 'Account connection unavailable' using errcode = '42501';
