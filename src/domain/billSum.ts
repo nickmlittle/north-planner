@@ -73,10 +73,10 @@ export function billSum(document: Pick<BudgetDocument, 'budget' | 'card' | 'tick
   const earlier = owedFromPaidBills(document, card, today)
   const owes = earlier.rows.length > 0 && billsToPay(tracker, card, today)[0] === statementKey ? earlier : { rows: [], pence: 0 }
   const inPotPence = rows.reduce((sum, row) => sum + movedFor(row.id), 0) - owes.pence
-  const moving = [...toMove(document, card.id, statementKey, today), ...owes.rows]
+  const own = toMove(document, card.id, statementKey, today), moving = [...own, ...owes.rows]
   const sorted = rows.filter(row => row.sort)
   const expectingBackPence = heldPence(heldOut(tracker, today), sorted)
-  const toMovePence = moving.reduce((sum, row) => sum + row.pence, 0)
+  const toMovePence = own.reduce((sum, row) => sum + row.pence, 0) + owes.pence
   // A purchase and its refund that cancel out in their pot leave no move to make.
   const nets = new Map<string, number>()
   for (const line of moving.flatMap(row => row.lines)) nets.set(destinationKey(line.destination), (nets.get(destinationKey(line.destination)) ?? 0) + line.amountPence)

@@ -3,6 +3,7 @@ import { cancelMatch } from './cardRefunds'
 import { transactionsToSort } from './cardSorting'
 import { cardTracker, destinationKey, type CardAccount, type CardTracker, type MovedLine } from './cardTracker'
 import { billPaid, toMove, type ToMoveRow } from './setAside'
+import { billOutstanding, floatTopUp } from './payFloat'
 import { formatGBP } from '../formatting/money'
 
 /**
@@ -52,11 +53,23 @@ function betweenAccounts(document: Pick<BudgetDocument, 'budget'>, lines: readon
   return lines.filter(line => nets.get(accountOf(line)) !== 0)
 }
 
-/** What paid bills' rows still have to move: the card's pot paid for them with the next bill's money. */
+/**
+ * What paid bills' rows still have to move, and owe the bill they're counted on: the card's pot paid for them with its
+ * money. What a top-up at Pay already put in for them isn't owed to that bill. It still moves, then goes back as extra.
+ */
 export function owedFromPaidBills(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, card: CardAccount, today: string): { rows: ToMoveRow[]; pence: number } {
   const tracker = cardTracker(document)
-  const rows = loopMoveRows(document, card.id, today).filter(row => billPaid(tracker, row.transaction.statementKey))
-  return { rows, pence: movingPence(rows, card) }
+  const bills = new Map<string, ToMoveRow[]>()
+  for (const row of loopMoveRows(document, card.id, today)) if (billPaid(tracker, row.transaction.statementKey)) bills.set(row.transaction.statementKey, [...bills.get(row.transaction.statementKey) ?? [], row])
+  const owed: { rows: ToMoveRow[]; pence: number } = { rows: [], pence: 0 }
+  for (const [key, rows] of bills) {
+    const moving = movingPence(rows, card)
+    const pence = floatTopUp(tracker, key) > 0 ? Math.min(moving, billOutstanding(document, key)) : moving
+    if (!pence && moving) continue
+    owed.rows.push(...rows)
+    owed.pence += pence
+  }
+  return owed
 }
 
 /** "4 to sort · £140.59 to move", naming only the parts that aren't zero. */

@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, destinationKey, localDate, parseStatementKey, type CardAccount, type CardTracker, type CardTransaction, type Front, type MovedLine, type SetAsideMove } from './cardTracker'
+import { cardTracker, destinationKey, localDate, parseStatementKey, type CardAccount, type CardTracker, type CardTransaction, type DismissedMove, type Front, type MovedLine, type SetAsideMove } from './cardTracker'
 import { SETTLE_PAY_KEY, shareSteps, type SettleAccount, type SettleStep } from './cardStatements'
 import { frontedRows, paidBackBy, paysBack } from './fronts'
 import type { BudgetDestination } from './monthlyBudget'
@@ -53,28 +53,52 @@ function pendingLines(transaction: CardTransaction, moved: Totals | undefined, h
 /** Has the bill's payment been recorded (its Pay tick)? */
 export const billPaid = (tracker: Pick<CardTracker, 'statements'>, statementKey: string) => !!tracker.statements[statementKey]?.ticks?.[SETTLE_PAY_KEY]
 
+/** The account a destination is in. */
+export const accountOf = (budget: BudgetDocument['budget'], destination: BudgetDestination) => destination.kind === 'account' ? destination.accountId : budget.pots.find(pot => pot.id === destination.potId)?.accountId
+
+/** What a dismissal covers now: `destination` is where the purchase is sorted today, in the account it was dismissed for. */
+export type DismissedPart = { dismissed: DismissedMove; transaction: CardTransaction; destination: BudgetDestination; pence: number }
+
 /**
- * What was covered another way (`dismissedMoves`), per transaction and destination. It counts only while the bill is paid,
- * and never for more than is still to move there: re-sorting the purchase to someone else asks them for it, and sends
- * nothing back to whoever it was.
+ * What was covered another way (`dismissedMoves`) and still counts. It counts only while the bill is paid, for its
+ * account, and never for more than that account still has to move: re-sorting the purchase within the account changes
+ * nothing, and re-sorting it to someone else asks them for it and sends nothing back to whoever it was.
  */
-export function dismissedByTransaction(tracker: CardTracker, today: string = localDate()): Map<string, Totals> {
-  const dismissed = new Map<string, Totals>()
-  if (!tracker.dismissedMoves?.length) return dismissed
+export function dismissedParts(document: Pick<BudgetDocument, 'budget' | 'card'>, today: string = localDate(), counts: (row: DismissedMove) => boolean = () => true): DismissedPart[] {
+  const tracker = cardTracker(document)
+  const rows = (tracker.dismissedMoves ?? []).filter(counts)
+  if (!rows.length) return []
   const moved = movedByTransaction(tracker), held = heldOut(tracker, today)
   const byId = new Map(tracker.transactions.map(row => [row.id, row]))
-  for (const row of tracker.dismissedMoves) {
-    const transaction = byId.get(row.transactionId)
-    if (!transaction || !billPaid(tracker, transaction.statementKey)) continue
-    const totals = dismissed.get(transaction.id) ?? new Map()
-    const key = destinationKey(row.destination)
-    const pending = pendingLines(transaction, moved.get(transaction.id), held.get(transaction.id)).find(line => destinationKey(line.destination) === key)?.amountPence ?? 0
-    const left = pending - (totals.get(key)?.pence ?? 0)
-    if (Math.sign(left) !== Math.sign(row.amountPence)) continue
-    add(totals, row.destination, Math.sign(left) * Math.min(Math.abs(left), Math.abs(row.amountPence)))
-    dismissed.set(transaction.id, totals)
+  const pending = new Map<string, MovedLine[]>()
+  return rows.flatMap((dismissed): DismissedPart[] => {
+    const transaction = byId.get(dismissed.transactionId)
+    if (!transaction || !billPaid(tracker, transaction.statementKey)) return []
+    const lines = pending.get(transaction.id) ?? pendingLines(transaction, moved.get(transaction.id), held.get(transaction.id))
+    pending.set(transaction.id, lines)
+    const accountId = accountOf(document.budget, dismissed.destination), sign = Math.sign(dismissed.amountPence), key = destinationKey(dismissed.destination)
+    const here = lines.filter(line => accountOf(document.budget, line.destination) === accountId)
+    let left = Math.min(Math.abs(dismissed.amountPence), Math.max(0, sign * here.reduce((sum, line) => sum + line.amountPence, 0)))
+    // Where it was dismissed first, then the account's other pots.
+    return here.sort((a, b) => Number(destinationKey(b.destination) === key) - Number(destinationKey(a.destination) === key)).flatMap((line): DismissedPart[] => {
+      const pence = Math.min(left, Math.max(0, sign * line.amountPence))
+      if (!pence) return []
+      left -= pence
+      line.amountPence -= sign * pence
+      return [{ dismissed, transaction, destination: line.destination, pence: sign * pence }]
+    })
+  })
+}
+
+/** What was covered another way, per transaction and where it's sorted now. */
+export function dismissedByTransaction(document: Pick<BudgetDocument, 'budget' | 'card'>, today: string = localDate()): Map<string, Totals> {
+  const totals = new Map<string, Totals>()
+  for (const { transaction, destination, pence } of dismissedParts(document, today)) {
+    const row = totals.get(transaction.id) ?? new Map()
+    add(row, destination, pence)
+    totals.set(transaction.id, row)
   }
-  return dismissed
+  return totals
 }
 
 export type MoveState = 'not-moved' | 'moved' | 'changed' | 'part-moved'
@@ -108,13 +132,13 @@ export type ToMoveRow = {
  * on statements paid from the pot, optionally on one statement. Held money waits for its bill to close, and what was
  * covered another way doesn't move.
  */
-export function toMove(document: Pick<BudgetDocument, 'card'>, cardId: string, statementKey?: string, today: string = localDate()): ToMoveRow[] {
+export function toMove(document: Pick<BudgetDocument, 'budget' | 'card'>, cardId: string, statementKey?: string, today: string = localDate()): ToMoveRow[] {
   const tracker = cardTracker(document)
   const card = tracker.cards.find(row => row.id === cardId)
   if (!card?.setAside) return []
   const moved = movedByTransaction(tracker)
   const held = heldOut(tracker, today)
-  const dismissed = dismissedByTransaction(tracker, today)
+  const dismissed = dismissedByTransaction(document, today)
   const fronted = frontedRows(tracker)
   const order = new Map(tracker.transactions.map((row, index) => [row.id, index]))
   return tracker.transactions
@@ -247,7 +271,7 @@ export function fromTicked(rows: readonly ToMoveRow[], skip: ReadonlySet<string>
  * "Moved": record what these transactions still had to move, at `now`. Transactions with nothing to move are skipped.
  * With `skip`, lines from those unticked pots or accounts, or those unticked parts, stay to move (`fromTicked`).
  */
-export function recordMove<T extends Pick<BudgetDocument, 'card'>>(document: T, cardId: string, transactionIds: readonly string[], now: Date, id: string, skip: ReadonlySet<string> = new Set()): T {
+export function recordMove<T extends Pick<BudgetDocument, 'budget' | 'card'>>(document: T, cardId: string, transactionIds: readonly string[], now: Date, id: string, skip: ReadonlySet<string> = new Set()): T {
   const tracker = cardTracker(document)
   const wanted = new Set(transactionIds)
   const card = tracker.cards.find(row => row.id === cardId)

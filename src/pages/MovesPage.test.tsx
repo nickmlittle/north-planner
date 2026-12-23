@@ -6,7 +6,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker } from '../domain/cardTracker'
-import { movesModel } from '../domain/moves'
+import { ledgerMovedOf } from './transactionFilters'
+import { dismissMove, movesModel } from '../domain/moves'
 import { sortTransaction } from '../domain/cardSorting'
 import { SETTLE_PAY_KEY, setSettleTick } from '../domain/cardStatements'
 import { rememberTransferPerson } from '../state/transferPerson'
@@ -240,4 +241,22 @@ it('can still undo when that leaves nothing to move', () => {
   fireEvent.click(screen.getByRole('button', { name: '1 covered another way' }))
   fireEvent.click(screen.getByRole('button', { name: /^Undo/ }))
   expect(step('£58.20 from Spending')).toBeInTheDocument()
+})
+
+it('shows the moves as they are now when the row was sorted somewhere else since', () => {
+  const { document, row } = paidBefore('FUEL STOP')
+  const setDocument = vi.fn()
+  const page = (current: BudgetDocument) => <MovesPage document={current} setDocument={setDocument} onDone={() => {}} today={TODAY} now={now}/>
+  const { rerender } = render(page(document))
+  rerender(page(sortTransaction(document, row.id, [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], now())))
+  fireEvent.click(within(step('£58.20 from Spending')).getByRole('button', { name: /^Covered another way/ }))
+  expect(setDocument).not.toHaveBeenCalled()
+  expect(screen.queryByText('£58.20 from Spending')).not.toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('FUEL STOP 118 READING was sorted somewhere else since. The moves are up to date now.')
+})
+
+it('labels it covered another way in the transactions, not still to move', () => {
+  const { document, row } = paidBefore('FUEL STOP')
+  expect(ledgerMovedOf(document, TODAY)(row)).toBe('not-moved')
+  expect(ledgerMovedOf(dismissMove(document, row.id, 'pot:ben-spend', 'ben', now(), TODAY), TODAY)(row)).toBe('covered')
 })

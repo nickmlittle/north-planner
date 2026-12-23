@@ -12,8 +12,9 @@ import { dismissedMoves, dismissMove, holdRows, movesModel, tickAllMoves, tickMo
 import { owes } from './owes'
 import { checkPotBalance, potBalance } from './potBalances'
 import { potReferences } from './potRemoval'
+import { floatTopUpId } from './payFloat'
 import { payCover } from './sectionsModel'
-import { setAsideCheck } from './setAsideCheck'
+import { recordGapMove, setAsideCheck } from './setAsideCheck'
 import { sortMove } from './sortPreview'
 
 const OCT = 'amex:2026-10-24', NOV = 'amex:2026-11-24', DEC = 'amex:2026-12-24'
@@ -188,6 +189,27 @@ describe('the next bill while an earlier one is still owed', () => {
     expect(payCover(moved, DEC, '2026-12-26')).toMatchObject({ covered: true })
   })
 
+  it('leaves the next bill alone when the earlier one was topped up at Pay', () => {
+    const NEXT = '2026-12-26'
+    let document = recordGapMove(household(tx('shoes', '2026-11-20', 4000, null)), 'amex', -4000, at('2026-12-03', 8), floatTopUpId(NOV, 't1'))
+    document = place(pay(document), 'shoes', pot('ada-treats'), 4000)
+    // Moves still asks: the top-up's £40.00 goes back to where it came from once this is in.
+    expect(intoRows(document)).toEqual([[TREATS, 4000]])
+    expect(billSum(document, DEC, NEXT)).toMatchObject({ inPotPence: 20000, toMovePence: 0, covered: true })
+    expect(payCover(document, DEC, NEXT)).toMatchObject({ covered: true })
+    addsUp(document)
+  })
+
+  it('asks once for a row a stored Front didn’t cover, and Pay still sees what is short', () => {
+    let document = pay(household(tx('asked', '2026-11-19', 700, null), tx('shoes', '2026-11-20', 4000, null)))
+    const front: Front = { id: `front:${NOV}`, cardId: 'amex', statementKey: NOV, at: at('2026-12-03').toISOString(), source: { kind: 'account', accountId: 'joint' }, transactions: [{ transactionId: 'asked', pence: 700 }] }
+    document = place({ ...document, card: { ...document.card!, fronts: [front] } }, 'shoes', pot('ada-treats'), 4000)
+    document = checkPotBalance(document, 'amex-pot', 16000, at(TODAY))
+    expect(intoRows(document)).toEqual([[TREATS, 4000]])
+    expect(setAsideCheck(document, 'amex', TODAY)).toMatchObject({ shouldHoldPence: 16000, state: 'matches' })
+    expect(payCover(add(document, tx('unknown', '2026-12-03', 4000, null, DEC)), DEC, TODAY)).toMatchObject({ toMovePence: 4000, shortPence: 4000 })
+  })
+
   it('counts it on one bill only: the oldest to pay', () => {
     const JAN = 'amex:2027-01-24'
     const document = add(late(), tx('january', '2026-12-28', 900, pot('groceries'), JAN))
@@ -257,6 +279,36 @@ describe('covered another way', () => {
     const document = place(dismissed(), 'shoes', pot('ben-treats'), 4000)
     expect(intoRows(document)).toEqual([['pot:ben-treats', 4000]])
     expect(backRows(document)).toEqual([])
+  })
+
+  it('stays covered when it is re-sorted within the same account, and can still be undone', () => {
+    const document = place(dismissed(), 'shoes', pot('ada-main'), 4000)
+    agree(document, 0)
+    expect(potBalance(document, 'ada-main', TODAY).waitingPence).toBe(0)
+    expect(dismissedMoves(document, TODAY)).toMatchObject([{ destination: pot('ada-main'), pence: 4000 }])
+    expect(intoRows(undoDismissal(document, dismissedMoves(document, TODAY)[0]!.id))).toEqual([['pot:ada-main', 4000]])
+    // Split across that account's pots, with Ben's share new: only Ben is asked.
+    const split = sortTransaction(document, 'shoes', [{ amountPence: 1000, destination: pot('ada-main') }, { amountPence: 1000, destination: pot('ada-treats') }, { amountPence: 2000, destination: pot('ben-treats') }], at('2026-12-10'))
+    expect(intoRows(split)).toEqual([['pot:ben-treats', 2000]])
+    // Saved against the account itself, before its main balance was a pot.
+    const old = { ...document, card: { ...document.card!, dismissedMoves: [{ ...document.card!.dismissedMoves![0]!, destination: { kind: 'account' as const, accountId: 'ada-own' } }] } }
+    expect(intoRows(old)).toEqual([])
+  })
+
+  it('is forgotten once its bill is unticked and it moves', () => {
+    let document = setSettleTick(dismissed(), NOV, SETTLE_PAY_KEY, null, at(TODAY))
+    document = pay(tickMove(document, TREATS, 'ada', at(TODAY), TODAY))
+    const unticked = untickMove(document, document.card!.moves!.at(-1)!.id)
+    expect(intoRows(unticked)).toEqual([[TREATS, 4000]])
+  })
+
+  it('takes the word for a refund covered another way too, until the next check', () => {
+    let document = household(tx('shoes', '2026-11-05', 4000, pot('ada-treats')), tx('shoes-back', '2026-11-20', -1500, null))
+    document = pay(tickAllMoves(document, 'ada', at('2026-12-01'), '2026-12-01').document)
+    document = checkPotBalance(place(document, 'shoes-back', pot('ada-treats'), -1500), 'amex-pot', 21500, at(TODAY))
+    expect(backRows(document)).toEqual([[TREATS, 1500]])
+    expect(setAsideCheck(document, 'amex', TODAY)).toMatchObject({ state: 'matches' })
+    expect(setAsideCheck(dismissMove(document, 'shoes-back', TREATS, 'ada', at(TODAY, 11), TODAY), 'amex', TODAY)).toMatchObject({ shouldHoldPence: 20000, gapPence: 0, state: 'matches' })
   })
 
   it('is saved with the budget, and older budgets load without it', () => {

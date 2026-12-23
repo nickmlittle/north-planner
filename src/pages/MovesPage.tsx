@@ -102,7 +102,14 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
     focusStep.current = move.key
   }
   const dismiss = (move: MoveRow, { transaction }: MoveItem) => {
-    setDocument(current => dismissMove(current, transaction.id, move.key, by, now(), today))
+    const at = now(), id = crypto.randomUUID()
+    if (dismissMove(document, transaction.id, move.key, by, at, today, id) === document) {
+      // The row was held on screen, and someone has re-sorted it since: show the step as it is now.
+      hold(new Map([...held].filter(([key]) => key !== move.key)))
+      setSaid(`${transaction.description} was sorted somewhere else since. The moves are up to date now.`)
+      return
+    }
+    setDocument(current => dismissMove(current, transaction.id, move.key, by, at, today, id))
     setSaid(`${transaction.description}: covered another way. No money was moved.`)
     focusStep.current = COVERED
   }

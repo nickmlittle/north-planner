@@ -4,7 +4,7 @@ import { refreshSettled } from './cardStatements'
 import { cardTracker, destinationKey, localDate, monthOf, parseStatementKey, type CardAccount, type CardTracker, type CardTransaction, type DismissedMove, type MovedLine, type SetAsideMove } from './cardTracker'
 import { frontedRows } from './fronts'
 import type { BudgetDestination } from './monthlyBudget'
-import { billPaid, dismissedByTransaction, movesByPot, undoMove, usesSetAside, type ToMoveRow } from './setAside'
+import { accountOf as accountIn, billPaid, dismissedParts, movesByPot, undoMove, usesSetAside, type ToMoveRow } from './setAside'
 
 /**
  * Moves: the money to move into the Amex pot, one row per pot or account it comes
@@ -37,7 +37,7 @@ export type MoveRow = {
   tickedAt?: string
   /** The move a tick recorded, for unticking it. */
   tickId?: string
-  /** On an open row, the moves that pot or account has had so far, and what it had covered another way: a change since means someone else has dealt with it. */
+  /** On an open row, the moves that pot or account has had so far, and what its account had covered another way: a change since means someone else has dealt with it. */
   movedBy?: string
 }
 /** The open rows as the page first showed them, by key. */
@@ -59,23 +59,23 @@ function roundTicks(moves: readonly SetAsideMove[], cardId: string, today: strin
   return mine.slice(lastAll + 1).filter(move => move.ticked && localDate(new Date(move.at)) === today)
 }
 
-const movesFor = (tracker: Pick<CardTracker, 'moves' | 'dismissedMoves'>, cardId: string, key: string) => [
-  ...(tracker.moves ?? []).filter(move => move.cardId === cardId && move.transactions.some(row => row.lines.some(line => destinationKey(line.destination) === key))),
-  ...(tracker.dismissedMoves ?? []).filter(row => row.cardId === cardId && destinationKey(row.destination) === key),
+const movesFor = (document: Pick<BudgetDocument, 'budget' | 'card'>, cardId: string, { key, destination }: Pick<MoveRow, 'key' | 'destination'>) => [
+  ...(cardTracker(document).moves ?? []).filter(move => move.cardId === cardId && move.transactions.some(row => row.lines.some(line => destinationKey(line.destination) === key))),
+  ...(cardTracker(document).dismissedMoves ?? []).filter(row => row.cardId === cardId && accountOf(document, row.destination) === accountOf(document, destination)),
 ].map(row => row.id).join(' ')
 /** The month of a transaction's bill, once it's paid. */
 const paidBill = (tracker: CardTracker, transaction: CardTransaction) => {
   const closeDate = billPaid(tracker, transaction.statementKey) ? parseStatementKey(transaction.statementKey)?.closeDate : undefined
   return closeDate ? { paidBill: monthOf(closeDate) } : {}
 }
-const accountOf = (document: Pick<BudgetDocument, 'budget'>, destination: BudgetDestination) => destination.kind === 'account' ? destination.accountId : document.budget.pots.find(pot => pot.id === destination.potId)?.accountId
+const accountOf = (document: Pick<BudgetDocument, 'budget'>, destination: BudgetDestination) => accountIn(document.budget, destination)
 
 /** Whether a row shown earlier can still be recorded: nobody has moved its pot since, and its transactions are all still on bills the Amex pot pays. */
 function stillShown(document: BudgetDocument, cardId: string): (row: MoveRow) => boolean {
   const tracker = cardTracker(document)
   const card = tracker.cards.find(row => row.id === cardId), fronted = frontedRows(tracker)
   const on = new Set(tracker.transactions.filter(row => row.cardId === cardId && usesSetAside(card, row.statementKey) && !fronted.has(row.id)).map(row => row.id))
-  return row => row.movedBy === movesFor(tracker, cardId, row.key) && !!accountOf(document, row.destination) && row.items.every(item => on.has(item.transaction.id))
+  return row => row.movedBy === movesFor(document, cardId, row) && !!accountOf(document, row.destination) && row.items.every(item => on.has(item.transaction.id))
 }
 
 /**
@@ -109,7 +109,7 @@ export function movesModel(document: BudgetDocument, today: string, held: HeldRo
   const kept = held.size ? [...held.values()].filter(stillShown(document, card.id)) : []
   const pending = movesByPot(document, toMoveBeside(document, card.id, today, kept), potId)
   const rows: MoveRow[] = [...kept, ...pending.filter(move => !kept.some(row => row.key === move.key))
-    .map(move => ({ key: move.key, destination: move.destination, label: nameOf(move.destination), pence: Math.abs(move.pence), items: move.items.map(item => ({ ...item, ...paidBill(tracker, item.transaction) })), transfer: move.transfer, movedBy: movesFor(tracker, card.id, move.key) }))]
+    .map(move => ({ key: move.key, destination: move.destination, label: nameOf(move.destination), pence: Math.abs(move.pence), items: move.items.map(item => ({ ...item, ...paidBill(tracker, item.transaction) })), transfer: move.transfer, movedBy: movesFor(document, card.id, move) }))]
   const comesBack = (row: MoveRow) => row.items.reduce((sum, item) => sum + item.pence, 0) < 0
   const backTo = rows.filter(comesBack)
   const into = rows.filter(row => !comesBack(row))
@@ -151,13 +151,24 @@ export function movesModel(document: BudgetDocument, today: string, held: HeldRo
   return { accounts, totalPence: intoPence - backPence, intoPence, backPence, backTo, ...home ? { homeAccountId: home } : {} }
 }
 
+/** The tracker with these left covered another way; none leaves no list. */
+function withDismissed(tracker: CardTracker, dismissedMoves: DismissedMove[]): CardTracker {
+  const next: CardTracker = { ...tracker, dismissedMoves }
+  if (!dismissedMoves.length) delete next.dismissedMoves
+  return next
+}
+
 /** Record `transactions` as one move, stamped with who; then re-check the bills they settle. Undo takes the move back out. */
 function record(document: BudgetDocument, move: Omit<SetAsideMove, 'by' | 'ticked'>, by: string, ticked?: string): BudgetDocument {
   if (!move.transactions.length) return document
   const tracker = cardTracker(document), ids = new Set(move.transactions.map(row => row.transactionId))
   const moves = [...tracker.moves ?? [], { ...move, ...by ? { by } : {}, ...ticked ? { ticked } : {} }]
   const keys = [...new Set(tracker.transactions.filter(row => ids.has(row.id)).map(row => row.statementKey))]
-  return keys.reduce((current, key) => refreshSettled(current, key, new Date(move.at)), { ...document, card: { ...tracker, moves } })
+  // Moved after all, with its bill unticked: it's no longer covered another way, even if this move is undone.
+  const from = new Set(move.transactions.flatMap(row => row.lines.map(line => `${row.transactionId}|${accountOf(document, line.destination)}`)))
+  const unpaid = new Set(tracker.transactions.filter(row => !billPaid(tracker, row.statementKey)).map(row => row.id))
+  const next = withDismissed({ ...tracker, moves }, (tracker.dismissedMoves ?? []).filter(row => !(unpaid.has(row.transactionId) && from.has(`${row.transactionId}|${accountOf(document, row.destination)}`))))
+  return keys.reduce((current, key) => refreshSettled(current, key, new Date(move.at)), { ...document, card: next })
 }
 
 /** Undo a recorded move, re-checking the bills it touched. */
@@ -233,20 +244,17 @@ export function dismissMove(document: BudgetDocument, transactionId: string, key
 /** It's to move again. */
 export function undoDismissal(document: BudgetDocument, id: string): BudgetDocument {
   const tracker = cardTracker(document)
-  const dismissedMoves = (tracker.dismissedMoves ?? []).filter(row => row.id !== id)
-  const next: CardTracker = { ...tracker, dismissedMoves }
-  if (!dismissedMoves.length) delete next.dismissedMoves
-  return { ...document, card: next }
+  return { ...document, card: withDismissed(tracker, (tracker.dismissedMoves ?? []).filter(row => row.id !== id)) }
 }
 
 export type Dismissed = MoveItem & { id: string; destination: BudgetDestination; by?: string }
 /** What was covered another way and still counts as that, latest first. */
 export function dismissedMoves(document: BudgetDocument, today: string): Dismissed[] {
-  const card = potCard(document), tracker = cardTracker(document)
-  if (!card) return []
-  const counts = dismissedByTransaction(tracker, today)
-  return (tracker.dismissedMoves ?? []).filter(row => row.cardId === card.id && counts.get(row.transactionId)?.get(destinationKey(row.destination))?.pence).reverse().flatMap(row => {
-    const transaction = tracker.transactions.find(each => each.id === row.transactionId)
-    return transaction ? [{ id: row.id, transaction, destination: row.destination, pence: row.amountPence, ...paidBill(tracker, transaction), ...row.by ? { by: row.by } : {} }] : []
-  })
+  const card = potCard(document), tracker = cardTracker(document), rows = new Map<string, Dismissed>()
+  for (const { dismissed, transaction, destination, pence } of dismissedParts(document, today, row => row.cardId === card?.id)) {
+    const row = rows.get(dismissed.id)
+    if (row) row.pence += pence
+    else rows.set(dismissed.id, { id: dismissed.id, transaction, destination, pence, ...paidBill(tracker, transaction), ...dismissed.by ? { by: dismissed.by } : {} })
+  }
+  return [...rows.values()].reverse()
 }

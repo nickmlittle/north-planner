@@ -146,7 +146,7 @@ export function potDetail(document: Doc, potId: string, today: string = localDat
   function waitingRows(): DetailRow[] {
     const movedBy = new Map<string, number>()
     for (const move of tracker.moves ?? []) for (const entry of move.transactions) for (const line of entry.lines) if (here(line.destination)) movedBy.set(entry.transactionId, (movedBy.get(entry.transactionId) ?? 0) + line.amountPence)
-    for (const [id, totals] of dismissedByTransaction(tracker, today)) for (const row of totals.values()) if (here(row.destination)) movedBy.set(id, (movedBy.get(id) ?? 0) + row.pence)
+    for (const [id, totals] of dismissedByTransaction(document, today)) for (const row of totals.values()) if (here(row.destination)) movedBy.set(id, (movedBy.get(id) ?? 0) + row.pence)
     const rows = tracker.transactions.flatMap(transaction => {
       const pence = linesFor(transaction) - (movedBy.get(transaction.id) ?? 0)
       return pence ? [transactionRow(transaction, pence)] : []
