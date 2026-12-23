@@ -57,3 +57,17 @@ it('names the next month on its first day when the calendar runs on', () => {
   expect(dayOf(/^Friday 1 January$/)).toHaveTextContent('1 Jan')
   expect(screen.getByText('Nothing is due')).toBeInTheDocument()
 })
+
+it('lets you say your pay is in from its own row, when it is due and not yet confirmed', () => {
+  const due = row('2026-12-16', 'Your pay', { kind: 'pay', pence: undefined, personId: 'ada', side: 'ada', month: '2027-01', confirm: true })
+  const onPayIn = vi.fn()
+  render(<ComingCalendar calendar={{ ...calendar, rows: [due, ...calendar.rows.slice(1)] }} rows={[]} today="2026-12-16" sideName={() => 'Household'} onPayIn={onPayIn}/>)
+  expect(listed()[0]).toContain('Your pay')
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, it’s in' }))
+  expect(onPayIn).toHaveBeenCalledWith(expect.objectContaining({ month: '2027-01', personId: 'ada' }))
+})
+
+it('has no Yes, it’s in on a pay that is not yours to confirm', () => {
+  view()
+  expect(screen.queryByRole('button', { name: 'Yes, it’s in' })).toBeNull()
+})

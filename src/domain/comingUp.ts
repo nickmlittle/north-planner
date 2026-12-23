@@ -25,6 +25,8 @@ export type ComingUpRow = {
   editable?: boolean
   /** On a `pay` row: you've confirmed yours or are being asked, so this one is "Due" rather than just a date. */
   due?: boolean
+  /** On a `pay` row: the viewer's own, due and not yet confirmed, so the row can say it's in. It covers the hour after "Not yet". */
+  confirm?: boolean
 }
 
 /**
@@ -53,7 +55,7 @@ function payRows(document: BudgetDocument, today: string, person: string): Comin
     return [{
       key: `pay:${month}:${adult.id}`, date, kind: 'pay' as const, month, personId: adult.id, side: adult.id, short: false,
       name: adult.id === person ? 'Your pay' : `${adult.name}’s pay`,
-      ...adult.id === person ? { editable: true } : waitingOnYou ? { due: true } : {},
+      ...adult.id === person ? { editable: true, ...payState(document, month, adult.id, today) === 'snoozed' ? { confirm: true } : {} } : waitingOnYou ? { due: true } : {},
     }]
   })
 }
@@ -138,8 +140,14 @@ export function monthCalendar(document: BudgetDocument, today: string, person: s
       pence: bill.billPence, side: accountSide(document, card.payFromAccountId), short: false, done: false,
     })))
   const pays: CalendarRow[] = document.household.adults.flatMap(adult => [-1, 0, 1, 2].flatMap(step => {
-    const date = arrivalDate(document, shiftMonth(month, step), adult.id)
-    return date && inside(date) ? [{ key: `pay:${date}:${adult.id}`, date, kind: 'pay' as const, name: adult.id === person ? 'Your pay' : `${adult.name}’s pay`, side: adult.id, personId: adult.id, short: false, done: date <= today }] : []
+    const funds = shiftMonth(month, step), date = arrivalDate(document, funds, adult.id)
+    if (!date || !inside(date)) return []
+    // Today's pay has landed once it's confirmed; until then it leads Next, and your own can be confirmed from its row.
+    const state = payState(document, funds, adult.id, today)
+    return [{
+      key: `pay:${date}:${adult.id}`, date, kind: 'pay' as const, name: adult.id === person ? 'Your pay' : `${adult.name}’s pay`, side: adult.id, personId: adult.id, month: funds, short: false,
+      done: date < today || date === today && state === 'confirmed', ...adult.id === person && date === today && (state === 'ask' || state === 'snoozed') ? { confirm: true } : {},
+    }]
   }))
   const rows = [...bills, ...cards].filter(row => person === 'both' || row.side === 'household' || row.side === person)
   return { from, until, rows: [...rows, ...pays].sort((a, b) => a.date.localeCompare(b.date) || Number(b.kind === 'pay') - Number(a.kind === 'pay') || a.name.localeCompare(b.name, 'en-GB')) }

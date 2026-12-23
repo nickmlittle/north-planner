@@ -141,14 +141,15 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     setDocument(noting(press, current => answerRenewal(current, itemId, date, undefined, now)))
     answered(`${resolveBudget(document.budget, date.slice(0, 7)).items.find(item => item.id === itemId)?.name ?? 'Renewal'}: same price`, undoRenewalAnswer(press, itemId, date))
   }
+  type PayOf = { month: string; personId: string }
   /** "Yes, it's in" and "Not yet" on the pay card, each undone by putting the person's record back. */
-  const answerPay = (lead: Extract<HomeLead, { kind: 'pay' }>, change: (current: BudgetDocument) => BudgetDocument, text: string) => {
+  const answerPay = (lead: PayOf, change: (current: BudgetDocument) => BudgetDocument, text: string) => {
     const press: Press = {}
     const recordIn = (current: BudgetDocument) => current.payConfirmations?.[lead.month]?.[lead.personId]
     setDocument(noting(press, change))
     answered(text, undoing(press, recordIn, (current, before) => restorePayRecord(current, lead.month, lead.personId, recordIn(before))))
   }
-  const payIn = (lead: Extract<HomeLead, { kind: 'pay' }>) => { const now = new Date(); answerPay(lead, current => confirmPay(current, lead.month, lead.personId, now, signedIn), 'Pay confirmed') }
+  const payIn = (lead: PayOf) => { const now = new Date(); answerPay(lead, current => confirmPay(current, lead.month, lead.personId, now, signedIn), 'Pay confirmed') }
   const payNotYet = (lead: Extract<HomeLead, { kind: 'pay' }>) => { const now = new Date(); answerPay(lead, current => snoozePay(current, lead.month, lead.personId, today, now), 'We’ll ask again in an hour') }
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => names.get(id) ?? 'Account' }
@@ -316,7 +317,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
         onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })} onPlan={openPlan} onMoves={() => onOpenElsewhere({ view: 'move' })} nameAccount={naming.nameAccount} panel={panel(section.side)}>
         {!mobile && <SectionTasks {...words} tasks={section.tasks} waiting={section.waiting} title={section.title} household={section.side === 'household'} onOpen={onOpen} onQuickAnswer={samePrice}/>}
       </HomeSection>)}</div>
-      <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={panel('coming')} calendar={monthCalendar(document, today, person)} onEditPay={row => {
+      <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={panel('coming')} calendar={monthCalendar(document, today, person)}
+        onPayIn={row => { if (row.month && row.personId) payIn({ month: row.month, personId: row.personId }) }} onEditPay={row => {
         const usual = row.month && row.personId ? usualPayDay(document, row.month, row.personId) : undefined
         if (usual) setEditingPay({ month: row.month!, personId: row.personId!, date: row.date, usual, range: payDateRange(document, row.month!, row.personId!), base: payEdit.capture() })
       }}/>

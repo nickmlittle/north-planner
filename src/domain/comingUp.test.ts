@@ -177,6 +177,26 @@ describe('monthCalendar', () => {
     expect(brief(household(), '2026-12-25', 'ben')).toContainEqual(['12-24', 'Ada’s pay', true])
   })
 
+  /** Ada's January pay, due on 24 December, not yet confirmed. */
+  const asking = () => undoConfirmPay(household(), '2027-01', 'ada')
+  const AT = new Date('2026-12-24T09:00:00Z')
+
+  it('keeps today’s pay to come until it is confirmed, and lets you confirm your own from its row', () => {
+    const due = monthCalendar(asking(), '2026-12-24', 'ada').rows.find(row => row.name === 'Your pay')
+    expect(due).toMatchObject({ done: false, confirm: true, month: '2027-01', personId: 'ada' })
+    const hidden = monthCalendar(snoozePay(asking(), '2027-01', 'ada', '2026-12-24'), '2026-12-24', 'ada').rows.find(row => row.name === 'Your pay')
+    expect(hidden).toMatchObject({ done: false, confirm: true })
+    const landed = monthCalendar(confirmPay(asking(), '2027-01', 'ada', AT), '2026-12-24', 'ada').rows.find(row => row.name === 'Your pay')
+    expect(landed?.done).toBe(true)
+    expect(landed?.confirm).toBeUndefined()
+    expect(monthCalendar(asking(), '2026-12-24', 'ben').rows.find(row => row.name === 'Ada’s pay')?.confirm).toBeUndefined()
+  })
+
+  it('offers Yes, it’s in on the list’s own pay row during the hour after Not yet', () => {
+    const rows = comingUp(snoozePay(asking(), '2027-01', 'ada', '2026-12-24'), '2026-12-24', 'ada')
+    expect(rows.find(row => row.name === 'Your pay')).toMatchObject({ editable: true, confirm: true })
+  })
+
   it('leaves the other person’s own bills out, unless it is for both', () => {
     const own = ['12-15', 'Ben’s phone', true]
     expect(brief(household(), '2026-12-16', 'ada')).not.toContainEqual(own)

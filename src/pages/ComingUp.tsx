@@ -11,13 +11,13 @@ import { plural, pounds } from './spendingFormat'
 const SHOWN = 6
 
 /** What's still to pay up to payday, soonest first. On a phone, given the month's `calendar`, it's that calendar. */
-export function ComingUp({ rows, today, sideName, panel, onEditPay, calendar }: { rows: ComingUpRow[]; today: string; sideName: (side: string) => string; panel?: HTMLAttributes<HTMLElement>; onEditPay?: (row: ComingUpRow) => void; calendar?: MonthCalendar }) {
+export function ComingUp({ rows, today, sideName, panel, onEditPay, onPayIn, calendar }: { rows: ComingUpRow[]; today: string; sideName: (side: string) => string; panel?: HTMLAttributes<HTMLElement>; onEditPay?: (row: ComingUpRow) => void; onPayIn?: (row: ComingUpRow) => void; calendar?: MonthCalendar }) {
   const [expanded, setExpanded] = useState(false)
   if (!rows.length) return null
   // A phone's section is the month as a calendar; a wide page keeps the list beside its sections.
   if (calendar && panel && 'role' in panel) return <section className="home-coming" aria-labelledby="home-coming-title" {...panel}>
     <h2 className="section-title" id="home-coming-title">Coming up</h2>
-    <ComingCalendar calendar={calendar} rows={rows} today={today} sideName={sideName} onEditPay={onEditPay}/>
+    <ComingCalendar calendar={calendar} rows={rows} today={today} sideName={sideName} onEditPay={onEditPay} onPayIn={onPayIn}/>
   </section>
   const shown = expanded ? rows : rows.slice(0, SHOWN)
   return <section className="home-coming" aria-labelledby="home-coming-title" {...panel}>
@@ -35,6 +35,7 @@ export function ComingUp({ rows, today, sideName, panel, onEditPay, calendar }: 
             : <>{longDayDate(row.date)} · {row.kind === 'payday' ? days ? `in ${plural(days, 'day')}` : 'today' : sideName(row.side)}</>}</span>
         </span>
         {row.short && <span className="status status--item">Short</span>}
+        {row.confirm && onPayIn && <button type="button" className="button button--outline button--small" onClick={() => onPayIn(row)}>Yes, it’s in</button>}
       </li>
     })}</ol>
     {rows.length > SHOWN && <button type="button" className="button button--quiet button--small home-task-more" aria-expanded={expanded} aria-controls="home-events" onClick={() => setExpanded(!expanded)}>
