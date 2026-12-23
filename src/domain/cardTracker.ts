@@ -287,7 +287,7 @@ export const POT_CHECK_REASONS: readonly PotCheckReason[] = ['spent-outside', 't
 /**
  * A pot's balance as last checked against the bank. `reason` (and an optional `note`) says why it was different from what
  * North had and that it's right anyway: the check is explained, and the pot's figure follows it from then on.
- * `shortPence`, with 'spent-outside' only, is how much less the bank showed than Check pots did (0 when it had more). Older
+ * `shortPence`, with 'spent-outside' only, is how much less the bank showed than North had (0 when it had more). Older
  * checks don't have it, and it isn't validated: read it through `spentOutside`.
  */
 export type PotCheck = { pence: number; at: string; reason?: PotCheckReason; note?: string; /** Who checked it (Check pots' record, C8). */ by?: string; shortPence?: number }

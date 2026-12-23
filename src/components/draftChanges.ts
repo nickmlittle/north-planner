@@ -20,7 +20,7 @@ const fieldLabels: Record<string, string> = {
   entryAmountPence: 'Amount', amountPence: 'Amount', baseAmountPence: 'Take-home pay', categoryId: 'Category', destination: 'Goes to',
   funding: 'Split', singleFunderId: 'Paid by', customShares: 'Shares', frequency: 'How often', sort: 'Sorted', waiting: 'Waiting',
   ownerPersonIds: 'Owners', accountId: 'Account', provider: 'Bank', changes: 'Changes by month', surplusDestination: 'Spare goes to',
-  landsInAccountId: 'Paid into', mode: 'Keeps', imports: 'Imports', moves: 'Moves to the Amex pot', statements: 'Statements',
+  landsInAccountId: 'Paid into', mode: 'Keeps', imports: 'Imports', moves: 'Moves to the Amex pot', statements: 'Statements', shortPence: 'Less than North had',
 }
 function fieldLabel(key: string) {
   const words = fieldLabels[key] ?? key.replace(/(Pence|Ids?)$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
