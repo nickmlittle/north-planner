@@ -211,7 +211,7 @@ Content that isn’t needed every time folds under its heading: closed, the chev
 
 **Current behaviour:** content rises in once when it shows: 16px up and from clear, over half a second. A page does it on opening, at every width, and on the phone a section (and Home’s card) does it each time its tab shows it. What is pinned stays still: the title row, the date and the tabs. Sheets and toasts lie over the page and keep their own motion. With reduced motion nothing moves.
 
-A press is answered at once, never held back to make time for loading. Instead, the code for Home, Spending and Plan is fetched just after the app opens, so moving between them doesn’t wait. Where a page’s code is still on its way, its [placeholder](../../src/components/ui/PageSkeleton.tsx) is held back a quarter of a second so a quick load never flashes it, and on the phone the header waits blank on the page’s own ground, without the pine or the wordmark.
+A press is answered at once, never held back to make time for loading. Instead, the code for Home, Spending and Plan is fetched just after the app opens, and a page whose code is there opens straight away with no placeholder ([lazyPage](../../src/components/ui/lazyPage.tsx)), so moving between them doesn’t wait. Where a page’s code is still on its way, its [placeholder](../../src/components/ui/PageSkeleton.tsx) is held back a quarter of a second so a quick load never flashes it, and on the phone the header waits blank on the page’s own ground, without the pine or the wordmark.
 
 ### Phone page layout
 

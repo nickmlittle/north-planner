@@ -35,11 +35,12 @@ import { SharedEditingContext, sharedEditing, useSharedEditing } from './state/s
 import { SurprisesContext } from './state/surprises'
 import { useSurpriseView } from './state/useSurpriseView'
 import { clearSignedInNavigation, historyScope, restoreReturnRoute, scopedHistory } from './state/signedInNavigation'
+import { lazyPage } from './components/ui/lazyPage'
 import { navigateTo, parseNavigation, rewriteLegacyLink, spendingPot, spendingView, type NavDestination, type PlannerView, type SettingsSection } from './state/navigation'
 
-const Home = lazy(() => import('./pages/Home').then(module => ({ default: module.Home })))
-const PlanScreen = lazy(() => import('./pages/PlanScreen').then(module => ({ default: module.PlanScreen })))
-const SpendingScreen = lazy(() => import('./pages/SpendingScreen').then(module => ({ default: module.SpendingScreen })))
+const Home = lazyPage(() => import('./pages/Home').then(module => module.Home))
+const PlanScreen = lazyPage(() => import('./pages/PlanScreen').then(module => module.PlanScreen))
+const SpendingScreen = lazyPage(() => import('./pages/SpendingScreen').then(module => module.SpendingScreen))
 const CheckPots = lazy(() => import('./pages/CheckPots').then(module => ({ default: module.CheckPots })))
 const PaydayFlow = lazy(() => import('./pages/PaydayFlow').then(module => ({ default: module.PaydayFlow })))
 const TransfersFlow = lazy(() => import('./pages/TransfersFlow').then(module => ({ default: module.TransfersFlow })))
@@ -49,8 +50,8 @@ const QuestionsPage = lazy(() => import('./pages/QuestionsPage').then(module => 
 const MovesPage = lazy(() => import('./pages/MovesPage').then(module => ({ default: module.MovesPage })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(module => ({ default: module.SettingsPage })))
 /** Dev builds only (?view=ui-gallery): the shared UI parts. The production build drops it. */
-/** The three main pages' code, fetched once the first page is up, so moving between them never waits on the network. */
-const preloadPages = () => { void import('./pages/Home'); void import('./pages/SpendingScreen'); void import('./pages/PlanScreen') }
+/** The three main pages' code, fetched once the first page is up, so moving between them never waits or shows a placeholder. */
+const preloadPages = () => { for (const page of [Home, SpendingScreen, PlanScreen]) page.preload().catch(() => { /* Offline: the page asks again when it's opened. */ }) }
 const UiGallery = import.meta.env.DEV ? lazy(() => import('./pages/dev/UiGallery')) : null
 
 /** The tab's title, set from an effect. */
@@ -94,7 +95,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
   // Route incomplete households through the setup wizard.
   const view: PlannerView = setupComplete ? navigation.view : 'settings'
   useEffect(() => setPageTitle(documentTitle(navigation, document, document.workflow.setupComplete)))
-  useEffect(() => { const timer = window.setTimeout(preloadPages, 1500); return () => window.clearTimeout(timer) }, [])
+  useEffect(() => { const timer = window.setTimeout(preloadPages, 300); return () => window.clearTimeout(timer) }, [])
   // Sending the last move makes the next month the live one, so the month a run opened on is written into its link: neither
   // that nor a reload moves it on. The page may have gone Home already.
   const transfersMonth = parsed.flow === 'transfers' && homeMonth
