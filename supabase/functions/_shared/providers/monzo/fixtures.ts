@@ -104,6 +104,16 @@ export function movePotToPot(bank: FakeMonzo, from: string, to: string, pence: n
   moveToPot(bank, to, pence, new Date(Date.parse(created) + 1).toISOString(), { ...shared, destination_pot_id: to })
 }
 
+/** From a pot in one account to a pot in another: each account's list has its own pot's half, and the payment between them. */
+export function sendPotToPot(bank: FakeMonzo, from: string, to: string, pence: number, created: string, pairId: string, by: string) {
+  const shared = { is_pot_to_pot_transfer: 'true', move_money_transfer_id: pairId }, later = (ms: number) => new Date(Date.parse(created) + ms).toISOString()
+  const accountOf = (potId: string) => String(bank.pots.find(row => row.id === potId)!.current_account_id), payment = { scheme: 'p2p_payment', user_id: by, merchant: null, metadata: { ...shared, destination_pot_id: to } }
+  moveToPot(bank, from, -pence, created, { ...shared, trigger: 'user', destination_pot_id: to }, { user_id: by })
+  pay(bank, accountOf(from), -pence, later(1), payment)
+  pay(bank, accountOf(to), pence, later(1), payment)
+  moveToPot(bank, to, pence, later(2), { ...shared, trigger: 'user', source_pot_id: from }, { user_id: by })
+}
+
 /** Spent straight from the pot: only the pot's own list ever shows it. */
 export function spendFromPot(bank: FakeMonzo, potId: string, pence: number, created: string) {
   const held = bank.pots.find(row => row.id === potId)!

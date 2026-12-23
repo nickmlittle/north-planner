@@ -512,6 +512,15 @@ describe('money sent from another account', () => {
     expect(names(document, [bankMove('in', 'groceries', 4000, on('2026-12-05'), from('ben')), bankMove('through', 'groceries', 4100, on('2026-12-05'), { afterPaymentIn: true, paymentInBy: 'ben' })])).toEqual({ in: 'covered-by-tick', through: 'covered-by-tick' })
   })
 
+  it('stands on Ben’s own tick when it left a pot of his that nobody can see', () => {
+    const card = withCard([bought('coat', '2026-12-03', 6000, pot('ben-spend'))]), half = (sender: object) => bankMove('half', 'amex-pot', 6000, on('2026-12-05'), { pairId: 'p', ...sender })
+    expect([names(card, [half(from('ben'))]), asked(card, [half(from('ben'))])]).toEqual([{ p: 'covered-by-tick' }, []])
+    expect(setAsideCheck(applyBank(card, bank([half(from('ben'))], { 'amex-pot': 6000 }), TODAY), 'amex', TODAY)).toMatchObject({ waitingForTick: [{ personId: 'ben', pence: 6000 }], toMovePence: 6000 })
+    // Ada's own pot that isn't linked, one in the joint account, and nobody North knows: asked.
+    for (const sender of [from('ada'), { sentBy: 'ben' }, { fromOtherAccount: true }]) expect(asked(card, [half(sender)])).toEqual(['p'])
+    expect(names(card, bankPair('whole', 'groceries', 'amex-pot', 4100, on('2026-12-05')).map(row => ({ ...row, ...row.pence > 0 ? from('ada') : {} })))).toEqual({ whole: 'set-aside' })
+  })
+
   it('takes in the pots it was gathered from', () => {
     const card = withCard([bought('book', '2026-12-03', 4000, pot('ada-spend')), bought('gift', '2026-12-04', 2500, { kind: 'account', accountId: 'ada' })])
     card.budget.pots.push({ id: 'ada-gifts', name: 'Gifts', accountId: 'ada' })

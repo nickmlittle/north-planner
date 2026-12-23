@@ -316,8 +316,10 @@ function nameReturned(document: BudgetDocument, data: AccountData, moves: readon
 /** What a move is by where the money went, once it isn't the card's payment or a payday step. */
 function nameByPlace(document: BudgetDocument, linked: ReadonlyMap<string, unknown>, move: NamedMove, hub: string | undefined): MoveName | undefined {
   if (isWhole(move)) return move.potId === hub || move.otherPotId === hub ? 'set-aside' : 'between-pots'
-  if (isPair(move) || move.pence < 0) return undefined
+  if (move.pence < 0) return undefined
   const sender = senderOf(move)
+  // The other half is in a pot that isn't linked: theirs to tick, when they have nothing linked.
+  if (isPair(move) && (!sender || linked.has(sender))) return undefined
   if (sender) return linked.has(sender) ? move.potId === hub ? 'set-aside' : undefined : document.household.adults.some(adult => adult.id === sender) ? 'covered-by-tick' : undefined
   // Someone else's money passing through, with nothing to say whose, is asked about.
   return move.potId === hub && !move.moves.some(row => row.fromOtherAccount || row.afterPaymentIn) ? 'set-aside' : undefined

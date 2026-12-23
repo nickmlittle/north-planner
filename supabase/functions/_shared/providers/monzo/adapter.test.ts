@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { monzoAdapter } from './adapter.ts'
-import { ADA, BEN, DAY, JOINT, NOW, PERSONAL, answer, busyMonzo, daysAgo, fakeMonzo, movePotToPot, moveToPot, pay, sendToPot, spendFromPot } from './fixtures.ts'
+import { ADA, BEN, DAY, JOINT, NOW, PERSONAL, answer, busyMonzo, daysAgo, fakeMonzo, movePotToPot, moveToPot, pay, sendPotToPot, sendToPot, spendFromPot } from './fixtures.ts'
 import type { TransactionBatch } from '../types.ts'
 
 const adapterFor = (bank: ReturnType<typeof fakeMonzo>) => monzoAdapter(answer(bank), () => new Date(bank.now))
@@ -131,6 +131,17 @@ describe('Monzo transactions and moves', () => {
     sendToPot(bank, 'pot_food', 7_500, daysAgo(3), BEN)
     const { moves } = batch(await adapterFor(bank).transactions(JOINT, since, NOW))
     expect(moves).toMatchObject([{ potProviderId: 'pot_food', pence: 7_500, fromOtherAccount: true, byProviderUserId: BEN }])
+  })
+
+  it('counts the half that arrived from a pot in another account as from another account', async () => {
+    const bank = fakeMonzo()
+    movePotToPot(bank, 'pot_bills', 'pot_food', 1_500, daysAgo(4), 'pair-here')
+    sendPotToPot(bank, 'pot_holiday', 'pot_food', 2_600, daysAgo(3), 'pair-across', BEN)
+    const { moves } = batch(await adapterFor(bank).transactions(JOINT, since, NOW))
+    expect(moves.map(move => [move.pence, move.pairId, move.fromOtherAccount])).toEqual([[-1_500, 'pair-here', false], [1_500, 'pair-here', false], [2_600, 'pair-across', true]])
+    expect(moves[2]).toMatchObject({ byProviderUserId: BEN })
+    const sent = batch(await adapterFor(bank).transactions(PERSONAL, since, NOW))
+    expect(sent.moves).toMatchObject([{ potProviderId: 'pot_holiday', pence: -2_600, pairId: 'pair-across', fromOtherAccount: false }])
   })
 
   it('keeps a declined transaction, which moves nothing', async () => {
