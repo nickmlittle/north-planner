@@ -26,12 +26,13 @@ body { display: block; }
   <h1>Balances from the bank</h1>
   <p class="supporting">Proposed: the screens that change once a Monzo pot is linked, so its balance and moves come from the bank. Ada and Ben’s household on Thursday 17 December, or on payday, Thursday 24 December. Each page is responsive: open it at 375, 1440 and 2000 wide. Add <code>&amp;today</code> to see a screen as the app has it now, or <a href="compare.html" style="display:inline;padding:0;text-decoration:underline">compare the two side by side</a>. Synthetic figures.</p>
   <section><h2>1 · Payday, ticked by the bank</h2><ul>
-    <li><a href="bank.html?state=payday"><strong>Moves still to make</strong><span class="supporting">A move between Monzo pots has Copy and no Sent it; Already done is in its ⋯ menu. Sends from Starling, which North can’t see, keep Sent it</span></a></li>
+    <li><a href="bank.html?state=payday"><strong>Moves still to make</strong><span class="supporting">A move between Monzo pots has Copy and nothing to tick: it’s done when Monzo shows it. Sends from Starling, which North can’t see, keep Sent it</span></a></li>
     <li><a href="bank.html?state=payday-done"><strong>Every move made</strong><span class="supporting">The time Monzo showed each one, with nothing to undo</span></a></li>
     <li><a href="bank.html?state=payday-unlinked"><strong>One pot not linked</strong><span class="supporting">Joint Holidays keeps Sent it</span></a></li>
     <li><a href="bank.html?state=funnel"><strong>Do my transfers, one move</strong><span class="supporting">Next goes on without ticking anything</span></a></li>
     <li><a href="bank.html?state=joint"><strong>Do my transfers, joint pot moves</strong><span class="supporting">Two shown by Monzo, four to make</span></a></li>
-    <li><a href="bank.html?state=less"><strong>A move made for less than planned</strong><span class="supporting">£630.00 of £640.00 moved, so £10.00 more to move</span></a></li>
+    <li><a href="bank.html?state=less"><strong>A move made for less than planned</strong><span class="supporting">£630.00 of £640.00 moved: move the other £10.00, or leave it at £630.00</span></a></li>
+    <li><a href="bank.html?state=less-left"><strong>Left at £630.00</strong><span class="supporting">The step is done at what Monzo moved, with Undo</span></a></li>
   </ul></section>
   <section><h2>2 · Moves into the Amex pot</h2><ul>
     <li><a href="bank.html?state=moves"><strong>Still to move</strong><span class="supporting">Ben’s own pot isn’t linked, so it keeps Sent it</span></a></li>
@@ -42,31 +43,43 @@ body { display: block; }
     <li><a href="bank.html?state=check"><strong>Balances from Monzo</strong><span class="supporting">Nothing to type; Holidays isn’t linked, so it keeps its field</span></a></li>
   </ul></section>
   <section><h2>4 · A move North can’t place</h2><ul>
-    <li><a href="bank.html?state=question-home"><strong>On Home</strong><span class="supporting">A row in To do, after the money to move</span></a></li>
+    <li><a href="bank.html?state=question-home"><strong>On Home</strong><span class="supporting">One move is named in its row in To do, after the money to move</span></a></li>
     <li><a href="bank.html?state=question"><strong>What was it?</strong><span class="supporting">Only the answers that fit</span></a></li>
     <li><a href="bank.html?state=question-pots"><strong>It went to another pot</strong><span class="supporting">Only pots the same amount went into</span></a></li>
+    <li><a href="bank.html?state=question-pots-in"><strong>It came from another pot</strong><span class="supporting">The same for money coming in: only pots the same amount came out of</span></a></li>
     <li><a href="bank.html?state=question-payday-home"><strong>Money in after payday, on Home</strong><span class="supporting">With nothing else to do, it takes the card</span></a></li>
     <li><a href="bank.html?state=question-payday"><strong>A planned move still open</strong><span class="supporting">It comes first, by name</span></a></li>
     <li><a href="bank.html?state=question-spent"><strong>After “I spent it”</strong><span class="supporting">Check pots says so, and it can be changed</span></a></li>
+    <li><a href="bank.html?state=explain-home"><strong>Two moves to explain, on Home</strong><span class="supporting">One row for all of them. Bills, round-ups and the salary sorter are never asked about</span></a></li>
+    <li><a href="bank.html?state=explain"><strong>The list</strong><span class="supporting">Each opens “What was it?”</span></a></li>
+    <li><a href="bank.html?state=explain-answered"><strong>One answered</strong><span class="supporting">It leaves the list, with Undo</span></a></li>
+    <li><a href="bank.html?state=explain-ben"><strong>Ben’s own Home</strong><span class="supporting">Only Ada is asked about Ada’s Spending, so Ben has one move, by name</span></a></li>
+    <li><a href="bank.html?state=explained"><strong>Named without asking</strong><span class="supporting">The pot’s panel lists its explained moves, here one given the same answer as before, with Undo</span></a></li>
   </ul></section>
   <section><h2>5 · Can’t reach Monzo, and disconnecting</h2><ul>
     <li><a href="bank.html?state=pot-bills"><strong>A bills pot</strong><span class="supporting">The balance says how old it is</span></a></li>
     <li><a href="bank.html?state=pot-groceries"><strong>A spending pot</strong><span class="supporting">The same words, by what the pot may hold</span></a></li>
     <li><a href="bank.html?state=home-unreachable"><strong>Home</strong><span class="supporting">No money to move; a bill due stays, worded as a check</span></a></li>
-    <li><a href="bank.html?state=payday-unreachable"><strong>Payday</strong><span class="supporting">The plan’s amounts, with no Copy; Already done stays in the menu</span></a></li>
+    <li><a href="bank.html?state=payday-unreachable"><strong>Payday</strong><span class="supporting">The plan’s amounts, with no Copy. North waits until it can reach Monzo</span></a></li>
     <li><a href="bank.html?state=disconnect"><strong>Disconnect Monzo?</strong><span class="supporting">What happens to pots and moves, in one sentence</span></a></li>
   </ul></section>
   <section><h2>6 · Paying the Amex bill</h2><ul>
-    <li><a href="bank.html?state=pay"><strong>Waiting for Monzo</strong><span class="supporting">No Paid it; Already done is in the menu</span></a></li>
+    <li><a href="bank.html?state=pay"><strong>Waiting for Monzo</strong><span class="supporting">Until it’s due, nothing to press</span></a></li>
     <li><a href="bank.html?state=paid"><strong>Paid</strong><span class="supporting">Nothing to untick</span></a></li>
+    <li><a href="bank.html?state=home-overdue"><strong>Past its due date, on Home</strong><span class="supporting">Monzo doesn’t show the payment</span></a></li>
+    <li><a href="bank.html?state=pay-overdue"><strong>Past its due date</strong><span class="supporting">Paid another way, for a payment from an account North can’t see</span></a></li>
+    <li><a href="bank.html?state=paid-other"><strong>Paid another way</strong><span class="supporting">A person’s own record, so it can be unticked</span></a></li>
   </ul></section>
   <section><h2>7 · A spending pot holding less than its budget has left</h2><ul>
     <li><a href="bank.html?state=lowered"><strong>Lowered</strong><span class="supporting">Why, and “Not in the pot” in the sum: £400.00 − £150.00 − £150.00 = £100.00 left</span></a></li>
     <li><a href="bank.html?state=lowered-home"><strong>Lowered, on Home</strong><span class="supporting">A smaller daily amount</span></a></li>
-    <li><a href="bank.html?state=short"><strong>Short</strong><span class="supporting">£400.00 − £150.00 − £280.00 = £30.00 short</span></a></li>
+    <li><a href="bank.html?state=lowered-spending"><strong>Lowered, on Spending</strong><span class="supporting">The row shows what’s spent, so it stays as it is</span></a></li>
+    <li><a href="bank.html?state=short"><strong>Short</strong><span class="supporting">£400.00 − £150.00 − £280.00 = £30.00 short. Where spending is heading is left out</span></a></li>
     <li><a href="bank.html?state=short-home"><strong>Short, on Home</strong><span class="supporting">It leads the pots and Household needs attention, with no to-do</span></a></li>
-    <li><a href="bank.html?state=empty"><strong>Nothing left</strong><span class="supporting">£400.00 − £150.00 − £250.00 = £0.00 left</span></a></li>
+    <li><a href="bank.html?state=short-spending"><strong>Short, on Spending</strong><span class="supporting">“£30.00 short” in place of where it’s heading</span></a></li>
+    <li><a href="bank.html?state=empty"><strong>Nothing left</strong><span class="supporting">£400.00 − £150.00 − £250.00 = £0.00 left. Where spending is heading is left out</span></a></li>
     <li><a href="bank.html?state=empty-home"><strong>Nothing left, on Home</strong><span class="supporting">“Nothing left to spend” in place of a daily amount</span></a></li>
+    <li><a href="bank.html?state=empty-spending"><strong>Nothing left, on Spending</strong><span class="supporting">“Nothing left to spend” in place of where it’s heading</span></a></li>
   </ul></section>
 </main>
 </body>
