@@ -4,13 +4,14 @@ import { baselineDocument, baselineWithMainPot } from '../test/baseline'
 import { bankData, JOINT_POTS, saidFor, withBank } from '../test/linkedHousehold'
 import { FRESH_MS, bankMakesCardMove, bankMakesMove, bankMakesStep, bankName, bankPays, isLinked, isStaleCardMove, isStaleStep, movedApart, movedByStep, stalePots } from './bankMakes'
 import { nameMoves } from './bankMoveNames'
+import type { BudgetDocument } from './budgetDocument'
 import { withoutBank } from './bankRecords'
 import { holdRows, isMade, movesAreStale, movesModel, tickAllMoves, tickMove } from './moves'
 import { paydayMonth } from './sectionsModel'
 import { owes } from './owes'
 import { movesLeft, stepOpen } from './paydayFlow'
 import { movesToExplain } from './moveQuestions'
-import { leaveSteps, monthMoves, tickShown, tickSteps } from './transfersRun'
+import { leaveSteps, monthMoves, tickShown, tickSteps, undoSteps } from './transfersRun'
 import { setStepTick } from './transferTicks'
 
 const TODAY = '2026-12-09', pot = (potId: string) => ({ kind: 'pot' as const, potId }), account = (accountId: string) => ({ kind: 'account' as const, accountId })
@@ -121,19 +122,48 @@ describe('a payday step the bank makes', () => {
     expect(movesToExplain(baselineDocument(), data, TODAY, 'both')).toEqual([])
   })
 
-  it('stays left as it is when the plan changes, unless it asks for more than when it was left', () => {
-    const data = groceries(31547), document = applied(data)
-    const left = withoutBank(baselineDocument(), leaveSteps(document, '2026-12', [step('groceries', document)], NOW, 'ada').document)
-    const planned = (pence: number) => {
-      const next = structuredClone(left), { starts } = next.budget.items.flatMap(item => item.spans).find(span => span.starts.price.frequency === 'monthly' && span.starts.destination.kind === 'pot' && span.starts.destination.potId === 'groceries')!
+  describe('left at less', () => {
+    const leftAt = (data: ReturnType<typeof groceries>, document = baselineDocument()) => withoutBank(document, leaveSteps(applied(data, document), '2026-12', [step('groceries', applied(data, document))], NOW, 'ada').document)
+    /** The plan's price for Groceries, raised or lowered by this much. */
+    const planned = (document: BudgetDocument, pence: number) => {
+      const next = structuredClone(document), { starts } = next.budget.items.flatMap(item => item.spans).find(span => span.starts.price.frequency === 'monthly' && span.starts.destination.kind === 'pot' && span.starts.destination.potId === 'groceries')!
       starts.price = { ...starts.price, entryAmountPence: starts.price.entryAmountPence + pence }
-      return applied(data, next)
+      return next
     }
-    for (const pence of [0, -400, -5000]) expect([pence, stepOpen(step('groceries', planned(pence)))]).toEqual([pence, false])
-    expect(step('groceries', planned(300))).toMatchObject({ amount: 32847, changedFrom: 32547 })
-    // What the page says moved is what the bank moved, never the plan it was left at.
-    const moved = movedByStep(nameMoves(left, data), '2026-12'), apart = (pence: number) => { const next = planned(pence); return movedApart(next, step('groceries', next), moved)?.pence }
-    expect([apart(0), apart(-400), apart(-1000), apart(-5000)]).toEqual([31547, 31547, undefined, 31547])
+    const short = groceries(31547), left = leftAt(short)
+
+    it('stays done when the plan is kept or lowered, showing what the bank moved', () => {
+      const moved = movedByStep(nameMoves(left, short), '2026-12')
+      const shows = (pence: number) => { const next = applied(short, planned(left, pence)); return [stepOpen(step('groceries', next)), movedApart(next, step('groceries', next), moved)?.pence] }
+      expect([0, -400, -1000, -5000].map(shows)).toEqual([[false, 31547], [false, 31547], [false, undefined], [false, 31547]])
+    })
+
+    it('asks for everything the bank hasn’t moved once the plan is raised above it, until the bank shows the rest', () => {
+      const raised = planned(left, 300), document = applied(short, raised)
+      expect(step('groceries', document)).toMatchObject({ amount: 32847, changedFrom: 31547 })
+      expect(movesLeft([step('groceries', document)])).toMatchObject({ count: 1, pence: 1300 })
+      expect(withoutBank(raised, document)).toStrictEqual(raised)
+      expect(step('groceries', applied(groceries(31547, 1000), raised))).toMatchObject({ changedFrom: 32547 })
+      const done = step('groceries', applied(groceries(31547, 1300), raised))
+      expect([stepOpen(done), done.movedPence]).toEqual([false, undefined])
+      // Put back where it was left, it asks for nothing again.
+      expect(stepOpen(step('groceries', applied(short, planned(raised, -300))))).toBe(false)
+    })
+
+    it('can be left again at the higher plan, and that taken back', () => {
+      const raised = planned(left, 300), document = applied(short, raised), again = leaveSteps(document, '2026-12', [step('groceries', document)], NOW, 'ada')
+      const saved = withoutBank(raised, again.document)
+      expect(saved.ticks!['2026-12']![GROCERIES]!.amountPence).toBe(32847)
+      expect(stepOpen(step('groceries', applied(short, saved)))).toBe(false)
+      const back = withoutBank(saved, undoSteps(applied(short, saved), '2026-12', again.ticked, NOW.toISOString(), again.before))
+      expect(step('groceries', applied(short, back))).toMatchObject({ amount: 32847, changedFrom: 31547 })
+    })
+
+    it('keeps today’s rule for a tick from before the pot was linked, whatever the bank has moved since', () => {
+      const early = planned(setStepTick(baselineDocument(), '2026-12', GROCERIES, 32547, new Date('2026-10-31T09:00:00.000Z'), 'ada'), 300)
+      expect(step('groceries', applied(groceries(300), early))).toMatchObject({ amount: 32847, changedFrom: 32547 })
+      expect(step('groceries', applied(groceries(), early))).toMatchObject({ amount: 32847, changedFrom: 32547 })
+    })
   })
 
   it('is done when more moved, with nothing to answer', () => {

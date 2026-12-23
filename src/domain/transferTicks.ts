@@ -55,8 +55,9 @@ export function setStepTick(document: BudgetDocument, month: string, key: string
   return next
 }
 
-/** Put a step's tick back as it was (undo): the saved tick, or none. */
+/** Put a step's tick back as it was (undo): the saved tick, or none. The bank's own is never saved: with none in its place, it's made again. */
 export function restoreStepTick(document: BudgetDocument, month: string, key: string, tick: StepTick | undefined): BudgetDocument {
+  if (tick && isFromBank(tick)) return setStepTick(document, month, key, null)
   const next = setStepTick(document, month, key, tick ? tick.amountPence : null, tick ? new Date(tick.at) : undefined, tick?.by)
   return tick?.confirmedLater ? { ...next, ticks: { ...next.ticks, [month]: { ...next.ticks![month], [key]: { ...next.ticks![month]![key]!, confirmedLater: true } } } } : next
 }

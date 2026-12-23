@@ -6,9 +6,10 @@ import { billsAlreadyOut } from './billPayments'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { SETTLE_PAY_KEY, setSettleTick } from './cardStatements'
 import { cardTracker, destinationKey, emptyCardTracker, localDate, monthOf, parseStatementKey, type CardTracker, type PotCheck, type PotMove, type SetAsideMove, type StatementRecord } from './cardTracker'
+import { monthPaydayPlans } from './monthStages'
 import { addMovedOut, potFlows } from './potBalances'
 import { checkedSince, lastPayLanded } from './sectionsModel'
-import { setStepTick, type StepTick } from './transferTicks'
+import { paydaySteps, setStepTick, type StepTick } from './transferTicks'
 
 /**
  * What the bank says, as the records North already keeps. `applyBank` adds them to the budget in memory, so every money
@@ -72,14 +73,28 @@ export function plannedTotals(named: readonly NamedMove[]): Map<string, PlannedT
 /** Whether a saved tick stands. One kept from these very moves (`keepBankRecords`) doesn't: theirs may have come to more since. */
 const stands = (tick: StepTick | undefined, { upTo }: PlannedTotal) => !!tick && !upTo.some(row => row.at === tick.at && Math.abs(row.pence) === tick.amountPence)
 
+/**
+ * Whether the plan now asks for more than a step was left at. Leaving it, with less moved by then than the tick says, accepts
+ * the plan as it was. Once the plan asks for more, what the bank moved counts instead. A tick from before the pot was linked
+ * is for money the bank's moves leave out, so it stands.
+ */
+function isRaisedSince(document: BudgetDocument, data: AccountData, { month, stepKey }: { month: string; stepKey: string }, tick: StepTick, { pence, upTo }: PlannedTotal): boolean {
+  const step = paydaySteps(monthPaydayPlans(document, month).plans).find(row => row.key === stepKey), link = step?.potId ? linkOf(data, step.potId) : undefined
+  if (!step || !link || Date.parse(tick.at) < Date.parse(link.countsFrom) || step.amountPence <= tick.amountPence) return false
+  return pence >= step.amountPence || (upTo.filter(row => Date.parse(row.at) <= Date.parse(tick.at)).at(-1)?.pence ?? 0) < tick.amountPence
+}
+
 /** The payday steps and card payments these moves made, ticked: each at its moves' total and the latest one's time. A real tick stands. */
-function withTicks(document: BudgetDocument, named: readonly NamedMove[]): BudgetDocument {
+function withTicks(document: BudgetDocument, data: AccountData, named: readonly NamedMove[]): BudgetDocument {
   return [...plannedTotals(named).values()].reduce((next, total) => {
     const { planned, pence, at, provider } = total
     // Taken back out, it made no step.
     const amount = 'stepKey' in planned ? Math.max(0, pence) : Math.abs(pence), by = `${BANK_MARK}${provider}`
     if (!amount) return next
-    if ('stepKey' in planned) return stands(document.ticks?.[planned.month]?.[planned.stepKey], total) ? next : setStepTick(next, planned.month, planned.stepKey, amount, new Date(at), by)
+    if ('stepKey' in planned) {
+      const tick = document.ticks?.[planned.month]?.[planned.stepKey]
+      return tick && stands(tick, total) && !isRaisedSince(document, data, planned, tick, total) ? next : setStepTick(next, planned.month, planned.stepKey, amount, new Date(at), by)
+    }
     const tracker = cardTracker(document), cardId = parseStatementKey(planned.statementKey)?.cardId
     return !tracker.cards.some(card => card.id === cardId) || stands(tracker.statements[planned.statementKey]?.ticks?.[SETTLE_PAY_KEY], total) ? next
       : setSettleTick(next, planned.statementKey, SETTLE_PAY_KEY, amount, new Date(at), by)
@@ -146,7 +161,7 @@ export function applyBank(document: BudgetDocument, data: AccountData, today: st
     const link = linkOf(data, answer.otherPotId), isGone = !link || at < new Date(link.countsFrom).toISOString()
     return isGone ? potId === hub : usable.has(answer.otherPotId)
   })
-  const ticked = withTicks(document, moves)
+  const ticked = withTicks(document, data, moves)
   // From the saved moves alone, so what this makes never feeds itself.
   const setAside = allocateSetAside(ticked, data, moves, today, usable, recordId)
   let next = withPotMoves(ticked, data, moves)

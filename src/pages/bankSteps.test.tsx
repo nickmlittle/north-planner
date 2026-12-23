@@ -86,6 +86,25 @@ describe('Payday', () => {
     expect(row(less)).toBeInTheDocument()
   })
 
+  it('asks for what the bank hasn’t moved when the plan is raised after it was left, and can be left again', () => {
+    const page = open(sentAllBut(JOINT_OPEN), read([move('groceries', 31547)]))
+    press('Leave it at £315.47')
+    const raised = structuredClone(page.saved)
+    for (const { starts } of raised.budget.items.flatMap(item => item.spans)) if (starts.price.frequency === 'monthly' && starts.destination.kind === 'pot' && starts.destination.potId === 'groceries') { starts.price = { ...starts.price, entryAmountPence: starts.price.entryAmountPence + 2000 }; break }
+    cleanup()
+    const later = open(raised, read([move('groceries', 31547)])), more = 'Move £30.00 more to Groceries'
+    expect(row(more)).toHaveTextContent('£315.47 moved, £30.00 less than planned')
+    expect(buttons(more)).toEqual(['Copy £30.00', 'Leave it at £315.47'])
+    vi.setSystemTime(new Date(2026, 10, 30, 9, 50))
+    press('Leave it at £315.47')
+    expect(row('Move £315.47 to Groceries')).toHaveTextContent('Moved 09:38, £30.00 less than planned')
+    fireEvent.click(within(document.querySelector<HTMLElement>('.toast')!).getByRole('button', { name: 'Undo' }))
+    expect(row(more)).toBeInTheDocument()
+    later.set({ data: read([move('groceries', 31547), bankMove('rest', 'groceries', 3000, at(9, 55))]) })
+    expect(row('Move £345.47 to Groceries')).toHaveTextContent('Moved 09:55')
+    expect(buttons('Move £345.47 to Groceries')).toEqual([])
+  })
+
   it('is done, with nothing to press, when a tick by hand was for more than the plan now asks', () => {
     const page = open(setStepTick(sentAllBut([GROCERIES]), MONTH, GROCERIES, PLAN.groceries + 1000, new Date(at(9, 31)), 'ada'))
     expect(screen.queryByRole('button', { name: /Got it/ })).not.toBeInTheDocument()

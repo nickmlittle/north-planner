@@ -134,9 +134,14 @@ describe.each(HOUSEHOLDS)('the same as ticking it by hand, with %s', (_, make) =
     const data = bank({ bills: 70000 }, [bankMove('a', 'bills', 6000, '2026-12-01T09:00:00.000Z'), bankMove('b', 'bills', 4000, '2026-12-02T09:00:00.000Z')])
     const names = { a: { name: 'payday' as const, planned }, b: { name: 'payday' as const, planned } }
     expect(apply(document, data, names).ticks).toEqual({ '2026-12': { [key]: { amountPence: 10000, at: '2026-12-02T09:00:00.000Z', by: 'bank:made-up' } } })
-    // A person's tick stands.
-    const ticked = setStepTick(document, '2026-12', key, 9000, new Date('2026-12-01T10:00:00.000Z'), 'ada')
-    expect(apply(ticked, data, names).ticks).toEqual(ticked.ticks)
+    // Left by a person when less had moved, and the plan now asks for more: the bank's total counts.
+    const left = setStepTick(document, '2026-12', key, 9000, new Date('2026-12-01T10:00:00.000Z'), 'ada')
+    expect(apply(left, data, names).ticks!['2026-12']![key]).toMatchObject({ amountPence: 10000, by: 'bank:made-up' })
+    // Otherwise a person's tick stands: at the plan's amount, or from before the pot was linked.
+    for (const [pence, at] of [[steps(document).find(row => row.key === key)!.amountPence, '2026-12-01T10:00:00.000Z'], [9000, '2026-10-31T10:00:00.000Z']] as const) {
+      const ticked = setStepTick(document, '2026-12', key, pence, new Date(at), 'ada')
+      expect(apply(ticked, data, names).ticks).toEqual(ticked.ticks)
+    }
   })
 
   it('part of a payday move, known by its day alone', () => {
