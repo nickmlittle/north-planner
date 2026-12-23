@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newBudgetDocument, decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { arrivalDate, confirmPay, restorePayRecord, payDateRange, payState, setPayDate, snoozePay, undoConfirmPay, validPayConfirmations, validPayDates } from './payConfirmation'
+import { arrivalDate, confirmPay, restorePayRecord, payDateRange, payState, setPayDate, snoozePay, undoConfirmPay, validPayConfirmations, validPayDates, nextPayAsk, NOT_YET_MS } from './payConfirmation'
 import { moneyArrives } from './workingDays'
 
 const month = '2027-01'
@@ -51,10 +51,27 @@ describe('payState', () => {
     const bens = { ...document(), ticks: { [month]: { 'ben:move:holiday': { amountPence: 1000, at: '2026-12-20T09:00:00.000Z' } } } }
     expect(payState(bens, month, 'ada', usual)).toBe('ask')
   })
-  it('hides Not yet for the day only', () => {
-    const snoozed = snoozePay(document(), month, 'ada', usual)
-    expect(payState(snoozed, month, 'ada', usual)).toBe('snoozed')
-    expect(payState(snoozed, month, 'ada', dayAfter(usual))).toBe('ask')
+  it('hides Not yet for an hour, then asks again the same day', () => {
+    const said = new Date(`${usual}T09:00:00Z`), later = (minutes: number) => new Date(said.getTime() + minutes * 60_000)
+    const snoozed = snoozePay(document(), month, 'ada', usual, said)
+    expect(snoozed.payConfirmations?.[month]?.ada).toEqual({ notYetOn: usual, notYetAt: said.toISOString() })
+    expect(payState(snoozed, month, 'ada', usual, later(1))).toBe('snoozed')
+    expect(payState(snoozed, month, 'ada', usual, later(59))).toBe('snoozed')
+    expect(payState(snoozed, month, 'ada', usual, later(60))).toBe('ask')
+    expect(payState(snoozed, month, 'ada', dayAfter(usual), later(10))).toBe('ask')
+  })
+  it('keeps a Not yet saved without a time for its whole day', () => {
+    const old = { ...document(), payConfirmations: { [month]: { ada: { notYetOn: usual } } } }
+    expect(payState(old, month, 'ada', usual, new Date(`${usual}T23:00:00Z`))).toBe('snoozed')
+    expect(payState(old, month, 'ada', dayAfter(usual))).toBe('ask')
+  })
+  it('says when to ask again: the soonest Not yet still holding today', () => {
+    const said = new Date(`${usual}T09:00:00Z`)
+    const snoozed = snoozePay(document(), month, 'ada', usual, said)
+    expect(nextPayAsk(snoozed, usual, new Date(`${usual}T09:20:00Z`))).toBe(said.getTime() + NOT_YET_MS)
+    expect(nextPayAsk(snoozed, usual, new Date(`${usual}T10:00:00Z`))).toBeUndefined()
+    expect(nextPayAsk(snoozed, dayAfter(usual), new Date(`${usual}T09:20:00Z`))).toBeUndefined()
+    expect(nextPayAsk(document(), usual)).toBeUndefined()
   })
 })
 
@@ -88,6 +105,8 @@ describe('validators', () => {
     expect(validPayConfirmations({ '2027-13': { ada: { at: 'x' } } })).toBe(false)
     expect(validPayConfirmations({ [month]: { ada: { at: 'x', by: 3 } } })).toBe(false)
     expect(validPayConfirmations({ [month]: { ada: { notYetOn: '23 December' } } })).toBe(false)
+    expect(validPayConfirmations({ [month]: { ada: { notYetOn: '2026-12-23', notYetAt: '2026-12-23T09:00:00.000Z' } } })).toBe(true)
+    expect(validPayConfirmations({ [month]: { ada: { notYetOn: '2026-12-23', notYetAt: 'nine' } } })).toBe(false)
     expect(validPayConfirmations({ [month]: { ada: { at: 'x', amountPence: -1 } } })).toBe(false)
     expect(validPayDates({ 'January': { ada: '2026-12-18' } })).toBe(false)
     expect(validPayDates({ [month]: { ada: '18/12/2026' } })).toBe(false)
@@ -131,8 +150,8 @@ describe('payDateRange', () => {
 describe('restorePayRecord', () => {
   it('puts a person’s record back exactly, or removes it', () => {
     const document = newBudgetDocument()
-    const snoozed = snoozePay(document, '2026-12', 'ada', '2026-11-27')
-    expect(restorePayRecord(confirmPay(snoozed, '2026-12', 'ada', new Date('2026-11-27T09:00:00Z')), '2026-12', 'ada', { notYetOn: '2026-11-27' })).toEqual(snoozed)
+    const said = new Date('2026-11-27T08:00:00Z'), snoozed = snoozePay(document, '2026-12', 'ada', '2026-11-27', said)
+    expect(restorePayRecord(confirmPay(snoozed, '2026-12', 'ada', new Date('2026-11-27T09:00:00Z')), '2026-12', 'ada', { notYetOn: '2026-11-27', notYetAt: said.toISOString() })).toEqual(snoozed)
     expect(restorePayRecord(snoozed, '2026-12', 'ada', undefined)).toEqual(document)
   })
 })
