@@ -214,6 +214,13 @@ describe('sharing the bank’s money out over purchases', () => {
     expect(waiting(some, 'groceries')).toBe(7000)
   })
 
+  it('lists money held ahead in the order it moved, whichever pot was linked first', () => {
+    const moves = [...bankPair('late', 'bills', 'amex-pot', 1000, day(7)), ...bankPair('early', 'holidays', 'amex-pot', 2000, day(5)), ...bankPair('same', 'groceries', 'amex-pot', 3000, day(7))]
+    const pots = ['bills', 'groceries', 'holidays', 'amex-pot'], from = (order: string[]) => apply(withCard([]), bank(Object.fromEntries(order.map(potId => [potId, 6000])), moves), { late: SET_ASIDE, early: SET_ASIDE, same: SET_ASIDE }).card!.movedAhead!.from
+    expect(from(pots).map(row => row.source)).toEqual([pot('holidays'), pot('bills'), pot('groceries')])
+    expect(from([...pots].reverse())).toEqual(from(pots))
+  })
+
   it('holds what’s left over for purchases sorted later, with nothing to do', () => {
     const document = two(), early = moved(document, [['a', 5000, day(5)], ['b', 10000, day(6)]])
     expect(amex(early)).toMatchObject({ state: 'matches', gapPence: 0, movedAheadPence: 3000, shouldHoldPence: 15000 })

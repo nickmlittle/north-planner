@@ -211,5 +211,6 @@ export function allocateSetAside(document: BudgetDocument, data: AccountData, na
     const pence = Math.max(0, bank.in - hand.in) - Math.max(0, bank.out - hand.out)
     return pence ? [{ personId, pence }] : []
   })
-  return { moves: moves.sort(byTime), ...from.size || people.length ? { movedAhead: { cardId: card.id, from: [...from.values()], people } } : {} }
+  const held = [...from].sort(([a, first], [b, second]) => byTime(first, second) || (a < b ? -1 : 1)).map(([, row]) => row)
+  return { moves: moves.sort((a, b) => byTime(a, b) || (a.id < b.id ? -1 : 1)), ...held.length || people.length ? { movedAhead: { cardId: card.id, from: held, people } } : {} }
 }
