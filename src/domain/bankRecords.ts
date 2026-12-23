@@ -3,7 +3,7 @@ import { allocateSetAside } from './bankAllocation'
 import { settleBills } from './bankBills'
 import { goneBefore, towardsExtra } from './bankExtra'
 import { answerKey, answerMove, plannedKey, sameAnswer, type MoveAnswer } from './bankMoveAnswers'
-import { nameMoves, type NamedMove } from './bankMoveNames'
+import { isPotUnexplained, nameMoves, type NamedMove } from './bankMoveNames'
 import { billsAlreadyOut } from './billPayments'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { SETTLE_PAY_KEY, setSettleTick } from './cardStatements'
@@ -188,7 +188,8 @@ export function applyBank(document: BudgetDocument, data: AccountData, today: st
   const setAside = allocateSetAside(ticked, data, moves, today, usable, recordId)
   let next = withPotMoves(ticked, data, moves)
   const isUnexplained = !!hub && named.some(move => move.potId === hub && move.pence < 0 && !move.name && (move.answer || !move.moves.some(row => row.accepted)))
-  if (isUnexplained) setAside.movedAhead = { cardId: cardTracker(document).cards.find(card => card.setAside)!.id, from: [], people: [], ...setAside.movedAhead, isUnexplained }
+  const hasQuestions = named.some(move => isPotUnexplained(move, hub))
+  if (isUnexplained || hasQuestions) setAside.movedAhead = { cardId: cardTracker(document).cards.find(card => card.setAside)!.id, from: [], people: [], ...setAside.movedAhead, ...isUnexplained ? { isUnexplained } : {}, ...hasQuestions ? { hasQuestions } : {} }
   if (setAside.moves.length || setAside.movedAhead) {
     const tracker = cardTracker(next)
     next = { ...next, card: { ...tracker, ...setAside.moves.length ? { moves: inOrder(tracker.moves, setAside.moves) } : {}, ...setAside.movedAhead ? { movedAhead: setAside.movedAhead } : {} } }

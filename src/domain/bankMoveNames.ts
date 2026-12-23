@@ -403,6 +403,15 @@ export function unnamedMoves(document: BudgetDocument, data: AccountData, today:
   return moves.filter(move => (!move.name || move.couldBe?.some(({ date }) => date > today)) && !doubted.has(answerKey(move)) && (move.answer || !move.moves.some(row => row.accepted) && !waits(move)))
 }
 
+/** The bank's own word for these says enough, so nobody is asked about one, but for a bill that could be more than one of the plan's, or isn't what the plan has. */
+const SAYS_ENOUGH: ReadonlySet<string> = new Set(['bill', 'round-up', 'salary-sorter'])
+
+/** A bill out of the card's own pot is the card's payment, asked about when it isn't for exactly what a bill came to. */
+export const saysEnough = (move: NamedMove, cardPots: ReadonlySet<string | undefined>) => !move.couldBe && move.moves.some(({ label }) => SAYS_ENOUGH.has(label) && !(label === 'bill' && move.pence < 0 && cardPots.has(move.potId)))
+
+/** Money in or out of the Amex pot that nobody has explained, and that someone is asked about. */
+export const isPotUnexplained = (move: NamedMove, hub: string | undefined) => !!hub && [move.potId, move.otherPotId].includes(hub) && !move.name && (!!move.answer || !move.moves.some(row => row.accepted)) && !saysEnough(move, new Set([hub]))
+
 /** The adults a move is asked of: a personal account's owner alone, or for a joint one, either. Money sent across is asked about where it arrived. */
 export function askedOf(document: Pick<BudgetDocument, 'budget' | 'household'>, move: NamedMove): string[] {
   const owners = ownersOf(document, (isPair(move) ? undefined : intoPot(move)) ?? move.potId!)

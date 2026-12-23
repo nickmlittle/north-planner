@@ -10,7 +10,9 @@ import { SETTLE_PAY_KEY } from './cardStatements'
 import type { CardTransaction } from './cardTracker'
 import { monthPaydayPlans } from './monthStages'
 import type { BudgetDestination } from './monthlyBudget'
+import { movesToExplain } from './moveQuestions'
 import { potBalance } from './potBalances'
+import { amexGap } from './potChecks'
 import { paydayMonth } from './sectionsModel'
 import { recordMove, toMove } from './setAside'
 import { setAsideCheck, shouldHold } from './setAsideCheck'
@@ -238,7 +240,7 @@ describe('any household, kept, edited and kept again', () => {
   })
 
   it('can always be saved, and changes nothing the bank or a person did', () => {
-    let ended = 0, stayed = 0, merged = 0
+    let ended = 0, stayed = 0, merged = 0, held = 0
     for (let round = 0; round < 70; round++) {
       let document = withCard(some(7, index => purchase(`t${index}`)), random(2) ? baselineDocument : () => baselineWithMainPot(pick(['bills', 'groceries', 'holidays'])))
       let data = bank(some(8, index => change(`m${index}`)).flat(), Object.fromEntries(POTS.map(id => [id, random(90000)])))
@@ -248,6 +250,8 @@ describe('any household, kept, edited and kept again', () => {
         expect([round, time, ending, figures(applied(kept, data))]).toEqual([round, time, ending, figures(before)])
         expect([round, time, ending, figures(applied(kept, left))]).toEqual([round, time, ending, figures(before)])
         expect(applied(kept, data).card!.movedAhead).toEqual(before.card!.movedAhead)
+        // Extra in the Amex pot is never to be moved out with a move of the pot's to explain.
+        if (movesToExplain(before, data, TODAY, 'both').some(move => [move.potId, move.otherPotId].includes('amex-pot'))) { held++; expect(amexGap(before, 'amex', setAsideCheck(before, 'amex', TODAY)!.gapPence, TODAY)).toBeLessThanOrEqual(0) }
         expect(keep(kept, data, ending)).toEqual(kept)
         // A question is never asked twice, and none is new but for one half of what nobody had explained.
         const open = new Set(nameMoves(document, data).filter(move => !move.name).flatMap(move => move.moves.map(row => row.providerId)))
@@ -261,5 +265,6 @@ describe('any household, kept, edited and kept again', () => {
     }
     expect([ended, stayed].every(count => count > 30)).toBe(true)
     expect(merged).toBeGreaterThan(2)
+    expect(held).toBeGreaterThan(1)
   }, 20_000)
 })

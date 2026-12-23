@@ -45,7 +45,7 @@ export interface CardTracker {
 /**
  * Money the bank shows in a card's set-aside pot that no purchase accounts for yet: moved out of a pot or main balance
  * before its purchases were sorted, or sent by an adult who hasn't ticked it. `people` can be negative: sent back to them.
- * `isUnexplained`: money has left the pot, and nobody has said yet what it was.
+ * `isUnexplained`: money has left the pot, and nobody has said yet what it was. `hasQuestions`: there's money in or out to explain.
  */
 export interface MovedAhead {
   cardId: string
@@ -53,6 +53,7 @@ export interface MovedAhead {
   from: Array<{ source: BudgetDestination; pence: number; at: string }>
   people: Array<{ personId: string; pence: number }>
   isUnexplained?: true
+  hasQuestions?: true
 }
 
 /**

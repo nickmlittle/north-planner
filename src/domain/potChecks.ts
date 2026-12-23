@@ -77,9 +77,21 @@ export function checkerOf(document: Pick<BudgetDocument, 'budget' | 'household'>
   return adults.reduce<string | undefined>((best, adult) => best === undefined || weight(adult.id) > weight(best) ? adult.id : best, undefined)
 }
 
-/** What there is to put right in the Amex pot: how short it is (negative), or the extra no bill needs, which stays put until one doesn't. */
-export const amexGap = (document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, cardId: string, gapPence: number | undefined, today: string): number =>
-  gapPence && gapPence > 0 ? Math.max(0, gapPence - neededInPot(document, cardId, today)) : gapPence ?? 0
+type GapDocument = Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>
+const beyondBills = (document: GapDocument, cardId: string, gapPence: number, today: string) => Math.max(0, gapPence - neededInPot(document, cardId, today))
+/** Money in or out of the Amex pot is still to explain, and could be why it holds more than its records say. */
+const hasQuestions = (document: GapDocument, cardId: string) => { const ahead = cardTracker(document).movedAhead; return !!ahead?.hasQuestions && ahead.cardId === cardId }
+
+/**
+ * What there is to put right in the Amex pot: how short it is (negative), or the extra no bill needs, which stays put until
+ * one doesn't. Extra waits too while there are moves of the pot's to explain, since one of them could be why.
+ */
+export const amexGap = (document: GapDocument, cardId: string, gapPence: number | undefined, today: string): number =>
+  gapPence && gapPence > 0 ? hasQuestions(document, cardId) ? 0 : beyondBills(document, cardId, gapPence, today) : gapPence ?? 0
+
+/** Whether there is extra that waits for its moves to be explained. */
+export const extraWaits = (document: GapDocument, cardId: string, today: string): boolean =>
+  hasQuestions(document, cardId) && beyondBills(document, cardId, setAsideCheck(document, cardId, today)?.gapPence ?? 0, today) > 0
 
 /**
  * Every account's checks, in the accounts' order: each pot in the plan's order, from Home's pot lines (`lines`) with

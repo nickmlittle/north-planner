@@ -1,8 +1,9 @@
 import type { AccountData } from './accountData'
-import { answerMove, type MoveAnswer } from './bankMoveAnswers'
-import { answersFor, askedOf, nameMoves, otherSides, unnamedMoves, type NamedMove } from './bankMoveNames'
+import { answerKey, answerMove, type MoveAnswer } from './bankMoveAnswers'
+import { answersFor, askedOf, isPotUnexplained, nameMoves, otherSides, saysEnough, unnamedMoves, type NamedMove } from './bankMoveNames'
 import type { BudgetDocument } from './budgetDocument'
 import { cardTracker, localDate, monthOf } from './cardTracker'
+import { extraWaits } from './potChecks'
 import { checkedSince, lastPayLanded } from './sectionsModel'
 
 /**
@@ -10,17 +11,16 @@ import { checkedSince, lastPayLanded } from './sectionsModel'
  * for them. An answer says what a move was, so it never changes what a pot holds.
  */
 
-/** The bank's own word for these says enough, so nobody is asked about one, but for a bill that could be more than one of the plan's, or isn't what the plan has. */
-const SAYS_ENOUGH: ReadonlySet<string> = new Set(['bill', 'round-up', 'salary-sorter'])
-
-/** A bill out of the card's own pot is the card's payment, asked about when it isn't for exactly what a bill came to. */
-const saysEnough = (move: NamedMove, cardPots: ReadonlySet<string | undefined>) => !move.couldBe && move.moves.some(({ label }) => SAYS_ENOUGH.has(label) && !(label === 'bill' && move.pence < 0 && cardPots.has(move.potId)))
-
-/** The moves to ask `viewer` about, oldest first. A shared device (`both`) is asked them all. */
+/**
+ * The moves to ask `viewer` about, oldest first. A shared device (`both`) is asked them all. One that has extra money in the
+ * Amex pot waiting (`extraWaits`) is asked about straight away, so something says there's more to do.
+ */
 export function movesToExplain(document: BudgetDocument, data: AccountData, today: string, viewer: string): NamedMove[] {
   if (!data.moves.length) return []
-  const cardPots = new Set(cardTracker(document).cards.map(card => card.setAside?.potId))
-  return unnamedMoves(document, data, today).filter(move => !saysEnough(move, cardPots) && (viewer === 'both' || askedOf(document, move).includes(viewer)))
+  const { cards } = cardTracker(document), cardPots = new Set(cards.map(card => card.setAside?.potId)), hub = cards.find(card => card.setAside)
+  const asked = unnamedMoves(document, data, today), keys = new Set(asked.map(answerKey))
+  const held = hub && extraWaits(document, hub.id, today) ? nameMoves(document, data).filter(move => isPotUnexplained(move, hub.setAside!.potId) && !keys.has(answerKey(move))) : []
+  return (held.length ? [...asked, ...held].sort((a, b) => a.at.localeCompare(b.at)) : asked).filter(move => !saysEnough(move, cardPots) && (viewer === 'both' || askedOf(document, move).includes(viewer)))
 }
 
 /** A pot the money could have gone to, or come from: when its own side of the move was made, and what it changed by. */
