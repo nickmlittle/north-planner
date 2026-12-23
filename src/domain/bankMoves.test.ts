@@ -158,6 +158,13 @@ describe.each(HOUSEHOLDS)('the same as ticking it by hand, with %s', (_, make) =
     expect(waiting(next, 'groceries')).toBe(waiting(document, 'groceries') - 6240)
   })
 
+  it('card money that went by way of the main balance', () => {
+    const document = make(), at = '2026-11-28T09:00:00.000Z', moves = [bankMove('out', 'groceries', -6240, '2026-11-27T12:00:00.000Z'), bankMove('in', 'amex-pot', 6240, at)]
+    const next = applyBank(document, bank({ groceries: 300000, 'amex-pot': 36025 }, moves), TODAY)
+    expect(states(next)).toEqual(states(typed(recordMove(document, 'amex', ['AT268000000000000000026'], new Date(at), 'hand'), { groceries: 300000, 'amex-pot': 36025 })))
+    expect(withoutBank(document, next)).toStrictEqual(document)
+  })
+
   it('the card paid', () => {
     const document = make(), at = '2026-12-05T09:00:00.000Z', planned = { kind: 'planned' as const, statementKey: BILL }
     const data = bank({ 'amex-pot': 100 }, [bankMove('paid', 'amex-pot', -64962, at)])

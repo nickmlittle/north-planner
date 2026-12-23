@@ -19,7 +19,7 @@ import { PotSheet } from './PotSheet'
 const TODAY = '2026-12-16', NOW = `${TODAY}T18:00:00.000Z`, POTS = ['bills', 'groceries', 'holidays', 'amex-pot', 'ada-spend']
 const at = (day: number, hour = 10) => `2026-12-${String(day).padStart(2, '0')}T${hour}:00:00.000Z`
 const read = (...moves: BankMove[]) => bankData(moves, { at: NOW, pots: POTS })
-const LEFT = bankMove('left', 'groceries', -3000, at(15)), OWN = bankMove('own', 'ada-spend', -2500, at(16))
+const LEFT = bankMove('left', 'groceries', -3000, at(15)), OWN = bankMove('own', 'ada-spend', -2500, at(15, 16))
 const said = (document: BudgetDocument, key: string, answer: MoveAnswer) => answerMove(document, { provider: 'made-up', key }, answer)
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date', 'performance'] }); vi.setSystemTime(new Date(NOW)) })
@@ -70,7 +70,7 @@ it('counts them as one thing to do beside Home', () => {
 
 it('lists every one, each answered on its own, until there are none', () => {
   const { page } = explain([LEFT, OWN])
-  expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual(['£30.00 left Groceries15 December · to the joint account', '£25.00 left your Spending16 December · to Starling Ada'])
+  expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual(['£30.00 left Groceries15 December · to the joint account', '£25.00 left your Spending15 December · to Starling Ada'])
   press(/^£25.00 left your Spending/)
   press('Skip for now')
   expect(screen.getAllByRole('listitem')).toHaveLength(2)

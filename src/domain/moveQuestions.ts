@@ -1,6 +1,6 @@
 import type { AccountData } from './accountData'
 import { answerMove, type MoveAnswer } from './bankMoveAnswers'
-import { answersFor, askedOf, nameMoves, unnamedMoves, type NamedMove } from './bankMoveNames'
+import { answersFor, askedOf, nameMoves, otherSides, unnamedMoves, type NamedMove } from './bankMoveNames'
 import type { BudgetDocument } from './budgetDocument'
 import { localDate, monthOf } from './cardTracker'
 import { checkedSince, lastPayLanded } from './sectionsModel'
@@ -24,8 +24,8 @@ export type AnswerChoice = { kind: 'answer'; answer: MoveAnswer } | { kind: 'pot
 
 /** What can be said of a move, the likeliest first. `document` has the bank applied. */
 export function answerChoices(move: NamedMove, document: BudgetDocument, data: AccountData, today: string): AnswerChoice[] {
-  const answers = answersFor(move, document, data, today), named = nameMoves(document, data), date = localDate(new Date(move.at))
-  const sideOf = (potId: string) => named.find(row => row.potId === potId && row.key !== move.key && row.pence === -move.pence && localDate(new Date(row.at)) === date)
+  const answers = answersFor(move, document, data, today), sides = otherSides(move, document, data)
+  const sideOf = (potId: string) => sides.find(row => row.potId === potId)
   const pots = answers.flatMap((answer): OtherPot[] => {
     if (answer.kind !== 'between-pots') return []
     return [{ potId: answer.otherPotId, at: sideOf(answer.otherPotId)?.at ?? move.at, pence: -move.pence }]

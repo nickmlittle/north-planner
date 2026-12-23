@@ -136,6 +136,24 @@ describe('a move between a link that ends and one that stays', () => {
     expect(moving(applied(withRow(kept, bought('b', '2026-12-08', 700, 'groceries')), data))).toEqual([['b', 700, false]])
   })
 
+  it.each([['groceries'], ['amex-pot']])('keeps card money that went by way of the main balance once when %s goes', going => {
+    const document = withCard([bought('a', '2026-12-04', 5000, 'groceries')]), data = bank([bankMove('out', 'groceries', -5000, on(5)), bankMove('in', 'amex-pot', 5000, on(6, '08:00'))], { 'amex-pot': 5000 })
+    const kept = keep(document, data, [going]), left = without(data, [going])
+    for (const rows of [left, data]) {
+      expect([moving(applied(kept, rows)), asked(kept, rows)]).toEqual([[], []])
+      expect(amex(applied(kept, rows))).toMatchObject({ state: 'matches', shouldHoldPence: 5000 })
+    }
+    expect(moving(applied(keep(kept, data, [going]), data))).toEqual([])
+  })
+
+  it('goes on asking which pot it was when one of the two goes', () => {
+    const document = withCard([bought('a', '2026-12-04', 5000, 'groceries')])
+    const data = bank([bankMove('out', 'groceries', -5000, on(5)), bankMove('other', 'bills', -5000, on(5, '10:00')), bankMove('in', 'amex-pot', 5000, on(5, '11:00'))]), kept = keep(document, data, ['bills']), left = without(data, ['bills'])
+    expect([moving(applied(document, data)), asked(document, data)]).toEqual([[['a', 5000, false]], ['out', 'other']])
+    expect([moving(applied(kept, left)), asked(kept, left)]).toEqual([[['a', 5000, false]], ['out']])
+    expect(moving(applied(kept, data))).toEqual([['a', 5000, false]])
+  })
+
   it.each([['bills'], ['holidays']])('keeps money between two pots once when %s goes', going => {
     const document = withCard([]), data = bank(bankPair('pair', 'bills', 'holidays', 700, on(5))), kept = keep(document, data, [going]), left = without(data, [going])
     for (const [from, rows] of [[kept, left], [kept, data], [keep(kept, data, [going]), left]] as const) {
@@ -187,13 +205,18 @@ describe('any household, kept, edited and kept again', () => {
   const purchase = (id: string) => { const at = time(); return bought(id, at.slice(0, 10), random(4) ? 100 + random(9000) : -100 - random(3000), pick(PLACES), random(3) ? OPEN : BILL) }
   function change(id: string): BankMove[] {
     const at = time(), pence = 100 + random(9000), from = pick(PLACES), own = (potId: string) => OWN[potId] ? { sourceAccountId: OWN[potId] } : {}
-    switch (random(7)) {
+    switch (random(9)) {
       case 0: case 1: return bankPair(id, from, 'amex-pot', pence, at)
       case 2: return bankPair(id, 'amex-pot', from, pence, at)
       case 3: return bankPair(id, from, pick(PLACES.filter(other => other !== from)), pence, at)
       case 4: return [bankMove(id, 'amex-pot', pence, at)]
       case 5: return [bankMove(`${id}-out`, 'ada-spend', -pence, at, own('ada-spend')), bankMove(id, pick(['bills', 'groceries', 'amex-pot']), pence, new Date(Date.parse(at) + 60_000).toISOString(), { fromOtherAccount: true, sentBy: 'ada' })]
-      default: { const potId = pick(['bills', 'groceries', 'holidays']); return [bankMove(id, potId, random(2) ? -pence : amountOf(potId), at)] }
+      // By way of the main balance, to the card's pot or back again. There are few amounts, so sometimes more than one could be either half.
+      case 6: case 7: {
+        const amount = pick([3000, 4500]), later = (minutes: number) => new Date(Date.parse(at) + minutes * 60_000).toISOString(), first = bankMove(`${id}-out`, pick(['bills', 'groceries', 'holidays']), -amount, at)
+        return random(5) ? [first, bankMove(id, 'amex-pot', amount, later(random(25 * 60)))] : [first, bankMove(id, POTS.find(potId => first.sourcePotId === `source-${potId}`)!, amount, later(random(600)))]
+      }
+      default: { const potId = pick(['bills', 'groceries', 'holidays']); return [bankMove(id, potId, random(2) ? -pence : random(2) ? amountOf(potId) : pence, at)] }
     }
   }
   /** What a person could do between, and what the bank could show. */

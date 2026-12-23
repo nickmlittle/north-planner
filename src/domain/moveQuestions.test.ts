@@ -9,7 +9,7 @@ import { answerChoices, learnedMoves, movesToExplain, notSpentOutside } from './
 import { householdState } from './householdState'
 import { potDetail } from './potDetail'
 
-const TODAY = '2026-12-15', READ = '2026-12-15T17:12:00.000Z'
+const TODAY = '2026-12-16', READ = '2026-12-16T17:12:00.000Z'
 const day = (date: number, hour = 10) => `2026-12-${String(date).padStart(2, '0')}T${hour}:00:00.000Z`
 const out = (id: string, pence = -3000, at = day(15), more: Partial<BankMove> = {}) => bankMove(id, 'groceries', pence, at, more)
 const answered = (document: BudgetDocument, key: string, kind: 'spent' | 'other') => answerMove(document, { provider: 'made-up', key }, { kind })

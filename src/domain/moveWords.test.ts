@@ -12,7 +12,7 @@ import { movesToExplain } from './moveQuestions'
 import { answerWords, moveWords } from './moveWords'
 
 const TODAY = '2026-12-16', AT = '2026-12-15T10:00:00.000Z', POTS = ['groceries', 'holidays', 'bills', 'amex-pot', 'ada-spend', 'ben-spend']
-const read = (...moves: BankMove[]) => bankData(moves, { at: '2026-12-16T08:00:00.000Z', pots: POTS })
+const read = (...moves: BankMove[]) => bankData(moves, { at: '2026-12-16T12:00:00.000Z', pots: POTS })
 const words = (move: BankMove | BankMove[], viewer = 'ada') => {
   const document = baselineDocument(), named = nameMoves(document, read(...[move].flat()))[0]!
   const { what, where, date } = moveWords(document, named, viewer)

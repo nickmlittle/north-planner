@@ -273,13 +273,15 @@ function merged(first: SetAsideMove, second: SetAsideMove): SetAsideMove[] {
 
 /**
  * Says what each move between a link that's ending and one that stays was, for the half the bank goes on showing: nothing
- * could tell from that alone, and it would be asked about, or taken for something else.
+ * could tell from that alone, and it would be asked about, or taken for something else. Money out that nobody could name goes
+ * on being asked about, though with fewer pots left it might now look like only one thing.
  */
 function withHalvesSaid(document: BudgetDocument, data: AccountData, left: AccountData, named: readonly NamedMove[], name: typeof nameMoves): BudgetDocument {
   const staying = new Set(left.links.map(link => link.sourceId)), alone = new Map(name(document, left).map(move => [answerKey(move), move]))
   let next = document
   for (const move of named) {
-    const stays = (row: BankMove) => staying.has(row.sourcePotId), gone = move.moves.find(row => !stays(row))
+    const stays = (row: BankMove) => staying.has(row.sourcePotId), gone = move.moves.find(row => !stays(row)), still = alone.get(answerKey(move))
+    if (!move.name && !move.answer && move.pence < 0 && !gone && (!still || still.name)) next = answerMove(next, move, { kind: 'ask' })
     if (!move.name || !gone) continue
     const goneTo = data.links.find(link => link.sourceId === gone.sourcePotId)!.potId
     const isBetween = move.answer ? move.answer.kind === 'between-pots' : !!move.otherPotId && (move.name === 'between-pots' || move.name === 'set-aside'), planned = plannedOf(move)
