@@ -2,7 +2,11 @@
 // Home's tasks once the pots are linked, with the page left open past the hour a check is good for.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { applyBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
+import { householdState } from '../domain/householdState'
+import { setAsideCheck } from '../domain/setAsideCheck'
+import { bankPair } from '../test/bank'
 import { baselineDocument } from '../test/baseline'
 import { bankData } from '../test/linkedHousehold'
 import type { Bank } from '../state/bank'
@@ -56,4 +60,18 @@ it('leaves the amount to move out of the sidebar’s line while the bank can’t
   expect(screen.getByText('14059')).toBeInTheDocument()
   page.set({ bank: { refresh: 'failed', lastGoodAt: () => '2026-12-14T08:00:00.000Z' } })
   expect(screen.getByText('0')).toBeInTheDocument()
+})
+
+it('has no task for money the Amex pot holds ahead of purchases to be sorted, and one for money nothing explains', () => {
+  vi.setSystemTime(READ('2026-12-15'))
+  const at = READ('2026-12-15').toISOString(), document = baselineDocument()
+  const holds = (pence: number, moves: ReturnType<typeof bankPair> = []) => {
+    const data = bankData(moves, { at })
+    return applyBank(document, { ...data, readings: data.readings.map(row => row.sourceId === 'source-amex-pot' ? { ...row, pence } : row) }, '2026-12-15')
+  }
+  const kinds = (shown: BudgetDocument) => householdState(shown, '2026-12-15', 'ada').tasks.map(task => task.kind)
+  const ahead = holds(60104, bankPair('ahead', 'groceries', 'amex-pot', 9240, '2026-12-15T08:00:00.000Z'))
+  expect(setAsideCheck(ahead, 'amex', '2026-12-15')!.movedAheadPence).toBeGreaterThan(0)
+  expect(kinds(ahead)).not.toContain('amex-gap')
+  expect(kinds(holds(400000))).toContain('amex-gap')
 })

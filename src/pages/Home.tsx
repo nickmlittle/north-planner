@@ -171,7 +171,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     return () => window.clearTimeout(timer)
   }, [askAt])
   const explain = useMovesToExplain(document, today)
-  const { stale: stalePots, checking: checkingBank } = useBankCheck(document, today)
+  const { stale: stalePots, checking: checkingBank, line: bankLine } = useBankCheck(document, today)
   const state = householdState(document, today, person, { ...naming, stalePots, checkingBank, explain })
   const asking = explain.find(move => answerKey(move) === explaining)
   // A link can name a pot that's gone or has no card (the Amex pot): it opens nothing.
@@ -294,7 +294,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     ...comingRows.length ? [{ id: 'coming', label: 'Coming up' }] : [],
   ] }
   return <PageLayout className={'home-page north-foundation' + (rise ? ' home-page--rise' : '')} bodyClassName="home-split" onClickCapture={() => { acted.current = true }}
-    header={{ titleText: 'Home', titlePrefix: 'Home, ', title: name, titleInDate: true, date: longDayDate(today), basis }}
+    header={{ titleText: 'Home', titlePrefix: 'Home, ', title: name, titleInDate: true, date: longDayDate(today), basis, note: checkingBank ? undefined : bankLine }}
     sections={homeTabs} cardSection="todo"
     card={<HomeNext {...words} done={covered} doneNote={clears || isCleared ? `${paidName} is covered` : undefined} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={state.status.next && state.upcoming[0] ? () => onOpen(state.upcoming[0]!.target, state.upcoming[0]) : undefined}

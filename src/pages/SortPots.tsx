@@ -1,6 +1,7 @@
 import { ChevronRight, CircleAlert, Check } from 'lucide-react'
 import { contentIcon } from '../components/ui'
 import type { MoveRound, SortMove, SortPot } from '../domain/sortPreview'
+import type { BankCheck } from '../state/useBankCheck'
 import { PotTracker } from './PotTracker'
 import type { SortNames } from './sortDestinations'
 import { direction, monthName, potFigure } from './sortText'
@@ -58,6 +59,15 @@ export function MovesSoFar({ move, left, onSplit }: { move: SortMove; left: numb
       {allPence !== nowPence && <p className="task-meta supporting">{allPence ? `${pounds(Math.abs(allPence))}${allPence < 0 !== nowPence < 0 && nowPence ? ` ${direction(allPence)}` : ''}` : 'Nothing'} once {left === 1 ? 'the last row is' : `the ${left} rows are`} placed</p>}
     </div>
     {ids.length > 0 && <button type="button" className="button button--quiet steps-toggle" onClick={onSplit}>See the split by pot<ChevronRight className="chevron" {...contentIcon}/></button>}
+  </section>
+}
+
+/** In place of either, while the bank can't be asked what's still to move. */
+export function MovesLost({ check: { line = '' }, done = false }: { check: Pick<BankCheck, 'line'>; done?: boolean }) {
+  const says = <p className="supporting">{line}{line.endsWith('…') ? '' : '.'}</p>
+  return <section className={done ? 'section' : undefined} aria-labelledby="sort-moves">
+    {done ? <div className="section-head"><h2 className="section-title" id="sort-moves">Moves</h2></div> : <h2 className="quiet-heading" id="sort-moves">Moves</h2>}
+    {says}
   </section>
 }
 

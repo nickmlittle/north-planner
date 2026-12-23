@@ -13,6 +13,8 @@ export type BankCheck = {
   checking: boolean
   /** Why, when there are any: "Can’t reach Monzo, last checked 09:12". */
   line?: string
+  /** The same of one pot, when North can't ask for money about it. */
+  lineFor: (potId: string) => string | undefined
   /** What the bank shows was moved for a month's payday steps, by step, whatever was ticked by hand. */
   moved: (month: string) => ReturnType<typeof movedByStep>
 }
@@ -54,8 +56,13 @@ export function useBankCheck(document: BudgetDocument, today: string, { asks = f
     return (month: string) => linked && data ? movedByStep(named ??= nameMoves(document, data), month) : NO_MOVES
   }, [document, data, linked])
 
-  if (!bank || !stale.size) return { stale: NO_POTS, checking: false, moved }
-  const checking = isOld && bank.refresh !== 'failed', name = bankName(document, [...stale][0]!)
-  const last = [...stale].flatMap(id => bank.lastGoodAt(id) ?? []).sort((a, b) => Date.parse(a) - Date.parse(b))[0]
-  return { stale, checking, moved, line: checking ? `Checking ${name}…` : `Can’t ${isOld ? 'reach' : 'check'} ${name}${last ? `, last checked ${timeWhen(last, today)}` : ''}` }
+  if (!bank || !stale.size) return { stale: NO_POTS, checking: false, moved, lineFor: () => undefined }
+  const checking = isOld && bank.refresh !== 'failed'
+  const say = (pots: readonly string[]) => {
+    const name = bankName(document, pots[0]!), old = pots.some(id => !unsure.has(id))
+    if (old && checking) return `Checking ${name}…`
+    const last = pots.flatMap(id => bank.lastGoodAt(id) ?? []).sort((a, b) => Date.parse(a) - Date.parse(b))[0]
+    return `Can’t ${old ? 'reach' : 'check'} ${name}${last ? `, last checked ${timeWhen(last, today)}` : ''}`
+  }
+  return { stale, checking, moved, line: say([...stale]), lineFor: potId => stale.has(potId) ? say([potId]) : undefined }
 }

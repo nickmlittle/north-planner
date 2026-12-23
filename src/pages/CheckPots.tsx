@@ -6,6 +6,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { neededInPot } from '../domain/billSum'
 import { bankMakesMove, bankPays } from '../domain/bankMakes'
 import { notSpentOutside } from '../domain/moveQuestions'
+import { movesAreStale } from '../domain/moves'
 import { shouldHold } from '../domain/setAsideCheck'
 import { cardLoop, loopCard } from '../domain/cardLoop'
 import { cardTracker, checkTime, localDate, parsePence, POT_CHECK_REASONS, type PotCheckReason } from '../domain/cardTracker'
@@ -75,7 +76,7 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
   const labels = shortAccountLabels(document.budget.accounts, adults)
   const destination = destinationNamer(document)
   const state = householdState(document, today, person, { nameDestination: destination, nameAccount: id => labels.get(id) ?? 'Account' })
-  const checks = potChecks(document, state.pots, today)
+  const checks = potChecks(document, state.pots, today), { stale } = useBankCheck(document, today)
   const signedIn = useSharedEditing()?.adultId, bank = useBank()
   /** The same rows as worked out from another copy of the budget, to see whether a figure has moved. */
   const rowsIn = (from: BudgetDocument) => potChecks(from, householdState(from, today, person, { nameDestination: destinationNamer(from), nameAccount: id => labels.get(id) ?? 'Account' }).pots, today).accounts.flatMap(account => account.rows)
@@ -108,7 +109,7 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
   const by = signedIn ?? (own ? person : undefined)
   const sinceText = checks.since ? `Since payday, ${longDay(checks.since)}` : 'This month'
   // A linked Amex pot has the bank's balance, which needs no moves made to line up.
-  const loop = bankPays(document) ? null : cardLoop(document, today)
+  const loop = bankPays(document) || movesAreStale(document, today, stale) ? null : cardLoop(document, today)
   const card = loopCard(cardTracker(document))
   const latest = shown.map(account => account.lastAt).filter((at): at is string => !!at).sort().at(-1)
 
