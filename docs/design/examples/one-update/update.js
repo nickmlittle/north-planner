@@ -33,7 +33,7 @@ const AMEX_ONLY = ['amex', 'renew-due'].includes(base)
 const CHECKING = state === 'checking'
 const NOTHING_NEW = base === 'nothing-new'
 const OLD = '16/12 21:40'
-const APPROVE = '#approve' // straight to approving, which is drawn separately
+const APPROVE = '../account-setup/setup.html?state=again' // straight to approving
 const SAVED = asked.get('saved') // the typed balance, once saved here
 const CHASE_DUE = !(FRESH || AMEX_ONLY || BEHIND || ENDED || SAVED)
 /** One account: its name, what it was last updated by and when, whether it's due, and what pressing it does. */
