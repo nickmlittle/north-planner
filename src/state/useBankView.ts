@@ -6,6 +6,7 @@ import { localDate } from '../domain/cardTracker'
 import { connectable } from '../domain/providers'
 import { readAccountRows, refresh as askBank, type AccountRows, type RefreshOutcome, type SourceRef } from './accountsApi'
 import type { Bank, BankUpdate } from './bank'
+import { watchBank } from './bankSignal'
 import { accountDataFor, feeding, lastGoodFor, refreshable, withoutLinks } from './bankRows'
 import type { HouseholdBudgetScope } from './householdBudgetApi'
 import type { HouseholdBudgetDraft } from './householdBudgetDraft'
@@ -21,6 +22,8 @@ const ONE_RETURN_MS = 1000
 /** Someone else's refresh is under way: how long to leave it before looking, and how many times to look. */
 const LOOK_AGAIN_MS = 4000
 const MOST_LOOKS = 3
+/** One move can bring several messages. After the first is read for, the rest are read for together. */
+const BURST_MS = 1000
 
 const NO_OUTCOMES: Outcomes = {}
 type View = { key: string; rows: AccountRows | null; firstFailed: boolean; refresh: Bank['refresh']; outcomes: Outcomes; at: Date }
@@ -41,7 +44,8 @@ const draftWithBank = (draft: HouseholdBudgetDraft, apply: (document: BudgetDocu
  * saved without them. New rows change what is on screen and never the editor, so an open form can still save.
  *
  * Rows are read when the budget first arrives, when North comes back to the front and after each save, and the bank is
- * asked for a refresh on the first two. The last rows read are kept on the device. On one that has none, the budget is
+ * asked for a refresh on the first two. They are also read, and the bank not asked, when the server says a refresh has
+ * changed them. The last rows read are kept on the device. On one that has none, the budget is
  * held back until they have been read once, because until then North can't tell which pots follow the bank. Once they
  * have, even to say that nothing is linked, a read that fails holds nothing back.
  *
@@ -168,6 +172,30 @@ export function useBankView<S extends ReturnType<typeof useSharedHouseholdBudget
     // eslint-disable-next-line react-hooks/set-state-in-effect -- what was read is dropped with the access to it
     setView(before => ({ ...before, rows: null, firstFailed: false, refresh: 'idle', outcomes: {} }))
   }, [on, access])
+
+  // A refresh has changed what the bank shows. Only read: asking the bank from here would bring another message.
+  const isOpen = access !== 'unavailable'
+  useEffect(() => {
+    if (!on || !isOpen) return
+    const reads = book.current
+    let isReading = false, isWanted = false, isStopped = false, timer: number | undefined
+    const onChange = () => {
+      // The first budget reads them anyway.
+      if (reads.readFor === null || isStopped) return
+      isWanted = isReading
+      if (isReading) return
+      isReading = true
+      void load().then(() => {
+        if (!isStopped) timer = window.setTimeout(() => { isReading = false; if (isWanted) onChange() }, BURST_MS)
+      })
+    }
+    const stop = watchBank(own, onChange)
+    return () => {
+      isStopped = true
+      window.clearTimeout(timer)
+      stop()
+    }
+  }, [on, isOpen, own, load])
 
   // The first budget, then each one saved since, by either adult: a tick or an upload can go with a move just made.
   useEffect(() => {
