@@ -89,9 +89,13 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const returns = month === monthOf(today) ? expectingBack(tracker, today).length : 0
   const paid = payments(tracker).filter(row => monthOf(row.date) === month).length
 
+  /** There is something in the record to open: the month's transactions, a task, a return or a payment. */
+  const record = !!task || inMonth > 0 || returns > 0 || paid > 0
   const months = recordMonths(tracker, month, today)
   const header = {
     titleText: 'Spending', titlePrefix: 'Spending, ', monthLabel: formatMonth(month), titleInDate: true, date: longDayDate(today), basis: spendingBasis(recorded),
+    // The door to the month's transactions, on every width: the quiet line ends with it.
+    ...record ? { basisLink: { label: inMonth > 0 ? `${inMonth} ${inMonth === 1 ? 'transaction' : 'transactions'}` : 'Transactions', onClick: () => onOpenRecord(), short: recorded ? `Recorded to ${longDay(recorded)}` : 'Nothing recorded yet' } } : {},
     // On a phone the header sits outside the page, so the title carries the foundation's styles itself.
     title: <div className="north-foundation"><BudgetOptionsMenu label="Month" heading={{ id: 'spending-month', text: label }} options={months.map(value => ({ label: formatMonth(value), current: value === month, onSelect: () => { if (value !== month) onMonthChange(value) } }))}/></div>,
     actions: card && <button type="button" className="button button--outline" onClick={() => setSheet('upload')}><FileText {...contentIcon}/>Upload</button>,
@@ -119,7 +123,6 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
 
   // Phones show one section at a time: Household and Yours (or each adult). The transactions open from the quiet line
   // under the date, on whichever section shows.
-  const record = !!task || inMonth > 0 || returns > 0 || paid > 0
   const trendTabs = { label: 'Spending sections', tabs: [
     ...sections.map(({ section, trend }) => ({ id: section.side, label: section.title, ...statusTab(trend.status) })),
   ] }
@@ -129,8 +132,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const alignWith = charts.flatMap(trendEndTexts)
 
   return <>
-    <PageLayout className="spending-trend north-foundation" bodyClassName="trend-body" header={header} sections={trendTabs}
-      dateLink={record ? { label: inMonth > 0 ? `${inMonth} ${inMonth === 1 ? 'transaction' : 'transactions'}` : 'Transactions', onClick: () => onOpenRecord(), basis: recorded ? `Recorded to ${longDay(recorded)}` : 'Nothing recorded yet' } : undefined}>{({ panel, phone }) => <>
+    <PageLayout className="spending-trend north-foundation" bodyClassName="trend-body" header={header} sections={trendTabs}>{({ panel, phone }) => <>
         <div className="trend-sections">{sections.map(({ section, trend }, index) => {
           const id = `spending-${section.side}`
           const heavyId = trend.heavyPotIds[0]

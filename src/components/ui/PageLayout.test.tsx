@@ -110,18 +110,19 @@ it.each(['Home', 'SpendingTrend', 'SpendingRecordView', 'PlanScreen'])('%s leave
 it('ends the phone’s quiet line with a link, on one row with its own shorter words', () => {
   phone()
   const onClick = vi.fn()
-  const { container } = render(<PageLayout className="north-foundation" bodyClassName="body" header={{ title: 'December', titleText: 'Spending', titleInDate: true, date: 'Tuesday 8 December', basis: 'Spending recorded to 7 December' }}
-    dateLink={{ label: '58 transactions', onClick, basis: 'Recorded to 7 December' }}>{() => <p>Body</p>}</PageLayout>)
+  const { container } = render(<PageLayout className="north-foundation" bodyClassName="body" header={{ title: 'December', titleText: 'Spending', titleInDate: true, date: 'Tuesday 8 December', basis: 'Spending recorded to 7 December', basisLink: { label: '58 transactions', onClick, short: 'Recorded to 7 December' } }}>{() => <p>Body</p>}</PageLayout>)
   const line = container.querySelector('.page-date .page-header-basis')!
-  expect(line).toHaveClass('page-date-linked')
+  expect(line).toHaveClass('page-basis-linked')
   expect(line.textContent).toBe('Recorded to 7 December58 transactions')
   fireEvent.click(within(line as HTMLElement).getByRole('button', { name: '58 transactions' }))
   expect(onClick).toHaveBeenCalledTimes(1)
 })
 
-it('has no link on a wide page', () => {
+it('keeps the link on a wide page, beside the line’s full words', () => {
   queries(() => false)
-  render(<PageLayout className="north-foundation" bodyClassName="body" header={{ title: 'December', titleText: 'Spending', date: 'Tuesday 8 December', basis: 'Spending recorded to 7 December' }}
-    dateLink={{ label: '58 transactions', onClick: () => {} }}>{() => <p>Body</p>}</PageLayout>)
-  expect(screen.queryByRole('button', { name: '58 transactions' })).toBeNull()
+  const onClick = vi.fn()
+  const { container } = render(<PageLayout className="north-foundation" bodyClassName="body" header={{ title: 'December', titleText: 'Spending', date: 'Tuesday 8 December', basis: 'Spending recorded to 7 December', basisLink: { label: '58 transactions', onClick, short: 'Recorded to 7 December' } }}>{() => <p>Body</p>}</PageLayout>)
+  expect(container.querySelector('.page-header-basis')!.textContent).toBe('Spending recorded to 7 December58 transactions')
+  fireEvent.click(screen.getByRole('button', { name: '58 transactions' }))
+  expect(onClick).toHaveBeenCalledTimes(1)
 })

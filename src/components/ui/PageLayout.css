@@ -49,13 +49,6 @@
   .north-foundation.page-frame.page-layout--phone{padding-block-start:0}
   /* It keeps room for both lines on every page, so the tabs and what follows start at one height whichever page shows. */
   .page-date{min-height:calc(2 * var(--small-line));margin-block-end:calc(var(--space-6) - var(--space-3))}
-  /* The quiet line's link: Ink in the line's own type, on the line's one row, so the header keeps its height whatever the
-     words; the line's own words shorten first. The button's 44px target overhangs it. */
-  .page-date-linked{display:flex;align-items:center;min-width:0;height:var(--small-line)}
-  .page-date-linked>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .page-date-linked>span:not(:empty)::after{content:" · ";white-space:pre}
-  .page-date-link{flex:none;--button-line:var(--small-line);font:inherit;font-weight:var(--weight-medium);color:var(--ink);margin-inline:0;padding-inline:0;-webkit-tap-highlight-color:transparent}
-  .page-date-link svg{color:var(--moss)}
 }
 
 /* Arriving. Content rises in once: a page when it opens, a section (and Home's card) each time its tab shows it, since

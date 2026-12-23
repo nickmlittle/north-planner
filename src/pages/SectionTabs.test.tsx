@@ -98,7 +98,7 @@ it('shows Spending one section at a time on a phone: Household and Yours, with t
   const line = container.querySelector('.page-date .page-header-basis')!
   expect(line.textContent).toMatch(/^Recorded to .+10 transactions$/)
   fireEvent.click(within(row('Spending sections')).getByRole('tab', { name: /^Yours/ }))
-  fireEvent.click(screen.getByRole('button', { name: '10 transactions' }))
+  fireEvent.click(within(line as HTMLElement).getByRole('button', { name: '10 transactions' }))
   expect(onOpenRecord).toHaveBeenCalledTimes(1)
   // The wide page's Transactions links stay on the wide page.
   expect(screen.queryByRole('button', { name: /All 10 November transactions/ })).toBeNull()

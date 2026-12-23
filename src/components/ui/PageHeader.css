@@ -14,6 +14,13 @@
 .page-header-date p:not(.page-header-title){margin:0;font:var(--type-small)}
 .page-header-date .page-header-today{color:var(--ink);font-weight:var(--weight-medium)}
 .page-header-date .page-header-basis{color:var(--moss)}
+/* The quiet line with a link (BasisLine): one row whatever the words, so the header keeps its height; the line's own
+   words shorten first. The link is Ink in the line's type, and its 44px target overhangs the line. */
+.page-basis-linked{display:flex;align-items:center;min-width:0;height:var(--small-line)}
+.page-basis-linked>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page-basis-linked>span:not(:empty)::after{content:" · ";white-space:pre}
+.page-basis-link{flex:none;--button-line:var(--small-line);font:inherit;font-weight:var(--weight-medium);color:var(--ink);margin-inline:0;padding-inline:0;-webkit-tap-highlight-color:transparent}
+.page-basis-link svg{color:var(--moss)}
 /* A title above the date: Home’s month. */
 .page-header-date .page-header-title{color:var(--ink);letter-spacing:normal;line-height:1.25}
 /* Or a month that picks the month, Spending’s: a menu heading in the same type, its 44px target overhanging the line. */

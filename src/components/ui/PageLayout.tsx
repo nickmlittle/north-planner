@@ -1,7 +1,5 @@
 import { useLayoutEffect, type ComponentProps, type HTMLAttributes, type MouseEventHandler, type ReactNode, type Ref } from 'react'
-import { ChevronRight } from 'lucide-react'
-import { contentIcon } from './contentIcon'
-import { PageHeader } from './PageHeader'
+import { BasisLine, PageHeader } from './PageHeader'
 import { useSectionTabs, type SectionTab } from './SectionTabs'
 import { usePhoneLayout } from './usePhoneLayout'
 import { usePinnedRows } from './pinnedRows'
@@ -38,14 +36,12 @@ function usePinnedTitle(phone: boolean) {
  * pinned. From 768px it's the page's header over its body, with every section showing.
  * A page's content rises in when it arrives, and a section when its tab is pressed; what is pinned stays still (PageLayout.css).
  */
-export function PageLayout({ header, phoneTitle, figure, dateLink, card, cardSection, sections, className, bodyClassName, frameRef, onClickCapture, after, children }: {
+export function PageLayout({ header, phoneTitle, figure, card, cardSection, sections, className, bodyClassName, frameRef, onClickCapture, after, children }: {
   header: Omit<ComponentProps<typeof PageHeader>, 'figure' | 'dateInPage' | 'portal'>
   /** The phone's title, where it isn't the header's: a month that's the section's heading on a wide page. */
   phoneTitle?: ReactNode
   /** The phone's title row: what the page comes to. */
   figure?: ReactNode
-  /** The phone's quiet line under the date ends with this link: where the page's detail lives (Spending's transactions). */
-  dateLink?: { label: string; onClick: () => void; /** The line's own words beside it, where the header's are too long to share the line. */ basis?: string }
   /** Above the sections, whichever shows: Home's next thing. */
   card?: ReactNode
   /** The section the card belongs to. On a phone showing that section's tab, the card sits under the tabs and shows with it. */
@@ -67,8 +63,7 @@ export function PageLayout({ header, phoneTitle, figure, dateLink, card, cardSec
   usePinnedRows(phone)
   return <div ref={frameRef} className={`page-frame page-layout ${className}${phone ? ' page-layout--phone' : ''}`} onClickCapture={onClickCapture}>
     {phone ? <PageHeader {...header} {...phoneTitle ? { title: phoneTitle, titleInDate: true } : {}} figure={figure} dateInPage/> : <PageHeader {...header}/>}
-    {phone && header.date && <div className="page-header-date page-date"><p className="page-header-today">{header.date}</p>{dateLink ? <p className="page-header-basis page-date-linked"><span>{dateLink.basis ?? header.basis}</span><button type="button" className="button button--quiet page-date-link" onClick={dateLink.onClick}>{dateLink.label}<ChevronRight {...contentIcon}/></button></p>
-      : header.basis && <p className="page-header-basis">{header.basis}</p>}</div>}
+    {phone && header.date && <div className="page-header-date page-date"><p className="page-header-today">{header.date}</p><BasisLine basis={header.basis} link={header.basisLink} phone/></div>}
     <div className={`page-body ${bodyClassName}`}>
       {!cardUnder && card}
       {tabs.tablist}
