@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { TrendChart } from './TrendChart'
-import { trendEndTexts } from './trendEndLabels'
 
 // Pence by day: index d is the end of day d, 0 to the month's length.
 const length = 31
@@ -15,14 +14,15 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 400, bottom: 200, width: 400, height: 200, x: 0, y: 0, toJSON: () => ({}) })
 })
-afterEach(() => { cleanup(); Reflect.deleteProperty(document, 'fonts') })
+afterEach(cleanup)
 
 it('is an image with the figures as its label, and draws the estimate as a dotted line', () => {
   const { container } = render(<TrendChart {...base}/>)
   expect(screen.getByRole('img', { name: 'Household, December: £190.00 so far' })).toBeInTheDocument()
   expect(container.querySelector('.trend-ahead')).not.toBeNull()
   expect(screen.getByText('about £400')).toBeInTheDocument()
-  expect(screen.getByText('usually £248')).toBeInTheDocument()
+  expect(screen.queryByText(/usually/)).toBeNull()
+  expect(container.querySelector('.trend-ref')).toBeNull()
   expect(screen.getByText('plan £550')).toBeInTheDocument()
   expect(screen.getByText('19 December')).toBeInTheDocument()
 })
@@ -37,16 +37,16 @@ it('keeps a negative running total inside the plot, above the date label', () =>
   expect(Number(container.querySelector('.trend-base')!.getAttribute('y1'))).toBeLessThan(bottom)
 })
 
-it('shares its gutter with the charts beside it, so their plots end together', () => {
-  const plotEnd = (container: HTMLElement) => Number(container.querySelector('.trend-base')!.getAttribute('x2'))
-  const wide = { ...base, estimate: 1234500, plan: 1500000 }
-  expect(trendEndTexts(wide)).toEqual(['about £12,345', 'usually £248', 'plan £15,000'])
-  const alone = plotEnd(render(<TrendChart {...base}/>).container)
-  cleanup()
-  const beside = plotEnd(render(<TrendChart {...wide} alignWith={trendEndTexts(base)}/>).container)
-  cleanup()
-  expect(plotEnd(render(<TrendChart {...base} alignWith={trendEndTexts(wide)}/>).container)).toBe(beside)
-  expect(beside).toBeLessThan(alone)
+it('runs the plot to the edge of the chart, with its labels inside', () => {
+  const { container } = render(<TrendChart {...base}/>)
+  expect(Number(container.querySelector('.trend-base')!.getAttribute('x2'))).toBe(399)
+  expect(Number(screen.getByText('about £400').getAttribute('x'))).toBeLessThan(399)
+})
+
+it('draws the comparison, named at its end, when there is no estimate', () => {
+  const { container } = render(<TrendChart {...base} estimate={undefined}/>)
+  expect(container.querySelector('.trend-ref')).not.toBeNull()
+  expect(screen.getByText('usually £248')).toBeInTheDocument()
 })
 
 it('draws no dotted line, and no estimate label, without an estimate', () => {
@@ -96,16 +96,4 @@ it('says where it is heading for a day after the recorded one', () => {
   const { container } = render(<TrendChart {...base}/>)
   hover(container, 0.7)
   expect(container.querySelector('.trend-tip')).toHaveTextContent(/^\d+ December.*heading for about £\d+.* · usually £\d+/)
-})
-
-it('measures its labels again once the fonts have loaded, and not after it has gone', async () => {
-  let loaded: () => void = () => {}
-  const ready = new Promise<void>(resolve => { loaded = resolve })
-  Object.defineProperty(document, 'fonts', { configurable: true, value: { ready } })
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-  const { unmount } = render(<TrendChart {...base}/>)
-  unmount()
-  loaded()
-  await ready
-  expect(error).not.toHaveBeenCalled()
 })
