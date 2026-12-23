@@ -9,15 +9,17 @@ import { cardTracker, localDate, type CardTransaction } from '../domain/cardTrac
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
 import { freshness } from '../domain/householdState'
 import type { BudgetDestination } from '../domain/monthlyBudget'
+import { movesAreStale } from '../domain/moves'
 import { placedWhy, reviewFlow, sortFlow, type SortSection } from '../domain/reviewFlow'
 import { lastMoveRound, placesInOne, sortMove, sortPots, type Placement, type SortPot } from '../domain/sortPreview'
 import { longDayDate } from '../formatting/date'
+import { useBankCheck } from '../state/useBankCheck'
 import { useViewerPerson } from '../state/transferPerson'
 import { useSurprises } from '../state/surprises'
 import { GoThroughSheet } from './GoThroughSheet'
 import { CHANGED_SINCE, madeUndo, restoring, undoable, unmarking, useOpenRow, withoutStop, type RowEvent } from './placing'
 import { lastTimeSuggestion, sortNames } from './sortDestinations'
-import { MoveCard, MovedCard, MovesSoFar, SortPots } from './SortPots'
+import { MoveCard, MovedCard, MovesLost, MovesSoFar, SortPots } from './SortPots'
 import { RowForm, TransactionRow } from './SortRows'
 import { Disclosure, LooksRight, WaitingRows } from './SortSections'
 import { SortSheet } from './SortSheet'
@@ -101,6 +103,7 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
     const ids = toSort.map(row => row.id), index = ids.indexOf(id)
     return index < 0 ? [id] : [...ids.slice(index + 1), ...ids.slice(0, index).reverse()]
   }
+  const check = useBankCheck(document, today)
   const page = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const heading = section === 'questions' ? 'sort-waiting' : section === 'placed' ? 'sort-placed' : section === 'move' ? 'sort-moves' : undefined
@@ -151,7 +154,8 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
   // One action column for every list, so their amounts line up; set by the rows To sort had, so placing one never moves it.
   const wide = tracker.transactions.some(row => { const to = atOpen.has(row.id) && suggestionFor(row); return to && names.name(to).length > LONG_POT })
   const undecided = toSort.filter(row => !placements.some(item => item.id === row.id)).map(row => row.description)
-  const move = sortMove(document, today)
+  // What's left to move rests on the bank's balances, so there's no amount while it can't be asked.
+  const isLost = movesAreStale(document, today, check.stale), move = isLost ? undefined : sortMove(document, today)
   const round = !toSort.length && move?.nowPence === 0 ? lastMoveRound(document, today) : undefined
   const moved = round?.pence ? round : undefined
   const pots = sortPots(document, { placements, placed: settled.filter(row => atOpen.has(row.transaction.id) || row.why.kind === 'person').map(row => row.transaction.id), moving: toSort.length ? [] : moved?.ids ?? move?.ids, person, today })
@@ -202,12 +206,12 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
 
   // One status above the rows. The newest event replaces the upload's result; with nothing left to sort it's the page's answer.
   const watched = pots.find(pot => pot.watched)
-  const over = pots.filter(pot => pot.kind === 'plan' && pot.leftPence < 0 && pot.gone !== undefined)
+  const over = pots.filter(pot => pot.kind === 'plan' && (pot.leftPence < 0 || pot.shortPence) && pot.gone !== undefined)
   const lower = (text: string) => `${text[0]!.toLocaleLowerCase('en-GB')}${text.slice(1)}`
   const facts = [
     event && !canUndo ? event.text : '',
     ...moved ? ['The Amex pot is up to date'] : [
-      watched && watched.leftPence >= 0 ? `${watched.name} has ${lower(potFigure(watched, stale))}` : '',
+      watched && watched.leftPence >= 0 && !watched.shortPence ? `${watched.name} has ${lower(potFigure(watched, stale))}` : '',
       ...over.map(pot => `${names.name({ kind: 'pot', potId: pot.potId })} is ${lower(potFigure(pot, stale))}`),
       move && move.nowPence === 0 && !waitingCount ? 'The Amex pot is up to date' : '',
     ],
@@ -219,7 +223,7 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
 
   const sheetRow = rowOf(sheet?.id), splitRow = rowOf(splitting?.id)
   const firstButton = () => toSort.map(row => rowButton(row.id)).find(Boolean) ?? status.current
-  const sections = Number(!done || !!moved || !!move?.nowPence) + Number(!!result) + Number(waitingCount > 0) + Number(placed.length > 0)
+  const sections = Number(!done || !!moved || !!move?.nowPence || isLost) + Number(!!result) + Number(waitingCount > 0) + Number(placed.length > 0)
   return <>
     <div ref={page} className={frame}>
       {header()}
@@ -249,11 +253,12 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
           })}</ul>
         </section>}
         {done && (moved ? <MovedCard round={moved} onUndo={() => { write(moved.undo); setEvent(null); setSaid('The move is undone. It’s to move again'); focusNext.current = [] }}/>
-          : move && move.nowPence !== 0 ? <MoveCard move={move} onMove={makeMoves}/> : null)}
+          : move && move.nowPence !== 0 ? <MoveCard move={move} onMove={makeMoves}/> : isLost ? <MovesLost check={check} done/> : null)}
 
-        {(pots.length > 0 || !done && move) && <aside className="tasks" aria-label={done ? 'Pots and where they stand' : 'Pots and moves'}>
+        {(pots.length > 0 || !done && (move || isLost)) && <aside className="tasks" aria-label={done ? 'Pots and where they stand' : 'Pots and moves'}>
           {pots.length > 0 && <SortPots pots={pots} title={placements.length || !done ? 'Pots after placing' : 'Pots'} undecided={undecided} stale={stale} names={names} onOpen={openPot}/>}
           {!done && move && <MovesSoFar move={move} left={toSort.length} onSplit={makeMoves}/>}
+          {!done && isLost && <MovesLost check={check}/>}
         </aside>}
 
         {waitingCount > 0 && <Disclosure id="sort-waiting" title={`Waiting · ${waitingCount}`} open={waitingOpen} onToggle={() => setWaitingOpen(!waitingOpen)}>

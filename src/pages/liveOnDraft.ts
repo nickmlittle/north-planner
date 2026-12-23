@@ -1,3 +1,4 @@
+import { isLinked } from '../domain/bankMakes'
 import { parsePence } from '../domain/cardTracker'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { goalLeft, liveOn, type LiveOnChoice } from '../domain/liveOn'
@@ -59,7 +60,8 @@ export function readLiveOn(document: BudgetDocument, draft: LiveOnDraft, opened:
   const reached = goalReached(draft, opened)
   const goal = !draft.goalOn ? undefined : { pot: read('goal', draft.goal), leftPence: reached ? 0 : above('left', draft.left), eachPence: above('each', draft.each) }
   if (goal && !errors.goal && !errors.rest && (goal.pot.id === rest.id || goal.pot.accountId === rest.accountId && goal.pot.name.toLocaleLowerCase('en-GB') === rest.name.toLocaleLowerCase('en-GB'))) errors.rest = 'Choose a different pot from the goal’s.'
-  const heldText = draft.held.trim(), held = heldText ? parsePence(heldText) : null
+  // The bank gives a linked pot's balance.
+  const heldText = isLinked(document, draft.rest.potId) ? '' : draft.held.trim(), held = heldText ? parsePence(heldText) : null
   if (heldText && (held === null || held < 0)) errors.held = 'Enter what’s in the pot, such as 1,900.00.'
   if (Object.keys(errors).length) return { errors }
   // Only a balance typed here is a check of the pot.

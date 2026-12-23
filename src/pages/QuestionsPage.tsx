@@ -1,13 +1,13 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import { EmptyState, PageHeader } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { cardLoop } from '../domain/cardLoop'
 import { transactionsWaiting } from '../domain/cardSorting'
 import { cardTracker, localDate } from '../domain/cardTracker'
 import { goThroughStep, goThroughWithout, handleRow, startGoThrough, type GoThrough } from '../domain/goThrough'
 import { reviewFlow } from '../domain/reviewFlow'
 import { longDayDate } from '../formatting/date'
 import { useSurprises } from '../state/surprises'
+import { useCardLoop } from '../state/navCounts'
 import { useViewerPerson } from '../state/transferPerson'
 import { AnswerQuestion } from './AnswerQuestion'
 import { SplitEditor } from './SplitEditor'
@@ -46,6 +46,7 @@ export function QuestionsPage({ document, setDocument, person, today = localDate
   const asked = queue && hidden?.size ? goThroughWithout(document, queue, hidden) : queue
   const going = asked?.ids.length ? asked : null
   const [splitting, setSplitting] = useState<string | null>(null)
+  const loop = useCardLoop(document, today)
   const step = going && goThroughStep(document, going)
   const personId = going?.scope.on.kind === 'person' ? going.scope.on.personId : ''
   const goOn = (id: string) => setGoing(state => state && handleRow(state, id))
@@ -57,7 +58,6 @@ export function QuestionsPage({ document, setDocument, person, today = localDate
     const passed = cardTracker(document).transactions.filter(row => going!.ids.includes(row.id) && row.waiting)
     const still = passed.filter(row => row.waiting!.on.kind === 'person').length
     const talk = passed.filter(row => row.waiting!.on.kind === 'discuss').length
-    const loop = cardLoop(document, today)
     const total = loop?.toMovePence ?? 0
     const lead = [still ? `${still} still to answer` : 'All answered', talk ? `${talk} to talk through` : ''].filter(Boolean).join(' · ')
     // As Sort's Moves step: the moves once nothing is left to sort, either way into or out of the Amex pot.

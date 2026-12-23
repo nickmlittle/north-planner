@@ -1,19 +1,24 @@
 import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { bankMakesStep, isStaleStep, movedApart } from '../domain/bankMakes'
+import { isFromBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { payState } from '../domain/payConfirmation'
 import { alreadyCovered, copyPenceOf, stepGroups, stepOpen, stepState, toMake, type StepGroup } from '../domain/paydayFlow'
 import type { PaydayPerson, PaydayStepLine } from '../domain/sectionsModel'
-import { endingOf, tickShown, transfersEnd, undoSteps } from '../domain/transfersRun'
+import { endingOf, leaveSteps, tickShown, transfersEnd, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
 import { MoveStep, useStepCopy } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import { list } from '../formatting/list'
+import { timeWhen } from '../formatting/time'
+import { useBankCheck } from '../state/useBankCheck'
 import { useSharedEditing } from '../state/sharedEditing'
+import { movedText, partMovedText, stepsLine } from './bankText'
 import { shortAccountLabels } from './budgetLabels'
 import { copyText } from './copyHint'
 import { MonthEnd } from './MonthEnd'
 import { focusStep, startAtTop, useHeldHeading, useOnePress, useParkedFocus, useScreenChange } from './onePress'
-import { endFrame, movePence, whenOf } from './paydayText'
+import { endFrame, movePence } from './paydayText'
 import { CHANGED_SINCE } from './placing'
 import { plural, pounds, sentAllLabel } from './spendingFormat'
 import { TransfersFrame } from './TransfersFrame'
@@ -65,6 +70,7 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   onClose: () => void
 }) {
   const signedIn = useSharedEditing()?.adultId
+  const check = useBankCheck(document, today, { asks: true }), moved = check.moved(month)
   const { copy } = useStepCopy()
   const { show: showToast, hide: hideToast, toast } = useToast()
   // The day it opened decides what's in the list; words use `today`.
@@ -89,7 +95,10 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
   const label = (accountId: string) => labels.get(accountId) ?? 'Account'
   const potName = (step: PaydayStepLine) => document.budget.pots.find(pot => pot.id === step.to)?.name ?? 'Pot'
-  const toSend = steps.filter(toMake)
+  const byBank = (step: PaydayStepLine) => bankMakesStep(document, step), linked = steps.some(byBank)
+  const isPlanOnly = (step: PaydayStepLine) => stepOpen(step) && isStaleStep(document, step, check.stale)
+  // A lone one of yours to tick, among the bank's, has its own Sent it.
+  const byHand = steps.filter(step => toMake(step) && !byBank(step)), toSend = linked && byHand.length < 2 ? [] : byHand
   const made = steps.filter(step => !stepOpen(step)).length
   const next = steps.findIndex(stepOpen)
   const last = ending && endFrame(ending, month, steps.length)
@@ -101,14 +110,14 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   useLayoutEffect(() => { latest.current = { count, ending, steps } })
   const say = (text: string) => setSaid({ text, count: latest.current.count })
   /** What a move is called on its row and in what's said of it. One already part made asks for the rest. */
-  const textOf = (step: PaydayStepLine) => `${alreadyCovered(step) ? 'Already moved ' : ''}${pounds(movePence(step))}${toMake(step) && step.changedFrom !== undefined ? ' more' : ''} to ${potName(step)}`
+  const textOf = (step: PaydayStepLine) => `${alreadyCovered(step) ? 'Already moved ' : ''}${pounds(movedApart(document, step, moved)?.pence ?? movePence(step))}${toMake(step) && step.changedFrom !== undefined ? ' more' : ''} to ${potName(step)}`
 
   /** Records these, and says which it did: none if someone else's tick got there first, or nothing could be saved. */
-  const send = (shown: readonly PaydayStepLine[]) => {
+  const send = (shown: readonly PaydayStepLine[], tick = tickShown) => {
     const now = new Date()
     const press: Recorded = { at: now.toISOString(), ticked: [], before: {} }
     const row = record(() => setDocument(current => {
-      const { document: ticked, ...made } = tickShown(current, month, shown, now, signedIn ?? viewer)
+      const { document: ticked, ...made } = tick(current, month, shown, now, signedIn ?? viewer)
       Object.assign(press, made)
       return ticked
     }))
@@ -123,6 +132,12 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
     // Its row can have gone, or asks for the rest when the plan changed while it was open: either way its Undo isn't there.
     if (!latest.current.ending && latest.current.steps.some(row => row.id === step.id && !stepOpen(row))) return say(`${textOf(step)}: done`)
     offerUndo(press, `${pounds(movePence(step))} ${alreadyCovered(step) ? 'already moved' : 'sent'}`)
+  }
+  /** Leaves a move at what the bank shows: the step is done at the plan's amount, and no money is recorded. */
+  const leave = (step: PaydayStepLine) => {
+    const { press, row } = send([step], leaveSteps)
+    focusStep(row)
+    if (press.ticked.length) offerUndo(press, `Left at ${pounds(step.changedFrom!)}`)
   }
   const undo = (step: PaydayStepLine) => {
     const at = step.ticked!.at, press = recorded.current.get(step.id)
@@ -163,26 +178,30 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   }
 
   /** "Sent 09:41", or who made it when that wasn't you. */
-  const stateText = ({ ticked }: PaydayStepLine) => {
+  const stateText = (step: PaydayStepLine) => {
+    const { ticked } = step, apart = movedApart(document, step, moved)
     if (!ticked) return undefined
+    if (apart || isFromBank(ticked)) return movedText(timeWhen(apart?.at ?? ticked.at, today), step, apart)
     const other = ticked.by === viewer ? undefined : document.household.adults.find(adult => adult.id === ticked.by)?.name
-    const when = whenOf(ticked.at, today)
+    const when = timeWhen(ticked.at, today)
     return ticked.confirmedLater ? `Confirmed later · ${other ? `${other} · ` : ''}${when}` : other ? `Made by ${other}` : `Sent ${when}`
   }
   const row = (step: PaydayStepLine) => {
-    const covered = alreadyCovered(step), pence = copyPenceOf(step)
+    const covered = alreadyCovered(step), pence = copyPenceOf(step), part = byBank(step) && toMake(step) && step.changedFrom !== undefined
     return <MoveStep key={step.id} stepId={step.id} text={textOf(step)}
-      notes={[covered ? `${pounds(pence)} less is needed now` : step.changedFrom !== undefined ? `Changed, ${pounds(step.changedFrom)} already moved` : undefined]}
+      notes={[covered ? `${pounds(pence)} less is needed now` : part ? partMovedText(step) : step.changedFrom !== undefined ? `Changed, ${pounds(step.changedFrom)} already moved` : undefined]}
       copyPence={pence} done={!stepOpen(step)} state={stateText(step)} early={!covered && !!step.waitingOn?.length} covered={covered}
       copied={copied?.id === step.id && copied.pence === pence && (copied.worked || 'failed')} onCopy={() => void copyAmount(step)}
-      onSent={() => sendOne(step)} onUndo={() => undo(step)}/>
+      planOnly={isPlanOnly(step)} onSent={byBank(step) && !covered ? undefined : () => sendOne(step)} onUndo={step.ticked && isFromBank(step.ticked) ? undefined : () => undo(step)}
+      leave={part ? `Leave it at ${pounds(step.changedFrom!)}` : undefined} onLeave={() => leave(step)}/>
   }
 
   // The heading says how it ended, and has the focus, so the status line doesn't.
   if (ending && last) return <TransfersFrame {...last} ended onClose={onClose} guard={guard} said="" toast={toast}>
     <MonthEnd document={document} month={month} today={today} viewer={viewer} ending={ending} end={end} onHome={() => { if (settled()) onClose() }}/>
   </TransfersFrame>
-  const line = lineText(document, month, today, viewer, groups, people, label)
+  const lede = lineText(document, month, today, viewer, groups, people, label), ticks = stepsLine(document, steps, check)
+  const line = lede && ticks ? `${lede}${lede.endsWith('.') ? '' : '.'} ${ticks}` : lede ?? ticks
   return <TransfersFrame count={count} segments={steps.map((step, index) => !stepOpen(step) ? 'done' : index === next ? 'now' : 'todo')} ended onClose={onClose} guard={guard} said={said?.text} toast={toast}>
     <div>
       <h1 tabIndex={-1}>Joint pot moves</h1>
@@ -193,7 +212,7 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
       <ul key={`${group.key}-moves`} aria-labelledby={`joint-${group.key}`}>{group.steps.map(row)}</ul>,
     ])}</div> : steps.length > 0 && <ul className="funnel-list card">{steps.map(row)}</ul>}
     <div className="funnel-actions">
-      <button type="button" className="button button--primary" onClick={toSend.length ? sendAll : onClose}>{toSend.length ? sentAllLabel(toSend.length, made + toSend.length) : 'Back to Home'}</button>
+      <button type="button" className="button button--primary" onClick={toSend.length ? sendAll : onClose}>{toSend.length ? sentAllLabel(toSend.length, linked ? toSend.length : made + toSend.length) : 'Back to Home'}</button>
     </div>
   </TransfersFrame>
 }

@@ -180,6 +180,12 @@ export function checkPotBalance<T extends Pick<BudgetDocument, 'budget' | 'card'
   return { ...document, card: { ...tracker, pots: { ...tracker.pots, [potId]: { ...tracker.pots[potId], checkedBalance } } } }
 }
 
+/** Money moved out of what a pot carried over. */
+export function addMovedOut<T extends Pick<BudgetDocument, 'card'>>(document: T, potId: string, row: { pence: number; at: string; id?: string }): T {
+  const tracker = cardTracker(document), pot = tracker.pots[potId]
+  return { ...document, card: { ...tracker, pots: { ...tracker.pots, [potId]: { ...pot, movedOut: [...pot?.movedOut ?? [], row] } } } }
+}
+
 /** Check several pots at once: pot id → pence. */
 export function checkPotBalances<T extends Pick<BudgetDocument, 'budget' | 'card'>>(document: T, balances: ReadonlyMap<string, number>, now: Date): T {
   let next = document

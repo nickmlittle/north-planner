@@ -231,3 +231,14 @@ export const disconnect = (scope: HouseholdBudgetScope, connectionId: string, de
 
 export const stopEverything = (scope: HouseholdBudgetScope): Promise<AccountChange> => operate(scope, { action: 'stop' }, data => data.stopped === true ? done() : undefined)
 export const resumeEverything = (scope: HouseholdBudgetScope): Promise<AccountChange> => operate(scope, { action: 'resume' }, data => data.stopped === false ? done() : undefined)
+
+/** Whether this person is a household admin, who can unlink what a removed adult left linked. The server decides again when it's done. */
+export async function isHouseholdAdmin(scope: HouseholdBudgetScope): Promise<boolean> {
+  if (!supabase) return false
+  try {
+    const { data } = await supabase.from('household_memberships').select('role').eq('id', scope.membershipId).maybeSingle()
+    return record(data) && data.role === 'owner'
+  } catch {
+    return false
+  }
+}

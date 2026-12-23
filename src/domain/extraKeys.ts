@@ -25,6 +25,13 @@ export function extraMove(key: string, personId: string): { kind: 'out' | 'back'
   return way && id ? { kind: step === 'move' && way === 'back' ? 'topUp' : way as 'out' | 'back' | 'goal' | 'rest', id } : undefined
 }
 
+export type ExtraPot = { personId: string; way: 'goal' | 'rest' | 'back'; potId: string }
+/** The person, way and pot of a move into or out of a pot. Nothing for any other step. */
+export function extraPot(key: string): ExtraPot | undefined {
+  const [, personId, way, potId] = /^([^:]+):move:extra:(goal|rest|back):(.+)$/s.exec(key) ?? []
+  return personId && potId ? { personId, way: way as ExtraPot['way'], potId } : undefined
+}
+
 /** A tick's money by when each part went, so a pot checked between two parts counts only what came after. */
 export function extraParts(tick: StepTick): Array<{ at: string; pence: number }> {
   // The database takes any `earlier`, so one that can't be read counts as none.

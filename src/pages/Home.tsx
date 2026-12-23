@@ -4,6 +4,7 @@ import { longDayDate } from '../formatting/date'
 import { PageLayout, Sheet } from '../components/ui'
 import { useMobilePresentation } from '../components/ui/useMobilePresentation'
 import { useToast } from '../components/ui/useToast'
+import { answerKey } from '../domain/bankMoveAnswers'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, daysInMonth, localDate } from '../domain/cardTracker'
 import { focusBehindDone, homeFocus, list, type HomeLead } from '../domain/homeFocus'
@@ -27,11 +28,14 @@ import { answerRenewal, undoRenewalAnswer } from '../domain/recurringBills'
 import { formatMonth } from '../formatting/month'
 import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
+import { MoveQuestion } from './MoveQuestion'
 import { GoThroughSheet } from './GoThroughSheet'
 import { PriceRiseSheet, riseAnswered } from './PriceRiseSheet'
 import { RenewalSheet } from './RenewalSheet'
 import { CHANGED_SINCE, madeUndo } from './placing'
 import { paceLine, pounds, spendingBasis } from './spendingFormat'
+import { useMovesToExplain } from '../state/explain'
+import { useBankCheck } from '../state/useBankCheck'
 import { useViewerPerson } from '../state/transferPerson'
 import { HomeNext } from './HomeNext'
 import { PayDateSheet } from './PayDateSheet'
@@ -85,6 +89,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const setPot = onPotChange ?? setOwnPot
   const [renewal, setRenewal] = useState<{ itemId: string; date: string }>()
   const [priceRise, setPriceRise] = useState<{ itemId: string; rise: string }>()
+  // A single move to explain, asked about over Home.
+  const [explaining, setExplaining] = useState<string>()
   // Go through them: a waiting group's rows over Home, so it ends back here.
   const [going, setGoing] = useState<GoThrough | null>(null)
   const { show, hide: hideToast, toast } = useToast()
@@ -115,6 +121,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const onOpen = (target: HomeTarget, task?: HouseholdTask) => {
     if (target.view === 'renewal') setRenewal({ itemId: target.itemId, date: target.date })
     else if (target.view === 'price-rise') setPriceRise({ itemId: target.itemId, rise: target.rise })
+    else if (target.view === 'explain' && target.key) setExplaining(target.key)
     // Your own questions open the Your questions page; anyone else's go through over Home.
     else if (target.view === 'go-through' && task?.kind === 'questions' && target.on.kind === 'person' && target.on.personId === person) onOpenElsewhere(sectionTarget(task, state.month) as AppTarget)
     else if (target.view === 'go-through') { const group = transactionsWaiting(document).find(row => row.key === waitingKey(target.on)); if (group) setGoing(startGoThrough(group)) }
@@ -165,7 +172,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     const timer = window.setTimeout(askAgain, Math.max(0, askAt - Date.now()) + 50)
     return () => window.clearTimeout(timer)
   }, [askAt])
-  const state = householdState(document, today, person, naming)
+  const explain = useMovesToExplain(document, today)
+  const { stale: stalePots, checking: checkingBank, line: bankLine } = useBankCheck(document, today)
+  const state = householdState(document, today, person, { ...naming, stalePots, checkingBank, explain })
+  const asking = explain.find(move => answerKey(move) === explaining)
   // A link can name a pot that's gone or has no card (the Amex pot): it opens nothing.
   const shownPot = !!openPotId && !!potDetail(document, openPotId, today, state.month)
   // The now month: the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
@@ -229,7 +239,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     if (!acted.current) return
     const timer = window.setTimeout(refocus)
     return () => window.clearTimeout(timer)
-  }, [document, uploading, checking, openPotId, renewal, priceRise])
+  }, [document, uploading, checking, openPotId, renewal, priceRise, explaining])
   const cardName = cardTracker(document).cards[0]?.name
   const comingRows = comingUp(document, today, person)
   // A quiet day still says when your pay is due, until you confirm it.
@@ -273,7 +283,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // The phone's one list runs most pressing first, whoever's each is; the sections only say whose.
   const todoRows = focus.rest.flatMap(task => {
     const section = sections.find(row => row.tasks.includes(task))
-    return section ? [{ task, label: section.title, household: section.side === 'household' }] : []
+    return section ? [{ task, label: task.mixed ? '' : section.title, household: section.side === 'household' }] : []
   })
   const waitingRows = sections.flatMap(section => section.waiting.map(task => ({ task, label: section.title, household: section.side === 'household' })))
   // Phones show one section at a time. Today's card is the first thing in To do, so a day with a card has that section.
@@ -286,7 +296,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     ...comingRows.length ? [{ id: 'coming', label: 'Coming up' }] : [],
   ] }
   return <PageLayout className={'home-page north-foundation' + (rise ? ' home-page--rise' : '')} bodyClassName="home-split" onClickCapture={() => { acted.current = true }}
-    header={{ titleText: 'Home', titlePrefix: 'Home, ', title: name, titleInDate: true, date: longDayDate(today), basis }}
+    header={{ titleText: 'Home', titlePrefix: 'Home, ', title: name, titleInDate: true, date: longDayDate(today), basis, note: checkingBank ? undefined : bankLine }}
     sections={homeTabs} cardSection="todo"
     card={<HomeNext {...words} done={covered} doneNote={clears || isCleared ? `${paidName} is covered` : undefined} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={state.status.next && state.upcoming[0] ? () => onOpen(state.upcoming[0]!.target, state.upcoming[0]) : undefined}
@@ -306,6 +316,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
       <Suspense fallback={null}><CheckPots embedded drafts={drafts} document={document} setDocument={setDocument} person={checking.person} potId={checking.pot ?? null} today={today}
         onMoves={() => { setChecking(undefined); onOpenElsewhere({ view: 'move' }) }} onDone={() => setChecking(undefined)} onSaved={text => showToast(text)}/></Suspense>
     </Sheet>}
+    {asking && <MoveQuestion document={document} setDocument={setDocument} move={asking} today={today} onClose={() => setExplaining(undefined)} onAnswered={(text, undo) => { setExplaining(undefined); answered(text, undo) }}/>}
     {going && <GoThroughSheet document={document} setDocument={setDocument} start={going} today={today} onEnd={text => { setGoing(null); if (text) showToast(text) }}/>}
     {priceRise && <PriceRiseSheet document={document} setDocument={setDocument} {...priceRise} today={today} onClose={() => setPriceRise(undefined)}
       onAnswered={(text, undo) => { setPriceRise(undefined); answered(text, undo) }}

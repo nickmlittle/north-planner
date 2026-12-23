@@ -1,9 +1,10 @@
+import { bankIdOf, isFromBank } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { cardTracker, destinationKey, localDate, parseStatementKey, type CardAccount, type CardTracker, type CardTransaction, type DismissedMove, type Front, type MovedLine, type SetAsideMove } from './cardTracker'
 import { SETTLE_PAY_KEY, shareSteps, type SettleAccount, type SettleStep } from './cardStatements'
 import { frontedRows, paidBackBy, paysBack } from './fronts'
 import type { BudgetDestination } from './monthlyBudget'
-import { heldOut, type DestinationTotals } from './expectingBack'
+import { heldOut, type DestinationTotals, type Held } from './expectingBack'
 
 /**
  * Setting money aside in the card's pot (the Amex pot in Monzo) as you review, rather than once per statement.
@@ -114,6 +115,21 @@ export function moveState(transaction: CardTransaction, moved: Totals | undefine
   return pending.every(line => !moved.get(destinationKey(line.destination))?.pence) ? 'part-moved' : 'changed'
 }
 
+/**
+ * Every transaction's `moveState`. The bank's own moves can cover part of a line: that's part moved, and only a person's move
+ * can have been changed since. One kept from the bank can be either: it's changed once some of it has to go back.
+ */
+export function moveStates(tracker: Pick<CardTracker, 'moves'>, held: Held): (transaction: CardTransaction) => MoveState {
+  const moved = movedByTransaction(tracker)
+  const isBanks = (row: SetAsideMove) => isFromBank(row) || !!bankIdOf(row)
+  const byHand = tracker.moves?.some(isBanks) ? movedByTransaction({ moves: tracker.moves.filter(row => !isBanks(row)) }) : undefined
+  return transaction => {
+    const { id } = transaction, state = moveState(transaction, moved.get(id), held.get(id))
+    if (state !== 'changed' || !byHand || !transaction.sort || moveState(transaction, byHand.get(id), held.get(id)) === 'changed') return state
+    return pendingLines(transaction, moved.get(id), held.get(id)).some(line => Math.sign(line.amountPence) !== Math.sign(transaction.amountPence)) ? state : 'part-moved'
+  }
+}
+
 export type ToMoveRow = {
   transaction: CardTransaction
   /** What moves now: all its lines, or the change since it was last moved. */
@@ -138,6 +154,7 @@ export function toMove(document: Pick<BudgetDocument, 'budget' | 'card'>, cardId
   if (!card?.setAside) return []
   const moved = movedByTransaction(tracker)
   const held = heldOut(tracker, today)
+  const stateOf = moveStates(tracker, held)
   const dismissed = dismissedByTransaction(document, today)
   const fronted = frontedRows(tracker)
   const order = new Map(tracker.transactions.map((row, index) => [row.id, index]))
@@ -148,7 +165,7 @@ export function toMove(document: Pick<BudgetDocument, 'budget' | 'card'>, cardId
       const lines = pendingLines(transaction, moved.get(transaction.id), held.get(transaction.id))
         .map(line => ({ ...line, amountPence: line.amountPence - (covered?.get(destinationKey(line.destination))?.pence ?? 0) })).filter(line => line.amountPence !== 0)
       const front = fronted.get(transaction.id)
-      const state = moveState(transaction, moved.get(transaction.id), held.get(transaction.id))
+      const state = stateOf(transaction)
       return { transaction, lines, pence: lines.reduce((sum, line) => sum + line.amountPence, 0), changed: state === 'changed', ...state === 'part-moved' ? { partMoved: true } : {}, ...front ? { front } : {} }
     })
     .filter(row => row.lines.length > 0)

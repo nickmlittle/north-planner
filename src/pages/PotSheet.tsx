@@ -2,11 +2,17 @@ import { FieldError } from '../components/ui/FieldError'
 import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Check, ChevronDown, ChevronRight, CircleAlert, Clock } from 'lucide-react'
 import { contentIcon, Sheet, TrendChart, useAmountCopy } from '../components/ui'
+import { bankMakesMove, isLinked } from '../domain/bankMakes'
+import { answerMove } from '../domain/bankMoveAnswers'
+import type { NamedMove } from '../domain/bankMoveNames'
+import { isFromBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
+import { learnedMoves } from '../domain/moveQuestions'
 import { recordBillPayment, removeBillPayment, updateBillPrice } from '../domain/billPayments'
 import { cardTracker, daysBetween, destinationKey, localDate, monthOf, sameDestination, shiftMonth } from '../domain/cardTracker'
 import { resolveBudget, type BudgetDestination } from '../domain/monthlyBudget'
 import { renewalPriceEditable } from '../domain/recurringBills'
+import { lowPot } from '../domain/potLeft'
 import { potDetail, type DetailRow, type DueRow, type PotDetail } from '../domain/potDetail'
 import { potTrend } from '../domain/spendingTrend'
 import { potGroup } from '../domain/potKinds'
@@ -14,12 +20,13 @@ import { destinationNames, shortDestinationNames } from '../domain/accountNames'
 import { holdsEnough, topUpSources } from '../domain/topUp'
 import { saveUsualCover, usualCover } from '../domain/usualCover'
 import { dueDay, longDay } from '../formatting/date'
+import { timeWhen } from '../formatting/time'
 import { potSentence } from '../formatting/trendWords'
 import { trendChartProps } from './trendChartProps'
 import { BillPaymentForm, type BillPaymentDraft } from './BillPaymentForm'
 import { plural, pounds, shortPounds } from './spendingFormat'
 import { TopUpPicker } from './TopUpPicker'
-import { CoverForm, MovedButton } from './CoverForm'
+import { CopyMove, CoverForm, MovedButton } from './CoverForm'
 import { coverView, type CoverChoice } from './coverChoice'
 import { UsualCoverForm } from './UsualCoverForm'
 import { usePotMoves } from './usePotMoves'
@@ -27,6 +34,8 @@ import './PotSheet.css'
 import { potFocusTarget } from './potFocus'
 import { useSettled } from './onePress'
 import { noting, undoing, type Press } from '../domain/undo'
+import { useBank } from '../state/bank'
+import { useBankCheck } from '../state/useBankCheck'
 import { useFormEdit } from '../state/sharedEditing'
 import { CHANGED_SINCE, madeUndo } from './placing'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
@@ -72,10 +81,11 @@ type Finding = { held?: { pence: number }; choice: CoverChoice; changing?: { bas
 const signed = (pence: number) => pence < 0 ? `−${pounds(-pence)}` : pounds(Math.abs(pence))
 
 /** The figure the card shows, in words. With card spending missing, a short is a floor and what's left a ceiling. */
-function answer({ state, pence, usesCard, kind }: PotDetail, stale: boolean) {
+function answer({ state, pence, usesCard, kind, shortPence }: PotDetail, stale: boolean) {
   // A bills pot's card gives its figure plainly, so its panel does too; the line under it says what is missing.
   const behind = stale && usesCard && kind === 'paced'
   if (state === 'short') return `${pounds(pence)} short`
+  if (state === 'left' && shortPence) return `${behind ? 'At least ' : ''}${pounds(shortPence)} short`
   if (state === 'over') return `${behind ? 'At least ' : ''}${pounds(pence)} over`
   if (state === 'unchecked') return 'Not checked'
   if (state === 'covered') return pence ? `Covered, with ${pounds(pence)} spare` : 'Covered'
@@ -84,8 +94,16 @@ function answer({ state, pence, usesCard, kind }: PotDetail, stale: boolean) {
 
 const monthName = (month: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`))
 
+/** Why a linked pot shows less than its budget has over. `amexPot`: "the Amex pot". */
+function lowReason({ pence, budgetLeft = 0, shortPence, waitingPence }: PotDetail, amexPot: string) {
+  const holds = (shortPence ? -shortPence : pence) + waitingPence, owes = waitingPence > 0 ? `, with ${pounds(waitingPence)} to move to ${amexPot}` : ''
+  return `${budgetLeft ? `${pounds(budgetLeft)} of the budget is left, but the` : 'The'} pot has ${pounds(holds)}${owes}.`
+}
+
 /** One sentence on why, for the states where the figure alone doesn't say. */
-function reason({ state, due, deadline, payday, name }: PotDetail, today: string) {
+function reason(detail: PotDetail, today: string, low: ReturnType<typeof lowPot>, amexPot: string) {
+  const { state, due, deadline, payday, name } = detail
+  if (low) return lowReason(detail, amexPot)
   if (state === 'unchecked') return due.length ? `Check ${name}’s balance to see whether it covers what’s due.` : `Check ${name}’s balance to see what’s spare.`
   if (state !== 'short') return ''
   const bill = due.find(row => row.date === deadline)
@@ -106,6 +124,9 @@ function Row({ row, pence, note = '', action, onBill }: { row: DetailRow; pence:
   </li>
 }
 
+/** The bank shows this bill paid, so there's nothing here to change. */
+const byBankBill = ({ bill }: DetailRow) => !!bill?.payment && isFromBank(bill.payment)
+
 /** A line that opens to the rows behind it. */
 function Fold({ label, amount, open, onToggle, children }: { label: string; amount: string; open: boolean; onToggle: () => void; children: ReactNode }) {
   return <>
@@ -116,6 +137,9 @@ function Fold({ label, amount, open, onToggle, children }: { label: string; amou
     {open && <ul className="pot-rows pot-rows--within" aria-label={label}>{children}</ul>}
   </>
 }
+
+/** What North said a move was, as the last two like it were. */
+const learnedWords = ({ answer, pence }: NamedMove, card: string) => answer!.kind === 'spent' ? `Spent outside the ${card}` : answer!.kind === 'untracked-pot' ? `${pence < 0 ? 'To' : 'From'} a pot that isn’t linked` : 'Something else'
 
 // Why a yearly bill can be short: the plan was still saving for it.
 const yearly = (row: DetailRow) => (row as DueRow).monthlyPence === undefined ? '' : ' · Yearly'
@@ -131,11 +155,13 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const findPence = finding?.held?.pence ?? detail?.pence ?? 0
   const sources = finding ? topUpSources(document, { kind: 'pot', potId }, today) : []
   const usual = finding ? usualCover(document, potId) : undefined
+  const { stale: stalePots, lineFor } = useBankCheck(document, today)
   const view = coverView({ sources, usual, pence: findPence, choice: finding?.choice ?? {}, held: !!finding?.held })
   const choose = (choice: CoverChoice) => setFinding(current => current && { ...current, choice })
   const amountCopy = useAmountCopy(findPence)
-  // Covered by someone else before a source was taken: there's nothing to find, so the pot shows its answer.
-  if (finding && !finding.held && !finding.changing && detail && detail.state !== 'short') setFinding(null)
+  // Covered by someone else before a source was taken, or by a move the bank shows: there's nothing to find, so the pot
+  // shows its answer. Nor is there while the bank can't be reached, unless someone may be at theirs with an amount.
+  if (finding && !finding.changing && detail && (detail.state !== 'short' ? !finding.held || isLinked(document, potId) : !finding.held && stalePots.has(potId))) setFinding(null)
   const moves = usePotMoves(setDocument, potId, 'find')
   const found = useRef(false)
   // An overspent pot opens on what was spent.
@@ -149,6 +175,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const [markingBase, setMarkingBase] = useState<EditBase | null>(null)
   const [kept, setKept] = useState<string>()
   const mark = (row: DetailRow) => { setKept(undefined); setMarkingBase(budgetEdit.capture()); setMarking(row) }
+  const data = useBank()?.data, learned = useMemo(() => data ? learnedMoves(document, data, potId, month) : [], [document, data, potId, month])
   const formId = useId()
   // Swapping between the pot, Find and its forms takes the focused button with it: send focus to what replaced it.
   const answerRef = useRef<HTMLParagraphElement>(null), findRef = useRef<HTMLDivElement>(null)
@@ -163,13 +190,19 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const settled = useSettled(away, !!find)
   const cancelFind = () => { if (settled()) setFinding(null) }
   if (!detail) return null
+  const lost = lineFor(potId), byBank = isLinked(document, potId)
   const { name, state, kind, sum, due, waiting, waitingPence, spent } = detail
   const stale = !!staleThrough
   const short = state === 'short'
-  const why = reason(detail, today)
-  const card = cardTracker(document).cards[0]?.name ?? 'card'
+  const tracked = cardTracker(document).cards[0], card = tracked?.name ?? 'card'
+  const low = state === 'left' ? lowPot({ leftPence: detail.pence, budgetLeft: detail.budgetLeft, shortPence: detail.shortPence }) : undefined
+  // With nothing in it, where spending is heading says nothing useful.
+  const empty = low === 'empty' || low === 'short'
+  const amexPot = document.budget.pots.find(pot => pot.id === tracked?.setAside?.potId)?.name
+  const why = reason(detail, today, low, amexPot ? `the ${amexPot} pot` : `the ${card}`)
   const missing = staleThrough && detail.usesCard ? `${plural(daysBetween(staleThrough, today), 'day')} of ${card} spending ${daysBetween(staleThrough, today) === 1 ? 'isn’t' : 'aren’t'} in yet, so ${name} may have less.` : ''
-  const checked = detail.checkedAt ? longDay(localDate(new Date(detail.checkedAt))) : ''
+  // A linked pot's balance is the bank's, moves and all, so it says when that was read.
+  const checked = lost ?? (!detail.checkedAt ? '' : byBank ? `Checked ${timeWhen(detail.checkedAt, today)}` : `Checked ${longDay(localDate(new Date(detail.checkedAt)))}${detail.movedSinceCheck ? ', with moves since' : ''}`)
   const names = destinationNames(document.budget, document.household.adults)
   // Two people can each have a "Spending" pot: then the title says whose this is.
   const title = document.budget.pots.filter(pot => pot.name === name).length > 1 ? names({ kind: 'pot', potId }) : name
@@ -217,21 +250,28 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
     const row = sources.find(source => sameDestination(source.source, next))
     if (!failed) setFinding(current => current && { held: current.held, choice: row && !holdsEnough(row, findPence) ? { split: true } : {} })
   }
+  /** North said what it was by itself; it wasn't that, so ask after all. */
+  const askAgain = (move: NamedMove) => {
+    setDocument(current => answerMove(current, move, { kind: 'ask' }))
+    onToast(`${pounds(Math.abs(move.pence))} is back in moves to explain`)
+    answerRef.current?.focus()
+  }
   const footer = marking ? <>
       <button type="button" className="button button--quiet" onClick={() => setMarking(null)}>Cancel</button>
       <button type="submit" form={formId} className="button button--primary">{marking.bill!.payment ? 'Save' : 'Mark as paid'}</button>
     </> : finding?.changing ? undefined
     : finding !== null ? <>
       <button type="button" className="button button--quiet" onClick={cancelFind}>Cancel</button>
-      {!view.split && <MovedButton pence={findPence} selected={view.selected} usual={usual} onMoved={(source, pence) => { moves.move(source, pence, new Date()); finish() }}/>}
+      {!view.split && (view.selected && bankMakesMove(document, view.selected.source, { kind: 'pot', potId }) ? <CopyMove pence={findPence}/> : <MovedButton pence={findPence} selected={view.selected} usual={usual} onMoved={(source, pence) => { moves.move(source, pence, new Date()); finish() }}/>)}
     </>
+    : short && lost ? undefined
     : short || state === 'unchecked' && onCheck
       ? <button type="button" className="button button--primary" onClick={short ? () => { if (settled()) setFinding({ choice: {} }) } : onCheck}>{short ? `Find ${pounds(detail.pence)} for ${name}` : 'Check balance'}</button>
       // Nothing covers an overspend, so what there is to do is see what went and change the plan.
       : onPlan && kind === 'paced' && (state === 'over' || ahead) ? <button type="button" className="button button--primary" onClick={onPlan}>Change the plan</button>
       : undefined
   const spentHere = spent.filter(row => !row.elsewhere)
-  const sentence = trend ? potSentence(trend) : ''
+  const sentence = trend && !empty ? potSentence(trend) : ''
 
   return <Sheet title={marking ? marking.name : finding?.changing ? `Usual cover for ${title}` : finding && !view.split ? `Find ${shortPounds(findPence)} for ${title}` : title} placement={placement} dismissOnScrim className="north-foundation pot-sheet" onClose={onClose} footer={footer}
     returnFocusTo={() => found.current ? window.document.querySelector<HTMLElement>('.home-todo') : potFocusTarget(potId)}>
@@ -270,14 +310,14 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
       </div>
       : <div className="pot-detail">
         <div className="pot-answer">
-          <p ref={answerRef} tabIndex={-1} className="status status--item">{(short || state === 'over') && <CircleAlert {...contentIcon}/>}{state === 'unchecked' && <Clock {...contentIcon}/>}{answer(detail, stale)}</p>
+          <p ref={answerRef} tabIndex={-1} className="status status--item">{(short || low === 'short' || state === 'over') && <CircleAlert {...contentIcon}/>}{state === 'unchecked' && <Clock {...contentIcon}/>}{answer(detail, stale)}</p>
           {why && <p>{why}</p>}
-          {paceNote && <p>{paceNote}</p>}
+          {paceNote && !empty && <p>{paceNote}</p>}
           {kind === 'bills' && sum.length > 0 && sum[0]!.pence < 0 && <p className="supporting">North works out less than nothing in {name}. Check its balance.</p>}
         </div>
         {trend && <div className="pot-trend">
           {sentence && <p>{sentence}</p>}
-          <TrendChart size="panel" {...trendChartProps(trend, name, month)}/>
+          <TrendChart size="panel" {...trendChartProps(trend, name, month, empty)}/>
         </div>}
         {price && kept && <FieldError alert>{kept}</FieldError>}
         {price && <div className="pot-price">
@@ -291,7 +331,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         {sum.length > 0 && <ul className="pot-rows pot-sum" aria-label="How this adds up">
           {kind === 'bills' ? <>
             <li className="pot-row">
-              <span className="pot-row__name">In {name}{checked && <span className="supporting">{detail.movedSinceCheck ? `Checked ${checked}, with moves since` : `Checked ${checked}`}</span>}</span>
+              <span className="pot-row__name">In {name}{checked && <span className="supporting">{checked}</span>}</span>
               <span className="pot-row__amount">{signed(sum[0]!.pence)}</span>
             </li>
             {due.map(row => <Row key={row.key} row={row} pence={signed(-row.pence)} note={yearly(row)} action="Mark paid" onBill={mark}/>)}
@@ -302,7 +342,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
             </li>}
           </> : sum.map(part => part.label === 'Spent' && spent.length > 0
             ? <li key={part.label} className="pot-more"><Fold label="Spent" amount={signed(part.pence)} {...fold('spent')}>
-              {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
+              {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.byCard ? ` · ${card}` : ''} action={byBankBill(row) ? undefined : 'Change'} onBill={mark}/>)}
             </Fold></li>
             : <li key={part.label} className="pot-row"><span className="pot-row__name">{part.label}</span><span className="pot-row__amount">{signed(part.pence)}</span></li>)}
         </ul>}
@@ -318,14 +358,23 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         </div>}
         {kind === 'bills' && spent.length > 0 && <div className="pot-more">
           <Fold label="Gone out" amount={pounds(spentHere.reduce((all, row) => all + row.pence, 0))} {...fold('spent')}>
-            {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.bill?.payment ? ' · Marked paid' : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
+            {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.bill?.payment && !byBankBill(row) ? ' · Marked paid' : row.byCard ? ` · ${card}` : ''} action={byBankBill(row) ? undefined : 'Change'} onBill={mark}/>)}
+          </Fold>
+        </div>}
+        {learned.length > 0 && <div className="pot-more">
+          <Fold label="Moves explained" amount={pounds(learned.reduce((all, move) => all + Math.abs(move.pence), 0))} {...fold('explained')}>
+            {learned.map(move => { const moved = longDay(localDate(new Date(move.at))); return <li key={move.key} className="pot-row">
+              <span className="pot-row__name">{learnedWords(move, card)}<span className="supporting">{moved} · same as before · <button type="button" className="pot-link" aria-label={`Undo ${pounds(Math.abs(move.pence))} on ${moved}`} onClick={() => askAgain(move)}>Undo</button></span></span>
+              <span className="pot-row__amount">{signed(move.pence)}</span>
+            </li> })}
           </Fold>
         </div>}
         {pin && <div className="pot-end">
           <button type="button" className="button button--outline" onClick={pin.onToggle}>{pin.pinned ? 'Unpin from Home' : 'Pin to Home'}</button>
           <p className="supporting">{pin.note}</p>
         </div>}
-        {(missing || detail.inSpending) && <div className="pot-end">
+        {(missing || detail.inSpending || lost && kind === 'paced') && <div className="pot-end">
+          {lost && kind === 'paced' && <p className="supporting">{lost}{lost.endsWith('…') ? '' : `, so ${name} may have less.`}</p>}
           {missing && <p className="supporting">{missing}</p>}
           {detail.inSpending && <button type="button" className="pot-link" onClick={onTransactions}>{linkLabel}</button>}
         </div>}

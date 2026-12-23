@@ -1,0 +1,134 @@
+/* Balances from the bank: what the app already draws for these screens and the other examples don't yet (Check pots, Pay, the
+   pot panel, a question's answers and Connections). Values match the app's own CSS. */
+#app { display: contents; }
+
+/* ——— Steps, as MoveStep draws them ——— */
+.step--done .step__line { grid-column: 2; }
+.step--todo, .step--done { align-items: start; }
+.payday-page .pot-group { margin-block: var(--space-3) var(--space-2); }
+.payday-page .step-count + .pot-group { margin-block-start: 0; }
+.payday-page .pay-row__body { gap: 0; }
+.payday-page .step-count { margin-block-end: var(--space-2); }
+.payday-card > li + li { border-top: var(--hairline) solid var(--divider); }
+.payday-page .steps { margin: 0; }
+.payday-page .month-heading { display: inline-flex; align-items: center; gap: var(--space-1); }
+.payday-page .pay-row--outcome { row-gap: var(--space-1); }
+.payday-fold { padding-block-start: var(--space-3); }
+.steps-toggle { margin-block-start: 0; }
+.pay-row__name.status { color: var(--status-positive); }
+.moves-card .pay-row__name, .payday-card .pay-row__name { font: var(--type-body); font-weight: 600; }
+
+:is(.moves-card, .connection) h3 { margin: 0; }
+
+/* ——— Check pots ——— */
+.check-body { display: grid; gap: var(--space-4); max-width: 744px; }
+.check-lead { display: flex; gap: var(--space-2); max-width: var(--note-measure); }
+.check-lead > svg { height: var(--body-line); color: var(--status-attention); }
+.inline-action { font-weight: 600; white-space: nowrap; text-decoration: none; }
+.inline-action:hover { text-decoration: underline; }
+.inline-action svg { vertical-align: -3px; }
+.check-account { display: grid; gap: var(--space-2); padding: var(--card-padding-block) var(--card-padding-inline); container-type: inline-size; }
+.check-head { display: none; }
+.check-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: var(--space-1) var(--space-3); align-items: center; padding-block: var(--space-2); }
+.check-row + .check-row { border-top: var(--hairline) solid var(--divider); }
+.check-name { font-weight: 600; }
+.check-north { grid-column: 1; display: grid; font: var(--type-small); color: var(--text-muted); font-variant-numeric: tabular-nums lining-nums; }
+.check-north small { font: var(--type-small); color: var(--text-muted); }
+.check-input { grid-column: 2; grid-row: 1 / span 2; }
+.check-input input { width: 100%; min-height: var(--target); padding-inline: var(--space-3); border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); color: var(--text); font: var(--type-body); text-align: end; }
+.check-result { grid-column: 1 / -1; }
+.check-ok { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 600; }
+.check-gap { display: grid; gap: var(--space-1); }
+.check-gap strong { color: var(--status-attention); }
+.check-actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.check-todo { font: var(--type-small); color: var(--text-muted); }
+.check-foot { padding-block-start: var(--space-3); border-top: var(--hairline) solid var(--divider); }
+/* A pot whose balance comes from the bank has no field, so its figures take the row. */
+.check-row--bank { grid-template-columns: minmax(0, 1fr); }
+.check-others { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--card-padding-block) var(--card-padding-inline); color: var(--text-muted); }
+.check-others .button { color: var(--text); }
+@container (min-width: 600px) {
+  .check-head, .check-row, .check-row--bank { display: grid; grid-template-columns: minmax(0, 1fr) 136px 112px minmax(216px, 1.6fr); gap: var(--space-3); }
+  .check-head { padding-block: var(--space-2); font: var(--type-small); font-weight: 600; color: var(--text-muted); }
+  .check-head + .check-row { border-top: var(--hairline) solid var(--divider); }
+  .check-head > :nth-child(2), .check-north { text-align: end; }
+  .check-north { grid-column: 2; font: var(--type-body); color: var(--text); font-variant-numeric: tabular-nums lining-nums; }
+  .check-input { grid-column: 3; grid-row: auto; }
+  .check-result { grid-column: 4; }
+}
+
+/* ——— Pay ——— */
+.pay-body { display: grid; gap: var(--space-4); max-width: var(--note-measure); }
+.pay-amount-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); }
+.pay-amount { gap: var(--space-2); font: var(--type-heading); }
+.pay-amount svg { color: var(--text-muted); }
+.pay-step { display: grid; justify-items: start; gap: var(--space-2); padding: var(--card-padding-block) var(--card-padding-inline); }
+.pay-step__name, .pay-record { font-weight: 600; }
+
+/* ——— The pot panel ——— */
+.sheet { box-shadow: 0 16px 60px #12241c30; border-radius: 12px; }
+@media (min-width: 768px) { .sheet { width: min(560px, calc(100% - 48px)); } .sheet--sm { width: min(440px, calc(100% - 48px)); } }
+.sheet__handle { display: none; }
+.sheet:focus, .sheet h2:focus { outline: none; }
+.pot-answer { display: grid; gap: var(--space-1); }
+.pot-answer .status { font: var(--type-heading); }
+.pot-answer .status svg { align-self: center; }
+.pot-trend { display: grid; gap: var(--space-4); }
+.pot-row { display: flex; align-items: start; justify-content: space-between; gap: var(--space-4); padding-block: var(--space-2); }
+.pot-rows > li + li, .pot-more { border-top: var(--hairline) solid var(--divider); }
+.pot-row__name { display: grid; min-width: 0; }
+.pot-row__amount { font-weight: 600; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.pot-fold { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); width: 100%; min-height: var(--target); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.pot-fold > span:first-child { display: inline-flex; align-items: center; gap: var(--space-1); }
+.pot-link { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pot-end { display: grid; justify-items: start; gap: var(--space-3); }
+.trend-chart { display: block; width: 100%; height: 180px; overflow: visible; }
+.trend-chart text { font: var(--type-small); fill: var(--moss); }
+.trend-chart .strong { fill: var(--ink); font-weight: 600; }
+
+/* ——— A question's answers, as Your questions draws them ——— */
+.answer-buttons { display: grid; gap: var(--space-2); }
+.answer-buttons .button { display: grid; justify-content: start; justify-items: start; align-content: center; gap: var(--space-1); min-height: var(--target); padding-block: var(--space-2); white-space: normal; text-align: start; }
+.answer-buttons small { font: var(--type-small); color: var(--text-muted); }
+.answer-buttons .button--primary small { color: inherit; }
+.sheet .form-start { align-self: flex-start; margin-block: 0; }
+
+/* ——— Moves to explain: Home's to-do rows in a card ——— */
+.explain { max-width: 744px; }
+.explain .card { padding-inline: var(--card-padding-inline); }
+.explain li + li { border-top: var(--hairline) solid var(--divider); }
+
+/* ——— Spending: the month's rows and small charts ——— */
+.trend-chart--side { height: 223px; }
+.trend-chart--mini { width: 84px; height: 34px; }
+.t-sofar { display: none; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+
+/* ——— Settings, Connections ——— */
+.crumbs { display: flex; align-items: center; gap: var(--space-2); font: var(--type-small); font-weight: 600; }
+.connection { display: grid; gap: var(--space-3); max-width: 744px; }
+.connection li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--target); padding: var(--space-2) var(--space-4); border-top: 1px solid var(--border); }
+.connection li:first-child { border-top: 0; }
+.connection li span:first-child { display: grid; }
+.connection li.is-pot { padding-inline-start: calc(var(--space-6) + var(--space-5)); }
+.connection li strong { font-weight: 600; }
+.connection__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.radio { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target); }
+.radio input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+
+/* ——— The full-screen flow ——— */
+.funnel-list { padding: var(--space-2) var(--space-5); }
+
+/* ——— Home’s phone layout, as ../payday-flow/home.html sets it ——— */
+@media (max-width: 767px) {
+  .m-grid.has-section-tabs > .section-tabs { order: 2; margin-block-end: calc(var(--space-4) - var(--space-6)); }
+  .has-section-tabs .m-head1 { display: none; }
+  .has-section-tabs :is(.m-todo-all, .m-events) { margin-block-start: calc(-1 * var(--space-2)); }
+  .sheet { border-radius: 12px 12px 0 0; }
+  .sheet__handle { display: block; flex: none; width: 36px; height: 4px; margin: var(--space-2) auto 0; border-radius: 999px; background: var(--border); }
+  .sheet__head { padding-block-start: var(--space-1); }
+  .sheet__foot { flex-wrap: nowrap; }
+  .t-page #body.has-section-tabs { gap: var(--space-4); }
+  .t-sofar { display: block; }
+  .t-sentence, .t-pot__mini { display: none; }
+  .t-pot { grid-template-areas: "name figure" "line line"; }
+}

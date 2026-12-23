@@ -12,12 +12,14 @@ import { homeFocus, list } from '../domain/homeFocus'
 import { holdsMore, homeSections } from '../domain/homeSections'
 import { householdState } from '../domain/householdState'
 import { potDetail } from '../domain/potDetail'
+import { emptyPots } from '../domain/potLeft'
 import { recordMonths } from '../domain/spendingRecord'
 import { recordedDay, sideTrend, type PotTrend } from '../domain/spendingTrend'
 import { formatGBP } from '../formatting/money'
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth, monthName } from '../formatting/month'
-import { fixedCostsLine, potLine, savingsLine, sectionSentence } from '../formatting/trendWords'
+import { emptyLine, fixedCostsLine, potLine, savingsLine, sectionSentence, shortWords } from '../formatting/trendWords'
+import { useBankCheck } from '../state/useBankCheck'
 import { useViewerPerson } from '../state/transferPerson'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { shortAccountLabels } from './budgetLabels'
@@ -68,18 +70,22 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const [sheet, setSheet] = useState<'upload' | 'manual' | null>(null)
   const [openPotId, setOpenPotId] = useState<string | null>(null)
 
+  const { stale: stalePots } = useBankCheck(document, today)
   // What the page works out from the document: kept while only a sheet or a toast changes.
-  const { state, recorded, sections } = useMemo(() => {
+  const { state, recorded, sections, empty } = useMemo(() => {
     const accounts = shortAccountLabels(document.budget.accounts, document.household.adults)
     const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => accounts.get(id) ?? 'Account' }
-    const state = householdState(document, today, person, naming)
+    const state = householdState(document, today, person, { ...naming, stalePots })
     const focus = homeFocus(state, document, today, person)
+    const empty = emptyPots(document, month, today)
     const sections = homeSections(state, document, focus, today, person).filter(holdsMore).flatMap(section => {
-      const trend = sideTrend(document, section.side, month, today)
+      const figures = sideTrend(document, section.side, month, today)
+      // Short of what it owes needs a look, however its spending is going.
+      const trend = figures.pots.some(row => empty.get(row.potId)?.shortPence) ? { ...figures, status: 'attention' as const } : figures
       return trend.pots.length ? [{ section, trend }] : []
     })
-    return { state, recorded: recordedDay(document, today), sections }
-  }, [document, month, today, person])
+    return { state, recorded: recordedDay(document, today), sections, empty }
+  }, [document, month, today, person, stalePots])
   const label = monthName(month)
   const potName = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'
   const nameFull = destinationNames(document.budget, document.household.adults)
@@ -108,14 +114,14 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const shownPot = !!openPotId && !!potDetail(document, openPotId, today, month)
   // A section's one pot says what its sentence and chart already say, so its row keeps only its name and figure.
   const potRow = (potId: string, name: string, trend: PotTrend, props: ReturnType<typeof trendChartProps>, alone: boolean) => {
-    const line = alone ? '' : potLine(trend)
+    const low = empty.get(potId), line = low ? emptyLine(low.shortPence) : alone ? '' : potLine(trend)
     const figure = formatGBP(trend.spentPence / 100)
     const plan = trend.plannedPence > 0 ? `of ${planPounds(trend.plannedPence)}` : ''
     return <li key={potId} data-pot={potId}>
       <button type="button" className="trend-pot" aria-haspopup="dialog" aria-label={[name, [figure, plan].filter(Boolean).join(' '), line].filter(Boolean).join(', ')} onClick={() => setOpenPotId(potId)}>
         <span className="trend-pot__name">{name}</span>
         <span className="trend-pot__figure">{figure}{plan && <span className="muted"> {plan}</span>}</span>
-        {!alone && <span className="trend-pot__line">{line}</span>}
+        {(!alone || low) && <span className="trend-pot__line">{line}</span>}
         {!alone && <span className="trend-pot__mini"><TrendChart size="mini" {...props} label=""/></span>}
       </button>
     </li>
@@ -135,7 +141,9 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
           const id = `spending-${section.side}`
           const heavyId = trend.heavyPotIds[0]
           const heavy = heavyId ? trend.pots.find(row => row.potId === heavyId) : undefined
-          const sentence = sectionSentence(trend, { month: label, name: section.title, ...card ? { card: card.name } : {}, ...recorded ? { recorded: longDay(recorded) } : {}, ...heavy ? { heavyPot: { name: potName(heavy.potId), trend: heavy.trend } } : {}, ...trend.unplanned.potIds.length ? { unplanned: list(trend.unplanned.potIds.map(potName)) } : {} })
+          const said = sectionSentence(trend, { month: label, name: section.title, ...card ? { card: card.name } : {}, ...recorded ? { recorded: longDay(recorded) } : {}, ...heavy ? { heavyPot: { name: potName(heavy.potId), trend: heavy.trend } } : {}, ...trend.unplanned.potIds.length ? { unplanned: list(trend.unplanned.potIds.map(potName)) } : {} })
+          const short = trend.pots.flatMap(row => { const pence = empty.get(row.potId)?.shortPence; return pence ? [shortWords(potName(row.potId), pence)] : [] })
+          const sentence = short.length ? [/[.]$/.test(said) ? said : `${said}.`, ...short].join(' ') : said
           const fixed = fixedCostsLine(trend.fixedCosts)
           // A phone's chart says the sentence's figures, so the status line keeps what's spent and the status says the rest when pressed.
           const brief = phone && 'role' in panel(section.side) && !!trend.status && trend.runningPence.length > 0
@@ -151,7 +159,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
             <div className="trend-chartbox"><TrendChart size="section" {...charts[index]!}/></div>
             <div className="trend-detail">
               <ul className="trend-pots card" aria-label={`${section.title} pots`}>
-                {trend.pots.map(row => potRow(row.potId, titled(row.potId), row.trend, trendChartProps(row.trend, titled(row.potId), month), trend.pots.length === 1))}
+                {trend.pots.map(row => potRow(row.potId, titled(row.potId), row.trend, trendChartProps(row.trend, titled(row.potId), month, empty.has(row.potId)), trend.pots.length === 1))}
               </ul>
               {fixed && <p className="trend-other supporting">{fixed}</p>}
               {trend.savingsSpent.map(row => <p key={row.potId} className="trend-other supporting">{savingsLine(potName(row.potId), row.pence)}</p>)}

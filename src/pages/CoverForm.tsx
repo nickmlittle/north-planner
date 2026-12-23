@@ -1,4 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { Check } from 'lucide-react'
+import { contentIcon } from '../components/ui'
+import { useAmountCopy } from '../components/ui/useStepCopy'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { shortDestinationNames } from '../domain/accountNames'
 import { destinationKey } from '../domain/cardTracker'
@@ -48,6 +51,13 @@ export function MovedButton({ pence, selected, usual, onMoved }: { pence: number
     done.current = true
     onMoved(selected.source, pence)
   }}>I’ve moved {shortPounds(pence)}</button>
+}
+
+/** In place of `MovedButton` for money the bank shows moving: North records it from there, so there's only its amount to copy. */
+export function CopyMove({ pence }: { pence: number }) {
+  const { copyAmount, result } = useAmountCopy(pence)
+  return <><span className="step__copy-state" role="status">{result && <>{result === 'Copied' && <Check {...contentIcon}/>}{result}</>}</span>
+    <button type="button" className="button button--primary" onClick={() => void copyAmount()}>Copy {shortPounds(pence)}</button></>
 }
 
 /** Plan's cover step: its words and choice. It takes the place of the form that had focus, so it takes the focus, and again when the picker takes the select's. */

@@ -20,6 +20,7 @@ it('names the screen, and the month where the screen follows it', () => {
   expect(title('?view=flow&flow=transfers&month=2027-01&person=household')).toBe('Joint pot moves · North')
   expect(title('?view=flow&flow=check')).toBe('Check pots · North')
   expect(title('?view=flow&flow=questions')).toBe('Your questions · North')
+  expect(title('?view=flow&flow=explain')).toBe('Moves to explain · North')
   expect(title('?view=settings&section=cards')).toBe('Settings · North')
 })
 

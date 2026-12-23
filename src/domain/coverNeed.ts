@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import { localDate, monthOf } from './cardTracker'
+import { checkTime, localDate, monthOf } from './cardTracker'
 import type { BudgetItem } from './monthlyBudget'
 import { potBalance } from './potBalances'
 import { nextPayLands } from './recurringBills'
@@ -23,7 +23,7 @@ export function coverNeed(before: BudgetDocument, after: BudgetDocument, item: B
   const { checked, freePence } = potBalance(before, potId, today)
   if (!checked || freePence === undefined) return payment > 0 ? { potId, pence: payment, known: false } : null
   // The balance entered then already allows for it.
-  if (firstPayment < localDate(new Date(checked.at))) return null
+  if (firstPayment < localDate(new Date(checkTime(checked)))) return null
   const pence = Math.min(payment, payment - freePence)
   return pence > 0 ? { potId, pence, known: true } : null
 }

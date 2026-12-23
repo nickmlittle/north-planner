@@ -1,11 +1,12 @@
 import type { BudgetDocument } from './budgetDocument'
 import { onlyExtraPots } from './liveOn'
 import { budgetTransfers } from './budgetTransfers'
+import { bankMakesPlanStep } from './bankMakes'
 import { laterBills } from './billPayments'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
 import { monthSpending } from './cardSpending'
 import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
-import { addDays, cardTracker, daysBetween, localDate, monthOf, sameDestination, shiftMonth, type CheckShort } from './cardTracker'
+import { addDays, cardTracker, checkTime, daysBetween, localDate, monthOf, sameDestination, shiftMonth, type CheckShort } from './cardTracker'
 import { monthPaydayPlans } from './monthStages'
 import { floatTopUp } from './payFloat'
 import { setAsideCheck, shouldHold } from './setAsideCheck'
@@ -14,6 +15,7 @@ import { paydayArrivals } from './paydayCard'
 import { HOUSEHOLD } from './personTransfers'
 import { planChanges } from './planChanges'
 import { checkedOf, potBalance } from './potBalances'
+import { limitLeft } from './potLeft'
 import { potSum, weeklyPace } from './potSum'
 import { potGroup } from './potKinds'
 import { nextPayLands } from './recurringBills'
@@ -41,12 +43,12 @@ const sum = <T>(rows: readonly T[], pick: (row: T) => number) => rows.reduce((to
 export type PotLineKind = 'tracked' | 'carry'
 export type PotTone = 'on-track' | 'ahead' | 'over' | 'not-started'
 /** What Monzo should show for the pot, as named parts that add up to it. */
-export type MonzoFigure = { expected: number; parts: { thisMonth?: number; lastMonthLeft?: number; carriedOver?: number; toMove?: number; notExplained?: number } }
+export type MonzoFigure = { expected: number; parts: { thisMonth?: number; lastMonthLeft?: number; carriedOver?: number; toMove?: number; /** Negative: already in the Amex pot, for purchases not sorted yet. */ movedAhead?: number; notExplained?: number } }
 export type PotLine = {
   potId: string
   kind: PotLineKind
-  /** Tracked: `left` (negative is over). Carry: `spare` (and the bills due before payday). Save-up: `balance`. Funded: `inThisMonth`. */
-  answer: { left?: number; spare?: number; billsDue?: number; balance?: number; inThisMonth?: number; onCard?: number }
+  /** Tracked: `left` (negative is over), with `budgetLeft` and `shortPence` as `PotLeft` has them. Carry: `spare` (and the bills due before payday). Save-up: `balance`. Funded: `inThisMonth`. */
+  answer: { left?: number; budgetLeft?: number; shortPence?: number; spare?: number; billsDue?: number; balance?: number; inThisMonth?: number; onCard?: number }
   tone: PotTone
   /** K6, C9: "about £X a week", only for a Tracked pot with spending this month or last. */
   weekly?: number
@@ -132,22 +134,24 @@ export function potLines(document: BudgetDocument, month: string, today: string)
     const checked = checkedOf(document, pot.id)
     const base = {
       potId: pot.id, kind: lineKind, owner: owners.length === 1 ? owners[0]! : 'joint',
-      ...checked ? { lastCheck: { at: checked.at, matched: !checked.reason } } : {},
-      checkedSincePayday: !!checked && checkedSince(checked.at, payday, today),
+      ...checked ? { lastCheck: { at: checkTime(checked), matched: !checked.reason } } : {},
+      checkedSincePayday: !!checked && checkedSince(checkTime(checked), payday, today),
     }
     const row = figures.rows.find(item => item.key === `pot:${pot.id}`)
     if (lineKind === 'tracked') {
       const total = potSum(document, pot.id, month, today)
-      const left = row?.leftPence ?? 0
+      // The parts of what the pot holds add up with the budget's figure; the line shows no more than it holds.
+      const budgeted = row?.leftPence ?? 0
+      const { leftPence: left, ...why } = limitLeft(document, pot.id, budgeted, month, today)
       const spentNow = (row?.spentPence ?? 0) !== 0
       const spentLast = (previous.rows.find(item => item.key === `pot:${pot.id}`)?.spentPence ?? 0) !== 0
       const weekly = spentNow || spentLast ? weeklyPace(left, month, today) : undefined
-      const tone: PotTone = row?.status === 'over' || left < 0 ? 'over' : row?.status === 'ahead' ? 'ahead' : spentNow ? 'on-track' : 'not-started'
-      const parts = { thisMonth: left, ...total.carriedOverPence ? { carriedOver: total.carriedOverPence } : {}, ...total.waitingPence ? { toMove: total.waitingPence } : {}, ...total.notExplainedPence ? { notExplained: total.notExplainedPence } : {} }
+      const tone: PotTone = row?.status === 'over' || budgeted < 0 ? 'over' : row?.status === 'ahead' ? 'ahead' : spentNow ? 'on-track' : 'not-started'
+      const parts = { thisMonth: budgeted, ...total.carriedOverPence ? { carriedOver: total.carriedOverPence } : {}, ...total.waitingPence ? { toMove: total.waitingPence } : {}, ...total.movedAheadPence ? { movedAhead: -total.movedAheadPence } : {}, ...total.notExplainedPence ? { notExplained: total.notExplainedPence } : {} }
       const expected = total.inPotPence ?? total.expectedPence
       const knownParts = total.expectedPence !== undefined ? parts : { ...total.waitingPence ? { toMove: total.waitingPence } : {} }
       const outsidePence = spentOutside(document, pot.id)
-      return [{ ...base, answer: { left }, tone, ...weekly !== undefined ? { weekly } : {}, ...outsidePence ? { outsidePence } : {}, ...expected !== undefined ? { monzo: { expected, parts: knownParts } } : {} }]
+      return [{ ...base, answer: { left, ...why }, tone, ...weekly !== undefined ? { weekly } : {}, ...outsidePence ? { outsidePence } : {}, ...expected !== undefined ? { monzo: { expected, parts: knownParts } } : {} }]
     }
     const balance = potBalance(document, pot.id, today)
     const monzo = balance.balancePence === undefined ? {} : { monzo: { expected: balance.balancePence, parts: { thisMonth: balance.balancePence - balance.waitingPence, ...balance.waitingPence ? { toMove: balance.waitingPence } : {} } } }
@@ -189,7 +193,9 @@ export function payCover(document: BudgetDocument, statementKey: string, today: 
   const inPotPence = bill.inPotPence + floatTopUp(cardTracker(document), statementKey)
   // What the pot holds: its last check and every move since, or what the moves say it should hold until it's checked.
   const holds = setAsideCheck(document, card.id, today)?.holdsPence ?? shouldHold(document, card.id)
-  return coverWith({ ...bill, billPence: billPence ?? bill.billPence, inPotPence }, holds - inPotPence)
+  const cover = coverWith({ ...bill, billPence: billPence ?? bill.billPence, inPotPence }, holds - inPotPence)
+  // Money that left the pot and is still to explain may have paid this very bill, so nothing is asked for yet.
+  return cover.shortPence && cardTracker(document).movedAhead?.isUnexplained ? { ...cover, shortPence: 0 } : cover
 }
 
 /**
@@ -250,6 +256,8 @@ export type PaydayStepLine = {
   amount: number
   /** The amount it was ticked at, when the plan has changed since. */
   changedFrom?: number
+  /** What the bank shows was moved, when it's more than this. The step is done. */
+  movedPence?: number
   /** A netted send, explained once: the person's own amount and the other's. */
   netting?: { ownPence: number; otherPence: number; personId: string }
   /** Who ticked it and when: the tick's own `by`, or the person whose step it is. A joint move's tick names whoever made it. */
@@ -270,17 +278,18 @@ export type PaydayState = {
 
 function paydayLines(document: BudgetDocument, month: string) {
   const { plans } = monthPaydayPlans(document, month)
-  const ticks = document.ticks?.[month]
+  const ticks = document.ticks?.[month], byBank = bankMakesPlanStep(document)
   const steps = paydaySteps(plans)
   const netOf = new Map<string, { row: (typeof plans.people)[number]['rows'][number]; personId: string }>(plans.people.flatMap(plan => plan.rows.filter(row => row.net).map(row => [`${plan.personId}:fund:${row.accountId}`, { row, personId: plan.personId }] as const)))
   const line = (step: (typeof steps)[number]): PaydayStepLine & { personId: string; waitsFor: readonly string[] } => {
-    const status = stepStatus(ticks, step.key, step.amountPence)
+    const status = stepStatus(ticks, step.key, step.amountPence, byBank(step))
     const tick: StepTick | undefined = ticks?.[step.key]
     const net = netOf.get(step.key)
     return {
       id: step.key, personId: step.personId, waitsFor: step.waitsFor, kind: step.kind === 'fund' ? 'send' : 'move', amount: step.amountPence,
       from: step.kind === 'fund' ? step.from ?? '' : step.accountId, to: step.kind === 'fund' ? step.accountId : step.potId!,
       ...status.state === 'changed' && status.tickedPence !== undefined ? { changedFrom: status.tickedPence } : {},
+      ...status.state === 'done' && status.tickedPence !== step.amountPence ? { movedPence: status.tickedPence! } : {},
       ...net?.row.net ? { netting: { ownPence: net.row.fundingPence, otherPence: net.row.net.otherPence, personId: net.row.net.personId } } : {},
       ...tick ? { ticked: { ...tick.by ? { by: tick.by } : step.personId !== HOUSEHOLD ? { by: step.personId } : {}, at: tick.at, ...tick.confirmedLater ? { confirmedLater: true } : {} } } : {},
       ...waitingOn(step, ticks).length ? { waitingOn: waitingOn(step, ticks) } : {},
@@ -496,6 +505,8 @@ export type SectionTarget =
   | { view: 'renewal'; itemId: string; date: string }
   | { view: 'price-rise'; itemId: string; rise: string }
   | { view: 'talk-through'; key: string }
+  /** Moves to explain; one that's named, on its row, is Home's own sheet. */
+  | { view: 'explain' }
 
 /** Where a Home task lands: always on the step it names, never just a section. */
 export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title' | 'meta' | 'owner' | 'target'>, month: string): SectionTarget {
@@ -520,6 +531,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'renewal': return target.view === 'renewal' ? target : { view: 'plan', month }
     case 'price-rise': return target.view === 'price-rise' ? target : { view: 'plan', month }
     case 'review-accounts': return { view: 'settings', section: 'accounts' }
+    case 'explain': return { view: 'explain' }
   }
 }
 

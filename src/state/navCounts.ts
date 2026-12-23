@@ -4,6 +4,10 @@ import { cardLoop } from '../domain/cardLoop'
 import { transactionsToSort } from '../domain/cardSorting'
 import { cardTracker, localDate } from '../domain/cardTracker'
 import { homeBadge, householdState } from '../domain/householdState'
+import { movesAreStale } from '../domain/moves'
+import type { NamedMove } from '../domain/bankMoveNames'
+import { useMovesToExplain } from './explain'
+import { useBankCheck } from './useBankCheck'
 import { useViewerPerson } from './transferPerson'
 
 /**
@@ -13,18 +17,24 @@ import { useViewerPerson } from './transferPerson'
  */
 export type NavCounts = { home?: number; spending?: number }
 
-export function navCounts(document: BudgetDocument, today = localDate(), person = 'both'): NavCounts {
+export function navCounts(document: BudgetDocument, today = localDate(), person = 'both', stalePots?: ReadonlySet<string>, explain?: readonly NamedMove[]): NavCounts {
   const toSort = transactionsToSort(cardTracker(document)).length
-  const home = document.workflow.setupComplete ? homeBadge(householdState(document, today, person), person, today) : 0
+  const home = document.workflow.setupComplete ? homeBadge(householdState(document, today, person, { stalePots, explain }), person, today) : 0
   return { ...home ? { home } : {}, ...toSort ? { spending: toSort } : {} }
 }
 
 export function useNavCounts(document: BudgetDocument): NavCounts {
   const person = useViewerPerson(document.household.adults.map(adult => adult.id))
-  return useMemo(() => navCounts(document, localDate(), person), [document, person])
+  const { stale } = useBankCheck(document, localDate())
+  const explain = useMovesToExplain(document, localDate())
+  return useMemo(() => navCounts(document, localDate(), person, stale, explain), [document, person, stale, explain])
 }
 
-/** The card's loop for the sidebar line (`cardLoop`), worked out once per document. */
-export function useCardLoop(document: BudgetDocument) {
-  return useMemo(() => cardLoop(document, localDate()), [document])
+/** The card's loop (`cardLoop`), worked out once per document, with nothing to move while that rests on a bank that can't be asked. */
+export function useCardLoop(document: BudgetDocument, today = localDate()) {
+  const { stale } = useBankCheck(document, today)
+  return useMemo(() => {
+    const loop = cardLoop(document, today)
+    return loop && movesAreStale(document, today, stale) ? { ...loop, toMovePence: 0 } : loop
+  }, [document, today, stale])
 }

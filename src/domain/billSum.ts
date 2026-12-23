@@ -60,7 +60,7 @@ const unpaid = (tracker: Pick<CardTracker, 'statements'>, key: string) => !track
 /** "Checked" once the Amex pot was checked after its last move and matched; else "worked out". */
 export function amexPotKnown(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, cardId: string, today: string = localDate()): BillKnown {
   const check = setAsideCheck(document, cardId, today)
-  if (!check || check.state !== 'matches') return 'worked-out'
+  if (!check || check.state !== 'matches' || check.isUnexplained) return 'worked-out'
   return potBalance(document, check.potId, today).since.length === 0 ? 'checked' : 'worked-out'
 }
 

@@ -71,7 +71,7 @@ export function impactText(name: string, impact: PlacedPace): string {
   if (impact.freeBefore !== undefined && impact.freeAfter !== undefined) return `${name}: ${spareText(impact.freeBefore)} → ${spareText(impact.freeAfter)}`
   if (!after || after.carriesOver || after.status === 'saving') return ''
   if (after.status === 'one-offs') return `${name} has nothing planned in ${monthName(figures.month)}`
-  const leftBefore = before ? before.leftPence : after.plannedPence - after.takenPence
+  const leftBefore = before ? before.leftPence : impact.leftBefore ?? after.plannedPence - after.takenPence
   let from = before && before.status !== 'one-offs' ? stateText(before) : leftText(leftBefore)
   let to = stateText(after)
   // The pace doesn't move ("On track → On track"): show what's left instead.

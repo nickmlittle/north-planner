@@ -1,3 +1,4 @@
+import { bankIdOf, isFromBank } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { itemVersions } from './datedItems'
 import { extraSign } from './extraKeys'
@@ -32,6 +33,9 @@ export function potReferences(document: Pick<BudgetDocument, 'budget' | 'card' |
 /** Whether anything besides pay above, or below, the amount someone lives on uses the pot. */
 export const usedOutsidePay = (document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks' | 'scenarios'>, potId: string): boolean => potReferenceTotal(references(document, potId, false)) > 0
 
+/** Moves the bank showed between two pots, or kept from it since, say nothing about what a pot is for. */
+const isShown = (move: { id: string }) => isFromBank(move) || !!bankIdOf(move)
+
 function references(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks' | 'scenarios'>, potId: string, withPay: boolean): PotReferences {
   const { budget, card } = document
   const here = isPotHere(budget, potId)
@@ -55,7 +59,7 @@ function references(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks' |
     + count((card?.dismissedMoves ?? []).map(row => here(row.destination)))
     + count((card?.gapMoves ?? []).map(move => here(move.destination)))
     + count((card?.billPayments ?? []).map(row => here(row.source)))
-    + count((card?.potMoves ?? []).map(move => here(move.from) || here(move.to)))
+    + count((card?.potMoves ?? []).map(move => (withPay || !isShown(move)) && (here(move.from) || here(move.to))))
     + count((card?.fronts ?? []).map(front => here(front.source)))
     + count(Object.values(card?.statements ?? {}).map(statement => statement.frontSource && here(statement.frontSource)))
     + count(Object.values(card?.months ?? {}).flatMap(month => month.covers ?? []).map(cover => cover.potId === potId || cover.source.kind !== 'next-month' && here(cover.source)))

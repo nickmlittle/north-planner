@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { approveAgain, checkConnection, connect, disconnect, endLinks, finishSetup, readAccountRows, readSetup, refresh, resumeEverything, saveSetupDraft, stopEverything, undoSetup } from './accountsApi'
+import { approveAgain, checkConnection, connect, disconnect, endLinks, finishSetup, isHouseholdAdmin, readAccountRows, readSetup, refresh, resumeEverything, saveSetupDraft, stopEverything, undoSetup } from './accountsApi'
 
-const backend = vi.hoisted(() => ({ rpc: vi.fn(), functions: { invoke: vi.fn() } }))
+const backend = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), functions: { invoke: vi.fn() } }))
 vi.mock('./supabase', () => ({ supabase: backend }))
 
 const scope = { userId: 'user-1', householdId: 'household-1', membershipId: 'membership-1', adultId: 'ada' }
@@ -125,4 +125,15 @@ it.each([['42501', 'failed'], ['22023', 'refused'], ['XX000', 'failed']])('takes
   backend.rpc.mockResolvedValue(refusedWith(code))
   await expect(undoSetup(scope, 'setup-1')).resolves.toEqual({ kind })
   await expect(readSetup(scope, 'connection-1', '2027-03-01T00:00:00Z')).resolves.toEqual({ kind })
+})
+
+it('knows a household admin from their own membership, and takes anything else for no', async () => {
+  const row = vi.fn(), eq = vi.fn(() => ({ maybeSingle: row })), select = vi.fn(() => ({ eq }))
+  backend.from.mockReturnValue({ select })
+  row.mockResolvedValueOnce(ok({ role: 'owner' })).mockResolvedValueOnce(ok({ role: 'member' })).mockResolvedValueOnce(refusedWith('42501')).mockRejectedValueOnce(new Error('offline'))
+  const answers = []
+  for (let time = 0; time < 4; time += 1) answers.push(await isHouseholdAdmin(scope))
+  expect(answers).toEqual([true, false, false, false])
+  expect(backend.from).toHaveBeenCalledWith('household_memberships')
+  expect(eq).toHaveBeenCalledWith('id', scope.membershipId)
 })

@@ -1,3 +1,4 @@
+import { bankMakesStep } from './bankMakes'
 import type { BudgetDocument } from './budgetDocument'
 import { monthFunded } from './householdState'
 import { behindKeys, jointWaitingOn, whosePay } from './jointGate'
@@ -101,9 +102,15 @@ export function tickSteps(document: BudgetDocument, month: string, steps: readon
 
 /**
  * Tick the moves on screen, against the latest document. One whose tick isn't the one shown is left alone: someone
- * else's has just arrived, and the first record stands. `before` is what each tick replaced.
+ * else's has just arrived, and the first record stands. One the bank makes is left to it. `before` is what each tick replaced.
  */
 export function tickShown(document: BudgetDocument, month: string, shown: readonly PaydayStepLine[], now: Date, by?: string): { document: BudgetDocument; ticked: string[]; before: Record<string, StepTick> } {
+  return tickSame(document, month, shown.filter(step => !bankMakesStep(document, step)), now, by)
+}
+/** Leaves moves at what the bank shows: each is done at the plan's amount, ticked by a person, and no money is recorded. */
+export const leaveSteps: typeof tickShown = (...given) => tickSame(...given)
+
+function tickSame(document: BudgetDocument, month: string, shown: readonly PaydayStepLine[], now: Date, by?: string) {
   const ticks = document.ticks?.[month]
   const same = shown.filter(step => ticks?.[step.id]?.at === step.ticked?.at)
   return { ...tickSteps(document, month, same, now, by), before: Object.fromEntries(same.flatMap(step => ticks?.[step.id] ? [[step.id, ticks[step.id]!]] : [])) }

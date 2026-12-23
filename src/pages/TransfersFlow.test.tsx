@@ -296,7 +296,7 @@ it('keeps the run it opened with when the month turns', () => {
   // The words follow the real day.
   press('Sent it')
   press('Back')
-  expect(heading()).toHaveAccessibleName('Sent 23 December, 09:41 £704.75 to Monzo Joint Savings')
+  expect(heading()).toHaveAccessibleName('Sent 23/12 09:41 £704.75 to Monzo Joint Savings')
 })
 
 it('starts each move at the top, whichever part of the page scrolls', () => {
@@ -735,8 +735,8 @@ it('says when a move was made if nobody is named, and when it was only confirmed
   const at = new Date(2026, 11, 22, 8, 15).toISOString()
   const document = shared()
   openJoint({ ...document, ticks: { [MONTH]: { ...document.ticks![MONTH], [jointKey('bills')]: { amountPence: 96558, at }, [jointKey('groceries')]: { amountPence: 32547, at, by: 'ben', confirmedLater: true } } } })
-  expect(stateOf('Bills')).toBe('Sent 22 December, 08:15')
-  expect(stateOf('Groceries')).toBe('Confirmed later · Ben · 22 December, 08:15')
+  expect(stateOf('Bills')).toBe('Sent 22/12 08:15')
+  expect(stateOf('Groceries')).toBe('Confirmed later · Ben · 22/12 08:15')
 })
 
 it('sends all of them, or what’s left, and its Undo restores only those', () => {
@@ -1205,7 +1205,7 @@ it('keeps the joint list it opened with when the month turns, and words follow t
   pressRow('Bills', 'Sent it')
   act(() => turnDay('2027-01-01'))
   expect(rows()).toHaveLength(4)
-  expect(stateOf('Bills')).toBe('Sent 23 December, 09:41')
+  expect(stateOf('Bills')).toBe('Sent 23/12 09:41')
 })
 
 it('records the signed-in adult on a joint move', () => {
@@ -1481,7 +1481,7 @@ it('goes straight to the end once Sent it leaves none of yours, past those alrea
   press('Skip for now')
   press('Sent it')
   // One is still skipped, so it goes on as usual, and Back works from there.
-  expect(heading()).toHaveAccessibleName('Sent 23 December, 09:41 £698.72 to Starling Ada')
+  expect(heading()).toHaveAccessibleName('Sent 23/12 09:41 £698.72 to Starling Ada')
   press('Back')
   press('Back')
   press('Sent it')

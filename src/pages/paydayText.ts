@@ -1,17 +1,12 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { localDate } from '../domain/cardTracker'
 import { alreadyCovered, copyPenceOf } from '../domain/paydayFlow'
 import type { PaydayPerson, PaydayStepLine } from '../domain/sectionsModel'
 import type { Ending } from '../domain/transfersRun'
 import { monthName } from '../formatting/month'
 import { shortAccountLabels } from './budgetLabels'
-import { dayOf, pounds } from './spendingFormat'
+import { pounds } from './spendingFormat'
 
 /** What Payday and Do my transfers both say about a move. */
-
-const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-/** "09:41" today, "23 December, 09:41" another day. */
-export const whenOf = (iso: string, today: string) => localDate(new Date(iso)) === today ? timeOf(iso) : `${dayOf(iso)}, ${timeOf(iso)}`
 
 /** "£310.00 = your £350.00 to Ada, less Ada's £40.00 to you", on the netted send. */
 export function nettingText(step: PaydayStepLine, name: (personId: string) => string, own: boolean): string | undefined {

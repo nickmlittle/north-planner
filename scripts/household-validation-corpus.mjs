@@ -192,6 +192,7 @@ function copiedDocument() {
       { id: 's3', name: 'Always', savedAt: '2026-11-05', kind: 'cut', from: '2026-12', months: null, cuts: [], into: { newPot: { name: 'New', accountId: 'joint' } } },
     ],
     planChecks: { '2026-11': { checked: true } },
+    bankMoveAnswers: { 'made-up:1': { kind: 'spent' }, 'made-up:2': { kind: 'between-pots', otherPotId: 'groceries' }, 'made-up:3': { kind: 'planned', month: '2026-11', stepKey: 'household:move:groceries' }, 'made-up:4': { kind: 'planned', statementKey: 'amex:2026-10-24' } },
     additive: { preserve: ['unknown', { nested: null }] },
   }
 }
@@ -222,6 +223,7 @@ export const namedCases = [
   ['a live-on amount with a goal', set(['budget', 'incomePolicies', 0, 'changes', '2026-12', 'goal'], { potId: 'groceries', leftPence: 200000, eachPence: 80000, from: '2027-01' }), true],
   ['where a pay landed', set(['payConfirmations'], { '2026-12': { ada: { at: 'a', amountPence: 1, landsInAccountId: 'gone' } } }), true],
   ['a move whose earlier parts can’t be read', set(['ticks', '2026-12'], { 'ada:move:extra:rest:groceries': { amountPence: 1, at: 'a', earlier: [null] } }), true],
+  ['a top-up the bank showed only part of', set(['ticks', '2026-12'], { 'ada:move:extra:back:groceries': { amountPence: 1, at: 'a', by: 'ada', partMade: true } }), true],
   ['a goal for a pot that has gone', set(['budget', 'incomePolicies', 0, 'changes', '2026-12', 'goal'], { potId: 'gone', leftPence: 1.5 }), true],
   ['empty setup document', () => ({ version: 3, household: { name: '', adults: [] }, workflow: { setupComplete: false }, budget: { accounts: [], pots: [], categories: [], snapshots: {}, incomeSources: [], incomePolicies: [] } }), true],
   ['version 3.0 is the number 3', d => { d.version = 3.0 }, true],
@@ -327,6 +329,30 @@ export const namedCases = [
   ['cut without months', set(['scenarios', 1, 'months'], undefined), false],
   ['usual cover for a deleted pot', set(['card', 'pots', 'groceries', 'usualCover'], { kind: 'pot', potId: 'deleted-pot' }), true],
   ['unreadable usual cover', set(['card', 'pots', 'groceries', 'usualCover'], 'x'), true],
+  ['no answers about bank moves', set(['bankMoveAnswers'], undefined), true],
+  ['answers about bank moves as text', set(['bankMoveAnswers'], 'x'), true],
+  ['an unknown answer about a bank move', set(['bankMoveAnswers', 'made-up:1', 'kind'], 'dream'), true],
+  ['an answer about a bank move with no month', set(['bankMoveAnswers', 'made-up:3', 'month'], undefined), true],
+  ['a payday tick from the bank', set(['ticks', '2026-11', 'ada:fund:joint', 'by'], 'bank:made-up'), false],
+  ['a tick from the bank for pay above a set amount', set(['ticks', '2026-12'], { 'ada:move:extra:rest:groceries': { amountPence: 2, at: 'b', by: 'bank:made-up', earlier: [{ amountPence: 1, at: 'a' }] } }), false],
+  ['a Pay tick from the bank', set(['card', 'statements', 'amex:2026-10-24', 'ticks', 'settle:pay', 'by'], 'bank:made-up'), false],
+  ['a Pay tick with a bank ID', set(['card', 'statements', 'amex:2026-10-24', 'ticks', 'settle:pay', 'id'], 'bank:made-up:1'), false],
+  ['a cover tick from the bank', set(['card', 'months', '2026-10', 'coverTicks', 'cover:groceries', 'by'], 'bank:made-up'), false],
+  ['a set-aside move from the bank', set(['card', 'moves', 0, 'id'], 'bank:made-up:1'), false],
+  ['a set-aside move by the bank', set(['card', 'moves', 0, 'by'], 'bank:made-up'), false],
+  ['a top-up from the bank', set(['card', 'gapMoves', 0, 'id'], 'bank:made-up:1'), false],
+  ['a move between pots from the bank', set(['card', 'potMoves', 0, 'id'], 'bank:made-up:1'), false],
+  ['a bill payment from the bank', set(['card', 'billPayments', 0, 'by'], 'bank:made-up'), false],
+  ['a pot check from the bank', set(['card', 'pots', 'groceries', 'checkedBalance', 'by'], 'bank:made-up'), false],
+  ['a main balance check from the bank', set(['card', 'accounts', 'joint', 'checkedBalance', 'by'], 'bank:made-up'), false],
+  ['money out of a carry-over from the bank', set(['card', 'pots', 'groceries', 'movedOut', 0, 'id'], 'bank:made-up:1'), false],
+  ['money held ahead', set(['card', 'movedAhead'], { cardId: 'amex', from: [], people: [] }), false],
+  ['null money held ahead', set(['card', 'movedAhead'], null), false],
+  ['money held ahead outside the card', set(['movedAhead'], {}), true],
+  ['a kept move from the bank', set(['card', 'moves', 0, 'id'], 'kept:made-up:1'), true],
+  ['the bank mark in another case', set(['card', 'moves', 0, 'id'], 'Bank:made-up:1'), true],
+  ['a bank mark that is only the start', set(['card', 'moves', 0, 'id'], 'bank'), true],
+  ['the bank mark in a description and a file name', d => { d.card.transactions[0].description = 'bank:made-up'; d.card.imports[0].fileName = 'bank:made-up' }, true],
 ]
 
 const film = { ...datedItems()[0].spans[0].starts, split: { funding: 'equal' }, bill: undefined }
@@ -425,7 +451,7 @@ export function largeDocument(version = 3) {
 }
 
 const replacements = [
-  undefined, null, true, false, 0, -1, 1.5, 9007199254740992, 1e-310, 5e-324, -5e-324, '', ' ', 'x', 'ada', '2026-02-30', [], {}, ['ada'], { ada: 1 },
+  undefined, null, true, false, 0, -1, 1.5, 9007199254740992, 1e-310, 5e-324, -5e-324, '', ' ', 'x', 'ada', 'bank:x', '2026-02-30', [], {}, ['ada'], { ada: 1 },
 ]
 
 function paths(node, prefix = []) {
@@ -436,7 +462,7 @@ function paths(node, prefix = []) {
   })
 }
 
-const renames = ['', 'x', '2026-13', '2026-01', 'joint', 'groceries', 'amex', 'amex:2026-02-30', 'ada:move:a:b']
+const renames = ['', 'x', '2026-13', '2026-01', 'joint', 'groceries', 'amex', 'amex:2026-02-30', 'ada:move:a:b', 'movedAhead', 'id', 'by']
 
 /** Every value in the rich document, removed or swapped for another type, plus renamed keys and repeated array rows. */
 export function* mutations(version = 3) {
