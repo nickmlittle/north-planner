@@ -54,6 +54,18 @@ export interface ProviderAdapter {
   renew(tokens: Tokens): Promise<Tokens | { refused: 'approve-again' | 'failed' }>
 }
 
+/** What North needs of a provider around its adapter: signing in, and ending access. */
+export interface Provider {
+  /** Where the person signs in. `state` comes back with them, once. */
+  approvalAddress(state: string): string
+  exchange(code: string): Promise<{ tokens: Tokens; providerUserId: string } | { refused: 'failed' }>
+  adapter(access: string): ProviderAdapter
+  /** False when the provider didn't confirm it. */
+  endAccess(access: string): Promise<boolean>
+  /** Roughly how long one approval lasts, for giving notice. */
+  approvalLastsDays: number
+}
+
 const DAY_MS = 86_400_000
 export const addDaysTo = (at: string, days: number): string => new Date(Date.parse(at) + days * DAY_MS).toISOString()
 /** How far back any provider can be read without a fresh approval. */

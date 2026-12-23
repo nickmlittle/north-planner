@@ -2,6 +2,7 @@ import type { Call } from '../types.ts'
 
 /** The only place a Monzo address is built. Anything that isn't on the list throws before it is sent. */
 const ORIGIN = 'https://api.monzo.com'
+const SIGN_IN = 'https://auth.monzo.com/'
 
 type Values = Record<string, string>
 type Allowed = { required?: string[]; optional?: string[]; valid?: (values: Values) => boolean }
@@ -18,6 +19,7 @@ const LIST = new Map<string, { query?: Allowed; form?: Allowed }>([
   ['GET /balance', { query: { required: ['account_id'] } }],
   ['GET /pots', { query: { required: ['current_account_id'] } }],
   ['GET /transactions', { query: { required: ['account_id', 'since', 'before', 'limit'], optional: ['expand[]'], valid: values => isTime(values.since) && isTime(values.before) } }],
+  ['POST /oauth2/logout', {}],
   ['POST /oauth2/token', { form: { required: ['grant_type'], optional: ['code', 'redirect_uri', 'refresh_token'],
     valid: values => !!TOKEN_FORMS[values.grant_type!] && sameKeys(values, TOKEN_FORMS[values.grant_type!]!) } }],
 ])
@@ -28,6 +30,10 @@ function fits(allowed: Allowed | undefined, values: Values) {
   const known = new Set([...allowed?.required ?? [], ...allowed?.optional ?? []])
   return Object.keys(values).every(key => known.has(key)) && (allowed?.required ?? []).every(key => !!values[key]) && (allowed?.valid?.(values) ?? true)
 }
+
+/** Where the person signs in to Monzo. */
+export const approvalAddress = (clientId: string, returnAddress: string, state: string) =>
+  `${SIGN_IN}?${new URLSearchParams({ client_id: clientId, redirect_uri: returnAddress, response_type: 'code', state }).toString()}`
 
 export type MonzoClient = { id: string; secret: string }
 
