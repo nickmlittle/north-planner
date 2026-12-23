@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
 import { NO_ACCOUNT_DATA } from '../domain/accountData'
+import { FRESH_MS, stalePots } from '../domain/bankMakes'
 import { applyBank, keepBankRecords, withoutBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
@@ -24,11 +25,13 @@ const LOOK_AGAIN_MS = 4000
 const MOST_LOOKS = 3
 /** One move can bring several messages. After the first is read for, the rest are read for together. */
 const BURST_MS = 1000
+/** How long before what North has is too old to ask for money on (`FRESH_MS`) it's looked at again: time for a refresh to finish. */
+const AHEAD_MS = 2 * 60_000
 
 const NO_OUTCOMES: Outcomes = {}
 type View = { key: string; rows: AccountRows | null; firstFailed: boolean; refresh: Bank['refresh']; outcomes: Outcomes; at: Date }
-/** `readFor` is the revision last read for. `turn` moves on when what was read is dropped, so late answers are too. */
-type Book = { key: string; rows: AccountRows | null; asked: number; applied: number; readFor: number | null; updating: Promise<BankUpdate> | null; turn: number; alive: boolean; returnedAt: number }
+/** `readFor` is the revision last read for. `turn` moves on when what was read is dropped, so late answers are too. `renewedAt` is when the bank was last asked just before the hour. */
+type Book = { key: string; rows: AccountRows | null; asked: number; applied: number; readFor: number | null; updating: Promise<BankUpdate> | null; turn: number; alive: boolean; returnedAt: number; renewing: boolean; renewedAt: number }
 const unread = { rows: null, asked: 0, applied: 0, readFor: null, updating: null } satisfies Partial<Book>
 
 const nextMidnight = (time: Date) => new Date(time.getFullYear(), time.getMonth(), time.getDate() + 1)
@@ -45,7 +48,8 @@ const draftWithBank = (draft: HouseholdBudgetDraft, apply: (document: BudgetDocu
  *
  * Rows are read when the budget first arrives, when North comes back to the front and after each save, and the bank is
  * asked for a refresh on the first two. They are also read, and the bank not asked, when the server says a refresh has
- * changed them. The last rows read are kept on the device. On one that has none, the budget is
+ * changed them, and shortly before they're an hour old on a page someone can see: a refresh that found nothing new says
+ * nothing, so they may only need reading, and the bank is asked if not. The last rows read are kept on the device. On one that has none, the budget is
  * held back until they have been read once, because until then North can't tell which pots follow the bank. Once they
  * have, even to say that nothing is linked, a read that fails holds nothing back.
  *
@@ -68,7 +72,7 @@ export function useBankView<S extends ReturnType<typeof useSharedHouseholdBudget
   const today = localDate(view.at)
 
   /** The same rows for edits, which happen between draws, and the bookkeeping of reads. Only touched outside rendering. */
-  const book = useRef<Book>({ ...unread, key, rows: view.rows, turn: 0, alive: false, returnedAt: -Infinity })
+  const book = useRef<Book>({ ...unread, key, rows: view.rows, turn: 0, alive: false, returnedAt: -Infinity, renewing: false, renewedAt: -Infinity })
   const [bases] = useState(() => new WeakMap<EditBase, { rows: AccountRows | null; today: string; document?: BudgetDocument }>())
 
   const load = useCallback(async (): Promise<boolean> => {
@@ -222,6 +226,31 @@ export function useBankView<S extends ReturnType<typeof useSharedHouseholdBudget
   const data = useMemo(() => rows && inner ? accountDataFor(rows, inner) : NO_ACCOUNT_DATA, [rows, inner])
   const document = useMemo(() => rows && inner ? applyBank(inner, data, today) : null, [rows, inner, data, today])
   const drafts = useMemo(() => innerDrafts.map(draft => draftWithBank(draft, budget => withBank(budget, rows, today))), [innerDrafts, rows, today])
+
+  // An hour after the bank was read, North stops asking for money. Just before then it looks again, once.
+  useEffect(() => {
+    if (!on || !rows || !inner || !document) return
+    const reads = book.current
+    const endsOf = (from: AccountRows) => stalePots(document, data, potId => lastGoodFor(from, inner, potId), adultId, now().getTime()).until
+    const until = endsOf(rows)
+    if (until === undefined) return
+    const renew = async () => {
+      // Coming back to a hidden page asks by itself.
+      if (window.document.visibilityState === 'hidden' || reads.renewing) return
+      const { turn } = reads
+      reads.renewing = true
+      try {
+        await load()
+        const ends = reads.alive && reads.turn === turn && reads.rows ? endsOf(reads.rows) : undefined
+        if (ends === undefined || ends - now().getTime() > AHEAD_MS) return
+        reads.renewedAt = now().getTime()
+        await update()
+      } finally { reads.renewing = false }
+    }
+    // Never sooner than an hour's worth after the last time, so a bank that fails, or a clock that's wrong, can't start a loop.
+    const timer = window.setTimeout(() => { void renew() }, Math.max(0, Math.max(until, reads.renewedAt + FRESH_MS) - AHEAD_MS - now().getTime()))
+    return () => window.clearTimeout(timer)
+  }, [on, rows, inner, document, data, adultId, now, load, update])
 
   const edits = useMemo(() => {
     /** The bank as it is at the moment of an edit. */

@@ -2,7 +2,9 @@ import type { AccountData, BankMove, PotLink } from '../domain/accountData'
 import { readMoveAnswer } from '../domain/bankMoveAnswers'
 import { isoTime } from '../domain/bankMoveNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
+import type { LinkedPot } from '../domain/freshness'
 import type { AccountConnection, AccountRows, SourceAccountRow, SourcePotRow, SourceRef } from './accountsApi'
+import type { Bank } from './bank'
 
 /** The server's rows, as the money rules read them. */
 
@@ -74,6 +76,21 @@ export function refreshable(rows: AccountRows, membershipId: string): AccountCon
 
 /** The IDs of the connections that feed a linked pot. */
 export const feeding = (rows: AccountRows, document: Budget): Set<string> => new Set(linkedSources(rows, document).flatMap(source => connectionOf(rows, source)?.id ?? []))
+
+/** The household's linked pots, each with the connection that feeds it, for `accountFreshness`. `membershipId` is the viewer's. */
+export function linkedPots({ rows, refresh, outcomes }: Pick<Bank, 'rows' | 'refresh' | 'outcomes'>, document: Budget, membershipId: string): LinkedPot[] {
+  if (!rows) return []
+  const asked = new Set((rows.stopped ? rows.connections : refreshable(rows, membershipId)).map(row => row.id))
+  return linkedSources(rows, document).map((source): LinkedPot => {
+    const pot = { potId: source.potId, provider: source.row.provider }, row = connectionOf(rows, source)
+    if (!row || row.state === 'ended') return pot
+    const isAsked = refresh !== 'idle' && asked.has(row.id) && !(refresh === 'failed' && outcomes[row.id] === 'good')
+    return { ...pot, connection: {
+      id: row.id, ownerId: row.adultId, ...row.lastGoodUpdateAt ? { lastGoodAt: isoTime(row.lastGoodUpdateAt) } : {}, ...row.approvalEndsOn ? { approvalEndsOn: row.approvalEndsOn } : {},
+      ...row.state === 'needs-approval' || row.state === 'awaiting-approval' ? { needsApproval: true } : {}, ...row.failing || row.state === 'failed' ? { failing: true } : {}, ...isAsked ? { refresh } : {},
+    } }
+  })
+}
 
 /** Only what's linked, for keeping on the device. What an adult hasn't linked isn't needed to show the budget. */
 export function linkedOnly(rows: AccountRows): AccountRows {

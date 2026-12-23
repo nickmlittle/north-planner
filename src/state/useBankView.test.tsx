@@ -408,6 +408,80 @@ it('reads once for the first of a burst and once for the rest, and the same news
   expect(api.readAccountRows).toHaveBeenCalledTimes(reads + 3)
 })
 
+const minutes = (count: number) => count * 60_000
+/** Read in full at the clock's own time, as a refresh now would leave it. */
+const readNow = () => loaded(bank(41000, clock.toISOString()))
+const seen = (state: 'visible' | 'hidden') => vi.spyOn(window.document, 'visibilityState', 'get').mockReturnValue(state)
+/** Opened with everything read just now. */
+const openFresh = async () => {
+  api.readAccountRows.mockImplementation(async () => readNow())
+  const opened = await open()
+  const last = clock.toISOString()
+  api.readAccountRows.mockImplementation(async () => loaded(bank(41000, last)))
+  return { ...opened, reads: api.readAccountRows.mock.calls.length, last }
+}
+
+it('reads again shortly before what it has is an hour old, and doesn’t ask the bank when it was read meanwhile', async () => {
+  const { current, reads } = await openFresh()
+  await pass(minutes(57))
+  expect(api.readAccountRows).toHaveBeenCalledTimes(reads)
+  // A refresh 20 minutes ago found nothing new, so no message came.
+  const quiet = new Date(clock.getTime() - minutes(20)).toISOString()
+  api.readAccountRows.mockResolvedValue(loaded(bank(41000, quiet)))
+  await pass(minutes(1))
+  expect(api.readAccountRows).toHaveBeenCalledTimes(reads + 1)
+  expect(api.refresh).toHaveBeenCalledTimes(1)
+  expect(current().bank!.lastGoodAt()).toBe(quiet)
+  // And again as that nears an hour.
+  await pass(minutes(36))
+  expect(api.readAccountRows).toHaveBeenCalledTimes(reads + 1)
+  await pass(minutes(2))
+  expect(api.refresh).toHaveBeenCalledTimes(2)
+})
+
+it('asks the bank before the hour when nothing else has, so what it shows never gets there', async () => {
+  const { current } = await openFresh()
+  api.refresh.mockImplementation(async () => { api.readAccountRows.mockResolvedValue(readNow()); return outcome('good') })
+  for (let hour = 0; hour < 5; hour += 1) {
+    for (let minute = 0; minute < 58; minute += 1) {
+      await pass(minutes(1))
+      expect(clock.getTime() - Date.parse(current().bank!.lastGoodAt()!)).toBeLessThan(minutes(60))
+    }
+    expect(api.refresh).toHaveBeenCalledTimes(2 + hour)
+  }
+})
+
+it('asks once when the bank doesn’t answer, and not over and over', async () => {
+  const { current, last } = await openFresh()
+  api.refresh.mockResolvedValue(outcome('failed'))
+  await pass(minutes(58))
+  expect(api.refresh).toHaveBeenCalledTimes(2)
+  expect(current().bank!).toMatchObject({ refresh: 'failed' })
+  expect(current().bank!.lastGoodAt()).toBe(last)
+  for (let minute = 0; minute < 50; minute += 1) await pass(minutes(1))
+  expect(api.refresh).toHaveBeenCalledTimes(2)
+})
+
+it('doesn’t go round and round when the server’s clock is an hour behind this one', async () => {
+  let behind = 0
+  api.readAccountRows.mockImplementation(async () => loaded(bank(41000, new Date(clock.getTime() - minutes(59) + (behind += 1)).toISOString())))
+  await open()
+  const asked = api.refresh.mock.calls.length
+  for (let minute = 0; minute < 30; minute += 1) await pass(minutes(1))
+  expect(api.refresh.mock.calls.length - asked).toBeLessThanOrEqual(1)
+})
+
+it('leaves a hidden page alone, and asks when it’s looked at again', async () => {
+  const { reads } = await openFresh()
+  seen('hidden')
+  await pass(minutes(180))
+  expect(api.readAccountRows).toHaveBeenCalledTimes(reads)
+  expect(api.refresh).toHaveBeenCalledTimes(1)
+  seen('visible')
+  await comeBack()
+  expect(api.refresh).toHaveBeenCalledTimes(2)
+})
+
 it('stops listening when access ends and when the screen goes, and reads nothing more', async () => {
   const { editor, redraw, view } = await open()
   editor.access = 'unavailable'

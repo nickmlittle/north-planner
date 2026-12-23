@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { baselineDocument, baselineWithMainPot } from '../test/baseline'
-import { accountDataFor, lastGoodFor, linkedOnly, refreshable } from './bankRows'
+import { accountDataFor, lastGoodFor, linkedOnly, linkedPots, refreshable } from './bankRows'
 import type { AccountRows, MoveRow } from './accountsApi'
 
 const move = (providerId: string, more: Partial<MoveRow> = {}): MoveRow => ({ accountId: 'joint', providerId, potId: 'pot-bills', pence: 2500, at: '2026-11-09T09:00:00+00:00', label: 'person', fromOtherAccount: false, afterPaymentIn: false, ...more })
@@ -86,4 +86,29 @@ it('keeps only what is linked, so a private pot never goes further than the scre
   expect(accountDataFor(kept, document)).toEqual(accountDataFor(rows, document))
   for (const potId of [undefined, 'bills', 'ben-spend']) expect(lastGoodFor(kept, document, potId)).toBe(lastGoodFor(rows, document, potId))
   expect(refreshable(kept, 'membership-ben')).toEqual(refreshable(rows, 'membership-ben'))
+})
+
+it('gives each linked pot the connection that feeds it, as freshness reads it', () => {
+  const asked = (more: Partial<AccountRows['connections'][number]>, bank: Partial<Parameters<typeof linkedPots>[0]> = {}, membershipId = 'membership-ada') =>
+    linkedPots({ rows: { ...rows, connections: [{ ...rows.connections[0]!, ...more }, rows.connections[1]!] }, refresh: 'idle', outcomes: {}, ...bank }, document, membershipId)
+  expect(asked({ approvalEndsOn: '2026-11-20' })).toEqual([
+    { potId: 'bills', provider: 'made-up', connection: { id: 'of-ada', ownerId: 'ada', lastGoodAt: '2026-11-10T09:00:00.000Z', approvalEndsOn: '2026-11-20' } },
+    { potId: 'ben-spend', provider: 'made-up', connection: { id: 'of-ben', ownerId: 'ben', lastGoodAt: '2026-11-08T06:30:00.500Z' } },
+  ])
+  expect(asked({ state: 'needs-approval' })[0]!.connection).toMatchObject({ needsApproval: true })
+  expect(asked({ state: 'awaiting-approval' })[0]!.connection).toMatchObject({ needsApproval: true })
+  expect(asked({ failing: true })[0]!.connection).toMatchObject({ failing: true })
+  expect(asked({ state: 'failed' })[0]!.connection).toMatchObject({ failing: true })
+  expect(asked({ state: 'ended' })[0]).toEqual({ potId: 'bills', provider: 'made-up' })
+  expect(linkedPots({ rows: null, refresh: 'idle', outcomes: {} }, document, 'membership-ada')).toEqual([])
+})
+
+it('says a connection is being asked, or didn’t answer, only when this adult’s asking reaches it', () => {
+  const refreshOf = (refresh: 'running' | 'failed', membershipId: string, outcomes: Record<string, 'good' | 'failed'> = {}, stopped?: AccountRows['stopped']) =>
+    linkedPots({ rows: { ...rows, ...stopped ? { stopped } : {} }, refresh, outcomes }, document, membershipId).map(pot => pot.connection!.refresh)
+  // Ben's own connection isn't Ada's to refresh; hers feeds the joint account, so it's his too.
+  expect(refreshOf('running', 'membership-ada')).toEqual(['running', undefined])
+  expect(refreshOf('failed', 'membership-ben')).toEqual(['failed', 'failed'])
+  expect(refreshOf('failed', 'membership-ben', { 'of-ben': 'good', 'of-ada': 'failed' })).toEqual(['failed', undefined])
+  expect(refreshOf('failed', 'membership-ada', {}, { at: '2026-11-10T09:00:00Z' })).toEqual(['failed', 'failed'])
 })

@@ -40,6 +40,15 @@ it('reads the household’s rows with the membership it expects, leaving out wha
   expect(backend.rpc).toHaveBeenCalledWith('read_account_rows', access)
 })
 
+it('says when a connection keeps failing, and nothing of one that isn’t', async () => {
+  const read = async (failing?: unknown) => {
+    backend.rpc.mockResolvedValue(ok({ ...rows, connections: [{ ...rows.connections[0], failing }] }))
+    const answer = await readAccountRows(scope)
+    return answer.kind === 'loaded' ? answer.connections[0]!.failing : answer.kind
+  }
+  expect([await read(true), await read(false), await read(), await read('yes')]).toEqual([true, undefined, undefined, 'failed'])
+})
+
 it('says who stopped updates', async () => {
   backend.rpc.mockResolvedValue(ok({ ...rows, stopped: { at: '2027-03-10T09:00:00+00:00', by_adult_id: 'ben' } }))
   await expect(readAccountRows(scope)).resolves.toMatchObject({ stopped: { at: '2027-03-10T09:00:00+00:00', byAdultId: 'ben' } })

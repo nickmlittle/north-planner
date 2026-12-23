@@ -9,6 +9,8 @@ export type SourceKind = 'account' | 'pot'
 export type AccountConnection = {
   id: string; membershipId: string; adultId: string; provider: string; state: ConnectionState; signedIn: boolean
   approvalEndsOn?: string; reachesBackTo?: string; lastGoodUpdateAt?: string
+  /** Three updates have failed since the last good one. */
+  failing?: true
 }
 /** `northAccountId` and what follows it are there once the account is linked. */
 export type SourceAccountRow = {
@@ -95,6 +97,7 @@ const connectionRow = (value: unknown): AccountConnection => {
   return set({
     id: row.text('id'), membershipId: row.text('membership_id'), adultId: row.text('adult_id'), provider: row.text('provider'), state: row.oneOf('state', CONNECTION_STATES), signedIn: row.flag('signed_in'),
     approvalEndsOn: row.maybe.time('approval_ends_on'), reachesBackTo: row.maybe.time('reaches_back_to'), lastGoodUpdateAt: row.maybe.time('last_good_update_at'),
+    failing: row.maybe.flag('failing') || undefined,
   })
 }
 const accountRow = (value: unknown): SourceAccountRow => {

@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { bankName, movedByStep, NO_POTS, stalePots } from '../domain/bankMakes'
 import { nameMoves } from '../domain/bankMoveNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { timeWhen } from '../formatting/time'
+import { cantText } from '../domain/freshness'
 import { useBank } from './bank'
 import { useViewerPerson } from './transferPerson'
 
@@ -24,7 +24,8 @@ const isSeen = () => window.document.visibilityState !== 'hidden'
 
 /**
  * Whether the bank was read recently enough to ask for money (`FRESH_MS`). A page where money is moved `asks` as it opens;
- * any page asks once its amounts have gone out of date in front of someone. Coming back to the app asks by itself.
+ * any page asks once its amounts have gone out of date in front of someone. Coming back to the app asks by itself, and
+ * `useBankView` asks just before the hour, so on a page left open they only go when the bank didn't answer.
  */
 export function useBankCheck(document: BudgetDocument, today: string, { asks = false }: { asks?: boolean } = {}): BankCheck {
   const bank = useBank(), viewer = useViewerPerson(document.household.adults.map(adult => adult.id))
@@ -62,7 +63,7 @@ export function useBankCheck(document: BudgetDocument, today: string, { asks = f
     const name = bankName(document, pots[0]!), old = pots.some(id => !unsure.has(id))
     if (old && checking) return `Checking ${name}…`
     const last = pots.flatMap(id => bank.lastGoodAt(id) ?? []).sort((a, b) => Date.parse(a) - Date.parse(b))[0]
-    return `Can’t ${old ? 'reach' : 'check'} ${name}${last ? `, last checked ${timeWhen(last, today)}` : ''}`
+    return cantText(old ? 'reach' : 'check', name, last, today)
   }
   return { stale, checking, moved, line: say([...stale]), lineFor: potId => stale.has(potId) ? say([potId]) : undefined }
 }
