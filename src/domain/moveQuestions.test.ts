@@ -28,6 +28,13 @@ describe('movesToExplain', () => {
     const labels = (['bill', 'round-up', 'salary-sorter'] as const).map((label, index) => out(label, 1234 + index, day(14), { label }))
     expect(movesToExplain(baselineDocument(), read([...labels, out('a')]), TODAY, 'ada').map(move => move.key)).toEqual(['a'])
   })
+
+  it('asks about a bill out of the card’s pot for any amount but its bill’s, with that bill offered first', () => {
+    const document = baselineDocument(), data = bankData([bankMove('paid', 'amex-pot', -1234, day(14), { label: 'bill' }), out('gas', -1235, day(14), { label: 'bill' })], { at: READ, pots: ['amex-pot', 'groceries'] })
+    const moves = movesToExplain(document, data, TODAY, 'ben')
+    expect(moves.map(move => move.key)).toEqual(['paid'])
+    expect(answerChoices(moves[0]!, withBank(document, data, TODAY), data, TODAY)[0]).toMatchObject({ kind: 'answer', answer: { kind: 'planned', statementKey: expect.any(String) } })
+  })
 })
 
 describe('answerChoices', () => {

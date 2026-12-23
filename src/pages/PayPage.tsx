@@ -118,6 +118,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
     return <div className="page-frame page-frame--reading pay-page north-foundation">
       {header('Pay')}
       <EmptyState title="Nothing to pay">No bill is waiting to be paid.</EmptyState>
+      {toast}
     </div>
   }
   const phrase = potPhrase(pot.name)

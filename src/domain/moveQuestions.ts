@@ -2,7 +2,7 @@ import type { AccountData } from './accountData'
 import { answerMove, type MoveAnswer } from './bankMoveAnswers'
 import { answersFor, askedOf, nameMoves, otherSides, unnamedMoves, type NamedMove } from './bankMoveNames'
 import type { BudgetDocument } from './budgetDocument'
-import { localDate, monthOf } from './cardTracker'
+import { cardTracker, localDate, monthOf } from './cardTracker'
 import { checkedSince, lastPayLanded } from './sectionsModel'
 
 /**
@@ -13,9 +13,15 @@ import { checkedSince, lastPayLanded } from './sectionsModel'
 /** The bank's own word for these says enough, so nobody is asked about one. */
 const SAYS_ENOUGH: ReadonlySet<string> = new Set(['bill', 'round-up', 'salary-sorter'])
 
+/** A bill out of the card's own pot is the card's payment, asked about when it isn't for exactly what a bill came to. */
+const saysEnough = (move: NamedMove, cardPots: ReadonlySet<string | undefined>) => move.moves.some(({ label }) => SAYS_ENOUGH.has(label) && !(label === 'bill' && move.pence < 0 && cardPots.has(move.potId)))
+
 /** The moves to ask `viewer` about, oldest first. A shared device (`both`) is asked them all. */
-export const movesToExplain = (document: BudgetDocument, data: AccountData, today: string, viewer: string): NamedMove[] => data.moves.length
-  ? unnamedMoves(document, data, today).filter(move => !move.moves.some(row => SAYS_ENOUGH.has(row.label)) && (viewer === 'both' || askedOf(document, move).includes(viewer))) : []
+export function movesToExplain(document: BudgetDocument, data: AccountData, today: string, viewer: string): NamedMove[] {
+  if (!data.moves.length) return []
+  const cardPots = new Set(cardTracker(document).cards.map(card => card.setAside?.potId))
+  return unnamedMoves(document, data, today).filter(move => !saysEnough(move, cardPots) && (viewer === 'both' || askedOf(document, move).includes(viewer)))
+}
 
 /** A pot the money could have gone to, or come from: when its own side of the move was made, and what it changed by. */
 export type OtherPot = { potId: string; at: string; pence: number }
