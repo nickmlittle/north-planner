@@ -1,4 +1,4 @@
-import { approveAgain, completeReturn, connect, disconnect } from './connect.ts'
+import { approveAgain, completeReturn, connect, disconnect, type Returned } from './connect.ts'
 import { carryOn, prompt } from './catchUp.ts'
 import { faultCode, type Deps, type Step } from './deps.ts'
 import type { Member } from './store.ts'
@@ -98,9 +98,11 @@ export async function handleOpen(request: Request, deps: HandlerDeps): Promise<R
   const [action, key] = pathname.replace(/^.*?\/accounts-open\/?/, '').split('/')
   try {
     if (action === 'return' && request.method === 'GET') {
-      const connectionId = await completeReturn(deps, { state: searchParams.get('state') ?? undefined, code: searchParams.get('code') ?? undefined }).catch((error: unknown) => { deps.log('fault', faultCode(error)); return undefined })
+      const { connectionId, otherSignIn }: Returned = await completeReturn(deps, { state: searchParams.get('state') ?? undefined, code: searchParams.get('code') ?? undefined }).catch((error: unknown) => { deps.log('fault', faultCode(error)); return {} })
       if (connectionId) deps.background(carryOn(deps, { connectionId }))
-      return new Response(null, { status: 303, headers: { location: deps.northAddress, 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' } })
+      const address = new URL(deps.northAddress)
+      if (otherSignIn) address.searchParams.set('bank', 'other-sign-in')
+      return new Response(null, { status: 303, headers: { location: address.href, 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' } })
     }
     if (action === 'webhook' && request.method === 'POST') {
       // Only a nudge. What it says is never read, and the answer is the same whether or not the key is known.

@@ -23,3 +23,12 @@
 /* Cards and pots: Remove or Delete sits apart from Cancel and Save, at the footer's start. */
 .sheet-footer .card-settings-remove-card{margin-right:auto;color:var(--danger)}
 @media(max-width:767px), (min-width:768px) and (max-width:980px) and (max-height:480px) and (orientation:landscape) and (hover:none) and (pointer:coarse){.sheet-footer .card-settings-remove-card{order:3;margin-right:0}}
+/* Connections: under the list, each connection with its news, accounts and buttons. */
+.settings-connections,.settings-connection{display:grid;gap:var(--space-3);min-width:0}
+.settings-accounts>.ui-section{margin-top:var(--space-6)}
+.settings-connection-terms{display:grid;gap:var(--space-1);margin:0;padding-top:var(--space-3);line-height:1.5}
+.settings-connection-terms dt{color:var(--hedgerow);font-weight:var(--weight-medium)}
+.settings-connection-terms dd{margin:0 0 var(--space-3)}
+.settings-connection-choice{display:grid;min-width:0;margin:var(--space-3) 0 0;padding:0;border:0}
+.settings-connection-choice label{display:flex;align-items:center;gap:var(--space-2);min-height:44px}
+.settings-connection-choice input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--ink)}

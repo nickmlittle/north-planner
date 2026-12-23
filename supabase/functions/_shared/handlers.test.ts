@@ -79,6 +79,19 @@ describe('coming back', () => {
     expect([...store.connections.values()][0]!.state).toBe('catching-up')
   })
 
+  it('says when it was someone else’s sign-in, and nothing more', async () => {
+    const { open, post, mine, settle, store } = setup()
+    const go = async (body: Record<string, unknown>, code: string) => {
+      const { address } = await (await post({ ...body, ...mine })).json() as { address: string }
+      const response = await open(`/return?state=${new URL(address).searchParams.get('state')}&code=${code}`)
+      await settle()
+      return response.headers.get('location')
+    }
+    await go({ action: 'connect', provider: 'monzo' }, 'code-ada')
+    const [connection] = [...store.connections.values()]
+    expect(await go({ action: 'approve-again', connection_id: connection!.id }, 'code-ben')).toBe(`${ORIGIN}/?view=settings&section=connections&bank=other-sign-in`)
+  })
+
   it('never shows a token or the client secret in an answer, a redirect or a log line', async () => {
     const { open, post, mine, settle, logged } = setup()
     const seen: string[] = []

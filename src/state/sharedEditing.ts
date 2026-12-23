@@ -1,11 +1,14 @@
 import { createContext, useContext, useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
+import type { HouseholdBudgetScope } from './householdBudgetApi'
 import type { ApplyResult, EditBase } from './useSharedHouseholdBudget'
 
 /** What screens need to know about a shared household. Absent in local and per-account budgets. */
 export type SharedEditing = {
   /** The adult linked to the signed-in account: who a new tick or confirmation is recorded against. */
   adultId: string
+  /** Who is asking, for what is read beside the budget. */
+  scope?: HouseholdBudgetScope
   activeAdultIds: string[]
   /** Linked now or before. They can be renamed, not removed. */
   protectedAdultIds: string[]
@@ -18,7 +21,7 @@ export const useSharedEditing = () => useContext(SharedEditingContext)
 
 export function sharedEditing(
   editor: { captureEditBase: SharedEditing['capture']; applyFromBase: SharedEditing['apply'] },
-  people: Pick<SharedEditing, 'adultId' | 'activeAdultIds' | 'protectedAdultIds'>,
+  people: Pick<SharedEditing, 'adultId' | 'scope' | 'activeAdultIds' | 'protectedAdultIds'>,
 ): SharedEditing {
   return { ...people, capture: editor.captureEditBase, apply: editor.applyFromBase }
 }

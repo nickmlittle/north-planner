@@ -36,23 +36,27 @@ export async function approveAgain(deps: Deps, member: Member, connectionId: str
   return provider ? { address: provider.approvalAddress(state) } : { refused: 'unavailable' }
 }
 
-/** The person is back from the provider. Returns the connection only when it now has their access. */
-export async function completeReturn(deps: Deps, { state, code }: { state?: string; code?: string }): Promise<string | undefined> {
+/** `otherSignIn`: they signed in to the provider as someone else than before. */
+export type Returned = { connectionId?: string; otherSignIn?: boolean }
+
+/** The person is back from the provider. Names the connection only when it now has their access. */
+export async function completeReturn(deps: Deps, { state, code }: { state?: string; code?: string }): Promise<Returned> {
   const claimed = state ? await deps.store.claimState(await hash(state)) : undefined
   const provider = claimed && deps.provider(claimed.provider)
   const exchanged = provider && code ? await provider.exchange(code) : undefined
   if (!claimed || !provider || !exchanged || 'refused' in exchanged) {
     deps.log('return', 'refused')
-    return undefined
+    return {}
   }
   if (!await deps.store.saveTokens(claimed.connectionId, exchanged.providerUserId, exchanged.tokens)) {
     // Someone else signed in, or it may no longer run. What they gave is given back, not kept.
     await provider.endAccess(exchanged.tokens.access)
     deps.log('return', 'refused')
-    return undefined
+    // It may also have ended, been stopped or changed hands. Only while it could run was it the person.
+    return (await deps.store.readConnection(claimed.connectionId))?.mayRun ? { otherSignIn: true } : {}
   }
   deps.log('return', 'signed-in')
-  return claimed.connectionId
+  return { connectionId: claimed.connectionId }
 }
 
 /** Ends North's access now. The bank is told once more if it doesn't confirm, and the tokens are gone either way. */

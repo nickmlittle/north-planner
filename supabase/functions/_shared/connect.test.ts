@@ -13,7 +13,7 @@ function setup() {
   const rest = testDeps(provider, clock, 'monzo')
   const stateOf = (result: Awaited<ReturnType<typeof connect>>) => 'address' in result ? new URL(result.address).searchParams.get('state')! : ''
   const signedIn = async () => {
-    const id = await completeReturn(rest.deps, { state: stateOf(await connect(rest.deps, ada, 'monzo')), code: 'code-ada' })
+    const { connectionId: id } = await completeReturn(rest.deps, { state: stateOf(await connect(rest.deps, ada, 'monzo')), code: 'code-ada' })
     return id!
   }
   const watch = async (connectionId: string, until = clock.at + 10 * MINUTE) => {
@@ -59,21 +59,21 @@ describe('coming back from Monzo', () => {
   it('stores nothing for an unknown state, a used one or one 15 minutes old', async () => {
     const { bank, clock, deps, store, stateOf } = setup()
     const state = stateOf(await connect(deps, ada, 'monzo'))
-    expect(await completeReturn(deps, { state: 'made-up', code: 'code-ada' })).toBeUndefined()
+    expect(await completeReturn(deps, { state: 'made-up', code: 'code-ada' })).toEqual({})
     clock.at += 15 * MINUTE
-    expect(await completeReturn(deps, { state, code: 'code-ada' })).toBeUndefined()
+    expect(await completeReturn(deps, { state, code: 'code-ada' })).toEqual({})
     const again = stateOf(await connect(deps, ada, 'monzo'))
     clock.at += 15 * MINUTE - 1
-    const id = await completeReturn(deps, { state: again, code: 'code-ada' })
-    expect(await completeReturn(deps, { state: again, code: 'code-ada' })).toBeUndefined()
+    const { connectionId: id } = await completeReturn(deps, { state: again, code: 'code-ada' })
+    expect(await completeReturn(deps, { state: again, code: 'code-ada' })).toEqual({})
     expect(store.connections.get(id!)!.version).toBe(1)
     expect(bank.tokensIssued).toBe(1)
   })
 
   it('stores nothing when Monzo refuses the code, or sent none', async () => {
     const { deps, store, stateOf } = setup()
-    expect(await completeReturn(deps, { state: stateOf(await connect(deps, ada, 'monzo')), code: 'wrong' })).toBeUndefined()
-    expect(await completeReturn(deps, { state: stateOf(await connect(deps, ada, 'monzo')) })).toBeUndefined()
+    expect(await completeReturn(deps, { state: stateOf(await connect(deps, ada, 'monzo')), code: 'wrong' })).toEqual({})
+    expect(await completeReturn(deps, { state: stateOf(await connect(deps, ada, 'monzo')) })).toEqual({})
     expect([...store.connections.values()][0]!.tokens).toBeUndefined()
   })
 })
@@ -141,7 +141,7 @@ describe('approving again', () => {
     const { bank, deps, store, stateOf, signedIn } = setup()
     const id = await signedIn()
     const before = structuredClone(store.connections.get(id)!.tokens)
-    expect(await completeReturn(deps, { state: stateOf(await approveAgain(deps, ada, id)), code: 'code-ben' })).toBeUndefined()
+    expect(await completeReturn(deps, { state: stateOf(await approveAgain(deps, ada, id)), code: 'code-ben' })).toEqual({ otherSignIn: true })
     expect(store.connections.get(id)!.tokens).toEqual(before)
     expect(bank.calls.at(-1)).toMatchObject({ method: 'POST', path: '/oauth2/logout' })
   })

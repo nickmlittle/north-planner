@@ -83,7 +83,7 @@ export async function connected(bankFor: (now: () => Date) => CommonBank) {
   const approve = async (address: { address: string } | { refused: string }) => {
     if ('refused' in address) throw new Error(address.refused)
     const code = bank.potId.startsWith('made-up') ? 'made-up' : 'code-ada'
-    const id = await completeReturn(rest.deps, { state: new URL(address.address).searchParams.get('state')!, code })
+    const { connectionId: id } = await completeReturn(rest.deps, { state: new URL(address.address).searchParams.get('state')!, code })
     if (!id) throw new Error('refused')
     await carryOn(rest.deps, { connectionId: id })
     return id

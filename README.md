@@ -50,6 +50,16 @@ Shared budget reads and saves through the authenticated RPCs require a private p
 
 Surprise marks are in `public.household_surprises`, beside the budget. Active members can read their household’s marks. Marks change only through three functions, which let an adult mark a purchase of their own, change its day and reveal it, and refuse any change to a revealed mark. Apply `202612230001_household_surprises.sql` to production **before** merging the app that reads it: a push to `main` publishes, and without the migration marks can’t be loaded, so each adult would see every purchase on the other’s card as a surprise and couldn’t keep one. The older app keeps working after the migration.
 
+### Connected accounts
+
+An adult in a shared household can connect a bank, and North then reads its accounts, pots, balances and the last 89 days of transactions. It is under Settings › Accounts & pots › Connections, and only in a build whose `VITE_ACCOUNT_PROVIDERS` names a provider (`monzo`, or `made-up` for rehearsing). A linked pot changes no figure yet.
+
+- **What is stored.** Accounts, pots, balances, transactions and moves are in private tables, apart from the budget, which the server never writes to. No sort code, account number, address or location is kept. Tokens are in Vault and are read only by the server’s [store](supabase/functions/_shared/store.ts). Both adults see a joint account. An adult’s own account or pot is theirs alone until it is linked.
+- **How it is read.** `accounts` answers signed-in people; `accounts-open` answers a provider’s return, its messages and the daily schedule, and each path makes its own check. Each [provider](supabase/functions/_shared/providers) can make only the calls on its own fixed list, and none of them moves money. Every refresh reads again from 3 days before the last good one, and one runs at a time for each connection. A pot’s opening figure plus its moves must equal its balance; if not, North reads further back and then records the difference.
+- **How to stop it.** Disconnect, by its owner, ends the access and deletes the tokens, and asks whether to delete what was read. Stop everything, by either adult, ends all requests to providers for the household until either starts them again.
+
+The functions need `ACCOUNTS_RETURN_ADDRESS`, `NORTH_CONNECTIONS_ADDRESS` and `ACCOUNTS_SHARED_SECRET`, and `MONZO_CLIENT_ID` with `MONZO_CLIENT_SECRET` for Monzo. `MADE_UP_PROVIDER=on` adds the made-up bank and must never be set in production. Their logs hold North’s own words only.
+
 ### Switching a budget to the shared household
 
 This moves real data and needs its own approval. Run it as the database owner, for example in the Supabase SQL editor.
@@ -141,6 +151,15 @@ env $(node scripts/seed-household-browser.mjs env) npm run dev -- --host 127.0.0
 ```
 
 `seed` creates both accounts, their legacy rows from [the baseline fixture](docs/fixtures/plan-transfers-baseline.json) and the backfilled household. It does not switch anything over. `env` prints the API address and the public anon key; the script keeps the service role key to itself. Use the `127.0.0.1` origin: Web Locks need a secure context, and the sign-in redirect is configured for it.
+
+To rehearse connected accounts, put these in a file git ignores, run `npx supabase functions serve --env-file <file>`, and start the app with `VITE_ACCOUNT_PROVIDERS=made-up` as well. The made-up bank signs in by itself and approves after five seconds.
+
+```sh
+ACCOUNTS_RETURN_ADDRESS=http://127.0.0.1:55431/functions/v1/accounts-open/return
+NORTH_CONNECTIONS_ADDRESS=http://127.0.0.1:5174/?view=settings&section=accounts
+ACCOUNTS_SHARED_SECRET=any-local-value
+MADE_UP_PROVIDER=on
+```
 
 Give each account its own browser profile, or use one normal and one private window. A profile holds one session, and its private windows share one. In the app, choose **Use an email sign-in link** and send it. Local email is off, so get the link with `node scripts/seed-household-browser.mjs link ada` (or `ben`) and open it in that same window. Opening a North URL signed out and then signing in this way returns to that page.
 
