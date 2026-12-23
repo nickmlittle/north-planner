@@ -5,7 +5,7 @@ import { validCardTracker, type CardTracker } from './cardTracker'
 import { readPriceReminders, type PriceReminders } from './priceReminders'
 import { validBillsState, type BillsState } from './recurringBills'
 import { itemVersions } from './datedItems'
-import { defaultMonthlyBudget, validCopiedBudget, validDestination, validMonthlyBudget, type BudgetItem, type CopiedBudget, type IncomePolicyValue, type MonthlyBudget } from './monthlyBudget'
+import { defaultMonthlyBudget, dropBadGoals, validCopiedBudget, validDestination, validMonthlyBudget, type BudgetItem, type CopiedBudget, type IncomePolicyValue, type MonthlyBudget } from './monthlyBudget'
 import { copiesFromItems, itemsFromCopies, sameEveryMonth, type MonthlyCopies } from './monthlyCopies'
 
 /** Legacy saved scenarios, decoded and preserved with the household document. */
@@ -105,8 +105,10 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
   if (value.card !== undefined && !validCardTracker(value.card, budget, people)) return null
   if (value.bills !== undefined && !validBillsState(value.bills)) return null
   if (value.scenarios !== undefined && !validScenarios(value.scenarios)) return null
-  const document = version === 4 ? value as BudgetDocument : withDatedItems(value as unknown as V3Document)
-  if (!document) return null
+  const dated = version === 4 ? value as BudgetDocument : withDatedItems(value as unknown as V3Document)
+  if (!dated) return null
+  const read = dropBadGoals(dated.budget)
+  const document = read === dated.budget ? dated : { ...dated, budget: read }
   // Ignore saved monthly plan checks when decoding a budget. A bad pin or price reminder is dropped too: it must not lock a budget.
   if ('planChecks' in value || 'pins' in value || 'priceReminders' in value || !payConfirmations || !payDates) {
     const rest = { ...document } as Record<string, unknown>

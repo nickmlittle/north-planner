@@ -3,6 +3,7 @@ import { Check, ChevronDown, CircleAlert } from 'lucide-react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { BudgetImpact } from '../domain/budgetImpact'
 import { localDate, shiftMonth } from '../domain/cardTracker'
+import { liveOn } from '../domain/liveOn'
 import { householdState } from '../domain/householdState'
 import { paydayArrivals } from '../domain/paydayCard'
 import { alreadyCovered, copyPenceOf, fundedSummary, monthFundedState, nextStepOf, paydayChanges, paySitting, stepGroups, stepOpen, stepState, type PaydayChanges, type StepGroup } from '../domain/paydayFlow'
@@ -20,6 +21,7 @@ import { rememberPaydaySender, usePaydaySender, useViewerPerson } from '../state
 import type { AppTarget } from '../state/targets'
 import { useMonthBudget } from './budget/useMonthBudget'
 import { ChangeRows } from './ChangeRows'
+import { PayCameIn } from './PayCameIn'
 import { MonthHeading } from './MonthHeading'
 import { planChangeRows } from './planRows'
 import { copyText } from './copyHint'
@@ -205,7 +207,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const mineRow = viewer && (() => {
     const landed = arrivals.find(item => item.personId === viewer)?.landed
     return row(viewer, payTitle(viewer),
-      landed ? <span className="status status--item"><Check {...contentIcon}/>{pounds(payOf(viewer))} in</span> : <span className="pay-row__date">{payDate(viewer)}</span>,
+      landed ? <span className="status status--item"><Check {...contentIcon}/>{pounds(payOf(viewer))} {liveOn(document.budget, viewer, month) ? 'to live on' : 'in'}</span> : <span className="pay-row__date">{payDate(viewer)}</span>,
       pay && `${pounds(pay.sent)} to send${pay.stays > 0 ? ` · ${pounds(pay.stays)} stays${pay.from ? ` in ${label(pay.from)}` : ''}` : pay.stays < 0 ? ` · ${pounds(-pay.stays)} more than the pay` : ''}`,
       mine?.steps.length ? <><p className="note step-count">{doneOf(mine.steps)} of {mine.steps.length} done</p>{personSteps(mine)}</> : <p className="note">{you ? 'Nothing for you to send this month.' : `${name(viewer)} has nothing to send this month.`}</p>)
   })()
@@ -278,6 +280,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
       <section className="section" aria-labelledby="payday-month">
         <div className="section-head"><MonthHeading id="payday-month" text={`Payday for ${nearMonth(month, today)}`} month={month} today={today} onChange={onMonthChange}/></div>
         {warnings}
+        {device !== 'both' && onOpenTarget && <PayCameIn document={document} month={month} person={device} today={today} onOpen={onOpenTarget}/>}
         {sending && desk && viewer && <p className="supporting payday-sender">{name(viewer)} is sending<button type="button" className="button button--quiet" onClick={() => rememberPaydaySender(null)}>Not you?</button></p>}
         {sending && <Changes changes={changes} month={month} name={name} stepName={stepName}/>}
         {!hasSteps ? <EmptyState heading="h3" title="Nothing to send yet" action={onOpenTarget && <button type="button" className="button button--outline" onClick={() => onOpenTarget({ view: 'plan', month })}>Open Plan</button>}>Add items to the plan and each person’s moves appear here.</EmptyState>

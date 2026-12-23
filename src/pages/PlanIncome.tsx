@@ -2,6 +2,8 @@ import { useId, useState, type Dispatch, type FormEvent, type SetStateAction } f
 import { ChevronRight, Plus } from 'lucide-react'
 import { contentIcon, FieldError, Sheet } from '../components/ui'
 import type { BudgetDocument } from '../domain/budgetDocument'
+import { localDate } from '../domain/cardTracker'
+import { saveLiveOn, type LiveOnChoice } from '../domain/liveOn'
 import { addIncomeSource, incomeEditScope, resolveIncomeSources, updateIncomeAtMonth, type ResolvedIncomeSource } from '../domain/monthlyBudget'
 import { incomeImpact, type PlanFit } from '../domain/sectionsModel'
 import { formatEditScope, formatMonth, monthName, nearMonth } from '../formatting/month'
@@ -9,6 +11,8 @@ import { formatGBP } from '../formatting/money'
 import { shortAccountLabels } from './budgetLabels'
 import { ordinal } from './cardLabels'
 import { FromMonth } from './FromMonth'
+import { LiveOnFields } from './LiveOnFields'
+import { canLiveOn, liveOnDraft, readLiveOn, type LiveOnDraft, type LiveOnErrors } from './liveOnDraft'
 import { useFormEdit } from '../state/sharedEditing'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
 
@@ -23,7 +27,7 @@ const typeLabel = (type: IncomeType) => type === 'employment' ? 'Salary' : 'Othe
 const paydayText = (payday: Payday) => `paid on the ${ordinal(payday.day)} or the ${payday.ifNotWorkingDay === 'previous' ? 'working day before' : 'next working day'}`
 
 /** Edit one source: its amount from a month on (with the scope line) and, for salary, its payday and where it lands (every month). */
-function SourceForm({ document, source, now, from, formId, accounts, onSave }: { document: BudgetDocument; source: ResolvedIncomeSource; now: string; from: string; formId: string; accounts: Array<{ id: string; label: string }>; onSave: (month: string, amountPence: number | null, payday: Payday | null | undefined, landsIn: string | null | undefined) => void }) {
+function SourceForm({ document, source, now, from, formId, accounts, onSave }: { document: BudgetDocument; source: ResolvedIncomeSource; now: string; from: string; formId: string; accounts: Array<{ id: string; label: string }>; onSave: (month: string, amountPence: number | null, payday: Payday | null | undefined, landsIn: string | null | undefined, liveOn: LiveOnChoice | null | undefined) => void }) {
   const [chosenMonth, setMonth] = useState(from)
   // Left open into a new month, it changes that one.
   const month = chosenMonth < now ? now : chosenMonth
@@ -35,7 +39,13 @@ function SourceForm({ document, source, now, from, formId, accounts, onSave }: {
   const [landsIn, setLandsIn] = useState(known ? source.landsInAccountId! : '')
   const [day, setDay] = useState(source.payday ? String(source.payday.day) : '')
   const [rule, setRule] = useState<'previous' | 'next'>(source.payday?.ifNotWorkingDay ?? 'previous')
-  const scopeId = useId()
+  const scopeId = useId(), today = localDate()
+  const offered = source.type === 'employment' && canLiveOn(document, source.personId, month)
+  // Until it's touched, it's what the month already has.
+  const saved = liveOnDraft(document, source.personId, month, today)
+  const [typedLiveOn, setLiveOnDraft] = useState<{ draft: LiveOnDraft; opened: LiveOnDraft }>()
+  const { draft: liveOn, opened: liveOnOpened } = typedLiveOn ?? { draft: saved, opened: saved }
+  const [errors, setErrors] = useState<LiveOnErrors & { amount?: string }>({})
   const chooseMonth = (value: string) => {
     // Until an amount is typed, it's what the month already has.
     if (pence(amount) === openedPence) setAmount(amountText(amountAt(value)))
@@ -47,15 +57,24 @@ function SourceForm({ document, source, now, from, formId, accounts, onSave }: {
     const typed = Number(day)
     // An empty day removes the payday; an invalid one leaves it as it was.
     const payday = source.type !== 'employment' ? undefined : !day.trim() ? null : Number.isInteger(typed) && typed >= 1 && typed <= 31 ? { day: typed, ifNotWorkingDay: rule } : undefined
-    onSave(month, pence(amount) === openedPence ? null : pence(amount), payday, source.type !== 'employment' ? undefined : landsIn || null)
+    let choice: LiveOnChoice | null | undefined
+    if (offered && typedLiveOn) {
+      const read = readLiveOn(document, liveOn, liveOnOpened), wrong = { ...'errors' in read ? read.errors : {}, ...liveOn.on && !pence(amount) ? { amount: 'Enter the amount you live on.' } : {} }
+      setErrors(wrong)
+      if ('errors' in read || Object.keys(wrong).length) { window.setTimeout(() => window.document.getElementById(formId)?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); return }
+      choice = read.choice
+    }
+    onSave(month, pence(amount) === openedPence ? null : pence(amount), payday, source.type !== 'employment' ? undefined : landsIn || null, choice)
   }
-  return <form id={formId} className="spending-form" aria-label={`Edit ${source.name}`} onSubmit={save}>
+  return <form id={formId} className="spending-form" aria-label={`Edit ${source.name}`} onSubmit={save} noValidate>
     <div className="spending-field-wrap">
-      <label className="spending-field">Amount<span className="budget-money-field"><input data-autofocus inputMode="decimal" aria-describedby={scopeId} value={amount} onChange={event => setAmount(event.target.value)}/></span></label>
+      <label className="spending-field">{offered && liveOn.on ? 'Live on' : 'Amount'}<span className="budget-money-field"><input data-autofocus inputMode="decimal" aria-invalid={!!errors.amount || undefined} aria-describedby={scopeId} value={amount} onChange={event => setAmount(event.target.value)}/></span></label>
       <p id={scopeId} className="supporting">Changes apply: {formatEditScope(incomeEditScope(source, month))}. £0 stops a source.</p>
+      {errors.amount && <FieldError alert>{errors.amount}</FieldError>}
     </div>
     <FromMonth now={now} first={source.baseEffectiveFrom && source.baseEffectiveFrom > now ? source.baseEffectiveFrom : now} value={month} onChange={chooseMonth}/>
     {pence(amount) !== amountAt(month) && <IncomeImpactLines document={document} month={month} sourceId={source.id} amountPence={pence(amount)}/>}
+    {offered && <LiveOnFields document={document} personId={source.personId} today={today} draft={liveOn} opened={liveOnOpened} errors={errors} onChange={draft => { setErrors({}); setLiveOnDraft({ draft, opened: liveOnOpened }) }}/>}
     {source.type === 'employment' && <fieldset className="form-part"><legend>Payday, every month</legend>
       <label className="spending-field">Paid on day<input inputMode="numeric" value={day} placeholder="28" onChange={event => setDay(event.target.value)}/></label>
       <label className="spending-field">On a weekend or bank holiday<select value={rule} onChange={event => setRule(event.target.value as 'previous' | 'next')}><option value="previous">The working day before</option><option value="next">The next working day</option></select></label>
@@ -142,7 +161,8 @@ export function IncomeSheet({ document, setDocument, now, from = now, notify, on
   const landingAccounts = (personId: string) => document.budget.accounts.filter(account => account.ownerPersonIds.includes(personId))
     .sort((a, b) => a.ownerPersonIds.length - b.ownerPersonIds.length).map(account => ({ id: account.id, label: accountLabels.get(account.id) ?? account.name }))
 
-  const saveSource = (id: string, from: string, amountPence: number | null, payday: Payday | null | undefined, landsIn: string | null | undefined) => {
+  const saveSource = (id: string, from: string, amountPence: number | null, payday: Payday | null | undefined, landsIn: string | null | undefined, liveOn: LiveOnChoice | null | undefined) => {
+    const at = edit.time(base), personId = sources.find(row => row.id === id)!.personId
     const failed = edit.apply(base, current => {
       let budget = amountPence === null ? current.budget : updateIncomeAtMonth(current.budget, from, id, amountPence)
       if (payday !== undefined || landsIn !== undefined) budget = { ...budget, incomeSources: budget.incomeSources.map(row => {
@@ -154,7 +174,8 @@ export function IncomeSheet({ document, setDocument, now, from = now, notify, on
         else if (landsIn === null) delete next.landsInAccountId
         return JSON.stringify(next) === JSON.stringify(row) ? row : next
       }) }
-      return budget === current.budget ? current : { ...current, budget }
+      const next = budget === current.budget ? current : { ...current, budget }
+      return liveOn === undefined ? next : saveLiveOn(next, from, personId, liveOn, at)
     })
     setKept(failed)
     if (failed) return
@@ -168,7 +189,7 @@ export function IncomeSheet({ document, setDocument, now, from = now, notify, on
   </> : <button type="button" className="button button--primary" onClick={onClose}>Done</button>
   return <Sheet title={sheetTitle} className="north-foundation plan-sheet" placement="panel" onClose={onClose} footer={footer}>
     {kept && <FieldError alert>{kept}</FieldError>}
-    {source ? <SourceForm key={source.id} document={document} source={source} now={now} from={month} formId={formId} accounts={landingAccounts(source.personId)} onSave={(from, amount, payday, landsIn) => saveSource(source.id, from, amount, payday, landsIn)}/>
+    {source ? <SourceForm key={source.id} document={document} source={source} now={now} from={month} formId={formId} accounts={landingAccounts(source.personId)} onSave={(from, amount, payday, landsIn, liveOn) => saveSource(source.id, from, amount, payday, landsIn, liveOn)}/>
       : editing === 'new' ? <AddSourceForm document={document} now={now} from={month} formId={formId} onSave={(from, row) => { setDocument(current => ({ ...current, budget: addIncomeSource(current.budget, from, row) })); setEditing(null); notify(from > month ? `${row.name} added from ${nearMonth(from, now)}.` : `${row.name} added.`) }}/>
       : <div className="spending-form">
         {sources.length ? <ul className="records card" aria-label={`Income in ${formatMonth(month)}`}>{sources.map(row => <li key={row.id}>

@@ -1,5 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
+import { onlyExtraPots } from '../domain/liveOn'
 import { amexPotIds, markWaiting, sortable, sortTransaction, suggestions } from '../domain/cardSorting'
 import { destinationKey, sameDestination, type CardTransaction } from '../domain/cardTracker'
 import { someGoingBackLines } from '../domain/expectingBack'
@@ -16,7 +17,7 @@ type AnswerChoice = { label: string; destination: BudgetDestination }
 
 /** One owner's pots (A–Z) for each of their accounts, then the account itself ("One-offs"), never the Amex pot. */
 function ownerDestinations(document: Labelled, ownerKey: string): { pots: BudgetDestination[]; accounts: BudgetDestination[] } {
-  const amex = amexPotIds(document)
+  const amex = new Set([...amexPotIds(document), ...onlyExtraPots(document)])
   const accounts = document.budget.accounts.filter(account => accountOwnerKey(account) === ownerKey)
   const pots = accounts.flatMap(account => document.budget.pots.filter(pot => pot.accountId === account.id).sort((a, b) => budgetCollator.compare(a.name, b.name)))
     .map(pot => ({ kind: 'pot' as const, potId: pot.id })).filter(destination => sortable(destination, amex))

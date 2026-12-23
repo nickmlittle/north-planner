@@ -17,7 +17,7 @@ export function targetLocation(target: AppTarget): TargetLocation {
   if ('flow' in target) {
     if (target.flow === 'payday') return { to: { view: 'flow', flow: 'payday', month: target.month, person: target.person ?? null }, state }
     // The joint pot moves are the household's, so they take the person's place in the link.
-    if (target.flow === 'transfers') return { to: { view: 'flow', flow: 'transfers', month: target.month, person: target.joint ? HOUSEHOLD : null }, state }
+    if (target.flow === 'transfers') return { to: { view: 'flow', flow: 'transfers', month: target.month, person: target.joint ? HOUSEHOLD : target.person ?? null }, state }
     return { to: { view: 'flow', flow: 'check', person: target.person ?? null }, state: { ...state, ...target.pot ? { northCheckPot: target.pot } : {} } }
   }
   switch (target.view) {

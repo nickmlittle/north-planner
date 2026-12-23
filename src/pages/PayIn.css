@@ -1,0 +1,20 @@
+/* How much came in, for someone who lives on a set amount: the page is TransfersFlow.css, the moves are `.steps`. */
+.north-foundation {
+/* From the top, not centred: what's under the amount grows as it's typed, and the heading stays where it is. */
+.funnel-body:has(.pay-in__form, .pay-in__came) { justify-content: flex-start; &::before { flex-grow: 0; } }
+/* Not yet wraps under Confirm when the three can't share a line. */
+.pay-in__form { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: end; gap: var(--space-2) var(--space-3); }
+.pay-in__form > label { flex: 1 1 7rem; }
+.pay-in__form .button { min-height: var(--target); margin-block: 0; }
+.pay-in__form .field-error { flex: 1 0 100%; }
+.pay-in__where { display: grid; gap: var(--space-3); padding-block-start: var(--space-4); border-block-start: var(--hairline) solid var(--divider); }
+.pay-in__where h2 { margin: 0; color: var(--moss); font: var(--type-small); font-weight: var(--weight-medium); }
+.pay-in__plan { display: grid; gap: var(--space-3); font-variant-numeric: tabular-nums lining-nums; }
+.pay-in__plan strong { font-weight: var(--weight-medium); }
+.pay-in__plan p > .supporting { display: block; }
+.pay-in__short { display: flex; gap: var(--space-2); }
+.pay-in__short svg { flex: none; height: var(--body-line); color: var(--status-attention); }
+.pay-in__then { padding-block-start: var(--space-3); border-block-start: var(--hairline) solid var(--divider); }
+.pay-in__came { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); margin-block-start: var(--space-1); }
+.pay-in__came .button { --button-line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); }
+}

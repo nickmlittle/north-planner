@@ -20,7 +20,7 @@ const fieldLabels: Record<string, string> = {
   entryAmountPence: 'Amount', amountPence: 'Amount', baseAmountPence: 'Take-home pay', categoryId: 'Category', destination: 'Goes to',
   funding: 'Split', singleFunderId: 'Paid by', customShares: 'Shares', frequency: 'How often', sort: 'Sorted', waiting: 'Waiting',
   ownerPersonIds: 'Owners', accountId: 'Account', provider: 'Bank', changes: 'Changes by month', surplusDestination: 'Spare goes to',
-  landsInAccountId: 'Paid into', mode: 'Keeps', imports: 'Imports', moves: 'Moves to the Amex pot', statements: 'Statements', short: 'Less than North had',
+  landsInAccountId: 'Paid into', mode: 'Keeps', imports: 'Imports', moves: 'Moves to the Amex pot', statements: 'Statements', varies: 'Pay varies', leftPence: 'Left to save', eachPence: 'Each payday', short: 'Less than North had',
 }
 function fieldLabel(key: string) {
   const words = fieldLabels[key] ?? key.replace(/(Pence|Ids?)$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
@@ -128,7 +128,9 @@ function otherChanges(before: unknown, after: unknown, label: string, names: Nam
 function tickChanges(before: BudgetDocument['ticks'], after: BudgetDocument['ticks'], names: Names): DraftSection[] {
   const step = (key: string) => {
     const [person = '', , ...target] = key.split(':')
-    return `${names.get(person) ?? person} · ${names.get(target.join(':')) ?? target.join(':')}`
+    // Pay above or below a set amount: `extra` and which way it went come before the pot or account.
+    const to = target.join(':').replace(/^extra:\w+:/, '')
+    return `${names.get(person) ?? person} · ${target[1] === 'back' ? 'back from ' : ''}${names.get(to) ?? to}`
   }
   const months = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])].sort()
   return months.map(month => ({
