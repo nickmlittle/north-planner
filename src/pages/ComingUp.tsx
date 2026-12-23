@@ -2,17 +2,23 @@ import { useState, type HTMLAttributes } from 'react'
 import { ChevronDown, Pencil } from 'lucide-react'
 import { contentIcon } from '../components/ui'
 import { daysBetween, shiftMonth } from '../domain/cardTracker'
-import type { ComingUpRow } from '../domain/comingUp'
+import type { ComingUpRow, MonthCalendar } from '../domain/comingUp'
+import { ComingCalendar } from './ComingCalendar'
 import { longDayDate } from '../formatting/date'
 import { monthName } from '../formatting/month'
 import { plural, pounds } from './spendingFormat'
 
 const SHOWN = 6
 
-/** What's still to pay up to payday, soonest first. */
-export function ComingUp({ rows, today, sideName, panel, onEditPay }: { rows: ComingUpRow[]; today: string; sideName: (side: string) => string; panel?: HTMLAttributes<HTMLElement>; onEditPay?: (row: ComingUpRow) => void }) {
+/** What's still to pay up to payday, soonest first. On a phone, given the month's `calendar`, it's that calendar. */
+export function ComingUp({ rows, today, sideName, panel, onEditPay, calendar }: { rows: ComingUpRow[]; today: string; sideName: (side: string) => string; panel?: HTMLAttributes<HTMLElement>; onEditPay?: (row: ComingUpRow) => void; calendar?: MonthCalendar }) {
   const [expanded, setExpanded] = useState(false)
   if (!rows.length) return null
+  // A phone's section is the month as a calendar; a wide page keeps the list beside its sections.
+  if (calendar && panel && 'role' in panel) return <section className="home-coming" aria-labelledby="home-coming-title" {...panel}>
+    <h2 className="section-title" id="home-coming-title">Coming up</h2>
+    <ComingCalendar calendar={calendar} rows={rows} today={today} sideName={sideName} onEditPay={onEditPay}/>
+  </section>
   const shown = expanded ? rows : rows.slice(0, SHOWN)
   return <section className="home-coming" aria-labelledby="home-coming-title" {...panel}>
     <h2 className="section-title" id="home-coming-title">Coming up</h2>

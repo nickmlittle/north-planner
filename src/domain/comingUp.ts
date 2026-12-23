@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, lastDayOf, monthOf, shiftMonth } from './cardTracker'
+import { addDays, cardTracker, lastDayOf, monthOf, shiftMonth } from './cardTracker'
 import { unpaidClosedBills } from './householdState'
 import { accountSide, potSide, type Side } from './ownership'
 import { potDetail } from './potDetail'
@@ -100,4 +100,47 @@ export function comingUp(document: BudgetDocument, today: string, person: string
   if (pays.length) return [...rows, ...pays].sort(order)
   const sorted = rows.sort(order)
   return payday ? [...sorted, { key: 'payday', date: payday, kind: 'payday', name: 'Payday', side: 'household', short: false }] : sorted
+}
+
+/** A day's event on Home's calendar: `done` once its date has passed (a bill is taken as paid on its date) or the pay has landed. */
+export type CalendarRow = ComingUpRow & { done: boolean }
+
+export type MonthCalendar = { from: string; until: string; rows: CalendarRow[] }
+
+/**
+ * Home's calendar: this month, and on into the next so that the week after today always shows. Each bill on its date,
+ * closed card bills still to pay on their due dates, and each adult's pay on the day it lands. The other person's own
+ * bills are left out unless `person` is `'both'`.
+ */
+export function monthCalendar(document: BudgetDocument, today: string, person: string): MonthCalendar {
+  const month = monthOf(today), from = `${month}-01`
+  const end = lastDayOf(month), week = addDays(today, 7), until = week > end ? week : end
+  const inside = (date: string) => date >= from && date <= until
+  const months = monthOf(until) > month ? [month, monthOf(until)] : [month]
+  const deadlines = new Map<string, string | undefined>()
+  const short = (potId: string, date: string) => {
+    if (!deadlines.has(potId)) deadlines.set(potId, potDetail(document, potId, today)?.deadline)
+    const deadline = deadlines.get(potId)
+    return !!deadline && date >= deadline
+  }
+  const bills: CalendarRow[] = months.flatMap(row => monthBills(document, row, today))
+    .filter(bill => !bill.tracked && inside(bill.date))
+    .map(({ itemId, date, name, amountPence, destination, state }) => ({
+      key: `${itemId}:${date}`, date, kind: 'bill' as const, name, pence: amountPence, done: state === 'paid',
+      ...destination.kind === 'pot'
+        ? { side: potSide(document, destination.potId), short: state === 'due' && short(destination.potId, date) }
+        : { side: accountSide(document, destination.accountId), short: false },
+    }))
+  const cards: CalendarRow[] = cardTracker(document).cards.flatMap(card => unpaidClosedBills(document, card.id, today)
+    .filter(bill => inside(bill.dueDate))
+    .map(bill => ({
+      key: `card:${bill.statementKey}`, date: bill.dueDate, kind: 'card' as const, name: `${formatMonth(bill.closeDate.slice(0, 7)).split(' ')[0]} bill`,
+      pence: bill.billPence, side: accountSide(document, card.payFromAccountId), short: false, done: false,
+    })))
+  const pays: CalendarRow[] = document.household.adults.flatMap(adult => [-1, 0, 1, 2].flatMap(step => {
+    const date = arrivalDate(document, shiftMonth(month, step), adult.id)
+    return date && inside(date) ? [{ key: `pay:${date}:${adult.id}`, date, kind: 'pay' as const, name: adult.id === person ? 'Your pay' : `${adult.name}’s pay`, side: adult.id, personId: adult.id, short: false, done: date <= today }] : []
+  }))
+  const rows = [...bills, ...cards].filter(row => person === 'both' || row.side === 'household' || row.side === person)
+  return { from, until, rows: [...rows, ...pays].sort((a, b) => a.date.localeCompare(b.date) || Number(b.kind === 'pay') - Number(a.kind === 'pay') || a.name.localeCompare(b.name, 'en-GB')) }
 }

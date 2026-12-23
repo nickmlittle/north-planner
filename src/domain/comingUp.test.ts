@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { comingUp } from './comingUp'
+import { comingUp, monthCalendar } from './comingUp'
 import { confirmPay, setPayDate, snoozePay, undoConfirmPay } from './payConfirmation'
 import { potDetail } from './potDetail'
 import { itemsIn, setMonth, setMonths } from '../test/months'
@@ -152,5 +152,39 @@ describe('comingUp pay rows', () => {
     expect(summary(pay(paid(), 'ada', '2026-12-25'))).toEqual([['Ben’s pay', '2026-12-22', false]])
     const january = confirmPay(confirmPay(paid(), '2027-01', 'ada', NOW), '2027-01', 'ben', NOW)
     expect(summary(pay(january, 'ada', '2027-01-05')).length).toBe(1)
+  })
+})
+
+describe('monthCalendar', () => {
+  const brief = (document: BudgetDocument, today: string, person = 'ada') => monthCalendar(document, today, person).rows.map(row => [row.date.slice(5), row.name, row.done])
+
+  it('lays out the whole month: what has gone out, each pay on its day, and what is still to come', () => {
+    const calendar = monthCalendar(household(), '2026-12-16', 'ada')
+    expect([calendar.from, calendar.until]).toEqual(['2026-12-01', '2026-12-31'])
+    expect(brief(household(), '2026-12-16')).toEqual([
+      ['12-11', 'Council tax', true], ['12-18', 'Broadband', false], ['12-24', 'Your pay', false], ['12-28', 'Water', false],
+    ])
+  })
+
+  it('runs on into next month so the week after today always shows', () => {
+    const calendar = monthCalendar(household(), '2026-12-29', 'ada')
+    expect(calendar.until).toBe('2027-01-05')
+    expect(monthCalendar(household(), '2026-12-24', 'ada').until).toBe('2026-12-31')
+    expect(calendar.rows.every(row => row.date <= calendar.until)).toBe(true)
+  })
+
+  it('marks a pay that has landed as done, and names the other person’s', () => {
+    expect(brief(household(), '2026-12-25', 'ben')).toContainEqual(['12-24', 'Ada’s pay', true])
+  })
+
+  it('leaves the other person’s own bills out, unless it is for both', () => {
+    const own = ['12-15', 'Ben’s phone', true]
+    expect(brief(household(), '2026-12-16', 'ada')).not.toContainEqual(own)
+    expect(brief(household(), '2026-12-16', 'ben')).toContainEqual(own)
+    expect(brief(household(), '2026-12-16', 'both')).toContainEqual(own)
+  })
+
+  it('puts a closed card bill still to pay on its due date', () => {
+    expect(brief(carded(), '2026-12-16')).toContainEqual(['12-19', 'November bill', false])
   })
 })

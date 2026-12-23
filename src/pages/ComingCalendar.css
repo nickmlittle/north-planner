@@ -1,0 +1,23 @@
+/* Home's month on a phone: a grid of days, then the events of the day shown. */
+/* Gone out or landed: said quietly, with a filled stop. */
+.home-event.is-done strong { font-weight: var(--weight-regular); color: var(--moss); }
+.home-event.is-done::after { border-color: var(--moss); background: var(--moss); }
+.home-events > .home-event:first-child::before { inset-block-start: 50%; }
+.home-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-1); margin-block: var(--space-2) var(--space-4); }
+.home-cal__head { text-align: center; font: var(--type-caption); color: var(--moss); padding-block-end: var(--space-1); }
+.home-cal__day { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; min-height: var(--target); padding: var(--space-1) 0; border: 0; border-radius: var(--radius-control); background: none; color: var(--ink); font: var(--type-small); font-variant-numeric: tabular-nums; cursor: pointer; }
+.home-cal__day:disabled { cursor: default; }
+.home-cal__num { display: grid; place-items: center; min-width: 24px; height: 24px; padding-inline: 2px; border-radius: var(--radius-pill); font-weight: var(--weight-medium); white-space: nowrap; }
+.home-cal__day.is-past .home-cal__num { color: var(--moss); font-weight: var(--weight-regular); }
+.home-cal__day.is-today .home-cal__num { background: var(--ink); color: var(--paper); font-weight: var(--weight-bold); }
+/* A day with something on it is a tile, so its mark plainly belongs to its number. */
+.home-cal__day.has-mark { background: var(--paper); outline: var(--hairline) solid var(--lichen); outline-offset: calc(-1 * var(--hairline)); }
+.home-cal__day[aria-pressed="true"] { outline: var(--focus-width) solid var(--ink); outline-offset: calc(-1 * var(--focus-width)); }
+.home-cal__mark { font: var(--type-caption); font-weight: var(--weight-medium); color: var(--ink); white-space: nowrap; }
+.home-cal__day.is-past .home-cal__mark { color: var(--moss); font-weight: var(--weight-regular); }
+.home-cal__day.is-pay .home-cal__mark { padding-inline: var(--space-1); border-radius: var(--radius-pill); background: var(--fern); color: var(--paper); }
+.home-cal__day.is-pay.is-past .home-cal__mark { background: none; color: var(--fern); padding: 0; }
+.home-cal__day.is-short .home-cal__mark { color: var(--ochre); font-weight: var(--weight-bold); }
+.home-cal__title { margin: 0 0 var(--space-1); font: var(--type-body); font-weight: var(--weight-medium); }
+/* The tile's edge is an outline, so the focus ring is restated after it. */
+.home-cal__day:focus-visible { outline: var(--focus-width) solid var(--ring, var(--focus)); outline-offset: var(--focus-width); }
