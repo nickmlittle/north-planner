@@ -4,6 +4,7 @@ import './TransfersFlow.css'
 /** The page every screen sits in: Close and the count, a segment for each move, then the screen itself. */
 export function TransfersFrame({ count, segments, ended = false, onClose, guard, said, children, toast }: {
   count: string
+  /** None where there's nothing to count, and no bar. */
   segments: readonly ('done' | 'now' | 'todo')[]
   /** Past your last move: a list that can fill a phone, so the toast goes at the top. */
   ended?: boolean
@@ -20,7 +21,7 @@ export function TransfersFrame({ count, segments, ended = false, onClose, guard,
       <button type="button" className="button button--quiet" onClick={onClose}>Close</button>
       <p className="count">{count}</p>
     </header>
-    <div className="funnel-progress" aria-hidden="true">{segments.map((segment, index) => <span key={index} className={segment === 'todo' ? undefined : `is-${segment}`}/>)}</div>
+    {segments.length > 0 && <div className="funnel-progress" aria-hidden="true">{segments.map((segment, index) => <span key={index} className={segment === 'todo' ? undefined : `is-${segment}`}/>)}</div>}
     <div className="funnel-body">{children}</div>
     <p className="visually-hidden" role="status">{said ?? count}</p>
     {toast}

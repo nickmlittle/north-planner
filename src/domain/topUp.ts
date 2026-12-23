@@ -4,6 +4,7 @@ import { destinationSide, type Side } from './ownership'
 import { accountBalance, bufferBalance } from './buffer'
 import { loopCard } from './cardLoop'
 import { bufferSource, cardTracker, sameDestination, type CardAccount, type PotMove } from './cardTracker'
+import { onlyExtraPots } from './liveOn'
 import { mainPotOf, potFirst, type BudgetDestination } from './monthlyBudget'
 import { potBalance } from './potBalances'
 import { recordGapMove } from './setAsideCheck'
@@ -43,18 +44,19 @@ export const usualFirst = (sources: readonly TopUpSource[], usual: BudgetDestina
 /**
  * Every place a top-up can come from, the target's side first, each with what North has in it where North knows: a pot's
  * balance, the buffer's worked-out balance, or another main balance's own last check. The card is the loop's (`loopCard`).
+ * Pots only pay above a set amount uses are left out.
  */
 export function topUpSources(document: Labelled, target: BudgetDestination, today: string): TopUpSource[] {
   const tracker = cardTracker(document)
   const card = loopCard(tracker)
   const first = card && potFirst(document.budget, mainBalance(card))
   const name = destinationNames(document.budget, document.household.adults)
-  const buffer = bufferBalance(document, today)
+  const buffer = bufferBalance(document, today), hidden = onlyExtraPots(document)
   const northHas = (source: BudgetDestination) => source.kind === 'pot' ? potBalance(document, source.potId, today).balancePence
     : sameDestination(buffer?.destination, source) ? buffer!.balancePence : accountBalance(document, source.accountId)
   // An account with a main pot is that pot: one source, not two.
   const all = document.budget.accounts.flatMap((account): BudgetDestination[] => [...mainPotOf(document.budget, account.id) ? [] : [{ kind: 'account' as const, accountId: account.id }],
-    ...document.budget.pots.filter(pot => pot.accountId === account.id).map(pot => ({ kind: 'pot' as const, potId: pot.id }))])
+    ...document.budget.pots.filter(pot => pot.accountId === account.id && !hidden.has(pot.id)).map(pot => ({ kind: 'pot' as const, potId: pot.id }))])
   const ordered = first ? [first, ...all.filter(source => !sameDestination(source, first))] : all
   const own = destinationSide(document, target)
   const rows = ordered.filter(source => !sameDestination(source, potFirst(document.budget, target))).map((source): TopUpSource => {

@@ -32,6 +32,8 @@ type Props = {
   /** A device for both of you can't say whose moves these are, so Payday has them. */
   onPayday: () => void
   onJoint: () => void
+  /** Back from the first move, for someone who said how much came in. */
+  onPayIn?: () => void
 }
 
 /**
@@ -61,7 +63,7 @@ export function TransfersFlow({ joint, onClose, onPayday, ...props }: Props) {
 }
 
 /** Your moves, in the order they had on opening, then how they ended. */
-function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoint }: Omit<Props, 'joint' | 'onPayday'> & { viewer: string }) {
+function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoint, onPayIn }: Omit<Props, 'joint' | 'onPayday'> & { viewer: string }) {
   const signedIn = useSharedEditing()?.adultId
   const { show: showToast, hide: hideToast, toast } = useToast()
   useParkedFocus()
@@ -151,7 +153,7 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
   const last = !step && ending ? endFrame(ending, month, joint.length || steps.length) : undefined
   return <TransfersFrame count={step ? `Your moves · ${index + 1} of ${steps.length}` : last?.count ?? 'Your moves'} segments={last?.segments ?? steps.map((row, place) => !stepOpen(row) ? 'done' : place === index ? 'now' : 'todo')} ended={!step} onClose={onClose} said={last && ''} toast={toast}>
     {step ? <TransferMove key={`${step.id}:${step.amount}:${step.changedFrom}`} document={document} month={month} today={today} step={step} people={state.people} last={index === steps.length - 1}
-      onSent={() => { if (settled()) send(step) }} onUndo={() => { if (settled()) undo(step.id) }} onNext={() => { if (settled()) go(index + 1) }} onSkip={() => { if (settled()) { skipped.current.add(step.id); go(index + 1) } }} onBack={index ? () => { if (settled()) go(index - 1) } : undefined}/>
+      onSent={() => { if (settled()) send(step) }} onUndo={() => { if (settled()) undo(step.id) }} onNext={() => { if (settled()) go(index + 1) }} onSkip={() => { if (settled()) { skipped.current.add(step.id); go(index + 1) } }} onBack={index ? () => { if (settled()) go(index - 1) } : onPayIn && (() => { if (settled()) { parkFocus(); onPayIn() } })}/>
       : ending ? <MonthEnd document={document} month={month} today={today} viewer={viewer} ending={ending} end={end} onHome={() => { if (settled()) onClose() }}/>
       : <YourMovesDone document={document} month={month} today={today} viewer={viewer} steps={steps} end={end}
         onJoint={() => { if (settled()) { parkFocus(); onJoint() } }} onHome={() => { if (settled()) onClose() }}/>}

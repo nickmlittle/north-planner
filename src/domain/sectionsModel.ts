@@ -1,4 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
+import { onlyExtraPots } from './liveOn'
 import { budgetTransfers } from './budgetTransfers'
 import { laterBills } from './billPayments'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
@@ -117,12 +118,13 @@ export function spentOutside(document: BudgetDocument, potId: string): number | 
   return expectedPence !== undefined ? Math.max(0, expectedPence - checked.pence) : undefined
 }
 
-/** Every pot but the Amex pot, in the plan's order, as one line each. */
+/** Every pot but the Amex pot and those only pay above a set amount uses, in the plan's order, as one line each. */
 export function potLines(document: BudgetDocument, month: string, today: string): PotLine[] {
   const figures = monthSpending(document, month, today)
   const previous = monthSpending(document, shiftMonth(month, -1), today)
-  const payday = lastPayLanded(document, today)
+  const payday = lastPayLanded(document, today), hidden = onlyExtraPots(document)
   return document.budget.pots.flatMap((pot): PotLine[] => {
+    if (hidden.has(pot.id)) return []
     const group = potGroup(document, pot.id)
     if (!group) return []
     const lineKind: PotLineKind = group === 'tracked' ? 'tracked' : 'carry'
@@ -485,8 +487,8 @@ export type SectionTarget =
   | { view: 'spending'; pot?: string; month?: string }
   | { flow: 'check'; person?: string; pot?: string }
   | { flow: 'payday'; month: string; person?: string }
-  /** Do my transfers; `joint` opens the joint pot moves. */
-  | { flow: 'transfers'; month: string; joint?: true }
+  /** Do my transfers; `joint` opens the joint pot moves, and `person` how much of their pay came in and where it goes. */
+  | { flow: 'transfers'; month: string; joint?: true; person?: string }
   /** `editItemId`, `reviewPersonId`, `income`: what Plan opens with. */
   | { view: 'plan'; month: string; editItemId?: string; reviewPersonId?: string; income?: boolean }
   | { view: 'settings'; section: string }
@@ -512,6 +514,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'set-pay-dates': return { view: 'plan', month, income: true }
     case 'confirm-pay':
     case 'send': { const [, sendMonth, person] = task.key.split(':'); return { flow: 'payday', month: sendMonth!, person: person! } }
+    case 'extra-moves': { const [, extraMonth, person] = task.key.split(':'); return { flow: 'transfers', month: extraMonth!, person: person! } }
     case 'joint-moves': return { flow: 'transfers', month: task.key.split(':')[1]!, joint: true }
     case 'check-pots': return { flow: 'check', ...task.owner.kind === 'person' ? { person: task.owner.personId } : {} }
     case 'renewal': return target.view === 'renewal' ? target : { view: 'plan', month }

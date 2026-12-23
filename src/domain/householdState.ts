@@ -9,9 +9,10 @@ import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, 
 import { jointWaitingOn, payerStates, whosePay } from './jointGate'
 import { moneyArrivesDates, monthPaydayPlans } from './monthStages'
 import { checksFor, potChecks } from './potChecks'
+import { extraSteps, liveOn, payInNeeds } from './liveOn'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { paydayArrivals, type Arrival } from './paydayCard'
-import { arrivalDate } from './payConfirmation'
+import { arrivalDate, payState } from './payConfirmation'
 import { copyPenceOf, movesLeft, movesLeftText, nextStepOf, stepOpen, toMake, type MovesLeft } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
 import { potGroup } from './potKinds'
@@ -19,7 +20,7 @@ import { weeklyPace } from './potSum'
 import { priceRisesInView, type PriceRiseInView } from './priceReminders'
 import { renewalsInView } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
-import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonth, paydayMonths as paydayModel, payCover, planAnswer, planState, potLines, spentOutside, type AmexState, type PaydayState, type PaydayStepLine, type PlanState, type PotLine } from './sectionsModel'
+import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonth, paydayMonths as paydayModel, payCover, planAnswer, planState, potLines, spentOutside, stepsBehind, type AmexState, type PaydayState, type PaydayStepLine, type PlanState, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 import { householdProgress, paydaySteps, personProgress, stepStatus } from './transferTicks'
 import { dayDate } from '../formatting/date'
@@ -53,7 +54,7 @@ export type HomeTarget =
 export type AppHomeTarget = Exclude<HomeTarget, { view: 'renewal' } | { view: 'price-rise' } | { view: 'go-through' }>
 
 export type Owner = { kind: 'person'; personId: string } | { kind: 'either' }
-export type TaskKind = 'card-loop' | 'upload' | 'refunds' | 'questions' | 'discuss' | 'pay-bill' | 'send' | 'joint-moves'
+export type TaskKind = 'card-loop' | 'upload' | 'refunds' | 'questions' | 'discuss' | 'pay-bill' | 'send' | 'extra-moves' | 'joint-moves'
   | 'set-pay-dates' | 'confirm-pay' | 'make-fit' | 'review-accounts' | 'check-pots' | 'amex-gap' | 'renewal' | 'price-rise'
 
 export type HouseholdTask = {
@@ -358,6 +359,7 @@ export function householdState(document: BudgetDocument, today: string = localDa
   const payday = paydayModel(document, today)
   const behind = new Set(payday.older.map(row => `${row.month}:${row.person}`))
   for (const target of paydayMonths) paydayTasks(document, target, today, person, { name, nameAccount, potNamed, add, behind })
+  extraMovesTasks(document, paydayMonths, today, person, add)
   const fundedMonth = [...paydayMonths].reverse().find(row => monthFunded(document, row))
   if (fundedMonth) {
     const startWindow = monthStartWindows(document, today).some(row => row.month === fundedMonth) || fundedMonth === shiftMonth(calendar, 1)
@@ -438,7 +440,7 @@ function lazy<T>(make: () => T): PropertyDescriptor {
 // ——— Tasks ———
 
 /** The table's order: the last tie-break. */
-const TABLE: readonly TaskKind[] = ['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'confirm-pay', 'send', 'joint-moves', 'check-pots', 'renewal', 'price-rise', 'review-accounts']
+const TABLE: readonly TaskKind[] = ['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'confirm-pay', 'extra-moves', 'send', 'joint-moves', 'check-pots', 'renewal', 'price-rise', 'review-accounts']
 
 const upcomingDate = (task: HouseholdTask) => task.availableFrom && (!task.due || task.availableFrom > task.due) ? task.availableFrom : task.due ?? task.availableFrom ?? '9999-12-31'
 
@@ -613,6 +615,33 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
       // A device for both of you makes them on Payday.
       action: person === 'both' ? 'Open payday' : 'Do the joint pot moves', moves,
       meta: movesLeftText(moves, { row: true }), ...landing ? { due: landing } : {}, ...waitingFor ? { waitingFor, waitingOn: unconfirmed } : {}, target })
+  }
+}
+
+/**
+ * Someone who lives on a set amount: how much of a recent pay came in, when it was confirmed without saying, and the moves
+ * for pay above or below it. Those stay to do until they're made, in whichever month. Only on their own Home, where they can be made.
+ */
+function extraMovesTasks(document: BudgetDocument, recent: readonly string[], today: string, person: string, add: PaydayHelpers['add']) {
+  const months = new Set([...recent, ...Object.keys(document.payConfirmations ?? {})])
+  for (const month of [...months].sort()) {
+    const rule = liveOn(document.budget, person, month), needs = rule && payInNeeds(document, month, person, today)
+    if (!needs) continue
+    const landed = arrivalDate(document, month, person), base = {
+      key: `extra:${month}:${person}`, kind: 'extra-moves' as const, owner: personOwner(person), ...landed ? { due: landed } : {},
+      target: { view: 'payday' as const, month, person },
+    }
+    if (needs === 'amount') {
+      // Until it's confirmed, "Is your pay in?" asks. One long gone isn't worth asking about.
+      if (!recent.includes(month) || payState(document, month, person, today) !== 'confirmed' || stepsBehind(landed, arrivalDate(document, shiftMonth(month, 1), person), today)) continue
+      add({ ...base, title: 'How much came in?', meta: `You live on ${pounds(rule.liveOnPence)}`, action: 'Say how much' })
+      continue
+    }
+    const steps = extraSteps(document, month, person, today), left = steps.filter(step => step.amountPence > 0)
+    const came = document.payConfirmations![month]![person]!.amountPence!
+    // How many, never how much: nothing adds the extra up.
+    add({ ...base, title: came < rule.liveOnPence ? 'Make up your pay' : 'Move the rest of your pay', action: 'Do them',
+      meta: `${recent.includes(month) ? '' : `From ${monthName(month)} · `}${plural(left.length, 'move')} ${steps.some(step => step.done || step.sentPence) ? 'left' : 'to make'}` })
   }
 }
 

@@ -1,0 +1,22 @@
+/* Living on a set amount: the payday screen that comes before the ordinary moves, and the sheet that sets it up.
+   The page is ../payday-flow/flow.css, the field ../home/home.css and the sheet ../plan/plan.css. Synthetic figures. */
+.pay-in { justify-content: start; }
+.pay-in h1 + .supporting { margin-block-start: var(--space-1); }
+.pay-in .amount-form { grid-template-columns: minmax(0, 1fr) auto auto; }
+.pay-in__card { padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
+.pay-in__card h2 { font: var(--type-small); font-weight: 600; color: var(--text-muted); }
+.pay-in__card .divided { border-top: var(--hairline) solid var(--divider); padding-block-start: var(--space-4); }
+.pay-in__plan { display: flex; flex-direction: column; gap: var(--space-3); }
+.pay-in__plan p { margin: 0; }
+.pay-in__plan strong { font-weight: 600; }
+.pay-in .steps-toggle[aria-expanded="false"] + .steps { display: none; }
+
+.setup-page { flex: 1; min-height: 100dvh; background: var(--surface-page); }
+.setup .supporting { margin: 0; font-weight: 400; }
+.setup .form-part { border: 0; border-top: var(--hairline) solid var(--divider); margin: 0; padding: var(--space-4) 0 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.setup .form-part legend { float: left; padding: 0; font-weight: 600; }
+.setup .form-part legend + * { clear: both; }
+.setup__part { display: flex; flex-direction: column; gap: var(--space-4); }
+.setup [hidden] { display: none; }
+.funnel-progress[hidden] { display: none; }
+.setup__saved { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-weight: 600; }

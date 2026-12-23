@@ -13,6 +13,8 @@ export type StepTick = {
   by?: string
   /** Stored: the step went, but nobody ticked it at the time. Kept and shown as "Confirmed later". */
   confirmedLater?: true
+  /** On a move of pay above or below a set amount: the parts of it that had gone before `at`. */
+  earlier?: Array<{ amountPence: number; at: string }>
 }
 /** Month (YYYY-MM) → step key → tick. */
 export type TransferTicks = Record<string, Record<string, StepTick>>
