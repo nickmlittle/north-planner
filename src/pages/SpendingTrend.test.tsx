@@ -281,27 +281,11 @@ describe('Spending’s trend', () => {
       expect(screen.getByRole('button', { name: 'Transactions' })).toBeInTheDocument()
     })
 
-    it('has no group of links at the foot of the page, and nothing there once everything is sorted', () => {
-      render(page(household([...history(), ...december()])))
+    it('ends with its pots: no group of links and no task at the foot, with something to sort or not', () => {
+      render(page(household([...history(), ...december(), tx('2026-12-18', null, 11169)])))
       expect(screen.queryByRole('heading', { name: 'Transactions' })).toBeNull()
       expect(screen.queryByRole('button', { name: /^All \d+ December transactions/ })).toBeNull()
-      expect(screen.queryByRole('region', { name: 'To do' })).toBeNull()
-    })
-
-    const sortable = () => household([...history(), ...december(), tx('2026-11-14', null, 4000), tx('2026-12-18', null, 11169)])
-
-    it('keeps the card’s task while there is something to sort, saying only this month’s money, and it opens Sort', () => {
-      const onSort = vi.fn()
-      render(page(sortable(), { onSort }))
-      const link = within(screen.getByRole('region', { name: 'To do' })).getByRole('button', { name: /^Sort 2 new transactions/ })
-      expect(link).toHaveTextContent('£111.69 isn’t in December’s figures yet')
-      fireEvent.click(link)
-      expect(onSort).toHaveBeenCalledOnce()
-    })
-
-    it('says the task’s own line when none of what is to sort is in the month shown', () => {
-      render(page(sortable(), { month: '2026-10' }))
-      expect(screen.getByRole('button', { name: /^Sort 2 new transactions/ })).not.toHaveTextContent('figures yet')
+      expect(screen.queryByRole('button', { name: /^Sort / })).toBeNull()
     })
   })
 

@@ -199,9 +199,7 @@ $('head').innerHTML = `<div class="t-head">
       <ul class="menu__list menu__list--end" id="options" hidden><li class="t-phone-only"><a href="#upload">Upload</a></li><li><a href="#add">Add a transaction</a></li><li><a href="#rules">Sorting rules</a></li><li><a href="#card">Card settings</a></li></ul></div>
     <a class="account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span></a></div>`
 
-$('body').innerHTML = `<div class="t-sections">${SECTIONS.map(section).join('')}</div>
-  <section class="t-record" aria-label="To do">
-    <a class="task-link" href="../sort/just-uploaded.html"><span class="task-text"><span class="task-title">Sort ${TO_SORT.count} Amex transaction${TO_SORT.count === 1 ? "" : "s"}</span><span class="task-meta supporting">${exact(TO_SORT.pence / 100)} isn’t in these figures yet</span></span>${CHEVRON}</a></section>`
+$('body').innerHTML = `<div class="t-sections">${SECTIONS.map(section).join('')}</div>`
 
 // Charts are drawn at their real width, so text stays the same size at every width.
 // The sections' charts share one gutter, so plots side by side end together.

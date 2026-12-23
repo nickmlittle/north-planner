@@ -1,5 +1,5 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
-import { ChevronRight, FileText } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import { contentIcon, PageLayout, TrendChart, trendEndTexts, useMobilePresentation } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import { destinationNames } from '../domain/accountNames'
@@ -13,11 +13,11 @@ import { holdsMore, homeSections } from '../domain/homeSections'
 import { householdState } from '../domain/householdState'
 import { potDetail } from '../domain/potDetail'
 import { recordMonths } from '../domain/spendingRecord'
-import { monthToSort, recordedDay, sideTrend, type PotTrend } from '../domain/spendingTrend'
+import { recordedDay, sideTrend, type PotTrend } from '../domain/spendingTrend'
 import { formatGBP } from '../formatting/money'
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth, monthName } from '../formatting/month'
-import { fixedCostsLine, potLine, savingsLine, sectionSentence, stillToSort } from '../formatting/trendWords'
+import { fixedCostsLine, potLine, savingsLine, sectionSentence } from '../formatting/trendWords'
 import { useViewerPerson } from '../state/transferPerson'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { shortAccountLabels } from './budgetLabels'
@@ -69,7 +69,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const [openPotId, setOpenPotId] = useState<string | null>(null)
 
   // What the page works out from the document: kept while only a sheet or a toast changes.
-  const { state, recorded, sections, toSort } = useMemo(() => {
+  const { state, recorded, sections } = useMemo(() => {
     const accounts = shortAccountLabels(document.budget.accounts, document.household.adults)
     const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => accounts.get(id) ?? 'Account' }
     const state = householdState(document, today, person, naming)
@@ -78,7 +78,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
       const trend = sideTrend(document, section.side, month, today)
       return trend.pots.length ? [{ section, trend }] : []
     })
-    return { state, recorded: recordedDay(document, today), sections, toSort: monthToSort(document, month, today) }
+    return { state, recorded: recordedDay(document, today), sections }
   }, [document, month, today, person])
   const label = monthName(month)
   const potName = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'
@@ -160,14 +160,6 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
             </div>
           </section>
         })}</div>
-        {/* Only while the card has something to sort or move, and only with room: the way into it from here, and what
-            the figures are still missing. The phone has this on Home. */}
-        {task && !phone && <section className="trend-record" aria-label="To do">
-          <button type="button" className="task-link" onClick={onSort}>
-            <span className="task-text"><span className="task-title">{task.title}</span><span className="task-meta supporting">{toSort > 0 ? stillToSort(month, toSort) : task.meta}</span></span>
-            <ChevronRight className="chevron" {...contentIcon}/>
-          </button>
-        </section>}
     </>}</PageLayout>
     {toast}
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={month} today={today}

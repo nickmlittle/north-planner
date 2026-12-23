@@ -27,10 +27,6 @@
 .trend-other + .trend-other { margin-block-start: var(--space-1); }
 
 /* Transactions: sorting is a task link, as on Home, then the record's ways in. */
-.trend-record { display: flex; flex-direction: column; }
-.trend-record .task-link { width: 100%; }
-.trend-record .task-title { font-weight: var(--weight-medium); }
-.trend-record .task-link .chevron { color: var(--moss); }
 
 /* Phones, one section at a time: the shown section starts 16px under the row, and the first link overhangs its target
    into that gap. */
@@ -49,8 +45,6 @@
   .trend-section--household { grid-column: 1; }
   .trend-sections:has(.trend-section--household) .trend-section:not(.trend-section--household) { grid-column: 2; }
   .trend-section:nth-child(n + 3) { margin-block-start: var(--space-7); }
-  .trend-record { grid-column: 1; grid-row: 5 / span 4; margin-block-start: var(--space-7); }
-  .trend-sections:has(> .trend-section:only-child) + .trend-record { grid-column: 2; grid-row: 1 / span 4; margin-block-start: 0; }
 }
 
 /* Phones: no sentence. The status line carries what's spent, and pressing the status says the rest. */
