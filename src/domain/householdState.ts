@@ -1,4 +1,4 @@
-import { bankMakesPlanStep, bankName, bankPays, isStaleStep, NO_POTS } from './bankMakes'
+import { bankMakesPlanStep, bankName, bankPays, isStaleExtra, isStaleStep, NO_POTS } from './bankMakes'
 import type { BudgetDocument } from './budgetDocument'
 import { billSum, homeBill, type BillSum } from './billSum'
 import { cardLoop, lentToPaidBills, type CardLoop, type LentBill } from './cardLoop'
@@ -388,7 +388,7 @@ export function householdState(document: BudgetDocument, today: string = localDa
   const payday = paydayModel(document, today)
   const behind = new Set(payday.older.map(row => `${row.month}:${row.person}`))
   for (const target of paydayMonths) paydayTasks(document, target, today, person, { name, nameAccount, potNamed, add, behind, stale })
-  extraMovesTasks(document, paydayMonths, today, person, add)
+  extraMovesTasks(document, paydayMonths, today, person, { add, stale })
   const fundedMonth = [...paydayMonths].reverse().find(row => monthFunded(document, row))
   if (fundedMonth) {
     const startWindow = monthStartWindows(document, today).some(row => row.month === fundedMonth) || fundedMonth === shiftMonth(calendar, 1)
@@ -660,7 +660,7 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
  * Someone who lives on a set amount: how much of a recent pay came in, when it was confirmed without saying, and the moves
  * for pay above or below it. Those stay to do until they're made, in whichever month. Only on their own Home, where they can be made.
  */
-function extraMovesTasks(document: BudgetDocument, recent: readonly string[], today: string, person: string, add: PaydayHelpers['add']) {
+function extraMovesTasks(document: BudgetDocument, recent: readonly string[], today: string, person: string, { add, stale }: Pick<PaydayHelpers, 'add' | 'stale'>) {
   const months = new Set([...recent, ...Object.keys(document.payConfirmations ?? {})])
   for (const month of [...months].sort()) {
     const rule = liveOn(document.budget, person, month), needs = rule && payInNeeds(document, month, person, today)
@@ -675,7 +675,8 @@ function extraMovesTasks(document: BudgetDocument, recent: readonly string[], to
       add({ ...base, title: 'How much came in?', meta: `You live on ${pounds(rule.liveOnPence)}`, action: 'Say how much' })
       continue
     }
-    const steps = extraSteps(document, month, person, today), left = steps.filter(step => step.amountPence > 0)
+    const steps = extraSteps(document, month, person, today), left = steps.filter(step => step.amountPence > 0 && !isStaleExtra(document, steps, step, stale))
+    if (!left.length) continue
     const came = document.payConfirmations![month]![person]!.amountPence!
     // How many, never how much: nothing adds the extra up.
     add({ ...base, title: came < rule.liveOnPence ? 'Make up your pay' : 'Move the rest of your pay', action: 'Do them',

@@ -4,6 +4,7 @@ import { BANK_MARK, isFromBank, plannedTotals } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { SETTLE_PAY_KEY } from './cardStatements'
 import { cardTracker } from './cardTracker'
+import type { ExtraStep } from './liveOn'
 import { mainPotOf, potFirst, type BudgetDestination } from './monthlyBudget'
 import { destinationSide } from './ownership'
 import { checkedOf } from './potBalances'
@@ -106,6 +107,17 @@ export const NO_POTS: ReadonlySet<string> = new Set()
 
 /** The bank would make this step, and can't be asked for it now. */
 export const isStaleStep = (document: Doc, step: Pick<PaydayStepLine, 'kind' | 'to'>, stale: ReadonlySet<string> = NO_POTS): boolean => stale.has(step.to) && bankMakesStep(document, step)
+/**
+ * The same for pay above or below a set amount. A send is ticked by hand, but money sent back goes by what a linked pot held,
+ * and a send split between accounts by what a goal has had, so those wait with the pots' moves.
+ */
+export function isStaleExtra(document: Doc, steps: readonly ExtraStep[], step: ExtraStep, stale: ReadonlySet<string> = NO_POTS): boolean {
+  if (!stale.size) return false
+  const isStale = (row: ExtraStep) => !!row.potId && isStaleStep(document, { kind: 'move', to: row.potId }, stale)
+  if (step.kind === 'move') return isStale(step)
+  const moves = steps.filter(row => row.kind === 'move')
+  return (step.back || new Set(moves.map(row => row.accountId)).size > 1) && moves.some(row => row.amountPence > 0 && isStale(row))
+}
 /** The same for money moved for purchases: what's left to move rests on both ends. */
 export function isStaleCardMove(document: Doc, source: BudgetDestination, stale: ReadonlySet<string>): boolean {
   if (!stale.size || !bankMakesCardMove(document, source)) return false

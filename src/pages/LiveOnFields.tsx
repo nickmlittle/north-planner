@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { contentIcon, FieldError } from '../components/ui'
+import { isLinked } from '../domain/bankMakes'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { potBalance } from '../domain/potBalances'
 import { shortAccountLabels } from './budgetLabels'
@@ -63,7 +64,7 @@ export function LiveOnFields({ document, personId, today, draft, opened, errors,
       </fieldset>
       <fieldset className="form-part form-part--divided"><legend>Then the rest</legend>
         {pot('rest', draft.rest, choosePot)}
-        {money('held', 'In it now')}
+        {!isLinked(document, draft.rest.potId) && money('held', 'In it now')}
         <p className="supporting">When less than you live on comes in, this pot makes it up. Pots used only here stay off Home, Spending and Plan. Settings lists them.</p>
       </fieldset>
     </>}

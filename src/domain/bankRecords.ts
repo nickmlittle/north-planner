@@ -1,11 +1,14 @@
 import { linkOf, readingOf, type AccountData, type BankMove } from './accountData'
 import { allocateSetAside } from './bankAllocation'
+import { goneBefore, towardsExtra } from './bankExtra'
 import { answerKey, answerMove, sameAnswer, type MoveAnswer } from './bankMoveAnswers'
 import { nameMoves, type NamedMove } from './bankMoveNames'
 import { billsAlreadyOut } from './billPayments'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { SETTLE_PAY_KEY, setSettleTick } from './cardStatements'
 import { cardTracker, destinationKey, emptyCardTracker, localDate, monthOf, parseStatementKey, type CardTracker, type PotCheck, type PotMove, type SetAsideMove, type StatementRecord } from './cardTracker'
+import { extraPot } from './extraKeys'
+import { extraNeeds } from './liveOn'
 import { monthPaydayPlans } from './monthStages'
 import { addMovedOut, potFlows } from './potBalances'
 import { checkedSince, lastPayLanded } from './sectionsModel'
@@ -63,7 +66,7 @@ export function plannedTotals(named: readonly NamedMove[]): Map<string, PlannedT
     if (!planned) continue
     const key = 'stepKey' in planned ? `${planned.month} ${planned.stepKey}` : planned.statementKey, row = totals.get(key)
     // Money sent from another pot is counted into the step's.
-    const pence = 'stepKey' in planned && planned.stepKey.endsWith(`:move:${move.otherPotId}`) ? -move.pence : move.pence
+    const pence = 'stepKey' in planned ? towardsExtra(planned.stepKey, move) ?? (planned.stepKey.endsWith(`:move:${move.otherPotId}`) ? -move.pence : move.pence) : move.pence
     const total = { pence: (row?.pence ?? 0) + pence, at: row && row.at > move.at ? row.at : move.at }
     totals.set(key, { planned, ...total, provider: move.provider, upTo: [...row?.upTo ?? [], total] })
   }
@@ -84,21 +87,37 @@ function isRaisedSince(document: BudgetDocument, data: AccountData, { month, ste
   return pence >= step.amountPence || (upTo.filter(row => Date.parse(row.at) <= Date.parse(tick.at)).at(-1)?.pence ?? 0) < tick.amountPence
 }
 
+/** Marks money that makes pay up in part, when the pot still held some after it, so the rest can come out. Otherwise it gave all it had. */
+function withPart(document: BudgetDocument, data: AccountData, { month, stepKey }: { month: string; stepKey: string }): BudgetDocument {
+  const extra = extraPot(stepKey), steps = document.ticks?.[month], tick = steps?.[stepKey]
+  if (extra?.way !== 'back' || !steps || !tick || !isFromBank(tick)) return document
+  const { personId, potId } = extra, reading = readingOf(data, potId), link = linkOf(data, potId)
+  if (!reading || !link || (extraNeeds(document, month, personId)?.rest.get(potId) ?? 0) >= 0) return document
+  const since = data.moves.filter(move => move.sourcePotId === link.sourceId && Date.parse(move.at) > Date.parse(tick.at)).reduce((sum, move) => sum + move.pence, 0)
+  return reading.pence - since > 0 ? { ...document, ticks: { ...document.ticks, [month]: { ...steps, [stepKey]: { ...tick, partMade: true } } } } : document
+}
+
 /** The payday steps and card payments these moves made, ticked: each at its moves' total and the latest one's time. A real tick stands. */
 function withTicks(document: BudgetDocument, data: AccountData, named: readonly NamedMove[]): BudgetDocument {
-  return [...plannedTotals(named).values()].reduce((next, total) => {
+  const totals = [...plannedTotals(named).values()], ticked = totals.reduce((next, total) => {
     const { planned, pence, at, provider } = total
     // Taken back out, it made no step.
     const amount = 'stepKey' in planned ? Math.max(0, pence) : Math.abs(pence), by = `${BANK_MARK}${provider}`
     if (!amount) return next
     if ('stepKey' in planned) {
       const tick = document.ticks?.[planned.month]?.[planned.stepKey]
+      if (extraPot(planned.stepKey)) {
+        // Asked for by the difference, so the bank's add to what had gone before the pot was linked.
+        const all = amount + goneBefore(tick, planned.stepKey, data)
+        return tick && stands(tick, total) && all <= tick.amountPence ? next : setStepTick(next, planned.month, planned.stepKey, all, new Date(at), by)
+      }
       return tick && stands(tick, total) && !isRaisedSince(document, data, planned, tick, total) ? next : setStepTick(next, planned.month, planned.stepKey, amount, new Date(at), by)
     }
     const tracker = cardTracker(document), cardId = parseStatementKey(planned.statementKey)?.cardId
     return !tracker.cards.some(card => card.id === cardId) || stands(tracker.statements[planned.statementKey]?.ticks?.[SETTLE_PAY_KEY], total) ? next
       : setSettleTick(next, planned.statementKey, SETTLE_PAY_KEY, amount, new Date(at), by)
   }, document)
+  return totals.reduce((next, { planned }) => 'stepKey' in planned ? withPart(next, data, planned) : next, ticked)
 }
 
 /** Adds these to rows kept oldest first, leaving those already there in the order they were saved. */

@@ -1,10 +1,14 @@
 import { linkedAdults, readingOf, type AccountData, type BankMove, type PotLink } from './accountData'
+import { extraLedger, towardsExtra, type ExtraLedger } from './bankExtra'
 import { answerKey, sameAnswer, type MoveAnswer } from './bankMoveAnswers'
-import { isPaydayOf, matchPayday, paydayWindows, type PaydayStepWindow } from './bankPayday'
+import { isPaydayOf, keyOf, matchPayday, paydayWindows, stillNeeds, type PaydayMove, type PaydayStepWindow } from './bankPayday'
 import { isFromBank } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { statementKeys, statementTransactions, SETTLE_PAY_KEY } from './cardStatements'
 import { addDays, cardTracker, daysBetween, dueDate, localDate, monthOf, parseStatementKey, shiftMonth, type CardAccount } from './cardTracker'
+import { extraPot } from './extraKeys'
+import { extraSteps } from './liveOn'
+import { liveOnRules } from './monthlyBudget'
 import { monthPaydayPlans } from './monthStages'
 import { arrivalDate } from './payConfirmation'
 import { HOUSEHOLD } from './personTransfers'
@@ -237,25 +241,35 @@ function joinHalves(document: BudgetDocument, data: AccountData, moves: readonly
 
 /**
  * The payday steps the moves could have made, and what each has had. Moves out of the card's pot, and between two pots, never
- * are, but for money from someone's own pot into another account. `returned` ones went back.
+ * are, but for money from someone's own pot into another account, and money out that makes someone's pay up. `returned` ones
+ * went back.
  */
-function nameSteps(document: BudgetDocument, moves: readonly NamedMove[], hub: string | undefined, returned: ReadonlySet<NamedMove>): { moves: NamedMove[]; steps: PaydayStepWindow[]; done: Map<PaydayStepWindow, number> } {
-  const candidates = moves.flatMap(move => {
+function nameSteps(document: BudgetDocument, data: AccountData, moves: readonly NamedMove[], hub: string | undefined, halves: Halves, returned: ReadonlySet<NamedMove>): Steps {
+  const candidates = moves.flatMap((move): Array<PaydayMove & { move: NamedMove }> => {
+    if (move.pence < 0 && !isWhole(move)) return move.potId === hub || isPair(move) || move.name || move.answer || !livesOn(document) ? []
+      : [{ move, potId: move.potId!, date: dateOf(move), pence: move.pence, label: move.moves[0]!.label, goesOn: moves.some(row => halves(move, row)) }]
     const potId = intoPot(move), owners = isWhole(move) ? ownersOf(document, move.potId!) : undefined
     return potId && potId !== hub && move.potId !== hub && !isPair(move) && !move.name && !move.answer && !returned.has(move) && (!owners || owners.length === 1)
       ? [{ move, potId, date: dateOf(move), pence: Math.abs(move.pence), label: move.moves.find(row => row.pence > 0)!.label, ...owners ? { ownerId: owners[0]! } : {} }] : []
   })
-  const done = new Map<PaydayStepWindow, number>()
-  if (!candidates.length) return { moves: [...moves], steps: [], done }
+  const done = new Map<PaydayStepWindow, number>(), ledger = extraLedger(document, data), said = new Map<string, string[]>()
+  for (const move of moves) {
+    const step = stepOf(move), pence = step && towardsExtra(step.stepKey, move)
+    // Money back out of its own pot goes with what went in, and neither counts.
+    if (!step || pence === undefined || returned.has(move) || pence < 0 && extraPot(step.stepKey)!.way !== 'back') continue
+    ledger.count(step.month, step.stepKey, pence)
+    said.set(step.month, [...said.get(step.month) ?? [], step.stepKey])
+  }
+  if (!candidates.length) return { moves: [...moves], steps: [], done, ledger }
   const dates = candidates.map(row => row.date)
-  const steps = paydayWindows(document, new Set(candidates.map(row => row.potId)), shiftMonth(monthOf(dates[0]!), -1), shiftMonth(monthOf(dates.at(-1)!), 2))
+  const steps = paydayWindows(document, new Set(candidates.map(row => row.potId)), shiftMonth(monthOf(dates[0]!), -1), shiftMonth(monthOf(dates.at(-1)!), 2), said)
   for (const move of moves) for (const step of steps) {
     // Money back out of the step's own pot goes with what went in, and neither counts.
     if (returned.has(move) || move.pence < 0 && step.potId === move.potId) continue
     if (move.answer?.kind === 'planned' && 'stepKey' in move.answer && move.answer.month === step.month && move.answer.stepKey === step.stepKey) done.set(step, (done.get(step) ?? 0) + (step.potId === move.otherPotId ? -move.pence : move.pence))
   }
-  const made = new Map([...matchPayday(steps, candidates, done)].map(([{ move }, { month, stepKey }]) => [move, { month, stepKey }]))
-  return { moves: moves.map(move => made.has(move) ? { ...move, name: 'payday', planned: { kind: 'planned', ...made.get(move)! } } : move), steps, done }
+  const made = new Map([...matchPayday(steps, candidates, done, ledger)].map(([{ move, pence }, step]) => [move, { month: step.month, stepKey: keyOf(step, pence) }]))
+  return { moves: moves.map(move => made.has(move) ? { ...move, name: 'payday', planned: { kind: 'planned', ...made.get(move)! } } : move), steps, done, ledger }
 }
 
 type StepAnswer = Extract<MoveAnswer, { stepKey: string }>
@@ -263,7 +277,8 @@ const stepOf = ({ name, planned, answer }: NamedMove): StepAnswer | undefined =>
   const of = answer ?? (name === 'payday' ? planned : undefined)
   return of?.kind === 'planned' && 'stepKey' in of ? of : undefined
 }
-type Returned = { moves: NamedMove[]; steps: PaydayStepWindow[]; done: Map<PaydayStepWindow, number>; returns: Map<string, StepAnswer>; doubted: Set<string> }
+type Steps = { moves: NamedMove[]; steps: PaydayStepWindow[]; done: Map<PaydayStepWindow, number>; ledger: ExtraLedger }
+type Returned = Steps & { returns: Map<string, StepAnswer>; doubted: Set<string> }
 
 /**
  * Names the payday steps, less money that went straight back out: all one move brought, or all the step had by then. Sent
@@ -271,9 +286,9 @@ type Returned = { moves: NamedMove[]; steps: PaydayStepWindow[]; done: Map<Payda
  * done and the money out is what's asked about. `returns` is the step each could have been taken from, and `doubted` what
  * went in, by their keys.
  */
-function nameReturned(document: BudgetDocument, moves: readonly NamedMove[], hub: string | undefined): Returned {
+function nameReturned(document: BudgetDocument, data: AccountData, moves: readonly NamedMove[], hub: string | undefined, halves: Halves): Returned {
   const returned = new Set<NamedMove>(), returns = new Map<string, StepAnswer>(), doubted = new Set<string>(), back = new Map<NamedMove, NamedMove>()
-  let named = nameSteps(document, moves, hub, returned)
+  let named = nameSteps(document, data, moves, hub, halves, returned)
   for (const out of moves) {
     const { potId, answer } = out, other = out.otherPotId ?? (answer?.kind === 'between-pots' ? answer.otherPotId : undefined)
     if (out.pence >= 0 || potId === hub || out.name && !answer || !other && isPair(out) || out.moves.some(row => row.accepted)) continue
@@ -293,7 +308,7 @@ function nameReturned(document: BudgetDocument, moves: readonly NamedMove[], hub
       if (!isSaid && !other) doubted.add(answerKey(move))
       back.set(move, isSaid ? { ...move, ...move.answer ? {} : { name: 'payday' as const, planned: step } } : { ...move, name: undefined, planned: undefined, answer: undefined })
     }
-    named = nameSteps(document, moves, hub, returned)
+    named = nameSteps(document, data, moves, hub, halves, returned)
   }
   return { ...named, moves: named.moves.map((move, index) => back.get(moves[index]!) ?? move), returns, doubted }
 }
@@ -317,15 +332,22 @@ const learnedAnswer = (move: NamedMove, moves: readonly NamedMove[]): MoveAnswer
   return last && before && last.kind === before.kind && LEARNED.includes(last.kind) ? last : undefined
 }
 
+/** Names money out of a pot that made someone's pay up, before what arrives elsewhere can be taken for the same money. */
+function nameTopUps(document: BudgetDocument, data: AccountData, moves: readonly NamedMove[], hub: string | undefined, halves: Halves): NamedMove[] {
+  if (!livesOn(document) || !moves.some(move => move.pence < 0 && !move.name)) return [...moves]
+  const named = nameSteps(document, data, moves, hub, halves, new Set()).moves
+  return moves.map((move, index) => move.pence < 0 && !isWhole(move) ? named[index]! : move)
+}
+
 function work(document: BudgetDocument, data: AccountData) {
   const card = setAsideCard(document), hub = card?.setAside?.potId, linked = linkedAdults(document, data), halves = byMainBalance(document, data, hub)
   const listed = listMoves(document, data), paid = card ? namePayments(document, card, listed) : listed
-  const labelled = joinHalves(document, data, takeInHalves(paid, halves), hub, halves).map((move): NamedMove => {
+  const labelled = joinHalves(document, data, nameTopUps(document, data, takeInHalves(paid, halves), hub, halves), hub, halves).map((move): NamedMove => {
     const { label } = move.moves[0]!
     if (move.name || move.answer || isWhole(move)) return move
     return label === 'round-up' || label === 'bill' && move.pence < 0 && move.potId !== hub ? { ...move, name: label } : move
   })
-  const { moves, ...rest } = nameReturned(document, labelled, hub)
+  const { moves, ...rest } = nameReturned(document, data, labelled, hub, halves)
   const placed = moves.map(move => {
     const name = move.name || move.answer ? undefined : nameByPlace(document, linked, move, hub)
     return name ? { ...move, name } : move
@@ -348,7 +370,7 @@ export const nameMoves = (document: BudgetDocument, data: AccountData): NamedMov
  * is asked about.
  */
 export function unnamedMoves(document: BudgetDocument, data: AccountData, today: string): NamedMove[] {
-  const { moves, steps, done, doubted, hub, halves } = work(document, data)
+  const { moves, steps, done, ledger, doubted, hub, halves } = work(document, data)
   const readings = data.links.flatMap(link => readingOf(data, link.potId) ?? []).map(row => Date.parse(row.confirmedAt))
   const accountOf = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.accountId
   const linkedPots = data.links.map(link => link.potId)
@@ -363,7 +385,9 @@ export function unnamedMoves(document: BudgetDocument, data: AccountData, today:
     if (couldGoOn(move) && today < addDays(date, 2) && readings.some(time => time < Date.parse(move.at) + ON_THE_WAY_MS)) return true
     // The next month's exact amount waits too, however early it is.
     return !isPair(move) && (label === 'person' || label === 'salary-sorter') && steps.some(step => {
-      const needs = step.amountPence - (done.get(step) ?? 0)
+      // Until someone says how much came in, nobody can tell what this was for.
+      if (step.extra?.unsaid) return step.potId === (potId ?? move.potId) && (!!potId || !!step.extra.backKey) && date >= step.from && date <= step.settledAfter && today <= step.settledAfter
+      const needs = stillNeeds(step, done, ledger)
       if (step.potId !== potId || needs <= 0 || date > step.settledAfter) return false
       if (isPaydayOf(step, date)) return today <= step.settledAfter
       return today < step.opens && (date >= step.from || needs === Math.abs(move.pence) && !steps.some(other => other.potId === potId && date < other.from && other.from < step.from))
@@ -385,18 +409,37 @@ export function otherSides(move: NamedMove, document: BudgetDocument, data: Acco
   return sidesOf(move, moves, halves)
 }
 
+/** Someone lives on a set amount, in some month. */
+const livesOn = ({ budget }: Pick<BudgetDocument, 'budget'>) => liveOnRules(budget).length > 0
+/** The open moves for pay above, or below, a set amount that this could be, in any month it's still to make. Money put back takes one off. */
+function openExtras(document: BudgetDocument, move: NamedMove, today: string): Array<{ month: string; personId: string; stepKey: string; needs: number }> {
+  if (isPair(move) || isWhole(move) && !intoPot(move) || !livesOn(document)) return []
+  const potId = intoPot(move) ?? move.potId, isOut = !intoPot(move), last = shiftMonth(monthOf(dateOf(move)), 1)
+  return Object.keys(document.payConfirmations ?? {}).filter(month => month <= last).flatMap(month => document.household.adults.flatMap(({ id: personId }) =>
+    extraSteps(document, month, personId, today).flatMap(step => {
+      if (step.kind !== 'move' || step.potId !== potId) return []
+      const isBack = !isOut && step.back && (step.done?.amountPence ?? step.sentPence) === move.pence
+      return isBack || step.amountPence && step.back === isOut ? [{ month, personId, stepKey: step.key, needs: isBack ? move.pence : step.amountPence }] : []
+    })))
+}
+
 /** The open payday steps a move could be, the nearest payday first, then the nearest amount. */
-function openSteps(document: BudgetDocument, move: NamedMove, hub: string | undefined): MoveAnswer[] {
+function openSteps(document: BudgetDocument, move: NamedMove, hub: string | undefined, today: string): MoveAnswer[] {
   const potId = intoPot(move), date = dateOf(move)
-  if (!potId || potId === hub || move.potId === hub) return []
-  return [monthOf(date), shiftMonth(monthOf(date), 1)].flatMap(month => paydaySteps(monthPaydayPlans(document, month).plans).flatMap(step => {
+  if (hub && [potId, move.potId].includes(hub)) return []
+  const row = (month: string, stepKey: string, needs: number, payers: readonly string[]) => {
+    const paydays = payers.flatMap(id => arrivalDate(document, month, id) ?? [])
+    return { answer: { kind: 'planned' as const, month, stepKey }, days: Math.min(...paydays.map(day => Math.abs(daysBetween(day, date)))), off: Math.abs(needs - Math.abs(move.pence)) }
+  }
+  const extras = openExtras(document, move, today).map(step => row(step.month, step.stepKey, step.needs, [step.personId]))
+  const planned = !potId ? [] : [monthOf(date), shiftMonth(monthOf(date), 1)].flatMap(month => paydaySteps(monthPaydayPlans(document, month).plans).flatMap(step => {
     if (step.kind !== 'move' || step.potId !== potId) return []
     const status = stepStatus(document.ticks?.[month], step.key, step.amountPence)
     const needs = status.state === 'todo' ? step.amountPence : status.differencePence
     if (needs <= 0) return []
-    const paydays = (step.personId === HOUSEHOLD ? document.household.adults.map(adult => adult.id) : [step.personId]).flatMap(id => arrivalDate(document, month, id) ?? [])
-    return [{ answer: { kind: 'planned' as const, month, stepKey: step.key }, days: Math.min(...paydays.map(day => Math.abs(daysBetween(day, date)))), off: Math.abs(needs - Math.abs(move.pence)) }]
-  })).sort((a, b) => a.days === b.days ? a.off - b.off : a.days - b.days).map(row => row.answer)
+    return [row(month, step.key, needs, step.personId === HOUSEHOLD ? document.household.adults.map(adult => adult.id) : [step.personId])]
+  }))
+  return [...planned, ...extras].sort((a, b) => a.days === b.days ? a.off - b.off : a.days - b.days).map(row => row.answer)
 }
 
 /**
@@ -412,7 +455,7 @@ export function answersFor(move: NamedMove, document: BudgetDocument, data: Acco
     fits.push(...cardBills(document, card).filter(bill => bill.closeDate < date && !paid[bill.key]?.ticks?.[SETTLE_PAY_KEY])
       .sort((a, b) => Math.abs(a.pence + move.pence) - Math.abs(b.pence + move.pence)).map(bill => ({ kind: 'planned' as const, statementKey: bill.key })))
     fits.push({ kind: 'refund-back' }, { kind: 'extra-out' })
-  } else fits.push(...step ? [step] : openSteps(document, move, hub))
+  } else fits.push(...step ? [step] : openSteps(document, move, hub, today))
   if (out && !fromHub && !whole && !pair) fits.push({ kind: 'spent' })
   if (pair && !whole) fits.push({ kind: 'untracked-pot' })
   if (whole) fits.push({ kind: 'between-pots', otherPotId: move.otherPotId! })

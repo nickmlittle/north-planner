@@ -1,11 +1,13 @@
 import { useId, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { ChevronRight, Plus } from 'lucide-react'
 import { contentIcon, FieldError, Sheet } from '../components/ui'
+import { sayExtraMoves } from '../domain/bankExtra'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
-import { saveLiveOn, type LiveOnChoice } from '../domain/liveOn'
+import { liveOn as liveOnIn, saveLiveOn, type LiveOnChoice } from '../domain/liveOn'
 import { addIncomeSource, incomeEditScope, resolveIncomeSources, updateIncomeAtMonth, type ResolvedIncomeSource } from '../domain/monthlyBudget'
 import { incomeImpact, type PlanFit } from '../domain/sectionsModel'
+import { sameValue } from '../domain/undo'
 import { formatEditScope, formatMonth, monthName, nearMonth } from '../formatting/month'
 import { formatGBP } from '../formatting/money'
 import { shortAccountLabels } from './budgetLabels'
@@ -13,6 +15,7 @@ import { ordinal } from './cardLabels'
 import { FromMonth } from './FromMonth'
 import { LiveOnFields } from './LiveOnFields'
 import { canLiveOn, liveOnDraft, readLiveOn, type LiveOnDraft, type LiveOnErrors } from './liveOnDraft'
+import { useBank } from '../state/bank'
 import { useFormEdit } from '../state/sharedEditing'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
 
@@ -161,6 +164,7 @@ export function IncomeSheet({ document, setDocument, now, from = now, notify, on
   const landingAccounts = (personId: string) => document.budget.accounts.filter(account => account.ownerPersonIds.includes(personId))
     .sort((a, b) => a.ownerPersonIds.length - b.ownerPersonIds.length).map(account => ({ id: account.id, label: accountLabels.get(account.id) ?? account.name }))
 
+  const data = useBank()?.data
   const saveSource = (id: string, from: string, amountPence: number | null, payday: Payday | null | undefined, landsIn: string | null | undefined, liveOn: LiveOnChoice | null | undefined) => {
     const at = edit.time(base), personId = sources.find(row => row.id === id)!.personId
     const failed = edit.apply(base, current => {
@@ -175,7 +179,10 @@ export function IncomeSheet({ document, setDocument, now, from = now, notify, on
         return JSON.stringify(next) === JSON.stringify(row) ? row : next
       }) }
       const next = budget === current.budget ? current : { ...current, budget }
-      return liveOn === undefined ? next : saveLiveOn(next, from, personId, liveOn, at)
+      const changed = liveOn === undefined ? next : saveLiveOn(next, from, personId, liveOn, at)
+      // What the bank moved before this keeps what it was for.
+      const { bankMoveAnswers } = sameValue(liveOnIn(current.budget, personId, from), liveOnIn(changed.budget, personId, from)) ? changed : sayExtraMoves(current, data, personId, from)
+      return bankMoveAnswers === changed.bankMoveAnswers ? changed : { ...changed, bankMoveAnswers }
     })
     setKept(failed)
     if (failed) return

@@ -1,5 +1,6 @@
 import { isStaleStep } from './bankMakes'
 import type { BudgetDocument } from './budgetDocument'
+import { payInNeeds } from './liveOn'
 import { potSide } from './ownership'
 import { potDetail } from './potDetail'
 import { dueDay, longDay } from '../formatting/date'
@@ -80,7 +81,9 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   const sendMonth = sendTask?.target.view === 'payday' ? sendTask.target.month : undefined
   /** Your own moves for pay above or below the amount you live on, not made yet: nothing says you're done while there are any. */
   const extra = real.find(task => task.kind === 'extra-moves')
-  const paydayOpen = !!extra || real.some(task => task.kind === 'send' || task.kind === 'joint-moves')
+  /** The same, with none that can be asked for while the bank can't be checked. */
+  const extraHeld = !!you && !extra && !!state.stalePots && Object.keys(document.payConfirmations ?? {}).some(key => payInNeeds(document, key, person, today) === 'moves')
+  const paydayOpen = !!extra || extraHeld || real.some(task => task.kind === 'send' || task.kind === 'joint-moves')
   const funded = !paydayOpen && monthFunded(document, state.month) && Object.values(document.ticks?.[state.month] ?? {}).some(tick => madeToday(tick.at))
   let moves: PaydayStepLine[] = [], movesMonth = state.month
   if (you && !funded) {
@@ -169,7 +172,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     return [shares, nextPay && `next payday ${nextPay}`].filter(Boolean).join(' · ')
   }
   const lead: HomeLead = funded ? { kind: 'funded', month: state.month, fact: fundedFact() }
-    : moves.length && !handedOn && !(yoursMade && extra) ? movesLead()
+    : moves.length && !handedOn && !(yoursMade && (extra || extraHeld)) ? movesLead()
     : askPay && you && askPay.due ? { kind: 'pay', month: askPay.target.view === 'payday' ? askPay.target.month : state.month, personId: you.id, name: you.name, date: askPay.due }
     : sharedPayday ? { kind: 'task', task: sharedPayday }
     // A plan over your pay is the thing to do, unless a short bills pot is.
