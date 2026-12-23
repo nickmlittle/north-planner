@@ -9,7 +9,7 @@ import { cardTracker, daysInMonth, localDate } from '../domain/cardTracker'
 import { focusBehindDone, homeFocus, list, type HomeLead } from '../domain/homeFocus'
 import { movedPence, removePotMove } from '../domain/topUp'
 import { homeSections, sideName, soloAdult } from '../domain/homeSections'
-import { comingUp } from '../domain/comingUp'
+import { comingUp, monthCalendar } from '../domain/comingUp'
 import { confirmPay, payDateRange, restorePayRecord, snoozePay, type UsualPayDay, setPayDate, usualPayDay } from '../domain/payConfirmation'
 import { plannedPay } from '../domain/monthStages'
 import { potSide, taskSide, type Side } from '../domain/ownership'
@@ -308,7 +308,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
         onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })} onPlan={openPlan} onMoves={() => onOpenElsewhere({ view: 'move' })} nameAccount={naming.nameAccount} panel={panel(section.side)}>
         {!mobile && <SectionTasks {...words} tasks={section.tasks} waiting={section.waiting} title={section.title} household={section.side === 'household'} onOpen={onOpen} onQuickAnswer={samePrice}/>}
       </HomeSection>)}</div>
-      <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={panel('coming')} onEditPay={row => {
+      <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={panel('coming')} calendar={monthCalendar(document, today, person)} onEditPay={row => {
         const usual = row.month && row.personId ? usualPayDay(document, row.month, row.personId) : undefined
         if (usual) setEditingPay({ month: row.month!, personId: row.personId!, date: row.date, usual, range: payDateRange(document, row.month!, row.personId!), base: payEdit.capture() })
       }}/>

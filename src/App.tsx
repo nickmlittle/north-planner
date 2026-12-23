@@ -49,6 +49,8 @@ const QuestionsPage = lazy(() => import('./pages/QuestionsPage').then(module => 
 const MovesPage = lazy(() => import('./pages/MovesPage').then(module => ({ default: module.MovesPage })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(module => ({ default: module.SettingsPage })))
 /** Dev builds only (?view=ui-gallery): the shared UI parts. The production build drops it. */
+/** The three main pages' code, fetched once the first page is up, so moving between them never waits on the network. */
+const preloadPages = () => { void import('./pages/Home'); void import('./pages/SpendingScreen'); void import('./pages/PlanScreen') }
 const UiGallery = import.meta.env.DEV ? lazy(() => import('./pages/dev/UiGallery')) : null
 
 /** The tab's title, set from an effect. */
@@ -92,6 +94,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
   // Route incomplete households through the setup wizard.
   const view: PlannerView = setupComplete ? navigation.view : 'settings'
   useEffect(() => setPageTitle(documentTitle(navigation, document, document.workflow.setupComplete)))
+  useEffect(() => { const timer = window.setTimeout(preloadPages, 1500); return () => window.clearTimeout(timer) }, [])
   // Sending the last move makes the next month the live one, so the month a run opened on is written into its link: neither
   // that nor a reload moves it on. The page may have gone Home already.
   const transfersMonth = parsed.flow === 'transfers' && homeMonth

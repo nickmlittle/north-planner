@@ -6,6 +6,7 @@ import { localDate, monthOf } from '../domain/cardTracker'
 import { planAhead, planLines } from '../domain/planAhead'
 import { longDayDate } from '../formatting/date'
 import { formatMonth as monthLabel, nearMonth } from '../formatting/month'
+import { nextChangeLine } from '../formatting/planAheadWords'
 import { contentIcon, PageLayout, usePhoneLayout, useToast, type PageLayoutParts } from '../components/ui'
 import { PANEL_SLOT_ID } from '../components/ui/Sheet'
 import { useSidePanel } from '../components/ui/useSidePanel'
@@ -63,7 +64,7 @@ export function PlanScreen({document,setDocument,month:linkedMonth,onMonthChange
  const over=phone&&answered&&planFit(document,month).perPerson.some(row=>row.spare<0),aheadOver=phone&&!!months?.some(row=>!row.fit.fits)
  return <>
  <PageLayout className="page-frame--reading plan-page north-foundation" bodyClassName="home-grid plan-grid"
-  header={{title:past?`Plan, ${monthLabel(month)}`:'Plan',titleText:'Plan',monthLabel:past?monthLabel(month):undefined,date:longDayDate(today),
+  header={{title:past?`Plan, ${monthLabel(month)}`:'Plan',titleText:'Plan',monthLabel:past?monthLabel(month):undefined,date:longDayDate(today),basis:answered&&months?nextChangeLine(months,today):undefined,
    actions:past?undefined:<button type="button" className="button button--outline" onClick={addItem}><Plus {...contentIcon}/>Add item</button>}}
   phoneTitle={<p className="page-header-title" aria-hidden="true">Plan</p>} figure={answered&&<div className="north-foundation"><PlanFigure document={document} month={month}/></div>}
   card={phone&&past&&<p className="plan-past"><span>The plan in {nearMonth(month,today)}</span><button type="button" className="button button--quiet" onClick={goNow}>Back to now</button></p>}
