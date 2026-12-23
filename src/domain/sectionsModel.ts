@@ -1,12 +1,12 @@
 import type { BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
-import { owedFromPaidBills } from './cardLoop'
 import { monthSpending } from './cardSpending'
 import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
 import { addDays, cardTracker, daysBetween, localDate, monthOf, shiftMonth } from './cardTracker'
 import { monthPaydayPlans } from './monthStages'
-import { floatOutstanding, floatTopUp } from './payFloat'
+import { floatTopUp } from './payFloat'
+import { setAsideCheck, shouldHold } from './setAsideCheck'
 import { resolveBudget, updateIncomeAtMonth } from './monthlyBudget'
 import { paydayArrivals } from './paydayCard'
 import { HOUSEHOLD } from './personTransfers'
@@ -127,8 +127,8 @@ export type AmexBillRow = { key: string; month: string; open: boolean; billPence
 
 /**
  * Covered, with the Amex pot as the float: the bill less what's in the pot for it and what's still to move is
- * waiting on answers (its Waiting, Expecting back and To sort). The pot floats that from the next bill's money; what it
- * can't is short. No buffer is counted on.
+ * waiting on answers (its Waiting, Expecting back and To sort, and what earlier bills still owe). The pot floats that from
+ * whatever else it holds, extra money included; what it can't is short. No buffer is counted on.
  */
 export type PayCover = { covered: boolean; toMovePence: number; waitingPence: number; shortPence: number }
 
@@ -151,19 +151,19 @@ export function payCover(document: BudgetDocument, statementKey: string, today: 
   if (!bill) return null
   const card = potCard(document)
   if (!card) return null
-  // The pot's other money: what's in it for the other bills, less what paid bills still owe it (their float). The part of
-  // that still to move already comes off the oldest bill (`billSum`), so it isn't taken off twice.
-  const others = sum(potBills(document, card.id, today).filter(row => row.statementKey !== statementKey), row => row.inPotPence) - floatOutstanding(document, card.id) + owedFromPaidBills(document, card, today).pence
-  return coverWith({ ...bill, billPence: billPence ?? bill.billPence, inPotPence: bill.inPotPence + floatTopUp(cardTracker(document), statementKey) }, others)
+  const inPotPence = bill.inPotPence + floatTopUp(cardTracker(document), statementKey)
+  // What the pot holds: its last check and every move since, or what the moves say it should hold until it's checked.
+  const holds = setAsideCheck(document, card.id, today)?.holdsPence ?? shouldHold(document, card.id)
+  return coverWith({ ...bill, billPence: billPence ?? bill.billPence, inPotPence }, holds - inPotPence)
 }
 
 /**
  * The float's arithmetic: what the bill needs beyond what's in the pot for it and still to move is waiting on
- * answers. The pot's other money floats it; the rest is short. Waiting less what's floated is the short.
+ * answers. The pot's other money floats it; the rest is short. Below zero, the pot holds less than this bill's own money.
  */
 export function coverWith(bill: Pick<BillSum, 'billPence' | 'inPotPence' | 'toMovePence'>, othersInPotPence: number): PayCover {
-  const waitingPence = Math.max(0, bill.billPence - bill.inPotPence - bill.toMovePence)
-  const shortPence = waitingPence - Math.min(waitingPence, Math.max(0, othersInPotPence))
+  const needed = bill.billPence - bill.inPotPence - bill.toMovePence
+  const waitingPence = Math.max(0, needed), shortPence = Math.max(0, needed - othersInPotPence)
   return { covered: bill.toMovePence === 0 && shortPence === 0, toMovePence: bill.toMovePence, waitingPence, shortPence }
 }
 

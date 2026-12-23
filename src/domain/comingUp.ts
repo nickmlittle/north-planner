@@ -92,7 +92,7 @@ export function comingUp(document: BudgetDocument, today: string, person: string
     .filter(bill => inTime(bill.dueDate) || bill.dueDate === payday)
     .map(bill => ({
       key: `card:${bill.statementKey}`, date: bill.dueDate, kind: 'card', name: `${formatMonth(bill.closeDate.slice(0, 7)).split(' ')[0]} bill`,
-      pence: bill.billPence, side: accountSide(document, card.payFromAccountId), short: false,
+      pence: bill.billPence, side: accountSide(document, card.payFromAccountId), short: bill.shortPence > 0,
     })))
 
   const pays = payRows(document, today, person)
@@ -137,7 +137,7 @@ export function monthCalendar(document: BudgetDocument, today: string, person: s
     .filter(bill => inside(bill.dueDate))
     .map(bill => ({
       key: `card:${bill.statementKey}`, date: bill.dueDate, kind: 'card' as const, name: `${formatMonth(bill.closeDate.slice(0, 7)).split(' ')[0]} bill`,
-      pence: bill.billPence, side: accountSide(document, card.payFromAccountId), short: false, done: false,
+      pence: bill.billPence, side: accountSide(document, card.payFromAccountId), short: bill.shortPence > 0, done: false,
     })))
   const pays: CalendarRow[] = document.household.adults.flatMap(adult => [-1, 0, 1, 2].flatMap(step => {
     const funds = shiftMonth(month, step), date = arrivalDate(document, funds, adult.id)

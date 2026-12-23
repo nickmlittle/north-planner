@@ -8,11 +8,12 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { billSum } from '../domain/billSum'
 import { paidOutside, SETTLE_PAY_KEY, setSettleTick, statementKeys, statementSummary, wholeBillMissing } from '../domain/cardStatements'
 import { transactionsWaiting } from '../domain/cardSorting'
-import { cardTracker } from '../domain/cardTracker'
-import { billOutstanding, floatParts, floatTopUpId, paidRecord, type FloatPart } from '../domain/payFloat'
+import { lentToPaidBills } from '../domain/cardLoop'
+import { cardTracker, parseStatementKey } from '../domain/cardTracker'
+import { billOutstanding, floatParts, paidRecord, type FloatPart } from '../domain/payFloat'
+import { recordPayTopUp, undoPayTopUp } from '../domain/payTopUp'
 import { payCover } from '../domain/sectionsModel'
 import { potPhrase } from '../domain/setAside'
-import { recordGapMove, undoGapMove } from '../domain/setAsideCheck'
 import type { TopUpStep } from '../domain/topUp'
 import { reviewFlow } from '../domain/reviewFlow'
 import { dueDay, longDay, longDayDate } from '../formatting/date'
@@ -76,7 +77,7 @@ function until(document: BudgetDocument, parts: readonly FloatPart[]): string {
 
 /**
  * Pay, a page of its own: the bill's amount (tap to copy) and whether the Amex pot covers it, what's still to move or
- * waiting on answers, a short pot's top-up, Upload again when the bill isn't all in, then Paid it (Undo in a toast). A
+ * waiting on answers (an earlier bill's too, while the pot is lending to it), a short pot's top-up, Upload again when the bill isn't all in, then Paid it (Undo in a toast). A
  * payment row in a later upload ticks Paid by itself. Afterwards it's the record. No pot check here: that's Check pots.
  * What's shown is what someone pays at their bank, so an unpaid bill's amount holds from when it's first shown until it's
  * paid, or an upload here changes it, and it's what Paid it records. A payment already recorded is never replaced.
@@ -130,7 +131,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   }
   // Each step is saved as it's sent, so money already moved isn't forgotten if the page is left.
   const topUpTick = (step: TopUpStep, at: Date | null, id: string) => {
-    setDocument(current => at ? recordGapMove(current, card.id, -step.pence, at, floatTopUpId(key, id), step.source) : undoGapMove(current, floatTopUpId(key, id)))
+    setDocument(current => at ? recordPayTopUp(current, key, step.pence, at, id, step.source, today) : undoPayTopUp(current, id))
     setTopping(open => open && { ...open, sentPence: open.sentPence + (at ? step.pence : -step.pence) })
   }
   const toppedUp = (steps: TopUpStep[]) => {
@@ -166,22 +167,38 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
     </div>
   }
 
-  // What the bill waits on: the device person's own questions, then each other person's, as lines of their own.
-  const parts = floatParts(document, key)
+  // What the bill waits on, then what earlier paid bills still owe the pot: the device person's own questions, each other
+  // person's, what's to sort and what's on its way back, as lines of their own.
   const asked = (part: FloatPart) => part.kind === 'waiting' && part.on?.kind === 'person' ? part.on.personId : null
   // On a shared device Your questions opens on the first person asked, so that's who "your answers" are.
   const answering = person === 'both' ? transactionsWaiting(document).find(group => group.on.kind === 'person')?.on : null
   const answerer = answering?.kind === 'person' ? answering.personId : person === 'both' ? null : person
-  const mine = parts.filter(part => part.kind === 'waiting' && (asked(part) === null || asked(part) === answerer))
-  const theirs = parts.filter(part => asked(part) !== null && asked(part) !== answerer)
-  const returning = parts.filter(part => part.kind === 'return'), unsorted = parts.filter(part => part.kind === 'to-sort')
-  const total = (list: readonly FloatPart[]) => list.reduce((sum, part) => sum + part.pence, 0)
-  const count = (list: readonly FloatPart[]) => list.reduce((sum, part) => sum + part.count, 0)
-  const askFor = (part: FloatPart, name: string) => {
-    const rows = tracker.transactions.filter(row => row.statementKey === key && !row.sort && row.waiting?.on.kind === 'person' && row.waiting.on.personId === asked(part))
+  const askFor = (statement: string, personId: string, name: string) => {
+    const rows = tracker.transactions.filter(row => row.statementKey === statement && !row.sort && row.waiting?.on.kind === 'person' && row.waiting.on.personId === personId)
     const text = [`${name}, a few ${card.name} rows need your answer:`, ...rows.map(row => `${longDay(row.date)} · ${row.merchant || row.description} · ${pounds(row.amountPence)}${row.waiting?.note ? ` · ${row.waiting.note}` : ''}`)].join('\n')
     void writeClipboard(text).then(() => show(`Copied the list for ${name}.`), () => show('Couldn’t copy'))
   }
+  const action = (label: string, onClick: () => void) => <> · <button type="button" className="button button--quiet" onClick={onClick}>{label}<ChevronRight className="chevron" {...contentIcon}/></button></>
+  const waitsOn = (statement: string, parts: readonly FloatPart[]) => {
+    const from = statement === key ? '' : ` from ${monthName(parseStatementKey(statement)!.closeDate.slice(0, 7))}’s bill`
+    const total = (list: readonly FloatPart[]) => pounds(list.reduce((sum, part) => sum + part.pence, 0)) + from
+    const mine = parts.filter(part => part.kind === 'waiting' && (asked(part) === null || asked(part) === answerer))
+    const theirs = parts.filter(part => asked(part) !== null && asked(part) !== answerer)
+    const returning = parts.filter(part => part.kind === 'return'), unsorted = parts.filter(part => part.kind === 'to-sort')
+    return [
+      mine.length > 0 && <p key={`${statement}:mine`}>{total(mine)} is waiting on your answers{action(`Answer ${mine.reduce((sum, part) => sum + part.count, 0)}`, () => onAnswer(answerer))}</p>,
+      ...theirs.map(part => { const id = asked(part)!, name = document.household.adults.find(adult => adult.id === id)?.name ?? 'them'
+        return <p key={`${statement}:${part.key}`}>{total([part])} is waiting on {name}{action(`Ask ${name}`, () => askFor(statement, id, name))}</p> }),
+      unsorted.length > 0 && <p key={`${statement}:to-sort`}>{total(unsorted)} {from ? 'is still to sort' : 'to sort'}{action('Sort', onSort)}</p>,
+      returning.length > 0 && <p key={`${statement}:return`}>{total(returning)} is on its way back as a refund</p>,
+    ]
+  }
+  const answers = [
+    cover.toMovePence > 0 && <p key="move">{pounds(cover.toMovePence)} to move first{action('Move', onMove)}</p>,
+    ...waitsOn(key, floatParts(document, key)),
+    ...lentToPaidBills(document, card, today).flatMap(row => waitsOn(row.statementKey, row.parts)),
+    wholeBillMissing(document, key) && <p key="upload">Upload again to see the whole bill{action('Upload', () => setUploading(true))}</p>,
+  ].filter(Boolean)
   const payment = summary.payments[0]
 
   return <div className="page-frame page-frame--reading pay-page north-foundation">
@@ -198,16 +215,10 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
         <p className="supporting">{payment ? `${card.name} shows a payment of ${pounds(-payment.amountPence)} on ${longDay(payment.date)}.` : 'The next Amex upload marks this Paid by itself.'}</p>
       </div>
 
-      <section className="section" aria-label="The other answers">
+      {answers.length > 0 && <section className="section" aria-label="The other answers">
         <div className="section-head"><h2 className="section-title">The other answers</h2></div>
-        {cover.toMovePence > 0 && <p>{pounds(cover.toMovePence)} to move first · <button type="button" className="button button--quiet" onClick={onMove}>Move<ChevronRight className="chevron" {...contentIcon}/></button></p>}
-        {mine.length > 0 && <p>{pounds(total(mine))} is waiting on your answers · <button type="button" className="button button--quiet" onClick={() => onAnswer(answerer)}>Answer {count(mine)}<ChevronRight className="chevron" {...contentIcon}/></button></p>}
-        {theirs.map(part => { const name = document.household.adults.find(adult => adult.id === asked(part))?.name ?? 'them'
-          return <p key={part.key}>{pounds(part.pence)} is waiting on {name} · <button type="button" className="button button--quiet" onClick={() => askFor(part, name)}>Ask {name}<ChevronRight className="chevron" {...contentIcon}/></button></p> })}
-        {unsorted.length > 0 && <p>{pounds(total(unsorted))} to sort · <button type="button" className="button button--quiet" onClick={onSort}>Sort<ChevronRight className="chevron" {...contentIcon}/></button></p>}
-        {returning.length > 0 && <p>{pounds(total(returning))} is on its way back as a refund</p>}
-        {wholeBillMissing(document, key) && <p>Upload again to see the whole bill · <button type="button" className="button button--quiet" onClick={() => setUploading(true)}>Upload<ChevronRight className="chevron" {...contentIcon}/></button></p>}
-      </section>
+        {answers}
+      </section>}
     </div>
     {uploading && <UploadSheet document={document} setDocument={update => { setDocument(update); hold(NONE) }} file={null} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onSort() }}/>}
     {toast}

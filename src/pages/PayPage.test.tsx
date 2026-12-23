@@ -3,9 +3,10 @@ import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
-import { markWaiting } from '../domain/cardSorting'
-import { SETTLE_PAY_KEY, tickPaidFromPayments } from '../domain/cardStatements'
+import { markWaiting, sortTransaction } from '../domain/cardSorting'
+import { SETTLE_PAY_KEY, setSettleTick, settleWithoutFinal, tickPaidFromPayments } from '../domain/cardStatements'
 import { emptyCardTracker, type CardTransaction } from '../domain/cardTracker'
+import { someGoingBackLines } from '../domain/expectingBack'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { recordMove } from '../domain/setAside'
 import { rememberTransferPerson } from '../state/transferPerson'
@@ -52,11 +53,11 @@ const uploaded = (document: BudgetDocument): BudgetDocument => ({ ...document, c
 
 let latest: BudgetDocument
 const onMove = vi.fn(), onAnswer = vi.fn(), onSort = vi.fn()
-function open(document: BudgetDocument, statementKey: string | null = NOV) {
+function open(document: BudgetDocument, statementKey: string | null = NOV, today = '2026-12-18') {
   latest = document
   const Harness = () => {
     const [current, setCurrent] = useState(document)
-    return <PayPage document={current} setDocument={update => setCurrent(value => { latest = typeof update === 'function' ? update(value) : update; return latest })} statementKey={statementKey} today="2026-12-18"
+    return <PayPage document={current} setDocument={update => setCurrent(value => { latest = typeof update === 'function' ? update(value) : update; return latest })} statementKey={statementKey} today={today}
       onMove={onMove} onAnswer={onAnswer} onSort={onSort}/>
   }
   render(<Harness/>)
@@ -178,6 +179,69 @@ describe('Pay', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
     expect(screen.getByText(/^Moved £60\.00 into the Amex pot/)).toBeInTheDocument()
     vi.unstubAllGlobals()
+  })
+
+  describe('when an earlier bill was paid with something still open', () => {
+    const day = '2027-01-12'
+    /** November was paid with a £40.00 purchase still open, so £160.00 is left for December's £200.00. */
+    function owed(answer: (document: BudgetDocument) => BudgetDocument = document => document, open_ = true): BudgetDocument {
+      let document = household()
+      document.card!.transactions = [tx('tesco', '2026-11-03', 10000, pot('groceries')), ...open_ ? [tx('hat', '2026-11-20', 4000, null)] : [], tx('sainsburys', '2026-12-02', 20000, pot('groceries'), { statementKey: DEC })]
+      document.card!.moves = []
+      document = answer(recordMove(document, 'amex', ['tesco', 'sainsburys'], new Date('2026-12-02T09:00:00Z'), 'm1'))
+      document = { ...document, card: { ...document.card!, upToDate: { amex: '2027-01-11T09:00:00Z' } } }
+      return setSettleTick(settleWithoutFinal(document, NOV, new Date('2026-11-30T09:00:00Z')), NOV, SETTLE_PAY_KEY, open_ ? 14000 : 10000, new Date('2026-12-03T09:00:00Z'))
+    }
+    const line = (text: RegExp) => screen.getByText(text).closest('p')!
+    beforeEach(() => { vi.setSystemTime(new Date(`${day}T12:00:00Z`)); rememberTransferPerson('ada') })
+
+    it('says how short the pot is, and lists what’s still to sort under The other answers', () => {
+      open(owed(), DEC, day)
+      expect(line(/The Amex pot is/)).toHaveTextContent('The Amex pot is £40.00 short · Top up')
+      const answers = within(screen.getByRole('region', { name: 'The other answers' }))
+      const row = answers.getByText(/from November’s bill/).closest('p')!
+      expect(row).toHaveTextContent('£40.00 from November’s bill is still to sort · Sort')
+      fireEvent.click(within(row).getByRole('button', { name: 'Sort' }))
+      expect(onSort).toHaveBeenCalled()
+    })
+
+    it('asks the person it waits on, with that bill’s rows', () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.assign(navigator, { clipboard: { writeText } })
+      const waiting = owed(document => markWaiting(document, 'hat', { kind: 'person', personId: 'ben' }, 'Yours?', new Date('2026-11-21T09:00:00Z')))
+      open(waiting, DEC, day)
+      const row = line(/from November’s bill/)
+      expect(row).toHaveTextContent('£40.00 from November’s bill is waiting on Ben · Ask Ben')
+      fireEvent.click(within(row).getByRole('button', { name: 'Ask Ben' }))
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Yours?'))
+      cleanup()
+      rememberTransferPerson('ben')
+      open(waiting, DEC, day)
+      expect(line(/from November’s bill/)).toHaveTextContent('£40.00 from November’s bill is waiting on your answers · Answer 1')
+    })
+
+    it('says a refund is on its way, with nothing to press', () => {
+      open(owed(document => sortTransaction(document, 'hat', someGoingBackLines({ amountPence: 4000 }, pot('going-out')), new Date('2026-11-21T09:00:00Z'))), DEC, day)
+      const row = line(/from November’s bill/)
+      expect(row).toHaveTextContent(/^£40\.00 from November’s bill is on its way back as a refund$/)
+      expect(within(row).queryByRole('button')).toBeNull()
+    })
+
+    it('covers the bill once topped up', () => {
+      open(owed(), DEC, day)
+      fireEvent.click(screen.getByRole('button', { name: 'Top up' }))
+      chooseFirst(screen)
+      fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+      expect(screen.getByText('✓ The Amex pot covers it')).toBeInTheDocument()
+      expect(latest.card!.gapMoves).toMatchObject([{ pence: -4000, id: expect.stringMatching(/^float:amex:2026-11-24:/) }])
+    })
+
+    it('leaves The other answers out when there are none', () => {
+      open(owed(undefined, false), DEC, day)
+      expect(screen.getByText('✓ The Amex pot covers it')).toBeInTheDocument()
+      expect(screen.queryByText('The other answers')).toBeNull()
+    })
   })
 })
 

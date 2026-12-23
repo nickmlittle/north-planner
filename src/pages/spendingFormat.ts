@@ -86,7 +86,7 @@ export function transactionLink(document: BudgetDocument, transaction: CardTrans
 /** "£727.27 in the Amex pot · £402.00 to move · £24.00 to sort · £212.40 waiting · £79.00 expecting back", or "Covered" once it's all in. */
 export function billParts(bill: BillSum, phrase: string): string {
   if (bill.covered) return `Covered · all in ${phrase}`
-  const parts = [`${signedPounds(bill.inPotPence)} in ${phrase}`, bill.toMovePence ? `${signedPounds(bill.toMovePence)} to move` : '', bill.toSort ? `${signedPounds(bill.toSortPence)} to sort` : '', bill.waiting ? `${signedPounds(bill.waitingPence)} waiting` : '', bill.expectingBackPence ? `${signedPounds(bill.expectingBackPence)} expecting back` : '']
+  const parts = [`${signedPounds(bill.inPotPence)} in ${phrase}`, bill.lentPence ? `${signedPounds(bill.lentPence)} lent to earlier bills` : '', bill.toMovePence ? `${signedPounds(bill.toMovePence)} to move` : '', bill.toSort ? `${signedPounds(bill.toSortPence)} to sort` : '', bill.waiting ? `${signedPounds(bill.waitingPence)} waiting` : '', bill.expectingBackPence ? `${signedPounds(bill.expectingBackPence)} expecting back` : '']
   return parts.filter(Boolean).join(' · ')
 }
 

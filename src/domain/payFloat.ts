@@ -1,5 +1,5 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, isWaiting, parseStatementKey, type CardTracker, type WaitingOn } from './cardTracker'
+import { cardTracker, isWaiting, localDate, parseStatementKey, type CardTracker, type WaitingOn } from './cardTracker'
 import { SETTLE_PAY_KEY, statementTransactions } from './cardStatements'
 import { frontOf } from './fronts'
 import { heldPurchases } from './expectingBack'
@@ -15,10 +15,13 @@ export const floatTopUpId = (statementKey: string, id: string) => `${TOP_UP}${st
 
 const paidAt = (tracker: Pick<CardTracker, 'statements'>, key: string) => tracker.statements[key]?.ticks?.[SETTLE_PAY_KEY]
 
-/** What was topped up into the Amex pot for this bill at Pay (from the buffer, or for a short). */
-export function floatTopUp(tracker: Pick<CardTracker, 'gapMoves'>, statementKey: string): number {
+/**
+ * What was topped up into the Amex pot for this bill (from the buffer, or for a short): at its own Pay, or at a later
+ * bill's for what this one still owed. `until` a day leaves later ones out.
+ */
+export function floatTopUp(tracker: Pick<CardTracker, 'gapMoves'>, statementKey: string, until?: string): number {
   const prefix = `${TOP_UP}${statementKey}:`
-  return (tracker.gapMoves ?? []).filter(row => row.id.startsWith(prefix)).reduce((sum, row) => sum - row.pence, 0)
+  return (tracker.gapMoves ?? []).filter(row => row.id.startsWith(prefix) && (!until || localDate(new Date(row.at)) <= until)).reduce((sum, row) => sum - row.pence, 0)
 }
 
 /** Each of the bill's purchases and refunds with what it still owes the Amex pot: its amount less what has moved in. */
@@ -104,6 +107,6 @@ export function paidRecord(document: Pick<BudgetDocument, 'card'>, statementKey:
   const movedBy = new Map<string, number>()
   for (const move of tracker.moves ?? []) if (move.at <= tick.at) for (const row of move.transactions) movedBy.set(row.transactionId, (movedBy.get(row.transactionId) ?? 0) + row.lines.reduce((sum, line) => sum + line.amountPence, 0))
   const inPot = statementTransactions(tracker, statementKey).filter(row => row.kind !== 'payment').reduce((sum, row) => sum + (movedBy.get(row.id) ?? 0), 0)
-  const topUpPence = floatTopUp(tracker, statementKey)
+  const topUpPence = floatTopUp(tracker, statementKey, localDate(new Date(tick.at)))
   return { at: tick.at, pence: tick.amountPence, floatedPence: Math.max(0, tick.amountPence - inPot - topUpPence), topUpPence }
 }

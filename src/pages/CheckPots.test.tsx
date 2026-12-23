@@ -205,6 +205,18 @@ it('the Amex pot short opens the top-up picker, and its extra offers Move £X ba
   expect(cardTracker(saved!).pots['amex-pot']!.checkedBalance).toMatchObject({ pence: north })
   // The move is recorded against its source.
   expect(cardTracker(saved!).gapMoves?.at(-1)).toMatchObject({ pence: -580, destination: { kind: 'account', accountId: 'joint' } })
+  // November's closed bill has £195.79 to sort and nothing else to cover it, so that much extra stays.
+  typeIn(joint(), 'Amex in Monzo', north + 1000)
+  expect(within(joint()).getByText('£10.00 more in Monzo')).toBeInTheDocument()
+  expect(within(joint()).queryByRole('button', { name: /back to Monzo Joint/ })).toBeNull()
+  typeIn(joint(), 'Amex in Monzo', north + 19579 + 1000)
+  fireEvent.click(within(joint()).getByRole('button', { name: 'Move £10.00 back to Monzo Joint' }))
+  fireEvent.click(within(joint()).getByRole('button', { name: 'Sent it' }))
+  expect(cardTracker(saved!).pots['amex-pot']!.checkedBalance).toMatchObject({ pence: north + 19579 })
+  expect(screen.getByText('Amex: moved £10.00 back.')).toBeInTheDocument()
+  cleanup()
+  // Before the bill closes, all of it goes back.
+  render(<Harness initial={document} person="ada" onChange={next => { saved = next }}/>)
   typeIn(joint(), 'Amex in Monzo', north + 1000)
   fireEvent.click(within(joint()).getByRole('button', { name: 'Move £10.00 back to Monzo Joint' }))
   fireEvent.click(within(joint()).getByRole('button', { name: 'Sent it' }))
