@@ -111,6 +111,20 @@ it('closes a question someone else has answered', () => {
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
+it('ignores a press meant for the answers there were before the bank’s next reading', () => {
+  const { page } = explain([LEFT]), before = page.saved
+  press(/^£30.00 left Groceries/)
+  later()
+  // The other half may have arrived, so another pot joins the answers.
+  page.set({ data: read(LEFT, bankMove('in', 'holidays', 3000, at(15, 11))) })
+  expect(answers()).toContain('It went to another pot Pick the pot')
+  fireEvent.click(screen.getByRole('button', { name: /^Something else/ }))
+  expect(page.saved).toEqual(before)
+  expect(sheet()).toBeInTheDocument()
+  press(/^Something else/)
+  expect(page.saved.bankMoveAnswers).toEqual({ 'made-up:left': { kind: 'other' } })
+})
+
 it('has nothing to explain with no bank', () => {
   explain([])
   expect(screen.getByText('Nothing to explain')).toBeInTheDocument()

@@ -32,12 +32,13 @@ type Props = {
 export function MoveQuestion({ document, setDocument, move, today, onClose, onAnswered, returnFocusTo }: Props) {
   const data = useBank()?.data, viewer = useViewerPerson(document.household.adults.map(adult => adult.id))
   const [picking, setPicking] = useState(false)
-  const settled = useSettled(String(picking)), answersRef = useRef<HTMLDivElement>(null), questionId = useId()
+  const choices = data ? answerChoices(move, document, data, today) : [], out = move.pence < 0
+  // The bank's next reading can change the answers just as one is pressed.
+  const settled = useSettled(JSON.stringify([picking, choices])), answersRef = useRef<HTMLDivElement>(null), questionId = useId()
   // Going on to the pots, or back, takes the pressed button with it.
   const opened = useRef(false)
   useEffect(() => { if (opened.current) answersRef.current?.focus(); opened.current = true }, [picking])
   if (!data) return null
-  const choices = answerChoices(move, document, data, today), out = move.pence < 0
   const pots = choices.flatMap(choice => choice.kind === 'pots' ? choice.pots : [])
   const { what, where, date } = moveWords(document, move, viewer)
   const words = (answer: MoveAnswer) => answerWords(document, move, answer, viewer)
