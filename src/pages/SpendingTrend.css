@@ -49,3 +49,8 @@
   .trend-record { grid-column: 1; grid-row: 5 / span 4; margin-block-start: var(--space-7); }
   .trend-sections:has(> .trend-section:only-child) + .trend-record { grid-column: 2; grid-row: 1 / span 4; margin-block-start: 0; }
 }
+
+/* Phones: no sentence. The status line carries what's spent, and pressing the status says the rest. */
+.trend-section[data-section-panel] .section-head:has(.trend-sofar) { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.trend-sofar { margin: 0; font-weight: var(--weight-medium); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.trend-sofar .muted { color: var(--moss); font-weight: var(--weight-regular); }

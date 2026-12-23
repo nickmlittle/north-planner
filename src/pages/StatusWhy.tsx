@@ -2,9 +2,10 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { contentIcon } from '../components/ui'
 import type { SectionStatus } from '../domain/homeSections'
 import { STATUS } from './sectionStatus'
+import './StatusWhy.css'
 
 
-/** A section's status as it is worded and marked everywhere: its icon and word. Home's presses to say why; Spending's only says it. */
+/** A section's status as it is worded and marked everywhere: its icon and word. Home's presses to say why, and so does Spending's on a phone; on a wide page Spending's only says it. */
 export function StatusMark({ status }: { status: SectionStatus }) {
   const [word, tone, Icon] = STATUS[status]
   return <p className={`status ${tone}`.trim()}><Icon {...contentIcon}/>{word}</p>
