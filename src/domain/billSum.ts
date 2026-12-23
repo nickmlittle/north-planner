@@ -1,6 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, closeDateFor, isWaiting, localDate, parseStatementKey, statementKey as keyOf, type CardAccount, type CardTracker } from './cardTracker'
+import { cardTracker, closeDateFor, destinationKey, isWaiting, localDate, parseStatementKey, statementKey as keyOf, type CardAccount, type CardTracker } from './cardTracker'
 import { SETTLE_PAY_KEY, statementTransactions } from './cardStatements'
+import { owedFromPaidBills } from './cardLoop'
 import { potBalance } from './potBalances'
 import { movedByTransaction, toMove, usesSetAside } from './setAside'
 import { setAsideCheck } from './setAsideCheck'
@@ -13,6 +14,8 @@ import { heldOut, heldPence } from './expectingBack'
  * - To sort: purchases and refunds not sorted yet and not waiting, less anything they had moved before they were unsorted.
  * - Waiting: rows parked in Waiting, worked out the same way as To sort.
  * - Expecting back: held returns, not refunded yet, while the bill is open (`heldOut`). Closed, they're To move.
+ * The oldest bill to pay also carries what paid bills still have to move: the Amex pot paid for those with this bill's
+ * money, so it's not In the Amex pot but To move, and To move across the bills is what Moves asks for.
  * The parts add up to the bill by construction. Only for statements paid from the card's set-aside pot.
  */
 
@@ -32,7 +35,7 @@ export type BillSum = {
   paid: boolean
   inPotPence: number
   toMovePence: number
-  /** Sorted transactions with something to move. */
+  /** Sorted transactions with something to move, paid bills' included on the oldest bill to pay. */
   toMove: number
   toSortPence: number
   toSort: number
@@ -67,11 +70,16 @@ export function billSum(document: Pick<BudgetDocument, 'budget' | 'card' | 'tick
   const movedFor = (id: string) => [...moved.get(id)?.values() ?? []].reduce((sum, row) => sum + row.pence, 0)
   const rows = statementTransactions(tracker, statementKey).filter(row => row.kind !== 'payment')
   const billPence = rows.reduce((sum, row) => sum + row.amountPence, 0)
-  const inPotPence = rows.reduce((sum, row) => sum + movedFor(row.id), 0)
-  const moving = toMove(document, card.id, statementKey, today)
+  const earlier = owedFromPaidBills(document, card, today)
+  const owes = earlier.rows.length > 0 && billsToPay(tracker, card, today)[0] === statementKey ? earlier : { rows: [], pence: 0 }
+  const inPotPence = rows.reduce((sum, row) => sum + movedFor(row.id), 0) - owes.pence
+  const moving = [...toMove(document, card.id, statementKey, today), ...owes.rows]
   const sorted = rows.filter(row => row.sort)
   const expectingBackPence = heldPence(heldOut(tracker, today), sorted)
   const toMovePence = moving.reduce((sum, row) => sum + row.pence, 0)
+  // A purchase and its refund that cancel out in their pot leave no move to make.
+  const nets = new Map<string, number>()
+  for (const line of moving.flatMap(row => row.lines)) nets.set(destinationKey(line.destination), (nets.get(destinationKey(line.destination)) ?? 0) + line.amountPence)
   const unsorted = rows.filter(row => !row.sort)
   const owed = (list: typeof rows) => list.reduce((sum, row) => sum + row.amountPence - movedFor(row.id), 0)
   const waiting = unsorted.filter(isWaiting), toSort = unsorted.filter(row => !isWaiting(row))
@@ -79,12 +87,25 @@ export function billSum(document: Pick<BudgetDocument, 'budget' | 'card' | 'tick
   return {
     statementKey, cardId: card.id, closeDate: parsed.closeDate, open, paid: !unpaid(tracker, statementKey),
     inPotPence, toMovePence, toMove: moving.length, toSortPence: owed(toSort), toSort: toSort.length, waitingPence: owed(waiting), waiting: waiting.length, expectingBackPence, billPence,
-    covered: !open && moving.length === 0 && unsorted.length === 0, known: amexPotKnown(document, card.id, today),
+    covered: !open && [...nets.values()].every(pence => pence === 0) && unsorted.length === 0, known: amexPotKnown(document, card.id, today),
   }
 }
 
 /** The card North pays from a pot (the Amex), if any. */
 export const potCard = (document: Pick<BudgetDocument, 'card'>): CardAccount | undefined => cardTracker(document).cards.find(card => card.setAside)
+
+/** The keys of the bills the Amex pot is paying (`potBills`). */
+function billsToPay(tracker: CardTracker, card: CardAccount, today: string): string[] {
+  const openKey = keyOf(card.id, closeDateFor(today, card.closeDay)), moved = movedByTransaction(tracker)
+  const keys = new Set([...tracker.transactions.filter(row => row.cardId === card.id).map(row => row.statementKey), ...Object.keys(tracker.statements).filter(key => tracker.statements[key]!.cardId === card.id), openKey])
+  return [...keys].sort().filter(key => {
+    if (!usesSetAside(card, key) || !unpaid(tracker, key)) return false
+    // A closed bill with nothing on it and nothing in the pot isn't one to pay.
+    const rows = statementTransactions(tracker, key).filter(row => row.kind !== 'payment')
+    return key === openKey || rows.reduce((sum, row) => sum + row.amountPence, 0) !== 0
+      || rows.reduce((sum, row) => sum + [...moved.get(row.id)?.values() ?? []].reduce((total, part) => total + part.pence, 0), 0) !== 0
+  })
+}
 
 /**
  * The bills the Amex pot is paying, oldest first: every statement paid from it with no Pay tick that has
@@ -93,15 +114,7 @@ export const potCard = (document: Pick<BudgetDocument, 'card'>): CardAccount | u
 export function potBills(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, cardId: string, today: string = localDate()): BillSum[] {
   const tracker = cardTracker(document)
   const card = tracker.cards.find(row => row.id === cardId)
-  if (!card?.setAside) return []
-  const openKey = keyOf(card.id, closeDateFor(today, card.closeDay))
-  const keys = new Set([...tracker.transactions.filter(row => row.cardId === cardId).map(row => row.statementKey), ...Object.keys(tracker.statements).filter(key => tracker.statements[key]!.cardId === cardId), openKey])
-  return [...keys].sort().flatMap(key => {
-    const sum = billSum(document, key, today)
-    if (!sum || sum.paid) return []
-    // A closed bill with nothing on it and nothing in the pot isn't one to pay.
-    return key === openKey || sum.billPence !== 0 || sum.inPotPence !== 0 ? [sum] : []
-  })
+  return card?.setAside ? billsToPay(tracker, card, today).map(key => billSum(document, key, today)!) : []
 }
 
 /** Home's bill: the oldest unpaid bill until it's paid, then the open one. Null without a set-aside pot. */

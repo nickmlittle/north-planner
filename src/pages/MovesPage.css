@@ -19,9 +19,15 @@
 .step__covers[aria-expanded="true"] .chevron { transform: rotate(90deg); }
 .step__row { min-width: 0; overflow-wrap: anywhere; }
 .moves-page .step__rows { grid-column: 2 / -1; display: grid; gap: var(--space-1); margin-block-start: var(--space-3); }
-.step__rows li { display: flex; justify-content: space-between; gap: var(--space-4); }
+.step__rows li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); }
 .step__rows span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .step__rows span:last-child { flex: none; font-variant-numeric: tabular-nums lining-nums; }
+/* A row's own action follows its name, on the next line where they don't both fit. */
+.step__rows li > span:first-child { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
+
+/* What was covered another way folds under the moves. */
+.moves-covered { padding: var(--space-3) var(--space-4); font: var(--type-small); }
+.moves-covered .button { --button-line: var(--small-line); }
 
 @media (max-width: 767px) {
   /* Tabbing scrolls a control clear of the tab bar. */

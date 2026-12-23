@@ -3,7 +3,7 @@ import { cardTracker, isWaiting, parseStatementKey, type CardTracker, type Waiti
 import { SETTLE_PAY_KEY, statementTransactions } from './cardStatements'
 import { frontOf } from './fronts'
 import { heldPurchases } from './expectingBack'
-import { movedByTransaction, usesSetAside } from './setAside'
+import { dismissedByTransaction, movedByTransaction, usesSetAside } from './setAside'
 
 /** A paid bill can draw on other bills' money in the Amex pot. Track its outstanding amount,
  * bill-specific top-ups from the chosen sources and repayments under saved Front records.
@@ -31,7 +31,7 @@ function owing(tracker: CardTracker, statementKey: string) {
 
 /**
  * What one paid bill still owes the Amex pot (its float): what Pay took out of the pot, less what has moved in for the
- * bill's rows, less what was topped up for it. Unpaid, or paid with a Front from before the float: 0.
+ * bill's rows or was covered another way, less what was topped up for it. Unpaid, or paid with a Front from before the float: 0.
  */
 export function billOutstanding(document: Pick<BudgetDocument, 'card'>, statementKey: string): number {
   const tracker = cardTracker(document)
@@ -39,7 +39,9 @@ export function billOutstanding(document: Pick<BudgetDocument, 'card'>, statemen
   const tick = paidAt(tracker, statementKey)
   if (!card?.setAside || !usesSetAside(card, statementKey) || !tick || frontOf(tracker, statementKey)) return 0
   const moved = owing(tracker, statementKey).reduce((sum, row) => sum + row.transaction.amountPence - row.pence, 0)
-  const out = tick.amountPence - moved
+  const dismissed = dismissedByTransaction(tracker)
+  const covered = statementTransactions(tracker, statementKey).flatMap(row => [...dismissed.get(row.id)?.values() ?? []]).reduce((sum, row) => sum + row.pence, 0)
+  const out = tick.amountPence - moved - covered
   const topUp = floatTopUp(tracker, statementKey)
   return topUp > 0 ? Math.max(0, out - topUp) : out
 }

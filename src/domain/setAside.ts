@@ -1,6 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { cardTracker, destinationKey, localDate, parseStatementKey, type CardAccount, type CardTracker, type CardTransaction, type Front, type MovedLine, type SetAsideMove } from './cardTracker'
-import { shareSteps, type SettleAccount, type SettleStep } from './cardStatements'
+import { SETTLE_PAY_KEY, shareSteps, type SettleAccount, type SettleStep } from './cardStatements'
 import { frontedRows, paidBackBy, paysBack } from './fronts'
 import type { BudgetDestination } from './monthlyBudget'
 import { heldOut, type DestinationTotals } from './expectingBack'
@@ -50,6 +50,33 @@ function pendingLines(transaction: CardTransaction, moved: Totals | undefined, h
   return [...totals.values()].filter(row => row.pence !== 0).map(row => ({ destination: row.destination, amountPence: row.pence }))
 }
 
+/** Has the bill's payment been recorded (its Pay tick)? */
+export const billPaid = (tracker: Pick<CardTracker, 'statements'>, statementKey: string) => !!tracker.statements[statementKey]?.ticks?.[SETTLE_PAY_KEY]
+
+/**
+ * What was covered another way (`dismissedMoves`), per transaction and destination. It counts only while the bill is paid,
+ * and never for more than is still to move there: re-sorting the purchase to someone else asks them for it, and sends
+ * nothing back to whoever it was.
+ */
+export function dismissedByTransaction(tracker: CardTracker, today: string = localDate()): Map<string, Totals> {
+  const dismissed = new Map<string, Totals>()
+  if (!tracker.dismissedMoves?.length) return dismissed
+  const moved = movedByTransaction(tracker), held = heldOut(tracker, today)
+  const byId = new Map(tracker.transactions.map(row => [row.id, row]))
+  for (const row of tracker.dismissedMoves) {
+    const transaction = byId.get(row.transactionId)
+    if (!transaction || !billPaid(tracker, transaction.statementKey)) continue
+    const totals = dismissed.get(transaction.id) ?? new Map()
+    const key = destinationKey(row.destination)
+    const pending = pendingLines(transaction, moved.get(transaction.id), held.get(transaction.id)).find(line => destinationKey(line.destination) === key)?.amountPence ?? 0
+    const left = pending - (totals.get(key)?.pence ?? 0)
+    if (Math.sign(left) !== Math.sign(row.amountPence)) continue
+    add(totals, row.destination, Math.sign(left) * Math.min(Math.abs(left), Math.abs(row.amountPence)))
+    dismissed.set(transaction.id, totals)
+  }
+  return dismissed
+}
+
 export type MoveState = 'not-moved' | 'moved' | 'changed' | 'part-moved'
 /**
  * "Moved to the Amex pot"; "Part moved" when some of its pots have moved and the rest haven't yet (a split row whose other
@@ -78,7 +105,8 @@ export type ToMoveRow = {
 
 /**
  * Transactions with money still to move to the card's set-aside pot, newest first: sorted purchases and refunds
- * on statements paid from the pot, optionally on one statement. Held money waits for its bill to close.
+ * on statements paid from the pot, optionally on one statement. Held money waits for its bill to close, and what was
+ * covered another way doesn't move.
  */
 export function toMove(document: Pick<BudgetDocument, 'card'>, cardId: string, statementKey?: string, today: string = localDate()): ToMoveRow[] {
   const tracker = cardTracker(document)
@@ -86,12 +114,15 @@ export function toMove(document: Pick<BudgetDocument, 'card'>, cardId: string, s
   if (!card?.setAside) return []
   const moved = movedByTransaction(tracker)
   const held = heldOut(tracker, today)
+  const dismissed = dismissedByTransaction(tracker, today)
   const fronted = frontedRows(tracker)
   const order = new Map(tracker.transactions.map((row, index) => [row.id, index]))
   return tracker.transactions
     .filter(row => row.cardId === cardId && (!statementKey || row.statementKey === statementKey) && usesSetAside(card, row.statementKey))
     .map(transaction => {
+      const covered = dismissed.get(transaction.id)
       const lines = pendingLines(transaction, moved.get(transaction.id), held.get(transaction.id))
+        .map(line => ({ ...line, amountPence: line.amountPence - (covered?.get(destinationKey(line.destination))?.pence ?? 0) })).filter(line => line.amountPence !== 0)
       const front = fronted.get(transaction.id)
       const state = moveState(transaction, moved.get(transaction.id), held.get(transaction.id))
       return { transaction, lines, pence: lines.reduce((sum, line) => sum + line.amountPence, 0), changed: state === 'changed', ...state === 'part-moved' ? { partMoved: true } : {}, ...front ? { front } : {} }

@@ -3,12 +3,13 @@ import { Check, ChevronRight, Circle, CircleCheck } from 'lucide-react'
 import { contentIcon, EmptyState, PageHeader } from '../components/ui'
 import { useStepCopy } from '../components/ui/useStepCopy'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { localDate } from '../domain/cardTracker'
+import { destinationKey, localDate } from '../domain/cardTracker'
 import { freshness } from '../domain/householdState'
-import { holdRows, movesModel, tickAllMoves, tickMove, untickMove, type HeldRows, type MoveRow, type MovesModel } from '../domain/moves'
+import { dismissedMoves, dismissMove, holdRows, movesModel, tickAllMoves, tickMove, undoDismissal, untickMove, type Dismissed, type HeldRows, type MoveItem, type MoveRow, type MovesModel } from '../domain/moves'
 import { reviewFlow } from '../domain/reviewFlow'
 import { sortPots } from '../domain/sortPreview'
 import { longDayDate } from '../formatting/date'
+import { monthName } from '../formatting/month'
 import { useViewerPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { copyText } from './copyHint'
@@ -22,6 +23,8 @@ import { useAskedAgain } from './onePress'
 import { useHeld } from './useHeldMoves'
 
 const NONE: HeldRows = new Map()
+/** The rows covered another way, as something to open and focus beside the steps. */
+const COVERED = 'covered'
 
 /** What sending the moves did, for the toast where Moves returns to: "Sorted 4 · moved £140.59", and its Undo. */
 export type MovesDone = { text: string; undo?: (current: BudgetDocument) => BudgetDocument }
@@ -51,7 +54,8 @@ function lead({ totalPence, intoPence, backPence }: MovesModel, rows: number, do
 /**
  * Moves: the transfers behind Sort's one amount, as steps grouped by the account they leave, the Amex pot's own first,
  * then any money going back out of it. Sent it ticks one and records who and when; the last button ticks the rest and
- * returns to what opened Moves, with the toast. Both record the rows as first shown (`holdRows`).
+ * returns to what opened Moves, with the toast. Both record the rows as first shown (`holdRows`). A row from a bill already
+ * paid names it, and can be left out as covered another way.
  */
 export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = localDate(), now = () => new Date() }: Props) {
   const { held, hold } = useHeld(NONE)
@@ -72,11 +76,11 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
   const [copied, setCopied] = useState<{ key: string; pence: number; worked: boolean } | null>(null)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   // A ticked step swaps Sent it for Undo, so focus follows to the button in its place.
-  const steps = useRef(new Map<string, HTMLLIElement>())
+  const steps = useRef(new Map<string, HTMLElement>())
   const focusStep = useRef<string | null>(null)
   useEffect(() => {
     if (!focusStep.current) return
-    steps.current.get(focusStep.current)?.querySelector<HTMLElement>('.step__sent, .step__undo')?.focus()
+    steps.current.get(focusStep.current)?.querySelector<HTMLElement>('.step__sent, .step__undo, .moves-covered__toggle')?.focus()
     focusStep.current = null
   })
 
@@ -97,6 +101,16 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
     setSaid(move.tickId ? `${text}: back to do. No money was moved.` : `${text}: done`)
     focusStep.current = move.key
   }
+  const dismiss = (move: MoveRow, { transaction }: MoveItem) => {
+    setDocument(current => dismissMove(current, transaction.id, move.key, by, now(), today))
+    setSaid(`${transaction.description}: covered another way. No money was moved.`)
+    focusStep.current = COVERED
+  }
+  const undismiss = (row: Dismissed) => {
+    setDocument(current => undoDismissal(current, row.id))
+    setSaid(`${row.transaction.description}: back to do. No money was moved.`)
+    focusStep.current = destinationKey(row.destination)
+  }
   const copyAmount = async (move: MoveRow) => {
     const worked = await copy(move.pence, false)
     setCopied({ key: move.key, pence: move.pence, worked })
@@ -112,6 +126,9 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
     onDone({ text: sorted ? `Sorted ${sorted} · moved ${text}` : `Moved ${text}`, ...result.document !== document ? { undo: result.undo } : {} })
   }
 
+  const toggle = (key: string) => setOpen(current => { const next = new Set(current); if (!next.delete(key)) next.add(key); return next })
+  const rowName = ({ transaction, paidBill }: MoveItem) => `${transaction.description}${paidBill ? ` · from ${monthName(paidBill)}’s bill` : ''}`
+  const coveredButton = (move: MoveRow, item: MoveItem) => item.paidBill && <button type="button" className="button button--quiet" aria-label={`Covered another way: ${item.transaction.description}`} onClick={() => dismiss(move, item)}>Covered another way</button>
   const step = (move: MoveRow, text: string) => {
     const id = `move-${move.key.replace(/[^\w-]/g, '-')}`, shown = open.has(move.key)
     const name = document.household.adults.find(adult => adult.id === move.tickedBy)?.name
@@ -122,11 +139,11 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
         <span className="step__actions">
           <button type="button" className="button button--quiet" onClick={() => void copyAmount(move)}>Copy {pounds(move.pence)}</button>
           {copied?.key === move.key && copied.pence === move.pence && <span className="step__copy-state">{copied.worked ? <><Check {...contentIcon}/>Copied</> : 'Couldn’t copy'}</span>}
-          {move.items.length === 1 ? <span className="step__row supporting">{move.items[0]!.transaction.description}</span>
-            : <button type="button" className="button button--quiet step__covers" aria-expanded={shown} aria-describedby={id} onClick={() => setOpen(current => { const next = new Set(current); if (!next.delete(move.key)) next.add(move.key); return next })}>{plural(move.items.length, 'row')}<ChevronRight className="chevron" {...contentIcon}/></button>}
+          {move.items.length === 1 ? <><span className="step__row supporting">{rowName(move.items[0]!)}</span>{coveredButton(move, move.items[0]!)}</>
+            : <button type="button" className="button button--quiet step__covers" aria-expanded={shown} aria-describedby={id} onClick={() => toggle(move.key)}>{plural(move.items.length, 'row')}<ChevronRight className="chevron" {...contentIcon}/></button>}
         </span>
         <button type="button" className="button button--outline button--small step__sent" aria-describedby={id} onClick={() => tick(move, text)}>Sent it</button>
-        {shown && move.items.length > 1 && <ul className="step__rows supporting" aria-label={`Rows in ${text}`}>{move.items.map(item => <li key={item.transaction.id}><span>{item.transaction.description}</span><span>{pounds(item.pence)}</span></li>)}</ul>}
+        {shown && move.items.length > 1 && <ul className="step__rows supporting" aria-label={`Rows in ${text}`}>{move.items.map(item => <li key={item.transaction.id}><span>{rowName(item)}{coveredButton(move, item)}</span><span>{pounds(item.pence)}</span></li>)}</ul>}
       </>}
     </li>
   }
@@ -141,10 +158,17 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
   const from = (move: MoveRow) => `${pounds(move.pence)} from ${move.destination.kind === 'pot' ? move.label : names.name(move.destination)}`
   const back = (move: MoveRow) => `${pounds(move.pence)} back to ${names.name(move.destination).replace(' ·', '\u00a0·')}`
 
+  const covered = dismissedMoves(document, today), showCovered = open.has(COVERED)
+  const coveredRows = covered.length > 0 && <div className="moves-covered" ref={node => { if (node) steps.current.set(COVERED, node); else steps.current.delete(COVERED) }}>
+    <button type="button" className="button button--quiet step__covers moves-covered__toggle" aria-expanded={showCovered} onClick={() => toggle(COVERED)}>{covered.length} covered another way<ChevronRight className="chevron" {...contentIcon}/></button>
+    {showCovered && <ul className="step__rows supporting" aria-label="Covered another way">{covered.map(row => <li key={row.id}>
+      <span>{rowName(row)}<button type="button" className="button button--quiet" aria-label={`Undo: ${row.transaction.description}`} onClick={() => undismiss(row)}>Undo</button></span><span>{pounds(row.pence)}</span></li>)}</ul>}
+  </div>
+
   return <div className="page-frame page-frame--reading moves-page north-foundation">
     <PageHeader title="Moves" titleText="Moves" date={longDayDate(today)} basis={spendingBasis(review?.bringIn.through)}/>
     <p className="visually-hidden" role="status">{said}</p>
-    {!rows.length ? <EmptyState title="Nothing to move">Everything sorted is already in the Amex pot.</EmptyState> : <div className="home-grid">
+    {!rows.length ? <><EmptyState title="Nothing to move">Everything sorted is already in the Amex pot.</EmptyState>{coveredRows}</> : <div className="home-grid">
       <section className="section" aria-labelledby="moves-title">
         <div className="section-head"><h2 className="section-title" id="moves-title">Moves</h2></div>
         <ul className="moves-card card">
@@ -155,6 +179,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
           {model.accounts.map(account => group(account.accountId, labels.get(account.accountId) ?? account.name,
             account.accountId === model.homeAccountId ? 'Same account as the Amex pot' : `By bank transfer${model.homeAccountId ? ` to ${labels.get(model.homeAccountId)}` : ''}`, account.rows, from))}
           {model.backTo.length > 0 && group('back', 'Back out of the Amex pot', 'What it no longer needs', model.backTo, back)}
+          {coveredRows && <li>{coveredRows}</li>}
           {/* A lone step has its own Sent it, so there's nothing to send together. */}
           {(!left || rows.length > 1) && <li className="moves-all"><button type="button" className="button button--primary" onClick={finish}>{left ? sentAllLabel(left, rows.length) : 'Done'}</button></li>}
         </ul>

@@ -8,6 +8,7 @@ import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocum
 import { cardTracker } from '../domain/cardTracker'
 import { movesModel } from '../domain/moves'
 import { sortTransaction } from '../domain/cardSorting'
+import { SETTLE_PAY_KEY, setSettleTick } from '../domain/cardStatements'
 import { rememberTransferPerson } from '../state/transferPerson'
 import { SharedEditingContext } from '../state/sharedEditing'
 import { sharedAs } from './shared.testkit'
@@ -190,4 +191,53 @@ it('shows the pots the moves come from beside them, and not a pot they don’t t
   const grocer = movesModel(document, TODAY).accounts[0]!.rows[0]!.items[0]!.transaction.id
   render(<Page initial={{ ...document, card: { ...document.card!, transactions: document.card!.transactions.map(row => row.id === grocer ? { ...row, date: '2026-12-03' } : row) } }}/>)
   expect(within(screen.getByRole('complementary')).getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Open Groceries, /)])
+})
+
+/** The baseline with one of its purchases' bills marked paid before it was moved. */
+const paidBefore = (description: string, document = baseline()) => {
+  const row = cardTracker(document).transactions.find(each => each.description.startsWith(description) && each.statementKey.endsWith('2026-11-24') && each.date > '2026-11-01')!
+  return { row, document: setSettleTick(document, row.statementKey, SETTLE_PAY_KEY, 1, now()) }
+}
+
+it('names the paid bill a row is from, and leaves it out once it was covered another way, until undone', () => {
+  rememberTransferPerson('ada')
+  const { document } = paidBefore('FUEL STOP')
+  render(<Page initial={document}/>)
+  expect(step('£58.20 from Spending')).toHaveTextContent('FUEL STOP 118 READING · from November’s bill')
+  fireEvent.click(within(step('£58.20 from Spending')).getByRole('button', { name: 'Covered another way: FUEL STOP 118 READING' }))
+  expect(screen.queryByText('£58.20 from Spending')).not.toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('FUEL STOP 118 READING: covered another way. No money was moved.')
+  expect(cardTracker(latest).dismissedMoves).toMatchObject([{ amountPence: 5820, by: 'ada' }])
+  const fold = screen.getByRole('button', { name: '1 covered another way' })
+  expect(fold).toHaveFocus()
+  fireEvent.click(fold)
+  fireEvent.click(within(screen.getByRole('list', { name: 'Covered another way' })).getByRole('button', { name: 'Undo: FUEL STOP 118 READING' }))
+  expect(step('£58.20 from Spending')).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('FUEL STOP 118 READING: back to do. No money was moved.')
+  expect(latest).toEqual(document)
+})
+
+it('offers it on each row of a step, and only for a paid bill', () => {
+  const start = baseline()
+  const train = cardTracker(start).transactions.find(each => each.description === 'TRAIN TICKETS ONLINE')!
+  const sorted = sortTransaction(start, train.id, [{ amountPence: train.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], now())
+  sorted.card!.transactions = sorted.card!.transactions.map(row => row.id === train.id ? { ...row, statementKey: `${row.cardId}:2026-12-24` } : row)
+  const { document } = paidBefore('FUEL STOP', sorted)
+  render(<Page initial={document}/>)
+  fireEvent.click(screen.getByRole('button', { name: '2 rows' }))
+  const rows = within(screen.getByRole('list', { name: /^Rows in £175.21 from Groceries/ }))
+  expect(rows.getAllByRole('button')).toHaveLength(1)
+  expect(rows.getByText('TRAIN TICKETS ONLINE').closest('li')).not.toHaveTextContent('from November')
+  fireEvent.click(rows.getByRole('button'))
+  expect(step('£112.81 from Groceries')).toHaveTextContent('TRAIN TICKETS ONLINE')
+})
+
+it('can still undo when that leaves nothing to move', () => {
+  const { document, row } = paidBefore('FUEL STOP')
+  render(<Page initial={{ ...document, card: { ...document.card!, transactions: [row] , moves: [] } }}/>)
+  fireEvent.click(screen.getByRole('button', { name: /^Covered another way/ }))
+  expect(screen.getByText('Nothing to move')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '1 covered another way' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Undo/ }))
+  expect(step('£58.20 from Spending')).toBeInTheDocument()
 })
