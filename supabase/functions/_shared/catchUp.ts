@@ -5,9 +5,13 @@ import { OVERLAP_DAYS, backingOff, currentAccess, earlier, refreshConnection, re
 import type { Connection, Holder, Outcome } from './store.ts'
 
 const WATCH_MS = 10 * 60_000
+/** "89 days ago" moves on between two requests. Half a day of that is still well inside what a bank gives at any time. */
+const STILL_RECENT_MS = 12 * 3_600_000
+/** Far more than years of history need. It stops a chain of requests that would otherwise never end. */
+const MOST_BATCHES = 300
 
 /** Where catching up has got to, kept with its update so any later request can carry on. An account with no `from` is done. */
-type Place = { startedAt: string; reaches: string; accounts: { sourceAccountId: string; from?: string }[] }
+type Place = { startedAt: string; reaches: string; accounts: { sourceAccountId: string; from?: string }[]; batches: number }
 
 /**
  * One request's share of what follows a sign-in: waiting for approval, then one batch at a time of what was missed. A
@@ -47,11 +51,17 @@ async function catchUp(deps: Deps, held: Holder, connection: Connection): Promis
     return false
   }
 
+  if (place.batches > MOST_BATCHES) {
+    await deps.store.finishUpdate(updateId, 'failed', undefined, false)
+    deps.log('catch-up', 'too-many')
+    return false
+  }
+
   const fed = (await deps.store.fedAccounts(held.connectionId)).find(row => row.sourceAccountId === next.sourceAccountId)
   const from = next.from!
   const recent = addDaysTo(deps.now().toISOString(), -RECENT_DAYS)
   // The part only a fresh approval opens is asked for by itself, and comes first because its time is short.
-  const old = Date.parse(from) < Date.parse(recent)
+  const old = Date.parse(from) < Date.parse(recent) - STILL_RECENT_MS
   const before = old ? recent : tomorrow(deps)
   const batch = fed ? await askTwice(async renew => provider.adapter(await (renew ? renewAccess : currentAccess)(deps, provider, connection)).transactions(fed.providerId, from, before)) : undefined
   const save = (rows: { missing?: { from: string; to: string } | null }) =>
@@ -88,12 +98,12 @@ async function findPlace(deps: Deps, held: Holder, connection: Connection): Prom
   const latest = connection.latest
   const known = latest?.outcome === 'good' ? undefined : latest?.place as Place | undefined
   const unfinished = latest && !latest.outcome ? latest.id : undefined
-  if (known && unfinished) return { updateId: unfinished, place: known }
+  if (known && unfinished) return { updateId: unfinished, place: { ...known, batches: known.batches + 1 } }
   const now = deps.now().toISOString()
   const since = connection.lastGoodUpdateAt ? addDaysTo(connection.lastGoodUpdateAt, -OVERLAP_DAYS) : addDaysTo(now, -RECENT_DAYS)
   const accounts = await deps.store.fedAccounts(held.connectionId)
-  const place = known ?? {
-    startedAt: now, reaches: since,
+  const place = known ? { ...known, batches: 0 } : {
+    startedAt: now, batches: 0, reaches: since,
     // An earlier gap is asked for again at each approval, because that is the only time it can be filled.
     accounts: accounts.filter(row => !row.closed && row.kind === 'current').map(row => ({ sourceAccountId: row.sourceAccountId, from: earlier(since, row.missing?.from) })),
   }

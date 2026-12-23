@@ -1,0 +1,233 @@
+import type { HouseholdBudgetScope } from './householdBudgetApi'
+import { supabase } from './supabase'
+
+const CONNECTION_STATES = ['awaiting-approval', 'catching-up', 'active', 'needs-approval', 'failed', 'ended'] as const
+const MOVE_LABELS = ['person', 'round-up', 'bill', 'salary-sorter', 'other'] as const
+export type ConnectionState = typeof CONNECTION_STATES[number]
+export type SourceKind = 'account' | 'pot'
+
+export type AccountConnection = {
+  id: string; membershipId: string; adultId: string; provider: string; state: ConnectionState; signedIn: boolean
+  approvalEndsOn?: string; reachesBackTo?: string; lastGoodUpdateAt?: string
+}
+/** `northAccountId` and what follows it are there once the account is linked. */
+export type SourceAccountRow = {
+  id: string; provider: string; connectionId?: string; kind: 'current' | 'investment'; currency: string; joint: boolean; closed: boolean; ownerAdultId?: string
+  northAccountId?: string; countsFrom?: string; movedBeforePence?: number; missingFrom?: string; missingTo?: string
+}
+/** The other adult's linked pot comes without its name. */
+export type SourcePotRow = {
+  id: string; accountId: string; provider: string; ownerAdultId?: string; name?: string; closed: boolean; spentFromDirectly: boolean; unexplainedPence: number
+  northPotId?: string; countsFrom?: string; movedBeforePence?: number; heldAtStartPence?: number
+}
+export type ReadingRow = { kind: SourceKind; sourceId: string; pence: number; currency: string; trueAt: string; confirmedAt: string }
+export type MoveRow = {
+  accountId: string; providerId: string; potId: string; pence: number; at: string; label: typeof MOVE_LABELS[number]; pairId?: string; fromOtherAccount: boolean
+  sentBy?: string; afterPaymentIn: boolean; paymentInBy?: string
+  /** From before the link counts, agreed during setup. */
+  accepted?: unknown
+}
+export type AccountRows = {
+  connections: AccountConnection[]; accounts: SourceAccountRow[]; pots: SourcePotRow[]; readings: ReadingRow[]; moves: MoveRow[]
+  stopped?: { at: string; byAdultId?: string }
+}
+export type SetupRows = {
+  setup: { id: string; run: number; draft: Record<string, unknown>; lookedBackAt: string }; finished?: { id: string; finishedAt: string }
+  accounts: Pick<SourceAccountRow, 'id' | 'provider' | 'kind' | 'currency' | 'joint' | 'closed' | 'northAccountId'>[]
+  pots: Pick<SourcePotRow, 'id' | 'accountId' | 'name' | 'closed' | 'spentFromDirectly' | 'northPotId' | 'unexplainedPence'>[]
+  readings: ReadingRow[]; moves: MoveRow[]
+}
+export type SourceRef = { kind: SourceKind; sourceId: string }
+export type SetupAnswers = {
+  /** The look-back this was worked out from. The server refuses if there has been a newer one. */
+  lookedBackAt: string
+  links: (SourceRef & { northId: string })[]
+  acceptedMoves: { accountId: string; providerId: string; answer?: unknown }[]
+  movedBefore: (SourceRef & { pence: number })[]
+  heldAtStart: { sourceId: string; pence: number }[]
+}
+
+type Failed = { kind: 'failed' }
+/** `refused`: the household's rules turned it down, so trying again won't help. `failed`: it may not have arrived. */
+type Refused = { kind: 'refused'; reason?: string }
+export type AccountRowsRead = ({ kind: 'loaded' } & AccountRows) | Failed
+export type SetupRead = ({ kind: 'loaded' } & SetupRows) | Refused | Failed
+export type AccountChange = { kind: 'done' } | Refused | Failed
+/** `go`: the address where the person signs in to the provider. */
+export type ConnectAnswer = { kind: 'go'; address: string } | Refused | Failed
+
+type Json = Record<string, unknown>
+class Unreadable extends Error {}
+const record = (value: unknown): value is Json => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/** Reads one row's fields, or gives up on the whole answer. */
+function fields(row: unknown) {
+  if (!record(row)) throw new Unreadable()
+  const need = <T>(value: T | undefined): T => { if (value === undefined) throw new Unreadable(); return value }
+  const optional = <T>(name: string, valid: (value: unknown) => value is T): Record<string, T> | undefined => {
+    const value = row[name] ?? undefined
+    if (value === undefined) return undefined
+    if (!valid(value)) throw new Unreadable()
+    return { [name]: value }
+  }
+  const text = (value: unknown): value is string => typeof value === 'string' && value.length > 0
+  const time = (value: unknown): value is string => text(value) && !Number.isNaN(Date.parse(value))
+  const pence = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value)
+  const flag = (value: unknown): value is boolean => typeof value === 'boolean'
+  const maybe = <T>(valid: (value: unknown) => value is T) => (name: string) => optional(name, valid)?.[name]
+  const all = { text: maybe(text), time: maybe(time), pence: maybe(pence), flag: maybe(flag) }
+  return {
+    maybe: all,
+    text: (name: string) => need(all.text(name)), time: (name: string) => need(all.time(name)), pence: (name: string) => need(all.pence(name)), flag: (name: string) => need(all.flag(name)),
+    oneOf: <T extends string>(name: string, allowed: readonly T[]) => need(allowed.find(value => value === row[name])),
+  }
+}
+
+/** Leaves out what isn't set, so a missing value has one form. */
+const set = <T extends object>(value: T): T => Object.fromEntries(Object.entries(value).filter(([, held]) => held !== undefined)) as T
+const rowsOf = <T>(value: unknown, read: (row: unknown) => T): T[] => {
+  if (!Array.isArray(value)) throw new Unreadable()
+  return value.map(read)
+}
+
+const connectionRow = (value: unknown): AccountConnection => {
+  const row = fields(value)
+  return set({
+    id: row.text('id'), membershipId: row.text('membership_id'), adultId: row.text('adult_id'), provider: row.text('provider'), state: row.oneOf('state', CONNECTION_STATES), signedIn: row.flag('signed_in'),
+    approvalEndsOn: row.maybe.time('approval_ends_on'), reachesBackTo: row.maybe.time('reaches_back_to'), lastGoodUpdateAt: row.maybe.time('last_good_update_at'),
+  })
+}
+const accountRow = (value: unknown): SourceAccountRow => {
+  const row = fields(value)
+  return set({
+    id: row.text('id'), provider: row.text('provider'), connectionId: row.maybe.text('connection_id'), kind: row.oneOf('kind', ['current', 'investment']), currency: row.text('currency'),
+    joint: row.flag('joint'), closed: row.flag('closed'), ownerAdultId: row.maybe.text('owner_adult_id'), northAccountId: row.maybe.text('north_account_id'),
+    countsFrom: row.maybe.time('counts_from'), movedBeforePence: row.maybe.pence('moved_before_pence'), missingFrom: row.maybe.time('missing_from'), missingTo: row.maybe.time('missing_to'),
+  })
+}
+const setupPotRow = (value: unknown): SetupRows['pots'][number] => {
+  const row = fields(value)
+  return set({
+    id: row.text('id'), accountId: row.text('source_account_id'), name: row.maybe.text('name'),
+    closed: row.flag('closed'), spentFromDirectly: row.flag('spent_from_directly'), unexplainedPence: row.pence('unexplained_pence'), northPotId: row.maybe.text('north_pot_id'),
+  })
+}
+const potRow = (value: unknown): SourcePotRow => {
+  const row = fields(value)
+  return set({
+    ...setupPotRow(value), provider: row.text('provider'), ownerAdultId: row.maybe.text('owner_adult_id'),
+    countsFrom: row.maybe.time('counts_from'), movedBeforePence: row.maybe.pence('moved_before_pence'), heldAtStartPence: row.maybe.pence('held_at_start_pence'),
+  })
+}
+const readingRow = (value: unknown): ReadingRow => {
+  const row = fields(value)
+  return { kind: row.oneOf('source_kind', ['account', 'pot']), sourceId: row.text('source_id'), pence: row.pence('pence'), currency: row.text('currency'), trueAt: row.time('true_at'), confirmedAt: row.time('confirmed_at') }
+}
+const moveRow = (value: unknown): MoveRow => {
+  const row = fields(value)
+  return set({
+    accountId: row.text('source_account_id'), providerId: row.text('provider_id'), potId: row.text('source_pot_id'), pence: row.pence('pence'), at: row.time('at'), label: row.oneOf('label', MOVE_LABELS),
+    pairId: row.maybe.text('pair_id'), fromOtherAccount: row.flag('from_other_account'), sentBy: row.maybe.text('sent_by'), afterPaymentIn: row.flag('after_payment_in'),
+    paymentInBy: row.maybe.text('payment_in_by'), accepted: (value as Json).accepted ?? undefined,
+  })
+}
+
+const membership = (scope: HouseholdBudgetScope) => ({ expected_membership_id: scope.membershipId })
+const household = (scope: HouseholdBudgetScope) => ({ household_id: scope.householdId, ...membership(scope) })
+
+/** Runs one database function. An answer that can't be read is a failure, never part of one. */
+async function ask<T extends { kind: string }>(name: string, args: Json, read: (data: unknown) => T): Promise<T | { kind: 'refused' } | Failed> {
+  if (!supabase) return { kind: 'failed' }
+  try {
+    const { data, error } = await supabase.rpc(name, args)
+    if (error) return { kind: error.code === '22023' ? 'refused' : 'failed' }
+    return read(data)
+  } catch {
+    return { kind: 'failed' }
+  }
+}
+const done = () => ({ kind: 'done' as const })
+
+/** What both adults may see: connections, accounts and pots, their latest readings, and the moves that count. */
+export async function readAccountRows(scope: HouseholdBudgetScope): Promise<AccountRowsRead> {
+  const read = await ask('read_account_rows', household(scope), (data): AccountRowsRead => {
+    if (!record(data)) return { kind: 'failed' }
+    const stopped = data.stopped ? fields(data.stopped) : undefined
+    return set({
+      kind: 'loaded' as const, connections: rowsOf(data.connections, connectionRow), accounts: rowsOf(data.accounts, accountRow), pots: rowsOf(data.pots, potRow),
+      readings: rowsOf(data.readings, readingRow), moves: rowsOf(data.moves, moveRow), stopped: stopped && set({ at: stopped.time('at'), byAdultId: stopped.maybe.text('by_adult_id') }),
+    })
+  })
+  return read.kind === 'refused' ? { kind: 'failed' } : read
+}
+
+/** Everything a connection has found, for its owner to link. `since` is the earliest move wanted. */
+export function readSetup(scope: HouseholdBudgetScope, connectionId: string, since: string): Promise<SetupRead> {
+  return ask('read_setup', { connection_id: connectionId, ...membership(scope), since }, (data): SetupRead => {
+    if (!record(data) || !record(data.setup)) return { kind: 'failed' }
+    const setup = fields(data.setup)
+    const finished = data.finished ? fields(data.finished) : undefined
+    return set({
+      kind: 'loaded' as const, setup: { id: setup.text('id'), run: setup.pence('run'), draft: record(data.setup.draft) ? data.setup.draft : {}, lookedBackAt: setup.time('looked_back_at') },
+      finished: finished && { id: finished.text('id'), finishedAt: finished.time('finished_at') },
+      accounts: rowsOf(data.accounts, accountRow), pots: rowsOf(data.pots, setupPotRow),
+      readings: rowsOf(data.readings, readingRow), moves: rowsOf(data.moves, moveRow),
+    })
+  })
+}
+
+export const saveSetupDraft = (scope: HouseholdBudgetScope, setupId: string, draft: Json): Promise<AccountChange> =>
+  ask('save_setup_draft', { setup_id: setupId, ...membership(scope), draft }, done)
+
+/** The only way a link is made: all of them, or none. */
+export const finishSetup = (scope: HouseholdBudgetScope, setupId: string, answers: SetupAnswers): Promise<AccountChange> =>
+  ask('finish_setup', {
+    setup_id: setupId, ...membership(scope), expected_looked_back_at: answers.lookedBackAt,
+    links: answers.links.map(row => ({ source_kind: row.kind, source_id: row.sourceId, north_id: row.northId })),
+    accepted_payday_moves: answers.acceptedMoves.map(row => set({ source_account_id: row.accountId, provider_id: row.providerId, answer: row.answer })),
+    moved_before: answers.movedBefore.map(row => ({ source_kind: row.kind, source_id: row.sourceId, pence: row.pence })),
+    held_at_start: answers.heldAtStart.map(row => ({ source_id: row.sourceId, pence: row.pence })),
+  }, done)
+
+export const undoSetup = (scope: HouseholdBudgetScope, setupId: string): Promise<AccountChange> =>
+  ask('undo_setup', { setup_id: setupId, ...membership(scope) }, done)
+
+export const endLinks = (scope: HouseholdBudgetScope, links: SourceRef[]): Promise<AccountChange> =>
+  ask('end_links', { ...household(scope), links: links.map(row => ({ source_kind: row.kind, source_id: row.sourceId })) }, done)
+
+/** Asks the function that talks to providers. No provider is ever asked from the browser. */
+async function operate<T extends { kind: string }>(scope: HouseholdBudgetScope, body: Json, read: (data: Json) => T | undefined): Promise<T | Refused | Failed> {
+  if (!supabase) return { kind: 'failed' }
+  try {
+    const answer: { data: unknown; error: unknown } = await supabase.functions.invoke('accounts', { body: { ...body, household_id: scope.householdId, membership_id: scope.membershipId } })
+    if (answer.error || !record(answer.data)) return { kind: 'failed' }
+    if (typeof answer.data.refused === 'string') return { kind: 'refused', reason: answer.data.refused }
+    return read(answer.data) ?? { kind: 'failed' }
+  } catch {
+    return { kind: 'failed' }
+  }
+}
+
+function signIn({ address }: Json): ConnectAnswer | undefined {
+  // The browser is sent here, so nothing but a web address will do.
+  return typeof address === 'string' && /^https?:\/\/[^/]/.test(address) && URL.canParse(address) ? { kind: 'go', address } : undefined
+}
+export const connect = (scope: HouseholdBudgetScope, provider: string): Promise<ConnectAnswer> => operate(scope, { action: 'connect', provider }, signIn)
+export const approveAgain = (scope: HouseholdBudgetScope, connectionId: string): Promise<ConnectAnswer> => operate(scope, { action: 'approve-again', connection_id: connectionId }, signIn)
+
+/** Also starts the server's own wait again, if it stopped part-way. */
+export const checkConnection = (scope: HouseholdBudgetScope, connectionId: string) => operate(scope, { action: 'check', connection_id: connectionId }, ({ state }) => {
+  const known = CONNECTION_STATES.find(row => row === state)
+  return known && { kind: 'loaded' as const, state: known }
+})
+
+export type RefreshOutcome = 'good' | 'limited' | 'failed' | 'approve-again' | 'busy' | 'stopped' | 'waiting'
+export const refresh = (scope: HouseholdBudgetScope) => operate(scope, { action: 'refresh' }, ({ outcomes }) => Array.isArray(outcomes)
+  ? { kind: 'done' as const, outcomes: outcomes.filter(record).map(row => ({ connectionId: String(row.connection_id), outcome: row.outcome as RefreshOutcome })) } : undefined)
+
+export const disconnect = (scope: HouseholdBudgetScope, connectionId: string, deleteData: boolean) =>
+  operate(scope, { action: 'disconnect', connection_id: connectionId, delete_data: deleteData }, data => data.ended === true
+    ? { kind: 'done' as const, accessEnded: data.access_ended === true, dataDeleted: data.data_deleted === true } : undefined)
+
+export const stopEverything = (scope: HouseholdBudgetScope): Promise<AccountChange> => operate(scope, { action: 'stop' }, data => data.stopped === true ? done() : undefined)
+export const resumeEverything = (scope: HouseholdBudgetScope): Promise<AccountChange> => operate(scope, { action: 'resume' }, data => data.stopped === false ? done() : undefined)

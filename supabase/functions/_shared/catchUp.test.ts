@@ -185,4 +185,46 @@ describe.each(BANKS)('catching up with %s', (_, bankFor) => {
     expect(made.connection().state).toBe('active')
     expect(made.bank.asked().filter(what => what === 'renew')).toHaveLength(1)
   })
+
+  /** Runs the chain as the server does, with time passing between requests. Stops counting well before a runaway would. */
+  const settleInTime = async (made: Awaited<ReturnType<typeof setup>>, most = 60) => {
+    let requests = 0
+    while (made.chained.length && requests < most) {
+      requests += 1
+      made.clock.at += 700
+      await carryOn(made.deps, made.chained.shift()!)
+    }
+    return requests
+  }
+
+  it.each([5, 88, 120])('finishes in a few requests after %i days while time passes', async days => {
+    const made = await setup()
+    const ids = await made.away(days)
+    expect(await settleInTime(made)).toBeLessThan(8)
+    expect(made.connection().state).toBe('active')
+    expect(ids.every(id => made.store.moves.has(id))).toBe(true)
+  })
+
+  it('finishes a first approval in a few requests while time passes', async () => {
+    const made = await setup()
+    // As if nothing had ever been read.
+    Object.assign(made.connection(), { lastGoodUpdateAt: undefined, reachesBackTo: undefined })
+    made.bank.approveAt(new Date(made.clock.at).toISOString())
+    await made.approve(await approveAgain(made.deps, ada, made.id))
+    expect(await settleInTime(made)).toBeLessThan(6)
+    expect(made.connection().state).toBe('active')
+  })
+
+  it('gives up on a bank that never reaches the end, and can start again', async () => {
+    const made = await setup()
+    await made.away(5)
+    const read = made.bank.provider.adapter
+    made.bank.provider.adapter = access => ({ ...read(access), transactions: async (_list, since) => ({ transactions: [], moves: [], potLists: [], next: new Date(Date.parse(since) + 1).toISOString() }) })
+    expect(await settleInTime(made, 1_000)).toBeLessThan(400)
+    expect(made.store.updates.at(-1)!.outcome).toBe('failed')
+    made.bank.provider.adapter = read
+    await prompt(made.deps, made.id)
+    await settleInTime(made)
+    expect(made.connection().state).toBe('active')
+  })
 })
