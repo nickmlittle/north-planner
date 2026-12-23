@@ -74,3 +74,13 @@ it('asks the bank as it opens', () => {
   open(read(), { update })
   expect(update).toHaveBeenCalledTimes(1)
 })
+
+it('says a pot that holds less than it owes the Amex pot is short, as Home does', () => {
+  // The grocer's £62.40 was spent this month, so its pot is shown.
+  const saved = baselineDocument()
+  for (const bought of saved.card!.transactions) if (bought.amountPence === 6240) Object.assign(bought, { date: '2026-12-08', statementKey: 'amex:2026-12-24' })
+  open(bankData([], { at: at(9, 45), pots: JOINT_POTS, pence: 2000 }), {}, saved)
+  const pots = within(screen.getByRole('complementary'))
+  expect(pots.getByRole('button', { name: /^Open Groceries, .*£[\d.]+ short, More has been spent than it holds$/ })).toBeInTheDocument()
+  expect(pots.queryByText(/£0\.00 left/)).not.toBeInTheDocument()
+})

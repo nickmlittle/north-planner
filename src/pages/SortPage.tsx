@@ -206,12 +206,12 @@ export function SortPage({ document, setDocument, onOpenCardSettings, onOpenMont
 
   // One status above the rows. The newest event replaces the upload's result; with nothing left to sort it's the page's answer.
   const watched = pots.find(pot => pot.watched)
-  const over = pots.filter(pot => pot.kind === 'plan' && pot.leftPence < 0 && pot.gone !== undefined)
+  const over = pots.filter(pot => pot.kind === 'plan' && (pot.leftPence < 0 || pot.shortPence) && pot.gone !== undefined)
   const lower = (text: string) => `${text[0]!.toLocaleLowerCase('en-GB')}${text.slice(1)}`
   const facts = [
     event && !canUndo ? event.text : '',
     ...moved ? ['The Amex pot is up to date'] : [
-      watched && watched.leftPence >= 0 ? `${watched.name} has ${lower(potFigure(watched, stale))}` : '',
+      watched && watched.leftPence >= 0 && !watched.shortPence ? `${watched.name} has ${lower(potFigure(watched, stale))}` : '',
       ...over.map(pot => `${names.name({ kind: 'pot', potId: pot.potId })} is ${lower(potFigure(pot, stale))}`),
       move && move.nowPence === 0 && !waitingCount ? 'The Amex pot is up to date' : '',
     ],
