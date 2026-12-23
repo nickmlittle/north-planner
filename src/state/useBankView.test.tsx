@@ -242,6 +242,25 @@ it('reads the rows again after a save, this adult’s or the other’s, without 
   expect(api.refresh).toHaveBeenCalledTimes(1)
 })
 
+it('saves what the bank shows as the person’s own when asked to, once, whatever is on screen', async () => {
+  api.readAccountRows.mockResolvedValue(loaded(bank(4200, undefined, { moves: between })))
+  const { editor, current, redraw } = await open()
+  const shown = current().state.document!
+  act(() => current().bank!.keep('ben'))
+  const kept = editor.document!
+  expect(JSON.stringify(kept)).not.toContain('bank:')
+  expect(check(kept)).toMatchObject({ pence: 4200, by: 'ben' })
+  expect(kept.card!.potMoves!.filter(move => move.id.startsWith('kept:'))).toHaveLength(1)
+  // Asked again, as after a save that didn't land, it adds nothing.
+  act(() => current().bank!.keep('ben'))
+  expect(editor.document!.card!.potMoves).toEqual(kept.card!.potMoves)
+  // With the link gone, each pot has what it had.
+  api.readAccountRows.mockResolvedValue(loaded(nothing))
+  await act(async () => { await current().bank!.reload() })
+  await redraw()
+  expect(check(current().state.document)!.pence).toBe(check(shown)!.pence)
+})
+
 it('says a refresh is running, gives everyone who asks the same one, and answers once the rows are in', async () => {
   const { current } = await open()
   const asked = later<unknown>()

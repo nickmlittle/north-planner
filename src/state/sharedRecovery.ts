@@ -1,4 +1,4 @@
-import { createContext } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { onlyInTab, savedOnDevice } from '../components/saveStatus'
 import type { OpenLatestResult, SharedBudgetProblem, SharedBudgetSave, SharedBudgetState } from './useSharedHouseholdBudget'
 
@@ -18,4 +18,20 @@ export function sharedStatusLabel({ save, localOnly, problem }: { save: SharedBu
   if (save === 'saved') return 'Saved'
   if (save === 'saving') return 'Saving…'
   return save === 'unsaved' && !problem ? 'Unsaved changes' : savedOnDevice
+}
+
+/**
+ * Waits for the edit just made to be in the shared budget: true once everything is saved, false as soon as it can't be, with
+ * a draft held, a refusal, or the server out of reach. Ask straight after the edit.
+ */
+export function useSaveLanded(): () => Promise<boolean> {
+  const recovery = useContext(SharedRecoveryContext), [asked, setAsked] = useState<(landed: boolean) => void>()
+  const { save = 'saved', heldDraftId = null, problem = null } = recovery ?? {}
+  // A promise settles once, so what happens to the budget after its answer changes nothing.
+  useEffect(() => {
+    if (!asked) return
+    if (heldDraftId || problem || save === 'conflict' || save === 'rejected') asked(false)
+    else if (save === 'saved') asked(true)
+  }, [asked, save, heldDraftId, problem])
+  return useCallback(() => new Promise(resolve => { setAsked(() => resolve) }), [])
 }

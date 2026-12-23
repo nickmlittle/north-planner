@@ -2,7 +2,7 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { act, render } from '@testing-library/react'
 import type { AccountData } from '../domain/accountData'
-import { applyBank, withoutBank } from '../domain/bankRecords'
+import { applyBank, keepBankRecords, withoutBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { BankContext, type Bank } from '../state/bank'
 import { SharedEditingContext } from '../state/sharedEditing'
@@ -27,7 +27,7 @@ export function renderLinked(saved: BudgetDocument, data: AccountData, today: st
     // A form's base is the budget as it opened, with the bank as it was then. Nobody else edits, so it always applies.
     const capture = () => { const base = { document: now.saved, revision: 1, editVersion: 1 } as EditBase; bases.set(base, applyBank(now.saved, given.data, today)); return base }
     const editing = { ...sharedAs(as), capture, apply: (_: EditBase, change: SetStateAction<BudgetDocument>) => { setDocument(change); return { kind: 'applied' as const } } }
-    return <SharedEditingContext.Provider value={editing}><BankContext.Provider value={bankWith(given.data, { appliedBase: base => bases.get(base)!, ...given.bank })}>{screen(applyBank(document, given.data, today), setDocument)}</BankContext.Provider></SharedEditingContext.Provider>
+    return <SharedEditingContext.Provider value={editing}><BankContext.Provider value={bankWith(given.data, { appliedBase: base => bases.get(base)!, keep: by => setSaved(current => keepBankRecords(current, given.data, by, new Date())), ...given.bank })}>{screen(applyBank(document, given.data, today), setDocument)}</BankContext.Provider></SharedEditingContext.Provider>
   }
   render(<Shared/>)
   return now

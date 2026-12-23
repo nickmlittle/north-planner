@@ -25,6 +25,8 @@ export type Bank = {
   update: () => Promise<BankUpdate>
   /** Reads what the server has, without asking the bank. True once it has been read. */
   reload: () => Promise<boolean>
+  /** Saves what the bank shows now as `by`'s own records (`keepBankRecords`), before a link is ended. It's an ordinary save, so wait for it to land. */
+  keep: (by: string) => void
   /** What a form's base looked like with the bank applied, as it was when the form opened. Read this, never `base.document`. */
   appliedBase: (base: EditBase) => BudgetDocument
 }

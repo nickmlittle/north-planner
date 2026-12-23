@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
 import { NO_ACCOUNT_DATA } from '../domain/accountData'
-import { applyBank, withoutBank } from '../domain/bankRecords'
+import { applyBank, keepBankRecords, withoutBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
 import { connectable } from '../domain/providers'
@@ -206,6 +206,8 @@ export function useBankView<S extends ReturnType<typeof useSharedHouseholdBudget
     }
     return {
       setDocument: (change: Update) => innerSet(onSaved(change)),
+      /** Worked out from the saved budget, so nothing the bank adds is there twice. */
+      keep: (by: string) => innerSet(saved => { const at = bankNow(); return at.rows ? keepBankRecords(saved, accountDataFor(at.rows, saved), by, now()) : saved }),
       /** The editor's own base, never a copy: the views inside this one know it by identity. */
       captureEditBase: (): EditBase | null => {
         const base = innerCapture()
@@ -225,12 +227,12 @@ export function useBankView<S extends ReturnType<typeof useSharedHouseholdBudget
   }, [key, now, bases, innerSet, innerCapture, innerApply, innerReview])
 
   const refresh = current?.refresh ?? 'idle', outcomes = current?.outcomes ?? NO_OUTCOMES, firstFailed = !!current?.firstFailed
-  const { appliedBase } = edits
+  const { appliedBase, keep } = edits
   const bank = useMemo((): Bank | null => on ? {
     rows, data, ...rows ? {} : { first: firstFailed ? 'failed' : 'waiting' }, refresh, outcomes,
     lastGoodAt: potId => rows && inner ? lastGoodFor(rows, inner, potId) : undefined,
-    update, reload: load, appliedBase,
-  } : null, [on, rows, data, firstFailed, refresh, outcomes, inner, update, load, appliedBase])
+    update, reload: load, keep, appliedBase,
+  } : null, [on, rows, data, firstFailed, refresh, outcomes, inner, update, load, keep, appliedBase])
 
   if (!on) return { state, bank: null }
   const { setDocument, captureEditBase, applyFromBase, reviewDraft } = edits
