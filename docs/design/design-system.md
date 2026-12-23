@@ -459,7 +459,7 @@ Payday is one card in the [payday card](#payday-card)’s layout, under **Payday
 
 - **Your pay** comes first with all its [payday steps](#payday-steps), done ones in place. The next amount is copied as the page opens and as you tick the last one, never because of someone else’s change. ✓ “Copied” shows beside that step, so no separate box repeats it. Each step leads with its verb and amount, “Send £1,400.00 to Monzo Joint”.
 - **Another person’s pay** is one line: the date, and how many of their moves are made.
-- **Joint moves** follow, under the account the money leaves. Until every share is in, they have the waiting marker and regular weight, and the row says what they wait for: “Ready once Ben’s £1,143.84 is sent”. They can still be ticked early, because North can’t see the bank.
+- **Joint moves** follow, under the account the money leaves. Until every share is in, they have the waiting marker and regular weight, and the row says what they wait for: “Ready once Ben’s £1,143.84 is sent”. They can still be ticked early, because North can’t see the bank, unless the pot is [linked](#balances-from-the-bank).
 - **A changed amount** says so on its step: “Changed, was £280.00”, “Send £20.00 more to Monzo Joint” with “Changed, £1,380.00 already sent”, or “Already sent £1,410.00 to Monzo Joint” with “£10.00 less is needed now” and **Got it**.
 - **Once funded,** the card leads with ✓ **January is funded** and **Check your pots**, and folds each set of moves. **Current behaviour:** they keep their **Undo** there.
 - **On a computer nobody has claimed,** the card asks **Who’s sending?** first.
@@ -489,6 +489,19 @@ Payday is one card in the [payday card](#payday-card)’s layout, under **Payday
 - **Undo:** **Sent it** on one of your moves shows “£1,400.00 sent” in a [toast](#toast), and its **Undo** brings that move back on screen. On the joint list a row’s Undo is in place; the toast is for the main button, “6 moves sent”, and for the tick that ends the list. Undoing a top-up made on the same visit puts back the earlier, smaller send.
 - **The toast’s place:** on phones it sits at the bottom edge under a move, and at the top, under the bar, on the screens after your last move and on the joint list. On desktop it is at the bottom right.
 - **One press records one move.** For half a second after a screen appears, its buttons ignore a press, except **Close** and **Copy**, so a double tap never reaches the next move. On the joint list the same goes for a second press on the same row or in the same place, a row someone else has just changed, and a tap on a row that has just shifted.
+
+### Balances from the bank
+
+**Current behaviour:** once a pot is linked to a bank, its balance and moves come from there and nobody taps to confirm them. North asks only where the bank and the plan disagree. The bank is named as people know it, **Monzo**. [The examples](examples/bank-balances/index.html)
+
+- **A step the bank makes** is a [payday step](#payday-steps) with **Copy** and no **Sent it**. One line for its group says “North ticks these when Monzo shows them.” Done, it says “Moved 09:38” and has no **Undo**. In the same group, a pot that isn’t linked keeps **Sent it**, and the line names it: “Holidays isn’t linked, so tick it yourself.” Sends between accounts always keep theirs. In [Do my transfers](#do-my-transfers), **Next** passes a move without ticking it.
+- **Less than planned:** the step asks for the rest, “Move £10.00 more to Groceries”, over “£630.00 moved, £10.00 less than planned”, with a quiet **Leave it at £630.00**. Left, it says “Moved 09:38, £10.00 less than planned” with **Undo**. If the plan is raised afterwards, it asks again for what the bank hasn’t moved.
+- **Times.** When a balance was read or a move was made shows as the time alone today, **09:12**, and with its day before that, **22/12 09:12**.
+- **[Check pots](#task-pages-and-shared-panels)** shows a linked pot’s balance with “From Monzo · 09:12” and has nothing to type.
+- **A move North can’t name** is one row in To do: “£30.00 left Groceries on 15 December · say what it was”, or “2 moves to explain”, which opens a list. **What was it?** is a small sheet of outline buttons with only the answers that fit. A planned move still open comes first and is filled. **It went to another pot** opens the pots the same amount went into. An answer shows a [toast](#toast) with **Undo**. What North answered the same way by itself is under **Moves explained** in the [pot panel](#pot-panel), with **Undo**.
+- **The Amex bill** has “North marks this Paid when Monzo shows it.” in place of **Paid it**. Past its due date with no payment shown, it says so and offers **Paid another way**.
+- **When the bank can’t be reached,** the line is “Can’t reach Monzo, last checked 09:12.” Nothing that rests on it gives an amount to move or copy. Payday gives the plan’s amounts and says that’s what they are, and a bill due asks the person to check it isn’t already paid.
+- **A spending pot that holds less than its budget has left** shows the lower figure. Its panel says why, and **Not in the pot** in the sum makes up the difference. With nothing left it says “nothing left to spend”. Short, it leads the pots with **£30.00 short** and the section needs attention, with no to-do. Its panel then leaves out where spending is heading.
 
 ### Confirmation
 

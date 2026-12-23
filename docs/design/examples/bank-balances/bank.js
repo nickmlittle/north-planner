@@ -2,7 +2,7 @@
 // Draws each screen that changes once a pot's balance and moves come from the bank. One set of pots serves every state, so a
 // pot reads the same wherever it is, apart from the Spending pot in the three states about a pot holding too little.
 const asked = new URLSearchParams(location.search)
-const TODAY = asked.has('today') // the same screen as the app has it now
+const TODAY = asked.has('today') // the same screen with nothing linked
 const state = asked.get('state') ?? 'payday'
 const app = document.getElementById('app')
 const BEN = state === 'explain-ben' // Ben's own Home; every other state is Ada's

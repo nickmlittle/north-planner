@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Balances from the bank, today and proposed · North design example</title>
+<title>Balances from the bank, not linked and linked · North design example</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../tokens.css">
@@ -23,8 +23,8 @@
   <button data-state="payday">Payday</button><button data-state="payday-done">Payday, made</button><button data-state="funnel">Do my transfers</button><button data-state="joint">Joint pot moves</button><button data-state="moves">Moves</button><button data-state="check">Check pots</button><button data-state="ahead">Amex pot</button><button data-state="pay">Pay</button><button data-state="paid">Paid</button><button data-state="pot-bills">Bills pot</button><button data-state="lowered">Spending pot</button><button data-state="disconnect">Disconnect</button><button data-state="home-unreachable">Home</button>
 </nav>
 <div class="pair">
-  <figure><figcaption>Today</figcaption><iframe data-extra="&amp;today" title="Today"></iframe></figure>
-  <figure><figcaption>Proposed</figcaption><iframe data-extra="" title="Proposed"></iframe></figure>
+  <figure><figcaption>Not linked</figcaption><iframe data-extra="&amp;today" title="Not linked"></iframe></figure>
+  <figure><figcaption>Linked</figcaption><iframe data-extra="" title="Linked"></iframe></figure>
 </div>
 <script>
 const show = (state) => {
