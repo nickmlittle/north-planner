@@ -11,7 +11,7 @@ type Made = {
   stateHash?: string; stateExpiresAt?: string; providerUserId?: string; tokens?: Connection['tokens']; version: number; webhookKey: string
 }
 type Pot = { id: string; accountId: string; providerId: string; listId?: string; name: string; closed: boolean; spentFromDirectly: boolean; opening?: number; unexplained: number }
-type Account = { id: string; connectionId: string; providerId: string; joint: boolean; closed: boolean; missing?: { from: string; to: string } }
+type Account = { id: string; connectionId: string; providerId: string; kind: FedAccount['kind']; joint: boolean; closed: boolean; missing?: { from: string; to: string } }
 
 export class MemoryStore implements Store {
   connections = new Map<string, Made>()
@@ -140,7 +140,7 @@ export class MemoryStore implements Store {
     if (fed.length && !listed.some(row => fed.some(known => known.providerId === row.providerId))) return { refused: 'other-accounts' as const }
     for (const row of listed) {
       let account = fed.find(known => known.providerId === row.providerId)
-      if (!account) this.accounts.push(account = { id: this.id('account'), connectionId: held.connectionId, providerId: row.providerId, joint: row.joint, closed: row.closed })
+      if (!account) this.accounts.push(account = { id: this.id('account'), connectionId: held.connectionId, providerId: row.providerId, kind: row.kind, joint: row.joint, closed: row.closed })
       account.closed = row.closed
       for (const given of row.pots ?? []) {
         const pot = this.pot(account.id, given.providerId)
@@ -159,7 +159,7 @@ export class MemoryStore implements Store {
   }
   async fedAccounts(connectionId: string): Promise<FedAccount[]> {
     return this.accounts.filter(row => row.connectionId === connectionId).map(row => ({
-      sourceAccountId: row.id, providerId: row.providerId, kind: 'current', currency: 'GBP', joint: row.joint, closed: row.closed, missing: row.missing,
+      sourceAccountId: row.id, providerId: row.providerId, kind: row.kind, currency: 'GBP', joint: row.joint, closed: row.closed, missing: row.missing,
       pots: this.pots.filter(pot => pot.accountId === row.id).map(pot => ({ sourcePotId: pot.id, providerId: pot.providerId, listId: pot.listId, closed: pot.closed, spentFromDirectly: pot.spentFromDirectly })),
     }))
   }

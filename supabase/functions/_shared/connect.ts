@@ -93,6 +93,8 @@ export async function watchForApproval(deps: Deps, held: Holder, until: string):
     if (sources?.length) {
       const saved = await deps.store.saveSources(held, sources)
       const refused = 'refused' in saved
+      // A new update, so catching up starts from what is missing now and not from where an earlier one stopped.
+      if (!refused) await deps.store.startUpdate(held)
       const endsOn = addDaysTo(deps.now().toISOString(), provider.approvalLastsDays).slice(0, 10)
       await deps.store.setState(held.connectionId, refused ? 'needs-approval' : 'catching-up', refused ? undefined : endsOn)
       deps.log('approval', refused ? 'other-accounts' : 'approved')

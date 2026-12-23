@@ -10,10 +10,15 @@ export type RefreshResult = Outcome | 'busy' | 'stopped' | 'waiting'
 const HOUR_MS = 3_600_000
 /** Renewed with a day in hand, so the daily refresh always does it before the access lapses. */
 const RENEW_WITHIN_MS = 25 * HOUR_MS
-const OVERLAP_DAYS = 3
+/** Read again each time, for anything the bank changed or listed late. */
+export const OVERLAP_DAYS = 3
 const BACK_OFF_MS = 5 * 60_000
 /** A bank can send several messages about one thing. Whatever is left after this waits for the next prompt. */
 const MOST_TURNS = 3
+
+/** The provider said to slow down a moment ago. */
+export const backingOff = (deps: Deps, { latest }: Connection) =>
+  latest?.outcome === 'limited' && !!latest.finishedAt && deps.now().getTime() - Date.parse(latest.finishedAt) < BACK_OFF_MS
 
 /** Refreshes one connection. Safe to call from anywhere, at any time, as often as anyone likes. */
 export async function refreshConnection(deps: Deps, connectionId: string): Promise<RefreshResult> {
@@ -21,7 +26,7 @@ export async function refreshConnection(deps: Deps, connectionId: string): Promi
   if (!before?.mayRun) return 'stopped'
   if (before.state === 'needs-approval') return 'approve-again'
   if (!before.tokens || before.state === 'awaiting-approval' || before.state === 'catching-up') return 'waiting'
-  if (before.latest?.outcome === 'limited' && before.latest.finishedAt && deps.now().getTime() - Date.parse(before.latest.finishedAt) < BACK_OFF_MS) return 'limited'
+  if (backingOff(deps, before)) return 'limited'
   const held = { connectionId, holder: deps.random() }
   let result: RefreshResult = 'busy'
   for (let turn = 0; turn < MOST_TURNS && await deps.store.takeLock(held, LOCK_SECONDS); turn += 1) {
@@ -32,12 +37,15 @@ export async function refreshConnection(deps: Deps, connectionId: string): Promi
   return result
 }
 
-/** One update under a lock already held. `since` is where to read from, when that isn't 3 days before the last good one. */
-export async function updateOnce(deps: Deps, held: Holder, since?: string): Promise<Outcome | 'stopped'> {
+/** An update that catching up has begun: where its transactions still have to be read from, and how far back it reaches. */
+export type Begun = { updateId: string; since: string; reaches: string }
+
+/** One update under a lock already held. It reads from 3 days before the last good one, unless catching up has begun it. */
+export async function updateOnce(deps: Deps, held: Holder, begun?: Begun): Promise<Outcome | 'stopped'> {
   const connection = await deps.store.readConnection(held.connectionId)
   const provider = connection && deps.provider(connection.provider)
   if (!connection?.mayRun || !connection.tokens || !provider) return 'stopped'
-  const updateId = await deps.store.startUpdate(held)
+  const updateId = begun?.updateId ?? await deps.store.startUpdate(held)
   let reread = false
   const finish = async (outcome: Outcome, reaches?: string) => {
     await deps.store.finishUpdate(updateId, outcome, reaches, reread)
@@ -51,8 +59,8 @@ export async function updateOnce(deps: Deps, held: Holder, since?: string): Prom
       await deps.store.setState(held.connectionId, 'needs-approval')
       return await finish('approve-again')
     }
-    const from = since ?? addDaysTo(connection.lastGoodUpdateAt ?? deps.now().toISOString(), connection.lastGoodUpdateAt ? -OVERLAP_DAYS : -RECENT_DAYS)
-    let reaches = from
+    const from = begun?.since ?? addDaysTo(connection.lastGoodUpdateAt ?? deps.now().toISOString(), connection.lastGoodUpdateAt ? -OVERLAP_DAYS : -RECENT_DAYS)
+    let reaches = begun?.reaches ?? from
     let failed = false
     for (const account of saved.accounts) {
       const source = sources.find(row => row.providerId === account.providerId)
@@ -60,7 +68,7 @@ export async function updateOnce(deps: Deps, held: Holder, since?: string): Prom
       try {
         const read = await readAccount(deps, held, provider.adapter(access), source, account, from)
         reread ||= read.reread
-        if (read.reaches > reaches) reaches = read.reaches
+        if (!begun && read.reaches > reaches) reaches = read.reaches
       } catch (error) {
         // One account the bank can't answer for doesn't hold up another.
         if (!(error instanceof ProviderRefused) || error.reason !== 'failed') throw error
@@ -79,10 +87,16 @@ export async function updateOnce(deps: Deps, held: Holder, since?: string): Prom
   }
 }
 
+const isDue = (deps: Deps, connection: Connection) => Date.parse(connection.tokens!.expiresAt) - deps.now().getTime() < RENEW_WITHIN_MS
+
+/** The access to use, renewed first when it is due. */
+export const currentAccess = async (deps: Deps, provider: Provider, connection: Connection) =>
+  isDue(deps, connection) ? renewAccess(deps, provider, connection) : connection.tokens!.access
+
 /** Access that works, and the accounts and pots it reaches. */
 async function openConnection(deps: Deps, provider: Provider, connection: Connection) {
   const tokens = connection.tokens!
-  const due = Date.parse(tokens.expiresAt) - deps.now().getTime() < RENEW_WITHIN_MS
+  const due = isDue(deps, connection)
   const access = due ? await renewAccess(deps, provider, connection) : tokens.access
   try {
     return { access, sources: await readSources(provider, access) }
@@ -94,7 +108,7 @@ async function openConnection(deps: Deps, provider: Provider, connection: Connec
 }
 
 /** A refresh token works once, so the new pair is stored before anything else happens. */
-async function renewAccess(deps: Deps, provider: Provider, connection: Connection): Promise<string> {
+export async function renewAccess(deps: Deps, provider: Provider, connection: Connection): Promise<string> {
   const { version, ...tokens } = connection.tokens!
   const renewed = await provider.adapter(tokens.access).renew(tokens)
   deps.log('renew', 'refused' in renewed ? renewed.refused : 'renewed')
@@ -174,6 +188,6 @@ async function keepLock(deps: Deps, held: Holder) {
 }
 
 /** Past the end of today, so a bank whose clock is ahead of this one leaves nothing out. */
-const tomorrow = (deps: Deps) => addDaysTo(deps.now().toISOString(), 1)
-const earlier = (a: string, b?: string) => b && Date.parse(b) < Date.parse(a) ? b : a
+export const tomorrow = (deps: Deps) => addDaysTo(deps.now().toISOString(), 1)
+export const earlier = (a: string, b?: string) => b && Date.parse(b) < Date.parse(a) ? b : a
 const later = (a: string, b?: string) => b && Date.parse(b) > Date.parse(a) ? b : a

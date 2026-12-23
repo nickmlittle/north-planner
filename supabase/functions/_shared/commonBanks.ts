@@ -23,6 +23,8 @@ export type CommonBank = {
   /** The questions asked since last cleared, in order. */
   asked(): string[]
   forget(): void
+  /** The earliest start asked for since last cleared. */
+  oldestAsked(): string
   /** The person approves the next sign-in at this time. */
   approveAt(at: string): void
 }
@@ -44,6 +46,7 @@ export function monzoCommon(now: () => Date): CommonBank {
     dropPot: () => { bank.pots = bank.pots.filter(row => row.id !== 'pot_bills') },
     asked: () => bank.calls.flatMap(call => call.path === '/oauth2/logout' ? ['end'] : call.query.account_id && call.query.account_id !== JOINT && call.path !== '/balance' ? [] : Object.entries(PATHS).filter(([, path]) => path === call.path).map(([what]) => what)),
     forget: () => { bank.calls.length = 0 },
+    oldestAsked: () => bank.calls.flatMap(call => call.query.since ? [new Date(call.query.since).toISOString()] : []).sort()[0]!,
     approveAt: at => { Object.defineProperty(bank, 'approvedAt', { configurable: true, get: () => now().getTime() >= Date.parse(at) ? at : undefined }) },
   }
 }
@@ -64,7 +67,7 @@ export function madeUpCommon(now: () => Date): CommonBank {
     hide: (id, answers) => { bank.hidden.set(id, answers) },
     refuse: (what, reason, times = 1) => { for (let left = times; left; left -= 1) bank.refuse.push({ what, reason }) },
     dropPot: () => { bank.pots = bank.pots.filter(row => row.id !== potId) },
-    asked: () => bank.asked, forget: () => { bank.asked.length = 0 },
+    asked: () => bank.asked, forget: () => { bank.asked.length = 0; bank.since.length = 0 }, oldestAsked: () => bank.since.map(at => new Date(at).toISOString()).sort()[0]!,
     approveAt: at => { approvedAt = at },
   }
 }

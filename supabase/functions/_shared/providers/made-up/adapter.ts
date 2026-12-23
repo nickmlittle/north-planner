@@ -28,6 +28,8 @@ export type MadeUpBank = {
   /** Refusals to give, in order, for each kind of question. */
   refuse: { what: Question; reason: Refusal }[]
   asked: Question[]
+  /** The start of each stretch of transactions asked for. */
+  since: string[]
 }
 type Question = 'accounts' | 'transactions' | 'balances' | 'renew' | 'end'
 
@@ -73,7 +75,7 @@ export function madeUpBank(now: Date): MadeUpBank {
       { id: 'made-up-trip', accountId: CURRENT, name: 'Trip', closed: false, card: false }, { id: 'made-up-coffee', accountId: CURRENT, name: 'Coffee', closed: false, card: true },
       { id: 'made-up-home', accountId: JOINT, name: 'Home bills', closed: false, card: false }, { id: 'made-up-meals', accountId: JOINT, name: 'Meals', closed: false, card: false },
     ],
-    rows, unlisted: {}, hidden: new Map(), refuse: [], asked: [],
+    rows, unlisted: {}, hidden: new Map(), refuse: [], asked: [], since: [],
   }
 }
 
@@ -115,6 +117,7 @@ export function madeUpAdapter(bank: () => MadeUpBank, now: () => Date, approvedA
     },
     async transactions(listId, since, before) {
       const refused = ask('transactions')
+      bank().since.push(since)
       if (refused) return { refused }
       const own = bank().pots.find(pot => listOf(pot.id) === listId)
       const fresh = now().getTime() - Date.parse(approvedAt()!) < 5 * 60_000
