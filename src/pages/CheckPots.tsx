@@ -4,7 +4,7 @@ import { contentIcon, FieldError, MoveStep, PageHeader } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { neededInPot } from '../domain/billSum'
-import { bankPays } from '../domain/bankMakes'
+import { bankMakesMove, bankPays } from '../domain/bankMakes'
 import { notSpentOutside } from '../domain/moveQuestions'
 import { shouldHold } from '../domain/setAsideCheck'
 import { cardLoop, loopCard } from '../domain/cardLoop'
@@ -26,6 +26,7 @@ import { heldInConflictMessage, heldMessage, useFormEdit, useSharedEditing } fro
 import { SharedRecoveryContext } from '../state/sharedRecovery'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
 import { useBank } from '../state/bank'
+import { useBankCheck } from '../state/useBankCheck'
 
 /** Explain's reasons (kept with the check). */
 const REASON_TEXT: Record<PotCheckReason, string> = { 'spent-outside': 'Spent from it outside the Amex', 'transfer-not-made': 'A transfer I haven’t made', other: 'Something else' }
@@ -159,6 +160,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
   const restored = () => account.rows.flatMap(row => { const draft = drafts?.get(row.key); return draft ? [{ key: row.key, ...draft }] : [] })
   const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(restored().map(row => [row.key, row.text])))
   const [open, setOpen] = useState<Open>(null)
+  const { stale } = useBankCheck(document, today)
   const [reason, setReason] = useState<PotCheckReason | null>(null)
   const [note, setNote] = useState('')
   const [again, setAgain] = useState(false)
@@ -248,14 +250,21 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
         const text = typed[row.key] ?? ''
         const shows = parsed.get(row.key)
         const gap = shows === undefined ? undefined : gapOf(row, shows)
-        const opened = byHand(row) && open?.key === row.key ? open.kind : null
+        // A linked Amex pot's gap is the bank's, so what's open for it closes as the bank shows the money moved.
+        const bankGap = row.bank && !stale.has(row.potId) ? row.bank.gapPence ?? 0 : 0
+        const opened = open?.key === row.key && (byHand(row) || (open.kind === 'top-up' ? bankGap < 0 : bankGap > 0)) ? open.kind : null
         const topUp = opened && open?.kind === 'top-up' ? open : null, target = { kind: 'pot' as const, potId: row.potId }
-        const back = row.kind === 'amex' && gap && gap > 0 ? extraBack(document, extraIn(shows!)) : undefined
+        const back = bankGap > 0 ? extraBack(document, bankGap) : row.kind === 'amex' && gap && gap > 0 ? extraBack(document, extraIn(shows!)) : undefined
         const elseButton = (onClick: () => void) => <button type="button" className="button button--quiet" onClick={onClick}>It’s something else</button>
         const from = row.bank && (row.since ? <span className="check-ok"><Check aria-hidden="true"/>From {row.bank.name} · {timeWhen(checkTime(row.check!), today)}</span>
           : <span className="check-todo">From {row.bank.name} · {timeWhen(checkTime(row.check!), today)}</span>)
-        const result = from ? row.outsidePence || row.aheadPence ? <span className="check-gap">{from}
-            <span className="supporting">{row.aheadPence ? `${pounds(row.aheadPence)} waiting for purchases to be sorted` : `${pounds(row.outsidePence!)} counted as spent outside the Amex`}</span>
+        const result = from ? row.outsidePence || row.bank!.aheadPence || bankGap ? <span className="check-gap">{from}
+            {bankGap ? <strong>{bankGap < 0 ? `${pounds(-bankGap)} short` : `${pounds(bankGap)} more than its bills need`}</strong>
+              : <span className="supporting">{row.bank!.aheadPence ? `${pounds(row.bank!.aheadPence)} waiting for purchases to be sorted` : `${pounds(row.outsidePence!)} counted as spent outside the Amex`}</span>}
+            {!!bankGap && <span className="check-actions">
+              {bankGap < 0 && <button type="button" className="button button--quiet" onClick={() => setOpen({ key: row.key, kind: 'top-up', pence: -bankGap })}>Top up</button>}
+              {back && <button type="button" className="button button--quiet" onClick={() => setOpen({ key: row.key, kind: 'back' })}>{back.text}</button>}
+            </span>}
             {!!row.outsidePence && <span className="check-actions">{elseButton(() => { setDocument(current => data ? notSpentOutside(current, data, row.potId, today) : current); onSaved(`${name}: something else.`) })}</span>}</span> : from
           : invalid.has(row.key) ? <FieldError id={`${fieldId}-error`}>Enter it like 1240.00</FieldError>
           : gap && spentOutsideGap(row, gap) ? <span className="check-gap is-counted"><span className="check-ok"><Check aria-hidden="true"/>{bank} has {pounds(-gap)} less · counted as spent outside the Amex</span>
@@ -284,12 +293,16 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
             <TopUpPicker document={document} target={target} shortPence={topUp.pence} today={today} now={now} nowOnly={!recordsTopUp(document, target)} onSteps={steps => {
               // Each source holds less by its step; the pot now shows what North has. Saved together: a step without the check reads as extra in the pot.
               const at = now()
-              save(row, row.north!, `${name}: topped up ${pounds(topUp.pence)}. It matches ${bank} now.`, undefined, current => recordTopUp(current, target, steps, at))
+              if (row.bank) {
+                const own = steps.filter(step => !bankMakesMove(document, step.source, target))
+                setDocument(current => recordTopUp(current, target, own, at))
+                close(); onSaved(`${name}: topped up ${pounds(topUp.pence)}.`)
+              } else save(row, row.north!, `${name}: topped up ${pounds(topUp.pence)}. It matches ${bank} now.`, undefined, current => recordTopUp(current, target, steps, at))
             }}/>
             <span className="check-actions"><button type="button" className="button button--quiet" onClick={close}>Cancel</button></span>
           </div>}
           {opened === 'back' && back && <div className="check-panel card" role="cell">
-            <ol className="steps"><MoveStep text={back.text} copyPence={back.pence} done={false} onSent={() => save(row, shows! - back.pence, `${name}: moved ${pounds(back.pence)} back.${back.pence === gap ? ` It matches ${bank} now.` : ''}`)}/></ol>
+            <ol className="steps"><MoveStep text={back.text} copyPence={back.pence} done={false} onSent={row.bank ? undefined : () => save(row, shows! - back.pence, `${name}: moved ${pounds(back.pence)} back.${back.pence === gap ? ` It matches ${bank} now.` : ''}`)}/></ol>
             <span className="check-actions"><button type="button" className="button button--quiet" onClick={close}>Cancel</button></span>
           </div>}
           {opened === 'explain' && gap && <div className="check-panel card" role="cell">

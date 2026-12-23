@@ -25,6 +25,10 @@ const open = (document: BudgetDocument, data = read(), bank: Partial<Bank> = {},
 const account = (name = 'Monzo Joint') => screen.getByRole('region', { name })
 const row = (name: string, within_ = account()) => within(within_).getByText(name).closest<HTMLElement>('[role=row]')!
 
+/** The Amex pot at the bank holds what it should, and this much more. */
+const HOLDS = 31285
+const withAmex = (pence: number, moves: AccountData['moves'] = []) => { const data = read(moves); return { ...data, readings: data.readings.map(row => row.sourceId === 'source-amex-pot' ? { ...row, pence } : row) } }
+
 it('shows a linked pot’s balance and when the bank last gave it, with nothing to type', () => {
   open(baselineDocument())
   expect(row('Groceries')).toHaveTextContent('£4,000.00')
@@ -75,8 +79,34 @@ it('says what was counted as spent outside the Amex, and can say it was somethin
 
 it('says what the Amex pot holds ahead of purchases to be sorted', () => {
   // Groceries has £62.40 to move for what's sorted on this bill.
-  open(baselineDocument(), read(bankPair('p', 'groceries', 'amex-pot', 9240, at(8))))
-  expect(row('Amex')).toHaveTextContent('From Made-up bank · 09:12£30.00 waiting for purchases to be sorted')
+  open(baselineDocument(), withAmex(60104, bankPair('p', 'groceries', 'amex-pot', 9240, at(8))))
+  expect(row('Amex')).toHaveTextContent('£30.00 waiting for purchases to be sorted')
+})
+
+it('offers to top up an Amex pot that’s short, and closes once the bank shows the money', () => {
+  const page = open(baselineDocument(), withAmex(HOLDS - 4200)), before = page.saved
+  expect(row('Amex')).toHaveTextContent('£270.85From Made-up bank · 09:12£42.00 short')
+  fireEvent.click(within(row('Amex')).getByRole('button', { name: 'Top up' }))
+  fireEvent.click(within(row('Amex')).getByRole('radio', { name: /Groceries/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Take it from here' }))
+  // The bank records it, so there's nothing to say was sent.
+  expect(within(row('Amex')).queryByRole('button', { name: 'Sent it' })).not.toBeInTheDocument()
+  expect(within(row('Amex')).getByRole('button', { name: /Copy £42/ })).toBeInTheDocument()
+  page.set({ data: withAmex(HOLDS) })
+  expect(row('Amex')).not.toHaveTextContent('short')
+  expect(within(row('Amex')).queryByRole('list')).not.toBeInTheDocument()
+  expect(page.saved).toEqual(before)
+})
+
+it('offers back what the Amex pot has over, with only its amount to copy, and neither while the bank can’t be reached', () => {
+  const page = open(baselineDocument(), withAmex(400000))
+  expect(row('Amex')).toHaveTextContent('£3,491.36 more than its bills need')
+  fireEvent.click(within(row('Amex')).getByRole('button', { name: 'Move £3,491.36 back to Monzo Joint' }))
+  expect(within(row('Amex')).getByRole('button', { name: /Copy £3,491.36/ })).toBeInTheDocument()
+  expect(within(row('Amex')).queryByRole('button', { name: 'Sent it' })).not.toBeInTheDocument()
+  page.set({ bank: { lastGoodAt: () => at(7), refresh: 'failed' } })
+  expect(row('Amex')).toHaveTextContent('From Made-up bank · 09:12')
+  expect(row('Amex')).not.toHaveTextContent('more than')
   expect(within(row('Amex')).queryByRole('button')).not.toBeInTheDocument()
 })
 

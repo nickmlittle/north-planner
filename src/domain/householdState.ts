@@ -1,6 +1,6 @@
 import { bankMakesPlanStep, bankName, bankPays, isStaleStep, NO_POTS } from './bankMakes'
 import type { BudgetDocument } from './budgetDocument'
-import { billSum, homeBill, neededInPot, type BillSum } from './billSum'
+import { billSum, homeBill, type BillSum } from './billSum'
 import { cardLoop, lentToPaidBills, type CardLoop, type LentBill } from './cardLoop'
 import { floatParts } from './payFloat'
 import { monthSpending, type DestinationSpending, type PaceBasis } from './cardSpending'
@@ -9,7 +9,7 @@ import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSortin
 import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, parseStatementKey, shiftMonth, type WaitingOn } from './cardTracker'
 import { jointWaitingOn, payerStates, whosePay } from './jointGate'
 import { moneyArrivesDates, monthPaydayPlans } from './monthStages'
-import { checksFor, leftToCheck, potChecks } from './potChecks'
+import { amexGap, checksFor, leftToCheck, potChecks } from './potChecks'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { paydayArrivals, type Arrival } from './paydayCard'
 import { arrivalDate } from './payConfirmation'
@@ -343,7 +343,7 @@ export function householdState(document: BudgetDocument, today: string = localDa
       ...note ? { note } : {}, availableFrom: addDays(bill.dueDate, -TASK_DUE_DAYS), due: bill.dueDate, next: `pay the ${billName} by ${dayDate(bill.dueDate)}`, target })
   }
   // Extra that a bill needs stays in the pot.
-  const extra = card?.setAside && gap?.gapPence ? gap.gapPence > 0 ? Math.max(0, gap.gapPence - neededInPot(document, card.id, today)) : gap.gapPence : 0
+  const extra = card?.setAside && gap ? amexGap(document, card.id, gap.gapPence, today) : 0
   if (card?.setAside && gap && extra) {
     add({ key: `gap:${card.id}`, kind: 'amex-gap', owner: EITHER, action: 'Open',
       title: extra > 0 ? `Move ${pounds(extra)} extra out of ${amexPot}` : `${capitalFirst(amexPot)} is ${pounds(-extra)} short`,
