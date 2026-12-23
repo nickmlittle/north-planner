@@ -146,6 +146,15 @@ describe('approving again', () => {
     expect(bank.calls.at(-1)).toMatchObject({ method: 'POST', path: '/oauth2/logout' })
   })
 
+  it('refuses a person whose bank another adult has already connected, and ends that access', async () => {
+    const { bank, deps, store, stateOf, signedIn } = setup()
+    await signedIn()
+    const state = stateOf(await connect(deps, ben, 'monzo'))
+    expect(await completeReturn(deps, { state, code: 'code-ada' })).toEqual({ otherSignIn: true })
+    expect([...store.connections.values()].find(row => row.membershipId === ben.membershipId)!.tokens).toBeUndefined()
+    expect(bank.calls.at(-1)).toMatchObject({ path: '/oauth2/logout' })
+  })
+
   it('refuses when none of the accounts found are the ones it has', async () => {
     const { bank, store, signedIn, watch } = setup()
     const id = await signedIn()

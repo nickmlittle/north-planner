@@ -2,14 +2,12 @@ import { readSources } from './connect.ts'
 import { LOCK_SECONDS, faultCode, type Deps } from './deps.ts'
 import { ProviderRefused, RECENT_DAYS, addDaysTo, type BankTransaction, type Provider, type ProviderAdapter, type SourceAccount } from './providers/types.ts'
 import { readList } from './readList.ts'
+import { isDue, renewAccess } from './renew.ts'
 import type { Connection, FedAccount, Holder, Outcome, Rows } from './store.ts'
 
 /** `waiting`: the person hasn't finished approving, or North is still catching up. */
 export type RefreshResult = Outcome | 'busy' | 'stopped' | 'waiting'
 
-const HOUR_MS = 3_600_000
-/** Renewed with a day in hand, so the daily refresh always does it before the access lapses. */
-const RENEW_WITHIN_MS = 25 * HOUR_MS
 /** Read again each time, for anything the bank changed or listed late. */
 export const OVERLAP_DAYS = 3
 const BACK_OFF_MS = 5 * 60_000
@@ -20,27 +18,37 @@ const MOST_TURNS = 3
 export const backingOff = (deps: Deps, { latest }: Connection) =>
   latest?.outcome === 'limited' && !!latest.finishedAt && deps.now().getTime() - Date.parse(latest.finishedAt) < BACK_OFF_MS
 
+/** Why it may not refresh now, if it may not. */
+function notNow(deps: Deps, connection?: Connection): RefreshResult | undefined {
+  if (!connection?.mayRun) return 'stopped'
+  if (connection.state === 'needs-approval') return 'approve-again'
+  if (!connection.tokens || connection.state === 'awaiting-approval' || connection.state === 'catching-up') return 'waiting'
+  return backingOff(deps, connection) ? 'limited' : undefined
+}
+
 /** Refreshes one connection. Safe to call from anywhere, at any time, as often as anyone likes. */
 export async function refreshConnection(deps: Deps, connectionId: string): Promise<RefreshResult> {
-  const before = await deps.store.readConnection(connectionId)
-  if (!before?.mayRun) return 'stopped'
-  if (before.state === 'needs-approval') return 'approve-again'
-  if (!before.tokens || before.state === 'awaiting-approval' || before.state === 'catching-up') return 'waiting'
-  if (backingOff(deps, before)) return 'limited'
   const held = { connectionId, holder: deps.random() }
   let result: RefreshResult = 'busy'
-  for (let turn = 0; turn < MOST_TURNS && await deps.store.takeLock(held, LOCK_SECONDS); turn += 1) {
+  for (let turn = 0; turn < MOST_TURNS; turn += 1) {
+    // Looked at afresh each time: the person may have signed in again while the last turn ran.
+    const reason = notNow(deps, await deps.store.readConnection(connectionId))
+    if (reason) return reason
+    if (!await deps.store.takeLock(held, LOCK_SECONDS)) return result
     result = await updateOnce(deps, held)
     // Someone asked while this ran. What they wanted may have come too late for it, so it runs once more.
-    if (!await deps.store.releaseLock(held) || result !== 'good') break
+    if (!await deps.store.releaseLock(held)) break
   }
   return result
 }
 
-/** An update that catching up has begun: where its transactions still have to be read from, and how far back it reaches. */
-export type Begun = { updateId: string; since: string; reaches: string }
+/** An update that catching up has begun, and how far back that reaches. */
+export type Begun = { updateId: string; reaches: string }
 
-/** One update under a lock already held. It reads from 3 days before the last good one, unless catching up has begun it. */
+/** Where an account's transactions still have to be read from. Each has its own, because a bank can leave one out for a while. */
+export const readFrom = (deps: Deps, { readUpTo }: FedAccount) => addDaysTo(readUpTo ?? deps.now().toISOString(), readUpTo ? -OVERLAP_DAYS : -RECENT_DAYS)
+
+/** One update under a lock already held. */
 export async function updateOnce(deps: Deps, held: Holder, begun?: Begun): Promise<Outcome | 'stopped'> {
   const connection = await deps.store.readConnection(held.connectionId)
   const provider = connection && deps.provider(connection.provider)
@@ -52,23 +60,28 @@ export async function updateOnce(deps: Deps, held: Holder, begun?: Begun): Promi
     deps.log('refresh', outcome)
     return outcome
   }
+  const needsApproval = () => deps.store.setState(held.connectionId, 'needs-approval', { onlyFrom: connection.state })
   try {
+    const open = new Set((await deps.store.fedAccounts(held.connectionId)).filter(row => !row.closed).map(row => row.sourceAccountId))
     const { access, sources } = await openConnection(deps, provider, connection)
     const saved = await deps.store.saveSources(held, sources)
     if ('refused' in saved) {
-      await deps.store.setState(held.connectionId, 'needs-approval')
+      await needsApproval()
       return await finish('approve-again')
     }
-    const from = begun?.since ?? addDaysTo(connection.lastGoodUpdateAt ?? deps.now().toISOString(), connection.lastGoodUpdateAt ? -OVERLAP_DAYS : -RECENT_DAYS)
-    let reaches = begun?.reaches ?? from
+    let reaches = begun?.reaches
     let failed = false
     for (const account of saved.accounts) {
       const source = sources.find(row => row.providerId === account.providerId)
-      if (account.closed || !source) continue
+      if (!source) continue
+      if (account.closed) {
+        if (open.has(account.sourceAccountId)) await readLast(deps, held, provider.adapter(access), account)
+        continue
+      }
       try {
-        const read = await readAccount(deps, held, provider.adapter(access), source, account, from)
+        const read = await readAccount(deps, held, provider.adapter(access), source, account)
         reread ||= read.reread
-        if (!begun && read.reaches > reaches) reaches = read.reaches
+        if (!begun && (!reaches || Date.parse(read.reaches) > Date.parse(reaches))) reaches = read.reaches
       } catch (error) {
         // One account the bank can't answer for doesn't hold up another.
         if (!(error instanceof ProviderRefused) || error.reason !== 'failed') throw error
@@ -80,18 +93,12 @@ export async function updateOnce(deps: Deps, held: Holder, begun?: Begun): Promi
     const reason = error instanceof ProviderRefused ? error.reason : undefined
     if (!reason) deps.log('fault', faultCode(error))
     if (reason === 'approve-again' || reason === 'not-approved') {
-      await deps.store.setState(held.connectionId, 'needs-approval')
+      await needsApproval()
       return await finish('approve-again')
     }
     return await finish(reason === 'limited' ? 'limited' : 'failed')
   }
 }
-
-const isDue = (deps: Deps, connection: Connection) => Date.parse(connection.tokens!.expiresAt) - deps.now().getTime() < RENEW_WITHIN_MS
-
-/** The access to use, renewed first when it is due. */
-export const currentAccess = async (deps: Deps, provider: Provider, connection: Connection) =>
-  isDue(deps, connection) ? renewAccess(deps, provider, connection) : connection.tokens!.access
 
 /** Access that works, and the accounts and pots it reaches. */
 async function openConnection(deps: Deps, provider: Provider, connection: Connection) {
@@ -107,26 +114,11 @@ async function openConnection(deps: Deps, provider: Provider, connection: Connec
   }
 }
 
-/** A refresh token works once, so the new pair is stored before anything else happens. */
-export async function renewAccess(deps: Deps, provider: Provider, connection: Connection): Promise<string> {
-  const { version, ...tokens } = connection.tokens!
-  const renewed = await provider.adapter(tokens.access).renew(tokens)
-  deps.log('renew', 'refused' in renewed ? renewed.refused : 'renewed')
-  if ('refused' in renewed) throw new ProviderRefused(renewed.refused)
-  if (!await deps.store.renewTokens(connection.connectionId, version, renewed)) {
-    // Disconnected or approved afresh meanwhile. This pair belongs to neither, so it isn't left working.
-    const now = await deps.store.readConnection(connection.connectionId)
-    if (now?.state === 'ended') await provider.endAccess(renewed.access)
-    throw new ProviderRefused('failed')
-  }
-  return renewed.access
-}
-
 type AccountRead = { reaches: string; reread: boolean }
 
-async function readAccount(deps: Deps, held: Holder, adapter: ProviderAdapter, source: SourceAccount, account: FedAccount, since: string): Promise<AccountRead> {
+async function readAccount(deps: Deps, held: Holder, adapter: ProviderAdapter, source: SourceAccount, account: FedAccount): Promise<AccountRead> {
   const read = (from: string) => readAndSave(deps, held, adapter, source, account, from)
-  const reaches = await read(since)
+  const reaches = await read(readFrom(deps, account))
   const unexplained = async () => {
     const rows = await deps.store.potDifferences(held, account.sourceAccountId)
     return rows.filter(row => row.differencePence !== row.recordedPence)
@@ -147,7 +139,7 @@ async function readAccount(deps: Deps, held: Holder, adapter: ProviderAdapter, s
 /** Reads the transactions, then the balances, and stores them together: a balance never misses a move already stored. */
 async function readAndSave(deps: Deps, held: Holder, adapter: ProviderAdapter, source: SourceAccount, account: FedAccount, since: string): Promise<string> {
   await keepLock(deps, held)
-  const rows: Rows = { transactions: [], moves: [], readings: [], potLists: [] }
+  const rows: Rows = { transactions: [], moves: [], readings: [], potLists: [], readUpTo: deps.now().toISOString() }
   let reaches = since
   if (account.kind === 'current') {
     const list = await readList(adapter, account.providerId, since, tomorrow(deps), deps.now())
@@ -164,6 +156,16 @@ async function readAndSave(deps: Deps, held: Holder, adapter: ProviderAdapter, s
   await keepLock(deps, held)
   await deps.store.saveRows(held, account.sourceAccountId, rows)
   return reaches
+}
+
+/** What an account did before it closed. Its bank may no longer say, which holds nothing else up. */
+async function readLast(deps: Deps, held: Holder, adapter: ProviderAdapter, account: FedAccount) {
+  if (account.kind !== 'current') return
+  await keepLock(deps, held)
+  const readUpTo = deps.now().toISOString()
+  const list = await readList(adapter, account.providerId, readFrom(deps, account), tomorrow(deps), deps.now())
+  if (list.refused) return deps.log('refresh', 'closed-account-refused')
+  await deps.store.saveRows(held, account.sourceAccountId, { transactions: list.transactions, moves: list.moves, potLists: list.potLists, readings: [], readUpTo, ...list.missing ? { missing: list.missing } : {} })
 }
 
 /**

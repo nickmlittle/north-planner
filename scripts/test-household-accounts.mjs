@@ -1,0 +1,135 @@
+// The functions' own code against the real database, with a made-up Monzo. Each story is rolled back.
+import assert from 'node:assert/strict';
+import console from 'node:console';
+import { randomUUID } from 'node:crypto';
+import process from 'node:process';
+import { URL } from 'node:url';
+import pg from 'pg';
+import { carryOn, prompt } from '../supabase/functions/_shared/catchUp.ts';
+import { approveAgain, completeReturn, connect, disconnect } from '../supabase/functions/_shared/connect.ts';
+import { PERSONAL, answer, busyMonzo, moveToPot, pay } from '../supabase/functions/_shared/providers/monzo/fixtures.ts';
+import { monzoProvider } from '../supabase/functions/_shared/providers/monzo/provider.ts';
+import { databaseStore } from '../supabase/functions/_shared/store.ts';
+import { prepareLocalDatabase } from './test-household-db.mjs';
+
+const DAY = 86_400_000;
+const daysAgo = days => new Date(Date.now() - days * DAY).toISOString();
+
+async function story(connection, name, tell) {
+  const db = new pg.Client({ connectionString: connection });
+  await db.connect();
+  await db.query('begin');
+  try {
+    const rows = async (text, values) => (await db.query(text, values)).rows;
+    const household = randomUUID();
+    const users = { ada: randomUUID(), ben: randomUUID() };
+    const join = async who => {
+      const membershipId = randomUUID();
+      await db.query('insert into public.household_memberships (id, household_id, user_id, role, adult_id) values ($1, $2, $3, $4, $5)', [membershipId, household, users[who], who === 'ben' ? 'member' : 'owner', who]);
+      return { userId: users[who], householdId: household, membershipId };
+    };
+    await db.query('insert into auth.users (id) values ($1), ($2)', [users.ada, users.ben]);
+    await db.query("insert into public.household_spaces (id, timezone) values ($1, 'Europe/London')", [household]);
+    await db.query('insert into public.household_budgets (household_id, document, revision) values ($1, $2, 1)', [household, { version: 4, budget: { accounts: [], pots: [] } }]);
+    await db.query('insert into private.household_persistence_activation (household_id, activated_at) values ($1, now())', [household]);
+
+    const store = databaseStore({ async query(text, values) {
+      await db.query('set local role service_role');
+      const answered = await db.query(text, values);
+      await db.query('reset role');
+      return answered;
+    } });
+    const bank = busyMonzo();
+    const shift = Date.now() - Date.parse(bank.now);
+    const older = by => { for (const list of Object.values(bank.lists)) for (const row of list) { row.created = new Date(Date.parse(row.created) + by).toISOString(); if (row.settled) row.settled = row.created; } };
+    older(shift);
+    const now = () => new Date();
+    const callWith = access => { const ask = answer(bank, () => access ?? ''); return (...sent) => { bank.now = now().toISOString(); return ask(...sent); }; };
+    const provider = monzoProvider({ clientId: 'client-north', returnAddress: 'https://functions.example/return', now, callWith });
+    const chained = [];
+    const logged = [];
+    const deps = { store, now, provider: () => provider, random: () => randomUUID(), sleep: async () => {}, log: (event, outcome) => { logged.push(`${event} ${outcome}`); }, startNext: async step => { chained.push(step); } };
+    const signIn = async (member, { code = 'code-ada', again } = {}) => {
+      bank.approvedAt = now().toISOString();
+      const asked = again ? await approveAgain(deps, member, again) : await connect(deps, member, 'monzo');
+      assert.ok('address' in asked, `sign-in refused: ${asked.refused}`);
+      const { connectionId } = await completeReturn(deps, { state: new URL(asked.address).searchParams.get('state'), code });
+      assert.ok(connectionId, 'the return was refused');
+      await carryOn(deps, { connectionId });
+      for (let step = 0; chained.length && step < 50; step += 1) await carryOn(deps, chained.shift());
+      assert.equal((await store.readConnection(connectionId)).state, 'active', logged.join(', '));
+      return connectionId;
+    };
+    const stored = async id => (await rows('select 1 from private.bank_transactions where provider_id = $1', [id])).length === 1;
+    const fed = async id => (await store.fedAccounts(id)).length;
+    const leave = member => db.query('update public.household_memberships set revoked_at = clock_timestamp() where id = $1', [member.membershipId]);
+    await tell({ rows, db, bank, deps, store, join, leave, signIn, stored, fed, older, logged });
+    console.log(`PASS: ${name}`);
+  } finally {
+    await db.query('rollback');
+    await db.end();
+  }
+}
+
+const { connection } = prepareLocalDatabase(process.argv.slice(2));
+
+await story(connection, 'a first connection stores every account, and a second refresh adds nothing', async ({ rows, bank, deps, join, signIn, fed }) => {
+  const id = await signIn(await join('ada'));
+  assert.equal(await fed(id), 2);
+  const counted = () => rows('select (select count(*) from private.bank_transactions) as transactions, (select count(*) from private.bank_moves) as moves, (select sum(unexplained_pence) from private.source_pots) as unexplained');
+  const before = await counted();
+  assert.equal(before[0].unexplained, '0');
+  assert.ok(bank.calls.length);
+  assert.equal(await prompt(deps, id), 'good');
+  assert.deepEqual(await counted(), before);
+});
+
+await story(connection, 'an adult who leaves and comes back feeds their accounts again at once', async ({ bank, deps, join, leave, signIn, stored, fed, store }) => {
+  const first = await join('ada');
+  const old = await signIn(first);
+  await leave(first);
+  assert.equal((await store.readConnection(old)).state, 'ended');
+  const id = await signIn(await join('ada'));
+  assert.equal(await fed(id), 2);
+  const move = moveToPot(bank, 'pot_bills', 1_111, daysAgo(0.001));
+  assert.equal(await prompt(deps, id), 'good');
+  assert.ok(await stored(move.id));
+});
+
+await story(connection, 'the other adult’s connection takes over a joint account when its feeder leaves', async ({ rows, bank, deps, join, leave, signIn, stored, fed }) => {
+  const ada = await join('ada');
+  const ben = await join('ben');
+  await signIn(ada);
+  const all = bank.accounts;
+  bank.accounts = all.filter(row => row.type === 'uk_retail_joint');
+  // While Ada's connection feeds it, Ben's leaves it alone.
+  const id = await signIn(ben, { code: 'code-ben' });
+  assert.equal(await fed(id), 0);
+  await leave(ada);
+  const move = moveToPot(bank, 'pot_bills', 1_111, daysAgo(0.001));
+  assert.equal(await prompt(deps, id), 'good');
+  assert.equal(await fed(id), 1);
+  assert.ok(await stored(move.id));
+  assert.equal((await rows('select 1 from private.source_accounts where joint')).length, 1);
+});
+
+await story(connection, 'connecting again after 200 days reads the whole gap while the window is open', async ({ db, bank, deps, join, signIn, stored, older }) => {
+  const ada = await join('ada');
+  const old = await signIn(ada);
+  await db.query("update private.source_accounts set read_up_to = read_up_to - interval '200 days'");
+  await db.query("update private.bank_transactions set at = at - interval '200 days'");
+  await db.query("update private.bank_moves set at = at - interval '200 days'");
+  older(-200 * DAY);
+  await disconnect(deps, ada, old, false);
+  const missed = pay(bank, PERSONAL, -3_210, daysAgo(150));
+  await signIn(ada);
+  assert.ok(await stored(missed.id));
+});
+
+await story(connection, 'one adult’s bank is never attached to the other', async ({ rows, deps, join, signIn }) => {
+  await signIn(await join('ada'));
+  const ben = await join('ben');
+  const { address } = await connect(deps, ben, 'monzo');
+  assert.deepEqual(await completeReturn(deps, { state: new URL(address).searchParams.get('state'), code: 'code-ada' }), { otherSignIn: true });
+  assert.equal((await rows('select 1 from private.account_connection_secrets where access_secret_id is not null')).length, 1);
+});

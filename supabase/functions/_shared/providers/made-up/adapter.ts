@@ -28,6 +28,10 @@ export type MadeUpBank = {
   /** Refusals to give, in order, for each kind of question. */
   refuse: { what: Question; reason: Refusal }[]
   asked: Question[]
+  /** The refresh token that works now, and when the access lapses. A bank rebuilt for each request remembers neither. */
+  refreshToken?: string
+  accessEndsAt?: number
+  issued: number
   /** The start of each stretch of transactions asked for. */
   since: string[]
 }
@@ -75,7 +79,7 @@ export function madeUpBank(now: Date): MadeUpBank {
       { id: 'made-up-trip', accountId: CURRENT, name: 'Trip', closed: false, card: false }, { id: 'made-up-coffee', accountId: CURRENT, name: 'Coffee', closed: false, card: true },
       { id: 'made-up-home', accountId: JOINT, name: 'Home bills', closed: false, card: false }, { id: 'made-up-meals', accountId: JOINT, name: 'Meals', closed: false, card: false },
     ],
-    rows, unlisted: {}, hidden: new Map(), refuse: [], asked: [], since: [],
+    rows, unlisted: {}, hidden: new Map(), refuse: [], asked: [], since: [], issued: 0,
   }
 }
 
@@ -88,6 +92,7 @@ export function madeUpAdapter(bank: () => MadeUpBank, now: () => Date, approvedA
     held.asked.push(what)
     const index = held.refuse.findIndex(row => row.what === what)
     if (index >= 0) return held.refuse.splice(index, 1)[0]!.reason
+    if (held.accessEndsAt && now().getTime() >= held.accessEndsAt) return 'signed-out'
     const approved = approvedAt()
     return approved && Date.parse(approved) <= now().getTime() ? undefined : 'not-approved'
   }
@@ -150,9 +155,19 @@ export function madeUpAdapter(bank: () => MadeUpBank, now: () => Date, approvedA
       held.asked.push('renew')
       const index = held.refuse.findIndex(row => row.what === 'renew')
       if (index >= 0) return { refused: held.refuse.splice(index, 1)[0]!.reason === 'approve-again' ? 'approve-again' : 'failed' }
-      return tokens.refresh ? { ...tokens, expiresAt: addDaysTo(now().toISOString(), 1.25) } : { refused: 'approve-again' }
+      return tokens.refresh && (!held.refreshToken || held.refreshToken === tokens.refresh) ? { ...tokens, ...issue(held, now()) } : { refused: 'approve-again' }
     },
   }
+}
+
+const ACCESS_LASTS_DAYS = 1.25
+/** A refresh token works once, as a real one does. */
+function issue(bank: MadeUpBank, at: Date) {
+  bank.issued += 1
+  bank.refreshToken = `made-up-refresh-${bank.issued}`
+  const expiresAt = addDaysTo(at.toISOString(), ACCESS_LASTS_DAYS)
+  bank.accessEndsAt = Date.parse(expiresAt)
+  return { refresh: bank.refreshToken, expiresAt }
 }
 
 /** Approval in the app takes the person a few seconds. */
@@ -165,7 +180,7 @@ export function madeUpProvider({ returnAddress, now, bank = () => madeUpBank(now
     approvalLastsDays: 90,
     approvalAddress: state => `${returnAddress}?${new URLSearchParams({ code: 'made-up', state }).toString()}`,
     exchange: async code => code === 'made-up'
-      ? { tokens: { access: `made-up ${now().toISOString()}`, refresh: 'made-up-refresh', expiresAt: addDaysTo(now().toISOString(), 1.25) }, providerUserId: MADE_UP_ADA } : { refused: 'failed' },
+      ? { tokens: { access: `made-up ${now().toISOString()}`, ...issue(bank(), now()) }, providerUserId: MADE_UP_ADA } : { refused: 'failed' },
     adapter: access => madeUpAdapter(bank, now, () => approvedAt(access)),
     endAccess: async () => { bank().asked.push('end'); return true },
   }

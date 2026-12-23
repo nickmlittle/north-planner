@@ -33,6 +33,8 @@ export type FakeMonzo = {
   /** The refresh token that works now. It works once. */
   refreshToken: string
   accessToken: string
+  /** When the access lapses. */
+  accessEndsAt?: number
   tokensIssued: number
 }
 
@@ -142,7 +144,7 @@ export function answer(bank: FakeMonzo, token: () => string = () => bank.accessT
       return error(row!.status, row!.code ?? 'interrupted')
     }
     if (path === '/oauth2/token') return issue(bank, form)
-    if (token() !== bank.accessToken) return error(401, 'unauthorized.bad_access_token')
+    if (token() !== bank.accessToken || (bank.accessEndsAt && Date.parse(bank.now) >= bank.accessEndsAt)) return error(401, 'unauthorized.bad_access_token')
     if (path === '/oauth2/logout') { bank.accessToken = 'logged-out'; bank.refreshToken = 'logged-out'; return { status: 200, body: {} } }
     if (!bank.approvedAt) return error(403, 'forbidden.insufficient_permissions')
     if (path === '/accounts') return { status: 200, body: { accounts: bank.accounts } }
@@ -159,6 +161,7 @@ function issue(bank: FakeMonzo, form: Record<string, string>) {
   bank.tokensIssued += 1
   bank.accessToken = `access-${bank.tokensIssued}`
   bank.refreshToken = `refresh-${bank.tokensIssued}`
+  bank.accessEndsAt = Date.parse(bank.now) + 107_999_000
   return { status: 200, body: { access_token: bank.accessToken, refresh_token: bank.refreshToken, expires_in: 107_999, token_type: 'Bearer', user_id: form.code === 'code-ben' ? BEN : ADA } }
 }
 

@@ -24,6 +24,13 @@ export async function readList(adapter: ProviderAdapter, listId: string, since: 
     read.moves.push(...batch.moves.filter(row => fresh.has(row.providerId)))
     read.potLists.push(...batch.potLists.filter(row => !read.potLists.some(known => known.listId === row.listId)))
     for (const id of fresh) seen.add(id)
+    // A bank that can't get past where it started would be asked the same thing for ever.
+    if (batch.next && Date.parse(batch.next) <= Date.parse(from)) {
+      if (Date.parse(from) >= Date.parse(recent)) return { ...read, refused: 'failed' }
+      read.missing = { from, to: recent }
+      from = recent
+      continue
+    }
     from = batch.next
   }
   return read

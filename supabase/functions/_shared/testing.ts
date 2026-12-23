@@ -11,7 +11,7 @@ type Made = {
   stateHash?: string; stateExpiresAt?: string; providerUserId?: string; tokens?: Connection['tokens']; version: number; webhookKey: string
 }
 type Pot = { id: string; accountId: string; providerId: string; listId?: string; name: string; closed: boolean; spentFromDirectly: boolean; opening?: number; unexplained: number }
-type Account = { id: string; connectionId: string; providerId: string; kind: FedAccount['kind']; joint: boolean; closed: boolean; missing?: { from: string; to: string } }
+type Account = { id: string; connectionId: string; providerId: string; kind: FedAccount['kind']; joint: boolean; closed: boolean; missing?: { from: string; to: string }; readUpTo?: string }
 
 export class MemoryStore implements Store {
   connections = new Map<string, Made>()
@@ -70,6 +70,7 @@ export class MemoryStore implements Store {
   async saveTokens(connectionId: string, providerUserId: string, tokens: Parameters<Store['saveTokens']>[2]) {
     const made = this.connections.get(connectionId)
     if (!made || !this.mayRun(connectionId) || made.providerUserId && made.providerUserId !== providerUserId) return false
+    if ([...this.connections.values()].some(row => row.providerUserId === providerUserId && row.membershipId !== made.membershipId && row.state !== 'ended')) return false
     made.version += 1
     Object.assign(made, { providerUserId, tokens: { ...tokens, version: made.version }, state: 'awaiting-approval' })
     return true
@@ -91,9 +92,9 @@ export class MemoryStore implements Store {
       ...latest ? { latest: { id: latest.id, outcome: latest.outcome, finishedAt: latest.finishedAt, place: latest.place } } : {},
     } as Connection
   }
-  async setState(connectionId: string, state: Connection['state'], approvalEndsOn?: string) {
+  async setState(connectionId: string, state: Connection['state'], { approvalEndsOn, onlyFrom }: { approvalEndsOn?: string; onlyFrom?: Connection['state'] } = {}) {
     const made = this.connections.get(connectionId)
-    if (made && made.state !== 'ended') Object.assign(made, { state }, approvalEndsOn ? { approvalEndsOn } : {})
+    if (made && made.state !== 'ended' && (!onlyFrom || made.state === onlyFrom)) Object.assign(made, { state }, approvalEndsOn ? { approvalEndsOn } : {})
   }
 
   async takeLock({ connectionId, holder }: Holder, seconds: number) {
@@ -159,7 +160,7 @@ export class MemoryStore implements Store {
   }
   async fedAccounts(connectionId: string): Promise<FedAccount[]> {
     return this.accounts.filter(row => row.connectionId === connectionId).map(row => ({
-      sourceAccountId: row.id, providerId: row.providerId, kind: row.kind, currency: 'GBP', joint: row.joint, closed: row.closed, missing: row.missing,
+      sourceAccountId: row.id, providerId: row.providerId, kind: row.kind, currency: 'GBP', joint: row.joint, closed: row.closed, missing: row.missing, readUpTo: row.readUpTo,
       pots: this.pots.filter(pot => pot.accountId === row.id).map(pot => ({ sourcePotId: pot.id, providerId: pot.providerId, listId: pot.listId, closed: pot.closed, spentFromDirectly: pot.spentFromDirectly })),
     }))
   }
@@ -174,6 +175,9 @@ export class MemoryStore implements Store {
       if (latest?.pence === row.pence) latest.confirmedAt = row.trueAt
       else this.readings.push({ ...row, confirmedAt: row.trueAt })
     }
+    const account = this.accounts.find(row => row.id === accountId)!
+    if (rows.readUpTo && (!account.readUpTo || rows.readUpTo > account.readUpTo)) account.readUpTo = rows.readUpTo
+    for (const row of rows.transactions) if (row.declined) this.moves.delete(row.providerId)
     if ('missing' in rows) this.accounts.find(row => row.id === accountId)!.missing = rows.missing ?? undefined
   }
   async potDifferences(_: Holder, accountId: string) {

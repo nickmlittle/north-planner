@@ -66,6 +66,8 @@ create table private.source_accounts (
   linked_by_setup_id uuid,
   missing_from timestamptz,
   missing_to timestamptz,
+  -- Every transaction up to here has been read. A bank can leave one account out for a while, so each keeps its own.
+  read_up_to timestamptz,
   check (joint = (owner_membership_id is null)),
   check ((north_account_id is null) = (counts_from is null))
 );
@@ -392,6 +394,13 @@ begin
   if not found or not private.connection_may_run(target_connection) or coalesce(new_provider_user_id, '') = '' or known_user <> new_provider_user_id then
     return false;
   end if;
+  -- One person's bank belongs to one adult. Otherwise someone sent a sign-in address could be attached to whoever sent it.
+  perform pg_advisory_xact_lock(hashtextextended('provider person ' || new_provider_user_id, 0));
+  if exists (select from public.account_connections as mine join public.account_connections as other on other.provider = mine.provider
+      join private.account_connection_secrets as held on held.connection_id = other.id
+      where mine.id = target_connection and other.membership_id <> mine.membership_id and other.state <> 'ended' and held.provider_user_id = new_provider_user_id) then
+    return false;
+  end if;
   perform private.write_connection_tokens(target_connection, new_access, new_refresh, new_expires_at);
   update private.account_connection_secrets as held set provider_user_id = new_provider_user_id where held.connection_id = target_connection;
   update public.account_connections as connection set state = 'awaiting-approval' where connection.id = target_connection;
@@ -434,11 +443,12 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   where connection.id = target_connection;
 $$;
 
-create function private.set_connection_state(target_connection uuid, new_state text, new_approval_ends_on date default null)
+-- With only_from, nothing changes unless that is still its state: the person may have signed in again meanwhile.
+create function private.set_connection_state(target_connection uuid, new_state text, new_approval_ends_on date default null, only_from text default null)
 returns void language sql security definer set search_path = '' as $$
   update public.account_connections as connection
     set state = new_state, approval_ends_on = coalesce(new_approval_ends_on, connection.approval_ends_on)
-    where connection.id = target_connection and connection.state <> 'ended' and new_state <> 'ended';
+    where connection.id = target_connection and connection.state <> 'ended' and new_state <> 'ended' and (only_from is null or connection.state = only_from);
 $$;
 
 -- One refresh at a time -------------------------------------------------------------------------------------------
@@ -547,7 +557,6 @@ declare
   pot record;
   matched uuid;
   matched_pot uuid;
-  known boolean;
 begin
   perform private.require_refresh_holder(target_connection, current_holder);
   select made.* into connection from public.account_connections as made where made.id = target_connection;
@@ -565,9 +574,9 @@ begin
         array(select jsonb_array_elements_text(given.value -> 'owner_ids')) as owner_ids, given.value -> 'pots' as pots
       from jsonb_array_elements(accounts) as given(value)
   loop
-    select map.source_account_id, true into matched, known from private.source_account_connections as map
+    select map.source_account_id into matched from private.source_account_connections as map
       where map.connection_id = target_connection and map.provider_account_id = listed.provider_id;
-    if known is not true then
+    if matched is null then
       -- The same account, from a connection its owner has since ended, or a joint one the other adult already feeds.
       select account.id into matched from private.source_accounts as account
         join private.source_account_connections as map on map.source_account_id = account.id
@@ -589,15 +598,16 @@ begin
           returning id into matched;
       end if;
       insert into private.source_account_connections (connection_id, provider_account_id, source_account_id)
-        values (target_connection, listed.provider_id, matched);
-      -- Taking over from a connection that has ended. Where each pot started is worked out afresh.
-      update private.source_accounts as account
-        set fed_by_connection_id = target_connection, owner_membership_id = case when account.joint then null else connection.membership_id end
-        where account.id = matched and account.fed_by_connection_id <> target_connection
-          and exists (select from public.account_connections as feeder where feeder.id = account.fed_by_connection_id and feeder.state = 'ended');
-      if found then
-        update private.source_pots as held set opening_pence = null, unexplained_pence = 0 where held.source_account_id = matched;
-      end if;
+        values (target_connection, listed.provider_id, matched)
+        on conflict on constraint source_account_connections_pkey do update set source_account_id = excluded.source_account_id;
+    end if;
+    -- Taking over from a connection that has ended. Where each pot started is worked out afresh.
+    update private.source_accounts as account
+      set fed_by_connection_id = target_connection, owner_membership_id = case when account.joint then null else connection.membership_id end
+      where account.id = matched and account.fed_by_connection_id <> target_connection
+        and exists (select from public.account_connections as feeder where feeder.id = account.fed_by_connection_id and feeder.state = 'ended');
+    if found then
+      update private.source_pots as held set opening_pence = null, unexplained_pence = 0 where held.source_account_id = matched;
     end if;
 
     update private.source_accounts as account set currency = listed.currency, closed = listed.closed, owner_provider_user_ids = listed.owner_ids
@@ -664,7 +674,7 @@ create function private.fed_accounts(target_connection uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object(
       'source_account_id', account.id, 'provider_id', map.provider_account_id, 'kind', account.kind, 'currency', account.currency,
-      'joint', account.joint, 'closed', account.closed, 'missing_from', account.missing_from, 'missing_to', account.missing_to,
+      'joint', account.joint, 'closed', account.closed, 'missing_from', account.missing_from, 'missing_to', account.missing_to, 'read_up_to', account.read_up_to,
       'pots', (select coalesce(jsonb_agg(jsonb_build_object('source_pot_id', pot.id, 'provider_id', pot_map.provider_pot_id, 'list_id', pot_map.provider_list_id,
           'closed', pot.closed, 'spent_from_directly', pot.spent_from_directly) order by pot_map.provider_pot_id), '[]')
         from private.source_pots as pot join private.source_pot_connections as pot_map on pot_map.source_pot_id = pot.id and pot_map.connection_id = target_connection
@@ -756,6 +766,9 @@ begin
     update private.source_accounts as account
       set missing_from = (given #>> '{missing,from}')::timestamptz, missing_to = (given #>> '{missing,to}')::timestamptz
       where account.id = target_account;
+  end if;
+  if given ? 'read_up_to' then
+    update private.source_accounts as account set read_up_to = greatest(account.read_up_to, (given ->> 'read_up_to')::timestamptz) where account.id = target_account;
   end if;
 end;
 $$;
@@ -899,6 +912,25 @@ end;
 $$;
 
 -- Ends connections whose owner has left the household, and those started 30 days ago with no setup finished.
+-- Someone removed from the household is no longer asked for anything: their tokens go at once, and what they fed can be
+-- fed by someone else.
+create function private.end_removed_member_connections()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  target uuid;
+begin
+  for target in select connection.id from public.account_connections as connection
+    where connection.membership_id = new.id and connection.state <> 'ended' for update
+  loop
+    perform private.forget_connection_tokens(target);
+    update public.account_connections as connection set state = 'ended' where connection.id = target;
+  end loop;
+  return null;
+end;
+$$;
+create trigger end_removed_member_connections after update of revoked_at on public.household_memberships
+  for each row when (old.revoked_at is null and new.revoked_at is not null) execute function private.end_removed_member_connections();
+
 create function private.end_idle_connections()
 returns integer language plpgsql security definer set search_path = '' as $$
 declare
@@ -909,7 +941,7 @@ begin
     select connection.id from public.account_connections as connection
       join public.household_memberships as membership on membership.id = connection.membership_id
       where connection.state <> 'ended' and (membership.revoked_at is not null or (
-        connection.created_at < clock_timestamp() - interval '30 days'
+        greatest(connection.created_at, (select max(setup.finished_at) from private.account_setups as setup where setup.connection_id = connection.id)) < clock_timestamp() - interval '30 days'
           and not exists (select from private.account_setups as setup where setup.connection_id = connection.id and setup.state = 'finished')))
       for update of connection
   loop
@@ -1234,7 +1266,7 @@ grant usage on schema private to service_role;
 grant execute on function private.owns_connection(uuid, uuid, uuid), private.connection_may_run(uuid),
   private.begin_connection(uuid, uuid, uuid, text, text, timestamptz), private.begin_approval_again(uuid, uuid, uuid, text, timestamptz),
   private.claim_connection_state(text), private.save_connection_tokens(uuid, text, text, text, timestamptz),
-  private.renew_connection_tokens(uuid, integer, text, text, timestamptz), private.read_connection(uuid), private.set_connection_state(uuid, text, date),
+  private.renew_connection_tokens(uuid, integer, text, text, timestamptz), private.read_connection(uuid), private.set_connection_state(uuid, text, date, text),
   private.take_refresh_lock(uuid, uuid, integer), private.renew_refresh_lock(uuid, uuid, integer), private.release_refresh_lock(uuid, uuid),
   private.start_account_update(uuid, uuid), private.save_update_place(uuid, jsonb), private.finish_account_update(uuid, text, timestamptz, boolean),
   private.save_source_accounts(uuid, uuid, jsonb), private.fed_accounts(uuid), private.save_account_rows(uuid, uuid, uuid, jsonb),

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BANKS, connected } from './commonBanks.ts'
+import { carryOn, prompt } from './catchUp.ts'
+import { approveAgain, completeReturn } from './connect.ts'
 import { refreshConnection } from './refresh.ts'
 import { ada, ben } from './testing.ts'
 
@@ -200,5 +202,64 @@ describe.each(BANKS)('refreshing a connection to %s', (_, bankFor) => {
     await refresh()
     expect(store.connections.get(id)!.tokens).toBeUndefined()
     expect(bank.asked()).toEqual(['renew', 'end'])
+  })
+
+  /** A refresh each day, renewing as it goes. */
+  const days = async (made: Awaited<ReturnType<typeof setup>>, count: number) => {
+    for (let day = 0; day < count; day += 1) { made.clock.at += DAY; expect(await made.refresh()).toBe('good') }
+  }
+
+  it('reads everything an account missed while the bank left it out', async () => {
+    const made = await setup()
+    made.bank.away(true)
+    await days(made, 4)
+    const id = made.bank.spend(1_234, made.minutesAgo(3 * 24 * 60))
+    await days(made, 6)
+    made.bank.away(false)
+    await days(made, 1)
+    expect(made.store.transactions.get(id)?.pence).toBe(-1_234)
+  })
+
+  it('reads 89 days of an account that first appears later', async () => {
+    const made = await setup()
+    const joint = made.store.accounts.find(row => row.joint)!
+    made.store.accounts = made.store.accounts.filter(row => row !== joint)
+    made.store.transactions.clear(); made.store.moves.clear()
+    const id = made.bank.spend(1_234, made.minutesAgo(80 * 24 * 60))
+    await made.refresh()
+    expect(made.store.transactions.has(id)).toBe(true)
+  })
+
+  it('reads the last of an account that has just closed, once, and isn’t held up if it can’t', async () => {
+    for (const refused of [false, true]) {
+      const made = await setup()
+      const id = made.bank.spend(1_234, made.minutesAgo(30))
+      made.bank.close()
+      // The other account is read too, so both are refused at once.
+      if (refused) made.bank.refuse('transactions', 'failed', 9)
+      await made.refresh()
+      expect(made.store.transactions.has(id)).toBe(!refused)
+      expect(made.store.accounts.find(row => row.joint)!.closed).toBe(true)
+    }
+  })
+
+  it('leaves a new sign-in alone when it lands while a refresh is running', async () => {
+    const made = await setup()
+    const read = made.bank.provider.adapter
+    let signedIn = false
+    made.bank.provider.adapter = access => { const adapter = read(access); return { ...adapter, balances: async (...sent) => {
+      const answer = await adapter.balances(...sent).catch(() => [])
+      if (!signedIn) {
+        signedIn = true
+        made.bank.approveAt(new Date(made.clock.at + 30_000).toISOString())
+        const address = await approveAgain(made.deps, ada, made.id) as { address: string }
+        const { connectionId } = await completeReturn(made.deps, { state: new URL(address.address).searchParams.get('state')!, code: made.bank.potId.startsWith('made-up') ? 'made-up' : 'code-ada' })
+        expect(await carryOn(made.deps, { connectionId: connectionId! })).toBe('busy')
+      }
+      return answer
+    } } }
+    await prompt(made.deps, made.id)
+    await made.settle()
+    expect(made.store.connections.get(made.id)!.state).toBe('active')
   })
 })

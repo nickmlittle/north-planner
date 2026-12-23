@@ -1,9 +1,11 @@
 import { LOCK_SECONDS, type Deps } from './deps.ts'
-import { ProviderRefused, addDaysTo, type Provider } from './providers/types.ts'
+import { ProviderRefused, addDaysTo, type Provider, type Refusal } from './providers/types.ts'
+import { renewAccess } from './renew.ts'
 import type { Holder, Member, SourceRows } from './store.ts'
 
 const STATE_MS = 15 * 60_000
 const LOOK_EVERY_MS = 2_000
+const SLOWED_MS = 30_000
 /** One request may live 150 seconds, so it hands over well before that. */
 const LONGEST_WATCH_MS = 100_000
 
@@ -84,15 +86,28 @@ export async function readSources(provider: Provider, access: string): Promise<S
  * saves them and leaves the connection catching up. `more`: there is longer to wait than one request may take.
  */
 export async function watchForApproval(deps: Deps, held: Holder, until: string): Promise<'approved' | 'waiting' | 'more' | 'refused'> {
+  let renewedOnce = false
   const handOver = deps.now().getTime() + LONGEST_WATCH_MS
   for (;;) {
     const connection = await deps.store.readConnection(held.connectionId)
     const provider = connection && deps.provider(connection.provider)
     if (!connection?.tokens || !provider || connection.state !== 'awaiting-approval' || !await deps.store.renewLock(held, LOCK_SECONDS)) return 'waiting'
+    let refusal: Refusal | undefined
     const sources = await readSources(provider, connection.tokens.access).catch((error: unknown) => {
-      if (error instanceof ProviderRefused) return undefined
-      throw error
+      if (!(error instanceof ProviderRefused)) throw error
+      refusal = error.reason
+      return undefined
     })
+    if (refusal === 'signed-out') {
+      // The access lapsed before the person approved. If it can't be renewed, only signing in again will do.
+      const renewed = !renewedOnce && await renewAccess(deps, provider, connection).catch((error: unknown) => {
+        if (error instanceof ProviderRefused) return undefined
+        throw error
+      })
+      if (!renewed) return 'waiting'
+      renewedOnce = true
+      continue
+    }
     // An answer with no accounts at all is not an approval.
     if (sources?.length) {
       const saved = await deps.store.saveSources(held, sources)
@@ -100,7 +115,7 @@ export async function watchForApproval(deps: Deps, held: Holder, until: string):
       // A new update, so catching up starts from what is missing now and not from where an earlier one stopped.
       if (!refused) await deps.store.startUpdate(held)
       const endsOn = addDaysTo(deps.now().toISOString(), provider.approvalLastsDays).slice(0, 10)
-      await deps.store.setState(held.connectionId, refused ? 'needs-approval' : 'catching-up', refused ? undefined : endsOn)
+      await deps.store.setState(held.connectionId, refused ? 'needs-approval' : 'catching-up', refused ? {} : { approvalEndsOn: endsOn })
       deps.log('approval', refused ? 'other-accounts' : 'approved')
       return refused ? 'refused' : 'approved'
     }
@@ -110,6 +125,6 @@ export async function watchForApproval(deps: Deps, held: Holder, until: string):
       return 'waiting'
     }
     if (now >= handOver) return 'more'
-    await deps.sleep(LOOK_EVERY_MS)
+    await deps.sleep(refusal === 'limited' ? SLOWED_MS : LOOK_EVERY_MS)
   }
 }

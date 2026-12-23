@@ -4,6 +4,9 @@ import type { Call } from '../types.ts'
 const ORIGIN = 'https://api.monzo.com'
 const SIGN_IN = 'https://auth.monzo.com/'
 
+/** Well inside the time a refresh holds its lock, so a call that hangs never outlives it. */
+const LONGEST_MS = 25_000
+
 type Values = Record<string, string>
 type Allowed = { required?: string[]; optional?: string[]; valid?: (values: Values) => boolean }
 
@@ -38,7 +41,7 @@ export const approvalAddress = (clientId: string, returnAddress: string, state: 
 export type MonzoClient = { id: string; secret: string }
 
 /** The client details are added here, so nothing above this line ever holds them. */
-export function monzoCall({ fetch, client, access }: { fetch: typeof globalThis.fetch; client: MonzoClient; access?: string }): Call {
+export function monzoCall({ fetch, client, access, longestMs = LONGEST_MS }: { fetch: typeof globalThis.fetch; client: MonzoClient; access?: string; longestMs?: number }): Call {
   return async (method, path, query = {}, form = {}) => {
     const allowed = LIST.get(`${method} ${path}`)
     if (!allowed || !fits(allowed.query, query) || !fits(allowed.form, form)) throw new Error('That call is not on the list North may make.')
@@ -46,7 +49,7 @@ export function monzoCall({ fetch, client, access }: { fetch: typeof globalThis.
     const signingIn = path === '/oauth2/token'
     try {
       const response = await fetch(`${ORIGIN}${path}${search && `?${search}`}`, {
-        method, redirect: 'manual',
+        method, redirect: 'manual', signal: AbortSignal.timeout(longestMs),
         headers: signingIn ? { 'content-type': 'application/x-www-form-urlencoded' } : { authorization: `Bearer ${access ?? ''}` },
         ...signingIn ? { body: new URLSearchParams({ ...form, client_id: client.id, client_secret: client.secret }).toString() } : {},
       })

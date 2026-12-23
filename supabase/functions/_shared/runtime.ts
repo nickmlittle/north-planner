@@ -1,4 +1,5 @@
 import pg from 'npm:pg@8.23.1'
+import { asServer } from './database.ts'
 import { faultCode } from './deps.ts'
 import type { HandlerDeps } from './handlers.ts'
 import { madeUpProvider } from './providers/made-up/adapter.ts'
@@ -17,8 +18,6 @@ const now = () => new Date()
 
 export function runtimeDeps(): HandlerDeps {
   const pool = new pg.Pool({ connectionString: setting('SUPABASE_DB_URL'), max: 2, idleTimeoutMillis: 10_000 })
-  // From here on this can only run the functions the database lets the server run. It can read no table.
-  pool.on('connect', client => { void client.query('set role service_role') })
   pool.on('error', () => undefined)
 
   const returnAddress = setting('ACCOUNTS_RETURN_ADDRESS')
@@ -34,7 +33,7 @@ export function runtimeDeps(): HandlerDeps {
   const madeUp = Deno.env.get('MADE_UP_PROVIDER') === 'on' ? madeUpProvider({ returnAddress, now }) : undefined
 
   return {
-    store: databaseStore(pool), now, random: () => crypto.randomUUID(), sharedSecret, northAddress, origins: [new URL(northAddress).origin],
+    store: databaseStore(asServer(pool)), now, random: () => crypto.randomUUID(), sharedSecret, northAddress, origins: [new URL(northAddress).origin],
     provider: name => name === 'monzo' ? monzo : name === 'made-up' ? madeUp : undefined,
     sleep: ms => new Promise(resolve => { setTimeout(resolve, ms) }),
     log: (event, outcome) => { console.log(`${event}: ${outcome}`) },

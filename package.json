@@ -43,6 +43,7 @@
     "check": "npm run lint && npm test && npm run build",
     "test:db": "node scripts/test-household-db.mjs",
     "test:db:races": "node scripts/test-household-races.mjs",
+    "test:db:accounts": "node scripts/test-household-accounts.mjs",
     "test:db:validation": "node scripts/test-household-validation.mjs",
     "test:db:runner": "node --test scripts/test-household-runner.mjs"
   }

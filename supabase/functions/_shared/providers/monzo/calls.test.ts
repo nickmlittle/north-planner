@@ -66,4 +66,9 @@ describe('the fixed list of Monzo calls', () => {
     const refusal = await call('PUT', '/pots/pot_x/deposit', {}, { client_secret: client.secret }).catch((error: Error) => error.message)
     expect(refusal).not.toMatch(/made-up|pot_x/)
   })
+
+  it('gives up on a call that never answers', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>((_address, options) => new Promise((_resolve, reject) => { options?.signal?.addEventListener('abort', () => reject(new Error('aborted'))) }))
+    await expect(monzoCall({ fetch, client, access: 'made-up-access', longestMs: 5 })('GET', '/accounts')).resolves.toEqual({ status: 0, body: null })
+  })
 })

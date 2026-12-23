@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 \ir household_helpers.sql
-select plan(198);
+select plan(204);
 
 create function tests.fixture(id integer) returns uuid language sql immutable as $$
   select ('76000000-0000-0000-0000-' || lpad(id::text, 12, '0'))::uuid
@@ -128,6 +128,15 @@ select is(private.save_connection_tokens(tests.noted('ada')::uuid, 'person-ada',
 select is(private.read_connection(tests.noted('ada')::uuid) #>> '{tokens,access}', 'token-a1', 'the server can read the access back');
 select is(private.read_connection(tests.noted('ada')::uuid) ->> 'state', 'awaiting-approval', 'the connection waits for approval');
 select is(private.save_connection_tokens(tests.noted('ada')::uuid, 'person-ben', 'token-b', 'token-b', now()), false, 'another person''s sign-in is refused');
+select private.set_connection_state(tests.noted('ada')::uuid, 'needs-approval', null, 'active');
+select is(private.read_connection(tests.noted('ada')::uuid) ->> 'state', 'awaiting-approval', 'a refresh that began before a new sign-in cannot undo it');
+select tests.note('ben-early', private.begin_connection(tests.fixture(2), tests.fixture(11), tests.fixture(22), 'made-up', 'hash-early', now() + interval '15 minutes') ->> 'connection_id');
+select is(private.save_connection_tokens(tests.noted('ben-early')::uuid, 'person-ada', 'token-x', 'token-x', now()), false, 'a person whose bank is connected cannot be attached to the other adult');
+select is(private.read_connection(tests.noted('ben-early')::uuid) -> 'tokens', 'null'::jsonb, 'and nothing of theirs is kept');
+reset role;
+delete from private.account_connection_secrets where connection_id = tests.noted('ben-early')::uuid;
+delete from public.account_connections where id = tests.noted('ben-early')::uuid;
+set local role service_role;
 select is(private.renew_connection_tokens(tests.noted('ada')::uuid, 1, 'token-a2', 'token-r2', now() + interval '30 hours'), true, 'a renewal replaces the pair');
 select is(private.renew_connection_tokens(tests.noted('ada')::uuid, 1, 'token-a3', 'token-r3', now() + interval '30 hours'), false, 'a renewal of a pair already replaced is not stored');
 select is(private.read_connection(tests.noted('ada')::uuid) #>> '{tokens,refresh}', 'token-r2', 'the newer pair stands');
@@ -392,14 +401,30 @@ select throws_ok($$select private.save_account_rows(tests.noted('ada')::uuid, te
 select is(private.resume_household_sync(tests.fixture(1), tests.fixture(11), tests.fixture(21)), true, 'either adult can start it again');
 select is(private.connection_may_run(tests.noted('ada')::uuid), true, 'and it may run');
 reset role;
+-- Undone today, a month after connecting.
+update public.account_connections set created_at = now() - interval '60 days' where id = tests.noted('ada')::uuid;
+create temporary table kept_setups as select id, state, finished_at from private.account_setups;
+update private.account_setups set state = 'undone', finished_at = now() where connection_id = tests.noted('ada')::uuid and finished_at is not null;
+set local role service_role;
+select is(private.end_idle_connections(), 0, 'a setup undone today has a month to be done again');
+reset role;
+update private.account_setups as made set finished_at = now() - interval '31 days' where made.finished_at is not null;
+savepoint idle;
+set local role service_role;
+select is(private.end_idle_connections(), 1, 'and then the daily job ends the connection');
+reset role;
+rollback to savepoint idle;
+update private.account_setups as made set state = kept.state, finished_at = kept.finished_at from kept_setups as kept where kept.id = made.id;
+update public.account_connections set created_at = now() where id = tests.noted('ada')::uuid;
 update public.household_memberships set revoked_at = now() where id = tests.fixture(22);
 set local role service_role;
 select is(private.connection_may_run(tests.noted('ben')::uuid), false, 'a removed adult''s connection may not run');
 select is(private.connections_due()::text, format('["%s"]', tests.noted('ada')), 'nor does the daily job see it');
-select is(private.end_idle_connections(), 1, 'the daily job ends it');
+select is(private.end_idle_connections(), 0, 'and there is nothing left for the daily job to end');
 select is(private.connection_for_webhook('no-such-key'), null, 'an unknown webhook key finds nothing');
 reset role;
 select is((select state from public.account_connections where id = tests.noted('ben')::uuid), 'ended', 'so it is ended');
+select is((select access_secret_id is null and refresh_secret_id is null from private.account_connection_secrets where connection_id = tests.noted('ben')::uuid), true, 'its tokens are deleted the moment they are removed');
 select tests.note('key', webhook_key) from private.account_connection_secrets where connection_id = tests.noted('ada')::uuid;
 set local role service_role;
 select is(private.connection_for_webhook(tests.noted('key'))::text, tests.noted('ada'), 'a known one finds its connection');

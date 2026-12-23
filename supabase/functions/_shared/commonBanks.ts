@@ -1,5 +1,5 @@
 import { MADE_UP_ADA, madeUpBank, madeUpProvider } from './providers/made-up/adapter.ts'
-import { JOINT, NOW, answer, busyMonzo, moveToPot } from './providers/monzo/fixtures.ts'
+import { JOINT, NOW, answer, busyMonzo, moveToPot, pay } from './providers/monzo/fixtures.ts'
 import { monzoProvider } from './providers/monzo/provider.ts'
 import type { Provider } from './providers/types.ts'
 import { ada, testClock, testDeps } from './testing.ts'
@@ -20,6 +20,12 @@ export type CommonBank = {
   hide(id: string, answers: number): void
   refuse(what: 'accounts' | 'transactions' | 'balances' | 'renew', reason: 'limited' | 'failed' | 'approve-again' | 'signed-out', times?: number): void
   dropPot(): void
+  /** Leaves the pot's account out of the list of accounts, or puts it back. */
+  away(gone: boolean): void
+  /** Marks the pot's account closed. */
+  close(): void
+  /** Spends from the pot's account, and returns the payment's ID. */
+  spend(pence: number, at: string): string
   /** The questions asked since last cleared, in order. */
   asked(): string[]
   forget(): void
@@ -34,6 +40,7 @@ const PATHS = { accounts: '/accounts', transactions: '/transactions', balances: 
 
 export function monzoCommon(now: () => Date): CommonBank {
   const bank = busyMonzo()
+  const accounts = bank.accounts
   const answering = (access?: string) => { const ask = answer(bank, () => access ?? ''); return ((...sent: Parameters<typeof ask>) => { bank.now = now().toISOString(); return ask(...sent) }) as typeof ask }
   const pot = () => bank.pots.find(row => row.id === 'pot_bills')!
   return {
@@ -44,6 +51,9 @@ export function monzoCommon(now: () => Date): CommonBank {
     hide: (id, answers) => { bank.hidden.set(id, answers) },
     refuse: (what, reason, times = 1) => { for (let left = times; left; left -= 1) bank.interrupt.push({ path: PATHS[what], status: STATUS[reason][0], code: STATUS[reason][1] }) },
     dropPot: () => { bank.pots = bank.pots.filter(row => row.id !== 'pot_bills') },
+    away: gone => { bank.accounts = accounts.filter(row => !gone || row.id !== JOINT) },
+    close: () => { bank.accounts = accounts.map(row => row.id === JOINT ? { ...row, closed: true } : row) },
+    spend: (pence, at) => pay(bank, JOINT, -pence, at).id,
     asked: () => bank.calls.flatMap(call => call.path === '/oauth2/logout' ? ['end'] : call.query.account_id && call.query.account_id !== JOINT && call.path !== '/balance' ? [] : Object.entries(PATHS).filter(([, path]) => path === call.path).map(([what]) => what)),
     forget: () => { bank.calls.length = 0 },
     oldestAsked: () => bank.calls.flatMap(call => call.query.since ? [new Date(call.query.since).toISOString()] : []).sort()[0]!,
@@ -53,6 +63,7 @@ export function monzoCommon(now: () => Date): CommonBank {
 
 export function madeUpCommon(now: () => Date): CommonBank {
   const bank = madeUpBank(now())
+  const accounts = bank.accounts
   let approvedAt: string | undefined
   const potId = 'made-up-home'
   let made = 0
@@ -67,6 +78,9 @@ export function madeUpCommon(now: () => Date): CommonBank {
     hide: (id, answers) => { bank.hidden.set(id, answers) },
     refuse: (what, reason, times = 1) => { for (let left = times; left; left -= 1) bank.refuse.push({ what, reason }) },
     dropPot: () => { bank.pots = bank.pots.filter(row => row.id !== potId) },
+    away: gone => { bank.accounts = accounts.filter(row => !gone || row.id !== 'made-up-joint') },
+    close: () => { bank.accounts = accounts.map(row => row.id === 'made-up-joint' ? { ...row, closed: true } : row) },
+    spend: (pence, at) => { made += 1; const id = `spent-${made}`; bank.rows.push({ id, accountId: 'made-up-joint', at, pence: -pence, description: 'Shop', by: MADE_UP_ADA }); return id },
     asked: () => bank.asked, forget: () => { bank.asked.length = 0; bank.since.length = 0 }, oldestAsked: () => bank.since.map(at => new Date(at).toISOString()).sort()[0]!,
     approveAt: at => { approvedAt = at },
   }

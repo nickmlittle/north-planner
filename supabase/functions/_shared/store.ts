@@ -17,11 +17,13 @@ export type Connection = {
 }
 export type SourceRows = SourceAccount & { /** Left out when they weren't read. */ pots?: SourcePot[] }
 export type FedPot = { sourcePotId: string; providerId: string; listId?: string; closed: boolean; spentFromDirectly: boolean }
-export type FedAccount = { sourceAccountId: string; providerId: string; kind: SourceAccount['kind']; currency: string; joint: boolean; closed: boolean; missing?: { from: string; to: string }; pots: FedPot[] }
+export type FedAccount = { sourceAccountId: string; providerId: string; kind: SourceAccount['kind']; currency: string; joint: boolean; closed: boolean; missing?: { from: string; to: string }; /** Every transaction up to then has been read. */ readUpTo?: string; pots: FedPot[] }
 export type Rows = {
   transactions: BankTransaction[]; moves: BankMove[]; readings: Reading[]; potLists: { potProviderId: string; listId: string }[]
   /** Null clears it. Left out, it stays as it was. */
   missing?: { from: string; to: string } | null
+  /** The whole of the account's list was read, up to then. It never goes back. */
+  readUpTo?: string
 }
 export type PotDifference = { sourcePotId: string; differencePence: number; recordedPence: number }
 type Refused<Reason extends string> = { refused: Reason }
@@ -34,7 +36,8 @@ export interface Store {
   /** False when the pair being replaced isn't the newest, or the connection has ended. */
   renewTokens(connectionId: string, version: number, tokens: Tokens): Promise<boolean>
   readConnection(connectionId: string): Promise<Connection | undefined>
-  setState(connectionId: string, state: Exclude<ConnectionState, 'ended'>, approvalEndsOn?: string): Promise<void>
+  /** With `onlyFrom`, nothing changes unless that is still its state: a new sign-in may have landed meanwhile. */
+  setState(connectionId: string, state: Exclude<ConnectionState, 'ended'>, more?: { approvalEndsOn?: string; onlyFrom?: ConnectionState }): Promise<void>
 
   /** False when someone else has it, who is then asked to refresh once more. */
   takeLock(held: Holder, seconds: number): Promise<boolean>
@@ -72,7 +75,7 @@ const stretch = (from: unknown, to: unknown) => text(from) && text(to) ? { missi
 
 const accountRow = (value: Json): FedAccount => ({
   sourceAccountId: String(value.source_account_id), providerId: String(value.provider_id), kind: value.kind as FedAccount['kind'], currency: String(value.currency),
-  joint: value.joint === true, closed: value.closed === true, ...stretch(value.missing_from, value.missing_to),
+  joint: value.joint === true, closed: value.closed === true, ...stretch(value.missing_from, value.missing_to), readUpTo: text(value.read_up_to),
   pots: (value.pots as Json[]).map(pot => ({ sourcePotId: String(pot.source_pot_id), providerId: String(pot.provider_id), listId: text(pot.list_id), closed: pot.closed === true, spentFromDirectly: pot.spent_from_directly === true })),
 })
 
@@ -116,7 +119,7 @@ export function databaseStore(database: Database): Store {
         ...latest ? { latest: { id: String(latest.id), outcome: text(latest.outcome) as Outcome | undefined, finishedAt: text(latest.finished_at), place: latest.place ?? undefined } } : {},
       }
     },
-    async setState(connectionId, state, approvalEndsOn) { await run('set_connection_state', connectionId, state, approvalEndsOn ?? null) },
+    async setState(connectionId, state, { approvalEndsOn, onlyFrom } = {}) { await run('set_connection_state', connectionId, state, approvalEndsOn ?? null, onlyFrom ?? null) },
 
     async takeLock({ connectionId, holder }, seconds) { return await run('take_refresh_lock', connectionId, holder, seconds) === true },
     async renewLock({ connectionId, holder }, seconds) { return await run('renew_refresh_lock', connectionId, holder, seconds) === true },
@@ -146,6 +149,7 @@ export function databaseStore(database: Database): Store {
         readings: rows.readings.map(row => ({ kind: row.of.kind, provider_id: row.of.providerId, pence: row.pence, currency: row.currency, true_at: row.trueAt })),
         pot_lists: rows.potLists.map(row => ({ pot_provider_id: row.potProviderId, list_id: row.listId })),
         ...rows.missing === undefined ? {} : { missing: rows.missing },
+        ...rows.readUpTo ? { read_up_to: rows.readUpTo } : {},
       }))
     },
     async potDifferences({ connectionId }, sourceAccountId) {

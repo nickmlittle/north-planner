@@ -227,4 +227,52 @@ describe.each(BANKS)('catching up with %s', (_, bankFor) => {
     await settleInTime(made)
     expect(made.connection().state).toBe('active')
   })
+
+  it('uses a refresh token once when a read fails just after renewing', async () => {
+    const made = await setup()
+    await made.away(120)
+    made.store.stopped = true
+    await made.settle()
+    made.store.stopped = false
+    made.clock.at += 6 * 3_600_000
+    made.bank.refuse('transactions', 'failed')
+    made.bank.forget()
+    await prompt(made.deps, made.id)
+    await made.settle()
+    expect(made.bank.asked().filter(what => what === 'renew')).toHaveLength(1)
+    expect(made.connection().state).toBe('active')
+  })
+
+  it('doesn’t call a stretch missing because renewing was refused', async () => {
+    const made = await setup()
+    await made.away(120)
+    made.connection().tokens!.expiresAt = new Date(made.clock.at + 3_600_000).toISOString()
+    made.bank.refuse('renew', 'approve-again')
+    await made.settle()
+    expect(made.connection().state).toBe('needs-approval')
+    expect(made.store.accounts.every(row => !row.missing)).toBe(true)
+  })
+
+  it('notices an approval given after the access lapsed', async () => {
+    const made = await setup()
+    made.bank.approveAt('2099-01-01T00:00:00Z')
+    await made.store.setState(made.id, 'needs-approval')
+    await made.approve(await approveAgain(made.deps, ada, made.id))
+    made.chained.length = 0
+    made.clock.at += 31 * 3_600_000
+    made.bank.approveAt(new Date(made.clock.at - 60_000).toISOString())
+    await carryOn(made.deps, { connectionId: made.id })
+    await made.settle()
+    expect(made.connection().state).toBe('active')
+  })
+
+  it('asks less often for an approval when told to slow down', async () => {
+    const made = await setup()
+    made.bank.approveAt('2099-01-01T00:00:00Z')
+    await made.store.setState(made.id, 'needs-approval')
+    made.bank.refuse('accounts', 'limited', 100)
+    made.bank.forget()
+    await made.approve(await approveAgain(made.deps, ada, made.id))
+    expect(made.bank.asked().filter(what => what === 'accounts').length).toBeLessThan(6)
+  })
 })
