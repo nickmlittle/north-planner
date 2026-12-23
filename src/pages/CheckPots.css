@@ -46,6 +46,7 @@
 .check-result { grid-column: 1 / -1; }
 /* A linked pot has no field: its figures take the row. */
 .check-row--bank { grid-template-columns: minmax(0, 1fr); }
+.check-row--bank .check-input { display: none; }
 .check-row + .check-row { border-top: var(--hairline) solid var(--divider); }
 .check-name { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .check-north small, .check-todo, .check-account-foot span { color: var(--moss); font: var(--type-small); }
@@ -80,6 +81,6 @@
   .check-table-head + .check-row { border-top: var(--hairline) solid var(--divider); }
   .check-table-head > span:nth-child(2), .check-north { text-align: end; }
   .check-north { grid-column: auto; color: var(--ink); font: var(--type-body); font-variant-numeric: tabular-nums; }
-  .check-input { grid-row: auto; grid-column: auto; }
+  .check-input, .check-row--bank .check-input { display: block; grid-row: auto; grid-column: auto; }
   .check-result { grid-column: 4; }
 }

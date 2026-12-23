@@ -287,8 +287,8 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
           <span role="cell" className="check-name">{name}</span>
           <span role="cell" className="check-north">{row.bank ? pounds(row.bank.pence) : row.north === undefined ? '—' : pounds(row.north)}
             {!!row.toMove && <small>{row.left !== undefined ? `${pounds(row.left)} left + ` : 'with '}{pounds(row.toMove)} to move</small>}</span>
-          {!row.bank && <span role="cell" className="check-input"><input ref={row === hand[0] ? first : undefined} aria-label={`${name} in ${bank}`} inputMode="decimal" value={text} aria-invalid={invalid.has(row.key) || undefined} aria-describedby={invalid.has(row.key) ? `${fieldId}-error` : undefined}
-            onChange={event => { setTypedOn({ ...typedOn, [row.key]: edit.capture() }); setKept(undefined); setTyped({ ...typed, [row.key]: event.target.value }); if (open?.key === row.key) close() }}/></span>}
+          <span role="cell" className="check-input">{!row.bank && <input ref={row === hand[0] ? first : undefined} aria-label={`${name} in ${bank}`} inputMode="decimal" value={text} aria-invalid={invalid.has(row.key) || undefined} aria-describedby={invalid.has(row.key) ? `${fieldId}-error` : undefined}
+            onChange={event => { setTypedOn({ ...typedOn, [row.key]: edit.capture() }); setKept(undefined); setTyped({ ...typed, [row.key]: event.target.value }); if (open?.key === row.key) close() }}/>}</span>
           <span role="cell" className="check-result" aria-live="polite">{result}</span>
           {topUp && <div className="check-panel card" role="cell">
             <TopUpPicker document={document} target={target} shortPence={topUp.pence} today={today} now={now} nowOnly={!recordsTopUp(document, target)} onSteps={steps => {

@@ -40,6 +40,12 @@ it('shows a linked pot’s balance and when the bank last gave it, with nothing 
   expect(screen.queryByText(/moves first/)).not.toBeInTheDocument()
 })
 
+it.each([['every pot is linked', JOINT_POTS], ['some are', ['bills', 'amex-pot']]])('has a cell for each heading when %s', (_, pots) => {
+  open(baselineDocument(), read([], pots))
+  const [head, ...rows] = within(account()).getAllByRole('row'), headings = within(head!).getAllByRole('columnheader')
+  expect(rows.map(cells => within(cells).getAllByRole('cell').length)).toEqual(rows.map(() => headings.length))
+})
+
 it('gives the day when that was earlier', () => {
   open(baselineDocument(), read([], JOINT_POTS, at(21, 5, 14)))
   expect(row('Bills')).toHaveTextContent('From Made-up bank · 14/12 21:05')
