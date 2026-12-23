@@ -44,6 +44,14 @@ it('says what each answer means, with no word of a balance changing', () => {
   expect(say(-3000, { kind: 'between-pots', otherPotId: 'holidays' })).toMatchObject({ label: 'Holidays', done: '£30.00 counted as moved from Groceries to Holidays.' })
   expect(say(3000, { kind: 'between-pots', otherPotId: 'holidays' })).toMatchObject({ done: '£30.00 counted as moved from Holidays to Groceries.' })
 })
+it('says money back out was a payday move taken back, still to make', () => {
+  const document = baselineDocument(), answer: MoveAnswer = { kind: 'planned', month: '2026-12', stepKey: 'household:move:groceries' }
+  const amount = -200, whole = answerWords(document, nameMoves(document, read(bankMove('out', 'groceries', amount, AT)))[0]!, answer, 'ada')
+  expect(whole.label).toMatch(/^December’s £([\d,.]+) for Groceries, moved back$/)
+  expect(whole.note).toBe(`The payday move, with £${/£([\d,.]+)/.exec(whole.label)![1]} still to move`)
+  expect(whole.done).toBe('£2.00 taken off December’s payday move to Groceries.')
+})
+
 it('says what a payday move would leave to move', () => {
   const planned = { kind: 'planned', month: '2026-12', stepKey: 'household:move:groceries' } as const
   const { label, note } = say(1000, planned)

@@ -76,7 +76,8 @@ const stands = (tick: StepTick | undefined, { upTo }: PlannedTotal) => !!tick &&
 function withTicks(document: BudgetDocument, named: readonly NamedMove[]): BudgetDocument {
   return [...plannedTotals(named).values()].reduce((next, total) => {
     const { planned, pence, at, provider } = total
-    const amount = Math.abs(pence), by = `${BANK_MARK}${provider}`
+    // Taken back out, it made no step.
+    const amount = 'stepKey' in planned ? Math.max(0, pence) : Math.abs(pence), by = `${BANK_MARK}${provider}`
     if (!amount) return next
     if ('stepKey' in planned) return stands(document.ticks?.[planned.month]?.[planned.stepKey], total) ? next : setStepTick(next, planned.month, planned.stepKey, amount, new Date(at), by)
     const tracker = cardTracker(document), cardId = parseStatementKey(planned.statementKey)?.cardId

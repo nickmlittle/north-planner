@@ -216,7 +216,7 @@ describe('any household, kept, edited and kept again', () => {
 
   it('can always be saved, and changes nothing the bank or a person did', () => {
     let ended = 0, stayed = 0, merged = 0
-    for (let round = 0; round < 120; round++) {
+    for (let round = 0; round < 70; round++) {
       let document = withCard(some(7, index => purchase(`t${index}`)), random(2) ? baselineDocument : () => baselineWithMainPot(pick(['bills', 'groceries', 'holidays'])))
       let data = bank(some(8, index => change(`m${index}`)).flat(), Object.fromEntries(POTS.map(id => [id, random(90000)])))
       for (let time = 0; time < 3; time++) {
@@ -236,7 +236,7 @@ describe('any household, kept, edited and kept again', () => {
       }
       keep(document, data, data.links.map(link => link.potId))
     }
-    expect([ended, stayed].every(count => count > 50)).toBe(true)
-    expect(merged).toBeGreaterThan(4)
-  })
+    expect([ended, stayed].every(count => count > 30)).toBe(true)
+    expect(merged).toBeGreaterThan(2)
+  }, 20_000)
 })

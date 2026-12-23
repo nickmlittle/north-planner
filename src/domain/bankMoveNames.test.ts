@@ -208,6 +208,60 @@ describe('payday', () => {
   })
 })
 
+describe('payday money that goes straight back out', () => {
+  const document = baselineDocument(), pence = amountOf(document, 'groceries')
+  const into = (id: string, at: string, amount = pence) => bankMove(id, 'groceries', amount, at), out = (id: string, at: string, amount = pence) => bankMove(id, 'groceries', -amount, at)
+  const made = (from: BudgetDocument, moves: BankMove[]) => stepStatus(applyBank(from, bank(moves), TODAY).ticks?.['2026-12'], 'household:move:groceries', pence).state
+  const moves = [into('in', on('2026-11-30')), out('out', on('2026-11-30', '09:05:00'))]
+
+  it('leaves the step to do, and asks only what the money out was, with the step first', () => {
+    expect(names(document, moves)).toEqual({ in: undefined, out: undefined })
+    expect(made(document, moves)).toBe('todo')
+    expect(asked(document, moves)).toEqual(['out'])
+    expect(offered(document, moves, 'out')[0]).toEqual(step('groceries'))
+  })
+
+  it('leaves it to do once that’s the answer, and has it done after any other', () => {
+    const back = say(document, 'out', step('groceries'))
+    expect([made(back, moves), asked(back, moves)]).toEqual(['todo', []])
+    for (const kind of ['spent', 'outside', 'other'] as const) {
+      const said = say(document, 'out', { kind })
+      expect([kind, made(said, moves), asked(said, moves)]).toEqual([kind, 'done', []])
+    }
+  })
+
+  it('takes the money when it’s moved again, once, however it was answered', () => {
+    const again = [...moves, into('again', on('2026-12-01'))]
+    expect(names(document, again)).toMatchObject({ in: undefined, again: 'payday' })
+    for (const from of [document, say(document, 'out', step('groceries'))]) expect(applyBank(from, bank(again), TODAY).ticks!['2026-12']!['household:move:groceries']).toMatchObject({ amountPence: pence, at: on('2026-12-01') })
+    expect(made(document, [...again, out('gone', on('2026-12-01', '10:00:00'))])).toBe('todo')
+  })
+
+  it('goes for money that arrived in parts, or that someone had said was the step', () => {
+    const parts = [into('a', on('2026-11-30'), 1000), into('b', on('2026-11-30', '09:01:00'), pence - 1000)]
+    expect([made(document, parts), made(document, [...parts, moves[1]!])]).toEqual(['done', 'todo'])
+    expect(asked(document, [...parts, moves[1]!])).toEqual(['out'])
+    const late = [into('in', on('2026-12-05'), 2000), out('out', on('2026-12-05', '10:00:00'), 2000)], said = say(document, 'in', step('groceries'))
+    expect(made(said, late.slice(0, 1))).not.toBe('todo')
+    expect([made(said, late), asked(said, late)]).toEqual(['todo', ['out']])
+    expect(made(say(said, 'out', step('groceries')), late)).toBe('todo')
+  })
+
+  it('needs no question when it went back to the pot it came from', () => {
+    const across = [adas('from', -pence, on('2026-11-30')), into('in', on('2026-11-30', '09:02:00'))].map(move => move.pence > 0 ? { ...move, ...from('ada') } : move)
+    expect(made(document, across)).toBe('done')
+    const back = [...across, out('out', on('2026-11-30', '10:00:00')), adas('home', pence, on('2026-11-30', '10:01:00'), from('ada'))]
+    const data = bank(back)
+    expect(one(document, data, 'home')).toMatchObject({ potId: 'groceries', otherPotId: 'ada-spend', name: 'between-pots' })
+    expect([made(document, back), asked(document, back)]).toEqual(['todo', []])
+  })
+
+  it('leaves the step done for another amount, or money out days later', () => {
+    expect(made(document, [moves[0]!, out('out', on('2026-11-30', '09:05:00'), pence - 100)])).toBe('done')
+    expect(made(document, [moves[0]!, out('out', on('2026-12-03'))])).toBe('done')
+  })
+})
+
 describe('the card’s pot', () => {
   it('takes any money from a pot or the main balance, and still does when another purchase is sorted', () => {
     const rows = [bought('shop', '2026-12-03', 4000, pot('groceries'))]

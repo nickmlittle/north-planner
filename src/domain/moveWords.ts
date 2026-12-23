@@ -89,13 +89,13 @@ export function answerWords(document: BudgetDocument, move: NamedMove, answer: M
   }
 }
 
-/** "January’s £640.00 for Groceries", and how much of it this move would leave. */
+/** "January’s £640.00 for Groceries", and how much of it this move would leave. Money out is what went in for it, moved back. */
 function stepWords(document: BudgetDocument, move: NamedMove, { month, stepKey }: { month: string; stepKey: string }): AnswerWords {
   const step = paydaySteps(monthPaydayPlans(document, month).plans).find(row => row.key === stepKey), amount = step?.amountPence ?? Math.abs(move.pence)
-  const status = stepStatus(document.ticks?.[month], stepKey, amount), left = (status.state === 'todo' ? amount : status.differencePence) - Math.abs(move.pence)
+  const status = stepStatus(document.ticks?.[month], stepKey, amount), back = move.pence < 0, left = (status.state === 'todo' ? amount : status.differencePence) - (back ? 0 : move.pence)
   const name = document.budget.pots.find(pot => pot.id === step?.potId)?.name ?? 'the pot'
-  return { label: `${monthName(month)}’s ${pounds(amount)} for ${name}`, note: `The payday move${left > 0 ? `, with ${pounds(left)} still to move` : left < 0 ? `, ${pounds(left)} more than planned` : ''}`,
-    done: `${pounds(move.pence)} counted towards ${monthName(month)}’s payday move to ${name}.` }
+  return { label: `${monthName(month)}’s ${pounds(amount)} for ${name}${back ? ', moved back' : ''}`, note: `The payday move${left > 0 ? `, with ${pounds(left)} still to move` : left < 0 ? `, ${pounds(left)} more than planned` : ''}`,
+    done: `${pounds(move.pence)} ${back ? 'taken off' : 'counted towards'} ${monthName(month)}’s payday move to ${name}.` }
 }
 
 /** "It paid the November bill", and how far off the bill it was. */
