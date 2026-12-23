@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setting up an account · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<style>
+body { display: block; }
+.idx { max-width: 720px; margin: 0 auto; padding: var(--space-6) var(--space-4); display: flex; flex-direction: column; gap: var(--space-5); }
+.idx h1 { font: 700 28px/35px var(--font-ui); }
+.idx h2 { font: var(--type-heading); }
+.idx ul { margin-block-start: var(--space-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+.idx li + li { border-top: 1px solid var(--divider); }
+.idx a { display: block; padding: var(--space-3) var(--space-4); text-decoration: none; min-height: var(--target); }
+.idx a:hover strong { text-decoration: underline; }
+.idx strong { display: block; font-weight: 600; }
+</style>
+</head>
+<body>
+<main class="idx">
+  <h1>Setting up an account</h1>
+  <p class="supporting">Proposed: Ada connects Monzo in five steps, and approves it again later. Ada and Ben’s household on Thursday 17 December. No figure changes until Finish. Each page is responsive: open it at 375, 1440 and 2000 wide. The freshness line and the list of accounts are drawn in One update; they’re here only as the way in. Synthetic figures.</p>
+  <section><h2>1 · Sort out balances</h2><p class="supporting">Step 4, drawn first because it has the hardest decisions. What only Ada can say leads, then what North suggests with its answer already chosen, then what has nothing to choose. Continue carries the answers on, so Check and finish shows what they do.</p><ul>
+    <li><a href="setup.html?state=balances"><strong>Four kinds of difference</strong><span class="supporting">A payday move ticked but not made, Amex money already moved, a payday move already made, and one North can’t explain in Spending, which is Monzo Joint’s main balance</span></a></li>
+    <li><a href="setup.html?state=balances-hard"><strong>Harder ones</strong><span class="supporting">A move for less than planned, which has to be answered, and three alike moves that share one answer. Only one answer fits the Amex pot, so North says what it will do</span></a></li>
+    <li><a href="setup.html?state=balances-hard&amp;one=1"><strong>Three alike, one at a time</strong></a></li>
+    <li><a href="setup.html?state=balances-missed"><strong>Continue pressed too soon</strong><span class="supporting">Tax savings has to be answered</span></a></li>
+    <li><a href="setup.html?state=balances-short"><strong>The Amex pot is short</strong><span class="supporting">Nothing to choose: North says it will ask for £35.00</span></a></li>
+  </ul></section>
+  <section><h2>2 · Before that</h2><ul>
+    <li><a href="setup.html?state=about"><strong>What this does</strong><span class="supporting">North only reads for now</span></a></li>
+    <li><a href="setup.html?state=approve"><strong>Approve in the Monzo app</strong><span class="supporting">After Monzo’s own sign-in, which isn’t drawn</span></a></li>
+    <li><a href="setup.html?state=reading"><strong>Approved, reading the last 89 days</strong></a></li>
+    <li><a href="setup.html?state=late"><strong>Not approved yet</strong><span class="supporting">After 10 minutes</span></a></li>
+    <li><a href="setup.html?state=refused"><strong>Approval refused</strong><span class="supporting">Nothing was read</span></a></li>
+    <li><a href="setup.html?state=match"><strong>Match your pots</strong><span class="supporting">Two pots with one name, a Monzo pot that isn’t in North, and Spending, which is Monzo Joint’s main balance. With the four in step 4, that makes six kinds</span></a></li>
+    <li><a href="setup.html?state=match-hard"><strong>A North pot with another name in Monzo</strong></a></li>
+    <li><a href="setup.html?state=match-change"><strong>Changing a match</strong></a></li>
+  </ul></section>
+  <section><h2>3 · Check and finish</h2><ul>
+    <li><a href="setup.html?state=finish"><strong>Five pots change</strong><span class="supporting">As agreed, with To move to Amex beside a changed Left, and Change answer under the figures</span></a></li>
+    <li><a href="setup.html?state=finish-hard"><strong>After the harder answers</strong></a></li>
+    <li><a href="setup.html?state=finish-short"><strong>The Amex pot is short</strong><span class="supporting">£35.00 under Money to move in</span></a></li>
+    <li><a href="setup.html?state=finish-checking"><strong>Finish pressed</strong><span class="supporting">Monzo is checked once more</span></a></li>
+    <li><a href="setup.html?state=finish-lost"><strong>Can’t reach Monzo</strong><span class="supporting">Nothing has changed, and the answers are kept</span></a></li>
+    <li><a href="setup.html?state=finish-new"><strong>Money moved meanwhile</strong><span class="supporting">Only what’s new is shown</span></a></li>
+  </ul></section>
+  <section><h2>4 · Nothing different</h2><p class="supporting">Every pot has the same name and balance, so step 4 is skipped.</p><ul>
+    <li><a href="setup.html?state=match-same"><strong>Match your pots</strong><span class="supporting">One press</span></a></li>
+    <li><a href="setup.html?state=finish-same"><strong>Check and finish</strong><span class="supporting">No figures change</span></a></li>
+    <li><a href="setup.html?state=done-same"><strong>Connected</strong></a></li>
+  </ul></section>
+  <section><h2>5 · Stopping half way</h2><ul>
+    <li><a href="setup.html?state=settings-half"><strong>In Settings</strong><span class="supporting">Finish setting up, or Disconnect</span></a></li>
+    <li><a href="setup.html?state=home-half"><strong>On Home</strong><span class="supporting">One to-do, below the money to move</span></a></li>
+    <li><a href="setup.html?state=resume"><strong>Opened again</strong><span class="supporting">At the step it was left, with the answers kept</span></a></li>
+  </ul></section>
+  <section><h2>6 · After Finish, and undo</h2><ul>
+    <li><a href="setup.html?state=done"><strong>Connected</strong><span class="supporting">What to move next, and Undo setup</span></a></li>
+    <li><a href="setup.html?state=undo"><strong>Undo setup?</strong></a></li>
+    <li><a href="setup.html?state=undo-moved"><strong>With a move made during setup</strong><span class="supporting">It will be open again, to tick</span></a></li>
+    <li><a href="setup.html?state=undone"><strong>Undone</strong><span class="supporting">The figures are back, and Monzo is still connected</span></a></li>
+    <li><a href="setup.html?state=settings-done"><strong>In Settings, while it can be undone</strong></a></li>
+    <li><a href="setup.html?state=undo-late"><strong>Too late to undo</strong><span class="supporting">Money moved since, so Close leads and Disconnect is quiet</span></a></li>
+    <li><a href="setup.html?state=settings-later"><strong>In Settings, after that</strong></a></li>
+    <li><a href="setup.html?state=settings-start"><strong>Settings before any of this</strong></a></li>
+  </ul></section>
+  <section><h2>7 · Approving Monzo again</h2><p class="supporting">A separate day in the same household: Monzo has been connected since the autumn. It opens straight from the to-do and from the list of accounts, and asks nothing about pots.</p><ul>
+    <li><a href="setup.html?state=home-ended"><strong>From Home’s to-do</strong><span class="supporting">Access has ended. Press Approve Monzo again</span></a></li>
+    <li><a href="setup.html?state=list-ended"><strong>From the list of accounts</strong></a></li>
+    <li><a href="setup.html?state=list-renew"><strong>From the list, 12 days early</strong></a></li>
+    <li><a href="setup.html?state=again"><strong>Approve Monzo again</strong></a></li>
+    <li><a href="setup.html?state=again-early"><strong>The same, before access ends</strong></a></li>
+    <li><a href="setup.html?state=again-approve"><strong>Approve in the Monzo app</strong></a></li>
+    <li><a href="setup.html?state=again-reading"><strong>Approved, catching up</strong></a></li>
+    <li><a href="setup.html?state=again-done"><strong>Up to date</strong><span class="supporting">Back to Home</span></a></li>
+    <li><a href="setup.html?state=again-late"><strong>Not approved yet</strong></a></li>
+    <li><a href="setup.html?state=again-refused"><strong>Approval refused</strong></a></li>
+    <li><a href="setup.html?state=again-other"><strong>A different Monzo sign-in</strong><span class="supporting">Nothing is saved</span></a></li>
+  </ul></section>
+</main>
+</body>
+</html>
