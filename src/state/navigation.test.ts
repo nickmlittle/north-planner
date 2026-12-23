@@ -10,6 +10,7 @@ it('parses each destination and its details', () => {
   expect(parseNavigation('?view=spending&month=2026-02')).toEqual({ ...none, view: 'spending', month: '2026-02', monthGiven: true })
   expect(parseNavigation('?view=spending&pot=groceries')).toMatchObject({ view: 'spending', section: null, pot: 'groceries', monthGiven: false })
   expect(parseNavigation('?view=flow&flow=payday&month=2027-01&person=ada')).toMatchObject({ view: 'flow', flow: 'payday', person: 'ada' })
+  expect(parseNavigation('?view=flow&flow=update')).toMatchObject({ view: 'flow', flow: 'update' })
   expect(parseNavigation('?view=flow&flow=transfers&month=2027-01&person=household')).toMatchObject({ view: 'flow', flow: 'transfers', month: '2027-01', person: 'household' })
   expect(parseNavigation('?view=flow&flow=nope').view).toBe('home')
   expect(parseNavigation('?view=flow&flow=moves')).toMatchObject({ view: 'flow', flow: 'moves' })

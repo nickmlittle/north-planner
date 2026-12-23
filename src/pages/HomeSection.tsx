@@ -24,6 +24,8 @@ type Props = {
   onPlan: () => void
   onMoves: () => void
   nameAccount: (accountId: string) => string
+  /** What to say of a pot whose typed balance may be old. */
+  staleText?: (potId: string) => string | undefined
   /** Its to-dos, where they sit under their section. */
   children?: ReactNode
   /** As one of the phone's section tabs. */
@@ -31,7 +33,7 @@ type Props = {
 }
 
 /** Whose money a part of Home is: its status, what an adult owes for the card, its pots on one card, and what there is to do. */
-export function HomeSection({ section, document, person, month, today, stale, onOpenPot, onSetOwner, onPlan, onMoves, nameAccount, children, panel }: Props) {
+export function HomeSection({ section, document, person, month, today, stale, onOpenPot, onSetOwner, onPlan, onMoves, nameAccount, staleText, children, panel }: Props) {
   const ownerName = (owner: string) => owner === 'joint' ? 'Joint' : owner === person ? 'Yours' : owner === 'needs-owner' ? 'No owner' : document.household.adults.find(adult => adult.id === owner)?.name ?? 'Someone'
   /** Two pots of one name in a section say whose each is, or which account where one owner has both. */
   const titled = ({ potId, name, owner }: SectionPot) => {
@@ -55,11 +57,11 @@ export function HomeSection({ section, document, person, month, today, stale, on
     </div>
     {section.owes && <OwesLine owes={section.owes} name={section.side === person ? undefined : section.title} account={nameAccount(section.owes.accountId)} onMoves={onMoves}/>}
     {section.pots.length > 0 && <ul className="trackers card" aria-label={`${section.title} pots`}>{listed.map(row => {
-      if (row.kind === 'bills') return <BillEntry key={row.potId} name={titled(row)} line={row.line} onOpen={() => onOpenPot(row.potId)}/>
+      if (row.kind === 'bills') return <BillEntry key={row.potId} name={titled(row)} line={row.line} old={staleText?.(row.potId)} onOpen={() => onOpenPot(row.potId)}/>
       const { pot } = row
       // A pot waiting on its month says so instead of its plan.
       const meta = pot.figure.kind === 'overlap' ? undefined : [`of ${pounds(pot.plannedPence).replace(/\.00$/, '')}`, row.pace].filter(Boolean).join(' · ')
-      return <PotEntry key={row.potId} pot={{ ...pot, name: titled(row) }} stale={stale} owner={row.owner === 'needs-owner' ? undefined : ownerName(row.owner)} month={month} today={today} onOpen={onOpenPot} dialog brief meta={meta}/>
+      return <PotEntry key={row.potId} pot={{ ...pot, name: titled(row) }} stale={stale} owner={row.owner === 'needs-owner' ? undefined : ownerName(row.owner)} month={month} today={today} onOpen={onOpenPot} dialog brief meta={meta} old={staleText?.(row.potId)}/>
     })}
       {hidden.length > 0 && <li><button type="button" className="home-more" aria-expanded={expanded} data-hides={hidden.map(row => row.potId).join(' ')} onClick={() => setExpanded(!expanded)}>
         {expanded ? 'Show pinned only' : `All ${whose} pots · ${hidden.length} more`}<ChevronDown className="chevron" {...contentIcon}/>
@@ -73,12 +75,13 @@ export function HomeSection({ section, document, person, month, today, stale, on
 }
 
 /** A pot that holds money for bills: covered, short, or what it has spare when nothing is due before payday. */
-function BillEntry({ name, line, onOpen }: { name: string; line: PotLine; onOpen: () => void }) {
+function BillEntry({ name, line, old, onOpen }: { name: string; line: PotLine; /** Its balance may be: said in place of having nothing due, or under what is. */ old?: string; onOpen: () => void }) {
   const { spare, billsDue = 0 } = line.answer
   const due = `${pounds(billsDue)} due before payday`
-  const [icon, figure, meta] = spare === undefined ? [<Clock key="icon" {...contentIcon}/>, 'Not checked', billsDue ? due : 'Add its balance']
+  const [icon, figure, said] = spare === undefined ? [<Clock key="icon" {...contentIcon}/>, 'Not checked', billsDue ? due : 'Add its balance']
     : spare < 0 ? [<CircleAlert key="icon" {...contentIcon}/>, `${pounds(-spare)} short`, due]
     : billsDue ? [<Check key="icon" {...contentIcon}/>, 'Covered', `${pounds(spare)} spare · ${pounds(billsDue)} still due`]
     : [undefined, `${pounds(spare)} spare`, 'Nothing due before payday']
-  return <li data-pot={line.potId}><PotTracker dialog name={name} icon={icon} figure={figure} meta={meta} label={`Open ${name}, ${figure}, ${meta}`} onOpen={onOpen}/></li>
+  const known = spare !== undefined && old, meta = known && !billsDue ? known : said, note = known && billsDue ? known : undefined
+  return <li data-pot={line.potId}><PotTracker dialog name={name} icon={icon} figure={figure} meta={meta} note={note} label={['Open ' + name, figure, meta, note].filter(Boolean).join(', ')} onOpen={onOpen}/></li>
 }

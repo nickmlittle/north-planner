@@ -49,6 +49,7 @@ const SpendingScreen = lazyPage(() => import('./pages/SpendingScreen').then(modu
 const CheckPots = lazy(() => import('./pages/CheckPots').then(module => ({ default: module.CheckPots })))
 const PaydayFlow = lazy(() => import('./pages/PaydayFlow').then(module => ({ default: module.PaydayFlow })))
 const DoTransfers = lazy(() => import('./pages/DoTransfers').then(module => ({ default: module.DoTransfers })))
+const UpdateFlow = lazy(() => import('./pages/UpdateFlow').then(module => ({ default: module.UpdateFlow })))
 const SortPage = lazy(() => import('./pages/SortPage').then(module => ({ default: module.SortPage })))
 const PayPage = lazy(() => import('./pages/PayPage').then(module => ({ default: module.PayPage })))
 const ExplainPage = lazy(() => import('./pages/ExplainPage').then(module => ({ default: module.ExplainPage })))
@@ -167,8 +168,8 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
   const openMoves = (from = 'Sort', sorted = 0) => navigateTo({ view: 'flow', flow: 'moves' }, { historyState: { northBackTo: from, ...sorted ? { northSorted: sorted } : {}, ...from === 'Sort' && (window.history.state?.northOpened || window.history.state?.northFromHome) ? { northPastSort: true } : {} } })
   // Moves returns to whatever opened it; a link opened cold has nothing behind it, so it lands on Spending.
   const leaveFlow = () => window.history.length > 1 && (window.history.state?.northBackTo || window.history.state?.northFromHome) ? window.history.back() : navigateTo({ view: 'spending' })
-  // Do my transfers has no history of its own: Close goes back to the Home that opened it, or to Home in its place.
-  const leaveTransfers = () => window.history.length > 1 && window.history.state?.northFromHome ? window.history.back() : navigateTo({ view: 'home' }, { replace: true })
+  // Do my transfers and Update have no history of their own: Close goes back to the Home that opened it, or to Home in its place.
+  const leaveRun = () => window.history.length > 1 && window.history.state?.northFromHome ? window.history.back() : navigateTo({ view: 'home' }, { replace: true })
   // After Moved, the toast shows where Moves returned to: "Sorted 4 · moved £140.59", with Undo.
   const { show: showToast, toast } = useToast()
   // Moved from Sort ends where the loop was opened, past Sort; "← Sort" still goes to Sort.
@@ -179,8 +180,8 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
     showToast(done.text, done.undo ? { label: 'Undo', onClick: () => { if (!madeUndo(setDocument, done.undo!)) showToast(CHANGED_SINCE) } } : undefined)
   }
   const loading = () => <PageSkeleton/>
-  // Do my transfers fills the screen, and its Close takes the place of the navigation and the back link.
-  const bare = view === 'flow' && navigation.flow === 'transfers'
+  // Do my transfers and Update fill the screen, and their Close takes the place of the navigation and the back link.
+  const bare = view === 'flow' && (navigation.flow === 'transfers' || navigation.flow === 'update')
   // A save that failed (or a conflict to resolve) is news on every screen, not only in the sidebar. A local-only budget
   // leaves it to the header, so it's shown on the pages without one.
   const saveLabel = saveStatusLabel(status, error)
@@ -190,20 +191,20 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
     {saveLabel === 'Save failed' && <button type="button" className="button button--outline" onClick={retry}>Try again</button>}
     <button type="button" className="button button--quiet" onClick={() => navigateTo({ view: 'settings', section: 'account' })}>Details</button>
   </>}>{saveLabel === 'Choose a version' ? 'This budget changed somewhere else. Choose which version to keep in Settings › Sign-in and this device.' : onSignOut ? 'Your changes aren’t saved. Check your connection, then try again.' : error}</Notice></div>
-  // Do my transfers and Home hand the focus to each other's heading, however one was left for the other: a button, Close,
+  // Do my transfers, Update and Home hand the focus to each other's heading, however one was left for the other: a button, Close,
   // or the browser's Back and Forward. A link or a reload has no page before it, so it moves nothing.
   const page = view === 'flow' ? navigation.flow : view
   const [visit, setVisit] = useState<{ page: typeof page; from?: typeof page }>({ page })
   if (visit.page !== page) setVisit({ page, from: visit.page })
   // Parked before the new page's own effects run, for it to take (`useParkedFocus`).
-  useLayoutEffect(() => { if (visit.page === 'transfers' && visit.from) parkFocus() }, [visit])
+  useLayoutEffect(() => { if ((visit.page === 'transfers' || visit.page === 'update') && visit.from) parkFocus() }, [visit])
   // Opened from a Home task or row: "← Home" above the page.
   const fromHome = view !== 'home' && !bare && setupComplete && !!window.history.state?.northFromHome
   // Moves, Check pots and Your questions name the page that opened them when it wasn't Home.
   const openedFrom = (view === 'flow' && (navigation.flow === 'moves' || navigation.flow === 'check' || navigation.flow === 'questions' || navigation.flow === 'pay' || navigation.flow === 'payday') && typeof window.history.state?.northBackTo === 'string') ? window.history.state.northBackTo as string : undefined
   const flow = view === 'flow' ? navigation.flow : null
   const ownHeading = view === 'home' || view === 'plan' || view === 'settings' || flow === 'sort' || flow === 'moves' || flow === 'check' || flow === 'payday' || flow === 'pay' || flow === 'questions' || flow === 'explain' || view === 'spending'
-  const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' || flow === 'explain' ? 'home' : 'spending') : view
+  const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' || flow === 'explain' || flow === 'update' ? 'home' : 'spending') : view
   // What Moves' back link calls this page, when the loop line opens it from here.
   const openerName = flow === 'pay' ? 'Pay' : flow === 'check' ? 'Check pots' : flow === 'questions' ? 'Your questions' : flow === 'payday' ? 'Payday' : view === 'settings' ? 'Settings' : 'Plan'
   // The sidebar's loop line, on pages that don't already say it. It opens Sort while anything is left to sort, then Moves.
@@ -234,12 +235,15 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
       : view === 'settings'
       ? <Suspense fallback={loading()}><SettingsPage document={document} setDocument={setDocument} section={setupComplete ? navigation.section as SettingsSection | null : 'household'} onSelectSection={section => navigateTo({ view: 'settings', section })} setupComplete={setupComplete} today={today} status={status} warning={error} email={email} onSignOut={onSignOut}/></Suspense>
       : view === 'home'
-      ? <Suspense fallback={loading()}><Home document={document} setDocument={setDocument} month={navigation.month} onOpen={openFromHome} potId={navigation.pot} onPotChange={changeHomePot} fromTransfers={visit.from === 'transfers'}/></Suspense>
+      ? <Suspense fallback={loading()}><Home document={document} setDocument={setDocument} month={navigation.month} onOpen={openFromHome} potId={navigation.pot} onPotChange={changeHomePot} fromFlow={visit.from === 'transfers' || visit.from === 'update'}/></Suspense>
       : view === 'plan' ? planPage
       : flow === 'payday' ? <Suspense fallback={loading()}><PaydayFlow document={document} setDocument={setDocument} month={navigation.month} person={navigation.person} today={today} onMonthChange={month => navigateTo({ month })}
         onOpenTarget={target => openTarget(target, 'Payday')} onEditIncome={() => navigateTo({ view: 'plan', month: editMonth(navigation.month), planDestination: null }, { historyState: { northEditIncome: true } })} affectedTransfers={affectedTransfers}/></Suspense>
-      : flow === 'transfers' ? <Suspense fallback={loading()}><DoTransfers key={`${navigation.month}:${navigation.person === HOUSEHOLD}`} payOf={navigation.person} document={document} setDocument={setDocument} month={navigation.month} joint={navigation.person === HOUSEHOLD} today={today} onClose={leaveTransfers}
+      : flow === 'transfers' ? <Suspense fallback={loading()}><DoTransfers key={`${navigation.month}:${navigation.person === HOUSEHOLD}`} payOf={navigation.person} document={document} setDocument={setDocument} month={navigation.month} joint={navigation.person === HOUSEHOLD} today={today} onClose={leaveRun}
         onPayday={() => navigateTo({ view: 'flow', flow: 'payday', month: navigation.month }, { replace: true, historyState: window.history.state })} onJoint={() => navigateTo({ month: navigation.month, person: HOUSEHOLD }, { replace: true, historyState: window.history.state })}/></Suspense>
+      : flow === 'update' ? <Suspense fallback={loading()}><UpdateFlow document={document} setDocument={setDocument} today={today} account={typeof window.history.state?.northUpdate === 'string' ? window.history.state.northUpdate : undefined}
+        onClose={said => { leaveRun(); if (said) showToast(said.text, { label: 'Undo', onClick: () => { if (!madeUndo(setDocument, said.undo)) showToast(CHANGED_SINCE) } }) }}
+        onSort={() => { const { to, state } = targetLocation({ view: 'review', step: 'placed' }); navigateTo(to, { replace: true, historyState: { ...window.history.state, ...state } }) }}/></Suspense>
       : flow === 'questions' ? <Suspense fallback={loading()}><QuestionsPage document={document} setDocument={setDocument} person={navigation.person} today={today} onMoves={() => openMoves('Your questions')}/></Suspense>
       : flow === 'explain' ? <Suspense fallback={loading()}><ExplainPage document={document} setDocument={setDocument} today={today}/></Suspense>
       : flow === 'pay' ? <Suspense fallback={loading()}><PayPage document={document} setDocument={setDocument} statementKey={navigation.statement} today={today} onMove={() => openMoves('Pay')} onAnswer={personId => navigateTo({ view: 'flow', flow: 'questions', person: personId }, { historyState: { northBackTo: 'Pay' } })} onSort={openSort}/></Suspense>

@@ -1,39 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { baselineDocument } from '../test/baseline'
+import { at, household, iso, TODAY, upload } from '../test/oneUpdate'
 import type { BudgetDocument } from './budgetDocument'
-import { setUpToDate, type ImportRecord } from './cardTracker'
+import { setUpToDate } from './cardTracker'
 import {
-  accountFreshness, accountGroups, approvals, approveTask, freshnessLine, metaText, restsOnStale, staleText, toBringIn, updateEnd, updateNudge,
+  accountFreshness, accountGroups, approvals, approveTask, changesAt, checkedLine, freshnessLine, lastUploadText, latestText, metaText, restsOnStale, staleText, toBringIn, typedStaleText, updateEnd, updateNudge,
   type AccountFreshness, type FreshConnection, type LinkedPot,
 } from './freshness'
 import { reviewFlow } from './reviewFlow'
 
-const TODAY = '2026-12-17'
-/** A time on the device's clock, "09:12" today or "16/12 21:05". */
-const at = (when: string, seconds = 0) => {
-  const [, day, month, hour, minute] = /^(?:(\d\d)\/(\d\d) )?(\d\d):(\d\d)$/.exec(when)!
-  return new Date(2026, Number(month ?? 12) - 1, Number(day ?? 17), Number(hour), Number(minute), seconds)
-}
-const iso = (when: string) => at(when).toISOString()
 const NOW = at('09:20')
 
 beforeEach(() => { vi.stubEnv('TZ', 'Europe/London') })
 afterEach(() => { vi.unstubAllEnvs() })
 
-const upload = (when: string, added = 3): ImportRecord => ({ at: iso(when), cardId: 'amex', fileName: 'activity.xlsx', statementKey: 'amex:2026-12-24', rows: added, added, skipped: 0, sortedByRules: 0, latestDate: '2026-11-08', matchesSummary: true })
-
-/** The drawings' household: a joint Amex, Monzo for both and for Ada, Ada's savings at Chase, and what Ben spends at Nationwide. */
-function household({ uploaded = '16/12 21:05', chase = '09/11 18:40', nationwide = '28/11 10:05', added = 3 }: { uploaded?: string; chase?: string; nationwide?: string; added?: number } = {}): BudgetDocument {
-  const document = baselineDocument()
-  const account = (id: string, provider: string, ownerPersonIds: string[]) => Object.assign(document.budget.accounts.find(row => row.id === id)!, { provider, ownerPersonIds })
-  account('ada', 'Monzo', ['ada'])
-  account('saving', 'Chase', ['ada']).accountTypeId = 'savings-account'
-  const { pots } = document.card!
-  pots.emergency = { ...pots.emergency, checkedBalance: { pence: 240000, at: iso(chase) } }
-  pots['ben-spend'] = { ...pots['ben-spend'], checkedBalance: { pence: 24640, at: iso(nationwide) } }
-  document.card!.imports = [upload(uploaded, added)]
-  return document
-}
 const JOINT = ['bills', 'groceries', 'holidays', 'amex-pot'], ADAS = ['ada-spend']
 const connection = (more: Partial<FreshConnection> = {}): FreshConnection => ({ id: 'of-ada', ownerId: 'ada', lastGoodAt: iso('09:12'), ...more })
 const links = (more: Partial<FreshConnection> = {}, provider = 'monzo', pots = [...JOINT, ...ADAS]): LinkedPot[] => pots.map(potId => ({ potId, provider, connection: connection(more) }))
@@ -333,5 +312,64 @@ describe('a figure that rests on a stale account', () => {
     expect(staleText(rowsOf(document), 'bills', document, TODAY)).toBeUndefined()
     expect(staleText(rowsOf(document, LOST), 'bills', document, TODAY)).toBe('Can’t reach Monzo, last checked 16/12 21:40')
     expect(staleText(rowsOf(document, ENDED), 'bills', document, TODAY)).toBe('From Monzo 16/12 21:40, so it may have changed')
+  })
+})
+
+describe('while Update is open', () => {
+  const line = (linked: LinkedPot[], viewer = 'ada') => checkedLine(rowsOf(household(), linked), viewer, TODAY)
+
+  it('says the banks are being asked, then what came of it', () => {
+    expect(line(links({ refresh: 'running' }))).toEqual({ text: 'Checking Monzo…', good: false })
+    expect(line(links({ lastGoodAt: iso('09:14') }))).toEqual({ text: 'From Monzo · 09:14', good: true })
+    expect(line(links({ refresh: 'failed' }))).toEqual({ text: 'Can’t reach Monzo, last checked 09:12', good: false })
+    expect(line(ENDED)).toEqual({ text: 'Can’t check Monzo, last checked 16/12 21:40', good: false })
+    expect(checkedLine(rowsOf(household(), []), 'ada', TODAY)).toBeUndefined()
+  })
+
+  it('names every bank asked, and the one that didn’t answer', () => {
+    const two = (more: Partial<FreshConnection>) => [...links({ lastGoodAt: iso('09:14') }), ...links({ id: 'other', ...more }, 'made-up', ['emergency'])]
+    expect(line(two({ refresh: 'running' }))!.text).toBe('Checking Made-up bank…')
+    expect(line(two({ lastGoodAt: iso('09:13') }))!.text).toBe('From Monzo and Made-up bank · 09:13')
+    expect(line(two({ failing: true }))!.text).toBe('Can’t reach Made-up bank, last checked 09:12')
+    // The other adult's own account isn't this one's to wait for.
+    expect(line(two({ refresh: 'running' }), 'ben')!.text).toBe('From Monzo · 09:14')
+  })
+
+  it('says when the card was last uploaded, whatever was looked at since', () => {
+    expect(lastUploadText(row(rowsOf(setUpToDate(household(), 'amex', at('09:16'))), 'Amex'), TODAY)).toBe('Last uploaded 16/12 21:05')
+    const never = household()
+    never.card!.imports = []
+    expect(lastUploadText(row(rowsOf(never), 'Amex'), TODAY)).toBe('Nothing uploaded yet')
+  })
+})
+
+describe('Home’s words', () => {
+  it('name the newest transaction’s day', () => {
+    expect(latestText('2026-12-15')).toEqual({ text: 'Latest transaction 15 December', short: 'Latest 15 December' })
+    expect(latestText()).toEqual({ text: 'No transactions yet', short: 'No transactions yet' })
+  })
+
+  it('take a phone’s whole row only for a date to approve by', () => {
+    expect(freshnessLine(rowsOf(FRESH(), RENEW), 'ada', TODAY)!.alone).toBe(true)
+    expect(freshnessLine(rowsOf(FRESH(), links({ approvalEndsOn: '2026-12-16' })), 'ada', TODAY)!.alone).toBeUndefined()
+    expect(freshnessLine(rowsOf(FRESH(), LOST), 'ada', TODAY)!.alone).toBeUndefined()
+  })
+
+  it('say a typed balance may be old on its tracker, and leave a linked one to the line', () => {
+    const document = household()
+    expect(typedStaleText(rowsOf(document, ENDED), 'emergency', document, TODAY)).toBe('Typed 09/11 18:40, so it may have changed')
+    expect(typedStaleText(rowsOf(document, ENDED), 'bills', document, TODAY)).toBeUndefined()
+    expect(typedStaleText(rowsOf(document, []), 'emergency', document, TODAY)).toBeUndefined()
+  })
+})
+
+describe('when it changes with nothing saved', () => {
+  it('is at midnight, or sooner as an account becomes due', () => {
+    const next = (document: BudgetDocument, linked = links(), now = NOW) => new Date(changesAt(rowsOf(document, linked, now), now))
+    expect(next(FRESH(), links({ lastGoodAt: at('16/12 21:40').toISOString() }))).toEqual(at('21:40'))
+    expect(next(household({ chase: '17/11 15:00' }))).toEqual(at('15:00'))
+    expect(next(FRESH())).toEqual(at('18/12 00:00'))
+    // One that didn't answer starts to count as it passes the hour.
+    expect(next(FRESH(), links({ refresh: 'failed' }))).toEqual(at('10:12'))
   })
 })

@@ -8,10 +8,12 @@ import { longDay } from '../../formatting/date'
 import { list } from '../../formatting/list'
 import { timeWhen } from '../../formatting/time'
 import {
-  approveAgain, checkConnection, connect, disconnect, endLinks, finishSetup, isHouseholdAdmin, readAccountRows, readSetup, refresh, resumeEverything, stopEverything,
+  checkConnection, connect, disconnect, endLinks, finishSetup, isHouseholdAdmin, readAccountRows, readSetup, refresh, resumeEverything, stopEverything,
   type AccountConnection, type AccountRows, type AccountRowsRead, type ConnectAnswer, type ReadingRow, type RefreshOutcome, type SetupRead, type SourceKind, type SourceRef,
 } from '../../state/accountsApi'
 import { useBank } from '../../state/bank'
+import { goTo } from '../../state/leaveNorth'
+import { signInAgain, TRY_AGAIN } from '../../state/useApprove'
 import { finishBankReturn } from '../../state/bankReturn'
 import type { HouseholdBudgetScope } from '../../state/householdBudgetApi'
 import { useSharedEditing } from '../../state/sharedEditing'
@@ -22,7 +24,6 @@ import './settings.css'
 const LOOK_EVERY_MS = 5_000
 /** As long as the server goes on looking for an approval. */
 const LONGEST_WAIT_MS = 10 * 60_000
-const TRY_AGAIN = 'That didn’t go through. Try again.'
 
 type Props = {
   document: BudgetDocument
@@ -39,7 +40,7 @@ const day = (time: string) => longDay(localDate(new Date(time)))
 const amount = ({ pence, currency }: ReadingRow) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(pence / 100)
 
 /** Settings › Accounts & pots › Connections: what North reads from a bank by itself, and how to start, check and end it. */
-export function Connections({ document, scope, offered, notify, go = address => window.location.assign(address) }: Props) {
+export function Connections({ document, scope, offered, notify, go = goTo }: Props) {
   const [rows, setRows] = useState<AccountRowsRead>()
   const [asking, setAsking] = useState<ProviderInfo>()
   const [ending, setEnding] = useState<AccountConnection>()
@@ -146,7 +147,7 @@ export function Connections({ document, scope, offered, notify, go = address => 
       {!live.length && !rows.stopped && <p className="settings-lead">North can read balances and pot moves from your bank, so you don’t have to type them.</p>}
       {live.map(connection => <Connected key={connection.id} connection={connection} rows={rows} document={document} scope={scope} name={name(connection.adultId)} outcome={outcomes[connection.id]} busy={busy}
         onReload={load} onLinked={loadAll} onCheck={() => { void checkNow() }} onDisconnect={() => setEnding(connection)}
-        onSignIn={() => { void leave(connection.lastGoodUpdateAt ? approveAgain(scope, connection.id) : connect(scope, connection.provider)) }}/>)}
+        onSignIn={() => { void leave(signInAgain(scope, connection)) }}/>)}
       {leftBehind(rows, here).map(left => <LeftBehind key={`${left.adultId}:${left.provider}`} left={left} document={document} scope={scope} name={name(left.adultId)} busy={busy} onUnlink={() => setUnlinking(left)}/>)}
       {(offers.length > 0 || (live.length > 0 && !rows.stopped)) && <div className="settings-toolbar-actions">
         {offers.map(provider => <button key={provider.id} type="button" className="button button--outline" onClick={() => { setProblem(undefined); setAsking(provider) }}>Connect {provider.name}</button>)}

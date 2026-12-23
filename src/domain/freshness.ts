@@ -113,8 +113,20 @@ export function accountFreshness(document: BudgetDocument, links: readonly Linke
   return [...cards, ...accounts.filter(row => row.isSpentFrom).map(({ row }) => row), ...accounts.filter(row => !row.isSpentFrom).map(({ row }) => row)]
 }
 
+/**
+ * When a row could next change with nothing saved or read: at midnight, or sooner as one becomes due, or as a bank that
+ * didn't answer passes the hour (`isFailing`).
+ */
+export function changesAt(rows: readonly AccountFreshness[], now: Date): number {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
+  return Math.min(midnight, ...rows.flatMap(({ way, updatedAt, connection }) => [
+    ...way === 'automatic' && updatedAt ? [Date.parse(updatedAt) + DAY_MS] : way === 'typed' && updatedAt ? [monthAfter(updatedAt)] : [],
+    ...connection?.refresh === 'failed' && connection.lastGoodAt ? [Date.parse(connection.lastGoodAt) + FRESH_MS] : [],
+  ]).filter(time => time > now.getTime()))
+}
+
 /** With no account connected, Home stays as it was. */
-const isConnected = (rows: readonly AccountFreshness[]) => rows.some(row => row.way === 'automatic')
+export const isConnected = (rows: readonly AccountFreshness[]) => rows.some(row => row.way === 'automatic')
 /** The viewer's own accounts and joint ones: what's counted, and what they're asked about. `both`: a shared device. */
 const isViewers = ({ side }: AccountFreshness, viewer: string) => side === 'household' || side === viewer || viewer === 'both'
 const viewers = (rows: readonly AccountFreshness[], viewer: string) => rows.filter(row => isViewers(row, viewer))
@@ -123,8 +135,8 @@ const canApprove = ({ connection }: AccountFreshness, viewer: string) => connect
 /** "Can’t reach Monzo, last checked 09:12". */
 export const cantText = (verb: 'reach' | 'check', bank: string, last: string | undefined, today: string) => `Can’t ${verb} ${bank}${last ? `, last checked ${timeWhen(last, today)}` : ''}`
 
-/** `text` is Home's one line, `short` the same on a phone, with `out` of the viewer's `of` accounts due. */
-export type FreshnessLine = { text: string; short: string; out: number; of: number }
+/** `text` is Home's one line, `short` the same on a phone, with `out` of the viewer's `of` accounts due. `alone`: too long to share a phone's row. */
+export type FreshnessLine = { text: string; short: string; out: number; of: number; alone?: true }
 /**
  * What needs its owner to approve it comes first, then a bank that can't be reached, then access that ends within 14 days,
  * even when something else is due. Nothing with no account connected.
@@ -138,12 +150,18 @@ export function freshnessLine(rows: readonly AccountFreshness[], viewer: string,
   const ending = own.filter(row => row.approvalEndsOn).sort((a, b) => a.approvalEndsOn!.localeCompare(b.approvalEndsOn!))[0]
   if (ended) return say(`Approve ${ended.bank} again`)
   if (lost) return say(cantText('reach', lost.bank!, lost.updatedAt, today), cantText('reach', lost.bank!, undefined, today))
-  if (ending) return say(`Approve ${ending.bank} again${byText(ending.approvalEndsOn!, today)}`)
+  if (ending) { const by = byText(ending.approvalEndsOn!, today); return { ...say(`Approve ${ending.bank} again${by}`), ...by ? { alone: true as const } : {} } }
   if (out) return say(`${out} of ${of} accounts out of date`, `${out} of ${of} out of date`)
   return say('All up to date')
 }
 /** Nothing once the day has gone by. */
 const byText = (day: string, today: string) => day < today ? '' : ` by ${longDay(day)}`
+
+/** What Home's figures are based on, before the line: the newest transaction's day. */
+export function latestText(through?: string): { text: string; short: string } {
+  if (!through) return { text: 'No transactions yet', short: 'No transactions yet' }
+  return { text: `Latest transaction ${longDay(through)}`, short: `Latest ${longDay(through)}` }
+}
 
 const TYPES = { typed: 'Typed', 'on-the-computer': 'Uploaded' } as const
 const NEVER = { typed: 'Not typed yet', 'on-the-computer': 'Nothing uploaded yet', automatic: 'Not checked yet' } as const
@@ -198,10 +216,31 @@ export function updateNudge(rows: readonly AccountFreshness[], viewer: string, t
   return { title: `Upload ${only.name} transactions`, meta: `${only.uploadedAt ? `Last uploaded ${longDay(localDate(new Date(only.uploadedAt)))}` : NEVER[only.way]}, or say there’s nothing new` }
 }
 
+/** A bank that didn't answer when asked just now, however lately it had been read. */
+const isLost = (row: AccountFreshness) => row.problem === 'failing' || row.problem === undefined && row.connection?.refresh === 'failed'
+
+/** Above each step of Update: the banks being asked, then what came of it. `good`: every one was read. Nothing with none of the viewer's accounts linked. */
+export function checkedLine(rows: readonly AccountFreshness[], viewer: string, today: string): { text: string; good: boolean } | undefined {
+  const linked = viewers(rows, viewer).filter(row => row.way === 'automatic')
+  if (!linked.length) return undefined
+  const banks = (of: readonly AccountFreshness[]) => list([...new Set(of.map(row => row.bank!))])
+  const asked = linked.filter(row => row.connection?.refresh === 'running'), lost = linked.find(isLost), ended = linked.find(row => row.problem === 'needs-approval')
+  if (asked.length) return { text: `Checking ${banks(asked)}…`, good: false }
+  if (lost) return { text: cantText('reach', lost.bank!, lost.updatedAt, today), good: false }
+  if (ended) return { text: cantText('check', ended.bank!, ended.updatedAt, today), good: false }
+  const last = oldest(linked.map(row => row.updatedAt))
+  return last ? { text: `From ${banks(linked)} · ${timeWhen(last, today)}`, good: true } : { text: NEVER.automatic, good: false }
+}
+
+/** On the card's step: when a file was last uploaded, whatever has been looked at since. */
+export const lastUploadText = (row: AccountFreshness, today: string) => row.uploadedAt ? `Last uploaded ${timeWhen(row.uploadedAt, today)}` : NEVER['on-the-computer']
+export const nothingNewText = (name: string) => `Nothing new. ${name} is up to date.`
+/** On a typed account's step. `bank`: the name its owner gave its provider. */
+export const typeText = (bank: string) => `Type what ${bank} shows. North asks once a month.`
+
 export type UpdateEnd = { title: string; lede?: string; rows: Array<{ accountId: string; name: string; meta: string; done: boolean }> }
 /** The end of Update: the accounts it went through (`walked`) and the viewer's automatic ones, as they are now. */
 export function updateEnd(rows: readonly AccountFreshness[], viewer: string, walked: readonly string[], today: string): UpdateEnd {
-  const isLost = (row: AccountFreshness) => row.problem === 'failing' || row.problem === undefined && row.connection?.refresh === 'failed'
   const shown = viewers(rows, viewer).filter(row => row.way === 'automatic' || walked.includes(row.accountId))
   const lost = shown.find(isLost), left = shown.filter(row => row.due).length
   const meta = (row: AccountFreshness) => {
@@ -226,3 +265,6 @@ export function staleText(rows: readonly AccountFreshness[], potId: string, docu
   const row = isConnected(rows) ? staleRow(rows, [potId], document) : undefined
   return row && (row.problem === 'failing' ? cantText('reach', row.bank!, row.updatedAt, today) : mayHaveChanged(row, today))
 }
+/** The same on Home's tracker, for a balance someone types. What rests on a bank is said once, by the line. */
+export const typedStaleText = (rows: readonly AccountFreshness[], potId: string, document: Pick<BudgetDocument, 'budget'>, today: string): string | undefined =>
+  staleRow(rows, [potId], document)?.way === 'typed' ? staleText(rows, potId, document, today) : undefined

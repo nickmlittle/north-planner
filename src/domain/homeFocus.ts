@@ -64,9 +64,9 @@ export function homePots(state: Pick<HouseholdState, 'spending' | 'pots'>, docum
 
 /**
  * What Home leads with: one thing to do, and the rest of the tasks. It reads `householdState` and the
- * saved ticks, and works out no money of its own.
+ * saved ticks, and works out no money of its own. `noUpload`: uploading needs a computer, so on a phone it's neither the card nor a row.
  */
-export function homeFocus(state: HouseholdState, document: BudgetDocument, today: string, person: string): HomeFocus {
+export function homeFocus(state: HouseholdState, document: BudgetDocument, today: string, person: string, { noUpload = false }: { noUpload?: boolean } = {}): HomeFocus {
   const adults = document.household.adults
   const you = adults.find(adult => adult.id === person)
   const month = monthName(state.month)
@@ -74,7 +74,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
 
   // ——— Payday: your moves once the money is in, or finished today ———
   // A row waiting on someone's pay is shown by Home but never counts as a task.
-  const real = state.tasks.filter(task => !task.waitingFor)
+  const real = state.tasks.filter(task => !task.waitingFor && !(noUpload && task.kind === 'upload'))
   const nameOf = (personId: string) => adults.find(adult => adult.id === personId)?.name ?? 'someone'
   const waitingRows = state.tasks.filter(task => task.waitingFor).map(task => task.waitingOn ? { ...task, waitingFor: whosePay(document, task.waitingOn, person) } : task)
   const sendTask = real.find(task => task.kind === 'send' && task.owner.kind === 'person' && task.owner.personId === person)

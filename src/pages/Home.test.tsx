@@ -990,7 +990,7 @@ it('describes the card’s heading by its line, so coming back to it says what i
 
 it('back from Do my transfers, focus goes to the card’s heading; an ordinary visit leaves it alone', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
-  const home = (back: boolean) => render(<Home document={confirmedAda()} setDocument={vi.fn()} today="2026-12-23" onOpen={vi.fn()} fromTransfers={back}/>)
+  const home = (back: boolean) => render(<Home document={confirmedAda()} setDocument={vi.fn()} today="2026-12-23" onOpen={vi.fn()} fromFlow={back}/>)
   home(false)
   expect(document.body).toHaveFocus()
   cleanup()

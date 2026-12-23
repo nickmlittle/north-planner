@@ -498,6 +498,8 @@ export type SectionTarget =
   | { flow: 'payday'; month: string; person?: string }
   /** Do my transfers; `joint` opens the joint pot moves, and `person` how much of their pay came in and where it goes. */
   | { flow: 'transfers'; month: string; joint?: true; person?: string }
+  /** Update: what's due, or only this account's (or card's) step. */
+  | { flow: 'update'; account?: string }
   /** `editItemId`, `reviewPersonId`, `income`: what Plan opens with. */
   | { view: 'plan'; month: string; editItemId?: string; reviewPersonId?: string; income?: boolean }
   | { view: 'settings'; section: string }

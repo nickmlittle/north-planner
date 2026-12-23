@@ -58,6 +58,8 @@ type Props = {
   onCheck?: () => void
   /** Home's way to change what the pot is planned to have. */
   onPlan?: () => void
+  /** A balance someone types, not typed for a while: what to say of it, and typing it again. */
+  old?: { text: string; onCheck: () => void }
   /** Open on finding the shortfall, for a card that already said to. */
   find?: boolean
   /** Finding the card's whole shortfall is finished: the moves made and where from. The caller says so instead of a toast. */
@@ -145,7 +147,7 @@ const learnedWords = ({ answer, pence }: NamedMove, card: string) => answer!.kin
 const yearly = (row: DetailRow) => (row as DueRow).monthlyPence === undefined ? '' : ' · Yearly'
 
 /** A pot, opened from its card on Home: why it shows what it shows, what is still to come, and what has been spent. */
-export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, linkLabel = 'See in Spending', onCheck, onPlan, note: paceNote, ahead, find, onFound, onToast, pin, placement = 'panel' }: Props) {
+export function PotSheet({ document, setDocument, potId, month, today, staleThrough, onClose, onTransactions, linkLabel = 'See in Spending', onCheck, old: oldBalance, onPlan, note: paceNote, ahead, find, onFound, onToast, pin, placement = 'panel' }: Props) {
   const detail = potDetail(document, potId, today, month)
   // A tracked pot's month as a line: where it's heading, and the sorted months to judge it by. Typing in a form doesn't redo it.
   const paced = detail?.kind === 'paced'
@@ -201,8 +203,9 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const amexPot = document.budget.pots.find(pot => pot.id === tracked?.setAside?.potId)?.name
   const why = reason(detail, today, low, amexPot ? `the ${amexPot} pot` : `the ${card}`)
   const missing = staleThrough && detail.usesCard ? `${plural(daysBetween(staleThrough, today), 'day')} of ${card} spending ${daysBetween(staleThrough, today) === 1 ? 'isn’t' : 'aren’t'} in yet, so ${name} may have less.` : ''
+  const old = state === 'unchecked' ? undefined : oldBalance
   // A linked pot's balance is the bank's, moves and all, so it says when that was read.
-  const checked = lost ?? (!detail.checkedAt ? '' : byBank ? `Checked ${timeWhen(detail.checkedAt, today)}` : `Checked ${longDay(localDate(new Date(detail.checkedAt)))}${detail.movedSinceCheck ? ', with moves since' : ''}`)
+  const checked = lost ?? (old || !detail.checkedAt ? '' : byBank ? `Checked ${timeWhen(detail.checkedAt, today)}` : `Checked ${longDay(localDate(new Date(detail.checkedAt)))}${detail.movedSinceCheck ? ', with moves since' : ''}`)
   const names = destinationNames(document.budget, document.household.adults)
   // Two people can each have a "Spending" pot: then the title says whose this is.
   const title = document.budget.pots.filter(pot => pot.name === name).length > 1 ? names({ kind: 'pot', potId }) : name
@@ -311,10 +314,12 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
       : <div className="pot-detail">
         <div className="pot-answer">
           <p ref={answerRef} tabIndex={-1} className="status status--item">{(short || low === 'short' || state === 'over') && <CircleAlert {...contentIcon}/>}{state === 'unchecked' && <Clock {...contentIcon}/>}{answer(detail, stale)}</p>
+          {old && <p className="supporting">{old.text}</p>}
           {why && <p>{why}</p>}
           {paceNote && !empty && <p>{paceNote}</p>}
           {kind === 'bills' && sum.length > 0 && sum[0]!.pence < 0 && <p className="supporting">North works out less than nothing in {name}. Check its balance.</p>}
         </div>
+        {old && <p><button type="button" className="button button--outline" onClick={old.onCheck}>Check balance</button></p>}
         {trend && <div className="pot-trend">
           {sentence && <p>{sentence}</p>}
           <TrendChart size="panel" {...trendChartProps(trend, name, month, empty)}/>

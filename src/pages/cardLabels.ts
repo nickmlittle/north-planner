@@ -24,6 +24,9 @@ export function destinationNamer(document: Labelled) {
   return destinationNames(document.budget, document.household.adults)
 }
 
+/** What someone calls the bank an account is at. */
+export const bankOf = (document: Pick<BudgetDocument, 'budget'>, accountId: string) => document.budget.accounts.find(account => account.id === accountId)?.provider?.trim() || 'the bank'
+
 export type DestinationOption = { value: string; label: string; destination: BudgetDestination }
 export type DestinationGroup = { key: string; label: string; options: DestinationOption[] }
 
