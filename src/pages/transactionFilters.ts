@@ -1,7 +1,7 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { destinationsOf } from '../domain/cardSorting'
 import { cardTracker, destinationKey, type CardTransaction } from '../domain/cardTracker'
-import { movedByTransaction, moveState, usesSetAside, type MoveState, dismissedByTransaction, toMove } from '../domain/setAside'
+import { moveStates, usesSetAside, type MoveState, dismissedByTransaction, toMove } from '../domain/setAside'
 import { heldOut, isHeld } from '../domain/expectingBack'
 
 /** Spending's record: what the filters can pick, and the search. Pure, so it's tested on its own. */
@@ -50,13 +50,12 @@ export type LedgerState = MoveState | 'covered'
 /** Each card row's move state into the Amex pot (moved, part moved, to move…), for the open row. */
 export function ledgerMovedOf(document: BudgetDocument, today: string): (transaction: CardTransaction) => LedgerState | undefined {
   const tracker = cardTracker(document)
-  const moves = movedByTransaction(tracker)
-  const held = heldOut(tracker, today)
+  const stateOf = moveStates(tracker, heldOut(tracker, today))
   const covered = dismissedByTransaction(document, today)
   const moving = new Set(covered.size ? tracker.cards.flatMap(card => toMove(document, card.id, undefined, today)).map(row => row.transaction.id) : [])
   return transaction => {
     if (covered.has(transaction.id) && !moving.has(transaction.id)) return 'covered'
     const card = tracker.cards.find(row => row.id === transaction.cardId)
-    return transaction.kind !== 'payment' && usesSetAside(card, transaction.statementKey) ? moveState(transaction, moves.get(transaction.id), held.get(transaction.id)) : undefined
+    return transaction.kind !== 'payment' && usesSetAside(card, transaction.statementKey) ? stateOf(transaction) : undefined
   }
 }

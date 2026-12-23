@@ -1,3 +1,4 @@
+import { isFromBank } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { bufferSource, cardTracker, checkTime, localDate, parseStatementKey, type CardAccount, type CardTracker, type GapMove, type SetAsideMove } from './cardTracker'
 import { SETTLE_PAY_KEY, settleIntoKey, shareSteps, type SettleStep } from './cardStatements'
@@ -15,6 +16,8 @@ import { floatOutstanding, unpaidTopUps } from './payFloat'
  * Moves and payments shift both together, so the gap only opens with something North doesn't know about: a transfer
  * that wasn't made, a rounded-up one, money moved early, a fee. Money covered another way since the last check is taken as
  * in the pot until the next one, so it doesn't read as short. Extra goes to the card's buffer; a top-up comes from it.
+ * The bank's own reading is what the pot holds, with nothing added. Money the bank shows moved ahead of its purchases, or
+ * sent by an adult who hasn't ticked it, is counted in Should hold only as far as it explains a gap: it never makes one.
  */
 
 export type SetAsideState = 'unchecked' | 'matches' | 'extra' | 'short'
@@ -23,6 +26,10 @@ export type SetAsideCheck = {
   cardId: string
   potId: string
   shouldHoldPence: number
+  /** The part of Should hold that's waiting for purchases to be sorted. Absent when none. */
+  movedAheadPence?: number
+  /** The part of Should hold an adult sent, or was sent back (negative), and hasn't ticked. Absent when none. */
+  waitingForTick?: Array<{ personId: string; pence: number }>
   /** The pot's balance, with money covered another way since its check; absent until it has been checked against the bank. */
   holdsPence?: number
   /** Holds − Should hold: extra when positive, short when negative. Absent until checked. */
@@ -73,6 +80,22 @@ function heldFor(document: Pick<BudgetDocument, 'budget' | 'card'>, tracker: Car
   return unpaidMoved(tracker, card).reduce((sum, [, pence]) => sum + pence, 0) + unpaidTopUps(document, card.id) - floatOutstanding(document, card.id)
 }
 
+/** How much of the money held ahead explains `gap` (what the pot holds beyond its records): people's first, then what was moved early. */
+function countedAhead(tracker: CardTracker, cardId: string, gap: number): Pick<SetAsideCheck, 'movedAheadPence' | 'waitingForTick'> & { pence: number } {
+  const ahead = tracker.movedAhead
+  if (ahead?.cardId !== cardId) return { pence: 0 }
+  const held = [...ahead.people, ...ahead.from].reduce((sum, row) => sum + row.pence, 0)
+  const pence = held > 0 ? Math.min(held, Math.max(0, gap)) : Math.max(held, Math.min(0, gap))
+  if (!pence) return { pence: 0 }
+  let left = pence
+  const waitingForTick = ahead.people.flatMap(({ personId, pence: sent }) => {
+    const part = pence === held ? sent : Math.sign(sent) === Math.sign(left) ? Math.sign(sent) * Math.min(Math.abs(sent), Math.abs(left)) : 0
+    left -= part
+    return part ? [{ personId, pence: part }] : []
+  })
+  return { pence, ...left ? { movedAheadPence: left } : {}, ...waitingForTick.length ? { waitingForTick } : {} }
+}
+
 /** The Amex pot's check: Should hold against Holds, and what helps explain a gap. Null without a set-aside pot. */
 export function setAsideCheck(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, cardId: string, today: string = localDate()): SetAsideCheck | null {
   const tracker = cardTracker(document)
@@ -81,13 +104,15 @@ export function setAsideCheck(document: Pick<BudgetDocument, 'budget' | 'card' |
   const potId = card.setAside.potId
   const balance = potBalance(document, potId, today)
   const unpaidRows = unpaidMoved(tracker, card)
-  const shouldHoldPence = heldFor(document, tracker, card)
-  const checkedAt = balance.checked?.at
+  const recordedPence = heldFor(document, tracker, card)
+  const checkedAt = balance.checked && !isFromBank(balance.checked) ? balance.checked.at : undefined
   const coveredSince = checkedAt ? dismissedParts(document, today, row => row.cardId === cardId && row.at > checkedAt).reduce((sum, row) => sum + row.pence, 0) : 0
   // Only as far as it explains a short (or, for a refund, an extra): the check may have been made with it already done.
-  const apart = shouldHoldPence - (balance.balancePence ?? 0)
+  const apart = recordedPence - (balance.balancePence ?? 0)
   const holdsPence = balance.balancePence === undefined ? undefined
     : balance.balancePence + (coveredSince > 0 ? Math.min(coveredSince, Math.max(0, apart)) : Math.max(coveredSince, Math.min(0, apart)))
+  const { pence: aheadPence, ...ahead } = countedAhead(tracker, cardId, holdsPence === undefined ? 0 : holdsPence - recordedPence)
+  const shouldHoldPence = recordedPence + aheadPence
   const gapPence = holdsPence === undefined ? undefined : holdsPence - shouldHoldPence
   const state: SetAsideState = gapPence === undefined ? 'unchecked' : gapPence === 0 ? 'matches' : gapPence > 0 ? 'extra' : 'short'
   const rows = toMove(document, cardId, undefined, today)
@@ -95,7 +120,7 @@ export function setAsideCheck(document: Pick<BudgetDocument, 'budget' | 'card' |
     .filter(row => row.closeDate && row.closeDate < today).sort((a, b) => a.closeDate.localeCompare(b.closeDate))
   const recentMoves = (tracker.moves ?? []).filter(move => move.cardId === cardId).slice(-RECENT_MOVES).reverse()
   return {
-    cardId, potId, shouldHoldPence, ...holdsPence === undefined ? {} : { holdsPence, gapPence, checkedAt: checkTime(balance.checked!) }, state,
+    cardId, potId, shouldHoldPence, ...ahead, ...holdsPence === undefined ? {} : { holdsPence, gapPence, checkedAt: checkTime(balance.checked!) }, state,
     toMovePence: rows.reduce((sum, row) => sum + row.pence, 0), toMove: rows.length, unpaidClosed, recentMoves,
   }
 }

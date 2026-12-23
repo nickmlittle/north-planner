@@ -41,7 +41,7 @@ const sum = <T>(rows: readonly T[], pick: (row: T) => number) => rows.reduce((to
 export type PotLineKind = 'tracked' | 'carry'
 export type PotTone = 'on-track' | 'ahead' | 'over' | 'not-started'
 /** What Monzo should show for the pot, as named parts that add up to it. */
-export type MonzoFigure = { expected: number; parts: { thisMonth?: number; lastMonthLeft?: number; carriedOver?: number; toMove?: number; notExplained?: number } }
+export type MonzoFigure = { expected: number; parts: { thisMonth?: number; lastMonthLeft?: number; carriedOver?: number; toMove?: number; /** Negative: already in the Amex pot, for purchases not sorted yet. */ movedAhead?: number; notExplained?: number } }
 export type PotLine = {
   potId: string
   kind: PotLineKind
@@ -144,7 +144,7 @@ export function potLines(document: BudgetDocument, month: string, today: string)
       const spentLast = (previous.rows.find(item => item.key === `pot:${pot.id}`)?.spentPence ?? 0) !== 0
       const weekly = spentNow || spentLast ? weeklyPace(left, month, today) : undefined
       const tone: PotTone = row?.status === 'over' || budgeted < 0 ? 'over' : row?.status === 'ahead' ? 'ahead' : spentNow ? 'on-track' : 'not-started'
-      const parts = { thisMonth: budgeted, ...total.carriedOverPence ? { carriedOver: total.carriedOverPence } : {}, ...total.waitingPence ? { toMove: total.waitingPence } : {}, ...total.notExplainedPence ? { notExplained: total.notExplainedPence } : {} }
+      const parts = { thisMonth: budgeted, ...total.carriedOverPence ? { carriedOver: total.carriedOverPence } : {}, ...total.waitingPence ? { toMove: total.waitingPence } : {}, ...total.movedAheadPence ? { movedAhead: -total.movedAheadPence } : {}, ...total.notExplainedPence ? { notExplained: total.notExplainedPence } : {} }
       const expected = total.inPotPence ?? total.expectedPence
       const knownParts = total.expectedPence !== undefined ? parts : { ...total.waitingPence ? { toMove: total.waitingPence } : {} }
       const outsidePence = spentOutside(document, pot.id)

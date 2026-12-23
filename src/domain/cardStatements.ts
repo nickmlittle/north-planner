@@ -211,12 +211,12 @@ const withStatement = <T extends Pick<BudgetDocument, 'card'>>(document: T, key:
  * (`settledAt`); unticking or a later change clears it. Ticking Pay on a bill paid from the Amex pot records no Front:
  * the pot floats what's still waiting. Unticking Pay removes a Front recorded before the float.
  */
-export function setSettleTick<T extends Pick<BudgetDocument, 'budget' | 'card' | 'household'>>(document: T, key: string, stepKey: string, amountPence: number | null, now: Date): T {
+export function setSettleTick<T extends Pick<BudgetDocument, 'budget' | 'card' | 'household'>>(document: T, key: string, stepKey: string, amountPence: number | null, now: Date, by?: string): T {
   const fronted = stepKey === SETTLE_PAY_KEY && amountPence === null ? removeFront(document, key) : document
   const ticked = withStatement(fronted, key, record => {
     const ticks: Record<string, StepTick> = { ...record.ticks }
     if (amountPence === null) delete ticks[stepKey]
-    else ticks[stepKey] = { amountPence, at: now.toISOString() }
+    else ticks[stepKey] = { amountPence, at: now.toISOString(), ...by ? { by } : {} }
     const next: StatementRecord = { ...record, ticks }
     if (!Object.keys(ticks).length) delete next.ticks
     return next

@@ -2,7 +2,7 @@ import { resolveBudget } from './monthlyBudget'
 import type { BudgetDocument } from './budgetDocument'
 import { cardTracker, checkTime, needsSort, daysInMonth, localDate, monthOf, shiftMonth, type MonthCover, type PotKind } from './cardTracker'
 import { monthSpending, monthTransactions, plannedByDestination } from './cardSpending'
-import { potBalance, type WaitingShare } from './potBalances'
+import { isPotHere, potBalance, type WaitingShare } from './potBalances'
 import { potGroup, potKind } from './potKinds'
 import { planStartMonth } from './monthlyBudget'
 
@@ -11,7 +11,8 @@ import { planStartMonth } from './monthlyBudget'
  * - Left this month: the month's Left (Tracked pots only).
  * - Waiting to move: card spend on the pot that hasn't moved out of it yet (to the Amex pot, or at settle up).
  * - Carried over: ended months' leftovers still in the pot, after subtracting money moved out.
- * - Expected: current Left, Waiting to move and Carried over.
+ * - Moved ahead: what the bank shows already in the Amex pot from this one, for purchases not sorted yet. It comes off.
+ * - Expected: current Left, Waiting to move and Carried over, less Moved ahead.
  * - In the pot: the balance worked out from the last check (`potBalance`).
  * - Not explained: In the pot − Expected, once checked.
  * Carries over pots show Spare instead: In the pot − waiting to move − bills still due (what "free" was).
@@ -29,7 +30,9 @@ export type PotSum = {
   waitingPence: number
   /** Tracked pots: leftovers of ended months still in the pot. */
   carriedOverPence?: number
-  /** Tracked pots: the expected balance from Left, carry-over and moves still waiting. */
+  /** Tracked pots: moved to the Amex pot before its purchases were sorted, by the bank's own moves. Absent when none. */
+  movedAheadPence?: number
+  /** Tracked pots: the expected balance from Left, carry-over and moves still waiting, less money moved ahead. */
   expectedPence?: number
   /** Worked out from the last check; absent until the pot has been checked. */
   inPotPence?: number
@@ -61,10 +64,12 @@ export function potSum(document: Pick<BudgetDocument, 'budget' | 'card' | 'house
   const carry = carriedOverByMonth(document, potId, month, today)
   if (!carry.known) return { ...base, leftPence }
   const carriedOverPence = carry.totalPence
-  const expectedPence = leftPence + base.waitingPence + carriedOverPence
+  const here = isPotHere(document.budget, potId)
+  const movedAheadPence = (tracker.movedAhead?.from ?? []).filter(row => here(row.source)).reduce((sum, row) => sum + row.pence, 0)
+  const expectedPence = leftPence + base.waitingPence + carriedOverPence - movedAheadPence
   // The checked balance and its flows are today's.
   const notExplained = base.inPotPence !== undefined && month === monthOf(today) ? { notExplainedPence: base.inPotPence - expectedPence } : {}
-  return { ...base, leftPence, carriedOverPence, expectedPence, ...notExplained }
+  return { ...base, leftPence, carriedOverPence, ...movedAheadPence ? { movedAheadPence } : {}, expectedPence, ...notExplained }
 }
 
 /**

@@ -1,3 +1,4 @@
+import { isFromBank } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { HOUSEHOLD, isFundStep, sendPence, stepSources, type HouseholdRow, type PersonTransferPlan, type PersonTransferPlans } from './personTransfers'
 
@@ -131,6 +132,6 @@ export function validTransferTicks(value: unknown): value is TransferTicks {
   return Object.entries(value).every(([month, steps]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && !!steps && typeof steps === 'object' && !Array.isArray(steps)
     && Object.entries(steps as Record<string, unknown>).every(([key, tick]) => {
       const row = tick as StepTick
-      return /^[^:]+:(fund|move):.+$/.test(key) && !!row && typeof row === 'object' && Number.isSafeInteger(row.amountPence) && row.amountPence >= 0 && typeof row.at === 'string' && (row.by === undefined || typeof row.by === 'string') && (row.confirmedLater === undefined || row.confirmedLater === true)
+      return /^[^:]+:(fund|move):.+$/.test(key) && !!row && typeof row === 'object' && Number.isSafeInteger(row.amountPence) && row.amountPence >= 0 && typeof row.at === 'string' && (row.by === undefined || typeof row.by === 'string' && !isFromBank({ by: row.by })) && (row.confirmedLater === undefined || row.confirmedLater === true)
     }))
 }

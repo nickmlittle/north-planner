@@ -92,7 +92,7 @@ export function potChecks(document: BudgetDocument, lines: readonly PotLine[], t
       if (!line) return []
       const toMove = line.monzo?.parts.toMove ?? 0
       const parts = line.monzo?.parts
-      const onlyLeft = line.kind === 'tracked' && parts?.thisMonth !== undefined && !parts.lastMonthLeft && !parts.carriedOver && !parts.notExplained
+      const onlyLeft = line.kind === 'tracked' && parts?.thisMonth !== undefined && !parts.lastMonthLeft && !parts.carriedOver && !parts.movedAhead && !parts.notExplained
       return [{
         ...base, kind: line.kind === 'tracked' ? 'spending' : 'pot',
         ...line.monzo ? { north: line.monzo.expected } : {},

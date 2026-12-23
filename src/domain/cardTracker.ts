@@ -1,3 +1,4 @@
+import { isFromBank } from './bankRecords'
 import { validDestination, type BudgetDestination, type MonthlyBudget } from './monthlyBudget'
 import type { StepTick } from './transferTicks'
 
@@ -37,6 +38,18 @@ export interface CardTracker {
    * the day of this tick or of an import. Absent until the first tick.
    */
   upToDate?: Record<string, string>
+  /** In memory only, from the bank: refused when saving. */
+  movedAhead?: MovedAhead
+}
+
+/**
+ * Money the bank shows in a card's set-aside pot that no purchase accounts for yet: moved out of a pot or main balance
+ * before its purchases were sorted, or sent by an adult who hasn't ticked it. `people` can be negative: sent back to them.
+ */
+export interface MovedAhead {
+  cardId: string
+  from: Array<{ source: BudgetDestination; pence: number }>
+  people: Array<{ personId: string; pence: number }>
 }
 
 /**
@@ -311,7 +324,7 @@ export interface PotTracking {
   /** Carry-over pots, checked by hand against the bank. */
   checkedBalance?: PotCheck
   /** Money moved out of the pot's carried-over amount, stored; it comes off Carried over. */
-  movedOut?: Array<{ pence: number; at: string }>
+  movedOut?: Array<{ pence: number; at: string; /** In memory only: marks a row made from the bank's. */ id?: string }>
   /** Stored by earlier versions; decoded and kept, never read. */
   keptBuildUpPence?: number
   /** Where Find takes money from first when the pot is short. Read through `usualCover`. */
@@ -568,7 +581,9 @@ export function removeCard<T extends { card?: CardTracker }>(document: T, cardId
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const isInt = (value: unknown): value is number => Number.isSafeInteger(value)
 const optionalString = (value: unknown) => value === undefined || typeof value === 'string'
-const validTick = (value: unknown) => isRecord(value) && isInt(value.amountPence) && typeof value.at === 'string'
+/** Records made from the bank's live in memory only, so nothing carrying their mark is ever saved. */
+const unmarked = (value: unknown) => !isRecord(value) || !isFromBank({ ...typeof value.id === 'string' ? { id: value.id } : {}, ...typeof value.by === 'string' ? { by: value.by } : {} })
+const validTick = (value: unknown) => isRecord(value) && isInt(value.amountPence) && typeof value.at === 'string' && unmarked(value)
 const validTicks = (value: unknown) => value === undefined || isRecord(value) && Object.values(value).every(validTick)
 const uniqueIds = (rows: Array<{ id: unknown }>) => rows.every(row => typeof row.id === 'string' && !!row.id) && new Set(rows.map(row => row.id)).size === rows.length
 
@@ -584,6 +599,7 @@ export function validCardTracker(value: unknown, budget: Pick<MonthlyBudget, 'ac
   if (!isRecord(value)) return false
   const { cards, transactions, rules, statements, months, pots, imports, moves, gapMoves, potMoves, billPayments, accounts, fronts, upToDate, dismissedMoves } = value
   if (!Array.isArray(cards) || !Array.isArray(transactions) || !Array.isArray(rules) || !isRecord(statements) || !isRecord(months) || !isRecord(pots) || !Array.isArray(imports) || moves !== undefined && !Array.isArray(moves) || gapMoves !== undefined && !Array.isArray(gapMoves) || accounts !== undefined && !isRecord(accounts) || fronts !== undefined && !Array.isArray(fronts) || upToDate !== undefined && !isRecord(upToDate) || potMoves !== undefined && !Array.isArray(potMoves) || billPayments !== undefined && !Array.isArray(billPayments)) return false
+  if (value.movedAhead !== undefined || [moves, potMoves, gapMoves].some(rows => Array.isArray(rows) && !rows.every(unmarked))) return false
   const destination = (row: unknown) => validDestination(row, budget)
   if (!cards.every(isRecord) || !uniqueIds(cards as Array<{ id: unknown }>)) return false
   for (const card of cards as Array<Record<string, unknown>>) {
@@ -639,8 +655,8 @@ export function validCardTracker(value: unknown, budget: Pick<MonthlyBudget, 'ac
     if (tracking.kind !== undefined && !POT_KIND_VALUES.includes(tracking.kind)) return false
     if (tracking.buildUpLimit !== undefined && !(typeof tracking.buildUpLimit === 'number' && Number.isFinite(tracking.buildUpLimit) && tracking.buildUpLimit > 0)) return false
     if (tracking.checkedBalance !== undefined && !(isRecord(tracking.checkedBalance) && isInt(tracking.checkedBalance.pence) && typeof tracking.checkedBalance.at === 'string'
-      && (tracking.checkedBalance.reason === undefined || (POT_CHECK_REASONS as readonly unknown[]).includes(tracking.checkedBalance.reason)) && optionalString(tracking.checkedBalance.note) && optionalString(tracking.checkedBalance.by))) return false
-    if (tracking.movedOut !== undefined && !(Array.isArray(tracking.movedOut) && tracking.movedOut.every(row => isRecord(row) && isInt(row.pence) && row.pence > 0 && typeof row.at === 'string'))) return false
+      && (tracking.checkedBalance.reason === undefined || (POT_CHECK_REASONS as readonly unknown[]).includes(tracking.checkedBalance.reason)) && optionalString(tracking.checkedBalance.note) && optionalString(tracking.checkedBalance.by) && unmarked(tracking.checkedBalance))) return false
+    if (tracking.movedOut !== undefined && !(Array.isArray(tracking.movedOut) && tracking.movedOut.every(row => isRecord(row) && isInt(row.pence) && row.pence > 0 && typeof row.at === 'string' && unmarked(row)))) return false
     if (tracking.keptBuildUpPence !== undefined && !isInt(tracking.keptBuildUpPence)) return false
   }
   if (moves !== undefined) {
@@ -685,7 +701,7 @@ export function validCardTracker(value: unknown, budget: Pick<MonthlyBudget, 'ac
     const accountIds = new Set(budget.accounts.map(account => account.id))
     for (const [accountId, row] of Object.entries(accounts)) {
       if (!accountIds.has(accountId) || !isRecord(row)) return false
-      if (row.checkedBalance !== undefined && !(isRecord(row.checkedBalance) && isInt(row.checkedBalance.pence) && typeof row.checkedBalance.at === 'string')) return false
+      if (row.checkedBalance !== undefined && !(isRecord(row.checkedBalance) && isInt(row.checkedBalance.pence) && typeof row.checkedBalance.at === 'string' && unmarked(row.checkedBalance))) return false
     }
   }
   return imports.every(row => isRecord(row) && typeof row.at === 'string' && typeof row.cardId === 'string' && typeof row.fileName === 'string' && typeof row.statementKey === 'string'
