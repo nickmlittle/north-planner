@@ -174,8 +174,8 @@ describe('refreshing and leaving', () => {
     await settle()
     await post({ action: 'disconnect', connection_id: connection.id, ...mine })
     await settle()
-    // Disconnecting is the one thing still said while stopped: it ends the access, and reads nothing.
-    expect(bank.calls.map(call => call.path)).toEqual(who === 'a removed member' ? [] : ['/oauth2/logout'])
+    // Disconnecting is the one thing still said while stopped: it removes North's webhooks, ends the access, and reads no money.
+    expect([...new Set(bank.calls.map(call => call.path.replace(/webhook_.*/, 'one')))]).toEqual(who === 'a removed member' ? [] : ['/webhooks', '/webhooks/one', '/oauth2/logout'])
   })
 
   it('starts again when either adult resumes', async () => {

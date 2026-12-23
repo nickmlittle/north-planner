@@ -1,6 +1,7 @@
 import type { Deps } from './deps.ts'
 import { ProviderRefused, type Provider } from './providers/types.ts'
 import type { Connection } from './store.ts'
+import { removeWebhooks } from './webhooks.ts'
 
 const HOUR_MS = 3_600_000
 /** Renewed with a day in hand, so the daily refresh always does it before the access lapses. */
@@ -21,7 +22,11 @@ export async function renewAccess(deps: Deps, provider: Provider, connection: Co
   if (!await deps.store.renewTokens(connection.connectionId, version, renewed)) {
     // Disconnected or approved afresh meanwhile. This pair belongs to neither, so it isn't left working.
     const now = await deps.store.readConnection(connection.connectionId)
-    if (now?.state === 'ended') await provider.endAccess(renewed.access)
+    if (now?.state === 'ended') {
+      // Renewing stopped the older access, which disconnecting may have needed to remove these.
+      await removeWebhooks(deps, connection.connectionId, provider.adapter(renewed.access))
+      await provider.endAccess(renewed.access)
+    }
     throw new ProviderRefused('failed')
   }
   return renewed.access

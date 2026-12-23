@@ -10,7 +10,9 @@ import { URL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import pg from 'pg';
 import { carryOn, prompt } from '../supabase/functions/_shared/catchUp.ts';
+import { asServer } from '../supabase/functions/_shared/database.ts';
 import { approveAgain, completeReturn, connect, disconnect } from '../supabase/functions/_shared/connect.ts';
+import { messageArrived, takeStep } from '../supabase/functions/_shared/messages.ts';
 import { PERSONAL, answer, busyMonzo, moveToPot, pay } from '../supabase/functions/_shared/providers/monzo/fixtures.ts';
 import { monzoProvider } from '../supabase/functions/_shared/providers/monzo/provider.ts';
 import { databaseStore } from '../supabase/functions/_shared/store.ts';
@@ -52,7 +54,7 @@ async function story(connection, name, tell, { users = { ada: randomUUID(), ben:
     const provider = monzoProvider({ clientId: 'client-north', returnAddress: 'https://functions.example/return', now, callWith });
     const chained = [];
     const logged = [];
-    const deps = { store, now, provider: () => provider, random: () => randomUUID(), sleep: async () => {}, log: (event, outcome) => { logged.push(`${event} ${outcome}`); }, startNext: async step => { chained.push(step); } };
+    const deps = { store, now, provider: () => provider, random: () => randomUUID(), sleep: async () => {}, webhookAddress: key => `https://functions.example/accounts-open/webhook/${key}`, log: (event, outcome) => { logged.push(`${event} ${outcome}`); }, startNext: async step => { chained.push(step); } };
     const signIn = async (member, { code = 'code-ada', again } = {}) => {
       bank.approvedAt = now().toISOString();
       const asked = again ? await approveAgain(deps, member, again) : await connect(deps, member, 'monzo');
@@ -60,7 +62,7 @@ async function story(connection, name, tell, { users = { ada: randomUUID(), ben:
       const { connectionId } = await completeReturn(deps, { state: new URL(asked.address).searchParams.get('state'), code });
       assert.ok(connectionId, 'the return was refused');
       await carryOn(deps, { connectionId });
-      for (let step = 0; chained.length && step < 50; step += 1) await carryOn(deps, chained.shift());
+      for (let step = 0; chained.length && step < 50; step += 1) await takeStep(deps, chained.shift());
       assert.equal((await store.readConnection(connectionId)).state, 'active', logged.join(', '));
       return connectionId;
     };
@@ -138,6 +140,23 @@ await story(connection, 'one adult’s bank is never attached to the other', asy
   assert.equal((await rows('select 1 from private.account_connection_secrets where access_secret_id is not null')).length, 1);
 });
 
+await story(connection, 'North’s webhooks are registered once, repaired, and gone after disconnecting', async ({ bank, deps, store, join, signIn }) => {
+  const ada = await join('ada');
+  const id = await signIn(ada);
+  const { key, due } = await store.readWebhooks(id);
+  assert.equal(due, false);
+  const accounts = () => bank.webhooks.filter(row => row.url.endsWith(`/${key}`)).map(row => row.account_id).sort();
+  assert.deepEqual(accounts(), ['acc_ada', 'acc_joint']);
+  await signIn(ada, { again: id });
+  assert.equal(bank.webhooks.length, 2, 'signing in again added more');
+  bank.webhooks.pop();
+  await store.setWebhooksDue(id, true);
+  assert.equal(await prompt(deps, id), 'good');
+  assert.equal(bank.webhooks.length, 2);
+  await disconnect(deps, ada, id, true);
+  assert.deepEqual(bank.webhooks, []);
+});
+
 const people = {};
 const line = settings => createClient(status.API_URL, settings.key, { auth: { persistSession: false, autoRefreshToken: false } });
 const admin = line({ key: status.SERVICE_ROLE_KEY });
@@ -171,7 +190,7 @@ const listen = async (client, membershipId) => {
 };
 
 try {
-  await story(connection, 'a refresh reaches the household’s open lines at once, and nobody else’s', async ({ commit, bank, deps, join, leave, signIn }) => {
+  await story(connection, 'a refresh reaches the household’s open lines at once, and nobody else’s', async ({ commit, rows, bank, deps, join, leave, signIn }) => {
     const ada = await join('ada');
     const ben = await join('ben');
     const id = await signIn(ada);
@@ -189,6 +208,22 @@ try {
     await until('both adults to hear', () => adaHeard.messages.length && benHeard.messages.length);
     console.log(`  heard ${Math.round(Math.max(adaHeard.messages[0].at, benHeard.messages[0].at) - began)} ms after the refresh began`);
     assert.deepEqual(Object.keys(adaHeard.messages[0].payload), ['id']);
+
+    // A burst on lines of their own, as separate requests are: one of them waits, and one refresh answers them all.
+    const { key } = await deps.store.readWebhooks(id);
+    await commit();
+    const pool = new pg.Pool({ connectionString: connection, max: 10 });
+    try {
+      const made = async () => Number((await rows('select count(*) from public.account_updates where connection_id = $1', [id]))[0].count);
+      const before = await made();
+      const waits = [];
+      const each = { ...deps, store: databaseStore(asServer(pool)), sleep: async ms => { waits.push(ms); await wait(ms); } };
+      await Promise.all(Array.from({ length: 10 }, () => messageArrived(each, key)));
+      assert.equal(waits.length, 1);
+      assert.equal(await made(), before + 1);
+    } finally {
+      await pool.end();
+    }
 
     // Ben is removed with his line still open. The same again tells nobody; a new move tells Ada alone.
     await leave(ben);

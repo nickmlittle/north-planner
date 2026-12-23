@@ -146,5 +146,22 @@ export function monzoAdapter(call: Call, now: () => Date): ProviderAdapter {
       const said = record(body) ? `${String(body.code)} ${String(body.error)}` : ''
       return { refused: [400, 401, 403].includes(status) && !/client/i.test(said) ? 'approve-again' : 'failed' }
     },
+
+    webhooks: {
+      async list(accountId) {
+        return rows(await ask('/webhooks', { account_id: accountId }), 'webhooks').map(row => {
+          if (!filled(row.id) || !filled(row.url)) throw unreadable()
+          return { id: row.id, address: row.url }
+        })
+      },
+      async add(accountId, address) {
+        const { status, body } = await call('POST', '/webhooks', {}, { account_id: accountId, url: address })
+        if (status !== 200) throw new ProviderRefused(refusal(status, body))
+      },
+      async remove(id) {
+        const { status, body } = await call('DELETE', `/webhooks/${id}`)
+        if (status !== 200 && status !== 404) throw new ProviderRefused(refusal(status, body))
+      },
+    },
   }
 }

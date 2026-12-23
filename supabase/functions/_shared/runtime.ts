@@ -21,13 +21,16 @@ export function runtimeDeps(): HandlerDeps {
   pool.on('error', () => undefined)
 
   const returnAddress = setting('ACCOUNTS_RETURN_ADDRESS')
+  // Messages come to the same function as the return. A bank could never reach a rehearsal on this machine, so there is none.
+  const webhooks = new URL('webhook/', returnAddress)
+  const webhookBase = webhooks.protocol === 'https:' ? webhooks.href : undefined
   const northAddress = setting('NORTH_CONNECTIONS_ADDRESS')
   const sharedSecret = setting('ACCOUNTS_SHARED_SECRET')
   const api = setting('SUPABASE_URL')
   const clientId = Deno.env.get('MONZO_CLIENT_ID')
   const clientSecret = Deno.env.get('MONZO_CLIENT_SECRET')
   const monzo = clientId && clientSecret
-    ? monzoProvider({ clientId, returnAddress, now, callWith: access => monzoCall({ fetch, client: { id: clientId, secret: clientSecret }, access }) }) : undefined
+    ? monzoProvider({ clientId, returnAddress, now, callWith: access => monzoCall({ fetch, client: { id: clientId, secret: clientSecret }, access, webhooks: webhookBase }) }) : undefined
 
   // Only for rehearsing on the local stack. Production never sets it.
   const madeUp = Deno.env.get('MADE_UP_PROVIDER') === 'on' ? madeUpProvider({ returnAddress, now }) : undefined
@@ -35,6 +38,7 @@ export function runtimeDeps(): HandlerDeps {
   return {
     store: databaseStore(asServer(pool)), now, random: () => crypto.randomUUID(), sharedSecret, northAddress, origins: [new URL(northAddress).origin],
     provider: name => name === 'monzo' ? monzo : name === 'made-up' ? madeUp : undefined,
+    ...webhookBase ? { webhookAddress: (key: string) => `${webhookBase}${key}` } : {},
     sleep: ms => new Promise(resolve => { setTimeout(resolve, ms) }),
     log: (event, outcome) => { console.log(`${event}: ${outcome}`) },
     startNext: async step => {

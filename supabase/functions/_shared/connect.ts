@@ -2,6 +2,7 @@ import { LOCK_SECONDS, type Deps } from './deps.ts'
 import { ProviderRefused, addDaysTo, type Provider, type Refusal } from './providers/types.ts'
 import { renewAccess } from './renew.ts'
 import type { Holder, Member, SourceRows } from './store.ts'
+import { removeWebhooks } from './webhooks.ts'
 
 const STATE_MS = 15 * 60_000
 const LOOK_EVERY_MS = 2_000
@@ -66,6 +67,7 @@ export async function disconnect(deps: Deps, member: Member, connectionId: strin
   const ended = await deps.store.endConnection(member, connectionId)
   if (!ended) return { refused: 'unavailable' as const }
   const provider = deps.provider(ended.provider)
+  if (provider && ended.access) await removeWebhooks(deps, connectionId, provider.adapter(ended.access))
   // Said even while everything is stopped, because it is what ends the access.
   const accessEnded = !!provider && !!ended.access && (await provider.endAccess(ended.access) || await provider.endAccess(ended.access))
   const deleted = deleteData && await deps.store.deleteData(member, connectionId)

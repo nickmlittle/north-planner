@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { carryOn, prompt } from './catchUp.ts'
 import { BANKS, connected } from './commonBanks.ts'
 import { approveAgain } from './connect.ts'
+import { takeStep } from './messages.ts'
 import { NOW } from './providers/monzo/fixtures.ts'
 import { addDaysTo } from './providers/types.ts'
 import { ada } from './testing.ts'
@@ -56,7 +57,7 @@ describe.each(BANKS)('catching up with %s', (_, bankFor) => {
     made.bank.forget()
     const starts: string[] = []
     while (made.chained.length) {
-      await carryOn(made.deps, made.chained.shift()!)
+      await takeStep(made.deps, made.chained.shift()!)
       if (made.chained.length) starts.push(made.bank.oldestAsked())
       made.bank.forget()
     }
@@ -69,7 +70,7 @@ describe.each(BANKS)('catching up with %s', (_, bankFor) => {
     const made = await setup()
     const ids = await made.away(120)
     // One account's old part arrives. Then five minutes pass.
-    await carryOn(made.deps, made.chained.shift()!)
+    await takeStep(made.deps, made.chained.shift()!)
     made.clock.at += 5 * 60_000
     await made.settle()
     const recent = addDaysTo(new Date(made.clock.at).toISOString(), -89)
@@ -99,7 +100,7 @@ describe.each(BANKS)('catching up with %s', (_, bankFor) => {
     const made = await setup()
     const ids = await made.away(120)
     made.bank.refuse('transactions', 'failed')
-    await carryOn(made.deps, made.chained.shift()!)
+    await takeStep(made.deps, made.chained.shift()!)
     expect(made.chained).toHaveLength(1)
     made.bank.refuse('transactions', 'failed', 4)
     await made.settle()
@@ -132,7 +133,7 @@ describe.each(BANKS)('catching up with %s', (_, bankFor) => {
   it('stops, and keeps its place, when the household is stopped part-way', async () => {
     const made = await setup()
     await made.away(120)
-    await carryOn(made.deps, made.chained.shift()!)
+    await takeStep(made.deps, made.chained.shift()!)
     made.bank.forget()
     made.store.stopped = true
     await made.settle()
@@ -150,7 +151,7 @@ describe.each(BANKS)('catching up with %s', (_, bankFor) => {
     const ids = await made.away(120)
     made.clock.at += 5 * 60_000
     // Every old part is refused, then the recent ones fail, so this catch-up ends with its place kept.
-    while (!made.store.accounts.some(row => row.missing)) await carryOn(made.deps, made.chained.shift()!)
+    while (!made.store.accounts.some(row => row.missing)) await takeStep(made.deps, made.chained.shift()!)
     made.bank.refuse('transactions', 'failed', 2)
     await made.settle()
     expect(made.store.updates.at(-1)!.outcome).toBe('failed')
@@ -192,7 +193,7 @@ describe.each(BANKS)('catching up with %s', (_, bankFor) => {
     while (made.chained.length && requests < most) {
       requests += 1
       made.clock.at += 700
-      await carryOn(made.deps, made.chained.shift()!)
+      await takeStep(made.deps, made.chained.shift()!)
     }
     return requests
   }

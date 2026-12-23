@@ -1,7 +1,9 @@
 import { approveAgain, completeReturn, connect, disconnect, type Returned } from './connect.ts'
 import { carryOn, prompt } from './catchUp.ts'
 import { faultCode, type Deps, type Step } from './deps.ts'
+import { messageArrived, takeStep } from './messages.ts'
 import type { Member } from './store.ts'
+import { removeWebhooks } from './webhooks.ts'
 
 export type HandlerDeps = Deps & {
   /** The browser addresses North is served from. */
@@ -82,14 +84,29 @@ function same(given: string | null, wanted: string) {
 }
 
 async function daily(deps: HandlerDeps) {
+  const each = async (connectionIds: string[], work: (connectionId: string) => Promise<unknown>) => {
+    for (const connectionId of connectionIds) await work(connectionId).catch((error: unknown) => { deps.log('fault', faultCode(error)) })
+  }
+  await each(await deps.store.idleConnections(), async connectionId => {
+    const connection = await deps.store.readConnection(connectionId)
+    const adapter = connection?.tokens && deps.provider(connection.provider)?.adapter(connection.tokens.access)
+    if (adapter) await removeWebhooks(deps, connectionId, adapter)
+  })
   const ended = await deps.store.endIdle()
   deps.log('daily', ended ? 'ended-idle' : 'started')
-  for (const connectionId of await deps.store.connectionsDue()) await prompt(deps, connectionId).catch((error: unknown) => { deps.log('fault', faultCode(error)) })
+  await each(await deps.store.connectionsDue(), async connectionId => {
+    await deps.store.setWebhooksDue(connectionId, true)
+    await prompt(deps, connectionId)
+  })
 }
 
 const stepOf = (value: unknown): Step | undefined => {
-  const step = value as Partial<Step> | null
-  return step && id(step.connectionId) ? { connectionId: step.connectionId, ...id(step.holder) ? { holder: step.holder } : {}, ...id(step.until) ? { until: step.until } : {} } : undefined
+  const step = value as Partial<Record<'connectionId' | 'work' | 'holder' | 'until', unknown>> | null
+  if (!step || !id(step.connectionId)) return undefined
+  const { connectionId, holder, until, work } = step
+  if (work === 'refresh') return { connectionId, work }
+  if (work === 'messages' || work === 'messages-again') return id(holder) && id(until) && !Number.isNaN(Date.parse(until)) ? { connectionId, work, holder, until } : undefined
+  return work === undefined ? { connectionId, ...id(holder) ? { holder } : {}, ...id(until) ? { until } : {} } : undefined
 }
 
 /** Reached with no sign-in. Each path proves the caller for itself. */
@@ -105,15 +122,15 @@ export async function handleOpen(request: Request, deps: HandlerDeps): Promise<R
       return new Response(null, { status: 303, headers: { location: address.href, 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' } })
     }
     if (action === 'webhook' && request.method === 'POST') {
-      // Only a nudge. What it says is never read, and the answer is the same whether or not the key is known.
-      deps.background(deps.store.connectionForWebhook(key ?? '').then(connectionId => connectionId && prompt(deps, connectionId)))
+      // What it says is never read, and the answer has gone before anything is known about the key.
+      deps.background(messageArrived(deps, key ?? ''))
       return empty(200)
     }
     if ((action === 'daily' || action === 'catch-up') && request.method === 'POST') {
       if (!same(request.headers.get('x-accounts-secret'), deps.sharedSecret)) return empty(401)
       const step = action === 'catch-up' ? stepOf(await request.json().catch(() => null)) : undefined
       if (action === 'catch-up' && !step) return empty(400)
-      deps.background(step ? carryOn(deps, step) : daily(deps))
+      deps.background(step ? takeStep(deps, step) : daily(deps))
       return empty(202)
     }
     return empty(404)

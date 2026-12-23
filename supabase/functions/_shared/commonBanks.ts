@@ -4,6 +4,7 @@ import { monzoProvider } from './providers/monzo/provider.ts'
 import type { Provider } from './providers/types.ts'
 import { ada, testClock, testDeps } from './testing.ts'
 import { completeReturn, connect } from './connect.ts'
+import { takeStep } from './messages.ts'
 import { carryOn } from './catchUp.ts'
 
 /** What the common tests can do to any bank. Every provider has to pass the same ones. */
@@ -38,8 +39,7 @@ export type CommonBank = {
 const STATUS = { limited: [429, 'too_many_requests'], failed: [500, 'internal'], 'approve-again': [401, 'unauthorized.bad_refresh_token'], 'signed-out': [401, 'unauthorized.bad_access_token'] } as const
 const PATHS = { accounts: '/accounts', transactions: '/transactions', balances: '/balance', renew: '/oauth2/token' } as const
 
-export function monzoCommon(now: () => Date): CommonBank {
-  const bank = busyMonzo()
+export function monzoCommon(now: () => Date, bank = busyMonzo()): CommonBank {
   const accounts = bank.accounts
   const answering = (access?: string) => { const ask = answer(bank, () => access ?? ''); return ((...sent: Parameters<typeof ask>) => { bank.now = now().toISOString(); return ask(...sent) }) as typeof ask }
   const pot = () => bank.pots.find(row => row.id === 'pot_bills')!
@@ -93,7 +93,7 @@ export async function connected(bankFor: (now: () => Date) => CommonBank) {
   const rest = testDeps(bank.provider, clock, 'bank')
   bank.approveAt(NOW)
   /** Runs the chain of requests to its end, as the server does. */
-  const settle = async () => { while (rest.chained.length) await carryOn(rest.deps, rest.chained.shift()!) }
+  const settle = async () => { while (rest.chained.length) await takeStep(rest.deps, rest.chained.shift()!) }
   const approve = async (address: { address: string } | { refused: string }) => {
     if ('refused' in address) throw new Error(address.refused)
     const code = bank.potId.startsWith('made-up') ? 'made-up' : 'code-ada'

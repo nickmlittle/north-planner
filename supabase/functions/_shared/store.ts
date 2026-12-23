@@ -65,7 +65,20 @@ export interface Store {
   /** Ends it and deletes its tokens. The access comes back only so it can be ended at the provider. */
   endConnection(member: Member, connectionId: string): Promise<{ provider: string; access?: string } | undefined>
   deleteData(member: Member, connectionId: string): Promise<boolean>
+  /** Those the next `endIdle` ends, while their access still works. */
+  idleConnections(): Promise<string[]>
   endIdle(): Promise<number>
+
+  /**
+   * How long until messages may start a refresh, for the one that is to wait. Nothing when another is already waiting,
+   * whose refresh will start after this, or when the connection may not run.
+   */
+  waitForMessages(held: Holder, atLeastMs: number): Promise<number | undefined>
+  /** False when the wait has passed to someone else. */
+  endMessageWait(held: Holder): Promise<boolean>
+  /** `key` is secret. `due`: they should be looked at by the next good refresh. */
+  readWebhooks(connectionId: string): Promise<{ key: string; due: boolean } | undefined>
+  setWebhooksDue(connectionId: string, due: boolean): Promise<void>
 }
 
 type Json = Record<string, unknown>
@@ -170,6 +183,18 @@ export function databaseStore(database: Database): Store {
       return answer && { provider: String(answer.provider), access: text(answer.access) }
     },
     async deleteData(asking, connectionId) { return await run('delete_connection_data', asking.userId, asking.membershipId, connectionId) === true },
+    async idleConnections() { return await run('idle_connections') as string[] },
     async endIdle() { return Number(await run('end_idle_connections')) },
+
+    async waitForMessages({ connectionId, holder }, atLeastMs) {
+      const answer = await run('wait_for_messages', connectionId, holder, atLeastMs)
+      return typeof answer === 'number' ? answer : undefined
+    },
+    async endMessageWait({ connectionId, holder }) { return await run('end_message_wait', connectionId, holder) === true },
+    async readWebhooks(connectionId) {
+      const answer = has(await run('read_connection_webhooks', connectionId))
+      return answer && { key: String(answer.key), due: answer.due === true }
+    },
+    async setWebhooksDue(connectionId, due) { await run('set_webhooks_due', connectionId, due) },
   }
 }
