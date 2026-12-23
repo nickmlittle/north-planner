@@ -126,6 +126,40 @@ it('lets rows arrive under an open form: its base stays good, and nothing is sav
   expect(JSON.stringify((update as (document: BudgetDocument) => BudgetDocument)(real))).toBe(JSON.stringify(renamed(real, 'Now 39000')))
 })
 
+it('saves the same from two tabs that last read the bank at different times', async () => {
+  const older = await open()
+  api.readAccountRows.mockResolvedValue(loaded(bank(4200, '2026-11-10T11:50:00+00:00', { moves: between })))
+  const newer = await open()
+  expect([older, newer].map(tab => check(tab.current().state.document)?.pence)).toEqual([41000, 4200])
+  const saves = [older, newer].map(({ editor, current }) => {
+    act(() => current().state.setDocument(document => renamed(document, 'Edited')))
+    return editor.document
+  })
+  expect(saves[0]).toEqual(renamed(older.real, 'Edited'))
+  expect(saves[1]).toEqual(saves[0])
+  // Each sees the other's save with its own rows, until it reads again.
+  older.editor.document = renamed(saves[1]!, 'By the other tab')
+  older.editor.revision = 2
+  await older.redraw()
+  expect(older.current().state.document).toMatchObject({ household: { name: 'By the other tab' } })
+  expect(check(older.current().state.document)?.pence).toBe(4200)
+  // One kept copy, the newest.
+  expect(readKeptRows(ben)!.readings[0]!.pence).toBe(4200)
+})
+
+it('keeps nothing on the device from an answer that comes after access has ended', async () => {
+  const { editor, redraw, current } = await open()
+  const late = later<unknown>()
+  api.readAccountRows.mockReturnValue(late.promise)
+  act(() => { void current().bank!.reload() })
+  editor.access = 'unavailable'
+  editor.document = null
+  await redraw()
+  await act(async () => late.answer(loaded(bank(4200))))
+  expect(readKeptRows(ben)).toBeNull()
+  expect(Object.keys(localStorage).filter(key => key.includes('account-rows'))).toEqual([])
+})
+
 it('applies the bank to drafts and to the one being reviewed, and leaves an unresolved save as it was sent', async () => {
   const real = baselineDocument(), edited = renamed(real, 'Draft')
   const sent = { baseRevision: 1, requestId: 'request-1', document: JSON.parse(JSON.stringify(edited)) }
