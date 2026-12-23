@@ -1,6 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, localDate, type BillPayment, type CardTracker } from './cardTracker'
-import { monthlyContributionPence, updateBudgetAtMonth } from './monthlyBudget'
+import { cardTracker, localDate, sameDestination, type BillPayment, type CardTracker, type PotCheck } from './cardTracker'
+import { monthlyContributionPence, updateBudgetAtMonth, type BudgetDestination } from './monthlyBudget'
+import { checkedOf } from './potBalances'
 
 /**
  * A bill someone has said is paid: what it really cost, when, and what paid it. It takes the place of the payment North
@@ -9,10 +10,21 @@ import { monthlyContributionPence, updateBudgetAtMonth } from './monthlyBudget'
 
 const same = (itemId: string, month: string) => (row: BillPayment) => row.itemId === itemId && row.month === month
 
-/** Record it, replacing what the same bill held for that month. */
-export function recordBillPayment<T extends Pick<BudgetDocument, 'card'>>(document: T, payment: Omit<BillPayment, 'at'>, now: Date): T {
+/** What a payment's source held when it was last entered. */
+export function sourceCheck(document: Pick<BudgetDocument, 'budget' | 'card'>, source: BudgetDestination): PotCheck | undefined {
+  return source.kind === 'pot' ? checkedOf(document, source.potId) : cardTracker(document).accounts?.[source.accountId]?.checkedBalance
+}
+
+/**
+ * Record it, replacing what the same bill held for that month. A correction from the same source keeps the time it was
+ * first recorded, so a check made since still counts it, unless it's now to come off a balance entered since.
+ */
+export function recordBillPayment<T extends Pick<BudgetDocument, 'budget' | 'card'>>(document: T, payment: Omit<BillPayment, 'at'>, now: Date): T {
+  const before = cardTracker(document).billPayments?.find(same(payment.itemId, payment.month))
+  const check = sourceCheck(document, payment.source), stamp = now.toISOString()
+  const keeps = before && before.at < stamp && sameDestination(before.source, payment.source) && (payment.inBalance || !check || check.at <= before.at)
   const tracker = cardTracker(removeBillPayment(document, payment.itemId, payment.month))
-  return { ...document, card: { ...tracker, billPayments: [...tracker.billPayments ?? [], { ...payment, at: now.toISOString() }] } }
+  return { ...document, card: { ...tracker, billPayments: [...tracker.billPayments ?? [], { ...payment, at: keeps ? before.at : stamp }] } }
 }
 
 /** Back to what North assumes. */

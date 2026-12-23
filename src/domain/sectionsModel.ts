@@ -3,7 +3,7 @@ import { budgetTransfers } from './budgetTransfers'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
 import { monthSpending } from './cardSpending'
 import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
-import { addDays, cardTracker, daysBetween, localDate, monthOf, shiftMonth } from './cardTracker'
+import { addDays, cardTracker, daysBetween, localDate, monthOf, sameDestination, shiftMonth } from './cardTracker'
 import { monthPaydayPlans } from './monthStages'
 import { floatTopUp } from './payFloat'
 import { setAsideCheck, shouldHold } from './setAsideCheck'
@@ -72,15 +72,37 @@ export function checkedSince(at: string, payday: string | undefined, today: stri
 }
 
 /**
- * A Tracked pot's last check, when it was stored as spent outside the Amex: what the bank was short by on the day it was
- * made (the pot's unexplained gap then, as a positive figure).
+ * The document without what was recorded after a pot's check, for what the pot was expected to hold then. A bill paid from
+ * the pot stays when the checked balance already had it taken off. Sorts stay as they are now (the one before isn't kept):
+ * in an open month they move money between Left and Waiting to move, not the total. Paid ticks stay, so ticking one again
+ * changes nothing. Payday moves and Amex pot top-ups stay too: Expected doesn't read them.
+ */
+function atCheck(document: BudgetDocument, potId: string, checkedAt: string): BudgetDocument {
+  const tracker = cardTracker(document)
+  const pot = tracker.pots[potId]
+  const recorded = (row: { at: string }) => row.at <= checkedAt
+  return { ...document, card: {
+    ...tracker,
+    transactions: tracker.transactions.filter(row => row.importedAt <= checkedAt),
+    ...pot?.movedOut ? { pots: { ...tracker.pots, [potId]: { ...pot, movedOut: pot.movedOut.filter(recorded) } } } : {},
+    moves: tracker.moves?.filter(recorded),
+    dismissedMoves: tracker.dismissedMoves?.filter(recorded),
+    fronts: tracker.fronts?.filter(recorded),
+    potMoves: tracker.potMoves?.filter(recorded),
+    billPayments: tracker.billPayments?.filter(row => recorded(row) || row.inBalance && sameDestination(row.source, { kind: 'pot', potId })),
+  } }
+}
+
+/**
+ * A Tracked pot's last check, when it was stored as spent outside the Amex: what the bank was short by at the moment it
+ * was made (Expected then, less what was checked). What's recorded later doesn't change it.
  */
 export function spentOutside(document: BudgetDocument, potId: string): number | undefined {
   const checked = checkedOf(document, potId)
   if (checked?.reason !== 'spent-outside') return undefined
   const day = localDate(new Date(checked.at))
-  const then = potSum(document, potId, monthOf(day), day)
-  return then.expectedPence !== undefined && then.notExplainedPence !== undefined ? Math.max(0, -then.notExplainedPence) : undefined
+  const { expectedPence } = potSum(atCheck(document, potId, checked.at), potId, monthOf(day), day)
+  return expectedPence !== undefined ? Math.max(0, expectedPence - checked.pence) : undefined
 }
 
 /** Every pot but the Amex pot, in the plan's order, as one line each. */

@@ -1,14 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { recordBillPayment } from './billPayments'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { cardTracker } from './cardTracker'
+import { SETTLE_PAY_KEY } from './cardStatements'
+import { cardTracker, type BillPayment, type CardTracker, type CardTransaction } from './cardTracker'
 import { checkMatching, checkRow, checkerOf, checksFor, matchingRows, potChecks, somethingElse } from './potChecks'
 import { householdState } from './householdState'
 import { checkPotBalance, potBalance } from './potBalances'
 import { potSum } from './potSum'
 import { potLines } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
+import { setStepTick } from './transferTicks'
 
 /** Ada and Ben's baseline (example figures): Wed 11 Nov, the last pay landed Wed 28 Oct. Ada's pay is the larger. */
 const seed = () => decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
@@ -201,5 +204,101 @@ describe('Check pots on a pot that is its account’s main balance', () => {
     const other = somethingElse(flagged, groceriesRow(flagged))
     expect(groceriesRow(other).check!.reason).toBe('other')
     expect(groceriesLine(other).outsidePence).toBeUndefined()
+  })
+  /** Groceries' spent outside on its pot line, in Check pots and on Home. */
+  const outside = (document: BudgetDocument, today: string) => [
+    potLines(document, today.slice(0, 7), today).find(line => line.potId === 'groceries')!.outsidePence,
+    checks(document, today).accounts.flatMap(account => account.rows).find(item => item.key === 'groceries')!.outsidePence,
+    householdState(document, today, 'ada').spending!.groups.flatMap(group => group.pots).find(pot => pot.potId === 'groceries')!.outsidePence,
+  ]
+  const GROCERIES = { kind: 'pot', potId: 'groceries' } as const, HOLIDAYS = { kind: 'pot', potId: 'holidays' } as const
+  /** A Groceries purchase the fixture has sorted and not moved to the Amex pot yet. */
+  const WAITING = { transactionId: 'AT268000000000000000026', pence: 6240, statementKey: 'amex:2026-11-24' }
+  const withCard = (document: BudgetDocument, change: Partial<CardTracker>): BudgetDocument => ({ ...document, card: { ...cardTracker(document), ...change } })
+  const potMove = (from: typeof GROCERIES | typeof HOLIDAYS, to: typeof GROCERIES | typeof HOLIDAYS) => (document: BudgetDocument, iso: string) => withCard(document, { potMoves: [{ id: 'm1', at: iso, from, to, pence: 500 }] })
+  const purchase = (date: string, statementKey: string) => (document: BudgetDocument, iso: string) => {
+    const like = cardTracker(document).transactions.find(row => row.id === WAITING.transactionId)!
+    const row: CardTransaction = { ...like, id: 'later', date, statementKey, amountPence: 3000, importedAt: iso, sort: { by: 'person', at: iso, lines: [{ amountPence: 3000, destination: GROCERIES }] } }
+    return withCard(document, { transactions: [...cardTracker(document).transactions, row] })
+  }
+  /** Broadband (£87.78, out of Bills on the 22nd) marked paid. */
+  const bill = (change: Partial<BillPayment> = {}) => (document: BudgetDocument, iso: string) =>
+    recordBillPayment(document, { itemId: 'item-07', month: '2026-12', date: '2026-12-08', pence: 500, source: GROCERIES, inBalance: false, ...change }, at(iso))
+  const paid = (document: BudgetDocument, iso: string, change: Partial<CardTracker> = {}) => {
+    const { statements } = cardTracker(document), statement = statements[WAITING.statementKey]!
+    return withCard(document, { statements: { ...statements, [WAITING.statementKey]: { ...statement, ticks: { [SETTLE_PAY_KEY]: { amountPence: 29923, at: iso } } } }, ...change })
+  }
+  const setAside = (document: BudgetDocument, iso: string) => withCard(document, { moves: [...cardTracker(document).moves!, { id: 'move-2', cardId: 'amex', at: iso, transactions: [{ transactionId: WAITING.transactionId, lines: [{ amountPence: WAITING.pence, destination: GROCERIES }] }] }] })
+  const movedOut = (document: BudgetDocument, iso: string) => withCard(document, { pots: { ...cardTracker(document).pots, groceries: { ...cardTracker(document).pots.groceries, movedOut: [{ pence: 500, at: iso }] } } })
+
+  it.each<[string, (document: BudgetDocument, iso: string) => BudgetDocument]>([
+    ['money moved to another pot', potMove(GROCERIES, HOLIDAYS)],
+    ['money moved in from another pot', potMove(HOLIDAYS, GROCERIES)],
+    ['a top-up to the Amex pot', (document, iso) => withCard(document, { gapMoves: [{ id: 'g1', cardId: 'amex', at: iso, pence: -500, destination: GROCERIES }] })],
+    ['a payday move', (document, iso) => setStepTick(document, '2026-12', 'ada:move:groceries', 500, at(iso))],
+    ['carried-over money moved out', movedOut],
+    ['another pot’s bill paid from it', bill()],
+    ['another pot’s bill paid from it, dated the next day', bill({ date: '2026-12-09' })],
+    ['a purchase uploaded, dated this month', purchase('2026-12-07', 'amex:2026-12-24')],
+    ['a purchase uploaded, dated next month', purchase('2027-01-02', 'amex:2027-01-24')],
+    ['a purchase moved to the Amex pot', setAside],
+    ['a purchase covered another way once its bill is paid', (document, iso) => paid(document, iso, { dismissedMoves: [{ id: 'd1', cardId: 'amex', transactionId: WAITING.transactionId, destination: GROCERIES, amountPence: WAITING.pence, at: iso }] })],
+    ['a bill paid with an advance from it', (document, iso) => paid(document, iso, { fronts: [{ id: 'f1', cardId: 'amex', statementKey: WAITING.statementKey, at: iso, source: GROCERIES, transactions: [{ transactionId: 'AT268000000000000000018', pence: 500 }] }] })],
+  ])('spent outside stays as checked after %s', (_, record) => {
+    for (const main of [false, true]) for (const iso of ['2026-12-08T09:00:00.001Z', '2026-12-08T15:00:00.000Z', '2026-12-09T09:00:00.000Z']) {
+      const short = shortBy12(main), before = structuredClone(short)
+      const after = record(short, iso)
+      for (const today of [DAY, '2026-12-09']) expect(outside(after, today), `${main ? 'main' : 'ordinary'}, ${iso}, on ${today}`).toEqual([1200, 1200, 1200])
+      expect(short).toEqual(before)
+    }
+  })
+
+  it.each<[string, (document: BudgetDocument, iso: string) => BudgetDocument, number]>([
+    ['money moved to another pot', potMove(GROCERIES, HOLIDAYS), 700],
+    ['money moved in from another pot', potMove(HOLIDAYS, GROCERIES), 1700],
+    ['carried-over money moved out', movedOut, 700],
+    ['another pot’s bill paid from it', bill(), 700],
+  ])('spent outside counts %s at or before the time of the check', (_, record, pence) => {
+    for (const main of [false, true]) for (const iso of ['2026-12-08T08:30:00.000Z', '2026-12-08T09:00:00.000Z']) expect(outside(record(shortBy12(main), iso), DAY)).toEqual([pence, pence, pence])
+  })
+
+  it('a bill recorded after the check, already taken off the balance, explains the gap', () => {
+    const later = '2026-12-09T09:00:00.000Z'
+    for (const main of [false, true]) {
+      expect(outside(bill({ date: '2026-12-07', inBalance: true })(shortBy12(main), later), DAY)).toEqual([700, 700, 700])
+      // All of it: the line and Home have nothing left to say, and the row counts £0.
+      expect(outside(bill({ date: '2026-12-07', pence: 1200, inBalance: true })(shortBy12(main), later), DAY)).toEqual([undefined, 0, undefined])
+    }
+  })
+
+  it('correcting a bill payment recorded before the check keeps the figure', () => {
+    for (const main of [false, true]) {
+      const document = household(main)
+      const item = document.budget.items.find(row => row.id === 'item-07')!
+      for (const details of [item.spans[0]!.starts, ...Object.values(item.spans[0]!.changes)]) details.destination = GROCERIES
+      // Groceries' own bill, already due, was paid from Holidays: Groceries keeps its money.
+      const paidEarly = bill({ date: '2026-12-22', pence: 8778, source: HOLIDAYS, inBalance: true })(document, '2026-12-22T09:00:00.000Z')
+      const short = checkPotBalance(paidEarly, 'groceries', potSum(paidEarly, 'groceries', '2026-12', '2026-12-23').expectedPence! - 1200, at('2026-12-23T09:00:00.000Z'), { reason: 'spent-outside' })
+      expect(outside(short, '2026-12-23')).toEqual([1200, 1200, 1200])
+      expect(outside(bill({ date: '2026-12-22', pence: 9000, source: HOLIDAYS, inBalance: true })(short, '2026-12-23T10:00:00.000Z'), '2026-12-23')).toEqual([1200, 1200, 1200])
+    }
+  })
+
+  it('unticking Paid and ticking it again leaves a purchase covered before the check covered', () => {
+    const covered = paid(household(false), '2026-12-02T09:00:00.000Z', { dismissedMoves: [{ id: 'd1', cardId: 'amex', transactionId: WAITING.transactionId, destination: GROCERIES, amountPence: WAITING.pence, at: '2026-12-03T09:00:00.000Z' }] })
+    const short = checkPotBalance(covered, 'groceries', potSum(covered, 'groceries', '2026-12', DAY).expectedPence! - 1200, at('2026-12-08T09:00:00.000Z'), { reason: 'spent-outside' })
+    expect(outside(short, DAY)).toEqual([1200, 1200, 1200])
+    expect(outside(paid(short, '2026-12-09T09:00:00.000Z'), DAY)).toEqual([1200, 1200, 1200])
+  })
+
+  it('Groceries’ own bill, paid from another pot after the check, leaves the figure alone whatever that pot’s balance had', () => {
+    for (const inBalance of [false, true]) {
+      const matched = household(false)
+      const item = matched.budget.items.find(row => row.id === 'item-07')!
+      for (const details of [item.spans[0]!.starts, ...Object.values(item.spans[0]!.changes)]) details.destination = GROCERIES
+      const short = checkPotBalance(matched, 'groceries', potSum(matched, 'groceries', '2026-12', '2026-12-23').expectedPence! - 1200, at('2026-12-23T09:00:00.000Z'), { reason: 'spent-outside' })
+      const after = bill({ date: '2026-12-22', pence: 8778, source: HOLIDAYS, inBalance })(short, '2026-12-23T10:00:00.000Z')
+      expect(outside(after, '2026-12-23')).toEqual([1200, 1200, 1200])
+    }
   })
 })
