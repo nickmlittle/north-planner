@@ -24,7 +24,7 @@ import { shortAccountLabels } from './budgetLabels'
 import { destinationNamer } from './cardLabels'
 import { ManualEntrySheet } from './ManualEntrySheet'
 import { PotSheet } from './PotSheet'
-import { StatusMark } from './StatusWhy'
+import { StatusMark, StatusWhy } from './StatusWhy'
 import { statusTab } from './sectionStatus'
 import { spendingBasis } from './spendingFormat'
 import { trendChartProps } from './trendChartProps'
@@ -129,21 +129,24 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const alignWith = charts.flatMap(trendEndTexts)
 
   return <>
-    <PageLayout className="spending-trend north-foundation" bodyClassName="trend-body" header={header} sections={trendTabs}>{({ panel }) => <>
+    <PageLayout className="spending-trend north-foundation" bodyClassName="trend-body" header={header} sections={trendTabs}>{({ panel, phone }) => <>
         <div className="trend-sections">{sections.map(({ section, trend }, index) => {
           const id = `spending-${section.side}`
           const heavyId = trend.heavyPotIds[0]
           const heavy = heavyId ? trend.pots.find(row => row.potId === heavyId) : undefined
           const sentence = sectionSentence(trend, { month: label, name: section.title, ...card ? { card: card.name } : {}, ...recorded ? { recorded: longDay(recorded) } : {}, ...heavy ? { heavyPot: { name: potName(heavy.potId), trend: heavy.trend } } : {}, ...trend.unplanned.potIds.length ? { unplanned: list(trend.unplanned.potIds.map(potName)) } : {} })
           const fixed = fixedCostsLine(trend.fixedCosts)
+          // A phone's chart says the sentence's figures, so the status line keeps what's spent and the status says the rest when pressed.
+          const brief = phone && 'role' in panel(section.side) && !!trend.status && trend.runningPence.length > 0
           // Two pots of one name in a section say which account each is in.
           const titled = (potId: string) => trend.pots.filter(row => potName(row.potId) === potName(potId)).length > 1 ? nameFull({ kind: 'pot', potId }) : potName(potId)
           return <section key={section.side} className={`trend-section${section.side === 'household' ? ' trend-section--household' : ''}`} aria-labelledby={id} {...panel(section.side)}>
             <div className="section-head">
               <h2 className="section-title" id={id}>{section.title}</h2>
-              {trend.status && <StatusMark status={trend.status}/>}
+              {trend.status && (brief ? <StatusWhy status={trend.status} reasons={[sentence]}/> : <StatusMark status={trend.status}/>)}
+              {brief && <p className="trend-sofar">{formatGBP(trend.spentPence / 100)}<span className="muted"> {trend.ended ? 'spent' : 'so far'}</span></p>}
             </div>
-            <p className="trend-sentence">{sentence}</p>
+            {!brief && <p className="trend-sentence">{sentence}</p>}
             <div className="trend-chartbox"><TrendChart size="section" {...charts[index]!} alignWith={alignWith}/></div>
             <div className="trend-detail">
               <ul className="trend-pots card" aria-label={`${section.title} pots`}>

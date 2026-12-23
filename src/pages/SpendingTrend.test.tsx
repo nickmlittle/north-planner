@@ -97,6 +97,19 @@ describe('Spending’s trend', () => {
   })
 
   describe('a section’s status and sentence', () => {
+    it('on a phone keeps what is spent beside the status, and says the sentence when the status is pressed', () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+      render(page(household([...history(), ...december()])))
+      const shown = screen.getByRole('tabpanel', { name: /^Household/ })
+      expect(shown.querySelector('.trend-sentence')).toBeNull()
+      expect(shown.querySelector('.trend-sofar')).toHaveTextContent('£160.00 so far')
+      const why = within(shown).getByRole('button', { name: 'On track' })
+      expect(why).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.click(why)
+      expect(within(shown).getByText('£160.00 so far, heading for about £260 of the £470 plan. About £60 less than usual, from September to November.')).toBeVisible()
+      vi.unstubAllGlobals()
+    })
+
     it('is On track with what it is heading for, and how that compares with usual', () => {
       render(page(household([...history(), ...december()])))
       expect(status('Household')).toHaveTextContent('On track')

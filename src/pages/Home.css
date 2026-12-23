@@ -52,14 +52,6 @@ button.home-owes:hover strong { text-decoration: underline; }
 .home-more:hover { background: var(--surface-page); }
 .home-more[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 
-/* Why a status says what it does. It lies over the page, so nothing moves. */
-.home-owner .section-head { position: relative; }
-.home-status { margin-inline-start: auto; }
-.home-page .home-why-button { position: relative; margin: 0; border: 0; background: none; padding: 0 0 var(--space-2); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
-/* A 44px target that doesn't make the heading any taller. */
-.home-why-button::after { content: ""; position: absolute; inset: calc((var(--body-line) + var(--space-2) - var(--target)) / 2) calc(-1 * var(--space-2)); }
-.home-why-button:hover { text-decoration: underline; }
-.home-why { position: absolute; z-index: 5; inset-inline-end: 0; inset-block-end: 100%; width: max-content; max-width: 100%; padding: var(--space-2) var(--space-3); font: var(--type-small); box-shadow: var(--shadow-pop); }
 
 /* Coming up: one line of dated stops, soonest first. A bill its pot can't pay has a filled dot and says so. */
 .home-page .home-events { display: flex; flex-direction: column; }
@@ -76,12 +68,11 @@ button.home-owes:hover strong { text-decoration: underline; }
 
 /* Phones, one section at a time: the row leads, today's card is the first thing in To do, 16px under the row, and the
    row leads any other section by 16px. The first to-do and
-   the first stop overhang their targets into that gap, and why a status says what it does opens under it, clear of the row. */
+   the first stop overhang their targets into that gap. */
 .home-split > .section-tabs { margin-block-end: calc(var(--space-4) - var(--space-6)); }
 .home-split > .page-card { margin-block-end: calc(var(--space-4) - var(--space-6)); }
 .home-owners:not(:has(> :not([hidden]))) { display: none; }
 .home-page :is(.home-list, .home-coming)[data-section-panel] { margin-block-start: calc(-1 * var(--space-2)); }
-.home-page [data-section-panel] .home-why { inset-block: calc(100% + var(--space-1)) auto; inset-inline: 0 auto; }
 
 /* A section's pots share one card at every width. */
 @media (min-width: 768px) {

@@ -1,0 +1,10 @@
+/* Why a status says what it does. It lies over the page, so nothing moves. */
+:is(.home-owner, .trend-section) .section-head { position: relative; }
+.home-status { margin-inline-start: auto; }
+.north-foundation .home-why-button { position: relative; margin: 0; border: 0; background: none; padding: 0 0 var(--space-2); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
+/* A 44px target that doesn't make the heading any taller. */
+.home-why-button::after { content: ""; position: absolute; inset: calc((var(--body-line) + var(--space-2) - var(--target)) / 2) calc(-1 * var(--space-2)); }
+.home-why-button:hover { text-decoration: underline; }
+.home-why { position: absolute; z-index: 5; inset-inline-end: 0; inset-block-end: 100%; width: max-content; max-width: 100%; padding: var(--space-2) var(--space-3); font: var(--type-small); box-shadow: var(--shadow-pop); }
+/* Phones, under the section tabs: it opens under the status, clear of the row. */
+.north-foundation [data-section-panel] .home-why { inset-block: calc(100% + var(--space-1)) auto; inset-inline: 0 auto; }
