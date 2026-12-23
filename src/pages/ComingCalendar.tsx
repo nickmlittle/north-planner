@@ -16,9 +16,9 @@ const weekday = (date: string) => (new Date(`${date}T12:00:00`).getDay() + 6) % 
  * The month day by day, in whole weeks from Monday: what has gone out, today, and what is coming. A day with something
  * on it is a tile holding its number and its mark, the total going out or Pay. Under the grid, the next three things;
  * pressing a day shows that day, and pressing it again goes back. `rows` are Coming up's own, which say whose pay date
- * can be changed.
+ * can be changed. Your own pay, due today and not yet confirmed, carries **Yes, it’s in**.
  */
-export function ComingCalendar({ calendar, rows, today, sideName, onEditPay }: { calendar: MonthCalendar; rows: ComingUpRow[]; today: string; sideName: (side: string) => string; onEditPay?: (row: ComingUpRow) => void }) {
+export function ComingCalendar({ calendar, rows, today, sideName, onEditPay, onPayIn }: { calendar: MonthCalendar; rows: ComingUpRow[]; today: string; sideName: (side: string) => string; onEditPay?: (row: ComingUpRow) => void; onPayIn?: (row: ComingUpRow) => void }) {
   const [day, setDay] = useState<string | null>(null)
   const start = addDays(calendar.from, -weekday(calendar.from))
   const days = Array.from({ length: Math.ceil((daysBetween(start, calendar.until) + 1) / 7) * 7 }, (_, index) => addDays(start, index))
@@ -50,6 +50,7 @@ export function ComingCalendar({ calendar, rows, today, sideName, onEditPay }: {
     {listed.length ? <ol className="home-events">{listed.map(row => <li key={row.key} className={row.done ? 'home-event is-done' : row.short ? 'home-event is-short' : 'home-event'}>
       <span><strong>{row.name}{row.pence !== undefined && ` ${pounds(row.pence).replace(/\.00$/, '')}`}</strong><span className="supporting">{when(row)}</span></span>
       {row.short && <span className="status status--item">Short</span>}
+      {row.confirm && onPayIn && <button type="button" className="button button--outline button--small" onClick={() => onPayIn(row)}>Yes, it’s in</button>}
     </li>)}</ol> : <p className="supporting">Nothing {day && day < today ? 'went out' : 'is due'}</p>}
   </>
 }
