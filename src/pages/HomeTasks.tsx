@@ -19,7 +19,7 @@ function TaskRow({ task, household, label, onOpen, onQuickAnswer, ...words }: Ac
     <div className="task-link"><span className="task-text"><span className="task-title">{taskTitle(task, words)}</span>
       <span className="task-meta supporting">{[label ?? (household ? 'Household' : ''), `waiting for ${task.waitingFor}`].filter(Boolean).join(' · ')}</span></span></div>
   </li>
-  const said = [label, taskDetail(task, household, words)].filter(Boolean).join(' · '), meta = said.charAt(0).toUpperCase() + said.slice(1)
+  const said = [label, taskDetail(task, household && !task.mixed, words)].filter(Boolean).join(' · '), meta = said.charAt(0).toUpperCase() + said.slice(1)
   return <li className="task">
     <button type="button" className="task-link" onClick={() => onOpen(task.target, task)}>
       <span className="task-text"><span className="task-title">{taskTitle(task, words)}</span>{meta && <span className="task-meta supporting">{meta}{task.note && <><br/>{task.note}</>}</span>}</span>

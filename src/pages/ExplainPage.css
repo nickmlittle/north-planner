@@ -1,0 +1,3 @@
+/* Moves to explain: Home's to-do rows in a card. */
+.explain-page section { max-width: var(--main-column-width); }
+.explain-page .card { padding-inline: var(--card-padding-inline); }

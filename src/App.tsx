@@ -51,6 +51,7 @@ const PaydayFlow = lazy(() => import('./pages/PaydayFlow').then(module => ({ def
 const TransfersFlow = lazy(() => import('./pages/TransfersFlow').then(module => ({ default: module.TransfersFlow })))
 const SortPage = lazy(() => import('./pages/SortPage').then(module => ({ default: module.SortPage })))
 const PayPage = lazy(() => import('./pages/PayPage').then(module => ({ default: module.PayPage })))
+const ExplainPage = lazy(() => import('./pages/ExplainPage').then(module => ({ default: module.ExplainPage })))
 const QuestionsPage = lazy(() => import('./pages/QuestionsPage').then(module => ({ default: module.QuestionsPage })))
 const MovesPage = lazy(() => import('./pages/MovesPage').then(module => ({ default: module.MovesPage })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(module => ({ default: module.SettingsPage })))
@@ -201,8 +202,8 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
   // Moves, Check pots and Your questions name the page that opened them when it wasn't Home.
   const openedFrom = (view === 'flow' && (navigation.flow === 'moves' || navigation.flow === 'check' || navigation.flow === 'questions' || navigation.flow === 'pay' || navigation.flow === 'payday') && typeof window.history.state?.northBackTo === 'string') ? window.history.state.northBackTo as string : undefined
   const flow = view === 'flow' ? navigation.flow : null
-  const ownHeading = view === 'home' || view === 'plan' || view === 'settings' || flow === 'sort' || flow === 'moves' || flow === 'check' || flow === 'payday' || flow === 'pay' || flow === 'questions' || view === 'spending'
-  const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' ? 'home' : 'spending') : view
+  const ownHeading = view === 'home' || view === 'plan' || view === 'settings' || flow === 'sort' || flow === 'moves' || flow === 'check' || flow === 'payday' || flow === 'pay' || flow === 'questions' || flow === 'explain' || view === 'spending'
+  const current: Exclude<NavDestination, 'sort'> = view === 'flow' ? (flow === 'payday' || flow === 'explain' ? 'home' : 'spending') : view
   // What Moves' back link calls this page, when the loop line opens it from here.
   const openerName = flow === 'pay' ? 'Pay' : flow === 'check' ? 'Check pots' : flow === 'questions' ? 'Your questions' : flow === 'payday' ? 'Payday' : view === 'settings' ? 'Settings' : 'Plan'
   // The sidebar's loop line, on pages that don't already say it. It opens Sort while anything is left to sort, then Moves.
@@ -240,6 +241,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
       : flow === 'transfers' ? <Suspense fallback={loading()}><TransfersFlow key={`${navigation.month}:${navigation.person === HOUSEHOLD}`} document={document} setDocument={setDocument} month={navigation.month} joint={navigation.person === HOUSEHOLD} today={today} onClose={leaveTransfers}
         onPayday={() => navigateTo({ view: 'flow', flow: 'payday', month: navigation.month }, { replace: true, historyState: window.history.state })} onJoint={() => navigateTo({ month: navigation.month, person: HOUSEHOLD }, { replace: true, historyState: window.history.state })}/></Suspense>
       : flow === 'questions' ? <Suspense fallback={loading()}><QuestionsPage document={document} setDocument={setDocument} person={navigation.person} today={today} onMoves={() => openMoves('Your questions')}/></Suspense>
+      : flow === 'explain' ? <Suspense fallback={loading()}><ExplainPage document={document} setDocument={setDocument} today={today}/></Suspense>
       : flow === 'pay' ? <Suspense fallback={loading()}><PayPage document={document} setDocument={setDocument} statementKey={navigation.statement} today={today} onMove={() => openMoves('Pay')} onAnswer={personId => navigateTo({ view: 'flow', flow: 'questions', person: personId }, { historyState: { northBackTo: 'Pay' } })} onSort={openSort}/></Suspense>
       : flow === 'sort' ? <Suspense fallback={loading()}><SortPage document={document} setDocument={setDocument} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenMonth={(pot, month) => openPot(pot, month)} onMoves={sorted => openMoves('Sort', sorted)}/></Suspense>
       : flow === 'moves' ? <Suspense fallback={loading()}><MovesPage document={document} setDocument={setDocument} onDone={leaveMoves} onOpenMonth={(pot, month) => openPot(pot, month)} today={today}/></Suspense>

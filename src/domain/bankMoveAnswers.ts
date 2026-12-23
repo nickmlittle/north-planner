@@ -42,6 +42,14 @@ export const answerKey = (move: { provider: string; key: string }) => `${move.pr
 export const answerMove = (document: BudgetDocument, move: { provider: string; key: string }, answer: MoveAnswer): BudgetDocument =>
   ({ ...document, bankMoveAnswers: { ...document.bankMoveAnswers, [answerKey(move)]: answer } })
 
+/** Puts back the answer a move had before, or none. */
+export function restoreAnswer(document: BudgetDocument, move: { provider: string; key: string }, before: MoveAnswer | undefined): BudgetDocument {
+  if (before) return answerMove(document, move, before)
+  const { bankMoveAnswers, ...rest } = document, { [answerKey(move)]: _, ...answers } = bankMoveAnswers ?? {}
+  void _
+  return Object.keys(answers).length ? { ...rest, bankMoveAnswers: answers } : rest
+}
+
 export const sameAnswer = (a: MoveAnswer, b: MoveAnswer): boolean => a.kind === b.kind
   && (a.kind !== 'between-pots' || b.kind !== 'between-pots' || a.otherPotId === b.otherPotId)
   && (a.kind !== 'planned' || b.kind !== 'planned' || ('stepKey' in a ? 'stepKey' in b && a.month === b.month && a.stepKey === b.stepKey : 'statementKey' in b && a.statementKey === b.statementKey))

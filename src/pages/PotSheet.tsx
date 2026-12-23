@@ -2,7 +2,10 @@ import { FieldError } from '../components/ui/FieldError'
 import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Check, ChevronDown, ChevronRight, CircleAlert, Clock } from 'lucide-react'
 import { contentIcon, Sheet, TrendChart, useAmountCopy } from '../components/ui'
+import { answerMove } from '../domain/bankMoveAnswers'
+import type { NamedMove } from '../domain/bankMoveNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
+import { learnedMoves } from '../domain/moveQuestions'
 import { recordBillPayment, removeBillPayment, updateBillPrice } from '../domain/billPayments'
 import { cardTracker, daysBetween, destinationKey, localDate, monthOf, sameDestination, shiftMonth } from '../domain/cardTracker'
 import { resolveBudget, type BudgetDestination } from '../domain/monthlyBudget'
@@ -28,6 +31,7 @@ import './PotSheet.css'
 import { potFocusTarget } from './potFocus'
 import { useSettled } from './onePress'
 import { noting, undoing, type Press } from '../domain/undo'
+import { useBank } from '../state/bank'
 import { useFormEdit } from '../state/sharedEditing'
 import { CHANGED_SINCE, madeUndo } from './placing'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
@@ -127,6 +131,9 @@ function Fold({ label, amount, open, onToggle, children }: { label: string; amou
   </>
 }
 
+/** What North said a move was, as the last two like it were. */
+const learnedWords = ({ answer, pence }: NamedMove, card: string) => answer!.kind === 'spent' ? `Spent outside the ${card}` : answer!.kind === 'untracked-pot' ? `${pence < 0 ? 'To' : 'From'} a pot that isn’t linked` : 'Something else'
+
 // Why a yearly bill can be short: the plan was still saving for it.
 const yearly = (row: DetailRow) => (row as DueRow).monthlyPence === undefined ? '' : ' · Yearly'
 
@@ -159,6 +166,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const [markingBase, setMarkingBase] = useState<EditBase | null>(null)
   const [kept, setKept] = useState<string>()
   const mark = (row: DetailRow) => { setKept(undefined); setMarkingBase(budgetEdit.capture()); setMarking(row) }
+  const data = useBank()?.data, learned = useMemo(() => data ? learnedMoves(document, data, potId, month) : [], [document, data, potId, month])
   const formId = useId()
   // Swapping between the pot, Find and its forms takes the focused button with it: send focus to what replaced it.
   const answerRef = useRef<HTMLParagraphElement>(null), findRef = useRef<HTMLDivElement>(null)
@@ -230,6 +238,12 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
     // The new one starts afresh: suggested, or the picker when it holds too little.
     const row = sources.find(source => sameDestination(source.source, next))
     if (!failed) setFinding(current => current && { held: current.held, choice: row && !holdsEnough(row, findPence) ? { split: true } : {} })
+  }
+  /** North said what it was by itself; it wasn't that, so ask after all. */
+  const askAgain = (move: NamedMove) => {
+    setDocument(current => answerMove(current, move, { kind: 'ask' }))
+    onToast(`${pounds(Math.abs(move.pence))} is back in moves to explain`)
+    answerRef.current?.focus()
   }
   const footer = marking ? <>
       <button type="button" className="button button--quiet" onClick={() => setMarking(null)}>Cancel</button>
@@ -333,6 +347,14 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
         {kind === 'bills' && spent.length > 0 && <div className="pot-more">
           <Fold label="Gone out" amount={pounds(spentHere.reduce((all, row) => all + row.pence, 0))} {...fold('spent')}>
             {spent.map(row => <Row key={row.key} row={row} pence={signed(row.pence)} note={row.elsewhere ? ` · Paid from ${row.elsewhere}` : row.bill?.payment ? ' · Marked paid' : row.byCard ? ` · ${card}` : ''} action="Change" onBill={mark}/>)}
+          </Fold>
+        </div>}
+        {learned.length > 0 && <div className="pot-more">
+          <Fold label="Moves explained" amount={pounds(learned.reduce((all, move) => all + Math.abs(move.pence), 0))} {...fold('explained')}>
+            {learned.map(move => { const moved = longDay(localDate(new Date(move.at))); return <li key={move.key} className="pot-row">
+              <span className="pot-row__name">{learnedWords(move, card)}<span className="supporting">{moved} · same as before · <button type="button" className="pot-link" aria-label={`Undo ${pounds(Math.abs(move.pence))} on ${moved}`} onClick={() => askAgain(move)}>Undo</button></span></span>
+              <span className="pot-row__amount">{signed(move.pence)}</span>
+            </li> })}
           </Fold>
         </div>}
         {pin && <div className="pot-end">

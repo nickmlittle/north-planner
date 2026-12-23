@@ -7,6 +7,8 @@ import { monthSpending, type DestinationSpending, type PaceBasis } from './cardS
 import { paidOutside, statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
 import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, parseStatementKey, shiftMonth, type WaitingOn } from './cardTracker'
+import type { NamedMove } from './bankMoveNames'
+import { explainTask } from './moveWords'
 import { jointWaitingOn, payerStates, whosePay } from './jointGate'
 import { moneyArrivesDates, monthPaydayPlans } from './monthStages'
 import { amexGap, checksFor, leftToCheck, potChecks } from './potChecks'
@@ -51,13 +53,15 @@ export type HomeTarget =
   | { view: 'price-rise'; itemId: string; rise: string }
   /** Go through them, over Home: one waiting group's rows. */
   | { view: 'go-through'; on: WaitingOn }
+  /** What a bank move was: `key` is the one asked about in Home's own sheet; without it, the list of them. */
+  | { view: 'explain'; key?: string }
 
 /** Where Home sends a task it doesn't open itself (it opens the renewal and price rise sheets and the go-through). */
 export type AppHomeTarget = Exclude<HomeTarget, { view: 'renewal' } | { view: 'price-rise' } | { view: 'go-through' }>
 
 export type Owner = { kind: 'person'; personId: string } | { kind: 'either' }
 export type TaskKind = 'card-loop' | 'upload' | 'refunds' | 'questions' | 'discuss' | 'pay-bill' | 'send' | 'joint-moves'
-  | 'set-pay-dates' | 'confirm-pay' | 'make-fit' | 'review-accounts' | 'check-pots' | 'amex-gap' | 'renewal' | 'price-rise'
+  | 'set-pay-dates' | 'confirm-pay' | 'make-fit' | 'review-accounts' | 'check-pots' | 'amex-gap' | 'renewal' | 'price-rise' | 'explain'
 
 export type HouseholdTask = {
   key: string
@@ -81,6 +85,10 @@ export type HouseholdTask = {
   moves?: MovesLeft
   /** A second line: what the bank says of a bill, or that it can't be asked. */
   note?: string
+  /** How the card says it, where there's room for more than a row has. */
+  lead?: { title: string; meta: string }
+  /** It's about the household's and someone's own together, so no one's name goes with it. */
+  mixed?: true
   target: HomeTarget
 }
 
@@ -177,6 +185,8 @@ type Options = {
   /** Linked pots the bank can't be asked about now: no task gives an amount that rests on them. `checkingBank`: it's being asked. */
   stalePots?: ReadonlySet<string>
   checkingBank?: boolean
+  /** The bank's moves this person is asked about. */
+  explain?: readonly NamedMove[]
 }
 
 const pounds = (pence: number) => formatGBP(pence / 100)
@@ -413,6 +423,9 @@ export function householdState(document: BudgetDocument, today: string = localDa
       meta: nowPlans.needsReview.map(row => nameAccount(row.accountId)).join(' · '), target: { view: 'month', month } })
   }
 
+  // ——— Moves the bank shows that North can't name ———
+  if (options.explain?.length) add(explainTask(document, options.explain, person))
+
   // ——— Spending ———
   const spending = !firstRun && card ? spendingFor(document, month, today, turnedEarly, bringInTask, flow!, shortName, person, cardLoop(document, today)) : undefined
 
@@ -456,7 +469,7 @@ function lazy<T>(make: () => T): PropertyDescriptor {
 // ——— Tasks ———
 
 /** The table's order: the last tie-break. */
-const TABLE: readonly TaskKind[] = ['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'confirm-pay', 'send', 'joint-moves', 'check-pots', 'renewal', 'price-rise', 'review-accounts']
+const TABLE: readonly TaskKind[] = ['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'confirm-pay', 'send', 'joint-moves', 'check-pots', 'renewal', 'price-rise', 'review-accounts', 'explain']
 
 const upcomingDate = (task: HouseholdTask) => task.availableFrom && (!task.due || task.availableFrom > task.due) ? task.availableFrom : task.due ?? task.availableFrom ?? '9999-12-31'
 

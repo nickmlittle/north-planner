@@ -18,7 +18,7 @@ export function documentTitle(navigation: NavigationState, document: Pick<Budget
       return closeDate ? `${formatMonth(closeDate.slice(0, 7)).split(' ')[0]} bill · North` : 'Pay · North'
     }
     if (navigation.flow === 'transfers') return navigation.person === HOUSEHOLD ? 'Joint pot moves · North' : 'Do my transfers · North'
-    return navigation.flow === 'payday' ? `Payday · ${name} · North` : navigation.flow === 'check' ? 'Check pots · North' : navigation.flow === 'questions' ? 'Your questions · North' : 'Sort · North'
+    return navigation.flow === 'payday' ? `Payday · ${name} · North` : navigation.flow === 'check' ? 'Check pots · North' : navigation.flow === 'questions' ? 'Your questions · North' : navigation.flow === 'explain' ? 'Moves to explain · North' : 'Sort · North'
   }
   if (navigation.view === 'plan') return navigation.month < thisMonth ? `Plan · ${month} · North` : 'Plan · North'
   if (navigation.view === 'spending') {

@@ -5,6 +5,8 @@ import { transactionsToSort } from '../domain/cardSorting'
 import { cardTracker, localDate } from '../domain/cardTracker'
 import { homeBadge, householdState } from '../domain/householdState'
 import { movesAreStale } from '../domain/moves'
+import type { NamedMove } from '../domain/bankMoveNames'
+import { useMovesToExplain } from './explain'
 import { useBankCheck } from './useBankCheck'
 import { useViewerPerson } from './transferPerson'
 
@@ -15,16 +17,17 @@ import { useViewerPerson } from './transferPerson'
  */
 export type NavCounts = { home?: number; spending?: number }
 
-export function navCounts(document: BudgetDocument, today = localDate(), person = 'both', stalePots?: ReadonlySet<string>): NavCounts {
+export function navCounts(document: BudgetDocument, today = localDate(), person = 'both', stalePots?: ReadonlySet<string>, explain?: readonly NamedMove[]): NavCounts {
   const toSort = transactionsToSort(cardTracker(document)).length
-  const home = document.workflow.setupComplete ? homeBadge(householdState(document, today, person, { stalePots }), person, today) : 0
+  const home = document.workflow.setupComplete ? homeBadge(householdState(document, today, person, { stalePots, explain }), person, today) : 0
   return { ...home ? { home } : {}, ...toSort ? { spending: toSort } : {} }
 }
 
 export function useNavCounts(document: BudgetDocument): NavCounts {
   const person = useViewerPerson(document.household.adults.map(adult => adult.id))
   const { stale } = useBankCheck(document, localDate())
-  return useMemo(() => navCounts(document, localDate(), person, stale), [document, person, stale])
+  const explain = useMovesToExplain(document, localDate())
+  return useMemo(() => navCounts(document, localDate(), person, stale, explain), [document, person, stale, explain])
 }
 
 /** The card's loop (`cardLoop`), worked out once per document, with nothing to move while that rests on a bank that can't be asked. */

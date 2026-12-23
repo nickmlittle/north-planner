@@ -501,6 +501,8 @@ export type SectionTarget =
   | { view: 'renewal'; itemId: string; date: string }
   | { view: 'price-rise'; itemId: string; rise: string }
   | { view: 'talk-through'; key: string }
+  /** Moves to explain; one that's named, on its row, is Home's own sheet. */
+  | { view: 'explain' }
 
 /** Where a Home task lands: always on the step it names, never just a section. */
 export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title' | 'meta' | 'owner' | 'target'>, month: string): SectionTarget {
@@ -524,6 +526,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'renewal': return target.view === 'renewal' ? target : { view: 'plan', month }
     case 'price-rise': return target.view === 'price-rise' ? target : { view: 'plan', month }
     case 'review-accounts': return { view: 'settings', section: 'accounts' }
+    case 'explain': return { view: 'explain' }
   }
 }
 
