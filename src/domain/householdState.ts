@@ -1,4 +1,4 @@
-import { bankName, bankPays, isStaleStep, NO_POTS } from './bankMakes'
+import { bankMakesPlanStep, bankName, bankPays, isStaleStep, NO_POTS } from './bankMakes'
 import type { BudgetDocument } from './budgetDocument'
 import { billSum, homeBill, neededInPot, type BillSum } from './billSum'
 import { cardLoop, lentToPaidBills, type CardLoop, type LentBill } from './cardLoop'
@@ -9,7 +9,7 @@ import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSortin
 import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, parseStatementKey, shiftMonth, type WaitingOn } from './cardTracker'
 import { jointWaitingOn, payerStates, whosePay } from './jointGate'
 import { moneyArrivesDates, monthPaydayPlans } from './monthStages'
-import { checksFor, potChecks } from './potChecks'
+import { checksFor, leftToCheck, potChecks } from './potChecks'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { paydayArrivals, type Arrival } from './paydayCard'
 import { arrivalDate } from './payConfirmation'
@@ -193,16 +193,16 @@ const dueWhen = (date: string, today: string) => date === today ? 'today' : date
 // ——— Now ———
 
 /** Every one of the month's payday steps is ticked (and there are some). */
-export function monthFunded(document: Pick<BudgetDocument, 'budget' | 'household' | 'ticks'>, month: string): boolean {
+export function monthFunded(document: Pick<BudgetDocument, 'budget' | 'household' | 'ticks' | 'card'>, month: string): boolean {
   const { plans } = monthPaydayPlans(document, month)
-  const ticks = document.ticks?.[month]
-  const rows = [...plans.people.map(plan => personProgress(plan, ticks)), householdProgress(plans, ticks)]
+  const ticks = document.ticks?.[month], byBank = bankMakesPlanStep(document)
+  const rows = [...plans.people.map(plan => personProgress(plan, ticks, byBank)), householdProgress(plans, ticks, byBank)]
   const total = sum(rows, row => row.total)
   return total > 0 && sum(rows, row => row.done) === total
 }
 
 /** The month whose money is in: the next month once all of its payday steps are ticked, else the calendar month. */
-export function nowMonth(document: Pick<BudgetDocument, 'budget' | 'household' | 'ticks'>, today: string): string {
+export function nowMonth(document: Pick<BudgetDocument, 'budget' | 'household' | 'ticks' | 'card'>, today: string): string {
   const next = shiftMonth(monthOf(today), 1)
   return monthFunded(document, next) ? next : monthOf(today)
 }
@@ -383,11 +383,10 @@ export function householdState(document: BudgetDocument, today: string = localDa
     // Each person checks their own pots: one task each, with the joint account in its checker's.
     const checks = startWindow ? potChecks(document, potLines(document, fundedMonth, today), today) : null
     for (const adult of checks ? document.household.adults : []) {
-      const rows = checksFor(checks!, adult.id).flatMap(account => account.rows)
-      const done = rows.filter(row => row.since).length
-      if (!rows.length || done === rows.length) continue
+      const left = leftToCheck(checksFor(checks!, adult.id))
+      if (!left) continue
       add({ key: `check-pots:${fundedMonth}:${adult.id}`, kind: 'check-pots', owner: personOwner(adult.id), title: `Check ${possessive(adult.id)} pots`, action: 'Check pots',
-        meta: `${rows.length - done} left to check since payday`, target: { view: 'month', month: fundedMonth, checkBalances: true } })
+        meta: `${left} left to check since payday`, target: { view: 'month', month: fundedMonth, checkBalances: true } })
     }
   }
 
@@ -582,7 +581,8 @@ function paydayTasks(document: BudgetDocument, month: string, today: string, per
   if (!steps.length || monthFunded(document, month)) return
   const arrivals = paydayArrivals(document, transfers, month, today)
   const lands = (personId: string): Arrival | undefined => arrivals.find(row => row.personId === personId)
-  const open = (step: (typeof steps)[number]) => stepStatus(ticks, step.key, step.amountPence).state !== 'done'
+  const byBank = bankMakesPlanStep(document)
+  const open = (step: (typeof steps)[number]) => stepStatus(ticks, step.key, step.amountPence, byBank(step)).state !== 'done'
   const target: HomeTarget = { view: 'payday', month }
   const states = payerStates(document, month, today, behind)
   let read: ReturnType<typeof paydayMonth> | undefined
@@ -760,8 +760,8 @@ export function paydayRowFor(document: BudgetDocument, month: string, today: str
   const missing = missingPayday(document)
   if (missing.length) return { state: 'warn', title: 'Payday', lines: [`Set when your pay lands: ${missing.map(personId => `${name(personId)}’s salary has no payday`).join(' · ')}`], short: 'Set when your pay lands', target: { view: 'plan', income: true } }
   const { plans, transfers } = monthPaydayPlans(document, month)
-  const ticks = document.ticks?.[month]
-  const progress = [...plans.people.map(plan => ({ personId: plan.personId, ...personProgress(plan, ticks) })), { personId: HOUSEHOLD, ...householdProgress(plans, ticks) }].filter(row => row.total > 0)
+  const ticks = document.ticks?.[month], byBank = bankMakesPlanStep(document)
+  const progress = [...plans.people.map(plan => ({ personId: plan.personId, ...personProgress(plan, ticks, byBank) })), { personId: HOUSEHOLD, ...householdProgress(plans, ticks, byBank) }].filter(row => row.total > 0)
   const total = sum(progress, row => row.total), done = sum(progress, row => row.done)
   if (!total) return { state: 'wait', title: 'Payday', lines: [`${monthName(month)} · no payday moves`], short: `${monthName(month)} · no payday moves`, target }
   if (done === total) {

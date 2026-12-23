@@ -32,12 +32,13 @@ export type StepStatus = { state: StepState; tickedPence?: number; differencePen
 
 /**
  * Done: ticked at today's amount. Changed: ticked at a different amount; the difference is what's left to send (negative when
- * less is needed). More than planned moved at the bank is done: nobody ticked it, so there's nothing for anyone to put right.
+ * less is needed). More than planned moved at the bank is done, and so is a step the bank makes (`byBank`) that was ticked for
+ * more: there's nothing for anyone to put right.
  */
-export function stepStatus(ticks: Readonly<Record<string, StepTick>> | undefined, key: string, amountPence: number): StepStatus {
+export function stepStatus(ticks: Readonly<Record<string, StepTick>> | undefined, key: string, amountPence: number, byBank = false): StepStatus {
   const tick = ticks?.[key]
   if (!tick) return { state: 'todo', differencePence: 0 }
-  if (tick.amountPence === amountPence || isFromBank(tick) && tick.amountPence > amountPence) return { state: 'done', tickedPence: tick.amountPence, differencePence: 0 }
+  if (tick.amountPence === amountPence || (byBank || isFromBank(tick)) && tick.amountPence > amountPence) return { state: 'done', tickedPence: tick.amountPence, differencePence: 0 }
   return { state: 'changed', tickedPence: tick.amountPence, differencePence: amountPence - tick.amountPence }
 }
 
@@ -117,18 +118,21 @@ export function waitingSteps<Step extends OrderedStep>(steps: readonly Step[], s
 
 export type PersonProgress = { total: number; done: number; changed: number; differencePence: number; complete: boolean }
 
-function stepsProgress(steps: readonly PaydayStep[], ticks: Readonly<Record<string, StepTick>> | undefined): PersonProgress {
-  const statuses = steps.map(step => stepStatus(ticks, step.key, step.amountPence))
+/** Whether the bank makes a step (`bankMakesPlanStep`). */
+type ByBank = (step: Pick<PaydayStep, 'kind' | 'potId'>) => boolean
+
+function stepsProgress(steps: readonly PaydayStep[], ticks: Readonly<Record<string, StepTick>> | undefined, byBank?: ByBank): PersonProgress {
+  const statuses = steps.map(step => stepStatus(ticks, step.key, step.amountPence, byBank?.(step)))
   const done = statuses.filter(status => status.state === 'done').length
   const changed = statuses.filter(status => status.state === 'changed')
   return { total: statuses.length, done, changed: changed.length, differencePence: changed.reduce((sum, status) => sum + status.differencePence, 0), complete: statuses.length > 0 && done === statuses.length }
 }
 
 /** How far through their steps a person is. Changed steps don't count as done. */
-export const personProgress = (plan: PersonTransferPlan | undefined, ticks: Readonly<Record<string, StepTick>> | undefined) => stepsProgress(plan ? planSteps(plan) : [], ticks)
+export const personProgress = (plan: PersonTransferPlan | undefined, ticks: Readonly<Record<string, StepTick>> | undefined, byBank?: ByBank) => stepsProgress(plan ? planSteps(plan) : [], ticks, byBank)
 
 /** How far through the household's joint pot moves the month is. */
-export const householdProgress = (plans: PersonTransferPlans, ticks: Readonly<Record<string, StepTick>> | undefined) => stepsProgress(householdSteps(plans.household), ticks)
+export const householdProgress = (plans: PersonTransferPlans, ticks: Readonly<Record<string, StepTick>> | undefined, byBank?: ByBank) => stepsProgress(householdSteps(plans.household), ticks, byBank)
 
 export function validTransferTicks(value: unknown): value is TransferTicks {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false

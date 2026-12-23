@@ -9,6 +9,7 @@ import { destinationSide } from './ownership'
 import { checkedOf } from './potBalances'
 import { providerFor } from './providers'
 import type { PaydayStepLine } from './sectionsModel'
+import type { PaydayStep } from './transferTicks'
 
 /**
  * Whether the bank makes a move's record, so nobody is asked to tick it, and whether North knows enough to ask for the
@@ -42,6 +43,9 @@ export function bankName(document: Doc, potId: string): string {
 /** A payday move into a linked pot. A send is a payment, and money for a main balance stays where it is: both are ticked. */
 export const bankMakesStep = (document: Doc, step: Pick<PaydayStepLine, 'kind' | 'to'>): boolean =>
   step.kind === 'move' && isLinked(document, step.to) && !document.budget.pots.find(pot => pot.id === step.to)?.main
+
+/** The same for a step of the plan, as a rule to count ticks with. */
+export const bankMakesPlanStep = (document: Doc) => (step: Pick<PaydayStep, 'kind' | 'potId'>): boolean => step.kind === 'move' && !!step.potId && bankMakesStep(document, { kind: 'move', to: step.potId })
 
 /**
  * Money moved between two places. Into or out of the card's pot, the other end can be a pot or an account the bank shows.

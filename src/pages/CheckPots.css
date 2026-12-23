@@ -44,6 +44,8 @@
 .check-north { display: grid; grid-column: 1; color: var(--moss); font: var(--type-small); font-variant-numeric: tabular-nums; }
 .check-input { grid-row: 1 / span 2; grid-column: 2; }
 .check-result { grid-column: 1 / -1; }
+/* A linked pot has no field: its figures take the row. */
+.check-row--bank { grid-template-columns: minmax(0, 1fr); }
 .check-row + .check-row { border-top: var(--hairline) solid var(--divider); }
 .check-name { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .check-north small, .check-todo, .check-account-foot span { color: var(--moss); font: var(--type-small); }
@@ -64,7 +66,7 @@
 
 /* The card's own width decides, not the screen's. */
 @container (min-width: 600px) {
-  .check-table-head, .check-row {
+  .check-table-head, .check-row, .check-row--bank {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 136px 112px minmax(216px, 1.6fr);
     gap: var(--space-3);
@@ -79,5 +81,5 @@
   .check-table-head > span:nth-child(2), .check-north { text-align: end; }
   .check-north { grid-column: auto; color: var(--ink); font: var(--type-body); font-variant-numeric: tabular-nums; }
   .check-input { grid-row: auto; grid-column: auto; }
-  .check-result { grid-column: auto; }
+  .check-result { grid-column: 4; }
 }

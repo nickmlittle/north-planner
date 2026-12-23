@@ -1,3 +1,4 @@
+import { bankName, isLinked } from './bankMakes'
 import { billsAlreadyOut } from './billPayments'
 import type { BudgetDocument } from './budgetDocument'
 import { fundingShares } from './cardSplits'
@@ -11,7 +12,8 @@ import { setAsideCheck } from './setAsideCheck'
  * Check pots: one flow, per account, since payday, each person their own. Every pot is
  * in it, the Amex pot a row in its account like any other, and no main balance (there is no buffer). **North has** is what
  * the bank should show, moves into the Amex pot not made yet included, so after-move balances still match; for the
- * Amex pot, what it should hold (`setAsideCheck`).
+ * Amex pot, what it should hold (`setAsideCheck`). A linked pot's row has the bank's own balance instead, so it is never
+ * anyone's to check: it counts as checked by when the bank was last read.
  */
 
 /** A spending (Tracked) pot, where less in the bank counts as spent outside the Amex; the Amex pot; or any other pot. */
@@ -33,10 +35,14 @@ export type CheckRow = {
   left?: number
   /** The last check, whenever it was. */
   check?: PotCheck
+  /** Linked: which bank, and the balance it gives. Shown in place of `north`. */
+  bank?: { name: string; pence: number }
   /** Checked since the last payday. */
   since: boolean
   /** A spending pot checked since payday with less in the bank, counted as spent outside the Amex: how much (0 when North can't say). */
   outsidePence?: number
+  /** The linked Amex pot: how much of it is waiting for purchases to be sorted. */
+  aheadPence?: number
 }
 
 export type CheckAccount = {
@@ -79,15 +85,16 @@ export function potChecks(document: BudgetDocument, lines: readonly PotLine[], t
   const month = monthOf(today)
   const amex = new Map(tracker.cards.flatMap(card => {
     const check = setAsideCheck(document, card.id, today)
-    return check ? [[check.potId, Math.max(0, check.shouldHoldPence)] as const] : []
+    return check ? [[check.potId, { shouldHold: Math.max(0, check.shouldHoldPence), aheadPence: check.movedAheadPence ?? 0 }] as const] : []
   }))
   const accounts = document.budget.accounts.flatMap((account): CheckAccount[] => {
     const rows: CheckRow[] = document.budget.pots.flatMap((pot): CheckRow[] => {
       if (pot.accountId !== account.id) return []
       const check = checkedOf(document, pot.id)
+      const linked = check && isLinked(document, pot.id) ? { bank: { name: bankName(document, pot.id), pence: check.pence } } : undefined
       const base = { key: pot.id, potId: pot.id, accountId: account.id, name: pot.name, ...check ? { check } : {}, since: !!check && checkedSince(checkTime(check), since, today) }
-      const shouldHold = amex.get(pot.id)
-      if (shouldHold !== undefined) return [{ ...base, kind: 'amex', north: shouldHold }]
+      const card = amex.get(pot.id)
+      if (card) return [{ ...base, kind: 'amex', north: card.shouldHold, ...linked, ...linked && card.aheadPence > 0 ? { aheadPence: card.aheadPence } : {} }]
       const line = lines.find(row => row.potId === pot.id)
       if (!line) return []
       const toMove = line.monzo?.parts.toMove ?? 0
@@ -98,6 +105,7 @@ export function potChecks(document: BudgetDocument, lines: readonly PotLine[], t
         ...line.monzo ? { north: line.monzo.expected } : {},
         ...toMove ? { toMove } : {},
         ...onlyLeft && toMove ? { left: parts.thisMonth } : {},
+        ...linked,
         ...line.kind === 'tracked' && base.since && check?.reason === 'spent-outside' ? { outsidePence: spentOutside(document, pot.id) ?? 0 } : {},
       }]
     })
@@ -108,6 +116,11 @@ export function potChecks(document: BudgetDocument, lines: readonly PotLine[], t
   })
   return { ...since ? { since } : {}, accounts }
 }
+
+/** Someone has to type it: nothing else can check it. */
+export const byHand = (row: Pick<CheckRow, 'bank'>) => !row.bank
+/** What's left for someone to type since payday. */
+export const leftToCheck = (accounts: readonly CheckAccount[]) => accounts.flatMap(account => account.rows).filter(row => byHand(row) && !row.since).length
 
 /** One person's accounts. */
 export const checksFor = (checks: PotChecks, personId: string) => checks.accounts.filter(account => account.checker === personId)

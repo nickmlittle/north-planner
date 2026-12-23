@@ -7,6 +7,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { BankContext, type Bank } from '../state/bank'
 import { SharedEditingContext } from '../state/sharedEditing'
 import { bankWith } from '../test/bankContext'
+import type { EditBase } from '../state/useSharedHouseholdBudget'
 import { sharedAs } from './shared.testkit'
 
 type Screen = (document: BudgetDocument, setDocument: Dispatch<SetStateAction<BudgetDocument>>) => ReactNode
@@ -14,6 +15,7 @@ type Screen = (document: BudgetDocument, setDocument: Dispatch<SetStateAction<Bu
 export function renderLinked(saved: BudgetDocument, data: AccountData, today: string, screen: Screen, { as = 'ada', bank = {} }: { as?: string; bank?: Partial<Bank> } = {}) {
   /** `saved` is the budget as it would be on the server, with none of the bank's records. */
   const now = { saved, set: (_: { data?: AccountData; bank?: Partial<Bank> }): void => { void _ } }
+  const bases = new WeakMap<EditBase, BudgetDocument>()
   function Shared() {
     const [document, setSaved] = useState(saved), [given, setGiven] = useState({ data, bank })
     now.saved = document
@@ -22,7 +24,10 @@ export function renderLinked(saved: BudgetDocument, data: AccountData, today: st
       const applied = applyBank(current, given.data, today), edited = typeof change === 'function' ? change(applied) : change
       return edited === applied ? current : withoutBank(current, edited)
     })
-    return <SharedEditingContext.Provider value={sharedAs(as)}><BankContext.Provider value={bankWith(given.data, given.bank)}>{screen(applyBank(document, given.data, today), setDocument)}</BankContext.Provider></SharedEditingContext.Provider>
+    // A form's base is the budget as it opened, with the bank as it was then. Nobody else edits, so it always applies.
+    const capture = () => { const base = { document: now.saved, revision: 1, editVersion: 1 } as EditBase; bases.set(base, applyBank(now.saved, given.data, today)); return base }
+    const editing = { ...sharedAs(as), capture, apply: (_: EditBase, change: SetStateAction<BudgetDocument>) => { setDocument(change); return { kind: 'applied' as const } } }
+    return <SharedEditingContext.Provider value={editing}><BankContext.Provider value={bankWith(given.data, { appliedBase: base => bases.get(base)!, ...given.bank })}>{screen(applyBank(document, given.data, today), setDocument)}</BankContext.Provider></SharedEditingContext.Provider>
   }
   render(<Shared/>)
   return now

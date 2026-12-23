@@ -1,5 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
+import { bankMakesPlanStep } from './bankMakes'
 import { laterBills } from './billPayments'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
 import { monthSpending } from './cardSpending'
@@ -273,11 +274,11 @@ export type PaydayState = {
 
 function paydayLines(document: BudgetDocument, month: string) {
   const { plans } = monthPaydayPlans(document, month)
-  const ticks = document.ticks?.[month]
+  const ticks = document.ticks?.[month], byBank = bankMakesPlanStep(document)
   const steps = paydaySteps(plans)
   const netOf = new Map<string, { row: (typeof plans.people)[number]['rows'][number]; personId: string }>(plans.people.flatMap(plan => plan.rows.filter(row => row.net).map(row => [`${plan.personId}:fund:${row.accountId}`, { row, personId: plan.personId }] as const)))
   const line = (step: (typeof steps)[number]): PaydayStepLine & { personId: string; waitsFor: readonly string[] } => {
-    const status = stepStatus(ticks, step.key, step.amountPence)
+    const status = stepStatus(ticks, step.key, step.amountPence, byBank(step))
     const tick: StepTick | undefined = ticks?.[step.key]
     const net = netOf.get(step.key)
     return {

@@ -86,6 +86,14 @@ describe('Payday', () => {
     expect(row(less)).toBeInTheDocument()
   })
 
+  it('is done, with nothing to press, when a tick by hand was for more than the plan now asks', () => {
+    const page = open(setStepTick(sentAllBut([GROCERIES]), MONTH, GROCERIES, PLAN.groceries + 1000, new Date(at(9, 31)), 'ada'))
+    expect(screen.queryByRole('button', { name: /Got it/ })).not.toBeInTheDocument()
+    expect(screen.getByText('December is funded')).toBeInTheDocument()
+    page.set({ data: read([], ['bills']) })
+    expect(screen.getByRole('button', { name: /Got it/ })).toBeInTheDocument()
+  })
+
   it('is done when more moved than planned', () => {
     open(saidFor(GROCERIES, ['groceries'], sentAllBut(JOINT_OPEN)), read([move('groceries', 33547)]))
     expect(row('Move £335.47 to Groceries')).toHaveTextContent('Moved 09:38, £10.00 more than planned')

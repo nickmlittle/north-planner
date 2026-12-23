@@ -84,7 +84,7 @@ function states(document: BudgetDocument, today = TODAY) {
     lines: potLines(document, today.slice(0, 7), today), checks: potChecks(document, potLines(document, today.slice(0, 7), today), today),
     home: householdState(document, today, 'both').tasks,
   }
-  return JSON.parse(JSON.stringify(found, (key, value) => ['id', 'by', 'movedBy', 'confirmedAt', 'short'].includes(key) ? undefined : value))
+  return JSON.parse(JSON.stringify(found, (key, value) => ['id', 'by', 'bank', 'movedBy', 'confirmedAt', 'short'].includes(key) ? undefined : value))
 }
 const amex = (document: BudgetDocument, today = TODAY) => setAsideCheck(document, 'amex', today)!
 const waiting = (document: BudgetDocument, potId: string) => potBalance(document, potId, TODAY).waitingPence
