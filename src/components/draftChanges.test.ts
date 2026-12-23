@@ -93,6 +93,6 @@ it('says what a check’s kept gap is', () => {
   const base = startingBudget()
   base.card = { ...emptyCardTracker(), pots: { 'bills-pot': { kind: 'tracked' } } }
   const draft = structuredClone(base)
-  draft.card!.pots['bills-pot']!.checkedBalance = { pence: 5000, at: '2026-02-02T00:00:00.000Z', reason: 'spent-outside', shortPence: 1200 }
-  expect(lines(base, draft).join()).toContain('Less than North had £12.00')
+  draft.card!.pots['bills-pot']!.checkedBalance = { pence: 5000, at: '2026-02-02T00:00:00.000Z', reason: 'spent-outside', short: { pence: 1200, alreadyOut: { 'item-1:2026-02': 500 } } }
+  expect(lines(base, draft)).toEqual(['Spending · Pots | Changed | Bills pot | Checked balance none → £50.00, Reason spent-outside, Less than North had £12.00'])
 })

@@ -20,7 +20,7 @@ const fieldLabels: Record<string, string> = {
   entryAmountPence: 'Amount', amountPence: 'Amount', baseAmountPence: 'Take-home pay', categoryId: 'Category', destination: 'Goes to',
   funding: 'Split', singleFunderId: 'Paid by', customShares: 'Shares', frequency: 'How often', sort: 'Sorted', waiting: 'Waiting',
   ownerPersonIds: 'Owners', accountId: 'Account', provider: 'Bank', changes: 'Changes by month', surplusDestination: 'Spare goes to',
-  landsInAccountId: 'Paid into', mode: 'Keeps', imports: 'Imports', moves: 'Moves to the Amex pot', statements: 'Statements', shortPence: 'Less than North had',
+  landsInAccountId: 'Paid into', mode: 'Keeps', imports: 'Imports', moves: 'Moves to the Amex pot', statements: 'Statements', short: 'Less than North had',
 }
 function fieldLabel(key: string) {
   const words = fieldLabels[key] ?? key.replace(/(Pence|Ids?)$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
@@ -33,8 +33,8 @@ const words: Record<string, string> = {
 /** Fields that hold an adult's ID. An account or pot can share it, so these look for the person first. */
 const personKeys = new Set(['by', 'personId', 'singleFunderId', 'ownerPersonIds'])
 const wordKeys = new Set(['funding', 'frequency', 'mode', 'paidBy', 'kind', 'on'])
-/** When something was done says nothing about what changed. */
-const stamps = new Set(['id', 'at', 'importedAt', 'checkedAt', 'savedAt'])
+/** When something was done says nothing about what changed, nor do the bills a check had already allowed for. */
+const stamps = new Set(['alreadyOut', 'id', 'at', 'importedAt', 'checkedAt', 'savedAt'])
 
 const dayFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 function scalar(value: string, key: string, names: Names) {

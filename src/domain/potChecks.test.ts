@@ -101,7 +101,7 @@ describe('Check pots', () => {
     let document = seed()
     const groceries = row(document, 'groceries')
     document = checkRow(document, groceries, groceries.north! + 1240, at('2026-11-11T09:00:00.000Z'), 'ada', { reason: 'spent-outside', note: 'Market stall' })
-    expect(cardTracker(document).pots.groceries!.checkedBalance).toEqual({ pence: groceries.north! + 1240, at: '2026-11-11T09:00:00.000Z', reason: 'spent-outside', note: 'Market stall', by: 'ada', shortPence: 0 })
+    expect(cardTracker(document).pots.groceries!.checkedBalance).toEqual({ pence: groceries.north! + 1240, at: '2026-11-11T09:00:00.000Z', reason: 'spent-outside', note: 'Market stall', by: 'ada', short: { pence: 0, alreadyOut: {} } })
     const joint = checks(document).accounts[0]!
     document = checkMatching(document, joint.rows.filter(item => item.key !== 'groceries'), new Map(), at('2026-11-11T09:05:00.000Z'), 'ada')
     expect(cardTracker(document).pots.groceries!.checkedBalance!.reason).toBe('spent-outside')
@@ -163,7 +163,7 @@ describe('Check pots on a pot that is its account’s main balance', () => {
     return next
   }
   /** Groceries' check without the gap kept with it. */
-  const noGapKept = (document: BudgetDocument) => withCheck(document, check => { const kept = { ...check }; delete kept.shortPence; return kept })
+  const noGapKept = (document: BudgetDocument) => withCheck(document, check => { const kept = { ...check }; delete kept.short; return kept })
   /** Checked to match North at 8, then found £12 short at 9, both by Ada. */
   const shortBy12 = (main: boolean) => {
     const matched = checkPotBalance(household(main), 'groceries', potSum(household(main), 'groceries', '2026-12', DAY).expectedPence!, at('2026-12-08T08:00:00.000Z'), { by: 'ada' })
@@ -344,7 +344,7 @@ describe('Check pots on a pot that is its account’s main balance', () => {
     describe.each([['an ordinary pot', false], ['a main balance', true]] as const)('on %s', (_, main) => {
       it('after a top-up of the Amex pot from it', () => {
         const short = shortOn(topUp(matchedAt8(main), '2026-12-08T08:30:00.000Z'), 1200, NINE)
-        expect(checkedOf(short, 'groceries')!.shortPence).toBe(1200)
+        expect(checkedOf(short, 'groceries')!.short).toEqual({ pence: 1200, alreadyOut: {} })
         expectOutside(short, 1200, DAY, NEXT)
       })
 
@@ -373,7 +373,7 @@ describe('Check pots on a pot that is its account’s main balance', () => {
         const twelve = shortOn(matchedAt8(main), 1200, NINE)
         expectOutside(shortOn(twelve, 500, TEN), 500, DAY, NEXT)
         const matching = shortOn(twelve, 0, TEN)
-        expect(checkedOf(matching, 'groceries')).not.toHaveProperty('shortPence')
+        expect(checkedOf(matching, 'groceries')).not.toHaveProperty('short')
         expect(outside(matching, DAY)).toEqual([undefined, undefined, undefined])
       })
 
@@ -390,24 +390,24 @@ describe('Check pots on a pot that is its account’s main balance', () => {
       it('and £0 when Explain says spent outside and the bank had more', () => {
         const matched = matchedAt8(main), before = groceriesRow(matched)
         const more = checkRow(matched, before, before.north! + 1200, at(NINE), 'ada', { reason: 'spent-outside' })
-        expect(checkedOf(more, 'groceries')!.shortPence).toBe(0)
+        expect(checkedOf(more, 'groceries')!.short!.pence).toBe(0)
         expectOutside(topUp(more, TEN), 0, DAY, NEXT)
       })
 
       it('for no other reason', () => {
         const matched = matchedAt8(main), before = groceriesRow(matched)
-        for (const reason of ['transfer-not-made', 'other'] as const) expect(checkedOf(checkRow(matched, before, before.north! - 1200, at(NINE), 'ada', { reason }), 'groceries')).not.toHaveProperty('shortPence')
+        for (const reason of ['transfer-not-made', 'other'] as const) expect(checkedOf(checkRow(matched, before, before.north! - 1200, at(NINE), 'ada', { reason }), 'groceries')).not.toHaveProperty('short')
       })
 
       it('through saving and loading', () => {
         const short = shortOn(topUp(matchedAt8(main), '2026-12-08T08:30:00.000Z'), 1200, NINE)
         const loaded = decodeBudgetDocument(JSON.parse(JSON.stringify(short)))!
-        expect((main ? loaded.card!.accounts!.joint : loaded.card!.pots.groceries)!.checkedBalance).toEqual({ pence: checkedOf(short, 'groceries')!.pence, at: NINE, reason: 'spent-outside', by: 'ada', shortPence: 1200 })
+        expect((main ? loaded.card!.accounts!.joint : loaded.card!.pots.groceries)!.checkedBalance).toEqual({ pence: checkedOf(short, 'groceries')!.pence, at: NINE, reason: 'spent-outside', by: 'ada', short: { pence: 1200, alreadyOut: {} } })
         expectOutside(loaded, 1200, DAY, NEXT)
       })
 
-      it.each([[-1], [12.5], ['1200'], [null]])('unless what was kept can’t be a gap (%j)', shortPence => {
-        const short = withCheck(shortOn(matchedAt8(main), 1200, NINE), check => ({ ...check, shortPence } as unknown as PotCheck))
+      it.each<[unknown]>([[null], [1200], [{ pence: 1200 }], [{ pence: -1, alreadyOut: {} }], [{ pence: 12.5, alreadyOut: {} }], [{ pence: '1200', alreadyOut: {} }], [{ pence: null, alreadyOut: {} }], [{ pence: 1200, alreadyOut: null }], [{ pence: 1200, alreadyOut: [] }], [{ pence: 1200, alreadyOut: { 'item-07:2026-12': '500' } }]])('unless what was kept can’t be a gap (%j)', kept => {
+        const short = withCheck(shortOn(matchedAt8(main), 1200, NINE), check => ({ ...check, short: kept } as unknown as PotCheck))
         expect(decodeBudgetDocument(JSON.parse(JSON.stringify(short)))).not.toBeNull()
         expectOutside(short, 1200, DAY, NEXT)
       })
@@ -464,6 +464,43 @@ describe('Check pots on a pot that is its account’s main balance', () => {
         expectOutside(bill({ inBalance: true })(elsewhere, TEN), 700, DAY, NEXT)
       })
 
+      it('when a bill recorded before the check is recorded again after it', () => {
+        const ELEVEN = '2026-12-08T11:00:00.000Z', yes = bill({ inBalance: true })
+        for (const inBalance of [false, true]) {
+          const short = shortOn(bill({ inBalance })(matchedAt8(main), '2026-12-08T08:30:00.000Z'), 1200, NINE)
+          expect(checkedOf(short, 'groceries')!.short!.alreadyOut).toEqual({ 'item-07:2026-12': 500 })
+          expectOutside(yes(removeBillPayment(short, 'item-07', '2026-12'), TEN), 1200, DAY, NEXT)
+          expectOutside(yes(bill({ inBalance: false })(short, TEN), ELEVEN), 1200, DAY, NEXT)
+          expectOutside(yes(bill({ source: HOLIDAYS })(short, TEN), ELEVEN), 1200, DAY, NEXT)
+        }
+      })
+
+      it('lowered by all of its own bill, said to be paid from another pot until after the check', () => {
+        const elsewhere = bill({ date: '2026-12-22', pence: 8778, source: HOLIDAYS, inBalance: true })(ownBill(main), '2026-12-22T09:00:00.000Z')
+        const short = shortOn(elsewhere, 8778 + 1200, '2026-12-23T09:00:00.000Z')
+        expectOutside(short, 9978, '2026-12-23')
+        expectOutside(bill({ date: '2026-12-22', pence: 8778, inBalance: true })(short, '2026-12-23T10:00:00.000Z'), 1200, '2026-12-23')
+      })
+
+      it('allowing for its own bill from an earlier month', () => {
+        const short = shortOn(ownBill(main), 1200, NINE)
+        expectOutside(bill({ month: '2026-11', date: '2026-11-22', pence: 9278, inBalance: true })(short, TEN), 700, DAY, NEXT)
+      })
+
+      it('when the plan for its own bill is edited after the bill is recorded', () => {
+        const short = bill({ date: '2026-12-22', pence: 8778, inBalance: true })(shortOn(ownBill(main), 1200, '2026-12-23T09:00:00.000Z'), '2026-12-23T10:00:00.000Z')
+        type Item = BudgetDocument['budget']['items'][number]
+        const edits: Array<(details: Item['spans'][number]['starts']) => void> = [details => { details.bill!.day = 28 }, details => { details.destination = { kind: 'pot', potId: 'bills' } }, details => { delete details.bill }, details => { details.price = { ...details.price, entryAmountPence: 7778 } }]
+        for (const edit of edits) {
+          const next = structuredClone(short), span = next.budget.items.find(row => row.id === 'item-07')!.spans[0]!
+          for (const details of [span.starts, ...Object.values(span.changes)]) edit(details as Item['spans'][number]['starts'])
+          expectOutside(next, 1200, '2026-12-23')
+        }
+        const gone = structuredClone(short)
+        gone.budget.items = gone.budget.items.filter(row => row.id !== 'item-07')
+        expect(potLines(gone, '2026-12', '2026-12-23').find(line => line.potId === 'groceries')!.outsidePence).toBe(1200)
+      })
+
       it('when a purchase covered another way before the check is sorted to another pot', () => {
         const covered = paid(household(main), '2026-12-02T09:00:00.000Z', { dismissedMoves: [{ id: 'd1', cardId: 'amex', transactionId: WAITING.transactionId, destination: GROCERIES, amountPence: WAITING.pence, at: '2026-12-03T09:00:00.000Z' }] })
         expectOutside(sortTo(shortOn(covered, 1200, NINE), WAITING.transactionId, HOLIDAYS, TEN), 1200, DAY, NEXT)
@@ -486,8 +523,8 @@ describe('Check pots on a pot that is its account’s main balance', () => {
         const north = (key: string) => rows.find(item => item.key === key)!.north!
         const typed = new Map([['groceries', north('groceries') - 1200], ['ada-spend', north('ada-spend') - 300]])
         const next = checkMatching(document, rows, typed, at(NINE), 'ada')
-        expect(checkedOf(next, 'groceries')).toMatchObject({ reason: 'spent-outside', shortPence: 1200 })
-        expect(checkedOf(next, 'ada-spend')).toMatchObject({ reason: 'spent-outside', shortPence: 300 })
+        expect(checkedOf(next, 'groceries')).toMatchObject({ reason: 'spent-outside', short: { pence: 1200 } })
+        expect(checkedOf(next, 'ada-spend')).toMatchObject({ reason: 'spent-outside', short: { pence: 300 } })
         for (const key of ['ben-spend', 'bills', 'holidays', 'amex-pot']) expect(checkedOf(next, key), key).toEqual({ pence: north(key), at: NINE, by: 'ada' })
         expectOutside(next, 1200, DAY, NEXT)
         expect(potLines(next, '2026-12', DAY).find(line => line.potId === 'ada-spend')!.outsidePence).toBe(300)

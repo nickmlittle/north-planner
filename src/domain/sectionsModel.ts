@@ -1,9 +1,10 @@
 import type { BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
+import { laterBills } from './billPayments'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
 import { monthSpending } from './cardSpending'
 import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
-import { addDays, cardTracker, daysBetween, localDate, monthOf, sameDestination, shiftMonth } from './cardTracker'
+import { addDays, cardTracker, daysBetween, localDate, monthOf, sameDestination, shiftMonth, type CheckShort } from './cardTracker'
 import { monthPaydayPlans } from './monthStages'
 import { floatTopUp } from './payFloat'
 import { setAsideCheck, shouldHold } from './setAsideCheck'
@@ -14,7 +15,7 @@ import { planChanges } from './planChanges'
 import { checkedOf, potBalance } from './potBalances'
 import { potSum, weeklyPace } from './potSum'
 import { potGroup } from './potKinds'
-import { monthBills, nextPayLands } from './recurringBills'
+import { nextPayLands } from './recurringBills'
 import { paydaySteps, stepStatus, waitingOn, type StepTick } from './transferTicks'
 import type { HomeTarget, HouseholdTask } from './householdState'
 import { dayDate } from '../formatting/date'
@@ -93,18 +94,12 @@ function atCheck(document: BudgetDocument, potId: string, checkedAt: string): Bu
   } }
 }
 
-/**
- * How much of a check's gap is explained by bills recorded since as paid from the pot and already out of the checked
- * balance. The pot's own bill was allowed for once its day had come, so only what it cost beyond the plan (as it is now)
- * counts then, negative when it cost less.
- */
-function laterBills(document: BudgetDocument, potId: string, checkedAt: string): number {
-  const here = { kind: 'pot', potId } as const, day = localDate(new Date(checkedAt))
-  const planned = { ...document, card: { ...cardTracker(document), billPayments: [] } }
-  return sum((cardTracker(document).billPayments ?? []).filter(row => row.at > checkedAt && row.inBalance && sameDestination(row.source, here)), row => {
-    const own = monthBills(planned, row.month, day).find(bill => bill.itemId === row.itemId && !bill.tracked && bill.date <= day && sameDestination(bill.destination, here))
-    return row.pence - (own?.amountPence ?? 0)
-  })
+/** The gap kept with a check, unless what's there can't be one. */
+function keptGap(short: CheckShort | undefined): CheckShort | undefined {
+  const whole = (value: unknown) => Number.isSafeInteger(value)
+  if (!short || !whole(short.pence) || short.pence < 0) return undefined
+  const { alreadyOut } = short
+  return alreadyOut && typeof alreadyOut === 'object' && !Array.isArray(alreadyOut) && Object.values(alreadyOut).every(whole) ? short : undefined
 }
 
 /**
@@ -115,8 +110,8 @@ function laterBills(document: BudgetDocument, potId: string, checkedAt: string):
 export function spentOutside(document: BudgetDocument, potId: string): number | undefined {
   const checked = checkedOf(document, potId)
   if (checked?.reason !== 'spent-outside') return undefined
-  const { shortPence } = checked
-  if (shortPence !== undefined && Number.isSafeInteger(shortPence) && shortPence >= 0) return Math.max(0, shortPence - laterBills(document, potId, checked.at))
+  const kept = keptGap(checked.short)
+  if (kept) return Math.max(0, kept.pence - laterBills(document, potId, checked.at, kept.alreadyOut))
   const day = localDate(new Date(checked.at))
   const { expectedPence } = potSum(atCheck(document, potId, checked.at), potId, monthOf(day), day)
   return expectedPence !== undefined ? Math.max(0, expectedPence - checked.pence) : undefined
