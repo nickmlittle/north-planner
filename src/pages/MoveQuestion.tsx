@@ -53,7 +53,7 @@ export function MoveQuestion({ document, setDocument, move, today, onClose, onAn
   </button>
 
   const question = `Which pot did it ${out ? 'go to' : 'come from'}?`
-  return <Sheet title="What was it?" size="sm" className="north-foundation" onClose={onClose} returnFocusTo={returnFocusTo}>
+  return <Sheet title="What was it?" size="sm" className="north-foundation move-question" onClose={onClose} returnFocusTo={returnFocusTo}>
     <p id={questionId}>{what} {where} on {date}.{picking && ` ${question}`}</p>
     <div ref={answersRef} tabIndex={-1} className="answer-buttons" role="group" aria-label={picking ? question : 'Your answer'} aria-describedby={questionId}>
       {picking ? <>

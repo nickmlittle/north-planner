@@ -30,7 +30,7 @@ export function ExplainPage({ document, setDocument, today = localDate() }: { do
           <span className="task-text"><span className="task-title">{what}</span><span className="task-meta supporting">{date} · {place}</span></span>
           <ChevronRight className="chevron" {...contentIcon}/>
         </button></li>
-      })}</ul> : <EmptyState title="Nothing to explain">North knows what every move was.</EmptyState>}
+      })}</ul> : <EmptyState title="Nothing to explain">North asks here when it can’t tell what a move was.</EmptyState>}
     </section>
     {open && <MoveQuestion key={openKey} document={document} setDocument={setDocument} move={open} today={today} onClose={() => setOpenKey(undefined)}
       returnFocusTo={() => list.current?.querySelector('button') ?? list.current}
