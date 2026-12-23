@@ -1,10 +1,11 @@
 import type { BudgetDocument } from './budgetDocument'
 import { itemVersions } from './datedItems'
+import { extraSign } from './extraKeys'
 import { isPotHere } from './potBalances'
 
 /** What still refers to a pot. Each count is a number of records, so they add up to "things to move or remove first". */
 export interface PotReferences {
-  /** Plan items that go to the pot in any month, and income surpluses that land in it. */
+  /** Plan items that go to the pot in any month, and pay above the amount someone lives on that goes to it or its goal. */
   planItems: number
   /** Card transactions with a line sorted to the pot. */
   sorts: number
@@ -12,7 +13,7 @@ export interface PotReferences {
   rules: number
   /** Saved scenarios that cut, fund or aim at the pot. */
   scenarios: number
-  /** Saved ticks for moves into the pot (`<person>:move:<potId>`), and its cover and settle ticks. */
+  /** Saved ticks for moves into the pot (`<person>:move:<potId>`) or for the extra, and its cover and settle ticks. */
   ticks: number
   /** Other records that name it: a card's set-aside pot or buffer, Amex pot moves, fronts and month covers. */
   other: number
@@ -25,10 +26,17 @@ export const potReferenceTotal = (references: PotReferences) => Object.values(re
  * because that means this pot. The pot's own check record and tracking settings don't count: they go with it.
  */
 export function potReferences(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks' | 'scenarios'>, potId: string): PotReferences {
+  return references(document, potId, true)
+}
+
+/** Whether anything besides pay above, or below, the amount someone lives on uses the pot. */
+export const usedOutsidePay = (document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks' | 'scenarios'>, potId: string): boolean => potReferenceTotal(references(document, potId, false)) > 0
+
+function references(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks' | 'scenarios'>, potId: string, withPay: boolean): PotReferences {
   const { budget, card } = document
   const here = isPotHere(budget, potId)
   const count = (rows: Iterable<unknown>) => { let total = 0; for (const row of rows) if (row) total += 1; return total }
-  const surpluses = [...budget.incomeSources.map(source => source.surplusDestination), ...budget.incomePolicies.flatMap(policy => [policy.base, ...Object.values(policy.changes)].map(rule => rule.surplusDestination))]
+  const surpluses = !withPay ? [] : [...budget.incomeSources.map(source => source.surplusDestination), ...budget.incomePolicies.flatMap(policy => [policy.base, ...Object.values(policy.changes)].flatMap(rule => [rule.surplusDestination, ...rule.goal ? [{ kind: 'pot' as const, potId: rule.goal.potId }] : []]))]
   const planItems = count(budget.items.map(item => itemVersions(item).some(row => here(row.destination)))) + count(surpluses.map(destination => destination && here(destination)))
   const sorts = count((card?.transactions ?? []).map(row => row.sort?.lines.some(line => here(line.destination))))
   const rules = count((card?.rules ?? []).map(rule => rule.destination && here(rule.destination) || rule.split?.some(part => here(part.destination))))
@@ -39,7 +47,7 @@ export function potReferences(document: Pick<BudgetDocument, 'budget' | 'card' |
   const coverKey = `cover:${potId}`
   const settleKeys = [`settle:out:${potId}`, `settle:into:${potId}`]
   const tickCount = (steps: Record<string, unknown> | undefined, match: (key: string) => boolean) => count(Object.keys(steps ?? {}).map(match))
-  const ticks = Object.values(document.ticks ?? {}).reduce((sum, steps) => sum + tickCount(steps, key => key.endsWith(moveKey)), 0)
+  const ticks = Object.values(document.ticks ?? {}).reduce((sum, steps) => sum + tickCount(steps, key => key.endsWith(moveKey) || withPay && extraSign(key, potId) !== 0), 0)
     + Object.values(card?.months ?? {}).reduce((sum, month) => sum + tickCount(month.coverTicks, key => key === coverKey), 0)
     + Object.values(card?.statements ?? {}).reduce((sum, statement) => sum + tickCount(statement.ticks, key => settleKeys.includes(key)), 0)
   const other = count((card?.cards ?? []).map(row => row.setAside?.potId === potId || row.bufferDestination && here(row.bufferDestination)))

@@ -1,6 +1,7 @@
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { destinationKey } from '../domain/cardTracker'
 import { amexPotIds, sortable } from '../domain/cardSorting'
+import { onlyExtraPots } from '../domain/liveOn'
 import { potFirst, type BudgetDestination } from '../domain/monthlyBudget'
 import { destinationNames } from '../domain/accountNames'
 import { accountOwnerGroups, shortAccountLabels } from './budgetLabels'
@@ -40,9 +41,9 @@ export function destinationGroups(document: Labelled): DestinationGroup[] {
   }))
 }
 
-/** The destinations a transaction can be sorted to: every pot and account but the Amex pot (and an account whose main balance is a pot). */
+/** The destinations a transaction can be sorted to: every pot and account but the Amex pot, pots only pay above a set amount uses (and an account whose main balance is a pot). */
 export function sortDestinationGroups(document: Labelled & Pick<BudgetDocument, 'card'>): DestinationGroup[] {
-  const amex = amexPotIds(document)
+  const amex = new Set([...amexPotIds(document), ...onlyExtraPots(document)])
   return destinationGroups(document).map(group => ({ ...group, options: group.options.filter(option => sortable(option.destination, amex) && potFirst(document.budget, option.destination) === option.destination) })).filter(group => group.options.length)
 }
 

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Payday, living on a set amount · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<link rel="stylesheet" href="../home/home.css">
+<link rel="stylesheet" href="../payday-flow/flow.css">
+<link rel="stylesheet" href="live-on.css">
+</head>
+<body>
+<!-- Proposed. The first screen of Do my transfers for someone who lives on a set amount, before the ordinary moves in
+     ../payday-flow/transfers.html. Ada's view, Wednesday 23 December 2026. She lives on £3,100. Synthetic figures.
+     ?state=ask|typed|in|part|made|last|exact|low|lowin|short -->
+<div class="funnel-page">
+  <header class="funnel-top">
+    <a class="button button--quiet" href="../payday-flow/home.html?state=expected">Close</a>
+    <p class="count">Your pay</p>
+  </header>
+  <div class="funnel-progress" id="progress" aria-hidden="true"></div>
+  <main class="funnel-body pay-in" id="body"></main>
+</div>
+<p class="visually-hidden" role="status" id="announce"></p>
+<script src="payday.js"></script>
+</body>
+</html>

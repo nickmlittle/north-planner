@@ -48,7 +48,7 @@ const PlanScreen = lazyPage(() => import('./pages/PlanScreen').then(module => mo
 const SpendingScreen = lazyPage(() => import('./pages/SpendingScreen').then(module => module.SpendingScreen))
 const CheckPots = lazy(() => import('./pages/CheckPots').then(module => ({ default: module.CheckPots })))
 const PaydayFlow = lazy(() => import('./pages/PaydayFlow').then(module => ({ default: module.PaydayFlow })))
-const TransfersFlow = lazy(() => import('./pages/TransfersFlow').then(module => ({ default: module.TransfersFlow })))
+const DoTransfers = lazy(() => import('./pages/DoTransfers').then(module => ({ default: module.DoTransfers })))
 const SortPage = lazy(() => import('./pages/SortPage').then(module => ({ default: module.SortPage })))
 const PayPage = lazy(() => import('./pages/PayPage').then(module => ({ default: module.PayPage })))
 const ExplainPage = lazy(() => import('./pages/ExplainPage').then(module => ({ default: module.ExplainPage })))
@@ -238,7 +238,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
       : view === 'plan' ? planPage
       : flow === 'payday' ? <Suspense fallback={loading()}><PaydayFlow document={document} setDocument={setDocument} month={navigation.month} person={navigation.person} today={today} onMonthChange={month => navigateTo({ month })}
         onOpenTarget={target => openTarget(target, 'Payday')} onEditIncome={() => navigateTo({ view: 'plan', month: editMonth(navigation.month), planDestination: null }, { historyState: { northEditIncome: true } })} affectedTransfers={affectedTransfers}/></Suspense>
-      : flow === 'transfers' ? <Suspense fallback={loading()}><TransfersFlow key={`${navigation.month}:${navigation.person === HOUSEHOLD}`} document={document} setDocument={setDocument} month={navigation.month} joint={navigation.person === HOUSEHOLD} today={today} onClose={leaveTransfers}
+      : flow === 'transfers' ? <Suspense fallback={loading()}><DoTransfers key={`${navigation.month}:${navigation.person === HOUSEHOLD}`} payOf={navigation.person} document={document} setDocument={setDocument} month={navigation.month} joint={navigation.person === HOUSEHOLD} today={today} onClose={leaveTransfers}
         onPayday={() => navigateTo({ view: 'flow', flow: 'payday', month: navigation.month }, { replace: true, historyState: window.history.state })} onJoint={() => navigateTo({ month: navigation.month, person: HOUSEHOLD }, { replace: true, historyState: window.history.state })}/></Suspense>
       : flow === 'questions' ? <Suspense fallback={loading()}><QuestionsPage document={document} setDocument={setDocument} person={navigation.person} today={today} onMoves={() => openMoves('Your questions')}/></Suspense>
       : flow === 'explain' ? <Suspense fallback={loading()}><ExplainPage document={document} setDocument={setDocument} today={today}/></Suspense>

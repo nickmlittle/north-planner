@@ -17,6 +17,7 @@ import { potSide, taskSide, type Side } from '../domain/ownership'
 import { isPinned, setPinned } from '../domain/pins'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
+import { liveOn } from '../domain/liveOn'
 import { householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
 import { fromHomeTarget, sectionTarget } from '../domain/sectionsModel'
 import type { AppTarget } from '../state/targets'
@@ -156,7 +157,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     setDocument(noting(press, change))
     answered(text, undoing(press, recordIn, (current, before) => restorePayRecord(current, lead.month, lead.personId, recordIn(before))))
   }
-  const payIn = (lead: PayOf) => { const now = new Date(); answerPay(lead, current => confirmPay(current, lead.month, lead.personId, now, signedIn), 'Pay confirmed') }
+  /** Someone who lives on a set amount says how much came in, which confirms it. */
+  const payIn = (lead: PayOf) => { if (lead.personId === person && liveOn(document.budget, person, lead.month)) return onOpenElsewhere({ flow: 'transfers', month: lead.month, person }); const now = new Date(); answerPay(lead, current => confirmPay(current, lead.month, lead.personId, now, signedIn), 'Pay confirmed') }
   const payNotYet = (lead: Extract<HomeLead, { kind: 'pay' }>) => { const now = new Date(); answerPay(lead, current => snoozePay(current, lead.month, lead.personId, today, now), 'We’ll ask again in an hour') }
   const names = shortAccountLabels(document.budget.accounts, document.household.adults)
   const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => names.get(id) ?? 'Account' }
@@ -299,7 +301,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     card={<HomeNext {...words} done={covered} doneNote={clears || isCleared ? `${paidName} is covered` : undefined} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={state.status.next && state.upcoming[0] ? () => onOpen(state.upcoming[0]!.target, state.upcoming[0]) : undefined}
         onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onQuickAnswer={samePrice} onTransfers={forMonth => onOpenElsewhere({ flow: 'transfers', month: forMonth })} onPayIn={payIn} onPayNotYet={payNotYet}
-        payPence={focus.lead.kind === 'pay' ? plannedPay(document, focus.lead.month, focus.lead.personId) : undefined}/>}
+        payPence={focus.lead.kind === 'pay' && !liveOn(document.budget, focus.lead.personId, focus.lead.month) ? plannedPay(document, focus.lead.month, focus.lead.personId) : undefined}/>}
     after={<>
     {toast}
     {editingPay && <PayDateSheet current={editingPay.date} usual={editingPay.usual} range={editingPay.range} onClose={() => setEditingPay(undefined)}

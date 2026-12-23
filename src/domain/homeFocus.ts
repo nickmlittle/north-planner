@@ -78,7 +78,9 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   const waitingRows = state.tasks.filter(task => task.waitingFor).map(task => task.waitingOn ? { ...task, waitingFor: whosePay(document, task.waitingOn, person) } : task)
   const sendTask = real.find(task => task.kind === 'send' && task.owner.kind === 'person' && task.owner.personId === person)
   const sendMonth = sendTask?.target.view === 'payday' ? sendTask.target.month : undefined
-  const paydayOpen = real.some(task => task.kind === 'send' || task.kind === 'joint-moves')
+  /** Your own moves for pay above or below the amount you live on, not made yet: nothing says you're done while there are any. */
+  const extra = real.find(task => task.kind === 'extra-moves')
+  const paydayOpen = !!extra || real.some(task => task.kind === 'send' || task.kind === 'joint-moves')
   const funded = !paydayOpen && monthFunded(document, state.month) && Object.values(document.ticks?.[state.month] ?? {}).some(tick => madeToday(tick.at))
   let moves: PaydayStepLine[] = [], movesMonth = state.month
   if (you && !funded) {
@@ -167,11 +169,12 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
     return [shares, nextPay && `next payday ${nextPay}`].filter(Boolean).join(' · ')
   }
   const lead: HomeLead = funded ? { kind: 'funded', month: state.month, fact: fundedFact() }
-    : moves.length && !handedOn ? movesLead()
+    : moves.length && !handedOn && !(yoursMade && extra) ? movesLead()
     : askPay && you && askPay.due ? { kind: 'pay', month: askPay.target.view === 'payday' ? askPay.target.month : state.month, personId: you.id, name: you.name, date: askPay.due }
     : sharedPayday ? { kind: 'task', task: sharedPayday }
     // A plan over your pay is the thing to do, unless a short bills pot is.
     : !state.plan.fits && !short.length ? { kind: 'fit', month: monthName(state.plan.month), over: state.plan.over, task: state.tasks.find(task => task.kind === 'make-fit') }
+    : yoursMade && extra ? { kind: 'task', task: extra }
     : jointReady ? { kind: 'joint', task: jointReady, fact: [jointReady.moves && movesLeftText(jointReady.moves), unlockedBy(jointReady) && `${unlockedBy(jointReady)}’s pay is in`].filter(Boolean).join(' · ') }
     : upload ? { kind: 'task', task: upload }
     : short[0] ? { kind: 'short', potId: short[0].line.potId, name: potName(short[0].line.potId), pence: -short[0].line.answer.spare!, fact: shortFact(short[0].line.potId) }

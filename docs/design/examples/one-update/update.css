@@ -1,0 +1,91 @@
+/* One update: the freshness line, the list of accounts and the steps. Everything else is a shared component, or a rule the
+   app already has for its sheets, Upload and Check pots that the other examples don't draw yet. */
+#app { display: contents; }
+@media (min-width: 768px) { .on-phone { display: none !important; } }
+@media (max-width: 767px) { .on-computer { display: none !important; } }
+
+/* ——— The quiet line's link, as Spending's: one row whatever the words, its own words shortening first ——— */
+.basis-linked { display: flex; align-items: center; min-width: 0; height: var(--small-line); }
+.basis-linked > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.basis-linked > span::after { content: " · "; white-space: pre; }
+.basis-link { --line: var(--small-line); flex: none; margin-inline: 0; padding-inline: 0; font: inherit; font-weight: 600; color: var(--text); }
+/* Approving again soon needs its date, which leaves no room beside it on the phone. */
+@media (max-width: 767px) { .basis-linked--long > span { display: none; } }
+.page-head > div:first-child { min-width: 0; }
+
+/* ——— Sheets, as the app draws them ——— */
+.sheet { border-radius: 12px; box-shadow: 0 16px 60px #12241c30; }
+@media (min-width: 768px) { .sheet { width: min(480px, calc(100% - 48px)); } }
+.sheet:focus, .sheet h2:focus { outline: none; }
+.sheet__handle { display: none; }
+
+/* ——— The account row ——— */
+.accounts { display: grid; gap: var(--space-4); }
+.accounts h3 { margin: 0; padding: 0; }
+.accounts li + li { border-top: var(--hairline) solid var(--divider); }
+.accounts .task-link { padding-block: var(--space-2); }
+.accounts div.task-link { cursor: default; }
+.account-fix { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.account-fix .button { flex: none; }
+
+/* ——— A pot's panel ——— */
+.pot-answer { display: grid; gap: var(--space-1); }
+.pot-answer .status { font: var(--type-heading); }
+
+/* ——— Update, step by step ——— */
+.flow-checked { display: flex; align-items: center; gap: var(--space-2); max-width: 640px; width: 100%; min-height: var(--small-line); margin: var(--space-3) auto 0; padding-inline: var(--space-4); }
+.flow-checked svg { color: var(--text); }
+.upload-card { display: grid; justify-items: start; gap: var(--space-4); padding: var(--space-5); }
+.gift { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target); font-weight: 600; }
+.gift input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+.gift .supporting { display: block; font-weight: 400; }
+.answer { display: grid; justify-items: start; gap: var(--space-1); padding-block: var(--space-2); text-align: start; white-space: normal; }
+.answer small { font: var(--type-small); color: var(--text-muted); }
+.upload-buttons { display: grid; gap: var(--space-2); width: 100%; }
+.upload-result { display: grid; gap: var(--space-3); }
+.upload-result strong, .count-line { font-weight: 600; }
+.upload-result .supporting { display: block; }
+.upload-check { display: flex; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-card); background: var(--surface-page); color: var(--status-positive); }
+.upload-check svg { height: var(--body-line); }
+.funnel-list .step__line { row-gap: 0; }
+.funnel-list .supporting { grid-column: auto; }
+.funnel-page .toast-mock { inset-block-end: var(--space-5); }
+
+/* ——— A typed balance, as Check pots has it ——— */
+.check-account { display: grid; gap: var(--space-2); padding: var(--card-padding-block) var(--card-padding-inline); container-type: inline-size; }
+.sheet .check-account { padding: 0; border: 0; }
+.check-head { display: none; }
+.check-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: var(--space-1) var(--space-3); align-items: center; padding-block: var(--space-2); }
+.check-name { font-weight: 600; }
+.check-north { grid-column: 1; font: var(--type-small); color: var(--text-muted); font-variant-numeric: tabular-nums lining-nums; }
+.check-input { grid-column: 2; grid-row: 1 / span 2; }
+.check-input input { width: 100%; min-height: var(--target); padding-inline: var(--space-3); border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); color: var(--text); font: var(--type-body); text-align: end; }
+.check-result { grid-column: 1 / -1; }
+.check-ok { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 600; }
+.check-todo { font: var(--type-small); color: var(--text-muted); }
+.check-north small { display: block; font: var(--type-small); color: var(--text-muted); }
+.check-foot > .supporting { flex-basis: 100%; }
+.check-foot .button--quiet { margin-block: 0; }
+.check-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); padding-block-start: var(--space-3); border-top: var(--hairline) solid var(--divider); }
+@container (min-width: 560px) {
+  .check-head, .check-row { display: grid; grid-template-columns: minmax(0, 1fr) 104px 112px minmax(176px, 1.4fr); gap: var(--space-3); }
+  .check-head { padding-block: var(--space-2); font: var(--type-small); font-weight: 600; color: var(--text-muted); }
+  .check-head + .check-row { border-top: var(--hairline) solid var(--divider); }
+  .check-head > :nth-child(2), .check-north { text-align: end; }
+  .check-north { grid-column: 2; font: var(--type-body); color: var(--text); font-variant-numeric: tabular-nums lining-nums; }
+  .check-input { grid-column: 3; grid-row: auto; }
+  .check-result { grid-column: 4; }
+}
+
+/* ——— Home’s phone layout, as ../payday-flow/home.html sets it ——— */
+@media (max-width: 767px) {
+  .m-grid.has-section-tabs > .section-tabs { order: 2; margin-block-end: calc(var(--space-4) - var(--space-6)); }
+  .has-section-tabs .m-head1 { display: none; }
+  /* Home's tighter page gap would tuck the date under the title row. */
+  .m-page > .phone-date { margin-block-start: var(--space-2); }
+  .has-section-tabs :is(.m-todo-all, .m-events) { margin-block-start: calc(-1 * var(--space-2)); }
+  .sheet { border-radius: 12px 12px 0 0; }
+  .sheet__handle { display: block; flex: none; width: 36px; height: 4px; margin: var(--space-2) auto 0; border-radius: 999px; background: var(--border); }
+  .sheet__head { padding-block-start: var(--space-1); }
+  .sheet__foot .button { width: 100%; }
+}

@@ -4,6 +4,7 @@ import { billsBeforePayday, monthBills } from './recurringBills'
 import { SETTLE_PAY_KEY, settleIntoKey, settleOutKey, statementShares, statementTransactions } from './cardStatements'
 import { dismissedByTransaction, moveTotal, usesSetAside } from './setAside'
 import { isMainPot, type BudgetDestination, type MonthlyBudget } from './monthlyBudget'
+import { extraParts, extraSign } from './extraKeys'
 import { heldOut } from './expectingBack'
 import { frontOf, frontPence, frontedRows, paidBackBy, paidBackInto } from './fronts'
 
@@ -82,7 +83,11 @@ export function potFlows(document: Pick<BudgetDocument, 'budget' | 'card' | 'tic
     for (const bill of monthBills(document, month, today)) if (bill.state === 'paid' && !bill.tracked && !bill.payment && bill.destination.kind === 'pot' && bill.destination.potId === potId) flows.push({ at: startOfDay(bill.date), pence: -bill.amountPence, flow: 'bills' })
   }
   for (const payment of tracker.billPayments ?? []) if (!payment.inBalance && here(payment.source)) flows.push({ at: payment.at, pence: -payment.pence, flow: 'bills' })
-  for (const steps of Object.values(document.ticks ?? {})) for (const [key, tick] of Object.entries(steps)) if (key.endsWith(`:move:${potId}`)) flows.push({ at: tick.at, pence: tick.amountPence, flow: 'payday' })
+  for (const steps of Object.values(document.ticks ?? {})) for (const [key, tick] of Object.entries(steps)) {
+    if (key.endsWith(`:move:${potId}`)) flows.push({ at: tick.at, pence: tick.amountPence, flow: 'payday' })
+    const sign = extraSign(key, potId)
+    if (sign) for (const part of extraParts(tick)) flows.push({ at: part.at, pence: sign * part.pence, flow: 'payday' })
+  }
   for (const month of Object.values(tracker.months)) for (const cover of month.covers ?? []) {
     // A stored Close record's cover steps are keyed `cover:<potId>`.
     const tick = month.coverTicks?.[`cover:${cover.potId}`]

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Income, pay that varies · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<link rel="stylesheet" href="../sort/sort.css">
+<link rel="stylesheet" href="../spending/spending.css">
+<link rel="stylesheet" href="../plan/plan.css">
+<link rel="stylesheet" href="live-on.css">
+</head>
+<body>
+<!-- Proposed. The income form in Plan, from Change beside a person's pay, for someone whose pay varies. Everything under
+     "Your pay varies" shows once that's ticked, and Amount becomes Live on. Payday, every month is as the app has it.
+     Ada's view. Synthetic figures. ?state=new adds a pot in place, ?state=fixed is before the box is ticked,
+     and ?state=saved is once the goal is reached. -->
+<div class="setup-page"></div>
+<dialog class="sheet sheet--edge setup" id="sheet" aria-labelledby="title">
+  <div class="sheet__head"><h2 id="title" tabindex="-1">Ada · Salary</h2><button class="button button--quiet button--icon" type="button" aria-label="Close"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></div>
+  <div class="sheet__body">
+    <div>
+      <label class="field"><span id="amount-label">Live on</span><span class="money-field"><span aria-hidden="true">£</span><input inputmode="decimal" value="3,100.00"></span></label>
+      <p class="supporting">Changes apply: January 2027 onward. £0 stops a source.</p>
+    </div>
+    <label class="field">From<select><option>January</option><option>February</option></select></label>
+    <div>
+      <label class="check"><input type="checkbox" id="varies"><span>Your pay varies</span></label>
+      <p class="supporting">Plan on a set amount, whatever comes in. Payday asks how much did.</p>
+    </div>
+    <div id="varying" class="setup__part">
+      <fieldset class="form-part">
+        <legend>First, a goal</legend>
+        <div id="saved" class="setup__part" hidden>
+          <p class="setup__saved"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>Course fees is saved</p>
+          <p class="supporting">Nothing more goes to it.</p>
+          <button class="button button--quiet" type="button" id="another" style="align-self:start">Save for something else</button>
+        </div>
+        <label class="check" id="goal-check"><input type="checkbox" id="goal" checked><span>Save for something, then stop</span></label>
+        <div id="goal-fields" class="setup__part">
+          <label class="field">Goes to<select id="goal-pot"><option>Course fees · Monzo Ada</option><option value="new">New pot…</option></select></label>
+          <div id="new-pot" class="field-pair">
+            <label class="field">Pot name<input value="Course fees" autocomplete="off"></label>
+            <label class="field">In<select><option>Monzo Ada</option><option>Barclays Ada</option></select></label>
+          </div>
+          <div class="field-pair">
+            <label class="field">Left to save<span class="money-field"><span aria-hidden="true">£</span><input id="left" inputmode="decimal" value="2,400.00"></span></label>
+            <label class="field">Each payday<span class="money-field"><span aria-hidden="true">£</span><input id="each" inputmode="decimal" value="800.00"></span></label>
+          </div>
+          <p class="supporting" id="ends" aria-live="polite"></p>
+        </div>
+      </fieldset>
+      <fieldset class="form-part">
+        <legend>Then the rest</legend>
+        <label class="field">Goes to<select><option>Contractor savings · Monzo Ada</option><option>New pot…</option></select></label>
+        <label class="field">In it now<span class="money-field"><span aria-hidden="true">£</span><input inputmode="decimal" value="1,900.00"></span></label>
+        <p class="supporting">When less than you live on comes in, this pot makes it up. Pots used only here stay off Home, Spending and Plan. Settings lists them.</p>
+      </fieldset>
+    </div>
+    <fieldset class="form-part">
+      <legend>Payday, every month</legend>
+      <label class="field">Paid on day<input inputmode="numeric" value="28"></label>
+      <label class="field">On a weekend or bank holiday<select><option>The working day before</option><option>The next working day</option></select></label>
+      <label class="field">Pay lands in<select><option>Barclays Ada</option><option>Monzo Ada</option><option>Joint</option></select></label>
+      <p class="supporting">Payday’s moves start from this account, and money already in it isn’t a move.</p>
+    </fieldset>
+  </div>
+  <div class="sheet__foot"><button class="button button--quiet" type="button">Cancel</button><button class="button button--primary" type="button">Save income</button></div>
+</dialog>
+<script src="setup.js"></script>
+</body>
+</html>

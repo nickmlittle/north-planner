@@ -16,7 +16,10 @@ export interface BudgetPot {
   /** This pot is its account's main balance (what its cards spend from), not a pot inside it. At most one per account. */
   main?: true
 }
-export interface IncomePolicyValue { mode: 'all-income' | 'live-on'; liveOnPence: number; surplusDestination?: BudgetDestination }
+/** Something to save for out of pay above the amount lived on, until `leftPence` has gone to its pot. */
+export interface IncomeGoal { potId: string; leftPence: number; eachPence: number; /** The first month whose pay goes to it. */ from: string }
+/** `surplusDestination` takes pay above the amount lived on, after the goal, and makes pay up when less comes in. */
+export interface IncomePolicyValue { mode: 'all-income' | 'live-on'; liveOnPence: number; surplusDestination?: BudgetDestination; goal?: IncomeGoal; /** Their pay varies, and Payday asks what came in. An older `live-on` without it does nothing. */ varies?: true }
 export interface IncomePolicy { personId: string; base: IncomePolicyValue; changes: Record<string, IncomePolicyValue> }
 export interface IncomeSource {
   id: string
@@ -165,12 +168,12 @@ export function updateIncomeAtMonth(budget: MonthlyBudget, month: string, source
     found = true
     return { ...source, changes: { ...source.changes, [month]: amountPence } }
   })
-  return found ? { ...budget, incomeSources } : budget
+  return found ? followPay(budget, { ...budget, incomeSources }) : budget
 }
 
 /** A new recurring income source, starting at `month`. */
 export function addIncomeSource(budget: MonthlyBudget, month: string, source: Pick<IncomeSource, 'personId' | 'name' | 'type' | 'baseAmountPence'> & Partial<Pick<IncomeSource, 'landsInAccountId'>>): MonthlyBudget {
-  return { ...budget, incomeSources: [...budget.incomeSources, { id: crypto.randomUUID(), ...source, baseEffectiveFrom: month, changes: {} }] }
+  return followPay(budget, { ...budget, incomeSources: [...budget.incomeSources, { id: crypto.randomUUID(), ...source, baseEffectiveFrom: month, changes: {} }] })
 }
 
 export function validMonthlyBudget(value: unknown): value is MonthlyBudget {
@@ -234,4 +237,74 @@ export function resolveIncomePolicy(budget: MonthlyBudget, personId: string, mon
   if (!policy) return { mode: 'all-income' as const, liveOnPence: 0, surplusDestination: undefined }
   const dates = Object.keys(policy.changes).filter(key => key <= month).sort()
   return dates.length ? policy.changes[dates.at(-1)!]! : policy.base
+}
+
+// ——— Living on a set amount ———
+
+export type LiveOnRule = { restPotId: string; goal?: IncomeGoal }
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
+export function validGoal(value: unknown, budget: Pick<MonthlyBudget, 'pots'>): value is IncomeGoal {
+  if (!value || typeof value !== 'object') return false
+  const { potId, leftPence, eachPence, from } = value as IncomeGoal
+  return budget.pots.some(pot => pot.id === potId) && Number.isSafeInteger(leftPence) && leftPence >= 0 && Number.isSafeInteger(eachPence) && eachPence > 0 && typeof from === 'string' && MONTH.test(from)
+}
+
+/** A goal that can't be read is dropped, like a bad pin: it must not lock a budget. */
+export function dropBadGoals(budget: MonthlyBudget): MonthlyBudget {
+  const bad = (rule: IncomePolicyValue) => 'goal' in rule && !validGoal(rule.goal, budget)
+  if (!budget.incomePolicies.some(policy => [policy.base, ...Object.values(policy.changes)].some(bad))) return budget
+  const read = (rule: IncomePolicyValue) => { if (!bad(rule)) return rule; const rest = { ...rule }; delete rest.goal; return rest }
+  return { ...budget, incomePolicies: budget.incomePolicies.map(policy => ({ ...policy, base: read(policy.base), changes: Object.fromEntries(Object.entries(policy.changes).map(([month, rule]) => [month, read(rule)])) })) }
+}
+
+const salaryPence = (budget: MonthlyBudget, personId: string, month: string) => resolveIncomeSources(budget, month)
+  .filter(source => source.personId === personId && source.type === 'employment').reduce((sum, source) => sum + source.amountPence, 0)
+
+/**
+ * The amount someone lives on in a month and where the rest goes. It's always the salary the plan counts, which is what
+ * keeps the split and what's spare on it. A "live-on" setting saved before this existed has no `varies`, and does nothing.
+ */
+export function liveOn(budget: MonthlyBudget, personId: string, month: string): { liveOnPence: number } & LiveOnRule | undefined {
+  const { mode, varies, liveOnPence, surplusDestination, goal } = resolveIncomePolicy(budget, personId, month) as IncomePolicyValue
+  if (mode !== 'live-on' || !varies || !liveOnPence || surplusDestination?.kind !== 'pot' || liveOnPence !== salaryPence(budget, personId, month)) return undefined
+  return { liveOnPence, restPotId: surplusDestination.potId, ...goal ? { goal } : {} }
+}
+
+/** Every rule in use, in the first month it counts. */
+export function liveOnRules(budget: MonthlyBudget): LiveOnRule[] {
+  return budget.incomePolicies.flatMap(policy => ['0000-01', ...Object.keys(policy.changes), ...incomeDateMarkers(budget)].flatMap(month => liveOn(budget, policy.personId, month) ?? []))
+}
+
+const withRules = (budget: MonthlyBudget, personId: string, rules: Record<string, IncomePolicyValue>, keep: (month: string) => boolean = () => true): MonthlyBudget => {
+  const policy = budget.incomePolicies.find(row => row.personId === personId) ?? { personId, base: { mode: 'all-income' as const, liveOnPence: 0 }, changes: {} }
+  const next = { ...policy, changes: { ...Object.fromEntries(Object.entries(policy.changes).filter(([month]) => keep(month))), ...rules } }
+  return { ...budget, incomePolicies: budget.incomePolicies.includes(policy) ? budget.incomePolicies.map(row => row === policy ? next : row) : [...budget.incomePolicies, next] }
+}
+
+/**
+ * Live on the salary the plan counts from a month on, with the rest going where `rule` says, until a later month already
+ * saved with something else; or `null` to stop for good.
+ */
+export function setLiveOn(budget: MonthlyBudget, month: string, personId: string, rule: LiveOnRule | null): MonthlyBudget {
+  // As saved, so a month whose pay is £0 still counts as the same setting.
+  const where = (key: string) => { const { varies, surplusDestination, goal }: IncomePolicyValue = resolveIncomePolicy(budget, personId, key); return JSON.stringify(varies && [surplusDestination, goal && [goal.potId, goal.leftPence, goal.eachPence, goal.from]]) }
+  const have = where(month)
+  if (!rule) return have ? withRules(budget, personId, { [month]: { mode: 'all-income', liveOnPence: 0 } }, key => key < month) : budget
+  const saved = Object.keys(budget.incomePolicies.find(row => row.personId === personId)?.changes ?? {})
+  const next = saved.filter(key => key > month && where(key) !== have).sort()[0]
+  const months = [month, ...incomeDateMarkers(budget).filter(key => key > month && (!next || key < next))]
+  return withRules(budget, personId, Object.fromEntries(months.map(key => [key,
+    { mode: 'live-on' as const, varies: true as const, liveOnPence: salaryPence(budget, personId, key), surplusDestination: { kind: 'pot' as const, potId: rule.restPotId }, ...rule.goal ? { goal: rule.goal } : {} }])), key => key < month || !!next && key >= next)
+}
+
+/** After salaries change, whoever lives on theirs lives on the new amount. It waits, set, while that's £0. */
+function followPay(before: MonthlyBudget, after: MonthlyBudget): MonthlyBudget {
+  return before.incomePolicies.reduce((next, { personId, changes }) => {
+    const rules = Object.fromEntries([...new Set([...Object.keys(changes), ...incomeDateMarkers(after)])].flatMap(month => {
+      const pence = salaryPence(after, personId, month), rule: IncomePolicyValue = resolveIncomePolicy(before, personId, month)
+      return rule.varies && pence !== rule.liveOnPence ? [[month, { ...rule, liveOnPence: pence }]] : []
+    }))
+    return Object.keys(rules).length ? withRules(next, personId, rules) : next
+  }, after)
 }

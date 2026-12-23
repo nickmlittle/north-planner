@@ -9,7 +9,7 @@ import { monthName } from '../formatting/month'
  * a record with `notYetOn` and no `at`, and `notYetAt` for the moment it was said: it counts for an hour of that day,
  * since pay often lands later the same day. A record saved before `notYetAt` existed counts for its whole day.
  */
-export type PayConfirmation = { at?: string; by?: string; amountPence?: number; notYetOn?: string; notYetAt?: string }
+export type PayConfirmation = { at?: string; by?: string; amountPence?: number; notYetOn?: string; notYetAt?: string; /** Where it landed, for someone living on a set amount: a later change of account leaves this payday's moves alone. */ landsInAccountId?: string }
 /** How long "Not yet" keeps the question away. */
 export const NOT_YET_MS = 60 * 60 * 1000
 /** Month (YYYY-MM) → person id → confirmation. */
@@ -149,8 +149,8 @@ export function validPayConfirmations(value: unknown): value is PayConfirmations
   if (!isRecord(value)) return false
   return Object.entries(value).every(([month, people]) => MONTH.test(month) && isRecord(people) && Object.entries(people).every(([person, record]) => {
     if (!person || !isRecord(record)) return false
-    const { at, by, amountPence, notYetOn, notYetAt } = record
-    return (at === undefined || typeof at === 'string' && at.length > 0) && (by === undefined || typeof by === 'string')
+    const { at, by, amountPence, notYetOn, notYetAt, landsInAccountId } = record
+    return (at === undefined || typeof at === 'string' && at.length > 0) && (by === undefined || typeof by === 'string') && (landsInAccountId === undefined || typeof landsInAccountId === 'string')
       && (amountPence === undefined || Number.isSafeInteger(amountPence) && (amountPence as number) >= 0)
       && (notYetOn === undefined || typeof notYetOn === 'string' && DATE.test(notYetOn))
       && (notYetAt === undefined || typeof notYetAt === 'string' && !Number.isNaN(Date.parse(notYetAt)))

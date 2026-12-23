@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One update · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<style>
+body { display: block; }
+.idx { max-width: 720px; margin: 0 auto; padding: var(--space-6) var(--space-4); display: flex; flex-direction: column; gap: var(--space-5); }
+.idx h1 { font: 700 28px/35px var(--font-ui); }
+.idx h2 { font: var(--type-heading); }
+.idx ul { margin-block-start: var(--space-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+.idx li + li { border-top: 1px solid var(--divider); }
+.idx a { display: block; padding: var(--space-3) var(--space-4); text-decoration: none; min-height: var(--target); }
+.idx a:hover strong { text-decoration: underline; }
+.idx strong { display: block; font-weight: 600; }
+</style>
+</head>
+<body>
+<main class="idx">
+  <h1>One update</h1>
+  <p class="supporting">Proposed: one line on Home says how fresh every account is, and one Update brings in what’s due. Ada and Ben’s household on Thursday 17 December. Each page is responsive: open it at 375, 1440 and 2000 wide. Add <code>&amp;today</code> to a Home state to see it without the line and the nudge. Approve again leads to <a href="../account-setup/index.html">Setting up an account</a>. Synthetic figures.</p>
+  <section><h2>1 · Home, under the date</h2><p class="supporting">The line gives the date of the newest transaction, then how fresh every account is, which opens the list. The same place and style as Spending’s link to its transactions.</p><ul>
+    <li><a href="update.html?state=fresh"><strong>All up to date</strong><span class="supporting">Nothing else on Home changes</span></a></li>
+    <li><a href="update.html?state=due"><strong>2 of 4 out of date</strong><span class="supporting">On the computer, one row in to-dos starts Update. On the phone, only the line says so</span></a></li>
+    <li><a href="update.html?state=amex"><strong>The daily Amex nudge</strong><span class="supporting">Due each new day, so last night’s upload is due this morning. Household stays On track and its pots keep their pace</span></a></li>
+    <li><a href="update.html?state=behind"><strong>Amex may be behind</strong><span class="supporting">After 3 days, as North has it today: the card asks, and the pots say “Up to”. The phone leaves the card out</span></a></li>
+    <li><a href="update.html?state=renew"><strong>Approve Monzo again, 12 days left</strong><span class="supporting">Everything still works, so only the line and the list say so. On the phone the date takes the whole line</span></a></li>
+    <li><a href="update.html?state=renew-due"><strong>The same, with the Amex due</strong><span class="supporting">The approval date keeps the line for its 14 days. The nudge still asks for the Amex on the computer</span></a></li>
+    <li><a href="update.html?state=ended"><strong>Monzo’s access has ended</strong><span class="supporting">No money to move, and a to-do that goes straight to approving, on the phone too</span></a></li>
+    <li><a href="update.html?state=ben-ended"><strong>The same, on Ben’s Home</strong><span class="supporting">Ben can’t approve it, so Ben has no to-do for it, only the Amex</span></a></li>
+    <li><a href="update.html?state=lost"><strong>Can’t reach Monzo</strong><span class="supporting">The phone keeps the time for the list, so the header stays two lines</span></a></li>
+  </ul></section>
+  <section><h2>2 · The list</h2><p class="supporting">Each account with what it was last updated by and when. The other adult’s own accounts are listed and not counted.</p><ul>
+    <li><a href="update.html?state=list-fresh"><strong>All up to date</strong><span class="supporting">Check now asks the banks again</span></a></li>
+    <li><a href="update.html?state=list-due"><strong>2 of 4 out of date</strong><span class="supporting">Update on the computer. On the phone, Amex needs a computer and Chase can be typed</span></a></li>
+    <li><a href="update.html?state=list-renew"><strong>Approve again by 29 December</strong><span class="supporting">One button for the connection, not one for each account</span></a></li>
+    <li><a href="update.html?state=list-ended"><strong>Access has ended</strong><span class="supporting">The two Monzo accounts are out of date until it’s approved</span></a></li>
+    <li><a href="update.html?state=ben-ended-open"><strong>Ben’s list</strong><span class="supporting">“Ada needs to approve Monzo again”, with no button</span></a></li>
+    <li><a href="update.html?state=list-lost"><strong>Can’t reach Monzo</strong></a></li>
+  </ul></section>
+  <section><h2>3 · Update, on the computer</h2><p class="supporting">Monzo is checked as it opens, and only what’s due follows, spending accounts first. Close at any point keeps what’s done.</p><ul>
+    <li><a href="update.html?state=update"><strong>Amex, 1 of 2</strong><span class="supporting">Choose the file, say there’s nothing new, or skip</span></a></li>
+    <li><a href="update.html?state=update-uploaded"><strong>After an upload</strong><span class="supporting">Today’s result, with Next</span></a></li>
+    <li><a href="update.html?state=update-nothing"><strong>After “I’ve looked, nothing new”</strong><span class="supporting">Straight on to the next account, with Undo</span></a></li>
+    <li><a href="update.html?state=update-typed"><strong>Chase, 2 of 2</strong><span class="supporting">The same balance is one tap, Still £2,400.00</span></a></li>
+    <li><a href="update.html?state=update-typed-more"><strong>Chase holds more</strong><span class="supporting">Save it and go on. Explain is there if it’s wanted</span></a></li>
+    <li><a href="update.html?state=update-typed-less"><strong>Chase holds less</strong><span class="supporting">The same, with Top up</span></a></li>
+    <li><a href="update.html?state=update-done"><strong>All up to date</strong><span class="supporting">What each account brought in, then Sort</span></a></li>
+    <li><a href="update.html?state=update-part"><strong>Amex skipped</strong><span class="supporting">It stays out of date</span></a></li>
+    <li><a href="update.html?state=update-lost"><strong>Monzo couldn’t be checked</strong><span class="supporting">The rest is kept</span></a></li>
+    <li><a href="update.html?state=update-amex"><strong>Only the Amex is due</strong><span class="supporting">One step</span></a></li>
+    <li><a href="update.html?state=nothing-new-done"><strong>Nothing new, back on Home</strong><span class="supporting">Up to date for today. The latest transaction is still 15 December</span></a></li>
+  </ul></section>
+  <section><h2>4 · The phone</h2><p class="supporting">Open these at 375 wide. No task and no badge.</p><ul>
+    <li><a href="update.html?state=due"><strong>The quiet note</strong><span class="supporting">Only the line under the date</span></a></li>
+    <li><a href="update.html?state=list-due"><strong>The list</strong><span class="supporting">Check now, and Chase opens to type</span></a></li>
+    <li><a href="update.html?state=checking"><strong>Checking</strong><span class="supporting">While North asks Monzo</span></a></li>
+    <li><a href="update.html?state=typing"><strong>Typing a balance</strong><span class="supporting">The same entry, in a sheet</span></a></li>
+    <li><a href="update.html?state=typing-more"><strong>A changed balance</strong><span class="supporting">Save £2,550.00</span></a></li>
+    <li><a href="update.html?state=ben-spending"><strong>A spending pot that holds less</strong><span class="supporting">Ben’s Nationwide. The gap is recorded as spent outside the Amex, unless it’s something else</span></a></li>
+  </ul></section>
+  <section><h2>5 · A balance that may be old</h2><ul>
+    <li><a href="update.html?state=due"><strong>On Home</strong><span class="supporting">Yours: Emergency says when it was typed</span></a></li>
+    <li><a href="update.html?state=pot"><strong>The pot’s panel</strong><span class="supporting">The same words, with Check balance</span></a></li>
+  </ul></section>
+</main>
+</body>
+</html>
