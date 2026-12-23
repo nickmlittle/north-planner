@@ -11,7 +11,7 @@ import { createClient } from '@supabase/supabase-js';
 import pg from 'pg';
 import { carryOn, prompt } from '../supabase/functions/_shared/catchUp.ts';
 import { asServer } from '../supabase/functions/_shared/database.ts';
-import { approveAgain, completeReturn, connect, disconnect } from '../supabase/functions/_shared/connect.ts';
+import { approveAgain, connect, disconnect, finishSignIn, holdReturn } from '../supabase/functions/_shared/connect.ts';
 import { messageArrived, takeStep } from '../supabase/functions/_shared/messages.ts';
 import { PERSONAL, answer, busyMonzo, moveToPot, pay } from '../supabase/functions/_shared/providers/monzo/fixtures.ts';
 import { monzoProvider } from '../supabase/functions/_shared/providers/monzo/provider.ts';
@@ -55,11 +55,12 @@ async function story(connection, name, tell, { users = { ada: randomUUID(), ben:
     const chained = [];
     const logged = [];
     const deps = { store, now, provider: () => provider, random: () => randomUUID(), sleep: async () => {}, webhookAddress: key => `https://functions.example/accounts-open/webhook/${key}`, log: (event, outcome) => { logged.push(`${event} ${outcome}`); }, startNext: async step => { chained.push(step); } };
+    const comeBack = ({ address }, code) => holdReturn(deps, { state: new URL(address).searchParams.get('state'), code });
     const signIn = async (member, { code = 'code-ada', again } = {}) => {
       bank.approvedAt = now().toISOString();
       const asked = again ? await approveAgain(deps, member, again) : await connect(deps, member, 'monzo');
       assert.ok('address' in asked, `sign-in refused: ${asked.refused}`);
-      const { connectionId } = await completeReturn(deps, { state: new URL(asked.address).searchParams.get('state'), code });
+      const { connectionId } = await finishSignIn(deps, member, await comeBack(asked, code));
       assert.ok(connectionId, 'the return was refused');
       await carryOn(deps, { connectionId });
       for (let step = 0; chained.length && step < 50; step += 1) await takeStep(deps, chained.shift());
@@ -69,7 +70,7 @@ async function story(connection, name, tell, { users = { ada: randomUUID(), ben:
     const stored = async id => (await rows('select 1 from private.bank_transactions where provider_id = $1', [id])).length === 1;
     const fed = async id => (await store.fedAccounts(id)).length;
     const leave = member => db.query('update public.household_memberships set revoked_at = clock_timestamp() where id = $1', [member.membershipId]);
-    await tell({ commit, rows, db, bank, deps, store, join, leave, signIn, stored, fed, older, logged });
+    await tell({ commit, rows, db, bank, deps, store, join, leave, signIn, comeBack, stored, fed, older, logged });
     console.log(`PASS: ${name}`);
   } finally {
     await db.query('rollback');
@@ -132,11 +133,28 @@ await story(connection, 'connecting again after 200 days reads the whole gap whi
   assert.ok(await stored(missed.id));
 });
 
-await story(connection, 'one adult’s bank is never attached to the other', async ({ rows, deps, join, signIn }) => {
+await story(connection, 'a sign-in is finished only by the adult who started it, once', async ({ rows, bank, deps, join, comeBack }) => {
+  const ada = await join('ada');
+  const ben = await join('ben');
+  const kept = async () => (await rows('select (select count(*) from private.account_connection_secrets where access_secret_id is not null or code_secret_id is not null) as held, (select count(*) from vault.secrets) as secrets'))[0];
+  const none = await kept();
+  assert.equal(none.held, '0');
+  const taken = await comeBack(await connect(deps, ada, 'monzo'), 'code-ada');
+  assert.equal((await kept()).held, '1');
+  assert.deepEqual(await finishSignIn(deps, ben, taken), { refused: 'unavailable' });
+  assert.deepEqual(await finishSignIn(deps, ada, taken), { refused: 'unavailable' });
+  assert.deepEqual(await kept(), none);
+  assert.equal(bank.tokensIssued, 0);
+  const ticket = await comeBack(await connect(deps, ada, 'monzo'), 'code-ada');
+  assert.ok('connectionId' in await finishSignIn(deps, ada, ticket));
+  assert.deepEqual(await finishSignIn(deps, ada, ticket), { refused: 'unavailable' });
+  assert.equal(bank.tokensIssued, 1);
+});
+
+await story(connection, 'one adult’s bank is never attached to the other', async ({ rows, deps, join, signIn, comeBack }) => {
   await signIn(await join('ada'));
   const ben = await join('ben');
-  const { address } = await connect(deps, ben, 'monzo');
-  assert.deepEqual(await completeReturn(deps, { state: new URL(address).searchParams.get('state'), code: 'code-ada' }), { otherSignIn: true });
+  assert.deepEqual(await finishSignIn(deps, ben, await comeBack(await connect(deps, ben, 'monzo'), 'code-ada')), { refused: 'other-sign-in' });
   assert.equal((await rows('select 1 from private.account_connection_secrets where access_secret_id is not null')).length, 1);
 });
 

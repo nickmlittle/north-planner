@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { useEffect, useState } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../../domain/budgetDocument'
 import type { AccountRows } from '../../state/accountsApi'
+import { keepBankReturn } from '../../state/bankReturn'
 import { BankContext } from '../../state/bank'
 import { SharedEditingContext } from '../../state/sharedEditing'
 import { SharedRecoveryContext, type SharedRecovery } from '../../state/sharedRecovery'
@@ -14,7 +15,7 @@ import { Connections } from './Connections'
 
 const api = vi.hoisted(() => ({
   readAccountRows: vi.fn(), connect: vi.fn(), approveAgain: vi.fn(), checkConnection: vi.fn(), refresh: vi.fn(), disconnect: vi.fn(), stopEverything: vi.fn(), resumeEverything: vi.fn(),
-  readSetup: vi.fn(), finishSetup: vi.fn(), endLinks: vi.fn(), isHouseholdAdmin: vi.fn(),
+  readSetup: vi.fn(), finishSetup: vi.fn(), finishSignIn: vi.fn(), endLinks: vi.fn(), isHouseholdAdmin: vi.fn(),
 }))
 vi.mock('../../state/accountsApi', () => api)
 
@@ -157,12 +158,50 @@ it('says which transactions are missing', async () => {
   expect(screen.getByText('Transactions from 3 March to 2 April are missing. North asks for them when you next approve.')).toBeVisible()
 })
 
-it('says once that someone else signed in', async () => {
-  window.history.replaceState({ kept: 1 }, '', '/?view=settings&section=accounts&bank=other-sign-in')
+const backFromBank = () => { window.history.replaceState(null, '', '/?view=settings&section=accounts#bank-return=ticket-1'); keepBankReturn() }
+
+it('finishes a sign-in as the person signed in here, then shows how far it has got', async () => {
+  const order: string[] = []
+  api.finishSignIn.mockImplementation(async () => { order.push('finish'); return { kind: 'done' } })
+  api.readAccountRows.mockImplementation(async () => { order.push('read'); return { kind: 'loaded', ...withConnection({ state: 'awaiting-approval', lastGoodUpdateAt: undefined }) } })
+  backFromBank()
+  render(<StrictMode><Connections document={household()} scope={scopeOf('ada')} offered="monzo" notify={notify} go={go}/></StrictMode>)
+  await act(async () => {})
+  expect(api.finishSignIn.mock.calls).toEqual([[scopeOf('ada'), 'ticket-1']])
+  expect(order).toEqual(['finish', 'read'])
+  expect(screen.getByText('Approve in your Monzo app. North carries on by itself once you have.')).toBeVisible()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('says when someone else signed in at the bank', async () => {
+  api.finishSignIn.mockResolvedValue({ kind: 'refused', reason: 'other-sign-in' })
+  backFromBank()
   await open(withConnection({ state: 'needs-approval' }))
   expect(screen.getByText('That was a different Monzo sign-in, so nothing was saved.')).toBeVisible()
-  expect(window.location.search).toBe('?view=settings&section=accounts')
-  expect(window.history.state).toEqual({ kept: 1 })
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('says a sign-in didn’t go through when it was late, or somebody else’s, and lets its owner start again', async () => {
+  api.finishSignIn.mockResolvedValue({ kind: 'failed' })
+  backFromBank()
+  await open(withConnection({ state: 'awaiting-approval', signedIn: false, lastGoodUpdateAt: undefined }))
+  expect(screen.getByRole('alert')).toHaveTextContent('That didn’t go through. Try again.')
+  expect(screen.getByRole('button', { name: 'Start again' })).toBeEnabled()
+  cleanup()
+  backFromBank()
+  await open(withConnection({ state: 'awaiting-approval', signedIn: false, lastGoodUpdateAt: undefined }), 'ben')
+  expect(api.finishSignIn).toHaveBeenLastCalledWith(scopeOf('ben'), 'ticket-1')
+  expect(screen.getByRole('alert')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull()
+})
+
+it('looks again on coming back to North, as after signing in at the bank in another browser', async () => {
+  await open(withConnection({ state: 'awaiting-approval', signedIn: false, lastGoodUpdateAt: undefined }))
+  expect(screen.getByText('Not approved yet.')).toBeVisible()
+  api.readAccountRows.mockResolvedValue({ kind: 'loaded', ...active })
+  await act(async () => { window.document.dispatchEvent(new Event('visibilitychange')) })
+  expect(screen.getByText(/Last checked 09:12/)).toBeVisible()
+  expect(api.finishSignIn).not.toHaveBeenCalled()
 })
 
 it('links nothing until Finish is pressed, and offers only pots that can be linked', async () => {

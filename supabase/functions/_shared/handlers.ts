@@ -1,4 +1,4 @@
-import { approveAgain, completeReturn, connect, disconnect, type Returned } from './connect.ts'
+import { approveAgain, connect, disconnect, finishSignIn, holdReturn } from './connect.ts'
 import { carryOn, prompt } from './catchUp.ts'
 import { faultCode, type Deps, type Step } from './deps.ts'
 import { messageArrived, takeStep } from './messages.ts'
@@ -50,6 +50,13 @@ type Action = (deps: HandlerDeps, member: Member, body: Record<string, unknown>)
 const ACTIONS: Record<string, Action> = {
   connect: (deps, member, body) => connect(deps, member, String(body.provider)),
   'approve-again': (deps, member, body) => approveAgain(deps, member, String(body.connection_id)),
+  /** Asked by the page the person came back to, as whoever is signed in there. */
+  async 'finish-sign-in'(deps, member, body) {
+    const finished = await finishSignIn(deps, member, String(body.ticket))
+    if ('refused' in finished) return finished
+    deps.background(carryOn(deps, { connectionId: finished.connectionId }))
+    return { signed_in: true }
+  },
   /** The screen is waiting for an approval, so a wait that stopped is started again. */
   async check(deps, member, body) {
     const connectionId = String(body.connection_id)
@@ -115,10 +122,10 @@ export async function handleOpen(request: Request, deps: HandlerDeps): Promise<R
   const [action, key] = pathname.replace(/^.*?\/accounts-open\/?/, '').split('/')
   try {
     if (action === 'return' && request.method === 'GET') {
-      const { connectionId, otherSignIn }: Returned = await completeReturn(deps, { state: searchParams.get('state') ?? undefined, code: searchParams.get('code') ?? undefined }).catch((error: unknown) => { deps.log('fault', faultCode(error)); return {} })
-      if (connectionId) deps.background(carryOn(deps, { connectionId }))
+      const ticket = await holdReturn(deps, { state: searchParams.get('state') ?? undefined, code: searchParams.get('code') ?? undefined }).catch((error: unknown) => { deps.log('fault', faultCode(error)); return undefined })
       const address = new URL(deps.northAddress)
-      if (otherSignIn) address.searchParams.set('bank', 'other-sign-in')
+      // After the #, so it is never sent to a server or logged by one. North's page takes it out of the address at once.
+      if (ticket) address.hash = `bank-return=${ticket}`
       return new Response(null, { status: 303, headers: { location: address.href, 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' } })
     }
     if (action === 'webhook' && request.method === 'POST') {

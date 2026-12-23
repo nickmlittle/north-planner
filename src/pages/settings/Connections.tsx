@@ -12,6 +12,7 @@ import {
   type AccountConnection, type AccountRows, type AccountRowsRead, type ConnectAnswer, type ReadingRow, type RefreshOutcome, type SetupRead, type SourceKind, type SourceRef,
 } from '../../state/accountsApi'
 import { useBank } from '../../state/bank'
+import { finishBankReturn } from '../../state/bankReturn'
 import type { HouseholdBudgetScope } from '../../state/householdBudgetApi'
 import { useSharedEditing } from '../../state/sharedEditing'
 import { useSaveLanded } from '../../state/sharedRecovery'
@@ -37,18 +38,6 @@ type SetupLoaded = Extract<SetupRead, { kind: 'loaded' }>
 const day = (time: string) => longDay(localDate(new Date(time)))
 const amount = ({ pence, currency }: ReadingRow) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(pence / 100)
 
-/** Whether the provider's return said someone else had signed in. It is read once and taken out of the address. */
-function useOtherSignIn() {
-  const [other] = useState(() => new URLSearchParams(window.location.search).get('bank') === 'other-sign-in')
-  useEffect(() => {
-    const url = new URL(window.location.href)
-    if (!url.searchParams.has('bank')) return
-    url.searchParams.delete('bank')
-    window.history.replaceState(window.history.state, '', url)
-  }, [])
-  return other
-}
-
 /** Settings › Accounts & pots › Connections: what North reads from a bank by itself, and how to start, check and end it. */
 export function Connections({ document, scope, offered, notify, go = address => window.location.assign(address) }: Props) {
   const [rows, setRows] = useState<AccountRowsRead>()
@@ -60,12 +49,24 @@ export function Connections({ document, scope, offered, notify, go = address => 
   const [unconfirmed, setUnconfirmed] = useState<string>()
   const [outcomes, setOutcomes] = useState<Record<string, RefreshOutcome>>({})
   const [busy, setBusy] = useState(false)
-  const otherSignIn = useOtherSignIn()
+  const [otherSignIn, setOtherSignIn] = useState(false)
   const bank = useBank(), saveLanded = useSaveLanded(), here = useSharedEditing()?.activeAdultIds
 
   const load = useCallback(async () => { setRows(await readAccountRows(scope)) }, [scope])
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- the rows arrive after the request
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    let isOpen = true
+    // Someone just back from the bank is finished first, so the list never says they haven't signed in.
+    void finishBankReturn(scope).then(back => {
+      if (!isOpen) return
+      if (back?.kind === 'refused' && back.reason === 'other-sign-in') setOtherSignIn(true)
+      else if (back && back.kind !== 'done') setProblem(TRY_AGAIN)
+      void load()
+    })
+    // They may have signed in at the bank in another browser, as an iPhone does from the Home Screen.
+    const onReturn = () => { if (window.document.visibilityState === 'visible') void load() }
+    window.document.addEventListener('visibilitychange', onReturn)
+    return () => { isOpen = false; window.document.removeEventListener('visibilitychange', onReturn) }
+  }, [load, scope])
 
   /** After a change: the list here, and what the rest of North draws from. */
   const loadAll = async () => { await Promise.all([load(), bank?.reload()]) }

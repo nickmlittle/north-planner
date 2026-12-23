@@ -7,9 +7,11 @@ import './styles.css'
 import './fonts/fonts.css'
 import './foundation-components.css'
 import { registerServiceWorker } from './registerServiceWorker'
+import { keepBankReturn } from './state/bankReturn'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Application root element is missing')
 
+keepBankReturn()
 createRoot(root).render(<StrictMode><App /></StrictMode>)
 registerServiceWorker()

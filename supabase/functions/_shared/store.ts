@@ -31,7 +31,10 @@ type Refused<Reason extends string> = { refused: Reason }
 export interface Store {
   beginConnection(member: Member, provider: string, stateHash: string, stateExpiresAt: string): Promise<{ connectionId: string } | Refused<'unavailable' | 'stopped' | 'already-connected'>>
   beginApprovalAgain(member: Member, connectionId: string, stateHash: string, stateExpiresAt: string): Promise<{ connectionId: string; provider: string } | Refused<'unavailable' | 'stopped'>>
-  claimState(stateHash: string): Promise<{ connectionId: string; provider: string } | undefined>
+  /** Uses up the sign-in, and holds the provider's code until its ticket is claimed. False when nothing is held. */
+  holdCode(stateHash: string, code: string | undefined, ticketHash: string, expiresAt: string): Promise<boolean>
+  /** The code, once, for the active member who started the sign-in. Anyone else's try throws it away. */
+  claimCode(member: Member, ticketHash: string): Promise<{ connectionId: string; provider: string; code: string } | undefined>
   saveTokens(connectionId: string, providerUserId: string, tokens: Tokens): Promise<boolean>
   /** False when the pair being replaced isn't the newest, or the connection has ended. */
   renewTokens(connectionId: string, version: number, tokens: Tokens): Promise<boolean>
@@ -111,9 +114,10 @@ export function databaseStore(database: Database): Store {
       const answer = has(await run('begin_approval_again', asking.userId, asking.membershipId, connectionId, stateHash, stateExpiresAt))!
       return text(answer.connection_id) ? { connectionId, provider: String(answer.provider) } : { refused: answer.refused as 'unavailable' }
     },
-    async claimState(stateHash) {
-      const answer = has(await run('claim_connection_state', stateHash))
-      return answer && { connectionId: String(answer.connection_id), provider: String(answer.provider) }
+    async holdCode(stateHash, code, ticketHash, expiresAt) { return await run('hold_connection_code', stateHash, code ?? null, ticketHash, expiresAt) === true },
+    async claimCode(asking, ticketHash) {
+      const answer = has(await run('claim_connection_code', asking.userId, asking.membershipId, ticketHash))
+      return answer && { connectionId: String(answer.connection_id), provider: String(answer.provider), code: String(answer.code) }
     },
     async saveTokens(connectionId, providerUserId, tokens) {
       return await run('save_connection_tokens', connectionId, providerUserId, tokens.access, tokens.refresh ?? null, tokens.expiresAt) === true

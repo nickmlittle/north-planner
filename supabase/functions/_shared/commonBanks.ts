@@ -2,8 +2,8 @@ import { MADE_UP_ADA, madeUpBank, madeUpProvider } from './providers/made-up/ada
 import { JOINT, NOW, answer, busyMonzo, moveToPot, pay } from './providers/monzo/fixtures.ts'
 import { monzoProvider } from './providers/monzo/provider.ts'
 import type { Provider } from './providers/types.ts'
-import { ada, testClock, testDeps } from './testing.ts'
-import { completeReturn, connect } from './connect.ts'
+import { ada, comeBack, testClock, testDeps } from './testing.ts'
+import { connect } from './connect.ts'
 import { takeStep } from './messages.ts'
 import { carryOn } from './catchUp.ts'
 
@@ -96,9 +96,9 @@ export async function connected(bankFor: (now: () => Date) => CommonBank) {
   const settle = async () => { while (rest.chained.length) await takeStep(rest.deps, rest.chained.shift()!) }
   const approve = async (address: { address: string } | { refused: string }) => {
     if ('refused' in address) throw new Error(address.refused)
-    const code = bank.potId.startsWith('made-up') ? 'made-up' : 'code-ada'
-    const { connectionId: id } = await completeReturn(rest.deps, { state: new URL(address.address).searchParams.get('state')!, code })
-    if (!id) throw new Error('refused')
+    const back = await comeBack(rest.deps, ada, address, bank.potId.startsWith('made-up') ? 'made-up' : 'code-ada')
+    if ('refused' in back) throw new Error(back.refused)
+    const id = back.connectionId
     await carryOn(rest.deps, { connectionId: id })
     return id
   }

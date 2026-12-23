@@ -173,14 +173,17 @@ function issue(bank: MadeUpBank, at: Date) {
 /** Approval in the app takes the person a few seconds. */
 const APPROVE_AFTER_MS = 5_000
 
+/** Who signs in, by the code in the address. Change it to `made-up-ben` to come back as someone else. */
+const PEOPLE: Record<string, string> = { 'made-up': MADE_UP_ADA, [MADE_UP_BEN]: MADE_UP_BEN }
+
 /** What the functions use: sign-in comes straight back, and the access says when that was. */
 export function madeUpProvider({ returnAddress, now, bank = () => madeUpBank(now()) }: { returnAddress: string; now: () => Date; bank?: () => MadeUpBank }): Provider {
   const approvedAt = (access: string) => new Date(Date.parse(access.slice('made-up '.length)) + APPROVE_AFTER_MS).toISOString()
   return {
     approvalLastsDays: 90,
     approvalAddress: state => `${returnAddress}?${new URLSearchParams({ code: 'made-up', state }).toString()}`,
-    exchange: async code => code === 'made-up'
-      ? { tokens: { access: `made-up ${now().toISOString()}`, ...issue(bank(), now()) }, providerUserId: MADE_UP_ADA } : { refused: 'failed' },
+    exchange: async code => Object.hasOwn(PEOPLE, code)
+      ? { tokens: { access: `made-up ${now().toISOString()}`, ...issue(bank(), now()) }, providerUserId: PEOPLE[code]! } : { refused: 'failed' },
     adapter: access => madeUpAdapter(bank, now, () => approvedAt(access)),
     endAccess: async () => { bank().asked.push('end'); return true },
   }

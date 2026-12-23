@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { approveAgain, completeReturn, connect, watchForApproval } from './connect.ts'
+import { approveAgain, connect, finishSignIn, holdReturn, watchForApproval } from './connect.ts'
 import { NOW, answer, busyMonzo } from './providers/monzo/fixtures.ts'
 import { monzoProvider } from './providers/monzo/provider.ts'
-import { ada, ben, testClock, testDeps } from './testing.ts'
+import { madeUpBank, madeUpProvider } from './providers/made-up/adapter.ts'
+import { ada, ben, comeBack, testClock, testDeps } from './testing.ts'
 
 const MINUTE = 60_000
 
@@ -13,8 +14,9 @@ function setup() {
   const rest = testDeps(provider, clock, 'monzo')
   const stateOf = (result: Awaited<ReturnType<typeof connect>>) => 'address' in result ? new URL(result.address).searchParams.get('state')! : ''
   const signedIn = async () => {
-    const { connectionId: id } = await completeReturn(rest.deps, { state: stateOf(await connect(rest.deps, ada, 'monzo')), code: 'code-ada' })
-    return id!
+    const back = await comeBack(rest.deps, ada, await connect(rest.deps, ada, 'monzo'))
+    if ('refused' in back) throw new Error(back.refused)
+    return back.connectionId
   }
   const watch = async (connectionId: string, until = clock.at + 10 * MINUTE) => {
     const holder = rest.deps.random()
@@ -56,25 +58,107 @@ describe('coming back from Monzo', () => {
     expect(made).toMatchObject({ state: 'awaiting-approval', providerUserId: 'user_ada', tokens: { access: 'access-1', refresh: 'refresh-1' } })
   })
 
-  it('stores nothing for an unknown state, a used one or one 15 minutes old', async () => {
+  it('holds nothing for an unknown state, a used one or one 15 minutes old', async () => {
     const { bank, clock, deps, store, stateOf } = setup()
     const state = stateOf(await connect(deps, ada, 'monzo'))
-    expect(await completeReturn(deps, { state: 'made-up', code: 'code-ada' })).toEqual({})
+    expect(await holdReturn(deps, { state: 'made-up', code: 'code-ada' })).toBeUndefined()
     clock.at += 15 * MINUTE
-    expect(await completeReturn(deps, { state, code: 'code-ada' })).toEqual({})
+    expect(await holdReturn(deps, { state, code: 'code-ada' })).toBeUndefined()
     const again = stateOf(await connect(deps, ada, 'monzo'))
     clock.at += 15 * MINUTE - 1
-    const { connectionId: id } = await completeReturn(deps, { state: again, code: 'code-ada' })
-    expect(await completeReturn(deps, { state: again, code: 'code-ada' })).toEqual({})
-    expect(store.connections.get(id!)!.version).toBe(1)
+    const ticket = await holdReturn(deps, { state: again, code: 'code-ada' })
+    expect(await holdReturn(deps, { state: again, code: 'code-ada' })).toBeUndefined()
+    expect(await finishSignIn(deps, ada, ticket!)).toEqual({ connectionId: [...store.connections.keys()][0] })
     expect(bank.tokensIssued).toBe(1)
   })
 
-  it('stores nothing when Monzo refuses the code, or sent none', async () => {
+  it('stores nothing when Monzo refuses the code, or sent none because the person said no', async () => {
     const { deps, store, stateOf } = setup()
-    expect(await completeReturn(deps, { state: stateOf(await connect(deps, ada, 'monzo')), code: 'wrong' })).toEqual({})
-    expect(await completeReturn(deps, { state: stateOf(await connect(deps, ada, 'monzo')) })).toEqual({})
-    expect([...store.connections.values()][0]!.tokens).toBeUndefined()
+    expect(await comeBack(deps, ada, await connect(deps, ada, 'monzo'), 'wrong')).toEqual({ refused: 'unavailable' })
+    expect(await holdReturn(deps, { state: stateOf(await connect(deps, ada, 'monzo')) })).toBeUndefined()
+    const [made] = [...store.connections.values()]
+    expect([made!.tokens, made!.held, made!.stateHash]).toEqual([undefined, undefined, undefined])
+  })
+})
+
+describe('who may finish', () => {
+  /** Ada has started, and a browser has come back from Monzo. */
+  const cameBack = async () => {
+    const made = setup()
+    const state = made.stateOf(await connect(made.deps, ada, 'monzo'))
+    const ticket = (await holdReturn(made.deps, { state, code: 'code-ada' }))!
+    const [connection] = [...made.store.connections.values()]
+    return { ...made, state, ticket, connection: connection! }
+  }
+
+  it('asks Monzo for nothing until the person who started it finishes', async () => {
+    const { bank, connection, deps, ticket } = await cameBack()
+    expect([bank.tokensIssued, connection.tokens]).toEqual([0, undefined])
+    expect(connection.held!.ticketHash).not.toContain(ticket)
+    expect(await finishSignIn(deps, ada, ticket)).toEqual({ connectionId: connection.id })
+    expect(connection.tokens!.access).toBe('access-1')
+  })
+
+  it('refuses anyone else, and then nobody can finish it', async () => {
+    const { bank, connection, deps, ticket } = await cameBack()
+    expect(await finishSignIn(deps, ben, ticket)).toEqual({ refused: 'unavailable' })
+    expect(await finishSignIn(deps, ada, ticket)).toEqual({ refused: 'unavailable' })
+    expect([bank.tokensIssued, connection.tokens, connection.held]).toEqual([0, undefined, undefined])
+  })
+
+  it('gives whoever started it no way to finish what came back in another browser', async () => {
+    // Ada sent her own sign-in address to someone, who approved with their bank. All she has is what she was given.
+    const { bank, connection, deps, state } = await cameBack()
+    for (const guess of [state, connection.id, '']) expect(await finishSignIn(deps, ada, guess)).toEqual({ refused: 'unavailable' })
+    expect(await holdReturn(deps, { state, code: 'code-ada' })).toBeUndefined()
+    expect(bank.tokensIssued).toBe(0)
+  })
+
+  it('refuses a second time, and after ten minutes', async () => {
+    const first = await cameBack()
+    await finishSignIn(first.deps, ada, first.ticket)
+    expect(await finishSignIn(first.deps, ada, first.ticket)).toEqual({ refused: 'unavailable' })
+    expect(first.connection.version).toBe(1)
+    const late = await cameBack()
+    late.clock.at += 10 * MINUTE
+    expect(await finishSignIn(late.deps, ada, late.ticket)).toEqual({ refused: 'unavailable' })
+    expect(late.bank.tokensIssued).toBe(0)
+    const intime = await cameBack()
+    intime.clock.at += 10 * MINUTE - 1
+    expect(await finishSignIn(intime.deps, ada, intime.ticket)).toEqual({ connectionId: intime.connection.id })
+  })
+
+  it('finishes only the newer of two tabs', async () => {
+    const { deps, connection, ticket } = await cameBack()
+    const second = await holdReturn(deps, { state: new URL(((await connect(deps, ada, 'monzo')) as { address: string }).address).searchParams.get('state')!, code: 'code-ada' })
+    expect(await finishSignIn(deps, ada, ticket)).toEqual({ refused: 'unavailable' })
+    expect(await finishSignIn(deps, ada, second!)).toEqual({ connectionId: connection.id })
+  })
+
+  it.each(['removed', 'stopped'])('refuses once they are %s', async how => {
+    const { bank, deps, store, ticket } = await cameBack()
+    if (how === 'removed') store.members.delete(ada.membershipId)
+    else store.stopped = true
+    expect(await finishSignIn(deps, ada, ticket)).toEqual({ refused: 'unavailable' })
+    expect(bank.tokensIssued).toBe(0)
+  })
+
+  it('ends the access again when they are removed while Monzo is answering', async () => {
+    const { bank, connection, deps, store, ticket } = await cameBack()
+    const save = store.saveTokens.bind(store)
+    store.saveTokens = async (...sent) => { store.members.delete(ada.membershipId); return save(...sent) }
+    expect(await finishSignIn(deps, ada, ticket)).toEqual({ refused: 'unavailable' })
+    expect(connection.tokens).toBeUndefined()
+    expect(bank.calls.at(-1)).toMatchObject({ path: '/oauth2/logout' })
+  })
+
+  it('leaves a working connection as it is when approving again is never finished', async () => {
+    const { deps, signedIn, stateOf, store, watch } = setup()
+    const id = await signedIn()
+    await watch(id)
+    const before = structuredClone(store.connections.get(id)!)
+    await holdReturn(deps, { state: stateOf(await approveAgain(deps, ada, id)), code: 'code-ada' })
+    expect(store.connections.get(id)).toMatchObject({ state: before.state, tokens: before.tokens })
   })
 })
 
@@ -125,12 +209,12 @@ describe('waiting for approval', () => {
 
 describe('approving again', () => {
   it('keeps the connection and replaces its tokens', async () => {
-    const { deps, store, stateOf, signedIn, watch } = setup()
+    const { deps, store, signedIn, watch } = setup()
     const id = await signedIn()
     await watch(id)
     const accounts = structuredClone(store.accounts)
     await store.setState(id, 'needs-approval')
-    await completeReturn(deps, { state: stateOf(await approveAgain(deps, ada, id)), code: 'code-ada' })
+    await comeBack(deps, ada, await approveAgain(deps, ada, id))
     expect(await watch(id)).toBe('approved')
     expect(store.connections.size).toBe(1)
     expect(store.connections.get(id)!.tokens!.access).toBe('access-2')
@@ -138,19 +222,18 @@ describe('approving again', () => {
   })
 
   it('refuses a different person’s approval, stores nothing and ends the access they gave', async () => {
-    const { bank, deps, store, stateOf, signedIn } = setup()
+    const { bank, deps, store, signedIn } = setup()
     const id = await signedIn()
     const before = structuredClone(store.connections.get(id)!.tokens)
-    expect(await completeReturn(deps, { state: stateOf(await approveAgain(deps, ada, id)), code: 'code-ben' })).toEqual({ otherSignIn: true })
+    expect(await comeBack(deps, ada, await approveAgain(deps, ada, id), 'code-ben')).toEqual({ refused: 'other-sign-in' })
     expect(store.connections.get(id)!.tokens).toEqual(before)
     expect(bank.calls.at(-1)).toMatchObject({ method: 'POST', path: '/oauth2/logout' })
   })
 
   it('refuses a person whose bank another adult has already connected, and ends that access', async () => {
-    const { bank, deps, store, stateOf, signedIn } = setup()
+    const { bank, deps, store, signedIn } = setup()
     await signedIn()
-    const state = stateOf(await connect(deps, ben, 'monzo'))
-    expect(await completeReturn(deps, { state, code: 'code-ada' })).toEqual({ otherSignIn: true })
+    expect(await comeBack(deps, ben, await connect(deps, ben, 'monzo'))).toEqual({ refused: 'other-sign-in' })
     expect([...store.connections.values()].find(row => row.membershipId === ben.membershipId)!.tokens).toBeUndefined()
     expect(bank.calls.at(-1)).toMatchObject({ path: '/oauth2/logout' })
   })
@@ -164,6 +247,16 @@ describe('approving again', () => {
     expect(await watch(id)).toBe('refused')
     expect(store.connections.get(id)!.state).toBe('needs-approval')
     expect(store.accounts).toHaveLength(2)
+  })
+
+  it('can be rehearsed as someone else at the made-up bank', async () => {
+    const clock = testClock(NOW)
+    const bank = madeUpBank(clock.now())
+    const { deps } = testDeps(madeUpProvider({ returnAddress: 'https://functions.example/return', now: clock.now, bank: () => bank }), clock)
+    const first = await comeBack(deps, ada, await connect(deps, ada, 'made-up'), 'made-up')
+    if ('refused' in first) throw new Error(first.refused)
+    expect(await comeBack(deps, ada, await approveAgain(deps, ada, first.connectionId), 'made-up-ben')).toEqual({ refused: 'other-sign-in' })
+    expect(await comeBack(deps, ada, await approveAgain(deps, ada, first.connectionId), 'toString')).toEqual({ refused: 'unavailable' })
   })
 
   it('is only for the connection’s owner', async () => {

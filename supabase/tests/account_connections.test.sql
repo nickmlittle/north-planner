@@ -118,12 +118,13 @@ select is(tests.rows('select 1 from public.account_connections'), 0::bigint, 'a 
 select tests.note('ada', private.begin_connection(tests.fixture(1), tests.fixture(11), tests.fixture(21), 'made-up', 'hash-0', now() + interval '15 minutes') ->> 'connection_id');
 select is(private.begin_connection(tests.fixture(1), tests.fixture(11), tests.fixture(21), 'made-up', 'hash-1', now() + interval '15 minutes') ->> 'connection_id',
   tests.noted('ada'), 'starting again before signing in uses the same connection');
-select is(private.claim_connection_state('hash-0'), null, 'the first sign-in no longer works');
-select is(private.claim_connection_state('hash-unknown'), null, 'an unknown sign-in is refused');
-select is(private.claim_connection_state('hash-1') ->> 'connection_id', tests.noted('ada'), 'the current sign-in finds its connection');
-select is(private.claim_connection_state('hash-1'), null, 'a sign-in works once');
+select is(private.hold_connection_code('hash-0', 'code', 'ticket-0', now() + interval '1 minute'), false, 'the first sign-in no longer works');
+select is(private.hold_connection_code('hash-unknown', 'code', 'ticket-0', now() + interval '1 minute'), false, 'an unknown sign-in is refused');
+select private.hold_connection_code('hash-1', 'code', 'ticket-1', now() + interval '1 minute');
+select is(private.claim_connection_code(tests.fixture(1), tests.fixture(21), 'ticket-1') ->> 'connection_id', tests.noted('ada'), 'the current sign-in finds its connection');
+select is(private.hold_connection_code('hash-1', 'code', 'ticket-1', now() + interval '1 minute'), false, 'a sign-in works once');
 select private.begin_connection(tests.fixture(1), tests.fixture(11), tests.fixture(21), 'made-up', 'hash-late', now() - interval '1 second');
-select is(private.claim_connection_state('hash-late'), null, 'an expired sign-in is refused');
+select is(private.hold_connection_code('hash-late', 'code', 'ticket-1', now() + interval '1 minute'), false, 'an expired sign-in is refused');
 select is(private.save_connection_tokens(tests.noted('ada')::uuid, 'person-ada', 'token-a1', 'token-r1', now() + interval '30 hours'), true, 'the tokens are stored');
 select is(private.read_connection(tests.noted('ada')::uuid) #>> '{tokens,access}', 'token-a1', 'the server can read the access back');
 select is(private.read_connection(tests.noted('ada')::uuid) ->> 'state', 'awaiting-approval', 'the connection waits for approval');

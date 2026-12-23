@@ -215,6 +215,9 @@ function signIn({ address }: Json): ConnectAnswer | undefined {
 export const connect = (scope: HouseholdBudgetScope, provider: string): Promise<ConnectAnswer> => operate(scope, { action: 'connect', provider }, signIn)
 export const approveAgain = (scope: HouseholdBudgetScope, connectionId: string): Promise<ConnectAnswer> => operate(scope, { action: 'approve-again', connection_id: connectionId }, signIn)
 
+/** `ticket` is what the bank's return gave this browser. Only the person who started the sign-in can finish it. */
+export const finishSignIn = (scope: HouseholdBudgetScope, ticket: string): Promise<AccountChange> => operate(scope, { action: 'finish-sign-in', ticket }, data => data.signed_in === true ? done() : undefined)
+
 /** Also starts the server's own wait again, if it stopped part-way. */
 export const checkConnection = (scope: HouseholdBudgetScope, connectionId: string) => operate(scope, { action: 'check', connection_id: connectionId }, ({ state }) => {
   const known = CONNECTION_STATES.find(row => row === state)

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { approveAgain, checkConnection, connect, disconnect, endLinks, finishSetup, isHouseholdAdmin, readAccountRows, readSetup, refresh, resumeEverything, saveSetupDraft, stopEverything, undoSetup } from './accountsApi'
+import { approveAgain, checkConnection, connect, disconnect, endLinks, finishSetup, finishSignIn, isHouseholdAdmin, readAccountRows, readSetup, refresh, resumeEverything, saveSetupDraft, stopEverything, undoSetup } from './accountsApi'
 
 const backend = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), functions: { invoke: vi.fn() } }))
 vi.mock('./supabase', () => ({ supabase: backend }))
@@ -70,6 +70,8 @@ it('asks the function for each operation, as this household and membership', asy
   invoke.mockResolvedValue(ok({ address: 'https://bank.example/approve?state=x' }))
   await expect(connect(scope, 'made-up')).resolves.toEqual({ kind: 'go', address: 'https://bank.example/approve?state=x' })
   await expect(approveAgain(scope, 'connection-1')).resolves.toEqual({ kind: 'go', address: 'https://bank.example/approve?state=x' })
+  invoke.mockResolvedValue(ok({ signed_in: true }))
+  await expect(finishSignIn(scope, 'ticket-1')).resolves.toEqual({ kind: 'done' })
   invoke.mockResolvedValue(ok({ state: 'catching-up' }))
   await expect(checkConnection(scope, 'connection-1')).resolves.toEqual({ kind: 'loaded', state: 'catching-up' })
   invoke.mockResolvedValue(ok({ outcomes: [{ connection_id: 'connection-1', outcome: 'good' }] }))
@@ -81,7 +83,7 @@ it('asks the function for each operation, as this household and membership', asy
   invoke.mockResolvedValue(ok({ stopped: false }))
   await expect(resumeEverything(scope)).resolves.toEqual({ kind: 'done' })
   expect(invoke.mock.calls).toEqual([
-    { action: 'connect', provider: 'made-up' }, { action: 'approve-again', connection_id: 'connection-1' }, { action: 'check', connection_id: 'connection-1' }, { action: 'refresh' },
+    { action: 'connect', provider: 'made-up' }, { action: 'approve-again', connection_id: 'connection-1' }, { action: 'finish-sign-in', ticket: 'ticket-1' }, { action: 'check', connection_id: 'connection-1' }, { action: 'refresh' },
     { action: 'disconnect', connection_id: 'connection-1', delete_data: true }, { action: 'stop' }, { action: 'resume' },
   ].map(body => ['accounts', { body: { ...body, ...sent } }]))
 })
@@ -90,6 +92,8 @@ it('tells a refusal from a failure', async () => {
   const invoke = backend.functions.invoke
   invoke.mockResolvedValue(ok({ refused: 'already-connected' }))
   await expect(connect(scope, 'made-up')).resolves.toEqual({ kind: 'refused', reason: 'already-connected' })
+  invoke.mockResolvedValue(ok({ refused: 'other-sign-in' }))
+  await expect(finishSignIn(scope, 'ticket-1')).resolves.toEqual({ kind: 'refused', reason: 'other-sign-in' })
   invoke.mockResolvedValue({ data: null, error: { name: 'FunctionsHttpError' } })
   await expect(connect(scope, 'made-up')).resolves.toEqual({ kind: 'failed' })
   await expect(stopEverything(scope)).resolves.toEqual({ kind: 'failed' })
