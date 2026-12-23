@@ -306,7 +306,7 @@ function SharedApp({ route, email, historyScope, onRoute }: { route: SharedRoute
   if (state.access === 'unavailable') return <StuckScreen title="This household is unavailable" message={checkFailed ? connectionMessage : undefined} action="Check access again" onAction={() => void checkAccess()}/>
   if (state.access === 'error') return <StuckScreen title="Budget unavailable" message={state.problem === 'invalid-data' ? 'North couldn’t read the shared budget.' : 'North couldn’t load the shared budget. Check your connection, then try again.'} action="Try again" onAction={() => void state.retry()}/>
   if (!state.document) return <AccountScreen><p role="status">Loading budget…</p></AccountScreen>
-  return <SharedEditingContext.Provider value={sharedEditing(state, { adultId: route.scope.adultId, activeAdultIds: route.activeAdultIds, protectedAdultIds: route.protectedAdultIds })}>
+  return <SharedEditingContext.Provider value={sharedEditing(state, { adultId: route.scope.adultId, scope: route.scope, activeAdultIds: route.activeAdultIds, protectedAdultIds: route.protectedAdultIds })}>
     <SharedRecoveryContext.Provider value={state}>
       <SurprisesContext.Provider value={surprises}>
         <ToastNoteContext.Provider value={toastNote(state)}>

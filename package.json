@@ -34,15 +34,16 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsbuildinfo && vite build && node scripts/check-review-clock.mjs",
+    "build": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsbuildinfo && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/functions.tsbuildinfo -p supabase/functions && vite build && node scripts/check-review-clock.mjs",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p supabase/functions",
     "lint": "eslint . --max-warnings 0 --concurrency=auto --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run lint && npm test && npm run build",
     "test:db": "node scripts/test-household-db.mjs",
     "test:db:races": "node scripts/test-household-races.mjs",
+    "test:db:accounts": "node scripts/test-household-accounts.mjs",
     "test:db:validation": "node scripts/test-household-validation.mjs",
     "test:db:runner": "node --test scripts/test-household-runner.mjs"
   }

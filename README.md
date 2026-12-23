@@ -33,10 +33,11 @@ Database verification uses the supported Node version and the pinned Supabase CL
 
 - `npm run test:db` to apply the migrations and run transactional pgTAP tests with synthetic users.
 - `npm run test:db:races` to check concurrent membership operations, shared saves, receipt replay, snapshot consistency and the cutover against live legacy writers, using independent database sessions and the local API.
+- `npm run test:db:accounts` to run the connected accounts’ own server code against the database, with a made-up Monzo.
 - `npm run test:db:validation` to compare the database's document validator, for versions 3 and 4, with `decodeBudgetDocument`. Change the two together.
 - `npm run test:db:runner` to check the local connection safeguards without Docker.
 
-The database, race and validation commands start and reset the dedicated local `north-household-test` stack. If another local Supabase project exists, review it before appending `-- --allow-local-reset` to the command to permit the dedicated stack reset.
+The database, race, accounts and validation commands start and reset the dedicated local `north-household-test` stack. If another local Supabase project exists, review it before appending `-- --allow-local-reset` to the command to permit the dedicated stack reset.
 
 [App.tsx](src/App.tsx) handles setup, storage selection and [query-string navigation](src/state/navigation.ts). Pages read models from [src/domain](src/domain) and use [shared UI controls](src/components/ui), [PageFrame](src/components/PageFrame.tsx) and [CSS tokens](src/styles.css). Page and domain tests sit alongside the implementation. The app uses self-hosted Onest and the agreed colour foundation; existing screen layouts remain in place during the transition.
 
@@ -49,6 +50,16 @@ The household migrations add separate storage for candidate household budgets, m
 Shared budget reads and saves through the authenticated RPCs require a private per-household activation marker. The migrations and backfill leave the gate empty. Every shared save is checked against the same contract the app decodes. Version 3 is still accepted until a budget is first saved as version 4; after that a database trigger refuses it. The version 3 original is kept in `private.budget_format_originals`. The database suites enable synthetic households on the dedicated local stack. Active owners and members of an enabled household can read the current budget and its one retained previous version, or save against a matching revision. An exact retry in the same membership incarnation returns the recorded revision. The client asks the server which budget an account uses; accounts that have not been switched keep their per-user budget. Coming back to the app, or back online, shows the latest shared budget when nothing is unsaved. A form opened on an older budget is kept as a draft instead of replacing the other person’s change, and says so. The Undo in the message after a payday tick, a payment or a sort leaves the record alone if someone has changed it since. This doesn’t cover a row’s own Undo. An app left open on the per-user budget through the switch says the budget has moved, takes no more changes and offers a reload; the refused change stays in that browser’s storage and has to be made again. [Supabase migrations](supabase/migrations) · [Backend rehearsal](docs/superpowers/reports/2026-12-18-shared-persistence-backend.md)
 
 Surprise marks are in `public.household_surprises`, beside the budget. Active members can read their household’s marks. Marks change only through three functions, which let an adult mark a purchase of their own, change its day and reveal it, and refuse any change to a revealed mark. Apply `202612230001_household_surprises.sql` to production **before** merging the app that reads it: a push to `main` publishes, and without the migration marks can’t be loaded, so each adult would see every purchase on the other’s card as a surprise and couldn’t keep one. The older app keeps working after the migration.
+
+### Connected accounts
+
+An adult in a shared household can connect a bank, and North then reads its accounts, pots, balances and the last 89 days of transactions. It is under Settings › Accounts & pots › Connections, and only in a build whose `VITE_ACCOUNT_PROVIDERS` names a provider (`monzo`, or `made-up` for rehearsing). A linked pot changes no figure yet.
+
+- **What is stored.** Accounts, pots, balances, transactions and moves are in private tables, apart from the budget, which the server never writes to. No sort code, account number, address or location is kept. Tokens are in Vault, are deleted the moment someone disconnects or is removed from the household, and are read only by the server’s [store](supabase/functions/_shared/store.ts). Both adults see a joint account. An adult’s own account or pot is theirs alone until it is linked.
+- **How it is read.** `accounts` answers signed-in people; `accounts-open` answers a provider’s return, its messages and the daily schedule, and each path makes its own check. Each [provider](supabase/functions/_shared/providers) can make only the calls on its own fixed list, and none of them moves money. Every refresh reads each account again from 3 days before it was last read, and one runs at a time for each connection. A pot’s opening figure plus its moves must equal its balance; if not, North reads further back and then records the difference.
+- **How to stop it.** Disconnect, by its owner, ends the access and deletes the tokens, and asks whether to delete what was read. Stop everything, by either adult, ends all requests to providers for the household until either starts them again, except the one that ends the access on Disconnect. A removed adult’s linked pots can be unlinked by a household owner.
+
+The functions need `ACCOUNTS_RETURN_ADDRESS`, `NORTH_CONNECTIONS_ADDRESS` and `ACCOUNTS_SHARED_SECRET`, and `MONZO_CLIENT_ID` with `MONZO_CLIENT_SECRET` for Monzo. `MADE_UP_PROVIDER=on` adds the made-up bank and must never be set in production. Their logs hold North’s own words only.
 
 ### Switching a budget to the shared household
 
@@ -141,6 +152,15 @@ env $(node scripts/seed-household-browser.mjs env) npm run dev -- --host 127.0.0
 ```
 
 `seed` creates both accounts, their legacy rows from [the baseline fixture](docs/fixtures/plan-transfers-baseline.json) and the backfilled household. It does not switch anything over. `env` prints the API address and the public anon key; the script keeps the service role key to itself. Use the `127.0.0.1` origin: Web Locks need a secure context, and the sign-in redirect is configured for it.
+
+To rehearse connected accounts, put these in a file git ignores, run `npx supabase functions serve --env-file <file>`, and start the app with `VITE_ACCOUNT_PROVIDERS=made-up` as well. The made-up bank signs in by itself and approves after five seconds.
+
+```sh
+ACCOUNTS_RETURN_ADDRESS=http://127.0.0.1:55431/functions/v1/accounts-open/return
+NORTH_CONNECTIONS_ADDRESS=http://127.0.0.1:5174/?view=settings&section=accounts
+ACCOUNTS_SHARED_SECRET=any-local-value
+MADE_UP_PROVIDER=on
+```
 
 Give each account its own browser profile, or use one normal and one private window. A profile holds one session, and its private windows share one. In the app, choose **Use an email sign-in link** and send it. Local email is off, so get the link with `node scripts/seed-household-browser.mjs link ada` (or `ben`) and open it in that same window. Opening a North URL signed out and then signing in this way returns to that page.
 

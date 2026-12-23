@@ -17,8 +17,10 @@ import { AccountFields, type AccountFieldsValue } from '../AccountFields'
 import { accountOptionLabels, accountOwnerGroups, accountOwnerLabel, budgetCollator, shortAccountLabels } from '../budgetLabels'
 import { usualCoverOptions } from '../cardLabels'
 import { billName } from '../spendingFormat'
+import { Connections } from './Connections'
 import './settings.css'
-import { useFormEdit } from '../../state/sharedEditing'
+import { connectable } from '../../domain/providers'
+import { useFormEdit, useSharedEditing } from '../../state/sharedEditing'
 import type { EditBase } from '../../state/useSharedHouseholdBudget'
 
 type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; notify: (message: string) => void }
@@ -126,6 +128,8 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
   const [editing, setEditing] = useState<Editing | null>(null)
   const [creates, setCreates] = useState(0)
   const edit = useFormEdit(setDocument)
+  const scope = useSharedEditing()?.scope
+  const offered = import.meta.env.VITE_ACCOUNT_PROVIDERS as string | undefined
   const [base, setBase] = useState<EditBase | null>(null)
   const [kept, setKept] = useState<string>()
   const open = (next: Editing) => { setKept(undefined); setBase(edit.capture()); setEditing(next) }
@@ -172,6 +176,7 @@ export function AccountsAndPots({ document, setDocument, notify }: Props) {
           <ListRow title={pot.name} meta={potMeta(pot)} trailing={potTrailing(pot) && <span className="settings-row-note">{potTrailing(pot)}</span>} onOpen={() => open({ kind: 'pot', pot })}/>
         </li>),
       ])}</ul>}
+    {scope && offered && connectable(offered).length > 0 && <Connections document={document} scope={scope} offered={offered} notify={notify}/>}
     {editing && <Sheet className="north-foundation settings-editor" title={sheetTitle} onClose={close} footer={<>
       {editing.kind === 'pot' && <button type="button" className="button button--quiet card-settings-remove-card" onClick={() => { setDeleting({ pot: editing.pot, base }); close() }}>Delete</button>}
       <button type="button" className="button button--quiet" onClick={close}>Cancel</button>
