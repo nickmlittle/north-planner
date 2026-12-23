@@ -115,9 +115,9 @@ describe('every screen’s figure', () => {
       const row = potChecks(applied, potLines(applied, MONTH, TODAY), TODAY).accounts.flatMap(account => account.rows).find(item => item.key === 'groceries')!
       expect(row.left === undefined ? 'not shown' : row.left + row.toMove!).toBe(pence === 33000 ? 33000 : 'not shown')
     }
-    // The panel's parts come to the budget's figure.
+    // The panel's parts come to the figure shown.
     const detail = potDetail(document, 'groceries', TODAY)!
-    expect(detail.sum.reduce((all, part) => all + part.pence, 0)).toBe(detail.budgetLeft)
+    expect(detail.sum.reduce((all, part) => all + part.pence, 0)).toBe(detail.pence)
   })
 
   it('doesn’t carry the limit into the next month', () => {

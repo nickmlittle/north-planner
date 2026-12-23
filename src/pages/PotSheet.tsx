@@ -7,6 +7,7 @@ import { recordBillPayment, removeBillPayment, updateBillPrice } from '../domain
 import { cardTracker, daysBetween, destinationKey, localDate, monthOf, sameDestination, shiftMonth } from '../domain/cardTracker'
 import { resolveBudget, type BudgetDestination } from '../domain/monthlyBudget'
 import { renewalPriceEditable } from '../domain/recurringBills'
+import { lowPot } from '../domain/potLeft'
 import { potDetail, type DetailRow, type DueRow, type PotDetail } from '../domain/potDetail'
 import { potTrend } from '../domain/spendingTrend'
 import { potGroup } from '../domain/potKinds'
@@ -72,10 +73,11 @@ type Finding = { held?: { pence: number }; choice: CoverChoice; changing?: { bas
 const signed = (pence: number) => pence < 0 ? `−${pounds(-pence)}` : pounds(Math.abs(pence))
 
 /** The figure the card shows, in words. With card spending missing, a short is a floor and what's left a ceiling. */
-function answer({ state, pence, usesCard, kind }: PotDetail, stale: boolean) {
+function answer({ state, pence, usesCard, kind, shortPence }: PotDetail, stale: boolean) {
   // A bills pot's card gives its figure plainly, so its panel does too; the line under it says what is missing.
   const behind = stale && usesCard && kind === 'paced'
   if (state === 'short') return `${pounds(pence)} short`
+  if (state === 'left' && shortPence) return `${behind ? 'At least ' : ''}${pounds(shortPence)} short`
   if (state === 'over') return `${behind ? 'At least ' : ''}${pounds(pence)} over`
   if (state === 'unchecked') return 'Not checked'
   if (state === 'covered') return pence ? `Covered, with ${pounds(pence)} spare` : 'Covered'
@@ -84,8 +86,16 @@ function answer({ state, pence, usesCard, kind }: PotDetail, stale: boolean) {
 
 const monthName = (month: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`))
 
+/** Why a linked pot shows less than its budget has over. `amexPot`: "the Amex pot". */
+function lowReason({ pence, budgetLeft = 0, shortPence, waitingPence }: PotDetail, amexPot: string) {
+  const holds = (shortPence ? -shortPence : pence) + waitingPence, owes = waitingPence > 0 ? `, with ${pounds(waitingPence)} to move to ${amexPot}` : ''
+  return `${budgetLeft ? `${pounds(budgetLeft)} of the budget is left, but the` : 'The'} pot has ${pounds(holds)}${owes}.`
+}
+
 /** One sentence on why, for the states where the figure alone doesn't say. */
-function reason({ state, due, deadline, payday, name }: PotDetail, today: string) {
+function reason(detail: PotDetail, today: string, low: ReturnType<typeof lowPot>, amexPot: string) {
+  const { state, due, deadline, payday, name } = detail
+  if (low) return lowReason(detail, amexPot)
   if (state === 'unchecked') return due.length ? `Check ${name}’s balance to see whether it covers what’s due.` : `Check ${name}’s balance to see what’s spare.`
   if (state !== 'short') return ''
   const bill = due.find(row => row.date === deadline)
@@ -166,8 +176,12 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const { name, state, kind, sum, due, waiting, waitingPence, spent } = detail
   const stale = !!staleThrough
   const short = state === 'short'
-  const why = reason(detail, today)
-  const card = cardTracker(document).cards[0]?.name ?? 'card'
+  const tracked = cardTracker(document).cards[0], card = tracked?.name ?? 'card'
+  const low = state === 'left' ? lowPot({ leftPence: detail.pence, budgetLeft: detail.budgetLeft, shortPence: detail.shortPence }) : undefined
+  // With nothing in it, where spending is heading says nothing useful.
+  const empty = low === 'empty' || low === 'short'
+  const amexPot = document.budget.pots.find(pot => pot.id === tracked?.setAside?.potId)?.name
+  const why = reason(detail, today, low, amexPot ? `the ${amexPot} pot` : `the ${card}`)
   const missing = staleThrough && detail.usesCard ? `${plural(daysBetween(staleThrough, today), 'day')} of ${card} spending ${daysBetween(staleThrough, today) === 1 ? 'isn’t' : 'aren’t'} in yet, so ${name} may have less.` : ''
   const checked = detail.checkedAt ? longDay(localDate(new Date(detail.checkedAt))) : ''
   const names = destinationNames(document.budget, document.household.adults)
@@ -231,7 +245,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
       : onPlan && kind === 'paced' && (state === 'over' || ahead) ? <button type="button" className="button button--primary" onClick={onPlan}>Change the plan</button>
       : undefined
   const spentHere = spent.filter(row => !row.elsewhere)
-  const sentence = trend ? potSentence(trend) : ''
+  const sentence = trend && !empty ? potSentence(trend) : ''
 
   return <Sheet title={marking ? marking.name : finding?.changing ? `Usual cover for ${title}` : finding && !view.split ? `Find ${shortPounds(findPence)} for ${title}` : title} placement={placement} dismissOnScrim className="north-foundation pot-sheet" onClose={onClose} footer={footer}
     returnFocusTo={() => found.current ? window.document.querySelector<HTMLElement>('.home-todo') : potFocusTarget(potId)}>
@@ -270,14 +284,14 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
       </div>
       : <div className="pot-detail">
         <div className="pot-answer">
-          <p ref={answerRef} tabIndex={-1} className="status status--item">{(short || state === 'over') && <CircleAlert {...contentIcon}/>}{state === 'unchecked' && <Clock {...contentIcon}/>}{answer(detail, stale)}</p>
+          <p ref={answerRef} tabIndex={-1} className="status status--item">{(short || low === 'short' || state === 'over') && <CircleAlert {...contentIcon}/>}{state === 'unchecked' && <Clock {...contentIcon}/>}{answer(detail, stale)}</p>
           {why && <p>{why}</p>}
-          {paceNote && <p>{paceNote}</p>}
+          {paceNote && !empty && <p>{paceNote}</p>}
           {kind === 'bills' && sum.length > 0 && sum[0]!.pence < 0 && <p className="supporting">North works out less than nothing in {name}. Check its balance.</p>}
         </div>
         {trend && <div className="pot-trend">
           {sentence && <p>{sentence}</p>}
-          <TrendChart size="panel" {...trendChartProps(trend, name, month)}/>
+          <TrendChart size="panel" {...trendChartProps(trend, name, month, empty)}/>
         </div>}
         {price && kept && <FieldError alert>{kept}</FieldError>}
         {price && <div className="pot-price">

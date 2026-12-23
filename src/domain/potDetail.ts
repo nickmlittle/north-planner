@@ -7,7 +7,7 @@ import { dismissedByTransaction } from './setAside'
 import { resolveBudget } from './monthlyBudget'
 import { isPotHere, potBalance } from './potBalances'
 import { potGroup } from './potKinds'
-import { limitLeft } from './potLeft'
+import { limitLeft, lowPot } from './potLeft'
 import { billsBeforePayday, monthBills, type MonthBill } from './recurringBills'
 
 /**
@@ -35,10 +35,10 @@ export type PotDetail = {
   state: 'short' | 'covered' | 'spare' | 'unchecked' | 'left' | 'over'
   /** The short, spare, left or over amount, never negative. */
   pence: number
-  /** Left only: the budget's figure when the pot holds less, and how far short it is of what it owes the Amex pot (`PotLeft`). */
+  /** Left only: the budget's figure when the pot holds less, and how far short it is of what it owes the Amex pot (`PotLeft`). The panel gives the short, when there is one. */
   budgetLeft?: number
   shortPence?: number
-  /** Signed parts that add up to the figure (negative when short or over), or to `budgetLeft` when there is one. Empty before a bills pot is checked. */
+  /** Signed parts that add up to the figure (negative when short or over). Empty before a bills pot is checked. */
   sum: { label: string; pence: number }[]
   checkedAt?: string
   /** Money has moved since that check, so what the pot holds is worked out. */
@@ -103,6 +103,8 @@ export function potDetail(document: Doc, potId: string, today: string = localDat
     const row = monthSpending(document, month, today).rows.find(item => item.key === `pot:${potId}`)
     const planned = row?.plannedPence ?? 0, spentPence = row?.spentPence ?? 0, taken = row?.takenPence ?? 0
     const { leftPence: left, ...why } = limitLeft(document, potId, row?.leftPence ?? 0, month, today)
+    // What the figure on the card leaves out of the budget's: money that has gone from the pot, not from the plan.
+    const notThere = lowPot({ leftPence: left, ...why }) ? (why.shortPence ? -why.shortPence : left) - (row?.leftPence ?? 0) : 0
     const held = heldOut(tracker, today)
     const counted = monthTransactions(tracker, month).flatMap(transaction => {
       const pence = sum([...countedTotals(transaction, held).values()].filter(line => line.destination.kind === 'pot' && line.destination.potId === potId))
@@ -113,7 +115,7 @@ export function potDetail(document: Doc, potId: string, today: string = localDat
     return {
       ...base, kind: 'paced', state: left < 0 ? 'over' : 'left', pence: Math.abs(left), ...why, due, spent,
       waiting: waitingRows(), deadline: undefined,
-      sum: [{ label: 'Planned this month', pence: planned }, { label: 'Spent', pence: -spentPence }, ...taken ? [{ label: 'Used to cover last month', pence: -taken }] : []],
+      sum: [{ label: 'Planned this month', pence: planned }, { label: 'Spent', pence: -spentPence }, ...taken ? [{ label: 'Used to cover last month', pence: -taken }] : [], ...notThere ? [{ label: 'Not in the pot', pence: notThere }] : []],
     }
   }
 

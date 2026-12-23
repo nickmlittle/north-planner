@@ -113,8 +113,8 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   const { tracked, bills } = homePots(state, document, person)
   const potName = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'A pot'
   const short = bills.filter(row => (row.line.answer.spare ?? 0) < 0 && !state.stalePots?.has(row.line.potId))
-  // A pot to look at, when nothing else gives you something to press.
-  const hot = tracked.find(row => row.pot.tone === 'over') ?? tracked.find(row => row.pot.tone === 'ahead')
+  // A pot to look at, when nothing else gives you something to press. One the bank says holds less isn't kept on plan by spending slower.
+  const hot = tracked.find(row => row.pot.tone === 'over') ?? tracked.find(row => row.pot.tone === 'ahead' && !row.pot.shortPence && row.pot.budgetLeft === undefined)
   const toCheck = bills.filter(row => row.line.answer.spare === undefined)
   const stale = !!state.spending?.fresh.stale && tracked.length > 0
   const unplanned = state.rows.plan.state === 'warn' && state.plan.fits

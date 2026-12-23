@@ -5,6 +5,7 @@ import { URGENT_DAYS, type HouseholdState, type HouseholdTask, type SpendingPot 
 import { owes, type Owes } from './owes'
 import { accountSide, potSide, taskSide, type Side } from './ownership'
 import { reviewFlow } from './reviewFlow'
+import { lowPot } from './potLeft'
 import type { PotLine } from './sectionsModel'
 import { dueDay } from '../formatting/date'
 import { formatGBP } from '../formatting/money'
@@ -46,15 +47,21 @@ export type HomeSection = {
 /** Whether a section has anything besides what its adult owes for the card. */
 export const holdsMore = ({ pots, tasks, waiting, planLink }: Pick<HomeSection, 'pots' | 'tasks' | 'waiting' | 'planLink'>) => !!(pots.length || tasks.length || waiting.length || planLink)
 
+/** What a tracked pot holds, against its budget's figure (`lowPot`). */
+export const holdsLess = ({ figure, budgetLeft, shortPence }: SpendingPot) => figure.kind === 'left' ? lowPot({ leftPence: figure.pence, budgetLeft, shortPence }) : undefined
+
 const pounds = (pence: number) => formatGBP(pence / 100).replace(/\.00$/, '')
 
 /**
  * A tracked pot's pace in words: what's left over the days left, how far it is heading over plan (judged on the
  * month's estimate) or how far it is ahead of an even pace. Nothing
- * for a pot that's over, stale or not started on its month.
+ * for a pot that's over, stale or not started on its month. One with nothing in it has nothing left to spend, whatever its pace.
  */
 export function paceWords(pot: SpendingPot, month: string, today: string): string | undefined {
   if (pot.tone === 'over' || pot.tone === 'stale' || pot.figure.kind !== 'left') return undefined
+  const low = holdsLess(pot)
+  if (low === 'short') return undefined
+  if (low === 'empty') return 'nothing left to spend'
   if (pot.tone === 'ahead') {
     if (pot.paceBasis === 'estimate') return `heading about ${pounds(Math.round((pot.aheadPence ?? 0) / 100) * 100)} over`
     // How fast it's being spent is the budget's to say, whatever the pot holds.
@@ -101,13 +108,13 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
     ...tracked.map(({ owner, pot }) => {
       const pace = stale ? undefined : paceWords(pot, state.month, today)
       return { owner, row: { kind: 'tracked' as const, potId: pot.potId, name: pot.name, owner,
-        attention: pot.tone === 'over' || pot.tone === 'ahead', pot, ...pace ? { pace } : {} } }
+        attention: pot.tone === 'over' || pot.tone === 'ahead' || holdsLess(pot) === 'short', pot, ...pace ? { pace } : {} } }
     }),
     ...bills.map(({ owner, line }) => ({ owner, row: { kind: 'bills' as const, potId: line.potId, owner,
       name: potName(line.potId), attention: (line.answer.spare ?? 0) < 0, line } })),
   ]
-  /** Short bills pots, then anything else to look at, then the rest. */
-  const rank = (row: SectionPot) => row.kind === 'bills' && row.attention ? 0
+  /** Short pots, then anything else to look at, then the rest. */
+  const rank = (row: SectionPot) => row.attention && (row.kind === 'bills' || holdsLess(row.pot) === 'short') ? 0
     : row.attention || neverChecked(row) ? 1 : 2
 
   return sides.flatMap((side): HomeSection[] => {
@@ -120,11 +127,12 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
     const owed = side === 'household' ? undefined : owes(document, side, today, uploadDue, state.stalePots)
     if (!holdsMore({ pots: rows, tasks, waiting, planLink }) && !owed?.sendPence && !owed?.backPence) return []
 
-    const short = rows.flatMap(row => row.kind === 'bills' && row.attention ? [`${row.name} is ${pounds(-row.line.answer.spare!)} short.`] : [])
+    const short = rows.flatMap(row => row.kind === 'bills' && row.attention ? [`${row.name} is ${pounds(-row.line.answer.spare!)} short.`]
+      : row.kind === 'tracked' && holdsLess(row.pot) === 'short' ? [`${row.name} is ${stale ? 'at least ' : ''}${pounds(row.pot.shortPence!)} short.`] : [])
     const over = rows.flatMap(row => row.kind === 'tracked' && row.pot.tone === 'over'
       ? [`${row.name} is ${stale ? 'at least ' : ''}${pounds(row.pot.figure.pence)} over plan.`] : [])
-    const ahead = rows.flatMap(row => row.kind === 'tracked' && row.pot.tone === 'ahead'
-      ? [row.pace ? `${row.name} is ${row.pace}.` : `${row.name} is running ahead.`] : [])
+    const ahead = rows.flatMap(row => row.kind === 'tracked' && row.pot.tone === 'ahead' && holdsLess(row.pot) !== 'short'
+      ? [row.pace && holdsLess(row.pot) !== 'empty' ? `${row.name} is ${row.pace}.` : `${row.name} is running ahead.`] : [])
     const plan = household && !state.plan.fits
       ? [`${formatMonth(state.plan.month).split(' ')[0]} is ${formatGBP(state.plan.over / 100)} more than your pay.`] : []
     // Every task on this side counts, the one on the card too. "Make it fit" would only repeat the plan's reason.

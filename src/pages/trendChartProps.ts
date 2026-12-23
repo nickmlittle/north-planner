@@ -6,12 +6,12 @@ import { formatMonth, monthName } from '../formatting/month'
 
 /**
  * What a month's chart draws, from a pot's or a side's trend: the line to the recorded day, where it is heading, how you
- * usually do and the plan. A month that has ended has neither estimate nor recorded-day label. Pence throughout.
+ * usually do and the plan. A pot with nothing in it (`empty`) isn't heading anywhere. A month that has ended has neither estimate nor recorded-day label. Pence throughout.
  */
-export function trendChartProps(trend: PotTrend | SideTrend, name: string, month: string): Omit<ComponentProps<typeof TrendChart>, 'size'> {
+export function trendChartProps(trend: PotTrend | SideTrend, name: string, month: string, empty = false): Omit<ComponentProps<typeof TrendChart>, 'size'> {
   const { runningPence, comparisonPence, comparison, estimatePence, plannedPence, spentPence, ended } = trend
   const name_ = monthName(month)
-  const heading = !ended && estimatePence !== undefined && runningPence.length > 1 ? estimatePence : undefined
+  const heading = !ended && !empty && estimatePence !== undefined && runningPence.length > 1 ? estimatePence : undefined
   const figures = [
     runningPence.length < 2 ? 'nothing recorded yet' : ended ? `ended at ${formatGBP(spentPence / 100)}` : `${formatGBP(spentPence / 100)} so far`,
     ...heading !== undefined ? [`heading for about ${formatGBPWhole(Math.round(heading / 100))}`] : [],
