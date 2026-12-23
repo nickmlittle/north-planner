@@ -135,7 +135,7 @@ function movesPage() {
       ${part('Nationwide Ben', transfer, [{ text: '£31.40 from Spending', pence: 31.4, row: 'BIKE SHED', by: 'tick' }])}
       ${TODAY ? '<li class="moves-all"><button type="button" class="button button--primary">Sent all 5</button></li>' : ''}</ul></section>
     <aside class="tasks" aria-label="Pots and where they stand"><section><h2 class="quiet-heading">Pots</h2>
-      ${pots('Joint', [tracker('Groceries', '£224.00 left', 'of £450.00 · 15 days left', [50, PACE]), tracker('Spending', '£253.00 left', 'of £400.00 · 15 days left', [63, PACE]), tracker('Subscriptions', '£0.00 spare', 'December')])}
+      ${pots('Joint', [tracker('Groceries', '£224.00 left', 'of £450.00 · 15 days left', [50, PACE]), tracker('Spending', '£256.00 left', 'of £400.00 · 15 days left', [64, PACE]), tracker('Subscriptions', '£0.00 spare', 'December')])}
       ${pots('Yours', [tracker('Spending', '£120.00 left', 'of £200.00 · 15 days left', [60, PACE])])}
       ${pots('Ben’s', [tracker('Spending', '£215.00 left', 'of £280.00 · 15 days left', [77, PACE])])}</section></aside></div>`))
 }
@@ -145,9 +145,9 @@ function checkPage() {
   const ahead = state === 'ahead', spent = state === 'question-spent'
   // [name, what it holds, under it, what its result adds once linked, typed by hand]
   const joint = ahead ? [
-    ['Amex', 558.29, '', 'ahead'], ['Bills', 214], ['Groceries', 308.2, '£224.00 left + £84.20 to move'], ['Holidays', 582], ['Rent', 0], ['Spending', 299, '£253.00 left + £46.00 to move'], ['Subscriptions', 12],
+    ['Amex', 558.29, '', 'ahead'], ['Bills', 214], ['Groceries', 308.2, '£224.00 left + £84.20 to move'], ['Holidays', 582], ['Rent', 0], ['Spending', 302, '£256.00 left + £46.00 to move'], ['Subscriptions', 12],
   ] : [
-    ['Amex', 486.3], ['Bills', 214], ['Groceries', 308.2, spent ? 'with £84.20 to move' : '£224.00 left + £84.20 to move', spent ? 'spent' : ''], ['Holidays', 612, '', '', true], ['Rent', 0], ['Spending', 319, '£253.00 left + £66.00 to move'], ['Subscriptions', 33.99, 'with £21.99 to move'],
+    ['Amex', 486.3], ['Bills', 214], ['Groceries', 308.2, spent ? 'with £84.20 to move' : '£224.00 left + £84.20 to move', spent ? 'spent' : ''], ['Holidays', 612, '', '', true], ['Rent', 0], ['Spending', 322, '£256.00 left + £66.00 to move'], ['Subscriptions', 33.99, 'with £21.99 to move'],
   ]
   const own = [['Holidays', 240], ['Spending', 178.2, '£120.00 left + £58.20 to move'], ['Tax savings', 1650]]
   const row = ([name, holds, under, kind, typed]) => {
@@ -186,13 +186,13 @@ const LATE = state.startsWith('question-payday')
 const UNPAID = state === 'home-overdue' // Monday 21 December, two days after the bill was due
 function homePage() {
   const lost = state === 'home-unreachable' && !TODAY || state === 'pot-bills' && !TODAY || state === 'pot-groceries'
-  const spending = !POT || TODAY ? POT ? tracker('Spending', '£250.00 left', 'of £400 · about £16 a day', [63, PACE]) : tracker('Spending', '£253.00 left', 'of £400 · about £16 a day', [63, PACE])
+  const spending = !POT || TODAY ? POT ? tracker('Spending', '£250.00 left', 'of £400 · about £16 a day', [63, PACE]) : tracker('Spending', '£256.00 left', 'of £400 · about £16 a day', [64, PACE])
     : state.startsWith('lowered') ? tracker('Spending', '£100.00 left', 'of £400 · about £6 a day', [25, PACE])
     : state.startsWith('short') ? tracker('Spending', '£30.00 short', 'More has been spent than it holds', null, ALERT)
     : tracker('Spending', '£0.00 left', 'of £400 · nothing left to spend', [0, PACE])
   const attention = state.startsWith('short') && !TODAY
   const household = LATE ? [tracker('Groceries', '£81.00 left', 'of £450 · about £20 a day', [18, 10]), tracker('Spending', '£96.00 left', 'of £400 · about £24 a day', [24, 10]), tracker('Bills', 'Covered', '£12.00 spare · £342.00 still due', null, CHECK)]
-    : UNPAID ? [tracker('Groceries', '£224.00 left', 'of £450 · about £20 a day', [50, 35]), tracker('Spending', '£253.00 left', 'of £400 · about £23 a day', [63, 35]), tracker('Bills', 'Covered', '£54.00 spare · £160.00 still due', null, CHECK), tracker('Subscriptions', 'Covered', '£0.00 spare · £12.00 still due', null, CHECK)]
+    : UNPAID ? [tracker('Groceries', '£224.00 left', 'of £450 · about £20 a day', [50, 35]), tracker('Spending', '£256.00 left', 'of £400 · about £23 a day', [64, 35]), tracker('Bills', 'Covered', '£54.00 spare · £160.00 still due', null, CHECK), tracker('Subscriptions', 'Covered', '£0.00 spare · £12.00 still due', null, CHECK)]
     : [tracker('Groceries', '£224.00 left', 'of £450 · about £14 a day', [50, PACE]), spending, tracker('Bills', 'Covered', '£54.00 spare · £160.00 still due', null, CHECK), tracker('Subscriptions', 'Covered', '£0.00 spare · £12.00 still due', null, CHECK)]
   if (attention) household.unshift(...household.splice(1, 1))
   const yours = [BEN ? tracker('Spending', '£215.00 left', 'of £280 · about £14 a day', [77, PACE]) : UNPAID ? tracker('Spending', '£120.00 left', 'of £200 · about £10 a day', [60, 35]) : LATE ? tracker('Spending', '£34.00 left', 'of £200 · about £8 a day', [17, 10]) : tracker('Spending', '£120.00 left', 'of £200 · about £8 a day', [60, PACE])]
@@ -343,7 +343,7 @@ function connections() {
   const pots = (list) => list.map(([name, amount]) => row(name, name, amount, true)).join('')
   shell('', page('Settings', MID, '', `<h2 class="section-title">Settings</h2><p class="crumbs">Settings${CHEVRON}Accounts &amp; pots</p><section class="connection"><h3 class="section-title">Connections</h3>
     <p class="supporting">Ada’s Monzo · Last checked 09:12 · Approve again by 14 March</p>
-    <ul class="card">${row('Joint account', 'Monzo Joint', 1204.1)}${pots([['Amex', 486.3], ['Bills', 214], ['Groceries', 308.2], ['Holidays', 612], ['Rent', 0], ['Spending', 319], ['Subscriptions', 33.99]])}${row('Own account', 'Monzo Ada', 62.15)}${pots([['Holidays', 240], ['Spending', 178.2], ['Tax savings', 1650]])}</ul>
+    <ul class="card">${row('Joint account', 'Monzo Joint', 1204.1)}${pots([['Amex', 486.3], ['Bills', 214], ['Groceries', 308.2], ['Holidays', 612], ['Rent', 0], ['Spending', 322], ['Subscriptions', 33.99]])}${row('Own account', 'Monzo Ada', 62.15)}${pots([['Holidays', 240], ['Spending', 178.2], ['Tax savings', 1650]])}</ul>
     <div class="connection__actions"><button type="button" class="button button--outline">Check now</button><button type="button" class="button button--outline">Disconnect</button></div></section>`))
   sheet('Disconnect Monzo?', `<p>${TODAY ? 'North’s access ends now and your pots go back to balances you type.' : 'North’s access ends now, your pots go back to balances you type and moves you tick, and nothing already done is lost.'}</p>
     <div role="radiogroup" aria-label="What North has read"><label class="radio"><input type="radio" name="read" checked>Keep what North has read</label><label class="radio"><input type="radio" name="read">Delete it</label></div>`,
